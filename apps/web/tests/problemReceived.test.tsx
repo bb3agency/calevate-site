@@ -28,7 +28,7 @@ describe("a problem response that arrived", () => {
   it("renders the server's own title and detail, never the no-reply sentence", async () => {
     stubApi({
       [`POST ${PATH}`]: problem(502, {
-        type: "urn:calevate:dependency/engine_capability_absent",
+        type: "urn:whyb:dependency/engine_capability_absent",
         title: "The voice platform cannot do that",
         detail: "The voice platform in use does not provide: tts.",
         remediation: "Nothing needs fixing on this account.",

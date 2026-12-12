@@ -122,7 +122,7 @@ async function savePauseThenOpenSound(writes: () => number, pauseChoice: RegExp)
     fireEvent.click(await screen.findByRole("button", { name: /Save pause/ }));
   });
   await waitFor(() => expect(writes()).toBe(1));
-  const followDefault = screen.getByRole("checkbox", { name: "Use the Calevate default: Off" });
+  const followDefault = screen.getByRole("checkbox", { name: "Use the WHYB Voice default: Off" });
   if ((followDefault as HTMLInputElement).checked) {
     await act(async () => {
       fireEvent.click(followDefault);

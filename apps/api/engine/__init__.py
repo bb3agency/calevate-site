@@ -1,12 +1,12 @@
 """Engine adapters — the ONLY package allowed to see vendor payload shapes.
 
 Hard rule 2 in one sentence: everything else consumes the normalized models in
-`calevate_shared` and reaches an engine through `get_engine()`, so swapping vendors
+`whyb_shared` and reaches an engine through `get_engine()`, so swapping vendors
 is a change in this directory and nowhere else. The import-linter contract in
 `pyproject.toml` enforces it in CI; this docstring only explains why.
 
 Selection is per-environment config (`ENGINE=`, validated against
-`calevate_shared.config.EngineName`), never a code branch in a business module. The
+`whyb_shared.config.EngineName`), never a code branch in a business module. The
 permitted names are not respelled here — D-103 removed the second copy of that set and
 `tests/engine_name_drift_test.py` fails on a third.
 
@@ -26,10 +26,10 @@ from contextlib import AbstractContextManager, nullcontext
 from functools import wraps
 from typing import Any, Final, cast, get_args
 
-from calevate_shared.carrier import RETIRED_NUMBER_PROVIDERS, engine_holding
-from calevate_shared.config import SELECTABLE_ENGINES, EngineName, Settings, engine_is_closed
-from calevate_shared.engine import EngineCapabilities, VoiceEngine
-from calevate_shared.engine_scope import engine_of_handle
+from whyb_shared.carrier import RETIRED_NUMBER_PROVIDERS, engine_holding
+from whyb_shared.config import SELECTABLE_ENGINES, EngineName, Settings, engine_is_closed
+from whyb_shared.engine import EngineCapabilities, VoiceEngine
+from whyb_shared.engine_scope import engine_of_handle
 
 from apps.api.core.errors import ProblemError
 from apps.api.core.settings import engine_not_chosen, env_var_for, get_settings

@@ -4,7 +4,7 @@ Revision ID: b6e41d9c3a72
 Revises: d8a05e4c7b13
 Create Date: 2026-09-20 11:05:00.000000
 
-D-635. D-47 gave us an entity check performed by a person at Calevate against a public
+D-635. D-47 gave us an entity check performed by a person at WHYB Voice against a public
 business registry. That answers "is this a real business"; it does not answer "who,
 personally, stood behind this account", which is the only question that matters when a
 client misuses the platform and somebody has to be held to it. The Telecommunications
@@ -55,7 +55,7 @@ mistake rather than at the next audit.
 
 `kyc_verification_requests` — WHY A SECOND TABLE
 -------------------------------------------------
-The webhook is unauthenticated: the aggregator holds no Calevate session. So the tenant
+The webhook is unauthenticated: the aggregator holds no WHYB Voice session. So the tenant
 has to come from somewhere, and the one place it must NOT come from is the payload — a
 payload that names its own tenant IS the forgery. It comes from a row we wrote ourselves
 when the client started the run, looked up by `(provider, provider_ref)`, which is also
@@ -166,7 +166,7 @@ _REQUEST_POLICY = (
 def upgrade() -> None:
     op.execute("SET LOCAL lock_timeout = '3s'")
 
-    # WHO verified: a person at Calevate, or the client themselves through a licensed
+    # WHO verified: a person at WHYB Voice, or the client themselves through a licensed
     # aggregator. It is the discriminant of the widened evidence constraint, so it is not
     # decoration — a row whose source is null can never be `verified`.
     op.add_column("kyc_records", sa.Column("verification_source", sa.Text(), nullable=True))
@@ -186,7 +186,7 @@ def upgrade() -> None:
     # fail-closed on an unset `app.tenant_id` — which a migration never sets. Unbracketed,
     # this UPDATE matches zero rows on a deployment that holds any, reports success, and
     # the constraint below is then added over rows the migration believes it fixed. The
-    # bracket lifts RLS for the owner only; `calevate_app` is NOSUPERUSER NOBYPASSRLS and
+    # bracket lifts RLS for the owner only; `whyb_app` is NOSUPERUSER NOBYPASSRLS and
     # keeps every policy throughout, and DDL is transactional so FORCE is restored before
     # commit (the reasoning in full: `d3b71c9a5e08`).
     op.execute("ALTER TABLE kyc_records NO FORCE ROW LEVEL SECURITY")

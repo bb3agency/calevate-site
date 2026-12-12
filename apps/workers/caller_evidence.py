@@ -25,7 +25,7 @@ from __future__ import annotations
 from collections.abc import Iterable, Mapping, Sequence
 from typing import Any, Final
 
-from calevate_shared.extraction import (
+from whyb_shared.extraction import (
     ExtractionSchemaSpec,
     MomentsBrief,
     ascii_digits,

@@ -86,7 +86,7 @@ async def test_the_freeze_is_enumerated_from_the_mutable_side() -> None:
         body = (
             await session.execute(
                 text(
-                    "SELECT prosrc FROM pg_proc WHERE proname = 'calevate_credit_lot_terms_frozen'"
+                    "SELECT prosrc FROM pg_proc WHERE proname = 'whyb_credit_lot_terms_frozen'"
                 )
             )
         ).scalar_one()

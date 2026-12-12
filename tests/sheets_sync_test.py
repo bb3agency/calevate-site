@@ -308,7 +308,7 @@ def test_the_header_renames_our_fields_and_the_delivery_id_is_always_last() -> N
 
 
 def test_every_row_carries_its_delivery_id() -> None:
-    """The same id as `X-Calevate-Delivery` on the webhook side and the same id as the
+    """The same id as `X-Whyb-Delivery` on the webhook side and the same id as the
     forensic row. It is what lets a human — or a future adapter closing the crash
     window — ask "is this row already in the sheet?"."""
     delivery_id = uuid7()

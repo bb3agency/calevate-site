@@ -348,7 +348,7 @@ async def test_the_queue_is_readable_with_a_read_permission() -> None:
     from apps.api.core.rbac import iter_api_routes
 
     declared = {
-        route.path: (route.openapi_extra or {}).get("x-calevate-permission")
+        route.path: (route.openapi_extra or {}).get("x-whyb-permission")
         for route in iter_api_routes(app)
     }
     assert QUEUE_PATH in declared, f"{QUEUE_PATH} is not mounted"

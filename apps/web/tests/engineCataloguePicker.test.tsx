@@ -163,7 +163,7 @@ describe("the platform voice picker", () => {
       [ENGINE_CATALOGUE_PATH]: CATALOGUE,
       [`GET ${AGENT_PATH}`]: agentRow({ id: AGENT, engine_voice_id: "engine:3b7e" }),
       [`PATCH ${AGENT_PATH}`]: problem(422, {
-        type: "urn:calevate:business_rule/engine_voice_not_on_offer",
+        type: "urn:whyb:business_rule/engine_voice_not_on_offer",
         title: "That voice is not on offer",
         detail: "This voice is not on offer to your account any more. Choose another voice.",
         kind: "business_rule",

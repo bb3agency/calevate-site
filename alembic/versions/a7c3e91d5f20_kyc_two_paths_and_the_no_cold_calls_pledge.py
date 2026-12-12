@@ -270,12 +270,12 @@ def upgrade() -> None:
     op.execute(_POLICY.format(table="outbound_pledge_acceptances"))
     op.execute(
         "CREATE TRIGGER outbound_pledge_acceptances_append_only BEFORE UPDATE OR DELETE "
-        "ON outbound_pledge_acceptances FOR EACH ROW EXECUTE FUNCTION calevate_forbid_mutation()"
+        "ON outbound_pledge_acceptances FOR EACH ROW EXECUTE FUNCTION whyb_forbid_mutation()"
     )
     op.execute(
         "CREATE TRIGGER outbound_pledge_acceptances_forbid_truncate BEFORE TRUNCATE ON "
         "outbound_pledge_acceptances FOR EACH STATEMENT "
-        "EXECUTE FUNCTION calevate_forbid_truncate()"
+        "EXECUTE FUNCTION whyb_forbid_truncate()"
     )
     # ALWAYS, as every other ledger: a restore runs as `session_replication_role = replica`.
     op.execute(

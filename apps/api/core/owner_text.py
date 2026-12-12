@@ -19,7 +19,7 @@ import re
 from datetime import date, datetime
 from typing import Final
 
-from calevate_shared.calling_window import IST
+from whyb_shared.calling_window import IST
 
 #: Values that mean "nothing here" however they reached the message: a Python None turned
 #: into text, a JSON null, a JavaScript undefined.

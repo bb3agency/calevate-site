@@ -1,4 +1,4 @@
-# Calevate — Data Model (Postgres 16 + pgvector; the `vector` extension is REQUIRED since D-502)
+# WHYB Voice — Data Model (Postgres 16 + pgvector; the `vector` extension is REQUIRED since D-502)
 
 Version 1.0 · Conventions: snake_case; every table has id UUID PK (uuid_v7), created_at,
 updated_at; every tenant-scoped table has tenant_id UUID NOT NULL REFERENCES organizations(id)
@@ -85,12 +85,12 @@ organizations(id, name, slug UNIQUE CHECK (slug ~ '^[a-z0-9-]{3,40}$') IMMUTABLE
   -- what every request path uses; the one unkeyed reader is the admin directory.
   -- low_balance_alert_inr NUMERIC(12,2) NULL, CHECK 0..100000 (migration f1a6c3e9d204,
   -- D-893 L6): the balance below which the client is warned credit is low. NULL is
-  -- Calevate's line (`billing.service.LOW_BALANCE_INR`), 0 stops the low warning; the
+  -- WHYB Voice's line (`billing.service.LOW_BALANCE_INR`), 0 stops the low warning; the
   -- empty-wallet warning ignores it. Read only through `billing.service.low_balance_line`
   -- (the ledger's crossing, `Balance.is_low`, the wallet reads, the attention queue).
   -- default_opening_wait_ms INT NULL (a9c4e1d7b352, D-901) and default_reask_after_ms INT
   -- NULL (b7e2d5a9c813, D-907): the account's defaults for the two agent call settings of
-  -- the same names (§3), same CHECKs; NULL follows the console / Calevate's 5 s.
+  -- the same names (§3), same CHECKs; NULL follows the console / WHYB Voice's 5 s.
   -- caller_memory_attestation_version SMALLINT NULL (f5cd440f4e1c, D-899/D-900): which
   -- caller-memory statement the owner accepted (`agents/publishing.CALLER_MEMORY_ATTESTATIONS`);
   -- acceptances before the revision were backfilled to 1, new ones record 2. NULL = never
@@ -243,7 +243,7 @@ agents(id, tenant_id, name, direction ENUM[inbound,outbound,both],
   business_outcomes JSONB,   -- c4e9a2f7b183, D-836. The agent's own call outcomes, at most 8
     -- `{key, label, meaning, lead_status ∈ contacted|interested|hot}` (CHECK: array, length
     -- <= 8). NULL until drafted or saved by the owner; extraction then offers the neutral
-    -- `calevate_shared.business_outcomes.STARTING_OUTCOMES`. `[]` = the owner wants none.
+    -- `whyb_shared.business_outcomes.STARTING_OUTCOMES`. `[]` = the owner wants none.
   business_outcomes_draft TEXT,   -- the ONE AI draft: queued|running|done|failed|skipped,
     -- NULL = never queued (`agents/call_outcomes.queue_draft`, CAS from NULL; never re-queued).
   field_suggestions JSONB,   -- d1a7c3e9f246, D-889. Suggested changes to the agent's lead
@@ -262,7 +262,7 @@ agents(id, tenant_id, name, direction ENUM[inbound,outbound,both],
   -- The SENTENCES are mandatory (a dial is refused without an AI one); whether either is
   -- VOLUNTEERED at the top of a call is the tenant's own decision, per agent, inbound and
   -- outbound alike. What no column here can reach is the ANSWER to a caller who asks —
-  -- `calevate_shared.engine.TRUTHFUL_ANSWER_DIRECTIVE`, which is deliberately not data.
+  -- `whyb_shared.engine.TRUTHFUL_ANSWER_DIRECTIVE`, which is deliberately not data.
   ai_disclosure_line TEXT NOT NULL CHECK (length(btrim(ai_disclosure_line)) > 0),
   recording_notice_line TEXT NOT NULL CHECK (length(btrim(recording_notice_line)) > 0),
   caller_memory_notice_line TEXT NOT NULL             -- D-507, migration e1a4d70c9b52
@@ -287,7 +287,7 @@ agents(id, tenant_id, name, direction ENUM[inbound,outbound,both],
   -- rewrote a stored line ONLY where it was exactly the previous default, left every edited
   -- line alone, and queued one platform live-apply run so live agents were republished.
   status ENUM[draft,live,paused,archived], engine ENUM[fake,bolna,pipecat]
-    -- `calevate_shared.config.SELECTABLE_ENGINES`, derived and never retyped (D-1097;
+    -- `whyb_shared.config.SELECTABLE_ENGINES`, derived and never retyped (D-1097;
     -- `agents/models.ENGINES`). The database CHECK `ck_agents_engine_enum` also admits
     -- 'cartesia', which nothing writes, and 'thinnest', kept on old rows (D-1124).
   archived_at TIMESTAMPTZ,   -- e4b90d27c1f6. NOT a delete and not `deleted_at`: the row
@@ -408,7 +408,7 @@ prompt_versions(id, tenant_id, agent_id, version INT, body TEXT, compiled_t0_con
 extraction_schemas(id, tenant_id, agent_id, version INT, fields JSONB, published_at)
   -- `fields` holds the agent's BUSINESS fields only (D-715). The fixed core every lead
   -- carries — name, what they want (`need`), preferred time, other number, language,
-  -- notes (`calevate_shared.lead_fields.CORE_LEAD_FIELDS`) — is composed in by every
+  -- notes (`whyb_shared.lead_fields.CORE_LEAD_FIELDS`) — is composed in by every
   -- reader (`with_core`) and never stored, so no edit, template or draft can drop it. A
   -- stored field under a core key (an older agent's `need`/`preferred_time`) is shadowed
   -- by the core definition on read; its captured values stay under the same key.
@@ -473,7 +473,7 @@ phone_numbers(id, tenant_id, agent_id, e164 UNIQUE WHERE released_at IS NULL, se
   -- `direction`, `activated_at` and `client_inr_per_month` land with migration
   -- c9d41f7b2e08, the client's own browse/buy/assign flow.
   -- `provider` names who supplies the number: `ck_phone_numbers_provider_carrier` allows
-  -- NULL or a `calevate_shared.carrier.NumberProvider` (migration b5e1d7c3a906, D-950, which
+  -- NULL or a `whyb_shared.carrier.NumberProvider` (migration b5e1d7c3a906, D-950, which
   -- set any 'vobiz' to NULL and dropped `carrier_binding_id`): 'bolna' or 'pipecat' for a
   -- number on that engine's account, 'plivo' for a client's own Plivo connection; 'thinnest'
   -- stays on ThinnestAI's old rows.
@@ -517,7 +517,7 @@ phone_numbers(id, tenant_id, agent_id, e164 UNIQUE WHERE released_at IS NULL, se
   -- Interim control is procedural — nobody delists a number attached to a live agent —
   -- and gate 27 asks whether GET /phone-numbers/all exposes any verification status at all.
   -- `engine_number_ref` carries its engine's prefix (`bolna:…`, `pipecat:…`,
-  -- `calevate_shared/engine_scope.py`); a ref with none is ThinnestAI's, kept as history and
+  -- `whyb_shared/engine_scope.py`); a ref with none is ThinnestAI's, kept as history and
   -- never sent to a vendor (`engine_scope.is_retired_handle`).
 phone_number_holds(id, tenant_id, number_id FK phone_numbers, agent_id NULL,
   reason IN (account_closed, wallet_negative), held_at DEFAULT now(), release_at NULL
@@ -549,7 +549,7 @@ carrier_accounts(id, tenant_id → organizations RESTRICT, carrier ENUM[plivo], 
   -- D-1126, migration f3a8c1d6b742. The client's own sub-account at the phone company, made at its
   -- first credited payment (never for a trial): its numbers, compliance application and answering
   -- application live there. `vendor_ref` is the sub-account's Auth ID; its token is never stored
-  -- (we act with our main credentials). `name` is `calevate-<tenant id>`, nothing about the
+  -- (we act with our main credentials). `name` is `whyb-<tenant id>`, nothing about the
   -- business. FORCEd §1 RLS. `number_applications.carrier_account_ref` names the sub-account an
   -- application was filed for; NULL is the main account (filed before D-1126).
 new_number_tasks(id, tenant_id → organizations RESTRICT UNIQUE, engine NULL ENUM[bolna,pipecat],
@@ -599,7 +599,7 @@ used.
 ```
 Vertical templates = seed rows (clinic: symptom, preferred_doctor, insurance, urgency,
 preferred_slot; real_estate: above; insurance; education). The field list is editable by
-the client (owner role, self-serve) AND by Calevate admins/superadmin (D-460, superseding
+the client (owner role, self-serve) AND by WHYB Voice admins/superadmin (D-460, superseding
 D-21's admin-only clause). Each save is live: it creates a new schema version used on the
 next call; Leads render columns by the version active at extraction time (no data loss),
 so history is preserved.
@@ -688,7 +688,7 @@ calls(id, tenant_id, agent_id, engine_call_id UNIQUE, direction, from_e164, to_e
 --   the reply time every screen leads with; NULL before 27 Oct 2026, never zero) and
 --   `knowledge_turns`, inside the same numbers-only CHECK.
 -- calls.engine_timeline JSONB NULL (migration d8f3a6c1e924, D-902): each turn's timings as
---   the voice platform timed them (`calevate_shared.events.CallTimeline`: first sound,
+--   the voice platform timed them (`whyb_shared.events.CallTimeline`: first sound,
 --   answer, and the split of the wait). Times only, no words. CHECK: an object holding a
 --   `turns` array. NULL until `workers/call_timeline.fetch_call_timeline` stores it, and on
 --   calls the platform timed nothing for; an empty timeline is never stored. Shown only to
@@ -697,7 +697,7 @@ calls(id, tenant_id, agent_id, engine_call_id UNIQUE, direction, from_e164, to_e
 --   copied when the call row is first written, so reply times split by turn detection.
 -- calls.not_placed_reason TEXT NULL IN (from_number_withdrawn, unstated) (migration
 --   b7e2d4f9a613, D-842): why a booked call never rang, mapped by the adapter from the
---   vendor's `error` (`calevate_shared.events.NotPlacedReason`). The vendor's sentence is
+--   vendor's `error` (`whyb_shared.events.NotPlacedReason`). The vendor's sentence is
 --   never stored.
 -- calls.paid_test_call BOOL NOT NULL DEFAULT false (migration b5d8f2a9c741, D-859): a test
 --   call a paying account placed to the owner's own phone; a partial index on
@@ -940,7 +940,7 @@ kb_uploads(id, tenant_id, agent_id, source_id, source_kind ENUM[pdf,url,docx,txt
   -- (document_key = original_key), so what is published is the file itself; a `url`
   -- is scraped BY the engine (no document_key, nothing of ours to upload); every other
   -- kind has its TEXT extracted by the conversion lane
-  -- (`calevate_shared.document_ingest`), chunked into kb_documents, and published through
+  -- (`whyb_shared.document_ingest`), chunked into kb_documents, and published through
   -- the one renderer — so a client's own bytes pass the same automated text gate as typed
   -- knowledge (`kb/service._FORBIDDEN_CODEPOINTS`).
   -- NO `rag_id`-shaped second vendor identifier: the handle an agent references lives on
@@ -1199,7 +1199,7 @@ platform_tts_prices(provider, effective_from, inr_per_1k_chars NUMERIC(12,6),
 --   deployment running past it pays more than this says. That is a vendor question.
 -- Platform-scoped (one vendor account for the whole deployment), so no `tenant_id` and a
 --   written reason in `db/registry.RLS_EXEMPT_TENANT_COLUMNS`. Append-only with the shared
---   `calevate_forbid_mutation` / `calevate_forbid_truncate` triggers, both ENABLE ALWAYS: a
+--   `whyb_forbid_mutation` / `whyb_forbid_truncate` triggers, both ENABLE ALWAYS: a
 --   correction is a NEW effective instant so a re-rendered month resolves the price its
 --   characters were metered at. `ops/model_pricing.tts_price_is_billable` is the ONE door
 --   that decides whether a voice tier may be offered at all.
@@ -1576,7 +1576,7 @@ kyc_records(id, tenant_id UNIQUE → organizations ON DELETE RESTRICT,
          AND verified_by_admin_id IS NOT NULL AND verified_at IS NOT NULL)),
   CHECK (status <> 'rejected' OR rejection_reason IS NOT NULL),
   CHECK (document_ref IS NULL OR document_ref !~ '^[0-9]{12}$'))
-  -- Subscriber KYC (D-47, migration a3f6b1e02d95): the fact that a person at Calevate
+  -- Subscriber KYC (D-47, migration a3f6b1e02d95): the fact that a person at WHYB Voice
   -- verified this BUSINESS's identity, against a named public-registry document, on a
   -- date, with the pack filed under a reference. Read by `compliance.service.kyc_blocker`
   -- as `kyc_missing` / `kyc_not_verified` — the DIAL gate for `self_serve`/`trial` only,
@@ -1642,12 +1642,12 @@ autodialer_notices(id, tenant_id → organizations RESTRICT, state ENUM[notified
   -- the D-637 provider and objective. D-637 rows (migration e5c1a70b93f4, CLIs from
   -- f39583a282fb) carry no attestation and cover no dial. Since 30 Oct 2026 (D-941
   -- amended) only a row with attestation_version 2 (the client's authorisation for
-  -- Calevate to declare) covers a dial; a v1 row does not, and new rows leave
+  -- WHYB Voice to declare) covers a dial; a v1 row does not, and new rows leave
   -- notice_reference NULL and date notified_on as the IST day of confirming.
 a2p_number_filings(id, tenant_id → organizations RESTRICT, filed_clis TEXT[] NOT NULL
   (cardinality > 0), filed_on DATE, filing_reference TEXT NOT NULL (non-blank),
   recorded_by_admin_id → admin_users RESTRICT, created_at)   -- INSERT-only (hard rule 4)
-  -- D-941 amended (migration c4e1a9b7d305): Calevate's filing of a client's authorised
+  -- D-941 amended (migration c4e1a9b7d305): WHYB Voice's filing of a client's authorised
   -- numbers with the telephone company. FORCEd RLS; append-only + TRUNCATE triggers,
   -- ALWAYS. A number's latest filing is the one shown (INDEX
   -- ix_a2p_number_filings_tenant_latest); a correction is a new filing. Not rows in
@@ -1711,11 +1711,11 @@ number_holders(id, tenant_id → organizations ON DELETE RESTRICT UNIQUE,
   holder_type ENUM[individual,business], holder_name TEXT, holder_email TEXT,
   recorded_by → users ON DELETE RESTRICT, created_at)
   -- WHOSE CONNECTION A BOUGHT NUMBER IS (migration c9d41f7b2e08). The registered owner is
-  -- the CLIENT, not Calevate, and that is what separates connecting a number for a business
+  -- the CLIENT, not WHYB Voice, and that is what separates connecting a number for a business
   -- from reselling numbers in our own name (LEGAL-OPS-PLAYBOOK stop-list, items 1 and 10).
   -- ONE ROW PER TENANT, collected once and reused for every number after the first:
-  -- `tenant_id` is UNIQUE and the table carries `calevate_forbid_mutation` +
-  -- `calevate_forbid_truncate`, both ENABLE ALWAYS, so "cannot be changed later" is a
+  -- `tenant_id` is UNIQUE and the table carries `whyb_forbid_mutation` +
+  -- `whyb_forbid_truncate`, both ENABLE ALWAYS, so "cannot be changed later" is a
   -- property. A holder edited after a number was registered would name an owner the
   -- operator's own record does not, and only theirs decides who is liable.
 
@@ -1912,7 +1912,7 @@ platform_state(id PK CHECK (id = 1), load_shed_mode
   CHECK (tm_registration_status <> 'active'
          OR (tm_id IS NOT NULL AND tm_registered_at IS NOT NULL)))
   -- Single-row global switchboard: the load-shed mode AND the big red switch.
-  -- tm_* = CALEVATE's own DLT telemarketer registration (D-43, migration
+  -- tm_* = WHYB VOICE's own DLT telemarketer registration (D-43, migration
   -- d7f2a3c9b410) — the company half of SEC-COMP §3's first bullet, read by
   -- `launch_blockers` as `tm_registration_missing`. ONE fact about one entity (us), so
   -- it is not copied per tenant: N copies drift and the gate could not say which row is

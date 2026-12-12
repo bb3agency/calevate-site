@@ -10,7 +10,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import Protocol, runtime_checkable
 
-from calevate_shared.config import EngineName
+from whyb_shared.config import EngineName
 
 from apps.api.engine.in_call_actions import (
     ActionDefinition,

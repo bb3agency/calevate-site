@@ -19,7 +19,7 @@ from typing import Final, Literal, TypedDict, Unpack, cast
 
 import httpx
 import pytest
-from calevate_shared.engine import (
+from whyb_shared.engine import (
     DECLARED_POSTURE,
     TRUTHFUL_ANSWER_MARKER,
     WEBHOOK_AUTH_BY_ENGINE,
@@ -46,9 +46,9 @@ from calevate_shared.engine import (
     compose_engine_prompt,
     openai_base_url,
 )
-from calevate_shared.engine_scope import vendor_id
-from calevate_shared.events import TERMINAL_STATUSES, CallQuality, CallStatus, CallTimeline
-from calevate_shared.model_lifecycle import TTS_MODEL_LIFECYCLE
+from whyb_shared.engine_scope import vendor_id
+from whyb_shared.events import TERMINAL_STATUSES, CallQuality, CallStatus, CallTimeline
+from whyb_shared.model_lifecycle import TTS_MODEL_LIFECYCLE
 
 pytestmark = [pytest.mark.conformance]
 
@@ -126,7 +126,7 @@ def _agent_config(
         system_prompt=system_prompt,
         opening_line=opening_line,
         models=_byok_models(engine, tier=tier),
-        webhook_url="https://hooks.calevate.tech/v1/engine/fake",
+        webhook_url="https://hooks.whybvoice.com/v1/engine/fake",
         handoff=handoff,
         action_tools=action_tools,
         # The engines on our own keys refuse an agent whose voice is not one of theirs;
@@ -1780,7 +1780,7 @@ def _endpoint_for_leg(leg: PostureLeg) -> str | None:
     if not leg.in_call_endpoint_is_ours:
         return None
     if leg.builder == "azure_openai_base_url":
-        return azure_openai_base_url("calevate-conformance")
+        return azure_openai_base_url("whyb-conformance")
     if leg.builder == "openai_base_url":
         return openai_base_url()
     raise AssertionError(
@@ -2331,7 +2331,7 @@ async def test_a_script_override_changes_the_words_and_nothing_else(
     if not caps.hosts_agents():
         pytest.skip("no agent record on this shape; `agent_hosting` covers it")
 
-    maintenance_line = "Calevate is down for planned maintenance until 02:30."
+    maintenance_line = "WHYB Voice is down for planned maintenance until 02:30."
     maintenance_prompt = "Say the maintenance sentence, then end the call politely."
 
     if not caps.script_override:

@@ -7,7 +7,7 @@ import { Avatar, Chip, MaskedPhone, Panel, StatusPill, Tag, Waveform, type LeadS
  *
  * The other mockups depict other trades (a dental clinic, a property office, a school, a
  * shop), so the site does not read as built for one line of work; this one leads because
- * it is the hero's, and `why-calevate`, the auth showcase and `/roi` reuse it.
+ * it is the hero's, and `why-whyb-voice`, the auth showcase and `/roi` reuse it.
  *
  * Telugu because an agent starts as a Telugu agent (`language_primary` defaults to
  * `te-IN`). The agent's first line carries both opening sentences every agent has on file
@@ -19,7 +19,7 @@ import { Avatar, Chip, MaskedPhone, Panel, StatusPill, Tag, Waveform, type LeadS
  * The spoken lines are the founder's, in `demoCall.json` beside this file: no Indian-language
  * words are hand-written in code. This module only lays them out.
  *
- * Field names are the education template's own (`calevate_shared/verticals.json`):
+ * Field names are the education template's own (`whyb_shared/verticals.json`):
  * "Course", "Class / year", "Fee concern", "Demo booked". Speakers are labelled "Agent" and
  * "Caller", as the console's transcript labels them.
  */

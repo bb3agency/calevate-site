@@ -8,7 +8,7 @@ import { plainWords } from "@/lib/plainWords";
 
 /**
  * The DLT registration on Verify your business: whether the registrar has this business as
- * a Principal Entity, and whether that entity authorises Calevate to dial for it.
+ * a Principal Entity, and whether that entity authorises WHYB Voice to dial for it.
  *
  * Shown only for a registration somebody filed. Since D-692 no gate asks for one, so an
  * empty record would read as a missing step on a page whose steps are what opens calling.
@@ -79,7 +79,7 @@ function DltStatuses({ registration }: { registration: PeRegistration }) {
       </div>
       <div>
         <dt className="font-semibold text-ink">
-          Calevate authorised to dial for you:{" "}
+          WHYB Voice authorised to dial for you:{" "}
           {link?.label ?? registration.tm_link_status ?? "not filed"}
         </dt>
         <dd className="text-ink-muted">
@@ -88,14 +88,14 @@ function DltStatuses({ registration }: { registration: PeRegistration }) {
               ? "Ask us where this authorisation stands."
               : "This authorisation follows the registration above; there is nothing to authorise until that exists.")}
         </dd>
-        <CalevateTelemarketerId registration={registration} />
+        <WhybTelemarketerId registration={registration} />
       </div>
     </dl>
   );
 }
 
 /**
- * Calevate's OWN telemarketer registration number, shown to the client who needs it.
+ * WHYB Voice's OWN telemarketer registration number, shown to the client who needs it.
  *
  * The authorisation above is made BY THE CLIENT on the registrar's portal — `TM_LINK_COPY`
  * says so in as many words — and the portal asks for the telemarketer's registration
@@ -105,14 +105,14 @@ function DltStatuses({ registration }: { registration: PeRegistration }) {
  * web, and a client hunting a legal page for a number they need while filling in a form.
  * It is on this screen instead, behind a session, beside the sentence that asks for it.
  *
- * `calevate_tm_id` comes off `GET /v1/compliance/dlt-registration` and is sourced from
+ * `whyb_tm_id` comes off `GET /v1/compliance/dlt-registration` and is sourced from
  * `platform_state`, which an operator writes in the ops console — never hard-coded here.
  * A missing id is a state, not an error: the registration itself is not through, which is
  * the platform-wide blocker the campaign screen renders as its own notice, and the honest
  * sentence is that there is nothing to authorise against yet rather than a blank.
  */
-function CalevateTelemarketerId({ registration }: { registration: PeRegistration }) {
-  const id = (registration.calevate_tm_id ?? "").trim();
+function WhybTelemarketerId({ registration }: { registration: PeRegistration }) {
+  const id = (registration.whyb_tm_id ?? "").trim();
   if (id === "") {
     return (
       <dd className="mt-1 text-ink-muted">
@@ -126,7 +126,7 @@ function CalevateTelemarketerId({ registration }: { registration: PeRegistration
     <dd className="mt-1 text-ink-muted">
       The registrar asks for the telemarketer&apos;s registration number when you make that
       authorisation. Ours is <span className="font-mono text-ink">{id}</span>
-      {registration.calevate_tm_active
+      {registration.whyb_tm_active
         ? "."
         : " — though our registration is not active yet, so the authorisation cannot complete until it is."}
     </dd>

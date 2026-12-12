@@ -34,7 +34,7 @@ from apps.api.agents.llm_models import platform_default_model
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
 from apps.workers.pipeline import _meter
-from calevate_shared.engine import AZURE_OPENAI_MODELS, CostBreakdown, ExecutionSnapshot
+from whyb_shared.engine import AZURE_OPENAI_MODELS, CostBreakdown, ExecutionSnapshot
 from sqlalchemy import text
 from tests.smoke_pipeline_test import _seed_tenant
 

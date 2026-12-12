@@ -43,9 +43,9 @@ import {
 import { AGREEMENTS_TICK, PLEDGE_TICK, SignupTicks } from "./SignupTicks";
 
 /**
- * Self-serve signup — `app.calevate.tech/signup` (D-34 motion 2, FLOWS §2; D-703).
+ * Self-serve signup — `app.whybvoice.com/signup` (D-34 motion 2, FLOWS §2; D-703).
  *
- * Two steps, because the identity and the workspace are two things (D-37): a Calevate
+ * Two steps, because the identity and the workspace are two things (D-37): a WHYB Voice
  * account first (`CreateAccountForm`: Google, or an email code and a password), then the
  * business (`SignupForm` → `POST /v1/auth/signup`, which starts the free trial).
  *
@@ -179,7 +179,7 @@ function SignupOrAccount() {
  *
  * There is deliberately NO form here and no disabled submit button: a control whose only
  * possible outcome is a refusal is not an affordance, it is a trap. What replaces it is
- * the route that does work — a human at Calevate opening the account by hand, which is
+ * the route that does work — a human at WHYB Voice opening the account by hand, which is
  * how every account is opened today anyway.
  *
  * HONESTY FIX carried in with the design pass: this panel used to end "usually the same
@@ -482,7 +482,7 @@ function SignupForm() {
     <div className="space-y-5">
       <div>
         <h1 className="text-2xl font-semibold tracking-tight text-ink">
-          Create your Calevate workspace
+          Create your WHYB Voice workspace
         </h1>
         <p className="mt-2 text-body text-ink-muted">
           You will be its owner.

@@ -20,7 +20,7 @@ from apps.api.agents.turn_checks import (
     greeted_midway,
     turn_problems,
 )
-from calevate_shared.engine import (
+from whyb_shared.engine import (
     CALL_NUMBER_RULE,
     CONFIDENTIALITY_MARKER,
     OPENING_CONTINUES_RULE,

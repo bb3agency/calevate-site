@@ -1,4 +1,4 @@
-"""The language a WhatsApp from Calevate's own business account goes out in when the
+"""The language a WhatsApp from WHYB Voice's own business account goes out in when the
 recipient is a CALLER (a client's customer), not the client's owner.
 
 A template is approved by Meta per (name, language) pair, so a send may only name a

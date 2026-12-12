@@ -4,7 +4,7 @@ words it says are its script line, so the description is never judged as a spoke
 from __future__ import annotations
 
 from apps.api.agents.script_lint import instruction_fields, spoken_fields, step_line
-from calevate_shared.call_script import CallScript, ConversationStage
+from whyb_shared.call_script import CallScript, ConversationStage
 
 
 def _script(stage: ConversationStage) -> CallScript:

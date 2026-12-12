@@ -3,7 +3,7 @@
 One measurement for every reader: the Script page meter (`agents/script_builder.
 compiled_preview`), the script writer's target (`workers/campaign_script`) and the diagnosis
 tool (`scripts/prompt_size.py`). It counts
-`calevate_shared.engine.engine_prompt_layers`, the rendering `compose_engine_prompt` joins, so
+`whyb_shared.engine.engine_prompt_layers`, the rendering `compose_engine_prompt` joins, so
 the total is the length the engine receives and no reader can count a different prompt from
 the one publish sends.
 
@@ -18,8 +18,8 @@ from dataclasses import dataclass
 from typing import Any, Final
 from uuid import UUID
 
-from calevate_shared.call_script import STYLE_HEADER
-from calevate_shared.engine import (
+from whyb_shared.call_script import STYLE_HEADER
+from whyb_shared.engine import (
     CLIENT_SCRIPT_CLOSE,
     CLIENT_SCRIPT_OPEN,
     LAYER_SEPARATOR,
@@ -51,7 +51,7 @@ SCRIPT_TARGET_CHARS: Final = SCRIPT_TARGET_TOKENS * GEMINI_CHARS_PER_TOKEN
 
 #: Owner-facing names for the layers, in prompt order.
 LAYER_LABELS: Final[dict[PromptLayer, str]] = {
-    "preamble": "Calevate's opening rules",
+    "preamble": "WHYB Voice's opening rules",
     "how_to_speak": "How to speak",
     "languages": "Languages",
     "spoken_register": "Spoken register",

@@ -42,7 +42,7 @@ def _git(cwd: Path, *args: str) -> str:
 
 @pytest.fixture
 def deploy_host(tmp_path: Path) -> Path:
-    """A throwaway `/var/www/calevate`: a clone with an origin, two commits, and the
+    """A throwaway `/var/www/whyb`: a clone with an origin, two commits, and the
     files `preflight` refuses without.
 
     A clone rather than a fixture directory because `--checkout` runs `git fetch origin`
@@ -51,7 +51,7 @@ def deploy_host(tmp_path: Path) -> Path:
     """
     origin = tmp_path / "origin.git"
     subprocess.run(["git", "init", "--bare", "-q", str(origin)], check=True)
-    root = tmp_path / "calevate"
+    root = tmp_path / "whyb"
     subprocess.run(["git", "clone", "-q", str(origin), str(root)], check=True)
     _git(root, "config", "user.email", "deploy@example.invalid")
     _git(root, "config", "user.name", "deploy")
@@ -109,8 +109,8 @@ def _deploy(root: Path, stub_path: str, *args: str) -> subprocess.CompletedProce
             "VPS_CLIENT_PATH": str(root),
             # Keep every side effect inside tmp_path: the host lock and the deploy state
             # both default to paths a real host owns.
-            "CALEVATE_HOST_LOCK": str(root / ".host-lock"),
-            "CALEVATE_DEPLOY_STATE": str(root / ".deploy-state"),
+            "WHYB_HOST_LOCK": str(root / ".host-lock"),
+            "WHYB_DEPLOY_STATE": str(root / ".deploy-state"),
         },
     )
 

@@ -12,7 +12,7 @@ quote.
 **THE VENDOR'S QUOTE IS NOT THIS NUMBER, AND MUST NOT BE TURNED INTO IT.** The engine's
 search returns a `price` described as *"Price of the number in USD"*
 (VERIFIED-VENDOR-DOCS: `bolna-findings/mirror/pages/api-reference/phone-numbers/
-search.md:122-127`) — that is what Calevate is charged. What a client is charged is a
+search.md:122-127`) — that is what WHYB Voice is charged. What a client is charged is a
 pricing decision nobody has taken (OPERATIONS §2 gate 26), so converting the vendor quote
 at some exchange rate and adding some margin would be taking it by accident, in code.
 Until an operator records a rupee figure they can point at, `attested_price_inr` is None

@@ -53,8 +53,8 @@ from apps.api.ops.secret_service import (
 )
 from apps.workers import chat
 from apps.workers.extraction import AZURE_PROVIDER, GOOGLE_PROVIDER
-from calevate_shared.config import Settings
-from calevate_shared.engine import LLM_MODELS
+from whyb_shared.config import Settings
+from whyb_shared.engine import LLM_MODELS
 from fastapi import BackgroundTasks
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import create_async_engine
@@ -392,7 +392,7 @@ async def test_the_copilot_sends_nothing_to_google_after_the_key_is_removed(
     settings = get_settings()
     monkeypatch.setattr(settings, "copilot_fast_model", GOOGLE_MODEL, raising=False)
     monkeypatch.setattr(settings, "gemini_api_key", "..", raising=False)
-    monkeypatch.setattr(settings, "azure_openai_resource", "calevate-test", raising=False)
+    monkeypatch.setattr(settings, "azure_openai_resource", "whyb-test", raising=False)
     monkeypatch.setattr(settings, "azure_openai_api_key", "k", raising=False)
     monkeypatch.setattr(settings, "azure_openai_deployment", "dep", raising=False)
     monkeypatch.setattr(settings, "sarvam_api_key", None, raising=False)

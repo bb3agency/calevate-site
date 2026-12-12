@@ -1,7 +1,7 @@
 """What the model wrote, made fit to be said, one sentence at a time before the voice has it.
 
 Two jobs. `said_aloud` is the deterministic speaking rules every other writer is held to
-(`calevate_shared.spoken_guard`): markdown, brackets and web prefixes the voice would read out
+(`whyb_shared.spoken_guard`): markdown, brackets and web prefixes the voice would read out
 mark by mark, a respect word said twice, and the founder's list of textbook words. `LeakCheck`
 is the enforcement half of D-674: a reply that begins to recite the platform's own rules, or a
 tool's name or an internal id, is not said. It catches verbatim text only; a paraphrase or a
@@ -18,12 +18,12 @@ import unicodedata
 from collections.abc import Awaitable, Callable, Iterable
 from typing import Final
 
-from calevate_shared.engine import (
+from whyb_shared.engine import (
     CLIENT_SCRIPT_CLOSE,
     CLIENT_SCRIPT_OPEN,
     PLATFORM_RULES_TAIL_HEADER,
 )
-from calevate_shared.spoken_guard import honorific_once, said_as_read, spoken_swapped
+from whyb_shared.spoken_guard import honorific_once, said_as_read, spoken_swapped
 from loguru import logger
 from pipecat.frames.frames import (
     Frame,

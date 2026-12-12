@@ -165,7 +165,7 @@ describe("the pledge and its calling disclosure (D-762)", () => {
   const TWO_PARAGRAPHS = {
     ...PLEDGE,
     pledge_text:
-      "No cold calls. We call only people who deal with us.\n\nHow your automated calls are placed. Calevate keeps the call record.",
+      "No cold calls. We call only people who deal with us.\n\nHow your automated calls are placed. WHYB Voice keeps the call record.",
   };
 
   it("shows both paragraphs and a checkbox that accepts both", async () => {
@@ -218,7 +218,7 @@ describe("the DigiLocker return", () => {
       <VerifyBusinessPage />,
       routes(OWNER, KYC_NOT_STARTED, {
         [COMPLETE]: problem(404, {
-          type: "https://calevate.tech/problems/not_found",
+          type: "https://whybvoice.com/problems/not_found",
           detail: "We could not find that verification run.",
         }),
       }),

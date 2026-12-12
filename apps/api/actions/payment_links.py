@@ -2,7 +2,7 @@
 
 The client's key pair, sealed as their `integration_credentials` row of kind `razorpay`
 (`key_id` in `non_secret`, the key secret sealed). This module never reads
-`Settings.razorpay_key_id/secret`: those are Calevate's own billing keys, which the PAYMENTS
+`Settings.razorpay_key_id/secret`: those are WHYB Voice's own billing keys, which the PAYMENTS
 lane owns (D-699), and a link created with them would put a caller's payment in our account.
 
 VERIFIED-VENDOR-DOCS, read 9 Oct 2026 (razorpay.com/docs/api/payments/payment-links/

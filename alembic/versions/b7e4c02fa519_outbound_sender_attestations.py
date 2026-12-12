@@ -84,7 +84,7 @@ def upgrade() -> None:
     op.execute(
         f"CREATE TRIGGER {TABLE}_append_only "
         f"BEFORE UPDATE OR DELETE ON {TABLE} "
-        f"FOR EACH ROW EXECUTE FUNCTION calevate_forbid_mutation()"
+        f"FOR EACH ROW EXECUTE FUNCTION whyb_forbid_mutation()"
     )
 
 

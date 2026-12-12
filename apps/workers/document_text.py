@@ -2,7 +2,7 @@
 
 Pure and synchronous: bytes and a declared kind go in, `ExtractedText` or a
 `DocumentRefusedError` comes out. No storage, no database, no network, no clock. The upload
-lane owns the object-storage read either side of it; `calevate_shared.document_ingest`
+lane owns the object-storage read either side of it; `whyb_shared.document_ingest`
 carries the seam and the ceilings, and its module docstring carries the one thing worth
 reading before this file — **the conversion is to TEXT**, which a person approves before
 any agent says it.
@@ -81,7 +81,7 @@ from xml.etree import ElementTree
 from xml.parsers import expat
 
 import openpyxl
-from calevate_shared.document_ingest import (
+from whyb_shared.document_ingest import (
     MAX_EXTRACTED_CHARS,
     MAX_OOXML_ENTRIES,
     MAX_OOXML_EXPANDED_BYTES,

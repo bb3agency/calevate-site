@@ -45,7 +45,7 @@ export function useAccountSignIn(session: Session) {
   function signIn(kind: OAuthKind) {
     connect.mutate(kind, {
       onSuccess: (r) => {
-        const popup = window.open(r.authorize_url, "calevate-connect", "width=520,height=720");
+        const popup = window.open(r.authorize_url, "whyb-connect", "width=520,height=720");
         beginOAuthReturn(session.orgSlug, kind, popup !== null);
         // A blocked popup: go there in this tab; the callback page brings the client back.
         if (!popup) window.location.assign(r.authorize_url);

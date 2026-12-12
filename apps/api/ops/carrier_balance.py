@@ -19,14 +19,14 @@ from dataclasses import asdict, dataclass, replace
 from decimal import Decimal, InvalidOperation
 from typing import Final, Literal
 
-from calevate_shared.config import Settings
+from whyb_shared.config import Settings
 
 from apps.api.core.logging import get_logger
 from apps.api.core.redis import get_redis
 
 log = get_logger(__name__)
 
-KEY: Final = "calevate:carrier:plivo:balance"
+KEY: Final = "whyb:carrier:plivo:balance"
 
 #: `unread`: no figure has been read yet, or the last one is not a number.
 BalanceStanding = Literal["unread", "ok", "low", "critical"]

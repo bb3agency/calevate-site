@@ -14,7 +14,7 @@ export const BREACH_COPY = {
   copyRecord: "Copy the record sheet",
   copyMessage: "Copy the message to customers",
   openRights: "Open Data rights",
-  tellUs: "Tell Calevate",
+  tellUs: "Tell WHYB Voice",
 } as const;
 
 export type BreachStep = {
@@ -31,7 +31,7 @@ export const BREACH_STEPS: BreachStep[] = [
     line: "Change passwords. Remove access for anyone who should not have it.",
     when: "Now",
     action: "tell-us",
-    why: "If the leak came through your Calevate account, tell us at once so we can lock it down with you.",
+    why: "If the leak came through your WHYB Voice account, tell us at once so we can lock it down with you.",
   },
   {
     title: "Write down what happened",

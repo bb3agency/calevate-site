@@ -172,7 +172,7 @@ export function DncScreen() {
       <PageHeader
         description={
           <>
-            Numbers Calevate never dials for any client. Checked before every call, above each
+            Numbers WHYB Voice never dials for any client. Checked before every call, above each
             client&apos;s own list; no client can add or remove one.
           </>
         }

@@ -27,7 +27,7 @@ import re
 from collections.abc import Iterable, Mapping
 from typing import Final
 
-from calevate_shared.call_words import LivePattern, say
+from whyb_shared.call_words import LivePattern, say
 
 from apps.api.tenancy.business_copy import provider_problem
 from apps.workers.company_training_draft import figures_in

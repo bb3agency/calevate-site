@@ -1,6 +1,6 @@
 """Name the six core lead details for ONE business, once, from what it says about itself.
 
-Every lead carries the same core (`calevate_shared.lead_fields.CORE_LEAD_FIELDS`), so the
+Every lead carries the same core (`whyb_shared.lead_fields.CORE_LEAD_FIELDS`), so the
 caller notice, the one phone-holding field and every reader share one meaning. What the
 client reads them as should be theirs: a crop-records business reads "What they want" as
 "Crop issue". This asks the model for those names; the keys and the instruction the
@@ -23,7 +23,7 @@ from typing import Any, Final
 from uuid import UUID
 
 from arq import Retry
-from calevate_shared.lead_fields import CORE_LABEL_MAX_CHARS, CORE_LEAD_FIELDS, clean_core_labels
+from whyb_shared.lead_fields import CORE_LABEL_MAX_CHARS, CORE_LEAD_FIELDS, clean_core_labels
 from sqlalchemy import text
 
 from apps.api.agents.assist_leg import account_assist_leg
@@ -90,7 +90,7 @@ def labels_from_model(raw: dict[str, Any]) -> dict[str, str] | None:
 #: model call outlived a worker killed or cancelled mid-run, and the one naming then never
 #: happened. `core_labels_drafted_at` is written only beside the names it records (`_store`),
 #: so a run that dies leaves the business open for arq's re-run or the next profile save.
-_LEASE_KEY: Final = "calevate:core_labels:running:{tenant_id}"
+_LEASE_KEY: Final = "whyb:core_labels:running:{tenant_id}"
 #: No run outlives the worker's job limit, so a lease a killed run left frees by then.
 LEASE_TTL_S: Final = WORKER_JOB_TIMEOUT_S
 

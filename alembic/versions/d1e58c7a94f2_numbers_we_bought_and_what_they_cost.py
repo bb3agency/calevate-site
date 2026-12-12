@@ -4,7 +4,7 @@ Revision ID: d1e58c7a94f2
 Revises: a71f3c9e5d84
 Create Date: 2026-09-04 00:00:00.000000
 
-D-537. The founder adopted Model A on the inbound leg: Calevate buys an Indian DID
+D-537. The founder adopted Model A on the inbound leg: WHYB Voice buys an Indian DID
 through the voice engine and the clinic forwards its own published number to it. Four
 columns on `phone_numbers`, and each of them closes something that is a defect today.
 

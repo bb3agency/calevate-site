@@ -50,7 +50,7 @@ import re
 from dataclasses import dataclass
 from typing import Final
 
-from calevate_shared import call_words
+from whyb_shared import call_words
 
 from apps.api.core.logging import get_logger
 

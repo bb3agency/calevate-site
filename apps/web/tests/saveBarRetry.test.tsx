@@ -7,7 +7,7 @@ import { ApiProblem } from "@/lib/api/client";
 
 const refusal = (retryable: boolean) =>
   new ApiProblem(retryable ? 503 : 422, {
-    type: "https://calevate.tech/problems/example",
+    type: "https://whybvoice.com/problems/example",
     title: "We cannot do that",
     status: retryable ? 503 : 422,
     detail: "Example.",

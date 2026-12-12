@@ -208,11 +208,11 @@ def test_request_cookies_are_dropped_not_merely_header_scrubbed() -> None:
     """`cookies` is a SIBLING of `headers` in Sentry's request interface, so
     `DROP_HEADERS` never sees it. Only populated under `send_default_pii=True` — which
     is off, and which is a one-word edit away from being on."""
-    event = {"request": {"headers": {"Host": "app.calevate.tech"}, "cookies": {"__session": "x"}}}
+    event = {"request": {"headers": {"Host": "app.whybvoice.com"}, "cookies": {"__session": "x"}}}
     scrubbed = scrub_event(event)
     assert scrubbed is not None
     assert "cookies" not in scrubbed["request"]
-    assert scrubbed["request"]["headers"]["Host"] == "app.calevate.tech"
+    assert scrubbed["request"]["headers"]["Host"] == "app.whybvoice.com"
 
 
 # --- The SDK's own capture, driven for real ------------------------------------

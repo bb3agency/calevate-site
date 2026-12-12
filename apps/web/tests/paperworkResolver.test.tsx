@@ -122,7 +122,7 @@ async function acceptInDialog(name: string, ticks: RegExp[]) {
 
 describe("which refusals are paperwork", () => {
   const refusal = (code: string, fields?: { field: string; rule: string; message: string }[]) =>
-    new ApiProblem(422, { type: `https://calevate.tech/problems/${code}`, detail: "No.", kind: "business_rule", fields });
+    new ApiProblem(422, { type: `https://whybvoice.com/problems/${code}`, detail: "No.", kind: "business_rule", fields });
 
   it("reads the rule from a problem, a launch's list, or a refused call's answer", () => {
     expect(paperworkKinds(refusal("agreements_not_accepted"))).toEqual(["agreements"]);
@@ -259,7 +259,7 @@ describe("an agent's Try it", () => {
       "/v1/legal/readiness": inTurn(AGREEMENTS_DUE, republished),
       "POST /v1/legal/acceptances": inTurn(
         problem(409, {
-          type: "https://calevate.tech/problems/legal_version_not_current",
+          type: "https://whybvoice.com/problems/legal_version_not_current",
           title: "We could not complete that",
           detail: "The version of this document on your screen is out of date.",
           kind: "business_rule",
@@ -396,7 +396,7 @@ function Launch() {
 }
 
 const AGREEMENTS_PROBLEM = problem(409, {
-  type: "https://calevate.tech/problems/agreements_not_accepted",
+  type: "https://whybvoice.com/problems/agreements_not_accepted",
   title: "We could not complete that",
   detail: "This account has not accepted its agreements, so its agents cannot be published.",
   kind: "conflict",
@@ -422,7 +422,7 @@ describe("a publish or launch refused for paperwork, through the feedback every 
       "/v1/me": OWNER_ME,
       "POST /v1/campaigns/camp-1/launch": inTurn(
         problem(422, {
-          type: "https://calevate.tech/problems/campaign_launch_blocked",
+          type: "https://whybvoice.com/problems/campaign_launch_blocked",
           title: "Campaign cannot launch",
           detail: "One or more launch requirements are not met.",
           kind: "business_rule",

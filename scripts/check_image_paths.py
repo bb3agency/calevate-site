@@ -2,11 +2,11 @@
 
 WHY THIS EXISTS, AND WHY IT IS NOT OBVIOUS FROM READING THE DOCKERFILE
 ---------------------------------------------------------------------
-`calevate-shared` is installed into the image's virtualenv as an EDITABLE install, so
-site-packages holds no package — it holds `_editable_impl_calevate_shared.pth`, whose
+`whyb-shared` is installed into the image's virtualenv as an EDITABLE install, so
+site-packages holds no package — it holds `_editable_impl_whyb_shared.pth`, whose
 entire content is one ABSOLUTE path to the source tree:
 
-    $ cat .venv/lib/python3.12/site-packages/_editable_impl_calevate_shared.pth
+    $ cat .venv/lib/python3.12/site-packages/_editable_impl_whyb_shared.pth
     /app/packages/shared/src
 
 That path is baked at BUILD time, in the builder stage, from that stage's `WORKDIR`. The
@@ -15,8 +15,8 @@ for one reason and one reason only: **both stages say `/app`, so the recorded pa
 resolves after the copy.**
 
 Move either of them and nothing complains at build time. `uv sync` succeeds, the image
-builds, the layers are all present, `pip list` shows `calevate-shared 0.1.0` — and every
-process dies at `import calevate_shared`, which is the first import of all four
+builds, the layers are all present, `pip list` shows `whyb-shared 0.1.0` — and every
+process dies at `import whyb_shared`, which is the first import of all four
 entrypoints (api, voice-runtime, workers, and the `compose run` scripts). The failure
 surfaces on the VPS, after the build, at `vps-deploy.sh` step 7.
 
@@ -138,9 +138,9 @@ def check() -> list[str]:
         return [
             f"the `{RUNTIME_STAGE}` stage never copies `{builder_workdir}` (the builder's "
             f"WORKDIR, and therefore the tree the editable install points at). It copies "
-            f"{sources}. The virtualenv's `_editable_impl_calevate_shared.pth` records an "
+            f"{sources}. The virtualenv's `_editable_impl_whyb_shared.pth` records an "
             f"ABSOLUTE path under `{builder_workdir}`; if that tree is not in the runtime "
-            "image at that exact path, `import calevate_shared` fails at process start "
+            "image at that exact path, `import whyb_shared` fails at process start "
             "and the image is unrunnable."
         ]
 
@@ -152,8 +152,8 @@ def check() -> list[str]:
                 f"that tree to `{destination}`. The editable install baked "
                 f"`{builder_workdir}/packages/shared/src` into a `.pth` at build time, so "
                 "after this copy nothing resolves it: the build still succeeds, the venv "
-                "still lists `calevate-shared`, and every entrypoint dies at "
-                "`import calevate_shared` on the VPS."
+                "still lists `whyb-shared`, and every entrypoint dies at "
+                "`import whyb_shared` on the VPS."
             )
     if runtime_workdir != builder_workdir:
         failures.append(

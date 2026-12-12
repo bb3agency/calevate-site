@@ -1,4 +1,4 @@
-"""platform_state carries Calevate's OWN telemarketer registration
+"""platform_state carries WHYB Voice's OWN telemarketer registration
 
 Revision ID: d7f2a3c9b410
 Revises: c5a930e6b1d4
@@ -6,7 +6,7 @@ Create Date: 2026-08-11 14:10:00.000000
 
 The other half of SEC-COMP §3's first bullet. `c5a930e6b1d4` modelled the CLIENT side
 — each tenant's Principal Entity registration and its link to us — and said in its own
-docstring what it was leaving behind: "Calevate's OWN TM registration, the company-level
+docstring what it was leaving behind: "WHYB Voice's OWN TM registration, the company-level
 blocker in the same §3 bullet ... one boolean for the whole platform, true or false for
 every tenant simultaneously". This is that column, in the place that docstring named.
 

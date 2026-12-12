@@ -2,7 +2,7 @@
 
 /**
  * A one-shot success (or error) flourish: concentric ripples expand and fade while a filled
- * disc springs in behind a check — recoloured to the Calevate green from the blue sample.
+ * disc springs in behind a check — recoloured to the WHYB Voice green from the blue sample.
  *
  * ## Colour
  *

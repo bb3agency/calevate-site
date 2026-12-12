@@ -18,7 +18,7 @@ from __future__ import annotations
 from typing import Final, Literal
 from uuid import UUID
 
-from calevate_shared.call_script import CallScript
+from whyb_shared.call_script import CallScript
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession

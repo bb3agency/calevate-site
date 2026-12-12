@@ -17,7 +17,7 @@ import { Why } from "@/components/why";
 
 /**
  * ONBOARDING: "Use your existing number" (D-746), offered once the business has its
- * Calevate number. Skippable; skipping only hides the prompt on this device.
+ * WHYB Voice number. Skippable; skipping only hides the prompt on this device.
  */
 export function ExistingNumberScreen() {
   const { session, href } = useClientRealm();
@@ -36,7 +36,7 @@ export function ExistingNumberScreen() {
     body = <Skeleton rows={4} label="Loading your numbers" />;
   } else if (forwarding.error || !forwarding.data) {
     body = <ProblemNotice error={forwarding.error ?? new Error("Your numbers did not load.")} onRetry={() => void forwarding.refetch()} />;
-  } else if (forwarding.data.calevate_numbers.length === 0) {
+  } else if (forwarding.data.whyb_numbers.length === 0) {
     body = (
       <NoticeBox
         tone="neutral"
@@ -62,12 +62,12 @@ export function ExistingNumberScreen() {
       />
     );
   } else {
-    const target = forwarding.data.calevate_numbers[0]!;
+    const target = forwarding.data.whyb_numbers[0]!;
     body = (
       <ExistingNumberGuide
         session={session}
-        calevateNumber={target.e164}
-        calevateNumberId={target.id}
+        whybNumber={target.e164}
+        whybNumberId={target.id}
         allowed={write.allowed}
         testingAvailable={forwarding.data.testing_available}
         onSkip={leave}

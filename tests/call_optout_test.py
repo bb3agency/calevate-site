@@ -48,8 +48,8 @@ from apps.workers import campaign_dispatch
 from apps.workers.campaign_dispatch import dispatch_campaign_tick
 from apps.workers.optout import tool_signal
 from apps.workers.pipeline import ingest_engine_event, run_post_call_pipeline
-from calevate_shared.engine import ExecutionSnapshot
-from calevate_shared.events import TranscriptTurn
+from whyb_shared.engine import ExecutionSnapshot
+from whyb_shared.events import TranscriptTurn
 from sqlalchemy import text
 
 # The campaign harness, reused rather than rebuilt: a launch-ready campaign needs a PE

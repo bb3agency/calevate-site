@@ -182,7 +182,7 @@ GRAPH_HOST = "https://graph.facebook.com"
 #
 # OPERATIONAL GATE — "WhatsApp Cloud API first live send". To close it:
 #   1. WABA created, business verified, a number onboarded to Cloud API.
-#   2. `calevate_hot_lead_v1` and `calevate_missed_call_follow_up_v1` submitted and
+#   2. `whyb_hot_lead_v1` and `whyb_missed_call_follow_up_v1` submitted and
 #      APPROVED, with their categories confirmed as UTILITY and MARKETING respectively —
 #      if Meta lands the second one somewhere else, the cost model in this docstring
 #      changes and D-91's arithmetic must be re-run before any campaign volume.

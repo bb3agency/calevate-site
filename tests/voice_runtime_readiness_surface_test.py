@@ -5,7 +5,7 @@ body ends at `apps.api.engine.build_engine(cfg)` — so answering a readiness po
 the vendor adapter and `httpx` into whichever process served it.
 `tests/voice_runtime_import_surface_test.FORBIDDEN` names both ("vendor adapters — hard
 rule 2", "HTTP client — the receiver makes no outbound call"), and
-`infra/nginx/calevate.conf.template` records the measurement that makes it more than a
+`infra/nginx/whyb.conf.template` records the measurement that makes it more than a
 rule violation: 381-435ms on a first call, 76-87% of hard rule 3's whole 500ms ack budget,
 paid on the one event loop that has live calls on it.
 
@@ -91,7 +91,7 @@ def readiness_probe() -> dict[str, object]:
     pulls in an HTTP client is never reached. Pinning an HTTP-speaking engine measures the
     shape that costs the ack budget.
     """
-    out = Path(tempfile.gettempdir()) / f"calevate-readiness-surface-{uuid.uuid4().hex}.json"
+    out = Path(tempfile.gettempdir()) / f"whyb-readiness-surface-{uuid.uuid4().hex}.json"
     try:
         proc = subprocess.run(
             [sys.executable, "-c", _READY_PROBE, str(out)],
@@ -124,7 +124,7 @@ def test_serving_readiness_does_not_pull_the_vendor_adapter_into_voice_runtime(
     assert not banned, (
         "answering /healthz/ready pulled forbidden modules into voice-runtime:\n"
         + "\n".join(f"  - {entry}" for entry in banned)
-        + "\nMeasured at 381-435ms on a first call (infra/nginx/calevate.conf.template), "
+        + "\nMeasured at 381-435ms on a first call (infra/nginx/whyb.conf.template), "
         "against a 500ms ack budget, on the event loop carrying live calls. The route is "
         "404'd at the edge but still served on loopback, which is where a runbook sends "
         "an operator mid-incident."
@@ -146,7 +146,7 @@ def _prod(**overrides: object) -> Settings:
         "database_url": "postgresql+psycopg://u:p@localhost/db",
         "redis_url": "redis://localhost:6379/0",
         "object_store_endpoint": "https://example.invalid",
-        "object_store_bucket": "calevate-prod",
+        "object_store_bucket": "whyb-prod",
         "engine": "bolna",
     }
     # `_env_file=None`: the receiver probe now reads env-only keys (`CARRIER_CLAIM_SECRET`)

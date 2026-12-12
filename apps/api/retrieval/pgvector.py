@@ -91,7 +91,7 @@ import time
 from typing import Final
 from uuid import UUID
 
-from calevate_shared.retrieval import (
+from whyb_shared.retrieval import (
     Passage,
     Provenance,
     RetrievalCapabilities,

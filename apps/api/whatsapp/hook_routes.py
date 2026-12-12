@@ -2,7 +2,7 @@
 
 `GET /hooks/v1/meta/whatsapp` answers Meta's subscription handshake; `POST` takes the
 deliveries. The order is `ingest/routes.meta_leadgen`'s, and for its reasons: bound the body,
-verify `X-Hub-Signature-256` over the RAW bytes with Calevate's app secret, only then parse.
+verify `X-Hub-Signature-256` over the RAW bytes with WHYB Voice's app secret, only then parse.
 The signature helpers are that module's (`ingest/meta.py`), so Meta's two receivers verify
 one way.
 

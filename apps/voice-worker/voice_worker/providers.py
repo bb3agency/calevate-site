@@ -22,7 +22,7 @@ import aiohttp
 import google.genai as genai
 import httpx
 import numpy as np
-from calevate_shared.voice_session import HearingConfig, SpeakingConfig, VoiceSession
+from whyb_shared.voice_session import HearingConfig, SpeakingConfig, VoiceSession
 from google.genai.types import GenerateContentConfig, HttpOptions
 from loguru import logger
 from pipecat.frames.frames import (

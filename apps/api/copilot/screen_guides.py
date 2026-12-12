@@ -26,7 +26,7 @@ FIRST_AGENT_ROUTE: Final = re.compile(r"^/c/[^/]+/agents/first/?$")
 FIRST_GREETING_MAX_CHARS: Final = 120
 
 FIRST_AGENT_GUIDE: Final = (
-    "--- FIRST AGENT (Calevate's guide for this screen) ---\n"
+    "--- FIRST AGENT (WHYB Voice's guide for this screen) ---\n"
     "The person is setting up their business's first work with you. An agent here is staff: "
     "a name, a voice and its languages. What it says belongs to the work it does, an inbound "
     "line or a campaign, and the screen has Pip write that. Lead, one short question per "

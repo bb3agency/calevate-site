@@ -640,7 +640,7 @@ def assert_safe_vendor_path(path: str) -> None:
         raise ProblemError(
             kind="internal",
             code="engine_path_refused",
-            title="Calevate stopped a voice platform call before it went out",
+            title="WHYB Voice stopped a voice platform call before it went out",
             detail="A stored id was not one the voice platform could have issued.",
             failure_stage="CORE_LOGIC",
             remediation="Check the stored ids for this object; nothing was sent.",

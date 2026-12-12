@@ -97,7 +97,7 @@ deployment-level retirement control are attached to.
 
 | Item | Status | Why it matters |
 |---|---|---|
-| `apps/api/core/transport.py` move | **DONE** (10 Sep 2026) | Was: the SMTP transport lived under `apps.workers`, which voice-runtime is forbidden to import, so the alert delivery thread held a recorded, measured exception (`RUNTIME_IMPORTS_ON_THE_ALERT_THREAD`). It now lives at `apps/api/core/transport.py` — it only ever imported stdlib, `calevate_shared.config` and `apps.api.core`, so it was never worker code and there was no cycle to break. The exception dict and the consistency test that pinned it are DELETED, not emptied; the transport's entry moved to `INTENDED_RUNTIME_IMPORTS_ON_THE_ALERT_THREAD`, because the measurement of what that thread acquires is still worth pinning even once nothing bans the module. `apps.workers` stays in `FORBIDDEN` with nothing excepting it. |
+| `apps/api/core/transport.py` move | **DONE** (10 Sep 2026) | Was: the SMTP transport lived under `apps.workers`, which voice-runtime is forbidden to import, so the alert delivery thread held a recorded, measured exception (`RUNTIME_IMPORTS_ON_THE_ALERT_THREAD`). It now lives at `apps/api/core/transport.py` — it only ever imported stdlib, `whyb_shared.config` and `apps.api.core`, so it was never worker code and there was no cycle to break. The exception dict and the consistency test that pinned it are DELETED, not emptied; the transport's entry moved to `INTENDED_RUNTIME_IMPORTS_ON_THE_ALERT_THREAD`, because the measurement of what that thread acquires is still worth pinning even once nothing bans the module. `apps.workers` stays in `FORBIDDEN` with nothing excepting it. |
 | Per-call latency storage | **OURS, built (D-736, D-770)** | Bolna reports each turn's time to first token (`latency_data`, read by `engine/bolna.parse_quality`) and the median, p90 and max are stored on `calls.engine_quality`; the admin Voice response time screen (`GET /v1/ops/reply-times`) aggregates them across clients against the `reply_time_typical_target_ms` and `reply_time_slow_target_ms` console targets (D-896), split by the voice settings each call ran on. `calls.latency` stays dropped, and `call_engine_latency` (the Pipecat per-turn table) has no writer and awaits its drop migration. The platform's clock is not the caller's ear, so gate 4's stopwatch remains the voice-to-voice measurement. |
 
 ---
@@ -111,8 +111,8 @@ This is the category that most resembles progress and is not.
 | `infra/terraform/` | **NEVER RUN** | `terraform init` and `terraform validate` have never executed — `registry.terraform.io` was blocked by egress, so **no resource attribute has ever been checked against a real provider schema**. `terraform fmt -check` passes, which proves HCL syntax and nothing more. Its ONLY resource is the S3 lifecycle configuration. |
 | The object-lifecycle policy | **NEVER RUN** | `runbooks/object-lifecycle.md`, starting with the SQL that produces `--max-tenant-ttl-days`. Must not be guessed. On R2 an Object Read & Write token cannot read or set lifecycle rules, so it is applied in the Cloudflare dashboard or with a short-lived R2 Admin token, running `apply_lifecycle.py` inside the api image on the VPS (runbook §3). |
 | Object store selection | **DECIDED: Cloudflare R2** | Read off the VPS `.env` on 28 Oct 2026: `OBJECT_STORE_ENDPOINT` is an `<account>.r2.cloudflarestorage.com` host and the main bucket is `calevate-call-recordings`, in use. The lifecycle grammar to satisfy is R2's. |
-| The deploy itself | **RUN, by hand from 22 Sep 2026; since 15 Nov 2026 a push to `production` runs it through the Actions runner, backup first, without waiting for CI (D-990, D-991)** | `scripts/vps-deploy.sh` deploys this repository to the VPS from `/var/www/calevate` as the `calevate` account: `sudo -u calevate scripts/vps-deploy.sh --expected-sha <full sha> api voice-runtime workers web`, with a `pg_dump` into `/var/backups/calevate` first whenever a migration ships (DEPLOYMENT §4d, `runbooks/first-deploy.md` "Deploying an update"). The last hand deploy recorded here was `8dcdccae` (28 Oct 2026). **What is proven:** the script resolves a plan from the diff against the deployed sha, runs a plan-scoped preflight, refuses a commit other than `--expected-sha`, and stops with the `sudo install` lines when `infra/nginx/` changed, because `calevate` has no sudo. **What is not:** no migration failure, rollback or restore has been exercised on that host; the rollback has not been drilled (DEPLOYMENT §4d step 7); and a deploy completing is not the pre-launch checklist passing. |
-| Continuous database backups | **NEVER RUN** | On 10 Oct 2026 only `calevate-hygiene.timer` was installed on the VPS: the base-backup and offsite-dump timers are absent, wal-g has never run, and the wal-g bucket `calevate-backups` and the offsite bucket are not created (`runbooks/backup-setup-vps.md`). The hand `pg_dump` files before a migration are the only copies. The restore drill (`runbooks/backup-restore-drill.md`) has never passed, so the 15-minute RPO is a design intent. |
+| The deploy itself | **RUN, by hand from 22 Sep 2026; since 15 Nov 2026 a push to `production` runs it through the Actions runner, backup first, without waiting for CI (D-990, D-991)** | `scripts/vps-deploy.sh` deploys this repository to the VPS from `/var/www/whyb` as the `whyb` account: `sudo -u whyb scripts/vps-deploy.sh --expected-sha <full sha> api voice-runtime workers web`, with a `pg_dump` into `/var/backups/whyb` first whenever a migration ships (DEPLOYMENT §4d, `runbooks/first-deploy.md` "Deploying an update"). The last hand deploy recorded here was `8dcdccae` (28 Oct 2026). **What is proven:** the script resolves a plan from the diff against the deployed sha, runs a plan-scoped preflight, refuses a commit other than `--expected-sha`, and stops with the `sudo install` lines when `infra/nginx/` changed, because `whyb` has no sudo. **What is not:** no migration failure, rollback or restore has been exercised on that host; the rollback has not been drilled (DEPLOYMENT §4d step 7); and a deploy completing is not the pre-launch checklist passing. |
+| Continuous database backups | **NEVER RUN** | On 10 Oct 2026 only `whyb-hygiene.timer` was installed on the VPS: the base-backup and offsite-dump timers are absent, wal-g has never run, and the wal-g bucket `whyb-backups` and the offsite bucket are not created (`runbooks/backup-setup-vps.md`). The hand `pg_dump` files before a migration are the only copies. The restore drill (`runbooks/backup-restore-drill.md`) has never passed, so the 15-minute RPO is a design intent. |
 | Coverage ratchet on recent pushes | **NOT RUN** | The 20–28 Oct 2026 pushes ran targeted tests and the CI gates; `make coverage-ratchet` was not run locally before them (hard rule 10). Until a run prints a `COVERAGE RATCHET:` line on a migrated, seeded database and an empty Redis, coverage on the guarded surfaces since then is unmeasured. |
 
 ---
@@ -143,7 +143,7 @@ Production is deployed (§C), so this is the order for what stands between it an
 whose callers are answered. Each step is either unblocked today or names what it waits on.
 
 **Step 1 — backups, because production already holds client data.** Install the
-base-backup and offsite timers, create the `calevate-backups` and offsite buckets, run the
+base-backup and offsite timers, create the `whyb-backups` and offsite buckets, run the
 first wal-g push by hand, then the restore drill (`runbooks/backup-setup-vps.md`,
 `runbooks/backup-restore-drill.md`). The first hand-run `backup-push` is a watched test:
 wal-g against R2 is the largest open premise in the backup chain (DEPLOYMENT §7).
@@ -216,7 +216,7 @@ place — `billing/service.py:1092` — and only to render the "about N minutes 
 string.
 
 So the wallet is debited at roughly ₹2/min while the screen prices the same minute at
-₹6/min. The balance drains at a third of the advertised rate and Calevate books **₹0 gross
+₹6/min. The balance drains at a third of the advertised rate and WHYB Voice books **₹0 gross
 margin on the entire self-serve motion**. `config.py:551` explicitly promises that the
 runway framing *and the top-up flow* price from the same source; the debit path never reads
 it.
@@ -261,7 +261,7 @@ or explicitly declare it cannot.
 `cap_routes.py:124,144` lets the client set the cap and shows them the used figure, rendered
 at `usage/page.tsx:336`.
 
-Two defects in one column. A client who caps at ₹5,000 is stopped at ₹5,000 of **Calevate's**
+Two defects in one column. A client who caps at ₹5,000 is stopped at ₹5,000 of **WHYB Voice's**
 cost — roughly ₹20,000 of their own bill. And `service.py:728` states the rule in as many
 words — *"The client panel never shows `unit_cost_paid`. Our supplier pricing is
 commercially ours"* — while the panel three functions below publishes its aggregate.
@@ -306,11 +306,11 @@ ops-console field.** Verified against the working tree on 10 Sep 2026:
 - **The premise about `usd_inr_rate` is also stale.** It is no longer *"the rate that
   converts every engine leg"*: `apps/api/core/fx.py` resolves a published rate
   (`usd_inr_rate_now`, age-bounded) and the setting is the documented FALLBACK
-  (`packages/shared/src/calevate_shared/config.py:415-427`, and `CONFIGURED_FX_SOURCE =
+  (`packages/shared/src/whyb_shared/config.py:415-427`, and `CONFIGURED_FX_SOURCE =
   "configured:usd_inr_rate"` at `core/fx.py:163`).
 - **Both citations in the original entry are unresolvable and always were.** There is no
   `apps/api/core/config.py`; the field is at
-  `packages/shared/src/calevate_shared/config.py:427`. `ai_quota.py` is at
+  `packages/shared/src/whyb_shared/config.py:427`. `ai_quota.py` is at
   `apps/api/billing/ai_quota.py` and its line 190 is not the quoted text. P1.9's fourth
   bullet carried the same broken `config.py` spelling and is corrected there.
 
@@ -472,7 +472,7 @@ that resolve today; the ones this entry shipped with did not.
 
 - ~~`payments.py:252` says a `Settings` field *"DOES NOT EXIST YET"*.~~ **CLOSED.** The
   string `DOES NOT EXIST YET` appears nowhere in `apps/api/billing/payments.py`. The field
-  is `razorpay_key_secret` at `packages/shared/src/calevate_shared/config.py:1487` — **not**
+  is `razorpay_key_secret` at `packages/shared/src/whyb_shared/config.py:1487` — **not**
   `config.py:605`, and there is no `apps/api/core/config.py` for that spelling to have meant
   (the same broken spelling P1.4 carried).
 - **STILL OPEN, narrowed, and both of its citations were wrong.** `formatINR` is at
@@ -520,7 +520,7 @@ and the guard written to prevent exactly it cannot see it.
 Measured, not inferred. `health.py:163` → `settings.py:479` → `engine/__init__.py:108` →
 `build_engine` → `from apps.api.engine.bolna import BolnaEngine`. voice-runtime builds with
 `minimal=True` but `bootstrap.py:363` installs the health router anyway, and
-`infra/nginx/calevate.conf.template:161` proxies `^~ /healthz/` on the `hooks.` vhost — so
+`infra/nginx/whyb.conf.template:161` proxies `^~ /healthz/` on the `hooks.` vhost — so
 the route is **publicly reachable**.
 
 Booting voice-runtime exactly as uvicorn does, then making one `/healthz/ready` call:
@@ -641,7 +641,7 @@ docs/AGENTS.md: the models production consumes are `ExecutionSnapshot` and `Tran
   were always Bolna's, so a second unsigned engine would have been authenticated against
   Bolna's egress — verbatim what the `hmac` branch one line below refuses at length. An
   absent entry refuses with its own reason; it does not fall back. The table lives in
-  `calevate_shared.config` beside its resolver because `engine_name_drift_test` forbids the
+  `whyb_shared.config` beside its resolver because `engine_name_drift_test` forbids the
   receiver from spelling an engine name in a collection at all (D-103) — the guard caught
   the first placement, which is the guard working.
 - **The forbidden-import list is globbed off the tree**, so it can no longer name two
@@ -813,7 +813,7 @@ with zero breaks, because the head "lives nowhere else" and there is no external
 
 The DB-layer mitigation is strong (migration `a2e9f31c605d` adds `BEFORE TRUNCATE ... FOR EACH
 STATEMENT` triggers, `ENABLE ALWAYS` so `session_replication_role = replica` cannot bypass
-them, and `calevate_app` holds no TRUNCATE grant), so this is defence-in-depth rather than a
+them, and `whyb_app` holds no TRUNCATE grant), so this is defence-in-depth rather than a
 live hole. But `ChainVerification`'s own design principle is that "the scope is part of the
 answer", and its verdict cannot say this. Also: `write_audit`'s `summary` is deliberately not
 in the hashed payload, so the chain attests actor/action/object and never the detail — worth a
@@ -903,7 +903,7 @@ as part of the explicitly-dev `make db-reset`.
 `reserved_slugs` is the only global row the seed writes and the sole enforcement of slug
 reservation (`admin/service.py:207`). Against an empty table that probe always misses, so
 `admin`, `api`, `app`, `www`, `hooks`, `login`, `billing`, `support`, `security` and
-`calevate` are all claimable in production.
+`whyb` are all claimable in production.
 
 Stated so it is not overclaimed: vertical templates and retention defaults are unaffected
 (Python constants, not DB rows), and self-serve signup is off by default. So today the
@@ -959,7 +959,7 @@ here."* Four live instances:
 
 - **`phone_numbers.engine_number_ref`** — the only INSERT does not list it and nothing reads
   it. It escapes even the "no code touches it" check because `_referenced_names` matches the
-  bare name and `calevate_shared/engine.py:597` declares an identically-named field on a
+  bare name and `whyb_shared/engine.py:597` declares an identically-named field on a
   **non-DB Pydantic model**. *A namesake on a different class satisfies the guard.* Its two
   siblings (`Agent.engine_staging_ref`, `Campaign.engine_campaign_ref`) ARE in
   `UNWIRED_BASELINE`.
@@ -1138,7 +1138,7 @@ revision whose script **does not exist in the older image**, and alembic resolve
 a no-op. **The rollback dies before swapping a single container, with production still running
 the broken release.**
 
-Compounding: `compose.prod.yml:30` tags every build `calevate/app:${CALEVATE_IMAGE_TAG:-local}`
+Compounding: `compose.prod.yml:30` tags every build `whyb/app:${WHYB_IMAGE_TAG:-local}`
 and **nothing ever sets that variable**. There is no per-SHA image, so "rollback" is always a
 full rebuild — serial `docker build` + `pnpm install` + the >2GB `next build` — on a degraded
 production host, during an incident. A second consequence of the shared mutable tag: an
@@ -1147,7 +1147,7 @@ decoupling holds at the container level and **not at the artefact level**.
 
 **FIX:** (a) `run_migrations` must skip when the target image's head is an ancestor of the
 current DB revision, or the rollback path must exclude migrations explicitly and the runbook
-must say so; (b) tag images `calevate/app:<sha>` and record it in `.deploy-state/history` so a
+must say so; (b) tag images `whyb/app:<sha>` and record it in `.deploy-state/history` so a
 rollback is `up -d` against an existing artefact.
 
 ### P5.3 — Migrations are NOT one transaction per revision, and three documents state a failure model the configuration does not implement · BLOCKER · OURS
@@ -1177,20 +1177,20 @@ operator actually opens, does not mention invalid indexes and tells them the sta
 than editing them to describe a worse property — and add
 `SELECT indexrelid::regclass FROM pg_index WHERE NOT indisvalid` to `deploy-failed.md` §3.
 
-### P5.4 — `pm2 reload calevate-web` fails on a host where it was never started, and the runbook's fix names a file that does not exist · BLOCKER · OURS
+### P5.4 — `pm2 reload whyb-web` fails on a host where it was never started, and the runbook's fix names a file that does not exist · BLOCKER · OURS
 
-`vps-deploy.sh:480` runs `pm2 reload calevate-web`, which exits non-zero on an unknown process.
+`vps-deploy.sh:480` runs `pm2 reload whyb-web`, which exits non-zero on an unknown process.
 **Nothing in this repo ever runs `pm2 start`**, there is no ecosystem file, and DEPLOYMENT §2
 says only "`pm2 startup` once". So DEPLOYMENT §9's `--all` aborts at `deploy web`. Then
 `runbooks/deploy-failed.md:144` says to start it *"from the ecosystem definition"* — **there is
-none**; `runbooks/database-restore.md:338` says `pm2 start calevate-web`, which cannot work
+none**; `runbooks/database-restore.md:338` says `pm2 start whyb-web`, which cannot work
 without one.
 
 Secondary: `deploy_web` checks for `pnpm` and `pm2` at `:468` — **after** migrations have run
 and all three containers have been swapped. Those are preflight checks living in step 9.
 
 **FIX:** commit `apps/web/ecosystem.config.cjs`, make the step
-`pm2 describe calevate-web >/dev/null || pm2 start ecosystem.config.cjs`, and move the
+`pm2 describe whyb-web >/dev/null || pm2 start ecosystem.config.cjs`, and move the
 `command -v` checks into `preflight()`.
 
 ### P5.5 — The web build has no configuration source, ships green, and is unusable · BLOCKER · OURS
@@ -1203,7 +1203,7 @@ ships, and fails as a broken screen in front of a client"*.
 never mentions the web file; DEPLOYMENT §9's go-live order never mentions it. So the first
 `pnpm -C apps/web build` inlines empty strings and:
 
-- `NEXT_PUBLIC_API_BASE_URL` unset → every browser at `app.calevate.tech` calls **its own
+- `NEXT_PUBLIC_API_BASE_URL` unset → every browser at `app.whybvoice.com` calls **its own
   localhost:8000**;
 - ~~both `NEXT_PUBLIC_CLERK_*_PUBLISHABLE_KEY` empty → every realm renders "sign-in is not
   configured"~~ — **GONE (D-177).** Those two variables do not exist; `apps/web/.env.example`
@@ -1219,7 +1219,7 @@ never mentions the web file; DEPLOYMENT §9's go-live order never mentions it. S
 `wait_healthy web` curls `/`, which the landing page answers 200. **The deploy prints DEPLOYED.**
 
 ~~This also breaks §9's central promise: step 10a says the remaining keys are set from
-`admin.calevate.tech/ops` live — but the **publishable** keys the browser needs are build-time,
+`admin.whybvoice.com/ops` live — but the **publishable** keys the browser needs are build-time,
 and you cannot reach `/ops` to fix anything until the admin realm's publishable key is already
 baked in. A circular dependency the go-live order does not name.~~ **CLOSED by D-177**, and it
 is the clearest thing the migration bought on this page: with no publishable key there is no
@@ -1231,7 +1231,7 @@ empty, the way it already fails on `AUTH_MODE=dev`. **STATUS: the first is DONE*
 `vps-deploy.sh::preflight_plan` dies with the reason if neither `apps/web/.env.local` nor
 `apps/web/.env.production` is present. The third is moot (no publishable keys). What still
 bites is `NEXT_PUBLIC_API_BASE_URL`: unset, it inlines the empty string and every browser at
-`app.calevate.tech` calls its own `localhost:8000` — so the refusal is the whole guard, and
+`app.whybvoice.com` calls its own `localhost:8000` — so the refusal is the whole guard, and
 this entry stays open on that one variable rather than on the three it was written for.
 
 ### P5.6 — The object store has no credentials and no region, so recordings and raw payloads cannot be written · BLOCKER · OURS
@@ -1250,7 +1250,7 @@ The only place in the repo that gets this right is the **unapplied** lifecycle a
 same client, one correct, one shipping.
 
 And the obvious operator fix is a trap: `Settings` is `extra="forbid"` with `env_file=".env"`,
-so pasting `AWS_ACCESS_KEY_ID` into `/var/www/calevate/.env` **crashes any process that reads
+so pasting `AWS_ACCESS_KEY_ID` into `/var/www/whyb/.env` **crashes any process that reads
 it as a dotenv** — the same failure this register already records for `RAZORPAY_KEY_SECRET`
 (P1.9). `/healthz/ready` does not probe object storage, so the deploy is green and the failure
 surfaces as recording-copy retries and DLQ entries.
@@ -1261,21 +1261,21 @@ add an object-store probe to `/healthz/ready`.
 
 ### P5.7 — `docker compose up -d` in the deploy directory recreates production redis from the DEV file · SERIOUS · OURS
 
-`compose.prod.yml:24` declares `name: calevate`. `docker-compose.yml` declares **no** project
-name, so it defaults to the directory basename — `/var/www/calevate` → `calevate`. **Both files
+`compose.prod.yml:24` declares `name: whyb`. `docker-compose.yml` declares **no** project
+name, so it defaults to the directory basename — `/var/www/whyb` → `whyb`. **Both files
 address the same compose project and both define a service named `redis`.**
 
 A bare `docker compose up -d` (the default file is `docker-compose.yml`) recreates production
 redis from the dev definition: `redis:7-alpine` with `ports: "6380:6379"`, **no `--appendonly
 yes`, and no `redis-data` volume** — destroying the ARQ queue and the webhook dedupe keys that
 `compose.prod.yml:50` exists to protect. It also starts Postgres on `0.0.0.0:5433` with
-`POSTGRES_PASSWORD: calevate` and MinIO on `0.0.0.0:9000`. A bare `docker compose down -v`
+`POSTGRES_PASSWORD: whyb` and MinIO on `0.0.0.0:9000`. A bare `docker compose down -v`
 removes the whole project, prod containers included.
 
 **Docker's published ports bypass `ufw`** (its rules sit in nat/FORWARD, not INPUT), so
 DEPLOYMENT §2's "ufw inbound 22/80/443 only" does not contain any of it.
 
-**FIX:** give `docker-compose.yml` `name: calevate-dev`, and refuse its presence in
+**FIX:** give `docker-compose.yml` `name: whyb-dev`, and refuse its presence in
 `preflight()`. Independently, §2's hardening list needs the Docker/ufw caveat named.
 
 ### P5.8 — nginx config is installed BEFORE `nginx -t`, so a bad render survives on disk · SERIOUS · OURS
@@ -1321,7 +1321,7 @@ or remove it from the console's managed set and say error reporting is unbuilt.
 ### P5.11 — The host backup alert path has no transport under the documented "simple shape" · SERIOUS · OURS
 
 `infra/backup/README.md:189` offers the `postgres` user "either the repo's `.env` (simple shape)
-or `/etc/calevate/alerts.env` (hardened)". **The simple shape cannot work**: `.env` is the
+or `/etc/whyb/alerts.env` (hardened)". **The simple shape cannot work**: `.env` is the
 bootstrap eight and holds no `SMTP_*` and no `ALERTS_EMAIL` — those are console-managed, i.e. in
 the database, and `host_alert.py:38` deliberately opens no DB connection. So under the
 documented primary route the relay exits 78 (`EX_CONFIG`) forever.
@@ -1331,8 +1331,8 @@ outside the console DEPLOYMENT §6 calls the one place — and rotating it in th
 breaks the host relay. The external dead man covers a *failing* check; a healthy-backups /
 broken-relay state pings normally and nobody learns until the night it is needed.
 
-**FIX:** make `/etc/calevate/alerts.env` the only documented shape, and add "rotate
-`SMTP_PASSWORD` in the console AND in `/etc/calevate/alerts.env`" to OPERATIONS §6.
+**FIX:** make `/etc/whyb/alerts.env` the only documented shape, and add "rotate
+`SMTP_PASSWORD` in the console AND in `/etc/whyb/alerts.env`" to OPERATIONS §6.
 
 ### P5.12 — The restore-drill harness is unreachable and names a Makefile target that does not exist · SERIOUS · OURS (harness) / EXTERNAL (the real chain) — **CLOSED (Stage 3 row 18); the four bullets below were TRUE WHEN WRITTEN and are ALL FALSE NOW**
 
@@ -1362,7 +1362,7 @@ that: the local records *"are counted and never counted AS"* the quarterly one, 
 `scripts/check_public_routes.py:108` (the route is a declared public-route entry),
 `scripts/vps-deploy.sh:250,270`, `scripts/check_deploy_env.py:59,499`,
 `scripts/check_env_parity.py:120`, `scripts/check_docs_drift.py:2232`, and
-`infra/nginx/calevate.conf.template:539,629`. And **OPERATIONS §8 names it**:
+`infra/nginx/whyb.conf.template:539,629`. And **OPERATIONS §8 names it**:
 `docs/OPERATIONS.md:828` puts *"`GET /healthz/ready` answers `ready` — last, because it is
 the only item on this list the platform can answer for itself"* on the pre-launch checklist,
 and `:831` is the sentence that closes this entry in as many words — *"`/healthz/ready` is
@@ -1371,7 +1371,7 @@ the go-live gate and this is the line that polls it."*
 `core/health.py` still names it the go-live gate and `runtime_config_missing_keys` is still
 the completeness check behind it; what was false was only that nothing polls it.
 
-**Confirming P2.1 from the nginx side:** `calevate.conf.template:160` proxies both `= /healthz`
+**Confirming P2.1 from the nginx side:** `whyb.conf.template:160` proxies both `= /healthz`
 and `^~ /healthz/` on the **hooks** vhost. `hooks.` needs no health route at all — the deploy
 polls `127.0.0.1:8100` and compose's healthcheck is in-container. **Deleting those two lines
 removes the public path onto the vendor-adapter import entirely**, independent of the app-side
@@ -1380,7 +1380,7 @@ fix.
 ### P5.14 — A production role password is committed, and the production role/grant procedure is undocumented · SERIOUS · OURS
 
 `05bba2f3c19c:593`, executed against the production cluster, does
-`CREATE ROLE calevate_app LOGIN PASSWORD 'calevate_app'`. The comment says "staging/prod set it
+`CREATE ROLE whyb_app LOGIN PASSWORD 'whyb_app'`. The comment says "staging/prod set it
 from the secrets manager" and **nothing enforces it**; the `IF NOT EXISTS` guard makes this safe
 only if a human created the role first. DEPLOYMENT §9 step 3 is one clause naming neither role,
 neither attribute set, nor the owner role `ALEMBIC_DATABASE_URL` connects as, nor the
@@ -1392,7 +1392,7 @@ public repo is one hop away.
 
 **FIX:** put the exact `CREATE ROLE`/`CREATE DATABASE`/`GRANT` sequence in §9 step 3 with
 "generate both passwords from the secrets manager", and refuse startup when `DATABASE_URL`
-carries the literal `calevate_app:calevate_app` outside `local`.
+carries the literal `whyb_app:whyb_app` outside `local`.
 
 ### P5.15 — Four irrecoverable-data points, and only two are guarded · SERIOUS · OURS
 
@@ -1420,7 +1420,7 @@ impossible, and the runbook is the only thing forbidding it.
 `.env` present (mode 600 **warn only**), clean checkout, ≥3GB free, Cloudflare stamp <180d.
 
 **Assumed and never checked:** redis container exists (P5.1) · `pnpm`/`pm2` installed (checked at
-step 9 of 11) · `calevate-web` pm2 process exists (P5.4) · `apps/web/.env.local` (P5.5) · the five
+step 9 of 11) · `whyb-web` pm2 process exists (P5.4) · `apps/web/.env.local` (P5.5) · the five
 nginx exports (P5.9) · `sudo` non-interactive · nginx installed and its dirs exist · TLS certs
 exist · host Postgres reachable and roles exist (P5.14) · `PLATFORM_KEK` present and 32 bytes ·
 `AWS_*` (P5.6) · **Postgres `max_connections`** against the pools · 2GB swap (the `next build`
@@ -1439,7 +1439,7 @@ an operator raises the pools for a bigger box.
 `DATABASE_URL`, `REDIS_URL`, `OBJECT_STORE_ENDPOINT`, `OBJECT_STORE_BUCKET`.
 **Loud but late** (not in `BOOTSTRAP_REQUIRED`, dies at the migrate step): `ALEMBIC_DATABASE_URL`.
 **Silent — deploy reports DEPLOYED:** `PLATFORM_KEK` (fails only at the first secret read) ·
-`AWS_*` · `CALEVATE_IMAGE_TAG` · every
+`AWS_*` · `WHYB_IMAGE_TAG` · every
 `NEXT_PUBLIC_*` · `ALERTS_EMAIL`/`SMTP_*` on the database host.
 The sizing variables (`API_WORKERS`, `VOICE_RUNTIME_WORKERS`, `*_DB_POOL_SIZE`,
 `WORKERS_MAX_JOBS`, `REDIS_MAXMEMORY`) left this list on 22 Oct 2026: absent, they now
@@ -1473,7 +1473,7 @@ a guess, and the 180s health wait can extend it well past the swap.
    reads at 3am.
 
 Minor drift, one commit each: `.env.example:86` says `OBJECT_STORE_*` are not in
-`BOOTSTRAP_REQUIRED` (they have been since `settings.py:64`); `calevate.conf.template:12` lists
+`BOOTSTRAP_REQUIRED` (they have been since `settings.py:64`); `whyb.conf.template:12` lists
 three substituted variables and the script substitutes five; `core/bootstrap.py:50` ships
 `http://localhost:3000` in `DEFAULT_CORS_ORIGINS` unconditionally, including production.
 
@@ -1797,11 +1797,11 @@ present, exactly as its hooks-vhost tests already do.
 The original finding follows.
 
 
-`calevate.conf.template:61` is a **single server block** for `admin.` and `app.`, with one
+`whyb.conf.template:61` is a **single server block** for `admin.` and `app.`, with one
 `location /` proxying everything. `clerkRuntime.tsx:29` reasons from the opposite premise:
 *"disjoint route trees on disjoint hostnames … so only one realm's provider is ever mounted."*
-In the shipped config they are not disjoint: `app.calevate.tech/admin` serves the operator
-console and `admin.calevate.tech/c/<slug>` serves a client dashboard.
+In the shipped config they are not disjoint: `app.whybvoice.com/admin` serves the operator
+console and `admin.whybvoice.com/c/<slug>` serves a client dashboard.
 
 Not an authorization hole — the admin realm resolves against its own JWKS,
 `assertMountedApplication` catches a provider mismatch, and cookies are per-key-suffixed. It is
@@ -1939,7 +1939,7 @@ more than the fixes:**
   the exemption actually is — a variable a third-party SDK resolves for itself, where a
   `Settings` field would be a validated value the library never consults.
 
-P5.5's build gate is stated, not inferred: `CALEVATE_DEPLOY_BUILD=1`, set by
+P5.5's build gate is stated, not inferred: `WHYB_DEPLOY_BUILD=1`, set by
 `vps-deploy.sh` and nothing else. CI builds this package as a compile check with no
 environment at all, and that is a legitimate build — inferring the difference from what
 happens to be set is the mistake D-49 exists for.
@@ -2082,7 +2082,7 @@ settled so nothing will come back for them. Its grace is the poller's own
 | 18 | Rollback, dev compose project name, nginx install-before-test, restore drill, `/healthz` on the hooks vhost | P5.2 / P5.7 / P5.8 / P5.12 / P5.13 + P2.1 | done |
 | 19 | `AgentSnapshot.greeting`; the disclosure verdict scored on the field that speaks; `disclosure_played` written from the transcript | P3.3 | done |
 | 20 | Paused queries refuse rather than render an empty state; campaign launch gets the three-beat confirmation | P7.1 / P7.4 | done |
-| 21 | `EMAIL_PROVIDER` + Resend transport, `support@calevate.tech`, `/test` probe | (new) | done, pending the account |
+| 21 | `EMAIL_PROVIDER` + Resend transport, `support@whybvoice.com`, `/test` probe | (new) | done, pending the account |
 
 **P6.5 was three findings wearing one number, and the third is the one with a statute
 behind it.**
@@ -2242,7 +2242,7 @@ it replaced:
   order-safe — and the class was swept: 14 sites across 11 files, not 6.
 - **P5.7's fix refuses every deploy.** "Refuse the dev compose file's presence in
   `preflight()`" cannot be right: the file is committed. What is checkable is the PROJECT
-  NAME, so `docker-compose.yml` now declares `name: calevate-dev` and preflight refuses a
+  NAME, so `docker-compose.yml` now declares `name: whyb-dev` and preflight refuses a
   missing or colliding one.
 - **P5.13's fix does not close the path.** Deleting the two `/healthz/` lines from the
   hooks vhost leaves `location /` — a prefix match on `/` — catching every `/healthz*`

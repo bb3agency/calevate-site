@@ -8,7 +8,7 @@ THE RULE BEHIND THE LINT (official text, TCCCPR Second Amendment 2025, 1 of 2025
 as read from the TRAI PDF in `docs/research/research_notes/Calevate market and technology
 edge/india_regulation.md` §1, 30 Oct 2026): a promotional voice call is any commercial
 call with promotional content, and promotional content mixed into a commercial call makes
-the WHOLE call promotional. Calevate places service and relationship calls only (the
+the WHOLE call promotional. WHYB Voice places service and relationship calls only (the
 no-cold-calls pledge, D-692; no 140-series), so one "festive offer" sentence in a service
 script turns every call it places into the kind of call we do not make.
 
@@ -44,12 +44,12 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from typing import Final, Literal, cast, get_args
 
-from calevate_shared.call_script import CallScript
-from calevate_shared.call_words import Live as _Live
-from calevate_shared.call_words import LivePattern as _LivePattern
-from calevate_shared.call_words import extend as _extend
-from calevate_shared.call_words import say as _say
-from calevate_shared.call_words import table
+from whyb_shared.call_script import CallScript
+from whyb_shared.call_words import Live as _Live
+from whyb_shared.call_words import LivePattern as _LivePattern
+from whyb_shared.call_words import extend as _extend
+from whyb_shared.call_words import say as _say
+from whyb_shared.call_words import table
 
 Severity = Literal["strong", "soft"]
 Verdict = Literal["clear", "check", "promotional"]
@@ -587,7 +587,7 @@ _PURPOSES: Final[dict[Purpose, PurposeVerdict]] = {
         "Promotional call",
         "TCCCPR 2025 cl.2(av): commercial communication with promotional content",
         None,
-        "Selling or marketing. Calevate does not place promotional calls.",
+        "Selling or marketing. WHYB Voice does not place promotional calls.",
     ),
     "unclear": PurposeVerdict(
         "unclear",

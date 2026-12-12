@@ -30,7 +30,7 @@ import pytest
 from apps.api.db.session import tenant_session
 from apps.api.ingest.service import normalize_phone
 from apps.workers import pipeline
-from calevate_shared.engine import ExecutionSnapshot
+from whyb_shared.engine import ExecutionSnapshot
 from sqlalchemy import text
 from tests.smoke_pipeline_test import _seed_tenant
 

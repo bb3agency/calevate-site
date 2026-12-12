@@ -29,7 +29,7 @@ precisely the one nobody thought to grep, because it is under `scripts/` and rea
 fixture rather than like production. The same argument `engine_name_drift_test` makes.
 
 IT COVERS EVERY VENDOR THIS PRODUCT NAMES A MODEL TO, and the file keeps its name on
-purpose: `calevate_shared/engine.py`, `scripts/check_model_residency.py` (three times) and
+purpose: `whyb_shared/engine.py`, `scripts/check_model_residency.py` (three times) and
 `tests/money_rounding_mode_test.py` all cite `sarvam_model_identifier_test` by name, and
 renaming a file to widen a docstring would break four citations to fix a label. The
 question is the same question — does shipped code name a model identifier the vendor will
@@ -78,7 +78,7 @@ import ast
 from pathlib import Path
 from typing import Final
 
-from calevate_shared.engine import (
+from whyb_shared.engine import (
     AZURE_OPENAI_DEFAULT_MODEL,
     GEMINI_RETIRED_LLMS,
     GOOGLE_DIRECT_MODELS,
@@ -98,7 +98,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 SCANNED_TREES: tuple[str, ...] = ("apps", "packages/shared/src", "scripts")
 
 #: The module that owns the answer, and the only file allowed to spell these names.
-CANONICAL_HOME = "packages/shared/src/calevate_shared/engine.py"
+CANONICAL_HOME = "packages/shared/src/whyb_shared/engine.py"
 
 
 def _string_literals(path: Path) -> set[str]:
@@ -143,7 +143,7 @@ def test_no_shipped_module_sends_a_retired_sarvam_model() -> None:
     assert not offenders, (
         "these modules name a Sarvam model identifier the vendor has retired; a request "
         f"carrying one fails at the vendor: {ChainMapLike(offenders)}. Import "
-        "`calevate_shared.engine.SARVAM_DEFAULT_LLM` instead."
+        "`whyb_shared.engine.SARVAM_DEFAULT_LLM` instead."
     )
 
 
@@ -285,7 +285,7 @@ def test_no_shipped_module_names_a_gemini_model_at_all() -> None:
 
 #: The lifecycle registry: a table keyed by the allow-list, not a call site. Its
 #: exemption is earned by the test below, never by this line.
-LIFECYCLE_REGISTRY: Final = "packages/shared/src/calevate_shared/model_lifecycle.py"
+LIFECYCLE_REGISTRY: Final = "packages/shared/src/whyb_shared/model_lifecycle.py"
 
 
 def test_no_shipped_module_spells_the_azure_default_model() -> None:
@@ -315,7 +315,7 @@ def test_no_shipped_module_spells_the_azure_default_model() -> None:
     assert not offenders, (
         "these modules spell the Azure model identifier instead of reading "
         "`Settings.azure_openai_model` (or, where no deployment config is in scope, "
-        f"importing `calevate_shared.engine.AZURE_OPENAI_DEFAULT_MODEL`): "
+        f"importing `whyb_shared.engine.AZURE_OPENAI_DEFAULT_MODEL`): "
         f"{ChainMapLike(offenders)}. A second spelling is a site the live `gpt-4.1-mini` "
         "switch will not reach."
     )

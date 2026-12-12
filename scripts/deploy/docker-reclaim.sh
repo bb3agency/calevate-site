@@ -151,12 +151,12 @@ builder_cache_flag() {
 #
 # SCOPED TO OUR COMPOSE PROJECT, which is teardown correction (c). `docker container prune`
 # with no filter removes every stopped container on the box, and this host also runs the
-# dev compose project (`calevate-dev`) during an operator's debugging session; removing
+# dev compose project (`whyb-dev`) during an operator's debugging session; removing
 # somebody's stopped container while they are reading its logs is a small betrayal with no
 # upside. Dangling IMAGES are not scoped — a dangling image belongs to nobody by
 # definition, which is what dangling means.
 reclaim_routine() {
-  local project=${1:-calevate}
+  local project=${1:-whyb}
   log "reclaim tier 0: stopped containers ($project), dangling images, build cache -> $BUILD_CACHE_KEEP"
   # `|| return 1` on each: the hygiene job calls this inside `if`, where bash suspends
   # errexit for the whole body and only the LAST command's status would reach it.

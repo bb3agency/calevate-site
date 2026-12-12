@@ -728,11 +728,11 @@ def azure(monkeypatch: pytest.MonkeyPatch) -> list[list[Any]]:
     from apps.api.core.settings import get_settings
 
     settings = get_settings()
-    monkeypatch.setattr(settings, "azure_openai_resource", "calevate-test", raising=False)
+    monkeypatch.setattr(settings, "azure_openai_resource", "whyb-test", raising=False)
     monkeypatch.setattr(settings, "azure_openai_api_key", "k", raising=False)
     monkeypatch.setattr(settings, "azure_openai_deployment", "dep", raising=False)
     monkeypatch.setattr(settings, "sarvam_api_key", None, raising=False)
-    from calevate_shared.engine import AZURE_OPENAI_DEFAULT_MODEL
+    from whyb_shared.engine import AZURE_OPENAI_DEFAULT_MODEL
 
     monkeypatch.setattr(settings, "platform_llm_model", AZURE_OPENAI_DEFAULT_MODEL, raising=False)
     monkeypatch.setattr(settings, "copilot_azure_fallback", True, raising=False)

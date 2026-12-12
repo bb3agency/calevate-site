@@ -24,7 +24,7 @@ from apps.api.engine.fake import FakeEngine
 from apps.api.ingest.service import normalize_phone
 from apps.api.ops import halt as halt_switch
 from apps.workers import dnc_recall
-from calevate_shared.engine import CallContext, RecallOutcome
+from whyb_shared.engine import CallContext, RecallOutcome
 from sqlalchemy import text
 
 # Settles the `queued` rows these dials leave, as in the file the fixture comes from.

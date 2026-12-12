@@ -37,7 +37,7 @@ from decimal import ROUND_FLOOR, Decimal
 from typing import Any, Final, Literal, NamedTuple, cast
 from uuid import UUID
 
-from calevate_shared.engine import LLM_MODELS
+from whyb_shared.engine import LLM_MODELS
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -106,7 +106,7 @@ CreditReason = Literal["topup", "usage", "adjustment", "refund", "bonus", "grant
 
 
 def platform_low_balance_line() -> Decimal:
-    """Calevate's warning line, the console's `wallet_low_balance_default_inr`: below it a
+    """WHYB Voice's warning line, the console's `wallet_low_balance_default_inr`: below it a
     wallet is "low", surfaced, not enforced. Enforcement is `balance > 0`; the band exists
     so a client is told before calls start failing."""
     return get_settings().wallet_low_balance_default_inr
@@ -164,7 +164,7 @@ def crossed_zero(before: Decimal, after: Decimal) -> str | None:
 
 async def chosen_low_balance_line(session: AsyncSession, *, tenant_id: UUID) -> Decimal | None:
     """The client's own warning line (`organizations.low_balance_alert_inr`), or None when
-    they follow Calevate's. Read with the session's RLS like `plan_tier_of`: a session
+    they follow WHYB Voice's. Read with the session's RLS like `plan_tier_of`: a session
     scoped to another tenant sees no row, never a neighbour's choice."""
     chosen = (
         await session.execute(
@@ -176,7 +176,7 @@ async def chosen_low_balance_line(session: AsyncSession, *, tenant_id: UUID) -> 
 
 
 async def low_balance_line(session: AsyncSession, *, tenant_id: UUID) -> Decimal:
-    """The balance below which THIS client is warned: their choice or Calevate's
+    """The balance below which THIS client is warned: their choice or WHYB Voice's
     `platform_low_balance_line`. 0 means the client switched the low warning off."""
     chosen = await chosen_low_balance_line(session, tenant_id=tenant_id)
     return platform_low_balance_line() if chosen is None else chosen
@@ -185,7 +185,7 @@ async def low_balance_line(session: AsyncSession, *, tenant_id: UUID) -> Decimal
 async def set_low_balance_line(
     session: AsyncSession, *, tenant_id: UUID, threshold_inr: Decimal | None
 ) -> Decimal | None:
-    """Save the client's warning line (None returns to Calevate's). Returns what was set
+    """Save the client's warning line (None returns to WHYB Voice's). Returns what was set
     before, for the audit row and Pip's Undo. `PUT /v1/billing/wallet/low-balance-alert`
     and Pip's `low_balance_alert_set` both call this; the range is the column's CHECK and
     `LowBalanceAlertIn`'s."""
@@ -221,7 +221,7 @@ def crossed_downwards(before: Decimal, after: Decimal, line: Decimal | None = No
     gate's own condition (`Balance.is_exhausted`) and the sentence this sends is "your
     outgoing calls have stopped". Reporting `empty` for a wallet that was already at
     zero would mail a client every time a call metered them further into the red.
-    `line` None is Calevate's (`platform_low_balance_line`).
+    `line` None is WHYB Voice's (`platform_low_balance_line`).
     """
     if line is None:
         line = platform_low_balance_line()
@@ -2617,7 +2617,7 @@ async def _tier_totals(
 
     IT IS ABOUT CALLS, and `_NOT_AI_UNITS` is what keeps it that way. `usage_events` grew
     a second kind of row with D-127: a dashboard assist, which has no call, no TTS rung
-    and — per G-3 — no bearing on what the CLIENT pays, because Calevate absorbs it. Left
+    and — per G-3 — no bearing on what the CLIENT pays, because WHYB Voice absorbs it. Left
     unfiltered those rows would land in the `""` bucket and do two wrong things at once:
     inflate `tier_usage.cost_unattributed_inr`, which an operator reads as "calls we
     could not attribute a voice to"; and add our absorbed AI cost to

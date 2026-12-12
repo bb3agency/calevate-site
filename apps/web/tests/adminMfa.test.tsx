@@ -35,7 +35,7 @@ const OPERATOR = {
 // half-AUTHENTICATED rather than half-authorised, and the difference is what tells an
 // operator to finish signing in instead of asking somebody for a role.
 const MFA_REFUSAL = problem(401, {
-  type: "https://calevate.tech/problems/second_factor_required",
+  type: "https://whybvoice.com/problems/second_factor_required",
   title: "Two-step verification required",
   detail: "The operator console requires two-step verification.",
   kind: "auth",
@@ -92,7 +92,7 @@ describe("the operator console under an MFA refusal", () => {
      */
     const { container } = renderShell({
       [ADMIN_ME_PATH]: problem(401, {
-        type: "https://calevate.tech/problems/second_factor_required",
+        type: "https://whybvoice.com/problems/second_factor_required",
         detail: "This session has not completed two-factor authentication.",
         kind: "auth",
         remediation:
@@ -142,7 +142,7 @@ describe("every other state of the console", () => {
      */
     const { container } = renderShell({
       [ADMIN_ME_PATH]: problem(403, {
-        type: "https://calevate.tech/problems/forbidden",
+        type: "https://whybvoice.com/problems/forbidden",
         title: "Forbidden",
         detail: "This account has no admin access.",
         kind: "permission",

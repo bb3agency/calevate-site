@@ -29,7 +29,7 @@ export const REFUND_POLICY: LegalDocument = {
   summary:
     "When money comes back, when it does not, how to cancel, and how long a refund " +
     "takes.",
-  appliesTo: "Every Calevate client. It forms part of the Terms of Service.",
+  appliesTo: "Every WHYB Voice client. It forms part of the Terms of Service.",
   sections: [
     {
       id: "scope",
@@ -38,7 +38,7 @@ export const REFUND_POLICY: LegalDocument = {
         {
           kind: "para",
           text:
-            "Calevate is a subscription software service with metered telephone usage. " +
+            "WHYB Voice is a subscription software service with metered telephone usage. " +
             "There is nothing physical to ship or return, so this policy is about money " +
             "rather than goods. It covers how every account pays:",
         },

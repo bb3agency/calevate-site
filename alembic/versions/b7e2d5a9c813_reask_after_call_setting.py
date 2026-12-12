@@ -9,7 +9,7 @@ asked has had no answer, how long it waits before asking again, sent as Thinnest
 `voice.reaskAfterSeconds` (`0` never, otherwise 1.5 to 10 s to one decimal; thinnest-findings/
 mirror/snapshots/2026-10-19/pages/api-reference/agents/update-agent.md:1452-1460). Milliseconds
 on whole tenths, 0 for never, on the D-751 pattern: NULL on `agents` inherits the account's
-value, NULL on `organizations` follows Calevate's 5 s, which every agent was already sent, so no
+value, NULL on `organizations` follows WHYB Voice's 5 s, which every agent was already sent, so no
 row is backfilled and nothing changes on the wire.
 
 Both tables already carry FORCEd row-level security; a column adds no policy. ADD COLUMN without

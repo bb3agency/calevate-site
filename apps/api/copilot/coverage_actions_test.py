@@ -298,7 +298,7 @@ async def test_the_save_number_switch_demands_the_emailed_code() -> None:
 async def test_the_default_tier_is_already_in_force_on_a_new_account() -> None:
     tenant_id, _slug, token = await _make_tenant()
     proposal = await _propose(tenant_id, token, "account_model_tier_set", {"tier": "default"})
-    assert proposal.current == "Calevate's default"
+    assert proposal.current == "WHYB Voice's default"
     done = await _confirm(tenant_id, _user_of(token), proposal.token)
     assert done.applied is False
 

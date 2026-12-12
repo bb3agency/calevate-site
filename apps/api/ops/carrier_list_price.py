@@ -19,7 +19,7 @@ from apps.api.core.redis import get_redis
 
 log = get_logger(__name__)
 
-KEY: Final = "calevate:plivo:price_list"
+KEY: Final = "whyb:plivo:price_list"
 #: Three daily checks: a reading older than that is not shown as current.
 KEEP_S: Final = 3 * 86400
 

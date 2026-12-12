@@ -20,8 +20,8 @@ from importlib import resources
 from typing import Any, Final
 
 import httpx
-from calevate_shared.engine import ByokVoiceTuning
-from calevate_shared.languages import offered_language_tags
+from whyb_shared.engine import ByokVoiceTuning
+from whyb_shared.languages import offered_language_tags
 
 from apps.api.core.errors import ProblemError
 from apps.api.core.settings import get_settings

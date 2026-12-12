@@ -58,7 +58,7 @@ from typing import Any, Final
 from uuid import UUID
 
 from arq import Retry
-from calevate_shared.backoff import ladder_delay_s
+from whyb_shared.backoff import ladder_delay_s
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -457,7 +457,7 @@ def _compose(
     argument that a client who cannot read back their customer's number cannot ring
     them. That argument is about a surface where somebody signed in: the dashboard's
     full number sits behind an authenticated session, a role that holds `leads:read`,
-    RLS, and — for a Calevate operator in a view-as session — a verified impersonation
+    RLS, and — for a WHYB Voice operator in a view-as session — a verified impersonation
     grant and an `audit_log` row. Four controls.
 
     THIS EMAIL HAS NONE OF THE FOUR, and the deciding fact is about our own schema
@@ -482,7 +482,7 @@ def _compose(
     SO THE TWO SURFACES ARE CONSISTENT IN PRINCIPLE, WHICH IS THE ONLY CONSISTENCY
     WORTH HAVING: the number is shown wherever a role check stands behind the reader,
     and nowhere else. What was actually broken was not the mask — it was that the mask
-    had no way out. The body said "Open the lead in your Calevate dashboard" and gave
+    had no way out. The body said "Open the lead in your WHYB Voice dashboard" and gave
     no link, so honouring the alert meant finding the row by hand, which is how a
     2-minute SLO turns into a five-minute one and how a masked number reads as an
     obstruction rather than a control. It now carries the deep link, and the link lands

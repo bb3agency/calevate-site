@@ -37,7 +37,7 @@ from datetime import UTC, datetime
 from typing import Final, Literal
 from uuid import UUID
 
-from calevate_shared.spoken_style import opening_in
+from whyb_shared.spoken_style import opening_in
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 

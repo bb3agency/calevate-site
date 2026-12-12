@@ -1,7 +1,7 @@
 [project]
-name = "calevate"
+name = "whyb"
 version = "0.1.0"
-description = "Calevate — multi-tenant AI voice-agent SaaS for Indian SMBs (workspace root)"
+description = "WHYB Voice — multi-tenant AI voice-agent SaaS for Indian SMBs (workspace root)"
 requires-python = ">=3.12,<3.13"
 # THE ROOT'S DEPENDENCIES ARE THE SERVER IMAGE (D-667): the three members the root
 # `Dockerfile` runs. `uv sync --no-dev --group errors` (root target, root group) installs
@@ -13,9 +13,9 @@ requires-python = ">=3.12,<3.13"
 # result this list gives with neither.
 dependencies = [
     "uuid-utils>=0.17.0",
-    "calevate-api",
-    "calevate-voice-runtime",
-    "calevate-workers",
+    "whyb-api",
+    "whyb-voice-runtime",
+    "whyb-workers",
 ]
 
 # Virtual root: the repo root is not itself an installable package, it only
@@ -32,10 +32,10 @@ members = [
 ]
 
 [tool.uv.sources]
-calevate-shared = { workspace = true }
-calevate-api = { workspace = true }
-calevate-voice-runtime = { workspace = true }
-calevate-workers = { workspace = true }
+whyb-shared = { workspace = true }
+whyb-api = { workspace = true }
+whyb-voice-runtime = { workspace = true }
+whyb-workers = { workspace = true }
 
 [dependency-groups]
 dev = [
@@ -87,12 +87,12 @@ errors = [
 # Contracts grow with the code; this seed contract locks the boundary that exists
 # today: shared contracts never depend on app code.
 [tool.importlinter]
-root_packages = ["calevate_shared", "apps"]
+root_packages = ["whyb_shared", "apps"]
 
 [[tool.importlinter.contracts]]
 name = "shared package imports no app code"
 type = "forbidden"
-source_modules = ["calevate_shared"]
+source_modules = ["whyb_shared"]
 forbidden_modules = ["apps"]
 
 # Hard rule 2 (engine isolation). The rule is about VENDOR PAYLOAD SHAPES, not about

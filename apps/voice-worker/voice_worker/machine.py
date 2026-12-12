@@ -28,7 +28,7 @@ import asyncio
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from typing import Any, Final
 
-from calevate_shared.voice_session import CallManners
+from whyb_shared.voice_session import CallManners
 from pipecat.classifiers.base_classifier import (
     ClassifierError,
     ClassifierInput,

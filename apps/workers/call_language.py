@@ -22,10 +22,10 @@ from dataclasses import dataclass, field
 from typing import Any, Final
 
 import httpx
-from calevate_shared.engine import SARVAM_DEFAULT_LLM
-from calevate_shared.extraction import clip_headline
-from calevate_shared.languages import find_language, script_languages
-from calevate_shared.spoken_guard import reads_as_romanised
+from whyb_shared.engine import SARVAM_DEFAULT_LLM
+from whyb_shared.extraction import clip_headline
+from whyb_shared.languages import find_language, script_languages
+from whyb_shared.spoken_guard import reads_as_romanised
 
 from apps.api.core.logging import get_logger
 from apps.workers import chat
@@ -41,7 +41,7 @@ log = get_logger(__name__)
 
 #: Unicode blocks of the Indic scripts a caller here writes in, and the language each one
 #: stands for when the agent's own language does not already say, from the one language
-#: table (`calevate_shared.languages.script_languages`). Devanagari is Hindi unless the
+#: table (`whyb_shared.languages.script_languages`). Devanagari is Hindi unless the
 #: agent speaks Marathi.
 _SCRIPT_BLOCKS: Final[tuple[tuple[int, int, str], ...]] = tuple(
     (script.block[0], script.block[1], language.bcp47)
@@ -246,7 +246,7 @@ def _name_line(business_name: str) -> str:
 
     A name written in Telugu or Hindi script is otherwise transliterated by ear, with
     scholarly marks ("Raiṭa Khāta" for "Rytu Khata" in a 23 Nov 2026 call's summary). The
-    extraction model is told the same (`calevate_shared.extraction._business_line`), and
+    extraction model is told the same (`whyb_shared.extraction._business_line`), and
     `spell_business_name` still corrects what comes back."""
     name = " ".join(business_name.split()).replace('"', "\N{RIGHT DOUBLE QUOTATION MARK}")
     if not name:

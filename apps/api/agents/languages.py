@@ -1,6 +1,6 @@
 """WHICH LANGUAGES THIS PRODUCT SELLS — the API-side half of the one declaration.
 
-`calevate_shared.languages` says what the SPEECH STACK can do: 23 languages Sarvam's STT
+`whyb_shared.languages` says what the SPEECH STACK can do: 23 languages Sarvam's STT
 can transcribe, 11 its TTS can speak, and the 11-language intersection an agent can
 actually hold a call in. This module says what we OFFER, and it is the only place in
 `apps/api` that DECLARES that set. Two other modules spell the same tags and neither is a
@@ -10,7 +10,7 @@ languages, and `tests/product_languages_test.py` holds both to the built set.
 
 TWO SETS, AND THE DIFFERENCE IS WHO MAY SEE THEM (D-855, founder 23 Oct 2026).
 * BUILT (`BUILT_LANGUAGES`): every language an agent can be stored in — the three always
-  offered plus the staged ones (`calevate_shared.languages.STAGED_LANGUAGE_IDS`: Tamil,
+  offered plus the staged ones (`whyb_shared.languages.STAGED_LANGUAGE_IDS`: Tamil,
   Kannada, Malayalam, Marathi). The wire enum, the CHECK constraints and the voice
   catalogue's language tags use this set, so turning a staged language on needs no
   deploy and no migration.
@@ -44,7 +44,7 @@ sentence `core/errors._LIBRARY_PHRASINGS` drops on purpose, because it is writte
 whoever implemented the model. The three refusals below are written for whoever is holding
 the request, and they differ because the MISTAKES differ: an unknown code is a typo, an
 unoffered conversational language is a product boundary, and a comprehension-only language
-is the dead-air failure `calevate_shared.languages` exists to prevent — the caller would be
+is the dead-air failure `whyb_shared.languages` exists to prevent — the caller would be
 heard perfectly and answered with silence.
 """
 
@@ -56,8 +56,8 @@ from datetime import date
 from typing import Annotated, Final, Literal, get_args
 from uuid import UUID
 
-from calevate_shared import call_words
-from calevate_shared.languages import (
+from whyb_shared import call_words
+from whyb_shared.languages import (
     built_languages,
     find_language,
     offered_language_tags,
@@ -110,7 +110,7 @@ __all__ = [
 #: `client_language_tags()`.
 #:
 #: **THE ONLY HAND-TYPED COPY OF THESE TAGS IN `apps/`.** See
-#: `calevate_shared.languages.OFFERED_LANGUAGE_IDS` for what else a new language needs in
+#: `whyb_shared.languages.OFFERED_LANGUAGE_IDS` for what else a new language needs in
 #: the same change; `tests/product_languages_test.py` is red until all of it is there.
 Language = Literal["te-IN", "hi-IN", "en-IN", "ta-IN", "kn-IN", "ml-IN", "mr-IN"]
 
@@ -140,7 +140,7 @@ class StagedLanguageReadiness:
     #: The native speaker who reviewed every fixed sentence an agent speaks in this
     #: language: the AI disclosure, recording notice and caller-memory notice
     #: (`compliance/disclosure.py`), the handover line (`agents/handoff.py`) and the
-    #: starter openings (`calevate_shared/spoken_style.json`). Until then each is
+    #: starter openings (`whyb_shared/spoken_style.json`). Until then each is
     #: NEEDS NATIVE-SPEAKER REVIEW.
     sentences_reviewed_by: str | None = None
     sentences_reviewed_on: date | None = None
@@ -358,7 +358,7 @@ def language_refusal(value: str) -> str:
             "the agent would hear the caller and answer with silence."
         )
     else:
-        head = f"Calevate does not offer {row.english_name} yet."
+        head = f"WHYB Voice does not offer {row.english_name} yet."
     return f"{head} Choose one of: {_permitted()}."
 
 

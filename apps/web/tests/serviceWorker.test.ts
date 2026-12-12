@@ -11,7 +11,7 @@ import { describe, expect, it, vi } from "vitest";
  */
 
 const SOURCE = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), "../public/sw.js"), "utf8");
-const ORIGIN = "https://app.calevate.tech";
+const ORIGIN = "https://app.whybvoice.com";
 
 type Listener = (event: unknown) => void;
 

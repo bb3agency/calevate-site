@@ -21,8 +21,8 @@ from decimal import Decimal
 from typing import Annotated, Any, Literal
 from uuid import UUID
 
-from calevate_shared.config import CAMPAIGN_CONCURRENCY_CEILING, CAMPAIGN_RETRY_ATTEMPTS_CEILING
-from calevate_shared.extraction import GoalVerdict
+from whyb_shared.config import CAMPAIGN_CONCURRENCY_CEILING, CAMPAIGN_RETRY_ATTEMPTS_CEILING
+from whyb_shared.extraction import GoalVerdict
 from fastapi import APIRouter, Depends, Query, Request
 from pydantic import AfterValidator, Field, StringConstraints, model_validator
 from sqlalchemy import text
@@ -450,7 +450,7 @@ class CampaignPageOut(Strict):
 #:
 #: `custom` is stored as `campaign_contacts.custom` jsonb AND sent with every call placed for
 #: the contact as Place Call variables, which the agent reads on its THIS CALL lines and as
-#: `{{column}}` (D-905, `calevate_shared.engine.contact_call_variables`). Both halves were
+#: `{{column}}` (D-905, `whyb_shared.engine.contact_call_variables`). Both halves were
 #: bounded only by the 2 MiB body cap, so one `POST` of 5,000 contacts could durably store — and
 #: later speak from — megabytes of caller-authored text. Storage growth decided by a caller is the
 #: same defect the list ceilings above answer, seen from the write side; text that reaches a PROMPT
@@ -649,7 +649,7 @@ class ProgressOut(Strict):
     classification: str
     agent_id: UUID
     agent_name: str
-    #: When it was archived (F-10), by whom (`client` or `admin`) and, when Calevate did it,
+    #: When it was archived (F-10), by whom (`client` or `admin`) and, when WHYB Voice did it,
     #: why; all None while it is not archived.
     archived_at: datetime | None = None
     archived_by_realm: Literal["client", "admin"] | None = None
@@ -784,7 +784,7 @@ class NumberOut(Strict):
     are opposite instructions, and a screen that cannot tell them apart gives the wrong
     one to somebody about to reconfigure their clinic's phone.
 
-    NO COST FIELD, deliberately. What a number costs CALEVATE is on the admin-realm view
+    NO COST FIELD, deliberately. What a number costs WHYB VOICE is on the admin-realm view
     (`/v1/admin/numbers/tenants/{tenant_id}`); whether that cost is absorbed, passed
     through or an add-on is a pricing decision nobody has taken (OPERATIONS §2 gate 26),
     and publishing our cost on a client's screen would take it for them.
@@ -801,7 +801,7 @@ class NumberOut(Strict):
     e164: str
     series: str
     dlt_status: str
-    #: Did Calevate supply this number, or did the client bring their own connection?
+    #: Did WHYB Voice supply this number, or did the client bring their own connection?
     supplied_by_us: bool = False
     #: Will a call to this number reach an agent? Every link of the chain: an agent on it,
     #: the voice platform's record of the number (`engine_number_ref`), and the routing of

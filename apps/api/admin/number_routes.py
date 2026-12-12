@@ -32,13 +32,13 @@ from decimal import Decimal
 from typing import Annotated, Any, Literal, cast
 from uuid import UUID
 
-from calevate_shared.carrier import (
+from whyb_shared.carrier import (
     ENGINE_NUMBER_PROVIDER,
     RecordableNumberProvider,
     engine_holding,
 )
-from calevate_shared.config import EngineName
-from calevate_shared.engine import VoiceEngine
+from whyb_shared.config import EngineName
+from whyb_shared.engine import VoiceEngine
 from fastapi import APIRouter, Depends, Header, Query, Request
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import text
@@ -310,7 +310,7 @@ async def read_number_accounts(_: NumberOperator) -> list[NumberAccountOut]:
     summary="Numbers that account holds and no client has",
     description=(
         "Read live from the platform. Leaves out every number recorded for a client and the "
-        "ones Calevate's own test calls ring from."
+        "ones WHYB Voice's own test calls ring from."
     ),
 )
 async def read_held_numbers(

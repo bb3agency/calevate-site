@@ -1,10 +1,10 @@
-"""A client's existing published number, forwarded by its carrier to its Calevate number (D-746).
+"""A client's existing published number, forwarded by its carrier to its WHYB Voice number (D-746).
 
-Calevate cannot set a carrier forward: the client sets it on its own line. The product
+WHYB Voice cannot set a carrier forward: the client sets it on its own line. The product
 records the number, shows the codes, verifies the forward with a short test call
 (`forwarding/testing.py`), and watches for a line that goes quiet (`forwarding/quiet.py`).
 
-THE LOOP GUARD. A number that forwards to Calevate must never be where the agent hands a
+THE LOOP GUARD. A number that forwards to WHYB Voice must never be where the agent hands a
 caller to a person, nor the phone a held line forwards to: the call would come straight back
 to the agent. A loop through the client's carrier is outside any engine's view, so the guard
 is ours, on every write:
@@ -21,8 +21,8 @@ from datetime import datetime
 from typing import Any, Final
 from uuid import UUID
 
-from calevate_shared.carrier import ENGINE_NUMBER_PROVIDER
-from calevate_shared.extraction import ascii_digits
+from whyb_shared.carrier import ENGINE_NUMBER_PROVIDER
+from whyb_shared.extraction import ascii_digits
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -44,11 +44,11 @@ from apps.api.forwarding.models import (
 log = get_logger(__name__)
 
 #: The one sentence every loop refusal says (founder, 11 Oct 2026).
-LOOP_MESSAGE: Final = "Use a phone that does not forward to your Calevate number."
-LOOP_CODE: Final = "phone_forwards_to_calevate"
+LOOP_MESSAGE: Final = "Use a phone that does not forward to your WHYB Voice number."
+LOOP_CODE: Final = "phone_forwards_to_whyb"
 
-#: The Calevate numbers a screen lists; a client rents one or two.
-MAX_CALEVATE_NUMBERS: Final = 20
+#: The WHYB Voice numbers a screen lists; a client rents one or two.
+MAX_WHYB_NUMBERS: Final = 20
 
 _INDIA = re.compile(r"^\+91[0-9]{10}$")
 
@@ -91,7 +91,7 @@ async def published_numbers(session: AsyncSession) -> frozenset[str]:
 def _loop_refusal() -> ProblemError:
     return ProblemError.business_rule(
         LOOP_CODE,
-        "This number forwards its calls to your Calevate number, so a call passed to it "
+        "This number forwards its calls to your WHYB Voice number, so a call passed to it "
         "would come straight back to your agent.",
         remediation=LOOP_MESSAGE,
     )
@@ -124,7 +124,7 @@ async def _assert_free_of_handoff(session: AsyncSession, e164: str) -> None:
         raise ProblemError.business_rule(
             LOOP_CODE,
             "This number is where your agent passes callers to a person, so it cannot also "
-            "forward its calls to your Calevate number.",
+            "forward its calls to your WHYB Voice number.",
             remediation=(
                 "Change the person's phone in your contacts or the fallback phone first. "
                 + LOOP_MESSAGE
@@ -136,14 +136,14 @@ async def _assert_free_of_handoff(session: AsyncSession, e164: str) -> None:
 
 
 @dataclass(frozen=True, slots=True)
-class CalevateNumber:
+class WhybNumber:
     id: UUID
     e164: str
     #: An agent that answers calls is on it.
     answering: bool
 
 
-async def calevate_numbers(session: AsyncSession) -> list[CalevateNumber]:
+async def whyb_numbers(session: AsyncSession) -> list[WhybNumber]:
     """The numbers we rented for this client, which a published number can forward to: the ones
     the platform in use answers first, since the first is what a line added without a choice gets
     (D-1117)."""
@@ -157,12 +157,12 @@ async def calevate_numbers(session: AsyncSession) -> list[CalevateNumber]:
                 "ORDER BY (n.provider IS DISTINCT FROM :here), n.created_at LIMIT :limit"
             ),
             {
-                "limit": MAX_CALEVATE_NUMBERS,
+                "limit": MAX_WHYB_NUMBERS,
                 "here": ENGINE_NUMBER_PROVIDER.get(get_settings().engine),
             },
         )
     ).all()
-    return [CalevateNumber(id=row[0], e164=str(row[1]), answering=bool(row[2])) for row in rows]
+    return [WhybNumber(id=row[0], e164=str(row[1]), answering=bool(row[2])) for row in rows]
 
 
 @dataclass(frozen=True, slots=True)
@@ -173,8 +173,8 @@ class LineView:
     carrier: str
     mode: str
     ring_seconds: int
-    calevate_number_id: UUID | None
-    calevate_number_e164: str | None
+    whyb_number_id: UUID | None
+    whyb_number_e164: str | None
     status: str
     attested_at: datetime
     last_tested_at: datetime | None
@@ -186,10 +186,10 @@ class LineView:
 
 _LINES_SQL: Final = (
     "SELECT l.id, l.e164, l.line_kind, l.carrier, l.mode, l.ring_seconds, "
-    "l.calevate_number_id, n.e164, l.status, l.attested_at, l.last_tested_at, "
+    "l.whyb_number_id, n.e164, l.status, l.attested_at, l.last_tested_at, "
     "l.caller_id_finding, l.concurrency_finding, l.quiet_since, t.outcome "
     "FROM forwarded_lines l "
-    "LEFT JOIN phone_numbers n ON n.id = l.calevate_number_id AND n.released_at IS NULL "
+    "LEFT JOIN phone_numbers n ON n.id = l.whyb_number_id AND n.released_at IS NULL "
     "LEFT JOIN forwarding_tests t ON t.id = l.last_test_id "
 )
 
@@ -202,8 +202,8 @@ def _view(row: Any) -> LineView:
         carrier=str(row[3]),
         mode=str(row[4]),
         ring_seconds=int(row[5]),
-        calevate_number_id=row[6],
-        calevate_number_e164=str(row[7]) if row[7] is not None else None,
+        whyb_number_id=row[6],
+        whyb_number_e164=str(row[7]) if row[7] is not None else None,
         status=str(row[8]),
         attested_at=row[9],
         last_tested_at=row[10],
@@ -249,18 +249,18 @@ def _check_choice(line_kind: str, carrier: str, mode: str, ring_seconds: int) ->
         )
 
 
-async def _resolve_calevate_number(session: AsyncSession, number_id: UUID | None) -> UUID:
-    numbers = await calevate_numbers(session)
+async def _resolve_whyb_number(session: AsyncSession, number_id: UUID | None) -> UUID:
+    numbers = await whyb_numbers(session)
     if not numbers:
         raise ProblemError.business_rule(
-            "forwarding_needs_calevate_number",
-            "You need your Calevate number before you can forward your existing number to it.",
-            remediation="Get your Calevate number on the Phone numbers page first.",
+            "forwarding_needs_whyb_number",
+            "You need your WHYB Voice number before you can forward your existing number to it.",
+            remediation="Get your WHYB Voice number on the Phone numbers page first.",
         )
     if number_id is None:
         return numbers[0].id
     if all(number.id != number_id for number in numbers):
-        raise ProblemError.not_found("Calevate number")
+        raise ProblemError.not_found("WHYB Voice number")
     return number_id
 
 
@@ -294,7 +294,7 @@ async def create_line(
     carrier: str,
     mode: str,
     ring_seconds: int,
-    calevate_number_id: UUID | None,
+    whyb_number_id: UUID | None,
     attest: bool,
     ip: str | None = None,
 ) -> LineView:
@@ -313,11 +313,11 @@ async def create_line(
     if e164 is None:
         raise _bad_number()
     _check_choice(line_kind, carrier, mode, ring_seconds)
-    target = await _resolve_calevate_number(session, calevate_number_id)
-    if any(n.e164 == e164 for n in await calevate_numbers(session)):
+    target = await _resolve_whyb_number(session, whyb_number_id)
+    if any(n.e164 == e164 for n in await whyb_numbers(session)):
         raise ProblemError.business_rule(
-            "forwarding_number_is_calevate",
-            "That is your Calevate number. Enter the number your callers already know.",
+            "forwarding_number_is_whyb",
+            "That is your WHYB Voice number. Enter the number your callers already know.",
             remediation="Enter your existing business number.",
         )
     await _assert_free_of_handoff(session, e164)
@@ -345,7 +345,7 @@ async def create_line(
     await session.execute(
         text(
             "INSERT INTO forwarded_lines (id, tenant_id, e164, line_kind, carrier, mode, "
-            "ring_seconds, calevate_number_id, status, attested_by, attested_at) VALUES "
+            "ring_seconds, whyb_number_id, status, attested_by, attested_at) VALUES "
             "(:id, :tid, :e164, :kind, :carrier, :mode, :ring, :num, 'untested', :by, now())"
         ),
         {
@@ -386,25 +386,25 @@ async def update_line(
     carrier: str,
     mode: str,
     ring_seconds: int,
-    calevate_number_id: UUID | None,
+    whyb_number_id: UUID | None,
     ip: str | None = None,
 ) -> LineView:
     """Change how the number is forwarded. A change of mode or target means the forward the
     client set may no longer match, so the line reads untested until it is tested again."""
     _check_choice(line_kind, carrier, mode, ring_seconds)
     before = await read_line(session, line_id)
-    target = await _resolve_calevate_number(
-        session, calevate_number_id or before.calevate_number_id
+    target = await _resolve_whyb_number(
+        session, whyb_number_id or before.whyb_number_id
     )
     changed_forward = (
         before.mode != mode
         or before.ring_seconds != ring_seconds
-        or before.calevate_number_id != target
+        or before.whyb_number_id != target
     )
     await session.execute(
         text(
             "UPDATE forwarded_lines SET line_kind = :kind, carrier = :carrier, mode = :mode, "
-            "ring_seconds = :ring, calevate_number_id = :num, "
+            "ring_seconds = :ring, whyb_number_id = :num, "
             "status = CASE WHEN :reset AND status <> 'testing' THEN 'untested' ELSE status END, "
             "updated_at = now() WHERE id = :id"
         ),
@@ -503,10 +503,10 @@ __all__ = [
     "DEFAULT_RING_SECONDS",
     "LOOP_CODE",
     "LOOP_MESSAGE",
-    "CalevateNumber",
+    "WhybNumber",
     "LineView",
     "assert_not_forwarded",
-    "calevate_numbers",
+    "whyb_numbers",
     "create_line",
     "delete_line",
     "has_forwarded_line",

@@ -28,8 +28,8 @@ from dataclasses import dataclass
 from typing import Any, Final
 from uuid import UUID
 
-from calevate_shared.business_outcomes import BusinessOutcome
-from calevate_shared.languages import find_language
+from whyb_shared.business_outcomes import BusinessOutcome
+from whyb_shared.languages import find_language
 from sqlalchemy import text
 
 from apps.api.agents import agent_pass

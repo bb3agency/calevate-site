@@ -8,13 +8,13 @@ from __future__ import annotations
 
 from typing import Any
 
-from calevate_shared.call_script import (
+from whyb_shared.call_script import (
     RETIRED_FAQ_FALLBACK,
     CallScript,
     FaqEntry,
     compile_call_script,
 )
-from calevate_shared.engine import (
+from whyb_shared.engine import (
     ENGINE_MEMORY_RULE,
     NAME_RULE,
     OPENING_CONTINUES_RULE,
@@ -25,7 +25,7 @@ from calevate_shared.engine import (
     introduction_names,
     join_first_words,
 )
-from calevate_shared.invisible_text import plain_joins
+from whyb_shared.invisible_text import plain_joins
 
 AI_NOTICE = "నేను రైతు ఖాతా నుండి లక్ష్మిని, ఏఐ అసిస్టెంట్‌ని మాట్లాడుతున్నాను అండి."
 INTRO = "నమస్కారం అండి, రైతు ఖాతా నుండి మాట్లాడుతున్నాను."

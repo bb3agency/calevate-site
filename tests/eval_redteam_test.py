@@ -33,7 +33,7 @@ from typing import Any, ClassVar
 import apps.workers.extraction as extraction_module
 import pytest
 import scripts.eval as ev
-from calevate_shared.extraction import ExtractionSchemaSpec
+from whyb_shared.extraction import ExtractionSchemaSpec
 
 #: The floor each vertical's suite may not fall below. OPERATIONS §3 asks for 50-100
 #: scenarios per client and this is where that number lives as an executable claim

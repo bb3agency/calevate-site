@@ -20,7 +20,7 @@ from apps.api.core.settings import get_settings
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.main import app
-from calevate_shared.config import Settings
+from whyb_shared.config import Settings
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 

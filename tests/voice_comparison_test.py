@@ -34,7 +34,7 @@ from apps.api.ops import voice_comparison as vc
 from apps.api.ops.secret_probes import PROBES
 from apps.api.ops.secret_service import manageable_secret_keys
 from apps.workers import storage
-from calevate_shared.engine import ByokVoiceTuning
+from whyb_shared.engine import ByokVoiceTuning
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 

@@ -51,7 +51,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Final, Literal
 from uuid import UUID
 
-from calevate_shared.call_script import upgrade_to_v2
+from whyb_shared.call_script import upgrade_to_v2
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession

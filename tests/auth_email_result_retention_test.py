@@ -70,7 +70,7 @@ async def test_a_delivered_reset_email_leaves_no_result_key_holding_the_token(
     payload: dict[str, Any] = {
         "kind": "password_reset",
         "realm": "client",
-        "to": "owner@calevate-test.example",
+        "to": "owner@whyb-test.example",
         "secret": SECRET,
     }
     redis: ArqRedis = await get_queue()

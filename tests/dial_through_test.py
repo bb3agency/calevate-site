@@ -32,7 +32,7 @@ from apps.api.compliance.service import (
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
 from apps.api.inbound.publish import put_line_live
-from calevate_shared.engine import (
+from whyb_shared.engine import (
     PHONE_LINE,
     PLACED_CALL_PERMISSION_RULE,
     compose_engine_prompt,

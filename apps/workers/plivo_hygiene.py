@@ -9,27 +9,27 @@ numbers we hold rows for on our loop (`pipecat:plivo:<digits>` handles). A Bolna
 Plivo account answers through Bolna's application and is left alone.
 
 A NUMBER'S APPLICATION. One whose agent answers (`worker/voice_service.answering`, the same
-account a call gets) must point at `calevate-calls`, or at its own hold application while the
+account a call gets) must point at `whyb-calls`, or at its own hold application while the
 healer forwards it (`engine/carrier_hold.py`). Anything else is pointed back through the attach
 path, which also repairs the application's addresses, and alarmed: something moved it. A number
 that answers nothing was detached on purpose (`answer_here(on=False)`) and may point nowhere; one
 of those pointing at an application not ours is alarmed and left, since nothing here can tell
 what it should ring.
 
-APPLICATIONS. Ours are `calevate-calls` and `calevate-hold-<digits>`. A hold application its
+APPLICATIONS. Ours are `whyb-calls` and `whyb-hold-<digits>`. A hold application its
 number does not point at is deleted under the hold's lock (`plivo_hygiene.delete_stray_hold`). A
-second `calevate-calls` no number uses is deleted, but only when the number list was whole:
+second `whyb-calls` no number uses is deleted, but only when the number list was whole:
 deleting one a number still points at would leave that number ringing nothing. Every other
 application is alarmed until an operator lists its id in `plivo_known_applications`, and never
 deleted.
 
 SUB-ACCOUNTS. Each paying client has its own Plivo sub-account (D-1126), holding its numbers and
-its own `calevate-calls`. Everything above is keyed by account: a number on a sub-account is right
-on any `calevate-calls` of that sub-account or on its own hold application there, is labelled like
+its own `whyb-calls`. Everything above is keyed by account: a number on a sub-account is right
+on any `whyb-calls` of that sub-account or on its own hold application there, is labelled like
 any other, and one whose agent answers is pointed back through the same attach path, which picks
 the sub-account's own application (`PlivoCarrier.answer_here`). A sub-account's stray hold
-applications are deleted like ours; its `calevate-calls` never are. Any application named
-`calevate-calls` is ours, on any account.
+applications are deleted like ours; its `whyb-calls` never are. Any application named
+`whyb-calls` is ours, on any account.
 
 Ids and counts in every log line and alarm; no phone number (hard rule 6).
 """
@@ -42,7 +42,7 @@ from typing import Any, Final, Literal
 from uuid import UUID
 
 from arq import Retry
-from calevate_shared.backoff import ladder_delay_s
+from whyb_shared.backoff import ladder_delay_s
 from sqlalchemy import text
 
 from apps.api.core.alerting import alert
@@ -120,7 +120,7 @@ def routing(
     holds: dict[str, AccountApplication],
     sub_calls: dict[str, set[str]],
 ) -> Routing:
-    """What to do about where one of our numbers points: on its own account's `calevate-calls`
+    """What to do about where one of our numbers points: on its own account's `whyb-calls`
     (any of them, on a sub-account) or its own hold application there is right."""
     app_id = number.application_id
     if number.subaccount is not None:

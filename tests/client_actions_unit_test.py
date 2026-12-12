@@ -652,8 +652,8 @@ async def test_a_second_save_on_a_call_updates_its_row_in_a_long_sheet(public_dn
             wrote.append(request.url.path)
             return httpx.Response(200, json={})
         if request.url.path.endswith("1:1"):
-            return httpx.Response(200, json={"values": [["Calevate call", "Plan"]]})
-        return httpx.Response(200, json={"values": [["Calevate call"], *refs]})
+            return httpx.Response(200, json={"values": [["WHYB Voice call", "Plan"]]})
+        return httpx.Response(200, json={"values": [["WHYB Voice call"], *refs]})
 
     config = SheetsConfig(
         operation="record",

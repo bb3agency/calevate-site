@@ -17,7 +17,7 @@ On the VPS, where our Gemini key is (one command, from the deployed checkout; th
 copied into the running workers container because the image carries `scripts/` but not
 `tests/`):
 
-    sudo -u calevate bash -lc 'cd /var/www/calevate && C="docker compose -p calevate \
+    sudo -u whyb bash -lc 'cd /var/www/whyb && C="docker compose -p whyb \
       -f compose.prod.yml" && $C cp tests/fixtures/script_writer_cases workers:/tmp/swc \
       && $C exec -T workers python -m scripts.eval_script_writer --cases-dir /tmp/swc \
       --live --spend --judge --judge-against recorded --format json \
@@ -86,19 +86,19 @@ from apps.api.agents import script_checks, script_lint, turn_checks
 from apps.api.agents.owner_plan import owner_plan, plan_problems
 from apps.api.agents.script_heal import heal_findings
 from apps.api.agents.script_lint import CapabilityManifest, LintContext
-from calevate_shared.call_script import (
+from whyb_shared.call_script import (
     CallScript,
     ConversationStage,
     substitute_variables,
 )
-from calevate_shared.calling_window import IST
-from calevate_shared.extraction import whole_call_detail
-from calevate_shared.spoken_guard import (
+from whyb_shared.calling_window import IST
+from whyb_shared.extraction import whole_call_detail
+from whyb_shared.spoken_guard import (
     OWN_LETTER_LANGUAGES,
     has_indic_letters,
     textbook_problem,
 )
-from calevate_shared.spoken_style import language_pack
+from whyb_shared.spoken_style import language_pack
 
 ROOT: Final = Path(__file__).resolve().parent.parent
 CASES_DIR: Final = ROOT / "tests" / "fixtures" / "script_writer_cases"
@@ -1296,7 +1296,7 @@ def case_context(case: Case) -> Any:
     from apps.workers.campaign_script_ask import situation_block
     from apps.workers.script_assist import ScriptBrief
     from apps.workers.script_context import ScriptContext
-    from calevate_shared.call_script import CollectField
+    from whyb_shared.call_script import CollectField
 
     asked = tuple(
         CollectField(label=n.label, reason=n.reason)
@@ -1641,7 +1641,7 @@ def _fr_said(made: FirstRunMade, wanted: Sequence[str], kind: str) -> list[str]:
 
 def _fr_numbers(case: FirstRunCase, made: FirstRunMade, script: CallScript) -> list[str]:
     """Each number the owner gave reaches the call: pinned, or in the script itself."""
-    from calevate_shared.call_script import compile_call_script
+    from whyb_shared.call_script import compile_call_script
 
     carried = f"{_pinned_text(made)} {compile_call_script(script)}"
     return [f"numbers: {n} reaches no call" for n in case.numbers if n not in carried]

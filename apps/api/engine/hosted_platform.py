@@ -13,8 +13,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, Final, Literal
 
-from calevate_shared.config import OWN_KEY_ENGINES, SELECTABLE_ENGINES
-from calevate_shared.engine import TurnDetection, VoiceEngine
+from whyb_shared.config import OWN_KEY_ENGINES, SELECTABLE_ENGINES
+from whyb_shared.engine import TurnDetection, VoiceEngine
 
 from apps.api.core.settings import get_settings
 from apps.api.engine.bolna import (
@@ -138,7 +138,7 @@ def settings_not_followed(engine: VoiceEngine | str) -> frozenset[CallSetting]:
         return frozenset()
     if name == BolnaEngine.name:
         return _BOLNA_LACKS | (set() if plays_background_sound() else {"background_sound"})
-    # Our own loop follows every one of them (`calevate_shared.voice_session`).
+    # Our own loop follows every one of them (`whyb_shared.voice_session`).
     return frozenset()
 
 

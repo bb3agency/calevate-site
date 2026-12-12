@@ -53,8 +53,8 @@ from apps.api.ops.model_pricing import (
 )
 from apps.api.ops.pricing_snapshot import uninstall_pricing_readers
 from apps.api.retrieval import embedding as dashboard_embedding
-from calevate_shared.config import Settings
-from calevate_shared.engine import (
+from whyb_shared.config import Settings
+from whyb_shared.engine import (
     EMBEDDING_MODELS,
     LLM_MODELS,
     EmbeddingModelSpec,

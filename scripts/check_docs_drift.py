@@ -74,7 +74,7 @@ WHAT THIS DELIBERATELY DOES NOT DO, AND WHY
   `docs/evidence/restore-drill-YYYY-QN.md` (a filename template). Making that class green
   needs an exemption list that grows with every planned artefact — the failure mode this
   guardrail is written to avoid. The genuinely stale spellings it would have found
-  (`packages/shared/config.py` for `packages/shared/src/calevate_shared/config.py`) are
+  (`packages/shared/config.py` for `packages/shared/src/whyb_shared/config.py`) are
   worth one review comment, not a check with a growing allowlist.
 * **No telling a counter-example from an instruction.** A doc that wants to say "do NOT
   run `make lint` before committing, run the check-only target" cannot put the wrong
@@ -1929,7 +1929,7 @@ def doc_llm_per_minute(text: str | None = None, *, model: str | None = None) -> 
     backticks, so the contract with the doc is unchanged in practice and is now stated
     precisely: **a `| LLM …` row must contain its model identifier in backticks.**
     """
-    from calevate_shared.engine import AZURE_OPENAI_DEFAULT_MODEL
+    from whyb_shared.engine import AZURE_OPENAI_DEFAULT_MODEL
 
     wanted = f"`{model or AZURE_OPENAI_DEFAULT_MODEL}`"
     document = text if text is not None else TRD.read_text(encoding="utf-8")
@@ -1949,7 +1949,7 @@ def doc_llm_cost_points(text: str | None = None) -> dict[str, dict[int, Decimal]
     """Every §10.1 LLM row, keyed by the model it names — exactly what
     `llm_cost_curve_drift` scores, so the summary line at the bottom of this script counts
     the same points the check verified rather than one model's worth of them."""
-    from calevate_shared.engine import SELECTABLE_LLM_MODELS
+    from whyb_shared.engine import SELECTABLE_LLM_MODELS
 
     return {model: doc_llm_per_minute(text, model=model) for model in sorted(SELECTABLE_LLM_MODELS)}
 
@@ -2482,7 +2482,7 @@ def _readiness_keys_when_nothing_is_set() -> frozenset[str]:
     import os
 
     from apps.api.core.settings import runtime_config_missing_keys
-    from calevate_shared.config import Settings
+    from whyb_shared.config import Settings
 
     settings = Settings.model_validate(
         {

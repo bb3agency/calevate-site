@@ -37,8 +37,8 @@ import re
 from decimal import Decimal
 
 import pytest
-from calevate_shared import engine
-from calevate_shared.engine import (
+from whyb_shared import engine
+from whyb_shared.engine import (
     DECLARED_LEGS,
     DECLARED_POSTURE,
     GOOGLE_DIRECT_MODELS,
@@ -902,9 +902,9 @@ def test_the_endpoint_validator_is_stated_per_leg() -> None:
     ok_azure = ModelConfig(
         llm_provider="azure_openai",
         llm_model="prod-deployment",
-        llm_base_url=azure_openai_base_url("calevate-prod"),
+        llm_base_url=azure_openai_base_url("whyb-prod"),
     )
-    assert ok_azure.llm_base_url == "https://calevate-prod.openai.azure.com/openai/v1"
+    assert ok_azure.llm_base_url == "https://whyb-prod.openai.azure.com/openai/v1"
     with pytest.raises(ValueError, match="requires llm_base_url"):
         ModelConfig(llm_provider="azure_openai", llm_model="prod-deployment")
     with pytest.raises(ValueError, match="Azure OpenAI v1 endpoint"):
@@ -944,7 +944,7 @@ def test_the_endpoint_validator_is_stated_per_leg() -> None:
     # would route to the engine's default client against our endpoint, which fails as a
     # confusing 4xx from a vendor rather than as a sentence about what is wrong.
     with pytest.raises(ValueError, match="only meaningful with an llm_provider"):
-        ModelConfig(llm_base_url="https://calevate.openai.azure.com/openai/v1")
+        ModelConfig(llm_base_url="https://whyb.openai.azure.com/openai/v1")
     assert ModelConfig().llm_base_url is None
 
 
@@ -952,7 +952,7 @@ def test_the_builder_refuses_a_resource_that_is_not_one_dns_label() -> None:
     """The EFFECT of check 4's shape check, proved by calling the builder — the split that
     file's docstring insists on. A guard rewritten to `if False and not _RE.fullmatch(...)`
     keeps the raise and the pattern call and refuses nothing."""
-    for hostile in ("evil.example/x", "", "a", "x" * 65, "calevate.prod", "-lead"):
+    for hostile in ("evil.example/x", "", "a", "x" * 65, "whyb.prod", "-lead"):
         with pytest.raises(ValueError, match="not a valid Azure OpenAI resource name"):
             azure_openai_base_url(hostile)
 

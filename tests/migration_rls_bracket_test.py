@@ -308,7 +308,7 @@ def test_no_migration_writes_rows_to_a_forced_table_without_lifting_rls() -> Non
         "`ALTER TABLE <t> NO FORCE ROW LEVEL SECURITY` ... `FORCE` bracket. The owner is "
         "subject to `tenant_isolation`, which is fail-closed on an unset `app.tenant_id`, "
         "so the statement matches ZERO rows and reports success. See `d3b71c9a5e08` for "
-        "the bracket and why it is safe (it lifts RLS for the OWNER only; `calevate_app` "
+        "the bracket and why it is safe (it lifts RLS for the OWNER only; `whyb_app` "
         "is NOSUPERUSER NOBYPASSRLS and keeps every policy; DDL is transactional so FORCE "
         "is restored before commit)."
     )

@@ -34,8 +34,8 @@ from collections.abc import Mapping
 from datetime import datetime
 from typing import Any
 
-from calevate_shared.calling_window import IST
-from calevate_shared.carrier import CALLBACK_SECRET_PARAM
+from whyb_shared.calling_window import IST
+from whyb_shared.carrier import CALLBACK_SECRET_PARAM
 
 from apps.api.core.context import correlation_id_var
 

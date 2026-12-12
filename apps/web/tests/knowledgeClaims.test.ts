@@ -27,7 +27,7 @@ import { relPosix } from "./repoPaths";
  *   extension in the Postgres this repo already runs.
  * - "This console has no file input at all: `grep 'type=\"file\"' apps/web/src` is empty" —
  *   it is not. `POST /v1/kb/uploads` ships (`apps/api/kb/routes.py:231`), the conversion
- *   seam is real (`calevate_shared.document_ingest.CONVERTIBLE_KINDS` = docx, txt, csv,
+ *   seam is real (`whyb_shared.document_ingest.CONVERTIBLE_KINDS` = docx, txt, csv,
  *   xlsx, image, with PDF passing through as the document itself), and the control is
  *   `apps/web/src/app/c/[slug]/knowledge/AddDocument.tsx:133`.
  * - "in-call retrieval is T0 and nothing else (`docs/TRD.md:948`)" — that sentence is at

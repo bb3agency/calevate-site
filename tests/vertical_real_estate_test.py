@@ -3,7 +3,7 @@
 ROADMAP §3's last bullet asks for "vertical template #2 fully dressed". Read against
 the docs, a dressed template is TWO artefacts, not one:
 
-1. **The extraction schema** — `calevate_shared/verticals.json` real_estate fields,
+1. **The extraction schema** — `whyb_shared/verticals.json` real_estate fields,
    which onboarding copies into the tenant's `extraction_schemas` row (FLOWS §1 step 4)
    and which then drives the leads columns, filters, export and hot-lead rules with no
    per-client code (TRD §7). This existed already.
@@ -37,8 +37,8 @@ from typing import Any, ClassVar
 
 import apps.workers.extraction as extraction_module
 import scripts.eval as ev
-from calevate_shared.extraction import ExtractionSchemaSpec
-from calevate_shared.verticals import templates as vertical_templates
+from whyb_shared.extraction import ExtractionSchemaSpec
+from whyb_shared.verticals import templates as vertical_templates
 
 #: The real-estate suite, by scenario (OPERATIONS §3's mandatory five, in this
 #: vertical's own vocabulary) plus the two hazards specific to a property call: a
@@ -109,7 +109,7 @@ def test_the_golden_suite_scores_the_template_we_actually_ship() -> None:
     for key, field in fixture.items():
         for attribute in ("label", "type", "enum_values", "reason"):
             assert field.get(attribute) == shipped[key].get(attribute), (
-                f"{key}.{attribute} has drifted from calevate_shared/verticals.json"
+                f"{key}.{attribute} has drifted from whyb_shared/verticals.json"
             )
 
 

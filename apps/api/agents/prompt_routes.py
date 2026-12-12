@@ -20,7 +20,7 @@ from datetime import datetime
 from typing import Annotated, Final
 from uuid import UUID
 
-from calevate_shared.engine import PromptLayer
+from whyb_shared.engine import PromptLayer
 from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.ext.asyncio import AsyncSession

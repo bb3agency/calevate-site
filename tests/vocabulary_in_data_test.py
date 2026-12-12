@@ -29,7 +29,7 @@ from apps.api.core.platform_config import LIVE, applies_rule
 from apps.api.core.settings import get_settings
 from apps.api.ops.config_catalog import FIELD_META
 from apps.api.ops.config_service import validated_value
-from calevate_shared import call_words, device_paths
+from whyb_shared import call_words, device_paths
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -52,7 +52,7 @@ GUARDED = (
     "apps/workers/redaction.py",
     "apps/workers/script_writer.py",
     "apps/workers/step_writer.py",
-    "packages/shared/src/calevate_shared/spoken_guard.py",
+    "packages/shared/src/whyb_shared/spoken_guard.py",
     # The engines of D-1097 and D-1098, the switch between them, and our own call loop.
     "apps/api/campaigns/new_number_papers.py",
     "apps/api/campaigns/new_number_routes.py",
@@ -113,8 +113,8 @@ GUARDED = (
     "apps/workers/voice_calls.py",
     "apps/workers/voice_fallback.py",
     "apps/workers/voice_loop_watch.py",
-    "packages/shared/src/calevate_shared/voice_lines.py",
-    "packages/shared/src/calevate_shared/voice_session.py",
+    "packages/shared/src/whyb_shared/voice_lines.py",
+    "packages/shared/src/whyb_shared/voice_session.py",
     # The checks on scripts, calls, owners' requests and lead details written before them.
     "apps/api/agents/call_rules.py",
     "apps/api/agents/fix_guard.py",
@@ -140,9 +140,9 @@ GUARDED = (
     "apps/workers/lead_fields_draft.py",
     "apps/workers/moments.py",
     "apps/workers/step_truth.py",
-    "packages/shared/src/calevate_shared/call_script.py",
-    "packages/shared/src/calevate_shared/extraction.py",
-    "packages/shared/src/calevate_shared/lead_fields.py",
+    "packages/shared/src/whyb_shared/call_script.py",
+    "packages/shared/src/whyb_shared/extraction.py",
+    "packages/shared/src/whyb_shared/lead_fields.py",
 )
 
 #: {file: (literals the detector counts, why they are in code)}. None may be added.
@@ -169,7 +169,7 @@ ALLOWED: dict[str, tuple[int, str]] = {
     "apps/workers/extraction.py": (2, "field names, and the speaker labels our transcripts print"),
     "apps/workers/field_suggestions.py": (3, "field names and kinds of our own data, not words"),
     "apps/workers/lead_fields_draft.py": (3, "field names and kinds of our own data, not words"),
-    "packages/shared/src/calevate_shared/extraction.py": (
+    "packages/shared/src/whyb_shared/extraction.py": (
         1,
         "the speaker labels our transcripts print",
     ),
@@ -184,7 +184,7 @@ DETECTORS: Final[dict[str, int]] = {
     "apps/api/compliance/call_purpose.py": 16,
     "apps/api/copilot/identity.py": 7,
     "apps/api/compliance/optout.py": 5,
-    "packages/shared/src/calevate_shared/opening_notices.py": 1,
+    "packages/shared/src/whyb_shared/opening_notices.py": 1,
 }
 
 #: Every entry moved out of code, by the module that reads it.
@@ -268,7 +268,7 @@ _MOVED_LATER: Final[dict[str, tuple[str, str]]] = {
         "_ALL_DONE _CHANNELS.call _CHANNELS.email _CHANNELS.message _FINDING",
     ),
     "spoken_guard": (
-        "packages/shared/src/calevate_shared/spoken_guard.py",
+        "packages/shared/src/whyb_shared/spoken_guard.py",
         "_EMPTY_TITLE.titles.english _ENGLISH_WORDS _GREETING_HEAD.greetings.english "
         "_GREETING_HEAD.honorifics.english",
     ),
@@ -282,7 +282,7 @@ _MOVED_LATER: Final[dict[str, tuple[str, str]]] = {
         "_AMOUNT_AFTER _LATIN_ACK",
     ),
     "call_script": (
-        "packages/shared/src/calevate_shared/call_script.py",
+        "packages/shared/src/whyb_shared/call_script.py",
         "_ADDS _ENDING_UNIT _ENDS _EVERY",
     ),
     "campaign_script_ask": (
@@ -298,7 +298,7 @@ _MOVED_LATER: Final[dict[str, tuple[str, str]]] = {
         "_ASKED_FOR_A_PERSON_RE dont_know.english later_by_a_person.english",
     ),
     "extraction": (
-        "packages/shared/src/calevate_shared/extraction.py",
+        "packages/shared/src/whyb_shared/extraction.py",
         "_CALL_AGAIN_LABEL_RE _CALL_LEVEL_DETAIL _CLAUSE_SPLIT_RE _FEELING_RE "
         "_FELT_RE _FELT_REASON_RE _GENDERED_PRONOUN_RE _HAS_SUBJECT_RE "
         "_NULL_PLACEHOLDERS _NUMBER _PHONE_NUMBER_RE _PHONE_WORDS "
@@ -319,7 +319,7 @@ _MOVED_LATER: Final[dict[str, tuple[str, str]]] = {
         "_NUMBERS _ONLY_HOW _REFUSES",
     ),
     "lead_fields": (
-        "packages/shared/src/calevate_shared/lead_fields.py",
+        "packages/shared/src/whyb_shared/lead_fields.py",
         "_CORE_MEANINGS.language _CORE_MEANINGS.name _CORE_MEANINGS.other_number "
         "_CORE_MEANINGS.preferred_time",
     ),
@@ -462,7 +462,7 @@ def test_no_word_list_is_written_in_code(relative: str) -> None:
     held = vocabulary_literals((ROOT / relative).read_text(encoding="utf-8"))
     allowed = ALLOWED.get(relative, (0, ""))[0]
     assert len(held) == allowed, (
-        "A word list or word regex in code. Put it in calevate_shared/call_words.json under "
+        "A word list or word regex in code. Put it in whyb_shared/call_words.json under "
         "'<module>.<name>' with a note, and read it through call_words.Live / LivePattern "
         "(device names: device_paths.json):\n" + "\n".join(held)
     )
@@ -473,7 +473,7 @@ def test_a_detector_kept_in_code_gains_no_word_list(relative: str, count: int) -
     held = vocabulary_literals((ROOT / relative).read_text(encoding="utf-8"))
     assert len(held) == count, (
         f"{relative} holds {len(held)} word lists in code, not {count}. A new one goes in "
-        "calevate_shared/call_words.json:\n" + "\n".join(held)
+        "whyb_shared/call_words.json:\n" + "\n".join(held)
     )
 
 

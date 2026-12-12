@@ -175,7 +175,7 @@ def upgrade() -> None:
     op.add_column("admin_users", sa.Column("email", sa.Text()))
     # Lowered, because addresses are compared casefolded everywhere in this repo
     # (`accept_invitation` already does) and a unique index on the raw value would let
-    # `Ops@calevate.tech` and `ops@calevate.tech` both exist and both try to sign in.
+    # `Ops@whybvoice.com` and `ops@whybvoice.com` both exist and both try to sign in.
     op.execute("CREATE UNIQUE INDEX uq_admin_users_email_lower ON admin_users (lower(email))")
 
     op.alter_column("users", "clerk_user_id", existing_type=sa.Text(), nullable=True)

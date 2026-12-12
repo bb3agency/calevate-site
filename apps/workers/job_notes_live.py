@@ -16,7 +16,7 @@ from __future__ import annotations
 from typing import Any, Final
 
 from arq import Retry
-from calevate_shared.backoff import ladder_delay_s
+from whyb_shared.backoff import ladder_delay_s
 
 from apps.api.campaigns import notes_live
 from apps.api.core.alerting import alert

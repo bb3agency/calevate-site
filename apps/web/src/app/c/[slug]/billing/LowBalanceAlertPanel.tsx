@@ -89,7 +89,7 @@ export function LowBalanceAlertPanel({ session, wallet }: { session: Session; wa
               disabled={save.isPending && save.variables !== null}
               onClick={() => feedback.run(null)}
             >
-              Use Calevate&apos;s
+              Use WHYB Voice&apos;s
             </ActionButton>
           )}
         </div>
@@ -99,7 +99,7 @@ export function LowBalanceAlertPanel({ session, wallet }: { session: Session; wa
               ? "Only the warning that credit has run out will be sent."
               : wallet.low_balance_alert_chosen
                 ? "Your own choice. Running out is always emailed."
-                : `Calevate's usual line, ${formatINR(wallet.low_balance_threshold_inr)}. Running out is always emailed.`)}
+                : `WHYB Voice's usual line, ${formatINR(wallet.low_balance_threshold_inr)}. Running out is always emailed.`)}
         </p>
         {save.error ? <ProblemNotice error={save.error} /> : null}
       </div>

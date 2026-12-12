@@ -22,7 +22,7 @@ lead's name or number into a ticket.
 ## 1. What the plan says
 
 ```
-sudo -u postgres psql -d calevate -c "SELECT id, tool, status, target_count, done_count, skipped_count, failed_count, approved_at, started_at, updated_at, campaign_id FROM copilot_plans WHERE id = '<plan uuid>';"
+sudo -u postgres psql -d whyb -c "SELECT id, tool, status, target_count, done_count, skipped_count, failed_count, approved_at, started_at, updated_at, campaign_id FROM copilot_plans WHERE id = '<plan uuid>';"
 ```
 
 * `approved` and `started_at` empty: the run never started — go to 2.
@@ -34,7 +34,7 @@ sudo -u postgres psql -d calevate -c "SELECT id, tool, status, target_count, don
 ## 2. The run was never picked up
 
 ```
-sudo -u postgres psql -d calevate -c "SELECT status, attempt_count, created_at, published_at FROM outbox_messages WHERE job = 'run_copilot_plan' AND payload ->> 'plan_id' = '<plan uuid>' ORDER BY created_at;"
+sudo -u postgres psql -d whyb -c "SELECT status, attempt_count, created_at, published_at FROM outbox_messages WHERE job = 'run_copilot_plan' AND payload ->> 'plan_id' = '<plan uuid>' ORDER BY created_at;"
 ```
 
 * No row: the approval rolled back; the plan cannot be `approved` without one. Re-read 1.
@@ -53,7 +53,7 @@ the database or the worker pool first (the sweep calls no model).
 Which targets are still waiting:
 
 ```
-sudo -u postgres psql -d calevate -c "SELECT status, count(*) FROM copilot_plan_targets WHERE plan_id = '<plan uuid>' GROUP BY status;"
+sudo -u postgres psql -d whyb -c "SELECT status, count(*) FROM copilot_plan_targets WHERE plan_id = '<plan uuid>' GROUP BY status;"
 ```
 
 ## 4. Stopping it

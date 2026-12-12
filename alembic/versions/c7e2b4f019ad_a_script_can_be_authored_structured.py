@@ -6,7 +6,7 @@ Create Date: 2026-08-24 00:00:00.000000
 
 One nullable JSONB column on `prompt_versions`: `structured_script`, the authored
 structured form of a script (opening line, ordered steps, FAQ, end-call rules, merge
-variables — `calevate_shared.call_script.CallScript`). It sits BESIDE `body`, which stays
+variables — `whyb_shared.call_script.CallScript`). It sits BESIDE `body`, which stays
 the compiled system prompt every downstream reader already consumes:
 `agents/service._load_agent` joins `pv.body` into the `AgentConfig`, `compose_engine_prompt`
 wraps it, the git mirror diffs it. Nothing downstream changes, because the compiled body

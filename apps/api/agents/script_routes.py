@@ -25,7 +25,7 @@ from datetime import datetime
 from typing import Annotated, Any, Final, Literal, get_args
 from uuid import UUID
 
-from calevate_shared.call_script import (
+from whyb_shared.call_script import (
     MAX_PROCEDURE_STEPS,
     MAX_SCRIPT_STAGES,
     MAX_STAGE_BRANCHES,
@@ -40,7 +40,7 @@ from calevate_shared.call_script import (
     CallScript,
     upgrade_to_v2,
 )
-from calevate_shared.spoken_style import style_for
+from whyb_shared.spoken_style import style_for
 from fastapi import APIRouter, Depends, Path, Request
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import text

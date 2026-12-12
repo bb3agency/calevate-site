@@ -40,8 +40,8 @@ from apps.workers.moments import (
     prompt_line_turns,
 )
 from apps.workers.redaction import redact
-from calevate_shared.engine import SARVAM_DEFAULT_LLM
-from calevate_shared.extraction import (
+from whyb_shared.engine import SARVAM_DEFAULT_LLM
+from whyb_shared.extraction import (
     ExtractionField,
     ExtractionOutput,
     ExtractionSchemaSpec,

@@ -81,9 +81,9 @@ import {
  */
 export const metadata: Metadata = publicPageMetadata({
   path: "/solutions",
-  title: "Solutions — Calevate",
+  title: "Solutions — WHYB Voice",
   description:
-    "The six jobs a Calevate agent does for an Indian SMB: answering, follow-up, " +
+    "The six jobs a WHYB Voice agent does for an Indian SMB: answering, follow-up, " +
     "qualification, appointments, delivery to your own tools, and answering from facts " +
     "you approved — with what each one does not do.",
 });
@@ -268,7 +268,7 @@ const SOLUTIONS: readonly Solution[] = [
     figureLabel:
       "Illustration of a signed webhook endpoint, a Google Sheet connection and the delivery log.",
     kicker: "Your own tools",
-    title: "Your leads don’t get trapped inside Calevate",
+    title: "Your leads don’t get trapped inside WHYB Voice",
     lede:
       "A tool your team has to remember to open is a tool your team stops opening. Send " +
       "the leads where the work already happens.",
@@ -447,8 +447,8 @@ export default function SolutionsPage() {
           </p>
           <p className="mt-4 max-w-2xl text-lg text-pretty text-ink-muted">
             See{" "}
-            <Link href="/why-calevate" className={INLINE_LINK}>
-              why Calevate
+            <Link href="/why-whyb-voice" className={INLINE_LINK}>
+              why WHYB Voice
             </Link>{" "}
             for the part a headcount comparison cannot price, or{" "}
             <Link href="/roi" className={INLINE_LINK}>

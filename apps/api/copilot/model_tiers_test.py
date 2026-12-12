@@ -6,7 +6,7 @@ from __future__ import annotations
 from typing import get_args
 
 import pytest
-from calevate_shared.engine import GoogleDirectModel
+from whyb_shared.engine import GoogleDirectModel
 
 from apps.api.agents import assist_leg
 from apps.api.copilot import model_tiers

@@ -184,7 +184,7 @@ log = get_logger(__name__)
 #: The one audience this token is minted for and the only one it is accepted under.
 #: Pinned on decode, so an impersonation grant — the other HS256 token this deployment
 #: mints, from the parent of this key — can never be presented here and vice versa.
-PROPOSAL_AUDIENCE: Final = "calevate:copilot-proposal"
+PROPOSAL_AUDIENCE: Final = "whyb:copilot-proposal"
 
 #: Pinned on encode AND decode. PyJWT makes `algorithms` mandatory on decode for the
 #: algorithm-confusion reason `core/impersonation.py` documents; this is the same pin.
@@ -217,8 +217,8 @@ ACTOR_CLAIM: Final = "act"
 _REQUIRED_CLAIMS: Final = ("exp", "iat", "jti", "sub", "aud", ACTOR_CLAIM, "tool", "args")
 
 #: The Redis key one confirmed proposal burns. Namespaced like every other marker this
-#: repo sets (`calevate:adminread:seen:…`), so a `SCAN` during an incident reads.
-_JTI_KEY: Final = "calevate:copilot:proposal:used:{jti}"
+#: repo sets (`whyb:adminread:seen:…`), so a `SCAN` during an incident reads.
+_JTI_KEY: Final = "whyb:copilot:proposal:used:{jti}"
 
 
 # THE TYPES THAT USED TO BE DEFINED HERE NOW LIVE IN `copilot/actions.py`:
@@ -236,7 +236,7 @@ _JTI_KEY: Final = "calevate:copilot:proposal:used:{jti}"
 
 #: RFC 5869 §2.3's `info`, versioned so a future change of claim shape can be a new label
 #: rather than a silent reinterpretation of old tokens.
-_KDF_INFO: Final = b"calevate:copilot-proposal:v1"
+_KDF_INFO: Final = b"whyb:copilot-proposal:v1"
 
 
 def _signing_key() -> bytes:
@@ -282,7 +282,7 @@ def _signing_key() -> bytes:
         purpose="copilot write proposals",
         code="copilot_proposals_not_configured",
         title="The assistant cannot propose changes",
-        local_fallback=f"calevate-local-dev-impersonation-grant-key:{settings.app_env}",
+        local_fallback=f"whyb-local-dev-impersonation-grant-key:{settings.app_env}",
         app_env=settings.app_env,
     )
     return hmac.new(parent, _KDF_INFO + b"\x01", hashlib.sha256).digest()

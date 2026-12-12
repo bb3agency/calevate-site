@@ -61,9 +61,9 @@ from typing import Any
 from uuid import UUID
 
 from arq import Retry
-from calevate_shared.backoff import jittered_delay_s
-from calevate_shared.calling_window import IST
-from calevate_shared.engine import (
+from whyb_shared.backoff import jittered_delay_s
+from whyb_shared.calling_window import IST
+from whyb_shared.engine import (
     DisclosurePosture,
     compose_opening_line,
     truthful_answer_directive,
@@ -119,8 +119,8 @@ TICK_SECONDS = frozenset({0, 15, 30, 45})
 #: window carry the restoration on from `_RESTORE_CURSOR_KEY` until it reaches the end.
 #: Redis, as a hint: losing it loses the continuation, never a step already done, and the
 #: truncation has already alerted.
-COMPLETION_OWED_KEY = "calevate:maintenance:completion-owed"
-_RESTORE_CURSOR_KEY = "calevate:maintenance:restore:{window_id}:{step}"
+COMPLETION_OWED_KEY = "whyb:maintenance:completion-owed"
+_RESTORE_CURSOR_KEY = "whyb:maintenance:restore:{window_id}:{step}"
 _RESTORE_TTL_S = 7 * 24 * 3600
 
 #: The outbox job that mails one client. Named here because the enqueue and the
@@ -138,7 +138,7 @@ NOTICE_SUBJECTS: dict[str, str] = {
     "ended": f"{PRODUCT} maintenance is finished",
 }
 
-#: Non-terminal call statuses — the complement of `calevate_shared.events.
+#: Non-terminal call statuses — the complement of `whyb_shared.events.
 #: TERMINAL_STATUSES`, spelled as SQL. Not derived from that frozenset at runtime because
 #: `check_raw_sql` requires every character of an interpolated fragment to be our own
 #: literal text, and a set rendered from a Python value is not.

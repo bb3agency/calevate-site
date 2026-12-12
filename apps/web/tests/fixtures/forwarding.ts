@@ -1,6 +1,6 @@
 /**
  * Forwarding fixtures (D-746). `NO_FORWARDING_ROUTES` is the state of a client with no
- * Calevate number yet, which renders nothing on the dashboard and the phone-number page,
+ * WHYB Voice number yet, which renders nothing on the dashboard and the phone-number page,
  * so screens that merely host the prompt need only spread it into their routes.
  */
 import type { AdminForwarding, Forwarding, ForwardingCodes, ForwardingTest } from "@/lib/api/forwarding";
@@ -9,7 +9,7 @@ import { newNumber } from "./newNumbers";
 
 export const NO_FORWARDING: Forwarding = {
   lines: [],
-  calevate_numbers: [],
+  whyb_numbers: [],
   testing_available: true,
   concurrency_testable: true,
   max_lines: 5,
@@ -32,8 +32,8 @@ export const LINE = {
   carrier: "airtel",
   mode: "conditional",
   ring_seconds: 20,
-  calevate_number_id: "n1",
-  calevate_number_e164: "+918012345678",
+  whyb_number_id: "n1",
+  whyb_number_e164: "+918012345678",
   status: "working",
   attested_at: "2026-10-11T04:00:00Z",
   last_tested_at: "2026-10-11T05:00:00Z",
@@ -46,12 +46,12 @@ export const LINE = {
 export const WITH_LINE: Forwarding = {
   ...NO_FORWARDING,
   lines: [LINE],
-  calevate_numbers: [{ id: "n1", e164: "+918012345678", answering: true }],
+  whyb_numbers: [{ id: "n1", e164: "+918012345678", answering: true }],
 };
 
 export const READY_TO_FORWARD: Forwarding = {
   ...NO_FORWARDING,
-  calevate_numbers: [{ id: "n1", e164: "+918012345678", answering: true }],
+  whyb_numbers: [{ id: "n1", e164: "+918012345678", answering: true }],
 };
 
 export const SETTLED_TEST: ForwardingTest = {

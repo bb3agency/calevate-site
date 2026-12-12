@@ -5,7 +5,7 @@ Revises: f8a2d6c41e95
 Create Date: 2026-10-11 21:00:00.000000
 
 Two nullable columns on each table. On `agents` NULL inherits the account's value, on
-`organizations` NULL follows Calevate's (`agents/call_handling`), so no row is backfilled and
+`organizations` NULL follows WHYB Voice's (`agents/call_handling`), so no row is backfilled and
 no live agent's behaviour moves until somebody chooses: the hang-up stays on (D-749) and the
 pause stays at the vendor's 0.25 s, which is what every agent publishes today.
 

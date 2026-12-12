@@ -29,7 +29,7 @@ from datetime import datetime
 from typing import Annotated, Literal
 from uuid import UUID
 
-from calevate_shared.engine import TurnDetection
+from whyb_shared.engine import TurnDetection
 from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -98,7 +98,7 @@ _LINES_CAP = 50
 
 
 class CallHandlingBoundsOut(BaseModel):
-    """What may be chosen and what Calevate's own defaults are."""
+    """What may be chosen and what WHYB Voice's own defaults are."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -260,7 +260,7 @@ class AgentCallHandlingOut(BaseModel):
     #: The opening waits for the person who picked up to speak (D-871). The agent's own,
     #: never inherited.
     opening_waits_for_caller: bool
-    #: The account defaults an agent with no value of its own follows (`null`: Calevate's).
+    #: The account defaults an agent with no value of its own follows (`null`: WHYB Voice's).
     organization_turn_silence_ms: int | None
     organization_end_call_on_finish: bool | None
     organization_nudge_after_seconds: int | None
@@ -325,7 +325,7 @@ class AgentOwnCallHandlingOut(BaseModel):
 class OrganizationCallHandlingOut(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    #: The account's own choice; `null` follows Calevate's default.
+    #: The account's own choice; `null` follows WHYB Voice's default.
     turn_silence_ms: int | None
     turn_silence_ms_effective: int
     end_call_on_finish: bool | None
@@ -359,8 +359,8 @@ class OrganizationCallHandlingOut(BaseModel):
 
 
 class OrganizationCallHandlingIn(BaseModel):
-    """The pause and the hang-up, required as before (`null` is "follow Calevate"). Every
-    other setting is optional: named, it is set (`null` follows Calevate); left out, it is
+    """The pause and the hang-up, required as before (`null` is "follow WHYB Voice"). Every
+    other setting is optional: named, it is set (`null` follows WHYB Voice); left out, it is
     kept."""
 
     model_config = ConfigDict(extra="forbid")
@@ -383,7 +383,7 @@ class OrganizationCallHandlingIn(BaseModel):
 
 class AllAgentsCallHandlingIn(BaseModel):
     """The settings to use on every agent. A field left out is untouched; `null` follows
-    Calevate's default. At least one is named."""
+    WHYB Voice's default. At least one is named."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -561,7 +561,7 @@ _AGENT_DESCRIPTION = (
     f"({NUDGE_AFTER_MIN_S}-{NUDGE_AFTER_MAX_S}, or 0 for never) is when the agent asks whether "
     f"they are still there, `nudge_count` ({NUDGE_COUNT_MIN}-{NUDGE_COUNT_MAX}) how many times, "
     f'`nudge_phrase` (up to {NUDGE_PHRASE_MAX_CHARS} characters, "" for the standard question: '
-    "Calevate's own line in the agent's language for an agent of one language that has one, "
+    "WHYB Voice's own line in the agent's language for an agent of one language that has one, "
     "otherwise the voice platform's in the caller's language) what it says, and "
     "`end_after_silence_seconds` "
     f"({END_AFTER_SILENCE_MIN_S}-{END_AFTER_SILENCE_MAX_S}) when it hangs up. `filler_lines` "
@@ -581,7 +581,7 @@ _AGENT_DESCRIPTION = (
     f"{REASK_AFTER_STEP_MS}, or 0 for never. `thinking_delay_ms` "
     f"({THINKING_DELAY_MIN_MS}-{THINKING_DELAY_MAX_MS}) is how long a slow reply waits "
     "before the agent says a filler line.\n\n"
-    "Each other setting resolves agent, then the account default, then Calevate's: hang-up "
+    "Each other setting resolves agent, then the account default, then WHYB Voice's: hang-up "
     "on, standard lines and no sound, and the console's values for the rest (each "
     "`bounds.platform_*`); `*_source` names the level in force.\n\n"
     "A change reaches a live agent straight after the save and applies from its next call; "
@@ -590,7 +590,7 @@ _AGENT_DESCRIPTION = (
 )
 _ORG_DESCRIPTION = (
     "The account defaults every agent without a value of its own follows. `null` follows "
-    "Calevate's. `turn_silence_ms` and `end_call_on_finish` are always stated; any other "
+    "WHYB Voice's. `turn_silence_ms` and `end_call_on_finish` are always stated; any other "
     "setting left out of a PUT is kept. A change reaches every live agent that inherits it, "
     "from its next call."
 )
@@ -856,7 +856,7 @@ async def set_organization_call_handling(
     openapi_extra=permission_meta("org:manage"),
     summary="Use call settings on every agent of this account",
     description=(
-        "Each named setting becomes the account default (`null` follows Calevate's) and every "
+        "Each named setting becomes the account default (`null` follows WHYB Voice's) and every "
         "agent's own value for it is dropped, so all agents, and any made later, use it. "
         "Settings left out are untouched. `agents_reset` counts the agents that had a value "
         "of their own. A change reaches every live agent it moves, from its next call."

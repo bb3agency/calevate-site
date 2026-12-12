@@ -30,14 +30,14 @@ What is VERIFIED about it, with the evidence class each fact carries:
   v1beta`, revision `20260904`) documents `Blob.mimeType` accepting `image/png`,
   `image/jpeg`, `image/webp`, `image/heic`, `image/heif`, `image/avif` (and
   `application/pdf`). Fetched from THIS container on 4 Sep 2026 — the host is reachable
-  here, unlike `ai.google.dev`. `calevate_shared.document_ingest.OCR_IMAGE_MIME_TYPES`
+  here, unlike `ai.google.dev`. `whyb_shared.document_ingest.OCR_IMAGE_MIME_TYPES`
   carries the set.
 * **The price.** VENDOR-PUBLISHED: Google's own pricing page
   (`https://cloud.google.com/vertex-ai/generative-ai/pricing`, which serves
   `cloud.google.com/gemini-enterprise-agent-platform/generative-ai/pricing`, read
   4 Sep 2026) lists Gemini 2.5 Flash input (text, image, video) at **$0.30 / 1M tokens**
   and text output at **$2.50 / 1M**, and Gemini 2.5 Flash Lite at $0.10 / $0.40 — the
-  same figures already in `calevate_shared.engine.LLM_MODELS`. The same page states the
+  same figures already in `whyb_shared.engine.LLM_MODELS`. The same page states the
   image tokenization: *"For an 1024x1024 image, it consumes 1290 tokens"*, and *"PDFs are
   billed as image input, with one PDF page equivalent to one image."* See
   `estimated_page_cost_usd` below for what that makes a page cost.
@@ -108,7 +108,7 @@ from decimal import Decimal
 from typing import Final
 
 import httpx
-from calevate_shared.document_ingest import (
+from whyb_shared.document_ingest import (
     MAX_IMAGE_BYTES,
     MAX_OCR_IMAGES,
     OCR_IMAGE_MIME_TYPES,
@@ -118,7 +118,7 @@ from calevate_shared.document_ingest import (
     OcrUnusableError,
     serialise_row,
 )
-from calevate_shared.engine import (
+from whyb_shared.engine import (
     DOCUMENT_OCR_MODEL,
     LLM_MODELS,
     google_openai_compat_base_url,
@@ -135,7 +135,7 @@ log = get_logger(__name__)
 
 #: The model that reads the photographs, read back from the catalogue that declares it.
 #:
-#: NOT SPELLED HERE. `calevate_shared.engine.DOCUMENT_OCR_MODEL` carries both the id and the
+#: NOT SPELLED HERE. `whyb_shared.engine.DOCUMENT_OCR_MODEL` carries both the id and the
 #: argument for the choice, for the reason
 #: `tests/sarvam_model_identifier_test.py` states over every model identifier in this tree:
 #: a literal at the call site is a second source of truth that drifts the day the catalogue

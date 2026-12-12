@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Prune the pg_dump files calevate-predeploy-backup takes before each deploy.
+# Prune the pg_dump files whyb-predeploy-backup takes before each deploy.
 #
 # Only names that script writes are touched (OWN_DUMP below, the same glob it prunes by), so
 # a dump made by hand in the same directory, such as runbooks/backup-setup-vps.md's
@@ -16,11 +16,11 @@
 # postgres 0700). Exit 0 with nothing to do is normal.
 set -euo pipefail
 
-DUMP_DIR=${PREDEPLOY_DUMP_DIR:-/var/backups/calevate}
+DUMP_DIR=${PREDEPLOY_DUMP_DIR:-/var/backups/whyb}
 KEEP_LAST=${PREDEPLOY_DUMP_KEEP_LAST:-5}
 KEEP_DAYS=${PREDEPLOY_DUMP_KEEP_DAYS:-14}
 # pre-deploy-<UTC %Y%m%dT%H%M%SZ>.dump; must equal OWN_DUMP in
-# infra/privileged/sbin/calevate-predeploy-backup (tests/predeploy_dump_prune_test.py).
+# infra/privileged/sbin/whyb-predeploy-backup (tests/predeploy_dump_prune_test.py).
 OWN_DUMP='pre-deploy-[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]T[0-9][0-9][0-9][0-9][0-9][0-9]Z.dump'
 
 [[ -d "$DUMP_DIR" ]] || exit 0
@@ -48,6 +48,6 @@ while IFS= read -r -d '' entry; do
   deleted=$(( deleted + 1 ))
 done < <(find "$DUMP_DIR" -maxdepth 1 -type f -name "$OWN_DUMP" -printf '%T@ %p\0' | sort -z -rn)
 
-logger -t calevate.backup -p daemon.info -- \
+logger -t whyb.backup -p daemon.info -- \
   "pre-deploy dumps pruned deleted=$deleted kept_last=$KEEP_LAST kept_days=$KEEP_DAYS" || true
 echo "pre-deploy dumps pruned: deleted=$deleted"

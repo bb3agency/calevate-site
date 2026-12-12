@@ -2,7 +2,7 @@
 
 A pinned fact is a `kb_facts` row with `pinned = true`. It belongs to the client (D-689), so
 every agent carries the same list, spliced into its compiled body as the `[QUICK FACTS]`
-section (`calevate_shared.call_script.splice_quick_facts`). Searched knowledge can miss; a
+section (`whyb_shared.call_script.splice_quick_facts`). Searched knowledge can miss; a
 pinned fact cannot, which is why it is in the instructions and not in the knowledge source.
 
 The script no longer owns quick facts: a save that still carries some (a builder from before
@@ -23,7 +23,7 @@ from dataclasses import dataclass
 from typing import Final, Literal
 from uuid import UUID
 
-from calevate_shared.call_script import (
+from whyb_shared.call_script import (
     QUICK_FACTS_HEADER,
     FaqEntry,
     quick_fact_lines,

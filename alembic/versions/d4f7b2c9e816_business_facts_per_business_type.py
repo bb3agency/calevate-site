@@ -8,7 +8,7 @@ The profile held one fixed set of sections (hours, addresses, offers, questions,
 go ahead), the same for every kind of business, so a shop's delivery areas, a coaching
 centre's batch timings or an app's download link had nowhere to go but a free-text note.
 `facts` is a list of `{slot, label, value}`: the facts the business type asks for
-(`calevate_shared/verticals.json` `facts`) and any the owner names. It is compiled into
+(`whyb_shared/verticals.json` `facts`) and any the owner names. It is compiled into
 every agent's [T0 FACTS] with the rest of the profile.
 
 RLS: no new table. `business_profiles` keeps its FORCEd tenant policy, which covers the new

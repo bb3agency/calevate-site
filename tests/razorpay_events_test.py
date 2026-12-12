@@ -366,7 +366,7 @@ async def test_a_verified_payment_we_cannot_attribute_raises_an_alarm(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     """A payment taken OUTSIDE our checkout (a payment link, a dashboard payment) carries
-    no `notes.calevate_tenant_id`. The signature verified, so the money is real — and
+    no `notes.whyb_tenant_id`. The signature verified, so the money is real — and
     before this alarm the only trace was a 4xx in an access log while the provider retried
     into the same wall and the client watched an unmoved balance.
 

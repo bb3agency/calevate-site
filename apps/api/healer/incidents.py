@@ -13,7 +13,7 @@ from datetime import datetime
 from typing import Any, Literal
 from uuid import UUID
 
-from calevate_shared.config import SELECTABLE_ENGINES
+from whyb_shared.config import SELECTABLE_ENGINES
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 

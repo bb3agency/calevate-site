@@ -6,16 +6,16 @@ deployment — plain-HTTP local development, where a browser refuses a `__Host-`
 outright — and accepting it over TLS handed back everything the prefix was bought for.
 
 `authn/cookies.py`'s own module docstring states the claim this file measures: the prefix
-means "no sibling subdomain and no compromised `*.calevate.tech` host can set or overwrite
-it". The prefix does stop a sibling OVERWRITING `__Host-calevate_client_session`. It does
-not stop that sibling setting `calevate_client_session=<attacker's token>;
-Domain=.calevate.tech; Path=/`, which the browser then attaches to every request to
-`api.calevate.tech` — so while the stripped name was read, a sibling host could SUPPLY a
+means "no sibling subdomain and no compromised `*.whybvoice.com` host can set or overwrite
+it". The prefix does stop a sibling OVERWRITING `__Host-whyb_client_session`. It does
+not stop that sibling setting `whyb_client_session=<attacker's token>;
+Domain=.whybvoice.com; Path=/`, which the browser then attaches to every request to
+`api.whybvoice.com` — so while the stripped name was read, a sibling host could SUPPLY a
 session cookie even though it could not replace one.
 
 WHAT THAT REACHED, end to end, with no other defect anywhere:
 
-  1. a page on any `*.calevate.tech` host (a marketing subdomain, a dangling CNAME, a
+  1. a page on any `*.whybvoice.com` host (a marketing subdomain, a dangling CNAME, a
      takeover of something nobody thought was security-relevant) sets the unprefixed name
      with a session token the attacker holds;
   2. a visitor who is NOT signed in opens the console and is silently signed in as the
@@ -50,13 +50,13 @@ from starlette.requests import Request
 
 #: The attacker in the story: a host under our own registrable domain that is not a console.
 #: It cannot set `__Host-…`; it can set the stripped name with a `Domain` attribute.
-SIBLING_SET_COOKIE = "calevate_client_session=attacker-held-token"
+SIBLING_SET_COOKIE = "whyb_client_session=attacker-held-token"
 
 REALMS = sorted(COOKIE_NAMES)
 
 
 def _request(*, scheme: str, cookie: str, forwarded_proto: str | None = None) -> Request:
-    headers = [(b"host", b"api.calevate.tech"), (b"cookie", cookie.encode())]
+    headers = [(b"host", b"api.whybvoice.com"), (b"cookie", cookie.encode())]
     if forwarded_proto is not None:
         headers.append((b"x-forwarded-proto", forwarded_proto.encode()))
     return Request(
@@ -68,7 +68,7 @@ def _request(*, scheme: str, cookie: str, forwarded_proto: str | None = None) ->
             "query_string": b"",
             "headers": headers,
             "scheme": scheme,
-            "server": ("api.calevate.tech", 443 if scheme == "https" else 80),
+            "server": ("api.whybvoice.com", 443 if scheme == "https" else 80),
             "client": ("203.0.113.9", 5000),
             "root_path": "",
         }

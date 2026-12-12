@@ -102,7 +102,7 @@ def test_the_term_is_calendar_months_in_ist_clamped_to_the_month() -> None:
 
 def test_expiry_is_on_by_default_and_names_a_published_terms_revision() -> None:
     from apps.api.legal.catalogue import DOCUMENTS
-    from calevate_shared.config import Settings
+    from whyb_shared.config import Settings
 
     terms = next(doc for doc in DOCUMENTS if doc.slug == "terms")
     stating = next(

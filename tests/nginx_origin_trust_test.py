@@ -1,6 +1,6 @@
 """The origin lock refused everybody, and it looked exactly like a working lock.
 
-WHAT HAPPENED. `snippets/calevate-origin.conf` paired every Cloudflare range as
+WHAT HAPPENED. `snippets/whyb-origin.conf` paired every Cloudflare range as
 
     set_real_ip_from  103.21.244.0/22;
     allow             103.21.244.0/22;
@@ -16,7 +16,7 @@ work with realip_module".)
 **It failed in the direction that reads as correct.** Direct-to-IP was refused, which is
 what the config promises; every real visitor was refused too, with the same 403. Nothing
 was wrong until somebody used the product — and the first person to try was the founder,
-holding a valid single-use setup link, on `admin.calevate.tech`.
+holding a valid single-use setup link, on `admin.whybvoice.com`.
 
 So the properties here are the two that make the fix true rather than merely different:
 the refusal must test `$realip_remote_addr` (the peer realip preserves) and not
@@ -31,7 +31,7 @@ import re
 from pathlib import Path
 
 INFRA = Path(__file__).resolve().parents[1] / "infra" / "nginx"
-SNIPPET = INFRA / "snippets" / "calevate-origin.conf"
+SNIPPET = INFRA / "snippets" / "whyb-origin.conf"
 TRUST = INFRA / "origin-trust.conf.template"
 
 
@@ -49,7 +49,7 @@ def test_the_snippet_no_longer_uses_allow_or_deny() -> None:
     body = _uncommented(SNIPPET)
     for directive in ("allow", "deny"):
         assert not re.search(rf"^\s*{directive}\s", body, re.MULTILINE), (
-            f"`{directive}` is back in calevate-origin.conf. realip rewrites "
+            f"`{directive}` is back in whyb-origin.conf. realip rewrites "
             "$remote_addr before the access phase, so the access module tests the "
             "visitor's address against Cloudflare's ranges and refuses everyone."
         )
@@ -60,7 +60,7 @@ def test_the_decision_tests_the_address_realip_preserves() -> None:
     `$remote_addr` is the one realip has already replaced. Testing the second is the
     original bug wearing a `geo` block."""
     body = _uncommented(TRUST)
-    match = re.search(r"geo\s+(\$\w+)\s+\$calevate_from_cloudflare", body)
+    match = re.search(r"geo\s+(\$\w+)\s+\$whyb_from_cloudflare", body)
     assert match is not None, "the Cloudflare geo block is gone or renamed"
     assert match.group(1) == "$realip_remote_addr", (
         f"the origin decision tests {match.group(1)}, which realip overwrites with the "
@@ -74,7 +74,7 @@ def test_loopback_is_judged_on_the_unconditional_peer_variable() -> None:
     health poll goes through this arm, so it asks about `$remote_addr` — which is
     unconditionally the peer — rather than finding out in production."""
     body = _uncommented(TRUST)
-    match = re.search(r"geo\s+(\$\w+)\s+\$calevate_from_loopback", body)
+    match = re.search(r"geo\s+(\$\w+)\s+\$whyb_from_loopback", body)
     assert match is not None, "the loopback geo block is gone"
     assert match.group(1) == "$remote_addr"
     assert "127.0.0.1 1;" in body and "::1 1;" in body
@@ -85,8 +85,8 @@ def test_a_request_from_neither_is_the_only_one_refused() -> None:
     publish the origin or black-hole it."""
     body = _uncommented(TRUST)
     mapping = re.search(
-        r'map\s+"\$calevate_from_cloudflare\$calevate_from_loopback"\s+'
-        r"\$calevate_origin_denied\s*\{([^}]*)\}",
+        r'map\s+"\$whyb_from_cloudflare\$whyb_from_loopback"\s+'
+        r"\$whyb_origin_denied\s*\{([^}]*)\}",
         body,
     )
     assert mapping is not None, "the origin-denied map is gone or renamed"

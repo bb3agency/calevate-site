@@ -25,7 +25,7 @@ export const DESK_COLUMN_SIZE = 20;
 const PHONE = "(max-width: 639px)";
 
 /** The drag payload: a lead id, under our own type so a dropped file or link is ignored. */
-const DRAG_TYPE = "application/x-calevate-lead";
+const DRAG_TYPE = "application/x-whyb-lead";
 
 export type DeskProps = {
   session: Session;

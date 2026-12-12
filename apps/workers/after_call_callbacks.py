@@ -43,14 +43,14 @@ from datetime import UTC, date, datetime, time, timedelta
 from typing import Any, Final, Literal
 from uuid import UUID
 
-from calevate_shared.calling_window import (
+from whyb_shared.calling_window import (
     IST,
     MIN_LEAD,
     Slot,
     SlotRefusal,
     resolve_slot,
 )
-from calevate_shared.extraction import ExtractionOutput
+from whyb_shared.extraction import ExtractionOutput
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 

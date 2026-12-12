@@ -2,7 +2,7 @@
 
 BOTH DIRECTIONS, and that is the part a reader is most likely to trim (OWASP GenAI LLM Top
 10 2026, LLM01 #5 — "Multimodal and Invisible Character Injection"). The primitive lives in
-`calevate_shared.invisible_text` and this module re-exports it: the in-call knowledge path
+`whyb_shared.invisible_text` and this module re-exports it: the in-call knowledge path
 needed the same families, and two guards over one attack disagreeing about its membership
 is the defect that move fixed. On the way IN they are a prompt-injection carrier: a Unicode
 tag-block sequence is invisible to the human composing a field label and is ordinary text
@@ -23,7 +23,7 @@ applies is named in `consent.py`.
 
 from __future__ import annotations
 
-from calevate_shared.invisible_text import has_invisible, strip_invisible
+from whyb_shared.invisible_text import has_invisible, strip_invisible
 
 
 def clean_value(value: str | int | float | bool | None) -> str | int | float | bool | None:

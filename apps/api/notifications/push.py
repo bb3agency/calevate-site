@@ -44,7 +44,7 @@ from uuid import UUID
 
 import httpx
 import jwt
-from calevate_shared.config import Settings
+from whyb_shared.config import Settings
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
@@ -359,7 +359,7 @@ def unavailable() -> ProblemError:
         kind="business_rule",
         code="push_unavailable",
         title="Phone alerts are not switched on yet",
-        detail="Calevate has not finished setting up phone alerts. Email and the bell still work.",
+        detail="WHYB Voice has not finished setting up phone alerts. Email and the bell still work.",
         remediation="Try again later.",
     )
 

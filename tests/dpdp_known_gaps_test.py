@@ -41,7 +41,7 @@ KNOWN_OPEN_DPDP_GAPS: dict[str, str] = {
         "from someone who opted out for 90 days — which is a rule about consent, not "
         "about keeping audio. The two-year archive of commercial records, CDR, EDR and "
         "IPDR is Unified Licence clause 39.20 (amended December 2021), and it binds "
-        "LICENSEES, i.e. telecom service providers; Calevate is a telemarketer and not a "
+        "LICENSEES, i.e. telecom service providers; WHYB Voice is a telemarketer and not a "
         "licensee. Sectoral floors that DO reach recordings (RBI ~2 years, IRDAI ~6 "
         "months) are the client's obligation and vary by client, which is what "
         "SECURITY-COMPLIANCE §1's 'BFSI clients configurable ≥ regulator minimum' row is "

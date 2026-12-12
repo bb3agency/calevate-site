@@ -32,9 +32,9 @@ from apps.api.engine.bolna import BolnaEngine
 from apps.api.engine.own_stack import ran_on
 from apps.api.ops.engine_minute_routes import _row
 from apps.workers import pipeline
-from calevate_shared.config import Settings
-from calevate_shared.engine import ExecutionSnapshot, HandoffLeg
-from calevate_shared.events import CallBackupUsage, CallLlmUsage
+from whyb_shared.config import Settings
+from whyb_shared.engine import ExecutionSnapshot, HandoffLeg
+from whyb_shared.events import CallBackupUsage, CallLlmUsage
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import create_async_engine
 from tests.call_fixtures import operator as _operator
@@ -362,7 +362,7 @@ async def test_what_the_stand_in_voice_said_is_its_own_leg_never_at_the_studio_v
     are priced at Sarvam's attested figure and never at Cartesia's, and while nobody has
     attested one they carry no cost (never zero) and an alarm."""
     from apps.api.engine.pipecat import STAND_IN_VOICE_PROVIDER, _stand_in_usage
-    from calevate_shared.voice_session import CallReport, CallSpend
+    from whyb_shared.voice_session import CallReport, CallSpend
 
     class Price:
         inr_per_1k_chars = Decimal("4.2")

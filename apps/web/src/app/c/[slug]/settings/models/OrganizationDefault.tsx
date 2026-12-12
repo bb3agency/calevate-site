@@ -55,7 +55,7 @@ export function OrganizationDefault({
         inForceLabel={defaults.effective_tier_label}
         source={
           defaults.default_llm_tier === null
-            ? "Follows Calevate's default."
+            ? "Follows WHYB Voice's default."
             : "Chosen for your account."
         }
         followLabel={platformDefault?.label ?? defaults.effective_tier_label}

@@ -2,7 +2,7 @@
  * The kit's motion values for `motion/react`, which needs numbers rather than CSS variables.
  *
  * Shape adapted from uiarc's `arc-motion-tokens` (MIT, see ./LICENSE); the VALUES are
- * Calevate's, copied from `globals.css` so there is one motion scale, not Arc's beside ours:
+ * WHYB Voice's, copied from `globals.css` so there is one motion scale, not Arc's beside ours:
  * `--duration-press` 140ms, `--duration-fast` 150ms, `--duration-base` 200ms,
  * `--duration-slow` 280ms, `--ease-out-strong`, `--ease-in-out-strong`, `--ease-drawer-curve`.
  * `tests/kit/motionTokens.test.ts` fails if the two drift.

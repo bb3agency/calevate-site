@@ -1,4 +1,4 @@
-# Calevate — PROMPT-GUIDE.md (Voice Agent System Prompts)
+# WHYB Voice — PROMPT-GUIDE.md (Voice Agent System Prompts)
 
 Version 1.0. How we write, structure, and change the system prompts that run client
 agents. Prompts are product code: versioned (prompt_versions), regression-tested on every
@@ -55,7 +55,7 @@ platform's defaults, which forbid mentioning buttons.
 
 ## 2. Prompt structure (template order matters for TTFT and adherence)
 
-**Script v2 (D-714) is what the builder writes.** `calevate_shared.call_script` compiles, in
+**Script v2 (D-714) is what the builder writes.** `whyb_shared.call_script` compiles, in
 order: `[BUSINESS]` `[IDENTITY]` `[GOAL]` `[OPENING]` `[SPEAKING STYLE]` `[CONVERSATION]`
 (stages with "move on when") `[WHAT TO COLLECT]` (from the extraction schema) `[OBJECTIONS]`
 `[POLICIES]` `[ENDING]` `[QUICK FACTS]` (win over knowledge) `[EXAMPLE CALL]` (style only,
@@ -75,10 +75,10 @@ v2, which compile unchanged until they are saved again.
 **What the model receives, and the cache.** On Bolna and on our own loop the call runs on our
 keys and neither engine adds rules of its own (`engine/hosted_platform.runs_our_call_rules`):
 the model reads our composed prompt, then our call frame and the agent's speech habits
-(`calevate_shared.engine.call_instructions`). Three things follow:
+(`whyb_shared.engine.call_instructions`). Three things follow:
 - **The cache runs from the start up to our first per-call variable.** So every value the
   engine fills per call (`{{name}}`) goes in THIS CALL, after every fixed line of ours
-  (`calevate_shared.engine.THIS_CALL_HEADER`; `tests/prompt_call_details_order_test.py`). The
+  (`whyb_shared.engine.THIS_CALL_HEADER`; `tests/prompt_call_details_order_test.py`). The
   platform values are today's date, the name, the forwarded-line flag (`caller_number_hidden`,
   D-746) and, on an agent that dials, the number dialled, the contact's list row and the
   call's reason (D-905: `Number`, `Details`, `Why this call`, outbound and both only); a rule that reads one stays in
@@ -347,7 +347,7 @@ the writer now do:
 
 **`[STYLE]` IS PLATFORM-OWNED AND AUTO-INJECTED — DO NOT HAND-AUTHOR IT (D-479).** The
 speech-register guidance below is emitted on EVERY agent by `compose_engine_prompt`
-(`VOICE_STYLE_GUIDANCE` in `packages/shared/src/calevate_shared/engine.py`), which is the
+(`VOICE_STYLE_GUIDANCE` in `packages/shared/src/whyb_shared/engine.py`), which is the
 one composer every agent passes through — structured OR raw-override. For a long time this
 block was documented here but written by no code; a raw script reached the phone with only
 the compliance floor and the client's words. It is now a non-removable platform layer like

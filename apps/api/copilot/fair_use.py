@@ -40,7 +40,7 @@ from apps.api.core.settings import get_settings
 log = get_logger(__name__)
 
 #: The Redis marker that makes the operator alarm once per account per day.
-_ALERTED_KEY: Final = "calevate:copilot:fair-use:alerted:{tenant}:{day}"
+_ALERTED_KEY: Final = "whyb:copilot:fair-use:alerted:{tenant}:{day}"
 
 _TODAY_SQL: Final = (
     "SELECT COUNT(DISTINCT ref), COALESCE(SUM(qty), 0) FROM usage_events "
@@ -143,7 +143,7 @@ async def require_copilot_fair_use(session: AsyncSession, *, tenant_id: UUID) ->
             code="ai_paused_platform_wide",
             title="AI help is paused",
             detail=(
-                "AI help is paused across Calevate while we check unusually high usage. "
+                "AI help is paused across WHYB Voice while we check unusually high usage. "
                 "Your calls, campaigns and leads are unaffected."
             ),
             remediation="Try again later, or ask us for an update.",

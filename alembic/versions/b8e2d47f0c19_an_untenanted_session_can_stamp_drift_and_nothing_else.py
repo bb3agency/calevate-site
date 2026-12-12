@@ -9,7 +9,7 @@ Create Date: 2026-09-10 19:40:00.000000
     tenant_isolation  FOR ALL  USING/WITH CHECK (tenant_id = <guc> OR <guc> IS NULL)
 
 The second arm is the subject of this migration. Measured on a migrated database as
-`calevate_app` (NOSUPERUSER NOBYPASSRLS), in a transaction that was rolled back, with NO
+`whyb_app` (NOSUPERUSER NOBYPASSRLS), in a transaction that was rolled back, with NO
 `app.tenant_id` set at all — 10 Sep 2026:
 
     INSERT INTO engine_agent_routes (engine, engine_agent_ref, tenant_id, agent_id)
@@ -88,7 +88,7 @@ THE SHAPES THAT WERE REJECTED, AND WHY
 
 2. **Column-level GRANTs — `REVOKE UPDATE`, then `GRANT UPDATE (drift_state, ...)`.**
    Privileges attach to a ROLE, and `tenant_session` and `untenanted_session` are the same
-   role (`calevate_app`) holding the same grants; a grant narrow enough for the sweep would
+   role (`whyb_app`) holding the same grants; a grant narrow enough for the sweep would
    equally refuse the publish path's `ON CONFLICT DO UPDATE SET tenant_id, agent_id,
    active` and `agents/experiments.conclude`'s `active = false`. A privilege also cannot
    say "unchanged" — only "not written" — so it answers a different question from the one

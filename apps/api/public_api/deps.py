@@ -8,7 +8,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Annotated, Final
 from uuid import UUID
 
-from calevate_shared.calling_window import IST
+from whyb_shared.calling_window import IST
 from fastapi import Depends, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -28,7 +28,7 @@ KeyCall = Annotated[ApiKeyCall, Depends(current_api_key)]
 
 #: Set on the ASGI scope when a request counted against the daily budget, so the outer
 #: layer can report it in `RateLimit`.
-DAILY_DECISION = "calevate_api_daily_calls"
+DAILY_DECISION = "whyb_api_daily_calls"
 DAILY_POLICY: Final = "calls-today"
 
 
@@ -94,7 +94,7 @@ async def daily_budget(session: AsyncSession, tenant_id: UUID, *, now: datetime)
 
 
 def _day_key(tenant_id: UUID, day: str) -> str:
-    return f"calevate:api:calls-today:{tenant_id}:{day}"
+    return f"whyb:api:calls-today:{tenant_id}:{day}"
 
 
 async def calls_placed_today(tenant_id: UUID, *, now: datetime | None = None) -> int:

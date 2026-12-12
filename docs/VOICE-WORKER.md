@@ -23,7 +23,7 @@ carrier --wss--> serve.py or bot.py
 
 The process holds one standing secret, `WORKER_API_TOKEN`. The prompt, the voice, the provider keys,
 the tools and the manners of a call arrive in `VoiceSession` when it connects
-(`calevate_shared/voice_session.py`) and leave with it, so a change in the console reaches the next
+(`whyb_shared/voice_session.py`) and leave with it, so a change in the console reaches the next
 call. It holds no carrier credential: closing the stream ends the call on both carriers.
 
 ```
@@ -118,7 +118,7 @@ before a release", says what it covers.
 
 Four lines: it asks for a lost turn again, says the call cannot go on, says the time is up, and
 declines to read its instructions out. The shipped ones are in
-`packages/shared/src/calevate_shared/voice_lines.json`. The founder writes over any of them, one
+`packages/shared/src/whyb_shared/voice_lines.json`. The founder writes over any of them, one
 language at a time, on **Ops > Call lines**, which says which lines still need his words and what
 callers hear until then: a machine's draft (Telugu, Hindi), or the English line in a language with
 none. The lines of every language the agent speaks are sent in `VoiceSession.own_lines` when a
@@ -317,7 +317,7 @@ At 20 calls they were 11 gaps in a minute of sound, and are now none.
   audio is already there. That address is where the recording stays: the work after a call looks at
   the object in our store (`storage.seen_recording`) and never fetches it as it would a vendor's.
 - `end_call`, `voicemail_reached` and `transfer_call_to_team` are the loop's own tools
-  (`calevate_shared.voice_session.LINE_TOOLS`). A business's action of the same name reaches the
+  (`whyb_shared.voice_session.LINE_TOOLS`). A business's action of the same name reaches the
   model as `our_<name>`, because two functions of one name are refused.
 - `GET /v1/worker/voice` answers 200 to the loop's secret and 401 to another. The loop asks every
   minute, or every 5 seconds until it is a yes, and says the answer on `/healthz` as `api`, so a wrong secret raises an alarm before a caller
@@ -350,7 +350,7 @@ At 20 calls they were 11 gaps in a minute of sound, and are now none.
   the address, so a socket that has not named a call of ours takes no caller's place.
 - On our own server a Plivo stream must also carry Plivo's own signature over its address
   (`X-Plivo-Signature-V3`), which the API checks with the account's token
-  (`packages/shared/src/calevate_shared/plivo_signature.py`). Pipecat Cloud's gateway hands the
+  (`packages/shared/src/whyb_shared/plivo_signature.py`). Pipecat Cloud's gateway hands the
   bot a socket of its own, so there only our claim is checked.
 - A stream whose address carries no claim of ours is looked up at the phone company, for at most 30
   of them a minute.

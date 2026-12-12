@@ -34,7 +34,7 @@ from uuid import UUID
 
 import httpx
 import pytest
-from calevate_shared.engine import AZURE_OPENAI_DEFAULT_MODEL
+from whyb_shared.engine import AZURE_OPENAI_DEFAULT_MODEL
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from tests.conftest import make_tenant_with_pip as _make_tenant
@@ -91,7 +91,7 @@ def azure_only(monkeypatch: pytest.MonkeyPatch) -> None:
     Azure's own token count reaching the ledger, which needs the answer to come from Azure.
     """
     settings = get_settings()
-    monkeypatch.setattr(settings, "azure_openai_resource", "calevate-test", raising=False)
+    monkeypatch.setattr(settings, "azure_openai_resource", "whyb-test", raising=False)
     monkeypatch.setattr(settings, "azure_openai_api_key", "k", raising=False)
     monkeypatch.setattr(settings, "azure_openai_deployment", "dep", raising=False)
     monkeypatch.setattr(settings, "sarvam_api_key", None, raising=False)
@@ -1119,4 +1119,4 @@ async def test_an_answer_that_cost_nothing_is_still_in_the_conversation(
     turns = loaded.json()["turns"]
     assert [turn["role"] for turn in turns] == ["user", "assistant"]
     assert turns[0]["content"] == "what model are you?"
-    assert "Calevate assistant" in turns[1]["content"]
+    assert "WHYB Voice assistant" in turns[1]["content"]

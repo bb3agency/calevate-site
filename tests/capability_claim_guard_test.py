@@ -173,7 +173,7 @@ class TestDetection:
 
     def test_catches_a_stale_value_in_a_run_of_comments(self, tmp_path: Path) -> None:
         """Consecutive `#` lines are joined, so a claim that wraps across two of them is
-        still one sentence to the matcher. `calevate_shared/config.py` writes one exactly
+        still one sentence to the matcher. `whyb_shared/config.py` writes one exactly
         this way."""
         text = (
             "X = 1\n"

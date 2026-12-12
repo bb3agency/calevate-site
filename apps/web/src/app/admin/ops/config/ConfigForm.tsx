@@ -203,7 +203,7 @@ export function ConfigForm({
           title="The rate card was refused. Nothing was saved"
         >
           <p className="mt-1">
-            Calevate will not record a card that sells a minute for less than it costs, or one
+            WHYB Voice will not record a card that sells a minute for less than it costs, or one
             whose rates stop falling as the packs get bigger.
           </p>
           <ul className="mt-2 list-disc space-y-1 pl-5">

@@ -10,7 +10,7 @@ text (hard rule 6).
 
 On the VPS:
 
-    docker compose -p calevate -f compose.prod.yml run --rm --no-deps --entrypoint python \
+    docker compose -p whyb -f compose.prod.yml run --rm --no-deps --entrypoint python \
         api -m scripts.prompt_size --agent <uuid>
 
 Exit 0 when everything was measured, 2 when an agent could not be.

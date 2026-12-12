@@ -46,7 +46,7 @@ from apps.api.engine.vendor_http import (
 from apps.workers import callbacks as callback_worker
 from apps.workers import campaign_dispatch
 from apps.workers.campaign_dispatch import ACTIVE_STATUSES, TenantWork
-from calevate_shared.engine import CallContext
+from whyb_shared.engine import CallContext
 from sqlalchemy import text
 from tests.dispatch_budget_test import _contacts, _dlt_rows, _launched_campaign, _tenant
 

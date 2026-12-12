@@ -70,8 +70,8 @@ from typing import Any, Final
 from uuid import UUID
 
 from arq import Retry
-from calevate_shared.backoff import ladder_delay_s
-from calevate_shared.carrier import ENGINE_NUMBER_PROVIDER
+from whyb_shared.backoff import ladder_delay_s
+from whyb_shared.carrier import ENGINE_NUMBER_PROVIDER
 from sqlalchemy import text
 
 from apps.api.agents.models import number_on_hold_sql

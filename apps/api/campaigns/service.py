@@ -27,7 +27,7 @@ from every screen.
 **And the paperwork is re-read every tick, not only at launch.** `launch_blockers` is a
 photograph of §3 taken when the button was clicked; a campaign then runs for days, over
 which a registrar can reject the voice template, a TSP can pull the number's header, a
-client's Principal Entity registration can be suspended, and Calevate's own telemarketer
+client's Principal Entity registration can be suspended, and WHYB Voice's own telemarketer
 registration can lapse. `dispatch_blockers` asks that subset again, under the SAME rule
 names, once per campaign per dispatch tick — see its docstring for why `check_dispatch`
 structurally cannot.
@@ -50,7 +50,7 @@ from functools import wraps
 from typing import Any, Final, cast
 from uuid import UUID
 
-from calevate_shared.calling_window import IST
+from whyb_shared.calling_window import IST
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -291,7 +291,7 @@ NO_PROVENANCE_REASON = (
     "cannot trace to a consent cannot be dialled."
 )
 PURCHASED_LIST_REASON = (
-    "This list is recorded as purchased. Calevate does not dial bought or rented "
+    "This list is recorded as purchased. WHYB Voice does not dial bought or rented "
     "contact lists, because there is no record of the customers having agreed to be called."
 )
 #: A start whose campaign has no engine agent published for its calls: the platform refused
@@ -454,7 +454,7 @@ def _consent_age_blocker(collected_at: datetime | None) -> LaunchBlocker | None:
         "consent_too_old",
         # The AGE, never the date: a launch preview is a client-facing surface and the
         # actionable half is "re-collect it", not a timestamp they already have on file.
-        f"The consent recorded for this list is more than {max_age} days old. Calevate "
+        f"The consent recorded for this list is more than {max_age} days old. WHYB Voice "
         "does not dial a list on a permission that has aged out. Re-confirm the contacts' "
         "consent and record the new date before launching.",
     )
@@ -551,7 +551,7 @@ async def dispatch_blockers(
     **The launch gate is a photograph; a campaign runs for days.** Between the click and
     the ring, the registrar can reject the voice template, a TSP can pull the number's
     header registration, the client's Principal Entity registration can be suspended,
-    the client can withdraw Calevate's TM authorisation, and Calevate's own telemarketer
+    the client can withdraw WHYB Voice's TM authorisation, and WHYB Voice's own telemarketer
     registration can lapse — SEC-COMP §1's 5-complaints-in-10-days rule suspends a
     telemarketer, which is precisely the moment dialling must stop. None of that is
     exotic; all of it is the registrar and the TSPs doing their job to a live campaign.
@@ -1524,9 +1524,9 @@ async def launch_blockers(
 
     Two of §3's conditions were unenforceable before the migrations b8e4c1d70f92 /
     c5a930e6b1d4 gave them somewhere to live: the client's DLT Principal Entity
-    registration (+ its Calevate TM link), and the consent provenance of the contact
+    registration (+ its WHYB Voice TM link), and the consent provenance of the contact
     list. Both are asked here, by name. Migration d7f2a3c9b410 added the last piece of
-    that first bullet — CALEVATE's own telemarketer registration, one global row rather
+    that first bullet — WHYB VOICE's own telemarketer registration, one global row rather
     than a per-tenant copy — and it is asked here too, as `tm_registration_missing`.
 
     The rules that also live in the per-dial gate (`compliance.service.check_dispatch`)
@@ -1660,7 +1660,7 @@ async def launch_blockers(
     # softening a gate condition. Since D-692 no gate asks `tm_registration_missing`, so
     # nothing else refuses a promotional campaign first: this blocker stays red until an
     # operator records a scrub run, which needs the Registered Telemarketer relationship
-    # Calevate does not hold, so promotional outbound does not dial at all today. Whether
+    # WHYB Voice does not hold, so promotional outbound does not dial at all today. Whether
     # it should is a founder/counsel question (D-692), never a reason to relax this.
     # `transactional` and `service` campaigns are outside it, because a preference does
     # not suppress transactional or service-implicit traffic

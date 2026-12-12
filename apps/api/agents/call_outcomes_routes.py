@@ -14,7 +14,7 @@ from __future__ import annotations
 from typing import Annotated, Literal, cast
 from uuid import UUID
 
-from calevate_shared.business_outcomes import (
+from whyb_shared.business_outcomes import (
     CONDITION_MAX,
     LABEL_MAX,
     MAX_BUSINESS_OUTCOMES,

@@ -25,7 +25,7 @@ from datetime import datetime
 from typing import Final
 from uuid import UUID
 
-from calevate_shared import verticals
+from whyb_shared import verticals
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -109,7 +109,7 @@ async def queue_suggestion(session: AsyncSession, *, tenant_id: UUID) -> None:
             kind="transient",
             code="ai_paused_platform_wide",
             title="AI help is paused",
-            detail="AI help is paused across Calevate while usage is checked.",
+            detail="AI help is paused across WHYB Voice while usage is checked.",
             remediation="Choose the type yourself, or try again once the AI brake is released.",
         )
     await enqueue_outbox(

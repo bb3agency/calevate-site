@@ -185,7 +185,7 @@ export function FollowUpMock() {
 
 /**
  * Qualification — "Leads" (`app/c/[slug]/leads`: the search placeholder, the six status
- * words, the property template's columns from `calevate_shared/verticals.json`) beside the performance
+ * words, the property template's columns from `whyb_shared/verticals.json`) beside the performance
  * screen's funnel card "From calls to customers" (`performance/PerformanceCharts.tsx`).
  * Counts only, no rate: the console's own rate tiles are left out of a public page.
  */
@@ -360,7 +360,7 @@ export function AppointmentsMock() {
 
 /**
  * Your own tools — "Integrations" (`app/c/[slug]/integrations`: "Your endpoints", "Your
- * signing secret", the `X-Calevate-Signature` header, "Send events to a Google Sheet",
+ * signing secret", the `X-Whyb-Signature` header, "Send events to a Google Sheet",
  * "Google connection ready", and the "Delivery log" columns Event / Result / Tries / When
  * with its `delivered` / `failed` badges). Event names are the API's own
  * (`apps/api/integrations`). The endpoint uses the reserved `.example` domain.
@@ -388,7 +388,7 @@ export function DeliveryMock() {
             <span className="text-[11px] font-semibold text-ink-muted">Your signing secret</span>
             <span className="font-mono text-[12px] text-ink">••••••••••••3f9a</span>
             <span className="text-[11px] text-ink-muted">
-              Sent as <span className="font-mono text-ink">X-Calevate-Signature</span>
+              Sent as <span className="font-mono text-ink">X-Whyb-Signature</span>
             </span>
           </span>
         </Panel>

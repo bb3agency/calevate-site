@@ -18,8 +18,8 @@ from dataclasses import dataclass, replace
 from typing import Any, Final, Literal
 from uuid import UUID
 
-from calevate_shared.call_script import CallScript
-from calevate_shared.opening_notices import (
+from whyb_shared.call_script import CallScript
+from whyb_shared.opening_notices import (
     NONE_SAID,
     OpeningNotices,
     SaidNotices,

@@ -74,8 +74,8 @@ from apps.api.core.redis import get_redis
 log = get_logger(__name__)
 
 #: Redis namespace. Distinct from `ratelimit.KEY_PREFIX` so the two mechanisms cannot
-#: collide and so an operator reading `KEYS calevate:authn:*` sees exactly one thing.
-KEY_PREFIX: Final = "calevate:authn:fail"
+#: collide and so an operator reading `KEYS whyb:authn:*` sees exactly one thing.
+KEY_PREFIX: Final = "whyb:authn:fail"
 
 
 @dataclass(frozen=True, slots=True)

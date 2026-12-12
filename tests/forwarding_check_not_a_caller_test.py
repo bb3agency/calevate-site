@@ -16,7 +16,7 @@ from apps.api.db.session import tenant_session
 from apps.api.teach import struggles, test_cases
 from sqlalchemy import text
 from tests.api_security_test import _make_tenant
-from tests.forwarding_fixtures import add_line, give_calevate_number
+from tests.forwarding_fixtures import add_line, give_whyb_number
 
 
 async def _ring(tenant_id: UUID, agent_id: UUID, *, check: UUID | None) -> UUID:
@@ -57,7 +57,7 @@ async def test_a_check_of_a_forwarded_number_changes_nothing_pip_or_training_cou
     tenant_id, _slug, _token = await _make_tenant()
     async with tenant_session(tenant_id) as session:
         agent_id = (await session.execute(text("SELECT id FROM agents LIMIT 1"))).scalar_one()
-    await give_calevate_number(tenant_id, agent_id)
+    await give_whyb_number(tenant_id, agent_id)
     line = await add_line(tenant_id, ring_seconds=20)
     check_id = uuid.uuid4()
     async with tenant_session(tenant_id) as session:
@@ -87,7 +87,7 @@ async def test_pip_says_nothing_is_sent_for_a_check() -> None:
     tenant_id, _slug, _token = await _make_tenant()
     async with tenant_session(tenant_id) as session:
         agent_id = (await session.execute(text("SELECT id FROM agents LIMIT 1"))).scalar_one()
-    await give_calevate_number(tenant_id, agent_id)
+    await give_whyb_number(tenant_id, agent_id)
     line = await add_line(tenant_id, ring_seconds=20)
     check_id = uuid.uuid4()
     async with tenant_session(tenant_id) as session:

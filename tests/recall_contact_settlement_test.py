@@ -19,7 +19,7 @@ from apps.api.compliance import dnc_recall as api_dnc_recall
 from apps.api.core import loadshed
 from apps.api.db.session import tenant_session
 from apps.workers import campaign_dispatch, dial_recall, dnc_recall
-from calevate_shared.engine import RecallOutcome
+from whyb_shared.engine import RecallOutcome
 from sqlalchemy import text
 from tests.campaign_dispatch_audit_test import (  # noqa: F401 - autouse fixtures
     _calls_placed,

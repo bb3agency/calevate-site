@@ -24,7 +24,7 @@ import { StatusPill } from "@/components/admin/kit";
 export type RuleScreen = { href: (tenantId: string) => string; cta: string };
 
 const ACTOR_COPY = {
-  calevate: {
+  whyb: {
     heading: "Ours to clear",
     blurb: "Waiting on us. Nothing the client does moves these.",
   },
@@ -35,7 +35,7 @@ const ACTOR_COPY = {
   outside: {
     heading: "Not available yet",
     blurb:
-      "Neither we nor the client can clear these today. The national do-not-call check needs a registered telemarketer, and Calevate is not one: an open legal question.",
+      "Neither we nor the client can clear these today. The national do-not-call check needs a registered telemarketer, and WHYB Voice is not one: an open legal question.",
   },
 } as const satisfies Record<ReadinessActor, { heading: string; blurb: string }>;
 
@@ -62,11 +62,11 @@ export function ReadinessScreen({
   const readiness = useTenantReadiness(tenantId);
 
   const rows = readiness.data?.rows ?? [];
-  const ours = rows.filter((row) => row.actor === "calevate");
+  const ours = rows.filter((row) => row.actor === "whyb");
   const theirs = rows.filter((row) => row.actor === "client");
   const outside = rows.filter((row) => row.actor === "outside");
   const groups: [ReadinessActor, ReadinessRow[]][] = [
-    ["calevate", ours],
+    ["whyb", ours],
     ["client", theirs],
     ["outside", outside],
   ];
@@ -102,8 +102,8 @@ export function ReadinessScreen({
       },
       {
         key: "ours",
-        label: "How many of them are Calevate's to clear",
-        value: readiness.data ? String(readiness.data.blocked_on_calevate) : "not known",
+        label: "How many of them are WHYB Voice's to clear",
+        value: readiness.data ? String(readiness.data.blocked_on_whyb) : "not known",
       },
     ],
     apply: noFill,

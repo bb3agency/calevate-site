@@ -79,7 +79,7 @@ TO_E164 = "+919000000001"
 TOKEN = "EAAG-a-system-user-token-that-is-not-real"
 PHONE_NUMBER_ID = "100000000000001"
 GRAPH_VERSION = "v22.0"
-TEMPLATE = "calevate_hot_lead_v1"
+TEMPLATE = "whyb_hot_lead_v1"
 
 # Meta's error envelope quotes back what we sent it — which is exactly why nothing in
 # the adapter reads `message` or `error_data`, and why this fixture is hostile on purpose.

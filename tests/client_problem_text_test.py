@@ -4,7 +4,7 @@ Two halves, because a refusal's words come from two places:
 
 - **Literals at the raise site.** Every rendered string `plain_language_guard_test` finds
   (keywords and the constructors' positional sentences alike) is checked for the names in
-  `calevate_shared/backstage_words.json` (D-679). The files allowed to name them are the
+  `whyb_shared/backstage_words.json` (D-679). The files allowed to name them are the
   operator ones below, each with a count that may fall and may never rise.
 - **Text assembled at run time.** `core/client_copy.for_client`, applied by
   `core/errors.problem_response`, replaces a client-path refusal that carries one of those
@@ -261,6 +261,6 @@ def test_a_choice_list_in_a_validation_message_is_said_in_words() -> None:
 
 
 def test_the_data_file_is_where_the_names_live() -> None:
-    path = REPO_ROOT / "packages/shared/src/calevate_shared/backstage_words.json"
+    path = REPO_ROOT / "packages/shared/src/whyb_shared/backstage_words.json"
     assert path.is_file()
     assert Path(path).read_text(encoding="utf-8").count('"_about"') == 1

@@ -19,7 +19,7 @@ from dataclasses import dataclass
 from typing import Any, Final
 from uuid import UUID
 
-from calevate_shared.business_outcomes import (
+from whyb_shared.business_outcomes import (
     PAST_STARTING_OUTCOMES,
     STARTING_OUTCOMES,
     BusinessOutcome,

@@ -20,7 +20,7 @@ from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.kb import service, store, uploads
 from apps.api.main import app
 from apps.workers import kb_gloss, kb_ingest
-from calevate_shared.document_ingest import ExtractedText
+from whyb_shared.document_ingest import ExtractedText
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from tests.conftest import FakeS3

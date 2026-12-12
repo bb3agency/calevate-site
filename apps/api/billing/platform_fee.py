@@ -53,7 +53,7 @@ PLATFORM_FEE_PAUSE_REASON: Final = (
 )
 
 #: The Razorpay order notes key that names the charge a payment settles.
-NOTES_CHARGE_KEY: Final = "calevate_platform_fee_charge_id"
+NOTES_CHARGE_KEY: Final = "whyb_platform_fee_charge_id"
 
 FeeStatus = Literal["paid", "due", "overdue", "waived"]
 Exemption = Literal["trial", "waiver"]

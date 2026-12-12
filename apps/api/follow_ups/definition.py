@@ -22,7 +22,7 @@ from datetime import time
 from typing import Annotated, Any, Final, Literal
 from uuid import UUID
 
-from calevate_shared.config import FOLLOW_UP_DAYS_CEILING
+from whyb_shared.config import FOLLOW_UP_DAYS_CEILING
 from pydantic import Field, TypeAdapter, ValidationError, model_validator
 
 from apps.api.core.schemas import Strict as _Strict

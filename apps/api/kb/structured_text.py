@@ -34,7 +34,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Final, Literal
 
-from calevate_shared.call_words import Live, LivePattern, say, words
+from whyb_shared.call_words import Live, LivePattern, say, words
 from markdown_it import MarkdownIt
 from markdown_it.token import Token
 

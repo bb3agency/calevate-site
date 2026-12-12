@@ -291,7 +291,7 @@ class UnattributedSpendOut(Strict):
 
 
 class AbsorbedAiSpendOut(Strict):
-    """The dashboard-AI cost Calevate ABSORBED for this client this month (D-127 G-3).
+    """The dashboard-AI cost WHYB Voice ABSORBED for this client this month (D-127 G-3).
 
     Admin realm only, and deliberately SEPARATE from the four margin figures above it. Our
     dashboard-AI cost (the re-summarise, the script draft and the in-app copilot) is metered
@@ -418,7 +418,7 @@ class TenantSpendOut(Strict):
     #: EVERYTHING this client cost us this month, calls and absorbed AI together, split by
     #: what it bought (`billing/cost_breakdown.py`). The header's `cost_inr` is the call
     #: margin's cost and leaves the AI out by design; this is the figure the trial panel's
-    #: "cost to Calevate" and the Overview report, from the same reader. Defaulted only so
+    #: "cost to WHYB Voice" and the Overview report, from the same reader. Defaulted only so
     #: older bundles' generated types stay valid; the route always sets it.
     cost_all_in: CostBreakdownOut | None = None
     by_unit: list[UnitSpendOut]
@@ -811,7 +811,7 @@ def _by_cost(period: PeriodAttribution) -> list[CallAttribution]:
         "call that produced it. `charge_basis` says what kind of number the per-call "
         "figure is: `wallet_debit` is the exact amount taken off a prepaid balance for "
         "that call, `allocated` is that call's share of a month priced as a whole. "
-        "Requires `billing:read`, which account owners hold and staff do not. Calevate's "
+        "Requires `billing:read`, which account owners hold and staff do not. WHYB Voice's "
         "own supplier cost never appears here."
     ),
 )

@@ -13,7 +13,7 @@ const CATALOGUE: ClientLlmDefaults = {
       client_surcharge_inr_per_minute: "0",
       is_available: false,
       is_platform_default: true,
-      unavailable_reason: "It isn't switched on for your account yet; ask your Calevate team to enable it.",
+      unavailable_reason: "It isn't switched on for your account yet; ask your WHYB Voice team to enable it.",
     },
   ],
   default_llm_tier: null,

@@ -193,7 +193,7 @@ async def test_the_intent_succeeds_once_the_seam_says_the_deployment_has_payment
     assert intent.amount_inr == Decimal("2500.00")
     assert intent.amount_paise == 250000, "an integer count of paise, never a float"
     assert intent.key_id == "rzp_test_seamcheck"
-    assert intent.notes["calevate_tenant_id"] == str(principal.tenant_id)
+    assert intent.notes["whyb_tenant_id"] == str(principal.tenant_id)
 
 
 async def test_the_webhook_refuses_on_the_same_selector_the_intent_uses(

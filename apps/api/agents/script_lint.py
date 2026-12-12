@@ -42,8 +42,8 @@ from dataclasses import dataclass
 from functools import cache
 from typing import Final, Literal
 
-from calevate_shared import spoken_marks
-from calevate_shared.call_script import (
+from whyb_shared import spoken_marks
+from whyb_shared.call_script import (
     CALL_BACK,
     END_OF_CALL,
     HAND_OVER,
@@ -55,16 +55,16 @@ from calevate_shared.call_script import (
     says_instruction,
     stage_steps,
 )
-from calevate_shared.call_words import Live as _Live
-from calevate_shared.call_words import LivePattern as _LivePattern
-from calevate_shared.call_words import extend as _extend
-from calevate_shared.call_words import say as _say_entry
-from calevate_shared.call_words import table
-from calevate_shared.call_words import words as _word_list
-from calevate_shared.device_paths import named_browsers, named_platforms
-from calevate_shared.device_paths import tasks as device_tasks
-from calevate_shared.engine import NAME_VARIABLE
-from calevate_shared.spoken_guard import (
+from whyb_shared.call_words import Live as _Live
+from whyb_shared.call_words import LivePattern as _LivePattern
+from whyb_shared.call_words import extend as _extend
+from whyb_shared.call_words import say as _say_entry
+from whyb_shared.call_words import table
+from whyb_shared.call_words import words as _word_list
+from whyb_shared.device_paths import named_browsers, named_platforms
+from whyb_shared.device_paths import tasks as device_tasks
+from whyb_shared.engine import NAME_VARIABLE
+from whyb_shared.spoken_guard import (
     empty_title,
     has_indic_letters,
     markdown_problem,
@@ -1061,7 +1061,7 @@ _LATIN_WORD: Final = re.compile(r"[A-Za-z][A-Za-z0-9'&+-]*")
 
 @cache
 def _language_names() -> frozenset[str]:
-    from calevate_shared.languages import LANGUAGES
+    from whyb_shared.languages import LANGUAGES
 
     return frozenset(row.english_name.casefold() for row in LANGUAGES.values())
 
@@ -3065,7 +3065,7 @@ def judged_field_asked_problems(
     which code takes out of a Pip script (`script_structure.without_judged_asks`), and an
     instruction or line that asks one of the job's judged details (`context.judged`,
     `script_shape.judged_ask_problems`)."""
-    from calevate_shared.extraction import whole_call_detail
+    from whyb_shared.extraction import whole_call_detail
 
     from apps.api.agents.script_shape import judged_ask_problems
 

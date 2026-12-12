@@ -20,7 +20,7 @@ from apps.api.reliability import engine_actions
 
 @pytest.fixture
 def public_base(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("ENGINE_ACTIONS_BASE_URL", "https://api.calevate.tech")
+    monkeypatch.setenv("ENGINE_ACTIONS_BASE_URL", "https://api.whybvoice.com")
     get_settings.cache_clear()
     yield
     get_settings.cache_clear()
@@ -30,7 +30,7 @@ def _action(**overrides: object) -> ActionDefinition:
     fields: dict[str, object] = {
         "name": "book_visit",
         "description": "Call this when the caller wants to book a visit.",
-        "url": "https://api.calevate.tech/v1/actions/bolna/client?agent=ag_1",
+        "url": "https://api.whybvoice.com/v1/actions/bolna/client?agent=ag_1",
         "parameters": (ActionParam("visit_time", "The time they asked for.", True),),
     }
     fields.update(overrides)
@@ -53,7 +53,7 @@ def test_a_sound_action_passes() -> None:
         ({"name": "Book Visit"}, "its name"),
         ({"name": "bk"}, "its name"),
         ({"description": "book"}, "its description"),
-        ({"url": "http://api.calevate.tech/x"}, "https://"),
+        ({"url": "http://api.whybvoice.com/x"}, "https://"),
         ({"parameters": (ActionParam("at", "The time.", True),)}, "the value 'at'"),
         ({"parameters": (ActionParam("visit_time", "  ", True),)}, "needs a description"),
         (

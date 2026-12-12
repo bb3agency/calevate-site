@@ -60,7 +60,7 @@ from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.engine import get_engine, reset_engine_cache
 from apps.api.engine.fake import FakeEngine
 from apps.workers.pipeline import ingest_engine_event
-from calevate_shared.engine import CallContext
+from whyb_shared.engine import CallContext
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient, Response
 from sqlalchemy import text

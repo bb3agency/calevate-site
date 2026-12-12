@@ -41,8 +41,8 @@ from urllib.parse import urlencode
 from uuid import UUID
 
 import httpx
-from calevate_shared.calling_window import IST
-from calevate_shared.spoken_style import SpokenDates, spoken_dates
+from whyb_shared.calling_window import IST
+from whyb_shared.spoken_style import SpokenDates, spoken_dates
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -927,7 +927,7 @@ async def _run_calendar(
         if config.summary_param and values.get(config.summary_param)
         else "Booking"
     )
-    description = "Booked on a phone call by your Calevate agent."
+    description = "Booked on a phone call by your WHYB Voice agent."
     if call.caller_e164:
         description += f" Caller: {call.caller_e164}"
     response = await _send(

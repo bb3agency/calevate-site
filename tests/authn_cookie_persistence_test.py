@@ -84,7 +84,7 @@ def _request(scheme: str = "https") -> Request:
             "path": "/v1/auth/client/session",
             "headers": [],
             "query_string": b"",
-            "server": ("api.calevate.tech", 443),
+            "server": ("api.whybvoice.com", 443),
         }
     )
 

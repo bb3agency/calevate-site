@@ -562,7 +562,7 @@ async def test_a_replayed_dead_letter_carries_the_id_the_receiver_deduplicates_o
 
     The key is `delivery_id`, minted by `integrations.enqueue_event` INSIDE the outbox
     payload (not by the worker, which arq re-runs), carried in the envelope's `id` and in
-    the `X-Calevate-Delivery` header (WEBHOOKS §1.5). So an ops replay — which flips the
+    the `X-Whyb-Delivery` header (WEBHOOKS §1.5). So an ops replay — which flips the
     row back to `pending` and lets the dispatcher publish it again — re-sends the same
     identifier rather than minting a second event out of the same lead.
 

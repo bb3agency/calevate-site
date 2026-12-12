@@ -31,9 +31,9 @@ from typing import Any, Final, cast
 from uuid import UUID
 
 from arq import Retry
-from calevate_shared.backoff import ladder_delay_s
-from calevate_shared.engine import ExecutionSnapshot
-from calevate_shared.events import CallDirection, CallStatus, Speaker, TranscriptTurn
+from whyb_shared.backoff import ladder_delay_s
+from whyb_shared.engine import ExecutionSnapshot
+from whyb_shared.events import CallDirection, CallStatus, Speaker, TranscriptTurn
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 

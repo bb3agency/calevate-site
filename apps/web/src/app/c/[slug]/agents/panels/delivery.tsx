@@ -151,7 +151,7 @@ export function CallCapChoice({ agentId, state }: { agentId: string; state: Pend
         label="Longest one call may run"
         hint={
           state.call_cap_is_platform_default
-            ? "Calevate default"
+            ? "WHYB Voice default"
             : "Just this agent"
         }
         info={

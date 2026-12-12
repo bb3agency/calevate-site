@@ -37,7 +37,7 @@ from datetime import datetime
 from typing import Any, Final, Literal
 from uuid import UUID
 
-from calevate_shared.call_script import CallScript
+from whyb_shared.call_script import CallScript
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 

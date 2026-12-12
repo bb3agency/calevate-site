@@ -65,7 +65,7 @@ import pytest
 from apps.api.compliance.audit import write_audit
 from apps.api.db.registry import RLS_EXEMPT_TENANT_COLUMNS
 from apps.api.db.session import tenant_session, untenanted_session
-from calevate_shared.config import Settings
+from whyb_shared.config import Settings
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncConnection, create_async_engine

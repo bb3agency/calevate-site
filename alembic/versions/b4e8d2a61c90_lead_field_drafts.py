@@ -4,7 +4,7 @@ Revision ID: b4e8d2a61c90
 Revises: e5a1d706c3f2
 Create Date: 2026-10-10 18:00:00.000000
 
-Every lead now carries a fixed core (`calevate_shared.lead_fields`, composed in on read and
+Every lead now carries a fixed core (`whyb_shared.lead_fields`, composed in on read and
 never stored) plus the business's own fields. For a business that fits no known type, those
 fields are drafted ONCE by AI from what the platform knows about it, and are the client's to
 edit from then on.

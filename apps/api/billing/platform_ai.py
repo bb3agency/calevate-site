@@ -99,7 +99,7 @@ PLATFORM_ASSIST_META_KIND: Final = ASSIST_META_KIND
 # the brake must be bumped for the month the ROW landed in or the two never reconcile.
 #
 # `DO NOTHING` and not `DO UPDATE`: `platform_ai_usage` is in `APPEND_ONLY_TABLES` and
-# `DO UPDATE` fires `calevate_forbid_mutation`. A conflict here means the same
+# `DO UPDATE` fires `whyb_forbid_mutation`. A conflict here means the same
 # server-minted attempt was written twice — a retried transaction — which must be a no-op.
 _INSERT_PLATFORM_USAGE = f"""
 INSERT INTO platform_ai_usage (id, admin_user_id, system_actor, viewing_tenant_id, unit_type,

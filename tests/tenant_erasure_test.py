@@ -709,7 +709,7 @@ async def test_the_append_only_ledgers_survive_the_erasure_untouched() -> None:
 async def test_a_neighbour_reads_zero_erasure_rows() -> None:
     """Hard rule 1's cross-tenant zero-rows test, over the real policy.
 
-    `calevate_app` is NOBYPASSRLS and cannot `SET ROLE`, so what makes this red is
+    `whyb_app` is NOBYPASSRLS and cannot `SET ROLE`, so what makes this red is
     dropping the policy — `DROP POLICY tenant_isolation ON tenant_erasure_requests;` —
     rather than any application edit. The row is created through the real route so the
     test cannot pass because nothing was written.

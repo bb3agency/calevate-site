@@ -52,14 +52,14 @@ from apps.workers.script_writer import (
     write_script,
 )
 from apps.workers.step_writer import STEP_INSTRUCTION, StepWords, parsed_step
-from calevate_shared.call_script import (
+from whyb_shared.call_script import (
     CallScript,
     ConversationStage,
     ProcedureStep,
     StepExamples,
 )
-from calevate_shared.opening_notices import SaidNotices
-from calevate_shared.spoken_guard import markdown_in, said_as_read, spoken_swapped
+from whyb_shared.opening_notices import SaidNotices
+from whyb_shared.spoken_guard import markdown_in, said_as_read, spoken_swapped
 
 CASES: dict[str, dict[str, Any]] = {
     case["id"]: case

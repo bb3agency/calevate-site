@@ -32,10 +32,10 @@ from dataclasses import replace
 from typing import Any, Final
 from uuid import UUID
 
-from calevate_shared.business_outcomes import BusinessOutcome
-from calevate_shared.call_script import CallScript, ConversationStage, stage_steps
-from calevate_shared.events import TranscriptTurn
-from calevate_shared.extraction import ExtractionSchemaSpec, whole_call_detail
+from whyb_shared.business_outcomes import BusinessOutcome
+from whyb_shared.call_script import CallScript, ConversationStage, stage_steps
+from whyb_shared.events import TranscriptTurn
+from whyb_shared.extraction import ExtractionSchemaSpec, whole_call_detail
 
 from apps.api.agents.assist_leg import google_assist_leg
 from apps.api.billing.ai_quota import new_assist_ref

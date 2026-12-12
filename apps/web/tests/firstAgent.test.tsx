@@ -292,12 +292,12 @@ describe("the pieces and where an owner resumes", () => {
     holdCardPick("acme", { language: "hi-IN" });
     expect(readCardPick("acme")).toEqual({ job: "call_leads", language: "hi-IN" });
     expect(readCardPick("other")).toEqual({ job: null, language: null });
-    sessionStorage.setItem("calevate:first-run-card:acme", '{"job":"sell_things","language":7}');
+    sessionStorage.setItem("whyb:first-run-card:acme", '{"job":"sell_things","language":7}');
     expect(readCardPick("acme")).toEqual({ job: null, language: null });
-    sessionStorage.setItem("calevate:first-run-card:acme", "not json");
+    sessionStorage.setItem("whyb:first-run-card:acme", "not json");
     expect(readCardPick("acme")).toEqual({ job: null, language: null });
     forgetCardPick("acme");
-    expect(sessionStorage.getItem("calevate:first-run-card:acme")).toBeNull();
+    expect(sessionStorage.getItem("whyb:first-run-card:acme")).toBeNull();
     const broken = vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
       throw new Error("SecurityError");
     });
@@ -1160,7 +1160,7 @@ describe("meet your agent", () => {
         "/v1/legal/readiness": { ...READINESS, documents: [], outstanding_documents: 0 },
         "/v1/compliance/outbound-pledge": { ...PLEDGE, is_current: true },
         [`POST /v1/inbound-lines/${LINE_ID}/test-call`]: problem(422, {
-          type: "https://calevate.tech/problems/trial_studio_minutes_used",
+          type: "https://whybvoice.com/problems/trial_studio_minutes_used",
           code: "trial_studio_minutes_used",
           kind: "business_rule",
           title: "Your Studio minutes for the trial are used up",
@@ -1413,7 +1413,7 @@ describe("meet your agent", () => {
       routes({
         "/v1/me": { ...OWNER_ME, role: "staff", permissions: ["agents:read"] },
         // The real server refuses this read to a non-owner; it must not be what they see.
-        "/v1/first-run": problem(403, { type: "https://calevate.tech/problems/forbidden", detail: "Forbidden." }),
+        "/v1/first-run": problem(403, { type: "https://whybvoice.com/problems/forbidden", detail: "Forbidden." }),
       }),
     );
     expect(await screen.findByText(/build an agent/)).toBeTruthy();

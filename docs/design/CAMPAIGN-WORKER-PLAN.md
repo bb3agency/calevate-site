@@ -1,6 +1,6 @@
 # The campaign is the worker: build plan
 
-Founder decision, 16 Nov 2026 (rememory `7f9ef306`). Calevate is organised like a real calling company:
+Founder decision, 16 Nov 2026 (rememory `7f9ef306`). WHYB Voice is organised like a real calling company:
 
 - every client has one **company training**, the same for every agent;
 - **agents** are the staff: a name, a voice, languages, a speaking style, settings and actions, with **no script of their own**;

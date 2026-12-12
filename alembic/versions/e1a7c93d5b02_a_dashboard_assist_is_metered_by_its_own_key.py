@@ -74,7 +74,7 @@ predicate matches zero rows on every database in existence and there is no resid
 grandfather. A cutoff would have been a permanent hole for nothing.
 
 **`ON CONFLICT DO NOTHING` at the writer, not `DO UPDATE`.** `usage_events` is in
-`db/registry.APPEND_ONLY_TABLES`, so `DO UPDATE` fires `calevate_forbid_mutation` and the
+`db/registry.APPEND_ONLY_TABLES`, so `DO UPDATE` fires `whyb_forbid_mutation` and the
 transaction dies. And `DO NOTHING` must repeat the predicate above VERBATIM as an
 `index_predicate` or Postgres will not infer a partial index at all
 (postgresql.org/docs/16/sql-insert.html, "unique index inference" — READ AT SOURCE; the

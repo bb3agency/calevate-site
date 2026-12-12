@@ -9,8 +9,8 @@ from typing import Any
 from uuid import UUID
 
 import pytest
-from calevate_shared.call_script import opening_line_of
-from calevate_shared.spoken_style import style_for
+from whyb_shared.call_script import opening_line_of
+from whyb_shared.spoken_style import style_for
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from tests.api_security_test import _make_tenant

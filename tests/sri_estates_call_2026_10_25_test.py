@@ -14,8 +14,8 @@ from typing import Any
 
 from apps.api.agents.test_conversations import RuleContext, Turn, hard_check, probe_scenario
 from apps.api.agents.turn_checks import JOB_KINDS, conversation_problems
-from calevate_shared.call_script import CallScript, compile_call_script
-from calevate_shared.engine import (
+from whyb_shared.call_script import CallScript, compile_call_script
+from whyb_shared.engine import (
     CONFIDENTIALITY_MARKER,
     DAYS_RULE,
     NAME_LINE,

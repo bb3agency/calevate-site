@@ -13,7 +13,7 @@ def _doc() -> dict[str, Any]:
         "paths": {
             "/api/v1/leads": {
                 "post": {
-                    "x-calevate-permission": "leads:dispatch",
+                    "x-whyb-permission": "leads:dispatch",
                     "parameters": [],
                     "requestBody": {"$ref": "#/components/schemas/In"},
                     "responses": {"202": {}},
@@ -46,7 +46,7 @@ def test_a_removal_a_retype_and_a_new_required_request_field_are_breaking() -> N
     del new["components"]["schemas"]["Out"]["properties"]["status"]
     new["components"]["schemas"]["In"]["properties"]["phone"] = {"type": "integer"}
     new["components"]["schemas"]["In"]["required"].append("name")
-    new["paths"]["/api/v1/leads"]["post"]["x-calevate-permission"] = "leads:write"
+    new["paths"]["/api/v1/leads"]["post"]["x-whyb-permission"] = "leads:write"
     problems = gate.breaking_changes(_doc(), new)
     assert any("Out.status: removed" in p for p in problems)
     assert any("In.phone: changed type" in p for p in problems)

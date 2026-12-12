@@ -9,15 +9,15 @@ from decimal import Decimal
 from typing import Any, Final, Literal, get_args
 from uuid import UUID
 
-from calevate_shared.business_outcomes import MAX_BUSINESS_OUTCOMES
-from calevate_shared.carrier import NumberProvider
-from calevate_shared.config import SELECTABLE_ENGINES
-from calevate_shared.engine import (
+from whyb_shared.business_outcomes import MAX_BUSINESS_OUTCOMES
+from whyb_shared.carrier import NumberProvider
+from whyb_shared.config import SELECTABLE_ENGINES
+from whyb_shared.engine import (
     LLM_MODEL_NAMES,
     REPLY_TOKENS_MAX,
     REPLY_TOKENS_MIN,
 )
-from calevate_shared.events import CallStatus
+from whyb_shared.events import CallStatus
 from sqlalchemy import (
     Boolean,
     CheckConstraint,
@@ -226,7 +226,7 @@ REASK_AFTER_STEP_MS = 100
 #: 200 to 5,000 ms. The console's `call_thinking_delay_ms` carries the same range.
 THINKING_DELAY_MIN_MS = 200
 THINKING_DELAY_MAX_MS = 5000
-#: The turn detections (`calevate_shared.engine.TurnDetection`), spelled here for
+#: The turn detections (`whyb_shared.engine.TurnDetection`), spelled here for
 #: the CHECK on `agents.turn_detection`.
 TURN_DETECTIONS: tuple[str, ...] = ("timer", "ear", "smart", "timer_v2")
 
@@ -645,7 +645,7 @@ class Agent(PKMixin, TimestampMixin, Base):
     # value of this column, and no absence of one, that publishes an uncapped agent.
     max_call_duration_s: Mapped[int | None] = mapped_column(Integer)
     # The pause before the agent replies and whether it hangs up when it has finished
-    # (D-751). NULL inherits the account's default, then Calevate's.
+    # (D-751). NULL inherits the account's default, then WHYB Voice's.
     turn_silence_ms: Mapped[int | None] = mapped_column(Integer)
     end_call_on_finish: Mapped[bool | None] = mapped_column(Boolean)
     # The opening waits for the person who picked up to speak (D-871, D-958). The agent's own,
@@ -661,7 +661,7 @@ class Agent(PKMixin, TimestampMixin, Base):
     # a new one takes it from the business at creation (`lifecycle.create_agent`).
     purpose: Mapped[str] = mapped_column(String, nullable=False, server_default="sales")
     # The client's voice settings (F3, F9): the silence prompt, hanging up after silence,
-    # filler lines and the background sound. NULL inherits the account's, then Calevate's.
+    # filler lines and the background sound. NULL inherits the account's, then WHYB Voice's.
     nudge_after_seconds: Mapped[int | None] = mapped_column(Integer)
     nudge_count: Mapped[int | None] = mapped_column(Integer)
     nudge_phrase: Mapped[str | None] = mapped_column(Text)
@@ -695,7 +695,7 @@ class Agent(PKMixin, TimestampMixin, Base):
     max_reply_tokens: Mapped[int | None] = mapped_column(Integer)
     business_hours: Mapped[dict[str, object] | None] = mapped_column(JSONB)
     escalation_config: Mapped[dict[str, object] | None] = mapped_column(JSONB)
-    #: The agent's own call outcomes (D-836), `calevate_shared.business_outcomes.
+    #: The agent's own call outcomes (D-836), `whyb_shared.business_outcomes.
     #: BusinessOutcome` dicts. NULL until drafted or written by the owner; the extraction
     #: then offers `STARTING_OUTCOMES`. `[]` is an owner who wants none.
     business_outcomes: Mapped[list[dict[str, object]] | None] = mapped_column(JSONB)
@@ -761,7 +761,7 @@ class Agent(PKMixin, TimestampMixin, Base):
     recording_notice_line: Mapped[str] = mapped_column(Text, nullable=False)
     #: Sentence three (D-507). NO `*_enabled` TWIN, deliberately: it is spoken exactly when
     #: `caller_memory_enabled` below is on, so "remembers a caller without saying so" is
-    #: not a state this schema can hold. See `calevate_shared.engine.DisclosurePosture`.
+    #: not a state this schema can hold. See `whyb_shared.engine.DisclosurePosture`.
     caller_memory_notice_line: Mapped[str] = mapped_column(Text, nullable=False)
     # NO LONGER READ OR WRITTEN (D-1021): the two switches are the account's,
     # `organizations.notice_ai_enabled` / `notice_recording_enabled`, backfilled from these
@@ -846,7 +846,7 @@ class PromptVersion(PKMixin, TimestampMixin, Base):
     )
     version: Mapped[int] = mapped_column(Integer, nullable=False)
     body: Mapped[str] = mapped_column(Text, nullable=False)
-    # The authored STRUCTURED form (`calevate_shared.call_script.CallScript`) this version's
+    # The authored STRUCTURED form (`whyb_shared.call_script.CallScript`) this version's
     # `body` was compiled from — opening line, ordered steps, FAQ, end-call rules, merge
     # variables. NULL means the version was authored as freeform text (everything written
     # before the structured builder existed); the builder represents that losslessly with
@@ -1451,7 +1451,7 @@ class PhoneNumber(PKMixin, TimestampMixin, Base):
     )
     e164: Mapped[str] = mapped_column(Text, nullable=False)
     series: Mapped[str] = mapped_column(String, nullable=False, server_default="standard")
-    #: Who holds this number (`calevate_shared.carrier.NumberProvider`), or NULL when it is
+    #: Who holds this number (`whyb_shared.carrier.NumberProvider`), or NULL when it is
     #: held by none this platform dials through (migrations c8f5d1b74a30, b5e1d7c3a906).
     provider: Mapped[str | None] = mapped_column(Text)
     engine_number_ref: Mapped[str | None] = mapped_column(Text)
@@ -1468,7 +1468,7 @@ class PhoneNumber(PKMixin, TimestampMixin, Base):
     activated_at: Mapped[datetime | None]
     #: WHAT THE CLIENT PAYS US each month for this number, in rupees, frozen at purchase
     #: from the operator-attested rate. Distinct from `monthly_rental_usd`, which is what
-    #: the VENDOR charges Calevate: a price and a cost are different facts and the ledger
+    #: the VENDOR charges WHYB Voice: a price and a cost are different facts and the ledger
     #: needs both. NUMERIC, never float (hard rule 7).
     client_inr_per_month: Mapped[Decimal | None] = mapped_column(Numeric(12, 2))
     # D-537, migration `d1e58c7a94f2`. Did WE buy this number from the voice engine, or is

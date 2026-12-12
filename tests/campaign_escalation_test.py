@@ -846,7 +846,7 @@ async def test_the_hot_lead_alert_and_the_escalation_cannot_answer_for_each_othe
             result=SendResult(SendStatus.DELIVERED),
             attempts=1,
             triggers=["urgency"],
-            template="calevate_hot_lead_v1",
+            template="whyb_hot_lead_v1",
         )
     sink = await _enable(monkeypatch, fixture)
 

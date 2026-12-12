@@ -24,7 +24,7 @@ from __future__ import annotations
 from typing import Any, Final
 from uuid import UUID
 
-from calevate_shared.business_frame import BUSINESS_FRAME
+from whyb_shared.business_frame import BUSINESS_FRAME
 from sqlalchemy import text
 
 from apps.api.agents.assist_leg import account_assist_leg

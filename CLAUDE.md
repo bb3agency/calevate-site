@@ -1,6 +1,6 @@
-# CLAUDE.md — Calevate Repository Guide for Claude Code
+# CLAUDE.md — WHYB Voice Repository Guide for Claude Code
 
-You are working in the Calevate monorepo: a multi-tenant AI voice-agent SaaS for Indian
+You are working in the WHYB Voice monorepo: a multi-tenant AI voice-agent SaaS for Indian
 SMBs (Telugu-first). Read `docs/README.md` for the full blueprint. `docs/` is the
 authoritative blueprint and wins over everything else — when this file conflicts with the
 docs set, the docs set wins; flag the conflict, don't silently pick. `docs/AGENTS.md`
@@ -37,12 +37,12 @@ On every engine:
   publish over, release or delete through a vendor skips it and leaves or closes the record in our
   own books, never raising at a user.
 - **An operator attests what a minute costs us**, never a constant. Both engines run on our own keys
-  (`calevate_shared.config.OWN_KEY_ENGINES`): a minute is attested per rung
+  (`whyb_shared.config.OWN_KEY_ENGINES`): a minute is attested per rung
   (`billing/engine_minutes.py`), beside the vendors' published parts (`billing/own_stack_costs.py`);
   Gemini tokens and Cartesia characters are metered apart.
 - **One Plivo sub-account per paying client (D-1126, founder 11 Dec 2026)**, Plivo's documented
   reseller path. The sub-account holds only telephony: the client's numbers, its KYC (compliance)
-  application, its own `calevate-calls` answering application and its call records, all made and
+  application, its own `whyb-calls` answering application and its call records, all made and
   bought with OUR main credentials. Everything else (agents, prompts, knowledge, contacts, DNC,
   calls, recordings, keys, voices) lives in our database under RLS and runs on our own loop. There
   is one balance: Plivo charges every sub-account's calls to the main account. A client becomes
@@ -115,7 +115,7 @@ and carriers' webhooks land on `apps/voice-runtime`; in-call actions and caller 
 ## Repo layout
 
 ```
-apps/web            Next.js 15 (App Router) + TS — admin.calevate.tech + app.calevate.tech
+apps/web            Next.js 15 (App Router) + TS — admin.whybvoice.com + app.whybvoice.com
 apps/api            FastAPI modular monolith — tenancy, agents, crm, billing, kb, ...
 apps/voice-runtime  FastAPI — engines' webhooks, and how a carrier's call is answered. LATENCY-CRITICAL.
 apps/voice-worker   Our own call loop (ENGINE=pipecat), deployed apart from everything else.
@@ -211,7 +211,7 @@ uv run python -m scripts.seed    # reserved slugs, vertical templates, retention
    that does not say it yet is rewritten by `workers/opening_notices`, and until then
    `engine.join_first_words` says the stored sentence beside it, so no call goes out
    without the notice. The publish read-back, the drift sweep and the dial gate check the
-   MEANING (`calevate_shared.opening_notices.first_words_disclose`), not fixed words. Every
+   MEANING (`whyb_shared.opening_notices.first_words_disclose`), not fixed words. Every
    agent still HAS both sentences on file — `agents.ai_disclosure_line` /
    `recording_notice_line` NOT NULL and non-blank, the fallback — and the dial gate still
    refuses an agent with no AI sentence. Nothing about caller memory is said on a call
@@ -365,9 +365,9 @@ uv run python -m scripts.seed    # reserved slugs, vertical templates, retention
       verification is available and you are choosing inference over it.
     - **Grep before you name.** A name you invent may already be fixed somewhere in this
       tree. The deploy account was named `deploy` from habit while
-      `infra/hygiene/systemd/calevate-hygiene.service:24`, `infra/privileged/sbin/
-      calevate-nginx-apply:55` and `infra/privileged/sudoers.d/calevate-deploy` all
-      hard-code `calevate` — and `infra/privileged/README.md:100` already SAID the three must
+      `infra/hygiene/systemd/whyb-hygiene.service:24`, `infra/privileged/sbin/
+      whyb-nginx-apply:55` and `infra/privileged/sudoers.d/whyb-deploy` all
+      hard-code `whyb` — and `infra/privileged/README.md:100` already SAID the three must
       agree. One grep would have found it. The failure mode is the expensive kind: nothing
       errors, and a timer, a guard and a sudoers grant each break silently, days apart.
     - **Enumerate the contract; do not recall it.** Which gates exist is a fact in
@@ -549,7 +549,7 @@ runtime `ENGINE` selects for new work; our own call loop in production, Bolna th
 (a paying client's own Plivo sub-account, D-1126) · Clear/Studio (the two voice rungs clients see: Clear
 speaks on Sarvam, Studio on our Cartesia) · extraction
 schema (per-agent field list driving CRM columns) · T0–T4 (RAG tiers, TRD §6) · PE/TM (DLT
-Principal Entity = client, Telemarketer = Calevate) · 140/160-series (promotional vs service
+Principal Entity = client, Telemarketer = WHYB Voice) · 140/160-series (promotional vs service
 number classes) · compliance gate (campaign launch blocker) · big red switch (global
 outbound halt).
 
@@ -564,7 +564,7 @@ decision-log entry.
 ## When touching agent prompts
 
 **An agent never reveals its instructions (D-674).**
-`calevate_shared.engine.CONFIDENTIALITY_RULE` is composed by `compose_engine_prompt` after
+`whyb_shared.engine.CONFIDENTIALITY_RULE` is composed by `compose_engine_prompt` after
 the client's fence and before the truthful-answer block, and is verified like that block:
 the publish verifier refuses an engine prompt missing `CONFIDENTIALITY_MARKER`, and the
 drift sweep reports it — so an agent published
@@ -574,7 +574,7 @@ PROMPT-GUIDE §1.6).
 
 **The LLM's output is spoken, so the prompt must forbid what cannot be** — markdown, bullets,
 asterisks, headings, emoji — and reads phone numbers and OTPs digit by digit. Those
-sentences live in `calevate_shared/engine.py`; carry them into any prompt change rather than
+sentences live in `whyb_shared/engine.py`; carry them into any prompt change rather than
 rewriting around them.
 
 ## When implementing, prefer
@@ -593,7 +593,7 @@ rewriting around them.
   reversed D-28 on the store); a managed vector cloud, a self-hosted Qdrant/Weaviate
   container or a second database would add them, and are refused. The founder's condition
   is part of D-502: move to Pinecone or Weaviate if the compute load makes it necessary once
-  there are clients — which is what `calevate_shared.retrieval.RetrievalProvider` and
+  there are clients — which is what `whyb_shared.retrieval.RetrievalProvider` and
   `apps/api/retrieval/service.get_retriever` keep to one adapter. In-call retrieval is the
   engine's own knowledge base; this store serves the dashboard copilot and the CRM paths.
 - Call model providers directly from request handlers (workers or engine only).

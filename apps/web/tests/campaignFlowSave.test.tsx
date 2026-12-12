@@ -122,7 +122,7 @@ describe("Save flow", () => {
       <ToastProvider>{<CampaignWorkspace campaignId={FIXTURE_CAMPAIGN_ID} canWrite />}</ToastProvider>,
       routes(
         problem(409, {
-          type: "https://calevate.tech/problems/script_changed_elsewhere",
+          type: "https://whybvoice.com/problems/script_changed_elsewhere",
           title: "We could not complete that",
           status: 409,
           detail: "Someone else changed this script after you opened it.",

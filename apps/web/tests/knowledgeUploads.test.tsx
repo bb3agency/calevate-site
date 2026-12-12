@@ -329,7 +329,7 @@ describe("the control the founder could not find", () => {
     xhrAnswer = {
       status: 413,
       body: {
-        type: "urn:calevate:validation/kb_upload_too_large",
+        type: "urn:whyb:validation/kb_upload_too_large",
         title: "That file is too large",
         detail: "We can take files up to 20 MB and this one is 34 MB.",
         remediation:
@@ -356,7 +356,7 @@ describe("the control the founder could not find", () => {
     xhrAnswer = {
       status: 422,
       body: {
-        type: "urn:calevate:validation/kb_upload_kind_unsupported",
+        type: "urn:whyb:validation/kb_upload_kind_unsupported",
         title: "We cannot read that kind of file",
         detail: "We cannot read a .doc file.",
         remediation: "Open it and choose Save as, then pick .docx.",
@@ -377,7 +377,7 @@ describe("the control the founder could not find", () => {
   it("refuses an address the gate would not fetch, without blaming the client's typing", async () => {
     const { container } = await renderKnowledge([], {
       "POST /v1/kb/links": problem(422, {
-        type: "urn:calevate:validation/kb_link_refused",
+        type: "urn:whyb:validation/kb_link_refused",
         title: "We cannot read that address",
         detail: "That address is not one we can reach from here.",
         remediation: "Give us a page on your own website that anyone can open.",

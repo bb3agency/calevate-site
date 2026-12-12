@@ -31,7 +31,7 @@ from apps.api.public_api.models import RETENTION_DAYS
 
 log = get_logger(__name__)
 
-STREAM: Final = "calevate:api_requests"
+STREAM: Final = "whyb:api_requests"
 #: The stream is a buffer, not a store: trimmed near this length so a stopped worker
 #: costs bounded memory. Roughly two hours of a busy account at its full rate.
 STREAM_MAXLEN: Final = 200_000

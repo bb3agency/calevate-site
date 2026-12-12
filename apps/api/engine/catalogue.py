@@ -17,7 +17,7 @@ from __future__ import annotations
 
 from typing import Literal, Protocol, runtime_checkable
 
-from calevate_shared.engine import ByokVoiceTuning
+from whyb_shared.engine import ByokVoiceTuning
 from pydantic import BaseModel, ConfigDict, Field
 
 HostedVoiceSource = Literal["engine", "byok"]

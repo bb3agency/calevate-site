@@ -1,7 +1,7 @@
 """No email writes the product name or the domain itself; each comes from one place (D-933).
 
 The rename (docs/REBRAND-MAP.md) changes the name in `core/brand.PRODUCT` and the domain in
-`core/console_links.DOMAIN`. A literal "Calevate" or "calevate.tech" in an email module
+`core/console_links.DOMAIN`. A literal "WHYB Voice" or "whybvoice.com" in an email module
 would survive that change and go out under the old name, so this reads every string an
 email module holds (docstrings and comments aside) and refuses both.
 """
@@ -25,8 +25,8 @@ COMPOSERS: tuple[str, ...] = (
     "apps/workers/email_render.py",
 )
 
-_NAME = re.compile(r"Calevate")
-_DOMAIN = re.compile(r"calevate\.tech", re.IGNORECASE)
+_NAME = re.compile(r"WHYB Voice")
+_DOMAIN = re.compile(r"whyb\.tech", re.IGNORECASE)
 
 
 def _email_modules() -> list[str]:
@@ -87,7 +87,7 @@ def test_the_guard_sees_the_email_modules() -> None:
 
 def test_the_guard_catches_a_literal() -> None:
     """FAILS IF: the detector stops seeing the shapes it exists for."""
-    sample = 'A = "Your Calevate code"\nB = f"https://app.calevate.tech/{x}"\n"""Calevate."""\n'
+    sample = 'A = "Your WHYB Voice code"\nB = f"https://app.whybvoice.com/{x}"\n"""WHYB Voice."""\n'
     assert [line for line, _ in _offending_strings(sample)] == [1, 2]
 
 
@@ -113,9 +113,9 @@ def test_the_logo_the_mail_links_to_is_a_file_the_web_app_serves() -> None:
 
 
 def test_the_default_sender_is_on_the_one_domain() -> None:
-    """`notifications_from` is defaulted in `calevate_shared`, which cannot import
+    """`notifications_from` is defaulted in `whyb_shared`, which cannot import
     `console_links`; this keeps the two from naming different domains."""
-    from calevate_shared.config import Settings
+    from whyb_shared.config import Settings
 
     default = Settings.model_fields["notifications_from"].default
     assert isinstance(default, str) and default.endswith(f"@{console_links.DOMAIN}")

@@ -96,7 +96,7 @@ def _invalid(code: str, detail: str, remediation: str) -> ProblemError:
         title="This API key cannot be used",
         detail=detail,
         remediation=remediation,
-        headers={"WWW-Authenticate": 'Bearer realm="calevate-api"'},
+        headers={"WWW-Authenticate": 'Bearer realm="whyb-api"'},
     )
 
 
@@ -105,7 +105,7 @@ def key_invalid() -> ProblemError:
     caller's business, and saying would help someone guessing."""
     return _invalid(
         "api_key_invalid",
-        "The key in the Authorization header is not a Calevate API key.",
+        "The key in the Authorization header is not a WHYB Voice API key.",
         "Send `Authorization: Bearer cvk_live_…` with a key from Integrations → Developers.",
     )
 

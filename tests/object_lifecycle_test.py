@@ -67,7 +67,7 @@ def _load_applier() -> ModuleType:
     tested rather than trusted.
     """
     spec = importlib.util.spec_from_file_location(
-        "calevate_apply_lifecycle", INFRA / "apply_lifecycle.py"
+        "whyb_apply_lifecycle", INFRA / "apply_lifecycle.py"
     )
     assert spec and spec.loader
     module = importlib.util.module_from_spec(spec)
@@ -404,7 +404,7 @@ def _minio_client() -> Iterator[Any]:
 
     with mock.patch.dict(
         os.environ,
-        {"AWS_ACCESS_KEY_ID": "calevate", "AWS_SECRET_ACCESS_KEY": "calevate123"},
+        {"AWS_ACCESS_KEY_ID": "whyb", "AWS_SECRET_ACCESS_KEY": "whybvoice123"},
     ):
         yield applier._client("http://localhost:9000")
 

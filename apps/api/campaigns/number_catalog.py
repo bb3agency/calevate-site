@@ -37,7 +37,7 @@ from decimal import Decimal
 from typing import Final, Literal
 from uuid import UUID
 
-from calevate_shared.engine import AvailableNumber, VoiceEngine
+from whyb_shared.engine import AvailableNumber, VoiceEngine
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -75,7 +75,7 @@ class OfferedNumber:
     """One number a client could buy, at the price THEY would pay.
 
     **NO VENDOR FIGURE ON THIS OBJECT AT ALL.** `AvailableNumber.monthly_price_usd` is
-    what Calevate is charged and is on the operator's screen only
+    what WHYB Voice is charged and is on the operator's screen only
     (`/v1/admin/numbers/available`); a client's screen carries the attested rupee price or
     nothing. Two currencies on one purchase screen is how a client ends up quoting our
     cost back to us as their price.
@@ -157,7 +157,7 @@ async def _vendor_quote_for(
 
     **THE CLIENT NEVER SENDS US A PRICE.** The operator's route echoes the quote back from
     the search it ran, which is right for an operator accepting a cost on the business's
-    behalf; a client sending one would be a client deciding what Calevate pays. So the
+    behalf; a client sending one would be a client deciding what WHYB Voice pays. So the
     number is re-found in the vendor's own inventory here, and a number that is no longer
     in it is refused before any money moves — which is also the freshest possible answer to
     "is this still available", asked at the only moment it matters.

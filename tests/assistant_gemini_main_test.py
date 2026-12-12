@@ -109,7 +109,7 @@ async def test_azure_answers_only_when_configured_and_gemini_cannot(
     assert assist_capability(tenant_leg=blocked).provider == SARVAM_PROVIDER
 
     settings = get_settings()
-    monkeypatch.setattr(settings, "azure_openai_resource", "calevate-test", raising=False)
+    monkeypatch.setattr(settings, "azure_openai_resource", "whyb-test", raising=False)
     monkeypatch.setattr(settings, "azure_openai_api_key", "k", raising=False)
     monkeypatch.setattr(settings, "azure_openai_deployment", "dep", raising=False)
     assert assist_capability(tenant_leg=blocked).provider == AZURE_PROVIDER

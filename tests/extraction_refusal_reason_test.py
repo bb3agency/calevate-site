@@ -13,15 +13,15 @@ import pytest
 from apps.api.db.session import tenant_session
 from apps.workers.extraction import build_response_schema, extract_call
 from apps.workers.pipeline import _persist_extraction
-from calevate_shared.business_outcomes import BusinessOutcome
-from calevate_shared.extraction import (
+from whyb_shared.business_outcomes import BusinessOutcome
+from whyb_shared.extraction import (
     REFUSAL_REASONS,
     ExtractionOutput,
     ExtractionSchemaSpec,
     build_extraction_prompt,
     refusal_reason_of,
 )
-from calevate_shared.lead_fields import OUTPUT_KEYS
+from whyb_shared.lead_fields import OUTPUT_KEYS
 from sqlalchemy import text
 from tests.pipeline_audit_test import _completed_call
 

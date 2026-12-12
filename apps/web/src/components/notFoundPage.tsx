@@ -26,7 +26,7 @@ const HOME: Exit = { href: "/", label: "Go to the homepage" };
 /**
  * THROUGH THE ORIGIN HELPERS, because this screen is the one page that renders on all
  * three hostnames — nginx routes every refused address here (`error_page 404
- * /_calevate_not_found`). A bare `/c` offered on the apex reaches the junction, which
+ * /_whyb_not_found`). A bare `/c` offered on the apex reaches the junction, which
  * forwards to `/c/<slug>`, which the apex refuses; a bare `/admin` offered on `app.` is
  * refused outright. An exit from a not-found page that lands on another not-found page is
  * the worst possible version of this defect.

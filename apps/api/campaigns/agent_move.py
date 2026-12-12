@@ -24,8 +24,8 @@ from dataclasses import dataclass
 from typing import Final, Literal
 from uuid import UUID
 
-from calevate_shared.call_script import CallScript
-from calevate_shared.opening_notices import OpeningNotices
+from whyb_shared.call_script import CallScript
+from whyb_shared.opening_notices import OpeningNotices
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 

@@ -2,7 +2,7 @@
 
 How many calls one campaign may ask for at once became a console setting,
 `campaign_max_concurrency` (default 10), under a code ceiling,
-`calevate_shared.config.CAMPAIGN_CONCURRENCY_CEILING` (20, the concurrent calls ThinnestAI
+`whyb_shared.config.CAMPAIGN_CONCURRENCY_CEILING` (20, the concurrent calls ThinnestAI
 last stated for our account). The CHECK is the absolute sanity bound, so it moves to the
 ceiling; the console value is enforced by the API on every write.
 

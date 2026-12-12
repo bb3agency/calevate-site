@@ -23,7 +23,7 @@ claim it stops an adaptive attacker, and the constants' own comments say so.
 
 from __future__ import annotations
 
-from calevate_shared.engine import (
+from whyb_shared.engine import (
     PLATFORM_RULES_PREAMBLE,
     TRUTHFUL_ANSWER_DIRECTIVE,
     TRUTHFUL_ANSWER_MARKER,

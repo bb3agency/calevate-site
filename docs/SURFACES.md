@@ -1,4 +1,4 @@
-# Calevate — Surfaces & Integration Patterns
+# WHYB Voice — Surfaces & Integration Patterns
 
 Version 1.0 · July 2026. Three parts, per the product framing: the **admin panel**
 (authoritative, operated by us), the **client-facing CRM** (SaaS-like, near-identical per
@@ -11,7 +11,7 @@ carry a decision-log reference. §3 is DECIDED engineering doctrine.
 
 ---
 
-## 1. Admin Panel (admin.calevate.tech) — inventory for the build-time discussion
+## 1. Admin Panel (admin.whybvoice.com) — inventory for the build-time discussion
 
 What it is: the operations console for a managed voice-agent business. It does NOT
 replicate the client UI; it shows operational internals the client never sees.
@@ -51,7 +51,7 @@ Commercials
 - Margin per client (usage_events cost vs plan revenue — the D-12 payoff).
 - Invoice run surface (M2); dunning states; usage anomaly review.
 
-## 2. Client CRM (app.calevate.tech/c/<slug>) — inventory for the build-time discussion
+## 2. Client CRM (app.whybvoice.com/c/<slug>) — inventory for the build-time discussion
 
 Floor: everything in the Outpero teardown (BRD §5). Already decided: schema-driven
 Leads table (D-09), fixed status enum + client/admin-editable schemas (D-460 supersedes
@@ -118,7 +118,7 @@ first-campaign hold that also did was removed by D-783). Read the two questions 
   `reserved_slugs`.
 - **Credit wallet**: balance, **runway in minutes** ("₹X · ≈ N min, M min on premium" —
   their money-UX is genuinely good), top-up packs, a receipt per payment. **No GST**:
-  Calevate is a sole proprietorship below the GST registration threshold, so it is not
+  WHYB Voice is a sole proprietorship below the GST registration threshold, so it is not
   registered, charges no GST and issues no tax invoices (D-659); every client surface uses
   the one sentence in `billing/gst.GST_STATUS_SENTENCE` / `web lib/gstStatus.ts`.
 - **Plan/usage**: agents live vs draft, minutes used, spend against cap.
@@ -178,7 +178,7 @@ first-campaign hold that also did was removed by D-783). Read the two questions 
   (`admin:tenants`, audited); the client reads their own state at
   `GET /v1/compliance/kyc` (`org:read`, absence is a 200 with `recorded: false`), and
   there is deliberately no client-realm write. **NOT OFFERED: supplying the number.**
-  Model A — Calevate holding numbers and allocating them — is refused outright for a sole
+  Model A — WHYB Voice holding numbers and allocating them — is refused outright for a sole
   proprietor with no corporate veil (playbook `:249`, stop-list items 1 and 10), so a
   verified account is refused with `number_provisioning_not_configured`, whose remediation
   names the three carriers and asks for the number plus revocable API credentials.
@@ -295,7 +295,7 @@ Client realm (`/c/<slug>/…`)
   being live count against it). **Call handling** is set in one place, the agent's Settings
   (D-898): each row (the pause before the agent replies, hang-up, quiet caller, filler lines,
   background sound) shows its value and where it comes from ("Just this agent", "All my
-  agents" or "Calevate default", `lib/api/callHandling.sourceLabel`), with the explanation
+  agents" or "WHYB Voice default", `lib/api/callHandling.sourceLabel`), with the explanation
   behind the row's info control; its editor asks "Use this for": "Just this agent" (`PATCH
   /v1/agents/{id}/call-handling`) or "All my agents" (`POST
   /v1/organization/call-handling/all-agents`, `org:manage`, the account default set and every
@@ -345,7 +345,7 @@ Client realm (`/c/<slug>/…`)
   the screen opens a dialog naming the exact rupee figure, what it buys, that the unused
   part does not carry over, and that nothing has been charged yet — the debit happens
   only on accept, is one `credit_ledger` row, and is audited. Deliberately NOT part of
-  `/usage`: that panel is what the CLIENT is billed for, this is what Calevate absorbs
+  `/usage`: that panel is what the CLIENT is billed for, this is what WHYB Voice absorbs
   until a ceiling, and merging them would put a figure a client never pays into the
   screen they check their bill on).
 - **Statement history and daily spend** (`GET /v1/billing/statements`, `GET
@@ -509,7 +509,7 @@ Admin realm (`/admin/…`)
   Every minute is still metered, and every other gate — KYC, agreements, spend cap, calling
   hours, DNC, consent, DLT — still applies. There is deliberately NO spend ceiling, so the
   start step-up double-keys the DAYS and the read publishes `cost_to_us_inr`. Ending it
-  (converted, or stopped by Calevate) starts a fresh counting period: the client's own
+  (converted, or stopped by WHYB Voice) starts a fresh counting period: the client's own
   figures count from zero and nothing is deleted from any ledger.
 - **Platform configuration** (`/admin/ops/config`; `GET`/`PUT`/`DELETE /v1/ops/config`,
   `platform:config`; `GET`/`PUT /v1/ops/secrets`, `POST /v1/ops/secrets/{key}/test`,
@@ -599,8 +599,8 @@ Admin realm (`/admin/…`)
   is not write-only: the ledger is append-only, so recording a month-old form over last
   week's withdrawal is not editable, and the client-realm read deliberately reports no
   subject state to an impersonated session.
-- **Calevate's own TM registration** (`POST /v1/ops/platform/tm-registration`, `ops:manage`)
-  — Calevate's own half of SEC-COMP §3's first bullet, recorded on `platform_state` (D-43)
+- **WHYB Voice's own TM registration** (`POST /v1/ops/platform/tm-registration`, `ops:manage`)
+  — WHYB Voice's own half of SEC-COMP §3's first bullet, recorded on `platform_state` (D-43)
   and returned by `GET /v1/ops/platform`. Step-up confirmed in BOTH directions, with the
   header naming which one: `X-Confirm-Action: record_tm_registration` to make it live,
   `withdraw_tm_registration` to take it out of `active`. Audited in the same transaction

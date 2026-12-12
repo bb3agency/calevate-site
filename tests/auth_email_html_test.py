@@ -117,7 +117,7 @@ def test_the_html_pins_a_light_scheme(kind: str) -> None:
 
 def test_the_preheader_is_not_the_wordmark() -> None:
     """Left out, clients scrape the first visible text — which is the wordmark, so every
-    message would preview as 'Calevate Calevate' in the inbox list."""
+    message would preview as 'WHYB Voice WHYB Voice' in the inbox list."""
     html = email_render.render("admin_bootstrap", "admin", "tok").html
     assert html is not None
     first_visible = re.search(r"<div style=\"display:none[^\"]*\">([^<]+)</div>", html)
@@ -151,7 +151,7 @@ def _sample_alert() -> str:
         "A lead was marked hot by your AI receptionist.\n\n"
         "Name: Ravi\nPhone: +91 98••• ••210\n\n"
         "Open the lead to see the full number and call back:\n\n"
-        "https://app.calevate.tech/c/sunrise-dental/leads/0192f0aa"
+        "https://app.whybvoice.com/c/sunrise-dental/leads/0192f0aa"
     )
 
 
@@ -204,9 +204,9 @@ def test_a_bare_url_paragraph_becomes_the_button() -> None:
     )
     assert message.html is not None
     assert "Open the lead</a>" in message.html
-    assert 'href="https://app.calevate.tech/c/sunrise-dental/leads/0192f0aa"' in message.html
+    assert 'href="https://app.whybvoice.com/c/sunrise-dental/leads/0192f0aa"' in message.html
     # And still readable, for the person who does not tap a green button from an email.
-    assert message.html.count("https://app.calevate.tech/c/sunrise-dental/leads/0192f0aa") >= 2
+    assert message.html.count("https://app.whybvoice.com/c/sunrise-dental/leads/0192f0aa") >= 2
 
 
 def test_the_text_part_is_returned_byte_identical() -> None:
@@ -258,7 +258,7 @@ def test_the_code_mail_text_and_html_say_the_same_thing(kind: str) -> None:
     seen = _seen(message.html)
     for line in message.text.splitlines():
         line = line.strip()
-        if line and line != "— Calevate":
+        if line and line != "— WHYB Voice":
             assert line in seen, f"only in the text part: {line!r}"
 
 

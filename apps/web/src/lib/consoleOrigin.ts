@@ -1,16 +1,16 @@
 /**
  * Where the client console lives, when it is not on the hostname you are reading this on.
  *
- * THIS DEPLOYMENT IS THREE HOSTNAMES AND ONE BUNDLE. `calevate.tech` serves the marketing
- * site and the three auth screens; `app.calevate.tech` serves the client console;
- * `admin.calevate.tech` serves the operator console. Each console hostname REFUSES the
+ * THIS DEPLOYMENT IS THREE HOSTNAMES AND ONE BUNDLE. `whybvoice.com` serves the marketing
+ * site and the three auth screens; `app.whybvoice.com` serves the client console;
+ * `admin.whybvoice.com` serves the operator console. Each console hostname REFUSES the
  * other's tree (D-177/P7.3), and the apex refuses both — nginx answers 404 for `/admin`
  * and `/c/` there. So a bare `href="/c/…"` is correct on exactly one of the three and a
  * dead end on the other two, and which one it is depends on where the reader happened to
  * be. That is not a rendering detail; it is the whole defect class, and it has now
  * produced two live bugs:
  *
- *   - "View as" on the operator console opened `admin.calevate.tech/c/<slug>` and 404'd
+ *   - "View as" on the operator console opened `admin.whybvoice.com/c/<slug>` and 404'd
  *     for every tenant.
  *   - Signing in from the marketing site sent the user to `/c`, which the apex serves,
  *     which forwards to `/c/<slug>`, which the apex does not serve. A successful sign-in
@@ -58,7 +58,7 @@ const ADMIN_CONSOLE_ORIGIN = process.env.NEXT_PUBLIC_ADMIN_CONSOLE_ORIGIN ?? "";
  * The mirror of `clientConsoleUrl`, added because the defect class is symmetric and the
  * other half reached production too: the impersonation banner's "Exit and return to the
  * admin console" called `window.location.assign("/admin")` from a page served on
- * `app.calevate.tech`, where nginx answers `location ^~ /admin { return 404; }`. An
+ * `app.whybvoice.com`, where nginx answers `location ^~ /admin { return 404; }`. An
  * operator finishing a view-as session — the one moment they are guaranteed to be on the
  * client hostname — got the not-found screen instead of their console.
  *

@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import Home from "@/app/page";
-import WhyCalevatePage from "@/app/why-calevate/page";
+import WhyWhybPage from "@/app/why-whyb-voice/page";
 import { Reveal, SmoothScroll } from "@/components/marketing/motion";
 
 /**
@@ -54,7 +54,7 @@ describe("the hero's entrance", () => {
   });
 
   it("is in the server markup of the interior hero, product shot included", async () => {
-    const html = renderToStaticMarkup(await WhyCalevatePage());
+    const html = renderToStaticMarkup(await WhyWhybPage());
     const doc = new DOMParser().parseFromString(html, "text/html");
     expect(doc.querySelector("h1")?.classList.contains("mk-hero-in")).toBe(true);
     expect(doc.querySelector('.mk-hero-in [role="img"]')).not.toBeNull();

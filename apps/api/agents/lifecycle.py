@@ -67,7 +67,7 @@ from dataclasses import dataclass
 from decimal import Decimal
 from uuid import UUID
 
-from calevate_shared.config import OWN_KEY_ENGINES
+from whyb_shared.config import OWN_KEY_ENGINES
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 

@@ -45,7 +45,7 @@ from apps.api.reliability.engine_actions import (
 from apps.workers import agent_test_ai, chat
 from apps.workers import agent_test_conversations as worker
 from apps.workers.script_assist import UnusableAnswerError
-from calevate_shared.call_script import MAX_SCRIPT_STAGES, CallScript, ConversationStage
+from whyb_shared.call_script import MAX_SCRIPT_STAGES, CallScript, ConversationStage
 from sqlalchemy import text
 from tests.conftest import accept_agreements, create_org_with_receptionist
 
@@ -55,7 +55,7 @@ OPT_OUT_TOOL = ACTION_NAMES[OPT_OUT]
 @pytest.fixture
 def azure(monkeypatch: pytest.MonkeyPatch) -> None:
     settings = get_settings()
-    monkeypatch.setattr(settings, "azure_openai_resource", "calevate-test", raising=False)
+    monkeypatch.setattr(settings, "azure_openai_resource", "whyb-test", raising=False)
     monkeypatch.setattr(settings, "azure_openai_api_key", "k", raising=False)
     monkeypatch.setattr(settings, "azure_openai_deployment", "dep", raising=False)
     monkeypatch.setattr(settings, "sarvam_api_key", "sk-test", raising=False)

@@ -11,8 +11,8 @@ import {
 
 describe("the content-security policy", () => {
   const csp = buildContentSecurityPolicy("TESTNONCE", {
-    apiOrigin: "https://api.calevate.tech",
-    mediaOrigin: "https://store.calevate.tech",
+    apiOrigin: "https://api.whybvoice.com",
+    mediaOrigin: "https://store.whybvoice.com",
   });
 
   it("carries the per-request nonce in script-src and forbids inline script", () => {
@@ -42,13 +42,13 @@ describe("the content-security policy", () => {
   });
 
   it("allows the API origin (and only it) for connect, and Razorpay for the checkout frame", () => {
-    expect(csp).toContain("connect-src 'self' https://api.calevate.tech");
+    expect(csp).toContain("connect-src 'self' https://api.whybvoice.com");
     expect(csp).toContain("frame-src 'self' https://checkout.razorpay.com https://api.razorpay.com");
   });
 
   it("keeps only the ORIGIN of the API base url, never a path", () => {
-    expect(apiConnectOrigin("https://api.calevate.tech/v1/whatever")).toBe(
-      "https://api.calevate.tech",
+    expect(apiConnectOrigin("https://api.whybvoice.com/v1/whatever")).toBe(
+      "https://api.whybvoice.com",
     );
   });
 
@@ -77,7 +77,7 @@ describe("the content-security policy", () => {
     // falls back to `default-src 'self'` when it is not declared, and the src is a
     // presigned URL on the OBJECT STORE's origin — so without this every call recording
     // is refused, silently, for every client.
-    expect(csp).toContain("media-src 'self' blob: https://store.calevate.tech");
+    expect(csp).toContain("media-src 'self' blob: https://store.whybvoice.com");
   });
 
   it("admits blob: for media, because a voice sample plays from an object URL", () => {
@@ -96,10 +96,10 @@ describe("the content-security policy", () => {
     // `report-uri` is deprecated and is still the only one some browsers implement;
     // `report-to` is what current Chromium-family browsers use and it IGNORES report-uri
     // when present, so nothing is double-reported. Emitting one loses half the audience.
-    expect(csp).toContain(`report-uri https://api.calevate.tech${CSP_REPORT_PATH}`);
+    expect(csp).toContain(`report-uri https://api.whybvoice.com${CSP_REPORT_PATH}`);
     expect(csp).toContain("report-to csp");
-    expect(reportingEndpointsHeader("https://api.calevate.tech")).toBe(
-      `csp="https://api.calevate.tech${CSP_REPORT_PATH}"`,
+    expect(reportingEndpointsHeader("https://api.whybvoice.com")).toBe(
+      `csp="https://api.whybvoice.com${CSP_REPORT_PATH}"`,
     );
   });
 
@@ -152,7 +152,7 @@ describe("the content-security policy", () => {
 
 describe("Meta's Embedded Signup under the policy (D-784)", () => {
   it("admits Meta's SDK by path, never the whole connect.facebook.net origin", () => {
-    const csp = buildContentSecurityPolicy("N", { apiOrigin: "https://api.calevate.tech" });
+    const csp = buildContentSecurityPolicy("N", { apiOrigin: "https://api.whybvoice.com" });
     const script = csp.split("; ").find((d) => d.startsWith("script-src")) ?? "";
     expect(script.split(" ")).toContain("https://connect.facebook.net/en_US/sdk.js");
     expect(script.split(" ")).not.toContain("https://connect.facebook.net");

@@ -21,7 +21,7 @@ function wrap(children: ReactNode) {
 }
 
 const TAKEN = new ApiProblem(409, {
-  type: "https://calevate.tech/problems/agent_name_taken",
+  type: "https://whybvoice.com/problems/agent_name_taken",
   title: "That name is taken",
   detail: "Another agent is already called Reception.",
   retryable: false,
@@ -163,7 +163,7 @@ describe("useActionFeedback", () => {
 
   it("does not carry a failure's code, sentence or Try again into the success that replaces it", async () => {
     const BUSY = new ApiProblem(503, {
-      type: "https://calevate.tech/problems/engine_unavailable",
+      type: "https://whybvoice.com/problems/engine_unavailable",
       title: "The voice service did not answer",
       detail: "Nothing was changed.",
       retryable: true,
@@ -364,7 +364,7 @@ describe("problemToast", () => {
       code: undefined,
     });
     const down = new ApiProblem(502, {
-      type: "https://calevate.tech/problems/engine_bad_response",
+      type: "https://whybvoice.com/problems/engine_bad_response",
       kind: "dependency",
       title: "Our phone service sent something we could not use",
       detail: "We could not finish this just now.",

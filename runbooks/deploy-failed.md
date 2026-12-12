@@ -14,8 +14,8 @@ The first fact you need in every case: **the script aborts at the failing step a
 nothing after it.** There is no partial continuation and no automatic rollback.
 
 ```
-docker compose -p calevate -f compose.prod.yml ps
-cat /var/www/calevate/.deploy-state/history | tail -5
+docker compose -p whyb -f compose.prod.yml ps
+cat /var/www/whyb/.deploy-state/history | tail -5
 ```
 
 `ps` says what is actually running. `history` says what the last *successful* deploy put
@@ -26,7 +26,7 @@ verdict answers "did that deploy move the schema?" without reading anything else
 
 **Use `-f compose.prod.yml`, always.** A bare `docker compose` in that directory picks
 `docker-compose.yml`, which is the DEV file. It declares its own project name
-(`calevate-dev`) so it can no longer collide with the production project, but it also
+(`whyb-dev`) so it can no longer collide with the production project, but it also
 means a bare command shows you an empty stack rather than production.
 
 ---
@@ -45,18 +45,18 @@ and it still runs before anything is built, migrated or swapped. Between them on
 |---|---|
 | `.env is missing` | Place it from the secrets manager. No script writes it (DEPLOYMENT §6). |
 | `the object store has no credentials in .env` | `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY`. botocore reads those exact names, nothing in the tree passes them, so without them the platform boots green and cannot copy a recording. |
-| `declares no top-level 'name:'` / `declares 'name: calevate'` | `docker-compose.yml` is the DEV file and must not share a compose project with `compose.prod.yml`. Restore `name: calevate-dev` at its top. Until it is there, a bare `docker compose up -d` in this directory recreates production redis from the dev definition. |
+| `declares no top-level 'name:'` / `declares 'name: whyb'` | `docker-compose.yml` is the DEV file and must not share a compose project with `compose.prod.yml`. Restore `name: whyb-dev` at its top. Until it is there, a bare `docker compose up -d` in this directory recreates production redis from the dev definition. |
 | `the checkout has local modifications` | Somebody edited the tree on the box. `git diff` it, decide, then commit or `git checkout --`. Do not deploy around it. |
 | `only NGB free` | `docker image prune -af && docker builder prune --keep-storage 3GB`. If that does not clear it, the disk is being eaten by something else — check `journalctl --disk-usage` and the compose json-file logs. |
-| `Cloudflare IP ranges ... days ago` | Refresh `infra/nginx/snippets/calevate-origin.conf` from cloudflare.com/ips, update the stamp, commit, redeploy. Do NOT raise `CLOUDFLARE_IPS_MAX_AGE_DAYS` to make it pass. |
+| `Cloudflare IP ranges ... days ago` | Refresh `infra/nginx/snippets/whyb-origin.conf` from cloudflare.com/ips, update the stamp, commit, redeploy. Do NOT raise `CLOUDFLARE_IPS_MAX_AGE_DAYS` to make it pass. |
 | `HEAD is X but CI validated Y` | main moved after CI. This is the gate working. Re-run CI on HEAD, or deploy commit Y. |
 | `apps/web/.env.local is missing` | Plan-scoped (`web`). Next inlines `NEXT_PUBLIC_*` at BUILD time from the package directory; without the file the bundle ships with an empty API base and the deploy still reports success. Place it from the secrets manager. |
 | `pnpm`/`pm2 is not installed on this host` | Plan-scoped (`web`). DEPLOYMENT §2's baseline. |
 | `PLATFORM_KEK is not set in .env` | It unwraps every console-managed credential. It is not in `BOOTSTRAP_REQUIRED`, so the container boots clean and answers `/healthz` — `runtime_config_missing_keys` DOES name it, but only after the swap and only outside `local`, which is a red probe on a deployment already taking traffic. This refusal is what moves that discovery to before the swap. Take it from the secrets manager — never generate a new one on a deployment that already has stored secrets: the old ones become undecryptable. |
 | `VOICE_RUNTIME_WORKERS is N on an M-vCPU host` | DEPLOYMENT §2a. Set it to the vCPU count. The supported concurrency drops with it (§2a's table) — that is the honest answer on a smaller box, and adding workers back is not. |
 | `swap is NMB` (warning, not a refusal) | `next build` peaks over 2GB and an OOM kill produces no error at all. On a box with plenty of free RAM this is safe to ignore; check `free -m` before you do. |
-| `NGINX_AUTO_RELOAD=1 but nginx is not installed` / `NGINX_AUTO_RELOAD=1 but /usr/local/sbin/calevate-nginx-apply is not installed` | Plan-scoped (`nginx`), and only when the script is going to write to `/etc/nginx`. The privileged script is installed by a human, once per host — `infra/privileged/README.md` §2. |
-| `this account may not run /usr/local/sbin/calevate-nginx-apply without a password prompt` | The sudoers policy is missing, or is being IGNORED: sudo silently skips any file in `/etc/sudoers.d` whose name contains a `.`. Check with `sudo -l -U <deploy-user>` — if it lists nothing, that is the cause. Under CD a prompting sudo does not fail, it blocks until the job times out with the containers already swapped. Do NOT "fix" this by widening the policy; DEPLOYMENT §11. |
+| `NGINX_AUTO_RELOAD=1 but nginx is not installed` / `NGINX_AUTO_RELOAD=1 but /usr/local/sbin/whyb-nginx-apply is not installed` | Plan-scoped (`nginx`), and only when the script is going to write to `/etc/nginx`. The privileged script is installed by a human, once per host — `infra/privileged/README.md` §2. |
+| `this account may not run /usr/local/sbin/whyb-nginx-apply without a password prompt` | The sudoers policy is missing, or is being IGNORED: sudo silently skips any file in `/etc/sudoers.d` whose name contains a `.`. Check with `sudo -l -U <deploy-user>` — if it lists nothing, that is the cause. Under CD a prompting sudo does not fail, it blocks until the job times out with the containers already swapped. Do NOT "fix" this by widening the policy; DEPLOYMENT §11. |
 | `<path> is missing or not writable by this account` | The nginx staging directory. Create it per `infra/privileged/README.md` §2 — the deploy hands rendered config to root through that fixed path, because the sudoers grant permits no arguments. |
 | `the nginx step needs these exported` | Plan-scoped (`nginx`). `ROOT_DOMAIN`, `TLS_LIVE_DIR`, `ORIGIN_CERT_PATH`, `ORIGIN_KEY_PATH` are exported in the operator's shell (CD supplies them from repo Variables) — DEPLOYMENT §9 step 4a. |
 
@@ -137,8 +137,8 @@ So the safe default is: **leave the database where it is, fix the migration, dep
 again.** The forward path is the supported one.
 
 ```
-docker compose -p calevate -f compose.prod.yml run --rm --no-deps --entrypoint alembic api current
-docker compose -p calevate -f compose.prod.yml run --rm --no-deps --entrypoint alembic api history -r-5:
+docker compose -p whyb -f compose.prod.yml run --rm --no-deps --entrypoint alembic api current
+docker compose -p whyb -f compose.prod.yml run --rm --no-deps --entrypoint alembic api history -r-5:
 ```
 
 Downgrade only if the applied revisions are themselves the problem, and only having
@@ -240,7 +240,7 @@ This is the only branch where production is degraded. The service was recreated 
 new image, and it did not answer `/healthz` within 180 seconds.
 
 ```
-docker compose -p calevate -f compose.prod.yml logs --tail=200 <service>
+docker compose -p whyb -f compose.prod.yml logs --tail=200 <service>
 curl -sS -i http://127.0.0.1:8000/healthz     # api
 curl -sS -i http://127.0.0.1:8100/healthz     # voice-runtime
 ```
@@ -248,7 +248,7 @@ curl -sS -i http://127.0.0.1:8100/healthz     # voice-runtime
 **`swap workers` and `swap workers-bulk` have no URL to poll.** Each fails with `<service> is not staying up` when the
 new container restarted, exited or was not running at any sample in its 30-second settle
 window (`SETTLE_S`). The status and restart count are in the message; the cause is in
-`docker compose -p calevate -f compose.prod.yml logs --tail=200 workers` (or `workers-bulk`), and it is almost
+`docker compose -p whyb -f compose.prod.yml logs --tail=200 workers` (or `workers-bulk`), and it is almost
 always an import error or a configuration refusal at startup. api and voice-runtime have
 not been swapped yet when this fires — both workers go first, the bulk one before the main
 one (D-929; the main worker's dispatcher publishes bulk jobs at startup).
@@ -269,9 +269,9 @@ A session holding `ops:manage` gets it in the response body instead.
 release rather than at a dependency):
 
 ```
-tail -5 /var/www/calevate/.deploy-state/history            # what was live, and its image
-git -C /var/www/calevate log --oneline -5
-/var/www/calevate/scripts/vps-deploy.sh --checkout <previous-sha> --all
+tail -5 /var/www/whyb/.deploy-state/history            # what was live, and its image
+git -C /var/www/whyb log --oneline -5
+/var/www/whyb/scripts/vps-deploy.sh --checkout <previous-sha> --all
 ```
 
 `--checkout` fetches, moves the checkout to that exact commit and leaves it DETACHED — it
@@ -286,10 +286,10 @@ faster path when SSH is the thing that is slow.
 **The tree stays detached on purpose**, so the next automatic deploy REFUSES instead of
 pulling back to the branch tip and redeploying what you just rolled away from. When the
 fix has merged, either dispatch the workflow again with the new sha, or
-`git -C /var/www/calevate checkout production` to hand the host back to automatic deploys.
+`git -C /var/www/whyb checkout production` to hand the host back to automatic deploys.
 
 **It does not rebuild if it does not have to.** Each deploy tags its image
-`calevate/app:<12-char sha>` and `history` records the ref, so if that artefact is still on
+`whyb/app:<12-char sha>` and `history` records the ref, so if that artefact is still on
 the host — the newest five are kept — the rollback skips the build entirely and is a
 container swap. Only if it has been pruned do you pay for a serial `docker build` on a host
 that is already degraded.
@@ -320,7 +320,7 @@ delete** — it is the only copy:
 # established dump directory (grepped: none); put it somewhere that survives the incident
 # and name the path in the record.
 OUT="/tmp/credit_lots-$(date -u +%Y%m%dT%H%M%SZ).csv"
-sudo -u postgres psql -d calevate -v ON_ERROR_STOP=1 \
+sudo -u postgres psql -d whyb -v ON_ERROR_STOP=1 \
   -c "\copy (SELECT * FROM credit_lots ORDER BY opened_at) TO '$OUT' CSV HEADER"
 wc -l "$OUT"     # header + one line per lot. JUST the header means RLS ate it -- see above
 sudo mv "$OUT" /root/ && ls -l /root/"$(basename "$OUT")"
@@ -372,8 +372,8 @@ work meet it differently:
   trigger must be repeated. To see what is queued before rolling back:
 
 ```
-docker compose -p calevate -f compose.prod.yml exec redis redis-cli ZRANGE arq:queue 0 -1
-docker compose -p calevate -f compose.prod.yml exec redis redis-cli ZRANGE arq:bulk 0 -1
+docker compose -p whyb -f compose.prod.yml exec redis redis-cli ZRANGE arq:queue 0 -1
+docker compose -p whyb -f compose.prod.yml exec redis redis-cli ZRANGE arq:bulk 0 -1
 ```
 
 Each entry is `<job>:<key>`; the job name is the part before the first colon.
@@ -384,8 +384,8 @@ From 0.11.0 an engine chosen on Switch engine wins over `ENGINE` in `.env`. **An
 opposite**, so before you roll back make the line name the engine in use:
 
 ```
-grep ^ENGINE= /var/www/calevate/.env
-sudo -u calevate nano /var/www/calevate/.env      # ENGINE=bolna or pipecat
+grep ^ENGINE= /var/www/whyb/.env
+sudo -u whyb nano /var/www/whyb/.env      # ENGINE=bolna or pipecat
 ```
 
 Never go back before 0.10.0. That release knows only the engine D-1124 retired. Every agent is on Bolna or our own loop, so every agent and every number would
@@ -413,18 +413,18 @@ Containers are already swapped and healthy; this is the tail of the deploy.
   there: the running nginx was fine, and the next reload was not — and reloads are
   triggered by Debian's daily logrotate and by certbot's renewal hook (DEPLOYMENT §9.5a
   step 5), days later, by nobody. The abort message comes from
-  `/usr/local/sbin/calevate-nginx-apply` — the root-owned script that owns this whole
+  `/usr/local/sbin/whyb-nginx-apply` — the root-owned script that owns this whole
   install/test/restore sequence (DEPLOYMENT §11) — and names both directories: the staging
   set (to read the error against) and the backup of the set that was replaced, under
-  `/var/tmp/calevate-nginx-backup.*`. If the message instead says the
+  `/var/tmp/whyb-nginx-backup.*`. If the message instead says the
   RESTORED config does not test either, stop and treat `/etc/nginx` as unknown — do not
   reload anything until `nginx -t` is clean.
 - **`pm2 reload` succeeded but the site is stale**: `--update-env` is already passed;
-  if a changed variable is still not visible, `pm2 delete calevate-web` and
+  if a changed variable is still not visible, `pm2 delete whyb-web` and
   `pm2 start apps/web/ecosystem.config.cjs && pm2 save`, which is a fuller restart than a
   reload. (That file exists now. It did not when this line was first written, which is why
   the deploy could not start the web tier at all on a fresh host.)
-- **`could not remove calevate/app:<tag>`** at the prune step: **the deploy succeeded.**
+- **`could not remove whyb/app:<tag>`** at the prune step: **the deploy succeeded.**
   This is disk housekeeping running after the fact — the newest five image tags are kept
   and older ones dropped — and a warning here means something still references that image.
   `docker ps -a --filter ancestor=<ref>` names it.

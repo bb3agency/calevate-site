@@ -4,12 +4,12 @@ placed-call claim rule leaves a step's example turns their weight."""
 
 from __future__ import annotations
 
-from calevate_shared.call_script import (
+from whyb_shared.call_script import (
     BUSINESS_HEADER,
     PROCEDURE_HEADER,
     PROCEDURE_LEAD,
 )
-from calevate_shared.engine import (
+from whyb_shared.engine import (
     CALL_REASON_RULE,
     CLIENT_SCRIPT_OPEN,
     VOICE_STYLE_GUIDANCE,

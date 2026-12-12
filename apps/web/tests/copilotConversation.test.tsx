@@ -331,7 +331,7 @@ describe("Try again after a refused question (audit 8 Nov W4-07)", () => {
           if (asks.length === 1) {
             return new Response(
               JSON.stringify({
-                type: "https://calevate.tech/problems/unavailable",
+                type: "https://whybvoice.com/problems/unavailable",
                 title: "Pip is busy",
                 status: 503,
                 detail: "Pip could not answer just now.",

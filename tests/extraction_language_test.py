@@ -24,7 +24,7 @@ from apps.workers.extraction import (
     build_response_schema,
     extract_call,
 )
-from calevate_shared.extraction import (
+from whyb_shared.extraction import (
     MODEL_MOMENT_KINDS,
     ExtractionField,
     ExtractionSchemaSpec,

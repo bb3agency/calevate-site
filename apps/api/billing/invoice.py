@@ -164,7 +164,7 @@ BILL_OF_SUPPLY_TAX_NOTE = (
 #
 # **The blocking half is external and is not ours to code around.** Rule 46 binds a
 # REGISTERED PERSON issuing a tax invoice. The legal person is settled — a sole proprietor
-# trading as Calevate — but it is NOT registered for GST, being below the registration
+# trading as WHYB Voice — but it is NOT registered for GST, being below the registration
 # threshold (D-659), `supplier.is_registered` is false in every deployment, and this
 # document
 # therefore says `bill_of_supply` (see `BILL_OF_SUPPLY_TAX_NOTE`) — which
@@ -389,12 +389,12 @@ async def build_invoice(
     to finish. Since D-707 no new setup fee or retainer is raised; the lines above still
     print for the months they were billed in, from the rows and plan terms of that month.
 
-    GST, when Calevate is REGISTERED: ``GST_RATE_PCT`` (18%) on the subtotal, quantized to
+    GST, when WHYB Voice is REGISTERED: ``GST_RATE_PCT`` (18%) on the subtotal, quantized to
     paise, then SPLIT across the heads the place of supply puts it under (`billing/gst.py`),
     so the document says whether it is IGST or CGST+SGST — a recipient credits those to
     different ledgers and cannot claim tax charged under the wrong one (Rule 46(l)-(m)).
 
-    **When Calevate is NOT registered — the normal state (D-659) — the document is a BILL
+    **When WHYB Voice is NOT registered — the normal state (D-659) — the document is a BILL
     OF SUPPLY and charges no tax.** With no `GST_SUPPLIER_*` values this returns
     ``document_type = "bill_of_supply"`` (Rule 49's own name for the document, and the
     name the published Terms use), ``gst_inr`` ₹0.00, no ``tax_components``, ``total_inr``

@@ -65,7 +65,7 @@ TRIAL_REFUSALS: Final[dict[TrialLocked, tuple[str, str]]] = {
     "numbers": _refusal(
         rule="trial_numbers_unavailable",
         reason="Phone numbers are available once you add credit and verify your business. During "
-        "your free trial, test calls ring from a shared Calevate number.",
+        "your free trial, test calls ring from a shared WHYB Voice number.",
     ),
     # Asked only while no self-serve verification provider is live (`trial_blocker`).
     "kyc": _refusal(

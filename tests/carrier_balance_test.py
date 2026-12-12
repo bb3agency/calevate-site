@@ -803,7 +803,7 @@ async def test_a_call_to_a_clients_number_is_charged_as_read_from_its_sub_accoun
         await session.execute(
             text(
                 "INSERT INTO carrier_accounts (id, tenant_id, carrier, name, vendor_ref, status) "
-                "VALUES (:id, :t, 'plivo', 'calevate-x', :ref, 'active')"
+                "VALUES (:id, :t, 'plivo', 'whyb-x', :ref, 'active')"
             ),
             {"id": uuid7(), "t": held.tenant_id, "ref": sub},
         )

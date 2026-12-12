@@ -44,7 +44,7 @@ from apps.workers.call_sim.scorecard import Recording, SimTurn, recording_of
 from apps.workers.chat import ChatOutcome, TokenUsage
 from apps.workers.extraction import GOOGLE_PROVIDER, AssistCapability, TenantModelLeg
 from apps.workers.script_writer import WriteRequest, write_script
-from calevate_shared.call_script import END_OF_CALL, CallScript
+from whyb_shared.call_script import END_OF_CALL, CallScript
 from sqlalchemy import text
 from tests.business_copy_test import copy_dict
 from tests.first_run_test import _client, _owner, _tenant

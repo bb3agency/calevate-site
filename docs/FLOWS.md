@@ -1,7 +1,7 @@
-# Calevate — Core Flows
+# WHYB Voice — Core Flows
 
 Version 1.0. Each flow lists: trigger → steps → failure handling → owner surface.
-URLs: admin console = admin.calevate.tech; client app = app.calevate.tech/c/<slug>/…
+URLs: admin console = admin.whybvoice.com; client app = app.whybvoice.com/c/<slug>/…
 
 ---
 
@@ -259,7 +259,7 @@ D-124's mirror race is deleted rather than superseded; there is nothing left to 
   hours and DNC scrub on every dispatch path apply to both motions and are not
   user-editable. There is **no manual review of the first campaign** (D-783, founder,
   15 Oct 2026, superseding D-51): once those gates pass, a self-serve or trial account's
-  campaigns launch without a person at Calevate reading them.
+  campaigns launch without a person at WHYB Voice reading them.
   - As built (D-47), the verification is of the **business**, not of a number:
     `kyc_records` holds one row per tenant and the dial gate refuses a `self_serve`/`trial`
     tenant with `kyc_missing`/`kyc_not_verified`. It is not what gets them a number — they
@@ -607,7 +607,7 @@ that does not exist is read by the next reader as a step somebody forgot to call
   chunks the pasted body and nothing else, and a submission naming `kind="url"` or
   `"file"` is REFUSED by name (`kb_kind_unsupported`). Files and links have their own path:
   `POST /v1/kb/uploads` stores the bytes and `ingest_kb_source` (`workers/kb_ingest.py`,
-  D-534) reads them through the conversion lane (`calevate_shared.document_ingest`,
+  D-534) reads them through the conversion lane (`whyb_shared.document_ingest`,
   `workers/document_text.py`, `workers/document_ocr.py`) before publishing.
 - **"embeddings".** D-28 moved retrieval to a managed API service and D-33 keeps v1's
   in-call retrieval on the ENGINE's built-in knowledge base, so there is no embedding step
@@ -792,7 +792,7 @@ first period collected in the purchase transaction and renewals billed after (D-
 price is OPERATIONS §2 gate 26). Releasing is permanent and the current period is not
 refunded by us; both screens say so before the button.
 
-**DLT (D-692, partly superseded by D-696 and D-762).** No client DLT and no Calevate
+**DLT (D-692, partly superseded by D-696 and D-762).** No client DLT and no WHYB Voice
 telemarketer registration: outbound needs a verified KYC record (document review or
 DigiLocker) and an accepted no-cold-calls pledge, on every tier, and inbound is never gated.
 A document review is decided by an operator (`/admin/kyc-reviews`); the client's owners and

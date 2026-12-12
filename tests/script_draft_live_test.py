@@ -33,7 +33,7 @@ from apps.api.inbound import lines
 from apps.api.inbound import routes as line_routes
 from apps.api.main import app
 from apps.workers import campaign_script
-from calevate_shared.call_script import CallScript
+from whyb_shared.call_script import CallScript
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from tests.agent_starters_test import _tenant

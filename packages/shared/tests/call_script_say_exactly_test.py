@@ -4,7 +4,7 @@ its script line, word for word, never its English description; "guide" compiles 
 from __future__ import annotations
 
 import pytest
-from calevate_shared.call_script import (
+from whyb_shared.call_script import (
     SAY_EXACT_LINES,
     SAY_EXACT_STEP,
     SCENARIO_HEADER,

@@ -35,7 +35,7 @@ from typing import Any, Final, Literal
 from urllib.parse import quote, urlsplit
 
 import httpx
-from calevate_shared.config import Settings
+from whyb_shared.config import Settings
 
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import redact_text

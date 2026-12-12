@@ -59,7 +59,7 @@ the table OWNER to `tenant_isolation` too, and that policy is fail-closed on an 
 `app.tenant_id`. Unbracketed, the SELECT sees no organisations, the INSERT writes nothing
 and the migration reports success — which is how `d4a9c17e6b02` lost the copilot-memory
 row in the first place and is the failure class `tests/migration_rls_bracket_test.py`
-exists to catch. The bracket lifts FORCE for the OWNER only; `calevate_app` is NOSUPERUSER
+exists to catch. The bracket lifts FORCE for the OWNER only; `whyb_app` is NOSUPERUSER
 NOBYPASSRLS and keeps every policy throughout, DDL is transactional in Postgres so a
 failure rolls the bracket back, and it needs no superuser.
 

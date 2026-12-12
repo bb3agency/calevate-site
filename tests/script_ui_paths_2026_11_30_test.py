@@ -51,14 +51,14 @@ from apps.workers.script_writer import (
     writer_lint,
 )
 from apps.workers.step_writer import StepAsk, StepWords, step_request
-from calevate_shared.call_script import (
+from whyb_shared.call_script import (
     CallScript,
     ConversationStage,
     ProcedureStep,
     StageBranch,
     StepOutcome,
 )
-from calevate_shared.extraction import call_level_detail, whole_call_detail
+from whyb_shared.extraction import call_level_detail, whole_call_detail
 from tests.script_writer_rebuild_2026_11_26_test import CAP, _context
 
 CASES: dict[str, Any] = json.loads(

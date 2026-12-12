@@ -147,7 +147,7 @@ async def test_a_delivered_email_is_sent_once_and_reported(
     assert await auth_email.deliver_auth_email({"job_try": 1}, PAYLOAD) == "sent"
     assert len(fake.sent) == 1
     to, subject, body = fake.sent[0]
-    assert to == PAYLOAD["to"] and subject == "Reset your Calevate password"
+    assert to == PAYLOAD["to"] and subject == "Reset your WHYB Voice password"
     assert PAYLOAD["secret"] in body, "the link would not work"
     assert alerts == []
 
@@ -379,11 +379,11 @@ async def test_the_dev_sink_delivers_the_code_a_developer_needs(
     from apps.api.core.settings import get_settings
 
     assert get_settings().app_env == "local", "the suite is not on the branch under test"
-    body = "Your Calevate sign-in code is 481920. It is good for ten minutes."
+    body = "Your WHYB Voice sign-in code is 481920. It is good for ten minutes."
 
     with caplog.at_level(logging.DEBUG):
         assert transport.ConsoleTransport().send(
-            to="ops@calevate.example.com", subject="Your sign-in code", body=body
+            to="ops@whyb.example.com", subject="Your sign-in code", body=body
         )
 
     delivered = [r for r in caplog.records if r.getMessage() == "email_console"]
@@ -407,11 +407,11 @@ async def test_the_dev_sink_prints_no_body_outside_local(
     from apps.api.core.settings import get_settings
 
     monkeypatch.setattr(get_settings(), "app_env", "prod")
-    body = "Your Calevate sign-in code is 481920. It is good for ten minutes."
+    body = "Your WHYB Voice sign-in code is 481920. It is good for ten minutes."
 
     with caplog.at_level(logging.DEBUG):
         assert transport.ConsoleTransport().send(
-            to="ops@calevate.example.com", subject="Your sign-in code", body=body
+            to="ops@whyb.example.com", subject="Your sign-in code", body=body
         )
 
     for record in caplog.records:

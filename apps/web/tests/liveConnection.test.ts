@@ -171,7 +171,7 @@ describe("LiveConnection", () => {
     const h = harness();
     h.connection.start();
     h.streams[0].fail(
-      new ApiProblem(401, { type: "urn:calevate:problem/unauthorized", title: "Please sign in" }),
+      new ApiProblem(401, { type: "urn:whyb:problem/unauthorized", title: "Please sign in" }),
     );
     await flush();
     await vi.advanceTimersByTimeAsync(120_000);

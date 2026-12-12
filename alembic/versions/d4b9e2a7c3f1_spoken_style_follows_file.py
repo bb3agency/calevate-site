@@ -5,7 +5,7 @@ Revises: f3b8d2a6c1e4
 Create Date: 2026-11-23 01:30:00.000000
 
 * `spoken_style_revisions.follows_file`: true on an approval of words nobody edited. The
-  file's current value is then in force (`calevate_shared.spoken_style.in_force`) and
+  file's current value is then in force (`whyb_shared.spoken_style.in_force`) and
   `value` keeps the text that was approved, so the approval lapses when the file changes.
   Before this, approving copied the file's words into the revision, and publishing froze
   that copy over every later correction to the file.

@@ -34,13 +34,13 @@ from apps.api.core.settings import get_settings
 from apps.api.db.session import tenant_session
 from apps.workers.opening_line import opening_problems
 from apps.workers.script_assist import INTRODUCED_OPENING_NOTE, ScriptBrief, language_problems
-from calevate_shared.call_script import (
+from whyb_shared.call_script import (
     PRONOUNCE_LEAD,
     CallScript,
     compile_call_script,
     fill_spoken_line,
 )
-from calevate_shared.engine import (
+from whyb_shared.engine import (
     AgentConfig,
     DisclosurePosture,
     compose_engine_prompt,
@@ -49,8 +49,8 @@ from calevate_shared.engine import (
     join_first_words,
     notice_fields,
 )
-from calevate_shared.invisible_text import plain_joins
-from calevate_shared.spoken_style import trial_call_opening
+from whyb_shared.invisible_text import plain_joins
+from whyb_shared.spoken_style import trial_call_opening
 from sqlalchemy import create_engine, text
 from tests.conftest import create_org_with_receptionist
 

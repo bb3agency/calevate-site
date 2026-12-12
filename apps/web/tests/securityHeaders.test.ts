@@ -11,7 +11,7 @@ import { toPosix } from "./repoPaths";
  *
  * `lib/security/csp.ts` is tested by `csp.test.ts` and covers the app tier. Everything
  * else a browser is told about this origin is set once, at the edge, in
- * `infra/nginx/snippets/calevate-headers.conf` — and nothing anywhere read that file back.
+ * `infra/nginx/snippets/whyb-headers.conf` — and nothing anywhere read that file back.
  * Two failures were therefore invisible from any test in either tree:
  *
  *  1. **A header simply not being there.** `Permissions-Policy` was absent from the whole
@@ -34,7 +34,7 @@ import { toPosix } from "./repoPaths";
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
 const NGINX = resolve(REPO_ROOT, "infra/nginx");
-const HEADERS_SNIPPET = resolve(NGINX, "snippets/calevate-headers.conf");
+const HEADERS_SNIPPET = resolve(NGINX, "snippets/whyb-headers.conf");
 
 /** Lines with the `#` comments removed, so a header NAMED in prose is not a header SET. */
 function directives(path: string): string[] {
@@ -118,7 +118,7 @@ describe("the edge security headers", () => {
    * The inheritance trap, asserted over EVERY nginx file rather than the one that has the
    * headers today. nginx replaces the inherited `add_header` set the moment a nested block
    * declares one of its own, so the safe shape for this repository is: all `add_header`
-   * directives live in `calevate-headers.conf`, included at `server` scope, and nowhere
+   * directives live in `whyb-headers.conf`, included at `server` scope, and nowhere
    * else. If a per-location header ever becomes genuinely necessary, that block must
    * re-include this snippet — and this test is where that argument gets written down.
    */

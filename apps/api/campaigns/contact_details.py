@@ -16,7 +16,7 @@ from dataclasses import dataclass, field
 from typing import Any, Final
 from uuid import UUID
 
-from calevate_shared.engine import PLATFORM_CALL_VARIABLES, call_variable_key
+from whyb_shared.engine import PLATFORM_CALL_VARIABLES, call_variable_key
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 

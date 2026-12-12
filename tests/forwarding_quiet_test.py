@@ -13,7 +13,7 @@ from apps.api.crm.attention import attention_queue
 from apps.api.db.session import tenant_session
 from apps.api.forwarding import quiet
 from sqlalchemy import text
-from tests.forwarding_fixtures import add_line, give_calevate_number, make_client
+from tests.forwarding_fixtures import add_line, give_whyb_number, make_client
 
 pytestmark = [pytest.mark.rls]
 
@@ -57,7 +57,7 @@ async def test_a_busy_line_gone_quiet_opens_one_episode_and_a_call_closes_it(
     alarms: list[tuple[str, str]],
 ) -> None:
     tenant_id, agent_id, _ = await make_client("quiet")
-    await give_calevate_number(tenant_id, agent_id)
+    await give_whyb_number(tenant_id, agent_id)
     line_id = await _working_line(tenant_id)
     now = datetime.now(UTC)
     # Busy before: seven calls over four days, ending four days ago.
@@ -85,7 +85,7 @@ async def test_a_business_that_rarely_gets_calls_is_not_alerted(
     alarms: list[tuple[str, str]],
 ) -> None:
     tenant_id, agent_id, _ = await make_client("rare")
-    await give_calevate_number(tenant_id, agent_id)
+    await give_whyb_number(tenant_id, agent_id)
     await _working_line(tenant_id)
     now = datetime.now(UTC)
     # Two calls in a fortnight is ordinary silence for this business.
@@ -97,7 +97,7 @@ async def test_a_business_that_rarely_gets_calls_is_not_alerted(
 
 async def test_an_untested_line_is_not_watched(alarms: list[tuple[str, str]]) -> None:
     tenant_id, agent_id, _ = await make_client("untested")
-    await give_calevate_number(tenant_id, agent_id)
+    await give_whyb_number(tenant_id, agent_id)
     await add_line(tenant_id)
     now = datetime.now(UTC)
     await _calls(tenant_id, agent_id, [now - timedelta(days=d) for d in range(4, 12)])

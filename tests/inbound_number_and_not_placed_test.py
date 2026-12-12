@@ -16,8 +16,8 @@ from apps.api.crm.service import NOT_PLACED_WORDS, get_call
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
 from apps.workers import pipeline
-from calevate_shared.engine import ExecutionSnapshot
-from calevate_shared.events import NOT_PLACED_REASONS
+from whyb_shared.engine import ExecutionSnapshot
+from whyb_shared.events import NOT_PLACED_REASONS
 from sqlalchemy import text
 from tests.smoke_pipeline_test import _seed_tenant
 

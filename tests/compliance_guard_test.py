@@ -468,7 +468,7 @@ class TestTruthfulAnswerIsNotSwitchable:
         assert guard.truthful_answer_unfalsifiable(roots=(root,)) == []
 
     def test_it_does_not_cry_wolf_on_the_module_that_owns_the_constant(self) -> None:
-        """`calevate_shared/engine.py` binds it once, on purpose. A check that reported
+        """`whyb_shared/engine.py` binds it once, on purpose. A check that reported
         its own home would need an exemption, and an exemption list is the end of it."""
         assert guard.truthful_answer_unfalsifiable() == []
 

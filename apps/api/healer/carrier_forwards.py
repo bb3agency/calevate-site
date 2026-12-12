@@ -14,7 +14,7 @@ from __future__ import annotations
 from typing import Final
 from uuid import UUID
 
-from calevate_shared.engine_scope import engine_of_handle
+from whyb_shared.engine_scope import engine_of_handle
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 

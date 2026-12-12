@@ -19,7 +19,7 @@ every other reader of this row carries.
 may name its own model (`resolve_llm_model`'s first rung), but the assist surfaces this
 serves are not per-agent: the copilot is a floating panel over whatever screen is open, and
 the re-summarise route acts on a call whose agent may since have been re-pointed. The
-question the selector actually asks is "may Calevate run the assistant on the provider this
+question the selector actually asks is "may WHYB Voice run the assistant on the provider this
 CLIENT is on", which the account's own choice answers and an agent's override only
 narrows. Passing an agent model would make one client's assistant leg change depending on
 which call they opened, with no sentence anywhere explaining why.
@@ -27,7 +27,7 @@ which call they opened, with no sentence anywhere explaining why.
 
 from __future__ import annotations
 
-from calevate_shared.engine import leg_for_model
+from whyb_shared.engine import leg_for_model
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 

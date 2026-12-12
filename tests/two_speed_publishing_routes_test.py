@@ -114,10 +114,10 @@ def test_no_publishing_read_is_gated_on_a_mutating_permission() -> None:
     """The rule `tests/impersonation_reads_test.py` enforces over `main.py`, applied
     to a router it cannot yet see."""
     offenders = [
-        (route.path, (route.openapi_extra or {}).get("x-calevate-permission"))
+        (route.path, (route.openapi_extra or {}).get("x-whyb-permission"))
         for route in iter_api_routes(_app())
         if route.methods in ({"GET"}, {"GET", "HEAD"})
-        and (route.openapi_extra or {}).get("x-calevate-permission") in MUTATING_PERMISSIONS
+        and (route.openapi_extra or {}).get("x-whyb-permission") in MUTATING_PERMISSIONS
     ]
     assert not offenders, (
         "These GETs require a MUTATING permission, so D-22 hides them from read-only "

@@ -37,11 +37,11 @@ RECLAIM = REPO_ROOT / "scripts" / "deploy" / "docker-reclaim.sh"
 LOCK = REPO_ROOT / "scripts" / "deploy" / "host-lock.sh"
 HYGIENE = REPO_ROOT / "scripts" / "deploy" / "host-hygiene.sh"
 DEPLOY = REPO_ROOT / "scripts" / "vps-deploy.sh"
-SUDOERS = REPO_ROOT / "infra" / "privileged" / "sudoers.d" / "calevate-deploy"
-NGINX_APPLY = REPO_ROOT / "infra" / "privileged" / "sbin" / "calevate-nginx-apply"
-PREDEPLOY_BACKUP = REPO_ROOT / "infra" / "privileged" / "sbin" / "calevate-predeploy-backup"
-HYGIENE_SERVICE = REPO_ROOT / "infra" / "hygiene" / "systemd" / "calevate-hygiene.service"
-HYGIENE_TIMER = REPO_ROOT / "infra" / "hygiene" / "systemd" / "calevate-hygiene.timer"
+SUDOERS = REPO_ROOT / "infra" / "privileged" / "sudoers.d" / "whyb-deploy"
+NGINX_APPLY = REPO_ROOT / "infra" / "privileged" / "sbin" / "whyb-nginx-apply"
+PREDEPLOY_BACKUP = REPO_ROOT / "infra" / "privileged" / "sbin" / "whyb-predeploy-backup"
+HYGIENE_SERVICE = REPO_ROOT / "infra" / "hygiene" / "systemd" / "whyb-hygiene.service"
+HYGIENE_TIMER = REPO_ROOT / "infra" / "hygiene" / "systemd" / "whyb-hygiene.timer"
 
 SHELL_FILES = [RECLAIM, LOCK, HYGIENE, NGINX_APPLY, PREDEPLOY_BACKUP]
 
@@ -214,7 +214,7 @@ def test_deploy_refuses_rather_than_building_below_the_hard_floor() -> None:
 def test_deploy_and_hygiene_resolve_the_same_lock_path() -> None:
     """Two callers computing the lock differently is the same as having no lock, and it is
     the kind of divergence that is invisible until the day the two do interleave."""
-    from_lib = _sourced(LOCK, script='echo "$CALEVATE_HOST_LOCK"').strip()
+    from_lib = _sourced(LOCK, script='echo "$WHYB_HOST_LOCK"').strip()
     assert from_lib.endswith("/.deploy-state/host.lock")
     for path in (DEPLOY, HYGIENE):
         body = _strip_comments(path.read_text(encoding="utf-8"))
@@ -233,9 +233,9 @@ def test_lock_is_flock_and_not_a_pid_file() -> None:
 def test_lock_is_released_when_the_holder_exits(tmp_path: Path) -> None:
     """The property flock buys and a pid file does not: a killed holder leaves no lock."""
     state = tmp_path / "state"
-    child = f'export CALEVATE_DEPLOY_STATE={state}; source "{LOCK}"'
+    child = f'export WHYB_DEPLOY_STATE={state}; source "{LOCK}"'
     script = f"""
-        export CALEVATE_DEPLOY_STATE={state}
+        export WHYB_DEPLOY_STATE={state}
         source "{LOCK}"
         bash -c '{child}; take_host_lock victim 1; kill -9 $$' 2>/dev/null || true
         take_host_lock survivor 2 && echo ACQUIRED
@@ -246,9 +246,9 @@ def test_lock_is_released_when_the_holder_exits(tmp_path: Path) -> None:
 @requires_posix_shell
 def test_a_second_holder_is_refused_while_the_first_holds_it(tmp_path: Path) -> None:
     state = tmp_path / "state"
-    child = f'export CALEVATE_DEPLOY_STATE={state}; source "{LOCK}"'
+    child = f'export WHYB_DEPLOY_STATE={state}; source "{LOCK}"'
     script = f"""
-        export CALEVATE_DEPLOY_STATE={state}
+        export WHYB_DEPLOY_STATE={state}
         source "{LOCK}"
         take_host_lock first 1
         if bash -c '{child}; take_host_lock second 0'; then
@@ -302,7 +302,7 @@ docker() {
   esac
 }
 log() { :; }
-if reclaim_routine calevate; then echo REPORTED_CLEAN; else echo REPORTED_FAILED; fi
+if reclaim_routine whyb; then echo REPORTED_CLEAN; else echo REPORTED_FAILED; fi
 """,
     )
     assert out.strip() == "REPORTED_FAILED"
@@ -341,7 +341,7 @@ def test_hygiene_unit_does_not_run_as_root() -> None:
 def test_hygiene_does_not_collide_with_the_nightly_base_backup() -> None:
     """Both are IO-heavy and both run at night; a shared minute is a slow backup."""
     hygiene_when = re.search(r"^OnCalendar=(.+)$", HYGIENE_TIMER.read_text(encoding="utf-8"), re.M)
-    backup_timer = REPO_ROOT / "infra" / "backup" / "systemd" / "calevate-basebackup.timer"
+    backup_timer = REPO_ROOT / "infra" / "backup" / "systemd" / "whyb-basebackup.timer"
     backup_when = re.search(r"^OnCalendar=(.+)$", backup_timer.read_text(encoding="utf-8"), re.M)
     assert hygiene_when is not None and backup_when is not None
     assert hygiene_when.group(1) != backup_when.group(1)

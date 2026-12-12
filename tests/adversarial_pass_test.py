@@ -1854,7 +1854,7 @@ async def test_an_oversized_body_is_refused_whether_or_not_it_declares_its_lengt
     status code: the declared request is the control, and it was already refused. The
     chunked one is the same bytes with one header changed, and it used to be buffered
     whole by `await request.json()` — nginx's `client_max_body_size` on the api vhost is
-    25m (`infra/nginx/calevate.conf.template`), so the edge was not the backstop that
+    25m (`infra/nginx/whyb.conf.template`), so the edge was not the backstop that
     argument assumed.
 
     `/v1/auth/signup` is the target because it is unauthenticated: the caller who can do

@@ -19,13 +19,13 @@
   one of those lines. A business whose answers need a lookup may want the line sooner; one
   whose callers find a filler before every reply off-putting, later.
 - **How long a waiting opening waits** (D-901): for an agent whose opening waits for the
-  person's hello, the silence after which it speaks anyway. Calevate's level is the console's
+  person's hello, the silence after which it speaks anyway. WHYB Voice's level is the console's
   `call_opening_wait_ms`, not a constant: while it is unset the field is never sent and no
   client may set a wait of its own.
 
-Each resolves agent -> organisation -> Calevate, the order the language model already uses
+Each resolves agent -> organisation -> WHYB Voice, the order the language model already uses
 (`agents/llm_models.resolve_llm_model`): NULL on `agents` inherits the account's value, NULL
-on `organizations` inherits Calevate's level (`platform_settings`): a constant here, or the
+on `organizations` inherits WHYB Voice's level (`platform_settings`): a constant here, or the
 console's value where an operator may change it without a deploy. The resolution is this
 module's and nobody else's, so the publish path (`service._to_config`), the screens and the
 copilot read one answer.
@@ -59,8 +59,8 @@ from dataclasses import dataclass, replace
 from typing import Final, Literal
 from uuid import UUID
 
-from calevate_shared.config import EngineName
-from calevate_shared.engine import TurnDetection
+from whyb_shared.config import EngineName
+from whyb_shared.engine import TurnDetection
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -99,7 +99,7 @@ from apps.api.core.settings import get_settings
 
 log = get_logger(__name__)
 
-#: Calevate's pause, how many times it asks a quiet caller, when it hangs up on silence, when it
+#: WHYB Voice's pause, how many times it asks a quiet caller, when it hangs up on silence, when it
 #: asks an unanswered question again and its filler delay are console settings
 #: (`call_turn_silence_ms`, `call_nudge_count`, `call_end_after_silence_seconds`,
 #: `call_reask_after_ms`, `call_thinking_delay_ms`), filled in by `platform_settings`,
@@ -196,7 +196,7 @@ ORG_SETTING_FIELDS: Final[tuple[str, ...]] = (
 #: The fields a PATCH may name. A field left out is untouched; null inherits.
 AGENT_FIELDS: Final = SETTING_FIELDS
 
-#: Calevate's own fixed values, the last level of every resolution. A None here is the
+#: WHYB Voice's own fixed values, the last level of every resolution. A None here is the
 #: console's, filled in by `platform_settings`.
 PLATFORM_SETTINGS: Final = CallSettings(
     end_call_on_finish=END_CALL_ON_FINISH_DEFAULT,
@@ -208,7 +208,7 @@ PLATFORM_SETTINGS: Final = CallSettings(
 
 
 def platform_turn_silence_ms() -> int:
-    """Calevate's pause: the console's `call_turn_silence_ms`. Our own loop counts it from the
+    """WHYB Voice's pause: the console's `call_turn_silence_ms`. Our own loop counts it from the
     caller's last sound in every turn-detection mode, and Bolna's recogniser ends the turn
     after it whatever the mode, so one pause serves every agent."""
     return get_settings().call_turn_silence_ms
@@ -222,7 +222,7 @@ def platform_turn_detection() -> TurnDetection:
 
 
 def platform_settings() -> CallSettings:
-    """Calevate's level as it stands now: the constants and the console's values."""
+    """WHYB Voice's level as it stands now: the constants and the console's values."""
     settings = get_settings()
     return replace(
         PLATFORM_SETTINGS,
@@ -278,7 +278,7 @@ def resolve_end_call_on_finish(agent: bool | None, organization: bool | None) ->
 
 
 def resolve_settings(own: CallSettings, organization: CallSettings) -> ResolvedSettings:
-    """Each field from the first level that holds a value: the agent, the account, Calevate
+    """Each field from the first level that holds a value: the agent, the account, WHYB Voice
     (`platform_settings`)."""
     chosen: dict[str, object] = {}
     sources: dict[str, SettingSource] = {}
@@ -470,7 +470,7 @@ class AgentCallHandling:
     agent_id: UUID
     #: The agent's own values; None inherits.
     own: CallSettings
-    #: The account's values; None follows Calevate's.
+    #: The account's values; None follows WHYB Voice's.
     organization: CallSettings
     resolved: ResolvedSettings
     #: The engine its calls run on, which decides what of this a call follows.
@@ -788,7 +788,7 @@ async def set_organization_call_handling(
     tenant_id: UUID,
     changes: Mapping[str, object],
 ) -> tuple[OrganizationCallHandling, tuple[str, ...]]:
-    """Write the named account defaults (null follows Calevate's) and queue the client's live
+    """Write the named account defaults (null follows WHYB Voice's) and queue the client's live
     apply when a live agent inherits a value that moved. A field left out is kept."""
     unknown = set(changes) - set(SETTING_FIELDS)
     if unknown:
@@ -846,7 +846,7 @@ async def set_call_handling_for_all_agents(
     changes: Mapping[str, object],
 ) -> AllAgentsCallHandling:
     """The "All my agents" save: the named settings become the account default (null follows
-    Calevate's) and every agent's own value for them is dropped, in this one transaction.
+    WHYB Voice's) and every agent's own value for them is dropped, in this one transaction.
 
     The alternative, writing the value onto each agent, would leave a new agent on the old
     default and every agent reading "only this agent" for a value they all share. The live

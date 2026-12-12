@@ -67,8 +67,8 @@ from scripts import check_model_residency as guard
 # and no region literal here at all, which is the whole shape D-410 ships.
 COMPLIANT = (
     "from typing import Final\n"
-    "from calevate_shared.engine import azure_openai_base_url\n"
-    'RESOURCE: Final = "calevate-prod"\n'
+    "from whyb_shared.engine import azure_openai_base_url\n"
+    'RESOURCE: Final = "whyb-prod"\n'
     'URL = f"{azure_openai_base_url(RESOURCE)}/chat/completions"\n'
 )
 
@@ -334,7 +334,7 @@ def test_a_settings_field_holding_a_model_host_is_caught_whatever_it_is_called()
     """Names are a heuristic; the default value is evidence. `llm_base` says nothing and
     holds the whole residency decision."""
     offenders = guard.console_config_failures(
-        fields={"llm_base": "https://calevate.openai.azure.com/openai/v1"}, managed=["llm_base"]
+        fields={"llm_base": "https://whyb.openai.azure.com/openai/v1"}, managed=["llm_base"]
     )
     assert len(offenders) == 1, offenders
     assert "it is the residency knob" in offenders[0]
@@ -482,7 +482,7 @@ def test_every_leg_host_the_table_knows_is_both_watched_and_judged(tmp_path: Pat
         # A host written `.suffix` needs a label in front of it to be a hostname; one
         # written whole is already one. Both shapes appear in the table.
         host = (
-            f"calevate{leg.permitted_host}" if leg.permitted_host[0] == "." else leg.permitted_host
+            f"whyb{leg.permitted_host}" if leg.permitted_host[0] == "." else leg.permitted_host
         )
         assert leg.permitted_host in guard.WATCHED_HOSTS, leg.provider
         assert guard._mentions_watched_host(f"https://{host}/v1"), leg.provider
@@ -633,7 +633,7 @@ def test_a_region_that_is_not_the_frozen_constant_is_refused_on_the_regional_for
 # --- 4: the builder cannot emit a region other than the declared posture's ----
 
 
-#: A builder shaped the way `calevate_shared.engine` shapes it, for the negative controls
+#: A builder shaped the way `whyb_shared.engine` shapes it, for the negative controls
 #: below to be edits OF something rather than inventions.
 BUILDER_SOURCE = (
     "from typing import Final\n"
@@ -1021,7 +1021,7 @@ def test_a_watched_host_in_a_non_python_file_is_caught(tmp_path: Path) -> None:
     is what proves that.
     """
     (tmp_path / "assist.ts").write_text(
-        'const ENDPOINT = "https://calevate.openai.azure.com/openai/v1";\n',
+        'const ENDPOINT = "https://whyb.openai.azure.com/openai/v1";\n',
         encoding="utf-8",
     )
     offenders = _failures(tmp_path)
@@ -1083,7 +1083,7 @@ def test_the_guard_judges_its_own_file_apart_from_the_declarations(
     # A URL, in the guard's own file. A whole-file skip would pass this, and a whole-file
     # skip would put the tree's single hole in the file a person edits when relaxing it.
     stand_in.write_text(
-        declarations + 'FALLBACK = "https://calevate.openai.azure.com/openai/v1"\n',
+        declarations + 'FALLBACK = "https://whyb.openai.azure.com/openai/v1"\n',
         encoding="utf-8",
     )
     failures = _failures(tmp_path)
@@ -1286,8 +1286,8 @@ def test_a_module_qualified_builder_call_still_counts_as_a_caller(tmp_path: Path
     """
     root = _tree(
         tmp_path,
-        "from calevate_shared import engine\n"
-        'URL = engine.azure_openai_base_url("calevate-prod")\n'
+        "from whyb_shared import engine\n"
+        'URL = engine.azure_openai_base_url("whyb-prod")\n'
         "OTHER = engine.openai_base_url()\n",
     )
     sites = guard.builder_call_sites(roots=(root,))
@@ -1299,7 +1299,7 @@ def test_a_module_qualified_builder_call_still_counts_as_a_caller(tmp_path: Path
     (tmp_path / "client.py").unlink()
     mention = _tree(
         tmp_path,
-        "from calevate_shared.engine import azure_openai_base_url\n"
+        "from whyb_shared.engine import azure_openai_base_url\n"
         '__all__ = ["azure_openai_base_url"]\n'
         '"""We build endpoints with azure_openai_base_url."""\n',
         name="mention.py",

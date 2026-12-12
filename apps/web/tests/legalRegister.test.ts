@@ -67,8 +67,8 @@ import { CHROME_TOKENS, PLACEHOLDER_PATTERN } from "@/lib/legal/placeholders";
  * match it against something outside the page.
  */
 const QUOTED_LITERALS: readonly string[] = [
-  "__Host-calevate_client_session",
-  "__Host-calevate_admin_session",
+  "__Host-whyb_client_session",
+  "__Host-whyb_admin_session",
 ];
 
 /**
@@ -105,7 +105,7 @@ const RULES: readonly (readonly [string, RegExp])[] = [
 /**
  * The claim these documents may never make, in either of its disguises.
  *
- * Calevate is not incorporated. The documents identify the supplier by name, registration
+ * WHYB Voice is not incorporated. The documents identify the supplier by name, registration
  * number and principal place of business — the items rule 4 of the Consumer Protection
  * (E-Commerce) Rules 2020 requires displayed — and state no legal form at all, which is
  * what most commercial contracts do. Saying nothing is an omission; saying the opposite

@@ -101,7 +101,7 @@ export function fixLinesAsk(findings: readonly ScriptFinding[]): string {
 }
 
 /** "Show me": the page scrolls to the first flagged line, opening its step where it can. */
-export const SHOW_FINDING_EVENT = "calevate:show-script-finding";
+export const SHOW_FINDING_EVENT = "whyb:show-script-finding";
 
 /** Which finding "Show me" is for: its step, when it is on one, and the part it is on. */
 export type ShowRequest = { stageId: string | null; path: string | null };

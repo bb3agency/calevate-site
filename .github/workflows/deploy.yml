@@ -1,4 +1,4 @@
-# Calevate CD — DEPLOYMENT §3.
+# WHYB Voice CD — DEPLOYMENT §3.
 #
 # ============================ HOW THIS CANNOT FIRE BY ACCIDENT ======================
 # A push to `production` IS the release (D-991, founder 15 Nov 2026). It deploys at once
@@ -13,8 +13,8 @@
 #      settings without touching this file.
 #
 # NO CREDENTIALS ARE WIRED HERE, and none should be. The runner is INSTALLED ON THE VPS
-# (label `calevate-vps`) and polls GitHub over outbound HTTPS — there is no inbound SSH,
-# no deploy key, no `VPS_SSH_PRIVATE_KEY`. Application secrets live in `/var/www/calevate/.env`,
+# (label `whyb-vps`) and polls GitHub over outbound HTTPS — there is no inbound SSH,
+# no deploy key, no `VPS_SSH_PRIVATE_KEY`. Application secrets live in `/var/www/whyb/.env`,
 # placed by a human from the secrets manager (DEPLOYMENT §6). GitHub holds one path and
 # some flags: paths in Secrets, booleans in Variables.
 #
@@ -105,7 +105,7 @@ jobs:
       github.ref == 'refs/heads/production' &&
       (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
       inputs.commit_sha == ''
-    runs-on: [self-hosted, calevate-vps]
+    runs-on: [self-hosted, whyb-vps]
     timeout-minutes: 2
     outputs:
       public: ${{ steps.read.outputs.public }}
@@ -159,13 +159,13 @@ jobs:
           set -euo pipefail
           pnpm install --frozen-lockfile
           echo "$PUBLIC_ENV" | base64 -d > apps/web/.env.local
-          export CALEVATE_DEPLOY_BUILD=1 CALEVATE_SKIP_BUILD_CHECKS=1 CALEVATE_DIST_DIR=.next-build
-          export CALEVATE_BUILD_COMMIT="$BUILD_SHA"
+          export WHYB_DEPLOY_BUILD=1 WHYB_SKIP_BUILD_CHECKS=1 WHYB_DIST_DIR=.next-build
+          export WHYB_BUILD_COMMIT="$BUILD_SHA"
           # The build reached Node's default ~4 GB heap and died (run 45605286197,
           # 25 Nov 2026); the runner has 16 GB, so it gets 6 GB.
           export NODE_OPTIONS="--max-old-space-size=6144"
           pnpm -C apps/web build
-          echo "$BUILD_SHA" > apps/web/.next-build/.calevate-commit
+          echo "$BUILD_SHA" > apps/web/.next-build/.whyb-commit
           # The cache stays on the runner for the next build; it is not shipped to the host.
           tar -czf web-build.tgz --exclude=./cache -C apps/web/.next-build .
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -183,7 +183,7 @@ jobs:
       vars.VPS_DEPLOY_ENABLED == 'true' &&
       github.ref == 'refs/heads/production' &&
       (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
-    runs-on: [self-hosted, calevate-vps]
+    runs-on: [self-hosted, whyb-vps]
     environment: production
     permissions:
       contents: read
@@ -214,7 +214,7 @@ jobs:
           set -euo pipefail
           missing=0
           if [[ -z "${VPS_CLIENT_PATH:-}" ]]; then
-            echo "::error::Secret VPS_CLIENT_PATH is not set (expected: /var/www/calevate)"
+            echo "::error::Secret VPS_CLIENT_PATH is not set (expected: /var/www/whyb)"
             missing=1
           elif [[ ! -x "$VPS_CLIENT_PATH/scripts/vps-deploy.sh" ]]; then
             echo "::error::$VPS_CLIENT_PATH/scripts/vps-deploy.sh is missing or not executable."
@@ -228,9 +228,9 @@ jobs:
           fi
           # `sudo -n -l <path>` asks whether THIS command is granted without a prompt; a
           # prompting sudo under CD blocks until the job times out instead of failing.
-          if ! sudo -n -l /usr/local/sbin/calevate-predeploy-backup >/dev/null 2>&1; then
-            echo "::error::the runner's account may not run /usr/local/sbin/calevate-predeploy-backup"
-            echo "::error::without a password. Install it and infra/privileged/sudoers.d/calevate-deploy"
+          if ! sudo -n -l /usr/local/sbin/whyb-predeploy-backup >/dev/null 2>&1; then
+            echo "::error::the runner's account may not run /usr/local/sbin/whyb-predeploy-backup"
+            echo "::error::without a password. Install it and infra/privileged/sudoers.d/whyb-deploy"
             echo "::error::as DEPLOYMENT §3a step 0 shows."
             missing=1
           fi
@@ -240,7 +240,7 @@ jobs:
         # Before anything changes, as the pull path does (scripts/deploy/auto-deploy.sh): no
         # backup, no deploy. A dry run changes nothing, so it takes none.
         if: ${{ inputs.dry_run != true }}
-        run: sudo -n /usr/local/sbin/calevate-predeploy-backup
+        run: sudo -n /usr/local/sbin/whyb-predeploy-backup
 
       - name: Fetch the web build
         # Through the REST API rather than an action: this job runs on the production host,

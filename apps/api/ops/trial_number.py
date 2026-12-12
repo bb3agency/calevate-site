@@ -19,8 +19,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Annotated, Final
 
-from calevate_shared.carrier import ENGINE_NUMBER_PROVIDER
-from calevate_shared.extraction import ascii_digits
+from whyb_shared.carrier import ENGINE_NUMBER_PROVIDER
+from whyb_shared.extraction import ascii_digits
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy import text
@@ -49,7 +49,7 @@ class TrialNumberCandidate:
     answered: bool
     #: The name the engine's console gives the number, or None.
     label: str | None = None
-    #: The name of the Calevate agent that answers it, or that it is lent to for calling
+    #: The name of the WHYB Voice agent that answers it, or that it is lent to for calling
     #: out; None when nobody does, or the agent is not one of ours.
     answering_agent: str | None = None
     calling_agent: str | None = None

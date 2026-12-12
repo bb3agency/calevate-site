@@ -27,7 +27,7 @@ from apps.api.db.base import uuid7
 from apps.api.tenancy.business_copy import CAPABILITY_KEYS, Capabilities
 
 #: The reason stored with an operator's verdict. Plain: an owner may read it.
-OVERRIDE_REASON: Final = "Set by Calevate."
+OVERRIDE_REASON: Final = "Set by WHYB Voice."
 
 
 def overrides_of(raw: Any) -> dict[str, bool]:

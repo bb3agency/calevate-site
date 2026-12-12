@@ -9,7 +9,7 @@ duplication: a QA report that disagrees with itself is the sales asset contradic
 dashboard in front of the client, and the client cannot tell which one is lying.
 
 So the flow is one-directional. `scripts/qa_report.summarize` computes
-`calevate_shared.qa_report.QaReport`; the same CLI run stores that object here
+`whyb_shared.qa_report.QaReport`; the same CLI run stores that object here
 (`store_report`); this module hands it back (`list_reports`) after
 revalidating it against the model. There is no path in this file that counts a scenario.
 
@@ -28,7 +28,7 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from uuid import UUID
 
-from calevate_shared.qa_report import QaReport
+from whyb_shared.qa_report import QaReport
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 

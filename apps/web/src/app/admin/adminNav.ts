@@ -404,7 +404,7 @@ export const ADMIN_NAV: NavGroup[] = [
       },
       {
         // Clients' own WhatsApp through Meta (D-784): Meta's weekly onboarding limit against our
-        // count, Calevate's Meta set-up, webhook health and each client's numbers. Its route
+        // count, WHYB Voice's Meta set-up, webhook health and each client's numbers. Its route
         // (`apps/api/whatsapp/admin_routes.py`) carries `admin:tenants`.
         href: "/admin/ops/whatsapp",
         label: "Clients' WhatsApp",

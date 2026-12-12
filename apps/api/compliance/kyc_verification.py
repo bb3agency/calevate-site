@@ -1,6 +1,6 @@
 """Client-driven identity verification: start a run, and absorb its outcome (D-635).
 
-D-47 recorded that a PERSON AT CALEVATE verified a business against a public registry.
+D-47 recorded that a PERSON AT WHYB VOICE verified a business against a public registry.
 That is evidence about an entity. What it cannot give is a named natural person who
 personally stood behind the account — and on a self-serve motion that is the whole of the
 liability question, because Telecommunications Act 2023 s.3(7) attaches three years and

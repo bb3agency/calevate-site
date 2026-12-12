@@ -29,13 +29,13 @@ from typing import Any
 
 import pytest
 from apps.api.agents.starters import captured_fields, starter_for
-from calevate_shared.call_script import (
+from whyb_shared.call_script import (
     QUICK_FACTS_LEAD,
     CollectField,
     compile_call_script,
     splice_quick_facts,
 )
-from calevate_shared.engine import (
+from whyb_shared.engine import (
     ADDRESS_RULE,
     CLIENT_SCRIPT_CLOSE,
     CLIENT_SCRIPT_OPEN,
@@ -47,8 +47,8 @@ from calevate_shared.engine import (
     engine_prompt_layers,
     walks_callers_through,
 )
-from calevate_shared.languages import built_languages, find_language
-from calevate_shared.spoken_guard import WRITTEN_FORM_RULE
+from whyb_shared.languages import built_languages, find_language
+from whyb_shared.spoken_guard import WRITTEN_FORM_RULE
 from tests.platform_prompt_trade_words_test import _found
 
 FIXTURE = Path(__file__).parent / "fixtures" / "in_call_golden_businesses.json"

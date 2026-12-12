@@ -24,7 +24,7 @@ shapes and our own stub servers.
 | Cloning a voice | absent | absent | made in the voice provider's own console, then listed here; clients never clone |
 | Languages, and changing language mid-call | yes | yes | the agent's main language and the ones added to it; an agent with one language listens in that one (mixed with English) |
 | Opening line and its A/B test | yes | yes | `apps/api/agents/experiments.py` |
-| AI and recording notices | yes | yes | in the opening line on every engine; `packages/shared/src/calevate_shared/opening_notices.py` |
+| AI and recording notices | yes | yes | in the opening line on every engine; `packages/shared/src/whyb_shared/opening_notices.py` |
 | In-call actions, look-ups, the caller's details on an incoming call | yes | yes | `apps/api/reliability/engine_actions.py`, `apps/api/reliability/engine_lookups.py` |
 | Opt-out, call-back and hand-over said on a call | yes | yes | `apps/api/worker/engine_actions.py` |
 | Hand-over to a person | yes | yes | on our own loop a caller nobody picks up for comes back to the agent on the same call. Plivo moves a live call by request; on Exotel the call moves when our loop leaves it, which needs two more steps in the flow made by hand (`runbooks/carriers.md`). Until an operator turns on **The Exotel flow can put a caller through**, agents there offer a call-back instead (`apps/api/engine/carriers.py`) |

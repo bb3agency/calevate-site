@@ -4,7 +4,7 @@ The founder, in their own words: *"any client can be given any no.of days of tra
 where the no.of days can be entered as trail period and for those no.of days we don't bill
 anything to the client and everything is on us and their dashboard should show the usage
 and all but should not charge them anything and when the trail is lifted or over or
-stopped by calevate the numbers should start form 0 again across the client"*.
+stopped by whyb the numbers should start form 0 again across the client"*.
 
 Five decisions carry it, and each is a thing that could have been built the obvious way
 and would have been wrong.
@@ -132,7 +132,7 @@ back.
 --------------------------------------------------------------------------------
 6. SINCE D-697 A TRIAL IS OUTBOUND TEST CALLS, UNTIL THE FIRST PAYMENT
 --------------------------------------------------------------------------------
-The founder narrowed what a trial is for (9 Oct 2026): experiencing Calevate. An account on
+The founder narrowed what a trial is for (9 Oct 2026): experiencing WHYB Voice. An account on
 a trial that has not yet paid (`compliance/trial_access.py`) may build agents and place test
 calls from the one shared trial number (`agents/trial_calls.py`), and nothing else: no
 inbound, campaigns, numbers, KYC or live outbound. Each refusal lives in the gate it belongs
@@ -493,7 +493,7 @@ async def counter_epoch(session: AsyncSession, *, tenant_id: UUID) -> datetime |
 async def trial_cost_to_us_inr(
     session: AsyncSession, *, tenant_id: UUID, trial: TrialState
 ) -> Decimal:
-    """What this trial has cost CALEVATE, from `usage_events.unit_cost_paid`.
+    """What this trial has cost WHYB VOICE, from `usage_events.unit_cost_paid`.
 
     THE OTHER HALF OF "NO SPEND CEILING". The founder was shown the unbounded-liability
     argument and chose days only; this is the visibility that makes that choice survivable,
@@ -732,7 +732,7 @@ async def start_new_account_trial(
 
 
 #: The `ended_reason` of a trial an operator's own trial replaced (D-853).
-REPLACED_REASON: Final = "Replaced by the trial Calevate set for this account."
+REPLACED_REASON: Final = "Replaced by the trial WHYB Voice set for this account."
 
 
 async def replace_open_trial(

@@ -48,7 +48,7 @@ describe("a campaign's What it notes", () => {
         "/v1/campaigns": [],
         [notesPath]: notesFixture({ fields: [FIELD], digest: "own" }),
         [`PUT ${notesPath}`]: problem(422, {
-          type: "https://calevate.tech/problems/engine_unavailable",
+          type: "https://whybvoice.com/problems/engine_unavailable",
           title: "Saved, but not on its calls yet",
           status: 422,
           detail: "The calling platform did not answer.",

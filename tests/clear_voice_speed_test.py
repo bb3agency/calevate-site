@@ -14,8 +14,8 @@ from apps.api.agents import lifecycle, prompts, voice_tuning
 from apps.api.agents.service import _load_agent, _to_config
 from apps.api.core.errors import ProblemError
 from apps.api.db.session import tenant_session
-from calevate_shared.engine import ByokVoiceTuning
-from calevate_shared.engine_scope import vendor_id
+from whyb_shared.engine import ByokVoiceTuning
+from whyb_shared.engine_scope import vendor_id
 from sqlalchemy import text
 from tests.agent_config_fixtures import _cfg
 from tests.call_handling_test import _make_live, _runs, _tenant
@@ -70,7 +70,7 @@ async def test_a_clear_voice_is_sent_its_speed_and_none_when_unset() -> None:
     engine = over(vendor)
     base = _cfg(
         engine_voice_id="sarvam-v3-priya",
-        webhook_url="https://hooks.calevate.example/hooks/v1/engine/bolna",
+        webhook_url="https://hooks.whyb.example/hooks/v1/engine/bolna",
     )
     plain = vendor_id(await engine.create_agent(base))
     fast = vendor_id(

@@ -276,7 +276,7 @@ DOCUMENTS: tuple[LegalDocumentSpec, ...] = (
                 True,
                 "A client may now verify their own identity through DigiLocker with a "
                 "licensed intermediary (D-635). Section 4 states what that route "
-                "collects: the intermediary handles the Aadhaar, Calevate receives the "
+                "collects: the intermediary handles the Aadhaar, WHYB Voice receives the "
                 "confirmation, the intermediary's reference, the name confirmed and the "
                 "date, and no Aadhaar number or identity document is received or stored "
                 "by either route. MATERIAL — an intermediary may now stand between the "
@@ -447,7 +447,7 @@ DOCUMENTS: tuple[LegalDocumentSpec, ...] = (
                 "off until the account owner turns it on, then sends what is typed, attached and "
                 "read in the account (phone numbers, contact details, full transcripts) unmasked "
                 "to its providers, its standby only masked text; that an erasure deletes stored "
-                "turns holding the number; and that all Calevate staff can see all client data. "
+                "turns holding the number; and that all WHYB Voice staff can see all client data. "
                 "MATERIAL: caller personal data reaches providers unmasked.",
             ),
             # D-798.
@@ -568,7 +568,7 @@ DOCUMENTS: tuple[LegalDocumentSpec, ...] = (
                 False,
                 "Clause 4's staff paragraph now says that what staff add to the agents' "
                 "knowledge goes to the agents once it has been read, without review by the "
-                "owner or by Calevate (D-658). Non-material — the terms never promised a "
+                "owner or by WHYB Voice (D-658). Non-material — the terms never promised a "
                 "review, staff curation is still off until the owner turns it on, and "
                 "nothing anybody agreed to changes meaning.",
             ),
@@ -606,8 +606,8 @@ DOCUMENTS: tuple[LegalDocumentSpec, ...] = (
                 "12",
                 True,
                 "D-692: outbound calling rests on verification and the no-cold-calls "
-                "pledge, not DLT registrations; Calevate is no longer described as the "
-                "client's telemarketer; numbers rented through Calevate are described, and "
+                "pledge, not DLT registrations; WHYB Voice is no longer described as the "
+                "client's telemarketer; numbers rented through WHYB Voice are described, and "
                 "released on closure. MATERIAL: the client's outbound obligations change.",
             ),
             # D-699.
@@ -665,7 +665,7 @@ DOCUMENTS: tuple[LegalDocumentSpec, ...] = (
                 True,
                 "D-788: clauses 4 and 5 make the owner's tick the client's instruction to send "
                 "assistant content unmasked, list what the client is responsible for and what "
-                "Calevate is not, beside our own duties; clause 7 discloses that all Calevate "
+                "WHYB Voice is not, beside our own duties; clause 7 discloses that all WHYB Voice "
                 "staff can see all client data; clause 14.2 widens the indemnity. MATERIAL: new "
                 "obligations and a wider indemnity.",
             ),
@@ -741,7 +741,7 @@ DOCUMENTS: tuple[LegalDocumentSpec, ...] = (
                 "6",
                 False,
                 "D-762: section 2.9 no longer requires the client's advance notice to its "
-                "access provider; it discloses how automated calls are placed, what Calevate "
+                "access provider; it discloses how automated calls are placed, what WHYB Voice "
                 "keeps for each call and that it may share it with a telecom provider or "
                 "regulator that asks, in the words the owner accepts with pledge version 2. "
                 "NOT MATERIAL: the client is asked for less, and the disclosure is accepted "
@@ -753,7 +753,7 @@ DOCUMENTS: tuple[LegalDocumentSpec, ...] = (
                 False,
                 "D-783: section 2.8 no longer says a person reviews the first campaign of a "
                 "self-serve or trial account before it runs; that review was removed. NOT "
-                "MATERIAL: it described a step on Calevate's side, and the client is asked "
+                "MATERIAL: it described a step on WHYB Voice's side, and the client is asked "
                 "for nothing new.",
             ),
         ),
@@ -919,10 +919,10 @@ DOCUMENTS: tuple[LegalDocumentSpec, ...] = (
             Revision(
                 "16",
                 True,
-                "D-788: clause 1 lists the client's responsibilities, what Calevate is not "
+                "D-788: clause 1 lists the client's responsibilities, what WHYB Voice is not "
                 "responsible for and our own duties; clause 2 makes the owner's tick the "
                 "instruction to send assistant content unmasked, its standby only masked text; "
-                "clause 3 replaces need-to-know with all Calevate staff seeing all client data; "
+                "clause 3 replaces need-to-know with all WHYB Voice staff seeing all client data; "
                 "clause 8 and Annexes A and B follow. MATERIAL: the description of the processing "
                 "and the client's duties.",
             ),
@@ -1059,7 +1059,7 @@ DOCUMENTS: tuple[LegalDocumentSpec, ...] = (
             Revision(
                 "9",
                 False,
-                "The carrier row names Vobiz as the carrier in use, on Calevate's own "
+                "The carrier row names Vobiz as the carrier in use, on WHYB Voice's own "
                 "account, with Plivo as a switchable fallback; Exotel, a candidate with "
                 "no adapter, is dropped, as are the sentences saying no carrier was "
                 "chosen. Vobiz's processing location is stated as not stated by the "

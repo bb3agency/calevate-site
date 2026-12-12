@@ -52,7 +52,7 @@ import httpx
 import numpy as np
 import uvicorn
 import websockets
-from calevate_shared.voice_session import (
+from whyb_shared.voice_session import (
     MEASURE_PATH,
     CallReport,
     MeasureRequest,

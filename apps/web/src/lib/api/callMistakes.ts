@@ -3,7 +3,7 @@
 /**
  * Mistakes on real calls (D-949, `apps/api/agents/call_mistake_routes.py`): what an agent
  * got wrong on live calls — a line said again, a question re-asked, the wrong language.
- * Each kind is a PLATFORM rule Calevate fixes, never something the client is asked to fix.
+ * Each kind is a PLATFORM rule WHYB Voice fixes, never something the client is asked to fix.
  *
  *   GET  /v1/agents/{agent_id}/call-mistakes              one agent's, last `window_days` (client)
  *   POST /v1/agents/{agent_id}/call-mistakes/{kind}/undo  put back the script from before our fix (D-985)

@@ -25,8 +25,8 @@ import json
 from typing import Annotated
 from uuid import UUID
 
-from calevate_shared.extraction import ExtractionField, ExtractionSchemaSpec
-from calevate_shared.lead_fields import OUTPUT_KEYS, business_only, core_fields
+from whyb_shared.extraction import ExtractionField, ExtractionSchemaSpec
+from whyb_shared.lead_fields import OUTPUT_KEYS, business_only, core_fields
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy import text
@@ -63,7 +63,7 @@ Session = Annotated[AsyncSession, Depends(db)]
 #: projection the retrieval store embeds field by field (`crm/lead_projection.py`).
 #:
 #: The numbers are generous against the real thing: the largest vertical template in
-#: `calevate_shared/verticals.json` is 7 variables with reasons under 200 characters.
+#: `whyb_shared/verticals.json` is 7 variables with reasons under 200 characters.
 #: They are ceilings on a mistake, not a product limit anyone will meet.
 MAX_EXTRACTION_FIELDS = 50
 MAX_LABEL_LEN = 80
@@ -84,7 +84,7 @@ class ExtractionSchemaOut(BaseModel):
 
     #: This agent's own (business) fields, in order. The fixed core is NOT among them.
     fields: list[ExtractionField]
-    #: The details every agent captures whatever the business (`calevate_shared.
+    #: The details every agent captures whatever the business (`whyb_shared.
     #: lead_fields`). Read-only: a field sent under one of these keys is ignored.
     core_fields: list[ExtractionField]
     version: int

@@ -54,11 +54,11 @@ from apps.workers.extraction import (
     assist_capability,
     assist_unavailable,
 )
-from calevate_shared.engine import LlmProvider, leg_for_model
+from whyb_shared.engine import LlmProvider, leg_for_model
 
 pytestmark = pytest.mark.anyio
 
-RESOURCE = "calevate-test"
+RESOURCE = "whyb-test"
 
 
 @pytest.fixture
@@ -279,7 +279,7 @@ def test_a_blocked_tenant_provider_is_served_by_the_platform_and_told_about_it(
     assert capability.provider == AZURE_PROVIDER
     assert capability.fallback_reason == TENANT_PROVIDER_UNSUPPORTED_REASON
     assert capability.disclosure is not None
-    assert "Calevate's own assistant model" in capability.disclosure
+    assert "WHYB Voice's own assistant model" in capability.disclosure
     # The substitution must not claim the STANDBY wrote an answer the platform model wrote,
     # and names no vendor either way (D-679).
     assert "standby" not in capability.disclosure
@@ -428,12 +428,12 @@ def test_no_client_sentence_names_a_variable_a_setting_or_a_document(reason: str
 @pytest.mark.parametrize("reason", [NO_CREDENTIAL_REASON, TENANT_PROVIDER_UNSUPPORTED_REASON])
 def test_where_the_honest_answer_is_ask_us_it_says_exactly_that(reason: str) -> None:
     """A remediation a person cannot act on is not a remediation. For the two grounds only
-    Calevate can fix, the action is "ask your Calevate team" and the sentence says there is
+    WHYB Voice can fix, the action is "ask your WHYB Voice team" and the sentence says there is
     nothing on their side to change — which is both true and the thing they most need to
     know before they go looking."""
     problem = assist_unavailable(AssistCapability(available=False, reason=reason))
 
-    assert "Calevate team" in (problem.remediation or "")
+    assert "WHYB Voice team" in (problem.remediation or "")
     assert "nothing to change on your side" in (problem.remediation or "")
 
 
@@ -611,7 +611,7 @@ def test_the_platform_rung_is_still_a_disclosed_substitution_on_the_azure_leg(
 
     assert capability.provider == AZURE_PROVIDER
     assert capability.fallback_reason == TENANT_PROVIDER_UNSUPPORTED_REASON
-    assert "Calevate's own assistant model" in (capability.disclosure or "")
+    assert "WHYB Voice's own assistant model" in (capability.disclosure or "")
     assert "you chose" not in (capability.disclosure or "")
 
 
@@ -629,7 +629,7 @@ def test_the_refusal_a_choiceless_account_reads_blames_no_choice_of_theirs() -> 
 
     assert "The AI model on your account" in (problem.remediation or "")
     assert "you chose" not in (problem.remediation or "")
-    assert "Calevate team" in (problem.remediation or "")
+    assert "WHYB Voice team" in (problem.remediation or "")
     # And the account that DID choose still reads the sentence written for it.
     chose = AssistCapability(available=False, reason=TENANT_PROVIDER_UNSUPPORTED_REASON)
     assert "you chose" in (assist_unavailable(chose).remediation or "")

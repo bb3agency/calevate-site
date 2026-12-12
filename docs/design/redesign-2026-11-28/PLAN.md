@@ -1,10 +1,10 @@
 # Redesign, 28 Nov 2026: plan
 
-Why: the founder built the same agent on Outpero and on Calevate side by side on 28 Nov
+Why: the founder built the same agent on Outpero and on WHYB Voice side by side on 28 Nov
 2026 and agreed with seven criticisms (first screen, one home per agent, the campaign
 wall, the trial sidebar, builder jargon, tour and voice prices, colour). Evidence:
 `docs/evidence/outpero-vs-calevate-2026-11-28/LOG.md` and `shots/` (o##.jpg Outpero,
-c##.jpg Calevate). That folder is on the `rel596` worktree and not yet on main; the lane
+c##.jpg WHYB Voice). That folder is on the `rel596` worktree and not yet on main; the lane
 that merges first carries it.
 
 This plan **evolves REDESIGN-2** (`docs/design/REDESIGN-2.md`, approved 10 Oct 2026); it

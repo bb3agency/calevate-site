@@ -7,7 +7,7 @@ import pytest
 from apps.api.core.settings import get_settings
 from apps.api.ops.model_price_routes import _withheld_line, model_uses
 from apps.api.ops.model_pricing import ModelOfferability
-from calevate_shared.engine import DOCUMENT_OCR_MODEL, LLM_MODELS
+from whyb_shared.engine import DOCUMENT_OCR_MODEL, LLM_MODELS
 
 
 def _offer(model: str) -> ModelOfferability:

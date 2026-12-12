@@ -171,7 +171,7 @@ def scope_key(*, tenant_id: UUID | None, user_id: UUID | None) -> str:
     `local-dev:{app_env}` fallback in force, this column was a rename of two ids rather
     than a pseudonym for them.
 
-    ITS OWN SECRET, no longer the audit chain's — `calevate_shared.config` carries the
+    ITS OWN SECRET, no longer the audit chain's — `whyb_shared.config` carries the
     argument. The short version is that this value must be STABLE (changing it makes
     every in-flight Idempotency-Key miss its record, so a retry re-executes: a second
     real phone call for `POST /v1/leads/{id}/call`) while the audit chain's key is the
@@ -185,7 +185,7 @@ def scope_key(*, tenant_id: UUID | None, user_id: UUID | None) -> str:
         purpose="idempotency scope fingerprints",
         code="idempotency_not_configured",
         title="Idempotent requests are not configured",
-        local_fallback=f"calevate-local-dev-idempotency-scope-key:{settings.app_env}",
+        local_fallback=f"whyb-local-dev-idempotency-scope-key:{settings.app_env}",
         app_env=settings.app_env,
     )
     return hmac.new(material, f"{tenant_id}:{user_id}".encode(), hashlib.sha256).hexdigest()
@@ -1531,7 +1531,7 @@ def inbox_fast_path_key(provider: str, event_key: str) -> str:
     """The Redis key voice-runtime's fast path holds for a settled inbox row
     (`webhook_routes.settle`): a key that is present answers a re-delivery `duplicate`
     without asking Postgres."""
-    return f"calevate:wh:{provider}:{event_key}"
+    return f"whyb:wh:{provider}:{event_key}"
 
 
 async def mark_inbox_failed(session: AsyncSession, *, row_id: UUID, error: str) -> None:

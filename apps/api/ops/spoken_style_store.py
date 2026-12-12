@@ -1,11 +1,11 @@
 """The founder's spoken-style review: the working copy, publishing, and the published layer
-every process installs into `calevate_shared.spoken_style` (D-744).
+every process installs into `whyb_shared.spoken_style` (D-744).
 
 Two append-only tables (`ops/models.SpokenStyleRevision`, `SpokenStylePublication`). The
 working copy of an entry is its latest revision; what agents read is, per language, the
 revisions up to the latest publication's `through_revision`, layered over the file.
 
-HOW THE PUBLISHED LAYER REACHES A PROMPT. `calevate_shared` cannot import this, and the
+HOW THE PUBLISHED LAYER REACHES A PROMPT. `whyb_shared` cannot import this, and the
 prompt is composed synchronously, so each process holds the layer in memory and refreshes it
 off the request path: `refresh_spoken_style` rides `ops/pricing_snapshot`'s 30-second poll,
 which the API and the worker both start, and it reads the publications' count and newest seq
@@ -23,7 +23,7 @@ from datetime import datetime
 from typing import Any
 from uuid import UUID
 
-from calevate_shared.spoken_style import (
+from whyb_shared.spoken_style import (
     PublishedEntry,
     PublishedLanguage,
     in_force,

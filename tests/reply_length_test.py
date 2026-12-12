@@ -15,7 +15,7 @@ from apps.api.core.rbac import assert_policy_registry_complete
 from apps.api.core.settings import get_settings
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.ops.config_service import validated_value
-from calevate_shared.engine import AgentConfig
+from whyb_shared.engine import AgentConfig
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 from pydantic import ValidationError

@@ -10,7 +10,7 @@ it did — nobody owned the sentence, so nobody noticed it was two sentences.
 - **The evidence half** (`disclosure_spoken`) scores a finished call's transcript.
 
 The RULE that turns a posture into a spoken opening is one step further out, in
-`calevate_shared.engine.compose_opening_line`, beside the `AgentConfig.opening_line`
+`whyb_shared.engine.compose_opening_line`, beside the `AgentConfig.opening_line`
 field it produces and the prompt composer that consumes it — that module's docstring
 argues the seam. Product copy here, contract there.
 
@@ -21,7 +21,7 @@ record avutundi."`). They are different obligations under different regimes (TRA
 DPDP notice-and-consent), and the founder's decision is that BOTH are per-agent toggles
 on inbound and outbound alike. What is NOT toggleable, and is enforced where no client
 can reach it, is the ANSWER to a caller who asks outright: see
-`calevate_shared.engine.TRUTHFUL_ANSWER_DIRECTIVE`.
+`whyb_shared.engine.TRUTHFUL_ANSWER_DIRECTIVE`.
 
 --------------------------------------------------------------------------------
 THE EVIDENCE HALF
@@ -83,9 +83,9 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import Final, Literal, cast
 
-from calevate_shared import spoken_lines
-from calevate_shared.engine import said_as_taught
-from calevate_shared.languages import get_language
+from whyb_shared import spoken_lines
+from whyb_shared.engine import said_as_taught
+from whyb_shared.languages import get_language
 
 from apps.api.compliance.optout import SpokenTurn, normalize_utterance
 
@@ -144,8 +144,8 @@ TRUTHFUL_ANSWER_PROMISE = truthful_answer_promise(call_is_recorded=True)
 #: does not speak is worse than one rendered in the lingua franca.
 #:
 #: The TAG is read off the one declaration rather than typed: this constant answers WHICH
-#: language, and `calevate_shared.languages` answers how that language is spelled. The
-#: import is safe from anywhere in this tree — `calevate_shared` imports no app code (the
+#: language, and `whyb_shared.languages` answers how that language is spelled. The
+#: import is safe from anywhere in this tree — `whyb_shared` imports no app code (the
 #: first import-linter contract), so it closes none of the cycles this module sits inside.
 DEFAULT_LANGUAGE = get_language("english_india").bcp47
 
@@ -158,14 +158,14 @@ DEFAULT_LANGUAGE = get_language("english_india").bcp47
 #: IN THE LANGUAGE'S OWN LETTERS, EVERY WORD (D-745, then D-861): a Telugu or Hindi sentence
 #: in Latin letters is read by the voice as if it were English, and since 23 Oct 2026 the
 #: English words people use (ఏఐ అసిస్టెంట్, కాల్, రికార్డ్, నోట్) are written in Telugu or
-#: Devanagari letters too, as every spoken line is (`calevate_shared.spoken_style`). The
+#: Devanagari letters too, as every spoken line is (`whyb_shared.spoken_style`). The
 #: Telugu and Hindi lines NEED NATIVE-SPEAKER REVIEW; the staged languages keep the English
 #: words in Latin letters until the founder rules on them. The Hindi memory sentence says
 #: "we" so it assumes no gender.
 #:
 #: NO GREETING WORD IN IT (D-708): a "Namaskaram," here made the notice read as the greeting
 #: and the agent say hello twice. The salutation is the composer's
-#: (`calevate_shared.engine.INTRODUCTION_SALUTATIONS`).
+#: (`whyb_shared.engine.INTRODUCTION_SALUTATIONS`).
 #:
 #: TELUGU AND HINDI INTRODUCE THE AGENT (D-865, founder, 23 Oct 2026, the founder's own
 #: wording): "I am {name} from {business}, an AI assistant, speaking". Said after the
@@ -175,7 +175,7 @@ DEFAULT_LANGUAGE = get_language("english_india").bcp47
 #: Hindi's verb follows the voice's gender (`HINDI_PROGRESSIVE`). Both lines NEED
 #: NATIVE-SPEAKER REVIEW. The other languages keep a sentence without the agent's name and
 #: D-861's order (the opening line first); the founder has worded no introduction for them.
-#: The lines themselves are the founder's (`calevate_shared/spoken_lines.json`, G4-2).
+#: The lines themselves are the founder's (`whyb_shared/spoken_lines.json`, G4-2).
 AI_DISCLOSURE_TEMPLATES: dict[str, str] = spoken_lines.lines("disclosure.ai")
 
 #: Sentence two: **"this call is recorded"** — the DPDP notice-and-consent side, and a
@@ -233,7 +233,7 @@ def ai_disclosure_for(
     `gender` (None: not known). Always non-empty.
 
     With `body` (the agent's script), each name is said as the owner taught the voice in the
-    script's pronunciation line (`calevate_shared.engine.said_as_taught`). The taught form is
+    script's pronunciation line (`whyb_shared.engine.said_as_taught`). The taught form is
     written INTO the stored sentence rather than swapped in when it is sent: the publish
     read-back and `disclosure_spoken` both look for the stored sentence verbatim."""
     if body:

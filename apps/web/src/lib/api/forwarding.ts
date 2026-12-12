@@ -1,10 +1,10 @@
 "use client";
 
 /**
- * The client's existing number, forwarded by its carrier to its Calevate number (D-746).
+ * The client's existing number, forwarded by its carrier to its WHYB Voice number (D-746).
  *
  * The codes are the server's catalogue (`apps/api/forwarding/codes.py`), each with its
- * source and evidence class; this module only fills in the Calevate number and the ring time
+ * source and evidence class; this module only fills in the WHYB Voice number and the ring time
  * (`renderCode`). Nothing here offers a `tel:` link for a code: iOS does not dial a link
  * containing `*` or `#` (Apple's PhoneLinks reference), so codes are copied instead.
  */
@@ -53,7 +53,7 @@ export function testRunning(test: ForwardingTest | undefined): boolean {
   return test?.status === "placing" || test?.status === "ringing";
 }
 
-/** The Calevate number as a phone in India dials it inside a code (mirrors `codes.dialled_form`). */
+/** The WHYB Voice number as a phone in India dials it inside a code (mirrors `codes.dialled_form`). */
 export function dialledForm(e164: string): string {
   return `0${e164.replace(/^\+91/, "")}`;
 }

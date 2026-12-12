@@ -146,7 +146,7 @@ async def admin_refresh_business_copy(
                 kind="transient",
                 code="ai_paused_platform_wide",
                 title="AI help is paused",
-                detail="AI help is paused across Calevate while usage is checked.",
+                detail="AI help is paused across WHYB Voice while usage is checked.",
                 remediation="Try again once the AI brake is released.",
             )
         await service.queue_generation(scoped, tenant_id=tenant_id, trigger="operator")

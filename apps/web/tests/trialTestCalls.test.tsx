@@ -210,7 +210,7 @@ describe("the test-call panel", () => {
     await renderClientPage(<TrialCallCard trial={panel()} {...HREFS} />, {
       "/v1/agents": [agent],
       "POST /v1/trial/calls": problem(422, {
-        type: `https://calevate.tech/problems/${STUDIO_MINUTES_USED}`,
+        type: `https://whybvoice.com/problems/${STUDIO_MINUTES_USED}`,
         title: "Your Studio minutes for the trial are used up",
         status: 422,
         kind: "business_rule",

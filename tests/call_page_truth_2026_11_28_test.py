@@ -37,15 +37,15 @@ from apps.workers.moments import (
     prompt_line_turns,
     stated_on,
 )
-from calevate_shared.call_script import (
+from whyb_shared.call_script import (
     END_OF_CALL,
     SCRIPT_SCHEMA_VERSION,
     CallScript,
     ConversationStage,
     StageBranch,
 )
-from calevate_shared.events import TranscriptTurn
-from calevate_shared.extraction import (
+from whyb_shared.events import TranscriptTurn
+from whyb_shared.extraction import (
     ExtractionField,
     ExtractionOutput,
     ExtractionSchemaSpec,

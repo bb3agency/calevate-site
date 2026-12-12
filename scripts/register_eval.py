@@ -65,13 +65,13 @@ from apps.api.agents.turn_checks import formal_swaps, turn_problems
 from apps.api.billing import rates
 from apps.api.compliance.disclosure import ai_disclosure_for, recording_notice_for
 from apps.workers.chat import ChatLeg, ChatMessage, ChatOutcome, TokenUsage, complete
-from calevate_shared.call_script import (
+from whyb_shared.call_script import (
     CallScript,
     CollectField,
     compile_call_script,
     splice_quick_facts,
 )
-from calevate_shared.engine import (
+from whyb_shared.engine import (
     IN_CALL_MODEL_DEFAULT,
     LAYER_SEPARATOR,
     AgentConfig,
@@ -82,8 +82,8 @@ from calevate_shared.engine import (
     introduction_salutation,
     notice_fields,
 )
-from calevate_shared.languages import find_language
-from calevate_shared.spoken_style import (
+from whyb_shared.languages import find_language
+from whyb_shared.spoken_style import (
     AVOID_FORMS,
     FILLERS_LEAD,
     PACK_FORMS,

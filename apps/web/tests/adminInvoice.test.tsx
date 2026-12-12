@@ -65,7 +65,7 @@ function invoice(over: Partial<Invoice> = {}): Invoice {
     document_blockers: [],
     tax_note: null,
     supplier: {
-      legal_name: "Calevate",
+      legal_name: "WHYB Voice",
       address: "Plot 42, Madhapur, Hyderabad 500081",
       gstin: "36AABCC1234D1Z5",
       state_name: "Telangana",
@@ -210,7 +210,7 @@ describe("the tenant invoice", () => {
       invoice({
         document_type: "bill_of_supply",
         document_blockers: [blocker],
-        tax_note: "Calevate is not registered for GST.",
+        tax_note: "WHYB Voice is not registered for GST.",
       }),
     );
 

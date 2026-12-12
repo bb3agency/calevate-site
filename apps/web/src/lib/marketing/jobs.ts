@@ -33,7 +33,7 @@ export interface JobCopy {
 export const JOBS: readonly JobCopy[] = [
   {
     slug: "receptionist",
-    title: "An AI receptionist for your phone — Calevate",
+    title: "An AI receptionist for your phone — WHYB Voice",
     description:
       "An agent that answers your business line, asks what you want asked, and writes each " +
       "caller down as a lead. How it runs and what you decide.",
@@ -69,7 +69,7 @@ export const JOBS: readonly JobCopy[] = [
   },
   {
     slug: "missed-call-call-back",
-    title: "Call back missed calls automatically — Calevate",
+    title: "Call back missed calls automatically — WHYB Voice",
     description:
       "When a call to your line is missed, an agent rings the caller back five minutes later, " +
       "once, inside calling hours and after every check.",
@@ -102,7 +102,7 @@ export const JOBS: readonly JobCopy[] = [
   },
   {
     slug: "lead-call",
-    title: "Call every new lead at once — Calevate",
+    title: "Call every new lead at once — WHYB Voice",
     description:
       "An agent calls each new lead from your website, a portal or an ad form as it arrives, " +
       "and hands the interested ones to your team.",
@@ -139,7 +139,7 @@ export const JOBS: readonly JobCopy[] = [
   },
   {
     slug: "campaigns",
-    title: "Call a list with an AI agent — Calevate",
+    title: "Call a list with an AI agent — WHYB Voice",
     description:
       "Upload a list and an agent works through it, inside calling hours, with consent, " +
       "do-not-call and a launch check that says every reason it cannot start.",
@@ -175,7 +175,7 @@ export const JOBS: readonly JobCopy[] = [
   },
   {
     slug: "reminders",
-    title: "Reminder calls before a date — Calevate",
+    title: "Reminder calls before a date — WHYB Voice",
     description:
       "A WhatsApp reminder before a date your agent wrote down, then a call. For " +
       "appointments, renewals and payments.",

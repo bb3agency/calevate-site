@@ -51,7 +51,7 @@ export function OpsStatusStrip({
         tone: platform.load_shed_mode === "normal" ? ("ok" as const) : ("warn" as const),
       }
     : unknown;
-  // D-692: Calevate does not register as a telemarketer and no outbound gate asks for it,
+  // D-692: WHYB Voice does not register as a telemarketer and no outbound gate asks for it,
   // so an absent registration is the expected state rather than an alarm.
   const registration = platform
     ? platform.tm_registration.is_live

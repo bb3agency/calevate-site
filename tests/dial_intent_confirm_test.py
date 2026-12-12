@@ -43,7 +43,7 @@ from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
 from apps.api.engine import reset_engine_cache
 from apps.api.engine.fake import FakeEngine
-from calevate_shared.engine import CallContext
+from whyb_shared.engine import CallContext
 from sqlalchemy import text
 from tests.conftest import accept_agreements, create_org_with_receptionist
 
@@ -172,7 +172,7 @@ async def test_a_handle_the_poller_already_recorded_leaves_our_row_on_its_local_
     poller_call_id = await _plant_call(tenant_id, agent_id, handle)
 
     monkeypatch.setattr(FakeEngine, "start_outbound_call", _returning(handle))
-    with caplog.at_level(logging.WARNING, logger="calevate.apps.api.agents.service"):
+    with caplog.at_level(logging.WARNING, logger="whyb.apps.api.agents.service"):
         async with tenant_session(tenant_id) as session:
             returned = await agents_service.dispatch_call(
                 session,
@@ -222,7 +222,7 @@ async def test_a_handle_another_tenant_holds_is_invisible_to_the_guard_and_survi
     theirs = await _plant_call(other_tenant, other_agent, handle)
 
     monkeypatch.setattr(FakeEngine, "start_outbound_call", _returning(handle))
-    with caplog.at_level(logging.WARNING, logger="calevate.apps.api.agents.service"):
+    with caplog.at_level(logging.WARNING, logger="whyb.apps.api.agents.service"):
         async with tenant_session(tenant_id) as session:
             returned = await agents_service.dispatch_call(
                 session,

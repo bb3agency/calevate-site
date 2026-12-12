@@ -24,8 +24,8 @@ from apps.workers import call_translation, client_actions, extraction_reread, pi
 from apps.workers.call_language import LanguagePass
 from apps.workers.storage import StorageUnavailableError
 from arq import Retry
-from calevate_shared.engine import ExecutionSnapshot
-from calevate_shared.events import TranscriptTurn
+from whyb_shared.engine import ExecutionSnapshot
+from whyb_shared.events import TranscriptTurn
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from tests.extraction_reread_test import _failed_call, _payload

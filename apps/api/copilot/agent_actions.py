@@ -619,7 +619,7 @@ async def _plan_agent_publish(
         title="Put this agent on the phone",
         summary=(
             f"Publish “{name}” to the voice platform so it answers and places real calls. "
-            f"It is {status} right now. Calevate checks that the platform is really holding "
+            f"It is {status} right now. WHYB Voice checks that the platform is really holding "
             "this agent's script, its voice and its AI-disclosure line before anything goes "
             "live; if that check fails, nothing changes."
         ),
@@ -839,7 +839,7 @@ CAMPAIGN_LAUNCH: Final = ActionTool(
     schema=action_schema(
         "campaign_launch",
         "Propose launching an outbound campaign, so the platform starts calling the "
-        "contacts on it. Works from any screen. Calevate checks every compliance "
+        "contacts on it. Works from any screen. WHYB Voice checks every compliance "
         "requirement first — the client's verified identity and accepted no-cold-calls "
         "pledge, the agreements, consent provenance for the list, a live agent — and "
         "refuses with the reasons if any is "

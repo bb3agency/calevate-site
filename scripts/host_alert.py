@@ -94,7 +94,7 @@ HOST_STAGE: FailureStage = "HOST_BACKUP"
 # report of what happened to a notice is on this logger. Watching it is how this process
 # learns whether a human was actually told — and it is a coupling to names in a file this
 # change does not own, so `tests/backup_alert_relay_test.py` pins them.
-ALERT_LOGGER = "calevate.alert"
+ALERT_LOGGER = "whyb.alert"
 DELIVERED_EVENT = "alert_delivered"
 NOT_DELIVERED_EVENTS = frozenset(
     {
@@ -109,7 +109,7 @@ NOT_DELIVERED_EVENTS = frozenset(
 # `postgres`'s home on a Debian/Ubuntu PostgreSQL host — the same place
 # `backup-health.sh` keeps its wal-verify stamp, so there is one directory to reason
 # about and one to `chown` when this is installed.
-DEFAULT_STATE_DIR = Path("/var/lib/postgresql/.calevate-alert-state")
+DEFAULT_STATE_DIR = Path("/var/lib/postgresql/.whyb-alert-state")
 
 # Long enough for the transport's own budget — a 15-second SMTP timeout, one retry after
 # `DELIVERY_RETRY_DELAY_S` — plus slack. Shorter than this would report "not delivered"

@@ -22,7 +22,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from calevate_shared.config import (
+from whyb_shared.config import (
     NO_EMAIL_PROVIDER_REASON,
     NO_RESEND_API_KEY_REASON,
     NO_SENDER_ADDRESS_REASON,
@@ -61,7 +61,7 @@ def _configure(
     app_env: str = "prod",
     resend_api_key: str | None = None,
     smtp_host: str | None = None,
-    sender: str | None = "support@calevate.tech",
+    sender: str | None = "support@whybvoice.com",
 ) -> None:
     settings = get_settings()
     monkeypatch.setattr(settings, "email_provider", provider)
@@ -145,7 +145,7 @@ def test_the_boot_check_and_the_transport_ask_the_same_question(
 
     _configure(monkeypatch, provider="resend", resend_api_key="re_test_key")
     settings = get_settings()
-    monkeypatch.setattr(settings, "alerts_email", "sri@calevate.tech")
+    monkeypatch.setattr(settings, "alerts_email", "sri@whybvoice.com")
     monkeypatch.setattr(settings, "sentry_dsn", None)
     monkeypatch.setattr(observability, "init_tracing", lambda _service: False)
 
@@ -160,12 +160,12 @@ def test_the_boot_check_and_the_transport_ask_the_same_question(
 
 
 def test_the_sender_is_defaulted_once_in_the_model() -> None:
-    """`get_transport()` used to carry an inline `or "alerts@calevate.tech"`, so the
+    """`get_transport()` used to carry an inline `or "alerts@whybvoice.com"`, so the
     platform had two spellings of its own return address and the console showed neither.
     One definition, on the field, visible in `GET /v1/ops/config`."""
-    assert Settings.model_fields["notifications_from"].default == "support@calevate.tech"
+    assert Settings.model_fields["notifications_from"].default == "support@whybvoice.com"
     source = inspect.getsource(transport_module.get_transport)
-    assert "@calevate.tech" not in source, "a second hardcoded sender crept back in"
+    assert "@whybvoice.com" not in source, "a second hardcoded sender crept back in"
 
 
 def test_console_transport_reports_success() -> None:
@@ -240,7 +240,7 @@ def test_the_request_matches_the_contract_read_at_source(
     holds itself to, not Resend's — an HTTP call with no deadline parks the alerting
     daemon thread for ever."""
     calls = _install(monkeypatch, _Response(200, {"id": "49a3999c-0ce1-4ea6-ab68-afcd6dc2e794"}))
-    transport = ResendTransport(api_key="re_test_key", sender="support@calevate.tech")
+    transport = ResendTransport(api_key="re_test_key", sender="support@whybvoice.com")
 
     assert transport.send(to=RECIPIENT, subject="Hot lead", body="line one") is True
 
@@ -249,7 +249,7 @@ def test_the_request_matches_the_contract_read_at_source(
     assert call["headers"]["Authorization"] == "Bearer re_test_key"
     assert call["headers"]["Content-Type"] == "application/json"
     assert call["json"] == {
-        "from": "support@calevate.tech",
+        "from": "support@whybvoice.com",
         "to": [RECIPIENT],
         "subject": "Hot lead",
         "text": "line one",
@@ -267,7 +267,7 @@ def test_a_success_records_the_provider_message_id(
     """The only join between our log line and the provider's dashboard on the day a
     client says the mail never arrived."""
     _install(monkeypatch, _Response(200, {"id": "49a3999c-0ce1-4ea6-ab68-afcd6dc2e794"}))
-    transport = ResendTransport(api_key="re_k", sender="support@calevate.tech")
+    transport = ResendTransport(api_key="re_k", sender="support@whybvoice.com")
 
     with caplog.at_level(logging.INFO, logger=transport_module.log.name):
         assert transport.send(to=RECIPIENT, subject="s", body="b") is True
@@ -283,7 +283,7 @@ def test_an_undecodable_success_body_is_still_a_success(
     """A 2xx we cannot parse means we have no id to quote, never that the send failed.
     Reporting failure here would make a delivered message look lost and burn a ladder."""
     _install(monkeypatch, _Response(202, decodable=False))
-    transport = ResendTransport(api_key="re_k", sender="support@calevate.tech")
+    transport = ResendTransport(api_key="re_k", sender="support@whybvoice.com")
     assert transport.send(to=RECIPIENT, subject="s", body="b") is True
 
 
@@ -295,14 +295,14 @@ def test_an_unverified_sender_domain_is_the_loudest_failure_here(
     has to be verified, and a remediation naming BOTH causes — this module reads a status
     code and cannot tell a wrong key from an unverified domain, and will not guess."""
     _install(monkeypatch, _Response(403, {"statusCode": 403, "name": "validation_error"}))
-    transport = ResendTransport(api_key="re_k", sender="support@calevate.tech")
+    transport = ResendTransport(api_key="re_k", sender="support@whybvoice.com")
 
     with caplog.at_level(logging.INFO, logger=transport_module.log.name):
         assert transport.send(to=RECIPIENT, subject="s", body="b") is False
 
     (record,) = [r for r in caplog.records if r.msg == "email_sender_rejected"]
     assert record.levelno == logging.ERROR
-    assert _extra(record, "sender_domain") == "calevate.tech"
+    assert _extra(record, "sender_domain") == "whybvoice.com"
     assert "verif" in str(_extra(record, "remediation"))
 
 
@@ -327,7 +327,7 @@ def test_every_refusal_has_its_own_name(
     wrong key, a malformed request and a rate limit have different owners and must not
     arrive as one indistinguishable `email_send_failed`."""
     _install(monkeypatch, _Response(status, {"statusCode": status, "name": "x"}))
-    transport = ResendTransport(api_key="re_k", sender="support@calevate.tech")
+    transport = ResendTransport(api_key="re_k", sender="support@whybvoice.com")
 
     with caplog.at_level(logging.INFO, logger=transport_module.log.name):
         assert transport.send(to=RECIPIENT, subject="s", body="b") is False
@@ -347,7 +347,7 @@ def test_a_transport_failure_returns_false_rather_than_raising(
             raise httpx.ConnectTimeout("nowhere to connect")
 
     monkeypatch.setattr(httpx, "Client", _Exploding)
-    transport = ResendTransport(api_key="re_k", sender="support@calevate.tech")
+    transport = ResendTransport(api_key="re_k", sender="support@whybvoice.com")
     assert transport.send(to=RECIPIENT, subject="s", body="b") is False
 
 
@@ -366,7 +366,7 @@ def test_no_log_record_carries_a_mailbox_a_body_or_the_key(
                 {"statusCode": status, "name": "validation_error", "message": RECIPIENT},
             ),
         )
-        transport = ResendTransport(api_key="re_supersecret", sender="support@calevate.tech")
+        transport = ResendTransport(api_key="re_supersecret", sender="support@whybvoice.com")
         with caplog.at_level(logging.INFO, logger=transport_module.log.name):
             transport.send(to=RECIPIENT, subject="Hot lead from Ravi", body=secret_body)
 
@@ -418,13 +418,13 @@ def test_every_remediation_survives_the_log_redactor(
     """A remediation that overflows `logging.MAX_FREE_TEXT` loses its TAIL, and the tail
     is where the instruction is. Found by running the refusal paths and reading the
     output: the first draft of the 403 sentence came out as "…Check the key at
-    admin.calevate.tech/ops and the domain i…[truncated]".
+    admin.whybvoice.com/ops and the domain i…[truncated]".
     """
     from apps.api.core.logging import MAX_FREE_TEXT, redact_mapping
 
     for status in (401, 403, 422):
         _install(monkeypatch, _Response(status, {"statusCode": status}))
-        transport = ResendTransport(api_key="re_k", sender="support@calevate.tech")
+        transport = ResendTransport(api_key="re_k", sender="support@whybvoice.com")
         with caplog.at_level(logging.INFO, logger=transport_module.log.name):
             transport.send(to=RECIPIENT, subject="s", body="b")
 
@@ -512,7 +512,7 @@ def caplog_at_info():  # type: ignore[no-untyped-def]
 
 def test_resend_sends_both_parts_when_html_is_given(monkeypatch: pytest.MonkeyPatch) -> None:
     calls = _install(monkeypatch, _Response(200, {"id": "m_1"}))
-    transport = ResendTransport(api_key="re_test_key", sender="support@calevate.tech")
+    transport = ResendTransport(api_key="re_test_key", sender="support@whybvoice.com")
 
     assert (
         transport.send(to=RECIPIENT, subject="Set up", body="plain line", html="<p>rich line</p>")

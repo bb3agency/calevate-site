@@ -8,7 +8,7 @@ Create Date: 2026-10-09 23:30:00.000000
    only by operators, so no RLS (`db/registry.RLS_EXEMPT_TENANT_COLUMNS`), like
    `platform_alerts`; `uq_heal_incidents_open_key` holds one unresolved incident per key.
 2. `heal_actions`: every step any playbook took, append-only under
-   `calevate_forbid_mutation`, like `audit_log`.
+   `whyb_forbid_mutation`, like `audit_log`.
 3. `heal_client_incidents`: the client's side of an incident, FORCE-RLS'd, with a
    `FOR SELECT` read for an untenanted session so the notice sweep can find which clients
    are owed a notice.
@@ -227,11 +227,11 @@ def upgrade() -> None:
     )
     op.execute(
         f"CREATE TRIGGER {ACTIONS}_append_only BEFORE UPDATE OR DELETE ON {ACTIONS} "
-        "FOR EACH ROW EXECUTE FUNCTION calevate_forbid_mutation()"
+        "FOR EACH ROW EXECUTE FUNCTION whyb_forbid_mutation()"
     )
     op.execute(
         f"CREATE TRIGGER {ACTIONS}_forbid_truncate BEFORE TRUNCATE ON {ACTIONS} "
-        "FOR EACH STATEMENT EXECUTE FUNCTION calevate_forbid_truncate()"
+        "FOR EACH STATEMENT EXECUTE FUNCTION whyb_forbid_truncate()"
     )
     op.execute(f"ALTER TABLE {ACTIONS} ENABLE ALWAYS TRIGGER {ACTIONS}_append_only")
     op.execute(f"ALTER TABLE {ACTIONS} ENABLE ALWAYS TRIGGER {ACTIONS}_forbid_truncate")

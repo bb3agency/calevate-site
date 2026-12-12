@@ -16,7 +16,7 @@ from datetime import datetime
 from typing import Annotated, Final, Literal, cast
 from uuid import UUID
 
-from calevate_shared.config import OWN_KEY_ENGINES, OwnKeyEngineName
+from whyb_shared.config import OWN_KEY_ENGINES, OwnKeyEngineName
 from fastapi import APIRouter, Depends, Header, Query, Request
 from pydantic import Field
 from sqlalchemy.ext.asyncio import AsyncSession

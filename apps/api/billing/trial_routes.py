@@ -23,7 +23,7 @@ to this tenant, because a confirm dialog in a browser is absent from curl.
 **ENDING ONE DOES NOT.** It is the direction that STOPS us spending money, it is what an
 operator does when a client converts, and putting a second factor in front of it would make
 the safe act harder than the expensive one. `POST /end` with `outcome=stopped` is also the
-"stopped by calevate" half of the founder's sentence, and it must be reachable in one call
+"stopped by whyb" half of the founder's sentence, and it must be reachable in one call
 at 2am.
 
 **WHAT A TRIAL IS COSTING US IS ON THE READ, and it is the whole reason the read exists.**
@@ -221,7 +221,7 @@ class TrialOut(Strict):
 class TrialStatusOut(TrialOut):
     """The read, which is the same facts plus the one an operator actually opened it for."""
 
-    #: WHAT THIS TRIAL HAS COST CALEVATE, at our real supplier cost, over the trial's own
+    #: WHAT THIS TRIAL HAS COST WHYB VOICE, at our real supplier cost, over the trial's own
     #: window. The other half of "no spend ceiling": the founder chose days only, so this is
     #: the visibility that makes the choice survivable. NEVER published to a client — the
     #: client panel has never shown `unit_cost_paid` and does not start here.
@@ -343,7 +343,7 @@ async def open_trial(
     "/end",
     response_model=TrialOut,
     openapi_extra=permission_meta("admin:tenants"),
-    summary="End a trial — converted, or stopped by Calevate",
+    summary="End a trial — converted, or stopped by WHYB Voice",
     description=(
         "Closes the trial and starts a fresh counting period: from this instant the "
         "client's own usage figures count from zero, exactly as they do on the 1st of a "

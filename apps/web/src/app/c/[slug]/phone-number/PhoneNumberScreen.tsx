@@ -13,7 +13,7 @@ import { useCampaignNumbers, type CampaignNumber } from "@/lib/api/campaigns";
 import { useNewNumber } from "@/lib/api/newNumbers";
 import { useOwnNumbersStatus } from "@/lib/api/ownNumbers";
 import { useClientRealm } from "@/lib/api/session";
-import { EXISTING_SECTION, FROM_CALEVATE_SECTION } from "@/lib/phoneNumbersSection";
+import { EXISTING_SECTION, FROM_WHYB_SECTION } from "@/lib/phoneNumbersSection";
 
 import { ConfirmCallingNumber } from "./CallingNumberConfirm";
 import { SpamLabels } from "./SpamLabels";
@@ -27,7 +27,7 @@ import { StatusPill } from "@/components/console/statusPill";
 
 /**
  * PHONE NUMBERS: the numbers this business answers and calls from, in two sections of one
- * screen. "Numbers from Calevate" are the ones we provide (D-537); "Your existing number" is
+ * screen. "Numbers from WHYB Voice" are the ones we provide (D-537); "Your existing number" is
  * the line callers already know, forwarded to one of them (D-746). One screen, because a
  * client setting up forwarding needs both halves and used to find them under two sidebar
  * entries with near-identical names. The section is in the address (`?section=existing`), so
@@ -38,9 +38,9 @@ export function PhoneNumberScreen() {
   const { session, href } = useClientRealm();
   const router = useRouter();
   const params = useSearchParams();
-  const section = params.get("section") === EXISTING_SECTION ? EXISTING_SECTION : FROM_CALEVATE_SECTION;
+  const section = params.get("section") === EXISTING_SECTION ? EXISTING_SECTION : FROM_WHYB_SECTION;
   const sectionHref = (to: string) =>
-    href(`/c/${session.orgSlug}/phone-number${to === FROM_CALEVATE_SECTION ? "" : `?section=${to}`}`);
+    href(`/c/${session.orgSlug}/phone-number${to === FROM_WHYB_SECTION ? "" : `?section=${to}`}`);
 
   return (
     <div className="max-w-4xl space-y-6 pb-12">
@@ -53,20 +53,20 @@ export function PhoneNumberScreen() {
         fill
       />
       {section === EXISTING_SECTION ? (
-        <ExistingNumberSection fromCalevateHref={sectionHref(FROM_CALEVATE_SECTION)} />
+        <ExistingNumberSection fromWhybHref={sectionHref(FROM_WHYB_SECTION)} />
       ) : (
-        <CalevateNumbers />
+        <WhybNumbers />
       )}
     </div>
   );
 }
 
 /**
- * NUMBERS FROM CALEVATE (D-537). PRIMARY JOB: see every number this business rents and put
+ * NUMBERS FROM WHYB VOICE (D-537). PRIMARY JOB: see every number this business rents and put
  * each on an agent. One list, one choice per number (`NumberAssignment`); the number does
  * what its agent does, so there is nothing else to ask. Getting another number sits below.
  */
-function CalevateNumbers() {
+function WhybNumbers() {
   const { session } = useClientRealm();
   const numbers = useCampaignNumbers(session);
   const agents = useAgents(session);
@@ -160,7 +160,7 @@ function AskForAnother() {
 }
 
 const SECTIONS: SegmentedOption[] = [
-  { value: FROM_CALEVATE_SECTION, label: "From Calevate" },
+  { value: FROM_WHYB_SECTION, label: "From WHYB Voice" },
   { value: EXISTING_SECTION, label: "Your existing number" },
 ];
 

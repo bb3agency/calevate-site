@@ -27,7 +27,7 @@ from apps.api.db.session import long_running_statements, tenant_session
 from apps.api.engine.fake import FakeEngine
 from apps.api.engine.vendor_http import EngineRejectedError
 from apps.api.main import app
-from calevate_shared.engine import CallContext
+from whyb_shared.engine import CallContext
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from tests.first_run_test import _owner
@@ -322,7 +322,7 @@ async def test_the_own_number_tick_lets_the_placed_call_be_recorded(line: Line) 
 async def test_at_night_only_a_number_attested_as_the_owners_own_is_rung(
     line: Line, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Founder, 23 Oct 2026: an owner trying Calevate at 1 am gets their test call, because
+    """Founder, 23 Oct 2026: an owner trying WHYB Voice at 1 am gets their test call, because
     they attested the number as their own; an unattested number still waits for 09:00."""
     monkeypatch.setattr(compliance_service, "within_calling_hours", lambda *a, **k: False)
     _tenant_id, agent_id, principal = await _account(line)

@@ -12,16 +12,16 @@ that need a real account say so.
 |---|---|---|
 | Files | `compose.voice.yml`, `infra/nginx/voice.conf.template`, image target `server` | `apps/voice-worker/pcc-deploy.toml`, image target `cloud` |
 | Calls in one process | `MAX_CALLS` | one |
-| Console, "Address of our call loop" (`VOICE_WORKER_STREAM_URL`) | `wss://voice.calevate.tech` | `wss://ap-south.api.pipecat.daily.co` |
-| `VOICE_WORKER_SERVICE_HOST` | empty | `calevate-voice-worker.<organization>` |
+| Console, "Address of our call loop" (`VOICE_WORKER_STREAM_URL`) | `wss://voice.whybvoice.com` | `wss://ap-south.api.pipecat.daily.co` |
+| `VOICE_WORKER_SERVICE_HOST` | empty | `whyb-voice-worker.<organization>` |
 | Console, "Where the call loop runs" (`VOICE_WORKER_RUNS_ON`) | `own_server` | `pipecat_cloud` |
 | Plivo streams to | `/ws/plivo` | `/ws/generic/<agent>.<organization>` |
 | What our API asks | the loop's `/healthz` | Pipecat Cloud's API, with `PIPECAT_CLOUD_PRIVATE_KEY` |
 
-Both read two values: `WORKER_API_BASE_URL` (our API, `https://api.calevate.tech`) and
+Both read two values: `WORKER_API_BASE_URL` (our API, `https://api.whybvoice.com`) and
 `WORKER_API_TOKEN` (the same value as the console's `VOICE_WORKER_API_TOKEN`). Moving calls between
 the two is three console settings changed together (where it runs, its address, its name), and it
-takes effect on the next call. While it says our own server, nothing in Calevate calls Pipecat
+takes effect on the next call. While it says our own server, nothing in WHYB Voice calls Pipecat
 Cloud.
 
 ## Start it on our own server
@@ -33,8 +33,8 @@ What is still missing, one line each, and the next thing to do. It changes nothi
 between any two of the steps below, and whenever the loop is in doubt:
 
 ```
-cd /var/www/calevate
-sudo -u calevate env ROOT_DOMAIN=calevate.tech scripts/voice-loop-check.sh
+cd /var/www/whyb
+sudo -u whyb env ROOT_DOMAIN=whybvoice.com scripts/voice-loop-check.sh
 ```
 
 **1. The name.** Add `voice` in Cloudflare as a proxied record with the same target as `api`. With
@@ -42,13 +42,13 @@ sudo -u calevate env ROOT_DOMAIN=calevate.tech scripts/voice-loop-check.sh
 again, with the new one at the end:
 
 ```
-sudo certbot certonly --webroot -w /var/www/certbot --cert-name calevate.tech --expand -d calevate.tech -d www.calevate.tech -d admin.calevate.tech -d app.calevate.tech -d api.calevate.tech -d hooks.calevate.tech -d voice.calevate.tech --deploy-hook "systemctl reload nginx"
+sudo certbot certonly --webroot -w /var/www/certbot --cert-name whybvoice.com --expand -d whybvoice.com -d www.whybvoice.com -d admin.whybvoice.com -d app.whybvoice.com -d api.whybvoice.com -d hooks.whybvoice.com -d voice.whybvoice.com --deploy-hook "systemctl reload nginx"
 ```
 
-A Cloudflare origin certificate for `*.calevate.tech` holds it already. Either way:
+A Cloudflare origin certificate for `*.whybvoice.com` holds it already. Either way:
 
 ```
-sudo openssl x509 -checkhost voice.calevate.tech -noout -in "$TLS_LIVE_DIR/fullchain.pem"
+sudo openssl x509 -checkhost voice.whybvoice.com -noout -in "$TLS_LIVE_DIR/fullchain.pem"
 ```
 
 **2. The settings.** The token is one you make (`openssl rand -hex 32`) and save in our console as
@@ -56,8 +56,8 @@ sudo openssl x509 -checkhost voice.calevate.tech -noout -in "$TLS_LIVE_DIR/fullc
 shell's history:
 
 ```
-cd /var/www/calevate
-read -rsp 'VOICE_WORKER_API_TOKEN: ' T; echo; printf 'WORKER_API_BASE_URL=https://api.calevate.tech\nWORKER_API_TOKEN=%s\n' "$T" | sudo -u calevate sh -c 'umask 077; cat > .env.voice'; unset T
+cd /var/www/whyb
+read -rsp 'VOICE_WORKER_API_TOKEN: ' T; echo; printf 'WORKER_API_BASE_URL=https://api.whybvoice.com\nWORKER_API_TOKEN=%s\n' "$T" | sudo -u whyb sh -c 'umask 077; cat > .env.voice'; unset T
 ```
 
 **3. The loop, then its vhost.** From GitHub, where the deploy may install nginx files by itself:
@@ -65,9 +65,9 @@ Actions, Deploy, Run workflow, components `voice-worker nginx`. Or on the server
 command prints the `sudo install` lines for the new file: run them and then the command again.
 
 ```
-sudo -u calevate scripts/vps-deploy.sh --no-pull voice-worker
-sudo -u calevate scripts/vps-deploy.sh --no-pull nginx
-curl -fsS https://voice.calevate.tech/healthz
+sudo -u whyb scripts/vps-deploy.sh --no-pull voice-worker
+sudo -u whyb scripts/vps-deploy.sh --no-pull nginx
+curl -fsS https://voice.whybvoice.com/healthz
 ```
 
 `healthz` answers `{"status": "ok", "api": "ok"}`. How many calls are on is told only to whoever sends the
@@ -75,7 +75,7 @@ loop's own secret, which `scripts/voice-loop-check.sh` does.
 `api` is what our API said to the loop's secret: `refused` is a wrong one, `unreachable` no answer.
 
 **4. The console.** Ops, Switch engine, Our own call loop, **Set up**: set "Address of our call loop" to
-`wss://voice.calevate.tech` and press Check now.
+`wss://voice.whybvoice.com` and press Check now.
 
 Nothing of it needs a backup: it stores nothing, and `.env.voice` is written again from the console.
 From then on every deploy includes it when its code changed, and three alarms watch it while calls use
@@ -88,9 +88,9 @@ To stop using this server: point the console somewhere else, wait until
 `scripts/voice-loop-check.sh` says 0 calls on, then
 
 ```
-sudo -u calevate docker compose -f compose.voice.yml kill -s SIGTERM voice-a voice-b
-sudo rm /etc/nginx/conf.d/calevate-voice.conf && sudo nginx -t && sudo systemctl reload nginx
-sudo -u calevate mv .env.voice .env.voice.off
+sudo -u whyb docker compose -f compose.voice.yml kill -s SIGTERM voice-a voice-b
+sudo rm /etc/nginx/conf.d/whyb-voice.conf && sudo nginx -t && sudo systemctl reload nginx
+sudo -u whyb mv .env.voice .env.voice.off
 ```
 
 ## Start it on Pipecat Cloud
@@ -99,13 +99,13 @@ Needs our account there (gates P-1..P-6 in `docs/OPERATIONS.md`).
 
 1. Secrets: save Pipecat Cloud's private API key as `pipecat_cloud_private_key` and press Test.
 2. Console: "Where the call loop runs" `pipecat_cloud`, "Address of our call loop"
-   `wss://ap-south.api.pipecat.daily.co`, "Pipecat Cloud name" `calevate-voice-worker.<organization>`,
+   `wss://ap-south.api.pipecat.daily.co`, "Pipecat Cloud name" `whyb-voice-worker.<organization>`,
    and `ENGINE_ACTIONS_BASE_URL` our API's `https://` address.
 3. Ops > Pipecat Cloud > Check the account: make `ap-south` the default region if it is not, so no
    secret set lands in `us-west`.
 4. Ops > Pipecat Cloud > Sync secret: writes `WORKER_API_BASE_URL` and `WORKER_API_TOKEN` into the
    set in `ap-south` and waits for it to be ready. (By hand instead:
-   `pipecat cloud secrets set calevate-voice-worker-secrets --region ap-south WORKER_API_BASE_URL=https://api.calevate.tech WORKER_API_TOKEN=<the console value>`.)
+   `pipecat cloud secrets set whyb-voice-worker-secrets --region ap-south WORKER_API_BASE_URL=https://api.whybvoice.com WORKER_API_TOKEN=<the console value>`.)
 5. From the repository root: `pipecat cloud deploy --config-file apps/voice-worker/pcc-deploy.toml`.
    The panel then shows the agent, its instances and the calls on it.
 
@@ -154,12 +154,12 @@ are lost.
 
 ## Roll back
 
-Every commit has an image of its own (`calevate/voice-worker:<first 12 of the commit>`), and the
+Every commit has an image of its own (`whyb/voice-worker:<first 12 of the commit>`), and the
 server keeps the last few:
 
 ```
-docker images calevate/voice-worker
-sudo -u calevate scripts/vps-deploy.sh --checkout <sha> voice-worker
+docker images whyb/voice-worker
+sudo -u whyb scripts/vps-deploy.sh --checkout <sha> voice-worker
 ```
 
 It starts the image that is there and builds only where it has been cleared away. The old loop goes on
@@ -167,9 +167,9 @@ answering until the new one does. If the script itself cannot run, do the same b
 is the one that is **not** running:
 
 ```
-sudo -u calevate env CALEVATE_IMAGE_TAG=<first 12 of the commit> docker compose -f compose.voice.yml up -d --no-build voice-a
+sudo -u whyb env WHYB_IMAGE_TAG=<first 12 of the commit> docker compose -f compose.voice.yml up -d --no-build voice-a
 curl -fsS http://127.0.0.1:8200/healthz
-sudo -u calevate docker compose -f compose.voice.yml kill -s SIGTERM voice-b
+sudo -u whyb docker compose -f compose.voice.yml kill -s SIGTERM voice-b
 ```
 
 `voice-a` is port 8200 and `voice-b` is 8201. `--no-build` is what makes it a rollback: without it
@@ -194,7 +194,7 @@ python scripts/walk_own_loop.py     # about 25 minutes, longer the first time
 ```
 
 It starts Postgres, Redis, the object store, the API, voice-runtime, both workers and two loop
-processes in containers of their own (`calevate-walk-*`), with stand-ins for Plivo, Exotel, Sarvam,
+processes in containers of their own (`whyb-walk-*`), with stand-ins for Plivo, Exotel, Sarvam,
 Gemini and Cartesia at those companies' own host names. The network they are on has no way out, so it
 can ring nobody and cost nothing, and it does not touch the development database. Everything is
 removed at the end.
@@ -212,7 +212,7 @@ and the charge of each call are worked out again from its length and compared.
 |---|---|
 | Name the parts | `--list` |
 | Walk some of them | `--only inbound,campaign` |
-| Keep it up to read its logs, then walk again | `--keep`, then `--again --only ...`; `docker restart calevate-walk-api` picks up changed code |
+| Keep it up to read its logs, then walk again | `--keep`, then `--again --only ...`; `docker restart whyb-walk-api` picks up changed code |
 | Take it down | `--down` |
 
 Parts that ring somebody are walked between 09:00 and 21:00 IST only, as for a client; at another hour
@@ -240,13 +240,13 @@ tokens with Google and prints the most each provider can be paid for, and spends
 On our own server (the Mumbai VPS), inside the running loop's container:
 
 ```
-cd /var/www/calevate && S=$(sudo -u calevate docker compose -f compose.voice.yml ps --services --filter status=running | grep '^voice-' | head -n1) && sudo -u calevate docker compose -f compose.voice.yml exec -T "$S" python -m voice_worker.measure --where "Mumbai VPS"
+cd /var/www/whyb && S=$(sudo -u whyb docker compose -f compose.voice.yml ps --services --filter status=running | grep '^voice-' | head -n1) && sudo -u whyb docker compose -f compose.voice.yml exec -T "$S" python -m voice_worker.measure --where "Mumbai VPS"
 ```
 
 **3. Run it.** The same line with `--yes`, the report kept in your home directory:
 
 ```
-cd /var/www/calevate && S=$(sudo -u calevate docker compose -f compose.voice.yml ps --services --filter status=running | grep '^voice-' | head -n1) && sudo -u calevate docker compose -f compose.voice.yml exec -T "$S" python -m voice_worker.measure --where "Mumbai VPS" --yes > ~/voice-latency-vps.json
+cd /var/www/whyb && S=$(sudo -u whyb docker compose -f compose.voice.yml ps --services --filter status=running | grep '^voice-' | head -n1) && sudo -u whyb docker compose -f compose.voice.yml exec -T "$S" python -m voice_worker.measure --where "Mumbai VPS" --yes > ~/voice-latency-vps.json
 ```
 
 On Pipecat Cloud, Mumbai (`ap-south`): the measure runs inside a session there, started on the
@@ -255,14 +255,14 @@ so a stranger who finds the address spends nothing. The image deployed there mus
 later. Start it from the VPS container above (it holds the secret), naming our organisation:
 
 ```
-cd /var/www/calevate && S=$(sudo -u calevate docker compose -f compose.voice.yml ps --services --filter status=running | grep '^voice-' | head -n1) && sudo -u calevate docker compose -f compose.voice.yml exec -T "$S" python -m voice_worker.measure --remote "wss://ap-south.api.pipecat.daily.co/ws/generic/calevate-voice-worker.<organization>" --where "Pipecat Cloud ap-south" --yes > ~/voice-latency-pcc.json
+cd /var/www/whyb && S=$(sudo -u whyb docker compose -f compose.voice.yml ps --services --filter status=running | grep '^voice-' | head -n1) && sudo -u whyb docker compose -f compose.voice.yml exec -T "$S" python -m voice_worker.measure --remote "wss://ap-south.api.pipecat.daily.co/ws/generic/whyb-voice-worker.<organization>" --where "Pipecat Cloud ap-south" --yes > ~/voice-latency-pcc.json
 ```
 
 With no loop on the VPS, from a checkout instead (it asks for the secret, so it is not left in the
 shell's history):
 
 ```
-cd apps/voice-worker && read -rsp 'WORKER_API_TOKEN: ' T; echo; WORKER_API_BASE_URL=https://api.calevate.tech WORKER_API_TOKEN="$T" uv run python -m voice_worker.measure --remote "wss://ap-south.api.pipecat.daily.co/ws/generic/calevate-voice-worker.<organization>" --where "Pipecat Cloud ap-south" --yes > voice-latency-pcc.json; unset T
+cd apps/voice-worker && read -rsp 'WORKER_API_TOKEN: ' T; echo; WORKER_API_BASE_URL=https://api.whybvoice.com WORKER_API_TOKEN="$T" uv run python -m voice_worker.measure --remote "wss://ap-south.api.pipecat.daily.co/ws/generic/whyb-voice-worker.<organization>" --where "Pipecat Cloud ap-south" --yes > voice-latency-pcc.json; unset T
 ```
 
 | Option | What it does |

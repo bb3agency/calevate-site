@@ -3,7 +3,7 @@
 `docs/api/public-openapi.json` is the committed contract of `/api/v1/**`: every operation
 and every schema reachable from one. This check builds the same document from the live app
 and compares, and the comparison is ASYMMETRIC, because the promise in `docs/WEBHOOKS.md`
-§0 is: within a `Calevate-Version`, nothing an integration relies on goes away or changes.
+§0 is: within a `Whyb-Version`, nothing an integration relies on goes away or changes.
 
 Breaking, and refused:
 - an operation removed, or its permission changed;
@@ -125,7 +125,7 @@ def breaking_changes(old: dict[str, Any], new: dict[str, Any]) -> list[str]:
             if now is None:
                 problems.append(f"{where}: removed")
                 continue
-            if op.get("x-calevate-permission") != now.get("x-calevate-permission"):
+            if op.get("x-whyb-permission") != now.get("x-whyb-permission"):
                 problems.append(f"{where}: permission changed")
             before = {(p["name"], p["in"]): p for p in op.get("parameters", [])}
             after = {(p["name"], p["in"]): p for p in now.get("parameters", [])}

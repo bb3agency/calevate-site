@@ -370,7 +370,7 @@ async def _read_bounded(file: UploadFile) -> bytes:
     **`await file.read()` IS THE BUG THIS FUNCTION EXISTS TO NOT HAVE.** It reads whatever
     was sent, so the amount of memory one request spends is chosen by whoever sent it, and
     on an ASGI server that is every tenant's process rather than only the uploader's. The
-    proxy in front caps a body at 25 MB (`infra/nginx/calevate.conf.template`), which is a
+    proxy in front caps a body at 25 MB (`infra/nginx/whyb.conf.template`), which is a
     second control and not this one: the app must hold on its own, because a deployment
     without that proxy is a deployment somebody will make.
 

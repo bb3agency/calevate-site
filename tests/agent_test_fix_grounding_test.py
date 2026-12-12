@@ -21,7 +21,7 @@ from apps.api.agents.specimen_scenarios import CLASSES
 from apps.api.agents.test_conversations import Judged, Scenario, Turn, decide
 from apps.workers import agent_test_ai
 from apps.workers.script_assist import UnusableAnswerError
-from calevate_shared.call_script import CallScript, ConversationStage
+from whyb_shared.call_script import CallScript, ConversationStage
 
 STEP = (
     "Ask which area and what size home they want. Never quote a final price or promise "

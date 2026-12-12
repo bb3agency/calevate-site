@@ -32,7 +32,7 @@ from pathlib import Path
 
 import pytest
 
-TEMPLATE = Path(__file__).resolve().parents[1] / "infra" / "nginx" / "calevate.conf.template"
+TEMPLATE = Path(__file__).resolve().parents[1] / "infra" / "nginx" / "whyb.conf.template"
 
 
 def _server_blocks(config: str) -> list[str]:
@@ -139,7 +139,7 @@ def test_the_api_vhost_still_serves_both_health_routes() -> None:
     prefixes = {prefix for _, prefix in _locations(block)}
     assert "/healthz" in prefixes and "/healthz/" in prefixes, prefixes
     for body in re.findall(r"location\s+(?:\^~|=)?\s*/healthz\S*\s*\{([^}]*)\}", block):
-        assert "proxy_pass http://calevate_api" in body, body
+        assert "proxy_pass http://whyb_api" in body, body
 
 
 @pytest.mark.parametrize("hostname", ["admin.", "app."])
@@ -206,7 +206,7 @@ def test_each_hostname_still_serves_its_own_realm(host: str, prefix: str) -> Non
     block = _block_for(host)
     catch_all = re.findall(r"location\s+/\s*\{([^}]*)\}", block)
     assert catch_all, f"{host} lost its catch-all and now serves nothing"
-    assert any("proxy_pass http://calevate_web" in body for body in catch_all), (
+    assert any("proxy_pass http://whyb_web" in body for body in catch_all), (
         f"{host} no longer proxies its own realm to the web upstream"
     )
 
@@ -233,13 +233,13 @@ def test_the_two_realms_are_not_sharing_one_server_block() -> None:
 #
 # THE PREVIOUS SHAPE HERE WAS A CONFIG NGINX REFUSES TO LOAD, and these tests pinned it.
 #
-# `calevate-proxy.conf` ended with `proxy_connect_timeout 5s; proxy_send_timeout 60s;
+# `whyb-proxy.conf` ended with `proxy_connect_timeout 5s; proxy_send_timeout 60s;
 # proxy_read_timeout 60s`, and the hooks `location /` RESTATED 2s/15s/15s immediately
 # after including it — documented as "nginx takes the last occurrence at a level". It
 # does not. A second `proxy_connect_timeout` at the same level is
 #
 #     nginx: [emerg] "proxy_connect_timeout" directive is duplicate in
-#     /etc/nginx/conf.d/calevate-site.conf:287
+#     /etc/nginx/conf.d/whyb-site.conf:287
 #
 # and the WHOLE config is rejected, every vhost with it. Found by `nginx -t` on the first
 # host that ever loaded this file — not by these tests, which asserted the restatement was
@@ -257,7 +257,7 @@ def test_the_two_realms_are_not_sharing_one_server_block() -> None:
 # defect, not just the three names it happened to hit.
 
 PROXY_SNIPPET = (
-    Path(__file__).resolve().parents[1] / "infra" / "nginx" / "snippets" / "calevate-proxy.conf"
+    Path(__file__).resolve().parents[1] / "infra" / "nginx" / "snippets" / "whyb-proxy.conf"
 )
 
 _TIMEOUT = re.compile(r"\b(proxy_(?:connect|send|read)_timeout)\s+(\S+?)\s*;")
@@ -298,7 +298,7 @@ def _tls_blocks() -> list[tuple[str, str]]:
         found.append((names.group(1).split()[0], block))
     # Six: the apex, www, and the four service hostnames. A COUNT rather than a lower
     # bound, because a vhost added without the block below noticing is exactly how the
-    # apex shipped with no server_name at all — `calevate.tech` landed on the certless
+    # apex shipped with no server_name at all — `whybvoice.com` landed on the certless
     # default_server and got `return 444`, i.e. the product's front door closed the
     # connection on every visitor.
     assert len(found) == 6, [name for name, _ in found]
@@ -314,7 +314,7 @@ def test_the_shared_proxy_snippet_sets_no_timeout_at_all() -> None:
     """
     found = _TIMEOUT.findall(_uncommented(PROXY_SNIPPET.read_text(encoding="utf-8")))
     assert not found, (
-        "calevate-proxy.conf sets a proxy timeout again. An include is textual, so this "
+        "whyb-proxy.conf sets a proxy timeout again. An include is textual, so this "
         f"lands at LOCATION scope in every block that pulls it in: {found}"
     )
 
@@ -379,12 +379,12 @@ def test_no_block_restates_a_directive_the_shared_snippet_already_sets() -> None
     config = TEMPLATE.read_text(encoding="utf-8")
     for block in _server_blocks(config):
         for body in re.findall(r"location\s+[^{]*\{((?:[^{}]|\{[^{}]*\})*)\}", block, re.DOTALL):
-            if "calevate-proxy.conf" not in body:
+            if "whyb-proxy.conf" not in body:
                 continue
             clean = _uncommented(body)
             for name in sorted(settable):
                 assert not re.search(rf"^\s*{name}\s+\S", clean, re.MULTILINE), (
-                    f"a location restates `{name}` after including calevate-proxy.conf, "
+                    f"a location restates `{name}` after including whyb-proxy.conf, "
                     "which already sets it at that level. nginx rejects the duplicate and "
                     "refuses the whole config — set it at server scope instead."
                 )
@@ -392,8 +392,8 @@ def test_no_block_restates_a_directive_the_shared_snippet_already_sets() -> None
 
 # --- each realm's front door ---------------------------------------------------
 #
-# `admin.calevate.tech/` SERVED THE MARKETING PAGE, complete with a "Create a workspace"
-# button, on the hostname operators sign in on. `app.calevate.tech/` did the same to
+# `admin.whybvoice.com/` SERVED THE MARKETING PAGE, complete with a "Create a workspace"
+# button, on the hostname operators sign in on. `app.whybvoice.com/` did the same to
 # clients. Next serves `apps/web/src/app/page.tsx` at `/` and all three browser vhosts
 # proxy `/` to the same process, so the public site was the default answer everywhere.
 #
@@ -459,7 +459,7 @@ def test_a_realm_refusal_renders_our_404_and_not_nginx_s(host: str) -> None:
         f"{target} is reachable directly — `internal` is what keeps it an implementation "
         "detail rather than a published URL"
     )
-    assert "proxy_pass http://calevate_web/not-found" in handler.group(1), (
+    assert "proxy_pass http://whyb_web/not-found" in handler.group(1), (
         "the 404 handler must render the app's not-found page"
     )
 
@@ -467,7 +467,7 @@ def test_a_realm_refusal_renders_our_404_and_not_nginx_s(host: str) -> None:
 def test_the_machine_facing_vhosts_keep_a_plain_404() -> None:
     """`hooks.` and `api.` answer machines. Handing an engine's webhook retry a rendered
     HTML page instead of a bare 404 wastes the upstream this vhost exists to protect —
-    and `hooks.`'s whole reason for 404ing /healthz is to keep requests OFF calevate_web."""
+    and `hooks.`'s whole reason for 404ing /healthz is to keep requests OFF whyb_web."""
     for host in ("hooks.", "api."):
         block = _uncommented(_block_for(host))
         assert "error_page 404" not in block, (

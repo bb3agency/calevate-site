@@ -48,7 +48,7 @@ from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.engine import reset_engine_cache
 from apps.api.engine.fake import DEFAULT_FAKE_CAPABILITIES, FakeEngine
 from apps.workers.engine_reconciliation import sweep_engine_drift
-from calevate_shared.engine import AgentSnapshot, EngineAgentRef, ProvisionedNumber
+from whyb_shared.engine import AgentSnapshot, EngineAgentRef, ProvisionedNumber
 from sqlalchemy import text
 from tests.conftest import accept_agreements, create_org_with_receptionist
 from tests.truthful_answer_enforcement_test import TruncatingEngine, _engine, _only

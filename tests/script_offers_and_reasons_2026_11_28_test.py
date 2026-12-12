@@ -45,7 +45,7 @@ from apps.workers.step_writer import (
     parsed_frame,
     step_request,
 )
-from calevate_shared.call_script import (
+from whyb_shared.call_script import (
     SPECIAL_TARGETS,
     CallScript,
     ConversationStage,

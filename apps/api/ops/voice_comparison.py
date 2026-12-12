@@ -34,8 +34,8 @@ from datetime import UTC, datetime
 from typing import Any, Final, Literal
 from uuid import UUID
 
-from calevate_shared.languages import find_language
-from calevate_shared.spoken_style import placed_call_opening, style_for
+from whyb_shared.languages import find_language
+from whyb_shared.spoken_style import placed_call_opening, style_for
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -159,8 +159,8 @@ def default_sentences(language: str | None = None) -> list[str]:
     if style is None:
         return []
     lines: list[str] = [
-        placed_call_opening(language, business="Calevate"),
-        placed_call_opening(language, business="Calevate", introduced=True),
+        placed_call_opening(language, business="WHYB Voice"),
+        placed_call_opening(language, business="WHYB Voice", introduced=True),
     ]
     for exchange in style.prompt_examples:
         lines.extend(turn.text for turn in exchange if turn.speaker == "agent")

@@ -22,7 +22,7 @@ import pytest
 from apps.api.agents import call_mistakes, script_checks, script_gate, script_heal, turn_checks
 from apps.api.agents.script_lint import LintContext, line_language
 from apps.api.core.errors import ProblemError
-from calevate_shared.call_script import CallScript, ConversationStage, StepExamples
+from whyb_shared.call_script import CallScript, ConversationStage, StepExamples
 
 TE = "te-IN"
 OPENING = "Hello {{lead_name}}, this is Rytu Khata. ఇప్పుడు మాట్లాడటానికి సమయం ఉందా?"

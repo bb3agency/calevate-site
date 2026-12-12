@@ -11,7 +11,7 @@ bound — and it was the founder's own question about this decision.
 **THE HOME ALREADY EXISTED AND WAS EMPTY.** `usage_events.unit_type` has carried
 `number_rental` since the ledger shipped, in `CLIENT_BILLED_UNIT_TYPES`, with NO WRITER —
 correctly, while Model B meant a client rented their number from their own operator and
-Calevate never paid for it. `billing/attribution.UnattributedCost` was built for exactly
+WHYB Voice never paid for it. `billing/attribution.UnattributedCost` was built for exactly
 this row ("`number_rental` is the whole of it and NOTHING WRITES ONE") and so was the
 second partial unique index, `ux_usage_events_tenant_unit_ref` on
 `(tenant_id, unit_type, ref)` where `ref IS NOT NULL AND call_id IS NULL`. So this module
@@ -36,7 +36,7 @@ MONEY (hard rule 7)
   first month would be a number we invented; `released_at` is what makes the last month
   stop, and the month a number is released in is charged in full because the vendor
   charged it in full.
-* **THIS IS OUR COST, NOT A PRICE.** `unit_cost_paid` is what Calevate paid. What the
+* **THIS IS OUR COST, NOT A PRICE.** `unit_cost_paid` is what WHYB Voice paid. What the
   CLIENT pays is a different fact with a different home: the attested rupee price frozen
   on `phone_numbers.client_inr_per_month` at purchase, debited from the wallet by
   `charge_number_rental` below (D-665). The two never meet in one figure.

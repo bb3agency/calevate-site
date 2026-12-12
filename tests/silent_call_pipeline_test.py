@@ -23,7 +23,7 @@ the only thing standing between a late `ringing` delivery and a completed call g
 to in-flight. It spelled the terminal set as a SQL literal while `TERMINAL_STATUSES` sat
 imported at the top of the same module, so the guard and the constant were free to drift.
 The parametrisation below is the measurement: it passes today and fails the day a sixth
-terminal status is added to `calevate_shared.events` without this statement learning it.
+terminal status is added to `whyb_shared.events` without this statement learning it.
 
 Scope discipline: every test builds its own tenant and asserts only on rows it created.
 """
@@ -39,8 +39,8 @@ from apps.api.db.session import tenant_session
 from apps.api.engine import get_engine, reset_engine_cache
 from apps.workers import extraction as extraction_module
 from apps.workers import pipeline, storage
-from calevate_shared.engine import ExecutionSnapshot
-from calevate_shared.events import TERMINAL_STATUSES, TranscriptTurn
+from whyb_shared.engine import ExecutionSnapshot
+from whyb_shared.events import TERMINAL_STATUSES, TranscriptTurn
 from sqlalchemy import text
 from tests.smoke_pipeline_test import _seed_tenant
 
@@ -265,7 +265,7 @@ async def test_a_late_non_terminal_webhook_cannot_reopen_a_finished_call(
     """Every member of `TERMINAL_STATUSES`, not the five somebody typed into the SQL.
 
     This is the whole point of the parametrisation: the conflict clause and the constant
-    are one fact, and a sixth terminal status that reaches `calevate_shared.events`
+    are one fact, and a sixth terminal status that reaches `whyb_shared.events`
     without reaching this statement would let a stale `ringing` delivery put a finished
     call back in flight — silently, on the one statement that owns the call row's status.
     """

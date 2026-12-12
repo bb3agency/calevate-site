@@ -169,7 +169,7 @@ def bounded(cost: str) -> WalkShape:
 # walks always had rather than failing the pass.
 
 #: One key per walk. Thirty days outlives the slowest schedule (weekly) several times over.
-FLEET_CURSOR_KEY = "calevate:fleet-walk:{walk}"
+FLEET_CURSOR_KEY = "whyb:fleet-walk:{walk}"
 CURSOR_TTL_S = 30 * 24 * 3600
 
 

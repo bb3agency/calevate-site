@@ -449,7 +449,7 @@ function numberDetail(candidate: {
 }): string {
   const parts = [candidate.label, candidate.rented ? "Rented by us" : "Brought from a carrier"];
   if (candidate.answering_agent) parts.push(`answered by ${candidate.answering_agent}`);
-  else if (candidate.answered) parts.push("answered by an agent outside Calevate");
+  else if (candidate.answered) parts.push("answered by an agent outside WHYB Voice");
   else parts.push("nobody answers it");
   if (candidate.calling_agent) parts.push(`lent to ${candidate.calling_agent} for calling out`);
   return parts.filter(Boolean).join(" · ");

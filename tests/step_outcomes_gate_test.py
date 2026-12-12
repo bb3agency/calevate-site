@@ -8,7 +8,7 @@ from __future__ import annotations
 import pytest
 from apps.api.agents.service import campaign_config
 from apps.api.db.session import tenant_session
-from calevate_shared.call_script import (
+from whyb_shared.call_script import (
     OUTCOMES_HEADER,
     OUTCOMES_LEAD,
     StepOutcome,

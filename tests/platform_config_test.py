@@ -38,7 +38,7 @@ from apps.api.core.settings import (
     settings_scope,
 )
 from apps.api.db.session import untenanted_session
-from calevate_shared.config import Settings
+from whyb_shared.config import Settings
 from main import app as voice_app  # apps/voice-runtime is on the pytest path (D-18)
 from pydantic import ValidationError
 from sqlalchemy import text
@@ -676,7 +676,7 @@ async def test_a_stored_row_this_release_no_longer_accepts_is_not_in_force() -> 
     row holds a value this release refuses, as `_resolve` does for the running process."""
     import json
 
-    from calevate_shared.config import Settings
+    from whyb_shared.config import Settings
     from sqlalchemy import text
 
     key = "wallet_topup_min_inr"

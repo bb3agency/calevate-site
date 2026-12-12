@@ -70,7 +70,7 @@ pytestmark = pytest.mark.skipif(
 #: would leave a literal `${NAME}` behind, which the placeholder assertion below catches
 #: — the same failure the deploy raises, one push earlier.
 SUBSTITUTIONS = {
-    "ROOT_DOMAIN": "calevate.test",
+    "ROOT_DOMAIN": "whyb.test",
     "ACME_WEBROOT": "/var/www/certbot",
     # The default render_nginx applies; nginx_origin_pull_test covers the other states.
     "CF_ORIGIN_PULL": "off",
@@ -95,7 +95,7 @@ def _self_signed(directory: Path, stem: str) -> tuple[Path, Path]:
             "-days",
             "1",
             "-subj",
-            "/CN=calevate.test",
+            "/CN=whyb.test",
         ],
         check=True,
         capture_output=True,
@@ -175,7 +175,7 @@ def _render(tmp: Path) -> Path:
         # THE ACCESS LOG IS REDIRECTED INTO THE PREFIX, and this is the fourth and last
         # edit. It is the same argument as the ports directly above, arriving through a
         # different directive. Each vhost declares
-        # `access_log /var/log/nginx/access.log calevate_redacted;`, which overrides the
+        # `access_log /var/log/nginx/access.log whyb_redacted;`, which overrides the
         # `access_log off;` this harness sets at http scope — and `nginx -t` does not
         # merely parse a log path, it OPENS it. As a non-root account that is
         # `open() "/var/log/nginx/access.log" failed (13: Permission denied)`, raised as
@@ -184,7 +184,7 @@ def _render(tmp: Path) -> Path:
         # diff can contain is one people learn to override.
         #
         # ONLY THE PATH MOVES. The format name is kept, deliberately, because the format
-        # name is the part under test: `calevate_redacted` is defined in
+        # name is the part under test: `whyb_redacted` is defined in
         # `00-log-format.conf.template`, whose `00-` prefix exists solely to make it load
         # before the `access_log` naming it (conf.d is included alphabetically), and an
         # unknown format is a config nginx refuses. Dropping these lines, or replacing
@@ -207,7 +207,7 @@ http {{
     fastcgi_temp_path {prefix}/logs;
     uwsgi_temp_path {prefix}/logs;
     scgi_temp_path {prefix}/logs;
-    # NO upstreams and NO `map` here on purpose. `calevate.conf.template` declares both
+    # NO upstreams and NO `map` here on purpose. `whyb.conf.template` declares both
     # at http scope itself, and declaring them again is `duplicate upstream` — a harness
     # bug that would read as a config bug. What this file supplies is only what a real
     # `nginx.conf` supplies and the templates cannot: the event loop, the temp paths, and

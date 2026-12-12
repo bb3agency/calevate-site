@@ -27,7 +27,7 @@ command, so a `true` read arm would let a session scoped to tenant A read tenant
 verification runs. The untenanted session is the only caller that needs this, and it is
 the only one that gets it.
 
-Measured as `calevate_app` (NOSUPERUSER NOBYPASSRLS) against a run owned by tenant B,
+Measured as `whyb_app` (NOSUPERUSER NOBYPASSRLS) against a run owned by tenant B,
 after this migration:
 
     SET LOCAL app.tenant_id = <tenant A>;  SELECT ... WHERE provider_ref = <B's>  -->  0

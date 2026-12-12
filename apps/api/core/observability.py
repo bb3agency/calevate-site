@@ -66,7 +66,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 from urllib.parse import urlsplit, urlunsplit
 
-from calevate_shared.config import email_transport_reason
+from whyb_shared.config import email_transport_reason
 
 from apps.api.core.alerting import configure_alerts
 from apps.api.core.logging import (
@@ -80,7 +80,7 @@ from apps.api.core.logging import (
 from apps.api.core.settings import get_settings
 
 if TYPE_CHECKING:  # `Settings` is a type here and never a runtime import (hard rule 3).
-    from calevate_shared.config import Settings
+    from whyb_shared.config import Settings
 
 log = get_logger(__name__)
 
@@ -275,7 +275,7 @@ def _iter_stacktraces(event: dict[str, Any]) -> list[dict[str, Any]]:
 # The ARQ job kwarg that carries the W3C traceparent across the queue boundary. Named
 # with a leading underscore so it cannot collide with a domain kwarg, and popped by
 # `traced_job` before the real job function ever sees it.
-TRACE_KWARG = "_calevate_traceparent"
+TRACE_KWARG = "_whyb_traceparent"
 
 # Attributes we are willing to ship. Ids, counts, durations and enums — nothing else
 # (CLAUDE.md hard rule 6: "log ids"). Adding a key here is the reviewable act.
@@ -776,7 +776,7 @@ def _instrument_arq() -> None:
     from arq.connections import ArqRedis
 
     original = ArqRedis.enqueue_job
-    if getattr(original, "_calevate_traced", False):
+    if getattr(original, "_whyb_traced", False):
         return
 
     @functools.wraps(original)
@@ -802,7 +802,7 @@ def _instrument_arq() -> None:
             set_span_attributes(active, deduped=result is None)
             return result
 
-    enqueue_job._calevate_traced = True  # type: ignore[attr-defined]
+    enqueue_job._whyb_traced = True  # type: ignore[attr-defined]
     ArqRedis.enqueue_job = enqueue_job  # type: ignore[method-assign]
 
 
@@ -825,7 +825,7 @@ def _instrument_sqlalchemy() -> None:
     from sqlalchemy import event
     from sqlalchemy.engine import Engine
 
-    if getattr(Engine, "_calevate_traced", False):
+    if getattr(Engine, "_whyb_traced", False):
         return
 
     def before(
@@ -851,10 +851,10 @@ def _instrument_sqlalchemy() -> None:
                 }
             )
         )
-        conn.info.setdefault("calevate_db_spans", []).append(active)
+        conn.info.setdefault("whyb_db_spans", []).append(active)
 
     def _close(conn: Any, rows: int | None = None) -> None:
-        stack = conn.info.get("calevate_db_spans") if conn is not None else None
+        stack = conn.info.get("whyb_db_spans") if conn is not None else None
         if not stack:
             return
         active = stack.pop()
@@ -875,7 +875,7 @@ def _instrument_sqlalchemy() -> None:
     event.listen(Engine, "before_cursor_execute", before)
     event.listen(Engine, "after_cursor_execute", after)
     event.listen(Engine, "handle_error", on_error)
-    Engine._calevate_traced = True  # type: ignore[attr-defined]
+    Engine._whyb_traced = True  # type: ignore[attr-defined]
 
 
 def _instrument_httpx() -> None:
@@ -889,7 +889,7 @@ def _instrument_httpx() -> None:
     import httpx
 
     original = httpx.AsyncClient.send
-    if getattr(original, "_calevate_traced", False):
+    if getattr(original, "_whyb_traced", False):
         return
 
     @functools.wraps(original)
@@ -907,7 +907,7 @@ def _instrument_httpx() -> None:
             set_span_attributes(active, **{"http.response.status_code": response.status_code})
             return response
 
-    send._calevate_traced = True  # type: ignore[attr-defined]
+    send._whyb_traced = True  # type: ignore[attr-defined]
     httpx.AsyncClient.send = send  # type: ignore[method-assign]
 
 
@@ -966,7 +966,7 @@ def init_tracing(service: str, *, span_exporter: Any = None) -> bool:
     ratio = settings.otel_traces_sample_ratio
     resource = Resource.create(
         {
-            "service.name": f"calevate-{service}",
+            "service.name": f"whyb-{service}",
             "service.version": settings.release_version,
             "deployment.environment": settings.app_env,
         }
@@ -991,7 +991,7 @@ def init_tracing(service: str, *, span_exporter: Any = None) -> bool:
     otel_trace.set_tracer_provider(provider)
 
     _provider = provider
-    _tracer = provider.get_tracer("calevate")
+    _tracer = provider.get_tracer("whyb")
     _propagator = TraceContextTextMapPropagator()
 
     _instrument_arq()
@@ -1377,7 +1377,7 @@ def init_observability(service: str) -> str:
         # fields. It used to be `not settings.smtp_host` here, which stopped being the
         # question the moment `EMAIL_PROVIDER` existed — this line would have warned at
         # every boot of a perfectly good Resend deployment. `email_transport_reason`
-        # lives in `calevate_shared.config` precisely so this check can call it:
+        # lives in `whyb_shared.config` precisely so this check can call it:
         # voice-runtime boots through here and may not import `apps.workers`
         # (hard rule 3).
         transport_gap = email_transport_reason(settings)

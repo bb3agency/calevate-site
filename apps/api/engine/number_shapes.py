@@ -6,7 +6,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from decimal import Decimal
 
-from calevate_shared.extraction import ascii_digits
+from whyb_shared.extraction import ascii_digits
 
 
 @dataclass(frozen=True, slots=True)

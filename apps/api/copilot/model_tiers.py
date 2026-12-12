@@ -48,7 +48,7 @@ ModelTier = Literal["fast", "planning"]
 LONG_QUESTION_CHARS: Final = 400
 
 #: Words that mean "do several things" or "do this on a schedule", from
-#: `calevate_shared/planning_markers.json` (`word_lists.planning_markers`).
+#: `whyb_shared/planning_markers.json` (`word_lists.planning_markers`).
 PLANNING_MARKERS: Final[tuple[str, ...]] = word_lists.planning_markers()
 
 _MARKER_RE: Final = re.compile(

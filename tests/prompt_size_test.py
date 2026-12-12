@@ -15,8 +15,8 @@ import pytest
 from apps.api.agents import live_apply, prompt_size, script_builder
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.engine.fake import FakeEngine
-from calevate_shared.call_script import CallScript, ScriptStep
-from calevate_shared.engine import (
+from whyb_shared.call_script import CallScript, ScriptStep
+from whyb_shared.engine import (
     CALL_INSTRUCTIONS,
     CONFIDENTIALITY_RULE,
     TRUTHFUL_ANSWER_MARKER,

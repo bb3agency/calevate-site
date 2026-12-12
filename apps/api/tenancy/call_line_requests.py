@@ -1,4 +1,4 @@
-"""A client asking for more calls at once, and Calevate's answer (founder, 5 Nov 2026).
+"""A client asking for more calls at once, and WHYB Voice's answer (founder, 5 Nov 2026).
 
 The number of lines is an operator's commercial decision (`tenancy/call_lines`), so the client
 gets a request rather than a control. The lifecycle follows the quota-increase shape the big

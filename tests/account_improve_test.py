@@ -22,7 +22,7 @@ from apps.workers import weekly_summary as worker
 from apps.workers.background_leg import background_leg
 from sqlalchemy import text
 from tests.dispatch_budget_test import _tenant
-from tests.forwarding_fixtures import add_line, give_calevate_number, make_client
+from tests.forwarding_fixtures import add_line, give_whyb_number, make_client
 from tests.holder_diagnosis_test import _line, _mistake
 from tests.step_outcomes_test import _campaign
 
@@ -250,7 +250,7 @@ async def test_a_mistake_on_two_holders_is_a_pattern_and_on_one_is_not() -> None
 async def test_our_own_forwarding_checks_are_nobodys_calls() -> None:
     """The check that a client's own number forwards to its agent rings its live line."""
     tenant_id, agent_id, *_ = await make_client("fwd-count")
-    await give_calevate_number(tenant_id, agent_id)
+    await give_whyb_number(tenant_id, agent_id)
     forwarded = await add_line(tenant_id)
     line_id = await _line(tenant_id, agent_id)
     since = weekly_summary.closed_week(datetime.now(UTC))[1] + timedelta(days=1)

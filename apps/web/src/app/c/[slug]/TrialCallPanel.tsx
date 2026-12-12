@@ -46,7 +46,7 @@ import { windowWords } from "./campaigns/callingWindow";
  * step that ends it.
  *
  * A trial account builds agents and places test calls to a number it types, from a shared
- * Calevate number, and nothing else. Everything a business goes live with — verifying the
+ * WHYB Voice number, and nothing else. Everything a business goes live with — verifying the
  * business, its own phone number, answering calls and calling its leads — opens once it
  * adds credit, and the panel says so in that order.
  *

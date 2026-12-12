@@ -55,7 +55,7 @@ process boundary instead. §5 is that seam and what it costs.
 
 > **Production runs chain A only (D-927, founder 29 Oct 2026: "one is enough on
 > Cloudflare").** Chain B is not installed: no offsite provider, no age identity, no
-> rclone, no `calevate-dump-offsite.timer`, and `backup-health.sh` no longer expects it.
+> rclone, no `whyb-dump-offsite.timer`, and `backup-health.sh` no longer expects it.
 > The risk is accepted, not removed: the three points below still hold, so a lost,
 > suspended or compromised Cloudflare account loses every backup, and a table dropped
 > days ago comes back only by a whole-cluster point-in-time restore. The chain B files stay
@@ -96,9 +96,9 @@ Nothing in this repository names a bucket, an account, an endpoint or a key.
 | Secret | Lives at | Referenced as |
 |---|---|---|
 | R2 backup bucket + token | `/etc/wal-g/walg.json` (0600, `postgres`) | `<<SECRET:r2/backup/*>>` in `walg.json.template` |
-| Offsite provider credential | `/etc/calevate/rclone.conf` (0600) | rclone **remote name** only (`OFFSITE_REMOTE`) |
+| Offsite provider credential | `/etc/whyb/rclone.conf` (0600) | rclone **remote name** only (`OFFSITE_REMOTE`) |
 | wal-g archive encryption key | `/etc/wal-g/walg.json` | `<<SECRET:walg/libsodium_key>>` |
-| age recipients (public) | `/etc/calevate/backup-recipients.txt` | path only |
+| age recipients (public) | `/etc/whyb/backup-recipients.txt` | path only |
 | age identity (private) | secrets manager **+ one offline copy** | never on the VPS |
 
 Two properties worth naming because they are choices, not accidents:
@@ -144,7 +144,7 @@ Four detectors, arranged so each covers the one above's blind spot
    `wal_keep_size` keeps 64 archived segments there on purpose.
 
 Plus the failure a script cannot report about itself: **`OnFailure=` on every unit**
-(`calevate-backup-alert@.service`) fires when the run was OOM-killed, died on a signal, or
+(`whyb-backup-alert@.service`) fires when the run was OOM-killed, died on a signal, or
 never started. And `Persistent=true` on the nightly timers so a night missed to a reboot is
 run late rather than skipped in silence.
 
@@ -158,8 +158,8 @@ stops is what kills you:
    calendar expression edited into never matching. `OnFailure=` structurally cannot see
    any of those: nothing ran, so nothing failed. Read-only over D-Bus, so it works as
    `postgres`. A host where systemd does not answer is *not* alerted on — the same script
-   is run by hand on a scratch host during the drill, where no Calevate timer exists.
-6. **This script's own heartbeat.** Every run stamps `.calevate-health-heartbeat`; every
+   is run by hand on a scratch host during the drill, where no WHYB Voice timer exists.
+6. **This script's own heartbeat.** Every run stamps `.whyb-health-heartbeat`; every
    run compares against the previous stamp and alerts `backup_health_gap` if the schedule
    was silent for more than three intervals. It is written on failing runs too — stamping
    only on success would put a permanent gap alert on top of a persistent backup failure.
@@ -226,10 +226,10 @@ backup did not run", and an alert that names the wrong stage lies about where to
   box;
 - `Settings` is one class, so `DATABASE_URL`, `REDIS_URL` and the object-store keys must be
   *readable* by `postgres`, and so must `SMTP_*` and `ALERTS_EMAIL` — this process opens no
-  database connection, so it cannot read a console-managed value. **`/etc/calevate/alerts.env`
+  database connection, so it cannot read a console-managed value. **`/etc/whyb/alerts.env`
   is the only shape**: a file owned by `root`, mode 0640, group-readable by `postgres`,
   carrying those keys and `BACKUP_HEARTBEAT_URL`, loaded by every unit here through
-  `EnvironmentFile=-/etc/calevate/alerts.env`.
+  `EnvironmentFile=-/etc/whyb/alerts.env`.
   **Nothing here opens either connection** — that property is deliberate in `alerting` and is re-proved end to end in
   `tests/backup_alert_relay_test.py` with both DSNs pointed at a closed port;
 
@@ -244,7 +244,7 @@ backup did not run", and an alert that names the wrong stage lies about where to
   > Adding them to that file is worse than not, and this is the part that is easy to miss:
   > **the environment always wins over the console** (`settings.apply_platform_overrides` —
   > `platform_config._resolve` never offers a key the environment declares). D-26 puts
-  > PostgreSQL on the same VPS as the app, so there is ONE `/var/www/calevate/.env`, read by
+  > PostgreSQL on the same VPS as the app, so there is ONE `/var/www/whyb/.env`, read by
   > `api`, `workers` and `voice-runtime` as well. An `SMTP_PASSWORD=` line placed there to
   > fix the backup relay silently pins the whole platform's SMTP credential to that file:
   > rotating it in the console changes a row nothing reads any more, and the failure is a
@@ -252,7 +252,7 @@ backup did not run", and an alert that names the wrong stage lies about where to
   > old one. A separate `EnvironmentFile` the app processes never load has neither problem.
 
 - **`SMTP_PASSWORD` therefore exists in two places, and there is no third option.** The
-  console holds the platform's copy; `/etc/calevate/alerts.env` holds the database host's.
+  console holds the platform's copy; `/etc/whyb/alerts.env` holds the database host's.
   That duplication is inherent — an alarm that says "the database is unrecoverable" must not
   need the database in order to be sent — so it is managed rather than removed: **rotating
   it means rotating BOTH, in the same sitting** (OPERATIONS §6's quarterly secret rotation
@@ -270,7 +270,7 @@ one fingerprint for 15 minutes in process state; each relay is a fresh process, 
 state is empty on arrival and would suppress nothing, while `backup-health.sh` runs every
 15 minutes and a broken chain emits several codes per run — roughly 96 mails a day, then a
 filter rule, then an alarm reaching nobody again. So the stamp is a file per fingerprint
-under `/var/lib/postgresql/.calevate-alert-state`, the *interval* is imported from
+under `/var/lib/postgresql/.whyb-alert-state`, the *interval* is imported from
 `alerting` rather than copied, and a delivery that FAILED does not start a window (the
 window means "a human has been told").
 
@@ -325,7 +325,7 @@ which cannot send anything at all.
    `wal-verify` does not page anyone and a stopped schedule does. Point its notification at
    the same person `ALERTS_EMAIL` reaches.
 2. Put its ping URL in `BACKUP_HEARTBEAT_URL` **on the database host**, in
-   `/etc/calevate/alerts.env` (§5 — the one shape), from the secrets manager.
+   `/etc/whyb/alerts.env` (§5 — the one shape), from the secrets manager.
    **It is a credential**: anyone holding it can silence the alarm by pinging it, so it is
    never committed, never pasted into a ticket, and never logged — operator output names a
    12-character digest of it instead. Rotating it = a new check, a new secret, nothing else.
@@ -404,7 +404,7 @@ indefinite locks cannot be removed. Applying the lock is a step in §8; it is no
 This must be stated, not skipped, because the erasure workflow already issues certificates
 to data principals (`apps/api/compliance/deletion.py`, SECURITY-COMPLIANCE §4).
 
-A backup of the Calevate database contains phone numbers, transcripts, leads and consent
+A backup of the WHYB Voice database contains phone numbers, transcripts, leads and consent
 records. It is therefore itself personal data, and it is **immutable by design** — the
 property that makes a backup trustworthy is exactly the property that stops us reaching
 into it to delete one person's rows. Selectively editing a base backup is not possible;
@@ -476,15 +476,15 @@ was written. **Do not assume any of it works.**
    problem inverts. **This is the single largest unverified assumption in this design.**
 7. **Install the timers**: copy `infra/backup/systemd/*` to `/etc/systemd/system/`,
    `systemctl daemon-reload`, `systemctl enable --now` the three timers. Check
-   `systemctl list-timers 'calevate-*'`.
-8. **Configure `/etc/calevate/rclone.conf`** for the non-Cloudflare provider and
-   `/etc/calevate/backup-recipients.txt` with the age recipients. Generate the age identity
+   `systemctl list-timers 'whyb-*'`.
+8. **Configure `/etc/whyb/rclone.conf`** for the non-Cloudflare provider and
+   `/etc/whyb/backup-recipients.txt` with the age recipients. Generate the age identity
    somewhere that is not the VPS; store it in the secrets manager plus one offline copy.
 9. **Apply the R2 bucket lock** on the backup prefix, 30 days (§6). Never indefinite.
 10. **Run the drill before go-live, not after** — `runbooks/backup-restore-drill.md`. Until
     it has passed once, the correct description of this directory is "a backup system we
     believe in", and D-26's requirement is not met.
-11. **Write `/etc/calevate/alerts.env`** — `ALERTS_EMAIL`, `SMTP_*`, `BACKUP_HEARTBEAT_URL`
+11. **Write `/etc/whyb/alerts.env`** — `ALERTS_EMAIL`, `SMTP_*`, `BACKUP_HEARTBEAT_URL`
     and the three `Settings` requires to construct (`DATABASE_URL`, `REDIS_URL`, the
     object-store keys) — root-owned, 0640, group `postgres`; the units already load it
     optionally. Then prove it: `scripts/backup/notify.sh probe "delivery test"` must print
@@ -504,7 +504,7 @@ was written. **Do not assume any of it works.**
 
 - All four shell scripts pass `bash -n`.
 - All seven systemd units parse under `systemd-analyze verify`; the only diagnostic is that
-  `/var/www/calevate/scripts/backup/*.sh` does not exist here, which is the deploy path, not
+  `/var/www/whyb/scripts/backup/*.sh` does not exist here, which is the deploy path, not
   a unit error. That proves directive names and syntax, and nothing about behaviour.
 - `walg.json.template` parses as JSON.
 - **`notify.sh` was executed.** It emits valid JSON with quotes and newlines in the detail

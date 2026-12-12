@@ -27,7 +27,7 @@ import { SITE_NAME } from "./metadata";
  *    are the founder's home address and were deliberately removed from the legal set.
  *  - `telephone`, `email` — `PLACEHOLDERS.CONTACT_PHONE` / `SUPPORT_EMAIL`, both already
  *    published to the internet on `/legal/grievance` and `/legal/refunds`.
- *  - `logo`               — `public/brand/calevate-full-logo-without-tagline.png`, a file
+ *  - `logo`               — `public/brand/whyb-full-logo-without-tagline.png`, a file
  *    that exists in this tree (2171x724).
  *
  * ## AND EVERY FIELD DELIBERATELY LEFT OUT, with why
@@ -97,7 +97,7 @@ export const WEBSITE_ID = `${SITE_ORIGIN}/#website`;
  * thing to keep true.
  */
 export const SITE_DESCRIPTION =
-  "Calevate answers your calls, follows up on every enquiry, works out who is worth " +
+  "WHYB Voice answers your calls, follows up on every enquiry, works out who is worth " +
   "your team’s time, and turns each conversation into a lead they can act on.";
 
 export function organizationJsonLd(): JsonLdNode {
@@ -107,7 +107,7 @@ export function organizationJsonLd(): JsonLdNode {
     name: SITE_NAME,
     legalName: sourcedFact("LEGAL_ENTITY_NAME"),
     url: SITE_ORIGIN,
-    logo: siteUrl("/brand/calevate-full-logo-without-tagline.png"),
+    logo: siteUrl("/brand/whyb-full-logo-without-tagline.png"),
     description: SITE_DESCRIPTION,
     address: sourcedFact("REGISTERED_ADDRESS"),
     telephone: sourcedFact("CONTACT_PHONE"),

@@ -5,7 +5,7 @@ Revises: a5d1c7e93f28
 Create Date: 2026-10-11 15:00:00.000000
 
 The teach box's voice note is transcribed by our speech-to-text provider and was metered
-nowhere. The founder decided on 11 Oct 2026 that Calevate absorbs it: never charged to the
+nowhere. The founder decided on 11 Oct 2026 that WHYB Voice absorbs it: never charged to the
 client and never against its AI allowance, but recorded at our cost per use (hard rule 7).
 It is its own unit, `billing/models.AI_STT_UNIT_TYPE`, in `PLATFORM_ABSORBED_UNIT_TYPES`:
 `stt_min` is a call's speech leg and client-billed, and the AI-assist units are priced per

@@ -53,9 +53,9 @@ from decimal import Decimal
 from typing import cast
 from uuid import UUID
 
-from calevate_shared.carrier import engine_holding
-from calevate_shared.config import EngineName
-from calevate_shared.engine import (
+from whyb_shared.carrier import engine_holding
+from whyb_shared.config import EngineName
+from whyb_shared.engine import (
     AvailableNumber,
     NumberSearch,
     NumberSpec,

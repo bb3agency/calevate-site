@@ -28,7 +28,7 @@ from __future__ import annotations
 from datetime import UTC, datetime, timedelta
 from typing import Any, Final
 
-from calevate_shared.events import CallStatus
+from whyb_shared.events import CallStatus
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 

@@ -14,13 +14,13 @@ from typing import Any
 from apps.api.agents.specimen_scenarios import CLASSES, scenario_of
 from apps.api.agents.test_conversations import Turn, hard_check
 from apps.api.agents.turn_checks import JOB_KINDS, conversation_problems
-from calevate_shared.call_script import (
+from whyb_shared.call_script import (
     CallScript,
     Pronunciation,
     SpeakingStyle,
     compile_call_script,
 )
-from calevate_shared.engine import (
+from whyb_shared.engine import (
     CLIENT_SCRIPT_CLOSE,
     OPENING_CONTINUES_RULE,
     AgentConfig,

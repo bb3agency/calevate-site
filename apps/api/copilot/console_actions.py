@@ -51,8 +51,8 @@ from datetime import UTC, datetime, timedelta
 from typing import Annotated, Any, Final, Literal
 from uuid import UUID, uuid4
 
-from calevate_shared.call_script import opening_line_of, outbound_opening_of
-from calevate_shared.spoken_guard import textbook_problem
+from whyb_shared.call_script import opening_line_of, outbound_opening_of
+from whyb_shared.spoken_guard import textbook_problem
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -2198,7 +2198,7 @@ class _NotesArgs(BaseModel):
 
 def _extraction_fields(raw: list[Any]) -> list[Any]:
     """Through `ExtractionField` itself, so its validators run exactly as on the form."""
-    from calevate_shared.extraction import ExtractionField
+    from whyb_shared.extraction import ExtractionField
     from pydantic import ValidationError
 
     try:
@@ -3214,7 +3214,7 @@ async def _plan_test_call(session: AsyncSession, actor: ToolActor, args: Mapping
     return Plan(
         object_id=str(parsed.agent_id),
         title="Place a test call",
-        summary=f"“{agent_name}” calls this lead now as a test call from Calevate's trial number.",
+        summary=f"“{agent_name}” calls this lead now as a test call from WHYB Voice's trial number.",
         current=None,
         proposed="A test call now",
         cost="It uses your trial's free minutes.",
@@ -3273,7 +3273,7 @@ AGENT_TEST_CALL: Final = ActionTool(
     schema=action_schema(
         "agent_test_call",
         "Propose a free-trial TEST CALL: one agent calls one lead (for example the owner "
-        "saved as a lead) from Calevate's trial number. For a paying account use "
+        "saved as a lead) from WHYB Voice's trial number. For a paying account use "
         "`call_place`." + PROPOSES_ONLY,
         {
             "agent_id": {"type": "string", "description": "The agent to test, never invented."},

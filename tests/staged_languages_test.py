@@ -34,7 +34,7 @@ from apps.api.core.settings import get_settings
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.ops import config_controls as controls
 from apps.api.ops import config_service
-from calevate_shared.languages import offered_language_tags, staged_language_tags
+from whyb_shared.languages import offered_language_tags, staged_language_tags
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text

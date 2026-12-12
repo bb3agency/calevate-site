@@ -35,10 +35,10 @@ def _settings(**overrides: Any) -> Settings:
     base: dict[str, Any] = {
         "app_env": "prod",
         "engine": "bolna",
-        "database_url": "postgresql+psycopg://calevate_app:x@db.internal:5432/calevate",
+        "database_url": "postgresql+psycopg://whyb_app:x@db.internal:5432/whyb",
         "redis_url": "redis://redis.internal:6379/0",
         "object_store_endpoint": "https://example.invalid",
-        "object_store_bucket": "calevate-prod",
+        "object_store_bucket": "whyb-prod",
         "sarvam_api_key": "sk-sarvam",
         "sarvam_voice_api_key": "sk-sarvam-voice",
         "gemini_api_key": "g-key",

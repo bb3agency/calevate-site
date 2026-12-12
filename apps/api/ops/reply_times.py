@@ -1,7 +1,7 @@
 """How long callers waited for replies, across every client — `GET /v1/ops/reply-times` (D-770).
 
 The figures are the voice platform's own, written once per call when it ends
-(`calls.engine_quality`, a `calevate_shared.events.CallQuality`), each as that call's median,
+(`calls.engine_quality`, a `whyb_shared.events.CallQuality`), each as that call's median,
 p90 and max over its turns:
 
 * `answer_ms_*`, THE reply time (D-902): the caller falling silent to the first word of the
@@ -56,7 +56,7 @@ from datetime import UTC, date, datetime, timedelta
 from typing import Any, Literal, get_args
 from uuid import UUID
 
-from calevate_shared.events import CallTimeline, TurnTiming
+from whyb_shared.events import CallTimeline, TurnTiming
 from pydantic import BaseModel, ValidationError
 from sqlalchemy import Row, text
 from sqlalchemy.ext.asyncio import AsyncSession

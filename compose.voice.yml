@@ -9,12 +9,12 @@
 # the other to finish its calls and leave. nginx sends a call to whichever takes it
 # (infra/nginx/voice.conf.template). Both carry a profile, so a bare `up -d` starts neither.
 
-name: calevate-voice
+name: whyb-voice
 
 x-voice-worker: &voice-worker
   # One image per commit: a rollback is the older tag, started without building
   # (`scripts/vps-deploy.sh --checkout <sha> voice-worker`).
-  image: calevate/voice-worker:${CALEVATE_IMAGE_TAG:-local}
+  image: whyb/voice-worker:${WHYB_IMAGE_TAG:-local}
   build:
     context: .
     dockerfile: apps/voice-worker/Dockerfile

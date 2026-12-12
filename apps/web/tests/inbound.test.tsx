@@ -345,7 +345,7 @@ describe("one inbound line", () => {
       linePage(),
       lineRoutes(line({ main_task: "Book visits.", proposal, version: 3 }), {
         [`PUT /v1/inbound-lines/${LINE_ID}/script`]: problem(409, {
-          type: "https://calevate.tech/problems/script_changed_elsewhere",
+          type: "https://whybvoice.com/problems/script_changed_elsewhere",
           title: "We could not complete that",
           status: 409,
           detail: "Someone else changed this script after you opened it.",
@@ -382,7 +382,7 @@ describe("one inbound line", () => {
       linePage(),
       lineRoutes(line(), {
         [`POST /v1/inbound-lines/${LINE_ID}/numbers`]: problem(422, {
-          type: "https://calevate.tech/problems/number_not_activated",
+          type: "https://whybvoice.com/problems/number_not_activated",
           title: "We cannot do that",
           detail: "We have not yet verified this business's identity.",
         }),

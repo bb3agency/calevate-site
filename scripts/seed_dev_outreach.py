@@ -68,7 +68,7 @@ DEMO_SOURCES: tuple[tuple[str, dict[str, str], dict[str, Any]], ...] = (
 )
 
 #: A public host, because `egress_guard` refuses loopback and private addresses at create.
-DEMO_ENDPOINT_URL = "https://example.com/calevate-demo/events"
+DEMO_ENDPOINT_URL = "https://example.com/whyb-demo/events"
 
 
 def _client() -> httpx.AsyncClient:

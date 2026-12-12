@@ -7,7 +7,7 @@ What it notes and on the Lead details screen, one card per job (D-1029). This mo
 what those lists start from and the account-wide writes that reach several at once:
 
 * **The business's starting set** (`starting_business_fields`): what its owner kept of the AI
-  draft, else its business type's standard set (`calevate_shared/verticals.json`). A new
+  draft, else its business type's standard set (`whyb_shared/verticals.json`). A new
   campaign or line copies it (`campaigns/notes.starting_fields`). A business-type move changes
   it by changing the type; since 5 Nov 2026 a standard set is only a starting point and the
   draft's seed (founder: "make everything that matters dynamic").
@@ -20,7 +20,7 @@ what those lists start from and the account-wide writes that reach several at on
   the jobs nobody customised (`JobRow.untouched`); an owner's own list is changed only when
   they tick it (D-715).
 
-The core is never stored (`calevate_shared.lead_fields`). An agent's own `extraction_schemas`
+The core is never stored (`whyb_shared.lead_fields`). An agent's own `extraction_schemas`
 list is read by nothing that decides a call and is dropped in a later release (hard rule 8).
 """
 
@@ -32,9 +32,9 @@ from datetime import datetime
 from typing import Any, Final, Literal
 from uuid import UUID
 
-from calevate_shared import verticals
-from calevate_shared.extraction import ExtractionField
-from calevate_shared.lead_fields import business_only, clean_core_labels
+from whyb_shared import verticals
+from whyb_shared.extraction import ExtractionField
+from whyb_shared.lead_fields import business_only, clean_core_labels
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 

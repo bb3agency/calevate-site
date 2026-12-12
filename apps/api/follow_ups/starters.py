@@ -20,8 +20,8 @@ from dataclasses import dataclass
 from typing import Any, Final, Literal
 from uuid import UUID
 
-from calevate_shared.business_outcomes import BusinessOutcome
-from calevate_shared.extraction import ExtractionField
+from whyb_shared.business_outcomes import BusinessOutcome
+from whyb_shared.extraction import ExtractionField
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -78,12 +78,12 @@ class _Account:
     template_values: tuple[dict[str, str], ...] = ()
 
 
-#: The template a starter sends: approved; the business's own before Calevate's standard
+#: The template a starter sends: approved; the business's own before WHYB Voice's standard
 #: ones (its own wording is written for its own follow-ups); in the starter agent's language,
 #: then English; then by name so the choice is stable.
 _TEMPLATE_SQL: Final = (
     "SELECT id, variables FROM whatsapp_templates WHERE status = 'approved' "
-    "ORDER BY origin = 'calevate', "
+    "ORDER BY origin = 'whyb', "
     "split_part(language, '_', 1) <> split_part(CAST(:lang AS text), '-', 1), "
     "split_part(language, '_', 1) <> 'en', name, language LIMIT 1"
 )

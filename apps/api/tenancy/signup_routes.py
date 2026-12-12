@@ -23,7 +23,7 @@ from __future__ import annotations
 from typing import Annotated, Final, Literal
 from uuid import UUID
 
-from calevate_shared import verticals
+from whyb_shared import verticals
 from fastapi import APIRouter, Depends, Request, Response
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
@@ -63,7 +63,7 @@ Identity = Annotated[UUID, Depends(current_identity)]
 
 class BusinessTypeExamplesOut(BaseModel):
     """The placeholders the admin console shows while it creates an account of this type
-    (`calevate_shared.verticals.EXAMPLE_KEYS`)."""
+    (`whyb_shared.verticals.EXAMPLE_KEYS`)."""
 
     model_config = ConfigDict(extra="forbid")
 

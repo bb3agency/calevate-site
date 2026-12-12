@@ -186,7 +186,7 @@ describe("How it sounds", () => {
     await mount({
       [`GET ${PATH}`]: tuning(),
       [PREVIEW]: problem(429, {
-        type: "https://calevate.tech/problems/voice_preview_daily_cap",
+        type: "https://whybvoice.com/problems/voice_preview_daily_cap",
         title: "You have heard 20 samples today",
         status: 429,
       }),
@@ -205,7 +205,7 @@ describe("How it sounds", () => {
     await mount({
       [`GET ${PATH}`]: tuning({ speed: "1.10" }),
       [PREVIEW]: problem(422, {
-        type: "https://calevate.tech/problems/voice_speed_not_for_this_voice",
+        type: "https://whybvoice.com/problems/voice_speed_not_for_this_voice",
         title: "This voice's speed cannot be changed",
         status: 422,
       }),

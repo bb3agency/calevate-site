@@ -61,7 +61,7 @@ interface RowProps<T> {
   sourceHint?: ReactNode;
   /** This level's own value; `null` follows the level above. */
   own: T | null;
-  /** The default and what it resolves to, "Calevate default: Quick (0.25 s)". */
+  /** The default and what it resolves to, "WHYB Voice default: Quick (0.25 s)". */
   inheritLabel: string;
   canChange: boolean;
   /** This row's save, from the caller's `useActionFeedback`. */
@@ -86,7 +86,7 @@ function scopeSave(scope: CallHandlingScope, sameAsOwn: boolean, label: string) 
 /**
  * "All my agents" on offer for a row of an agent's Settings: how many other agents keep a
  * value of their own (which the save replaces), and what "use the default" means once the
- * change is for every agent: Calevate's, since the agents then share whatever is chosen.
+ * change is for every agent: WHYB Voice's, since the agents then share whatever is chosen.
  */
 export interface ScopeOffer<I> {
   others: number;
@@ -145,7 +145,7 @@ export function ScopeChoice({
   );
 }
 
-/** "Use the Calevate default: Off". Ticked, the row saves `null`. */
+/** "Use the WHYB Voice default: Off". Ticked, the row saves `null`. */
 export function DefaultCheckbox({
   label,
   checked,
@@ -628,7 +628,7 @@ export function ReaskRow({
   minMs: number;
   maxMs: number;
   stepMs: number;
-  /** Where the slider starts when "never" is switched to a wait: Calevate's default. */
+  /** Where the slider starts when "never" is switched to a wait: WHYB Voice's default. */
   seedMs: number;
 }) {
   const saving = status === "pending";
@@ -760,7 +760,7 @@ const OPENING_WAIT_INFO =
 /**
  * How long a waiting opening waits through silence (D-901), shown under "Wait for them to say
  * hello" while that is on and the platform offers the setting. Inherits like the pause: the
- * agent's own, the value the agents share, or Calevate's.
+ * agent's own, the value the agents share, or WHYB Voice's.
  */
 export function OpeningWaitRow(props: RowProps<number> & { minMs: number; maxMs: number; stepMs: number }) {
   return (
@@ -784,7 +784,7 @@ const FILLER_DELAY_INFO =
 
 /**
  * How long a slow reply waits before the agent says a filler line (D-1064). Inherits like the
- * pause: the agent's own, the value the agents share, or Calevate's.
+ * pause: the agent's own, the value the agents share, or WHYB Voice's.
  */
 export function FillerDelayRow(props: RowProps<number> & { minMs: number; maxMs: number }) {
   return (

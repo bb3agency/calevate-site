@@ -51,10 +51,10 @@ the written reason (the RLS sweep's rule 7a REQUIRES a `platform_*` table to app
 
 ## Append-only, with the SHARED blanket trigger
 
-It joins the hard-rule-4 family with `calevate_forbid_mutation`, not `platform_secrets`'
+It joins the hard-rule-4 family with `whyb_forbid_mutation`, not `platform_secrets`'
 column-permitting variant: nothing here ever needs an in-place edit, and a price history
 somebody can edit after a statement was rendered from it is not evidence of anything.
-TRUNCATE is closed by the shared `calevate_forbid_truncate` (a2e9f31c605d), and BOTH
+TRUNCATE is closed by the shared `whyb_forbid_truncate` (a2e9f31c605d), and BOTH
 triggers are `ENABLE ALWAYS` so `SET session_replication_role = replica` cannot switch them
 off — the standing requirement `check_ledger_immutability` verifies for every ledger.
 
@@ -155,13 +155,13 @@ def upgrade() -> None:
     op.execute(
         "CREATE TRIGGER platform_list_rates_append_only "
         "BEFORE UPDATE OR DELETE ON platform_list_rates "
-        "FOR EACH ROW EXECUTE FUNCTION calevate_forbid_mutation()"
+        "FOR EACH ROW EXECUTE FUNCTION whyb_forbid_mutation()"
     )
     # TRUNCATE is statement-level and a row trigger never sees it (a2e9f31c605d).
     op.execute(
         "CREATE TRIGGER platform_list_rates_forbid_truncate "
         "BEFORE TRUNCATE ON platform_list_rates "
-        "FOR EACH STATEMENT EXECUTE FUNCTION calevate_forbid_truncate()"
+        "FOR EACH STATEMENT EXECUTE FUNCTION whyb_forbid_truncate()"
     )
     # ENABLE ALWAYS on both, so `SET session_replication_role = replica` cannot switch the
     # immutability off with no DDL and no schema diff.

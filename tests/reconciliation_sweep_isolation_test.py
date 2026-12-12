@@ -31,7 +31,7 @@ import apps.workers.pipeline as pipeline_module
 import pytest
 from apps.workers.pipeline import reconcile_executions
 from apps.workers.settings import WorkerSettings
-from calevate_shared.engine import ExecutionListing, ExecutionSnapshot
+from whyb_shared.engine import ExecutionListing, ExecutionSnapshot
 
 
 class _StubEngine:

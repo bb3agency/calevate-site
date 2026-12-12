@@ -89,7 +89,7 @@ SELF_SERVE_PER_MIN = "self_serve_inr_per_min"
 #: this module (and into the ops console's "when was the card in force dated" read).
 #:
 #: An operator who schedules a card and then thinks better of it cannot UPDATE or DELETE the
-#: rows: `platform_list_rates` carries `calevate_forbid_mutation` and hard rule 4 has no
+#: rows: `platform_list_rates` carries `whyb_forbid_mutation` and hard rule 4 has no
 #: exception for a change of mind. The compensating entry is a row in
 #: `platform_list_rate_cancellations` naming the INSTANT that is withdrawn, and this clause
 #: is what makes every reader honour it.

@@ -26,7 +26,7 @@
  * ## Facts this module keeps rather than recomputes
  *
  * - **`effective_tier` and `in_force_surcharge_inr_per_minute` are the SERVER's answers.** The
- *   surcharge in force depends on who chose the model (following Calevate's default is never
+ *   surcharge in force depends on who chose the model (following WHYB Voice's default is never
  *   surcharged) and on the model behind the tier, and only the server knows the second.
  * - **`llm_tier_source` is how inheritance is DISPLAYED**, read through `lookup` rather than
  *   derived from `llm_tier === null`, so a fourth source the server adds leaves the copy
@@ -56,7 +56,7 @@ export type SetClientLlmTierIn = Schemas["ClientLlmDefaultIn"];
 export type LlmTier = LlmTierOption["tier"];
 
 /**
- * The ADMIN realm's shapes: real models, with what each costs Calevate and adds to the
+ * The ADMIN realm's shapes: real models, with what each costs WHYB Voice and adds to the
  * client's bill. Read only by the operator's console (`lib/api/llmDefaults.ts`).
  */
 export type LlmModelOption = Schemas["LlmModelOptionOut"];
@@ -92,7 +92,7 @@ export function useOrganizationLlmDefaults(
 /**
  * Set — or clear — the organisation's tier.
  *
- * PUT states the WHOLE field: `null` is a real choice ("use Calevate's default, whatever it
+ * PUT states the WHOLE field: `null` is a real choice ("use WHYB Voice's default, whatever it
  * becomes"). The agent reads are invalidated too, because every agent that has not chosen
  * carries a tier computed from this value. NOT optimistic: the server may refuse a tier that
  * is not switched on, and a money control must not show the new price for the moment it takes
@@ -188,7 +188,7 @@ export function agentInForceSurcharge(
   return view.surcharged ? defaults.upgrade_surcharge_inr_per_minute : "0";
 }
 
-/** The tier Calevate puts an account on when it has chosen nothing. */
+/** The tier WHYB Voice puts an account on when it has chosen nothing. */
 export function platformDefaultTier(
   options: readonly LlmTierOption[],
 ): LlmTierOption | undefined {
@@ -210,7 +210,7 @@ export function tierOption(
  * an API build that omits it.
  */
 export const MODEL_UNAVAILABLE_FALLBACK_CLIENT =
-  "it isn't switched on for your account yet; ask your Calevate team to enable it.";
+  "it isn't switched on for your account yet; ask your WHYB Voice team to enable it.";
 
 /** Why this tier cannot be chosen, or `null` when it can. */
 export function tierUnavailableReason(option: LlmTierOption): string | null {

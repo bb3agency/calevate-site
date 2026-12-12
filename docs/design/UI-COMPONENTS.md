@@ -1,8 +1,8 @@
 # UI component catalogue: interior.dev and Pixel Perfect
 
-> **Part D lives in `docs/design/UIARC-COMPONENTS.md`.** It reviews the uiarc (Arc) components the founder chose (MIT, source in `docs/design/uiarc/`): verdicts in the same ADOPT / ADAPT / SKIP vocabulary, the token mapping from Arc to Calevate, and an adoption plan for the founder's named screens. Where an Arc component and a component here cover the same problem, Part D says which one wins.
+> **Part D lives in `docs/design/UIARC-COMPONENTS.md`.** It reviews the uiarc (Arc) components the founder chose (MIT, source in `docs/design/uiarc/`): verdicts in the same ADOPT / ADAPT / SKIP vocabulary, the token mapping from Arc to WHYB Voice, and an adoption plan for the founder's named screens. Where an Arc component and a component here cover the same problem, Part D says which one wins.
 
-This catalogue reviews two third-party component sources for the Calevate consoles: the client panel (`app.calevate.tech`) and the admin panel (`admin.calevate.tech`). Each component gets a verdict:
+This catalogue reviews two third-party component sources for the WHYB Voice consoles: the client panel (`app.whybvoice.com`) and the admin panel (`admin.whybvoice.com`). Each component gets a verdict:
 
 - **ADOPT** means use it, with at most mechanical fixes.
 - **ADAPT** means take it, then fix or restyle what the section lists.
@@ -19,7 +19,7 @@ This catalogue reviews two third-party component sources for the Calevate consol
 
 ## Already in this repo
 
-`apps/web/src/components/interior/` holds 18 of the 46 components, plus a `toaster.tsx` that is not part of the upstream set of 46. The vendored copies differ from upstream mainly by swapping hard-coded `stone-*`/hex colours for Calevate tokens: `text-ink`, `text-ink-muted`, `text-ink-faint`, `border-line`, `bg-surface`, `brand`/`brand-bright`. Some also gain touch-target sizing (`touch:h-11`) or a `ScrollRegion` wrapper.
+`apps/web/src/components/interior/` holds 18 of the 46 components, plus a `toaster.tsx` that is not part of the upstream set of 46. The vendored copies differ from upstream mainly by swapping hard-coded `stone-*`/hex colours for WHYB Voice tokens: `text-ink`, `text-ink-muted`, `text-ink-faint`, `border-line`, `bg-surface`, `brand`/`brand-bright`. Some also gain touch-target sizing (`touch:h-11`) or a `ScrollRegion` wrapper.
 
 Only `tabs` (through `useTabs`, on billing), `load-more` (calls, lead detail) and `pagination` (leads footer) have consumers. The other vendored copies are listed as awaiting a decision in `apps/web/tests/componentConsumers.test.ts`, so adopting one means removing its entry there.
 
@@ -83,9 +83,9 @@ Other exports: `useAccordion`, `useAutoHeight`, types `UseAutoHeightResult`, `Ac
 - Every panel is a `role="region"` (L212) — APG warns against region proliferation with many panels.
 - Controlled mode still writes `setUncontrolled` (L144-147): harmless but dead state.
 
-**Already in Calevate:** no (repo has its own `Disclosure` in `components/ui.tsx`).
+**Already in WHYB Voice:** no (repo has its own `Disclosure` in `components/ui.tsx`).
 
-**Fit for Calevate consoles:** Settings FAQ/help panes, admin ops config groups, knowledge-base doc metadata, billing "how credits are charged" explainers. Overlaps `ui.tsx` `Disclosure`.
+**Fit for WHYB Voice consoles:** Settings FAQ/help panes, admin ops config groups, knowledge-base doc metadata, billing "how credits are charged" explainers. Overlaps `ui.tsx` `Disclosure`.
 **Verdict: ADAPT** — solid a11y and motion, but needs token recolouring, `maxPanelHeight` made optional (off by default), and should replace or merge with the existing `Disclosure` rather than sit beside it (one way per problem).
 
 ---
@@ -127,9 +127,9 @@ Other exports: `useCollapsibleBanner` (returns `state, open, folded, dismissed, 
 - Hard-coded colours: `border-stone-200 bg-white dark:bg-[#1D1D1A]` (L197), `bg-stone-100/70 dark:bg-[#252522]` (L202), focus `#4568FF`/`#93B0FF` (L218, L250). No tone variants.
 - Body indent fixed `pl-[46px]` (L270).
 
-**Already in Calevate:** yes — vendored, local diff: adds `tone?: BannerTone` (`info|success|warning|danger`) recolouring the icon chip, and swaps stone/hex classes for tokens (`border-line`, `bg-surface`, `text-ink*`, brand focus ring `#16a05d`/`#22c55e`); used in: nothing — listed in `apps/web/tests/componentConsumers.test.ts:58` `AWAITING_A_DECISION`.
+**Already in WHYB Voice:** yes — vendored, local diff: adds `tone?: BannerTone` (`info|success|warning|danger`) recolouring the icon chip, and swaps stone/hex classes for tokens (`border-line`, `bg-surface`, `text-ink*`, brand focus ring `#16a05d`/`#22c55e`); used in: nothing — listed in `apps/web/tests/componentConsumers.test.ts:58` `AWAITING_A_DECISION`.
 
-**Fit for Calevate consoles:** client dashboard notices (Clear voice rung unavailable, low credit balance, DLT registration pending, compliance gate warnings), admin "attestation missing" banners.
+**Fit for WHYB Voice consoles:** client dashboard notices (Clear voice rung unavailable, low credit balance, DLT registration pending, compliance gate warnings), admin "attestation missing" banners.
 **Verdict: ADAPT** — the vendored tokenised copy is the right base, but fix the dismissed-but-focusable defect (add `inert` on the wrapper when dismissed and move focus) before giving it its first consumer.
 
 ---
@@ -172,9 +172,9 @@ Other exports: `useCommandPalette` (returns `query, setQuery, results, activeId,
 - Hard-coded colours: `border-stone-200 bg-white dark:bg-[#1D1D1A]` (L240), `bg-stone-900/40` scrim (L445), `bg-stone-100` highlight (L310). Hint hidden below `sm` (L318). Width `max-w-[520px] w-full` — OK at 320px.
 - Live-region copy hard-coded English "command(s) available" (L228).
 
-**Already in Calevate:** no.
+**Already in WHYB Voice:** no.
 
-**Fit for Calevate consoles:** global Cmd+K for both consoles: jump to agent/campaign/lead, "Pause campaign", "Big red switch" (admin), switch tenant (admin), open billing. Static nav commands fit as-is; entity search needs async.
+**Fit for WHYB Voice consoles:** global Cmd+K for both consoles: jump to agent/campaign/lead, "Pause campaign", "Big red switch" (admin), switch tenant (admin), open billing. Static nav commands fit as-is; entity search needs async.
 **Verdict: ADAPT** — good ranking and combobox semantics, but the overlay needs dialog semantics, `useFocusTrap`, focus-on-open/restore-on-close and tokens before it can be a console-wide surface.
 
 ---
@@ -214,9 +214,9 @@ Other exports: `useContextMenu` (options add `margin=8`, `holdDuration=460`, `mo
 - Fixed `ITEM_H = 32` / `SEP_H = 9` height maths (L23-24, L62-66) breaks if item markup changes.
 - Hard-coded colours `bg-white dark:bg-[#1D1D1A]` (L460), `bg-stone-100` active (L477), focus `#4568FF` (L427).
 
-**Already in Calevate:** no.
+**Already in WHYB Voice:** no.
 
-**Fit for Calevate consoles:** secondary accelerators on calls list rows (copy call id, open transcript, flag for QA), leads table rows, KB document rows, admin tenant rows — only as a duplicate of a visible row-actions button.
+**Fit for WHYB Voice consoles:** secondary accelerators on calls list rows (copy call id, open transcript, flag for QA), leads table rows, KB document rows, admin tenant rows — only as a duplicate of a visible row-actions button.
 **Verdict: SKIP** — accessible-ish, but a right-click menu is a poor primary affordance for SMB users on phones/tablets; a visible kebab menu (dropdown-menu) covers the same need without hidden functionality.
 
 ---
@@ -255,9 +255,9 @@ Other exports: `useCopyToClipboard({timeout=2000, onCopy, onError})` → `{copy,
 - Fixed `h-9` text button only — no icon-only variant for dense table cells.
 - Hard-coded colours: `border-stone-200 bg-white`, `dark:bg-[#252522]`, `dark:hover:bg-[#2A2A27]`, focus `#4568FF` (L164).
 
-**Already in Calevate:** no (repo has ad-hoc clipboard code in `components/legal/copyLink.tsx`, `app/admin/ops/opsLanguage.tsx`, `app/c/[slug]/caller-notice/page.tsx`, `app/c/[slug]/lead-sources/MetaSetupDetails.tsx`).
+**Already in WHYB Voice:** no (repo has ad-hoc clipboard code in `components/legal/copyLink.tsx`, `app/admin/ops/opsLanguage.tsx`, `app/c/[slug]/caller-notice/page.tsx`, `app/c/[slug]/lead-sources/MetaSetupDetails.tsx`).
 
-**Fit for Calevate consoles:** copy webhook/lead-source URLs, API ids, call/execution ids, caller-notice text, invitation links, support reference ids.
+**Fit for WHYB Voice consoles:** copy webhook/lead-source URLs, API ids, call/execution ids, caller-notice text, invitation links, support reference ids.
 **Verdict: ADOPT** — small, correct, cleans up its timer; adopt the hook as the single clipboard path (replacing the four ad-hoc copies), with tokens, an icon-only variant and the live region moved outside the button.
 
 ---
@@ -301,9 +301,9 @@ Other exports: `useDrawer` (options `open, defaultOpen=false, onOpenChange, side
 - No bottom-sheet variant for phones; `width` is a fixed px number (L296, L340).
 - Hard-coded colours `bg-white dark:bg-[#1D1D1A]` (L341), scrim `bg-stone-900/25 dark:bg-black/55` (L334), focus `#4568FF` (L370). Hint copy hard-coded English (L386).
 
-**Already in Calevate:** no (repo has `components/navDrawer.tsx` using `lib/focusTrap`, and `ReceiptSheet.tsx` as a dialog).
+**Already in WHYB Voice:** no (repo has `components/navDrawer.tsx` using `lib/focusTrap`, and `ReceiptSheet.tsx` as a dialog).
 
-**Fit for Calevate consoles:** call detail (transcript + audio) from the calls list, lead detail from the CRM table, KB document detail, admin QA-sampling review pane, tenant quick-view.
+**Fit for WHYB Voice consoles:** call detail (transcript + audio) from the calls list, lead detail from the CRM table, KB document detail, admin QA-sampling review pane, tenant quick-view.
 **Verdict: ADAPT** — strongest modal implementation in this set (trap, restore, inert, scroll lock, drag), but reconcile with the repo's `useFocusTrap`, allow-list toaster portals from the inert sweep, add unmount-on-close and tokens.
 
 ---
@@ -345,9 +345,9 @@ Other exports: `useDropdown` (adds `typeaheadDelay=600`; returns `open, openMenu
 - No `name`/hidden input, so it does not participate in `<form>` submission.
 - Hard-coded colours `border-stone-200 bg-white dark:bg-[#1D1D1A]` (L304, L349), `bg-stone-100` highlight (L358).
 
-**Already in Calevate:** yes — vendored, local diff: tokens instead of stone/hex (`border-line`, `bg-surface`, `text-ink*`, `bg-ink/[0.06]`) and popover width `sm:min-w-[224px] max-w-[calc(100vw-2rem)]` (fixes the 320px overflow); used in: nothing — listed in `apps/web/tests/componentConsumers.test.ts:59` `AWAITING_A_DECISION`.
+**Already in WHYB Voice:** yes — vendored, local diff: tokens instead of stone/hex (`border-line`, `bg-surface`, `text-ink*`, `bg-ink/[0.06]`) and popover width `sm:min-w-[224px] max-w-[calc(100vw-2rem)]` (fixes the 320px overflow); used in: nothing — listed in `apps/web/tests/componentConsumers.test.ts:59` `AWAITING_A_DECISION`.
 
-**Fit for Calevate consoles:** compact filter/sort pickers on calls list, leads table saved-view switcher, campaign status filter, usage period selector, admin tenant filter.
+**Fit for WHYB Voice consoles:** compact filter/sort pickers on calls list, leads table saved-view switcher, campaign status filter, usage period selector, admin tenant filter.
 **Verdict: ADAPT** — keyboard model is good, but before a consumer: show the selected label on the trigger (or add a `showValue` mode), stop Escape propagation, portal or collision-handle the popover, and stop swallowing Tab.
 
 ---
@@ -392,9 +392,9 @@ Other exports: `useExpandingSearch` (returns `open, focused, query, expand, coll
 - Collapsed state is a 40px icon — search hidden behind a click on desktop consoles where list search is primary.
 - Hard-coded colours `border-[#4568FF] bg-white dark:bg-[#252522]` and `bg-stone-100/70 dark:bg-[#1D1D1A]` (L327-329), focus outline `#4568FF` (L375, L401).
 
-**Already in Calevate:** no.
+**Already in WHYB Voice:** no.
 
-**Fit for Calevate consoles:** mobile/narrow headers of calls list, leads table, KB docs and admin tenants where toolbar space is tight; `onSearch` debounce maps to TanStack Query keys, `resultCount` to total from the API.
+**Fit for WHYB Voice consoles:** mobile/narrow headers of calls list, leads table, KB docs and admin tenants where toolbar space is tight; `onSearch` debounce maps to TanStack Query keys, `resultCount` to total from the API.
 **Verdict: ADAPT** — useful debounce + announcement semantics, but fix the controlled-`open` ref desync and tokenise; on desktop list pages prefer an always-open field (the hook can drive that too).
 
 ---
@@ -438,10 +438,10 @@ Other exports: `useFilterGrid` (returns `active, activeLabel, select, visible, c
 - Hard-coded colours: thumb `bg-stone-800 dark:bg-stone-100` (L231), cards `border-stone-200 bg-white dark:bg-[#1D1D1A]` (L299), focus border `#4568FF` (L237).
 - Chips `whitespace-nowrap` with flex-wrap — OK at 320px but many filters stack in rows.
 
-**Already in Calevate:** no (repo has `FilterChip` in `components/ui.tsx`).
+**Already in WHYB Voice:** no (repo has `FilterChip` in `components/ui.tsx`).
 
-**Fit for Calevate consoles:** small, fully-loaded collections only: agent roster by status, vertical templates gallery, voice picker by tier/language, admin voices catalogue.
-**Verdict: SKIP** — client-side counts over a fixed-column grid do not suit Calevate's paginated server-filtered lists; the radiogroup chip pattern is worth copying into the existing `FilterChip` instead.
+**Fit for WHYB Voice consoles:** small, fully-loaded collections only: agent roster by status, vertical templates gallery, voice picker by tier/language, admin voices catalogue.
+**Verdict: SKIP** — client-side counts over a fixed-column grid do not suit WHYB Voice's paginated server-filtered lists; the radiogroup chip pattern is worth copying into the existing `FilterChip` instead.
 
 ---
 
@@ -482,9 +482,9 @@ Other exports: `useFloatingLabel({value, defaultValue, disabled=false})` → `{r
 - Fixed geometry: `top-[32px]`, `pt-[20px]`, `h-10` and `RAISE = -32` are coupled magic numbers (L17, L179-181, L231).
 - Hard-coded colours (upstream): focus `border-[#4568FF] dark:border-[#93B0FF]`, `bg-stone-100/70`, `dark:bg-[#252522]` (L183-186).
 
-**Already in Calevate:** yes — vendored, local diff: tokens only (`bg-surface`, `border-brand`/`brand-bright` focus, `border-line bg-ink/[0.06]`, `text-ink*`), no behaviour change; used in: nothing — listed in `apps/web/tests/componentConsumers.test.ts:60` `AWAITING_A_DECISION`.
+**Already in WHYB Voice:** yes — vendored, local diff: tokens only (`bg-surface`, `border-brand`/`brand-bright` focus, `border-line bg-ink/[0.06]`, `text-ink*`), no behaviour change; used in: nothing — listed in `apps/web/tests/componentConsumers.test.ts:60` `AWAITING_A_DECISION`.
 
-**Fit for Calevate consoles:** login/OTP-adjacent auth forms, marketing lead-capture forms; less so console settings forms, which already use stacked `FIELD_LABEL`.
+**Fit for WHYB Voice consoles:** login/OTP-adjacent auth forms, marketing lead-capture forms; less so console settings forms, which already use stacked `FIELD_LABEL`.
 **Verdict: SKIP** — a second form-field style contradicts the repo's single `FIELD` convention ("one way per problem"); delete the vendored copy rather than adopt it, unless auth pages deliberately want it.
 
 ---
@@ -525,9 +525,9 @@ Other exports: `useHideOnScroll<T>({hideAfter=14, revealAfter=10, topGuard=24, p
 - Hidden bar controls are not `inert` — still reachable by AT browse mode while visually hidden.
 - Fixed `maxHeight` 320 inner scroller (L153, L209) — nested scrolling on pages; hard-coded `bg-white dark:bg-[#1D1D1A]`, gradients `from-white` (L180, L190, L215, L220).
 
-**Already in Calevate:** no (a vendored `interior/sticky-header.tsx` exists, also unconsumed).
+**Already in WHYB Voice:** no (a vendored `interior/sticky-header.tsx` exists, also unconsumed).
 
-**Fit for Calevate consoles:** possibly the filter toolbar over a long transcript pane on mobile, or the mobile console top bar via the hook in window mode.
+**Fit for WHYB Voice consoles:** possibly the filter toolbar over a long transcript pane on mobile, or the mobile console top bar via the hook in window mode.
 **Verdict: SKIP** — hiding toolbars hurts discoverability in data-dense consoles and nested 320px scrollers fight the page scroll; keep sticky headers instead.
 
 ### hold-to-confirm
@@ -562,8 +562,8 @@ Other exports: `useHoldToConfirm(options)` → `{ bind, step, steps, phase, prog
 - No destructive tone. Colours are hard-coded: `border-stone-200 bg-white text-stone-700 dark:bg-[#1D1D1A]` (L282) and the overlay `bg-stone-800 dark:bg-stone-100` (L293).
 - `whitespace-nowrap` with no max width (L327) lets long labels overflow at 320 px.
 - A hold confirms the gesture but captures no reason or typed target. That is weaker than the confirmation the API demands for outbound halt (`X-Confirm-Action`).
-**Already in Calevate:** no.
-**Fit for Calevate consoles:** Possible targets are the admin outbound halt ("big red switch", `app/admin/ops/OutboundHaltPanel.tsx`), deleting a KB document and un-suppressing a DNC number. All of these are already served by `components/confirmDialog.tsx`, or by typed reason + confirm.
+**Already in WHYB Voice:** no.
+**Fit for WHYB Voice consoles:** Possible targets are the admin outbound halt ("big red switch", `app/admin/ops/OutboundHaltPanel.tsx`), deleting a KB document and un-suppressing a DNC number. All of these are already served by `components/confirmDialog.tsx`, or by typed reason + confirm.
 **Verdict: SKIP.** It would be a second confirmation idiom beside `ConfirmDialog`, it cannot carry the reason the halt endpoint requires, and its accessible name is wrong as shipped.
 
 ### icon-morph
@@ -601,8 +601,8 @@ Other exports: `useIconMorph(options)` → `{ index, count, slots, rotate, mode,
 - 36 px square target, `h-9` / `w-9` (L212-213), is below 44 px on touch.
 - Colours are hard-coded: `border-stone-200 bg-white dark:bg-[#1D1D1A] focus-visible:ring-stone-400` (L212).
 - The `onClick` slot is taken by `toggle` (L206), so a consumer reacts only through `onActiveChange`.
-**Already in Calevate:** no.
-**Fit for Calevate consoles:** The play/pause toggle in `components/callAudioPlayer.tsx`, which today swaps lucide `Play`/`Pause` with an `aria-label` toggle (L238), and the menu toggle in `components/navDrawer.tsx`.
+**Already in WHYB Voice:** no.
+**Fit for WHYB Voice consoles:** The play/pause toggle in `components/callAudioPlayer.tsx`, which today swaps lucide `Play`/`Pause` with an `aria-label` toggle (L238), and the menu toggle in `components/navDrawer.tsx`.
 **Verdict: SKIP.** It is purely cosmetic over controls that already work correctly, and the button chrome and ARIA cannot be adjusted without forking the file.
 
 ### inline-validation
@@ -636,8 +636,8 @@ Other exports: `useInlineValidation({ value, validate, debounce })` → `{ statu
 - `fieldProps` is spread after the consumer-facing props (L203), so `onBlur` cannot be supplied.
 - "valid" shows a check on any non-empty passing value (L62, L222), including optional fields.
 - Colours are hard-coded: `border-red-500`, `focus:border-[#4568FF]`, `bg-stone-100/70`, `dark:bg-[#1D1D1A]` (L204-207).
-**Already in Calevate:** no.
-**Fit for Calevate consoles:** Agent builder fields, webhook URL (`integrations/WebhookForm.tsx`), team invite email, and DNC number entry (E.164). Submit-time wording already lives in `components/formValidation.tsx`.
+**Already in WHYB Voice:** no.
+**Fit for WHYB Voice consoles:** Agent builder fields, webhook URL (`integrations/WebhookForm.tsx`), team invite email, and DNC number entry (E.164). Submit-time wording already lives in `components/formValidation.tsx`.
 **Verdict: ADAPT.** Fold the `useInlineValidation` timing hook into `formValidation.tsx`, so there is one validation voice, rather than adding the styled component as a second way.
 
 ### like-burst
@@ -670,8 +670,8 @@ Other exports: `useOptimisticLike(options)` → `{ liked, count, base, pending, 
 - The default number format is `en-US` (L33), not Indian grouping.
 - `onToggle?.(!liked)` uses the render-time `liked` (L227), not the hook's ref value.
 - Colours are hard-coded: `bg-white dark:bg-[#1D1D1A] border-stone-200` (L230) and `bg-stone-800 dark:bg-stone-100` sparks (L266).
-**Already in Calevate:** no.
-**Fit for Calevate consoles:** There is no social "like" anywhere in either console. The nearest shape, starring a call for QA or pinning a lead, is served by TanStack Query optimistic mutations.
+**Already in WHYB Voice:** no.
+**Fit for WHYB Voice consoles:** There is no social "like" anywhere in either console. The nearest shape, starring a call for QA or pinning a lead, is served by TanStack Query optimistic mutations.
 **Verdict: SKIP.** The product has no use for it, and its optimistic-commit logic duplicates what `useMutation` already gives the app.
 
 ### live-activity
@@ -702,8 +702,8 @@ Other exports: `useLiveActivity({ linger = 2000 })` → `{ activity, start, upda
 - Keyboard users cannot expand a running pod. The compact face has no focusable element (L296-315), so `onFocusCapture` never fires.
 - Fixed `width` 300 (L124, L324) is wider than a 320 px viewport minus 16 px gutters. The local copy clamps the outer pod, but the inner face keeps `width: 300` and is clipped by `overflow-hidden` (L294).
 - Announcements are English literals (L210-213). Colours are hard-coded: `bg-white dark:bg-[#252522]` (L294), `bg-[#4568FF]` (L374), `text-[#4568FF]` (L423).
-**Already in Calevate:** yes, vendored. Local diff: Tailwind tokens (`border-line bg-surface text-ink`, `bg-brand`, success glyph `text-brand`) plus `maxWidth: min(${width}px, calc(100vw - 24px))`. The ADAPT fixes are applied (D-694): the peek restarts only on a new activity or phase, the bar is a `role="progressbar"` with its value, the pod itself takes focus so a keyboard can expand it, the expanded face is clamped like the pod, and the dismiss focus ring uses tokens. Used in: the assistant page's running-task pod (`components/copilot/workspace/AssistantWorkspace.tsx`).
-**Fit for Calevate consoles:** Campaign dispatch progress, KB document ingest/embedding, CSV lead import, and the admin vendor-spend recompute. It does not suit a live call's status, where a persistent row in the calls list is clearer.
+**Already in WHYB Voice:** yes, vendored. Local diff: Tailwind tokens (`border-line bg-surface text-ink`, `bg-brand`, success glyph `text-brand`) plus `maxWidth: min(${width}px, calc(100vw - 24px))`. The ADAPT fixes are applied (D-694): the peek restarts only on a new activity or phase, the bar is a `role="progressbar"` with its value, the pod itself takes focus so a keyboard can expand it, the expanded face is clamped like the pod, and the dismiss focus ring uses tokens. Used in: the assistant page's running-task pod (`components/copilot/workspace/AssistantWorkspace.tsx`).
+**Fit for WHYB Voice consoles:** Campaign dispatch progress, KB document ingest/embedding, CSV lead import, and the admin vendor-spend recompute. It does not suit a live call's status, where a persistent row in the calls list is clearer.
 **Verdict: ADAPT.** The shape fits long-running client jobs, but the peek-restart bug, the missing progressbar semantics and the keyboard gap must be fixed before it leaves the quarantine list.
 
 ### load-more
@@ -733,8 +733,8 @@ Other exports: `useLoadMore(options)` → `{ status, paused, sentinelRef, load }
 - `rootRef?.current` is read once when the effect runs, and the deps hold the ref object (L145, L155). A root attached after mount is never used, and the viewport is observed instead.
 - `paused` is computed but the component discards it (L269), so a paused auto-load looks identical to idle.
 - 32 px tall `h-8` (L311) on touch. Hard-coded focus colours: `focus-visible:shadow-[inset_0_0_0_1px_#4568FF]` (L311).
-**Already in Calevate:** yes, vendored. Local diff: tone and hover classes moved to tokens (`text-ink`, `text-ink-muted`, `hover:bg-ink/[0.04]`), `touch:h-11` added, and brand focus colours, still hex `#16a05d` / `#22c55e`. Used in: `apps/web/src/app/c/[slug]/calls/CallsScreen.tsx:22` and `apps/web/src/app/c/[slug]/leads/[leadId]/page.tsx:39`.
-**Fit for Calevate consoles:** Calls list and lead activity timeline (both in use). It also suits the KB documents list, the admin QA sampling queue and the audit log.
+**Already in WHYB Voice:** yes, vendored. Local diff: tone and hover classes moved to tokens (`text-ink`, `text-ink-muted`, `hover:bg-ink/[0.04]`), `touch:h-11` added, and brand focus colours, still hex `#16a05d` / `#22c55e`. Used in: `apps/web/src/app/c/[slug]/calls/CallsScreen.tsx:22` and `apps/web/src/app/c/[slug]/leads/[leadId]/page.tsx:39`.
+**Fit for WHYB Voice consoles:** Calls list and lead activity timeline (both in use). It also suits the KB documents list, the admin QA sampling queue and the audit log.
 **Verdict: ADOPT.** It is already the repo's infinite-list idiom; only the `rootRef` read timing needs a fix if a scroll container other than the viewport is ever used.
 
 ### loading-button
@@ -761,13 +761,13 @@ Other exports: `useAsyncAction({ action, resetAfter = 1400, onError })` → `{ s
 - ARIA: `aria-label` = current label (L243), `aria-busy` plus `aria-disabled` while pending (the button stays focusable, and the click is guarded at L248-252). A sibling `role="status" aria-live="polite"` announces success/error (L278-280).
 **Browser APIs:** setTimeout.
 **Weaknesses / bugs:**
-- The error face auto-clears after 1.4 s (L65-69) and only says "Try again". The reason must be surfaced elsewhere through `onError`; Calevate's RFC-9457 `ProblemNotice` is not wired in.
+- The error face auto-clears after 1.4 s (L65-69) and only says "Try again". The reason must be surfaced elsewhere through `onError`; WHYB Voice's RFC-9457 `ProblemNotice` is not wired in.
 - `type="button"` is fixed (L241), so it cannot be a form submit.
 - It owns its own status, which duplicates TanStack `useMutation().isPending` and can disagree with it.
 - `children: string` (L170) rules out an icon or `<kbd>`.
 - Colours are hard-coded: `text-emerald-600` (L227), `text-red-600` (L233), `focus-visible:border-[#4568FF]`, `dark:bg-[#252522]` (L255).
-**Already in Calevate:** yes, vendored. Local diff: tokens (`border-line bg-surface text-ink`, success tone `text-brand`), `touch:h-11`, and brand focus shadows. Used in: nothing. It is listed in `AWAITING_A_DECISION`, `apps/web/tests/componentConsumers.test.ts:62`.
-**Fit for Calevate consoles:** "Send test call", "Re-sync knowledge base", "Save agent", "Recompute usage" (admin), and "Retry webhook delivery".
+**Already in WHYB Voice:** yes, vendored. Local diff: tokens (`border-line bg-surface text-ink`, success tone `text-brand`), `touch:h-11`, and brand focus shadows. Used in: nothing. It is listed in `AWAITING_A_DECISION`, `apps/web/tests/componentConsumers.test.ts:62`.
+**Fit for WHYB Voice consoles:** "Send test call", "Re-sync knowledge base", "Save agent", "Recompute usage" (admin), and "Retry webhook delivery".
 **Verdict: ADAPT.** The feedback is useful, but it should take `status` from the caller's `useMutation` (controlled mode), allow `type="submit"`, and route errors to `ProblemNotice` rather than a 1.4 s label.
 
 ### long-press
@@ -797,8 +797,8 @@ Other exports: `useLongPress(options)` → `{ bind, step, steps, holding, fired,
 - The hint rounds `550` to "0.6 seconds" (L226).
 - Hard-coded colours: `border-[#4568FF] bg-[#4568FF]/[0.07]` (L203), `text-[#4568FF]` (L220), `dark:bg-[#252522]` (L204).
 - No visible affordance tells the user to hold rather than click.
-**Already in Calevate:** no.
-**Fit for Calevate consoles:** None. Both consoles are desktop-first, and a 550 ms long-press is a touch idiom with poor discoverability for SMB owners.
+**Already in WHYB Voice:** no.
+**Fit for WHYB Voice consoles:** None. Both consoles are desktop-first, and a 550 ms long-press is a touch idiom with poor discoverability for SMB owners.
 **Verdict: SKIP.** No screen needs it, and where a deliberate gesture matters, `ConfirmDialog` is the repo's established answer.
 
 ### modal
@@ -833,8 +833,8 @@ Other exports: `useModal(options)` → `{ target, titleId, descriptionId, overla
 - By default focus lands on the header close button (the first focusable, L211, L433-441), not on the content or the safe action.
 - The scroll lock and Escape stack are module globals (L47-48, L78). They are shared correctly within one bundle, but a second copy of the module would desync them.
 - Hard-coded colours: `bg-stone-900/40 dark:bg-black/65` (L406), `bg-white dark:bg-[#1D1D1A]` (L413), `shadow-[inset_0_0_0_1px_#4568FF]` (L438).
-**Already in Calevate:** no. The repo has `components/confirmDialog.tsx` and `components/aiExtraDialog.tsx` built on `lib/focusTrap.ts`, plus `navDrawer.tsx`, `authn/adminIdleTimeoutModal.tsx` and `billing/ReceiptSheet.tsx`.
-**Fit for Calevate consoles:** In principle, the transcript viewer, the agent test-call sheet and admin attestation forms. All of these can use the existing focus-trap stack.
+**Already in WHYB Voice:** no. The repo has `components/confirmDialog.tsx` and `components/aiExtraDialog.tsx` built on `lib/focusTrap.ts`, plus `navDrawer.tsx`, `authn/adminIdleTimeoutModal.tsx` and `billing/ReceiptSheet.tsx`.
+**Fit for WHYB Voice consoles:** In principle, the transcript viewer, the agent test-call sheet and admin attestation forms. All of these can use the existing focus-trap stack.
 **Verdict: SKIP.** It would be a second dialog system beside `useFocusTrap`/`ConfirmDialog`, which the one-way-per-problem rule forbids. Only the enter/exit motion values and the scrollbar-gap compensation (L50-69) are worth borrowing into the existing component.
 
 ### new-items-pill
@@ -863,8 +863,8 @@ Other exports: `useNewItems<T>({ itemCount, anchor = "top", threshold = 24 })` �
 - The scroller gets `tabIndex 0` but no role or name (L115). The repo's `ScrollRegion` supplies `role="region"` + label.
 - The pill is `absolute` and needs a `relative` parent (L158-161). It is 32 px tall, `h-8` (L186).
 - Hard-coded colours: `bg-white dark:bg-[#1D1D1A]`, `focus-visible:border-[#4568FF]` (L186).
-**Already in Calevate:** yes, vendored. Local diff: tokens (`border-line bg-surface text-ink`, brand focus) and `touch:h-11`. The ADAPT fixes are applied (D-694): the scroller is a callback ref, so a list that mounts after the hook still gets its listener; past `max` the phrase goes through `label(max, true)`; and the scroller carries `role="region"` and a name. Used in: the assistant's activity log (`components/copilot/workspace/ActivityLog.tsx`).
-**Fit for Calevate consoles:** Calls list when new calls arrive by polling, the admin QA sampling queue, the live transcript of an in-progress call (`anchor="bottom"`), and the audit/event log.
+**Already in WHYB Voice:** yes, vendored. Local diff: tokens (`border-line bg-surface text-ink`, brand focus) and `touch:h-11`. The ADAPT fixes are applied (D-694): the scroller is a callback ref, so a list that mounts after the hook still gets its listener; past `max` the phrase goes through `label(max, true)`; and the scroller carries `role="region"` and a name. Used in: the assistant's activity log (`components/copilot/workspace/ActivityLog.tsx`).
+**Fit for WHYB Voice consoles:** Calls list when new calls arrive by polling, the admin QA sampling queue, the live transcript of an in-progress call (`anchor="bottom"`), and the audit/event log.
 **Verdict: ADAPT.** It is the right pattern for polled lists, but it needs the late-mount listener fix, the `max` phrase routed through `label`, and the scroller wrapped in `ScrollRegion`.
 
 ### otp-input
@@ -901,8 +901,8 @@ Other exports: `useOtpInput(options)` → `{ chars, value, length, complete, foc
 - Cell text is transparent and drawn by an overlay span (L395, L408-433); verify under forced-colors. Font is `text-[15px]` (L395), and below 16 px iOS zooms on focus.
 - The imperative `clear` calls `focusAt(0)` twice (L339-342 plus L149).
 - Hard-coded colours: `border-[#4568FF]` (L401), `border-emerald-500` (L399), `bg-stone-100/70`, `dark:bg-[#1D1D1A]` (L404).
-**Already in Calevate:** yes, vendored. Local diff: tokens (`border-brand`, `bg-surface`, success `text-brand`) and responsive wrapping (`max-w-[calc(100vw-2rem)]`, `flex-wrap justify-center`). Used in: nothing. It is listed in `AWAITING_A_DECISION`, `apps/web/tests/componentConsumers.test.ts:64`.
-**Fit for Calevate consoles:** Admin MFA and step-up codes. These already use a single `inputMode="numeric" autoComplete="one-time-code"` field (`components/authn/signInForm.tsx:240-241`, `components/authn/stepUpPrompt.tsx:241-242`).
+**Already in WHYB Voice:** yes, vendored. Local diff: tokens (`border-brand`, `bg-surface`, success `text-brand`) and responsive wrapping (`max-w-[calc(100vw-2rem)]`, `flex-wrap justify-center`). Used in: nothing. It is listed in `AWAITING_A_DECISION`, `apps/web/tests/componentConsumers.test.ts:64`.
+**Fit for WHYB Voice consoles:** Admin MFA and step-up codes. These already use a single `inputMode="numeric" autoComplete="one-time-code"` field (`components/authn/signInForm.tsx:240-241`, `components/authn/stepUpPrompt.tsx:241-242`).
 **Verdict: SKIP.** The existing single-field code input works better with autofill, password managers and the keyboard, and adopting this would add a second way with a re-submit bug.
 
 ### pagination
@@ -933,8 +933,8 @@ Other exports: `usePagination(options)` → `{ page, count, items, direction, th
 - The status region also announces on first mount (L181-188), not only on change.
 - It has no page-size selector or "showing a–b of n" summary.
 - Hard-coded colours: thumb `bg-stone-800 dark:bg-stone-100` (L209) and `focus-visible:shadow-[inset_0_0_0_1px_#4568FF]` (L19, L234).
-**Already in Calevate:** yes, vendored. Local diff: the number strip is wrapped in `ScrollRegion` (`@/components/ui`) with a hidden scrollbar, plus `shrink-0` / `max-w-full` for narrow screens, a thumb in `bg-brand-strong`, and token colours. Used in: `apps/web/src/app/c/[slug]/leads/LeadsFooter.tsx:4`.
-**Fit for Calevate consoles:** The leads CRM table (in use), plus the calls list if it moves to offset paging, admin tenants, the DNC list and the audit log.
+**Already in WHYB Voice:** yes, vendored. Local diff: the number strip is wrapped in `ScrollRegion` (`@/components/ui`) with a hidden scrollbar, plus `shrink-0` / `max-w-full` for narrow screens, a thumb in `bg-brand-strong`, and token colours. Used in: `apps/web/src/app/c/[slug]/leads/LeadsFooter.tsx:4`.
+**Fit for WHYB Voice consoles:** The leads CRM table (in use), plus the calls list if it moves to offset paging, admin tenants, the DNC list and the audit log.
 **Verdict: ADOPT.** It is already in use with the 320 px fix applied locally; the remaining work is translatable labels and suppressing the mount-time announcement.
 
 ### password-strength
@@ -960,14 +960,14 @@ Other exports: `usePasswordStrength(value, opts)` returning `{score,max,label,ru
 
 **Browser APIs:** timers (`setTimeout`) only.
 **Weaknesses / bugs:**
-- Default rules are composition rules (case/digit/symbol, L41-46). Calevate's policy is length-per-realm plus blocklist (`components/authn/setPasswordForm.tsx:17-19,124`, `lib/authn/password`), so the default meter would contradict the server; rules must be replaced.
+- Default rules are composition rules (case/digit/symbol, L41-46). WHYB Voice's policy is length-per-realm plus blocklist (`components/authn/setPasswordForm.tsx:17-19,124`, `lib/authn/password`), so the default meter would contradict the server; rules must be replaced.
 - COMMON regex is prefix-anchored only (`^(?:password|...)`, L10): "mypassword123" is not flagged.
 - Hard-coded tones `bg-red-500`, `bg-amber-500`, `bg-emerald-500`, `bg-stone-300` (L110-115) and `bg-stone-200` tracks (L159) instead of tokens.
 - "Commonly guessed" text is `aria-hidden` (L190) and always in the DOM at opacity 0; only reaches SR via the debounced announcement.
 - Meter is not associated with the input (no `aria-describedby` wiring); caller must do it.
 
-**Already in Calevate:** no.
-**Fit for Calevate consoles:** set-password / change-password forms (`setPasswordForm.tsx`, `changePasswordForm.tsx`), team invite acceptance. Only the hook-plus-meter shape is useful once rules mirror `MIN_CHARS_BY_REALM` and the blocklist.
+**Already in WHYB Voice:** no.
+**Fit for WHYB Voice consoles:** set-password / change-password forms (`setPasswordForm.tsx`, `changePasswordForm.tsx`), team invite acceptance. Only the hook-plus-meter shape is useful once rules mirror `MIN_CHARS_BY_REALM` and the blocklist.
 **Verdict: ADAPT** — good a11y skeleton, but the default composition rules conflict with the repo's length/blocklist policy and colours need tokens.
 
 ### popover
@@ -1004,8 +1004,8 @@ Other exports: `usePopover<A>(opts)` returning `{anchorRef, floatingRef, panelRe
 - Hard-coded colours: `bg-white`, `dark:bg-[#1D1D1A]`, `border-stone-200`, `focus-visible:border-[#4568FF]` (L318, L359, L365).
 - Origin correction reads back `parseFloat(wrap.style.left/top)` (L156-157), so anything else writing those styles breaks placement.
 
-**Already in Calevate:** no. `app/c/[slug]/leads/ColumnChooser.tsx:13-17` uses a native `<details>` and names "shadcn/ui's Popover" as the eventual answer.
-**Fit for Calevate consoles:** leads column chooser, saved-view menu, call-row "more" info, credit/usage tooltips-with-content, attestation details in admin ops.
+**Already in WHYB Voice:** no. `app/c/[slug]/leads/ColumnChooser.tsx:13-17` uses a native `<details>` and names "shadcn/ui's Popover" as the eventual answer.
+**Fit for WHYB Voice consoles:** leads column chooser, saved-view menu, call-row "more" info, credit/usage tooltips-with-content, attestation details in admin ops.
 **Verdict: ADAPT** — positioning hook is solid, but it needs a portal, token colours and an `asChild`-style trigger before it can replace `<details>`.
 
 ### progress-bar
@@ -1034,10 +1034,10 @@ No other exports besides `ProgressBarProps`.
 - Reduced motion + indeterminate shows an empty track with no visual cue except the "Working" text (L91, L95).
 - `exit={{opacity:0}}` on the sweep (L101) never runs: there is no `AnimatePresence` wrapper.
 - Live region announces `pendingLabel` immediately and then never again for intermediate progress (by design), but it is rendered from first paint, so some SRs will not announce initial content.
-- Upstream colours `bg-[#4568FF]`, `bg-stone-200/60`, `dark:bg-[#1D1D1A]` (L84, L89, L98); fixed in the Calevate copy.
+- Upstream colours `bg-[#4568FF]`, `bg-stone-200/60`, `dark:bg-[#1D1D1A]` (L84, L89, L98); fixed in the WHYB Voice copy.
 
-**Already in Calevate:** yes — vendored at `components/interior/progress-bar.tsx`, local diff: colours swapped to tokens (`text-ink`, `text-ink-muted`, `bg-ink/[0.06]`, `bg-brand`, `dark:bg-brand-bright`), behaviour unchanged; used in: nothing — listed in `tests/componentConsumers.test.ts:65` `AWAITING_A_DECISION`.
-**Fit for Calevate consoles:** KB document ingestion/embedding progress, CSV lead import, campaign dispatch progress (dialled of total), credit balance consumption, admin backfill jobs.
+**Already in WHYB Voice:** yes — vendored at `components/interior/progress-bar.tsx`, local diff: colours swapped to tokens (`text-ink`, `text-ink-muted`, `bg-ink/[0.06]`, `bg-brand`, `dark:bg-brand-bright`), behaviour unchanged; used in: nothing — listed in `tests/componentConsumers.test.ts:65` `AWAITING_A_DECISION`.
+**Fit for WHYB Voice consoles:** KB document ingestion/embedding progress, CSV lead import, campaign dispatch progress (dialled of total), credit balance consumption, admin backfill jobs.
 **Verdict: ADOPT** — already tokenised; wire it into KB upload and campaign progress, adding a static reduced-motion indeterminate cue.
 
 ### reading-progress
@@ -1069,8 +1069,8 @@ Other exports: `useReadingProgress(opts)` returning `{step,steps,progress,percen
 - Hard-coded `bg-[#4568FF]`, `dark:bg-[#93B0FF]`, `bg-stone-100`, `dark:bg-[#1D1D1A]` (L160, L163).
 - English-only "min left" string built inline (L145).
 
-**Already in Calevate:** no.
-**Fit for Calevate consoles:** long transcript view in a call detail drawer, legal pages (`/legal/*` already has a reader component), KB document preview. Marginal value in data consoles.
+**Already in WHYB Voice:** no.
+**Fit for WHYB Voice consoles:** long transcript view in a call detail drawer, legal pages (`/legal/*` already has a reader component), KB document preview. Marginal value in data consoles.
 **Verdict: SKIP** — consoles are table/form-driven; a scroll meter on transcripts adds little over the native scrollbar.
 
 ### reorder-list
@@ -1104,8 +1104,8 @@ Other exports: `useReorderList(opts)` returning `{grabbed,dragging,spoken,grab,d
 - `step` emits `onCommit` per keystroke when not grabbed (L93), but `rowKeyDown` never calls `step` unless held, so that path is unreachable from the UI.
 - Hard-coded `bg-white`, `dark:bg-[#1D1D1A]`, `border-[#4568FF]` (L213-220).
 
-**Already in Calevate:** no.
-**Fit for Calevate consoles:** extraction-schema field ordering (drives CRM columns), campaign call-sequence / retry ladder ordering, agent knowledge-base source priority, leads column order.
+**Already in WHYB Voice:** no.
+**Fit for WHYB Voice consoles:** extraction-schema field ordering (drives CRM columns), campaign call-sequence / retry ladder ordering, agent knowledge-base source priority, leads column order.
 **Verdict: ADAPT** — strong keyboard model, but needs a drag handle, un-hidden content and listitem semantics before it hosts interactive rows.
 
 ### ripple
@@ -1135,8 +1135,8 @@ Other exports: `useRipple({disabled,max,minVisible=220,fade=320})` returning `{b
 - `onKeyUp` accepts Escape as a release key (L177) but the native button still fires click on Space keyup, so no cancel semantics.
 - Decorative only; no ARIA concerns, but it duplicates the button styling already in `components/ui` (`SECONDARY_BUTTON_SM` etc.).
 
-**Already in Calevate:** no.
-**Fit for Calevate consoles:** none needed; Calevate buttons already have a pressed state and the visual language is not Material.
+**Already in WHYB Voice:** no.
+**Fit for WHYB Voice consoles:** none needed; WHYB Voice buttons already have a pressed state and the visual language is not Material.
 **Verdict: SKIP** — decorative effect with no functional gain that adds a second button style.
 
 ### scroll-spy
@@ -1168,8 +1168,8 @@ Other exports: `useScrollSpy(opts)` returning `{activeId, activeIndex, scrollTo,
 - Hard-coded `bg-stone-800`, `dark:bg-stone-100`, `bg-stone-100/80`, `dark:bg-[#1D1D1A]` (L258, L276).
 - `settleTimer` in a ref shared across effect runs (L147-154); works, but cleanup clears whichever timer is current.
 
-**Already in Calevate:** no.
-**Fit for Calevate consoles:** long settings pages (organisation, team, models, compliance), agent configuration page with many sections, admin tenant detail.
+**Already in WHYB Voice:** no.
+**Fit for WHYB Voice consoles:** long settings pages (organisation, team, models, compliance), agent configuration page with many sections, admin tenant detail.
 **Verdict: ADAPT** — useful for long settings/agent pages once the mount-time `scrollIntoView` is gated and colours tokenised.
 
 ### segmented-control
@@ -1200,8 +1200,8 @@ Other exports: types `SegmentedOption`, `SegmentedControlProps`.
 - Hard-coded `bg-stone-800`, `dark:bg-stone-100`, `text-stone-50`, `bg-stone-100/70`, `dark:bg-[#1D1D1A]`, focus `#4568FF` (L121, L145, L161, L188).
 - If `value` matches no option, index falls back to 0 visually (L51) but `aria-checked` marks option 0 while the real value is something else.
 
-**Already in Calevate:** no (billing page has its own `role="radiogroup"`: `app/c/[slug]/billing/page.tsx`).
-**Fit for Calevate consoles:** calls list filter (All / Inbound / Outbound), usage period (Day / Week / Month), voice tier picker (Clear / Studio), inbound vs outbound agent toggle, admin health time range.
+**Already in WHYB Voice:** no (billing page has its own `role="radiogroup"`: `app/c/[slug]/billing/page.tsx`).
+**Fit for WHYB Voice consoles:** calls list filter (All / Inbound / Outbound), usage period (Day / Week / Month), voice tier picker (Clear / Studio), inbound vs outbound agent toggle, admin health time range.
 **Verdict: ADOPT** — correct radiogroup semantics and roving focus; only colours need tokenising, keep option counts small.
 
 ### show-more
@@ -1231,11 +1231,11 @@ Other exports: `useShowMore(opts)` returning `{contentRef, expanded, open, toggl
 - Clipped content stays in the accessibility tree and tab order when collapsed (no `inert`), so focusable children below the fold are reachable but invisible (L172-189).
 - `ResizeObserver` unguarded (L100).
 - `lh` unit fallback (L182) unsupported in older browsers; first paint may show full content.
-- Upstream veil `from-white ... dark:from-stone-900` (L196) mismatches any non-white surface; Calevate copy uses `from-surface`.
+- Upstream veil `from-white ... dark:from-stone-900` (L196) mismatches any non-white surface; WHYB Voice copy uses `from-surface`.
 - Line-height from the wrapper only; children with different `line-height` clamp mid-line.
 
-**Already in Calevate:** yes — vendored at `components/interior/show-more.tsx`, local diff: tokens (`text-ink`, `from-surface`, `border-line`, `bg-surface`, brand green focus `#16a05d`/`#22c55e`), adds `touch:h-11` tap target and `touchAction: "manipulation"` on the button, drops an eslint comment; used in: nothing — listed in `tests/componentConsumers.test.ts:66` `AWAITING_A_DECISION`.
-**Fit for Calevate consoles:** call summary / extraction notes in call detail, long agent prompts in agent view, KB document excerpts, admin QA reviewer notes, consent/DNC reason text.
+**Already in WHYB Voice:** yes — vendored at `components/interior/show-more.tsx`, local diff: tokens (`text-ink`, `from-surface`, `border-line`, `bg-surface`, brand green focus `#16a05d`/`#22c55e`), adds `touch:h-11` tap target and `touchAction: "manipulation"` on the button, drops an eslint comment; used in: nothing — listed in `tests/componentConsumers.test.ts:66` `AWAITING_A_DECISION`.
+**Fit for WHYB Voice consoles:** call summary / extraction notes in call detail, long agent prompts in agent view, KB document excerpts, admin QA reviewer notes, consent/DNC reason text.
 **Verdict: ADOPT** — already tokenised and touch-sized; add `inert` on the clipped region when collapsed.
 
 ### skeleton-swap
@@ -1267,10 +1267,10 @@ Other exports: `useSkeletonSwap({ready, delay=120, minVisible=380})` returning `
 - `aria-label` on a role-less `div` (L107) is ignored by most AT.
 - Children are rendered (opacity 0) while loading, so stale or empty content is still in the AT tree under the skeleton (L113-133).
 - Status span renders "loaded" text on first paint when `ready` starts true (L171).
-- Upstream colours `bg-stone-200 dark:bg-white/15`, `text-stone-700` (L111, L155); Calevate copy uses `text-ink`, `bg-ink/10`.
+- Upstream colours `bg-stone-200 dark:bg-white/15`, `text-stone-700` (L111, L155); WHYB Voice copy uses `text-ink`, `bg-ink/10`.
 
-**Already in Calevate:** yes — vendored at `components/interior/skeleton-swap.tsx`, local diff: colours only (`text-ink`, skeleton `bg-ink/10`); used in: the assistant page's count tiles (`components/copilot/workspace/AssistantWorkspace.tsx`).
-**Fit for Calevate consoles:** TanStack Query `isPending` states for billing balance cards, usage KPI tiles, agent summary cards, admin system-health tiles (fixed-size tiles suit the fixed `reserve`).
+**Already in WHYB Voice:** yes — vendored at `components/interior/skeleton-swap.tsx`, local diff: colours only (`text-ink`, skeleton `bg-ink/10`); used in: the assistant page's count tiles (`components/copilot/workspace/AssistantWorkspace.tsx`).
+**Fit for WHYB Voice consoles:** TanStack Query `isPending` states for billing balance cards, usage KPI tiles, agent summary cards, admin system-health tiles (fixed-size tiles suit the fixed `reserve`).
 **Verdict: ADOPT** — the delay/minVisible hook is exactly right for Query loading; use it on fixed-size cards, not on variable-length lists.
 
 ### slider-detents
@@ -1306,8 +1306,8 @@ Other exports: `useSliderDetents(opts)` (also takes `thumbSize`, `label`, `label
 - `haptic` default `true` (L59, L250) vibrates on detent entry without user opt-in.
 - Hard-coded `bg-stone-800`, `dark:bg-stone-100`, `border-white`, `bg-stone-200` (L347, L356, L385).
 
-**Already in Calevate:** no (`components/marketing/roiCalculator.tsx` uses native `type="range"`).
-**Fit for Calevate consoles:** agent settings with recommended values (speaking rate, silence timeout, interruption sensitivity), campaign concurrency / calls-per-minute cap, low-credit alert threshold, admin QA sampling percentage.
+**Already in WHYB Voice:** no (`components/marketing/roiCalculator.tsx` uses native `type="range"`).
+**Fit for WHYB Voice consoles:** agent settings with recommended values (speaking rate, silence timeout, interruption sensitivity), campaign concurrency / calls-per-minute cap, low-credit alert threshold, admin QA sampling percentage.
 **Verdict: ADAPT** — detents map well to "recommended" agent tuning values, but fix ES2023 calls, disabled focus and default haptics first.
 
 ### sortable-table
@@ -1344,8 +1344,8 @@ Other exports: `useSortableRows(opts)` (adds `getValue`, `restoreOriginal=true`)
 - `getValue` uses `columns.find` per comparison (L164-169), O(n log n * cols); `columns` identity change recomputes order each render.
 - Hard-coded `bg-white`, `dark:bg-[#1D1D1A]`, `border-stone-200`, `bg-[#4568FF]` (L218, L356-358).
 
-**Already in Calevate:** no.
-**Fit for Calevate consoles:** small bounded tables only: admin vendor spend by vendor, tenant list (if small), voices catalogue, agents list, billing credit lots. Not the leads CRM table (server pagination, saved views, column chooser) or calls list.
+**Already in WHYB Voice:** no.
+**Fit for WHYB Voice consoles:** small bounded tables only: admin vendor spend by vendor, tenant list (if small), voices catalogue, agents list, billing credit lots. Not the leads CRM table (server pagination, saved views, column chooser) or calls list.
 **Verdict: ADAPT** — good sort semantics and announcements for small admin tables, but it must accept server-driven sort and token colours, and should not be used for paginated CRM data.
 
 ### sticky-header
@@ -1378,8 +1378,8 @@ Other exports: `useCondense<T>({ range = 48 })` -> `{ ref, progress: MotionValue
 - Only container-scroll; it does not work as a page/window sticky header.
 - Hard-coded colours: `border-stone-200 bg-white dark:bg-[#1D1D1A]` (l.94), focus `#4568FF`/`#93B0FF` (l.104), `from-white` gradients (l.111, 132).
 - `subtitle` and `title` are `truncate` (l.155, 159) — long agent/tenant names clip with no tooltip.
-**Already in Calevate:** yes — vendored, local diff: colour classes swapped to design tokens (`border-line bg-surface text-ink text-ink-muted`, brand focus `#16a05d`/`#22c55e`), no behavioural change; used in: nothing (listed in `tests/componentConsumers.test.ts:68` under `AWAITING_A_DECISION`).
-**Fit for Calevate consoles:** card-scoped scroll panels: call detail transcript card, KB document chunk list, admin tenant detail side panels, compliance consent log card.
+**Already in WHYB Voice:** yes — vendored, local diff: colour classes swapped to design tokens (`border-line bg-surface text-ink text-ink-muted`, brand focus `#16a05d`/`#22c55e`), no behavioural change; used in: nothing (listed in `tests/componentConsumers.test.ts:68` under `AWAITING_A_DECISION`).
+**Fit for WHYB Voice consoles:** card-scoped scroll panels: call detail transcript card, KB document chunk list, admin tenant detail side panels, compliance consent log card.
 **Verdict: ADAPT** — already token-themed and unused; add a `headingLevel` prop before adopting it for the transcript card.
 
 ---
@@ -1411,8 +1411,8 @@ Other exports: `useStreamingText({ text, tokensPerSecond, autoStart, onDone })` 
 - Screen readers get nothing until done, then the entire text at once (l.224-226); long answers become one huge announcement.
 - `tokenize`/`tokens` (l.21-34) is returned but unused by the component.
 - Hard-coded caret `bg-stone-800 dark:bg-stone-100` (l.191), button `border-stone-200` etc. (l.245).
-**Already in Calevate:** yes — vendored, local diff: colour classes to tokens (`bg-ink`, `text-ink`, `border-line`, `ring-brand`) plus `touch:h-9` on the button; used in: nothing (`tests/componentConsumers.test.ts:69`, awaiting a decision).
-**Fit for Calevate consoles:** only for presenting an already-complete text with flourish (e.g. a stored post-call summary on first open). The dashboard copilot (`components/copilot/CopilotPanel.tsx`, real SSE via `lib/copilot/sse.ts`) needs an append-only renderer instead.
+**Already in WHYB Voice:** yes — vendored, local diff: colour classes to tokens (`bg-ink`, `text-ink`, `border-line`, `ring-brand`) plus `touch:h-9` on the button; used in: nothing (`tests/componentConsumers.test.ts:69`, awaiting a decision).
+**Fit for WHYB Voice consoles:** only for presenting an already-complete text with flourish (e.g. a stored post-call summary on first open). The dashboard copilot (`components/copilot/CopilotPanel.tsx`, real SSE via `lib/copilot/sse.ts`) needs an append-only renderer instead.
 **Verdict: SKIP** — it animates a known string and resets on every text change, so it cannot render the copilot's real stream, and fake-typing stored data adds latency for no information.
 
 ---
@@ -1452,8 +1452,8 @@ Other exports: `useSwipeDeck({ count, threshold=92, steps=6, flick=520, onDecide
 - Buttons hidden via `inert` + `opacity-0` (l.474, 491-494); if focus is on Keep when the deck empties, focus is dropped.
 - Backspace on the focused deck undoes (l.132) — surprising inside forms.
 - Hard-coded accent `#4568FF`/`#93B0FF` (l.296, 423, 431, 492), `bg-white dark:bg-[#1D1D1A]` (l.294, 352).
-**Already in Calevate:** no.
-**Fit for Calevate consoles:** the only plausible screen is admin QA sampling of calls (pass/flag), but each card needs an audio player and transcript, which the drag surface and fixed 180px height defeat.
+**Already in WHYB Voice:** no.
+**Fit for WHYB Voice consoles:** the only plausible screen is admin QA sampling of calls (pass/flag), but each card needs an audio player and transcript, which the drag surface and fixed 180px height defeat.
 **Verdict: SKIP** — gesture-first triage does not suit desktop QA review with audio, and the index-based state is unsafe over refetching server data.
 
 ---
@@ -1486,8 +1486,8 @@ Other exports: `useTabs(options)` -> `{ value, select, direction, tabListProps, 
 - `aria-controls` points at panels that are not rendered for unselected tabs (l.102 vs l.283) — dangling idrefs.
 - Row is `flex w-full` with `shrink-0` tabs (l.225, 260): many tabs overflow at 320px (fixed locally with `ScrollRegion`).
 - Hard-coded `bg-stone-50`, `#4568FF` focus (l.225, 260).
-**Already in Calevate:** yes — vendored, local diff: tab row wrapped in `ScrollRegion` (`w-max`, horizontal scroll at narrow widths) and colours moved to tokens; used in: `src/app/c/[slug]/billing/page.tsx:19` (`useTabs` only; the styled `Tabs` is unused).
-**Fit for Calevate consoles:** billing (already), agent workspace sections, call detail (transcript/extraction/audit), settings (team/models/voices), admin tenant detail.
+**Already in WHYB Voice:** yes — vendored, local diff: tab row wrapped in `ScrollRegion` (`w-max`, horizontal scroll at narrow widths) and colours moved to tokens; used in: `src/app/c/[slug]/billing/page.tsx:19` (`useTabs` only; the styled `Tabs` is unused).
+**Fit for WHYB Voice consoles:** billing (already), agent workspace sections, call detail (transcript/extraction/audit), settings (team/models/voices), admin tenant detail.
 **Verdict: ADOPT** — already the repo's tab primitive; fix the ref override (merge both refs) before anyone uses the styled `Tabs` component.
 
 ---
@@ -1524,8 +1524,8 @@ Other exports: `useTagInput(options)` -> `{ tags, draft, setDraft, armedIndex, f
 - Paste splits only if a separator is present (l.229); a single pasted value is not trimmed until committed.
 - Hard-coded `focus-within:border-[#4568FF]`, `bg-stone-800` lit chip, `max-h-[116px]`, `max-w-56` (l.326, 346, 380).
 - Every chip is an animated `motion.li` with `layout` — unsuitable for hundreds of entries.
-**Already in Calevate:** no.
-**Fit for Calevate consoles:** lead tags / saved-view filters, campaign labels, KB keywords, extraction-schema enum options, agent transfer-number allowlist (small sets). Not for bulk DNC lists (use CSV upload with a per-row error report).
+**Already in WHYB Voice:** no.
+**Fit for WHYB Voice consoles:** lead tags / saved-view filters, campaign labels, KB keywords, extraction-schema enum options, agent transfer-number allowlist (small sets). Not for bulk DNC lists (use CSV upload with a per-row error report).
 **Verdict: ADAPT** — good keyboard/SR model; change `validate` to return a reason string and report every failure before using it for phone numbers.
 
 ---
@@ -1555,8 +1555,8 @@ Other exports: `useTaskSteps({ steps, current, failed })` -> `{ rows, complete, 
 - Two live regions can announce the same completion twice ("All N steps complete" and "Run complete", l.224-229).
 - Hard-coded `emerald-*`, `red-*`, `stone-*` and shimmer hex `#78716c`/`#1c1917` (l.149, 160, 194).
 - Error state does not accept a reason string.
-**Already in Calevate:** yes — vendored, local diff: tone/colour classes moved to tokens (`text-ink`, `text-ink-muted`, `text-ink-faint`); the spinner stops turning under reduced motion; each row carries its status in sr-only words; `hold` (`"paused"`/`"stopped"`) draws a held step with its own glyph instead of a spinner or an error; `size="md"` is the body-size list a screen's primary surface uses, showing the active step's meta too (15 Oct 2026). Used in: the copilot job card (`components/copilot/JobProgress.tsx`), knowledge uploads (`knowledge/UploadList.tsx`), and a launched campaign's progress (`campaigns/CampaignRun.tsx`, D-773).
-**Fit for Calevate consoles:** agent publish flow (compose prompt -> push to engine -> compliance verify), KB document ingestion (upload -> chunk -> embed), campaign launch compliance gate checks, tenant provisioning in admin.
+**Already in WHYB Voice:** yes — vendored, local diff: tone/colour classes moved to tokens (`text-ink`, `text-ink-muted`, `text-ink-faint`); the spinner stops turning under reduced motion; each row carries its status in sr-only words; `hold` (`"paused"`/`"stopped"`) draws a held step with its own glyph instead of a spinner or an error; `size="md"` is the body-size list a screen's primary surface uses, showing the active step's meta too (15 Oct 2026). Used in: the copilot job card (`components/copilot/JobProgress.tsx`), knowledge uploads (`knowledge/UploadList.tsx`), and a launched campaign's progress (`campaigns/CampaignRun.tsx`, D-773).
+**Fit for WHYB Voice consoles:** agent publish flow (compose prompt -> push to engine -> compliance verify), KB document ingestion (upload -> chunk -> embed), campaign launch compliance gate checks, tenant provisioning in admin.
 **Verdict: ADOPT** — already themed; stop the spinner under reduced motion and add sr-only status text per row when wiring it to publish/ingest.
 
 ---
@@ -1590,8 +1590,8 @@ Other exports: `useTaskSteps({ steps, current, failed })` -> `{ rows, complete, 
 - `aria-describedby` added after focus (state update), so some screen readers announce the trigger before the description exists.
 - Module-level counter `let groups = 0` (l.24, 100) — shared across all renders/requests; harmless as it only names `layoutId`.
 - Hard-coded `border-stone-200 bg-white dark:bg-[#1D1D1A]` (l.503).
-**Already in Calevate:** no (no `role="tooltip"` anywhere in `apps/web/src`; `components/ui.tsx:654` has `TermGloss`).
-**Fit for Calevate consoles:** icon-only row actions in calls/leads tables, admin ops toolbars, voice picker badges.
+**Already in WHYB Voice:** no (no `role="tooltip"` anywhere in `apps/web/src`; `components/ui.tsx:654` has `TermGloss`).
+**Fit for WHYB Voice consoles:** icon-only row actions in calls/leads tables, admin ops toolbars, voice picker badges.
 **Verdict: ADAPT** — the group/skip-delay store is good, but it needs a portal plus collision-aware positioning (and hoverable content) before it can sit inside the consoles' scrolling tables.
 
 ---
@@ -1625,8 +1625,8 @@ Other exports: `useTreeView(options)` -> `{ rows, openSet, selectedId, tabStop, 
 - `tree.rows.find` inside the recursive render (l.275) and `flatten` every render (l.94): O(n^2), fine for tens of nodes, not thousands.
 - Indentation accumulates `ml-[13px] pl-[7px]` per level (l.346) — deep trees squeeze labels at 320px.
 - No `*` (expand siblings) key; no multi-select; hard-coded `#4568FF` focus (l.300).
-**Already in Calevate:** yes — vendored, local diff: colour classes to tokens (`bg-ink/[0.06] text-ink`, brand focus); used in: nothing (`tests/componentConsumers.test.ts:71`, awaiting a decision).
-**Fit for Calevate consoles:** KB documents grouped by collection/source, extraction-schema field groups, admin ops config namespaces. Most Calevate data is flat and tabular.
+**Already in WHYB Voice:** yes — vendored, local diff: colour classes to tokens (`bg-ink/[0.06] text-ink`, brand focus); used in: nothing (`tests/componentConsumers.test.ts:71`, awaiting a decision).
+**Fit for WHYB Voice consoles:** KB documents grouped by collection/source, extraction-schema field groups, admin ops config namespaces. Most WHYB Voice data is flat and tabular.
 **Verdict: ADAPT** — usable for KB/config hierarchies once select is decoupled from toggle and the `ul > div` markup is fixed; otherwise leave unused.
 
 ---
@@ -1671,9 +1671,9 @@ What the founder wants: in a live call view, the three dots show WHICH side (cal
 5. *Reduced motion:* the component already stops the wave; for a call view the static state also needs a non-motion cue (side position, colour, a "Speaking" text badge) because three still dots carry no information.
 6. *Colour/theme:* every colour is a hard-coded stone class; side distinction needs tokens (e.g. brand for agent, neutral for caller).
 
-**Recommendation:** do not use `TypingIndicator` as-is for the live call view. Reuse only the `Dot` wave idea (the motion-value wave, l.192-217, is ~25 lines) inside a new Calevate `SpeakingIndicator` that takes `side: "caller" | "agent"`, renders aligned with that side's transcript column (caller left, agent right, matching chat convention), uses token colours and an optional avatar, is `aria-hidden`, and is driven by explicit start/stop events with a ~300-500 ms hold. Build it only when the live-call event stream exists; until then there is nothing to drive it.
-**Already in Calevate:** no.
-**Fit for Calevate consoles:** live call monitor (future, see above); the dashboard copilot "assistant is thinking" state is a better fit for the component as written.
+**Recommendation:** do not use `TypingIndicator` as-is for the live call view. Reuse only the `Dot` wave idea (the motion-value wave, l.192-217, is ~25 lines) inside a new WHYB Voice `SpeakingIndicator` that takes `side: "caller" | "agent"`, renders aligned with that side's transcript column (caller left, agent right, matching chat convention), uses token colours and an optional avatar, is `aria-hidden`, and is driven by explicit start/stop events with a ~300-500 ms hold. Build it only when the live-call event stream exists; until then there is nothing to drive it.
+**Already in WHYB Voice:** no.
+**Fit for WHYB Voice consoles:** live call monitor (future, see above); the dashboard copilot "assistant is thinking" state is a better fit for the component as written.
 **Verdict: ADAPT** — the dot wave is worth lifting, but the component's single-bubble, "typing", announce-every-change design does not fit a two-party voice view and must be rebuilt as a side-aware, silent-to-SR speaking indicator.
 
 ---
@@ -1699,12 +1699,12 @@ Other exports: `useValueFlash<T>(value, { hold = 900, compare })` -> `{ directio
 - Timer cleared on change and unmount (l.79-91). "use client".
 **Browser APIs:** `setTimeout`.
 **Weaknesses / bugs:**
-- `ValueFlash` takes `value: number` (l.97) and does not expose `compare`; Calevate money is decimal strings (`formatINR(value: string)`, `components/ui.tsx:1433`, hard rule 7), so using it as-is pushes rupee values through floats.
+- `ValueFlash` takes `value: number` (l.97) and does not expose `compare`; WHYB Voice money is decimal strings (`formatINR(value: string)`, `components/ui.tsx:1433`, hard rule 7), so using it as-is pushes rupee values through floats.
 - Up = green, down = red is fixed (l.124-133): wrong for cost/spend/latency/abandon-rate where up is bad; colours `text-emerald-600`, `text-red-600`, `bg-emerald-500/[0.12]` hard-coded.
 - Each instance owns a polite live region (l.213): a dashboard with ten tiles refreshing together produces ten announcements.
 - `from` is computed but unused by the component.
-**Already in Calevate:** no.
-**Fit for Calevate consoles:** client billing credit balance / minutes used, admin system-health and vendor-spend tiles, campaign live counters (dialled/connected), on TanStack Query refetch.
+**Already in WHYB Voice:** no.
+**Fit for WHYB Voice consoles:** client billing credit balance / minutes used, admin system-health and vendor-spend tiles, campaign live counters (dialled/connected), on TanStack Query refetch.
 **Verdict: ADAPT** — wrap `useValueFlash<string>` with a decimal-safe `compare`, add a "higher is better/worse" tone prop and an opt-out for the live region, then use it in `StatTile`.
 
 ---
@@ -1741,8 +1741,8 @@ Other exports: `useWizard({ total, index, defaultIndex, onIndexChange, onComplet
 - When `complete` turns true the Next button unmounts (l.376); if it held focus, focus falls to `body`.
 - `if (!step) return null` (l.201-202) with an empty `steps` array renders nothing silently.
 - Hard-coded `bg-stone-800`, `#4568FF`/`#93B0FF` focus (l.241, 288, 395).
-**Already in Calevate:** yes — vendored, local diff: colour classes to tokens (`bg-brand-strong`, `text-ink`, `border-line`, brand focus) and `touch:h-11` on the action row/buttons. The ADAPT fixes (15 Oct 2026): `canAdvance` gates Next and Finish; `height="auto"` sizes the panel to its step (enter only, no overlapping exit); `framed={false}` drops the card; resting shadows removed; step names beside the tiles from `sm`; `finishing`, `advanceDisabled` and `extraActions` (a Cancel). Used in: the New campaign flow (`campaigns/NewCampaignFlow.tsx`).
-**Fit for Calevate consoles:** agent creation (vertical template -> voice -> script -> extraction schema -> publish), campaign creation (audience -> DLT/compliance -> schedule -> review), tenant onboarding in admin.
+**Already in WHYB Voice:** yes — vendored, local diff: colour classes to tokens (`bg-brand-strong`, `text-ink`, `border-line`, brand focus) and `touch:h-11` on the action row/buttons. The ADAPT fixes (15 Oct 2026): `canAdvance` gates Next and Finish; `height="auto"` sizes the panel to its step (enter only, no overlapping exit); `framed={false}` drops the card; resting shadows removed; step names beside the tiles from `sm`; `finishing`, `advanceDisabled` and `extraActions` (a Cancel). Used in: the New campaign flow (`campaigns/NewCampaignFlow.tsx`).
+**Fit for WHYB Voice consoles:** agent creation (vertical template -> voice -> script -> extraction schema -> publish), campaign creation (audience -> DLT/compliance -> schedule -> review), tenant onboarding in admin.
 **Verdict: ADAPT** — good focus and ARIA handling, but it needs a per-step validation gate, content-driven height and focus handling on completion before it can host the agent or campaign wizard.
 
 
@@ -1750,7 +1750,7 @@ Other exports: `useWizard({ total, index, defaultIndex, onIndexChange, onComplet
 
 ## Part B: Pixel Perfect (pixel-perfect.space)
 
-This review covers seven block categories from Pixel Perfect (site `https://www.pixel-perfect.space/blocks/...`, source `https://github.com/vansh-nagar/Pixel-Perfect`): buttons, svg-animations, motion, svg-assets, text, borders and masks. For each block it gives a verdict for Calevate and enough detail to pull the block in later. The source state reviewed is commit **`818ecef0a542191061501a5fb2c8ab0ca2f70bf4`** on `main`, committed 2026-09-29.
+This review covers seven block categories from Pixel Perfect (site `https://www.pixel-perfect.space/blocks/...`, source `https://github.com/vansh-nagar/Pixel-Perfect`): buttons, svg-animations, motion, svg-assets, text, borders and masks. For each block it gives a verdict for WHYB Voice and enough detail to pull the block in later. The source state reviewed is commit **`818ecef0a542191061501a5fb2c8ab0ca2f70bf4`** on `main`, committed 2026-09-29.
 
 ### Licence situation
 
@@ -1768,7 +1768,7 @@ This review covers seven block categories from Pixel Perfect (site `https://www.
 **Verdicts**
 
 - **ADOPT**: usable as it stands in a sober B2B console, apart from the mechanical fixes under "Mechanical fixes for any block taken" below.
-- **ADAPT**: worth pulling in, but it must be restyled to Calevate tokens, toned down (no loops, smaller motion), given correct semantics, and/or made to honour `prefers-reduced-motion`. "Marketing:" in a verdict means the block only suits the marketing site, where more flair is acceptable.
+- **ADAPT**: worth pulling in, but it must be restyled to WHYB Voice tokens, toned down (no loops, smaller motion), given correct semantics, and/or made to honour `prefers-reduced-motion`. "Marketing:" in a verdict means the block only suits the marketing site, where more flair is acceptable.
 - **SKIP**: do not take it.
 
 **Columns**
@@ -1800,10 +1800,10 @@ The mapping comes from `src/lib/blocks/categories.ts` (the `BLOCK_CATEGORIES` li
 These apply to every ADOPT and ADAPT row. Checked against `apps/web/package.json` at the time of writing.
 
 - **`cn` helper.** Upstream blocks import a `cn` helper from `@/lib/utils`. That module does not exist in `apps/web`. `clsx` is installed and `tailwind-merge` is not. Decide on one class-merging helper before the first pull, and do not add a second.
-- **shadcn components.** `@/components/ui/button` and `@/components/ui/spinner` (`registryDependencies` `button`, `spinner`, `card`) do not exist in `apps/web`. Rewrite any block that wraps them against Calevate's own primitives.
+- **shadcn components.** `@/components/ui/button` and `@/components/ui/spinner` (`registryDependencies` `button`, `spinner`, `card`) do not exist in `apps/web`. Rewrite any block that wraps them against WHYB Voice's own primitives.
 - **`framer-motion` imports.** Blocks importing `framer-motion` should be rewritten to import from `motion/react`. `apps/web` has `motion` ^13.1.1 and no `framer-motion`, and two copies of the same library must not be installed.
 - **GSAP imports.** `apps/web` has `gsap` 3.15.0 and `@gsap/react` 2.1.2. The installed package ships `SplitText`, `ScrollTrigger`, `MorphSVGPlugin`, `InertiaPlugin` and `CustomEase`. Its README states that all GSAP plugins are free, including for commercial use, under GreenSock's "Standard 'no charge' license" (`gsap/package.json`, `gsap/README.md`, version 3.15.0). Upstream sometimes imports plugins from `gsap/src/...`. Normalise those to the public entry points (`gsap/SplitText`, `gsap/ScrollTrigger`).
-- **Not installed.** Calevate does not use `three`, `react-icons`, or `next/font/google` loaded inside a component. Every block that needs them is SKIP below.
+- **Not installed.** WHYB Voice does not use `three`, `react-icons`, or `next/font/google` loaded inside a component. Every block that needs them is SKIP below.
 - **Reduced motion.** Every animated block must honour `prefers-reduced-motion` before it ships. Most upstream blocks do not.
 
 ### Buttons (site `/blocks/buttons`, 40 blocks)
@@ -1830,7 +1830,7 @@ Source: every registry item whose first file sits in `registry/new-york/buttons/
 | `goe-button` | `registry/new-york/buttons/goe-button.tsx` | Icon button whose parts merge through an SVG gooey filter. | `framer-motion`, `lucide-react` | none | No | SKIP: novelty. |
 | `learn-more-button` | `registry/new-york/buttons/learn-more-buttion.tsx` | Text link-button whose arrow and underline animate on hover. | `framer-motion` | none | No | SKIP (console). Marketing secondary CTA: ADAPT and add reduced motion. |
 | `liquid-button` | `registry/new-york/buttons/liquid-button.tsx` | Frosted pill. On hover one stacked label slides out and a second slides in. | none | imports `@/lib/utils` | No | SKIP the glass. The stacked-label hover swap can be reused on marketing: ADAPT. |
-| `liquid-gradient-button` | `registry/new-york/buttons/liquid-gradient-button.tsx` | Gradient button with an image overlay, a blend mode and a loading-spinner state. Eight presets. | `framer-motion` (registry declares: `framer-motion`, `lucide-react`) | registryDependencies: `spinner`; imports `@/components/ui/spinner`, `@/lib/utils` | No | SKIP: loud styling. Calevate needs its own pending-state button anyway. |
+| `liquid-gradient-button` | `registry/new-york/buttons/liquid-gradient-button.tsx` | Gradient button with an image overlay, a blend mode and a loading-spinner state. Eight presets. | `framer-motion` (registry declares: `framer-motion`, `lucide-react`) | registryDependencies: `spinner`; imports `@/components/ui/spinner`, `@/lib/utils` | No | SKIP: loud styling. WHYB Voice needs its own pending-state button anyway. |
 | `matte-dark-button` | `registry/new-york/buttons/matte-dark-button.tsx` | Static matte dark button with a layered depth shadow and a subtle radial grain. | none | imports `@/lib/utils` | No | SKIP: off-palette, with no behaviour. |
 | `matte-shadow-button` | `registry/new-york/buttons/matte-shadow-button.tsx` | Near-identical sibling of matte-dark-button. | none | imports `@/lib/utils` | No | SKIP: duplicate of the above. |
 | `metal-button` | `registry/new-york/buttons/metal-button.tsx` | Metallic face (silver, gold, copper and others) built from stacked gradients. | none | imports `@/lib/utils` | No | SKIP: material style. |
@@ -1849,7 +1849,7 @@ Source: every registry item whose first file sits in `registry/new-york/buttons/
 | `silver-button` | `registry/new-york/buttons/silver-button.tsx` | Glossy silver pill with an embossed letterpress label. Slim and chunky variants. | none | imports `@/lib/utils` | No | SKIP: material style. |
 | `soft-pill-button` | `registry/new-york/buttons/soft-pill-button.tsx` | Frosted pill with layered highlights and a gradient border. Primary and secondary variants. | none | imports `@/lib/utils` | No | SKIP: glass material. |
 | `squircle-counter-button` | `registry/new-york/buttons/squircle-counter-button.tsx` | Squircle button showing a count whose digits animate when it changes. | `framer-motion` | none | No | ADAPT as a pattern only: an animated count change for badges such as unread QA samples. The squircle face is not needed. |
-| `stripe-button` | `registry/new-york/buttons/stripe-button.tsx` | Static button with a crisp inset shadow, styled after a well-known payments brand. | none | imports `@/lib/utils` | n/a (CSS transition only) | ADAPT: the inset-shadow treatment is sober enough for a primary button. Retokenise it to Calevate colours instead of copying the other brand. |
+| `stripe-button` | `registry/new-york/buttons/stripe-button.tsx` | Static button with a crisp inset shadow, styled after a well-known payments brand. | none | imports `@/lib/utils` | n/a (CSS transition only) | ADAPT: the inset-shadow treatment is sober enough for a primary button. Retokenise it to WHYB Voice colours instead of copying the other brand. |
 | `toggle-button` | `registry/new-york/buttons/toggle-buttion.tsx` | Pill switch whose knob springs between the two ends, using Motion. | `framer-motion` | none | No | ADAPT: the spring is fine, but the markup has no switch semantics. Add `role="switch"`, `aria-checked`, keyboard support and reduced motion. |
 | `visit-button` | `registry/new-york/buttons/visit-button.tsx` | Compact external-link button whose label and icon swap on hover. | `framer-motion`, `lucide-react` | imports `@/lib/utils` | No | SKIP (console). Marketing: optional. |
 

@@ -41,7 +41,7 @@ from __future__ import annotations
 from typing import Any, Final
 
 from arq import Retry
-from calevate_shared.backoff import jittered_delay_s
+from whyb_shared.backoff import jittered_delay_s
 
 from apps.api.agents.voice_sync import load_voice_catalogue, sync_voice_catalogue
 from apps.api.core.alerting import alert

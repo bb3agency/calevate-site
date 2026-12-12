@@ -15,8 +15,8 @@ from apps.api.tenancy.setup_nudges import setup_nudges
 from apps.workers import extraction as extraction_module
 from apps.workers.caller_evidence import borrowed_keys, brief_texts, without_borrowed
 from apps.workers.extraction import build_response_schema, extract_call
-from calevate_shared.business_outcomes import BusinessOutcome
-from calevate_shared.extraction import (
+from whyb_shared.business_outcomes import BusinessOutcome
+from whyb_shared.extraction import (
     ExtractionField,
     ExtractionSchemaSpec,
     MomentsBrief,

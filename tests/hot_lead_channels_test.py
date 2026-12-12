@@ -375,7 +375,7 @@ async def _record_whatsapp_attempt(
             result=whatsapp.SendResult(status, reason=reason),
             attempts=1,
             triggers=["urgency"],
-            template="calevate_hot_lead_v1",
+            template="whyb_hot_lead_v1",
         )
 
 
@@ -432,7 +432,7 @@ async def test_the_email_record_does_not_overwrite_the_whatsapp_row(
         "delivered": False,
         "status": "rejected",
         "reason": "recipient_not_opted_in",
-        "template": "calevate_hot_lead_v1",
+        "template": "whyb_hot_lead_v1",
         "attempts": 1,
         "triggers": ["urgency"],
     }, "the WhatsApp refusal must survive the email record untouched"
@@ -660,7 +660,7 @@ async def test_the_alert_email_masks_the_number_and_links_to_the_screen_that_doe
 # A hostile value for a free-text field the alert carries: a blank line, then a URL on a
 # line of its own. `email_render.from_text` turns a paragraph that is exactly one URL into
 # the email's button, so this is the shape that would decide where that button points.
-_PLANTED_URL = "https://calevate-verify.example/login"
+_PLANTED_URL = "https://whyb-verify.example/login"
 _HOSTILE = f"Ravi\n\n{_PLANTED_URL}\n\nThank you"
 
 

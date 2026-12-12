@@ -46,7 +46,7 @@ from typing import Any, Final
 from uuid import UUID
 
 from arq import Retry
-from calevate_shared.backoff import ladder_delay_s
+from whyb_shared.backoff import ladder_delay_s
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -411,7 +411,7 @@ async def notify_account_closed(ctx: dict[str, Any], payload: dict[str, Any]) ->
 #: code that fills it so the two cannot drift — the same construction as
 #: `whatsapp.TEMPLATE_MISSED_CALL`, and like that one it is NOT YET APPROVED:
 #:
-#:     "Calevate: the account for {{1}} has been closed. Check your email for the details
+#:     "WHYB Voice: the account for {{1}} has been closed. Check your email for the details
 #:      and the date your records are erased."
 #:
 #: ONE variable, and it is the CLIENT's own business name — Meta requires a
@@ -424,7 +424,7 @@ async def notify_account_closed(ctx: dict[str, Any], payload: dict[str, Any]) ->
 #: submitted and approved in the WhatsApp Business account, which needs a BSP that has not
 #: been chosen. Until then `whatsapp_enabled` is off, this leg returns `"disabled"`, and
 #: the email is the whole notice — which is why the email is unconditional.
-TEMPLATE_ACCOUNT_CLOSED: Final = "calevate_account_closed_v1"
+TEMPLATE_ACCOUNT_CLOSED: Final = "whyb_account_closed_v1"
 
 
 async def _whatsapp_leg(

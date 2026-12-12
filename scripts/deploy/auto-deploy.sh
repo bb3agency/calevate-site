@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Deploy the tip of `production` automatically — run every few minutes by
-# calevate-autodeploy.timer, as the deploy account.
+# whyb-autodeploy.timer, as the deploy account.
 #
 # The host PULLS: it fetches `production` over its read-only deploy key and, when the tip is
 # not what is live, takes a verified database backup and runs `vps-deploy.sh` pinned to that
@@ -18,16 +18,16 @@
 # retried: a retry every few minutes would rebuild on a one-vCPU host beside live calls.
 # The next push to `production` is tried normally.
 #
-# Pause:   touch /var/www/calevate/.deploy-state/autodeploy.paused   (rm to resume)
-# Status:  systemctl list-timers calevate-autodeploy.timer
-#          journalctl -u calevate-autodeploy.service -n 100
+# Pause:   touch /var/www/whyb/.deploy-state/autodeploy.paused   (rm to resume)
+# Status:  systemctl list-timers whyb-autodeploy.timer
+#          journalctl -u whyb-autodeploy.service -n 100
 
 set -Eeuo pipefail
 
 ROOT=${VPS_CLIENT_PATH:-$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)}
-STATE_DIR=${CALEVATE_DEPLOY_STATE:-$ROOT/.deploy-state}
+STATE_DIR=${WHYB_DEPLOY_STATE:-$ROOT/.deploy-state}
 BRANCH=${AUTODEPLOY_BRANCH:-production}
-BACKUP=/usr/local/sbin/calevate-predeploy-backup
+BACKUP=/usr/local/sbin/whyb-predeploy-backup
 
 log() { printf '%s auto-deploy: %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$*"; }
 

@@ -7,7 +7,7 @@
  * hidden label, a 44px clear target on touch, Escape clears, every string a prop, and no
  * blur on the clear button.
  *
- * Calevate's list searches go to the API, so the component reports text two ways:
+ * WHYB Voice's list searches go to the API, so the component reports text two ways:
  * `onValueChange` on every keystroke (to keep the box controlled) and `onSearch` after the
  * typing settles (`debounceMs`), which is what a screen sends to the server. Enter calls
  * `onSearch` at once, so nobody waits out the debounce after pressing it.

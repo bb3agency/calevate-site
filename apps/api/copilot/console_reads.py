@@ -40,7 +40,7 @@ from decimal import Decimal
 from typing import Any, Final
 from uuid import UUID
 
-from calevate_shared.lead_fields import core_fields
+from whyb_shared.lead_fields import core_fields
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -145,7 +145,7 @@ _JOBS_NOTING_SQL = (
 
 
 async def _jobs_noting(session: AsyncSession, agent_id: UUID) -> list[str]:
-    from calevate_shared.lead_fields import business_only
+    from whyb_shared.lead_fields import business_only
 
     out: list[str] = []
     for kind, job_id, name, raw in (
@@ -526,7 +526,7 @@ _NEW_NUMBER: Final[dict[str, str]] = {
     "number is rented in its name.",
     "certificate": "Next for the client: send the one further certificate asked for, under Your "
     "new number on the Phone numbers screen.",
-    "waiting": "Nothing for the client to do now; Calevate is working on it and will write.",
+    "waiting": "Nothing for the client to do now; WHYB Voice is working on it and will write.",
     "confirm": "Next for the client: confirm the new number under Calling numbers on the Verify "
     "your business screen, so agents may call from it.",
     "line": "Next for the client: choose who answers the new number on the Inbound screen.",
@@ -549,28 +549,28 @@ async def _new_number(session: AsyncSession, tenant_id: UUID) -> str:
                 "\nIts calls need a new phone number. Next for the client: press Ask for a "
                 "number on the Phone numbers screen."
             )
-        return "\nNothing to do about a new phone number now; Calevate writes when there is."
+        return "\nNothing to do about a new phone number now; WHYB Voice writes when there is."
     said = _NEW_NUMBER.get(seen.step)
     if said is None:
         return ""
     keeps = " The present number keeps working until then." if seen.old_numbers else ""
     # The step first: the numbers themselves are in the list above, masked like the rest.
     return _clean(f"\nMoving to a new phone number. {said}{keeps}") + (
-        _clean(f" Calevate's note: {seen.note}") if seen.note else ""
+        _clean(f" WHYB Voice's note: {seen.note}") if seen.note else ""
     )
 
 
 async def _forwarding_and_lines(session: AsyncSession, tenant_id: UUID) -> str:
     """The Phone numbers screen's other two reads: the business's existing numbers
-    forwarded to Calevate (`forwarding.service.list_lines`) and the calls it may have at
-    once (`tenancy.call_lines`), which only Calevate changes."""
+    forwarded to WHYB Voice (`forwarding.service.list_lines`) and the calls it may have at
+    once (`tenancy.call_lines`), which only WHYB Voice changes."""
     from apps.api.forwarding.service import list_lines
     from apps.api.healer.protection import fallback_phone
     from apps.api.tenancy.call_lines import calls_in_progress, read_call_lines
 
     lines = await list_lines(session)
     out = [
-        "Existing numbers forwarded to Calevate:" if lines else "No existing number is forwarded."
+        "Existing numbers forwarded to WHYB Voice:" if lines else "No existing number is forwarded."
     ]
     out.extend(
         _clean(
@@ -588,7 +588,7 @@ async def _forwarding_and_lines(session: AsyncSession, tenant_id: UUID) -> str:
     state = await read_call_lines(session, tenant_id=tenant_id)
     busy = await calls_in_progress(session, tenant_id=tenant_id)
     out.append(
-        f"Calls at once: {state.lines} ({busy} in progress). Only Calevate changes this; "
+        f"Calls at once: {state.lines} ({busy} in progress). Only WHYB Voice changes this; "
         "the person asks support for more."
     )
     backup = await fallback_phone(session)
@@ -729,7 +729,7 @@ async def _verification_status(
             f"Calling numbers: {row.title} ({row.rule}). {row.reason} "
             + ("Outgoing calls are refused until it is done. " if blocking else "")
             + "The owner confirms them in the Calling numbers step of Verify your business "
-            "(/c/{slug}/verify-business#calling-numbers), and Calevate registers them with "
+            "(/c/{slug}/verify-business#calling-numbers), and WHYB Voice registers them with "
             "the telephone company; the assistant cannot confirm them."
         )
     profile = await load_profile(session, tenant_id=context.tenant_id)
@@ -1153,7 +1153,7 @@ async def _billing_settings(
             )
         ),
         (
-            f"Low-credit warning below {inr(platform_low_balance_line())} (Calevate's)."
+            f"Low-credit warning below {inr(platform_low_balance_line())} (WHYB Voice's)."
             if line is None
             else "Low-credit warning off."
             if line == 0

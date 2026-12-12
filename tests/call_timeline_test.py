@@ -14,8 +14,8 @@ from apps.api.crm import service as crm_service
 from apps.api.db.session import tenant_session
 from apps.workers import call_timeline
 from arq import Retry
-from calevate_shared.engine import ExecutionSnapshot
-from calevate_shared.events import CallQuality, CallTimeline, TurnTiming
+from whyb_shared.engine import ExecutionSnapshot
+from whyb_shared.events import CallQuality, CallTimeline, TurnTiming
 from sqlalchemy import text
 from tests.lead_columns_test import Tenant, _tenant
 

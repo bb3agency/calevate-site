@@ -188,12 +188,12 @@ async def platform_outbound(session: AsyncSession) -> Check:
     from apps.api.ops.maintenance import read_open_window
     from apps.api.ops.service import read_halt_state
 
-    label = "Calevate is placing calls"
+    label = "WHYB Voice is placing calls"
     if (await read_halt_state(session)).outbound_halted:
         return problem(
             "platform_halt",
             label,
-            "Calevate has paused all outgoing calls for now.",
+            "WHYB Voice has paused all outgoing calls for now.",
             "platform_state",
         )
     window = await read_open_window(session)
@@ -201,7 +201,7 @@ async def platform_outbound(session: AsyncSession) -> Check:
         return problem(
             "maintenance",
             label,
-            f"Calevate is under maintenance until {ist_stamp(window.ends_at)} IST.",
+            f"WHYB Voice is under maintenance until {ist_stamp(window.ends_at)} IST.",
             f"maintenance_window {window.id}",
         )
     return ok("platform", label, "No platform pause or maintenance.", "platform_state")
@@ -627,7 +627,7 @@ async def diagnose_call(session: AsyncSession, tenant_id: UUID, call_id: UUID) -
     steps: list[tuple[str, str, CheckFn]] = [("record", "How the call ended", record)]
     if outbound:
         steps += [
-            ("platform", "Calevate is placing calls", platform),
+            ("platform", "WHYB Voice is placing calls", platform),
             ("account", "Your account may place calls", account),
         ]
     steps.append(("agent", "The agent is switched on", agent))
@@ -751,7 +751,7 @@ async def diagnose_campaign(session: AsyncSession, tenant_id: UUID, campaign_id:
     checks = await _run(
         session,
         (
-            ("platform", "Calevate is placing calls", platform),
+            ("platform", "WHYB Voice is placing calls", platform),
             ("state", "The campaign is running", state),
             ("gate", "Nothing blocks its calls", gate),
             ("hours", "It is inside calling hours", hours),

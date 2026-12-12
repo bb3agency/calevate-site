@@ -3,7 +3,7 @@
 /**
  * CALLS AT ONCE (F7): how many calls this client may have in progress together.
  *
- * Calevate's default is two for a paying client and one on a free trial; an operator may set
+ * WHYB Voice's default is two for a paying client and one on a free trial; an operator may set
  * another. Our dial gate counts, and holds only the calls the client places. A failed
  * read offers no control, so an operator never saves over a value they could not see.
  *
@@ -93,7 +93,7 @@ export function CallLinesPanel({ tenantId, canWrite }: { tenantId: string; canWr
                 hint={
                   data.source === "organization"
                     ? "Set for this client"
-                    : `Calevate default (${data.on_trial ? "free trial" : "paying client"})`
+                    : `WHYB Voice default (${data.on_trial ? "free trial" : "paying client"})`
                 }
                 info={
                   <p>

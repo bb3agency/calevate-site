@@ -16,7 +16,7 @@ from typing import Any
 
 import httpx
 import pytest
-from calevate_shared.engine import (
+from whyb_shared.engine import (
     PLATFORM_DEFAULT_LLM_MODEL,
     google_native_base_url,
     google_openai_compat_base_url,

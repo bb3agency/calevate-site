@@ -87,8 +87,8 @@ from decimal import Decimal
 from typing import Any, ClassVar, Final, Literal
 from uuid import UUID
 
-from calevate_shared.call_script import opening_line_of, said_notices_of
-from calevate_shared.engine import (
+from whyb_shared.call_script import opening_line_of, said_notices_of
+from whyb_shared.engine import (
     AgentConfig,
     DisclosurePosture,
     HandoffSpec,
@@ -97,7 +97,7 @@ from calevate_shared.engine import (
     introduces_itself,
     said_as_taught,
 )
-from calevate_shared.spoken_guard import introduced_opening_problem, without_greeting
+from whyb_shared.spoken_guard import introduced_opening_problem, without_greeting
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -1701,7 +1701,7 @@ async def set_account_notices(
     (DPDP notice-and-consent) are separate obligations under separate regimes (D-163).
 
     WHAT NO ARGUMENT HERE CAN REACH. Asked outright, the agent answers truthfully, on every
-    call, always: `calevate_shared.engine.TRUTHFUL_ANSWER_DIRECTIVE`, appended to every prompt
+    call, always: `whyb_shared.engine.TRUTHFUL_ANSWER_DIRECTIVE`, appended to every prompt
     and verified on every publish read-back (hard rule 5).
 
     SWITCHING THE AI NOTICE ON IS REFUSED, NAMING THE AGENT, when its opening line would then
@@ -1784,7 +1784,7 @@ class CallerScreenResult:
     #: The switch was already where it was asked to be: nothing written, nothing audited.
     unchanged: bool
     #: The call settings switching on gave the "Give callers time" values, because the owner
-    #: had left them at Calevate's default (`give_callers_time.apply_where_default`).
+    #: had left them at WHYB Voice's default (`give_callers_time.apply_where_default`).
     give_callers_time_settings: tuple[str, ...] = ()
 
 
@@ -1811,7 +1811,7 @@ async def set_caller_has_screen(
     the agent guides a screen it does not. Idempotent for the same reason as that one.
 
     Switching on also gives the agent the "Give callers time" silence settings wherever the
-    owner kept Calevate's default, before the republish, so they reach the line together.
+    owner kept WHYB Voice's default, before the republish, so they reach the line together.
     """
     async with _own_or(within, tenant_id) as session:
         row = (

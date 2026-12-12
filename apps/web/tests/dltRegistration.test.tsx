@@ -81,11 +81,11 @@ function registration(over: Partial<PeRegistration> = {}): PeRegistration {
     registered_at: "2026-01-05T06:00:00Z",
     verified_at: "2026-02-01T06:00:00Z",
     is_active: true,
-    // Calevate's OWN telemarketer registration, which rides on this response so the
+    // WHYB Voice's OWN telemarketer registration, which rides on this response so the
     // client can name us on the registrar's portal (it replaced `{{DLT_TELEMARKETER_ID}}`
     // in the published Acceptable Use Policy).
-    calevate_tm_id: "1234567890123456789",
-    calevate_tm_active: true,
+    whyb_tm_id: "1234567890123456789",
+    whyb_tm_active: true,
     ...over,
   };
 }
@@ -126,7 +126,7 @@ describe("the client's DLT registration on Verify your business", () => {
   });
 
   it("names the two statuses separately, because they fail to different desks", async () => {
-    // The registrar approves the entity; the CLIENT authorises Calevate as its
+    // The registrar approves the entity; the CLIENT authorises WHYB Voice as its
     // telemarketer on the registrar's portal. A single collapsed verdict would send half
     // the clients who read this to the wrong place — which is exactly why the launch gate
     // emits `pe_registration_not_active` and `tm_link_not_active` as different blockers.
@@ -140,7 +140,7 @@ describe("the client's DLT registration on Verify your business", () => {
 
     await screen.findByText("Your DLT registration is not active yet.");
     expect(container.textContent).toContain(
-      "Calevate authorised to dial for you: Withdrawn",
+      "WHYB Voice authorised to dial for you: Withdrawn",
     );
     expect(container.textContent).toContain(
       "Your business as a Principal Entity: Active",

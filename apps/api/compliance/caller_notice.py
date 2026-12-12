@@ -2,7 +2,7 @@
 
 **The gap this closes.** DPDP §5 read with Rule 3 requires a Data Fiduciary's notice to
 carry an ITEMISED description of the personal data being collected — not "we collect
-information you provide", but a list. For a Calevate client, that list is *whatever
+information you provide", but a list. For a WHYB Voice client, that list is *whatever
 extraction schema they defined*, plus what a phone call inherently produces (the number,
 the recording, the transcript), plus how long each of those is kept. Every one of those
 facts lives in our database and nowhere else. So a client's caller-facing notice cannot be
@@ -66,8 +66,8 @@ from dataclasses import dataclass, field
 from typing import Any
 from uuid import UUID
 
-from calevate_shared.extraction import ExtractionField
-from calevate_shared.lead_fields import CORE_KEYS
+from whyb_shared.extraction import ExtractionField
+from whyb_shared.lead_fields import CORE_KEYS
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -97,7 +97,7 @@ BUSINESS_CONTACT = "{{YOUR CONTACT FOR DATA QUESTIONS — NAME, EMAIL, PHONE}}"
 #: a client copies the text out of the screen, and a disclaimer that lives only in the
 #: envelope does not travel with the thing it disclaims.
 DRAFT_WARNING = (
-    "DRAFT — not legal advice. Calevate generated this from your own agent "
+    "DRAFT — not legal advice. WHYB Voice generated this from your own agent "
     "configuration and retention settings so the itemised list is accurate. It is your "
     "notice, you are the Data Fiduciary for these callers, and it must be reviewed by "
     "your own advocate before you publish or read it to anyone. Anything in double "
@@ -112,7 +112,7 @@ _INHERENT: tuple[tuple[str, str], ...] = (
     # NOT "where recording is switched on for the agent": there is no such switch. What
     # the account's recording-notice switch toggles (D-1021) is whether calls ANNOUNCE the
     # recording, not whether it happens — recording is unconditional
-    # (`calevate_shared.engine.TRUTHFUL_ANSWER_DIRECTIVE`: "nothing in this repository
+    # (`whyb_shared.engine.TRUTHFUL_ANSWER_DIRECTIVE`: "nothing in this repository
     # can turn a call's recording off"), and `_disclosure_paragraph` below already tells
     # the caller which of the two announcements this client's agents make. This sentence
     # said otherwise until LEGAL-SURFACE F-14, which corrected `/legal/privacy` §4.1 and
@@ -123,7 +123,7 @@ _INHERENT: tuple[tuple[str, str], ...] = (
     ("When the call happened and how long it lasted", "call times, duration and outcome"),
 )
 
-#: The details every agent writes down whatever the business (`calevate_shared.lead_fields`),
+#: The details every agent writes down whatever the business (`whyb_shared.lead_fields`),
 #: in the caller's words. They are not in any agent's stored field list, so without these
 #: lines the notice would under-disclose on every client.
 _CORE_ITEMS: tuple[tuple[str, str], ...] = (
@@ -507,7 +507,7 @@ def _memory_paragraph(draft: CallerNoticeDraft) -> str:
     kept = (
         f"it is kept for {draft.memory_retention_days} days after the call it was taken on"
         if draft.memory_retention_days is not None
-        else "{{ASK CALEVATE HOW LONG THESE NOTES ARE KEPT — YOUR ACCOUNT HAS NO "
+        else "{{ASK WHYB VOICE HOW LONG THESE NOTES ARE KEPT — YOUR ACCOUNT HAS NO "
         "RETENTION SETTING FOR THEM}}"
     )
     return (
@@ -533,7 +533,7 @@ def _render(draft: CallerNoticeDraft) -> str:
     )
     retention = (
         "\n".join(f"- {line.what}: {line.days} days" for line in draft.retention)
-        or "- {{NO RETENTION PERIODS ARE CONFIGURED ON THIS ACCOUNT — ASK CALEVATE}}"
+        or "- {{NO RETENTION PERIODS ARE CONFIGURED ON THIS ACCOUNT — ASK WHYB VOICE}}"
     )
     questions = "\n".join(f"- {question}" for question in draft.open_questions)
     return f"""> {DRAFT_WARNING}
@@ -545,7 +545,7 @@ def _render(draft: CallerNoticeDraft) -> str:
 {BUSINESS_NAME}, of {BUSINESS_ADDRESS}, decides what is collected on these calls and why.
 That address is here so you know who and where we are; it is not a channel for writing to
 us about your information — use the contact under "Your rights" below for that. Our
-calling and AI assistant are operated for us by Calevate, which processes this information
+calling and AI assistant are operated for us by WHYB Voice, which processes this information
 only on our instructions.
 
 ## Being told what you are speaking to
@@ -568,7 +568,7 @@ PEOPLE FOR MARKETING, SAY SO HERE AND SAY WHAT YOU RELY ON TO DO IT}}}}
 {retention}
 
 Call recordings are kept for at least 90 days. That is a floor our calling provider
-Calevate applies to every account as a matter of its own policy, not a period we have
+WHYB Voice applies to every account as a matter of its own policy, not a period we have
 been told the law requires — {{{{IF YOUR OWN SECTOR REGULATOR SETS A LONGER RECORD-KEEPING
 PERIOD, SAY SO HERE AND NAME IT}}}}. The record of what you agreed to is kept as evidence
 that the contact was permitted, for as long as we may need to show it.
@@ -662,7 +662,7 @@ def _open_questions(agents: list[dict[str, Any]]) -> list[str]:
         "and a phone number that are actually monitored.",
         "If you call people who have not contacted you first, say what permits you to — "
         "their consent, and where you obtained it.",
-        "Have your advocate check this before you publish it. Calevate generated the "
+        "Have your advocate check this before you publish it. WHYB Voice generated the "
         "facts; the wording and the legal basis are yours.",
     ]
     if any(agent["caller_memory_enabled"] for agent in agents):
@@ -691,7 +691,7 @@ def _open_questions(agents: list[dict[str, Any]]) -> list[str]:
         questions.append(
             "You make outbound calls, so telecom rules apply to them as well as this "
             "notice: consent, calling hours and the do-not-call registers. Your "
-            "agreement with Calevate covers what we do; what you may call about is yours.",
+            "agreement with WHYB Voice covers what we do; what you may call about is yours.",
         )
     return questions
 

@@ -27,7 +27,7 @@ from apps.api.retrieval import service as retrieval_service
 from apps.api.retrieval.pgvector import PgVectorRetriever
 from apps.api.retrieval.routing import classify
 from apps.api.retrieval.shadow import SHADOW_OFF
-from calevate_shared.retrieval import Passage, Provenance, RetrievalRequest, RetrievalResult
+from whyb_shared.retrieval import Passage, Provenance, RetrievalRequest, RetrievalResult
 from sqlalchemy import text
 from tests.kb_workflow_test import _tenant_with_published_agent
 

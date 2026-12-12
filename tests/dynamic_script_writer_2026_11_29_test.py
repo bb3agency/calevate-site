@@ -2,7 +2,7 @@
 
 A step's request names the business type the owner picked and what the business does with
 its callers, and it is told about screens, buttons and stores only when the business's own
-words put the person on a screen. The business types are data (`calevate_shared/
+words put the person on a screen. The business types are data (`whyb_shared/
 verticals.json`), so a common kind of business gets its own starting details and words.
 """
 
@@ -24,8 +24,8 @@ from apps.workers.step_writer import (
     screen_step,
     step_request,
 )
-from calevate_shared import verticals
-from calevate_shared.extraction import ExtractionField, is_phone_field
+from whyb_shared import verticals
+from whyb_shared.extraction import ExtractionField, is_phone_field
 
 PLAN = ScriptPlan(
     steps=(

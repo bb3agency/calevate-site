@@ -228,9 +228,9 @@ describe("checking while typing", () => {
 
   it("checks the server's own pattern and the shape of an address", () => {
     const url = field({ kind: "string", control: control("url", { pattern: "^https://[^\\s]+$" }) });
-    expect(validateDraft(url, "api.calevate.tech")).toMatch(/full address/);
-    expect(validateDraft(url, "http://api.calevate.tech")).toBe("Not in the right format.");
-    expect(validateDraft(url, "https://api.calevate.tech")).toBeNull();
+    expect(validateDraft(url, "api.whybvoice.com")).toMatch(/full address/);
+    expect(validateDraft(url, "http://api.whybvoice.com")).toBe("Not in the right format.");
+    expect(validateDraft(url, "https://api.whybvoice.com")).toBeNull();
   });
 
   it("says the server's refusal in words rather than a validator rule", () => {

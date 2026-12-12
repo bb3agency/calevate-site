@@ -6,7 +6,7 @@ than departments, a spoken whisper to the human before bridging, try the next nu
 fall back to a call-back, and never transfer outside business hours.
 
 **WHICH OF THOSE FOUR EACH ENGINE CAN KEEP.** The evidence is in
-`calevate_shared.engine.HandoffSpec` and `docs/evidence/handoff-warm-transfer.md`; the summary a
+`whyb_shared.engine.HandoffSpec` and `docs/evidence/handoff-warm-transfer.md`; the summary a
 reader of THIS file needs:
 
 * **The whisper needs the caller's telephony leg, so only our own loop can give it.** Playing
@@ -55,9 +55,9 @@ from datetime import UTC, datetime
 from typing import Any, Final
 from uuid import UUID
 
-from calevate_shared import spoken_lines
-from calevate_shared.engine import E164, HandoffSpec
-from calevate_shared.languages import get_language
+from whyb_shared import spoken_lines
+from whyb_shared.engine import E164, HandoffSpec
+from whyb_shared.languages import get_language
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -123,7 +123,7 @@ def whisper_words(*, name: str, reason: str, accept_key: str) -> str:
 
 #: What a client is told when a handover number is outside India, beside the field.
 HANDOFF_NUMBER_NOT_INDIA: Final = (
-    "Calevate can only put callers through to Indian numbers. Enter this person's mobile "
+    "WHYB Voice can only put callers through to Indian numbers. Enter this person's mobile "
     "number starting with +91."
 )
 
@@ -204,14 +204,14 @@ HANDOFF_TRIGGER_DEFAULT: Final = (
 #: `compliance/disclosure` from here closes a real cycle (`agents/service` → this →
 #: `compliance/disclosure` → `compliance/optout` → `compliance/service` → `agents/service`)
 #: that `import apps.api.main` refuses outright. That argument was about THAT module, not
-#: about the string: `calevate_shared` imports no app code at all (the first import-linter
+#: about the string: `whyb_shared` imports no app code at all (the first import-linter
 #: contract), so taking the tag from the declaration closes nothing. The two constants now
 #: agree because they read one row, not because two comments say they should.
 _FALLBACK_LANGUAGE: Final = get_language("english_india").bcp47
 
 
 #: WHAT THE CALLER HEARS while the handover is placed, per language: the founder's lines
-#: (`calevate_shared/spoken_lines.json`, entry `handover`), never typed here (G4-1).
+#: (`whyb_shared/spoken_lines.json`, entry `handover`), never typed here (G4-1).
 #:
 #: Composed by the platform rather than typed by a client, for `compliance/disclosure.py`'s
 #: reason: this sentence is spoken on every escalated call and the wording is a product
@@ -507,7 +507,7 @@ async def replace_handoff(
                 "callers asking for a person are offered a call-back instead."
             ),
         )
-    # A person whose phone forwards to the Calevate number would hand the caller straight
+    # A person whose phone forwards to the WHYB Voice number would hand the caller straight
     # back to the agent (D-746).
     if chosen:
         phones = (

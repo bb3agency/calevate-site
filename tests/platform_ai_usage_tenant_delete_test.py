@@ -2,7 +2,7 @@
 
 Migration `f2c81a4d05e7` declared `viewing_tenant_id` `ON DELETE SET NULL` and said why on
 the column — *"an offboarded tenant must be deletable, and platform accounting outlives the
-account it was about"* — then put the blanket `calevate_forbid_mutation` on the same table.
+account it was about"* — then put the blanket `whyb_forbid_mutation` on the same table.
 Postgres performs a `SET NULL` referential action as an ordinary UPDATE of the referencing
 row, so the trigger fired on it and the organization delete failed with "platform_ai_usage
 is append-only". The promise on the column and the guard twenty lines below it said

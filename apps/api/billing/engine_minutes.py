@@ -35,8 +35,8 @@ from types import MappingProxyType
 from typing import Final, Literal, cast, get_args
 from uuid import UUID
 
-from calevate_shared.config import OWN_KEY_ENGINES, SELECTABLE_ENGINES
-from calevate_shared.engine import CostBreakdown
+from whyb_shared.config import OWN_KEY_ENGINES, SELECTABLE_ENGINES
+from whyb_shared.engine import CostBreakdown
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -157,7 +157,7 @@ def _require_engine(engine: str) -> None:
             kind="not_found",
             code="engine_minute_price_unknown_engine",
             title="This engine is not priced by the minute",
-            detail=f"{engine!r} reports its own cost or is not an engine Calevate runs.",
+            detail=f"{engine!r} reports its own cost or is not an engine WHYB Voice runs.",
         )
 
 

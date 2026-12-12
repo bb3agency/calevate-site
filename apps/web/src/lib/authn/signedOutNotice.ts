@@ -31,7 +31,7 @@
  */
 
 /** Namespaced per realm: an operator session ending is not a client session ending. */
-const KEY = (realm: string) => `calevate.authn.had-session.${realm}`;
+const KEY = (realm: string) => `whyb.authn.had-session.${realm}`;
 
 function read(key: string): string | null {
   try {

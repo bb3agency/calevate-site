@@ -98,7 +98,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Final
 
-from calevate_shared.extraction import MAX_TEXT_LEN, ExtractionField, is_phone_field
+from whyb_shared.extraction import MAX_TEXT_LEN, ExtractionField, is_phone_field
 
 from apps.api.kb.service import MAX_CHUNK_CHARS, MIN_CHUNK_CHARS
 

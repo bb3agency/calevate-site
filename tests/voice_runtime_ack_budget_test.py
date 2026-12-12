@@ -63,7 +63,7 @@ import webhook_routes
 from apps.api.core.redis import get_redis
 from apps.api.db import session as db_session
 from apps.api.db.session import MAX_NESTED_CONNECTIONS, get_engine, untenanted_session
-from calevate_shared.config import Settings
+from whyb_shared.config import Settings
 from httpx import ASGITransport, AsyncClient, Response
 from main import app as voice_app
 from sqlalchemy import event, text
@@ -742,7 +742,7 @@ async def test_a_stalled_database_is_abandoned_at_the_deadline_not_waited_on(
         ).scalar()
     assert rows == 0, "an abandoned claim must roll back"
 
-    keys = [k async for k in get_redis().scan_iter(f"calevate:wh:fake:{execution_id}:*")]
+    keys = [k async for k in get_redis().scan_iter(f"whyb:wh:fake:{execution_id}:*")]
     assert keys == [], "a fast-path key over work that never landed is a permanently lost event"
 
 
@@ -803,7 +803,7 @@ async def test_a_queue_that_refuses_the_job_produces_an_error_never_an_ack(
         ).scalar()
     assert (inbox, deliveries) == (0, 0), "the claim and the forensic row roll back with the job"
 
-    keys = [k async for k in get_redis().scan_iter(f"calevate:wh:fake:{execution_id}:*")]
+    keys = [k async for k in get_redis().scan_iter(f"whyb:wh:fake:{execution_id}:*")]
     assert keys == [], (
         "the fast-path key must not outlive a transaction that failed — a key with no job "
         "behind it answers every future copy of this delivery 'duplicate'"
@@ -879,7 +879,7 @@ async def test_the_deadline_does_not_swallow_a_handled_refusal(
 # breached threefold, measured correctly, alerted correctly, and bounded by nothing.
 #
 # THE EDGE IS NOT A BOUND HERE, which is what makes it this file's problem. `hooks.` is the
-# one vhost that sets `proxy_request_buffering off` (infra/nginx/calevate.conf.template) so
+# one vhost that sets `proxy_request_buffering off` (infra/nginx/whyb.conf.template) so
 # that the ack clock starts at the first byte the app sees — the app is therefore exposed
 # to the client's own pacing, and nginx's `client_body_timeout` bounds the gap between
 # reads (60s by default), never the total. One byte a minute is inside every timeout in the
@@ -1042,7 +1042,7 @@ async def test_a_caller_that_hangs_up_mid_body_is_answered_not_crashed(
         webhook_routes, "alert", lambda kind, reason, **fields: raised.append(reason)
     )
 
-    with caplog.at_level(logging.INFO, logger="calevate.metric"):
+    with caplog.at_level(logging.INFO, logger="whyb.metric"):
         status, headers = await _post_with_disconnect(path, sent)
 
     assert status == 400, f"{label}: a hang-up must be a chosen answer, not a crash"
@@ -1052,7 +1052,7 @@ async def test_a_caller_that_hangs_up_mid_body_is_answered_not_crashed(
     assert [
         getattr(record, "metric", None)
         for record in caplog.records
-        if record.name == "calevate.metric"
+        if record.name == "whyb.metric"
     ] == [series], f"{label}: the abandoned read must land in its own endpoint's series"
 
 
@@ -1084,7 +1084,7 @@ async def test_every_non_ack_exit_reports_and_records_its_ack(
     async def _boom(*_args: Any, **_kwargs: Any) -> Any:
         raise RuntimeError("the driver fell over")
 
-    with caplog.at_level(logging.INFO, logger="calevate.metric"):
+    with caplog.at_level(logging.INFO, logger="whyb.metric"):
         # 401 — a refused engine; already measured, asserted here so the set is complete.
         async with _client(ATTACKER_IP) as stranger:
             refused = await stranger.post(SIGNED_HOOK, json=_body(execution_id, status))
@@ -1111,7 +1111,7 @@ async def test_every_non_ack_exit_reports_and_records_its_ack(
     samples = [
         record
         for record in caplog.records
-        if record.name == "calevate.metric" and getattr(record, "metric", None) == "webhook_ack_ms"
+        if record.name == "whyb.metric" and getattr(record, "metric", None) == "webhook_ack_ms"
     ]
     assert len(samples) == 4, (
         "every response is one sample in the ack series, refusals and crashes included; "

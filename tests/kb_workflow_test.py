@@ -504,7 +504,7 @@ async def test_the_approval_queue_is_readable_through_impersonation() -> None:
     for route in iter_api_routes(app):
         if not route.path.startswith("/v1/kb/") or "GET" not in route.methods:
             continue
-        declared = (getattr(route, "openapi_extra", None) or {}).get("x-calevate-permission")
+        declared = (getattr(route, "openapi_extra", None) or {}).get("x-whyb-permission")
         assert declared not in MUTATING_PERMISSIONS, (
             f"{route.path} is a read gated on the mutating permission {declared!r}; "
             "an impersonating operator can never call it"

@@ -3,7 +3,7 @@
 These senders share one constraint the shared-secret receiver cannot meet: the client
 pastes a URL into IndiaMART's Lead Manager, or emails it to a 99acres account manager, and
 nobody can make the sender add our `X-Ingest-Secret` header. So the secret travels in the
-URL's `token` query parameter (the parameter name nginx's `calevate_redacted` access-log
+URL's `token` query parameter (the parameter name nginx's `whyb_redacted` access-log
 format already strips), and everything else — the inbox dedupe, the mapping, the compliance
 gate, the dial — is `ingest_lead`'s, unchanged. This module only knows each sender's SHAPE:
 where the lead sits in the body, which field is the sender's own id for it, the preset
@@ -52,7 +52,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from typing import Any, Final
 
-from calevate_shared.calling_window import IST
+from whyb_shared.calling_window import IST
 
 #: The query parameter a push URL carries its secret in.
 TOKEN_PARAM: Final = "token"

@@ -2,10 +2,10 @@
 
 An operator sets it per client on the admin client page, and a paying client may raise its own
 to four while the platform's shared ceiling has room (W6.6, `raise_call_lines_self_serve`);
-`organizations.call_lines` NULL is Calevate's default: 2 for a paying client, 1 on a free trial.
+`organizations.call_lines` NULL is WHYB Voice's default: 2 for a paying client, 1 on a free trial.
 
 Every client shares one voice-platform account, so nothing at the engine holds a client to its
-number: Calevate enforces it. A free trial's calls are counted by the dial gate
+number: WHYB Voice enforces it. A free trial's calls are counted by the dial gate
 (`compliance/service.check_dispatch`), which refuses one more with `call_lines_busy`; a paying
 client's are counted in each dial's own intent transaction (`hold_account_line`). A raise
 therefore holds the moment it is saved, and closes the client's open request in that
@@ -20,7 +20,7 @@ from decimal import Decimal
 from typing import Final, Literal
 from uuid import UUID
 
-from calevate_shared.config import Settings
+from whyb_shared.config import Settings
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -35,7 +35,7 @@ from apps.api.tenancy.models import CALL_LINES_MAX, CALL_LINES_MIN
 
 log = get_logger(__name__)
 
-#: Calevate's defaults (F7): a paying client two calls at once, a free trial one.
+#: WHYB Voice's defaults (F7): a paying client two calls at once, a free trial one.
 PAID_CALL_LINES_DEFAULT: Final = 2
 TRIAL_CALL_LINES_DEFAULT: Final = 1
 
@@ -49,7 +49,7 @@ _LIVE_STATUSES: Final = ["queued", "ringing", "in_progress"]
 class CallLines:
     #: The number in force.
     lines: int
-    #: The operator's choice, or None for Calevate's default.
+    #: The operator's choice, or None for WHYB Voice's default.
     chosen: int | None
     on_trial: bool
     source: Literal["organization", "platform"]
@@ -57,7 +57,7 @@ class CallLines:
 
 async def read_call_lines(session: AsyncSession, *, tenant_id: UUID) -> CallLines:
     """The client's calls at once, in its tenant session. An organization that does not
-    exist is a 404, never Calevate's default."""
+    exist is a 404, never WHYB Voice's default."""
     row = (
         await session.execute(
             text("SELECT call_lines FROM organizations WHERE id = :tid"),
@@ -103,7 +103,7 @@ def refuse_call_lines_out_of_range(lines: int | None) -> None:
 async def set_call_lines(
     session: AsyncSession, *, tenant_id: UUID, lines: int | None, admin_id: UUID | None = None
 ) -> tuple[CallLines, bool, LineRequest | None]:
-    """Set the client's calls at once (None: Calevate's default). A raise above what the
+    """Set the client's calls at once (None: WHYB Voice's default). A raise above what the
     client had when it asked closes its open request in this transaction. Answers the state,
     whether it moved, and the request it closed."""
     refuse_call_lines_out_of_range(lines)

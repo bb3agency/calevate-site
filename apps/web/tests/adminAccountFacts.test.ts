@@ -69,7 +69,7 @@ function reads(overrides: Partial<AccountReads> = {}): AccountReads {
     kyc: {
       data: VERIFIED_KYC,
     },
-    readiness: { data: { tenant_id: TENANT_ID, may_operate: true, blocked_on_calevate: 0, rows: [] } },
+    readiness: { data: { tenant_id: TENANT_ID, may_operate: true, blocked_on_whyb: 0, rows: [] } },
     numbers: { isError: true },
     trial: { data: null },
     wallet: { data: undefined },

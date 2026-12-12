@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from calevate_shared.engine import AgentConfig
+from whyb_shared.engine import AgentConfig
 
 
 def _cfg(**update: Any) -> AgentConfig:

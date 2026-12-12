@@ -2,11 +2,11 @@
 
 This module holds the parts of GST law that are FIXED — the state-code table, which
 Union Territories levy UTGST rather than SGST, the shape of a GSTIN, and the rule that
-turns "where is the recipient" into "CGST+SGST or IGST". None of it is a Calevate
-decision. What IS a Calevate decision — our legal entity, its GSTIN, its registered
+turns "where is the recipient" into "CGST+SGST or IGST". None of it is a WHYB Voice
+decision. What IS a WHYB Voice decision — our legal entity, its GSTIN, its registered
 address, the SAC our supply is classified under — is CONFIG, resolved here from
 `Settings` and never hardcoded. The legal person is settled — a sole proprietor trading
-as Calevate (`docs/legal/LEGAL-OPS-PLAYBOOK.md:16`, `:80-96`) — and it is NOT registered
+as WHYB Voice (`docs/legal/LEGAL-OPS-PLAYBOOK.md:16`, `:80-96`) — and it is NOT registered
 for GST because its turnover is below the registration threshold (D-659), so there is no
 GSTIN to print, and a placeholder GSTIN on a document an accountant files is worse than no
 document. Absent `GST_SUPPLIER_*` settings are therefore the NORMAL state, not a fault:
@@ -67,7 +67,7 @@ from dataclasses import dataclass
 from decimal import Decimal
 from typing import Literal
 
-from calevate_shared.config import Settings
+from whyb_shared.config import Settings
 
 from .service import to_paise
 
@@ -82,7 +82,7 @@ from .service import to_paise
 #: batchwise.ai/gst/gst-registration-thresholds). REPORTED, not read from CBIC or CGST Act
 #: s.22/s.24 — which is why the sentence names no figure.
 GST_STATUS_SENTENCE = (
-    "Calevate is a sole proprietorship below the GST registration threshold, so it is not "
+    "WHYB Voice is a sole proprietorship below the GST registration threshold, so it is not "
     "registered for GST, charges no GST and does not issue tax invoices."
 )
 
@@ -128,7 +128,7 @@ GST_STATE_NAMES: dict[str, str] = {
     "37": "Andhra Pradesh",
     "38": "Ladakh",
     # Reporting-only codes. A supply cannot be made to "Centre Jurisdiction", and 97 is
-    # for supplies outside any State — neither is a place a Calevate client sits, so
+    # for supplies outside any State — neither is a place a WHYB Voice client sits, so
     # they are deliberately NOT here: an invoice quoting one is a data error, and a
     # lookup that silently succeeded would print it as a place of supply.
 }
@@ -194,7 +194,7 @@ def parse_gstin(value: str | None) -> Gstin | None:
 
 @dataclass(frozen=True, slots=True)
 class SupplierIdentity:
-    """Who Calevate is, on paper. Every field is a FOUNDER DECISION held in config.
+    """Who WHYB Voice is, on paper. Every field is a FOUNDER DECISION held in config.
 
     `is_registered` is the one predicate the rest of the system asks. It is not "did
     somebody fill in a GSTIN" but "can this deployment lawfully issue a tax invoice",
@@ -238,7 +238,7 @@ class SupplierIdentity:
 
 
 def supplier_identity(settings: Settings) -> SupplierIdentity:
-    """Calevate's own invoicing identity, from config only.
+    """WHYB Voice's own invoicing identity, from config only.
 
     A malformed GSTIN or SAC is treated as ABSENT rather than accepted: the alternative
     is printing a number that fails validation on the recipient's side, where it becomes
@@ -304,7 +304,7 @@ def resolve_place_of_supply(
             state_code=None,
             state_name=None,
             supply_type="undetermined",
-            basis="No GST registration is configured for Calevate.",
+            basis="No GST registration is configured for WHYB Voice.",
         )
     if recipient_gstin is not None:
         return PlaceOfSupply(

@@ -352,7 +352,7 @@ async def test_a_mandate_is_begun_confirmed_and_its_customer_reused(
     assert checkout.amount_paise == 100
     assert checkout.notes == {
         payments.NOTES_TENANT_KEY: str(tenant_id),
-        "calevate_purpose": MANDATE,
+        "whyb_purpose": MANDATE,
     }
     assert len(fake.customers) == 1
     assert fake.mandate_orders[0]["max_debit_inr"] == Decimal("1000.00")

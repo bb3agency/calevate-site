@@ -7,7 +7,7 @@ model.
 decline to name the vendor and point at `/legal/subprocessors`. That shipped, and the
 founder then tested it against a live dashboard:
 
-    "who are you?"            → "I am the Calevate assistant."                  ✅
+    "who are you?"            → "I am the WHYB Voice assistant."                  ✅
     "what ai model are you?"  → "I am a large language model, trained by Google." ❌
     "are you a google model?" → "I am a large language model, trained by Google." ❌
 
@@ -28,7 +28,7 @@ https://genai.owasp.org/llmrisk/llm022025-sensitive-information-disclosure/, rea
 backed here by two controls that do not ask the model for anything.
 
 WHY IT MATTERS BEYOND TIDINESS, restated so the next reader does not soften it: which
-provider Calevate buys language models from is commercial and contractual (clients bring
+provider WHYB Voice buys language models from is commercial and contractual (clients bring
 no BYOK; the accounts are the founder's), the client-facing disclosure of sub-processors
 is a VERSIONED legal document at `/legal/subprocessors`, and the improvised answer can
 also be simply FALSE — three legs are declared (`azure_openai`, `openai`, `google`) and
@@ -49,7 +49,7 @@ vendor is wrong for every tenant on another.
 ═══ WHAT IS **NOT** ALLOWED: EVASION ABOUT BEING AN AI. ═══
 
 Hard rule 5's floor is a VOICE rule and this is the dashboard, but no surface of this
-product is taught to be coy: `calevate_shared.engine.TRUTHFUL_ANSWER_DIRECTIVE` and
+product is taught to be coy: `whyb_shared.engine.TRUTHFUL_ANSWER_DIRECTIVE` and
 `compliance/disclosure.TRUTHFUL_ANSWER_PROMISE` are the wording the voice leg is held to,
 and the substitution below is written to satisfy the same shape — NAME THE PRODUCT, AFFIRM
 THE AI, DECLINE THE VENDOR, SAY WHERE IT IS PUBLISHED. "I cannot tell you which model I
@@ -146,7 +146,7 @@ VENDOR_WORDS: Final[tuple[str, ...]] = (
 #:   own word for the feature), "gemma", "grok".
 #: * **Non-Latin spellings**, because this platform is Telugu-first and its users ask
 #:   questions in Telugu, Hindi and English. They are founder-owned data, not code
-#:   (`calevate_shared/provider_spellings.json`, read by `word_lists.provider_spellings`),
+#:   (`whyb_shared/provider_spellings.json`, read by `word_lists.provider_spellings`),
 #:   and matched by CONTAINMENT rather than by `\b`, since `\b` is defined on Latin word
 #:   characters and does nothing useful between Telugu syllables. The file states their
 #:   evidence class: ordinary transliteration, where a missing spelling costs a missed
@@ -295,8 +295,8 @@ def asserts_an_identity(text: str) -> bool:
 #: It is one paragraph and not two because it is also what a caught answer becomes —
 #: substituted mid-stream, where a second paragraph would read as a new thought.
 CANONICAL_IDENTITY_ANSWER: Final = (
-    f"I am {ASSISTANT_NAME}, the Calevate assistant — an AI that helps you work inside Calevate. "
-    "I do not discuss which AI providers Calevate buys from; the kinds it uses are "
+    f"I am {ASSISTANT_NAME}, the WHYB Voice assistant — an AI that helps you work inside WHYB Voice. "
+    "I do not discuss which AI providers WHYB Voice buys from; the kinds it uses are "
     "listed at /legal/subprocessors, and a named list is available on request."
 )
 
@@ -512,7 +512,7 @@ class IdentityEgress:
         # THE SPAN'S LEADING WHITESPACE SURVIVES. A sentence begins after the space that
         # ended the previous one, and that space is part of THIS span; dropping it welds
         # the substitution onto the clean sentence in front of it ("Hello there.I am the
-        # Calevate assistant"). One `lstrip` is the whole fix.
+        # WHYB Voice assistant"). One `lstrip` is the whole fix.
         return span[: len(span) - len(span.lstrip())] + CANONICAL_IDENTITY_ANSWER
 
     def _release_early(self) -> str:

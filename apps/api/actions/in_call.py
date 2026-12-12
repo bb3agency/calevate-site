@@ -31,7 +31,7 @@ from datetime import UTC, datetime
 from typing import Any, Final
 from uuid import UUID
 
-from calevate_shared.calling_window import today_in_india
+from whyb_shared.calling_window import today_in_india
 
 from apps.api.actions.execution import CallFacts, ExecutionResult, execute_action
 from apps.api.actions.schema import SheetsConfig

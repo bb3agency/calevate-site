@@ -410,7 +410,7 @@ ENTRIES: Final[tuple[AreaEntry, ...]] = (
     ),
     AreaEntry("knowledge_diagnose", "knowledge", "why agents do not use what they were given"),
     # D-938: the coverage audit's missing buttons and "how do I" (`coverage_actions.py`).
-    AreaEntry("help_lookup", "settings", "how to do anything in Calevate: screen, term, action"),
+    AreaEntry("help_lookup", "settings", "how to do anything in WHYB Voice: screen, term, action"),
     AreaEntry("connection_check", "integrations", "does a connected account still work"),
     AreaEntry(
         "account_model_tier_set", "settings", "AI model tier of agents with none of their own"

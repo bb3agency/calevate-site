@@ -42,7 +42,7 @@ from apps.api.agents.script_structure import (
     time_taken,
     without_empty_titles,
 )
-from calevate_shared.call_script import (
+from whyb_shared.call_script import (
     CALL_BACK,
     END_OF_CALL,
     OUTCOMES_HEADER,
@@ -57,7 +57,7 @@ from calevate_shared.call_script import (
     compile_call_script,
     native_steps,
 )
-from calevate_shared.spoken_guard import empty_title, without_empty_title
+from whyb_shared.spoken_guard import empty_title, without_empty_title
 
 
 def _stage(

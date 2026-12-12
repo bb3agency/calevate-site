@@ -582,7 +582,7 @@ def _now() -> datetime:
     "",
     response_model=ClientMaintenanceOut,
     openapi_extra=permission_meta("org:read"),
-    summary="Is Calevate about to go down, or down now?",
+    summary="Is WHYB Voice about to go down, or down now?",
 )
 async def my_maintenance(
     session: GlobalSession,

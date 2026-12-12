@@ -22,9 +22,9 @@ from dataclasses import dataclass
 from decimal import Decimal
 from typing import Any, Final
 
-from calevate_shared.config import Settings
-from calevate_shared.engine import LLM_MODEL_NAMES
-from calevate_shared.languages import staged_language_tags
+from whyb_shared.config import Settings
+from whyb_shared.engine import LLM_MODEL_NAMES
+from whyb_shared.languages import staged_language_tags
 
 from apps.api.agents.languages import (
     LANGUAGE_LABELS,

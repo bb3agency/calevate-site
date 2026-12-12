@@ -69,7 +69,7 @@ import { resetIfSettled } from "@/app/admin/resetIfSettled";
  * - `client_surcharge_inr_per_minute` — what this CLIENT is charged extra, per minute, for
  *   running that model. It is `plans.llm_model_surcharge` (D-455), `0` on the model their
  *   rate is struck at, and `0` on every plan until a founder sets one.
- * - `platform_cost_inr_per_minute` — what the language leg costs CALEVATE at list price,
+ * - `platform_cost_inr_per_minute` — what the language leg costs WHYB VOICE at list price,
  *   per minute of a five-minute call. OURS. It never appears on a client's own screen,
  *   because publishing a supplier cost to the account it is a margin on is a different
  *   mistake from hiding a price (`apps/api/billing/rates.py` argues both).
@@ -365,7 +365,7 @@ function MoneyWarning() {
  *
  * They are different KINDS and an unlabelled pair on one line is how the two got confused
  * in this screen's own prose. `+₹x client` is what this account is charged EXTRA for the
- * model; `₹y ours` is what the language leg costs Calevate. A zero surcharge says so in
+ * model; `₹y ours` is what the language leg costs WHYB Voice. A zero surcharge says so in
  * words for the reason the client picker does — the answer to "what does this cost them"
  * is "nothing", not a rupee amount of nothing.
  */

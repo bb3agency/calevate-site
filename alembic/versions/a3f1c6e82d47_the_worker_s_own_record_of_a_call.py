@@ -50,7 +50,7 @@ already stops the board for a completed call with no usage rows; this is what sa
 leg and WHAT to do.
 
 **Append-only** (`db/registry.APPEND_ONLY_TABLES`), with the blanket
-`calevate_forbid_mutation` trigger and no exception: the row is evidence about one
+`whyb_forbid_mutation` trigger and no exception: the row is evidence about one
 settlement attempt at one instant, and a later attempt that succeeds writes `usage_events`
 rows rather than editing the record of the one that did not.
 
@@ -223,12 +223,12 @@ def upgrade() -> None:
     op.execute(
         f"CREATE TRIGGER {_TABLE}_append_only "
         f"BEFORE UPDATE OR DELETE ON {_TABLE} "
-        "FOR EACH ROW EXECUTE FUNCTION calevate_forbid_mutation()"
+        "FOR EACH ROW EXECUTE FUNCTION whyb_forbid_mutation()"
     )
     op.execute(
         f"CREATE TRIGGER {_TABLE}_forbid_truncate "
         f"BEFORE TRUNCATE ON {_TABLE} "
-        "FOR EACH STATEMENT EXECUTE FUNCTION calevate_forbid_truncate()"
+        "FOR EACH STATEMENT EXECUTE FUNCTION whyb_forbid_truncate()"
     )
     # ALWAYS: without it the trigger is disabled for a session with `session_replication_role
     # = replica`, which is what a restore runs as — and an append-only guarantee that a

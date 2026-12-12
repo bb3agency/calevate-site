@@ -8,8 +8,8 @@ from apps.api.agents.script_checks import SCRIPT_FIXABLE_KINDS, mistake_findings
 from apps.api.agents.script_lint import LintContext, script_problems
 from apps.api.agents.script_proposals import finding_key
 from apps.api.agents.turn_checks import IN_CALL_KINDS
-from calevate_shared.call_script import CallScript, ConversationStage, ProcedureStep, StepOutcome
-from calevate_shared.spoken_style import style_for
+from whyb_shared.call_script import CallScript, ConversationStage, ProcedureStep, StepOutcome
+from whyb_shared.spoken_style import style_for
 
 _CLEAN_OPENING = "Hello, can we talk now?"
 

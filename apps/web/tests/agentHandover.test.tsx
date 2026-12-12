@@ -404,7 +404,7 @@ describe("recent handovers and saving the list", () => {
     // AND THE WITHDRAWN SENTENCE MUST NOT COME BACK. A screen telling a client to route an
     // erasure to us for something our own erasure already destroys would have them promise
     // their caller a step nobody performs.
-    expect(container.textContent).not.toContain("Calevate does not hold");
+    expect(container.textContent).not.toContain("WHYB Voice does not hold");
   });
 
   it("sends the whole reordered list in one save", async () => {

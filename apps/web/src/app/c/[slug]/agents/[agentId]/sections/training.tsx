@@ -72,7 +72,7 @@ export function TrainingTab({ agent, slug }: { agent: Agent; slug: string }) {
           key: "what_is_here",
           label: "What this tab holds",
           value:
-            "the questions this agent needs answered, the mistakes it made on real calls (which Calevate fixes), Try it (a chat and a practice call on just the business: the company training and knowledge with no script; or a link to the own test call of one of its Inbound lines or campaigns), what the agents know with a teach box, and Test your agent: one run of the questions callers asked, the owner's own tests and the rules every agent keeps",
+            "the questions this agent needs answered, the mistakes it made on real calls (which WHYB Voice fixes), Try it (a chat and a practice call on just the business: the company training and knowledge with no script; or a link to the own test call of one of its Inbound lines or campaigns), what the agents know with a teach box, and Test your agent: one run of the questions callers asked, the owner's own tests and the rules every agent keeps",
         },
       ]}
     >

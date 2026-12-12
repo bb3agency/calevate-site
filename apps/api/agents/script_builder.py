@@ -1,7 +1,7 @@
 """The structured call-script builder: load, save (staged), and preview a `CallScript`.
 
 This is the API-side seam between the client-realm builder UI and the two things that
-already existed one call apart and never met: `calevate_shared.call_script` (the pure
+already existed one call apart and never met: `whyb_shared.call_script` (the pure
 structured model + compiler) and `agents/prompts.py` (immutable versioned storage with the
 two-speed draft/live pointers). The builder authors a `CallScript`; this module COMPILES it
 to a `prompt_versions.body` and writes it through the existing slow lane, so a structured
@@ -33,23 +33,23 @@ from datetime import datetime
 from typing import Any, Final, Literal
 from uuid import UUID
 
-from calevate_shared.call_script import (
+from whyb_shared.call_script import (
     CallScript,
     CollectField,
     call_backs_withheld,
     compile_call_script,
     splice_quick_facts,
 )
-from calevate_shared.call_words import LivePattern, say
-from calevate_shared.engine import (
+from whyb_shared.call_words import LivePattern, say
+from whyb_shared.engine import (
     AgentConfig,
     DisclosurePosture,
     compose_engine_prompt,
     notice_fields,
 )
-from calevate_shared.extraction import ExtractionField, whole_call_detail
-from calevate_shared.lead_fields import CORE_KEYS, core_fields
-from calevate_shared.opening_notices import OpeningNotices
+from whyb_shared.extraction import ExtractionField, whole_call_detail
+from whyb_shared.lead_fields import CORE_KEYS, core_fields
+from whyb_shared.opening_notices import OpeningNotices
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -163,7 +163,7 @@ CALL_BACK_KEYS: Final = ("preferred_time", "other_number")
 @dataclass(frozen=True, slots=True)
 class JobDetails:
     """What a job's calls ask, from its "What it notes" (D-1028) and the core every lead
-    carries (`calevate_shared.lead_fields`): the details asked, in call order (the name, the
+    carries (`whyb_shared.lead_fields`): the details asked, in call order (the name, the
     business's own, then the call-back ones), and the labels of the call-back ones."""
 
     asked: tuple[CollectField, ...]

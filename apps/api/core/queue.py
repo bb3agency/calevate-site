@@ -116,7 +116,7 @@ def queue_for(job: str) -> str:
 #: retry. So the outbox dispatcher publishes a bulk job only while EVERY live bulk worker
 #: lists it (`bulk_jobs_served`). One key per process, refreshed well inside its TTL, so a
 #: worker that dies without a shutdown stops counting within `BULK_CONSUMER_TTL_S`.
-BULK_CONSUMER_KEY_PREFIX: Final = "calevate:consumers:bulk:"
+BULK_CONSUMER_KEY_PREFIX: Final = "whyb:consumers:bulk:"
 BULK_CONSUMER_TTL_S: Final = 60
 BULK_CONSUMER_REFRESH_S: Final = 20
 

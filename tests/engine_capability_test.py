@@ -40,7 +40,7 @@ from apps.api.engine.fake import (
     EXTERNAL_DEPLOYMENT_CAPABILITIES,
     FakeEngine,
 )
-from calevate_shared.engine import (
+from whyb_shared.engine import (
     TRUTHFUL_ANSWER_DIRECTIVE,
     TRUTHFUL_ANSWER_MARKER,
     WEBHOOK_AUTH_BY_ENGINE,

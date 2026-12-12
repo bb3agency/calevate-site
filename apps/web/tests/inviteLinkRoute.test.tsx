@@ -80,7 +80,7 @@ describe("the invite link", () => {
 
   it("carries the token in the parameter the page reads", () => {
     const link = inviteLink("a-token-with/slash");
-    const url = new URL(link, "https://app.calevate.tech");
+    const url = new URL(link, "https://app.whybvoice.com");
     expect(url.pathname).toBe(INVITE_PATH);
     expect(url.searchParams.get(INVITE_TOKEN_PARAM)).toBe("a-token-with/slash");
   });

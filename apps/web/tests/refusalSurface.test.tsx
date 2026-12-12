@@ -20,7 +20,7 @@ import { currentISTMonth } from "@/lib/api/invoice";
  * included in an HTTP/1.1 status line", and the Fetch Standard therefore leaves
  * `statusText` empty — Chrome returns `""`, and Safari has historically returned the
  * whole status line `"HTTP/2.0 502"` (whatwg/fetch#599, WebKit bug 176479; read
- * 2 Sep 2026). `infra/nginx/calevate.conf.template` sets `http2 on` on every server
+ * 2 Sep 2026). `infra/nginx/whyb.conf.template` sets `http2 on` on every server
  * block, so this is what our clients get, not an edge case:
  *
  * - on Chrome, `detail: ""` — and `??` does not fall through an empty string, so the
@@ -69,7 +69,7 @@ describe("a failure whose body was not ours", () => {
     const alert = screen.getByRole("alert");
     // The bug: an alert box with no words in it.
     expect(alert.textContent?.trim()).not.toBe("");
-    expect(alert.textContent).toContain("Calevate");
+    expect(alert.textContent).toContain("WHYB Voice");
     // A gateway failure is the most retryable thing there is, and a non-JSON body carries
     // no `retryable` for us to read — so it must not be inferred as false.
     expect(problem.retryable).toBe(true);
@@ -101,7 +101,7 @@ describe("a failure whose body was not ours", () => {
 describe("the server's prose, at the widths it is read at", () => {
   it("breaks inside a long unbroken token instead of widening the panel", () => {
     const problem = new ApiProblem(422, {
-      type: "urn:calevate:crm/endpoint_rejected",
+      type: "urn:whyb:crm/endpoint_rejected",
       detail: `Your endpoint https://crm.example.co.in/${"a".repeat(240)}/inbound rejected the lead.`,
       remediation: `Check the address you gave us: https://crm.example.co.in/${"b".repeat(240)}`,
       fields: [
@@ -172,7 +172,7 @@ describe("a timestamp the server sent in a shape we could not read", () => {
  */
 describe("what a refusal puts first, and what it leaves out", () => {
   const fieldRefusal = new ApiProblem(422, {
-    type: "https://calevate.tech/problems/invalid_fields",
+    type: "https://whybvoice.com/problems/invalid_fields",
     // `kind` is what decides whether a support reference is printed, so a fixture without
     // one tests a body the API does not send: every refusal it builds carries a kind
     // (`apps/api/core/errors.py`), and a 422 about the answers is `validation`.
@@ -212,7 +212,7 @@ describe("what a refusal puts first, and what it leaves out", () => {
     // deriving a noun from it in the console is how the console came to own a naming
     // rule that belongs to the API.
     const unlabelled = new ApiProblem(422, {
-      type: "https://calevate.tech/problems/invalid_fields",
+      type: "https://whybvoice.com/problems/invalid_fields",
       kind: "validation",
       detail: "We could not use one of your answers.",
       fields: [
@@ -234,7 +234,7 @@ describe("what a refusal puts first, and what it leaves out", () => {
     // The three kinds that get one are the ones whose answer is in a log line rather
     // than on the screen (`apps/api/core/errors.py`).
     const upstream = new ApiProblem(502, {
-      type: "https://calevate.tech/problems/dependency",
+      type: "https://whybvoice.com/problems/dependency",
       kind: "dependency",
       detail: "We could not reach the phone network just now.",
       trace_id: "9c83825c95f2495d87a4194ba0ef2849",
@@ -252,7 +252,7 @@ describe("what a refusal puts first, and what it leaves out", () => {
 
   it("still quotes it when the failure is ours and there is nothing for them to do", () => {
     const ourFault = new ApiProblem(500, {
-      type: "https://calevate.tech/problems/internal",
+      type: "https://whybvoice.com/problems/internal",
       kind: "internal",
       detail: "Something went wrong at our end.",
       trace_id: "9c83825c95f2495d87a4194ba0ef2849",

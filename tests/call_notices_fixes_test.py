@@ -27,9 +27,9 @@ from apps.api.inbound import lines as inbound_lines
 from apps.workers import campaign_dispatch, opening_line
 from apps.workers import opening_notices as weave_worker
 from arq import Retry
-from calevate_shared.call_script import SCRIPT_SCHEMA_VERSION, CallScript
-from calevate_shared.invisible_text import plain_joins
-from calevate_shared.opening_notices import NONE_SAID
+from whyb_shared.call_script import SCRIPT_SCHEMA_VERSION, CallScript
+from whyb_shared.invisible_text import plain_joins
+from whyb_shared.opening_notices import NONE_SAID
 from sqlalchemy import text
 from tests.call_notices_holders_test import PLAIN as HOLDER_PLAIN
 from tests.call_notices_holders_test import _campaign, _jobs, _line, _script, _switch

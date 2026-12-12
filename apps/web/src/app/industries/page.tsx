@@ -36,7 +36,7 @@ import { INDUSTRIES } from "@/lib/marketing/industries";
  * styling and no editorial promotion for it.
  *
  * `fields` is the seed's own labels in the seed's own order, rendered as the
- * `data-seed-fields` list and diffed against `calevate_shared/verticals.json` by `publicLanding.test.tsx`;
+ * `data-seed-fields` list and diffed against `whyb_shared/verticals.json` by `publicLanding.test.tsx`;
  * the mockup's "Captured details" use the same labels (`tests/industryMockups.test.ts`).
  *
  * The page may not repeat the homepage band's lede (UX-DOCTRINE §5): the intro keeps only
@@ -44,9 +44,9 @@ import { INDUSTRIES } from "@/lib/marketing/industries";
  */
 export const metadata: Metadata = publicPageMetadata({
   path: "/industries",
-  title: "Industries — Calevate",
+  title: "Industries — WHYB Voice",
   description:
-    "What a Calevate agent asks, and what the owner receives, for clinics, property " +
+    "What a WHYB Voice agent asks, and what the owner receives, for clinics, property " +
     "offices, insurance advisors and coaching centres in Andhra Pradesh and Telangana.",
 });
 

@@ -33,8 +33,8 @@ from apps.workers import script_heal, script_writer
 from apps.workers.opening_line import WrittenOpening
 from apps.workers.script_assist import JsonAnswer, ScriptBrief
 from apps.workers.script_writer import WriteRequest, keeps_language, outline_task_problems
-from calevate_shared.call_script import CallScript, ConversationStage
-from calevate_shared.opening_notices import SaidNotices
+from whyb_shared.call_script import CallScript, ConversationStage
+from whyb_shared.opening_notices import SaidNotices
 from sqlalchemy import text
 from tests.script_writer_rebuild_2026_11_26_test import CAP, _context
 

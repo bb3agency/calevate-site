@@ -51,14 +51,14 @@ APP = REPO / "apps" / "web" / "src" / "app"
 #: crisp on a 3x phone without paying for the master. The sidebar mark renders at 36 CSS
 #: px, the wordmark's ink at roughly 20 px tall inside a 3:1 canvas that is 54% ink.
 DERIVATIVES: list[tuple[str, Path, int]] = [
-    ("calevate-icon-logo-no-text.png", MASTERS / "icon.png", 216),
-    ("calevate-full-logo-without-tagline.png", MASTERS / "wordmark.png", 720),
-    ("calevate-full-logo-with-tagline.png", MASTERS / "lockup.png", 720),
+    ("whyb-icon-logo-no-text.png", MASTERS / "icon.png", 216),
+    ("whyb-full-logo-without-tagline.png", MASTERS / "wordmark.png", 720),
+    ("whyb-full-logo-with-tagline.png", MASTERS / "lockup.png", 720),
     # Next's App Router file conventions: `app/icon.png` and `app/apple-icon.png` are
     # picked up automatically and emit their own <link> tags, so no `metadata.icons`
     # entry is needed and none is written. 180 is Apple's stated touch-icon size.
-    ("calevate-icon-logo-no-text.png", APP / "icon.png", 192),
-    ("calevate-icon-logo-no-text.png", APP / "apple-icon.png", 180),
+    ("whyb-icon-logo-no-text.png", APP / "icon.png", 192),
+    ("whyb-icon-logo-no-text.png", APP / "apple-icon.png", 180),
 ]
 
 #: The sizes packed into `app/favicon.ico`.
@@ -237,7 +237,7 @@ def main() -> int:
         )
     # The favicon last, reusing the same downsampler so the tab mark cannot drift from
     # the one in the sidebar.
-    sw, sh, pixels = read_rgba(MASTERS / "calevate-icon-logo-no-text.png")
+    sw, sh, pixels = read_rgba(MASTERS / "whyb-icon-logo-no-text.png")
     packed: list[tuple[int, bytes]] = []
     for size in FAVICON_SIZES:
         scratch = APP / f".favicon-{size}.png"
@@ -248,7 +248,7 @@ def main() -> int:
     write_ico(ico, packed)
     print(
         f"{ico.relative_to(REPO)}  {'/'.join(str(s) for s in FAVICON_SIZES)}  "
-        f"{ico.stat().st_size / 1024:.0f}KB  (from calevate-icon-logo-no-text.png {sw}x{sh})"
+        f"{ico.stat().st_size / 1024:.0f}KB  (from whyb-icon-logo-no-text.png {sw}x{sh})"
     )
     return 0
 

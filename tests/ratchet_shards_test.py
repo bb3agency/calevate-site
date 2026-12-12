@@ -64,10 +64,10 @@ class TestSplit:
 
 class TestShardEnvironment:
     def test_swaps_only_the_database_name(self) -> None:
-        url = "postgresql+psycopg://calevate_app:pw@localhost:5432/calevate_g1"
-        moved = ratchet_shards.with_database(url, "calevate_g1_ratchet_2")
-        assert moved == "postgresql+psycopg://calevate_app:pw@localhost:5432/calevate_g1_ratchet_2"
-        assert ratchet_shards.database_of(url) == "calevate_g1"
+        url = "postgresql+psycopg://whyb_app:pw@localhost:5432/whyb_g1"
+        moved = ratchet_shards.with_database(url, "whyb_g1_ratchet_2")
+        assert moved == "postgresql+psycopg://whyb_app:pw@localhost:5432/whyb_g1_ratchet_2"
+        assert ratchet_shards.database_of(url) == "whyb_g1"
 
     def test_swaps_only_the_redis_db(self) -> None:
         assert ratchet_shards.with_redis_db("redis://localhost:6380/11", 4) == (

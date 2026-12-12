@@ -32,7 +32,7 @@ from __future__ import annotations
 import time
 from uuid import UUID
 
-from calevate_shared.retrieval import (
+from whyb_shared.retrieval import (
     RetrievalProvider,
     RetrievalRequest,
     RetrievalResult,

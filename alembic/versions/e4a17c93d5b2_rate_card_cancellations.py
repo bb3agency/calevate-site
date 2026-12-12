@@ -13,7 +13,7 @@ card and then thinks better of it, before anybody has been priced at it.
 ## Why this is a table and not an UPDATE, and not a DELETE
 
 `platform_list_rates` is in `db/registry.APPEND_ONLY_TABLES` and carries the blanket
-`calevate_forbid_mutation` trigger with no carve-out (d3b81f5c02ae argues it: a rate row
+`whyb_forbid_mutation` trigger with no carve-out (d3b81f5c02ae argues it: a rate row
 somebody could edit would silently re-price a month a client has already paid for out of
 their wallet). Hard rule 4 has no exception for a change of mind, and it should not: what an
 operator scheduled, and the fact that they withdrew it, are both things an auditor asks
@@ -110,13 +110,13 @@ def upgrade() -> None:
     op.execute(
         "CREATE TRIGGER platform_list_rate_cancellations_append_only "
         "BEFORE UPDATE OR DELETE ON platform_list_rate_cancellations "
-        "FOR EACH ROW EXECUTE FUNCTION calevate_forbid_mutation()"
+        "FOR EACH ROW EXECUTE FUNCTION whyb_forbid_mutation()"
     )
     # TRUNCATE is statement-level and a row trigger never sees it (a2e9f31c605d).
     op.execute(
         "CREATE TRIGGER platform_list_rate_cancellations_forbid_truncate "
         "BEFORE TRUNCATE ON platform_list_rate_cancellations "
-        "FOR EACH STATEMENT EXECUTE FUNCTION calevate_forbid_truncate()"
+        "FOR EACH STATEMENT EXECUTE FUNCTION whyb_forbid_truncate()"
     )
     # ENABLE ALWAYS on both, so `SET session_replication_role = replica` cannot switch the
     # immutability off with no DDL and no schema diff.

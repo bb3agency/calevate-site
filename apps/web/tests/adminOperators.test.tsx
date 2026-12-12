@@ -96,7 +96,7 @@ const NORMAL_ADMIN = me({
 function operator(over: Partial<Operator> = {}): Operator {
   return {
     id: ASHA_ID,
-    email: "asha@calevate.tech",
+    email: "asha@whybvoice.com",
     name: "Asha Rao",
     role: "operator",
     created_at: "2026-08-14T09:15:00Z",
@@ -108,7 +108,7 @@ function operator(over: Partial<Operator> = {}): Operator {
 
 const FOUNDER: Operator = operator({
   id: FOUNDER_ID,
-  email: "founder@calevate.tech",
+  email: "founder@whybvoice.com",
   name: "Sri J",
   role: "superadmin",
   created_at: "2026-07-01T04:30:00Z",
@@ -181,7 +181,7 @@ describe("what a normal admin is shown", () => {
     expect(container.textContent).toContain("Ask a superadmin");
     // NOT A DIRECTORY. Nothing about who holds an account leaks through the refusal —
     // no name, no address, no count.
-    expect(container.textContent).not.toContain("founder@calevate.tech");
+    expect(container.textContent).not.toContain("founder@whybvoice.com");
     expect(container.textContent).not.toContain("Sri J");
     // And the read that can only 403 is never sent. A request whose sole outcome is a
     // refusal is a log line, not a preview.
@@ -538,7 +538,7 @@ describe("the typed confirmation on a consequential act", () => {
       // exactly the thing that must not work here.
       new RegExp(`Type ${operatorConfirmPhrase(operator())} to confirm`),
       operatorConfirmPhrase(
-        operator({ id: RAVI_ID, email: "ravi@calevate.tech" }),
+        operator({ id: RAVI_ID, email: "ravi@whybvoice.com" }),
       ),
     );
 
@@ -559,7 +559,7 @@ describe("the typed confirmation on a consequential act", () => {
 
     await screen.findByText("Sri J");
     await openAddAdmin();
-    type(/Email address of the admin to add/, "new@calevate.tech");
+    type(/Email address of the admin to add/, "new@whybvoice.com");
     type(
       /Why you are adding this admin/,
       "joining as our second onboarding operator",
@@ -747,7 +747,7 @@ describe("adding an admin", () => {
     const created = operator({
       id: RAVI_ID,
       name: null,
-      email: "new@calevate.tech",
+      email: "new@whybvoice.com",
       activated: false,
     });
     const { container, calls } = renderAdminPage(
@@ -759,7 +759,7 @@ describe("adding an admin", () => {
 
     await screen.findByText("Sri J");
     await openAddAdmin();
-    type(/Email address of the admin to add/, "new@calevate.tech");
+    type(/Email address of the admin to add/, "new@whybvoice.com");
     type(
       /Why you are adding this admin/,
       "joining as our second onboarding operator",
@@ -767,11 +767,11 @@ describe("adding an admin", () => {
     type(/Type ADMIN to confirm/, "ADMIN");
     fireEvent.click(screen.getByRole("button", { name: /^Add admin$/ }));
 
-    await screen.findByText(/Setup link sent to new@calevate.tech/);
+    await screen.findByText(/Setup link sent to new@whybvoice.com/);
     const sent = calls.find((call) => call.method === "POST");
     expect(sent?.headers["X-Confirm-Action"]).toBe("add_operator:operator");
     expect(JSON.parse(sent?.body ?? "{}")).toEqual({
-      email: "new@calevate.tech",
+      email: "new@whybvoice.com",
       name: null,
       role: "operator",
       reason: "joining as our second onboarding operator",
@@ -787,7 +787,7 @@ describe("adding an admin", () => {
       <OperatorsPage />,
       routes(listOf(FOUNDER), SUPERADMIN, {
         [`POST ${OPERATORS_PATH}`]: problem(409, {
-          type: "https://calevate.tech/problems/operator_email_taken",
+          type: "https://whybvoice.com/problems/operator_email_taken",
           title: "Conflict",
           detail: "A live operator account already uses that email address.",
           remediation:
@@ -798,7 +798,7 @@ describe("adding an admin", () => {
 
     await screen.findByText("Sri J");
     await openAddAdmin();
-    type(/Email address of the admin to add/, "asha@calevate.tech");
+    type(/Email address of the admin to add/, "asha@whybvoice.com");
     type(
       /Why you are adding this admin/,
       "adding her a second time by mistake",
@@ -1040,7 +1040,7 @@ describe("naming an account on a control", () => {
     // reader, and "revoke which one?" is the question a mis-click answers wrongly. The
     // ladder ends at the id rather than at a word like "Unnamed".
     expect(operatorLabel(operator())).toBe("Asha Rao");
-    expect(operatorLabel(operator({ name: null }))).toBe("asha@calevate.tech");
+    expect(operatorLabel(operator({ name: null }))).toBe("asha@whybvoice.com");
     expect(operatorLabel(operator({ name: null, email: null }))).toBe(
       `account ${ASHA_ID}`,
     );

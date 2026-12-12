@@ -41,7 +41,7 @@ PAYMENT_METHOD_URL: Final = "https://business.facebook.com/wa/manage/home/"
 
 class WhatsAppSetupOut(Strict):
     available: bool
-    #: `not_configured` (Calevate has not finished Meta's set-up) or `weekly_limit`.
+    #: `not_configured` (WHYB Voice has not finished Meta's set-up) or `weekly_limit`.
     reason: str | None
     coexistence: bool
     pricing_url: str
@@ -96,7 +96,7 @@ class WhatsAppConnectIn(Strict):
 
 class WhatsAppConnectOut(Strict):
     account: WhatsAppAccountOut
-    #: The number's two-step verification PIN: shown once, never stored by Calevate.
+    #: The number's two-step verification PIN: shown once, never stored by WHYB Voice.
     pin: str | None
     failed_step: str | None
 
@@ -219,7 +219,7 @@ async def begin_signup(
         raise ProblemError.business_rule(
             "whatsapp_coexistence_off",
             "Keeping the WhatsApp Business app on the same number is not available yet.",
-            remediation="Use another mobile number for WhatsApp with Calevate.",
+            remediation="Use another mobile number for WhatsApp with WHYB Voice.",
         )
     return WhatsAppSignupOut(
         state=state,

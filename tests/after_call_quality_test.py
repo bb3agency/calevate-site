@@ -24,9 +24,9 @@ from apps.workers.extraction import CallSetting, build_response_schema, extract_
 from apps.workers.moments import model_moments, prompt_line_turns
 from apps.workers.pipeline import reconcile_goal
 from apps.workers.redaction import redact
-from calevate_shared.business_outcomes import BusinessOutcome
-from calevate_shared.calling_window import IST
-from calevate_shared.extraction import (
+from whyb_shared.business_outcomes import BusinessOutcome
+from whyb_shared.calling_window import IST
+from whyb_shared.extraction import (
     ExtractionOutput,
     ExtractionSchemaSpec,
     MomentCandidate,

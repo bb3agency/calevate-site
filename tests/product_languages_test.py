@@ -1,6 +1,6 @@
 """ONE ANSWER to "which languages does this product sell", and a column that can refuse.
 
-Two defects, one seam. `calevate_shared.languages` declared what the SPEECH STACK can do
+Two defects, one seam. `whyb_shared.languages` declared what the SPEECH STACK can do
 — 23 languages Sarvam's STT can transcribe, 11 its TTS can speak — and nothing consumed
 it, so the three tags the product actually sells were spelled independently in seven
 places (`agents/voices.Language`, `agents/voice_sync._PRODUCT_LANGUAGES`,
@@ -69,7 +69,7 @@ from apps.api.compliance import disclosure
 from apps.api.copilot.agent_actions import AGENT_CREATE
 from apps.api.core.errors import install_error_handlers
 from apps.api.db.session import tenant_session, untenanted_session
-from calevate_shared.languages import (
+from whyb_shared.languages import (
     LANGUAGES,
     OFFERED_LANGUAGE_IDS,
     built_language_tags,
@@ -316,7 +316,7 @@ def test_no_module_spells_the_offered_set_for_itself() -> None:
     }
     assert spelling == set(TAG_SPELLING_ALLOWED), (
         "a file spells the offered language set for itself. Derive it from "
-        "`calevate_shared.languages.offered_languages()` (or, in TypeScript, from "
+        "`whyb_shared.languages.offered_languages()` (or, in TypeScript, from "
         "`LANGUAGE_CHOICES` / the generated union) — or, if the tags are genuinely the "
         "KEYS of per-language content, add the file to TAG_SPELLING_ALLOWED with the "
         f"argument for it.\nunexpected: {sorted(spelling - set(TAG_SPELLING_ALLOWED))}\n"

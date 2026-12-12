@@ -74,7 +74,7 @@ describe("the request deadline", () => {
   });
 
   it("is above nginx's proxy_read_timeout, which is the whole reason for the number", () => {
-    // `infra/nginx/snippets/calevate-proxy.conf` — `proxy_read_timeout 60s`. Anything that
+    // `infra/nginx/snippets/whyb-proxy.conf` — `proxy_read_timeout 60s`. Anything that
     // REACHES nginx therefore ends with a status the app can render the server's own
     // sentence from, and this deadline exists only for the connection that never got that
     // far. Asserted as the relationship rather than as a literal, because the literal is

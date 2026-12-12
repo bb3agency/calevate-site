@@ -17,7 +17,7 @@ from dataclasses import dataclass
 from typing import Final
 from uuid import UUID
 
-from calevate_shared.engine import REPLY_TOKENS_MAX, REPLY_TOKENS_MIN
+from whyb_shared.engine import REPLY_TOKENS_MAX, REPLY_TOKENS_MIN
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 

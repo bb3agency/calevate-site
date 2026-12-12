@@ -49,8 +49,8 @@ from apps.api.ops.pricing_snapshot import (
     uninstall_pricing_readers,
 )
 from apps.api.ops.secret_service import set_secret
-from calevate_shared.config import Settings
-from calevate_shared.engine import LLM_MODELS, LlmProvider
+from whyb_shared.config import Settings
+from whyb_shared.engine import LLM_MODELS, LlmProvider
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import create_async_engine

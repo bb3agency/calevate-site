@@ -215,7 +215,7 @@ class TestWiring:
 
         RAISED 55 -> 56 for `GET /v1/public/business-types`, a third credential-less read
         beside the rate card and the status page: signup renders the business-type list
-        before its caller has an organization. Its body is `calevate_shared/verticals.json`
+        before its caller has an organization. Its body is `whyb_shared/verticals.json`
         as shipped, identical for everyone, and nothing about the caller is read.
 
         RAISED 56 -> 57 for `POST /v1/auth/signup/slug-availability` (wave A, W1): signup says
@@ -311,12 +311,12 @@ class TestDetection:
     def test_a_permission_label_on_an_exempt_route_is_reported(
         self, exempt: dict[str, object]
     ) -> None:
-        """A route under a public prefix that carries `x-calevate-permission` reads as
+        """A route under a public prefix that carries `x-whyb-permission` reads as
         protected in the OpenAPI schema and the generated TypeScript client, while the
         registry never looks at it."""
         route = exempt["POST /v1/auth/signup"]
         before = route.openapi_extra
-        route.openapi_extra = {"x-calevate-permission": "org:manage"}
+        route.openapi_extra = {"x-whyb-permission": "org:manage"}
         try:
             problems = guard.audit(app)
         finally:

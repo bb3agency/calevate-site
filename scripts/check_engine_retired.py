@@ -1,7 +1,7 @@
 """Preflight: refuse to deploy onto a database still using the engine D-1124 retired (`thinnest`).
 
 This release has no adapter for it (D-1124): a handle it issued resolves to no engine
-(`calevate_shared.engine_scope.is_retired_handle`) and is left alone in our records. That is
+(`whyb_shared.engine_scope.is_retired_handle`) and is left alone in our records. That is
 safe only once nothing of ours still runs there, so the deploy stops, before migrations and
 before any container is swapped, while the database says otherwise:
 
@@ -36,7 +36,7 @@ from uuid import UUID
 
 from apps.api.core.settings import get_settings
 from apps.api.db.session import admin_session, tenant_session, untenanted_session
-from calevate_shared.engine_scope import UNNAMED_HANDLE_PATTERN
+from whyb_shared.engine_scope import UNNAMED_HANDLE_PATTERN
 from sqlalchemy import text
 
 RETIRED: Final = "thinnest"

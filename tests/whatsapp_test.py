@@ -543,12 +543,12 @@ async def test_the_console_sink_logs_the_template_not_the_recipient(
     formatter = JsonFormatter()
     with caplog.at_level(logging.DEBUG):
         result = await ConsoleWhatsAppTransport().send(
-            WhatsAppMessage(OWNER_TEST_E164, "calevate_hot_lead_v1", "en", ("urgency",))
+            WhatsAppMessage(OWNER_TEST_E164, "whyb_hot_lead_v1", "en", ("urgency",))
         )
     assert result.delivered is True, "it really did deliver — to a terminal"
     rendered = "\n".join(formatter.format(record) for record in caplog.records)
     assert OWNER_TEST_E164 not in rendered
-    assert "calevate_hot_lead_v1" in rendered
+    assert "whyb_hot_lead_v1" in rendered
 
 
 # --------------------------------------------------------------------------------

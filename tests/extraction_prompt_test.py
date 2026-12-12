@@ -33,8 +33,8 @@ reject CORRECT answers on this product and where the real gate for it lives.
 from __future__ import annotations
 
 import pytest
-from calevate_shared.business_outcomes import STARTING_OUTCOMES
-from calevate_shared.extraction import (
+from whyb_shared.business_outcomes import STARTING_OUTCOMES
+from whyb_shared.extraction import (
     ExtractionField,
     ExtractionSchemaSpec,
     MomentsBrief,

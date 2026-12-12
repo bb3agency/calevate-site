@@ -12,8 +12,8 @@ from apps.api.core.settings import get_settings
 from apps.api.db.session import untenanted_session
 from apps.api.main import app
 from apps.api.worker import voice_measure
-from calevate_shared.engine import TRUTHFUL_ANSWER_MARKER
-from calevate_shared.voice_session import MEASURE_PATH, MeasureRequest, VoiceSession
+from whyb_shared.engine import TRUTHFUL_ANSWER_MARKER
+from whyb_shared.voice_session import MEASURE_PATH, MeasureRequest, VoiceSession
 from sqlalchemy import text
 from tests.own_loop_fakes import LOOP_SETTINGS
 

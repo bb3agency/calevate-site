@@ -1,7 +1,7 @@
 """Admin-realm paths accept the admin console's origin and nothing else.
 
 The CORS allowlist and the CSRF `Origin` allowlist used to be one list for every path, so
-`https://app.calevate.tech` and `https://calevate.tech` were trusted origins for
+`https://app.whybvoice.com` and `https://whybvoice.com` were trusted origins for
 `/v1/admin/**`, `/v1/ops/**` and `/v1/auth/admin/**` too. Both session cookies live on the
 API host, so the browser attaches an operator's cookie to any credentialed request a page
 on either of those origins makes: script running in the client console (an XSS, a
@@ -30,7 +30,7 @@ from apps.api.core.settings import get_settings
 from apps.api.main import app
 from httpx import ASGITransport, AsyncClient
 
-MARKETING_ORIGIN = "https://calevate.tech"
+MARKETING_ORIGIN = "https://whybvoice.com"
 NOT_ADMIN_ORIGINS = (CONSOLE_BASE, MARKETING_ORIGIN)
 
 #: One mutation per admin-realm prefix; each is refused before routing, so the body and
@@ -278,7 +278,7 @@ def test_admin_origins_are_the_admin_console_plus_the_dev_origin_only_locally(
 
 # ═══════════════ the view-as handoff (D-22) runs on the client console ═══════════════
 #
-# "View as client" opens `app.calevate.tech/c/<slug>?view=admin`, and that document
+# "View as client" opens `app.whybvoice.com/c/<slug>?view=admin`, and that document
 # restores the OPERATOR's admin session and renews the grant the operator console handed
 # it (D-730). Binding those paths to the admin origin made the restore's `fetch` fail
 # CORS, which the console renders as "We could not check your session".

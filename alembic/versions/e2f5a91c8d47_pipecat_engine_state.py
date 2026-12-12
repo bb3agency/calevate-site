@@ -175,7 +175,7 @@ def upgrade() -> None:
     # a long validation scan on a hot table; here it is because rows minted between
     # `d4e1c7a09b35` and this migration carry the empty default and CANNOT BE BACKFILLED —
     # the content they digest was never stored, and the table is append-only (hard rule 4)
-    # so an UPDATE that invented one would fire `calevate_forbid_mutation` and would be a
+    # so an UPDATE that invented one would fire `whyb_forbid_mutation` and would be a
     # guess written into the evidence. NOT VALID still enforces the constraint on every
     # INSERT and UPDATE from here on, which is the whole population that matters: an
     # attestation quoting one of those legacy rows resolves to no content, which

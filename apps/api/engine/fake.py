@@ -23,7 +23,7 @@ from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from typing import Any, Final, NotRequired, TypedDict, get_args
 
-from calevate_shared.engine import (
+from whyb_shared.engine import (
     E164,
     AgentConfig,
     AgentSnapshot,
@@ -49,7 +49,7 @@ from calevate_shared.engine import (
     compose_engine_prompt,
     compose_first_utterance,
 )
-from calevate_shared.events import (
+from whyb_shared.events import (
     TERMINAL_STATUSES,
     CallDirection,
     CallEvent,
@@ -401,11 +401,11 @@ EXTERNAL_DEPLOYMENT_CAPABILITIES = EngineCapabilities(
 
 
 # The header and key the SIGNING fake instance uses. Both are ours and both are inert:
-# the header is `X-Calevate-`-prefixed so it can never read as a captured vendor
+# the header is `X-Whyb-`-prefixed so it can never read as a captured vendor
 # contract, and the key is a fixture constant that is never a secret — this adapter runs
 # only in tests and in offline local development (hard rule: real secrets come from the
 # secrets manager, never a committed file, and this is neither).
-FAKE_SIGNATURE_HEADER = "X-Calevate-Fake-Signature"
+FAKE_SIGNATURE_HEADER = "X-Whyb-Fake-Signature"
 FAKE_WEBHOOK_SECRET = "fake-engine-webhook-secret"
 
 
@@ -911,7 +911,7 @@ class FakeEngine:
                 title="The voice platform cannot do that",
                 detail=f"The voice platform in use does not provide numbers in: {spec.series}.",
                 remediation=(
-                    "Numbers are taken on the client's own operator account — Calevate "
+                    "Numbers are taken on the client's own operator account — WHYB Voice "
                     "does not supply them."
                 ),
             )
@@ -1248,7 +1248,7 @@ class FakeEngine:
         constant-time compared.
 
         **THE SCHEME BELOW IS OURS, AND IS NOT A GUESS ABOUT ANY VENDOR.** The header
-        name is deliberately `X-Calevate-...` so it can never be mistaken for a captured
+        name is deliberately `X-Whyb-...` so it can never be mistaken for a captured
         vendor contract, and nothing here should be copied into a real adapter — a real
         signing engine's header, canonical string and digest are things to READ IN THEIR
         DOCS, not to infer from this fixture. What this exists to prove is only that our

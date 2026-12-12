@@ -1,7 +1,7 @@
 """Number provisioning — what this deployment may buy, and the two gates in front of it.
 
 **MODEL A IS ADOPTED ON THE INBOUND LEG, BY THE FOUNDER, ON 4 SEP 2026 (D-537), AND THIS
-MODULE USED TO SAY THE OPPOSITE IN ITS FIRST LINE.** Calevate buys an Indian DID through
+MODULE USED TO SAY THE OPPOSITE IN ITS FIRST LINE.** WHYB Voice buys an Indian DID through
 the voice engine; the clinic keeps its own published number and conditionally forwards it
 to ours. The client-facing story is "point your existing phone at this number", the DID is
 never published, and forwarding is configured on the client's own line by their own
@@ -24,7 +24,7 @@ THE TWO GATES, AND WHY THEY ARE DIFFERENT KINDS OF FACT
    self-serve' tier is Model A and is unsafe for a proprietor. If you ever do it:
    incorporate first, get written VNO/reseller status from a licensed operator"*
    (`:621`), and the stop-list forbids reselling from a pool in our name and parking
-   client traffic on a Calevate carrier account (`:600-614`, items 1 and 10). The founder
+   client traffic on a WHYB Voice carrier account (`:600-614`, items 1 and 10). The founder
    has neither today. So the code is built and the GOING LIVE is gated on a written
    status an operator records — deliberately, in the ops console, naming the instrument.
    OPERATIONS §2 gate 47.
@@ -54,7 +54,7 @@ called.
 
 WHY THE HOLDER'S KYC GATES ACTIVATION RATHER THAN THE SALE
 -----------------------------------------------------------
-The registered owner of the connection is the CLIENT, not Calevate, and identity is what
+The registered owner of the connection is the CLIENT, not WHYB Voice, and identity is what
 makes that true. What it does NOT have to block is the purchase: a number that is bought
 and unactivated cannot be bound to an agent, and the binding is the only thing that puts a
 number on a handset in either direction (D-420), so no call can be placed by an unverified

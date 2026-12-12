@@ -304,7 +304,7 @@ async def assert_signup_open() -> None:
             kind="transient",
             code="signup_load_shed",
             title="Temporarily unavailable",
-            detail="Calevate is not taking new sign-ups right now. Please try again shortly.",
+            detail="WHYB Voice is not taking new sign-ups right now. Please try again shortly.",
             remediation="Try again shortly.",
             headers={"Retry-After": "120"},
         )
@@ -314,7 +314,7 @@ async def assert_signup_open() -> None:
 #: same INCR/EXPIRE pair every other limit in the platform uses, with `fail_open=False`
 #: as the one difference (see the module docstring). It used to be a second copy of that
 #: pair in this file, which is how two limiters end up behaving differently under load.
-#: The key is `calevate:rl:signup:{scope}:{subject}:{bucket}` — see `_consume` for why
+#: The key is `whyb:rl:signup:{scope}:{subject}:{bucket}` — see `_consume` for why
 #: the subject is the identity itself rather than a hash of it.
 #:
 #: THE EFFECTIVE LIMITS ARE THE TWO CONSTANTS ABOVE, PASSED PER DIMENSION, not this
@@ -338,7 +338,7 @@ async def _consume(scope: str, subject: str, limit: int) -> None:
     # hashing one is an encoding of it, not a pseudonym (BACKEND-PATTERNS §4 keys the
     # idempotency fingerprint with an HMAC for exactly this reason, and that argument was
     # not carried across to this caller). And the property it claimed is contradicted one
-    # module over: `RateLimitMiddleware` writes `calevate:rl:<profile>:client:ip:<the
+    # module over: `RateLimitMiddleware` writes `whyb:rl:<profile>:client:ip:<the
     # address itself>` for every request that address makes, while SEC-COMP §5 REQUIRES
     # the same address kept durably in `audit_log.ip`. An hour-long Redis key cannot be
     # the privacy boundary for a value the platform is obliged to retain permanently.

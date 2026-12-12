@@ -11,7 +11,7 @@ every caller either grow an event loop or run one inside a thread that already i
 
 ## Four implementations behind one Protocol, and ONE selector
 
-`calevate_shared.config.email_transport_reason()` is the single resolver and
+`whyb_shared.config.email_transport_reason()` is the single resolver and
 `get_transport()` below is its only consumer, so "which transport is this deployment
 using?" has exactly one answer: `EMAIL_PROVIDER`, plus APP_ENV=local for the dev sink.
 Nothing infers a transport from the presence of a credential.
@@ -90,7 +90,7 @@ import smtplib
 from email.message import EmailMessage
 from typing import Any, Protocol
 
-from calevate_shared.config import (
+from whyb_shared.config import (
     EMAIL_PROVIDER_RESEND,
     EMAIL_PROVIDER_SMTP,
     NO_RESEND_API_KEY_REASON,
@@ -511,7 +511,7 @@ class NullTransport:
     The alternative — returning True — would make the 2-minute hot-lead SLO look met
     in every dashboard while no client was ever told about a lead.
 
-    `reason` is an authored code from `calevate_shared.config` (`no_email_provider`,
+    `reason` is an authored code from `whyb_shared.config` (`no_email_provider`,
     `no_resend_api_key`, `provider_not_implemented:<name>`, …). It is carried because the
     docstring above has always promised this transport "says why" and, until it existed,
     the log line said only that there was no transport — leaving an operator to guess
@@ -535,7 +535,7 @@ class NullTransport:
 def get_transport(purpose: EmailPurpose = EmailPurpose.NOTIFICATIONS) -> Transport:
     """THE transport this deployment sends through. The only consumer of the selector.
 
-    `email_transport_reason()` (`calevate_shared/config.py`) decides whether email can be
+    `email_transport_reason()` (`whyb_shared/config.py`) decides whether email can be
     delivered at all and answers with an authored code; this function does nothing but
     turn that answer into an object. A caller that wants to know whether email works asks
     the resolver, never this — which is why `init_observability`'s boot warning cannot
@@ -553,7 +553,7 @@ def get_transport(purpose: EmailPurpose = EmailPurpose.NOTIFICATIONS) -> Transpo
     consumers' contracts, and the double-send it prevents is a property SMTP had too, so
     this migration neither introduces it nor is the moment to fix it.
 
-    `purpose` picks the From address (`calevate_shared.config.email_sender`, D-933). Every
+    `purpose` picks the From address (`whyb_shared.config.email_sender`, D-933). Every
     caller names it; `tests/email_senders_test.py` holds each call site to the purpose
     `docs/EMAILS.md` gives its email.
     """

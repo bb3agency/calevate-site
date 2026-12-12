@@ -31,16 +31,16 @@ from typing import Any, Final, Literal, Protocol, get_args
 from urllib.parse import quote
 
 import httpx
-from calevate_shared.engine import (
+from whyb_shared.engine import (
     E164,
     AvailableNumber,
     NumberSearch,
     NumberSpec,
     ProvisionedNumber,
 )
-from calevate_shared.engine_scope import ENGINE_SEPARATOR, named_handle
-from calevate_shared.events import CallDirection, CallStatus
-from calevate_shared.voice_session import CarrierName
+from whyb_shared.engine_scope import ENGINE_SEPARATOR, named_handle
+from whyb_shared.events import CallDirection, CallStatus
+from whyb_shared.voice_session import CarrierName
 from redis.exceptions import RedisError
 
 from apps.api.core.errors import ProblemError
@@ -530,7 +530,7 @@ class PlivoCarrier:
 
     _BASE: Final = "https://api.plivo.com"
     #: The one voice application our numbers point at; made on first use, found by name.
-    _APPLICATION: Final = "calevate-calls"
+    _APPLICATION: Final = "whyb-calls"
 
     #: The client sub-account this instance acts as (`acting_as`); None for our main account.
     subaccount: str | None = None
@@ -890,7 +890,7 @@ class PlivoCarrier:
                 return rows
 
     async def answer_here(self, e164: E164, ref: str, *, on: bool) -> None:
-        """Point the number at the `calevate-calls` application of the account holding it: a
+        """Point the number at the `whyb-calls` application of the account holding it: a
         sub-account's application links only that sub-account's numbers."""
         number = _digits(e164)
         app_id = None

@@ -865,7 +865,7 @@ describe("correcting a wrong entry", () => {
     // enforces it, so the refusal has to be legible and the values have to survive it.
     await render({
       [`POST ${ADJUST_PATH}`]: problem(422, {
-        type: "https://calevate.tech/problems/adjustment_exceeds_entry",
+        type: "https://whybvoice.com/problems/adjustment_exceeds_entry",
         title: "Request rejected by a business rule",
         detail:
           "That entry has ₹400.00 left to take back, and this asks for ₹600.01.",
@@ -1112,7 +1112,7 @@ describe("restating an under-recorded payment", () => {
     // survive it, because the fix is one field.
     await render({
       [`POST ${RESTATE_PATH}`]: problem(422, {
-        type: "https://calevate.tech/problems/restatement_not_an_increase",
+        type: "https://whybvoice.com/problems/restatement_not_an_increase",
         title: "Request rejected by a business rule",
         detail:
           "That reference already credits ₹50000.00, and this restates it to ₹47500.00.",

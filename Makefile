@@ -16,7 +16,7 @@
 # Every line is single-quoted: `(CI gate)` unquoted is a shell syntax error, which
 # made the DEFAULT goal — plain `make` — exit 2 instead of printing this list.
 help:  ## List targets
-	@echo 'Calevate targets:'
+	@echo 'WHYB Voice targets:'
 	@echo '  make up          - start postgres+pgvector, redis, minio'
 	@echo '  make down        - stop local infra'
 	@echo '  make dev         - run all four services'
@@ -174,7 +174,7 @@ web-check:  ## Frontend gate: typecheck, lint, vitest, browser axe (CI adds `nex
 	# It costs ~93s on top of this target's ~180s, and it does NOT pay `next build`'s price
 	# to do it: it serves with `next dev`, having MEASURED that the two produce identical
 	# axe verdicts (same violations, same nodes, same ratios) for 22s less. Build mode is
-	# one env var away — `CALEVATE_A11Y_SERVER=build` — for whoever wants to re-check that.
+	# one env var away — `WHYB_A11Y_SERVER=build` — for whoever wants to re-check that.
 	#
 	# It never skips. A missing browser, a dead server, a 404, an empty page list or a scan
 	# that did not actually run the contrast rule all FAIL, loudly and by name; a browser
@@ -328,7 +328,7 @@ guardrails:  ## Executable governance (ENGINEERING-PRACTICES.md §2); grows per 
 	# The six bootstrap keys may only ever be read from the environment (D-95 §4). A
 	# change that lets APP_ENV resolve from the console store is a security-posture
 	# inversion that reads like a harmless refactor, so it fails CI by name.
-	# The production image installs `calevate-shared` EDITABLE, which records the
+	# The production image installs `whyb-shared` EDITABLE, which records the
 	# builder's WORKDIR as an absolute path in a `.pth`. A runtime stage that lands the
 	# tree anywhere else still builds, still lists the package, and cannot import it —
 	# D-188's shape one layer along. Negative controls in tests/image_paths_guard_test.py.
@@ -369,7 +369,7 @@ guardrails:  ## Executable governance (ENGINEERING-PRACTICES.md §2); grows per 
 	# Gemini and the class of problem (a rented model on a vendor's clock) arrived at
 	# Azure unchanged. Every model in `AZURE_OPENAI_MODELS` now declares a retirement date
 	# and a deployment-type constraint with the SOURCE and the DATE IT WAS READ
-	# (`calevate_shared/model_lifecycle.py`); this fails when one is past its date or when
+	# (`whyb_shared/model_lifecycle.py`); this fails when one is past its date or when
 	# nothing in the list outlives the 120-day lead, warns inside it, and REFUSES (exit 2)
 	# when the allow-list, the table or a filed portal attestation cannot be read — a
 	# guard that cannot see its own subject must never print OK. Needs no network and no
@@ -498,7 +498,7 @@ guardrails:  ## Executable governance (ENGINEERING-PRACTICES.md §2); grows per 
 ##
 ## NEEDS `make up` (Postgres on 5433 for the scratch databases, MinIO on 9000 standing in
 ## for R2) plus `age`, `pg_dump` and `pg_restore` on PATH. It creates and drops its own
-## `calevate_drill_*` databases and touches nothing else — every destructive statement in
+## `whyb_drill_*` databases and touches nothing else — every destructive statement in
 ## it checks the name against `SCRATCH_DB_PATTERN` first.
 ##
 ## Its verdict is `GREEN (local scope)`, never `PASS`: it does not test wal-g, R2, the

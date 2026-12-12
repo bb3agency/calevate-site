@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  CALEVATE_PAISE_PER_MIN,
+  WHYB_PAISE_PER_MIN,
   computeRoi,
   computeTwoStage,
   formatPaiseINR,
@@ -38,34 +38,34 @@ const BASE: RoiInputs = {
   loadedPerAgentInr: 32_000,
 };
 
-describe("computeRoi — Calevate cost", () => {
+describe("computeRoi — WHYB Voice cost", () => {
   it("prices minutes at ₹5/min in exact paise", () => {
     // 200 calls × 26 days × 2 min = 10,400 min × ₹5.00 = ₹52,000.00 = 5,200,000 paise.
     const r = computeRoi(BASE);
     expect(r.callsPerMonth).toBe(5_200);
-    expect(r.calevatePaise).toBe(5_200_000);
-    expect(formatPaiseINR(r.calevatePaise)).toBe("₹52,000");
+    expect(r.whybPaise).toBe(5_200_000);
+    expect(formatPaiseINR(r.whybPaise)).toBe("₹52,000");
   });
 
   it("handles a fractional call length without float error", () => {
     // 100 calls × 20 days × 1.5 min = 3,000 min × ₹5 = ₹15,000.00. The 1.5 is the case a
     // naive `minutes * price` in floating point would round wrong.
     const r = computeRoi({ ...BASE, callsPerDay: 100, workingDays: 20, avgMinutes: 1.5 });
-    expect(r.calevatePaise).toBe(1_500_000);
-    expect(formatPaiseINR(r.calevatePaise)).toBe("₹15,000");
+    expect(r.whybPaise).toBe(1_500_000);
+    expect(formatPaiseINR(r.whybPaise)).toBe("₹15,000");
   });
 
   it("honours an overridden per-minute rate", () => {
-    const r = computeRoi({ ...BASE, calevatePaisePerMin: 550 });
+    const r = computeRoi({ ...BASE, whybPaisePerMin: 550 });
     // 10,400 min × ₹5.50 = ₹57,200.00.
-    expect(r.calevatePaise).toBe(5_720_000);
+    expect(r.whybPaise).toBe(5_720_000);
   });
 
   it("defaults the rate to the shared constant", () => {
-    expect(CALEVATE_PAISE_PER_MIN).toBe(500);
+    expect(WHYB_PAISE_PER_MIN).toBe(500);
     const withDefault = computeRoi(BASE);
-    const withExplicit = computeRoi({ ...BASE, calevatePaisePerMin: CALEVATE_PAISE_PER_MIN });
-    expect(withDefault.calevatePaise).toBe(withExplicit.calevatePaise);
+    const withExplicit = computeRoi({ ...BASE, whybPaisePerMin: WHYB_PAISE_PER_MIN });
+    expect(withDefault.whybPaise).toBe(withExplicit.whybPaise);
   });
 });
 
@@ -122,13 +122,13 @@ describe("computeRoi — coverage (shifts), the always-on lever", () => {
     // 30 calls/day around the clock: split three ways that is 10 calls a shift, well under
     // one agent's capacity — but you cannot answer a 2am call with nobody on, so it is
     // three agents, one per shift. This is the case an always-on human rota really costs
-    // and an agent does not: Calevate charges only for the minutes actually spoken.
+    // and an agent does not: WHYB Voice charges only for the minutes actually spoken.
     const r = computeRoi({ ...BASE, callsPerDay: 30, avgMinutes: 3, coverageHours: 24 });
     expect(r.shifts).toBe(3);
     expect(r.headcount).toBe(3);
     // Three loaded agents dwarf a pay-per-minute bill of 30 × 26 × 3 min × ₹5 = ₹11,700.
-    expect(r.calevatePaise).toBe(11_700 * 100);
-    expect(r.deltaPaise).toBeGreaterThan(0); // Calevate is far cheaper here.
+    expect(r.whybPaise).toBe(11_700 * 100);
+    expect(r.deltaPaise).toBeGreaterThan(0); // WHYB Voice is far cheaper here.
   });
 
   it("multiplies a busy line's headcount by the shifts it must cover", () => {
@@ -138,19 +138,19 @@ describe("computeRoi — coverage (shifts), the always-on lever", () => {
     expect(oneShift.headcount).toBe(7);
 
     // Around the clock: 500 spread over 3 shifts = 167 a shift, ceil(167/75)=3 per shift,
-    // ×3 = 9 agents to keep the line answered all day. Calevate's minutes — and so its
+    // ×3 = 9 agents to keep the line answered all day. WHYB Voice's minutes — and so its
     // bill — are identical to the single-shift case; only the human side grew.
     const allDay = computeRoi({ ...BASE, callsPerDay: 500, avgMinutes: 4, coverageHours: 24 });
     expect(allDay.shifts).toBe(3);
     expect(allDay.headcount).toBe(9);
-    expect(allDay.calevatePaise).toBe(oneShift.calevatePaise);
+    expect(allDay.whybPaise).toBe(oneShift.whybPaise);
     expect(allDay.humanTotalPaise).toBeGreaterThan(oneShift.humanTotalPaise);
   });
 
-  it("leaves Calevate's cost untouched by the coverage window", () => {
+  it("leaves WHYB Voice's cost untouched by the coverage window", () => {
     const business = computeRoi({ ...BASE, coverageHours: 9 });
     const roundClock = computeRoi({ ...BASE, coverageHours: 24 });
-    expect(roundClock.calevatePaise).toBe(business.calevatePaise);
+    expect(roundClock.whybPaise).toBe(business.whybPaise);
   });
 
   it("still reports zero headcount for zero calls, whatever the coverage", () => {
@@ -188,14 +188,14 @@ describe("computeRoi — loaded cost", () => {
 
   it("reports the delta, which can be negative when the team is cheaper", () => {
     const r = computeRoi(BASE);
-    // ₹64,000 − ₹52,000 = ₹12,000 in Calevate's favour. It was ₹22,000 while turnover was
+    // ₹64,000 − ₹52,000 = ₹12,000 in WHYB Voice's favour. It was ₹22,000 while turnover was
     // priced in; removing that cost SHRINKS our own advantage, which is why it is a safe
     // thing to remove and would not have been a safe thing to add.
     expect(r.deltaPaise).toBe(1_200_000);
     // At high minutes-per-call, a single agent's fixed cost can beat pay-per-minute; the
     // model must not hide it. With the duration-aware ceiling, a 10-min call lets one agent
     // handle only floor(5h×60 / 10) = 30 calls/day, so 30 calls/day is still exactly one
-    // telecaller: 30 × 26 × 10 min × ₹5 = ₹39,000 of Calevate vs one telecaller at ₹37,000.
+    // telecaller: 30 × 26 × 10 min × ₹5 = ₹39,000 of WHYB Voice vs one telecaller at ₹37,000.
     const lopsided = computeRoi({ ...BASE, callsPerDay: 30, avgMinutes: 10 });
     expect(lopsided.headcount).toBe(1);
     expect(lopsided.deltaPaise).toBeLessThan(0);
@@ -207,9 +207,9 @@ describe("computeRoi — edge cases", () => {
     const r = computeRoi({ ...BASE, callsPerDay: 0 });
     expect(r.headcount).toBe(0);
     expect(r.humanTotalPaise).toBe(0);
-    expect(r.calevatePaise).toBe(0);
+    expect(r.whybPaise).toBe(0);
     expect(r.deltaPaise).toBe(0);
-    expect(Number.isNaN(r.calevatePaise)).toBe(false);
+    expect(Number.isNaN(r.whybPaise)).toBe(false);
   });
 
   it("clamps negative and non-finite inputs to zero", () => {
@@ -220,7 +220,7 @@ describe("computeRoi — edge cases", () => {
       workingDays: Number.POSITIVE_INFINITY,
     });
     expect(r.callsPerMonth).toBe(0);
-    expect(r.calevatePaise).toBe(0);
+    expect(r.whybPaise).toBe(0);
     expect(r.headcount).toBe(0);
   });
 
@@ -242,9 +242,9 @@ describe("computeRoi — edge cases", () => {
 
 /**
  * The two-stage funnel — the comparison that is honest once a call is long enough to be a
- * sales conversation. The single-stage showdown above compares Calevate against a
+ * sales conversation. The single-stage showdown above compares WHYB Voice against a
  * telecaller on the SAME calls; this one compares a team that works the whole list against
- * a team that works only the qualified share of it, with Calevate holding the short first
+ * a team that works only the qualified share of it, with WHYB Voice holding the short first
  * call with everybody.
  *
  * The property that matters most here is the last describe: it must be able to LOSE. A
@@ -271,7 +271,7 @@ describe("computeTwoStage — the worked example the page shows", () => {
     expect(r.allHuman.humanTotalPaise).toBe(12_800_000);
     expect(formatPaiseINR(r.allHuman.humanTotalPaise)).toBe("₹1,28,000");
 
-    // B, stage 1 — Calevate's 2-minute call to every one of the 5,200: ₹52,000.
+    // B, stage 1 — WHYB Voice's 2-minute call to every one of the 5,200: ₹52,000.
     expect(r.qualificationPaise).toBe(5_200_000);
 
     // B, stage 2 — 30% of 200 = 60 conversations a day, still 50 per person, so TWO
@@ -418,10 +418,10 @@ describe("formatPaiseINR — Indian grouping, digit-only", () => {
 });
 
 /**
- * The rate card's per-voice accessors — the seam that feeds `calevatePaisePerMin`.
+ * The rate card's per-voice accessors — the seam that feeds `whybPaisePerMin`.
  *
  * They live in `lib/api/rateCard.ts` and are scored here because this file is where the
- * Calevate side of the comparison is held honest: the model above proves the arithmetic,
+ * WHYB Voice side of the comparison is held honest: the model above proves the arithmetic,
  * and these prove that the number handed to it is the rate for the voice the buyer chose,
  * on the pack they chose — never a constant, and never the other voice's column.
  *
@@ -492,15 +492,15 @@ describe("the rate card's per-voice rates", () => {
     const minutes = 10_400;
     const clear = computeRoi({
       ...BASE,
-      calevatePaisePerMin: ratePaisePerMin(packRate(plus, "clear")),
+      whybPaisePerMin: ratePaisePerMin(packRate(plus, "clear")),
     });
     const studio = computeRoi({
       ...BASE,
-      calevatePaisePerMin: ratePaisePerMin(packRate(plus, "studio")),
+      whybPaisePerMin: ratePaisePerMin(packRate(plus, "studio")),
     });
-    expect(clear.calevatePaise).toBe(minutes * ratePaisePerMin(packRate(plus, "clear")));
-    expect(studio.calevatePaise).toBe(minutes * ratePaisePerMin(packRate(plus, "studio")));
-    expect(studio.calevatePaise).toBeGreaterThan(clear.calevatePaise);
+    expect(clear.whybPaise).toBe(minutes * ratePaisePerMin(packRate(plus, "clear")));
+    expect(studio.whybPaise).toBe(minutes * ratePaisePerMin(packRate(plus, "studio")));
+    expect(studio.whybPaise).toBeGreaterThan(clear.whybPaise);
   });
 
   it("passes the tier NAMES through from the card rather than holding any", () => {

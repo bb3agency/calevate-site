@@ -32,8 +32,8 @@ from datetime import UTC, date, datetime, time, timedelta
 from typing import Any, Final, Literal, cast
 from uuid import UUID
 
-from calevate_shared.calling_window import IST
-from calevate_shared.engine_scope import engine_of_handle
+from whyb_shared.calling_window import IST
+from whyb_shared.engine_scope import engine_of_handle
 from sqlalchemy import text
 
 from apps.api.campaigns.business_window import effective_hours_sql
@@ -76,12 +76,12 @@ DIAL_TOLERANCE: Final = GIVE_UP_AFTER
 DAY_CAP: Final = 50_000
 _LOAD_BATCH: Final = 500
 
-LIVE_SEEN_KEY: Final = "calevate:plivo:live-seen"
-_DAY_KEY: Final = "calevate:plivo:records:{day}"
-_DAY_MATCHED_KEY: Final = "calevate:plivo:records:{day}:matched"
+LIVE_SEEN_KEY: Final = "whyb:plivo:live-seen"
+_DAY_KEY: Final = "whyb:plivo:records:{day}"
+_DAY_MATCHED_KEY: Final = "whyb:plivo:records:{day}:matched"
 #: Every record already counted that day, so one listed by our account and by a client's
 #: sub-account (D-1126) is counted once.
-_DAY_SEEN_KEY: Final = "calevate:plivo:records:{day}:seen"
+_DAY_SEEN_KEY: Final = "whyb:plivo:records:{day}:seen"
 _DAY_TTL_S: Final = 3 * 24 * 3600
 
 Holder = Literal["ours", "other_engine", "nobody"]

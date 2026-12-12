@@ -35,14 +35,14 @@ from apps.api.core.errors import ProblemError
 from apps.api.core.settings import get_settings
 from apps.api.ops import config_controls as controls
 from apps.api.whatsapp.templates import client_template_languages
-from calevate_shared.extraction import (
+from whyb_shared.extraction import (
     CALLER_LANGUAGE_REASON,
     ExtractionSchemaSpec,
     build_extraction_prompt,
     caller_language_reason,
 )
-from calevate_shared.languages import offered_language_tags
-from calevate_shared.lead_fields import CORE_LEAD_FIELDS
+from whyb_shared.languages import offered_language_tags
+from whyb_shared.lead_fields import CORE_LEAD_FIELDS
 
 TAMIL = "ta-IN"
 READY = StagedLanguageReadiness(

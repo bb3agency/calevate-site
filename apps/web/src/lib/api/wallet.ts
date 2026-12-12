@@ -462,7 +462,7 @@ export type LowBalanceAlert = Schemas["LowBalanceAlertOut"];
 
 /**
  * `PUT /v1/billing/wallet/low-balance-alert` — the balance below which the owner is warned.
- * `null` returns to Calevate's line and `"0"` switches the low warning off; the warning
+ * `null` returns to WHYB Voice's line and `"0"` switches the low warning off; the warning
  * that credit has run out is always sent. The wallet re-reads, because its threshold and
  * its `is_low` verdict both follow the line.
  */

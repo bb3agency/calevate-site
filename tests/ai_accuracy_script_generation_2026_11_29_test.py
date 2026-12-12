@@ -40,7 +40,7 @@ from apps.workers.script_assist import ScriptBrief
 from apps.workers.script_context import ScriptContext
 from apps.workers.script_writer import checked
 from apps.workers.step_writer import FACTS_BUDGET, StepAsk, facts_for, frame_request, step_request
-from calevate_shared.call_script import (
+from whyb_shared.call_script import (
     CallScript,
     ConversationStage,
     ScenarioQa,

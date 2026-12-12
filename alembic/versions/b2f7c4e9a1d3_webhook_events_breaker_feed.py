@@ -120,7 +120,7 @@ def upgrade() -> None:
     # Never rewritten: what an event said is what every consumer of it was told.
     op.execute(
         f"CREATE TRIGGER {EVENTS}_no_update BEFORE UPDATE ON {EVENTS} "
-        "FOR EACH ROW EXECUTE FUNCTION calevate_forbid_mutation()"
+        "FOR EACH ROW EXECUTE FUNCTION whyb_forbid_mutation()"
     )
     op.execute(f"ALTER TABLE {EVENTS} ENABLE ALWAYS TRIGGER {EVENTS}_no_update")
 

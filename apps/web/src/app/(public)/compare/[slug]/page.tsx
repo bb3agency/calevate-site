@@ -43,7 +43,7 @@ export async function generateMetadata({
   if (page === undefined) return { robots: { index: false, follow: false } };
   const base = publicPageMetadata({
     path: `/compare/${page.slug}`,
-    title: `${page.title} — Calevate`,
+    title: `${page.title} — WHYB Voice`,
     description: page.description,
   });
   return COMPARE_PAGES_PUBLISHED ? base : { ...base, robots: { index: false, follow: false } };
@@ -65,12 +65,12 @@ export default async function ComparePage({ params }: { params: Promise<{ slug: 
       <Chapter tone="app">
         <Band id="side-by-side" eyebrow="Side by side" title="What we do, and what to ask">
           <ScrollRegion
-            label={`Calevate beside ${page.against}`}
+            label={`WHYB Voice beside ${page.against}`}
             className={`${HOME.contentGap} rounded-2xl border border-line bg-surface`}
           >
             <table className="w-full min-w-[44rem] text-left text-base">
               <caption className="sr-only">
-                Calevate beside {page.against}: what Calevate does, and the question to ask of the
+                WHYB Voice beside {page.against}: what WHYB Voice does, and the question to ask of the
                 alternative.
               </caption>
               <thead className="bg-surface-muted text-sm text-ink-muted">
@@ -79,7 +79,7 @@ export default async function ComparePage({ params }: { params: Promise<{ slug: 
                     Topic
                   </th>
                   <th scope="col" className="px-4 py-3 font-semibold">
-                    Calevate
+                    WHYB Voice
                   </th>
                   <th scope="col" className="px-4 py-3 font-semibold">
                     Ask of {page.against}

@@ -66,15 +66,15 @@ source "$here/host-lock.sh"
 # shellcheck source=scripts/deploy/docker-reclaim.sh
 source "$here/docker-reclaim.sh"
 
-ROOT=$(calevate_repo_root)
-COMPOSE_PROJECT=${COMPOSE_PROJECT:-calevate}
-IMAGE_REPO=${IMAGE_REPO:-calevate/app}
+ROOT=$(whyb_repo_root)
+COMPOSE_PROJECT=${COMPOSE_PROJECT:-whyb}
+IMAGE_REPO=${IMAGE_REPO:-whyb/app}
 IMAGE_KEEP=${IMAGE_KEEP:-5}
-PM2_APP=${PM2_APP:-calevate-web}
+PM2_APP=${PM2_APP:-whyb-web}
 
 # The self-hosted runner's directory. DEPLOYMENT §3: one runner dir per project,
-# `~/actions-runner-calevate`. Only `_diag` is touched, and only by age.
-RUNNER_DIR=${RUNNER_DIR:-$HOME/actions-runner-calevate}
+# `~/actions-runner-whyb`. Only `_diag` is touched, and only by age.
+RUNNER_DIR=${RUNNER_DIR:-$HOME/actions-runner-whyb}
 RUNNER_DIAG_KEEP_DAYS=${RUNNER_DIAG_KEEP_DAYS:-7}
 
 # Disk usage at which this run alerts rather than merely reporting. 80% is the reference
@@ -130,7 +130,7 @@ hygiene_docker() {
   reclaim_app_image_tags "$IMAGE_REPO" "$IMAGE_KEEP" || return 1
 }
 
-# pm2 owns `calevate-web`'s stdout/stderr files and nothing rotates them by default.
+# pm2 owns `whyb-web`'s stdout/stderr files and nothing rotates them by default.
 # `pm2 flush <app>` truncates that app's two log files and only that app's — never the
 # bare `pm2 flush`, which would truncate every process on the host including ones this
 # platform did not start.
@@ -165,7 +165,7 @@ hygiene_runner_diag() {
 }
 
 # Report, then decide whether a human should hear about it. Both numbers are printed every
-# run so `journalctl -u calevate-hygiene` is a disk-usage history for free.
+# run so `journalctl -u whyb-hygiene` is a disk-usage history for free.
 #
 # DISK PRESSURE IS NOT A STEP FAILURE, and keeping those two apart is deliberate. This
 # function returns 0 even when it alerts, so the unit's exit status keeps meaning "the
@@ -221,7 +221,7 @@ if ! take_host_lock host-hygiene "$LOCK_WAIT_S"; then
   # Not a failure. Deliberately exit 0 so systemd does not page for a race that resolved
   # itself correctly — the whole point of the lock is that ONE of the two runs, and the
   # deploy is the one with a person waiting on it.
-  log "a deploy holds $CALEVATE_HOST_LOCK and did not release it within ${LOCK_WAIT_S}s — skipping this run"
+  log "a deploy holds $WHYB_HOST_LOCK and did not release it within ${LOCK_WAIT_S}s — skipping this run"
   exit 0
 fi
 log "hygiene: lock held, starting"

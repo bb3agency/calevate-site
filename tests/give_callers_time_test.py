@@ -1,6 +1,6 @@
 """Asking an unanswered question again as a call setting, and the "Patient caller" preset (D-907).
 
-The re-ask wait resolves agent -> account -> Calevate's 5 s like the other call settings (0 is
+The re-ask wait resolves agent -> account -> WHYB Voice's 5 s like the other call settings (0 is
 never); our own call loop follows it and Bolna has no such field. The preset sets the silence
 settings for a caller who follows along on their phone and raises the longest call, on one
 agent, as ordinary values the owner can change after.
@@ -23,7 +23,7 @@ from apps.api.agents.models import CALL_CAP_MAX_S, NUDGE_PHRASE_MAX_CHARS
 from apps.api.agents.service import _call_settings_fields
 from apps.api.core.errors import ProblemError
 from apps.api.db.session import tenant_session, untenanted_session
-from calevate_shared import spoken_lines
+from whyb_shared import spoken_lines
 from sqlalchemy import text
 from tests.call_handling_test import _client, _make_live, _operator, _runs, _tenant
 
@@ -33,7 +33,7 @@ pytestmark = [pytest.mark.rls]
 # --- the re-ask wait: resolution and range ------------------------------------------------
 
 
-def test_it_resolves_agent_then_account_then_calevate() -> None:
+def test_it_resolves_agent_then_account_then_whyb() -> None:
     platform = resolve_settings(CallSettings(), CallSettings())
     assert (platform.values.reask_after_ms, platform.sources["reask_after_ms"]) == (
         5000,

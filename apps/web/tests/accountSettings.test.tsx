@@ -27,7 +27,7 @@ const ALLOWED = { allowed: true, reason: null, unknown: false };
 const ENDPOINT: Endpoint = {
   id: "e1",
   kind: "webhook",
-  url: "https://crm.example.com/hooks/calevate",
+  url: "https://crm.example.com/hooks/whyb",
   events: ["lead.created"],
   active: true,
   secret_fingerprint: "ab12",
@@ -128,7 +128,7 @@ describe("changing what a destination is sent", () => {
     await renderClientPage(<EditHarness endpoint={sheet} onClose={() => undefined} />, {
       "/v1/me": ME,
       "PATCH /v1/integrations/endpoints/e1": problem(422, {
-        type: "https://calevate.tech/problems/endpoint_inactive",
+        type: "https://whybvoice.com/problems/endpoint_inactive",
         title: "Nothing to change",
         detail: "This endpoint is switched off, so there is nothing to change.",
       }),
@@ -152,12 +152,12 @@ function AlertHarness({ wallet }: { wallet: AlertLine }) {
 }
 
 describe("the low-credit warning", () => {
-  it("names Calevate's line and saves a new one as a decimal string", async () => {
+  it("names WHYB Voice's line and saves a new one as a decimal string", async () => {
     const { calls } = await renderClientPage(<AlertHarness wallet={WALLET} />, {
       "/v1/me": ME,
       "PUT /v1/billing/wallet/low-balance-alert": { threshold_inr: "750.00", chosen: true },
     });
-    await screen.findByText(/Calevate's usual line/);
+    await screen.findByText(/WHYB Voice's usual line/);
     const box = screen.getByLabelText("Warn me below (₹)");
     fireEvent.change(box, { target: { value: "750" } });
     await act(async () => {
@@ -186,7 +186,7 @@ describe("the low-credit warning", () => {
     expect(screen.getByText(/Only the warning that credit has run out/)).toBeTruthy();
   });
 
-  it("returns a chosen line to Calevate's", async () => {
+  it("returns a chosen line to WHYB Voice's", async () => {
     const { calls } = await renderClientPage(
       <AlertHarness wallet={{ ...WALLET, low_balance_threshold_inr: "750.00", low_balance_alert_chosen: true }} />,
       {
@@ -195,7 +195,7 @@ describe("the low-credit warning", () => {
       },
     );
     await act(async () => {
-      fireEvent.click(await screen.findByRole("button", { name: "Use Calevate's" }));
+      fireEvent.click(await screen.findByRole("button", { name: "Use WHYB Voice's" }));
     });
     await waitFor(() => expect(calls.some((c) => c.method === "PUT")).toBe(true));
     expect(JSON.parse(calls.find((c) => c.method === "PUT")?.body ?? "{}")).toEqual({ threshold_inr: null });

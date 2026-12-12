@@ -176,7 +176,7 @@ _CAMPAIGN_WORKSPACE = BoundedByConstruction(
     by=(
         "ONE campaign: `source_ids` at most `kb/picks.MAX_PICKS` (the pick list's request "
         "bound, and `add_pick` refuses past it); the script, Pip's draft and its base each a "
-        "`CallScript` under the `calevate_shared.call_script` `max_length` ceilings; "
+        "`CallScript` under the `whyb_shared.call_script` `max_length` ceilings; "
         "`left_out` at most one per script part."
     )
 )
@@ -248,7 +248,7 @@ _HOLDER_DIAGNOSIS = BoundedByConstruction(
     by=(
         "`drop_off.steps` at most `diagnose.MAX_STEPS` (thirty); `mistakes` at most "
         "`diagnose.TOP_MISTAKES` (five); `refusal_reasons` one per "
-        "`calevate_shared.extraction.REFUSAL_REASONS` category (seven)."
+        "`whyb_shared.extraction.REFUSAL_REASONS` category (seven)."
     )
 )
 
@@ -286,7 +286,7 @@ _ENGINE_SWITCH = BoundedByConstruction(
 
 _SETUP_VOICES = BoundedByConstruction(
     by="the voices one provider publishes, held in `platform_voice_catalog`, and the languages "
-    "in `calevate_shared.languages`."
+    "in `whyb_shared.languages`."
 )
 
 BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
@@ -486,7 +486,7 @@ BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
     "GET /v1/admin/tenants/{tenant_id}/agents/{agent_id}/prompt/layers": BoundedByConstruction(
         by=(
             "at most `prompt_anatomy.MAX_HOLDERS` (25) engine holders, each with one entry "
-            "per `calevate_shared.engine.PromptLayer` (twelve), its native steps (the "
+            "per `whyb_shared.engine.PromptLayer` (twelve), its native steps (the "
             "engine's `STEPS_MAX`), its settings and tools (fixed sets), and at most "
             "`kb/service.HELD_DOCUMENTS_SHOWN` (100) documents (D-882)."
         )
@@ -701,7 +701,7 @@ BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
     "GET /v1/forwarding": BoundedByConstruction(
         by=(
             "lines capped at `forwarding.models.MAX_LINES` per client, refused at create; "
-            "Calevate numbers by `forwarding.service.MAX_CALEVATE_NUMBERS` in the LIMIT."
+            "WHYB Voice numbers by `forwarding.service.MAX_WHYB_NUMBERS` in the LIMIT."
         )
     ),
     "GET /v1/forwarding/codes": BoundedByConstruction(
@@ -787,8 +787,8 @@ BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
     # --- founder decision 15: business-neutral lead details --------------------------------
     "GET /v1/lead-fields": BoundedByConstruction(
         by=(
-            "the fixed core (`calevate_shared.lead_fields.CORE_LEAD_FIELDS`), one type's "
-            "standard set from `calevate_shared/verticals.json`, the draft's at most "
+            "the fixed core (`whyb_shared.lead_fields.CORE_LEAD_FIELDS`), one type's "
+            "standard set from `whyb_shared/verticals.json`, the draft's at most "
             "`MAX_DRAFTED_FIELDS`, and "
             "campaigns and lines each capped by `agents.lead_fields.MAX_JOBS` in the LIMIT, each "
             "holding at most `extraction_routes.MAX_EXTRACTION_FIELDS` fields (refused on write)."
@@ -797,7 +797,7 @@ BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
     "GET /v1/call-outcomes": BoundedByConstruction(
         by=(
             "agents capped by `agents.lead_fields.MAX_AGENTS` in the LIMIT, each holding at "
-            "most `calevate_shared.business_outcomes.MAX_BUSINESS_OUTCOMES` outcomes (the "
+            "most `whyb_shared.business_outcomes.MAX_BUSINESS_OUTCOMES` outcomes (the "
             "`ck_agents_business_outcomes_shape` CHECK and the response model's `max_length`)."
         )
     ),
@@ -1011,7 +1011,7 @@ BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
     ),
     "GET /v1/ops/spoken-style": BoundedByConstruction(
         by=(
-            "one row per language row in `calevate_shared/spoken_style.json` "
+            "one row per language row in `whyb_shared/spoken_style.json` "
             "(`spoken_style.languages()`), a file shipped with the code."
         )
     ),
@@ -1033,7 +1033,7 @@ BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
     **{
         route: BoundedByConstruction(
             by=(
-                "`entries` is one row per key of `calevate_shared/call_words.json`, a file "
+                "`entries` is one row per key of `whyb_shared/call_words.json`, a file "
                 "shipped with the code; one entry holds at most "
                 "`call_words_routes.MAX_LIST_ITEMS` (500) words, refused beyond it on save; "
                 "`history` is `call_words_store.HISTORY_LIMIT` (20) passed as the SQL LIMIT."
@@ -1095,7 +1095,7 @@ BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
         by=(
             "the voices an operator added and enabled out of `platform_voice_catalog`'s hosted "
             "rows (D-687), our voice keys' voices, tens of rows; and the models of our own key, "
-            "the constant catalogue `calevate_shared.engine.LLM_MODELS`."
+            "the constant catalogue `whyb_shared.engine.LLM_MODELS`."
         )
     ),
     "GET /v1/ops/voices/hosted": BoundedByConstruction(
@@ -1243,7 +1243,7 @@ BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
         by=(
             "`agents/starters.STARTER_JOBS` (three jobs), each with the constant steps of its "
             "catalogue row and the one vertical template's fields from "
-            "`calevate_shared/verticals.json`."
+            "`whyb_shared/verticals.json`."
         )
     ),
     "GET /v1/integrations/events": BoundedByConstruction(
@@ -1263,14 +1263,14 @@ BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
     ),
     "GET /v1/admin/tenants/{tenant_id}/profile": BoundedByConstruction(
         by=(
-            "`verticals` is every key of `calevate_shared/verticals.json` — the list the "
+            "`verticals` is every key of `whyb_shared/verticals.json` — the list the "
             "PATCH validates against. It grows only when somebody edits that file, never "
             "with a client's data, and it is read from the file rather than retyped so the "
             "dropdown and the 422 cannot disagree."
         )
     ),
     "GET /v1/public/business-types": BoundedByConstruction(
-        by="`choices` is one row per `calevate_shared/verticals.json` type, a fixed "
+        by="`choices` is one row per `whyb_shared/verticals.json` type, a fixed "
         "product list whose size is a product decision."
     ),
     "GET /v1/admin/tenants/{tenant_id}/feature-flags": BoundedByConstruction(
@@ -1294,7 +1294,7 @@ BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
         by="the ONE field reset, and its `options` list from the same registry."
     ),
     # The model picker (D-454, widened to three legs). `available` is one row per member of
-    # `calevate_shared.engine.SELECTABLE_LLM_MODELS` — derived from `LLM_MODELS`, whose keys
+    # `whyb_shared.engine.SELECTABLE_LLM_MODELS` — derived from `LLM_MODELS`, whose keys
     # are the union of three closed `Literal`s — so its length is decided by a decision-log
     # entry and never by anybody's row count. The client's two verbs answer in TIERS
     # (`ClientLlmDefaultsOut`, D-680), the admin's two in models (`LlmDefaultsOut`); the write
@@ -1394,11 +1394,11 @@ BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
     ),
     # The structured call-script builder (D-21). A script is one hand-curated config document
     # whose every authored list is bounded on the request model by a `max_length` in
-    # `calevate_shared.call_script` (`MAX_SCRIPT_STEPS`/`_FAQS`/`_VARIABLES`/`MAX_END_CALL_RULES`);
+    # `whyb_shared.call_script` (`MAX_SCRIPT_STEPS`/`_FAQS`/`_VARIABLES`/`MAX_END_CALL_RULES`);
     # `standard_variables` is the `STANDARD_VARIABLES` constant.
     "GET /v1/agents/{agent_id}/script": BoundedByConstruction(
         by="one agent's `CallScript`, every list bounded by the `max_length` ceilings in "
-        "`calevate_shared.call_script`; `standard_variables` is the `STANDARD_VARIABLES` constant."
+        "`whyb_shared.call_script`; `standard_variables` is the `STANDARD_VARIABLES` constant."
     ),
     "PATCH /v1/agents/{agent_id}/caller-screen": BoundedByConstruction(
         by="`give_callers_time_settings` names call settings of the fixed preset in "
@@ -1472,15 +1472,15 @@ BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
     # D-720: the surfaces besides the phone the engine reports for one agent.
     # D-722: `choices` is every business type, a static seed table, never a row count.
     "GET /v1/admin/tenants/{tenant_id}/business-type": BoundedByConstruction(
-        by="`choices` is one row per `calevate_shared/verticals.json` type, a fixed "
+        by="`choices` is one row per `whyb_shared/verticals.json` type, a fixed "
         "product list whose size is a product decision."
     ),
     "POST /v1/admin/tenants/{tenant_id}/business-type/confirm": BoundedByConstruction(
-        by="`choices` is one row per `calevate_shared/verticals.json` type, a fixed "
+        by="`choices` is one row per `whyb_shared/verticals.json` type, a fixed "
         "product list whose size is a product decision."
     ),
     "POST /v1/admin/tenants/{tenant_id}/business-type/suggest": BoundedByConstruction(
-        by="`choices` is one row per `calevate_shared/verticals.json` type, a fixed "
+        by="`choices` is one row per `whyb_shared/verticals.json` type, a fixed "
         "product list whose size is a product decision."
     ),
     # D-946: the comparison set-up answers its readiness, whose only list is the steps left.
@@ -1512,7 +1512,7 @@ BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
     ),
     "GET /v1/ops/voices/own-model": BoundedByConstruction(
         by="`missing` is at most the four readiness steps in `OwnModelReadiness.missing`; "
-        "`offerable_models` is a subset of the Google models `calevate_shared.engine."
+        "`offerable_models` is a subset of the Google models `whyb_shared.engine."
         "GoogleDirectModel` declares."
     ),
     "GET /v1/billing/topups/packs": BoundedByConstruction(
@@ -1527,7 +1527,7 @@ BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
         by="the vendor-credential registry in `ops/secrets.py` — one row per known key."
     ),
     "GET /v1/ops/model-prices": BoundedByConstruction(
-        by="one row per model in `calevate_shared.engine.LLM_MODELS`, a closed catalogue "
+        by="one row per model in `whyb_shared.engine.LLM_MODELS`, a closed catalogue "
         "whose size is a decision-log entry — never a caller's row count."
     ),
     "POST /v1/ops/model-prices/{model}": BoundedByConstruction(
@@ -1554,7 +1554,7 @@ BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
         "page size on somebody's rows."
     ),
     "GET /v1/ops/dashboard-data-use": BoundedByConstruction(
-        by="one row per DECLARED LLM leg — `get_args(calevate_shared.engine.LlmProvider)`, "
+        by="one row per DECLARED LLM leg — `get_args(whyb_shared.engine.LlmProvider)`, "
         "a three-member Literal a reviewed commit widens, never a caller's row count."
     ),
     "GET /v1/ops/in-call-data-use": BoundedByConstruction(

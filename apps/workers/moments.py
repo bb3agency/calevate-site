@@ -11,7 +11,7 @@ ONCE, in the post-call pipeline, and stored in `call_extractions.moments`.
 field's value found verbatim in a caller turn, and the opt-out detector's turn. They are
 arithmetic, not a judgement, so a derived marker is never on the wrong TURN. `model` markers
 are suggested by the extraction model in the same request that reads the call
-(`calevate_shared.extraction.build_extraction_prompt(..., moments=...)`); they are fallible
+(`whyb_shared.extraction.build_extraction_prompt(..., moments=...)`); they are fallible
 and the screen calls them "Suggested" (D-36: the model's quality is unscored).
 
 ## Two kinds of time, and the second is the common one
@@ -40,16 +40,16 @@ import unicodedata
 from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from typing import Any, Final, Literal, Protocol
 
-from calevate_shared.call_words import Live, words
-from calevate_shared.extraction import (
+from whyb_shared.call_words import Live, words
+from whyb_shared.extraction import (
     MAX_CALL_MOMENTS,
     MOMENT_KINDS,
     MomentCandidate,
     MomentKind,
     whole_call_detail,
 )
-from calevate_shared.languages import LANGUAGES
-from calevate_shared.spoken_guard import reads_as_romanised
+from whyb_shared.languages import LANGUAGES
+from whyb_shared.spoken_guard import reads_as_romanised
 
 from apps.api.crm.review_words import field_said
 
@@ -63,7 +63,7 @@ MomentPrecision = Literal["exact", "approximate"]
 #: call that mentions a time, and a marker on the wrong one is confidently wrong.
 MIN_ANCHOR_CHARS: Final = 3
 
-#: The most markers one call carries (`calevate_shared.extraction.MAX_CALL_MOMENTS`).
+#: The most markers one call carries (`whyb_shared.extraction.MAX_CALL_MOMENTS`).
 MAX_MOMENTS: Final = MAX_CALL_MOMENTS
 
 _WHITESPACE = re.compile(r"\s+")
@@ -333,7 +333,7 @@ def derive_moments(
 
     `field_labels` maps an extraction key to the client's own label, so a marker reads
     "Gave their appointment slot", not "appointment_slot captured". `unheard` holds the
-    agent turns the caller probably spoke over (`calevate_shared.cut_off`): no marker is
+    agent turns the caller probably spoke over (`whyb_shared.cut_off`): no marker is
     placed on one, because what the caller may not have heard is not a moment of the call.
 
     A captured field anchors only on a CALLER turn. The agent often says the value first
@@ -398,7 +398,7 @@ def prompt_line_turns(turns: Sequence[Any]) -> list[Any]:
     """The turn behind each line the extraction prompt numbers, 1-based line n at [n - 1].
 
     Mirrors `pipeline._persist_transcript` (one `speaker: text` line per turn with words)
-    and `calevate_shared.extraction.numbered_lines` (non-blank physical lines), so a turn
+    and `whyb_shared.extraction.numbered_lines` (non-blank physical lines), so a turn
     whose text holds a newline owns every line it spans.
     """
     out: list[Any] = []

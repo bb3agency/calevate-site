@@ -1,7 +1,7 @@
 # PLATFORM-CONFIG — the ops console, and where secrets actually live
 
 **Status:** SPEC, approved for build (Aug 2026). Decision row: D-95.
-**Surface:** `admin.calevate.tech/ops` — admin realm, first-party session
+**Surface:** `admin.whybvoice.com/ops` — admin realm, first-party session
 (`apps/api/authn/`, D-165/D-170/D-177 — this line said "existing Clerk app" until
 20 Aug 2026), and the admin realm's mandatory second factor, which is an emailed one-time
 code and is a frozen `MFA_REQUIRED_REALMS = {"admin"}` with no setting behind it.
@@ -171,7 +171,7 @@ store and are kept out of it on purpose: `apps/api/core/settings.ENV_ONLY_REASON
 each with its reason, the console shows them read-only and REFUSES to store them.
 Today that includes `RESEND_API_KEY` and the engine intake key `ENGINE_INTAKE_KEK` and its
 `_RETIRED` twin — read the dict, not this sentence, for the current list. The retired engine's
-`THINNEST_*` keys are refused at boot (`calevate_shared.config.RETIRED_ENV_KEYS`, D-1124), so a
+`THINNEST_*` keys are refused at boot (`whyb_shared.config.RETIRED_ENV_KEYS`, D-1124), so a
 server `.env` still holding one is caught, and its console rows were deleted or renamed by
 migration d4e8b1c6a2f9.
 
@@ -248,7 +248,7 @@ be held in our own account on the engine in use (D-1098), recorded against no cl
 from `trial_caller_number` (OPERATIONS §2 gate F-5; unset, a test places one call and reports
 concurrency untested); `forwarding_test_daily_cap` (default 3, 1..20) is how many forwarding
 tests one client may run per IST day. Under Notifications, WhatsApp: `whatsapp_message_inr`
-(optional, 0..10 rupees) is what one WhatsApp from Calevate's own account costs us, attested
+(optional, 0..10 rupees) is what one WhatsApp from WHYB Voice's own account costs us, attested
 from Meta's rate card, and prices the absorbed `whatsapp_msg` row of each save-our-number
 message (unset, the row is written unpriced; gate F-8).
 D-703 adds, all live: `self_serve_trial_days` (default 7, D-853) and `self_serve_trial_free_minutes`
@@ -256,7 +256,7 @@ D-703 adds, all live: `self_serve_trial_days` (default 7, D-853) and `self_serve
 (D-853; console label "Free trial days / minutes for a new account"; the `self_serve_` names are
 kept because each is a stored row's key). A trial an operator sets for a client replaces it; under
 Integrations,
-Google, `google_signin_redirect_uri` (`https://app.calevate.tech/auth/google/callback`,
+Google, `google_signin_redirect_uri` (`https://app.whybvoice.com/auth/google/callback`,
 OPERATIONS gate G-1), `google_cloud_project_number` and the secret `google_picker_api_key`
 (gate G-2). `google_sheets_service_account_json` is deleted: Sheets now writes with each
 client's own Google account.
@@ -353,7 +353,7 @@ templates (OPERATIONS §2 gate H-1). No new secret: the healer sends through the
 credentials D-91 already declared.
 
 D-944 (30 Oct 2026) adds two live settings. Under Notifications, WhatsApp:
-`whatsapp_template_owner_digest` (default `calevate_daily_summary_v1`) names the utility
+`whatsapp_template_owner_digest` (default `whyb_daily_summary_v1`) names the utility
 template of the owner's daily summary (OPERATIONS §2 gate H-5). Under Voice engine:
 `public_quality_page_enabled` (default off) says whether a public page may show the fleet's
 weekly reply speed by language; the founder has not decided to publish one, no public route
@@ -409,7 +409,7 @@ CREATE TABLE platform_config_version (
 -- revertible), effective-dated, and append-only: a correction is a new dated row. See
 -- the note below and migration c7f1a9e34b62.
 CREATE TABLE platform_model_prices (
-    model               text        NOT NULL,     -- a key of calevate_shared.engine.LLM_MODELS
+    model               text        NOT NULL,     -- a key of whyb_shared.engine.LLM_MODELS
     effective_from      timestamptz NOT NULL,     -- when this price becomes authoritative
     input_usd_per_mtok  numeric(12,6) NOT NULL CHECK (input_usd_per_mtok > 0),
     output_usd_per_mtok numeric(12,6) NOT NULL CHECK (output_usd_per_mtok > 0),
@@ -448,14 +448,14 @@ console can show *which* key is installed without being able to show the key.
 
 **`platform_model_prices` is where hard rule 7 meets the two BYOK legs whose prices
 nobody here can read** (D-456's `openai` and `google`). A price is the one vendor claim
-that reaches `unit_cost_paid`, so `calevate_shared.engine.LlmModelSpec` refuses to make a
+that reaches `unit_cost_paid`, so `whyb_shared.engine.LlmModelSpec` refuses to make a
 model selectable on an unverified price — and every OpenAI and Google pricing page is
 egress-blocked from this deployment. The founder's own workflow supplies the missing
 evidence: the AUTHORITATIVE billing price is a figure they read off their own vendor
 console or invoice and attest here (first-party evidence, and the only figure true for
 THIS account). It is CONFIG, not a secret — auditable and revertible, never encrypted —
 and it is **append-only and effective-dated** (it joins the hard-rule-4 family with the
-SHARED `calevate_forbid_mutation`/`calevate_forbid_truncate` triggers, `ENABLE ALWAYS`,
+SHARED `whyb_forbid_mutation`/`whyb_forbid_truncate` triggers, `ENABLE ALWAYS`,
 picked up by `check_ledger_immutability`): a correction is a new dated row, so a
 re-rendered invoice resolves the price that was live in the month it is re-rendering
 (`ops.model_pricing.attested_model_prices(session, at=…)`, the same effective-dating
@@ -576,7 +576,7 @@ convenience and being a new outage source.
 
 ## 8. The console
 
-**`admin.calevate.tech/ops/config` — its OWN screen, with its own sidebar entry**, and the
+**`admin.whybvoice.com/ops/config` — its OWN screen, with its own sidebar entry**, and the
 first line of this section used to say these panels sat beside the incident ones on
 `/ops`. They did, and the founder's correction to D-457 moved them: "only super admin has
 access to ops config panel and it should be added to the sidebar in the super admin

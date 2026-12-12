@@ -195,7 +195,7 @@ async def test_the_identity_read_is_not_gated_on_a_permission_impersonation_refu
     collecting 403s.
     """
     declared = {
-        route.path: (route.openapi_extra or {}).get("x-calevate-permission")
+        route.path: (route.openapi_extra or {}).get("x-whyb-permission")
         for route in iter_api_routes(app)
         if route.methods == {"GET"}
     }

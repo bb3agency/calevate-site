@@ -29,10 +29,10 @@ from collections.abc import Callable, Sequence
 from datetime import UTC, datetime
 from typing import Any, Final
 
-from calevate_shared.business_frame import BUSINESS_FRAME
-from calevate_shared.call_script import MAX_SCRIPT_STAGES, CallScript
-from calevate_shared.engine import SARVAM_DEFAULT_LLM
-from calevate_shared.spoken_guard import (
+from whyb_shared.business_frame import BUSINESS_FRAME
+from whyb_shared.call_script import MAX_SCRIPT_STAGES, CallScript
+from whyb_shared.engine import SARVAM_DEFAULT_LLM
+from whyb_shared.spoken_guard import (
     SPOKEN_LINE_RULES,
     generation_guidance,
     textbook_problem,
@@ -395,7 +395,7 @@ async def generate_scenarios(
                 raw, round_key=round_key, language=brief.language, send_back_language=send_back
             )
         ),
-        azure_format=_strict("calevate_agent_tests", _GENERATE_SCHEMA),
+        azure_format=_strict("whyb_agent_tests", _GENERATE_SCHEMA),
         tenant_leg=tenant_leg,
         quota_exhausted=quota_exhausted,
         max_tokens=3000,
@@ -628,7 +628,7 @@ async def judge_conversations(
         + "\n\n".join(conversations),
         JUDGE_INSTRUCTION,
         parse=lambda raw: judgements_from_model(raw, keys),
-        azure_format=_strict("calevate_agent_test_verdicts", _JUDGE_SCHEMA),
+        azure_format=_strict("whyb_agent_test_verdicts", _JUDGE_SCHEMA),
         tenant_leg=tenant_leg,
         quota_exhausted=quota_exhausted,
         max_tokens=3000,
@@ -966,7 +966,7 @@ async def propose_improvement(
         improve_request(brief, current, failures),
         IMPROVE_INSTRUCTION,
         parse=parse,
-        azure_format=_strict("calevate_agent_test_edits", _IMPROVE_SCHEMA),
+        azure_format=_strict("whyb_agent_test_edits", _IMPROVE_SCHEMA),
         tenant_leg=tenant_leg,
         quota_exhausted=quota_exhausted,
         max_tokens=2500,

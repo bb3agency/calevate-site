@@ -13,12 +13,12 @@ from dataclasses import dataclass
 from typing import Final, Protocol, runtime_checkable
 from uuid import UUID
 
-from calevate_shared.events import CallLlmUsage
+from whyb_shared.events import CallLlmUsage
 
 #: Indexed by leg: leg 1 rings from the shared trial number, leg 2 from the second number.
 FORWARDING_TEST_AGENT_NAMES: Final = (
-    "Calevate forwarding test, line 1 (automated)",
-    "Calevate forwarding test, line 2 (automated)",
+    "WHYB Voice forwarding test, line 1 (automated)",
+    "WHYB Voice forwarding test, line 2 (automated)",
 )
 
 #: Truthful and plain (hard rule 5): an automated test from the business's call service,

@@ -71,7 +71,7 @@ if sys.platform == "win32":
 from arq import cron, func
 from arq.cron import CronJob
 from arq.worker import Function
-from calevate_shared.calling_window import IST
+from whyb_shared.calling_window import IST
 
 from apps.api.admin.health import BOARD_REFRESH_S as CLIENT_HEALTH_REFRESH_S
 from apps.api.core.alert_admission import close_admission

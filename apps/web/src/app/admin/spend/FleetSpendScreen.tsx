@@ -57,7 +57,7 @@ export function FleetSpendScreen() {
   /*
    * FLEET TOTALS, NO CLIENT ROWS. Every row below belongs to a DIFFERENT client, so sending
    * the table would drop one client's revenue into a conversation about another — hard
-   * rule 1's leak with no query to blame. The sums and counts are CALEVATE's own margin, so
+   * rule 1's leak with no query to blame. The sums and counts are WHYB VOICE's own margin, so
    * they go. The month is read-only: changing it re-walks every client.
    */
   useCopilotSurface({

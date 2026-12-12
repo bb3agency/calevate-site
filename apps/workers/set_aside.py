@@ -26,7 +26,7 @@ from apps.api.core.redis import get_redis
 
 log = get_logger(__name__)
 
-_KEY: Final = "calevate:set-aside:{sweep}"
+_KEY: Final = "whyb:set-aside:{sweep}"
 
 #: How long a provider's refusal of one input keeps that input out of a sweep. Long enough
 #: that a poison item costs a few refused requests a day, short enough that an item refused
@@ -75,7 +75,7 @@ async def set_aside_ids(sweep: str) -> list[str]:
     return [str(member) for member in members]
 
 
-_REFUSALS_KEY: Final = "calevate:refusals:{sweep}"
+_REFUSALS_KEY: Final = "whyb:refusals:{sweep}"
 
 #: How long one item's refusal count is remembered. Longer than several set-aside periods,
 #: so the count reaches a sweep's limit; bounded so a key nobody touches again goes away.

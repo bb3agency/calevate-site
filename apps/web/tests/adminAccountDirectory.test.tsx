@@ -78,7 +78,7 @@ function readinessRow(over: Partial<ReadinessRow> = {}): ReadinessRow {
     rule: "kyc_missing",
     title: "Identity not verified",
     reason: "This account has no verification on file.",
-    actor: "calevate",
+    actor: "whyb",
     next_step: "Record the verification on the Identity screen.",
     ...over,
   };
@@ -244,7 +244,7 @@ describe("readiness, as an operator reads it", () => {
         [READINESS]: {
           tenant_id: TENANT,
           may_operate: false,
-          blocked_on_calevate: 1,
+          blocked_on_whyb: 1,
           rows: [
             readinessRow(),
             readinessRow({
@@ -278,7 +278,7 @@ describe("readiness, as an operator reads it", () => {
         [READINESS]: {
           tenant_id: TENANT,
           may_operate: false,
-          blocked_on_calevate: 0,
+          blocked_on_whyb: 0,
           rows: [
             readinessRow({
               rule: "national_dnd_scrub_missing",
@@ -307,7 +307,7 @@ describe("readiness, as an operator reads it", () => {
         [READINESS]: {
           tenant_id: TENANT,
           may_operate: true,
-          blocked_on_calevate: 0,
+          blocked_on_whyb: 0,
           rows: [],
         },
       },

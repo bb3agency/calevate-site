@@ -241,7 +241,7 @@ function Callers({ task }: { task: NewNumber }) {
   const forwarding = useForwarding(session);
   const [asking, setAsking] = useState(false);
   const still = task.forwarded.filter((line) => !line.reaches_new);
-  const newId = forwarding.data?.calevate_numbers.find((n) => n.e164 === task.e164)?.id;
+  const newId = forwarding.data?.whyb_numbers.find((n) => n.e164 === task.e164)?.id;
   return (
     <div className="space-y-4">
       <Says number={task.e164} lead="Your new number is answering. Send your callers to it." />
@@ -297,7 +297,7 @@ function Forwarded({ line, newId, canMove }: { line: ForwardedLine; newId: strin
   const { session, href } = useClientRealm();
   const change = useChangeLine(session, line.id);
   const feedback = useActionFeedback(change, { errorDisplay: "inline" });
-  const moved = line.calevate_number_id === newId;
+  const moved = line.whyb_number_id === newId;
   return (
     <li className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3">
       <div className="min-w-0">
@@ -325,7 +325,7 @@ function Forwarded({ line, newId, canMove }: { line: ForwardedLine; newId: strin
               carrier: line.carrier,
               mode: line.mode,
               ring_seconds: line.ring_seconds,
-              calevate_number_id: newId,
+              whyb_number_id: newId,
             })
           }
         >

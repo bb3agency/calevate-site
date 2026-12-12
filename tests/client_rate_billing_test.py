@@ -6,7 +6,7 @@ ENGINE charges US — converted from USD cents by the Bolna adapter, roughly ₹
 Meanwhile `self_serve_inr_per_min` (₹6.00) was read in exactly ONE place, and only to
 render the "about N minutes left" runway string on the client's own screen.
 
-So a self-serve wallet drained at about a third of the advertised rate and Calevate
+So a self-serve wallet drained at about a third of the advertised rate and WHYB Voice
 booked **zero gross margin on the entire self-serve motion** — with `config.py` promising
 in as many words that the runway framing and the top-up flow price from the same source
 that the debit path never read.

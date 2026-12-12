@@ -24,7 +24,7 @@ export class PanelBoundary extends Component<
   }
 
   componentDidCatch(error: Error): void {
-    console.error("[calevate] admin panel stopped", {
+    console.error("[whyb] admin panel stopped", {
       panel: this.props.title,
       name: error.name,
       message: error.message,

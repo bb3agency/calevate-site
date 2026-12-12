@@ -133,7 +133,7 @@ _DESCRIPTION = """\
 The admin console's own assistant. Answers about the screen the operator is on, about
 PLATFORM state (the client roster, the triage board, whether outbound dialling is halted,
 whether our telemarketer registration is live, how much of this month's AI budget is
-spent), about the ONE account named in `tenant_id` when one is open, and about Calevate's
+spent), about the ONE account named in `tenant_id` when one is open, and about WHYB Voice's
 own runbooks — every one of those by calling a read tool, never from memory.
 
 `tenant_id` is the account whose admin page is open, or null. It scopes the account tools,

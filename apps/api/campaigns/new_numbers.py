@@ -26,8 +26,8 @@ from datetime import datetime
 from typing import Final, Literal
 from uuid import UUID
 
-from calevate_shared.carrier import ENGINE_NUMBER_PROVIDER, engine_holding
-from calevate_shared.config import EngineName
+from whyb_shared.carrier import ENGINE_NUMBER_PROVIDER, engine_holding
+from whyb_shared.config import EngineName
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -389,7 +389,7 @@ async def read_journey(
             ForwardedHere(
                 id=line.id,
                 e164=line.e164,
-                to_number_id=line.calevate_number_id,
+                to_number_id=line.whyb_number_id,
                 working=line.status == "working",
             )
             for line in await forwarding.list_lines(session)

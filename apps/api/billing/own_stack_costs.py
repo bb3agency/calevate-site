@@ -23,7 +23,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Final
 
-from calevate_shared.config import OWN_KEY_ENGINES
+from whyb_shared.config import OWN_KEY_ENGINES
 
 if TYPE_CHECKING:
     from apps.api.billing.rates import FloorInputs

@@ -1,7 +1,7 @@
 """One client IP, and a limiter identity that survives a restart (plan Part 2).
 
 Two defects that compounded, both now closed by ONE definition —
-`calevate_shared.client_address.client_ip`, which used to live only in the engine
+`whyb_shared.client_address.client_ip`, which used to live only in the engine
 receiver:
 
 **The API read the socket peer.** Behind Cloudflare + nginx that is the PROXY, so every
@@ -35,7 +35,7 @@ from apps.api.core.settings import get_settings
 from apps.api.db.session import untenanted_session
 from apps.api.main import app
 from apps.api.tenancy import signup as signup_service
-from calevate_shared.client_address import client_ip, is_trusted_peer
+from whyb_shared.client_address import client_ip, is_trusted_peer
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from starlette.datastructures import Headers

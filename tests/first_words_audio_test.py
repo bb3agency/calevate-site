@@ -24,7 +24,7 @@ from apps.api.core.rbac import assert_policy_registry_complete
 from apps.api.core.redis import get_redis
 from apps.api.db.session import tenant_session
 from apps.api.inbound import lines
-from calevate_shared.call_script import CallScript
+from whyb_shared.call_script import CallScript
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text

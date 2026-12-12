@@ -27,7 +27,7 @@ export function ViewAsBanner({ slug }: { slug: string }) {
 
             ABSOLUTE, through `adminConsoleUrl`: this banner only ever renders on the
             CLIENT hostname, and `app.` answers `location ^~ /admin { return 404; }`
-            (`infra/nginx/calevate.conf.template`) — so the bare `/admin` this used to
+            (`infra/nginx/whyb.conf.template`) — so the bare `/admin` this used to
             assign was a not-found screen for every operator who finished looking. The
             exact mirror of the view-as bug that produced `clientConsoleUrl`.
 

@@ -39,9 +39,9 @@ async def test_every_answer_says_its_version_and_its_limits() -> None:
     _t, _a, _h, key = await _keyed()
     async with _client() as http:
         response = await http.get("/api/v1/me", headers=key)
-        unknown = await http.get("/api/v1/me", headers={**key, "Calevate-Version": "1999-01-01"})
+        unknown = await http.get("/api/v1/me", headers={**key, "Whyb-Version": "1999-01-01"})
     assert response.status_code == 200, response.text
-    assert response.headers["Calevate-Version"] == CURRENT_VERSION
+    assert response.headers["Whyb-Version"] == CURRENT_VERSION
     assert response.headers["RateLimit-Policy"].startswith('"per-key";q=')
     assert response.headers["RateLimit"].startswith('"per-key";r=')
     assert "no-store" in response.headers["Cache-Control"]
@@ -99,7 +99,7 @@ def test_every_public_write_that_can_dial_is_named() -> None:
         (method, route.path)
         for route in iter_api_routes(app)
         if route.path.startswith("/api/v1/")
-        and (route.openapi_extra or {}).get("x-calevate-permission") == "leads:dispatch"
+        and (route.openapi_extra or {}).get("x-whyb-permission") == "leads:dispatch"
         for method in route.methods or ()
     }
     assert writes == DIAL_ROUTES | set(NOT_DIALS)

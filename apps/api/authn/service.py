@@ -127,12 +127,12 @@ AUTH_EMAIL_JOB: Final = "deliver_auth_email"
 
 #: The realm an invitation email's link belongs to. A constant rather than a literal at the
 #: call site, because `auth_email._body` picks the console host off it — an admin-realm
-#: invitation would mail a link to `admin.calevate.tech`, where the page does not exist.
+#: invitation would mail a link to `admin.whybvoice.com`, where the page does not exist.
 #: Invitations are always CLIENT-realm (`authn/invitations.INVITE_REALM` says why).
 INVITE_EMAIL_REALM: Final = "client"
 
 #: The same fact for the operator setup link, in the other direction: the console host
-#: `auth_email._body` renders is `admin.calevate.tech` and the page there is `/bootstrap`.
+#: `auth_email._body` renders is `admin.whybvoice.com` and the page there is `/bootstrap`.
 #: An operator setup link mailed with `realm="client"` would point at the client app, which
 #: does not serve it — the failure would be a 404 in somebody's browser, an hour after the
 #: only copy of a single-use token was sent.
@@ -1134,7 +1134,7 @@ async def enqueue_admin_setup_email(session: AsyncSession, *, to: str, token: st
     the alternative is a second site spelling the outbox payload by hand.
 
     THE ADMIN REALM IS PASSED EXPLICITLY and decides where the link points —
-    `admin.calevate.tech/bootstrap`, the page that POSTs the token to
+    `admin.whybvoice.com/bootstrap`, the page that POSTs the token to
     `/v1/auth/admin/bootstrap/confirm`. `invite_password` would render the CLIENT
     workspace's accept-invitation URL, which the operator console does not serve.
 

@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import pytest
 from apps.workers.extraction import OfflineExtractor
-from calevate_shared.extraction import ExtractionField, ExtractionSchemaSpec
+from whyb_shared.extraction import ExtractionField, ExtractionSchemaSpec
 
 
 def _spec(*fields: ExtractionField) -> ExtractionSchemaSpec:

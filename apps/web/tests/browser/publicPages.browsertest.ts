@@ -38,7 +38,7 @@ import {
  */
 
 /** Mode is switchable so the dev-vs-build equivalence can be re-measured. See gate.ts. */
-const MODE: ServerMode = process.env.CALEVATE_A11Y_SERVER === "build" ? "build" : "dev";
+const MODE: ServerMode = process.env.WHYB_A11Y_SERVER === "build" ? "build" : "dev";
 
 /**
  * THE FLOOR ON COVERAGE. `/` plus the seven nav routes is eight public pages; the rest

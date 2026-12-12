@@ -21,8 +21,8 @@ from apps.workers.agent_test_ai import (
     conversation_text,
     failure_text,
 )
-from calevate_shared.call_script import CallScript, compile_call_script
-from calevate_shared.engine import (
+from whyb_shared.call_script import CallScript, compile_call_script
+from whyb_shared.engine import (
     ACTION_CLAIM_RULE,
     START_OF_CALL_HEADER,
     TEST_CALL_OPENING_RULE,

@@ -20,7 +20,7 @@ from __future__ import annotations
 
 from typing import Final
 
-from calevate_shared.retrieval import (
+from whyb_shared.retrieval import (
     RetrievalCapabilityName,
     RetrievalProvider,
     RetrievalTier,

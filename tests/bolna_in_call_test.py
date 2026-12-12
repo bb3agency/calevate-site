@@ -32,8 +32,8 @@ from apps.api.reliability.engine_actions import (
 )
 from apps.api.reliability.engine_intake_keys import engine_callback_secret
 from apps.api.worker import in_call_knowledge
-from calevate_shared.engine import PLATFORM_CALL_VARIABLES, AgentConfig
-from calevate_shared.engine_scope import vendor_id
+from whyb_shared.engine import PLATFORM_CALL_VARIABLES, AgentConfig
+from whyb_shared.engine_scope import vendor_id
 from main import app as voice_app
 from sqlalchemy import text
 from tests.engine_subjects.bolna import BolnaDouble, completed_call, over
@@ -53,7 +53,7 @@ def vendor(monkeypatch: pytest.MonkeyPatch) -> Iterator[BolnaDouble]:
     door = httpx.AsyncClient(transport=httpx.ASGITransport(app=api_app, client=("127.0.0.1", 1)))
     set_bolna_actions(BolnaActions(over(double), probe=door))
     settings = get_settings()
-    monkeypatch.setattr(settings, "engine_actions_base_url", "https://api.calevate.example")
+    monkeypatch.setattr(settings, "engine_actions_base_url", "https://api.whyb.example")
     monkeypatch.setattr(settings, "engine", "bolna")
 
     async def _no_republish(*_args: object, **_kwargs: object) -> int:
@@ -336,7 +336,7 @@ async def test_a_meaning_search_that_fails_after_the_caller_was_answered_is_logg
     monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
     """The caller hears the words' answer; the meaning search that broke later is not lost."""
-    from calevate_shared.retrieval import RetrievalResult
+    from whyb_shared.retrieval import RetrievalResult
 
     released = asyncio.Event()
 

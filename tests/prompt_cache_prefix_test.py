@@ -9,7 +9,7 @@ before it, and nothing before it depends on the caller or the day.
 
 from __future__ import annotations
 
-from calevate_shared.call_script import (
+from whyb_shared.call_script import (
     QUICK_FACTS_LEAD,
     compile_call_script,
     per_call_sections_last,
@@ -17,7 +17,7 @@ from calevate_shared.call_script import (
     substitute_variables,
     without_outline,
 )
-from calevate_shared.engine import THIS_CALL_HEADER, compose_engine_prompt, fenced_script
+from whyb_shared.engine import THIS_CALL_HEADER, compose_engine_prompt, fenced_script
 from tests.agent_prompt_budget_test import COLLECT, PINNED, _config, _starter
 
 

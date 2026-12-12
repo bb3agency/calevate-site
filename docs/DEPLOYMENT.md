@@ -1,4 +1,4 @@
-# Calevate — VPS Deployment & CI/CD Blueprint
+# WHYB Voice — VPS Deployment & CI/CD Blueprint
 
 Version 1.0 · July 2026. Adapted from the battle-tested raghava-organics playbook
 (`D:\Agency\Clients\raghava-organics\raghava-organics-site\backend\docs\` — canonical:
@@ -8,7 +8,7 @@ with the failure modes already found and fixed there. Decisions D-25…D-27 in R
 
 ## 0. Hosting decision (D-25 for the scope, D-180 for the provider and region)
 
-The calevate.tech site is NOT in the live-call path — when this was decided the rented
+The whybvoice.com site is NOT in the live-call path — when this was decided the rented
 engine (Bolna, D-31) hosted the entire voice pipeline. Production calls now run on our own call
 loop with Plivo (D-1125), and placed on a server that loop IS the call path: where it belongs is §4e
 (D-1097), on this host or on Pipecat Cloud, and either way in India, because Plivo refuses a call whose
@@ -54,7 +54,7 @@ the provider directly — putting NOTHING of ours in the call path.
 > Consequence, decided here so it is not discovered late: **the moment we ship the first
 > in-call action, that endpoint (and only that endpoint) moves to an India-region host** —
 > the same carve-out already reserved for the M3 RAG endpoint. It is a `voice-runtime`
-> concern, which is why `hooks.calevate.tech` already has its own subdomain and its own
+> concern, which is why `hooks.whybvoice.com` already has its own subdomain and its own
 > relocation story (§1). The site stack does not move.
 >
 > Until an in-call action ships, the original conclusion stands: nothing of ours is in the
@@ -72,7 +72,7 @@ LTS** (D-472). Sizing is §2b — the STARTER is 1 vCPU / 4 GB and scales up in 
 > **Production is Ubuntu 26.04.1 LTS** (Hostinger srv1929611, upgraded in place from 24.04
 > before 7 Oct 2026; confirmed by `lsb_release -ds` on 29 Oct 2026). Two consequences of the
 > upgrade the reasons below do not cover: 26.04 ships **no `python3.12`**, so the backup
-> relay's venv runs a uv-installed 3.12 in `/opt/calevate-python` (§2, D-188 note); and on
+> relay's venv runs a uv-installed 3.12 in `/opt/whyb-python` (§2, D-188 note); and on
 > 7 Oct 2026 the host PostgreSQL 16 was the 24.04 package with no 26.04 candidate, so it
 > received **no security updates** — moving it to the PGDG apt repository is a planned
 > maintenance (not re-checked since).
@@ -96,12 +96,12 @@ LTS** (D-472). Sizing is §2b — the STARTER is 1 vCPU / 4 GB and scales up in 
 ```
 Cloudflare (proxied, Full strict, origin locked)
    │
-nginx (host) ── admin.calevate.tech ─┐
-   │            app.calevate.tech  ──┼──▶ web (Next.js, pm2, :3000)
-   │            api.calevate.tech ───▶ api container (:8000)
-   │            hooks.calevate.tech ─▶ voice-runtime container (:8100)
+nginx (host) ── admin.whybvoice.com ─┐
+   │            app.whybvoice.com  ──┼──▶ web (Next.js, pm2, :3000)
+   │            api.whybvoice.com ───▶ api container (:8000)
+   │            hooks.whybvoice.com ─▶ voice-runtime container (:8100)
    │
-Docker Compose (project: calevate): api · voice-runtime · workers · workers-bulk · redis
+Docker Compose (project: whyb): api · voice-runtime · workers · workers-bulk · redis
 Host: PostgreSQL 16 · pm2 (web) · certbot · GitHub Actions runner
            (with the pgvector EXTENSION — required since D-502, not contingency: two
             migrations refuse without it. `apt install postgresql-16-pgvector`, then
@@ -114,9 +114,9 @@ Object storage: Cloudflare R2 (recordings, raw payloads, exports) — location h
   services. Redis in Compose with **no published host ports** (raghava rule).
 - Postgres on the host; containers reach it via `host.docker.internal`
   (`extra_hosts: host.docker.internal:host-gateway`); Redis by service name.
-- web runs under pm2 (`calevate-web`), not Docker (raghava-proven; `next build` peaks
+- web runs under pm2 (`whyb-web`), not Docker (raghava-proven; `next build` peaks
   >2GB — the VPS needs ≥4GB RAM + 2GB swap or the runner gets OOM-killed mid-build).
-- `hooks.calevate.tech` is voice-runtime's public face for engine webhooks +
+- `hooks.whybvoice.com` is voice-runtime's public face for engine webhooks +
   (later) in-call tool endpoints. Separate subdomain so its nginx location policy
   (never maintenance-gated, always reachable) and its M3 relocation are clean.
 
@@ -132,14 +132,14 @@ below**, jq, `systemd-timesyncd`
 (webhook ±5-min skew checks depend on it).
 
 > **pm2's log directory is a host prerequisite and nothing creates it.**
-> `apps/web/ecosystem.config.cjs` writes `/var/log/calevate/web-out.log` and
+> `apps/web/ecosystem.config.cjs` writes `/var/log/whyb/web-out.log` and
 > `web-error.log`; that path needs root, the deploy account has none, and pm2's own
 > "Creating folder" attempt fails. It cost a full deploy — the web step is the LAST one,
 > so migrations had run and all three containers had been swapped before it failed. Once,
 > as root:
 >
 > ```sh
-> sudo install -d -o calevate -g calevate -m 0755 /var/log/calevate
+> sudo install -d -o whyb -g whyb -m 0755 /var/log/whyb
 > ```
 >
 > `preflight_plan` now checks it when `web` is in the plan, by reading the path out of the
@@ -172,7 +172,7 @@ below**, jq, `systemd-timesyncd`
 > `minimumReleaseAge` quarantines every other dependency in this tree for. A global
 > install sits outside that policy, so the discipline has to be manual:
 > `sudo npm i -g pm2@7.0.3` (released 2026-06-29). Then
-> `sudo env PATH=$PATH:/usr/local/bin pm2 startup systemd -u calevate --hp /home/calevate`
+> `sudo env PATH=$PATH:/usr/local/bin pm2 startup systemd -u whyb --hp /home/whyb`
 > so a reboot resurrects the saved list.
 
 > **pnpm is installed with corepack, never `npm i -g pnpm`.** Node 22 ships corepack, and
@@ -191,7 +191,7 @@ below**, jq, `systemd-timesyncd`
 > tooling this repository also ships, and there are two kinds:
 >
 > * **`scripts/backup/app-python.sh`**, sourced by `alert-to-app.sh` and `heartbeat.sh`.
->   It resolves `${CALEVATE_PYTHON:-$ROOT/.venv/bin/python}` and, finding nothing,
+>   It resolves `${WHYB_PYTHON:-$ROOT/.venv/bin/python}` and, finding nothing,
 >   exits `78` with `app-python: no interpreter at …`. `notify.sh` DEFAULTS its sink to
 >   `alert-to-app.sh`, so on a host built to the struck sentence **every backup alarm —
 >   a failed base backup, a stalled WAL archive, the 15-minute health check — reaches
@@ -204,17 +204,17 @@ below**, jq, `systemd-timesyncd`
 >   is the same shape the deploy already uses for `scripts.seed`:
 >
 >   ```sh
->   docker compose -p calevate -f compose.prod.yml run --rm --no-deps \
+>   docker compose -p whyb -f compose.prod.yml run --rm --no-deps \
 >     --entrypoint python api -m scripts.bootstrap_admin --email you@example.com --role superadmin
 >   ```
 >
 > So: **the host needs Python 3.12 and `uv sync --all-packages` in the deploy root IF the
 > backup alert relay is to reach anybody** — which OPERATIONS §8's "backups verified"
 > requires — and otherwise does not. `runbooks/first-deploy.md` states it as a step rather
-> than leaving it to be discovered. **The interpreter lives in `/opt/calevate-python`**
-> (`UV_PYTHON_INSTALL_DIR` in the `calevate` profile, then `uv python install 3.12` and
+> than leaving it to be discovered. **The interpreter lives in `/opt/whyb-python`**
+> (`UV_PYTHON_INSTALL_DIR` in the `whyb` profile, then `uv python install 3.12` and
 > `uv sync --frozen --all-packages`): the host's Ubuntu 26.04 ships no `python3.12`, and uv's
-> default location under `/home/calevate/.local` is one `postgres` cannot enter, so the relay
+> default location under `/home/whyb/.local` is one `postgres` cannot enter, so the relay
 > exits 78 (found on production, 29 Oct 2026; `runbooks/backup-setup-vps.md` Phase 2). The alternative (a container-based relay) is rejected
 > for now and named rather than assumed away: `alert-to-app.sh` runs on the DATABASE host
 > as the `postgres` user, deliberately outside the compose project, and giving that user
@@ -223,7 +223,7 @@ below**, jq, `systemd-timesyncd`
 
 > **The nginx floor is 1.25.1 and it is not a preference — it was ≥1.24 here and both
 > documented baselines were versions this config cannot load (D-188).**
-> `infra/nginx/calevate.conf.template` uses the standalone `http2 on;` directive in all
+> `infra/nginx/whyb.conf.template` uses the standalone `http2 on;` directive in all
 > four TLS server blocks. That directive **appeared in nginx 1.25.1**, replacing the
 > `listen ... http2` parameter deprecated in the same release. An older binary does not
 > warn and does not ignore it: `nginx -t` answers `unknown directive "http2"` and **no
@@ -253,11 +253,11 @@ account gets exactly one grant and it takes no arguments; **the daily hygiene ti
 > nowhere and binds api/voice-runtime to `127.0.0.1:` explicitly rather than relying on the
 > firewall, and why the dev `docker-compose.yml` — which publishes Postgres, redis and
 > MinIO on all interfaces with committed passwords — declares its own compose project name
-> (`calevate-dev`) and is refused by `preflight()` if that name goes missing. Treat every
+> (`whyb-dev`) and is refused by `preflight()` if that name goes missing. Treat every
 > `ports:` line as a hole in the firewall, because it is one.
 
-Directory layout: `/var/www/calevate/` = monorepo git root (our apps/ layout inside),
-`/var/www/calevate/storage/` for any local artifacts. Ports: web 3000, api 8000,
+Directory layout: `/var/www/whyb/` = monorepo git root (our apps/ layout inside),
+`/var/www/whyb/storage/` for any local artifacts. Ports: web 3000, api 8000,
 voice-runtime 8100 (container-internal = host, single-tenant VPS so no slot offsets).
 
 ## 2a. Process count and connection budget (D-55 — the ack budget is a SIZING rule)
@@ -473,7 +473,7 @@ each of which exists today:
   budget in §2b no longer fits.
 
 **What to raise.** Every value below is the KVM2 or PRODUCTION column of §2b's table and
-§2a; a knob those columns do not size says so. Set them in `/var/www/calevate/.env`, then
+§2a; a knob those columns do not size says so. Set them in `/var/www/whyb/.env`, then
 deploy every python service.
 
 | knob | 2 vCPU / 8 GB (§2b KVM2) | 4 vCPU / 16 GB (§2b PRODUCTION, sized for ≥4 / ≥8 GB) |
@@ -503,9 +503,9 @@ web typecheck) → alembic upgrade head against the service DB → smoke test.
 
 **Deploy workflow** (`.github/workflows/deploy.yml` — BUILT, and disabled until a repo
 Variable says otherwise): a push to `production` + `workflow_dispatch` (D-991).
-Runs on the **self-hosted runner installed on the VPS** (label `calevate-vps`) — the
+Runs on the **self-hosted runner installed on the VPS** (label `whyb-vps`) — the
 runner polls GitHub via outbound HTTPS; **no inbound SSH ever**. Paths in Secrets
-(`VPS_CLIENT_PATH=/var/www/calevate`), booleans/labels in Variables (raghava rule:
+(`VPS_CLIENT_PATH=/var/www/whyb`), booleans/labels in Variables (raghava rule:
 paths are Secrets, flags are Variables). Concurrency group `deploy-production` prevents
 overlapping deploys, with `cancel-in-progress: false` — cancelling a deploy between the
 migration and the swap would manufacture the half-deployed state §4 exists to prevent.
@@ -561,8 +561,8 @@ teardown (`docs/evidence/raghava-deploy-teardown.md`) shows every one of these c
 being made badly somewhere, and because a runner is the one component here that holds a
 credential to this GitHub repository.
 
-**As which user.** The `calevate` deploy user from §2 — the one that owns
-`/var/www/calevate` and is in the `docker` group. NOT root: the runner executes whatever a
+**As which user.** The `whyb` deploy user from §2 — the one that owns
+`/var/www/whyb` and is in the `docker` group. NOT root: the runner executes whatever a
 workflow file says, so a root runner turns every merge into root on the production host.
 NOT a second service account either, because the deploy has to be able to write the
 checkout and talk to the Docker socket, and a runner that needs `sudo` for the ordinary
@@ -571,20 +571,20 @@ privileged thing the deploy does is install nginx config, and that goes through
 `infra/privileged/` — one command, empty argument list (§11).
 
 **This is what production uses (D-990, founder 15 Nov 2026)**, in place of the §3c pull
-timer. Do not install `calevate-autodeploy.timer` beside it: two automatic deployers would
+timer. Do not install `whyb-autodeploy.timer` beside it: two automatic deployers would
 each build on a one-vCPU host. The deploy follows `production` (D-991), so the checkout at
-`/var/www/calevate` must be on `production` (`git -C /var/www/calevate branch --show-current`).
+`/var/www/whyb` must be on `production` (`git -C /var/www/whyb branch --show-current`).
 
 0. **Install the pre-deploy backup grant**, as the sudo-capable login. The workflow takes
    a verified database backup before every deploy and its preflight fails without this:
 
    ```sh
-   sudo -iu calevate git -C /var/www/calevate pull --ff-only        # brings these files
-   cd /var/www/calevate
-   sudo install -o root -g root -m 0755 infra/privileged/sbin/calevate-predeploy-backup /usr/local/sbin/
-   sudo install -o root -g root -m 0440 infra/privileged/sudoers.d/calevate-deploy /etc/sudoers.d/calevate-deploy
-   sudo visudo -c -f /etc/sudoers.d/calevate-deploy                  # must print "parsed OK"
-   sudo -u calevate sudo -n /usr/local/sbin/calevate-predeploy-backup   # must print BACKUP OK
+   sudo -iu whyb git -C /var/www/whyb pull --ff-only        # brings these files
+   cd /var/www/whyb
+   sudo install -o root -g root -m 0755 infra/privileged/sbin/whyb-predeploy-backup /usr/local/sbin/
+   sudo install -o root -g root -m 0440 infra/privileged/sudoers.d/whyb-deploy /etc/sudoers.d/whyb-deploy
+   sudo visudo -c -f /etc/sudoers.d/whyb-deploy                  # must print "parsed OK"
+   sudo -u whyb sudo -n /usr/local/sbin/whyb-predeploy-backup   # must print BACKUP OK
    ```
 
 1. **Get a registration token.** GitHub → repo → Settings → Actions → Runners → *New
@@ -596,20 +596,20 @@ each build on a one-vCPU host. The deploy follows `production` (D-991), so the c
    the other repo's credentials in `.credentials` and will service its jobs):
 
    ```sh
-   sudo -iu calevate
-   mkdir -p ~/actions-runner-calevate && cd ~/actions-runner-calevate
+   sudo -iu whyb
+   mkdir -p ~/actions-runner-whyb && cd ~/actions-runner-whyb
    # URL and version exactly as the GitHub page shows them
    curl -o runner.tar.gz -L https://github.com/actions/runner/releases/download/v<X.Y.Z>/actions-runner-linux-x64-<X.Y.Z>.tar.gz
    tar xzf runner.tar.gz && rm runner.tar.gz
-   ./config.sh --url https://github.com/<org>/calevate-site \
+   ./config.sh --url https://github.com/<org>/whyb-site \
                --token <REGISTRATION_TOKEN> \
-               --name calevate-vps \
-               --labels self-hosted,calevate-vps \
+               --name whyb-vps \
+               --labels self-hosted,whyb-vps \
                --unattended --replace
    ```
 
    **The label is not optional and is not a variable.** `.github/workflows/deploy.yml`
-   targets `[self-hosted, calevate-vps]` literally. The reference implementation reads it
+   targets `[self-hosted, whyb-vps]` literally. The reference implementation reads it
    from a repo Variable with a fallback to bare `self-hosted`, which is right for a
    template synced across many client repos and wrong here: the fallback is a misroute
    waiting for the day a second runner registers anywhere in the org, and this repo has
@@ -620,19 +620,19 @@ each build on a one-vCPU host. The deploy follows `production` (D-991), so the c
    the one place `sudo` is used, and it is used as the deploy user's shell:
 
    ```sh
-   sudo ./svc.sh install calevate     # unit runs AS calevate, not as root
+   sudo ./svc.sh install whyb     # unit runs AS whyb, not as root
    sudo ./svc.sh start
    sudo ./svc.sh status               # must say "active (running)"
    systemctl is-enabled actions.runner.*.service   # must say "enabled"
    ```
 
    `svc.sh install <user>` writes `/etc/systemd/system/actions.runner.<org>-<repo>.<name>.service`
-   with `User=calevate` and `WantedBy=multi-user.target`. Verify both in the unit file
+   with `User=whyb` and `WantedBy=multi-user.target`. Verify both in the unit file
    before believing it; `enabled` is what makes it come back after a reboot, and `active`
    alone does not.
 
 4. **Confirm it is Online** in Settings → Actions → Runners, with the label
-   `calevate-vps` shown beside it. Only now is it safe to restrict SSH (§2): deploys stop
+   `whyb-vps` shown beside it. Only now is it safe to restrict SSH (§2): deploys stop
    needing port 22 entirely, because the runner dials OUT to GitHub over 443 and GitHub
    never opens a connection to the VPS. There is no deploy key, no `VPS_SSH_PRIVATE_KEY`,
    and nothing in GitHub that can reach this host if the runner is stopped.
@@ -644,17 +644,17 @@ each build on a one-vCPU host. The deploy follows `production` (D-991), so the c
 
    | Type | Name | Value | Read by |
    |---|---|---|---|
-   | Secret | `VPS_CLIENT_PATH` | `/var/www/calevate` | every step |
+   | Secret | `VPS_CLIENT_PATH` | `/var/www/whyb` | every step |
    | Variable | `VPS_DEPLOY_ENABLED` | `true` — **set this LAST** | the job `if` |
    | Variable | `NGINX_AUTO_RELOAD` | `1` only if you want CD to reload the edge; unset = render and print | `render_nginx` |
-   | Variable | `ROOT_DOMAIN` | `calevate.tech` | `render_nginx` |
-   | Variable | `TLS_LIVE_DIR` | `/etc/ssl/calevate/live` (D-1037) | `render_nginx` |
-   | Variable | `ORIGIN_CERT_PATH` | `/etc/ssl/calevate/origin.pem` | `render_nginx` |
-   | Variable | `ORIGIN_KEY_PATH` | `/etc/ssl/calevate/origin.key` | `render_nginx` |
+   | Variable | `ROOT_DOMAIN` | `whybvoice.com` | `render_nginx` |
+   | Variable | `TLS_LIVE_DIR` | `/etc/ssl/whyb/live` (D-1037) | `render_nginx` |
+   | Variable | `ORIGIN_CERT_PATH` | `/etc/ssl/whyb/origin.pem` | `render_nginx` |
+   | Variable | `ORIGIN_KEY_PATH` | `/etc/ssl/whyb/origin.key` | `render_nginx` |
 
    That is the whole list, and `scripts/check_deploy_workflow.py` fails CI if the workflow
    ever reads a name this table does not carry. **No application secret is here and none
-   ever will be**: those live in `/var/www/calevate/.env`, placed by a human from the
+   ever will be**: those live in `/var/www/whyb/.env`, placed by a human from the
    secrets manager (§6), and no workflow writes that file.
 
 6. **Prove it before trusting it.** With `VPS_DEPLOY_ENABLED` still unset, run the
@@ -692,11 +692,11 @@ idempotent), about five minutes.
 **Not installed in production.** The founder chose the §3a runner on 15 Nov 2026 (D-990).
 This section stays as the alternative; installing it as well would deploy every release twice.
 
-Pushing to `production` deploys it. The host pulls: `calevate-autodeploy.timer` runs
-`scripts/deploy/auto-deploy.sh` as `calevate` every 2 minutes; it fetches `production`
+Pushing to `production` deploys it. The host pulls: `whyb-autodeploy.timer` runs
+`scripts/deploy/auto-deploy.sh` as `whyb` every 2 minutes; it fetches `production`
 over the host's read-only deploy key and, when the tip is not the live commit
 (`.deploy-state/deployed-sha`), takes a verified database backup
-(`/usr/local/sbin/calevate-predeploy-backup`, granted with no arguments) and runs
+(`/usr/local/sbin/whyb-predeploy-backup`, granted with no arguments) and runs
 `scripts/vps-deploy.sh --expected-sha <tip>`. **No backup, no deploy.**
 
 Chosen over the §3a runner because the runner holds a token to this repository on the
@@ -706,24 +706,24 @@ the box, exactly as a hand deploy does, so a big release is still best pushed ou
 calling hours.
 
 A failed commit is not retried (`.deploy-state/autodeploy-failed-sha`); the next push is.
-Pause with `touch /var/www/calevate/.deploy-state/autodeploy.paused`. A rollback
+Pause with `touch /var/www/whyb/.deploy-state/autodeploy.paused`. A rollback
 (`vps-deploy.sh --checkout <sha>`) leaves the checkout detached, and the timer then does
-nothing until `git -C /var/www/calevate checkout production`.
+nothing until `git -C /var/www/whyb checkout production`.
 
 **Install, once, as the sudo-capable login:**
 
 ```sh
-sudo -iu calevate git -C /var/www/calevate pull --ff-only        # brings these files
-cd /var/www/calevate
-sudo install -o root -g root -m 0755 infra/privileged/sbin/calevate-predeploy-backup /usr/local/sbin/
-sudo install -o root -g root -m 0440 infra/privileged/sudoers.d/calevate-deploy /etc/sudoers.d/calevate-deploy
-sudo visudo -c -f /etc/sudoers.d/calevate-deploy                  # must print "parsed OK"
-sudo -u calevate sudo -n /usr/local/sbin/calevate-predeploy-backup   # must print BACKUP OK
-sudo install -o root -g root -m 0644 infra/autodeploy/systemd/calevate-autodeploy.service infra/autodeploy/systemd/calevate-autodeploy.timer /etc/systemd/system/
-sudo systemctl daemon-reload && sudo systemctl enable --now calevate-autodeploy.timer
+sudo -iu whyb git -C /var/www/whyb pull --ff-only        # brings these files
+cd /var/www/whyb
+sudo install -o root -g root -m 0755 infra/privileged/sbin/whyb-predeploy-backup /usr/local/sbin/
+sudo install -o root -g root -m 0440 infra/privileged/sudoers.d/whyb-deploy /etc/sudoers.d/whyb-deploy
+sudo visudo -c -f /etc/sudoers.d/whyb-deploy                  # must print "parsed OK"
+sudo -u whyb sudo -n /usr/local/sbin/whyb-predeploy-backup   # must print BACKUP OK
+sudo install -o root -g root -m 0644 infra/autodeploy/systemd/whyb-autodeploy.service infra/autodeploy/systemd/whyb-autodeploy.timer /etc/systemd/system/
+sudo systemctl daemon-reload && sudo systemctl enable --now whyb-autodeploy.timer
 ```
 
-Watch it: `journalctl -u calevate-autodeploy.service -f`.
+Watch it: `journalctl -u whyb-autodeploy.service -f`.
 
 ### 3b. Rolling back without an SSH session
 
@@ -744,7 +744,7 @@ chooses the commit and the flag that verifies it would be one value checking its
 
 Three things follow from that, all of them deliberate:
 
-- **The image is usually already there.** Each deploy tags `calevate/app:<12-char sha>`
+- **The image is usually already there.** Each deploy tags `whyb/app:<12-char sha>`
   and the newest five are kept, so a rollback is a swap and not a serial `docker build` on
   a host that is by definition having a bad day.
 - **The schema does not roll back with the code**, and by hard rule 8 it does not need to.
@@ -754,7 +754,7 @@ Three things follow from that, all of them deliberate:
   first push after a rollback pulls back to the branch tip and redeploys the release
   you just rolled away from, unattended, with nobody deciding it. The refusal names both
   ways out: another `commit_sha` dispatch to roll forward onto a fix, or
-  `git -C /var/www/calevate checkout production` to resume automatic deploys.
+  `git -C /var/www/whyb checkout production` to resume automatic deploys.
   `tests/deploy_checkout_flag_test.py` drives both halves against a real git tree.
 
 `commit_sha` accepts 7–40 hex characters and refuses a branch or tag name, because a ref
@@ -779,7 +779,7 @@ scripts/vps-deploy.sh --dry-run --all       # resolve and print the plan, change
 scripts/vps-deploy.sh --expected-sha <sha>  # abort unless HEAD is that commit
 ```
 
-Sequence, with the Calevate substitutions (uv/alembic for npm/prisma):
+Sequence, with the WHYB Voice substitutions (uv/alembic for npm/prisma):
 
 1. **Preflight, all refusals**: `.env` present (deploy scripts NEVER write secrets; abort
    if missing, warn if not mode 600), the two object-store credentials **and `PLATFORM_KEK`**
@@ -795,8 +795,8 @@ Sequence, with the Calevate substitutions (uv/alembic for npm/prisma):
    refusal that cannot reclaim.
 2. `git pull --ff-only`; **abort if HEAD ≠ `--expected-sha`**. CI validates one commit and
    `main` can move before the runner starts; without this gate that race ships silently.
-   The image for this deploy is tagged here: `calevate/app:<12-char sha>`, exported as
-   `CALEVATE_IMAGE_TAG` so every `build`, `run` and `up` in the deploy resolves the same
+   The image for this deploy is tagged here: `whyb/app:<12-char sha>`, exported as
+   `WHYB_IMAGE_TAG` so every `build`, `run` and `up` in the deploy resolves the same
    artefact. It used to be one mutable `:local` tag that nothing set, which made a rollback
    a full rebuild on a degraded host and let an api-only build replace the image
    `voice-runtime` would use at its next recreate.
@@ -821,7 +821,7 @@ Sequence, with the Calevate substitutions (uv/alembic for npm/prisma):
    when `web` is in the plan** (§2 — a warning, since a large-RAM box legitimately needs
    none, and because the OOM killer takes `next build` with no error at all). With
    `NGINX_AUTO_RELOAD=1`, also: nginx installed, both target directories present, the
-   staging directory writable, and `sudo -n -l /usr/local/sbin/calevate-nginx-apply`
+   staging directory writable, and `sudo -n -l /usr/local/sbin/whyb-nginx-apply`
    answering yes. **That last one is the exact command and not `sudo -n true`**, which the
    sudoers policy in `infra/privileged/` correctly REFUSES — probing with `true` would have
    failed a deploy for holding the right policy. Under CD a sudo that PROMPTS does not fail,
@@ -848,15 +848,15 @@ Sequence, with the Calevate substitutions (uv/alembic for npm/prisma):
    be built, because `next build` needs the same disk.
 6. **Serial builds** — parallel builds OOM small hosts, and the OOM kills the runner, so
    it reads as a CI flake rather than as a memory ceiling. **Skipped entirely when
-   `calevate/app:<sha>` already exists**: preflight has proved the checkout clean, so the
+   `whyb/app:<sha>` already exists**: preflight has proved the checkout clean, so the
    commit determines the artefact, and the case where it is already there is the case that
    matters — a rollback, on a host that is by definition having a bad day. Force one with
-   `docker image rm calevate/app:<sha>`.
+   `docker image rm whyb/app:<sha>`.
 7. **Bootstrap-env preflight, run IN the new image** (`validate_bootstrap_env` +
    `Settings()`), before any swap. In the image rather than on the host because what
    matters is what the process about to serve traffic can read. It also refuses a `.env`
    still carrying a key whose field a decision deleted (`retired_env_key`; the list is
-   `calevate_shared.config.RETIRED_ENV_KEYS`: D-639's `BOLNA_*` keys, D-642's and D-763's,
+   `whyb_shared.config.RETIRED_ENV_KEYS`: D-639's `BOLNA_*` keys, D-642's and D-763's,
    D-952's `AZURE_OPENAI_EMBEDDING_DEPLOYMENT` — embeddings run on `GEMINI_API_KEY` — and
    D-1124's four `THINNEST_*` keys), naming each key and the decision — so no hand `grep` for
    leftovers is needed before a deploy. Delete the named lines and re-run. `Settings()` itself
@@ -893,13 +893,13 @@ Sequence, with the Calevate substitutions (uv/alembic for npm/prisma):
    import passed its swap, because `restart: unless-stopped` kept it cycling behind a green
    deploy.
 11. **web**: `pnpm install --frozen-lockfile` + `pnpm -C apps/web build` + `pm2 reload
-    calevate-web --update-env`, or `pm2 start apps/web/ecosystem.config.cjs && pm2 save`
+    whyb-web --update-env`, or `pm2 start apps/web/ecosystem.config.cjs && pm2 save`
     when pm2 has never heard of the app — `reload` exits non-zero on an unregistered
     process, and nothing in this repository had ever run `start`, so a first deploy on a
     fresh host aborted here with the database already migrated and all three containers
     already swapped. Then a health poll on :3000.
 12. **nginx**: envsubst render → placeholder check → stage into
-    `/var/lib/calevate/nginx-staging` → `sudo -n /usr/local/sbin/calevate-nginx-apply`,
+    `/var/lib/whyb/nginx-staging` → `sudo -n /usr/local/sbin/whyb-nginx-apply`,
     gated on `NGINX_AUTO_RELOAD=1`. Unset, it renders, COMPARES every rendered file
     against what is installed, and FAILS the step naming the exact `install` commands
     for the ones that differ — per file, never a glob. It used to print and return 0,
@@ -1070,7 +1070,7 @@ a push to `production` deploys itself. Steps 5 and 7 have not been run.
    banner.
 4. **`nginx -t` the rendered config.** ✅ Done on the VPS: the script aborts with the
    `sudo install` lines when `infra/nginx/` changed, and a sudo-capable login installs
-   them, runs `nginx -t` and reloads (`calevate` has no sudo, §11). *Pass condition*:
+   them, runs `nginx -t` and reloads (`whyb` has no sudo, §11). *Pass condition*:
    `nginx -t` passes and the four hostnames answer through Cloudflare.
 5. **Measure the swap gap** (§4b) for api and voice-runtime, and write the numbers into
    §4b. *Pass condition*: a number replaces "a few seconds".
@@ -1088,13 +1088,13 @@ a push to `production` deploys itself. Steps 5 and 7 have not been run.
 > runner** (backup first, then this same script, without waiting for CI). The hand deploy below stays the
 > fallback.
 >
-> Production runs on the Hostinger VPS, repository at `/var/www/calevate`, deploy account
-> `calevate`, from the `production` branch (kept equal to `main`). By hand a deploy is:
+> Production runs on the Hostinger VPS, repository at `/var/www/whyb`, deploy account
+> `whyb`, from the `production` branch (kept equal to `main`). By hand a deploy is:
 >
 > ```
 > # only when the release ships a migration, as a sudo-capable login, first (must print BACKUP OK):
-> sudo /usr/local/sbin/calevate-predeploy-backup
-> cd /var/www/calevate && sudo -u calevate scripts/vps-deploy.sh --expected-sha <full sha> api voice-runtime workers web
+> sudo /usr/local/sbin/whyb-predeploy-backup
+> cd /var/www/whyb && sudo -u whyb scripts/vps-deploy.sh --expected-sha <full sha> api voice-runtime workers web
 > ```
 >
 > `workers` in that list deploys both worker services, `workers` and `workers-bulk` (D-929),
@@ -1117,8 +1117,8 @@ The steps for both are in `runbooks/voice-worker.md`.
   `WORKER_API_BASE_URL` and `WORKER_API_TOKEN`. Without it every deploy is as it was: the component is
   in no plan, holds no pointer back, and its public name is not rendered. When the loop's code changed,
   one line says to deploy it on Pipecat Cloud if calls use it there.
-- **It is a Compose project of its own** (`compose.voice.yml`, `calevate-voice`), with its own image,
-  `calevate/voice-worker:<12-char sha>`, built from its own lock.
+- **It is a Compose project of its own** (`compose.voice.yml`, `whyb-voice`), with its own image,
+  `whyb/voice-worker:<12-char sha>`, built from its own lock.
 - **A deploy drops no call.** `swap_service` recreates a container in place, which would end the calls
   on it. Here the second of two services is started, must answer `/healthz`, and only then is the first
   told to finish its calls and leave. The deploy does not wait for that.
@@ -1155,7 +1155,7 @@ sends nothing to Pipecat Cloud; `pipecat_cloud` uses everything below. Steps:
   calls, secret set and logs, and sets instances, stops a session, makes `ap-south` the default
   region, creates the agent from a cloud build and syncs the loop's secret. Every write is
   step-up confirmed and audited.
-- **Secret**: the set `calevate-voice-worker-secrets` (`PIPECAT_CLOUD_ENV_SET`) holds
+- **Secret**: the set `whyb-voice-worker-secrets` (`PIPECAT_CLOUD_ENV_SET`) holds
   `WORKER_API_BASE_URL` (from `ENGINE_ACTIONS_BASE_URL`) and `WORKER_API_TOKEN`. A new
   `voice_worker_api_token` is written there and the loop redeployed (`push_pipecat_cloud_secrets`).
 - **Cost**: a minute with a call on it and a warm minute, each attested in Per-minute rates
@@ -1181,10 +1181,10 @@ templated config), `000-default.conf` with Cloudflare Origin CA cert on
 > hard-won and a half-remembered version fails exactly when it is needed — §10 keeps the
 > lesson) and **`auth_request`**, which nothing here needs.
 
-Calevate adaptations:
+WHYB Voice adaptations:
 1. **Four server names**: admin./app. → :3000; api. → :8000; hooks. → :8100. A server that runs our
    own call loop has a fifth, `voice.` → :8200 and :8201, in a file of its own (§4e).
-2. **hooks.calevate.tech policy**: never maintenance-gated, never behind auth_request,
+2. **hooks.whybvoice.com policy**: never maintenance-gated, never behind auth_request,
    generous webhook rate zone, `client_max_body_size` sized for transcript payloads.
    Same doctrine as their payments-webhook location: provider callbacks must land
    during maintenance windows.
@@ -1216,7 +1216,7 @@ Calevate adaptations:
    auto-includes that inside `http {}`) and NOT in `/etc/nginx/snippets/`, which is
    auto-included by nothing — that path, inherited above, would have needed an `include`
    nobody would remember to add. `snippets/` is still right for the server/location
-   fragments (`calevate-tls`, `calevate-origin`, `calevate-headers`, `calevate-proxy`),
+   fragments (`whyb-tls`, `whyb-origin`, `whyb-headers`, `whyb-proxy`),
    which is where they go. Full map: `infra/nginx/README.md` §1.
 6. **The Cloudflare range list is one list, dated, and expiring.** `set_real_ip_from` and
    the origin `allow` lines are the same set of addresses stated twice, so they live as
@@ -1307,7 +1307,7 @@ ranges so the raw IP serves nothing; MX/TXT/DKIM independent of proxy status.
    four `AZURE_OPENAI_*` values (D-410), the Google OAuth app and Picker settings (D-703),
    `EMAIL_PROVIDER`, Razorpay, the GST
    invoice identity, `ENGINE`, calling windows, `USD_INR_RATE`, `ALERTS_EMAIL`, all 55 of
-   them — is set afterwards from `admin.calevate.tech/ops`, live, without an SSH session
+   them — is set afterwards from `admin.whybvoice.com/ops`, live, without an SSH session
    and without a restart. *(**There are no authentication keys in that list any more.**
    This sentence led with "Clerk keys" until 20 Aug 2026; D-177 deleted the vendor and
    authentication is configured by nothing — not in the environment, not in the console,
@@ -1345,12 +1345,12 @@ ranges so the raw IP serves nothing; MX/TXT/DKIM independent of proxy status.
      switching to `smtp` during a Resend outage must not need a deploy. The api/worker
      hosts read it from the store; the database host reads it from its own
      `EnvironmentFile` alongside the key.
-   - `NOTIFICATIONS_REPLY_TO` — defaults to `calevate.voice@gmail.com`, the mailbox the
+   - `NOTIFICATIONS_REPLY_TO` — defaults to `support@whybvoice.com`, the mailbox the
      published legal documents name. The platform cannot SEND from it (the provider
      refuses an unverified sender domain, and a public webmail domain can never be
      verified), so this is the header that gets a client's reply to a mailbox somebody
      reads. Change it and `apps/web/src/lib/legal/placeholders.ts` together — D-518.
-   - `NOTIFICATIONS_FROM` — defaults to `support@calevate.tech`, and is the sender of
+   - `NOTIFICATIONS_FROM` — defaults to `support@whybvoice.com`, and is the sender of
      every email whose purpose has no sender of its own.
    - `SENDER_SECURITY`, `SENDER_BILLING`, `SENDER_ALERTS`, `SENDER_OPERATOR` (D-933) — the
      From address for sign-in and security mail, billing mail, lead and team alerts, and
@@ -1360,7 +1360,7 @@ ranges so the raw IP serves nothing; MX/TXT/DKIM independent of proxy status.
 
    The external step is **domain verification**, and it is the one thing no setting can
    stand in for: Resend refuses a send from an unverified domain outright (403), so the
-   DNS records it issues for `calevate.tech` — a DKIM `TXT`, an SPF/`MX` pair on the
+   DNS records it issues for `whybvoice.com` — a DKIM `TXT`, an SPF/`MX` pair on the
    sending subdomain, and the DMARC record if one is not already published — must be live
    and showing verified in the Resend dashboard BEFORE the first hot lead. A refusal is
    loud rather than silent: the transport logs `email_sender_rejected` at ERROR with the
@@ -1396,7 +1396,7 @@ ranges so the raw IP serves nothing; MX/TXT/DKIM independent of proxy status.
    `with_secrets=False`), and it is the service the internet reaches. Nothing changes for
    the operator: the key is still written here once and api, workers and the `migrate`
    one-shot still read it. To check a running stack:
-   `docker compose -p calevate -f compose.prod.yml exec voice-runtime sh -c 'printenv PLATFORM_KEK | wc -c'`
+   `docker compose -p whyb -f compose.prod.yml exec voice-runtime sh -c 'printenv PLATFORM_KEK | wc -c'`
    prints `1` (the newline alone), and the same command against `api` prints more — a
    length, so the key itself never reaches a terminal or a scrollback.
 
@@ -1421,11 +1421,11 @@ D-26 (host PG) breaks OPERATIONS §5's RPO (30 min since D-928) if we only do ni
 > **STATUS (28 Oct 2026): the mechanism exists in the repo and the continuous backups have
 > never run on the VPS.** It lives in **`infra/backup/`** — read `infra/backup/README.md`
 > before this section; that file is the authority on what it does and what has never been
-> run. On the VPS on 10 Oct 2026 `systemctl list-timers 'calevate-*'` listed only
-> `calevate-hygiene.timer`: the base-backup timer is not installed, wal-g has never run, and
+> run. On the VPS on 10 Oct 2026 `systemctl list-timers 'whyb-*'` listed only
+> `whyb-hygiene.timer`: the base-backup timer is not installed, wal-g has never run, and
 > the wal-g backup bucket is being created on 29 Oct 2026 (one chain on R2, no offsite
 > bucket, D-927) (`runbooks/backup-setup-vps.md`). The only database copies that exist are
-> the `pg_dump` files taken by hand into `/var/backups/calevate` before a migration ships
+> the `pg_dump` files taken by hand into `/var/backups/whyb` before a migration ships
 > (§4d). So the RPO below is **unmet**, and §9 step 9 is where it becomes real.
 
 What is in the repo, and where:
@@ -1449,8 +1449,8 @@ What is in the repo, and where:
   verification that proves it worked and the erasure re-application that a restore makes
   necessary) and `runbooks/backup-restore-drill.md` (quarterly, alternating chains,
   recordable — OPERATIONS §6, evidence committed to `docs/evidence/`).
-- **Pre-deploy dumps — the one statement of their retention.** `calevate-predeploy-backup`
-  writes `/var/backups/calevate/pre-deploy-<UTC %Y%m%dT%H%M%SZ>.dump` before every deploy and
+- **Pre-deploy dumps — the one statement of their retention.** `whyb-predeploy-backup`
+  writes `/var/backups/whyb/pre-deploy-<UTC %Y%m%dT%H%M%SZ>.dump` before every deploy and
   two rules prune them: that script keeps its newest 10 each time it writes one (the disk
   ceiling, so a burst of deploys holds at most 10 even when all are under 14 days old), and
   `scripts/backup/prune-predeploy-dumps.sh`, run by `basebackup.sh` after a successful push,
@@ -1467,7 +1467,7 @@ What is in the repo, and where:
   journald cap) plus `scripts/deploy/host-hygiene.sh` (the job). Read
   `infra/hygiene/README.md` before this line; it is the authority on what the job does and
   on what has never been run. It prunes our compose project's stopped containers, dangling
-  images and the build cache, flushes `calevate-web`'s pm2 logs, prunes the pnpm store and
+  images and the build cache, flushes `whyb-web`'s pm2 logs, prunes the pnpm store and
   trims the runner's `_diag`, then reports disk and alerts through the same
   `scripts/backup/notify.sh` seam as the backup chain. Three corrections to the pattern it
   is adapted from, all named in the teardown (§8.6): **it never touches the runner's
@@ -1551,7 +1551,7 @@ external is marked **[edge]** and is a Cloudflare dashboard change, not a code c
 - **Bot protection (Turnstile) on signup only.** Never on lead intake: it is a
   machine-to-machine endpoint and a challenge there silently breaks a client's funnel.
   **[edge]** — nothing in the repo can turn this on.
-- **WAF + DDoS** stays on for `app.` and `api.`. `hooks.calevate.tech` keeps its
+- **WAF + DDoS** stays on for `app.` and `api.`. `hooks.whybvoice.com` keeps its
   never-gated policy (§5) — engine webhooks must not meet a challenge page. **[edge]**.
 - **Per-tenant resource ceilings enforced in-app, not just at the edge.** Three of them
   exist: the per-tenant REQUEST ceiling (`LimitProfile.per_tenant`, charged in
@@ -1587,8 +1587,8 @@ configuration that used to sit beside it was removed rather than wired (D-49).
 >
 > **It is now installed in the server image, and the switch is `SENTRY_DSN`.** The root
 > `Dockerfile` runs `uv sync --frozen --no-dev --group errors` (D-667): the sync target is
-> the workspace ROOT, whose `dependencies` are exactly `calevate-api`,
-> `calevate-voice-runtime` and `calevate-workers`, and `errors` is a root
+> the workspace ROOT, whose `dependencies` are exactly `whyb-api`,
+> `whyb-voice-runtime` and `whyb-workers`, and `errors` is a root
 > `[dependency-groups]` entry holding `sentry-sdk`. Not `--package`, because
 > a member target refuses a root group and a repeated `--package` needs uv 0.9.8 while the
 > image pins 0.8.17. It stays a group rather than a member's runtime dependency so that no
@@ -1639,7 +1639,7 @@ real if the role serving requests cannot bypass a policy, and a superuser bypass
 RLS entirely.
 
 **Do this before the first `alembic upgrade`.** Revision `05bba2f3c19c` contains
-`CREATE ROLE calevate_app LOGIN PASSWORD 'calevate_app' … IF NOT EXISTS` — a local-dev
+`CREATE ROLE whyb_app LOGIN PASSWORD 'whyb_app' … IF NOT EXISTS` — a local-dev
 default, and its own comment says "staging/prod set it from the secrets manager". Nothing
 enforces that. If the role does not already exist when migrations run on the VPS, the
 migration creates it, and **the production app role's password is then a string committed
@@ -1650,18 +1650,18 @@ The `IF NOT EXISTS` guard makes the migration safe only for a human who went fir
 # As the postgres superuser on the VPS. Both passwords come from the secrets manager —
 # generate them there first; do not type one you can remember.
 sudo -u postgres psql -v ON_ERROR_STOP=1 <<'SQL'
-CREATE ROLE calevate      LOGIN PASSWORD '<owner-password-from-secrets-manager>'
+CREATE ROLE whyb      LOGIN PASSWORD '<owner-password-from-secrets-manager>'
     NOSUPERUSER NOCREATEROLE CREATEDB;
-CREATE ROLE calevate_app  LOGIN PASSWORD '<app-password-from-secrets-manager>'
+CREATE ROLE whyb_app  LOGIN PASSWORD '<app-password-from-secrets-manager>'
     NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE;
-CREATE DATABASE calevate OWNER calevate;
+CREATE DATABASE whyb OWNER whyb;
 SQL
 
 # Schema privileges, as the OWNER, in the new database. PostgreSQL 15+ no longer grants
 # CREATE on `public` to PUBLIC, so without this the app role cannot even resolve the
 # schema; CI does exactly this line before it migrates.
-PGPASSWORD='<owner-password>' psql -h 127.0.0.1 -U calevate -d calevate -v ON_ERROR_STOP=1 \
-  -c "GRANT ALL ON SCHEMA public TO calevate_app;"
+PGPASSWORD='<owner-password>' psql -h 127.0.0.1 -U whyb -d whyb -v ON_ERROR_STOP=1 \
+  -c "GRANT ALL ON SCHEMA public TO whyb_app;"
 ```
 
 Then `pg_hba.conf`: containers reach host Postgres over the Docker bridge, so it must admit
@@ -1671,8 +1671,8 @@ edit (§2a's budget totals ~101 against a default of 100) and restart once.
 
 The migration's own `GRANT`s (usage on `public`, DML on all tables, and the matching
 `ALTER DEFAULT PRIVILEGES`) then apply to the role you created rather than to one it
-invented. **Verify before deploying**: `\du` shows `calevate_app` with no attributes, and
-`SELECT rolbypassrls FROM pg_roles WHERE rolname='calevate_app'` is `f`.
+invented. **Verify before deploying**: `\du` shows `whyb_app` with no attributes, and
+`SELECT rolbypassrls FROM pg_roles WHERE rolname='whyb_app'` is `f`.
 
 ### 9.4a Step 4's exports — four variables that are not in `.env` and never will be
 
@@ -1682,10 +1682,10 @@ field and the deploy script never sources `.env` — they are hostnames and path
 in the operator's shell:
 
 ```sh
-export ROOT_DOMAIN=calevate.tech
-export TLS_LIVE_DIR=/etc/ssl/calevate/live
-export ORIGIN_CERT_PATH=/etc/ssl/calevate/origin.pem
-export ORIGIN_KEY_PATH=/etc/ssl/calevate/origin.key
+export ROOT_DOMAIN=whybvoice.com
+export TLS_LIVE_DIR=/etc/ssl/whyb/live
+export ORIGIN_CERT_PATH=/etc/ssl/whyb/origin.pem
+export ORIGIN_KEY_PATH=/etc/ssl/whyb/origin.key
 ```
 
 CD supplies the same four from repo Variables (`.github/workflows/deploy.yml`); the human
@@ -1715,8 +1715,8 @@ found by the first administrator clicking a valid single-use setup link.
 
 So the decision is `geo` on **`$realip_remote_addr`** — the peer realip preserves — in
 `infra/nginx/origin-trust.conf.template` at http scope (`geo` and `map` are not valid in a
-snippet), and `snippets/calevate-origin.conf` keeps only the real-ip restoration plus
-`if ($calevate_origin_denied) { return 403; }`. Loopback is judged separately on
+snippet), and `snippets/whyb-origin.conf` keeps only the real-ip restoration plus
+`if ($whyb_origin_denied) { return 403; }`. Loopback is judged separately on
 `$remote_addr`, because a local request rewrites nothing and what `$realip_remote_addr`
 holds in that case is not settled by the documentation — the deploy's own health poll goes
 through that arm and is not the place to find out.
@@ -1729,14 +1729,14 @@ somewhere it works.
 ### 9.5a Step 5 in full — the certificate order, which is not the obvious one
 
 The obvious order deadlocks: `certbot certonly --webroot` needs nginx serving
-`/.well-known/acme-challenge/`, that location lives in `calevate-site.conf`, and that file
+`/.well-known/acme-challenge/`, that location lives in `whyb-site.conf`, and that file
 references `${TLS_LIVE_DIR}/fullchain.pem` in all three server blocks — so `nginx -t`
 fails on a missing certificate, so nginx will not load the config that would let certbot
 obtain it.
 
 Break it with the certificate that needs no ACME:
 
-1. **Cloudflare Origin CA first.** Issue a `*.calevate.tech` origin certificate from the
+1. **Cloudflare Origin CA first.** Issue a `*.whybvoice.com` origin certificate from the
    Cloudflare dashboard (15-year life, trusted by Cloudflare only) and place it at
    `ORIGIN_CERT_PATH`/`ORIGIN_KEY_PATH`, mode 0600, owned by root.
 2. **Install `000-default.conf` alone** and reload. It listens on 80 and 443 as
@@ -1757,14 +1757,14 @@ Break it with the certificate that needs no ACME:
    challenge for all four names:
 
    ```sh
-   certbot certonly --webroot -w /var/www/certbot --cert-name calevate.tech \
-     -d calevate.tech -d www.calevate.tech \
-     -d admin.calevate.tech -d app.calevate.tech -d api.calevate.tech -d hooks.calevate.tech \
+   certbot certonly --webroot -w /var/www/certbot --cert-name whybvoice.com \
+     -d whybvoice.com -d www.whybvoice.com \
+     -d admin.whybvoice.com -d app.whybvoice.com -d api.whybvoice.com -d hooks.whybvoice.com \
      --deploy-hook "systemctl reload nginx"
    ```
 
    **Six names, and `--cert-name` is not cosmetic.** `TLS_LIVE_DIR` is
-   `/etc/letsencrypt/live/calevate.tech`; without the flag certbot names the lineage
+   `/etc/letsencrypt/live/whybvoice.com`; without the flag certbot names the lineage
    after the FIRST `-d` and the rendered config points at a directory that never exists.
    The apex and `www` are in the same lineage rather than served from the Cloudflare
    Origin CA cert that also covers them: that certificate exists for one job (a certless
@@ -1774,7 +1774,7 @@ Break it with the certificate that needs no ACME:
    `certonly`, never `--nginx` — that plugin rewrites templated config (§5). The
    `--deploy-hook` is part of issuance rather than a later step because a later step is
    where it does not happen; step 5 is why it is not optional and how to prove it fires.
-4. **Now install `calevate-site.conf` + `calevate-rate-zones.conf` + the snippets**,
+4. **Now install `whyb-site.conf` + `whyb-rate-zones.conf` + the snippets**,
    `nginx -t`, reload. `TLS_LIVE_DIR` now exists, so the test passes.
 5. **The renewal deploy hook — what step 3 attached, and why it is not decoration.**
 
@@ -1801,7 +1801,7 @@ Break it with the certificate that needs no ACME:
    certificate, and leaves nothing to be separately installed and separately forgotten.
 
    *Pass conditions*, and there are two because the obvious one does not test the hook:
-   (a) `grep renew_hook /etc/letsencrypt/renewal/admin.calevate.tech.conf` shows the reload;
+   (a) `grep renew_hook /etc/letsencrypt/renewal/admin.whybvoice.com.conf` shows the reload;
    (b) `certbot renew --dry-run` succeeds. **A plain `--dry-run` does NOT run deploy hooks**
    — that is documented certbot behaviour, not a bug — so proving the hook fires needs
    `certbot renew --dry-run --run-deploy-hooks`, which runs them against the currently
@@ -1820,14 +1820,14 @@ Break it with the certificate that needs no ACME:
 `NGINX_AUTO_RELOAD` stays unset for this whole pass: the deploy renders the files and
 prints the install commands, and a human installs them in the order above having read
 them. (The automated path backs up and restores on a failed `nginx -t` — in
-`calevate-nginx-apply`, §11 — but the first pass is the one where reading the config
+`whyb-nginx-apply`, §11 — but the first pass is the one where reading the config
 matters most, and it also comes before the privileged scripts are installed at all: those
 land at step 7, §9.7a.)
 
 **Step 4 places §6 tier 1 — the bootstrap eight plus the two object-store credentials;
 the other 55 keys are step 10a.** After the first deploy the platform is running and its
 integrations are unconfigured —
-each refusing by name, none pretending to work. Open `admin.calevate.tech/ops` and set
+each refusing by name, none pretending to work. Open `admin.whybvoice.com/ops` and set
 them: engine (`pipecat` and the values §12 lists), the Sarvam extraction key, the four `AZURE_OPENAI_*` values
 (resource, key, deployment, model — D-410), `EMAIL_PROVIDER`
 plus its credential (`RESEND_API_KEY` for `resend`, `SMTP_*` for `smtp`) and
@@ -1859,7 +1859,7 @@ deployment with no way in. After the first `vps-deploy.sh` run, once per host:
 # `uv run` form this block used to carry therefore could not run there at all (D-188).
 # `--no-deps` so this never starts redis; `--rm` so it leaves nothing behind. Verified end
 # to end against a scratch database, including the no-mail-provider path below.
-docker compose -p calevate -f compose.prod.yml run --rm --no-deps \
+docker compose -p whyb -f compose.prod.yml run --rm --no-deps \
   --entrypoint python api -m scripts.bootstrap_admin \
   --email ops@yourdomain.example --role superadmin --name "…"
 
@@ -1888,7 +1888,7 @@ connection.
 
 **What it does (D-171):** creates the `admin_users` row with NO password and mails a
 **single-use setup link that expires in 60 minutes**. The operator opens
-`https://admin.calevate.tech/auth/admin/bootstrap?token=…`, sets a password, and is then a working
+`https://admin.whybvoice.com/auth/admin/bootstrap?token=…`, sets a password, and is then a working
 administrator. **The link is also printed to stdout**, deliberately — a deployment whose
 mail provider is not configured yet must still be able to acquire its first operator, and
 the mail credentials are themselves stored by an operator, in the console. No password is
@@ -1938,7 +1938,7 @@ an operator skips:
 
 - `sudo -l -U <deploy-user>` must LIST the script. If it lists nothing, the policy file is
   being ignored — sudo silently skips any name in `/etc/sudoers.d` containing a `.`.
-- `sudo -n /usr/local/sbin/calevate-nginx-apply --help` must be refused **by sudo**, before
+- `sudo -n /usr/local/sbin/whyb-nginx-apply --help` must be refused **by sudo**, before
   the script runs. That is the argument restriction working.
 
 Then the hygiene timer (`infra/hygiene/README.md` §5): install the unit and timer, run
@@ -1990,9 +1990,9 @@ Ours:
 
 | | |
 |---|---|
-| **What is granted** | `calevate ALL=(root) NOPASSWD: /usr/local/sbin/calevate-nginx-apply ""` — and nothing else. The trailing `""` is sudoers for "may be run only with an empty argument list". |
-| **How variation travels** | a fixed staging directory (`/var/lib/calevate/nginx-staging`) that the root script validates: no symlinks, no subdirectories, no non-regular files, one basename shape, and an owner and mode it checks before reading anything. |
-| **Why the script is root-owned in `/usr/local/sbin`** | a script the caller can rewrite is a command the caller can construct. `/var/www/calevate` is rewritten by every deploy, so nothing privileged may live there. |
+| **What is granted** | `whyb ALL=(root) NOPASSWD: /usr/local/sbin/whyb-nginx-apply ""` — and nothing else. The trailing `""` is sudoers for "may be run only with an empty argument list". |
+| **How variation travels** | a fixed staging directory (`/var/lib/whyb/nginx-staging`) that the root script validates: no symlinks, no subdirectories, no non-regular files, one basename shape, and an owner and mode it checks before reading anything. |
+| **Why the script is root-owned in `/usr/local/sbin`** | a script the caller can rewrite is a command the caller can construct. `/var/www/whyb` is rewritten by every deploy, so nothing privileged may live there. |
 | **What is refused** | `rm` under `/var/lib/docker` at any path (§4 step 4 refuses with the command instead), `systemctl restart docker`, a bare `systemctl reload nginx`, anything for the hygiene timer, and `certbot`. |
 | **What this does NOT claim to contain** | `docker` group membership, which §2 grants and which is root-equivalent by design. The policy neither worsens it nor is excused by it; what the policy governs is the one action that is not Docker. |
 
@@ -2027,7 +2027,7 @@ facts cite `bolna-findings/snapshots/2026-12-02/` (VERIFIED-VENDOR-DOCS).
 | `ENGINE_INTAKE_KEK` | api, workers, **voice-runtime** | **generate it on your own machine**: base64 of 32 random bytes (`python -c "import base64,os; print(base64.b64encode(os.urandom(32)).decode())"`), the SAME value in the VPS `.env` for all three; back it up with `PLATFORM_KEK` | seals the verified delivery bodies voice-runtime queues for the worker (`apps/api/reliability/engine_intake_keys.py`). `ENV_ONLY`: voice-runtime needs it and never opens the credential store, so unlike `PLATFORM_KEK` it is **not** blanked for voice-runtime in `compose.prod.yml`. A delivery sealed under a lost key cannot be opened. Under `ENGINE=bolna` or `pipecat` outside `local` an unset value is refused by the deploy preflight (`engine_intake_kek_missing`); a value that is not 32 base64 bytes, or is the development key this repository publishes, is refused in every non-local environment (`engine_intake_kek_unusable`). |
 | `ENGINE_INTAKE_KEK_RETIRED` | api, workers, voice-runtime | the VPS `.env`, only during a rotation | the previous intake key, used only to open what it sealed. Equal to `ENGINE_INTAKE_KEK` is refused (`retired_key_equals_active`). |
 | `WEBHOOK_BASE_URL` | api, voice-runtime | ops console (needs republish) | Bolna sends each call's result to `<WEBHOOK_BASE_URL>/hooks/v1/engine/bolna`; our own loop's carrier callbacks reach voice-runtime's carrier routes on the same host. Not a public `https://` origin is refused by the deploy preflight (`webhook_base_url_not_public`). |
-| `ENGINE_ACTIONS_BASE_URL` | api | ops console (needs republish), no default | The API's public `https://` origin (e.g. `https://api.calevate.tech`). Each agent's in-call actions (opt-out, call-back, call-back cancel, hand-over, and the search of the business's knowledge) call `<ENGINE_ACTIONS_BASE_URL>/v1/worker/engine-actions/<engine>/<tool>`, and Bolna's caller lookups `/v1/worker/engine-lookups/bolna`. Publish refuses with `engine_actions_url_not_public` while it is unset or not public, and the drift sweep raises `engine_actions_unreachable` (`apps/workers/engine_reconciliation.py`). Not `WEBHOOK_BASE_URL`, which is voice-runtime's host. |
+| `ENGINE_ACTIONS_BASE_URL` | api | ops console (needs republish), no default | The API's public `https://` origin (e.g. `https://api.whybvoice.com`). Each agent's in-call actions (opt-out, call-back, call-back cancel, hand-over, and the search of the business's knowledge) call `<ENGINE_ACTIONS_BASE_URL>/v1/worker/engine-actions/<engine>/<tool>`, and Bolna's caller lookups `/v1/worker/engine-lookups/bolna`. Publish refuses with `engine_actions_url_not_public` while it is unset or not public, and the drift sweep raises `engine_actions_unreachable` (`apps/workers/engine_reconciliation.py`). Not `WEBHOOK_BASE_URL`, which is voice-runtime's host. |
 | `IN_CALL_MODEL_DEFAULT` | api, workers | ops console (applies to live agents), default `gemini-3.1-flash-lite` (D-817) | The Gemini model an agent with none of its own answers with; must be offerable (key installed, price attested, no Google access limit). |
 | `CALL_REPLY_LENGTH` | api, workers | ops console (applies to live agents), added by D-769, default 800 | The reply ceiling, in tokens, every agent with none of its own is published with (Bolna `max_tokens`). A reply that reaches it is cut off mid-word, so the default is the top of the range. An operator sets one agent's own on the admin agent page (Call handling, "Reply length"). |
 | `CALL_TURN_SILENCE_MS` | api, workers | ops console (applies to live agents), default 250 (200-3000) | The pause after the caller's last words before the agent answers, for an agent that sets none of its own (Bolna `endpointing`). |
@@ -2110,7 +2110,7 @@ Nothing here has been run on the VPS. Each step prints what it changed.
 timedatectl                          # "Time zone:" line — expect Etc/UTC today
 date; date -u
 ls -l /usr/share/zoneinfo/Asia/Kolkata   # must exist (package tzdata)
-systemctl list-timers 'calevate-*' --all # NEXT/LAST instants, to compare after
+systemctl list-timers 'whyb-*' --all # NEXT/LAST instants, to compare after
 sudo -u postgres psql -Atc "SELECT name, setting, source, coalesce(sourcefile,'') FROM pg_settings WHERE name IN ('TimeZone','log_timezone')"
 sudo -u postgres psql -Atc "SELECT coalesce(d.datname,'*'), coalesce(r.rolname,'*'), s.setconfig FROM pg_db_role_setting s LEFT JOIN pg_database d ON d.oid = s.setdatabase LEFT JOIN pg_roles r ON r.oid = s.setrole"   # regdatabase is Postgres 17+; this works on 16
 ```
@@ -2145,7 +2145,7 @@ stamp still says +0000 (a restart drops in-flight connections for a moment).
 ```sh
 for s in cron rsyslog; do systemctl is-active --quiet "$s" && sudo systemctl restart "$s" && echo "restarted $s"; done
 sudo nginx -t && sudo systemctl reload nginx
-curl -s -o /dev/null https://api.calevate.tech/healthz/live; sudo tail -n 1 /var/log/nginx/access.log
+curl -s -o /dev/null https://api.whybvoice.com/healthz/live; sudo tail -n 1 /var/log/nginx/access.log
 # expect [dd/Mon/yyyy:HH:MM:SS +0530]; if it still says +0000: sudo systemctl restart nginx
 ```
 
@@ -2154,12 +2154,12 @@ unchanged (the old units named UTC explicitly), so this is housekeeping, not a f
 Install only units that are already installed:
 
 ```sh
-cd /var/www/calevate
-for t in infra/backup/systemd/calevate-basebackup.timer infra/backup/systemd/calevate-dump-offsite.timer infra/hygiene/systemd/calevate-hygiene.timer; do
+cd /var/www/whyb
+for t in infra/backup/systemd/whyb-basebackup.timer infra/backup/systemd/whyb-dump-offsite.timer infra/hygiene/systemd/whyb-hygiene.timer; do
   [ -f "/etc/systemd/system/$(basename "$t")" ] && sudo install -o root -g root -m 0644 "$t" /etc/systemd/system/ && echo "installed $(basename "$t")"
 done
 sudo systemctl daemon-reload
-systemctl list-timers 'calevate-*' --all  # NEXT must be the same instants as in step 1, now shown in IST
+systemctl list-timers 'whyb-*' --all  # NEXT must be the same instants as in step 1, now shown in IST
 ```
 
 **6. Ship the image** with the usual deploy (§4; `scripts/vps-deploy.sh --all --no-pull
@@ -2169,11 +2169,11 @@ log-only and needs no special step.
 ### 13.2 Verify
 
 ```sh
-cd /var/www/calevate
-docker compose -p calevate -f compose.prod.yml exec -T workers date          # … IST …
-docker compose -p calevate -f compose.prod.yml logs --since 10m api | tail -n 1  # "ts":"…+05:30"
+cd /var/www/whyb
+docker compose -p whyb -f compose.prod.yml exec -T workers date          # … IST …
+docker compose -p whyb -f compose.prod.yml logs --since 10m api | tail -n 1  # "ts":"…+05:30"
 # The app's own session must still be UTC — this is the property that keeps stored instants honest:
-docker compose -p calevate -f compose.prod.yml exec -T api python - <<'PY'
+docker compose -p whyb -f compose.prod.yml exec -T api python - <<'PY'
 import asyncio
 from sqlalchemy import text
 from apps.api.db.session import untenanted_session
@@ -2188,7 +2188,7 @@ sudo tail -n 2 /var/log/postgresql/postgresql-16-main.log   # stamps end in IST
 # it with the zone abbreviation "IST". GNU date 9.4 reads "IST" as +05:30 (checked on
 # ubuntu:24.04, 10 Oct 2026); this host's `date` is NOT verified, so check it parses to the
 # same instant `-u` shows — a failure here would raise backup_timer_not_firing falsely:
-t=$(systemctl show -p LastTriggerUSec --value calevate-basebackup.timer); echo "$t"; date -u -d "$t"
+t=$(systemctl show -p LastTriggerUSec --value whyb-basebackup.timer); echo "$t"; date -u -d "$t"
 ```
 
 ### 13.3 Rollback

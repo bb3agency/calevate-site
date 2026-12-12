@@ -448,7 +448,7 @@ describe("what a client sees", () => {
       </MaintenanceGate>,
       {
         "/v1/maintenance": problem(503, {
-          type: `https://calevate.tech/problems/${MAINTENANCE_PROBLEM_CODE}`,
+          type: `https://whybvoice.com/problems/${MAINTENANCE_PROBLEM_CODE}`,
           title: "Down for planned maintenance",
           detail: "Upgrading the telephony stack. Nothing is deleted.",
           kind: "transient",
@@ -456,7 +456,7 @@ describe("what a client sees", () => {
       },
     );
     expect(
-      await view.findByText("Calevate is down for planned maintenance"),
+      await view.findByText("WHYB Voice is down for planned maintenance"),
     ).toBeTruthy();
     // The operator's own sentence, verbatim — not a re-worded version of it.
     expect(view.container.textContent).toContain(
@@ -488,7 +488,7 @@ describe("reading a maintenance refusal", () => {
       new ApiProblem(
         503,
         {
-          type: `https://calevate.tech/problems/${MAINTENANCE_PROBLEM_CODE}`,
+          type: `https://whybvoice.com/problems/${MAINTENANCE_PROBLEM_CODE}`,
           detail: "Upgrading the telephony stack.",
         },
         900,
@@ -504,7 +504,7 @@ describe("reading a maintenance refusal", () => {
     expect(
       maintenanceFromProblem(
         new ApiProblem(503, {
-          type: "https://calevate.tech/problems/service_load_shed",
+          type: "https://whybvoice.com/problems/service_load_shed",
           detail: "Managing a spike in load.",
         }),
       ),

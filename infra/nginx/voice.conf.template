@@ -11,7 +11,7 @@
 # it refuses new ones with 403, as a full one does, and the call is tried on the other.
 # `max_fails=0`: the one that is not running refuses the connection at once, and marking the other
 # as failed would leave a moment when no call is taken.
-upstream calevate_voice {
+upstream whyb_voice {
     least_conn;
     server 127.0.0.1:8200 max_fails=0;
     server 127.0.0.1:8201 max_fails=0;
@@ -39,14 +39,14 @@ server {
     http2 on;
     server_name voice.${ROOT_DOMAIN};
 
-    access_log /var/log/nginx/access.log calevate_redacted;
+    access_log /var/log/nginx/access.log whyb_redacted;
 
     ssl_certificate     ${TLS_LIVE_DIR}/fullchain.pem;
     ssl_certificate_key ${TLS_LIVE_DIR}/privkey.pem;
-    include /etc/nginx/snippets/calevate-tls.conf;
-    include /etc/nginx/snippets/calevate-origin-pull-${CF_ORIGIN_PULL}.conf;
-    include /etc/nginx/snippets/calevate-origin.conf;
-    include /etc/nginx/snippets/calevate-headers.conf;
+    include /etc/nginx/snippets/whyb-tls.conf;
+    include /etc/nginx/snippets/whyb-origin-pull-${CF_ORIGIN_PULL}.conf;
+    include /etc/nginx/snippets/whyb-origin.conf;
+    include /etc/nginx/snippets/whyb-headers.conf;
 
     client_max_body_size 1k;
 
@@ -67,8 +67,8 @@ server {
         # that is down shows on /healthz.
         access_log off;
         error_log /var/log/nginx/error.log crit;
-        proxy_pass http://calevate_voice;
-        include /etc/nginx/snippets/calevate-proxy.conf;
+        proxy_pass http://whyb_voice;
+        include /etc/nginx/snippets/whyb-proxy.conf;
         proxy_set_header Upgrade    $http_upgrade;
         proxy_set_header Connection $connection_upgrade;
         proxy_buffering off;
@@ -76,8 +76,8 @@ server {
 
     location = /healthz {
         limit_req zone=health burst=5 nodelay;
-        proxy_pass http://calevate_voice;
-        include /etc/nginx/snippets/calevate-proxy.conf;
+        proxy_pass http://whyb_voice;
+        include /etc/nginx/snippets/whyb-proxy.conf;
     }
 
     location / { return 404; }

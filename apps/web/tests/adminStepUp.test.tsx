@@ -43,7 +43,7 @@ const WRITE_REASON = `Recording KYC for ${SLUG}.`;
 /** The API's step-up refusal, in the shape `authn/stepup.py` sends it. */
 function reauthRequired() {
   return problem(403, {
-    type: "https://calevate.tech/problems/reauthentication_required",
+    type: "https://whybvoice.com/problems/reauthentication_required",
     title: "Confirm it is still you",
     detail: "This action needs a second factor proved in the last 30 minutes.",
     remediation: `POST ${STEP_UP_PATH} to have a code emailed, POST the code to ${VERIFY_PATH}, then repeat this request with X-Confirm-Action: ${WRITE_CONFIRMATION}`,
@@ -141,7 +141,7 @@ describe("a step-up refusal becomes a prompt", () => {
       [`POST ${WRITE_PATH}`]: () => (refuse ? reauthRequired() : {}),
       [`POST ${STEP_UP_PATH}`]: () =>
         new Response(
-          JSON.stringify({ type: "https://calevate.tech/problems/resend_too_soon", title: "t", status: 429, detail: "d" }),
+          JSON.stringify({ type: "https://whybvoice.com/problems/resend_too_soon", title: "t", status: 429, detail: "d" }),
           { status: 429, headers: { "content-type": "application/problem+json" } },
         ),
       [`POST ${VERIFY_PATH}`]: SESSION_OUT,
@@ -269,7 +269,7 @@ describe("a step-up refusal becomes a prompt", () => {
       [`POST ${WRITE_PATH}`]: reauthRequired(),
       [`POST ${STEP_UP_PATH}`]: {},
       [`POST ${VERIFY_PATH}`]: problem(401, {
-        type: "https://calevate.tech/problems/invalid_second_factor",
+        type: "https://whybvoice.com/problems/invalid_second_factor",
         title: "That code did not match",
         detail: "That code did not match.",
         kind: "auth",

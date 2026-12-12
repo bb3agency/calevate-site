@@ -1,7 +1,7 @@
 """What the agent is told, the owner's part only (W3.15): the read-only "What it is told" view
 of a campaign's or an inbound line's Script tab.
 
-It is the text inside the client fence of the composed prompt (`calevate_shared.engine.
+It is the text inside the client fence of the composed prompt (`whyb_shared.engine.
 fenced_script` over the config Start or put-live builds, `service.campaign_config`,
 `service.line_config`), so the owner reads exactly what their script becomes and nothing the
 platform adds: never the confidentiality rule (D-674), the truthful answers (hard rule 5),
@@ -17,7 +17,7 @@ from __future__ import annotations
 from typing import Final, Literal
 from uuid import UUID
 
-from calevate_shared.engine import (
+from whyb_shared.engine import (
     CLIENT_SCRIPT_CLOSE,
     CLIENT_SCRIPT_OPEN,
     CONFIDENTIALITY_MARKER,

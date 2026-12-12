@@ -36,14 +36,14 @@ from apps.workers.document_ocr import (
     ocr_leg,
     ocr_pictures,
 )
-from calevate_shared.document_ingest import (
+from whyb_shared.document_ingest import (
     MAX_IMAGE_BYTES,
     MAX_OCR_IMAGES,
     DocumentTooLargeError,
     OcrUnavailableError,
     OcrUnusableError,
 )
-from calevate_shared.engine import DOCUMENT_OCR_MODEL, keeps_default_temperature
+from whyb_shared.engine import DOCUMENT_OCR_MODEL, keeps_default_temperature
 
 _JPEG = b"\xff\xd8\xff\xe0 pretend this is a photograph of a menu"
 

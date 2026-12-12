@@ -229,7 +229,7 @@ export function ClientSidebar({
         isCollapsed={isCollapsed}
         onClose={onClose}
         onToggle={toggle}
-        title="Calevate"
+        title="WHYB Voice"
         subtitle="AI agents"
       />
 
@@ -511,7 +511,7 @@ function TrialNav({
 }
 
 /** Per browser: whether the trial sidebar's "Show everything" was left open. */
-const SHOW_EVERYTHING_KEY = "calevate:sidebar-show-everything";
+const SHOW_EVERYTHING_KEY = "whyb:sidebar-show-everything";
 
 /**
  * Read after mount rather than during render, so the server's HTML and the first client

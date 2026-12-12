@@ -26,13 +26,13 @@ None of the three should be reachable by a single POST from a session someone le
 **Neither router is admin-realm decoration over a client feature.** A client cannot
 perform either action and must not be able to: `add_global_numbers` writes a row that
 binds every other tenant, and a preference scrub can only be run by the holder of the
-Registered Telemarketer relationship with an access provider, which is Calevate. What a
+Registered Telemarketer relationship with an access provider, which is WHYB Voice. What a
 client sees is the RESULT — a global entry appears in their `GET /v1/dnc` list marked
 `removable: false`, and the scrub shows up on `GET /v1/campaigns/{id}` beside our own
 scrub timestamp.
 
 **What is external.** Running a scrub at all needs a DLT-platform login from an access
-provider, which comes with the Registered Telemarketer registration Calevate is still
+provider, which comes with the Registered Telemarketer registration WHYB Voice is still
 obtaining (R-01, `platform_state.tm_registration_status`). Until that exists these
 routes have nothing true to record. Since D-692 no gate asks `tm_registration_missing`,
 so the consequence lands here alone: every PROMOTIONAL campaign stays refused by

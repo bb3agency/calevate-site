@@ -19,7 +19,7 @@ from apps.api.core.errors import ProblemError
 from apps.api.db.session import tenant_session
 from apps.api.engine import reset_engine_cache
 from apps.api.engine.fake import DICTATED_SPEECH_CAPABILITIES, FakeEngine
-from calevate_shared.engine import AgentConfig, EngineAgentRef
+from whyb_shared.engine import AgentConfig, EngineAgentRef
 from sqlalchemy import text
 from tests.conftest import accept_agreements, create_org_with_receptionist
 from tests.hosted_voice_fakes import CatalogueRows, HostingEngine, selected

@@ -117,7 +117,7 @@ export const WHATSAPP_NEVER_ASKED = {
   messageable: false,
   current_notice_version: "whatsapp-alerts-v1",
   current_notice_text:
-    "I agree that Calevate may send WhatsApp messages to this number to alert me about activity in my own account, such as a hot lead.",
+    "I agree that WHYB Voice may send WhatsApp messages to this number to alert me about activity in my own account, such as a hot lead.",
   delivery_available: false,
   delivery_unavailable_reason: "no_credential",
 } satisfies AlertOptIn;
@@ -185,7 +185,7 @@ export const VOICE_OWN_NONE = {
   thinking_delay_ms: null as number | null,
 };
 
-/** Calevate's voice settings in force. */
+/** WHYB Voice's voice settings in force. */
 export const VOICE_EFFECTIVE_DEFAULTS = {
   nudge_after_seconds_effective: 15,
   nudge_count_effective: 1,
@@ -199,7 +199,7 @@ export const VOICE_EFFECTIVE_DEFAULTS = {
   thinking_delay_ms_effective: 3500,
 };
 
-/** Every voice setting coming from Calevate. */
+/** Every voice setting coming from WHYB Voice. */
 export const VOICE_SOURCES_PLATFORM = {
   nudge_after_seconds_source: "platform" as const,
   nudge_count_source: "platform" as const,
@@ -227,7 +227,7 @@ export const VOICE_ORGANIZATION_NONE = {
   organization_thinking_delay_ms: null as number | null,
 };
 
-/** One agent's pause before replying and hang-up (D-751), all on Calevate's defaults. */
+/** One agent's pause before replying and hang-up (D-751), all on WHYB Voice's defaults. */
 export function agentCallHandling(agentId = "agent-1") {
   return {
     agent_id: agentId,
@@ -340,7 +340,7 @@ export function promptHolder(over: Partial<PromptHolder> = {}): PromptHolder {
   const layers: PromptHolder["layers"] = [
     {
       key: "preamble",
-      title: "Calevate's opening rules",
+      title: "WHYB Voice's opening rules",
       purpose: "Names the agent and the business, and says platform rules come first.",
       owner: "platform",
       from_agent_settings: true,
@@ -584,8 +584,8 @@ export const DLT_NOT_RECORDED = {
   registered_at: null,
   verified_at: null,
   is_active: false,
-  calevate_tm_id: null,
-  calevate_tm_active: false,
+  whyb_tm_id: null,
+  whyb_tm_active: false,
 } satisfies PeRegistration;
 
 /** The account owner, as `GET /v1/me` answers for them. */
@@ -658,7 +658,7 @@ export const EMPTY_WALLET_LOTS = {
 
 /**
  * `GET /v1/organization/llm-defaults` as the CLIENT realm serves it (D-680): three tiers and
- * the server's words for each, no model and no provider. Following the Calevate default, with
+ * the server's words for each, no model and no provider. Following the WHYB Voice default, with
  * an upgrade surcharge on the two dearer tiers so the price comparisons render.
  */
 export function clientLlmTiers(over: Partial<ClientLlmDefaults> = {}): ClientLlmDefaults {
@@ -717,7 +717,7 @@ export const NOT_HOSTED = {
   cached: 0,
   offered: 0,
   studio_ready: false,
-  note: "Voices on this platform come from Calevate's own catalogue.",
+  note: "Voices on this platform come from WHYB Voice's own catalogue.",
 } satisfies HostedVoices;
 
 /** `GET /v1/numbers/own/status` — the path every screen that reads it is asked on. */
@@ -887,7 +887,7 @@ export function settledPending(over: Record<string, unknown> = {}) {
   };
 }
 
-/** A client's calls at once (F7) on Calevate's paying-client default, keyed by its route. */
+/** A client's calls at once (F7) on WHYB Voice's paying-client default, keyed by its route. */
 export function callLinesRoute(tenantId: string) {
   return {
     [`/v1/admin/organizations/${tenantId}/call-lines`]: {

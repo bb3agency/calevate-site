@@ -81,7 +81,7 @@ def test_catches_a_workflow_that_stopped_calling_the_script(tree: Path) -> None:
         ("docker compose -f compose.prod.yml up -d api", "docker"),
         ("uv run alembic upgrade head", "alembic"),
         ('git -C "$VPS_CLIENT_PATH" checkout main', "git"),
-        ("pm2 reload calevate-web", "pm2"),
+        ("pm2 reload whyb-web", "pm2"),
         ("sudo systemctl reload nginx", "systemctl"),
     ],
 )

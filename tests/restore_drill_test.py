@@ -55,23 +55,23 @@ from scripts.restore_drill import (
 REPO_ROOT = Path(__file__).resolve().parents[1]
 DRILL_RUNBOOK = REPO_ROOT / "runbooks" / "backup-restore-drill.md"
 
-PROTECTED = frozenset({"gate71", "calevate"})
+PROTECTED = frozenset({"gate71", "whyb"})
 
 
 def test_a_scratch_name_of_the_right_shape_is_accepted() -> None:
-    assert_scratch("calevate_drill_src_20260816t120000z", PROTECTED)
-    assert_scratch("calevate_drill_restore_20260816t120000z", PROTECTED)
+    assert_scratch("whyb_drill_src_20260816t120000z", PROTECTED)
+    assert_scratch("whyb_drill_restore_20260816t120000z", PROTECTED)
 
 
 @pytest.mark.parametrize(
     "name",
     [
         "gate71",  # a database named in .env
-        "calevate",  # ditto
+        "whyb",  # ditto
         "postgres",  # right shape for a real database, wrong shape for a scratch one
-        "calevate_drill",  # the prefix alone is not the pattern
-        "calevate_drill_src_2026",  # truncated stamp
-        "calevate_drill_other_20260816t120000z",  # neither src nor restore
+        "whyb_drill",  # the prefix alone is not the pattern
+        "whyb_drill_src_2026",  # truncated stamp
+        "whyb_drill_other_20260816t120000z",  # neither src nor restore
         "",
     ],
 )
@@ -88,7 +88,7 @@ def test_anything_that_is_not_a_scratch_database_is_refused(name: str) -> None:
 
 def test_the_scratch_pattern_is_anchored_at_both_ends() -> None:
     """`re.match` alone would accept a suffix; a prefix-only pattern would accept
-    `calevate_drill_src_20260816t120000z_but_actually_production`."""
+    `whyb_drill_src_20260816t120000z_but_actually_production`."""
     assert SCRATCH_DB_PATTERN.pattern.startswith("^")
     assert SCRATCH_DB_PATTERN.pattern.endswith("$")
 
@@ -189,7 +189,7 @@ def _bare_drill() -> RestoreDrill:
     """
     drill = object.__new__(RestoreDrill)
     drill.record = Drill(started_at=datetime.now(UTC), stamp="20260818t000000z", sabotage=None)
-    drill.restore_db = "calevate_drill_restore_20260818t000000z"
+    drill.restore_db = "whyb_drill_restore_20260818t000000z"
     drill.expected_counts = {"audit_log": 6}
     return drill
 

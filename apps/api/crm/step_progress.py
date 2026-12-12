@@ -32,8 +32,8 @@ from dataclasses import dataclass, field, replace
 from typing import Any, Final, Literal
 from uuid import UUID
 
-from calevate_shared.call_script import CallScript, stage_steps
-from calevate_shared.extraction import ExtractionSchemaSpec
+from whyb_shared.call_script import CallScript, stage_steps
+from whyb_shared.extraction import ExtractionSchemaSpec
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 

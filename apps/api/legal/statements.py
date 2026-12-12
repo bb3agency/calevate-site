@@ -56,7 +56,7 @@ PROVISIONAL_STATEMENT = (
     "the Acceptable Use Policy on behalf of this business, and I confirm I am authorised "
     "to do so. I understand that these are drafts: they have not been reviewed by a "
     "lawyer, and some of the facts they need are still blank and are shown as markers on "
-    "the page. I understand that Calevate will ask me to accept these documents again "
+    "the page. I understand that WHYB Voice will ask me to accept these documents again "
     "when the reviewed versions are published."
 )
 

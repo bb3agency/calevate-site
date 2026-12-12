@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import get_args
 
-from calevate_shared.engine import VoiceEngine
+from whyb_shared.engine import VoiceEngine
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 

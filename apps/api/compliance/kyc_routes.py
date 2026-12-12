@@ -33,7 +33,7 @@ that a client's two compliance screens behave identically:
   chain that grows a row per poll stops being readable.
 
 `number_purchase_available` is on this response rather than on a second endpoint because
-it is half of the answer to "can Calevate get me a number": the other half is whether
+it is half of the answer to "can WHYB Voice get me a number": the other half is whether
 this product supplies numbers at all, and under Model B it does not — the client buys the
 connection on their own operator account and stays the subscriber of record
 (`docs/legal/LEGAL-OPS-PLAYBOOK.md` §9). It comes from
@@ -185,7 +185,7 @@ class KycRecordOut(BaseModel):
     # offer a button that route refuses — the discipline `number_purchase_available`
     # already establishes one field down. False on every deployment today.
     self_verification_available: bool
-    # Both halves of "can Calevate get me a number": this account being verified AND
+    # Both halves of "can WHYB Voice get me a number": this account being verified AND
     # this product supplying numbers at all. The second half is FALSE BY DECISION and
     # not by omission — Model B, `campaigns/provisioning.py` — so this is false for
     # every account in every deployment.
@@ -286,10 +286,10 @@ def _out(
     openapi_extra=permission_meta("org:read"),
     summary="This account's identity verification — absence is data, not a 404",
     description=(
-        "What Calevate has verified about this business. Read-only: Indian telecom "
+        "What WHYB Voice has verified about this business. Read-only: Indian telecom "
         "rules make the subscriber's identity something the provider verifies, never "
-        "something the subscriber asserts, so verification is recorded by Calevate "
-        "operations. `number_purchase_available` is always false — Calevate does not "
+        "something the subscriber asserts, so verification is recorded by WHYB Voice "
+        "operations. `number_purchase_available` is always false — WHYB Voice does not "
         "supply telephone numbers; the client takes the connection on their own "
         "operator account. A business with nothing on file yet gets `recorded: false` "
         "and a 200."
@@ -356,10 +356,10 @@ class StartVerificationOut(BaseModel):
     summary="Begin verifying this business's identity with a licensed aggregator",
     description=(
         "Opens a verification run and returns the provider URL to send the signed-in "
-        "user to. Calevate receives only whether it succeeded, the provider's reference "
+        "user to. WHYB Voice receives only whether it succeeded, the provider's reference "
         "and the verified name — never an Aadhaar number, a PAN or a document. A sole "
         "proprietorship is verified outright; for any other entity type this verifies "
-        "the authorised signatory and Calevate operations still checks the business "
+        "the authorised signatory and WHYB Voice operations still checks the business "
         "against its public registry entry."
     ),
 )
@@ -493,8 +493,8 @@ class CompleteVerificationOut(BaseModel):
     openapi_extra=permission_meta("org:manage"),
     summary="Finish a DigiLocker verification when the client returns from the provider",
     description=(
-        "Asks the provider, with Calevate's own credentials, how this run ended and records "
-        "the result. The run must be one this account opened. Calevate keeps the result, "
+        "Asks the provider, with WHYB Voice's own credentials, how this run ended and records "
+        "the result. The run must be one this account opened. WHYB Voice keeps the result, "
         "the ID type, the verified name, a masked ID number and the provider's reference — "
         "never the document."
     ),
@@ -966,7 +966,7 @@ class VerificationAck(BaseModel):
     summary="Verification outcome from the configured identity aggregator",
     description=(
         "Signed webhook. The signature is verified over the raw bytes before anything is "
-        "parsed; the tenant is resolved from the run Calevate opened, never from the "
+        "parsed; the tenant is resolved from the run WHYB Voice opened, never from the "
         "payload; and a redelivery is acknowledged without changing anything."
     ),
 )

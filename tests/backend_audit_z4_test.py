@@ -183,7 +183,7 @@ async def _book_after_call(
     tenant_id: uuid.UUID, agent_id: uuid.UUID, call_id: uuid.UUID, data: dict[str, object]
 ) -> object:
     from apps.workers.after_call_callbacks import book_requested_callback
-    from calevate_shared.extraction import ExtractionOutput
+    from whyb_shared.extraction import ExtractionOutput
 
     async with tenant_session(tenant_id) as session:
         return await book_requested_callback(

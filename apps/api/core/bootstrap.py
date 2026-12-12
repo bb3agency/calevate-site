@@ -67,23 +67,23 @@ _Handler = Callable[[int, FrameType | None], Any] | int | signal.Handlers | None
 # `APEX_CREDENTIALED_PREFIXES` to the two consoles (`console_origins_for_env`, D-732).
 #
 # THE APEX WAS MISSING, AND IT BROKE SIGN-IN, PASSWORD RESET AND THE MARKETING HEADER.
-# Reported from the live site as "we could not reach Calevate" on correct credentials —
+# Reported from the live site as "we could not reach WHYB Voice" on correct credentials —
 # which is exactly what a CORS-blocked `fetch` looks like from `lib/authn/transport.ts`:
 # the request never completes, so the browser reports a network failure and the console
 # renders `authn_unreachable`. The console was right that it could not reach us.
 #
-# `https://calevate.tech` is not an optional extra. The marketing page mounts
+# `https://whybvoice.com` is not an optional extra. The marketing page mounts
 # `MarketingAccountNav`, which asks `GET /v1/auth/client/session` on every load because
 # the session cookie is `HttpOnly` and "are you already signed in" cannot be answered any
 # other way; and `/auth/sign-in`, `/auth/forgot-password` and `/auth/reset-password` are
 # served on that hostname too, since only `/admin` and `/c/` are refused there.
 #
-# `https://www.calevate.tech` is deliberately NOT here. The `www` vhost is a server-scope
+# `https://www.whybvoice.com` is deliberately NOT here. The `www` vhost is a server-scope
 # `return 301` to the apex, so the browser follows the redirect before any of our script
 # runs and `www` never becomes a document origin. Adding an origin that cannot occur
 # widens the CSRF allowlist for nothing.
 #: The marketing site, which also serves the sign-in, forgot-password and reset screens.
-MARKETING_ORIGIN = "https://calevate.tech"
+MARKETING_ORIGIN = "https://whybvoice.com"
 
 DEFAULT_CORS_ORIGINS = [
     MARKETING_ORIGIN,
@@ -215,7 +215,7 @@ def _install_signal_handlers() -> None:
     `finally` (Redis close, span flush) never ran either. `stop_grace_period: 30s` in
     compose.prod.yml exists to give that drain room and had nothing to give it to.
 
-    On `hooks.calevate.tech` that is the founder's exact fear made routine: voice-runtime
+    On `hooks.whybvoice.com` that is the founder's exact fear made routine: voice-runtime
     is the only service with live calls on it, an engine webhook cut off mid-request is at
     best re-delivered late, and every deploy dropped whatever was in flight.
 
@@ -243,14 +243,14 @@ def _install_signal_handlers() -> None:
             # preserve and stopping is on us.
             raise KeyboardInterrupt
 
-        _handler.__calevate_chained__ = True  # type: ignore[attr-defined]
+        _handler.__whyb_chained__ = True  # type: ignore[attr-defined]
         return _handler
 
     for sig in (signal.SIGTERM, signal.SIGINT):
         # ValueError = not the main thread (tests, some ASGI servers): nothing to install.
         with suppress(ValueError):
             previous = signal.getsignal(sig)
-            if getattr(previous, "__calevate_chained__", False):
+            if getattr(previous, "__whyb_chained__", False):
                 continue
             signal.signal(sig, _chain(previous))
 
@@ -478,7 +478,7 @@ def create_app(
     #
     # `/docs`, `/redoc` and `/openapi.json` were served unauthenticated in EVERY
     # environment. That is the whole path list, every request and response schema, and
-    # the `x-calevate-permission` extension — i.e. a map of which permission guards
+    # the `x-whyb-permission` extension — i.e. a map of which permission guards
     # which route, published to anyone who asks, on the same host as the routes.
     #
     # The repo already half-knew: `integrations/routes.py` moved a handler docstring

@@ -950,7 +950,7 @@ async def test_only_a_new_rate_key_marks_the_route_as_moved() -> None:
 
 async def test_a_drop_after_a_script_publish_proposes_going_back() -> None:
     from apps.api.agents import script_builder
-    from calevate_shared.call_script import CallScript, ConversationStage
+    from whyb_shared.call_script import CallScript, ConversationStage
 
     tenant_id, agent_id = await _agent("publish", CLEAR)
 

@@ -19,7 +19,7 @@ import pytest
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from tests.api_security_test import _make_tenant
-from tests.forwarding_fixtures import add_line, give_calevate_number
+from tests.forwarding_fixtures import add_line, give_whyb_number
 
 from apps.api.copilot import areas, service, tools, write_tools
 from apps.api.copilot.account_actions import ACCOUNT_ACTIONS
@@ -209,7 +209,7 @@ def test_each_code_gated_tool_names_the_string_its_button_sends() -> None:
                 "carrier": "airtel",
                 "mode": "all_calls",
                 "ring_seconds": 0,
-                "calevate_number_id": None,
+                "whyb_number_id": None,
             },
             "add_forwarded_number:{org}",
         ),
@@ -290,8 +290,8 @@ async def test_staff_are_refused_inside_every_account_tool(tool: Any) -> None:
 async def test_number_assign_takes_a_number_off_its_agent_and_refuses_a_neighbours() -> None:
     tenant_id, _slug, token = await _make_tenant()
     other_id, _o, _ot = await _make_tenant()
-    number_id, _e164 = await give_calevate_number(tenant_id, await _agent_of(tenant_id))
-    foreign, _ = await give_calevate_number(other_id, await _agent_of(other_id))
+    number_id, _e164 = await give_whyb_number(tenant_id, await _agent_of(tenant_id))
+    foreign, _ = await give_whyb_number(other_id, await _agent_of(other_id))
     args = {"number_id": str(number_id), "agent_id": None, "direction": None}
     proposal = await _propose(tenant_id, token, "number_assign", args)
     assert proposal.current == "Reception"
@@ -307,7 +307,7 @@ async def test_number_assign_takes_a_number_off_its_agent_and_refuses_a_neighbou
 
 async def test_a_forwarding_change_runs_at_once_and_undoes_until_changed_again() -> None:
     tenant_id, slug, token = await _make_tenant()
-    await give_calevate_number(tenant_id, await _agent_of(tenant_id))
+    await give_whyb_number(tenant_id, await _agent_of(tenant_id))
     line = await add_line(tenant_id, ring_seconds=20)
     change = {
         "line_id": str(line.id),
@@ -315,7 +315,7 @@ async def test_a_forwarding_change_runs_at_once_and_undoes_until_changed_again()
         "carrier": "jio",
         "mode": "all_calls",
         "ring_seconds": 0,
-        "calevate_number_id": None,
+        "whyb_number_id": None,
     }
     receipt = await _run(tenant_id, token, "forwarding_line_change", change)
     assert receipt.applied is True
@@ -345,7 +345,7 @@ async def test_a_forwarding_change_runs_at_once_and_undoes_until_changed_again()
 
 async def test_a_forwarded_number_is_removed_on_confirm() -> None:
     tenant_id, _slug, token = await _make_tenant()
-    await give_calevate_number(tenant_id, await _agent_of(tenant_id))
+    await give_whyb_number(tenant_id, await _agent_of(tenant_id))
     line = await add_line(tenant_id)
     await _do(tenant_id, token, "forwarding_line_remove", {"line_id": str(line.id)})
     assert await _one(tenant_id, "SELECT 1 FROM forwarded_lines WHERE id = :i", i=line.id) is None
@@ -353,7 +353,7 @@ async def test_a_forwarded_number_is_removed_on_confirm() -> None:
 
 async def test_numbers_list_names_forwarded_lines_call_lines_and_the_backup_phone() -> None:
     tenant_id, _slug, _token = await _make_tenant()
-    await give_calevate_number(tenant_id, await _agent_of(tenant_id))
+    await give_whyb_number(tenant_id, await _agent_of(tenant_id))
     line = await add_line(tenant_id)
     result = await _read("numbers_list", tenant_id)
     assert f"[line_id {line.id}]" in result
@@ -368,7 +368,7 @@ async def test_numbers_list_says_what_to_do_about_the_new_number(
     from apps.api.campaigns import new_numbers
 
     tenant_id, _slug, _token = await _make_tenant()
-    await give_calevate_number(tenant_id, await _agent_of(tenant_id))
+    await give_whyb_number(tenant_id, await _agent_of(tenant_id))
     async with tenant_session(tenant_id) as session:
         await session.execute(text("UPDATE phone_numbers SET provider = 'bolna'"))
     monkeypatch.setattr(new_numbers, "next_engine", lambda *_wanted: "pipecat")
@@ -567,7 +567,7 @@ async def _endpoint(tenant_id: UUID) -> UUID:
         created = await create_webhook_endpoint(
             session,
             tenant_id=tenant_id,
-            url="https://crm.example.com/hooks/calevate",
+            url="https://crm.example.com/hooks/whyb",
             events=["lead.created"],
             include_recording_url=False,
             include_transcript=False,

@@ -62,7 +62,7 @@ describe("help pages", () => {
   });
 
   it("are titled in the header", () => {
-    expect(clientPageTitle("acme", "/c/acme/help/credits")).toBe("How Calevate works");
+    expect(clientPageTitle("acme", "/c/acme/help/credits")).toBe("How WHYB Voice works");
   });
 
   it("offer no way to a person until the support contact is set", async () => {

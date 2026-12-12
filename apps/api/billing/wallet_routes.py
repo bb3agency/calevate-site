@@ -198,7 +198,7 @@ class WalletOut(Strict):
     balance_inr: Decimal
     is_low: bool
     low_balance_threshold_inr: Decimal
-    #: Whether the client chose `low_balance_threshold_inr`; false means it is Calevate's.
+    #: Whether the client chose `low_balance_threshold_inr`; false means it is WHYB Voice's.
     low_balance_alert_chosen: bool
     #: THE DIAL GATE'S OWN VERDICT (`compliance.service.credits_exhausted`) — asked, never
     #: re-derived here. It is not `balance <= 0`: that comparison is tier-blind, and a
@@ -292,7 +292,7 @@ class WalletEntryOut(Strict):
     #: lives, and the screen reads it off the DIGITS rather than through `Number()`.
     delta_inr: Decimal
     #: `topup` · `usage` · `adjustment` · `refund` · `bonus` · `grant`, as stored.
-    #: `grant` is credit Calevate gave this account with no payment behind it (D-535).
+    #: `grant` is credit WHYB Voice gave this account with no payment behind it (D-535).
     reason: str
     ref: str | None
     balance_after_inr: Decimal
@@ -919,7 +919,7 @@ AlertWrite = Annotated[Principal, Depends(requires("org:manage", realm="client")
 
 
 class LowBalanceAlertIn(Strict):
-    """`null` returns to Calevate's line; `"0"` switches the low warning off. Money is a
+    """`null` returns to WHYB Voice's line; `"0"` switches the low warning off. Money is a
     decimal string, never a JSON float (hard rule 7)."""
 
     threshold_inr: Decimal | None = Field(
@@ -933,7 +933,7 @@ class LowBalanceAlertIn(Strict):
 
 
 class LowBalanceAlertOut(Strict):
-    #: The line in force, chosen or Calevate's.
+    #: The line in force, chosen or WHYB Voice's.
     threshold_inr: Decimal
     chosen: bool
 
@@ -945,7 +945,7 @@ class LowBalanceAlertOut(Strict):
     summary="Choose the balance at which you are warned that credit is running low",
     description=(
         "Sets the rupee balance below which the low-credit warning is sent and shown. "
-        '`null` returns to Calevate\'s line; `"0"` stops the low warning (the warning '
+        '`null` returns to WHYB Voice\'s line; `"0"` stops the low warning (the warning '
         "that credit has run out is always sent). Nothing is charged."
     ),
 )

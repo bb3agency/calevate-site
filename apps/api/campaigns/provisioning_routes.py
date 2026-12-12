@@ -2,7 +2,7 @@
 agent answers it.
 
 Clients buy numbers in their own business name on `/v1/numbers/own` (D-1097), so the
-routes that let a client browse and buy a number through Calevate (`GET /v1/numbers/available`,
+routes that let a client browse and buy a number through WHYB Voice (`GET /v1/numbers/available`,
 `POST /v1/numbers/holder`, `POST /v1/numbers/purchase`) are retired; the number service behind
 them keeps its own gate (`campaigns/number_catalog.py`).
 

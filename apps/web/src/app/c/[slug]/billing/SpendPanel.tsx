@@ -43,7 +43,7 @@ import { Why } from "@/components/why";
  *
  * ## WHAT THIS CANNOT SHOW, AND WHY IT IS NOT A SETTING
  *
- * Calevate's supplier cost and our margin. `GET /v1/billing/spend` declares no cost-shaped
+ * WHYB Voice's supplier cost and our margin. `GET /v1/billing/spend` declares no cost-shaped
  * field at ALL — `spend_routes.py` makes that a property of the response type
  * (`extra="forbid"`, no shared base with the admin model) rather than of a branch somebody
  * could invert, and a server-side test reads the model's own field list to keep it that

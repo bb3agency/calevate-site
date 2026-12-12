@@ -14,8 +14,8 @@ from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
 from apps.workers import retention
 from apps.workers.pipeline import _record_reading, stored_insights
-from calevate_shared.engine import ExecutionSnapshot
-from calevate_shared.events import CallInsights
+from whyb_shared.engine import ExecutionSnapshot
+from whyb_shared.events import CallInsights
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 from tests.conftest import create_org_with_receptionist

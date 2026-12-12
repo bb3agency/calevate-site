@@ -150,7 +150,7 @@ describe("what the list says may be undone", () => {
     // know is suppressed. Hiding it leaves a client wondering why someone is never
     // dialled and unable to find them anywhere.
     //
-    // AND IT MAY NOT BE CALLED "the national list". A `global` row is a Calevate
+    // AND IT MAY NOT BE CALLED "the national list". A `global` row is a WHYB Voice
     // platform-wide suppression; `apps/api/compliance/dnc.py` says in terms that it is
     // "deliberately NOT the national DND register", and the national scrub is a wholly
     // separate mechanism (`compliance/preference_scrub.py`). This screen is what a client
@@ -161,9 +161,9 @@ describe("what the list says may be undone", () => {
     ]);
 
     await screen.findByText(SHOWN);
-    expect(container.textContent).toContain("blocked by Calevate for every account");
+    expect(container.textContent).toContain("blocked by WHYB Voice for every account");
     expect(container.textContent).not.toContain("national list");
-    expect(container.textContent).toContain("only Calevate can remove it");
+    expect(container.textContent).toContain("only WHYB Voice can remove it");
     expect(container.textContent).not.toContain("opt-out — cannot be undone");
     expect(removeButtons()).toHaveLength(0);
   });
@@ -381,7 +381,7 @@ describe("restoring a person's opt-out", () => {
       [LIST_PATH]: [optOut()],
       [EVIDENCE_PATH]: evidence,
       [RESTORE_KEY]: problem(409, {
-        type: "https://calevate.tech/problems/dnc_restore_stale",
+        type: "https://whybvoice.com/problems/dnc_restore_stale",
         title: "We could not complete that",
         detail: "A newer opt-out was recorded for this number since you opened it.",
       }),

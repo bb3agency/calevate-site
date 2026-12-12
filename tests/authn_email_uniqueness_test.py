@@ -93,7 +93,7 @@ async def test_the_index_exists_with_the_lowered_expression_and_the_live_predica
 async def test_a_second_live_account_on_one_address_is_refused_by_the_database(
     planted: list[uuid.UUID],
 ) -> None:
-    email = f"dupe-{uuid.uuid4().hex[:10]}@calevate-test.example"
+    email = f"dupe-{uuid.uuid4().hex[:10]}@whyb-test.example"
     await _insert_user(planted, email)
     with pytest.raises(IntegrityError):
         await _insert_user(planted, email)
@@ -105,9 +105,9 @@ async def test_case_alone_does_not_buy_a_second_account(planted: list[uuid.UUID]
     rows differing only in case would be findable by the index and not by the query — one
     of them a permanent, invisible sign-in failure."""
     local = f"Mixed-{uuid.uuid4().hex[:10]}"
-    await _insert_user(planted, f"{local}@calevate-test.example")
+    await _insert_user(planted, f"{local}@whyb-test.example")
     with pytest.raises(IntegrityError):
-        await _insert_user(planted, f"{local.upper()}@CALEVATE-TEST.EXAMPLE")
+        await _insert_user(planted, f"{local.upper()}@WHYB-TEST.EXAMPLE")
 
 
 @pytest.mark.asyncio
@@ -115,7 +115,7 @@ async def test_a_deactivated_account_does_not_block_re_onboarding(
     planted: list[uuid.UUID],
 ) -> None:
     """The predicate, exercised. An owner who left and came back gets their address back."""
-    email = f"returner-{uuid.uuid4().hex[:10]}@calevate-test.example"
+    email = f"returner-{uuid.uuid4().hex[:10]}@whyb-test.example"
     await _insert_user(planted, email, deactivated=True)
     live_id = await _insert_user(planted, email)
 
@@ -150,7 +150,7 @@ async def test_the_invitation_path_reuses_the_live_row_rather_than_making_a_seco
     """
     from apps.api.authn.invitations import _find_or_create_user
 
-    email = f"twice-{uuid.uuid4().hex[:10]}@calevate-test.example"
+    email = f"twice-{uuid.uuid4().hex[:10]}@whyb-test.example"
     at = datetime.now(UTC)
     first, created = await _find_or_create_user(email=email, name="Ravi", at=at)
     planted.append(first)
@@ -172,7 +172,7 @@ async def test_a_simultaneous_first_redemption_loses_cleanly_instead_of_duplicat
     unresolvable for both people until a human merged the rows."""
     import asyncio
 
-    email = f"race-{uuid.uuid4().hex[:10]}@calevate-test.example"
+    email = f"race-{uuid.uuid4().hex[:10]}@whyb-test.example"
     at = datetime.now(UTC)
     results = await asyncio.gather(
         _find_or_create_user_shim(email, at), _find_or_create_user_shim(email, at)

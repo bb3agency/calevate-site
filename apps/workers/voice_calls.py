@@ -25,8 +25,8 @@ from datetime import UTC, datetime, timedelta
 from typing import Any, Final, cast
 from uuid import UUID
 
-from calevate_shared.events import CallStatus
-from calevate_shared.voice_session import CarrierName
+from whyb_shared.events import CallStatus
+from whyb_shared.voice_session import CarrierName
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 

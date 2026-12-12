@@ -23,7 +23,7 @@ import { problem, stubApi, type Routes } from "./harness";
 
 const SIGNED_OUT: Routes = {
   "GET /v1/auth/admin/session": problem(401, {
-    type: "urn:calevate:auth/unauthorized",
+    type: "urn:whyb:auth/unauthorized",
     title: "Unauthorized",
     detail: "Your session is not valid. Sign in again.",
     kind: "auth",
@@ -102,7 +102,7 @@ describe("the one-time-code field", () => {
     const onComplete = vi.fn();
     render(<Harness onComplete={onComplete} />);
     fireEvent.change(field(), { target: { value: "9" } });
-    paste(field(), "Your Calevate code is 123 456.");
+    paste(field(), "Your WHYB Voice code is 123 456.");
     // A full paste REPLACES what was typed rather than appending after it.
     expect(field().value).toBe("123456");
     expect(onComplete).toHaveBeenCalledTimes(1);
@@ -165,7 +165,7 @@ async function reachCodeStep(routes: Routes) {
 const refusal = (status: number, code: string, headers: Record<string, string> = {}) =>
   problem(
     status,
-    { type: `urn:calevate:auth/${code}`, title: "Refused", detail: "Refused.", kind: "auth" },
+    { type: `urn:whyb:auth/${code}`, title: "Refused", detail: "Refused.", kind: "auth" },
     headers,
   );
 
@@ -242,7 +242,7 @@ describe("the sign-in code step", () => {
 
 describe("the refusal copy for codes", () => {
   const p = (status: number, code: string, retryAfter?: number) =>
-    new ApiProblem(status, { type: `urn:calevate:auth/${code}`, title: "t", detail: "d" }, retryAfter);
+    new ApiProblem(status, { type: `urn:whyb:auth/${code}`, title: "t", detail: "d" }, retryAfter);
 
   it.each([
     [401, AUTHN_CODES.invalidSecondFactor, "That code did not match"],

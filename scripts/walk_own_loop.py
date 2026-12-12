@@ -29,13 +29,13 @@ UV = "ghcr.io/astral-sh/uv:python3.12-bookworm-slim"
 NGINX = "nginx:mainline"
 POSTGRES = "pgvector/pgvector:pg16"
 REDIS = "redis:7-alpine"
-STORE = "calevate-dev-minio"
+STORE = "whyb-dev-minio"
 #: Containers, network and volume of one walk are named after this, and only those are removed.
-NAME = "calevate-walk"
+NAME = "whyb-walk"
 TLS = f"{NAME}-tls"
-DOMAIN = "calevate-walk.test"
+DOMAIN = "whyb-walk.test"
 
-_ENGINE = (ROOT / "packages/shared/src/calevate_shared/engine.py").read_text(encoding="utf-8")
+_ENGINE = (ROOT / "packages/shared/src/whyb_shared/engine.py").read_text(encoding="utf-8")
 #: Read from the one line allowed to spell it (`scripts/check_model_residency.py`).
 GOOGLE = _ENGINE.split('_GOOGLE_OPENAI_COMPAT_SUFFIX: Final = "', 1)[1].split("/", 1)[0]
 #: The providers' own names, answered by `outside.py`.
@@ -66,7 +66,7 @@ def made(subject, issuer, key, signer, *extensions):
 def called(name):
     return x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, name)])
 root, leaf = ec.generate_private_key(ec.SECP256R1()), ec.generate_private_key(ec.SECP256R1())
-authority = called("calevate walk")
+authority = called("whyb walk")
 usage = x509.KeyUsage(True, False, False, False, False, True, True, False, False)
 ca = made(authority, authority, root, root, (x509.BasicConstraints(True, 0), True), (usage, True),
           (x509.SubjectKeyIdentifier.from_public_key(root.public_key()), False))
@@ -131,13 +131,13 @@ def _stack_env() -> dict[str, str]:
     return {
         "APP_ENV": "local",
         "ENGINE": "pipecat",
-        "DATABASE_URL": "postgresql+psycopg://calevate_app:calevate_app@postgres:5432/calevate",
-        "ALEMBIC_DATABASE_URL": "postgresql+psycopg://calevate:calevate@postgres:5432/calevate",
+        "DATABASE_URL": "postgresql+psycopg://whyb_app:whyb_app@postgres:5432/whyb",
+        "ALEMBIC_DATABASE_URL": "postgresql+psycopg://whyb:whyb@postgres:5432/whyb",
         "REDIS_URL": "redis://redis:6379/0",
         "OBJECT_STORE_ENDPOINT": "http://store:9000",
-        "OBJECT_STORE_BUCKET": "calevate-walk",
-        "AWS_ACCESS_KEY_ID": "calevate",
-        "AWS_SECRET_ACCESS_KEY": "calevate123",
+        "OBJECT_STORE_BUCKET": "whyb-walk",
+        "AWS_ACCESS_KEY_ID": "whyb",
+        "AWS_SECRET_ACCESS_KEY": "whybvoice123",
         "AWS_DEFAULT_REGION": "us-east-1",
         "PLIVO_AUTH_ID": "MAWALK",
         "PLIVO_AUTH_TOKEN": "walk-plivo-token",
@@ -233,18 +233,18 @@ def up(api_venv: str, loop_venv: str) -> None:
     made = ["-v", f"{TLS}:/tls", "-v", f"{api_venv}:/opt/venv:ro", UV, "/opt/venv/bin/python"]
     docker("run", "--rm", *made, "-c", _CERTIFICATE, *names)
 
-    account = {"POSTGRES_USER": "calevate", "POSTGRES_PASSWORD": "calevate"}
+    account = {"POSTGRES_USER": "whyb", "POSTGRES_PASSWORD": "whyb"}
     data = ["--tmpfs", "/var/lib/postgresql/data", *_flags(account)]
     start("postgres", "--network", NAME, *data, POSTGRES)
     start("redis", "--network", NAME, REDIS, "redis-server", "--save", "")
     keys = {
-        "MINIO_ROOT_USER": "calevate",
-        "MINIO_ROOT_PASSWORD": "calevate123",
+        "MINIO_ROOT_USER": "whyb",
+        "MINIO_ROOT_PASSWORD": "whybvoice123",
         # What we put is asked to be encrypted at rest, which this store refuses without a key.
         "MINIO_KMS_SECRET_KEY": "walk:" + base64.b64encode(b"w" * 32).decode(),
     }
     start("store", "--network", NAME, *_flags(keys), STORE, "server", "/data")
-    until("postgres", "exec", f"{NAME}-postgres", "pg_isready", "-U", "calevate", "-h", "localhost")
+    until("postgres", "exec", f"{NAME}-postgres", "pg_isready", "-U", "whyb", "-h", "localhost")
 
     stack = _python(api_venv, _stack_env())
     print("migrating and seeding", flush=True)
@@ -280,7 +280,7 @@ def up(api_venv: str, loop_venv: str) -> None:
         until(name, "exec", f"{NAME}-{name}", "python", "-c", ask)
     # Plivo's requests are refused until the workers have kept its token for voice-runtime
     # (`reliability/carrier_signing.KEY`; this script runs on the host, without the app).
-    kept = '[ "$(redis-cli exists calevate:carrier:plivo_signing)" = 1 ]'
+    kept = '[ "$(redis-cli exists whyb:carrier:plivo_signing)" = 1 ]'
     until("workers", "exec", f"{NAME}-redis", "sh", "-c", kept)
 
 

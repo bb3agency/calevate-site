@@ -27,9 +27,9 @@ import { publicPageMetadata } from "@/lib/seo/metadata";
  */
 export const metadata: Metadata = publicPageMetadata({
   path: "/at-a-glance",
-  title: "Calevate at a glance",
+  title: "WHYB Voice at a glance",
   description:
-    "What Calevate already does, on one page: how you pay, who is called, what happens to " +
+    "What WHYB Voice already does, on one page: how you pay, who is called, what happens to " +
     "the data, and what a developer gets. Each line says where it is kept.",
 });
 

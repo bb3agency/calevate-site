@@ -29,7 +29,7 @@ themselves are not re-encrypted). If historical rows kept their old wrapping, th
 KEK could never be removed from the environment without losing the ability to read
 history, and "the rotation completed" would never be true.
 
-So the trigger is not the blanket `calevate_forbid_mutation` the other six ledgers use.
+So the trigger is not the blanket `whyb_forbid_mutation` the other six ledgers use.
 It permits an UPDATE **only** when every column except `dek_wrapped`, `dek_nonce`,
 `kek_version` and `retired_at` is byte-for-byte unchanged, and it RAISEs on everything
 else including every DELETE. The ciphertext — the evidence — is immutable; the wrapping —

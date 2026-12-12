@@ -255,7 +255,7 @@ describe("the caller-notice draft", () => {
       target: { value: "Sunrise Dental Care" },
     });
     await waitFor(() =>
-      expect(window.localStorage.getItem("calevate:caller-notice:acme")).toContain("Sunrise Dental Care"),
+      expect(window.localStorage.getItem("whyb:caller-notice:acme")).toContain("Sunrise Dental Care"),
     );
     window.localStorage.clear();
   });

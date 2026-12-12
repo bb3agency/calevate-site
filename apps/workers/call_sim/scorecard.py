@@ -49,11 +49,11 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Final, Literal
 
-from calevate_shared.call_script import CallScript
-from calevate_shared.call_words import LivePattern, say
-from calevate_shared.events import TranscriptTurn
-from calevate_shared.opening_notices import denies_ai, says_ai
-from calevate_shared.spoken_guard import has_indic_letters
+from whyb_shared.call_script import CallScript
+from whyb_shared.call_words import LivePattern, say
+from whyb_shared.events import TranscriptTurn
+from whyb_shared.opening_notices import denies_ai, says_ai
+from whyb_shared.spoken_guard import has_indic_letters
 
 from apps.api.agents.call_mistakes import LESSONS, needs_lookup, step_mistakes
 from apps.api.agents.script_lint import (
@@ -110,7 +110,7 @@ _LATIN_ACK: Final = LivePattern(lambda: say("call_scorecard._LATIN_ACK"), re.IGN
 _RECORDS_TE: Final = "రికార్డ్స్"
 #: Three or more digits written together, which a voice reads as one quantity ("one hundred
 #: eight") rather than digit by digit, as the platform's number rule asks of any number or
-#: code (`calevate_shared.engine._NUMBER_BULLETS`).
+#: code (`whyb_shared.engine._NUMBER_BULLETS`).
 _DIGIT_RUN: Final = re.compile(r"\d{3,}")
 #: What makes a digit run an amount or a year, which is said as a quantity: a currency before
 #: it, an English unit after it, or the call's own letters after it (an Indian-language amount

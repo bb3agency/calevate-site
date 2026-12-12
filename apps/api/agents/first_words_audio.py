@@ -61,7 +61,7 @@ router = APIRouter(tags=["agents"])
 PART_MAX_CHARS: Final = voice_tuning.PREVIEW_TEXT_MAX_CHARS
 #: How long one spoken part is kept for the same words, voice and tuning.
 CACHE_TTL_S: Final = 3600
-_CACHE_PREFIX: Final = "calevate:first-words-audio:v1:"
+_CACHE_PREFIX: Final = "whyb:first-words-audio:v1:"
 
 NOT_STUDIO_RULE: Final = "first_words_needs_studio_voice"
 NOT_STUDIO_REASON: Final = (

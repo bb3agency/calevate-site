@@ -12,7 +12,7 @@ from apps.api.agents.script_checks import run, texts
 from apps.api.agents.script_lint import LintContext, english_steps, stacked_line
 from apps.api.crm.step_progress import StepProgress, StepReading, progress_json, read_progress
 from apps.workers import step_progress as judge
-from calevate_shared.call_script import (
+from whyb_shared.call_script import (
     OUTCOMES_LEAD,
     STEPS_LEAD,
     CallScript,
@@ -22,9 +22,9 @@ from calevate_shared.call_script import (
     StepOutcome,
     compile_call_script,
 )
-from calevate_shared.engine import AgentConfig, compose_engine_prompt
-from calevate_shared.events import TranscriptTurn
-from calevate_shared.extraction import ExtractionSchemaSpec
+from whyb_shared.engine import AgentConfig, compose_engine_prompt
+from whyb_shared.events import TranscriptTurn
+from whyb_shared.extraction import ExtractionSchemaSpec
 
 # --- 1. a task called finished with steps left ----------------------------------------------
 

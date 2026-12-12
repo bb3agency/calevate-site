@@ -4,7 +4,7 @@ THE DEFECT THIS FILE PINS. `run_assist` runs two provider legs IN SERIES — Azu
 the disclosed Sarvam fallback — and both used `EXTRACTION_TIMEOUT_S` (30s). That is ~60s
 of provider wait before the route's own idempotency claim, quota gate, transcript load,
 metering and audit write, behind `location /` on the `api.` vhost, whose effective
-`proxy_read_timeout` comes from the api vhost in `infra/nginx/calevate.conf.template`
+`proxy_read_timeout` comes from the api vhost in `infra/nginx/whyb.conf.template`
 and is 60s. The
 edge gave up first, so the client got a 504 INSTEAD OF the fallback's answer — the one
 outcome the fallback exists to prevent — while a pooled Postgres connection was held for
@@ -33,9 +33,9 @@ from apps.workers.extraction import (
     ASSIST_TIMEOUT_S,
     EXTRACTION_TIMEOUT_S,
 )
-from calevate_shared.extraction import ExtractionSchemaSpec
+from whyb_shared.extraction import ExtractionSchemaSpec
 
-TEMPLATE = Path(__file__).resolve().parents[1] / "infra" / "nginx" / "calevate.conf.template"
+TEMPLATE = Path(__file__).resolve().parents[1] / "infra" / "nginx" / "whyb.conf.template"
 
 #: `proxy_read_timeout 60s;` -> "60s". nginx accepts a bare number as seconds and a suffix
 #: for other units; only the two forms we actually write are parsed, and anything else
@@ -59,14 +59,14 @@ def _api_server_block() -> str:
                         return body
                     break
             index += 1
-    raise AssertionError("no api. TLS server block in calevate.conf.template")
+    raise AssertionError("no api. TLS server block in whyb.conf.template")
 
 
 def _proxy_read_timeout_s() -> float:
     """The `proxy_read_timeout` the api vhost's locations run on.
 
     THE VHOST AND NO LONGER THE SNIPPET. It used to be read out of
-    `snippets/calevate-proxy.conf`, on the argument that an `include` is textual so the
+    `snippets/whyb-proxy.conf`, on the argument that an `include` is textual so the
     snippet's value lands at LOCATION scope and beats the server block. That was true,
     and it is why the snippet no longer sets a timeout at all: the hooks vhost restated a
     tighter value after the same include, which is two `proxy_connect_timeout` at one

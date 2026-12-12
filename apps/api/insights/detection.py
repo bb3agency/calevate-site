@@ -50,10 +50,10 @@ from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 from typing import Final, Literal, Protocol
 
-from calevate_shared.call_words import Live as _Live
-from calevate_shared.call_words import LivePattern as _LivePattern
-from calevate_shared.call_words import say as _say
-from calevate_shared.call_words import words as _words
+from whyb_shared.call_words import Live as _Live
+from whyb_shared.call_words import LivePattern as _LivePattern
+from whyb_shared.call_words import say as _say
+from whyb_shared.call_words import words as _words
 
 from apps.api.agents.turn_checks import asks_question, asks_to_repeat
 from apps.api.tenancy.business_copy import Capabilities
@@ -69,7 +69,7 @@ _LOOKBACK_TURNS: Final = 2
 _HOLDING_LINE_MAX_WORDS: Final = 3
 
 #: A speaker label the transcript uses. `TranscriptTurn.speaker` is exactly this `Literal`
-#: (`calevate_shared.events.Speaker`), so a Protocol keeps this module coupled to no ORM.
+#: (`whyb_shared.events.Speaker`), so a Protocol keeps this module coupled to no ORM.
 Speaker = Literal["agent", "caller"]
 
 

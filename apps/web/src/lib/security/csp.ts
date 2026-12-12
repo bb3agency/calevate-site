@@ -4,7 +4,7 @@
  *
  * ## Why this exists
  *
- * `infra/nginx/snippets/calevate-headers.conf` deliberately sets NO CSP, stating that it
+ * `infra/nginx/snippets/whyb-headers.conf` deliberately sets NO CSP, stating that it
  * belongs in the app tier "where the nonce is generated … not in a shared edge fragment."
  * That was the right call — but the app-tier CSP it deferred to never existed, leaving the
  * console (which renders other businesses' CRM data, call transcripts and LLM output) with

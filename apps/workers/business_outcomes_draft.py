@@ -30,8 +30,8 @@ import re
 from typing import Any, Final
 from uuid import UUID
 
-from calevate_shared.business_frame import BUSINESS_KIND
-from calevate_shared.business_outcomes import (
+from whyb_shared.business_frame import BUSINESS_KIND
+from whyb_shared.business_outcomes import (
     CONDITION_MAX,
     LABEL_MAX,
     LEAD_MOVES,
@@ -41,7 +41,7 @@ from calevate_shared.business_outcomes import (
     BusinessOutcome,
     outcome_key,
 )
-from calevate_shared.call_words import LivePattern, say
+from whyb_shared.call_words import LivePattern, say
 from pydantic import ValidationError
 from sqlalchemy import text
 

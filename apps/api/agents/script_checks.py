@@ -39,10 +39,10 @@ from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field
 from typing import Any, Final, Literal
 
-from calevate_shared.call_script import CallScript
-from calevate_shared.device_paths import named_platforms, way_for
-from calevate_shared.device_paths import tasks as device_tasks
-from calevate_shared.spoken_guard import has_indic_letters, latin_word_problem
+from whyb_shared.call_script import CallScript
+from whyb_shared.device_paths import named_platforms, way_for
+from whyb_shared.device_paths import tasks as device_tasks
+from whyb_shared.spoken_guard import has_indic_letters, latin_word_problem
 
 from apps.api.agents import mistake_lints as ml
 from apps.api.agents import script_shape

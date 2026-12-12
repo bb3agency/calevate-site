@@ -63,8 +63,8 @@ from typing import Final
 from apps.workers.call_sim import scorecard as sc
 from apps.workers.call_sim.agent import FIXTURES, ROOT, AgentUnderTest, fixture_agent, holder_agent
 from apps.workers.call_sim.personas import BY_KEY, Persona, personas_for
-from calevate_shared.call_script import CallScript
-from calevate_shared.calling_window import IST
+from whyb_shared.call_script import CallScript
+from whyb_shared.calling_window import IST
 
 CANNOT_RUN: Final = 2
 GATE_FAILED: Final = 1

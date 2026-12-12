@@ -21,7 +21,7 @@ async function hrefOf(path: string): Promise<URL> {
   window.history.replaceState(null, "", "/c/acme?view=admin");
   await renderClientPage(<Link path={path} />, {});
   const link = await screen.findByRole("link", { name: "Open" });
-  return new URL(link.getAttribute("href") ?? "", "https://app.calevate.tech");
+  return new URL(link.getAttribute("href") ?? "", "https://app.whybvoice.com");
 }
 
 describe("view-as links", () => {

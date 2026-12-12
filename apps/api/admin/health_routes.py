@@ -109,7 +109,7 @@ class HealthSignalOut(BaseModel):
     count: int | None = None
     # Who has to act for it to clear. `client` is never "broken now": the account is
     # waiting on its own step (agreements, KYC, the pledge, credit).
-    waiting_on: Owner = "calevate"
+    waiting_on: Owner = "whyb"
 
 
 class ClientHealthOut(BaseModel):

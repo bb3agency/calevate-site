@@ -99,7 +99,7 @@ def _admit(principal: Principal) -> Principal:
             title="Too many open windows",
             detail="This sign-in already has the most live windows open at once.",
             status=429,
-            remediation="Close a few Calevate tabs; the others keep updating.",
+            remediation="Close a few WHYB Voice tabs; the others keep updating.",
             headers={"Retry-After": "30"},
         )
     return principal

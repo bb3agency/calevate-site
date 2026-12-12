@@ -1,7 +1,7 @@
 """A client's own names for the core lead details, as every screen and export reads them.
 
 One reader, so the leads list, a lead, a call, an export, a team alert and Pip all show the
-same name (`calevate_shared.lead_fields.core_fields`). A module of its own, depending on
+same name (`whyb_shared.lead_fields.core_fields`). A module of its own, depending on
 nothing in the app, because the readers sit in CRM, agents and alerts alike. The extraction
 spec never asks it: the call reader always reads the platform's names and instructions.
 """
@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from uuid import UUID
 
-from calevate_shared.lead_fields import clean_core_labels
+from whyb_shared.lead_fields import clean_core_labels
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 

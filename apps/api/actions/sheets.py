@@ -28,7 +28,7 @@ from __future__ import annotations
 from typing import Final
 from urllib.parse import quote
 
-from calevate_shared.extraction import ascii_digits
+from whyb_shared.extraction import ascii_digits
 
 from apps.api.actions import oauth
 from apps.api.actions.schema import PreparedRequest
@@ -37,7 +37,7 @@ from apps.workers.google_sheets import SHEETS_BASE, a1_sheet, column_letter
 from apps.workers.sheets_sync import VALUE_INPUT_OPTION
 
 #: The column of OUR call reference, the key a second write on the same call updates by.
-CALL_COLUMN_HEADER: Final = "Calevate call"
+CALL_COLUMN_HEADER: Final = "WHYB Voice call"
 
 #: How many rows a lookup reads. A phone-call lookup in a sheet bigger than this belongs in
 #: a CRM; past it the answer is "not found", never a guess.

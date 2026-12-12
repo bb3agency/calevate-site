@@ -19,7 +19,7 @@ import pytest
 from apps.api.agents.script_builder import asking_only_noted
 from apps.api.agents.service import campaign_agent_row
 from apps.api.db.session import tenant_session
-from calevate_shared.call_script import CallScript, CollectField, ConversationStage
+from whyb_shared.call_script import CallScript, CollectField, ConversationStage
 from sqlalchemy import text
 from tests.details_to_note_2026_11_29_test import (
     OLD,

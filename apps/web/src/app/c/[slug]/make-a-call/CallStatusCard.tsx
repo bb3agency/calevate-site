@@ -9,7 +9,7 @@ import { useLiveCalls } from "@/lib/api/liveCalls";
 import { useClientRealm } from "@/lib/api/session";
 import { wordsFor } from "@/lib/plainWords";
 
-/** The statuses a call is still under way in (`calevate_shared.events.CallStatus`). */
+/** The statuses a call is still under way in (`whyb_shared.events.CallStatus`). */
 const UNDER_WAY = new Set(["queued", "ringing", "in_progress"]);
 
 /** Where the call stands, in an owner's words. An unknown status is printed, never hidden. */

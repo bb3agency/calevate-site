@@ -22,7 +22,7 @@ from dataclasses import dataclass
 from typing import Any, Final, Literal
 from uuid import UUID
 
-from calevate_shared.call_script import STAGE_DETAIL_MAX
+from whyb_shared.call_script import STAGE_DETAIL_MAX
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 

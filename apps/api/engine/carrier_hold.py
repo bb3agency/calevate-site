@@ -29,7 +29,7 @@ from collections.abc import Mapping
 from typing import Any, Final
 from urllib.parse import parse_qs, urlsplit
 
-from calevate_shared.engine import E164
+from whyb_shared.engine import E164
 
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
@@ -43,7 +43,7 @@ from apps.api.reliability.engine_intake_keys import sign_call_claim
 log = get_logger(__name__)
 
 #: The hold's application is found by this name and the number's digits.
-HOLD_PREFIX: Final = "calevate-hold-"
+HOLD_PREFIX: Final = "whyb-hold-"
 #: The answer address's parameter that keeps the application the number answered through.
 WAS_PARAM: Final = "was"
 #: `was` for a number that answered through no application.
@@ -95,7 +95,7 @@ def _lost_record() -> ProblemError:
         detail="The phone company's record of what this number answered through before the "
         "hold is gone, so it cannot be put back by itself.",
         remediation="Point the number at the voice platform's application in the phone "
-        "company's console, then delete the application named calevate-hold.",
+        "company's console, then delete the application named whyb-hold.",
     )
 
 

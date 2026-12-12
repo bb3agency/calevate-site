@@ -9,7 +9,7 @@ from __future__ import annotations
 import pytest
 from apps.api.agents.call_handling import CallSettings
 from apps.api.agents.service import _call_settings_fields, filler_lines_for
-from calevate_shared.call_script import (
+from whyb_shared.call_script import (
     DONE_WHEN_LEAD,
     PROCEDURE_LEAD,
     SOUNDS_LIKE_LEAD,
@@ -19,12 +19,12 @@ from calevate_shared.call_script import (
     ProcedureStep,
     compile_call_script,
 )
-from calevate_shared.engine import (
+from whyb_shared.engine import (
     OPENING_CONTINUES_RULE,
     VOICE_STYLE_GUIDANCE,
     compose_engine_prompt,
 )
-from calevate_shared.spoken_style import (
+from whyb_shared.spoken_style import (
     FILLERS_LEAD,
     register_guidance,
     style_for,
@@ -87,7 +87,7 @@ def test_a_steps_check_is_a_criterion_not_a_line_to_say() -> None:
 
 
 def test_the_example_call_is_never_framed_as_lines_to_copy() -> None:
-    from calevate_shared.call_script import EXAMPLE_LEAD, ExampleLine
+    from whyb_shared.call_script import EXAMPLE_LEAD, ExampleLine
 
     script = _guided("", steps=False).model_copy(
         update={

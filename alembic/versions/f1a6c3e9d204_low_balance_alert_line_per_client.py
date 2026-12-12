@@ -5,7 +5,7 @@ Revises: e5c1a9d3f720
 Create Date: 2026-10-26 20:00:00.000000
 
 `organizations.low_balance_alert_inr` (D-893 lane L6): the rupee balance below which the
-client is warned that credit is running low. NULL follows Calevate's line
+client is warned that credit is running low. NULL follows WHYB Voice's line
 (`billing.service.LOW_BALANCE_INR`, ₹200), so no row is backfilled and nobody's warning
 moves until they choose. 0 switches the low warning off; the empty-wallet warning does not
 read this column.

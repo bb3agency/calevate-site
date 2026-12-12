@@ -37,7 +37,7 @@ app rather than against a list of what we remember:
    token with no membership yet — and this is the clause that makes the registry a claim
    rather than a comment. It is the same move `check_redaction_exposure` makes when it
    verifies its own allowlist's promises against the live app.
-5. **No exempt route also declares `x-calevate-permission`.** The declaration would be
+5. **No exempt route also declares `x-whyb-permission`.** The declaration would be
    pure decoration — the registry never reads it — and it reads as protection in the
    OpenAPI schema, the generated TypeScript client and any review that greps for
    `permission_meta`. Either the route is public and the label goes, or it is not and the
@@ -200,7 +200,7 @@ UNAUTHENTICATED_ROUTES: dict[str, PublicRoute] = {
     "POST /hooks/v1/meta/whatsapp": PublicRoute(
         why=(
             "Meta's WhatsApp webhooks for every client's account (D-784). Body bounded, "
-            "then X-Hub-Signature-256 verified over the raw bytes with Calevate's app "
+            "then X-Hub-Signature-256 verified over the raw bytes with WHYB Voice's app "
             "secret before anything is parsed; an unset secret refuses every delivery."
         ),
         credential="verify_signature",
@@ -209,7 +209,7 @@ UNAUTHENTICATED_ROUTES: dict[str, PublicRoute] = {
         why=(
             "Client identity-verification outcome from a licensed aggregator (D-635). The "
             "signature is verified over the raw bytes before anything is parsed, the "
-            "tenant is resolved from the run Calevate opened rather than from the "
+            "tenant is resolved from the run WHYB Voice opened rather than from the "
             "payload, and a deployment with no provider secret answers 404 — an "
             "unverifiable feed here marks accounts verified on anyone's say-so."
         ),
@@ -668,7 +668,7 @@ UNAUTHENTICATED_ROUTES: dict[str, PublicRoute] = {
     "GET /v1/public/business-types": PublicRoute(
         why=(
             "The business types every picker renders, read by signup before its caller has "
-            "an organization. GENUINELY OPEN: the body is `calevate_shared/verticals.json` "
+            "an organization. GENUINELY OPEN: the body is `whyb_shared/verticals.json` "
             "as shipped (keys, labels, hints and example placeholders), identical for "
             "everyone; no tenant, principal or setting is read. Writes nothing, its own "
             "`public_read` rate profile and a 300s public cache."
@@ -685,7 +685,7 @@ UNAUTHENTICATED_ROUTES: dict[str, PublicRoute] = {
     ),
     "GET /v1/public/status": PublicRoute(
         why=(
-            "The public status page at status.calevate.tech (D-701): whether phone calls, "
+            "The public status page at status.whybvoice.com (D-701): whether phone calls, "
             "numbers, the dashboard and the assistant are working, and the incidents an "
             "operator or the outage playbook chose to post. GENUINELY OPEN, because the "
             "reader is anyone whose calls are failing, signed in or not. It returns only "
@@ -816,11 +816,11 @@ def _referenced_names(route: APIRoute) -> frozenset[str]:
 def decorated_but_unenforced(exempt: dict[str, APIRoute]) -> list[str]:
     """Question 5. A permission label on a route the registry never reads."""
     return sorted(
-        f"{key} declares permission {(route.openapi_extra or {})['x-calevate-permission']!r} "
+        f"{key} declares permission {(route.openapi_extra or {})['x-whyb-permission']!r} "
         "but is under a public prefix, so the registry never checks it — the label reads "
         "as protection in the OpenAPI schema and the generated client"
         for key, route in exempt.items()
-        if (route.openapi_extra or {}).get("x-calevate-permission")
+        if (route.openapi_extra or {}).get("x-whyb-permission")
     )
 
 

@@ -31,7 +31,7 @@ from typing import Any, Final
 from uuid import UUID
 
 import httpx
-from calevate_shared.business_frame import BUSINESS_FRAME
+from whyb_shared.business_frame import BUSINESS_FRAME
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 

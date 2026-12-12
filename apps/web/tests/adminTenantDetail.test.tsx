@@ -641,7 +641,7 @@ describe("the client's health summary", () => {
         ...HEALTHY,
         severity: "stop",
         signals: [
-          { rule: "deliveries_failing", severity: "stop", causes: [], count: 3, waiting_on: "calevate" },
+          { rule: "deliveries_failing", severity: "stop", causes: [], count: 3, waiting_on: "whyb" },
         ],
       },
     });

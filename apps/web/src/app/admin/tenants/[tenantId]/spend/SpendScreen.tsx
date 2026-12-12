@@ -310,7 +310,7 @@ function SpendBoard({ data, tenantId }: { data: TenantSpend; tenantId: string })
             <strong className="font-semibold text-ink">not billed to the client</strong> and not
             part of the revenue, cost or margin above.{" "}
             <InfoTip label="About absorbed AI cost">
-              Copilot, re-summarise and script drafting. Calevate absorbs this cost; the
+              Copilot, re-summarise and script drafting. WHYB Voice absorbs this cost; the
               client sees their own AI usage on their AI-assistance screen, against a monthly
               allowance.
             </InfoTip>
@@ -335,7 +335,7 @@ function SpendBoard({ data, tenantId }: { data: TenantSpend; tenantId: string })
       )}
 
       {/* ALL IN: the calls above plus the AI we absorb, split by what it bought — the same
-          reader as the trial panel's "cost to Calevate" and the Overview's usage card. */}
+          reader as the trial panel's "cost to WHYB Voice" and the Overview's usage card. */}
       {data.cost_all_in && (
         <section aria-labelledby="spend-all-in" className="space-y-2">
           <h3 id="spend-all-in" className="text-meta font-semibold text-ink">

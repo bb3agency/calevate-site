@@ -287,7 +287,7 @@ KNOWN_SAFE_FIELDS: dict[str, str] = {
     },
     "ExampleLine.text": (
         "a line of SAMPLE dialogue in the agent's script (`CallScript.example_exchange`, "
-        "D-714): typed by the owner, seeded from the `calevate_shared.spoken_style` table, "
+        "D-714): typed by the owner, seeded from the `whyb_shared.spoken_style` table, "
         "or drafted by `workers/script_assist` from the owner's own description, which is "
         "given no transcript or caller data (D-127 G-2). The `caller` speaker is an "
         "imagined caller, never a recorded one (tests/agent_intelligence_test.py)"
@@ -295,7 +295,7 @@ KNOWN_SAFE_FIELDS: dict[str, str] = {
     "EntryValue.text": (
         "one entry of the PLATFORM's spoken-style table (D-744, Ops > Spoken style): a "
         "register line, filler, number or punctuation rule, or opening, from "
-        "`calevate_shared/spoken_style.json` or typed by the founder on the review screen. "
+        "`whyb_shared/spoken_style.json` or typed by the founder on the review screen. "
         "Platform-written words about how a language is spoken; no tenant, no caller"
     ),
     "TurnBody.text": (
@@ -404,7 +404,7 @@ ACKNOWLEDGED_PASSTHROUGH: dict[str, str] = {
             "RevisionOut.value",
         ),
         "one of the platform's call-word lists (G-C2, Ops > Call words): a table by "
-        "language of patterns from `calevate_shared/call_words.json` or typed by the "
+        "language of patterns from `whyb_shared/call_words.json` or typed by the "
         "founder, validated to the shipped shape by `call_words.problems` before it is "
         "stored; platform words a check listens for, no tenant's and no caller's",
     ),
@@ -562,7 +562,7 @@ def check(spec: dict[str, Any], safe_fields: dict[str, str] | None = None) -> li
             #
             # Transcript fields are always banned off an allowlisted route (hard rule 5).
             # Contact fields are banned only where nobody had to hold a role to get here
-            # — `x-calevate-permission` is written by `permission_meta()` and the RBAC
+            # — `x-whyb-permission` is written by `permission_meta()` and the RBAC
             # boot assertion refuses to start the app if it is not also enforced, so its
             # presence is a fact rather than a claim (D-436).
             #
@@ -572,7 +572,7 @@ def check(spec: dict[str, Any], safe_fields: dict[str, str] | None = None) -> li
             # and nothing else — a `to_e164` appearing beside the subject's own number
             # is somebody who did not ask for anything.
             banned = RAW_TRANSCRIPT_FIELDS
-            if field_scoped or not operation.get("x-calevate-permission"):
+            if field_scoped or not operation.get("x-whyb-permission"):
                 banned = RAW_PII_FIELDS
             for status, response in operation.get("responses", {}).items():
                 if not str(status).startswith("2"):
@@ -656,7 +656,7 @@ def route_facts() -> list[RouteFacts]:
             RouteFacts(
                 path=route.path,
                 methods=frozenset(route.methods or ()),
-                declared=(route.openapi_extra or {}).get("x-calevate-permission"),
+                declared=(route.openapi_extra or {}).get("x-whyb-permission"),
                 enforced=frozenset(enforced),
                 source=source,
             )

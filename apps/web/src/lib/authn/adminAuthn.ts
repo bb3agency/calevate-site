@@ -1,5 +1,5 @@
 /**
- * The ADMIN realm's session — `admin.calevate.tech`, operators only (D-174).
+ * The ADMIN realm's session — `admin.whybvoice.com`, operators only (D-174).
  *
  * A file of its own, holding its own instance, because CLAUDE.md forbids the two realms
  * sharing session logic and AUTH-MIGRATION §3 says what that forbids in practice: no

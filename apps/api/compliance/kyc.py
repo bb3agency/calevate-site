@@ -150,7 +150,7 @@ class KycRecord:
     rejection_reason: str | None
     submitted_at: datetime | None
     verified_at: datetime | None
-    # WHO verified (D-635): a person at Calevate, or the client themselves through a
+    # WHO verified (D-635): a person at WHYB Voice, or the client themselves through a
     # licensed aggregator. The discriminant of the widened evidence constraint, so a row
     # that cannot say is a row that cannot be `verified`.
     verification_source: str | None

@@ -1,5 +1,5 @@
 /**
- * WhatsApp through Meta (D-784). `WHATSAPP_OFF_ROUTES` is a deployment where Calevate's
+ * WhatsApp through Meta (D-784). `WHATSAPP_OFF_ROUTES` is a deployment where WHYB Voice's
  * Meta set-up is not finished and the client has no account: the Integrations screen shows
  * the provider-key guides. Screens that merely host the section spread it into their routes.
  */
@@ -51,7 +51,7 @@ export const TEMPLATES: WhatsAppTemplate[] = [
   {
     id: "0192f0aa-6666-7000-8000-000000000001",
     account_id: ACCOUNT.id,
-    name: "calevate_payment_link",
+    name: "whyb_payment_link",
     language: "te",
     category: "UTILITY",
     body: "నమస్కారం, మీరు {{1}} కోసం అడిగిన చెల్లింపు లింక్ ఇది. మొత్తం: ₹{{2}}. ఇక్కడ చెల్లించండి: {{3}} ధన్యవాదాలు.",
@@ -60,7 +60,7 @@ export const TEMPLATES: WhatsAppTemplate[] = [
       { label: "Amount in rupees", example: "1500" },
       { label: "Payment link", example: "https://rzp.io/l/example" },
     ],
-    origin: "calevate",
+    origin: "whyb",
     purpose: "payment_link",
     status: "approved",
     rejection_code: null,

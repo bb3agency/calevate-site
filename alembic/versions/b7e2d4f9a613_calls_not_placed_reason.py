@@ -6,7 +6,7 @@ Create Date: 2026-10-21 12:00:00.000000
 
 ThinnestAI's call record carries `error`, "Why a booked call could not be placed, in words.
 Null otherwise" (snapshots/2026-10-19/pages/api-reference/calls/get-call.md:1027-1031). The
-adapter maps it to `calevate_shared.events.NotPlacedReason`, and this column keeps that code
+adapter maps it to `whyb_shared.events.NotPlacedReason`, and this column keeps that code
 so the client's call page can say why the call never rang. The vendor's sentence is never
 stored: it may name a number (hard rule 6) and it is not our wording (D-679).
 

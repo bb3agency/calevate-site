@@ -41,7 +41,7 @@ from apps.workers.extraction import (
 )
 from apps.workers.pipeline import after_call_status
 from apps.workers.settings import WorkerSettings
-from calevate_shared.business_outcomes import (
+from whyb_shared.business_outcomes import (
     MAX_BUSINESS_OUTCOMES,
     STARTING_OUTCOMES,
     BusinessOutcome,
@@ -49,8 +49,8 @@ from calevate_shared.business_outcomes import (
     outcome_key,
     outcome_problems,
 )
-from calevate_shared.extraction import ExtractionSchemaSpec, build_extraction_prompt
-from calevate_shared.lead_fields import OUTPUT_KEYS
+from whyb_shared.extraction import ExtractionSchemaSpec, build_extraction_prompt
+from whyb_shared.lead_fields import OUTPUT_KEYS
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from tests.api_security_test import _make_tenant

@@ -34,7 +34,7 @@ const DEV_CLIENT_SUBJECT = process.env.NEXT_PUBLIC_DEV_USER ?? "";
 /**
  * The ADMIN realm's API session.
  *
- * In `session` mode it carries no token at all and the `__Host-calevate_admin_session`
+ * In `session` mode it carries no token at all and the `__Host-whyb_admin_session`
  * cookie is the credential (`apps/api/authn/cookies.py`). Locally it carries
  * `dev:admin:<uuid>`, which is refused by two independent server-side conditions
  * anywhere that is not a developer's machine.

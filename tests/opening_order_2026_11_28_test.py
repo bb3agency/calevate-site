@@ -29,7 +29,7 @@ from apps.api.agents.owner_plan import (
 from apps.api.agents.script_lint import PLACED_OPENING_BRIEF, CapabilityManifest, LintContext
 from apps.api.agents.script_plan import plan_from_owner, without_opening_acts
 from apps.workers.opening_line import OPENING_WRITER_INSTRUCTION, PLACED_TASK, opening_rules
-from calevate_shared.call_script import CallScript, ConversationStage
+from whyb_shared.call_script import CallScript, ConversationStage
 
 #: The opening the founder heard on both calls, as the campaign's script held it.
 LIVE_OPENING = (

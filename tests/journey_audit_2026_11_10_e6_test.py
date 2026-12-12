@@ -18,7 +18,7 @@ from apps.api.engine import get_engine
 from apps.workers import callbacks as callbacks_worker
 from apps.workers.callbacks import dispatch_due_callbacks
 from apps.workers.retention import execute_deletion_request
-from calevate_shared.engine import CallContext
+from whyb_shared.engine import CallContext
 from sqlalchemy import text
 from tests.callback_campaign_hold_test import CALLER as HOLD_CALLER
 from tests.callback_campaign_hold_test import OTHER, _campaign, _set_status

@@ -52,7 +52,7 @@ from apps.api.engine.vendor_http import (
 from apps.api.tenancy.models import CALL_LINES_MAX
 from apps.workers import campaign_dispatch
 from apps.workers.campaign_dispatch import ACTIVE_STATUSES, TenantWork
-from calevate_shared.engine import CallContext
+from whyb_shared.engine import CallContext
 from sqlalchemy import text
 from tests.conftest import (
     accept_agreements,

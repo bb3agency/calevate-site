@@ -36,7 +36,7 @@ from apps.api.compliance.processor_erasure import (
     record_request_sent,
 )
 from apps.api.db.session import tenant_session
-from calevate_shared.engine import PIPECAT_REF_PREFIX
+from whyb_shared.engine import PIPECAT_REF_PREFIX
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 from tests.conftest import create_org_with_receptionist
@@ -106,7 +106,7 @@ def test_the_vocabulary_names_the_carrier_and_the_register_says_something_true()
     # Its own word, distinct from the speech-and-language entry's, so the two copies stay
     # separable on the certificate.
     assert entry.outcome != deletion.PROCESSOR_OUTCOME
-    # Calevate holds no carrier account and so has no route that deletes a call record.
+    # WHYB Voice holds no carrier account and so has no route that deletes a call record.
     # The entry describes the carrier's position and says the remedy is a written request,
     # without naming a carrier on a certificate a client reads (D-679).
     assert "the carrier" in entry.why
@@ -125,7 +125,7 @@ def test_the_engine_entry_describes_the_platform_we_run() -> None:
     entry = next(e for e in deletion.ERASURE_EXCEPTIONS if e.outcome == deletion.ENGINE_OUTCOME)
     said = f"{entry.what} {entry.why} {entry.authority}"
     assert "ALL agent data" not in said
-    assert "Calevate's database and was erased" in entry.why
+    assert "WHYB Voice's database and was erased" in entry.why
     assert "third-party voice platform" in entry.why
     assert "written request" in entry.why
     assert "confirmation" in entry.why

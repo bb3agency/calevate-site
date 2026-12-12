@@ -453,7 +453,7 @@ export function BasicsStep({
   const { session } = useClientRealm();
   const registration = usePeRegistration(session);
   const classifications = offeredClassifications(
-    registration.data?.calevate_tm_active === true,
+    registration.data?.whyb_tm_active === true,
     form.classification,
   );
   return (

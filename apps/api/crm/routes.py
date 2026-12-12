@@ -17,7 +17,7 @@ from decimal import Decimal
 from typing import Annotated, Any
 from uuid import UUID
 
-from calevate_shared.extraction import OutcomeTag
+from whyb_shared.extraction import OutcomeTag
 from fastapi import APIRouter, Depends, Header, Query, Request, Response
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -1534,7 +1534,7 @@ async def get_lead(
 async def get_lead_captured(
     lead_id: UUID, session: Session, _: Principal = Depends(requires("leads:read"))
 ) -> CapturedFieldsOut:
-    """The core every lead carries first (`calevate_shared.lead_fields`), then the
+    """The core every lead carries first (`whyb_shared.lead_fields`), then the
     business fields of the version the lead was captured under, then any value from an
     earlier version — so a business moved to new fields still reads its old answers."""
     lead = await service.get_lead(session, lead_id)

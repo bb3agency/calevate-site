@@ -70,16 +70,16 @@ from datetime import UTC, date, datetime
 from typing import Any, Final, Literal, cast, get_args
 from uuid import UUID
 
-from calevate_shared import spoken_lines
-from calevate_shared.call_script import upgrade_to_v2
-from calevate_shared.call_words import Live as _Live
-from calevate_shared.call_words import LivePattern as _LivePattern
-from calevate_shared.call_words import extend as _extend
-from calevate_shared.call_words import say as _say
-from calevate_shared.calling_window import ist_wall_clock
-from calevate_shared.engine import placed_call_line
-from calevate_shared.opening_notices import denies_ai, says_ai, says_recorded
-from calevate_shared.spoken_style import style_for
+from whyb_shared import spoken_lines
+from whyb_shared.call_script import upgrade_to_v2
+from whyb_shared.call_words import Live as _Live
+from whyb_shared.call_words import LivePattern as _LivePattern
+from whyb_shared.call_words import extend as _extend
+from whyb_shared.call_words import say as _say
+from whyb_shared.calling_window import ist_wall_clock
+from whyb_shared.engine import placed_call_line
+from whyb_shared.opening_notices import denies_ai, says_ai, says_recorded
+from whyb_shared.spoken_style import style_for
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 

@@ -1,6 +1,6 @@
-# Calevate — Master Blueprint (Document Set)
+# WHYB Voice — Master Blueprint (Document Set)
 
-Version 1.0 · July 2026 · Product brand of BuiltByThree · calevate.tech
+Version 1.0 · July 2026 · Product brand of BuiltByThree · whybvoice.com
 Status: **decision-complete**. Remaining unknowns are enumerated (BRD §10 assumptions,
 OPERATIONS §2 gates); what still blocks a client going live is listed at the end of this
 file.
@@ -27,7 +27,7 @@ file.
    and campaign gates; threat model; compliance calendar.
    - **legal/LEGAL-OPS-PLAYBOOK.md** (the legal SOURCE OF TRUTH, read with it) — the
      founder's decision-complete scenario (24 Aug 2026): **India-only B2B, no foreign
-     clients**, sole proprietor, **Model B** numbers (client owns the connection, Calevate is
+     clients**, sole proprietor, **Model B** numbers (client owns the connection, WHYB Voice is
      Telemarketer), **no GST at launch**, inbound-without-TM but **outbound gated on TM-ID +
      Active PE–TM chain + correct number series**. It DECIDES the entity/geography/number
      questions the audits left open, and its freeze parks all foreign-client work. Wins over
@@ -36,7 +36,7 @@ file.
    - **LEGAL-SURFACE.md** (the obligation audit, read with it) — every legal obligation
      mapped to the code that creates it, and the findings where we fall short. Read the
      playbook for the DECISION, LEGAL-SURFACE for the code map.
-   - **PLATFORM-CONFIG.md** (read with it) — the `admin.calevate.tech/ops` console:
+   - **PLATFORM-CONFIG.md** (read with it) — the `admin.whybvoice.com/ops` console:
      where core config lives, where SECRETS live (envelope encryption in Postgres, KEK
      in the environment and nowhere else), the six bootstrap keys that may never move
      out of `.env`, and the security trade the console makes explicit. D-95.
@@ -123,7 +123,7 @@ Engineering companions:
 
 Production runs on our own call loop with Plivo (D-1125), Bolna the switchable backup, and a
 push to `production` deploys the platform
-(`docs/DEPLOYMENT.md` §4d); `ENGINE=fake`, the default in `calevate_shared.config`, is what
+(`docs/DEPLOYMENT.md` §4d); `ENGINE=fake`, the default in `whyb_shared.config`, is what
 local development and the test suite run against. What stands between that and a paying
 client's calls is outside the code (`docs/PRODUCTION-READINESS.md` §A, §C, §E):
 
@@ -132,7 +132,7 @@ client's calls is outside the code (`docs/PRODUCTION-READINESS.md` §A, §C, §E
    OPERATIONS §2, E-1 to E-11 (`runbooks/new-engine-go-live.md`). Bolna's E-4 and E-8 stand
    before the backup carries a client's call.
 2. **Backups.** The continuous backups have never run on the VPS (DEPLOYMENT §7); the dump
-   `calevate-predeploy-backup` takes before a deploy is the only copy.
+   `whyb-predeploy-backup` takes before a deploy is the only copy.
 3. **Online payment.** Razorpay's live keys and the attended first payment (gate 44); until
    then credit reaches a client through a super admin's grant (D-890).
 4. **Outbound eligibility per client.** Outbound needs a verified KYC record and an accepted

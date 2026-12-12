@@ -4,7 +4,7 @@ Revision ID: c5a930e6b1d4
 Revises: b8e4c1d70f92
 Create Date: 2026-08-11 09:45:00.000000
 
-SEC-COMP §3's FIRST bullet: "Calevate TM registration exists AND this client's PE
+SEC-COMP §3's FIRST bullet: "WHYB Voice TM registration exists AND this client's PE
 registration + TM-link are active (inbound-only operation is the interim mode while
 pending)." Nothing in the schema recorded any of it. `launch_blockers` could not check
 a fact that did not exist anywhere, so the most fundamental of the five conditions was
@@ -47,7 +47,7 @@ The standard form (not `dnc_list`'s asymmetric one) is right here because there 
 such thing as a global PE registration: every row belongs to exactly one client.
 
 **What is still missing after this migration**, stated so it is not mistaken for done:
-Calevate's OWN TM registration, the company-level blocker in the same §3 bullet. It is
+WHYB Voice's OWN TM registration, the company-level blocker in the same §3 bullet. It is
 one boolean for the whole platform, true or false for every tenant simultaneously, and
 it belongs beside the other global switches in `platform_state` (DATA-MODEL §9a) — not
 copied into every tenant's row, where N copies would eventually disagree. That table is

@@ -24,8 +24,8 @@ from apps.api.core.errors import ProblemError
 from apps.api.engine.bolna import wire_text
 from apps.api.engine.fake import FakeEngine
 from apps.api.engine.hosted_platform import engine_greeting
-from calevate_shared.call_script import CallScript, compile_call_script, opening_line_of
-from calevate_shared.engine import (
+from whyb_shared.call_script import CallScript, compile_call_script, opening_line_of
+from whyb_shared.engine import (
     TRUTHFUL_ANSWER_MARKER,
     AgentConfig,
     AgentSnapshot,
@@ -34,8 +34,8 @@ from calevate_shared.engine import (
     compose_first_utterance,
     join_first_words,
 )
-from calevate_shared.engine_scope import vendor_id
-from calevate_shared.spoken_guard import opens_with_greeting
+from whyb_shared.engine_scope import vendor_id
+from whyb_shared.spoken_guard import opens_with_greeting
 from tests.agent_config_fixtures import _cfg
 from tests.engine_subjects.bolna import BolnaDouble, over
 from tests.publish_fixtures import bolna_fake
@@ -117,7 +117,7 @@ def test_the_notice_templates_carry_no_greeting_word() -> None:
 def _bolna_cfg(**kw: Any) -> AgentConfig:
     return _cfg(
         engine_voice_id="sarvam-v3-priya",
-        webhook_url="https://hooks.calevate.example/hooks/v1/engine/bolna",
+        webhook_url="https://hooks.whyb.example/hooks/v1/engine/bolna",
         **kw,
     )
 

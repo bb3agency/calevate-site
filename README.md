@@ -1,4 +1,4 @@
-# Calevate
+# WHYB Voice
 
 Multi-tenant AI voice-agent SaaS for Indian SMBs (Telugu-first).
 
@@ -9,7 +9,7 @@ The operating manual for coding agents is [CLAUDE.md](CLAUDE.md) (and
 ## Layout
 
 ```
-apps/web            Next.js 15 (App Router) + TS — admin.calevate.tech + app.calevate.tech
+apps/web            Next.js 15 (App Router) + TS — admin.whybvoice.com + app.whybvoice.com
 apps/api            FastAPI modular monolith
 apps/voice-runtime  FastAPI — Bolna's call events and the carriers' callbacks. LATENCY-CRITICAL.
 apps/voice-worker   Our own call loop (`ENGINE=pipecat`), on Plivo or Exotel.
@@ -79,6 +79,6 @@ Our own call loop with Plivo as the carrier is the production engine, and Bolna 
 that and a client's calls is outside the code: the accounts, keys and first real calls of
 `runbooks/new-engine-go-live.md` (OPERATIONS §2, the E-series gates), and each client's KYC and
 no-cold-calls pledge for outbound (D-692). [docs/README.md](docs/README.md) lists them with their gates. The
-adapter interface in `packages/shared/src/calevate_shared/engine.py` stays engine-agnostic,
+adapter interface in `packages/shared/src/whyb_shared/engine.py` stays engine-agnostic,
 and the `fake` engine (`ENGINE=fake`, the default) is what local development and the test
 suite run against.

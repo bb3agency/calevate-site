@@ -34,7 +34,7 @@ ACCOUNT_STATUSES: Final = ("connecting", "connected", "needs_attention", "discon
 #: How the account arrived: a new WhatsApp Business account, a number already on the
 #: WhatsApp Business app (coexistence), or an existing API account the client granted us.
 ONBOARDINGS: Final = ("new", "business_app", "grant_access")
-TEMPLATE_ORIGINS: Final = ("calevate", "client")
+TEMPLATE_ORIGINS: Final = ("whyb", "client")
 #: The categories a client may submit. AUTHENTICATION is Meta's one-time-code category and is
 #: not offered: an agent never sends a login code.
 TEMPLATE_CATEGORIES: Final = ("UTILITY", "MARKETING")
@@ -144,7 +144,7 @@ class WhatsAppTemplate(PKMixin, TimestampMixin, Base):
         JSONB, nullable=False, server_default=text("'[]'::jsonb")
     )
     origin: Mapped[str] = mapped_column(String(16), nullable=False)
-    #: For a Calevate template, which job it serves (`templates.STANDARD`).
+    #: For a WHYB Voice template, which job it serves (`templates.STANDARD`).
     purpose: Mapped[str | None] = mapped_column(String(32))
     status: Mapped[str] = mapped_column(String(24), nullable=False, server_default="draft")
     #: Meta's own word for the state, as last reported.

@@ -22,8 +22,8 @@ from datetime import datetime
 from typing import Final
 from uuid import UUID
 
-from calevate_shared import verticals
-from calevate_shared.extraction import OutcomeTag
+from whyb_shared import verticals
+from whyb_shared.extraction import OutcomeTag
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -31,7 +31,7 @@ from apps.api.crm.outcomes import normalise
 
 #: Verticals where a note about a caller is SENSITIVE PERSONAL DATA by construction, and
 #: where cross-call memory is therefore refused however the agent's switch is set (D-507(b)).
-#: They are the types marked `health` in `calevate_shared/verticals.json` (today `clinic`),
+#: They are the types marked `health` in `whyb_shared/verticals.json` (today `clinic`),
 #: so a health type added there is refused without a code change.
 #:
 #: THE QUESTION WAS "IS 'ASKED ABOUT IVF PRICING' HEALTH DATA?" and the honest answer is

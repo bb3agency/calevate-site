@@ -7,7 +7,7 @@ import ResourcesPage from "@/app/resources/page";
 import RoiPage from "@/app/roi/page";
 import SecurityPage from "@/app/security/page";
 import SolutionsPage from "@/app/solutions/page";
-import WhyCalevatePage from "@/app/why-calevate/page";
+import WhyWhybPage from "@/app/why-whyb-voice/page";
 import { LEGAL_DOCUMENTS } from "@/lib/legal";
 import { WHERE_IT_RUNS } from "@/lib/marketing/compliance";
 import { INDUSTRIES } from "@/lib/marketing/industries";
@@ -72,8 +72,8 @@ const PAGES: readonly {
     minChars: 3300 /* renders 4225 */,
   },
   {
-    name: "/why-calevate",
-    element: () => <WhyCalevatePage />,
+    name: "/why-whyb-voice",
+    element: () => <WhyWhybPage />,
     minChars: 3800 /* renders 5042 */,
   },
   {
@@ -191,7 +191,7 @@ describe("every marketing page", () => {
       const { container } = render(await element());
       // There is no call audio in this repository. A "hear a sample call" control would be a
       // button with nothing behind it, which is the same defect as a link to a route nobody
-      // mounted. `/why-calevate` names the phrase in order to REFUSE it, so the ban is on the
+      // mounted. `/why-whyb-voice` names the phrase in order to REFUSE it, so the ban is on the
       // offer — an audio element or a play control — rather than on the words.
       expect(container.querySelector("audio")).toBeNull();
       expect(container.querySelector("video")).toBeNull();
@@ -712,7 +712,7 @@ describe("the security page", () => {
     expect(text).toMatch(/publish no score/i);
     // No certification, because we hold none.
     expect(text).not.toMatch(
-      /\b(we are|calevate is)\b[^.]{0,40}\bcertified\b/i,
+      /\b(we are|whyb is)\b[^.]{0,40}\bcertified\b/i,
     );
   });
 });

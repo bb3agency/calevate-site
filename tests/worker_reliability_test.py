@@ -35,7 +35,7 @@ import pytest
 from apps.workers import notifications
 from apps.workers import settings as worker_settings
 from apps.workers.pipeline import _expected_artifacts
-from calevate_shared.engine import ExecutionSnapshot
+from whyb_shared.engine import ExecutionSnapshot
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 COMPOSE_PROD = REPO_ROOT / "compose.prod.yml"

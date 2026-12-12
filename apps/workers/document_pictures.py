@@ -38,7 +38,7 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Final
 from uuid import UUID
 
-from calevate_shared.document_ingest import (
+from whyb_shared.document_ingest import (
     MAX_IMAGE_BYTES,
     MAX_OCR_IMAGES,
     OCR_IMAGE_MIME_TYPES,

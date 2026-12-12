@@ -87,7 +87,7 @@ key next door. The answer this repo takes:
   environment like every other vendor credential, as a JSON object keyed by LEAD SOURCE
   ID (`inbound_webhooks.id`). There is nowhere else for key material to live: this
   deployment has no runtime secret-fetching client and inventing one for this would be a
-  second way to hold a secret (`calevate_shared/config.py` argues that for Sheets).
+  second way to hold a secret (`whyb_shared/config.py` argues that for Sheets).
 - **The reference is DERIVED, not stored** — it is the lead source's own primary key.
   A `page_token_ref` column would be a stored copy of a value computed from the row's id,
   i.e. a second thing that can drift, and the same reasoning `verify_token_for` gives for
@@ -121,7 +121,7 @@ precedent for the OTHER situation: a vendor that can only call ONE URL and ident
 its own object (`engine_agent_ref`), leaving us to map a stranger's id onto a tenant.
 Meta does not force that on us — a Meta app's callback URL is per-app configuration,
 so each lead source gets its own URL and its own app secret, and no global page_id →
-tenant table is needed. If Calevate ever runs ONE Meta app for every client, that
+tenant table is needed. If WHYB Voice ever runs ONE Meta app for every client, that
 changes and the `engine_agent_routes` pattern (global table, no admin role, written
 reasoning) is what to copy.
 

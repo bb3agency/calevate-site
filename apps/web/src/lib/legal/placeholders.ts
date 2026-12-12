@@ -96,8 +96,8 @@ export const PLACEHOLDERS: Readonly<Record<string, Placeholder>> = {
     source:
       "PRIMARY SOURCE — the Udyam Registration Certificate, printed from " +
       "udyamregistration.gov.in on 25 Aug 2026 and read by the founder, which carries " +
-      "the enterprise name CALEVATE. Rendered here in the case the prose uses.",
-    value: "Calevate",
+      "the enterprise name WHYB VOICE. Rendered here in the case the prose uses.",
+    value: "WHYB Voice",
   },
   ENTITY_REGISTRATION_NUMBER: {
     describes:
@@ -211,16 +211,16 @@ export const PLACEHOLDERS: Readonly<Record<string, Placeholder>> = {
       "PUBLISHED ADDRESS: currently a Gmail mailbox, by the founder's decision of " +
       "2 Sep 2026 — it is the mailbox that is actually read, and a published channel " +
       "nobody reads is worse than a plainer one that is. The intended upgrade is a " +
-      "mailbox on the calevate.tech domain; when it exists the change is the `value` " +
+      "mailbox on the whybvoice.com domain; when it exists the change is the `value` " +
       "here and nothing else, which is what this registry is for — four values in one " +
       "file rather than a hunt through eight documents. A REPLY REACHES IT (D-518): the " +
-      "platform still SENDS from `notifications_from` (support@calevate.tech) because " +
+      "platform still SENDS from `notifications_from` (support@whybvoice.com) because " +
       "the delivery provider refuses a send outright when the sender's domain is " +
       "unverified and no one can verify a public webmail domain — so pointing the " +
       "sender here would stop the mail, not redirect it. `notifications_reply_to` " +
       "carries this address instead, and a client pressing Reply lands in the mailbox " +
       "that is read. Change both together or a reply goes nowhere again.",
-    value: "calevate.voice@gmail.com",
+    value: "support@whybvoice.com",
   },
   GRIEVANCE_OFFICER_NAME: {
     describes:
@@ -252,16 +252,16 @@ export const PLACEHOLDERS: Readonly<Record<string, Placeholder>> = {
       "PUBLISHED ADDRESS: currently a Gmail mailbox, by the founder's decision of " +
       "2 Sep 2026 — it is the mailbox that is actually read, and a published channel " +
       "nobody reads is worse than a plainer one that is. The intended upgrade is a " +
-      "mailbox on the calevate.tech domain; when it exists the change is the `value` " +
+      "mailbox on the whybvoice.com domain; when it exists the change is the `value` " +
       "here and nothing else, which is what this registry is for — four values in one " +
       "file rather than a hunt through eight documents. A REPLY REACHES IT (D-518): the " +
-      "platform still SENDS from `notifications_from` (support@calevate.tech) because " +
+      "platform still SENDS from `notifications_from` (support@whybvoice.com) because " +
       "the delivery provider refuses a send outright when the sender's domain is " +
       "unverified and no one can verify a public webmail domain — so pointing the " +
       "sender here would stop the mail, not redirect it. `notifications_reply_to` " +
       "carries this address instead, and a client pressing Reply lands in the mailbox " +
       "that is read. Change both together or a reply goes nowhere again.",
-    value: "calevate.voice@gmail.com",
+    value: "support@whybvoice.com",
   },
   DATA_PROTECTION_CONTACT_NAME: {
     describes:
@@ -282,16 +282,16 @@ export const PLACEHOLDERS: Readonly<Record<string, Placeholder>> = {
       "PUBLISHED ADDRESS: currently a Gmail mailbox, by the founder's decision of " +
       "2 Sep 2026 — it is the mailbox that is actually read, and a published channel " +
       "nobody reads is worse than a plainer one that is. The intended upgrade is a " +
-      "mailbox on the calevate.tech domain; when it exists the change is the `value` " +
+      "mailbox on the whybvoice.com domain; when it exists the change is the `value` " +
       "here and nothing else, which is what this registry is for — four values in one " +
       "file rather than a hunt through eight documents. A REPLY REACHES IT (D-518): the " +
-      "platform still SENDS from `notifications_from` (support@calevate.tech) because " +
+      "platform still SENDS from `notifications_from` (support@whybvoice.com) because " +
       "the delivery provider refuses a send outright when the sender's domain is " +
       "unverified and no one can verify a public webmail domain — so pointing the " +
       "sender here would stop the mail, not redirect it. `notifications_reply_to` " +
       "carries this address instead, and a client pressing Reply lands in the mailbox " +
       "that is read. Change both together or a reply goes nowhere again.",
-    value: "calevate.voice@gmail.com",
+    value: "support@whybvoice.com",
   },
   SECURITY_CONTACT_EMAIL: {
     describes:
@@ -302,16 +302,16 @@ export const PLACEHOLDERS: Readonly<Record<string, Placeholder>> = {
       "PUBLISHED ADDRESS: currently a Gmail mailbox, by the founder's decision of " +
       "2 Sep 2026 — it is the mailbox that is actually read, and a published channel " +
       "nobody reads is worse than a plainer one that is. The intended upgrade is a " +
-      "mailbox on the calevate.tech domain; when it exists the change is the `value` " +
+      "mailbox on the whybvoice.com domain; when it exists the change is the `value` " +
       "here and nothing else, which is what this registry is for — four values in one " +
       "file rather than a hunt through eight documents. A REPLY REACHES IT (D-518): the " +
-      "platform still SENDS from `notifications_from` (support@calevate.tech) because " +
+      "platform still SENDS from `notifications_from` (support@whybvoice.com) because " +
       "the delivery provider refuses a send outright when the sender's domain is " +
       "unverified and no one can verify a public webmail domain — so pointing the " +
       "sender here would stop the mail, not redirect it. `notifications_reply_to` " +
       "carries this address instead, and a client pressing Reply lands in the mailbox " +
       "that is read. Change both together or a reply goes nowhere again.",
-    value: "calevate.voice@gmail.com",
+    value: "support@whybvoice.com",
   },
   JURISDICTION_CITY: {
     describes:

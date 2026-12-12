@@ -16,7 +16,7 @@ cost move with an exchange rate the invoice never saw.
 
 ## The shape is `platform_tts_prices`', deliberately
 
-Append-only (the shared `calevate_forbid_mutation` / `calevate_forbid_truncate` triggers,
+Append-only (the shared `whyb_forbid_mutation` / `whyb_forbid_truncate` triggers,
 `ENABLE ALWAYS`), effective-dated (PK `(model, effective_from)`, a correction is a new
 instant), platform-scoped (one Sarvam account for the deployment, so no `tenant_id`; listed
 in `db/registry.RLS_EXEMPT_TENANT_COLUMNS`). `cached_in_inr_per_mtok` is nullable for a
@@ -79,11 +79,11 @@ def upgrade() -> None:
     )
     op.execute(
         f"CREATE TRIGGER {TABLE}_append_only BEFORE UPDATE OR DELETE ON {TABLE} "
-        "FOR EACH ROW EXECUTE FUNCTION calevate_forbid_mutation()"
+        "FOR EACH ROW EXECUTE FUNCTION whyb_forbid_mutation()"
     )
     op.execute(
         f"CREATE TRIGGER {TABLE}_forbid_truncate BEFORE TRUNCATE ON {TABLE} "
-        "FOR EACH STATEMENT EXECUTE FUNCTION calevate_forbid_truncate()"
+        "FOR EACH STATEMENT EXECUTE FUNCTION whyb_forbid_truncate()"
     )
     op.execute(f"ALTER TABLE {TABLE} ENABLE ALWAYS TRIGGER {TABLE}_append_only")
     op.execute(f"ALTER TABLE {TABLE} ENABLE ALWAYS TRIGGER {TABLE}_forbid_truncate")

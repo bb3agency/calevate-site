@@ -486,7 +486,7 @@ describe("the refusal vocabulary is pinned to the API that raises it", () => {
   it("every code in the vocabulary has a sentence a person can act on", () => {
     for (const code of Object.values(AUTHN_CODES)) {
       const message = signInMessage(
-        new ApiProblem(400, { kind: "auth", type: `urn:calevate:auth/${code}`, title: "t" }),
+        new ApiProblem(400, { kind: "auth", type: `urn:whyb:auth/${code}`, title: "t" }),
       );
       expect(message, `${code} has no sign-in copy`).not.toBeNull();
       // Never the server's `detail`: §5.7 defect 2 is a UI that renders what the server

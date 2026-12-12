@@ -37,7 +37,7 @@ from apps.api.core.logging import get_logger
 log = get_logger(__name__)
 
 PROBLEM_CONTENT_TYPE = "application/problem+json"
-PROBLEM_BASE = "https://calevate.tech/problems"
+PROBLEM_BASE = "https://whybvoice.com/problems"
 
 # The ladder. `retryable` tells a typed client whether a retry can possibly help —
 # it is part of the contract, not a hint.
@@ -477,7 +477,7 @@ class ProblemError(Exception):
     """Raise this, never HTTPException — the handler renders problem+json.
 
     `code` is the stable machine identifier the frontend switches on; it becomes
-    the last segment of `type` (`https://calevate.tech/problems/<code>`). Data beside the
+    the last segment of `type` (`https://whybvoice.com/problems/<code>`). Data beside the
     sentence travels as `extensions`, never as a subclass overriding `as_problem`.
     """
 
@@ -572,7 +572,7 @@ class ProblemError(Exception):
         )
 
     @classmethod
-    def forbidden(cls, detail: str = "This account cannot open this part of Calevate.") -> Self:
+    def forbidden(cls, detail: str = "This account cannot open this part of WHYB Voice.") -> Self:
         return cls(
             kind="permission", code="forbidden", title="You do not have access", detail=detail
         )
@@ -845,9 +845,9 @@ def install_error_handlers(app: FastAPI) -> None:
         # you are in the right account", and a 405 lands on `business_rule`'s "change what
         # you are doing" when the thing to change is how the caller is calling.
         by_status_remediation: dict[int, str] = {
-            404: "Check the address. If a link inside Calevate brought you here, contact us.",
+            404: "Check the address. If a link inside WHYB Voice brought you here, contact us.",
             405: (
-                "This address does not take that method. If a link inside Calevate brought "
+                "This address does not take that method. If a link inside WHYB Voice brought "
                 "you here, contact us."
             ),
         }
@@ -858,7 +858,7 @@ def install_error_handlers(app: FastAPI) -> None:
         # by a caller who meant it, and is passed through unchanged.
         by_status_text: dict[int, tuple[str, str]] = {
             401: ("Please sign in", "You need to be signed in to do this."),
-            403: ("You do not have access", "This account cannot open this part of Calevate."),
+            403: ("You do not have access", "This account cannot open this part of WHYB Voice."),
             404: ("Nothing here", "There is nothing at this address."),
             405: ("That address does not work this way", "This address does not accept that."),
             406: (

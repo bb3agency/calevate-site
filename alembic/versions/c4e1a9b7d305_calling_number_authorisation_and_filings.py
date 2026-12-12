@@ -1,11 +1,11 @@
-"""calling numbers: the client authorises, Calevate files (D-941 amended 30 Oct 2026)
+"""calling numbers: the client authorises, WHYB Voice files (D-941 amended 30 Oct 2026)
 
 Revision ID: c4e1a9b7d305
 Revises: f2a9c4e7d613
 Create Date: 2026-10-30 18:00:00.000000
 
 The client cannot file with the telephone company behind a number it rents through us, so
-it now confirms its calling numbers and authorises Calevate to declare them; we file. Two
+it now confirms its calling numbers and authorises WHYB Voice to declare them; we file. Two
 changes follow:
 
 * `a2p_number_filings`: OUR filing of a client's authorised numbers, append-only and
@@ -101,11 +101,11 @@ def upgrade() -> None:
     # row. TRUNCATE is refused separately (`a2e9f31c605d`), and both survive replica mode.
     op.execute(
         f"CREATE TRIGGER {MUTATION_TRIGGER} BEFORE UPDATE OR DELETE ON {TABLE} "
-        "FOR EACH ROW EXECUTE FUNCTION calevate_forbid_mutation()"
+        "FOR EACH ROW EXECUTE FUNCTION whyb_forbid_mutation()"
     )
     op.execute(
         f"CREATE TRIGGER {TRUNCATE_TRIGGER} BEFORE TRUNCATE ON {TABLE} "
-        "FOR EACH STATEMENT EXECUTE FUNCTION calevate_forbid_truncate()"
+        "FOR EACH STATEMENT EXECUTE FUNCTION whyb_forbid_truncate()"
     )
     op.execute(f"ALTER TABLE {TABLE} ENABLE ALWAYS TRIGGER {MUTATION_TRIGGER}")
     op.execute(f"ALTER TABLE {TABLE} ENABLE ALWAYS TRIGGER {TRUNCATE_TRIGGER}")
@@ -121,7 +121,7 @@ def downgrade() -> None:
     op.execute(f"ALTER TABLE {TABLE} NO FORCE ROW LEVEL SECURITY")
     op.execute(
         f"DO $$ BEGIN IF EXISTS (SELECT 1 FROM {TABLE}) THEN RAISE EXCEPTION "
-        "'Calevate has recorded filings of clients'' calling numbers; the table is "
+        "'WHYB Voice has recorded filings of clients'' calling numbers; the table is "
         "append-only evidence. Not downgraded.'; END IF; END $$"
     )
     op.execute(f"ALTER TABLE {TABLE} FORCE ROW LEVEL SECURITY")

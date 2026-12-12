@@ -8,7 +8,7 @@ nowhere to live:
    writing, as policy." `campaigns` had no such column, and `consent_ledger` records
    consent per call/phone AFTER a conversation, which is the wrong side of the dial:
    the question here is asked BEFORE the first ring, about the list as a whole.
-2. **DLT Principal Entity registration** — "Calevate TM registration exists AND this
+2. **DLT Principal Entity registration** — "WHYB Voice TM registration exists AND this
    client's PE registration + TM-link are active (inbound-only operation is the
    interim mode while pending)." Nothing anywhere recorded whether a client's PE
    registration was live, so the gate could not ask. `phone_numbers.dlt_status` and

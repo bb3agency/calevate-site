@@ -1,4 +1,4 @@
-# Calevate — Technical Requirements Document (TRD)
+# WHYB Voice — Technical Requirements Document (TRD)
 
 Version 1.0 · July 2026 · Audience: engineering (Sri + collaborators)
 All choices are final unless a decision-log entry (ROADMAP.md §6) supersedes them.
@@ -14,7 +14,7 @@ the site stack (our own call loop, `apps/voice-worker`, is a fifth, deployed apa
 
 | Service | Runtime | Responsibility | Scaling driver |
 |---|---|---|---|
-| `web` | Next.js 15 (App Router), TypeScript | Admin console (admin.calevate.tech) + client app (app.calevate.tech) | Traffic; CDN-cached |
+| `web` | Next.js 15 (App Router), TypeScript | Admin console (admin.whybvoice.com) + client app (app.whybvoice.com) | Traffic; CDN-cached |
 | `api` | FastAPI (Python 3.12) modular monolith | Auth/tenancy, agent config, CRM, analytics, billing, KB mgmt | Requests; deploy freely |
 | `voice-runtime` | FastAPI, separate deploy | The engine's webhooks (`/hooks/v1/engine/{engine}`, `webhook_routes.py`, `engine_intake.py`) and our own loop's carrier callbacks (`/hooks/v1/carrier/**`, `carrier_routes.py`). No in-call tool routes | **Concurrent calls; never redeployed casually; a dashboard deploy must not touch live calls** |
 | `workers` | ARQ on Redis | Post-call pipeline, execution reconciliation, recording copies, embeddings, campaign dispatch, number rental, notifications, redaction, retention jobs | Queue depth; crashes delay work, never drop calls |
@@ -50,7 +50,7 @@ crm, analytics, billing, kb, integrations, compliance, audit.
   deleted the vendor from the tree** — settings, routes, dependency and code. `apps/api/authn/`
   is the only thing that mints a credential, and the credential is an opaque token in an
   `HttpOnly` `__Host-` cookie (`authn/cookies.COOKIE_NAMES`:
-  `__Host-calevate_admin_session`, `__Host-calevate_client_session`). Full design and the
+  `__Host-whyb_admin_session`, `__Host-whyb_client_session`). Full design and the
   26-endpoint surface: `docs/AUTH-MIGRATION.md` (§3 the realm boundary, §10.5 the routes,
   §11 what is still not built).
   - **Two realms, four independent separations**, because a `realm` column queries must
@@ -92,7 +92,7 @@ crm, analytics, billing, kb, integrations, compliance, audit.
   not a component — see the correction below.
   Shipped in `apps/api/core/observability.py`, all of it config-gated (no keys ⇒ no-op):
   the trace crosses the queue boundary — the W3C traceparent rides in the ARQ job payload
-  (`TRACE_KWARG = "_calevate_traceparent"`) so voice-runtime → ARQ → worker → adapter is
+  (`TRACE_KWARG = "_whyb_traceparent"`) so voice-runtime → ARQ → worker → adapter is
   ONE trace and "where did the two minutes go?" is answerable. Span attributes are an
   ALLOWLIST (`ALLOWED_SPAN_ATTRIBUTES`), not a denylist, and every value must be id-shaped
   by the logger's own `redact_text` — a denylist on a tracing API fails open (hard rule 6).
@@ -104,7 +104,7 @@ crm, analytics, billing, kb, integrations, compliance, audit.
   being recorded and are not one config value away**: restoring Langfuse needs a project nobody holds plus a decision-log entry
   choosing a second tracing pipeline beside the OTel one already shipped, and PostHog
   restores as `NEXT_PUBLIC_POSTHOG_KEY` in `apps/web`, where browser analytics belongs.
-  The restore steps sit in `calevate_shared/config.py` beside `SENTRY_DSN`, and a test
+  The restore steps sit in `whyb_shared/config.py` beside `SENTRY_DSN`, and a test
   pins that the keys stay gone.
 - **Alerting:** `apps/api/core/alerting.py` (D-49). Every `alert()` writes its structured
   ERROR log first and unconditionally, then DELIVERS by email through the same transport
@@ -322,7 +322,7 @@ adapters) keep a further adapter cheap to add (BRD R-02).
 > code is gone: `LatencyBudget`, the per-stage constants and `GET /v1/ops/engine-latency` were
 > removed with the earlier Pipecat loop (D-763), and `call_engine_latency` has no writer (it
 > stays until its drop migration, hard rule 8). What each engine reports, once per call, is a
-> `CallQuality` (`calevate_shared.events`), stored on `calls.engine_quality` (D-736), and a
+> `CallQuality` (`whyb_shared.events`), stored on `calls.engine_quality` (D-736), and a
 > per-turn timeline (`VoiceEngine.get_call_timeline`, kept on `calls.engine_timeline` by
 > `workers/call_timeline`). Our own loop times every turn itself, from the caller falling
 > silent to the first word of the answer (`answer_ms_*`, `engine/pipecat.py`). Bolna's
@@ -360,7 +360,7 @@ reachable.** What is true after this change is narrower and is the whole of §4:
 > **THE DECLARED BUDGET DOES NOT FIT INSIDE THE TARGET, AND NOTHING IN THIS SECTION
 > PRETENDS OTHERWISE.** Allocating every stage at the FASTEST figure its own vendor
 > publishes, the pipeline floors at **600ms** against a 500ms target — a **100ms shortfall
-> before any stage misses its own best case**. `calevate_shared.engine.
+> before any stage misses its own best case**. `whyb_shared.engine.
 > latency_budget_composes()` returned **False** and `voice_to_voice_gap_ms()` **+100**, and
 > the former `GET /v1/ops/engine-latency` shipped the shortfall on every report (both
 > removed by D-770). §4b lists what would have to change; the target
@@ -594,7 +594,7 @@ and may change at any moment.
 
 - **A handle says who made it.** Bolna's and our loop's agents, calls, numbers and knowledge are
   stored as `bolna:<id>` and `pipecat:<tenant>:<id>`; `fake`'s carry no name
-  (`calevate_shared/engine_scope.py`). `engine_for(handle)` is how anything we already hold is
+  (`whyb_shared/engine_scope.py`). `engine_for(handle)` is how anything we already hold is
   reached, so a call in progress, its recording and its bill stay with the engine it started on.
 - **A handle with no name, outside the fake engine, belongs to the retired engine (D-1124).**
   It resolves to no adapter (`engine_scope.is_retired_handle`; `engine_for` returns `None`), so
@@ -1047,7 +1047,7 @@ adopted as D-502 on 1 Sep 2026):
   no restore drill, no region and no vendor — it adds an extension to a database this repo
   already runs. What is still refused is a separate vector service, self-hosted or managed.
 * **The exit stays cheap, by construction and by the founder's condition.** Retrieval is
-  behind `calevate_shared.retrieval.RetrievalProvider`; a managed vendor is one adapter
+  behind `whyb_shared.retrieval.RetrievalProvider`; a managed vendor is one adapter
   module plus one branch in `retrieval/service.get_retriever`, with no caller touched.
   Vectors are stored at full precision; Google states `gemini-embedding-2` serves 128 to
   3,072 dimensions and normalises truncated ones itself, so a narrower width is a
@@ -1244,7 +1244,7 @@ What follows is the store behind the dashboard copilot, the CRM paths and the in
 `search_knowledge` action, selected per request by
 `Settings.retrieval_provider` (`compiled-facts`, `pgvector` or `supermemory`; `applies: live`)
 through `apps/api/retrieval/service.get_retriever`, behind
-`calevate_shared.retrieval.RetrievalProvider`.
+`whyb_shared.retrieval.RetrievalProvider`.
 
 **Supermemory as a T3 provider.** A self-hosted Supermemory install is a candidate T3 member
 behind that seam: dashboard copilot and CRM search read from it, and if it is down calls and
@@ -1316,7 +1316,7 @@ because a shadow search buys an embedding metered against the tenant whose quest
 Per-agent `extraction_schema`: ordered list of {key, label, type(text|number|bool|enum|
 date), enum_values?, reason(optional AI hint — "why this variable is needed"; fed to the
 extractor, name/label alone used when empty), required}. Editable by the client (owner
-role, self-serve) AND by Calevate admins/superadmin (D-460, superseding D-21's admin-only
+role, self-serve) AND by WHYB Voice admins/superadmin (D-460, superseding D-21's admin-only
 clause); vertical templates (clinic, real_estate, insurance, education) pre-fill it. Each
 save is live: it inserts a new schema version pointed at the agent in one transaction and
 the next call uses it immediately — no draft/publish gate. Old versions stay for history
@@ -1329,7 +1329,7 @@ Extraction runs POST-CALL in workers (never in-call): input = full transcript; c
 out_of_scope flags, callback intent. Every extraction stores prompt_version + model for
 auditability. **Model, as shipped**: `workers/extraction.get_extractor()` picks by config
 and there is NO silent failover between providers — Sarvam
-(`calevate_shared.engine.SARVAM_DEFAULT_LLM`, today `sarvam-105b`; the literal
+(`whyb_shared.engine.SARVAM_DEFAULT_LLM`, today `sarvam-105b`; the literal
 `sarvam-m` shipped here until D-105 and Sarvam has since RETIRED it, so the code was
 aimed at a model that no longer answers while §10 priced the 105B) when a Sarvam key
 is present, and an offline heuristic runner otherwise, which is what keeps the regression
@@ -1447,7 +1447,7 @@ upgrade, with polling kept underneath as the floor.
   swallowed; the write has already committed. Redis pub/sub is not a broker here: nothing
   depends on delivery.
 - **Serve one stream per realm.** `GET /v1/live` (`org:read`, any realm, so a view-as
-  operator hears the viewed account) subscribes to `calevate:live:tenant:<id>` only;
+  operator hears the viewed account) subscribes to `whyb:live:tenant:<id>` only;
   `GET /v1/admin/live` (`org:read`, admin realm) to the operator channel. One pattern
   subscription per process (`live/hub.py`) fans out to bounded per-stream queues; an
   overflow or a lost subscription becomes `resync`. Every 20 s the stream re-checks its
@@ -1786,7 +1786,7 @@ un-recordable; the live-rate figure is published beside it as a warning.
 > (`indus.sarvam.ai/pricing/buy-credits`) — and `sarvam-105b` (and
 > `sarvam-105b-conversations`) are priced **₹29.28 / 1M input tokens, ₹10.98 / 1M cached
 > input, ₹73.20 / 1M output**. D-36's "free per token" premise, which this section reasoned
-> from and which `calevate_shared/engine.py`, `workers/script_assist.py` and
+> from and which `whyb_shared/engine.py`, `workers/script_assist.py` and
 > `copilot/service.py` each restate, is **withdrawn**. The card now lives in code at
 > `billing/rates.py::SARVAM_LLM_INR_PER_MTOK`, where it is a REFERENCE with no path to
 > `unit_cost_paid` (hard rule 7). **Re-read 10 Oct 2026 on the public page
@@ -2276,7 +2276,7 @@ architectural change that actually matters.
 
 **The architectural change: engine selection is currently GLOBAL and must become
 per-tenant.** `apps/api/engine/__init__.py::get_engine()` resolves one engine per
-deployment from `ENGINE=`, whose permitted values are `calevate_shared.config.EngineName`
+deployment from `ENGINE=`, whose permitted values are `whyb_shared.config.EngineName`
 — today `fake|bolna|cartesia`, and never spelled out again anywhere else (D-103). That is
 a fine shape for one vendor and the wrong
 shape for a migration, because it makes the switch a single irreversible flip for every
@@ -2371,7 +2371,7 @@ Flat tenancy (no reseller tree — decided): Organization → Users(role: owner|
 Agents → Calls/Leads/KB. tenant_id on every row; **Postgres RLS on every tenant table**
 (policy: tenant_id = current_setting('app.tenant_id')); the API sets the GUC per request
 from the verified session; a missing GUC yields zero rows, never all rows.
-Admin realm (admin.calevate.tech) and client realm (app.calevate.tech/c/<slug>/…) are
+Admin realm (admin.whybvoice.com) and client realm (app.whybvoice.com/c/<slug>/…) are
 separate route trees, separate first-party session modules, separate `__Host-` cookies and
 separate deploys — and the boundary is the four mechanisms in §2's Auth bullet, not the
 two vendor applications this line named before D-177. The hostname half is enforced at the

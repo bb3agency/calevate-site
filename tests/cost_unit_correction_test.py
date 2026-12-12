@@ -41,7 +41,7 @@ from apps.api.billing.service import margin_for_tenant, usage_summary
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.workers.pipeline import _meter
-from calevate_shared.engine import CostBreakdown, ExecutionSnapshot
+from whyb_shared.engine import CostBreakdown, ExecutionSnapshot
 from scripts import correct_cost_unit
 from sqlalchemy import text
 from tests.conftest import accept_agreements, create_org_with_receptionist

@@ -346,7 +346,7 @@ function DraftOffer({
         {failed ? "The details could not be drafted last time." : "Nothing here yet."}
       </p>
       <p className="mt-1 max-w-prose text-sm text-ink-muted [text-wrap:pretty]">
-        {audience === "client" ? ASSISTANT_NAME : "Calevate"} can draft these for you.{" "}
+        {audience === "client" ? ASSISTANT_NAME : "WHYB Voice"} can draft these for you.{" "}
         <Why inline label="How it works">
           Drafted from what {audience === "client" ? "you sell" : "it sells"} and what callers
           ask. You choose what to keep and which campaigns and lines get it. Fill in the business

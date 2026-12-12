@@ -333,14 +333,14 @@ async def test_what_was_vetted_is_the_string_that_is_requested(
 
     async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
         result = await service.deliver(
-            url="  https://crm.example/hooks/calevate  ",
+            url="  https://crm.example/hooks/whyb  ",
             secret=SECRET,
             event="lead.created",
             envelope={"id": str(uuid7()), "data": {"lead_id": "1"}},
             client=client,
         )
     assert result.delivered is True
-    assert asked == ["https://crm.example/hooks/calevate"]
+    assert asked == ["https://crm.example/hooks/whyb"]
 
 
 async def test_a_public_ipv6_only_answer_is_a_destination_we_will_use(
@@ -537,7 +537,7 @@ async def test_a_public_destination_on_a_public_port_is_allowed(
     pass every other test in this file."""
     _deployed(monkeypatch)
     _resolves(monkeypatch, (PUBLIC,))
-    for url in ("https://crm.example/hooks/calevate", "http://crm.example/hooks/calevate"):
+    for url in ("https://crm.example/hooks/whyb", "http://crm.example/hooks/whyb"):
         vetted = await assert_public_http_url(url)
         assert vetted.addresses == (PUBLIC,)
     assert (await assert_public_http_url("https://crm.example:443/h")).port == 443
@@ -986,7 +986,7 @@ async def test_registering_a_real_endpoint_is_audited_and_records_the_host_never
     fact an investigator needs, and the credential appears nowhere.
     """
     tenant_id, slug, token = await _make_tenant()
-    url = "https://hooks.crm.example.com/calevate?apikey=super-secret-value"
+    url = "https://hooks.crm.example.com/whyb?apikey=super-secret-value"
     with caplog.at_level(logging.INFO, logger="apps.api.compliance.audit"):
         async with _client() as http:
             created = await http.post(
@@ -1011,7 +1011,7 @@ async def test_registering_a_real_endpoint_is_audited_and_records_the_host_never
     assert emitted["events"] == "lead.created", emitted
     rendered = str(summary.__dict__)
     assert "super-secret-value" not in rendered, "the query is a credential, not an audit field"
-    assert "/calevate?" not in rendered, "the path is not recorded either — the host is the fact"
+    assert "/whyb?" not in rendered, "the path is not recorded either — the host is the fact"
 
 
 async def test_a_sheets_endpoint_is_audited_by_the_same_action(
@@ -1109,7 +1109,7 @@ async def test_a_real_public_endpoint_still_registers_and_still_delivers(
     async with _client() as http:
         created = await http.post(
             "/v1/integrations/endpoints",
-            json={"url": "https://crm.example/hooks/calevate", "events": ["lead.created"]},
+            json={"url": "https://crm.example/hooks/whyb", "events": ["lead.created"]},
             headers=_headers(slug, token),
         )
     assert created.status_code == 201, created.text

@@ -33,7 +33,7 @@ import { MockStage } from "./mockups/stage";
  *     `calendar_configured()` — hence "once your Google account is connected"), and the
  *     in-call callback tool (`apps/voice-runtime/tool_routes.py:268` →
  *     `apps/api/callbacks/service.py`), which needs nothing connected;
- *  5. delivery — the signed outbound webhook (`X-Calevate-Signature` over
+ *  5. delivery — the signed outbound webhook (`X-Whyb-Signature` over
  *     `{timestamp}.{body}`, `apps/api/integrations/service.py:176`), the Sheets leg
  *     (`apps/workers/sheets_sync.py`) and the CSV export (`apps/api/crm/routes.py:1017`);
  *  6. knowledge — the facts the business adds (approved on submission, D-658) are compiled
@@ -100,7 +100,7 @@ const CAPABILITIES: readonly {
   },
   {
     title: "Your own tools",
-    benefit: "Your leads don’t get trapped inside Calevate",
+    benefit: "Your leads don’t get trapped inside WHYB Voice",
     body:
       "Send them to your CRM or a Google Sheet, or download the lot as a spreadsheet. " +
       "Every delivery is logged and failures are retried.",

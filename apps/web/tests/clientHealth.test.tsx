@@ -37,7 +37,7 @@ function signal(over: Partial<ClientHealth["signals"][number]> = {}) {
     severity: "stop" as const,
     causes: [],
     count: 3,
-    waiting_on: "calevate" as const,
+    waiting_on: "whyb" as const,
     ...over,
   };
 }

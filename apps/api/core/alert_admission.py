@@ -107,7 +107,7 @@ from apps.api.core.logging import get_logger
 if TYPE_CHECKING:  # pragma: no cover - typing only, never imported at runtime
     from redis import Redis
 
-log = get_logger("calevate.alert")
+log = get_logger("whyb.alert")
 
 #: Namespace for every key this module owns. Distinct from `ratelimit.KEY_PREFIX` so an
 #: operator reading `SCAN` output can tell the two buckets apart at a glance.

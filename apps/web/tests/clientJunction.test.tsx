@@ -22,7 +22,7 @@ describe("the console junction for a person in more than one account", () => {
   it("lists the accounts to choose from, never the API's own words", async () => {
     await renderClientPage(<ClientConsoleJunction />, {
       "/v1/me": problem(400, {
-        type: "https://calevate.tech/problems/org_required",
+        type: "https://whybvoice.com/problems/org_required",
         title: "Account not specified",
         detail: "You belong to more than one account; name one.",
       }),

@@ -1,7 +1,7 @@
 """Founder-owned word lists Pip's code matches against, read from data files.
 
 Indian-language words are never written in code (founder rule): they live in JSON files
-beside `calevate_shared/spoken_style.json`, where the founder adds or removes them, and are
+beside `whyb_shared/spoken_style.json`, where the founder adds or removes them, and are
 read the same way (`importlib.resources`, once per process). Each file carries an `_about`
 saying what its words are for.
 
@@ -20,7 +20,7 @@ from typing import Any
 
 
 def _load(name: str) -> Any:
-    return json.loads(resources.files("calevate_shared").joinpath(name).read_text(encoding="utf-8"))
+    return json.loads(resources.files("whyb_shared").joinpath(name).read_text(encoding="utf-8"))
 
 
 def _strings(value: object, where: str) -> tuple[str, ...]:

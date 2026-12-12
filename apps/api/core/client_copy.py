@@ -7,7 +7,7 @@ an engine adapter's diagnostic, a status value spelled the way the database spel
 ID. This module is the net under them, applied once in `core/errors.problem_response`.
 
 On a CLIENT path, a `title`, `detail` or `remediation` that names something behind the
-product (`calevate_shared/backstage_words.json`, D-679), carries an ID, or carries a
+product (`whyb_shared/backstage_words.json`, D-679), carries an ID, or carries a
 `snake_case` machine name is replaced by the plain line for its kind, and the replacement is
 logged with the problem's code so the raise site gets fixed. Admin-realm paths are left
 alone: an operator needs "Bolna /agent returned ..." and the client never sees
@@ -87,7 +87,7 @@ _PLAIN_DEFAULT: Final = (
 @cache
 def _backstage() -> re.Pattern[str]:
     raw = json.loads(
-        resources.files("calevate_shared")
+        resources.files("whyb_shared")
         .joinpath("backstage_words.json")
         .read_text(encoding="utf-8")
     )

@@ -30,7 +30,7 @@ from apps.workers import storage
 def _object_store(monkeypatch: pytest.MonkeyPatch) -> None:
     """A presign is a local HMAC — no socket — so this needs credentials, not a server."""
     settings = storage.get_settings()
-    monkeypatch.setattr(settings, "object_store_bucket", "calevate-test", raising=False)
+    monkeypatch.setattr(settings, "object_store_bucket", "whyb-test", raising=False)
     monkeypatch.setattr(settings, "object_store_endpoint", "https://s3.example", raising=False)
     # THE CREDENTIAL IS THE ENVIRONMENT, not a `Settings` field — `_CREDENTIAL_ENV` at
     # `storage.py:126`, and `tests/conftest._no_ambient_credentials` strips these, so they
@@ -79,7 +79,7 @@ def test_the_disposition_is_inside_the_signature_and_not_merely_appended(
     assert ours is not None
     bare = storage._client().generate_presigned_url(
         "get_object",
-        Params={"Bucket": "calevate-test", "Key": "kb-uploads/t/doc.pdf"},
+        Params={"Bucket": "whyb-test", "Key": "kb-uploads/t/doc.pdf"},
         ExpiresIn=storage.PRESIGN_TTL_S,
     )
     assert _query(ours)["X-Amz-Signature"] != _query(bare)["X-Amz-Signature"]

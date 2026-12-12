@@ -97,7 +97,7 @@ describe("the call complaints page", () => {
       "/v1/admin/me": ME,
       "/v1/admin/call-complaints": [],
       "POST /v1/admin/call-complaints/callback-address": {
-        address: "https://hooks.calevate.tech/hooks/v1/carrier/plivo/ucc?callback_key=k",
+        address: "https://hooks.whybvoice.com/hooks/v1/carrier/plivo/ucc?callback_key=k",
       },
     });
     expect(await screen.findByText("No complaints.")).toBeTruthy();

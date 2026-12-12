@@ -23,8 +23,8 @@ from apps.api.engine.bolna import BOLNA_CAPABILITIES
 from apps.api.engine.fake import DEFAULT_FAKE_CAPABILITIES
 from apps.api.ops import config_catalog as catalog
 from apps.api.ops.config_routes import _options, _out, _sections
-from calevate_shared.config import Settings
-from calevate_shared.engine import (
+from whyb_shared.config import Settings
+from whyb_shared.engine import (
     AZURE_OPENAI_MODELS,
     LLM_MODEL_NAMES,
     PLATFORM_DEFAULT_LLM_MODEL,

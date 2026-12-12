@@ -36,8 +36,8 @@ from apps.workers.retired_line_strip import (
     JOB_NAME,
     strip_retired_example_lines,
 )
-from calevate_shared.call_script import CallScript
-from calevate_shared.engine import (
+from whyb_shared.call_script import CallScript
+from whyb_shared.engine import (
     CALL_REASON_RULE,
     NAME_RULE,
     START_OF_CALL_HEADER,
@@ -348,7 +348,7 @@ def test_a_both_agent_without_its_own_placed_opening_is_logged(
 
 
 def test_how_to_speak_illustrates_no_trade_or_language() -> None:
-    from calevate_shared.engine import VOICE_STYLE_GUIDANCE
+    from whyb_shared.engine import VOICE_STYLE_GUIDANCE
 
     for word in ("kg", "crore"):
         assert word not in VOICE_STYLE_GUIDANCE

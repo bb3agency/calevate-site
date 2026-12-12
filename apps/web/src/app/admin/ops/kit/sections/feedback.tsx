@@ -17,7 +17,7 @@ function pretendWrite(fail: boolean): Promise<{ name: string }> {
       if (fail) {
         reject(
           new ApiProblem(409, {
-            type: "https://calevate.tech/problems/agent_name_taken",
+            type: "https://whybvoice.com/problems/agent_name_taken",
             title: "That name is taken",
             detail: "Another agent on this account is already called Reception.",
             retryable: false,

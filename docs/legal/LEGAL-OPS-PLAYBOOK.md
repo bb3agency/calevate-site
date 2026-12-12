@@ -1,4 +1,4 @@
-# Calevate — India-only legal & ops playbook (final scenario)
+# WHYB Voice — India-only legal & ops playbook (final scenario)
 
 > **Status:** Working playbook for a solo founder. **Not legal advice, not a filing, not a contract.**
 > Confirm GST/IT/PT numbers with a CA and DLT/number KYC with a telecom lawyer before you spend money or originate the first outbound campaign.
@@ -9,11 +9,11 @@
 
 ## 0. Final scenario (this is the source of truth)
 
-You are a **sole developer / freelancer** shipping **Calevate** as a full B2B SaaS.
+You are a **sole developer / freelancer** shipping **WHYB Voice** as a full B2B SaaS.
 
 | Decision | Final choice |
 |---|---|
-| Legal person | **You** (individual / sole proprietor). Calevate is a **product / trade name**, not a separate company. |
+| Legal person | **You** (individual / sole proprietor). WHYB Voice is a **product / trade name**, not a separate company. |
 | Geography | **Andhra Pradesh + Telangana only** at launch. Telugu-first. |
 | Customers | Indian SMB businesses in AP and TS. **No foreign clients.** |
 | Money in | Paid subscriptions / retainers / usage from those clients. |
@@ -22,7 +22,7 @@ You are a **sole developer / freelancer** shipping **Calevate** as a full B2B Sa
 | Banking | Personal savings only for a tiny test. **Current account** once money is recurring. |
 | Entity proof | **Udyam (MSME)** first. GST later if a trigger hits. |
 | Phone numbers | **Model B.** Client buys and KYCs the number on **their** own licensed Indian carrier account (Exotel class). |
-| Your carrier account | **Not required** for client live traffic. Only if Calevate itself needs a demo/sales/support DID. |
+| Your carrier account | **Not required** for client live traffic. Only if WHYB Voice itself needs a demo/sales/support DID. |
 | DLT | **You = Telemarketer (TM)** once. **Each client = Principal Entity (PE).** They bind your TM-ID in the PE–TM chain. |
 | Bolna | Orchestrator only. Does **not** issue Indian numbers and does **not** replace DLT or carrier KYC. |
 | Outbound | Off until TM-ID exists **and** that client’s PE–TM chain is Active. |
@@ -32,9 +32,9 @@ If any of the above changes (foreign client, you resell numbers, you incorporate
 
 ---
 
-## 1. What Calevate is (compliance-relevant)
+## 1. What WHYB Voice is (compliance-relevant)
 
-Calevate is multi-tenant B2B SaaS. Client businesses get AI phone agents that:
+WHYB Voice is multi-tenant B2B SaaS. Client businesses get AI phone agents that:
 
 - **Answer inbound** calls (reception, support, FAQ, booking).
 - **Place outbound** calls (instant callback, bulk campaigns from an uploaded list).
@@ -54,8 +54,8 @@ Commercial model: setup + monthly retainer + included minutes + overage, billed 
 
 | Role question | Working assignment | Notes |
 |---|---|---|
-| Caller’s personal data | Client = **Data Fiduciary**; Calevate = **Data Processor** | Put this in the DPA. |
-| Client account / billing / login data | Calevate (you) = **Data Fiduciary** | Your Privacy Policy. |
+| Caller’s personal data | Client = **Data Fiduciary**; WHYB Voice = **Data Processor** | Put this in the DPA. |
+| Client account / billing / login data | WHYB Voice (you) = **Data Fiduciary** | Your Privacy Policy. |
 | TCCCPR commercial voice/SMS | Client = **Principal Entity (PE)**; you = **Telemarketer (TM)** | Joint liability. Do not assume the contract moves TRAI off you. |
 | AI / recording disclosure | Agent answers truthfully if asked; volunteering at start is a per-client toggle | Safer default: announce recording + AI on outbound and inbound. |
 
@@ -83,15 +83,15 @@ There is **no separate “freelancer registration”** in India. The moment you 
 
 Consequences:
 
-- Contracts are with **you** (or “You trading as Calevate”).
+- Contracts are with **you** (or “You trading as WHYB Voice”).
 - Tax is on **your** ITR (business/profession).
 - DLT TM-ID, bank account, Razorpay merchant, Udyam all attach to **your PAN**.
 - **Unlimited personal liability.** A TRAI fine, a data incident, or a client indemnity can reach personal assets. That is the price of not incorporating.
 - Being a **student** does not bar you from owning a business or being a proprietor. Check only **university / scholarship / education-loan contracts** (those are contractual, not a Companies Act bar).
 
-You do **not** need to incorporate Calevate as its own company. Register the **parent/legal person** (you). Calevate is the product. On invoices and Terms say:
+You do **not** need to incorporate WHYB Voice as its own company. Register the **parent/legal person** (you). WHYB Voice is the product. On invoices and Terms say:
 
-> Calevate is a product operated by **[Your legal name / trade name]**, sole proprietor.
+> WHYB Voice is a product operated by **[Your legal name / trade name]**, sole proprietor.
 
 DLT headers can later represent the product brand under that entity.
 
@@ -154,7 +154,7 @@ Do not treat this paragraph as a licence to ignore invoices. Keep every vendor P
 
 ### 4.7 OIDAR
 
-Calevate is automated SaaS plus real phone calls. It **likely** looks like OIDAR, but the voice leg is a classification grey area. **Irrelevant to launch** while you are unregistered and India-only. Flag for the CA at GST registration.
+WHYB Voice is automated SaaS plus real phone calls. It **likely** looks like OIDAR, but the voice leg is a classification grey area. **Irrelevant to launch** while you are unregistered and India-only. Flag for the CA at GST registration.
 
 ### 4.8 Returns / e-invoicing (later)
 
@@ -220,7 +220,7 @@ Foreign collection products are **out of scope**.
 
 ### 7.3 Mixing money
 
-Do not run rent, food, and client settlements in one savings account once Calevate is real. It wrecks ITR, 26AS reconciliation, and any future GST/IT notice.
+Do not run rent, food, and client settlements in one savings account once WHYB Voice is real. It wrecks ITR, 26AS reconciliation, and any future GST/IT notice.
 
 ---
 
@@ -230,7 +230,7 @@ Do not run rent, food, and client settlements in one savings account once Caleva
 - **Cost:** ₹0.
 - **GST is not required** to obtain Udyam.
 - This is your government **proof of business existence** for bank, DLT, carriers, and gateways.
-- You can use a **trade name** (e.g. your name trading as Calevate) consistent with PAN.
+- You can use a **trade name** (e.g. your name trading as WHYB Voice) consistent with PAN.
 
 Udyam is **not** limited liability and **not** a company.
 
@@ -262,7 +262,7 @@ True for **client live numbers**.
 
 False if:
 
-- Calevate needs its own demo / sales / support number, or
+- WHYB Voice needs its own demo / sales / support number, or
 - A client says “just give me a number” (that is Model A — refuse or send them to a licensed carrier such as Exotel).
 
 ### 9.3 Licensed Indian carriers (client side)
@@ -361,7 +361,7 @@ GST is **not** mandatory for TM signup if Udyam/S&E is accepted. Portals differ;
 5. **You** accept in the TM login. Client may need to approve again. Status must be **Active**.
 6. **Separately**, client buys the DID on a licensed carrier (Exotel class) and finishes **carrier KYC**. DLT does not create the phone number.
 
-Exotel-class vendors publish *their* TM-ID for clients who use that vendor as TM. You are the TM **for Calevate**, so they use **your** TM-ID, not Exotel’s, unless Exotel is the TM of record (don’t mix those models).
+Exotel-class vendors publish *their* TM-ID for clients who use that vendor as TM. You are the TM **for WHYB Voice**, so they use **your** TM-ID, not Exotel’s, unless Exotel is the TM of record (don’t mix those models).
 
 ### 10.5 What the client still must do (onboarding friction)
 
@@ -416,7 +416,7 @@ Regulation 4 (REPORTED reading; nobody here has opened the text) says the **Send
 **Founder decision 13 Oct 2026 (D-762): the product no longer asks for it.** Clients are businesses that buy and use a product; they cannot be expected to write to telecom providers, and on 13 Oct the voice platform then carrying calls could not name the access provider for a number or a notice process. What replaces it in the product:
 
 - verified KYC and the no-cold-calls pledge (D-692), unchanged;
-- a **disclosure inside the pledge (version 2)**, accepted by checkbox: calls are automated calls by Calevate's AI voice agent through Calevate's licensed telephony partners, from numbers rented in the business's name; for every call Calevate keeps the verified business details, the calling number, the purpose, the consent and do-not-call records and the call record, and may share them with a telecom provider or regulator that asks; and the client confirms its calls are made only for the purposes set in its campaigns.
+- a **disclosure inside the pledge (version 2)**, accepted by checkbox: calls are automated calls by WHYB Voice's AI voice agent through WHYB Voice's licensed telephony partners, from numbers rented in the business's name; for every call WHYB Voice keeps the verified business details, the calling number, the purpose, the consent and do-not-call records and the call record, and may share them with a telecom provider or regulator that asks; and the client confirms its calls are made only for the purposes set in its campaigns.
 
 **What this does not change:** the regulation still binds the Sender in law. The founder accepted that risk. Keep asking Plivo, the carrier our own call program uses (D-1125), whether a platform-level declaration exists (OPERATIONS §2 gate 59), and do not tell a client that the disclosure makes them compliant.
 
@@ -555,7 +555,7 @@ GST is **not** in this list.
 | B4 | Recording / AI disclosure on the inbound agent | You | 0 | hours | Privacy/complaint risk |
 | B5 | DPA + AUP accepted by client | You + client | 0 | same day | Processor hole |
 
-**No TM. No Calevate carrier account. No GST.**
+**No TM. No WHYB Voice carrier account. No GST.**
 
 ### C. Before first **outbound** campaign or automated callback
 
@@ -575,7 +575,7 @@ GST is **not** in this list.
 | GSTIN + LUT | ₹20 lakh **or** client blockage **or** foreign clients (foreign = new playbook) |
 | Shops & Establishment | Bank/DLT asks, or you rent an office |
 | AP Professional Tax | CA says you are in the slab |
-| Own licensed carrier account | You want a Calevate demo/support DID |
+| Own licensed carrier account | You want a WHYB Voice demo/support DID |
 | Pvt Ltd / OPC | Liability, fundraising, or mid-size clients refuse to contract an individual |
 | Advocate review of 8 legal docs | Before any non-trivial volume or first outbound |
 | Cyber / PI insurance | When monthly revenue makes premium rational |
@@ -619,7 +619,7 @@ Foreign client appears?
 7. Do not tell clients data stays in India if Azure US hears the transcript.  
 8. Do not take US/EU/UK outbound “just this once.”  
 9. Do not put your TM-ID into the client’s **PE registration form** as if they were registering as you. They register as PE, then bind you.  
-10. Do not open a Calevate carrier account “just in case” and park client traffic on it — that recreates Model A.  
+10. Do not open a WHYB Voice carrier account “just in case” and park client traffic on it — that recreates Model A.  
 11. Do not file 44ADA because a YouTube CA said “all freelancers.”  
 12. Do not issue a GST tax invoice without a GSTIN (proforma / bill of supply only).
 
@@ -671,7 +671,7 @@ Take these to professionals. Do **not** fill with guesses.
 
 Print this.
 
-- [ ] Trade name + “Calevate is a product of [name], sole proprietor”  
+- [ ] Trade name + “WHYB Voice is a product of [name], sole proprietor”  
 - [ ] Udyam  
 - [ ] Current account (after first test)  
 - [ ] Razorpay + cancelled cheque  

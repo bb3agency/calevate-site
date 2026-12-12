@@ -35,8 +35,8 @@ from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
 from apps.workers.campaign_engine_agents import own_script_version
 from apps.workers.pipeline import _STAMP_CAMPAIGN_SQL
-from calevate_shared.call_script import CallScript
-from calevate_shared.extraction import ExtractionField
+from whyb_shared.call_script import CallScript
+from whyb_shared.extraction import ExtractionField
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text

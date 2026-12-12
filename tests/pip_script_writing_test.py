@@ -27,8 +27,8 @@ from apps.api.agents.script_lint import (
     unasked_details,
 )
 from apps.workers.script_assist import language_problems
-from calevate_shared.call_script import CallScript, ConversationStage, ProcedureStep
-from calevate_shared.spoken_guard import latin_words
+from whyb_shared.call_script import CallScript, ConversationStage, ProcedureStep
+from whyb_shared.spoken_guard import latin_words
 
 OUTBOUND = LintContext(manifest=CapabilityManifest(direction="outbound"))
 INBOUND = LintContext(manifest=CapabilityManifest(direction="inbound"))

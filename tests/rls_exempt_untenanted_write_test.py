@@ -7,7 +7,7 @@ never ran on the one set of tables whose entries ARGUE for cross-tenant access.
 Measured against the live catalogue on 10 Sep 2026, before migration b8e2d47f0c19
 narrowed them: `engine_agent_routes` and `engine_kb_routes` each carried
 `tenant_isolation` FOR ALL with both `USING` and `WITH CHECK` equal to
-`tenant_id = <guc> OR <guc> IS NULL`, and an untenanted `calevate_app` session
+`tenant_id = <guc> OR <guc> IS NULL`, and an untenanted `whyb_app` session
 re-tenanted and deleted another tenant's row at rowcount 1 on each table, while its
 INSERT of a row naming an arbitrary tenant got PAST the policy (the minimal probe row
 was stopped by a NOT NULL, sqlstate 23502, which is the policy having admitted it;

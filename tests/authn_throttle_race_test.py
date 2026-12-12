@@ -50,7 +50,7 @@ async def _forget(*subject_ids: uuid.UUID) -> None:
 @pytest_asyncio.fixture
 async def live_user() -> AsyncIterator[tuple[uuid.UUID, str]]:
     user_id = uuid.uuid4()
-    email = f"race-{user_id.hex[:12]}@calevate-test.example"
+    email = f"race-{user_id.hex[:12]}@whyb-test.example"
     async with untenanted_session() as session:
         await session.execute(
             text(
@@ -123,7 +123,7 @@ async def test_a_concurrent_burst_of_wrong_passwords_is_bounded_by_the_budget(
 async def test_a_concurrent_burst_at_an_unknown_address_is_bounded_identically(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    unknown = f"nobody-{uuid.uuid4().hex[:12]}@calevate-test.example"
+    unknown = f"nobody-{uuid.uuid4().hex[:12]}@whyb-test.example"
     ghost = pseudo_subject(REALM, unknown)
     await _forget(ghost)
     monkeypatch.setattr(service, "_equalise", _no_delay)

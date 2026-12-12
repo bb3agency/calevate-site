@@ -66,7 +66,7 @@ def _client() -> AsyncClient:
     peer = f"2001:db8:{uuid.uuid4().hex[:4]}:{uuid.uuid4().hex[:4]}::1"
     return AsyncClient(
         transport=ASGITransport(app=app, client=(peer, 12345)),
-        base_url="https://api.calevate.tech",
+        base_url="https://api.whybvoice.com",
     )
 
 
@@ -88,14 +88,14 @@ async def subject_ids() -> AsyncIterator[dict[str, uuid.UUID]]:
                 "updated_at) VALUES (:id, NULL, :email, 'Change Probe', 'superadmin', "
                 "now(), now())"
             ),
-            {"id": admin_id, "email": f"pwchange-{admin_id.hex[:10]}@calevate-test.example"},
+            {"id": admin_id, "email": f"pwchange-{admin_id.hex[:10]}@whyb-test.example"},
         )
         await session.execute(
             text(
                 "INSERT INTO users (id, email, name, created_at, updated_at) "
                 "VALUES (:id, :email, 'Change Probe', now(), now())"
             ),
-            {"id": user_id, "email": f"pwchange-{user_id.hex[:10]}@calevate-test.example"},
+            {"id": user_id, "email": f"pwchange-{user_id.hex[:10]}@whyb-test.example"},
         )
     async with credential_session() as session:
         for realm, subject_id in (("admin", admin_id), ("client", user_id)):
@@ -281,7 +281,7 @@ async def test_a_new_password_the_policy_refuses_is_refused_by_the_route(
     async with _client() as http:
         response = await http.post(
             _path("client"),
-            json={"current_password": OLD_PASSWORD, "new_password": "calevate2026!!!!"},
+            json={"current_password": OLD_PASSWORD, "new_password": "whyb2026!!!!"},
             cookies=await _cookies("client", caller),
         )
 

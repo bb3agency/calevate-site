@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
  *
  * These pages are client components, so their title comes from the nearest `layout.tsx`
  * exporting `metadata`. Read off disk so a new auth page without one fails here instead of
- * shipping as a bare "Calevate" tab.
+ * shipping as a bare "WHYB Voice" tab.
  */
 
 const APP = join(process.cwd(), "src", "app");
@@ -42,8 +42,8 @@ describe("auth screen titles", () => {
   it.each(pages.map((p) => [relative(APP, p), p]))("%s has its own title", (_name, page) => {
     const title = titleFor(page);
     expect(title).toBeDefined();
-    expect(title).not.toBe("Calevate");
-    expect(title).toMatch(/ — Calevate$/);
+    expect(title).not.toBe("WHYB Voice");
+    expect(title).toMatch(/ — WHYB Voice$/);
   });
 
   it("no two auth pages share a title", () => {

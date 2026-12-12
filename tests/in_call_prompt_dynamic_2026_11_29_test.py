@@ -11,7 +11,7 @@ from typing import Any
 
 import pytest
 from apps.api.agents.starters import starter_for
-from calevate_shared.call_script import (
+from whyb_shared.call_script import (
     OUTCOMES_HEADER,
     PROCEDURE_HEADER,
     PROCEDURE_LEAD,
@@ -22,7 +22,7 @@ from calevate_shared.call_script import (
     compile_call_script,
     walks_through,
 )
-from calevate_shared.engine import (
+from whyb_shared.engine import (
     COMPUTER_SCREEN_CALL_INSTRUCTIONS,
     SCREEN_CALL_INSTRUCTIONS,
     STUCK_SEARCH,
@@ -32,8 +32,8 @@ from calevate_shared.engine import (
     screen_steps_bullet,
     walks_callers_through,
 )
-from calevate_shared.spoken_guard import WRITTEN_FORM_RULE
-from calevate_shared.verticals import all_keys
+from whyb_shared.spoken_guard import WRITTEN_FORM_RULE
+from whyb_shared.verticals import all_keys
 
 STEPS_RULE = '- Steps? One action a turn, then stop; never "say when done"'
 ANYTHING_ELSE_ALONE = '- "Anything else?" once a call, at the end, if the script allows;'

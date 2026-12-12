@@ -17,7 +17,7 @@ from __future__ import annotations
 import json
 
 import pytest
-from calevate_shared.spoken_guard import textbook_words
+from whyb_shared.spoken_guard import textbook_words
 
 from apps.api.copilot.schemas import CopilotAskIn, CopilotFillItem, CopilotTurn
 from apps.api.copilot.service import UNQUOTED_FILL_REASON, FillRefusedError, validate_fill

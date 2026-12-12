@@ -14,7 +14,7 @@ import { noFill, type CopilotFact } from "@/lib/copilot/types";
  * Verify your business, declared to the assistant (`lib/copilot/registry.ts`).
  *
  * No fields: the forms here are the owner's own acts (uploads, the pledge), and the
- * verdicts are recorded by Calevate, which is the point of them. `signatory_name`,
+ * verdicts are recorded by WHYB Voice, which is the point of them. `signatory_name`,
  * `document_ref`, `gstin` and the masked owner ID are NOT declared: the first names a
  * person and the others identify a document. The STATUS is what a reader asks about, and
  * it identifies nobody. The calling-numbers form declares its own fields while it is open
@@ -123,7 +123,7 @@ function verifyBusinessFacts(
             { key: "dlt_status", label: "Registration status", value: dlt.data.status ?? "none" },
             {
               key: "dlt_tm_link_status",
-              label: "Is Calevate linked as the telemarketer on it?",
+              label: "Is WHYB Voice linked as the telemarketer on it?",
               value: dlt.data.tm_link_status ?? "not stated",
             },
             { key: "dlt_registered_at", label: "Registered (IST)", value: formatISTStamp(dlt.data.registered_at, "never") },
@@ -175,7 +175,7 @@ function callingNumberFacts(declaration: UseQueryResult<CallingNumberDeclaration
     {
       key: "calling_numbers_where",
       label: "Where they are confirmed",
-      value: "the Calling numbers card on this screen; only someone at the business can press Confirm numbers. Calevate then registers them with the telephone company",
+      value: "the Calling numbers card on this screen; only someone at the business can press Confirm numbers. WHYB Voice then registers them with the telephone company",
     },
   ];
 }

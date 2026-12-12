@@ -4,7 +4,7 @@ import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
 
 /*
- * EVERY BUTTON SHOWS IT IS WORKING (founder, 24 Nov 2026: "all across calevate when a button
+ * EVERY BUTTON SHOWS IT IS WORKING (founder, 24 Nov 2026: "all across whyb when a button
  * is clicked a loader circle animation from the saved components should be shown in the button
  * as long as the operation is running").
  *

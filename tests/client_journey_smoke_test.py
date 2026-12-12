@@ -28,7 +28,7 @@ import pytest
 from apps.api.db.session import tenant_session
 from apps.api.main import app as api_app
 from apps.workers.pipeline import ingest_engine_event, run_post_call_pipeline
-from calevate_shared.call_script import CallScript
+from whyb_shared.call_script import CallScript
 from main import app as voice_app  # apps/voice-runtime is on the pytest path (D-18)
 from sqlalchemy import text
 from tests.agent_lifecycle_test import _fresh_engine, _move, _tenant, _write_script

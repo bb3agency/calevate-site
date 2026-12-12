@@ -203,7 +203,7 @@ const NOT_A_PUBLIC_PAGE = ["/c", "/admin", "/auth/account"];
  *
  * Three sources, in order, and the order matters:
  *
- *  1. `CALEVATE_A11Y_CHROMIUM` — an explicit path, for a machine that keeps its browsers
+ *  1. `WHYB_A11Y_CHROMIUM` — an explicit path, for a machine that keeps its browsers
  *     somewhere unusual. Set and wrong is a hard failure, never a fall-through: a typo'd
  *     override that silently used a different browser is a gate reporting on the wrong
  *     renderer.
@@ -226,11 +226,11 @@ const NOT_A_PUBLIC_PAGE = ["/c", "/admin", "/auth/account"];
 export function resolveChromium(): { executablePath: string; source: string } {
   const tried: string[] = [];
 
-  const override = process.env.CALEVATE_A11Y_CHROMIUM;
+  const override = process.env.WHYB_A11Y_CHROMIUM;
   if (override !== undefined && override !== "") {
-    if (existsSync(override)) return { executablePath: override, source: "CALEVATE_A11Y_CHROMIUM" };
+    if (existsSync(override)) return { executablePath: override, source: "WHYB_A11Y_CHROMIUM" };
     throw new Error(
-      `CALEVATE_A11Y_CHROMIUM is set to ${override}, which does not exist. Unset it to ` +
+      `WHYB_A11Y_CHROMIUM is set to ${override}, which does not exist. Unset it to ` +
         `use the browser playwright-core resolves, or point it at a real chrome binary. ` +
         `This gate does not fall back from an explicit override: a typo'd path must not ` +
         `quietly change which browser the accessibility verdict came from.`,
@@ -277,7 +277,7 @@ export function resolveChromium(): { executablePath: string; source: string } {
       `NOT skip: a missing browser reported as a pass is a gate that checks nothing.\n` +
       `Looked in:\n${tried.map((t) => `  - ${t}`).join("\n")}\n` +
       `Fix: run \`pnpm -C apps/web exec playwright-core install chromium\` (this is what ` +
-      `.github/workflows/ci.yml does), or set CALEVATE_A11Y_CHROMIUM to an existing ` +
+      `.github/workflows/ci.yml does), or set WHYB_A11Y_CHROMIUM to an existing ` +
       `chrome binary. PLAYWRIGHT_BROWSERS_PATH=${root ?? "(unset)"}.`,
   );
 }
@@ -452,7 +452,7 @@ function run(bin: string, args: string[], env: NodeJS.ProcessEnv): TappedChild {
  * and route pre-rendering, none of which is a colour), and the same scan was run both
  * ways over all 13 pages x 2 viewports x 2 palettes and produced IDENTICAL violation
  * counts and identical node targets. The measurement is in the report that added this
- * file; re-run it with `CALEVATE_A11Y_SERVER=build` and compare.
+ * file; re-run it with `WHYB_A11Y_SERVER=build` and compare.
  *
  * So dev is the default, and build stays available behind the env var for the day someone
  * doubts that equivalence. The cost difference is not marginal: a production build of

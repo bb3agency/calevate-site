@@ -168,7 +168,7 @@ async def test_the_two_realms_queue_the_same_shape_of_mail() -> None:
     assert payload is not None
     assert payload["kind"] == "invite_password"
     assert payload["realm"] == "client", (
-        "an invitation mailed under the admin realm links to admin.calevate.tech, where "
+        "an invitation mailed under the admin realm links to admin.whybvoice.com, where "
         "the redemption page does not exist"
     )
     assert payload["to"] == address

@@ -22,7 +22,7 @@ from typing import Any
 import pytest
 from apps.api.agents import script_lint
 from apps.workers.script_assist import UnusableAnswerError
-from calevate_shared.call_script import CallScript, ConversationStage, StageBranch, StepOutcome
+from whyb_shared.call_script import CallScript, ConversationStage, StageBranch, StepOutcome
 from scripts import eval_script_writer as ev
 
 CASES = {case.id: case for case in ev.load_cases()}

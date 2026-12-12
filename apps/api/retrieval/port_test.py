@@ -11,7 +11,7 @@ from __future__ import annotations
 import uuid
 
 import pytest
-from calevate_shared.retrieval import (
+from whyb_shared.retrieval import (
     RetrievalCapabilities,
     RetrievalProvider,
     RetrievalRequest,

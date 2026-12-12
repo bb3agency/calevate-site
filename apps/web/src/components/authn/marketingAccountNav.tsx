@@ -17,7 +17,7 @@
  * the other way.
  *
  * THE CLIENT REALM ONLY, and that is a boundary rather than an omission. This header
- * belongs to `app.calevate.tech` and its "Sign in" already pointed at the client door;
+ * belongs to `app.whybvoice.com` and its "Sign in" already pointed at the client door;
  * probing the admin realm from here would be the realm bleed CLAUDE.md forbids, and it
  * would put an operator's session state on a public marketing page. An operator visiting
  * this page sees the signed-out header, which is correct — they have no client session,

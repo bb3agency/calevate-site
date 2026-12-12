@@ -16,12 +16,12 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
 
-from calevate_shared.config import EngineName
-from calevate_shared.engine_scope import UNNAMED_HANDLE_PATTERN, UNNAMED_HANDLES
+from whyb_shared.config import EngineName
+from whyb_shared.engine_scope import UNNAMED_HANDLE_PATTERN, UNNAMED_HANDLES
 
 from apps.api.core.settings import get_settings
 
-_ACTING: ContextVar[EngineName | None] = ContextVar("calevate_acting_engine", default=None)
+_ACTING: ContextVar[EngineName | None] = ContextVar("whyb_acting_engine", default=None)
 
 
 def acting_engine_name() -> EngineName:
@@ -45,7 +45,7 @@ def on_engine(name: EngineName) -> Iterator[None]:
 
 
 #: Set only while something is deliberately moved to another engine.
-_MOVING: ContextVar[EngineName | None] = ContextVar("calevate_moving_engine", default=None)
+_MOVING: ContextVar[EngineName | None] = ContextVar("whyb_moving_engine", default=None)
 
 
 @contextmanager

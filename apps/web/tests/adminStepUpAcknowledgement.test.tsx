@@ -38,7 +38,7 @@ const VERIFY_PATH = "/v1/auth/admin/step-up/verify";
 /** The refusal exactly as `authn/stepup.py` sends it, as the console receives it. */
 function reauthRefusal(): ApiProblem {
   return new ApiProblem(403, {
-    type: "https://calevate.tech/problems/reauthentication_required",
+    type: "https://whybvoice.com/problems/reauthentication_required",
     title: "Confirm it is still you",
     detail: "This action needs a second factor proved in the last 5 minutes.",
     kind: "permission",

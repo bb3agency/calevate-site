@@ -40,7 +40,7 @@ immediately; Live mode is available only after activation
 
 ### A2. Activate: KYC as a sole proprietorship
 
-In the dashboard, complete activation as a **sole proprietorship** in Calevate's trade name
+In the dashboard, complete activation as a **sole proprietorship** in WHYB Voice's trade name
 (the legal person is the founder; `docs/legal/LEGAL-OPS-PLAYBOOK.md`). Have ready: PAN, the
 bank account settlements go to, and the website with its legal pages live — Terms, Privacy,
 Refund & Cancellation, Contact and Grievance (`/legal/*`). Razorpay's own form decides the
@@ -80,7 +80,7 @@ Admin console → **Platform configuration** (`/admin/ops/config`):
 Dashboard → Accounts & Settings → **Webhooks** → **+ Add New Webhook**
 (`webhooks/setup-edit-payments.md`). Test and live have SEPARATE webhooks; set up each.
 
-- **URL**: `https://api.calevate.tech/hooks/v1/razorpay`. **NOT `hooks.calevate.tech`**: that
+- **URL**: `https://api.whybvoice.com/hooks/v1/razorpay`. **NOT `hooks.whybvoice.com`**: that
   host is voice-runtime, which answers this path with a 404, so every delivery would be lost
   (pinned by `tests/edge_route_policy_test.py`). Ports 80/443 only.
 - **Secret**: a long random string you generate; install it as `razorpay_webhook_secret`.
@@ -273,7 +273,7 @@ their OUTBOUND calling pauses; inbound is untouched; the client's screens say wh
 ### B7. Settlements
 
 Read only: the daily reconciliation counts and sums them in its log line and on the admin
-"Run reconciliation" result. Nothing in Calevate acts on a settlement.
+"Run reconciliation" result. Nothing in WHYB Voice acts on a settlement.
 
 ### B8. Credit with no payment, and making an account paid (super admins only, D-890)
 

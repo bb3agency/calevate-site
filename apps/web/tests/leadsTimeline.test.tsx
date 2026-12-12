@@ -155,7 +155,7 @@ describe("the history a client can finally read", () => {
     // A person's edit is attributed to them; the platform's is attributed to us. A
     // colleague's name on something nobody did is the failure this keeps out.
     expect(container.textContent).toContain("Priya Nair");
-    expect(container.textContent).toContain("Calevate");
+    expect(container.textContent).toContain("WHYB Voice");
   });
 
   it("says how many entries there are and whether it is showing all of them", async () => {

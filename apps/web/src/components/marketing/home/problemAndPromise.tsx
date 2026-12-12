@@ -101,7 +101,7 @@ export function ProblemAndPromise() {
         split
         className={HOME.bandGap}
         title="What is different in your business by next week"
-        lede="Calevate handles the first layer of phone work so your team can spend the day on the conversations that matter."
+        lede="WHYB Voice handles the first layer of phone work so your team can spend the day on the conversations that matter."
       >
         <div className={`${HOME.contentGap} grid ${HOME.itemGap} lg:grid-cols-5`}>
           {OUTCOMES.map(({ title, body, figure, span }) => (

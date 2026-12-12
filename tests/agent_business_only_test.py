@@ -26,13 +26,13 @@ from apps.api.engine import get_engine
 from apps.api.engine.fake import FakeEngine
 from apps.api.main import app
 from apps.api.teach import try_chat
-from calevate_shared.call_script import CallScript, compile_call_script
-from calevate_shared.engine import (
+from whyb_shared.call_script import CallScript, compile_call_script
+from whyb_shared.engine import (
     CONFIDENTIALITY_MARKER,
     TRUTHFUL_ANSWER_MARKER,
     compose_engine_prompt,
 )
-from calevate_shared.opening_notices import OpeningNotices
+from whyb_shared.opening_notices import OpeningNotices
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from tests.api_security_test import _make_tenant
@@ -461,8 +461,8 @@ async def test_the_copy_is_never_republished_under_a_live_test_call(
 
 
 async def test_the_business_copy_says_every_notice_switched_on_in_its_first_words() -> None:
-    from calevate_shared.engine import compose_first_utterance, said_notices
-    from calevate_shared.opening_notices import first_words_disclose
+    from whyb_shared.engine import compose_first_utterance, said_notices
+    from whyb_shared.opening_notices import first_words_disclose
 
     tenant_id, agent_id = await _tenant_with_published_agent()
     async with tenant_session(tenant_id) as session:

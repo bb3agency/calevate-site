@@ -3,8 +3,8 @@ import { describe, expect, it } from "vitest";
 import { copyUnder } from "./copyScan";
 
 /**
- * Calevate serves every kind of small business, so text written for ANY client never
- * assumes a clinic. Examples that belong to one trade live in `calevate_shared/verticals.json`,
+ * WHYB Voice serves every kind of small business, so text written for ANY client never
+ * assumes a clinic. Examples that belong to one trade live in `whyb_shared/verticals.json`,
  * served by business type, and `verticalExamples.test.ts` keeps the other
  * trades' rows free of clinic words.
  *
@@ -38,7 +38,7 @@ const CLINIC_ONLY =
   /\b(?:clinics?|hospitals?|patients?|doctors?|dentists?|dental|appointments?|symptoms?|prescriptions?|OPD)\b/i;
 
 /** Places where the word names the clinic business type itself, with the reason. The type's
- * own label and hint come from the server (`calevate_shared/verticals.json`), not from here. */
+ * own label and hint come from the server (`whyb_shared/verticals.json`), not from here. */
 const ALLOWED: ReadonlyArray<{ file: string; text: RegExp; reason: string }> = [];
 
 /**

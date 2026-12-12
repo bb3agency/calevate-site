@@ -455,7 +455,7 @@ async def begin_mandate(
         row = await _settings_row(session, tenant_id)
     name, email, phone = await _payer_contact(user_id)
     api = razorpay_api()
-    notes = {NOTES_TENANT_KEY: str(tenant_id), "calevate_purpose": MANDATE}
+    notes = {NOTES_TENANT_KEY: str(tenant_id), "whyb_purpose": MANDATE}
     customer_id = row.customer_id if row is not None and row.customer_id else None
     if customer_id is None:
         customer_id = await api.create_customer(
@@ -835,7 +835,7 @@ async def maybe_start_recharge(tenant_id: UUID) -> str:
                 remediation="Approve the payment method again.",
             )
         _, email, phone = await _payer_contact(UUID(str(payer)))
-        notes = {NOTES_TENANT_KEY: str(tenant_id), "calevate_purpose": AUTO_RECHARGE}
+        notes = {NOTES_TENANT_KEY: str(tenant_id), "whyb_purpose": AUTO_RECHARGE}
         try:
             api = razorpay_api()
             order_id = await api.create_charge_order(

@@ -75,13 +75,13 @@ Writes arriving during the restore are writes you will lose or have to reconcile
 # reads `docker-compose.yml`, which is the DEV infra file and defines no `api`, no
 # `workers` and no `voice-runtime` — so the command fails with "no such service" at the
 # top of a restore, which is the worst possible moment to debug a command.
-cd /var/www/calevate
-docker compose -p calevate -f compose.prod.yml stop api workers workers-bulk voice-runtime
-pm2 stop calevate-web
+cd /var/www/whyb
+docker compose -p whyb -f compose.prod.yml stop api workers workers-bulk voice-runtime
+pm2 stop whyb-web
 ```
 
 With api, both workers and voice-runtime stopped, Bolna still runs calls but its events to
-`hooks.calevate.tech` and its in-call actions to the api reach nothing: a caller asking to
+`hooks.whybvoice.com` and its in-call actions to the api reach nothing: a caller asking to
 opt out or book a call-back gets a failed action, and a call that ends now is recorded only
 after the restore, when the reconciliation poller reads it back from Bolna by id. **Throw the big red switch
 before running the stop above** (it is an api call), so no campaign dials into a system
@@ -215,8 +215,8 @@ Run all six. Any failure means do not cut over.
 **7.1 — The cluster is structurally sound.**
 
 ```sql
-SELECT count(*) FROM pg_database WHERE datname = 'calevate';   -- 1
-\c calevate
+SELECT count(*) FROM pg_database WHERE datname = 'whyb';   -- 1
+\c whyb
 SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public';
 ```
 
@@ -277,7 +277,7 @@ Then run the repository's own gate against the restored database — it is stron
 query above and it already exists:
 
 ```sh
-DATABASE_URL='postgresql://…@127.0.0.1:<restore-port>/calevate' uv run pytest -k rls
+DATABASE_URL='postgresql://…@127.0.0.1:<restore-port>/whyb' uv run pytest -k rls
 uv run python -m scripts.check_rls_coverage
 uv run python -m scripts.check_ledger_immutability
 ```
@@ -354,17 +354,17 @@ Then:
 
 ```sh
 # Point the application at the restored cluster and bring it back.
-cd /var/www/calevate
-docker compose -p calevate -f compose.prod.yml up -d api workers workers-bulk voice-runtime
+cd /var/www/whyb
+docker compose -p whyb -f compose.prod.yml up -d api workers workers-bulk voice-runtime
 # `start` by NAME works because §1 stopped it rather than deleting it, so pm2 still holds
 # the definition. If pm2's list is empty (a host reboot without a prior `pm2 save`):
 #   pm2 start apps/web/ecosystem.config.cjs && pm2 save
-pm2 start calevate-web
-# api through the edge, voice-runtime on the loopback: `hooks.calevate.tech` deliberately
+pm2 start whyb-web
+# api through the edge, voice-runtime on the loopback: `hooks.whybvoice.com` deliberately
 # serves NO health route (the vhost answers 404) so that the readiness handler — which
 # resolves the engine adapter — is not reachable from the internet on the service with a
 # 500ms ack budget. The container's own port is the place to ask.
-curl -fsS https://api.calevate.tech/healthz && curl -fsS http://127.0.0.1:8100/healthz
+curl -fsS https://api.whybvoice.com/healthz && curl -fsS http://127.0.0.1:8100/healthz
 ```
 
 Clear the big red switch if you set it (§1), and only then.
@@ -378,22 +378,22 @@ For "someone dropped `leads` on Tuesday" — no cluster restore, no lost days.
 
 ```sh
 # Pull the night you want. Path layout is postgres/YYYY/MM/DD/ (dump-offsite.sh).
-rclone copy calevate-offsite:<remote>/postgres/2026/08/11/ ./restore/ --include '*.dump.age'
-rclone copy calevate-offsite:<remote>/postgres/2026/08/11/ ./restore/ --include '*.evidence.json'
+rclone copy whyb-offsite:<remote>/postgres/2026/08/11/ ./restore/ --include '*.dump.age'
+rclone copy whyb-offsite:<remote>/postgres/2026/08/11/ ./restore/ --include '*.evidence.json'
 
 # Verify the artifact against its evidence file BEFORE using it.
 sha256sum -c <(jq -r '"\(.sha256)  \(.artifact)"' ./restore/*.evidence.json)
 
 # Decrypt with the age identity from the secrets manager. It is NOT on the VPS by design.
-age --decrypt --identity <(pass_or_secret_manager_fetch) -o ./restore/calevate.dump ./restore/*.dump.age
+age --decrypt --identity <(pass_or_secret_manager_fetch) -o ./restore/whyb.dump ./restore/*.dump.age
 ```
 
 Restore into a **scratch database**, never over production, then move what you need:
 
 ```sh
-createdb calevate_restore
-pg_restore --dbname=calevate_restore --jobs=2 ./restore/calevate.dump
-pg_restore --dbname=calevate_restore --table=leads --data-only ./restore/calevate.dump
+createdb whyb_restore
+pg_restore --dbname=whyb_restore --jobs=2 ./restore/whyb.dump
+pg_restore --dbname=whyb_restore --table=leads --data-only ./restore/whyb.dump
 ```
 
 Copy rows across deliberately, tenant by tenant, with `tenant_id` in every predicate. A
@@ -406,7 +406,7 @@ platform's personal data.
 1. Stand up a new host per DEPLOYMENT §2 (baseline) and §9 steps 1–5.
 2. **Chain B first.** It is on a different provider and a different credential, so it is
    reachable when chain A may not be: §10's fetch and decrypt, then `pg_restore` into a
-   fresh `calevate` database. You are back to last night — RPO is one day, not 15 minutes,
+   fresh `whyb` database. You are back to last night — RPO is one day, not 15 minutes,
    and that is the price of the Cloudflare-account scenario. Say so in the incident record.
 3. If R2 is reachable after all, prefer chain A (§3–§9): it costs minutes of data instead
    of hours.
@@ -418,10 +418,10 @@ platform's personal data.
 
 - **Take a new base backup immediately.** Recovery started a new timeline; the archive now
   contains one history you restored from and one you are living in.
-  `sudo -u postgres systemctl start calevate-basebackup.service` and watch it succeed.
+  `sudo -u postgres systemctl start whyb-basebackup.service` and watch it succeed.
 - **Confirm archiving resumed**: `SELECT * FROM pg_stat_archiver;` — `archived_count`
   moving, `last_failed_time` not after `last_archived_time`. Or just
-  `sudo -u postgres /var/www/calevate/scripts/backup/backup-health.sh` and expect exit 0.
+  `sudo -u postgres /var/www/whyb/scripts/backup/backup-health.sh` and expect exit 0.
 - **Reconcile the engine.** Calls that completed while the workers were down were not
   recorded; the List-Executions poller is the guarantee of record and needs a clean run
   (`runbooks/webhook-delivery-failures.md`).

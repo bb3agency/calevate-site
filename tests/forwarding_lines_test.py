@@ -15,7 +15,7 @@ from apps.api.main import app
 from apps.api.tenancy import profile_service
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
-from tests.forwarding_fixtures import add_line, give_calevate_number, make_client, owner
+from tests.forwarding_fixtures import add_line, give_whyb_number, make_client, owner
 
 pytestmark = [pytest.mark.rls]
 
@@ -24,7 +24,7 @@ TABLES = ("forwarded_lines", "forwarding_tests", "save_number_messages")
 
 async def _ready(prefix: str = "fwd") -> tuple[UUID, UUID, str, str]:
     tenant_id, agent_id, slug = await make_client(prefix)
-    _, e164 = await give_calevate_number(tenant_id, agent_id)
+    _, e164 = await give_whyb_number(tenant_id, agent_id)
     return tenant_id, agent_id, slug, e164
 
 
@@ -96,7 +96,7 @@ async def test_a_line_records_the_choice_and_the_attestation() -> None:
     line = await add_line(tenant_id, number="98123 45670", ring_seconds=25)
     assert line.e164 == "+919812345670"
     assert (line.mode, line.ring_seconds, line.status) == ("conditional", 25, "untested")
-    assert line.calevate_number_e164 is not None
+    assert line.whyb_number_e164 is not None
     async with tenant_session(tenant_id) as session:
         row = (await session.execute(text("SELECT attested_by FROM forwarded_lines"))).scalar_one()
         audited = (
@@ -127,7 +127,7 @@ async def test_all_calls_is_a_ring_time_of_zero() -> None:
     assert (line.mode, line.ring_seconds) == ("all_calls", 0)
 
 
-async def test_no_line_without_attestation_or_a_calevate_number() -> None:
+async def test_no_line_without_attestation_or_a_whyb_number() -> None:
     tenant_id, _, _, _ = await _ready()
     async with tenant_session(tenant_id) as session:
         with pytest.raises(ProblemError) as unattested:
@@ -140,7 +140,7 @@ async def test_no_line_without_attestation_or_a_calevate_number() -> None:
                 carrier="vi",
                 mode="all_calls",
                 ring_seconds=0,
-                calevate_number_id=None,
+                whyb_number_id=None,
                 attest=False,
                 ip=None,
             )
@@ -148,7 +148,7 @@ async def test_no_line_without_attestation_or_a_calevate_number() -> None:
     bare, _, _ = await make_client("bare")
     with pytest.raises(ProblemError) as no_number:
         await add_line(bare)
-    assert no_number.value.code == "forwarding_needs_calevate_number"
+    assert no_number.value.code == "forwarding_needs_whyb_number"
 
 
 async def test_an_operator_cannot_attest_for_the_business() -> None:
@@ -173,18 +173,18 @@ async def test_an_operator_cannot_attest_for_the_business() -> None:
                 carrier="vi",
                 mode="all_calls",
                 ring_seconds=0,
-                calevate_number_id=None,
+                whyb_number_id=None,
                 attest=True,
                 ip=None,
             )
     assert refused.value.code == "forwarding_attestation_personal"
 
 
-async def test_the_calevate_number_itself_is_not_a_published_number() -> None:
-    tenant_id, _, _, calevate = await _ready()
+async def test_the_whyb_number_itself_is_not_a_published_number() -> None:
+    tenant_id, _, _, whyb = await _ready()
     with pytest.raises(ProblemError) as refused:
-        await add_line(tenant_id, number=calevate)
-    assert refused.value.code == "forwarding_number_is_calevate"
+        await add_line(tenant_id, number=whyb)
+    assert refused.value.code == "forwarding_number_is_whyb"
 
 
 async def test_the_first_line_and_the_last_removal_republish_the_agents(

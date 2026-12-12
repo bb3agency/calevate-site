@@ -4,12 +4,12 @@ Revision ID: f4b8c2e6a1d9
 Revises: f2c6a8d4b1e3
 Create Date: 2026-11-06 00:00:00.000000
 
-G-C2. The words the call checks listen for (`calevate_shared/call_words.json`) become
+G-C2. The words the call checks listen for (`whyb_shared/call_words.json`) become
 editable on Ops > Call words. Each save is a row here; the newest row per `entry_key` is
 layered over the file, and a NULL `value` puts the shipped entry back.
 
 Platform-scoped (the words belong to no tenant, so no `tenant_id` and no policy) and
-append-only with the shared `calevate_forbid_mutation` and `calevate_forbid_truncate`
+append-only with the shared `whyb_forbid_mutation` and `whyb_forbid_truncate`
 triggers, `ENABLE ALWAYS`, for `spoken_style_revisions`' reason: the history is the record of
 who changed which list, and a change is a new row rather than an edit.
 
@@ -59,11 +59,11 @@ def upgrade() -> None:
     )
     op.execute(
         f"CREATE TRIGGER {_TABLE}_append_only BEFORE UPDATE OR DELETE ON {_TABLE} "
-        "FOR EACH ROW EXECUTE FUNCTION calevate_forbid_mutation()"
+        "FOR EACH ROW EXECUTE FUNCTION whyb_forbid_mutation()"
     )
     op.execute(
         f"CREATE TRIGGER {_TABLE}_forbid_truncate BEFORE TRUNCATE ON {_TABLE} "
-        "FOR EACH STATEMENT EXECUTE FUNCTION calevate_forbid_truncate()"
+        "FOR EACH STATEMENT EXECUTE FUNCTION whyb_forbid_truncate()"
     )
     op.execute(f"ALTER TABLE {_TABLE} ENABLE ALWAYS TRIGGER {_TABLE}_append_only")
     op.execute(f"ALTER TABLE {_TABLE} ENABLE ALWAYS TRIGGER {_TABLE}_forbid_truncate")

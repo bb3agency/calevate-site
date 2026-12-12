@@ -29,9 +29,9 @@ from decimal import ROUND_HALF_UP, Decimal
 from typing import Annotated, Any, Final, Literal
 from uuid import UUID
 
-from calevate_shared.carrier import RecordableNumberProvider, engine_holding
-from calevate_shared.verticals import BusinessTypeKey
-from calevate_shared.verticals import all_keys as business_type_keys
+from whyb_shared.carrier import RecordableNumberProvider, engine_holding
+from whyb_shared.verticals import BusinessTypeKey
+from whyb_shared.verticals import all_keys as business_type_keys
 from fastapi import APIRouter, Depends, Header, Query, Request
 from pydantic import (
     BaseModel,
@@ -700,7 +700,7 @@ async def edit_tenant(
             await queue_business_type_apply(scoped, tenant_id=tenant_id)
         if any(edit.field == "name" for edit in edits):
             # Every agent's prompt names the business in its role sentence
-            # (`calevate_shared.engine.role_sentence`).
+            # (`whyb_shared.engine.role_sentence`).
             await queue_live_apply(
                 scoped,
                 scope="tenant",
@@ -761,7 +761,7 @@ class TenantProfileOut(BaseModel):
     billing_email: str | None
     vertical_template: str | None
     #: The verticals this account may be moved to: the list the PATCH validates against
-    #: (`calevate_shared/verticals.json`), so the form's options and the 422 cannot drift.
+    #: (`whyb_shared/verticals.json`), so the form's options and the 422 cannot drift.
     verticals: list[str]
 
 
@@ -2557,7 +2557,7 @@ async def set_template_status(
     "/tenants/{tenant_id}/dlt-registration",
     response_model=DltRegistrationOut,
     openapi_extra=permission_meta("admin:tenants"),
-    summary="Record the client's DLT Principal Entity registration and its Calevate TM link",
+    summary="Record the client's DLT Principal Entity registration and its WHYB Voice TM link",
     description=(
         "The third registration in the same family as the number header and the voice "
         "template, and the one the campaign launch gate reads as `pe_registration_*` / "
@@ -2650,7 +2650,7 @@ async def record_dlt_registration(
     openapi_extra=permission_meta("admin:tenants"),
     summary="Record the outcome of verifying this business's identity (R-11's last gate)",
     description=(
-        "Records what Calevate verified about a client's business, against which "
+        "Records what WHYB Voice verified about a client's business, against which "
         "registry document, and who verified it. Upserts: re-recording is what happens "
         "on every re-verification. Only a `verified` record clears the identity gate "
         "(every plan tier) and opens outbound dialling for a self-serve account. There "

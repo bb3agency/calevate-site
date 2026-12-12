@@ -27,7 +27,7 @@ Installed 2026-10-19 at the founder's request. The method is the one `DESIGN-SKI
   - Data on the client goes through the generated OpenAPI client and TanStack Query, never SWR.
   - Mutations go to the FastAPI api. There is no `"use server"` in `apps/web`.
 - **`modern-javascript-patterns`' `'use strict'`.** ES modules and TypeScript are already strict.
-- **`design-taste-frontend` (taste-skill) covers the public marketing pages only:** `/`, `/pricing`, `/industries`, `/solutions`, `/why-calevate` and the like. Its own description says it is not for dashboards or app screens. The admin console and the client dashboards keep the "calm and plain" direction in `DESIGN-SKILLS-PIN.md` and the shared kit in `components/ui.tsx`.
+- **`design-taste-frontend` (taste-skill) covers the public marketing pages only:** `/`, `/pricing`, `/industries`, `/solutions`, `/why-whyb-voice` and the like. Its own description says it is not for dashboards or app screens. The admin console and the client dashboards keep the "calm and plain" direction in `DESIGN-SKILLS-PIN.md` and the shared kit in `components/ui.tsx`.
 - **`frontend-design` and taste-skill both push for a distinctive look.** On existing screens, the Tailwind v4 tokens in `globals.css` are the brand. Pass `--keep palette,type` to taste-skill's draw and map the tokens onto its roles.
 - **No CDN scripts and no new dependencies come from a skill's examples.**
 

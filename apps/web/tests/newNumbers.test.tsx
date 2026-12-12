@@ -268,8 +268,8 @@ describe("the client's new number", () => {
           forwarded: [{ id: line.id, e164: line.e164, reaches_new: false }],
         }),
         {
-          "/v1/forwarding": { ...WITH_LINE, calevate_numbers: [fresh, ...WITH_LINE.calevate_numbers] },
-          [`PATCH /v1/forwarding/lines/${line.id}`]: { ...line, calevate_number_id: fresh.id },
+          "/v1/forwarding": { ...WITH_LINE, whyb_numbers: [fresh, ...WITH_LINE.whyb_numbers] },
+          [`PATCH /v1/forwarding/lines/${line.id}`]: { ...line, whyb_number_id: fresh.id },
         },
       ),
     );
@@ -278,7 +278,7 @@ describe("the client's new number", () => {
     fireEvent.click(await ready("Send it to the new number"));
     await waitFor(() => {
       const sent = calls.find((call) => call.method === "PATCH");
-      expect(JSON.parse(sent?.body ?? "null").calevate_number_id).toBe(fresh.id);
+      expect(JSON.parse(sent?.body ?? "null").whyb_number_id).toBe(fresh.id);
     });
   });
 

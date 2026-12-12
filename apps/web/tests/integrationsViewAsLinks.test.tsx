@@ -24,7 +24,7 @@ const OPERATOR = {
 };
 
 function viewAs(link: HTMLElement): string | null {
-  return new URL(link.getAttribute("href") ?? "", "https://app.calevate.tech").searchParams.get("view");
+  return new URL(link.getAttribute("href") ?? "", "https://app.whybvoice.com").searchParams.get("view");
 }
 
 beforeEach(() => {

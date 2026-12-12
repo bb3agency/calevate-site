@@ -8,7 +8,7 @@ import { NoticeBox } from "@/components/ui";
 import type { Session } from "@/lib/api/client";
 import { useForwarding } from "@/lib/api/forwarding";
 
-const KEY = (slug: string) => `calevate:existing-number-prompt:${slug}`;
+const KEY = (slug: string) => `whyb:existing-number-prompt:${slug}`;
 
 /** Remember on this device that the client chose "Not now". Storage may be unavailable. */
 export function dismissExistingNumberPrompt(slug: string): void {
@@ -28,7 +28,7 @@ function dismissed(slug: string): boolean {
 }
 
 /**
- * THE ONBOARDING STEP'S DOOR (D-746): once the business has a Calevate number and no
+ * THE ONBOARDING STEP'S DOOR (D-746): once the business has a WHYB Voice number and no
  * existing number set up, one quiet line offers to keep the number callers already know.
  * "Not now" hides it on this device; the flow is always in Settings > Phone numbers.
  */
@@ -40,12 +40,12 @@ export function ExistingNumberPrompt({ session, href }: { session: Session; href
   useEffect(() => setHidden(dismissed(slug)), [slug]);
 
   const data = forwarding.data;
-  if (hidden || !data || data.calevate_numbers.length === 0 || data.lines.length > 0) return null;
+  if (hidden || !data || data.whyb_numbers.length === 0 || data.lines.length > 0) return null;
   return (
     <NoticeBox
       tone="neutral"
       title="Keep the number your callers already know"
-      info="Your existing phone forwards calls to your Calevate number. You choose when: only calls you miss, or every call."
+      info="Your existing phone forwards calls to your WHYB Voice number. You choose when: only calls you miss, or every call."
       action={
         <>
           <Link href={href(`/c/${slug}/phone-number/existing-number`)} className={TEXT_ACTION}>

@@ -1,4 +1,4 @@
-"""`/v1/forwarding` — the client's existing number forwarded to its Calevate number (D-746),
+"""`/v1/forwarding` — the client's existing number forwarded to its WHYB Voice number (D-746),
 and `/v1/admin/forwarding` — the same, read by an operator.
 
 Writes are `org:manage` (the owner, or an operator in the client's account). Adding a number
@@ -28,7 +28,7 @@ from apps.api.forwarding import codes, save_number, service, testing
 from apps.api.forwarding.models import MAX_LINES
 from apps.api.forwarding.schemas import (
     AdminForwardingOut,
-    CalevateNumberOut,
+    WhybNumberOut,
     CarrierGuideOut,
     CodeOut,
     CodeSetOut,
@@ -72,8 +72,8 @@ def _line_out(line: service.LineView) -> LineOut:
         carrier=line.carrier,  # type: ignore[arg-type]
         mode=line.mode,  # type: ignore[arg-type]
         ring_seconds=line.ring_seconds,
-        calevate_number_id=line.calevate_number_id,
-        calevate_number_e164=line.calevate_number_e164,
+        whyb_number_id=line.whyb_number_id,
+        whyb_number_e164=line.whyb_number_e164,
         status=line.status,  # type: ignore[arg-type]
         attested_at=line.attested_at,
         last_tested_at=line.last_tested_at,
@@ -107,11 +107,11 @@ def _test_out(view: testing.ForwardingTestView) -> ForwardingTestOut:
 )
 async def get_forwarding(session: Session, principal: Reader) -> ForwardingOut:
     lines = await service.list_lines(session)
-    numbers = await service.calevate_numbers(session)
+    numbers = await service.whyb_numbers(session)
     return ForwardingOut(
         lines=[_line_out(line) for line in lines],
-        calevate_numbers=[
-            CalevateNumberOut(id=n.id, e164=n.e164, answering=n.answering) for n in numbers
+        whyb_numbers=[
+            WhybNumberOut(id=n.id, e164=n.e164, answering=n.answering) for n in numbers
         ],
         testing_available=testing.forwarding_calls_ready(),
         concurrency_testable=get_settings().forwarding_test_second_number is not None,
@@ -146,7 +146,7 @@ async def add_line(
         carrier=payload.carrier,
         mode=payload.mode,
         ring_seconds=payload.ring_seconds,
-        calevate_number_id=payload.calevate_number_id,
+        whyb_number_id=payload.whyb_number_id,
         attest=payload.attest,
         ip=client_request_ip(request),
     )
@@ -172,7 +172,7 @@ async def change_line(
         carrier=payload.carrier,
         mode=payload.mode,
         ring_seconds=payload.ring_seconds,
-        calevate_number_id=payload.calevate_number_id,
+        whyb_number_id=payload.whyb_number_id,
         ip=client_request_ip(request),
     )
     return _line_out(line)

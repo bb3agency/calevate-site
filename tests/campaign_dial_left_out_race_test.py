@@ -12,7 +12,7 @@ import pytest
 from apps.api.campaigns import controls
 from apps.api.db.session import tenant_session
 from apps.api.engine.fake import FakeEngine
-from calevate_shared.engine import CallContext
+from whyb_shared.engine import CallContext
 from sqlalchemy import text
 from tests.campaign_dispatch_audit_test import (  # noqa: F401 - autouse fixtures
     _calls_placed,

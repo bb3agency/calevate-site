@@ -46,10 +46,10 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { slug } = await params;
   const doc = legalDocument(slug);
-  if (!doc) return { title: "Not found — Calevate", robots: { index: false } };
+  if (!doc) return { title: "Not found — WHYB Voice", robots: { index: false } };
   return publicPageMetadata({
     path: `/legal/${doc.slug}`,
-    title: `${doc.title} — Calevate`,
+    title: `${doc.title} — WHYB Voice`,
     description: doc.summary,
   });
 }

@@ -41,7 +41,7 @@ from sqlalchemy import text
 async def account() -> AsyncIterator[tuple[uuid.UUID, str]]:
     """One client-realm user with a live address and no password."""
     user_id = uuid.uuid4()
-    email = f"idem-{user_id.hex[:10]}@calevate-test.example"
+    email = f"idem-{user_id.hex[:10]}@whyb-test.example"
     async with untenanted_session() as session:
         await session.execute(
             text(

@@ -15,7 +15,7 @@ that promise — a clock in a contract with nothing on the other side of it.
 
 ## 0. The clocks, and what starts them
 
-All of them run from **AWARENESS** — the moment any Calevate person knows there has been a
+All of them run from **AWARENESS** — the moment any WHYB Voice person knows there has been a
 breach of personal data. Not from the exposure, not from the ticket, not from the fix.
 
 | Who | When | Whose duty | Where it comes from |
@@ -38,12 +38,12 @@ delay the assessment: ask counsel the moment the incident lead is told (§1.5), 
 hours is not a window in which to start reading the law (§1, step 5).
 
 **The role split decides who sends what, and getting it backwards wastes the window.**
-Calevate is the **Processor** for callers' personal data.
+WHYB Voice is the **Processor** for callers' personal data.
 The client business is the **Data Fiduciary** for it (LEGAL-SURFACE §1).
 So for anything touching calls, transcripts, recordings,
 leads or campaign contacts, the Rule 7 duties are the CLIENT'S and ours is to tell them
 fast enough and fully enough that they can discharge theirs. For client-ACCOUNT data —
-`users`, `organizations.intake`, `kyc_records`, billing — Calevate is the Fiduciary and
+`users`, `organizations.intake`, `kyc_records`, billing — WHYB Voice is the Fiduciary and
 the Board and data-principal duties are ours directly.
 
 There is **no severity threshold and no minimum number of affected people** in Rule 7.
@@ -115,12 +115,12 @@ what answers "what did we tell people?" a year later.
   "nature": "A storage credential committed to a private repository was used to list one object-storage prefix from an address outside our infrastructure.",
   "extent": "Call recordings and archived call payloads for approximately 1,200 calls belonging to 2 client accounts. Each payload carries the caller's number and a transcript of the call.",
   "timing": "The credential was valid from 2026-08-02. The single unauthorised listing is at 2026-08-16 22:41 IST. No further access is recorded.",
-  "consequences": "Someone outside Calevate may hold a list of object keys and, for objects they then fetched, the audio and transcript of those calls. That would disclose the caller's number and what they said on the call.",
+  "consequences": "Someone outside WHYB Voice may hold a list of object keys and, for objects they then fetched, the audio and transcript of those calls. That would disclose the caller's number and what they said on the call.",
   "mitigation": "The credential was revoked at 04:31 IST. The bucket's public-access block was verified. All access from the address is enumerated in the storage access log and is attached.",
   "safety_measures": "Nothing is required of you. If anyone contacts you claiming to be from this business and quotes a recent call, do not act on it and tell them.",
   "cause_findings": "A credential was committed by us on 2026-08-02 and not detected by the secret scan. No third party is implicated so far.",
   "remedial_measures": "Pre-commit secret scanning is now blocking, the credential set is rotated on a schedule, and object-store credentials are issued per host with the prefix scoped.",
-  "contact": "Sri J, Data Protection Contact, security@calevate.tech",
+  "contact": "Sri J, Data Protection Contact, security@whybvoice.com",
   "unknowns": "Whether objects were FETCHED as well as listed is not yet established from the vendor's access log. We expect an answer within 24 hours and will follow up either way."
 }
 ```

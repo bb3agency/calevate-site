@@ -23,7 +23,7 @@ from fastapi.sse import _PING_INTERVAL
 
 from apps.api.copilot import service
 
-TEMPLATE = Path(__file__).resolve().parents[3] / "infra" / "nginx" / "calevate.conf.template"
+TEMPLATE = Path(__file__).resolve().parents[3] / "infra" / "nginx" / "whyb.conf.template"
 
 _READ_TIMEOUT = re.compile(r"^\s*proxy_read_timeout\s+(\d+)(s|m)?\s*;", re.MULTILINE)
 
@@ -47,7 +47,7 @@ def _api_server_block() -> str:
                         return body
                     break
             index += 1
-    raise AssertionError("no api. TLS server block in calevate.conf.template")
+    raise AssertionError("no api. TLS server block in whyb.conf.template")
 
 
 def _proxy_read_timeout_s() -> float:

@@ -516,7 +516,7 @@ async def test_an_admin_turn_that_calls_a_tool_shows_the_operator_what_it_ran(
     settings_patched = __import__(
         "apps.api.core.settings", fromlist=["get_settings"]
     ).get_settings()
-    monkeypatch.setattr(settings_patched, "azure_openai_resource", "calevate-test", raising=False)
+    monkeypatch.setattr(settings_patched, "azure_openai_resource", "whyb-test", raising=False)
     monkeypatch.setattr(settings_patched, "azure_openai_api_key", "k", raising=False)
     monkeypatch.setattr(settings_patched, "azure_openai_deployment", "dep", raising=False)
     monkeypatch.setattr(settings_patched, "sarvam_api_key", None, raising=False)

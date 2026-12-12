@@ -33,7 +33,7 @@ from typing import Any
 import pytest
 from apps.api.core.settings import Settings, runtime_config_missing_keys
 from apps.api.engine import build_engine, get_engine, missing_engine_credential_keys
-from calevate_shared.config import SELECTABLE_ENGINES
+from whyb_shared.config import SELECTABLE_ENGINES
 
 
 @pytest.fixture(autouse=True)
@@ -65,10 +65,10 @@ def _settings(**overrides: Any) -> Settings:
     """
     base: dict[str, Any] = {
         "app_env": "prod",
-        "database_url": "postgresql+psycopg://calevate_app:x@db.internal:5432/calevate",
+        "database_url": "postgresql+psycopg://whyb_app:x@db.internal:5432/whyb",
         "redis_url": "redis://redis.internal:6379/0",
         "object_store_endpoint": "https://example.invalid",
-        "object_store_bucket": "calevate-prod",
+        "object_store_bucket": "whyb-prod",
         "sarvam_api_key": "sk-sarvam",
         "impersonation_grant_secret": "i" * 32,
         "audit_chain_secret": "a" * 32,

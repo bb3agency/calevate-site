@@ -25,7 +25,7 @@ specific setting):
   and the Langfuse v3 SDK is its own OpenTelemetry pipeline — a direct client is a SECOND,
   UNFILTERED exporter beside the one this repo scrubs, which is the same defect
   `traces_sample_rate` turned out to be. So the rung fails on arrival and asks for the
-  decision-log entry `packages/shared/src/calevate_shared/config.py` already names.
+  decision-log entry `packages/shared/src/whyb_shared/config.py` already names.
 
 WHAT THIS DELIBERATELY DOES NOT DO, AND WHY IT MUST NOT
 ------------------------------------------------------
@@ -59,7 +59,7 @@ from apps.api.core.observability import (
     observability_readiness,
 )
 from apps.api.core.settings import get_settings
-from calevate_shared.config import Settings
+from whyb_shared.config import Settings
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 OBSERVABILITY = REPO_ROOT / "apps" / "api" / "core" / "observability.py"

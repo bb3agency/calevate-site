@@ -25,7 +25,7 @@ from apps.workers.sheets_sync import CLIENT_ACCOUNT_PROVIDER
 from apps.workers.sheets_sync import CONSOLE_PROVIDER as SHEETS_CONSOLE
 from apps.workers.whatsapp import CLOUD_API_PROVIDER
 from apps.workers.whatsapp import CONSOLE_PROVIDER as WHATSAPP_CONSOLE
-from calevate_shared.config import SELECTABLE_EMAIL_PROVIDERS
+from whyb_shared.config import SELECTABLE_EMAIL_PROVIDERS
 
 CHOICE_KINDS = {"segmented", "select", "multi_select"}
 
@@ -204,7 +204,7 @@ async def test_trial_number_choices_carry_their_label_and_agents(
     from types import SimpleNamespace
 
     from apps.api.ops import trial_number
-    from calevate_shared.engine import ProvisionedNumber
+    from whyb_shared.engine import ProvisionedNumber
 
     async def listed() -> list[ProvisionedNumber]:
         return [

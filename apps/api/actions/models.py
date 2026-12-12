@@ -52,7 +52,7 @@ INTEGRATION_KINDS = (
     "interakt",
     "custom_api",
     "google_calendar",
-    # D-700: the CLIENT's own Razorpay key pair (never Calevate's billing keys, which are
+    # D-700: the CLIENT's own Razorpay key pair (never WHYB Voice's billing keys, which are
     # platform secrets) and the two CRMs' OAuth refresh tokens.
     "razorpay",
     "zoho_crm",

@@ -23,13 +23,13 @@ an agent that also answers in other languages asks it in its main language whate
 caller speaks. The owner may change it like any other setting.
 
 Switching "caller follows along on a screen" on applies the preset to every setting the
-owner has left at Calevate's default (`apply_where_default`); the button applies it to all.
+owner has left at WHYB Voice's default (`apply_where_default`); the button applies it to all.
 
 A campaign or inbound line (a holder) carries the preset on its own engine agent when its
 script asks the caller to act on their phone (founder, 25 Nov 2026): a step-by-step list, or
 a line that gives an on-screen action (`script_lint.asks_caller_to_act`). Without it a silent
 caller is hung up on after about 30 s. It is laid over the settings the holder's agent and
-account leave at Calevate's level, at every publish of the holder, so it never touches the
+account leave at WHYB Voice's level, at every publish of the holder, so it never touches the
 agent's own calls or a value the owner chose, and it follows the script as it changes. The
 owner may switch it off or on for that holder (`campaigns.give_callers_time`,
 `inbound_lines.give_callers_time`); that choice is kept and the script no longer decides.
@@ -45,8 +45,8 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Final
 from uuid import UUID
 
-from calevate_shared import spoken_lines
-from calevate_shared.call_script import CallScript
+from whyb_shared import spoken_lines
+from whyb_shared.call_script import CallScript
 from pydantic import ValidationError
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -207,7 +207,7 @@ CALL_CAP_FIELD: Final = "max_call_duration_s"
 async def apply_where_default(
     session: AsyncSession, *, tenant_id: UUID, agent_id: UUID
 ) -> tuple[str, ...]:
-    """The preset on the call settings this agent still takes from Calevate, as the
+    """The preset on the call settings this agent still takes from WHYB Voice, as the
     caller-has-screen switch is turned on, in the caller's transaction. A setting the owner
     chose, on this agent or for every agent, is kept; so is a longest call of their own.
 
@@ -296,7 +296,7 @@ def holder_row(
 def over_platform_level(
     resolved: ResolvedSettings, language: str, *, caller_has_screen: bool
 ) -> CallSettings:
-    """The settings in force with the preset laid over each one still at Calevate's level:
+    """The settings in force with the preset laid over each one still at WHYB Voice's level:
     a value the agent or the account chose is kept, as `apply_where_default` keeps it. "Can
     you see it?" only where the caller is on a screen; otherwise the question stays the one
     every other call asks."""

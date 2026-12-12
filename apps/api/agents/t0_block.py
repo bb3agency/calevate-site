@@ -13,7 +13,7 @@ from __future__ import annotations
 
 from typing import Final
 
-from calevate_shared.call_script import QUICK_FACTS_HEADER
+from whyb_shared.call_script import QUICK_FACTS_HEADER
 
 # The section marker PROMPT-GUIDE §2 uses. One spelling: two modules writing different
 # headers would each silently append their own block.

@@ -131,7 +131,7 @@ async def account_token(session: AsyncSession, *, tenant_id: UUID, account: Acco
 def _reconnect() -> ProblemError:
     return ProblemError.business_rule(
         "whatsapp_reconnect_needed",
-        "Calevate can no longer reach this WhatsApp account.",
+        "WHYB Voice can no longer reach this WhatsApp account.",
         remediation="Disconnect it here, then press Connect WhatsApp again.",
     )
 

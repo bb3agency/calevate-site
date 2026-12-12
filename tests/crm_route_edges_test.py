@@ -9,7 +9,7 @@ from typing import Any
 import pytest
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
-from calevate_shared.lead_fields import CORE_LEAD_FIELDS
+from whyb_shared.lead_fields import CORE_LEAD_FIELDS
 from sqlalchemy import text
 from tests.call_translation_test import _audits, _telugu_call
 from tests.lead_dial_routes_test import _client, _dialable_tenant, _lead

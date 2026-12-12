@@ -340,7 +340,7 @@ def _routes_by_view_as_ruling() -> tuple[list[tuple[str, str, str]], list[tuple[
     for route in iter_api_routes(app):
         if any(route.path.startswith(prefix) for prefix in PUBLIC_PREFIXES):
             continue
-        declared = (route.openapi_extra or {}).get("x-calevate-permission")
+        declared = (route.openapi_extra or {}).get("x-whyb-permission")
         if declared not in MUTATING_PERMISSIONS:
             continue
         bucket = writable if declared in IMPERSONATION_PERMITTED_MUTATIONS else withheld

@@ -66,17 +66,17 @@ from apps.workers.extraction import (
     get_extractor,
     run_assist,
 )
-from calevate_shared.engine import (
+from whyb_shared.engine import (
     AZURE_LOCATION,
     AZURE_OPENAI_DEFAULT_MODEL,
     AZURE_OPENAI_MODELS,
     azure_openai_base_url,
 )
-from calevate_shared.extraction import ExtractionField, ExtractionSchemaSpec
+from whyb_shared.extraction import ExtractionField, ExtractionSchemaSpec
 
-RESOURCE = "calevate-test"
+RESOURCE = "whyb-test"
 API_KEY = "azure-static-key-value-under-test"
-DEPLOYMENT = "calevate-assist-v1"
+DEPLOYMENT = "whyb-assist-v1"
 
 SPEC = ExtractionSchemaSpec(
     version=3,
@@ -670,7 +670,7 @@ def test_a_present_null_is_the_same_answer_as_an_absent_key() -> None:
     this is the tie: `coerce_value` short-circuits on `raw is None` and
     `validate_extraction` skips a None, which makes them one case and not two.
     """
-    from calevate_shared.extraction import validate_extraction
+    from whyb_shared.extraction import validate_extraction
 
     absent = validate_extraction(SPEC, {"intent": "book"})
     explicit = validate_extraction(
@@ -729,7 +729,7 @@ def test_every_extraction_field_type_has_an_azure_spelling() -> None:
     makes the same closure argument on its own match; this is the Azure half of it."""
     from typing import get_args
 
-    from calevate_shared.extraction import FieldType
+    from whyb_shared.extraction import FieldType
 
     assert set(get_args(FieldType)) == set(extraction_module._SCHEMA_TYPES), (
         "a field type exists with no Azure spelling, or a spelling with no field type"
@@ -924,7 +924,7 @@ async def test_a_disclosed_sarvam_fallback_reports_no_usage(
     configured: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The units are `ai_assist_ktok_*` and they price the ASSIST leg, the one that spends
-    Calevate's rupees. D-36 prices the Sarvam leg at zero, so metering a fallback would
+    WHYB Voice's rupees. D-36 prices the Sarvam leg at zero, so metering a fallback would
     charge a tenant for the substitution they were told about."""
     monkeypatch.setattr(get_settings(), "sarvam_api_key", "sk-test", raising=False)
 
@@ -1010,7 +1010,7 @@ async def test_the_quota_verdict_reaches_the_runner_and_discloses_the_substituti
 
     result = await run_assist(SPEC, REDACTED_TRANSCRIPT, quota_exhausted=True)
 
-    assert reached == ["sarvam"], "a tenant at its ceiling still spent Calevate's key"
+    assert reached == ["sarvam"], "a tenant at its ceiling still spent WHYB Voice's key"
     assert result.capability.fallback_reason == QUOTA_EXHAUSTED_REASON
     assert "used up" in (result.capability.disclosure or "")
     assert result.usage is None
@@ -1053,7 +1053,7 @@ def test_the_key_is_read_in_one_place_and_is_never_console_editable() -> None:
     from pathlib import Path
 
     from apps.api.core.platform_config import managed_fields
-    from calevate_shared.config import Settings
+    from whyb_shared.config import Settings
 
     source = Path(str(extraction_module.__file__)).read_text(encoding="utf-8")
     tree = ast.parse(source)
@@ -1114,7 +1114,7 @@ def test_no_settings_field_can_stand_in_for_the_region() -> None:
     What matters for the model is that the default is the constant BY REFERENCE and not a
     retyped copy, which the second assertion pins.
     """
-    from calevate_shared.config import Settings
+    from whyb_shared.config import Settings
 
     defaults = {name: field.default for name, field in Settings.model_fields.items()}
     collisions = [name for name, default in defaults.items() if default == AZURE_LOCATION]

@@ -33,16 +33,16 @@ from apps.api.core.settings import (
     runtime_config_missing_keys,
     validate_bootstrap_env,
 )
-from calevate_shared.config import Settings
+from whyb_shared.config import Settings
 from pydantic import ValidationError
 
 # What a production host injects from the secrets manager. Everything a real deploy
 # would have EXCEPT the one line this defect is about.
 FORGETFUL_PROD_ENV: dict[str, str] = {
-    "DATABASE_URL": "postgresql+psycopg://calevate_app:x@db.internal:5432/calevate",
+    "DATABASE_URL": "postgresql+psycopg://whyb_app:x@db.internal:5432/whyb",
     "REDIS_URL": "redis://redis.internal:6379/0",
     "OBJECT_STORE_ENDPOINT": "https://blr1.digitaloceanspaces.com",
-    "OBJECT_STORE_BUCKET": "calevate-prod",
+    "OBJECT_STORE_BUCKET": "whyb-prod",
     "CLERK_ADMIN_SECRET_KEY": "",
     "CLERK_CLIENT_SECRET_KEY": "",
 }

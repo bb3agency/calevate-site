@@ -477,7 +477,7 @@ describe("when files can't be attached", () => {
   it("SAYS THE SAME SENTENCE when the server refuses one as unavailable, with no Retry", async () => {
     uploadRefusal = {
       status: 503,
-      type: "https://calevate.tech/problems/copilot_uploads_unavailable",
+      type: "https://whybvoice.com/problems/copilot_uploads_unavailable",
       title: "Files can't be attached right now",
       detail: "File storage for Pip isn't available at the moment.",
       kind: "dependency",

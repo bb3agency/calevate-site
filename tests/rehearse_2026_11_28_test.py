@@ -23,8 +23,8 @@ from apps.api.db.session import tenant_session
 from apps.api.engine.test_chat import TestChatTool, TestChatTurn
 from apps.api.reliability.engine_actions import ACTION_NAMES, CALLBACK, OPT_OUT
 from apps.api.teach import try_chat
-from calevate_shared.call_script import CallScript
-from calevate_shared.engine import (
+from whyb_shared.call_script import CallScript
+from whyb_shared.engine import (
     CLIENT_SCRIPT_OPEN,
     CONFIDENTIALITY_MARKER,
     TRUTHFUL_ANSWER_MARKER,

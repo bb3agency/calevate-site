@@ -4,7 +4,7 @@ the writer fills and the compiler reads, and old scripts loading without them.""
 from __future__ import annotations
 
 import pytest
-from calevate_shared.call_script import (
+from whyb_shared.call_script import (
     MAX_STEP_EXAMPLE_TURNS,
     STEP_EXAMPLE_MAX,
     CallScript,

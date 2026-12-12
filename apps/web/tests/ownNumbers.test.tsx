@@ -311,7 +311,7 @@ describe("buying a number", () => {
           attempt += 1;
           return attempt === 1
             ? problem(409, {
-                type: "https://calevate.tech/problems/engine_number_purchase_unconfirmed",
+                type: "https://whybvoice.com/problems/engine_number_purchase_unconfirmed",
                 detail: "The purchase could not be confirmed.",
               })
             : {
@@ -365,7 +365,7 @@ describe("buying a number", () => {
       <PhoneNumberPage />,
       routes(status(), {
         [`POST ${OWN_NUMBERS_PATHS.purchase}`]: problem(409, {
-          type: "https://calevate.tech/problems/engine_number_unavailable",
+          type: "https://whybvoice.com/problems/engine_number_unavailable",
           detail: "Taken.",
         }),
       }),
@@ -389,7 +389,7 @@ describe("buying a number", () => {
       <PhoneNumberPage />,
       routes(status(), {
         [`POST ${OWN_NUMBERS_PATHS.purchase}`]: problem(409, {
-          type: "https://calevate.tech/problems/number_price_changed",
+          type: "https://whybvoice.com/problems/number_price_changed",
           detail: "The price changed.",
         }),
       }),
@@ -410,7 +410,7 @@ describe("buying a number", () => {
       <PhoneNumberPage />,
       routes(status(), {
         [`POST ${OWN_NUMBERS_PATHS.purchase}`]: problem(402, {
-          type: "https://calevate.tech/problems/number_insufficient_credit",
+          type: "https://whybvoice.com/problems/number_insufficient_credit",
           detail: "Not enough credit.",
         }),
       }),
@@ -702,7 +702,7 @@ describe("a number on an Inbound line (D-1008)", () => {
       routes(status(), {
         "/v1/campaigns/numbers": [free],
         [`POST /v1/numbers/${NUMBER_ID}/assign`]: problem(422, {
-          type: "https://calevate.tech/problems/number_on_inbound_line",
+          type: "https://whybvoice.com/problems/number_on_inbound_line",
           title: "We cannot do that",
           detail: "This number answers with your Inbound line “Front desk”.",
           remediation: "To change who answers it, change it in Inbound, on that line.",

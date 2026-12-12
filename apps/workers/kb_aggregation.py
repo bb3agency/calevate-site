@@ -72,8 +72,8 @@ from typing import Any
 from uuid import UUID
 
 from arq import Retry
-from calevate_shared.backoff import jittered_delay_s
-from calevate_shared.calling_window import IST
+from whyb_shared.backoff import jittered_delay_s
+from whyb_shared.calling_window import IST
 from sqlalchemy import text
 
 from apps.api.core.alerting import alert

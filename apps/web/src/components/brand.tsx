@@ -7,11 +7,11 @@
    element below answers the second. This is the whole file's subject, so one directive
    here beats three identical ones inline. */
 /**
- * The Calevate logo, in the three forms the founder supplied — and ONE definition of each.
+ * The WHYB Voice logo, in the three forms the founder supplied — and ONE definition of each.
  *
  * Five screens carried a placeholder before this: a lucide glyph inside a green chip on
  * both console sidebars, another on the marketing header and footer, and the bare word
- * "Calevate" on the auth frame. Five copies of "what our logo is" is the drift this repo
+ * "WHYB Voice" on the auth frame. Five copies of "what our logo is" is the drift this repo
  * treats as a defect even while every copy still works, so they all come here.
  *
  * ## The one thing that would have gone wrong, and why it does not
@@ -70,7 +70,7 @@ const BRAND = "/brand";
 /**
  * The square mark alone — the sidebars, collapsed or not, and anywhere the wordmark has
  * no room. Decorative BY DEFAULT (`alt=""`): every caller renders the product name in
- * text beside it, so a non-empty alt would have a screen reader say "Calevate" twice.
+ * text beside it, so a non-empty alt would have a screen reader say "WHYB Voice" twice.
  */
 export function BrandIcon({
   size = 36,
@@ -92,7 +92,7 @@ export function BrandIcon({
 }
 
 /**
- * Mark + "calevate". Replaces the product name rather than sitting beside it, so this one
+ * Mark + "whyb". Replaces the product name rather than sitting beside it, so this one
  * carries a real `alt` — it IS the name, and a decorative logo here would leave the
  * marketing header and the sign-in door with no accessible name at all.
  */
@@ -107,7 +107,7 @@ export function BrandWordmark({
   return (
     <img
       src={`${BRAND}/wordmark.png`}
-      alt="Calevate"
+      alt="WHYB Voice"
       width={height * 3}
       height={height}
       className={className}
@@ -142,7 +142,7 @@ export function BrandHeaderMark({ size = 36, className = "" }: { size?: number; 
       <source media="(min-width: 640px)" srcSet={`${BRAND}/wordmark.png`} />
       <img
         src={`${BRAND}/icon.png`}
-        alt="Calevate"
+        alt="WHYB Voice"
         width={size}
         height={size}
         className={`h-9 w-auto shrink-0 sm:h-[52px] ${className}`}
@@ -151,7 +151,7 @@ export function BrandHeaderMark({ size = 36, className = "" }: { size?: number; 
   );
 }
 
-/** Mark + "calevate" + the tagline. The footer, where a tagline reads as a signature. */
+/** Mark + "whyb" + the tagline. The footer, where a tagline reads as a signature. */
 export function BrandLockup({
   height = 40,
   className = "",
@@ -162,7 +162,7 @@ export function BrandLockup({
   return (
     <img
       src={`${BRAND}/lockup.png`}
-      alt="Calevate — AI voice calling agents"
+      alt="WHYB Voice — AI voice calling agents"
       width={height * 3}
       height={height}
       className={className}

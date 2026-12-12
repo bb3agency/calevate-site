@@ -255,11 +255,11 @@ def upgrade() -> None:
     _rls(PAYMENTS)
     op.execute(
         f"CREATE TRIGGER {PAYMENTS}_append_only BEFORE UPDATE OR DELETE ON {PAYMENTS} "
-        "FOR EACH ROW EXECUTE FUNCTION calevate_forbid_mutation()"
+        "FOR EACH ROW EXECUTE FUNCTION whyb_forbid_mutation()"
     )
     op.execute(
         f"CREATE TRIGGER {PAYMENTS}_forbid_truncate BEFORE TRUNCATE ON {PAYMENTS} "
-        "FOR EACH STATEMENT EXECUTE FUNCTION calevate_forbid_truncate()"
+        "FOR EACH STATEMENT EXECUTE FUNCTION whyb_forbid_truncate()"
     )
     # ALWAYS, so a restore running as `session_replication_role = replica` cannot step
     # around the guarantee — every other ledger is armed the same way.

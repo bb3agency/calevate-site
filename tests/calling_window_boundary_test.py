@@ -17,7 +17,7 @@ from datetime import datetime, time
 import pytest
 from apps.api.campaigns.service import campaign_window_open
 from apps.api.compliance.service import DEFAULT_WINDOW, within_calling_hours
-from calevate_shared.calling_window import IST
+from whyb_shared.calling_window import IST
 
 
 def _ist(hour: int, minute: int, second: int = 0, micro: int = 0) -> datetime:

@@ -26,7 +26,7 @@ from dataclasses import dataclass, replace
 from itertools import pairwise
 from typing import Final
 
-from calevate_shared.call_script import (
+from whyb_shared.call_script import (
     CALL_BACK,
     END_OF_CALL,
     HAND_OVER,
@@ -39,8 +39,8 @@ from calevate_shared.call_script import (
     StepOutcome,
     stage_steps,
 )
-from calevate_shared.call_words import Live, LivePattern, say, words
-from calevate_shared.spoken_guard import has_indic_letters
+from whyb_shared.call_words import Live, LivePattern, say, words
+from whyb_shared.spoken_guard import has_indic_letters
 
 from apps.api.agents.script_lint import closes_the_call, next_steps
 

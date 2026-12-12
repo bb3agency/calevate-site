@@ -16,8 +16,8 @@ from apps.api.agents.script_lint import (
     opening_redone_problems,
     same_opener_problems,
 )
-from calevate_shared.call_script import CallScript, ConversationStage
-from calevate_shared.engine import (
+from whyb_shared.call_script import CallScript, ConversationStage
+from whyb_shared.engine import (
     OPENING_CONTINUES_RULE,
     VOICE_STYLE_GUIDANCE,
     AgentConfig,
@@ -84,7 +84,7 @@ def test_the_writers_keep_the_opening_out_of_the_steps() -> None:
 
 
 def test_a_dropped_introduction_carries_the_name_and_a_title_only_before_a_break() -> None:
-    from calevate_shared.engine import _without_introduction
+    from whyb_shared.engine import _without_introduction
 
     names = ("Varsha",)
     titled = _without_introduction("Hello {{lead_name}} sir, this is Varsha. Can we talk?", names)

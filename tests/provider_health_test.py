@@ -23,7 +23,7 @@ from apps.api.core.settings import get_settings
 from apps.api.db.session import untenanted_session
 from sqlalchemy import text
 
-OPERATOR = "sri@calevate.tech"
+OPERATOR = "sri@whybvoice.com"
 CODE = provider_health.ALARM_CODE
 PLANTED_BODY = "caller said +919876543210 about the order"
 
@@ -275,7 +275,7 @@ async def test_the_extraction_failure_log_carries_the_status_and_no_body(
     transport: RecordingTransport, caplog: pytest.LogCaptureFixture
 ) -> None:
     from apps.workers import extraction
-    from calevate_shared.extraction import ExtractionSchemaSpec
+    from whyb_shared.extraction import ExtractionSchemaSpec
 
     class FailingSarvam(extraction.SarvamExtractor):
         async def run(self, spec: Any, transcript: str) -> dict[str, Any]:

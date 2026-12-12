@@ -368,7 +368,7 @@ function refusalFor(ready: ContactPayload[]): string | null {
 
 /**
  * The sample file: a header, two contacts in the non-dialable demo range, one variable. The
- * variable is the core lead detail "preferred time" (`calevate_shared.lead_fields`), which
+ * variable is the core lead detail "preferred time" (`whyb_shared.lead_fields`), which
  * every business has; a booking column assumed bookings (L3-22).
  */
 export const SAMPLE_CSV = [

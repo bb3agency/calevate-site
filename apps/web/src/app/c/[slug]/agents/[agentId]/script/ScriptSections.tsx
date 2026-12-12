@@ -10,7 +10,7 @@
  * example call. Most of them are set once and rarely changed, so `ScriptParts` shows them
  * as a summary list whose rows open these bodies in place; how the call opens and the
  * strictness choice stay on the page. Each part's element id is its anchor (`#policies`),
- * which Knowledge's "Fix in script" links to. They mirror `calevate_shared.call_script` section for section;
+ * which Knowledge's "Fix in script" links to. They mirror `whyb_shared.call_script` section for section;
  * the platform's own rules (how to speak on a phone, where facts are, call backs and
  * hand-over, the truthful answers) are composed around them and are not edited here.
  *

@@ -21,7 +21,7 @@ from dataclasses import dataclass
 from typing import Any
 from uuid import UUID
 
-from calevate_shared.config import Settings
+from whyb_shared.config import Settings
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
@@ -37,7 +37,7 @@ _sessionmaker: async_sessionmaker[AsyncSession] | None = None
 
 #: `Session.info` key naming the tenant a `tenant_session` runs under, read by the live
 #: change capture (`apps/api/live/capture.py`, D-774) to address a committed change.
-LIVE_TENANT_INFO_KEY = "calevate_tenant_id"
+LIVE_TENANT_INFO_KEY = "whyb_tenant_id"
 
 # How long a caller may wait for a pooled connection before being told there is none.
 #
@@ -218,7 +218,7 @@ LONG_RUNNING_STATEMENT_TIMEOUT_MS = 120_000
 #: `None` means "no caller has declared anything, so read the setting at use time". A
 #: value captured here instead would freeze the live setting at import.
 _statement_timeout_ms: ContextVar[int | None] = ContextVar(
-    "calevate_statement_timeout_ms", default=None
+    "whyb_statement_timeout_ms", default=None
 )
 
 
@@ -532,7 +532,7 @@ class _Ambient:
 
 #: `None` means "this task has no tenant session open", which is the state every path
 #: that is not inside one is in.
-_ambient: ContextVar[_Ambient | None] = ContextVar("calevate_ambient_tenant_session", default=None)
+_ambient: ContextVar[_Ambient | None] = ContextVar("whyb_ambient_tenant_session", default=None)
 
 
 @asynccontextmanager
@@ -738,7 +738,7 @@ async def api_key_session(secret_sha256: str) -> AsyncIterator[AsyncSession]:
 async def whatsapp_waba_session(waba_id: str) -> AsyncIterator[AsyncSession]:
     """Read-only view of the ONE `whatsapp_accounts` row for a WABA a Meta webhook names.
 
-    `ingest_config_session`'s doctrine (migration c8e5a2f7d914): Calevate runs one Meta app
+    `ingest_config_session`'s doctrine (migration c8e5a2f7d914): WHYB Voice runs one Meta app
     for every client, so a WhatsApp webhook arrives naming only the WABA. Callers open this
     only AFTER the delivery's signature verified under our app secret, so the id is Meta's
     statement. It resolves the tenant and nothing else; the work is then done under that

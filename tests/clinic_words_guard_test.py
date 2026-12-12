@@ -1,6 +1,6 @@
 """Clinic words live only in the clinic business type's own definitions (D-722).
 
-Calevate serves shops, salons, garages, property offices, schools and "something else";
+WHYB Voice serves shops, salons, garages, property offices, schools and "something else";
 a clinic is one business type among eight. The founder found a chilli shop's calls
 capturing "Preferred doctor" because a default picked the clinic, and asked that it be
 made hard to regress. This guard reads every string literal the backend can send to a
@@ -93,7 +93,7 @@ ALLOWED: tuple[tuple[str, frozenset[str], str], ...] = (
 )
 
 #: The spoken examples, keyed by language then business type (`spoken_style.json`).
-SPOKEN_STYLE = ROOT / "packages/shared/src/calevate_shared/spoken_style.json"
+SPOKEN_STYLE = ROOT / "packages/shared/src/whyb_shared/spoken_style.json"
 
 
 def _python_files() -> list[Path]:

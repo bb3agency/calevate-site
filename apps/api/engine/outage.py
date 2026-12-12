@@ -46,7 +46,7 @@ import time
 from datetime import UTC, datetime
 from typing import Final, Protocol, runtime_checkable
 
-from calevate_shared.config import SELECTABLE_ENGINES
+from whyb_shared.config import SELECTABLE_ENGINES
 
 from apps.api.core.alerting import alert, resolve_alert
 from apps.api.core.errors import ProblemError
@@ -78,11 +78,11 @@ HOLD_MAX_S: Final = 3600.0
 RESUME_RAMP_S: Final = 120.0
 
 #: The reference the probe asks about. No dial carries it: ours are `calls.id` uuids.
-PROBE_REFERENCE: Final = "calevate-dial-hold-probe"
+PROBE_REFERENCE: Final = "whyb-dial-hold-probe"
 
 #: One set of keys per engine: while a switch is under way calls go out on two, and one of
 #: them failing must not hold the other's dials.
-_PREFIX: Final = "calevate:engine:outage"
+_PREFIX: Final = "whyb:engine:outage"
 _PARTS: Final = ("failures", "hold", "probe", "resumed")
 
 

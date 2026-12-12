@@ -67,7 +67,7 @@ class ApiKey(PKMixin, TimestampMixin, Base):
     agent_ids: Mapped[list[UUID] | None] = mapped_column(ARRAY(PgUUID(as_uuid=True)))
     ip_cidrs: Mapped[list[str] | None] = mapped_column(ARRAY(CIDR))
     rate_per_minute: Mapped[int | None] = mapped_column(Integer)
-    #: The `Calevate-Version` this key answers in when a request names none (W2.13).
+    #: The `Whyb-Version` this key answers in when a request names none (W2.13).
     api_version: Mapped[str] = mapped_column(String(10), nullable=False)
     expires_at: Mapped[datetime] = mapped_column(nullable=False)
     last_used_at: Mapped[datetime | None]

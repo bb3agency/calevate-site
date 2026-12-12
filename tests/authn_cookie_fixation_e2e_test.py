@@ -12,7 +12,7 @@ over a live hole, so the boundary gets its own coverage at the boundary.
 The defect: `read_token` tried the `__Host-` name and then the stripped one, on every
 request, whatever scheme it arrived on. `__Host-` stops a sibling host OVERWRITING the
 prefixed cookie; it says nothing about the bare name, which any host under
-`*.calevate.tech` may set with `Domain=.calevate.tech`. So a not-yet-signed-in visitor
+`*.whybvoice.com` may set with `Domain=.whybvoice.com`. So a not-yet-signed-in visitor
 could be silently placed inside the attacker's tenant, and sign-out could not undo it —
 `delete_cookie` expires a host-only cookie, and a `Domain=`-scoped one is a different
 cookie to the browser.
@@ -54,7 +54,7 @@ def _client(*, tls: bool) -> AsyncClient:
     scheme = "https" if tls else "http"
     return AsyncClient(
         transport=ASGITransport(app=app, client=(peer, 12345)),
-        base_url=f"{scheme}://api.calevate.tech",
+        base_url=f"{scheme}://api.whybvoice.com",
     )
 
 
@@ -80,7 +80,7 @@ async def subjects() -> AsyncIterator[dict[str, uuid.UUID]]:
                 "created_at, updated_at) VALUES (:id, NULL, :email, 'Prefix Probe', "
                 "'superadmin', now(), now())"
             ),
-            {"id": admin_id, "email": f"prefix-{admin_id.hex[:10]}@calevate-test.example"},
+            {"id": admin_id, "email": f"prefix-{admin_id.hex[:10]}@whyb-test.example"},
         )
         await session.execute(
             text(
@@ -182,7 +182,7 @@ async def test_a_planted_alias_does_not_become_the_victims_session(
                 "created_at, updated_at) VALUES (:id, NULL, :email, 'Prefix Victim', "
                 "'operator', now(), now())"
             ),
-            {"id": victim_id, "email": f"victim-{victim_id.hex[:10]}@calevate-test.example"},
+            {"id": victim_id, "email": f"victim-{victim_id.hex[:10]}@whyb-test.example"},
         )
     try:
         victim = await _token("admin", victim_id)
@@ -257,9 +257,9 @@ def _request(*, scheme: str, cookie: str) -> Request:
             "path": "/v1/auth/admin/session",
             "raw_path": b"/v1/auth/admin/session",
             "query_string": b"",
-            "headers": [(b"host", b"api.calevate.tech"), (b"cookie", cookie.encode())],
+            "headers": [(b"host", b"api.whybvoice.com"), (b"cookie", cookie.encode())],
             "scheme": scheme,
-            "server": ("api.calevate.tech", 443 if scheme == "https" else 80),
+            "server": ("api.whybvoice.com", 443 if scheme == "https" else 80),
             "client": ("203.0.113.9", 5000),
             "root_path": "",
         }

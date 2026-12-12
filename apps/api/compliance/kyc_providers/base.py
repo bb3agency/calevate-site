@@ -19,7 +19,7 @@ Four providers are plausible — Setu, Digio, Cashfree, Sandbox — and which on
 product ends up on is a commercial question nobody here can settle. The cost of the
 Protocol is one file; the cost of not having it is that the vendor's field names reach
 the route, the record and eventually a column, and the second provider is a rewrite. The
-same argument `calevate_shared.retrieval.RetrievalProvider` makes for the vector store.
+same argument `whyb_shared.retrieval.RetrievalProvider` makes for the vector store.
 
 THE TWO ENTITY BRANCHES, AND WHY THE PROVIDER DOES NOT DECIDE THEM
 -------------------------------------------------------------------

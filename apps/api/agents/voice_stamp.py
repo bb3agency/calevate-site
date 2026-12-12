@@ -13,8 +13,8 @@ from __future__ import annotations
 
 from typing import Any, Final
 
-from calevate_shared.call_script import KNOWN_FACTS_HEADER
-from calevate_shared.engine import AgentConfig, VoiceEngine
+from whyb_shared.call_script import KNOWN_FACTS_HEADER
+from whyb_shared.engine import AgentConfig, VoiceEngine
 
 from apps.api.agents.hosted_voices import hosted_voice_id
 from apps.api.engine.hosted_platform import settings_not_followed

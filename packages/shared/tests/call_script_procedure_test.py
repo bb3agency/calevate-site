@@ -4,7 +4,7 @@ section's name, pointed at from the section's own step, never into its 600 chara
 from __future__ import annotations
 
 import pytest
-from calevate_shared.call_script import (
+from whyb_shared.call_script import (
     CONVERSATION_HEADER,
     MAX_PROCEDURE_STEPS,
     PROCEDURE_HEADER,

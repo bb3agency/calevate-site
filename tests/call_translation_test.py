@@ -36,7 +36,7 @@ from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.workers import call_language, call_translation, chat
 from apps.workers.call_language import LanguagePass
-from calevate_shared.engine import SARVAM_DEFAULT_LLM
+from whyb_shared.engine import SARVAM_DEFAULT_LLM
 from sqlalchemy import text
 from tests.lead_dial_routes_test import (
     _client,

@@ -38,7 +38,7 @@ Nothing below can be improvised, and each is somebody else's to provide:
       siblings, §2b).
       24.04 rather than 22.04: it ships the Python 3.12 the host scripts need, and it is the
       only archive the restore drill has ever been exercised against (DEPLOYMENT §1).
-- [ ] `calevate.tech` in a Cloudflare account you control.
+- [ ] `whybvoice.com` in a Cloudflare account you control.
 - [ ] Cloudflare R2: a recordings bucket, **and a separate backup bucket with its own
       scoped token**. One token must not be able to do both jobs (DEPLOYMENT §7).
       **Create each one with an explicit LOCATION HINT of `apac` — there is no second
@@ -100,10 +100,10 @@ gives when you put 3 processes on 1 core instead of 7 on 4.
 
 ```sh
 free -h                       # confirm the 4 GB swap from §1 is ACTIVE, not just in fstab
-pm2 stop calevate-web || true # if web is already running, it is holding RAM the build needs
+pm2 stop whyb-web || true # if web is already running, it is holding RAM the build needs
 ```
 
-Build, then bring web back with `pm2 start calevate-web`. If it still OOMs, that is the
+Build, then bring web back with `pm2 start whyb-web`. If it still OOMs, that is the
 signal to stop building on the box at all: build the image in GitHub-hosted CI, push it to
 a registry and have the VPS pull it. That is the better shape on this profile anyway — see
 DEPLOYMENT §2b — and it removes the only reason §10 wanted a runner here.
@@ -153,53 +153,53 @@ Python 3.12 and `uv`, and run `uv sync --all-packages` in the deploy root at ste
 
 ---
 
-## 1b. The service account MUST be named `calevate` — check before you create it
+## 1b. The service account MUST be named `whyb` — check before you create it
 
-Not a convention: `infra/hygiene/systemd/calevate-hygiene.service:24` runs as `User=calevate`,
-`infra/privileged/sbin/calevate-nginx-apply:55` refuses unless `DEPLOY_USER=calevate` owns the
-staged file, and `infra/privileged/sudoers.d/calevate-deploy` grants to that name.
+Not a convention: `infra/hygiene/systemd/whyb-hygiene.service:24` runs as `User=whyb`,
+`infra/privileged/sbin/whyb-nginx-apply:55` refuses unless `DEPLOY_USER=whyb` owns the
+staged file, and `infra/privileged/sudoers.d/whyb-deploy` grants to that name.
 `infra/privileged/README.md:87` states the three must agree. A deploy account called anything
 else does not fail loudly — the timer runs as a user that does not exist, the nginx guard
 refuses on an owner mismatch, and the sudoers grant lands on nobody. All three surface days
 later, separately.
 
-Your interactive login does NOT have to be this account, and preferably is not: `calevate` is a
+Your interactive login does NOT have to be this account, and preferably is not: `whyb` is a
 service account with no blanket sudo, which is what makes the scoped `sudoers.d` policy in
-`infra/privileged/` worth having. Log in as yourself; let the app run as `calevate`.
+`infra/privileged/` worth having. Log in as yourself; let the app run as `whyb`.
 
 ```sh
 # refuse to go on if the name does not match what infra/ hard-codes
-grep -h "^User=\|DEPLOY_USER=" infra/hygiene/systemd/calevate-hygiene.service \
-     infra/privileged/sbin/calevate-nginx-apply | sort -u
-id calevate || echo "CREATE IT before step 10 installs the timer and the sudoers policy"
+grep -h "^User=\|DEPLOY_USER=" infra/hygiene/systemd/whyb-hygiene.service \
+     infra/privileged/sbin/whyb-nginx-apply | sort -u
+id whyb || echo "CREATE IT before step 10 installs the timer and the sudoers policy"
 ```
 
 ---
 
 ## 2. Postgres, and the two roles — **do this BEFORE the first migration**
 
-Migration `05bba2f3c19c` contains `CREATE ROLE calevate_app LOGIN PASSWORD 'calevate_app'
+Migration `05bba2f3c19c` contains `CREATE ROLE whyb_app LOGIN PASSWORD 'whyb_app'
 … IF NOT EXISTS`. That password is published in this repository. **If the role does not
 already exist when migrations run, your production app role's password is a string
 anybody can read.** The `IF NOT EXISTS` guard makes the migration safe only for someone
 who went first.
 
-The role NAME must be exactly `calevate_app` — it is hardcoded in that migration's
+The role NAME must be exactly `whyb_app` — it is hardcoded in that migration's
 `GRANT`s. Only the password comes from you.
 
 ```sh
 sudo -u postgres psql -v ON_ERROR_STOP=1 <<'SQL'
-CREATE ROLE calevate      LOGIN PASSWORD '<owner-password-from-secrets-manager>'
+CREATE ROLE whyb      LOGIN PASSWORD '<owner-password-from-secrets-manager>'
     NOSUPERUSER NOCREATEROLE CREATEDB;
-CREATE ROLE calevate_app  LOGIN PASSWORD '<app-password-from-secrets-manager>'
+CREATE ROLE whyb_app  LOGIN PASSWORD '<app-password-from-secrets-manager>'
     NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE;
-CREATE DATABASE calevate OWNER calevate;
+CREATE DATABASE whyb OWNER whyb;
 SQL
 
 # PostgreSQL 15+ no longer grants CREATE on `public` to PUBLIC, so without this the app
 # role cannot even resolve the schema.
-PGPASSWORD='<owner-password>' psql -h 127.0.0.1 -U calevate -d calevate -v ON_ERROR_STOP=1 \
-  -c "GRANT ALL ON SCHEMA public TO calevate_app;"
+PGPASSWORD='<owner-password>' psql -h 127.0.0.1 -U whyb -d whyb -v ON_ERROR_STOP=1 \
+  -c "GRANT ALL ON SCHEMA public TO whyb_app;"
 ```
 
 Then edit `postgresql.conf` / `pg_hba.conf` and restart **once**:
@@ -213,7 +213,7 @@ Then edit `postgresql.conf` / `pg_hba.conf` and restart **once**:
 is not real:
 
 ```sh
-sudo -u postgres psql -d calevate -c "SELECT rolname, rolsuper, rolbypassrls FROM pg_roles WHERE rolname LIKE 'calevate%';"
+sudo -u postgres psql -d whyb -c "SELECT rolname, rolsuper, rolbypassrls FROM pg_roles WHERE rolname LIKE 'whyb%';"
 ```
 
 ---
@@ -221,21 +221,21 @@ sudo -u postgres psql -d calevate -c "SELECT rolname, rolsuper, rolbypassrls FRO
 ## 3. Clone, and place the two env files by hand
 
 ```sh
-sudo mkdir -p /var/www/calevate && sudo chown "$USER" /var/www/calevate
-git clone <repo> /var/www/calevate
-cd /var/www/calevate
+sudo mkdir -p /var/www/whyb && sudo chown "$USER" /var/www/whyb
+git clone <repo> /var/www/whyb
+cd /var/www/whyb
 uv sync --all-packages     # for the backup alert relay only (step 1); NOT for the services
 ```
 
-**`/var/www/calevate/.env`** — no script will ever write this, and the deploy aborts
+**`/var/www/whyb/.env`** — no script will ever write this, and the deploy aborts
 without it. The eight bootstrap keys plus the object-store credentials plus the three HMAC
 secrets, plus the engine's three lines:
 
 ```sh
 APP_ENV=prod
 # As the CONTAINERS see them. Postgres is on the HOST (D-26).
-DATABASE_URL=postgresql+psycopg://calevate_app:<app-pw>@host.docker.internal:5432/calevate
-ALEMBIC_DATABASE_URL=postgresql+psycopg://calevate:<owner-pw>@host.docker.internal:5432/calevate
+DATABASE_URL=postgresql+psycopg://whyb_app:<app-pw>@host.docker.internal:5432/whyb
+ALEMBIC_DATABASE_URL=postgresql+psycopg://whyb:<owner-pw>@host.docker.internal:5432/whyb
 REDIS_URL=redis://redis:6379/0
 PLATFORM_KEK=<32 random bytes, base64>
 PLATFORM_KEK_RETIRED=
@@ -264,7 +264,7 @@ so a line here would make that screen accept a change and do nothing.
 chmod 600 .env
 ```
 
-**`/var/www/calevate/apps/web/.env.local`** — a second file, and it is not optional. Next
+**`/var/www/whyb/apps/web/.env.local`** — a second file, and it is not optional. Next
 reads `.env*` from the PACKAGE directory and inlines every `NEXT_PUBLIC_*` at **build**
 time. A missing key here does not fail the build; it compiles to the empty string and
 ships a console whose API base is the visitor's own machine, behind a page that answers
@@ -297,10 +297,10 @@ run**, or it refuses (which is the point; they used to be discovered at the last
 after migrations and all three container swaps):
 
 ```sh
-export ROOT_DOMAIN=calevate.tech
-export TLS_LIVE_DIR=/etc/ssl/calevate/live
-export ORIGIN_CERT_PATH=/etc/ssl/calevate/origin.pem
-export ORIGIN_KEY_PATH=/etc/ssl/calevate/origin.key
+export ROOT_DOMAIN=whybvoice.com
+export TLS_LIVE_DIR=/etc/ssl/whyb/live
+export ORIGIN_CERT_PATH=/etc/ssl/whyb/origin.pem
+export ORIGIN_KEY_PATH=/etc/ssl/whyb/origin.key
 ```
 
 ---
@@ -311,14 +311,14 @@ DEPLOYMENT §4d item 2, and it has never been done anywhere. Do it separately fr
 deploy so that if it OOMs you learn that and nothing else:
 
 ```sh
-docker compose -p calevate -f compose.prod.yml build api
+docker compose -p whyb -f compose.prod.yml build api
 ```
 
 Then **prove the image is not empty** — this is the exact defect D-188 found, and it
 exited 0 and looked like a cache hit:
 
 ```sh
-docker run --rm calevate/app:local sh -c 'ls /app/.venv/lib/python3.12/site-packages | wc -l'
+docker run --rm whyb/app:local sh -c 'ls /app/.venv/lib/python3.12/site-packages | wc -l'
 ```
 
 **Expect 120+. If it prints 3, the build is broken** and nothing downstream will work.
@@ -368,7 +368,7 @@ deployment with no way in.
 `uv run` form that used to be documented cannot execute there:
 
 ```sh
-docker compose -p calevate -f compose.prod.yml run --rm --no-deps \
+docker compose -p whyb -f compose.prod.yml run --rm --no-deps \
   --entrypoint python api -m scripts.bootstrap_admin \
   --email you@yourdomain.example --role superadmin --name "Your Name"
 ```
@@ -388,7 +388,7 @@ created admin_users row 0…  (superadmin)
 email sent: NO — use the link below
 expires:    …
 Setup link (single use):
-https://admin.calevate.tech/auth/admin/bootstrap?token=…
+https://admin.whybvoice.com/auth/admin/bootstrap?token=…
 ```
 
 **`email sent: NO` is fine and expected before Resend is configured.** The link is printed
@@ -399,7 +399,7 @@ console. Open it, set a password, and you are an administrator.
   again — that re-issues a fresh link for the same row and retires the old one.
 - Once any operator holds a password the script **refuses** with `already_bootstrapped`,
   and there is no `--force`. Add further operators from the console.
-- Note the link points at `https://admin.calevate.tech`, so you need step 9 finished before
+- Note the link points at `https://admin.whybvoice.com`, so you need step 9 finished before
   you can open it. Do steps 8–9 first if you would rather not wait on a 60-minute clock.
 
 ---
@@ -414,7 +414,7 @@ curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8000/healthz/ready
 
 **`/healthz/ready` answering 503 here is correct**, not a failure: readiness is the
 go-live gate and it stays red until the vendor configuration is in the ops console. Sign in
-to `admin.calevate.tech/ops/config` (after step 9) and fill it — **Platform configuration**
+to `admin.whybvoice.com/ops/config` (after step 9) and fill it — **Platform configuration**
 in the sidebar, which only the superadmin sees; `GET /v1/ops/config` shows every key with
 its source, which is the pre-launch audit OPERATIONS §8 asks for.
 
@@ -423,7 +423,7 @@ its source, which is the pre-launch audit OPERATIONS §8 asks for.
 ## 9. nginx, TLS and Cloudflare — **in this order, it is not the obvious one** — **[unrun]**
 
 The obvious order deadlocks: `certbot certonly --webroot` needs nginx serving
-`/.well-known/acme-challenge/`, that location lives in `calevate-site.conf`, and that file
+`/.well-known/acme-challenge/`, that location lives in `whyb-site.conf`, and that file
 references `${TLS_LIVE_DIR}/fullchain.pem` in all three server blocks — so `nginx -t`
 fails before a certificate can be obtained. **Follow DEPLOYMENT §9.5a step by step**; it is
 written out precisely because this trips everyone.
@@ -546,21 +546,21 @@ bypass "for testing", or weaken a Hard Rule to make something start.
 
 The same deploy a push to `production` runs, by hand, for when that cannot.
 
-1. **Back up the database** (as your sudo login) with the same verified backup the automatic deploy takes. It must print `BACKUP OK`; the dump lands in `/var/backups/calevate`, private to `postgres`, and is pruned like every other pre-deploy dump (DEPLOYMENT §7 "Pre-deploy dumps"):
+1. **Back up the database** (as your sudo login) with the same verified backup the automatic deploy takes. It must print `BACKUP OK`; the dump lands in `/var/backups/whyb`, private to `postgres`, and is pruned like every other pre-deploy dump (DEPLOYMENT §7 "Pre-deploy dumps"):
 
    ```sh
-   sudo /usr/local/sbin/calevate-predeploy-backup
+   sudo /usr/local/sbin/whyb-predeploy-backup
    ```
 
-2. **Add any new `.env` keys** the release needs, as `calevate` (`sudo -u calevate nano /var/www/calevate/.env`). `.env` declares `ENGINE=pipecat` itself (§3): the pre-swap check cannot read the console, and without that line it skips the engine checks. An engine chosen later on Switch engine wins over it (D-1121).
+2. **Add any new `.env` keys** the release needs, as `whyb` (`sudo -u whyb nano /var/www/whyb/.env`). `.env` declares `ENGINE=pipecat` itself (§3): the pre-swap check cannot read the console, and without that line it skips the engine checks. An engine chosen later on Switch engine wins over it (D-1121).
 
 3. **Switch to the service account, export the four nginx variables** (§4, never in `.env`), and update the checkout:
 
    ```sh
-   sudo -iu calevate
-   cd /var/www/calevate
-   export ROOT_DOMAIN=calevate.tech TLS_LIVE_DIR=/etc/ssl/calevate/live \
-          ORIGIN_CERT_PATH=/etc/ssl/calevate/origin.pem ORIGIN_KEY_PATH=/etc/ssl/calevate/origin.key
+   sudo -iu whyb
+   cd /var/www/whyb
+   export ROOT_DOMAIN=whybvoice.com TLS_LIVE_DIR=/etc/ssl/whyb/live \
+          ORIGIN_CERT_PATH=/etc/ssl/whyb/origin.pem ORIGIN_KEY_PATH=/etc/ssl/whyb/origin.key
    git pull --ff-only && git log -1 --format=%H
    ```
 
@@ -571,10 +571,10 @@ The same deploy a push to `production` runs, by hand, for when that cannot.
    scripts/vps-deploy.sh --all --no-pull --expected-sha <full sha>
    ```
 
-   If the web build is killed (exit 137, out of memory on the starter host), the other components are already live. Run `pm2 stop calevate-web`, then `scripts/vps-deploy.sh web --no-pull --expected-sha <full sha>`.
+   If the web build is killed (exit 137, out of memory on the starter host), the other components are already live. Run `pm2 stop whyb-web`, then `scripts/vps-deploy.sh web --no-pull --expected-sha <full sha>`.
 
-5. **When nginx changed**, the script stops and prints `sudo install …` lines. `calevate` has no sudo by design, so `exit` to your sudo login and run them there:
-   - first copy `/etc/nginx/conf.d/00-calevate-log-format.conf`, `calevate-rate-zones.conf` and `calevate-site.conf` to `/root/nginx-backup-<date>/`;
+5. **When nginx changed**, the script stops and prints `sudo install …` lines. `whyb` has no sudo by design, so `exit` to your sudo login and run them there:
+   - first copy `/etc/nginx/conf.d/00-whyb-log-format.conf`, `whyb-rate-zones.conf` and `whyb-site.conf` to `/root/nginx-backup-<date>/`;
    - then install the three files and run `nginx -t && systemctl reload nginx`.
 
-   Then repeat step 3's `sudo -iu calevate`, `cd` and exports, and re-run step 4's deploy line so it records the deploy. The image is reused, so the second run is quick.
+   Then repeat step 3's `sudo -iu whyb`, `cd` and exports, and re-run step 4's deploy line so it records the deploy. The image is reused, so the second run is quick.

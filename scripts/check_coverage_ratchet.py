@@ -960,7 +960,7 @@ def read_manifest(where: Path) -> RunManifest | str:
 # `vouch()` judges by the same rules as a serial run.
 
 #: How a run learns it is part of a shard set: `<run id> plan` or `<run id> <i>/<n>`.
-SHARD_ENV: Final = "CALEVATE_RATCHET_SHARD"
+SHARD_ENV: Final = "WHYB_RATCHET_SHARD"
 
 
 def shards_dir(data_file: Path) -> Path:

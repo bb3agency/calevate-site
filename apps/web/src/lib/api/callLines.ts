@@ -9,7 +9,7 @@
  * and a client's request for more (`POST /v1/call-lines/requests`), which an operator
  * answers by raising the number or declining it; the console bell lists the open ones.
  *
- * `null` is Calevate's default (the server's `paid_default` / `trial_default`); the screen
+ * `null` is WHYB Voice's default (the server's `paid_default` / `trial_default`); the screen
  * renders `call_lines` and `source` as they arrive and never works out the default itself.
  */
 
@@ -60,7 +60,7 @@ export type MyCallLines = components["schemas"]["ClientCallLinesOut"];
 
 /**
  * `GET /v1/call-lines` (`org:read`) — the client's own view: the lines in force, how many
- * are busy now, and its request for more. Only Calevate changes the number; the client asks.
+ * are busy now, and its request for more. Only WHYB Voice changes the number; the client asks.
  */
 export function useMyCallLines(session: Session): UseQueryResult<MyCallLines> {
   return useQuery({
@@ -75,7 +75,7 @@ export type CallLineRequest = components["schemas"]["CallLineRequestOut"];
 export type CallLineRequestIn = components["schemas"]["CallLineRequestIn"];
 
 /**
- * `POST /v1/call-lines/requests` (`org:manage`) — ask Calevate for more calls at once. A
+ * `POST /v1/call-lines/requests` (`org:manage`) — ask WHYB Voice for more calls at once. A
  * second ask while one is open answers the open one (200), so a double tap is harmless.
  */
 export function useAskForMoreLines(

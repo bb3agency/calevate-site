@@ -29,8 +29,8 @@ from tests.platform_support import requires_posix_shell
 
 BACKUP = REPO_ROOT / "infra" / "backup"
 ARCHIVING_CONF = BACKUP / "postgresql-archiving.conf"
-BASEBACKUP_TIMER = BACKUP / "systemd" / "calevate-basebackup.timer"
-HEALTH_TIMER = BACKUP / "systemd" / "calevate-backup-health.timer"
+BASEBACKUP_TIMER = BACKUP / "systemd" / "whyb-basebackup.timer"
+HEALTH_TIMER = BACKUP / "systemd" / "whyb-backup-health.timer"
 BASEBACKUP_SH = REPO_ROOT / "scripts" / "backup" / "basebackup.sh"
 
 DAY_S = 86400
@@ -121,7 +121,7 @@ def _systemctl(
     health_armed = health_armed if health_armed is not None else _ist(now - 30 * DAY_S)
     return f"""#!/bin/sh
 case "$2" in
-  calevate-basebackup.timer) last="{basebackup_last}"; armed="{basebackup_armed}" ;;
+  whyb-basebackup.timer) last="{basebackup_last}"; armed="{basebackup_armed}" ;;
   *)                         last="{health_last}"; armed="{health_armed}" ;;
 esac
 echo "LoadState=loaded"
@@ -202,7 +202,7 @@ def _state(tmp_path: Path, name: str, content: str) -> None:
 def test_a_day_30_host_at_its_worst_healthy_instant_raises_nothing(tmp_path: Path) -> None:
     """Every check at once: the previous run one interval ago, last night's backup as old
     as it gets before tonight's finishes, both timers armed for a month."""
-    _state(tmp_path, ".calevate-health-heartbeat", str(int(time.time()) - HEALTH_INTERVAL_S))
+    _state(tmp_path, ".whyb-health-heartbeat", str(int(time.time()) - HEALTH_INTERVAL_S))
     code, stderr = _health(tmp_path)
     assert _alarms(stderr) == set(), stderr
     assert code == 0, stderr
@@ -226,7 +226,7 @@ def test_the_first_write_after_a_quiet_night_is_not_stale(tmp_path: Path) -> Non
     the last archive is hours old. Seen pending for the first time: the clock starts."""
     _, stderr = _health(tmp_path, psql=_psql(archive_age=8 * 3600, pending=True))
     assert "archive_stale" not in stderr, stderr
-    stamp = (tmp_path / "state" / ".calevate-wal-pending-since").read_text().split()
+    stamp = (tmp_path / "state" / ".whyb-wal-pending-since").read_text().split()
     assert stamp[0] == "0000000100000000000000A4"
 
 
@@ -236,7 +236,7 @@ def test_wal_waiting_behind_the_same_segment_for_three_intervals_is_stale(
     tmp_path: Path, pending_for: int, stale: bool
 ) -> None:
     last = "0000000100000000000000A4"
-    _state(tmp_path, ".calevate-wal-pending-since", f"{last} {int(time.time()) - pending_for}\n")
+    _state(tmp_path, ".whyb-wal-pending-since", f"{last} {int(time.time()) - pending_for}\n")
     _, stderr = _health(
         tmp_path, psql=_psql(archive_age=pending_for + 300, pending=True, last_wal=last)
     )
@@ -248,7 +248,7 @@ def test_a_busy_cluster_that_keeps_archiving_never_accumulates(tmp_path: Path) -
     """Pending on every run is normal while writes continue; each archive moves the key."""
     _state(
         tmp_path,
-        ".calevate-wal-pending-since",
+        ".whyb-wal-pending-since",
         f"0000000100000000000000A3 {int(time.time()) - 10 * STALL_S}\n",
     )
     _, stderr = _health(tmp_path, psql=_psql(pending=True, last_wal="0000000100000000000000A4"))
@@ -257,9 +257,9 @@ def test_a_busy_cluster_that_keeps_archiving_never_accumulates(tmp_path: Path) -
 
 @requires_posix_shell
 def test_nothing_pending_clears_the_clock(tmp_path: Path) -> None:
-    _state(tmp_path, ".calevate-wal-pending-since", "0000000100000000000000A4 1\n")
+    _state(tmp_path, ".whyb-wal-pending-since", "0000000100000000000000A4 1\n")
     _health(tmp_path, psql=_psql(pending=False))
-    assert not (tmp_path / "state" / ".calevate-wal-pending-since").exists()
+    assert not (tmp_path / "state" / ".whyb-wal-pending-since").exists()
 
 
 @requires_posix_shell
@@ -274,7 +274,7 @@ def test_counters_reset_by_a_crash_are_not_never_succeeded(tmp_path: Path) -> No
 
 @requires_posix_shell
 def test_an_archiver_that_never_succeeds_alarms_after_the_threshold(tmp_path: Path) -> None:
-    _state(tmp_path, ".calevate-wal-pending-since", f"none {int(time.time()) - STALL_S - 60}\n")
+    _state(tmp_path, ".whyb-wal-pending-since", f"none {int(time.time()) - STALL_S - 60}\n")
     _, stderr = _health(
         tmp_path, psql=_psql(archive_age=-1, pending=True, last_wal="none", archived=0)
     )
@@ -286,12 +286,12 @@ def test_one_failed_attempt_the_archiver_retries_is_not_an_alarm(tmp_path: Path)
     code, stderr = _health(tmp_path, psql=_psql(failing=True))
     assert "archiver_failing" not in stderr, stderr
     assert code == 0
-    assert (tmp_path / "state" / ".calevate-archiver-failing-since").exists()
+    assert (tmp_path / "state" / ".whyb-archiver-failing-since").exists()
 
 
 @requires_posix_shell
 def test_an_archiver_still_failing_on_the_next_run_alarms(tmp_path: Path) -> None:
-    _state(tmp_path, ".calevate-archiver-failing-since", str(int(time.time()) - HEALTH_INTERVAL_S))
+    _state(tmp_path, ".whyb-archiver-failing-since", str(int(time.time()) - HEALTH_INTERVAL_S))
     code, stderr = _health(tmp_path, psql=_psql(failing=True))
     assert "archiver_failing" in _alarms(stderr), stderr
     assert code == 1
@@ -299,9 +299,9 @@ def test_an_archiver_still_failing_on_the_next_run_alarms(tmp_path: Path) -> Non
 
 @requires_posix_shell
 def test_a_recovered_archiver_clears_its_failing_clock(tmp_path: Path) -> None:
-    _state(tmp_path, ".calevate-archiver-failing-since", "1")
+    _state(tmp_path, ".whyb-archiver-failing-since", "1")
     _health(tmp_path)
-    assert not (tmp_path / "state" / ".calevate-archiver-failing-since").exists()
+    assert not (tmp_path / "state" / ".whyb-archiver-failing-since").exists()
 
 
 # --- 3. the destination -------------------------------------------------------------
@@ -380,6 +380,6 @@ def test_a_timer_that_stopped_firing_alarms(
     ("since_s", "alarms"), [(HEALTH_INTERVAL_S + 60, False), (HEALTH_GAP_S + 60, True)]
 )
 def test_the_health_gap(tmp_path: Path, since_s: int, alarms: bool) -> None:
-    _state(tmp_path, ".calevate-health-heartbeat", str(int(time.time()) - since_s))
+    _state(tmp_path, ".whyb-health-heartbeat", str(int(time.time()) - since_s))
     _, stderr = _health(tmp_path)
     assert ("backup_health_gap" in _alarms(stderr)) is alarms, stderr

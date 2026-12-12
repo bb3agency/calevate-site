@@ -220,7 +220,7 @@ ADMIN_CONSOLE_GETS: dict[str, str] = {
         "superadmin-only and is in MUTATING_PERMISSIONS, so a view-as session cannot "
         "reach it; that is correct rather than a cost, because this list has no "
         "client-realm counterpart at all. A support person inside a client's account is "
-        "looking at that client's screens, and none of them names a Calevate operator."
+        "looking at that client's screens, and none of them names a WHYB Voice operator."
     ),
     "/v1/admin/tenants/{tenant_id}/agents/{agent_id}/call-handling": (
         "one agent's pause before replying and hang-up (D-751), the operator's door for an "
@@ -259,7 +259,7 @@ ADMIN_CONSOLE_GETS: dict[str, str] = {
         "with an admin token for an account named in the path and it WRITES an "
         "`admin_tenant_read` row for that reason (SEC-COMP §5, D-482 L-1); an "
         "impersonated session is a client dashboard, which has no screen showing what "
-        "Calevate pays a vendor"
+        "WHYB Voice pays a vendor"
     ),
     "/v1/ops/engine-minute-prices": (
         "the per-minute rate OUR account pays a voice platform that reports no call cost "
@@ -271,7 +271,7 @@ ADMIN_CONSOLE_GETS: dict[str, str] = {
         "each rate (D-547) — the same class of fact as /v1/ops/model-prices, and the half a "
         "client must never see. What they DO see is `GET /v1/public/rate-card`, which is "
         "unauthenticated and carries the rates alone; an impersonated session is a client "
-        "dashboard and has no screen showing what a minute costs Calevate"
+        "dashboard and has no screen showing what a minute costs WHYB Voice"
     ),
     "/v1/ops/maintenance": (
         "the maintenance board (D-544) — the open window, what its drain is still waiting "
@@ -453,7 +453,7 @@ ADMIN_CONSOLE_GETS: dict[str, str] = {
         "the monthly voice-vendor plan fee the operator attested (PLAN-CREDIT-LOTS §12, "
         "Phase D.3) — gated on platform:config for /v1/ops/model-prices' reason. It is OUR "
         "supplier cost and has no client-realm counterpart: a client dashboard never shows "
-        "what Calevate pays a vendor, so a view-as session loses nothing by not reaching it"
+        "what WHYB Voice pays a vendor, so a view-as session loses nothing by not reaching it"
     ),
 }
 
@@ -464,7 +464,7 @@ def _get_routes() -> list[tuple[str, str]]:
     for route in iter_api_routes(app):
         if route.methods != {"GET"} and route.methods != {"GET", "HEAD"}:
             continue
-        declared = (route.openapi_extra or {}).get("x-calevate-permission")
+        declared = (route.openapi_extra or {}).get("x-whyb-permission")
         if isinstance(declared, str):
             found.append((route.path, declared))
     return found

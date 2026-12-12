@@ -40,8 +40,8 @@ from datetime import datetime
 from typing import Final, Literal
 from uuid import UUID
 
-from calevate_shared.call_words import Live as _Live
-from calevate_shared.call_words import extend as _extend
+from whyb_shared.call_words import Live as _Live
+from whyb_shared.call_words import extend as _extend
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 

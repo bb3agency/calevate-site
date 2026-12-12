@@ -443,7 +443,7 @@ describe("the practice tests in Training", () => {
   it("answers a Test again with nothing changed as guidance in the server's words, not an error", async () => {
     await page(tests(run({ results: [PRICE, HOURS] })), {
       "POST /v1/agents/agent-1/script/tests": problem(422, {
-        type: "https://calevate.tech/problems/agent_tests_nothing_changed",
+        type: "https://whybvoice.com/problems/agent_tests_nothing_changed",
         title: "We cannot do that",
         kind: "business_rule",
         detail: "Nothing has changed since that test: the same tests would fail again.",

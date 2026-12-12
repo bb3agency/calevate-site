@@ -1,6 +1,6 @@
 # Clients' WhatsApp through Meta: what the founder sets up (D-784)
 
-Calevate becomes a Meta **Tech Provider** so a client can connect their own WhatsApp from
+WHYB Voice becomes a Meta **Tech Provider** so a client can connect their own WhatsApp from
 the Integrations screen by signing in to Facebook in Meta's own window. Until the steps
 below are done, the client's WhatsApp screen offers only the paste-a-key guides (AiSensy,
 Interakt, a Meta token). Nothing in our code needs to change when you finish: the screen
@@ -12,12 +12,12 @@ Durations are given only where Meta states one.
 
 **Have ready before you start**
 
-- Admin access to Calevate's Meta business portfolio (business.facebook.com) and a Facebook
+- Admin access to WHYB Voice's Meta business portfolio (business.facebook.com) and a Facebook
   login with two-factor authentication on.
 - The registration documents Meta may ask for in business verification.
 - A phone with WhatsApp, and a second mobile number with its own SIM for the test client in
   step 8 (not a number already on WhatsApp).
-- Access to the ops console (`admin.calevate.tech`) as an administrator.
+- Access to the ops console (`admin.whybvoice.com`) as an administrator.
 
 The gates these steps close are OPERATIONS §2 **W-1 to W-4**; W-5 to W-8 are listed at the
 end.
@@ -27,19 +27,19 @@ end.
 ## 1. Create the Meta app with the WhatsApp use case
 
 1. Go to developers.facebook.com > My Apps > **Create app**. Choose the use case for
-   connecting with customers through WhatsApp and connect the app to Calevate's business
+   connecting with customers through WhatsApp and connect the app to WHYB Voice's business
    portfolio. Meta's prerequisite: "a Meta app with the WhatsApp use case and a connected
    business portfolio" (`solution-providers/get-started-for-tech-providers.md`).
 2. In the App Dashboard, open **Use cases > Customize** and select **Tech Provider
    onboarding** (same page).
 3. Under **App settings > Basic**, fill in the app icon, **Privacy policy URL**
-   `https://calevate.tech/legal/privacy`, **Terms of service URL**
-   `https://calevate.tech/legal/terms`, and the category. App review needs these
+   `https://whybvoice.com/legal/privacy`, **Terms of service URL**
+   `https://whybvoice.com/legal/terms`, and the category. App review needs these
    (`solution-providers/app-review.md`).
 4. Copy the **App ID**. Under **App settings > Basic > App secret**, press Show and copy it.
    Keep both for step 7. The app secret is a password: paste it only into our console.
 
-## 2. Verify Calevate's business (gate W-1)
+## 2. Verify WHYB Voice's business (gate W-1)
 
 Business Settings > **Security Centre** > Start verification. Give the legal name, address,
 phone, email and website exactly as on the documents.
@@ -58,7 +58,7 @@ From `embedded-signup/implementation.md`:
 1. App Dashboard > **Facebook Login for Business > Settings > Client OAuth settings**.
    Turn on: Client OAuth login, Web OAuth login, Enforce HTTPS, Embedded Browser OAuth
    Login, Use Strict Mode for redirect URIs, and **Login with the JavaScript SDK**.
-2. Add `https://app.calevate.tech` to **Allowed domains** and to
+2. Add `https://app.whybvoice.com` to **Allowed domains** and to
    **Valid OAuth redirect URIs**. Meta accepts HTTPS only.
 3. **Facebook Login for Business > Configurations > Create configuration**. Choose the
    **WhatsApp Embedded Signup** login variation (or create it from Meta's template). Meta
@@ -87,7 +87,7 @@ is required, "you cannot submit a screenshot", and review takes "about 24 hours"
 nothing is approved, Meta also accepts the recording from WhatsApp Manager or the App
 Dashboard's API Setup page (`solution-providers/get-started-for-tech-providers.md`).
 
-Before recording, connect Calevate's own test WhatsApp account to a test client in our
+Before recording, connect WHYB Voice's own test WhatsApp account to a test client in our
 console (step 8), so the screens below have something to show.
 
 ### Recording 1 — `whatsapp_business_messaging`
@@ -96,7 +96,7 @@ Meta asks for "a video showing your app being used to send a message to a WhatsA
 and the WhatsApp client (either web or mobile app) receiving and displaying the sent
 message". Script, about 60 seconds, screen and phone both visible:
 
-1. Show `app.calevate.tech` signed in to the test client. Say: "This is Calevate. Our
+1. Show `app.whybvoice.com` signed in to the test client. Say: "This is WHYB Voice. Our
    customers' AI phone agents send WhatsApp messages from the customer's own WhatsApp
    Business number."
 2. Open **Integrations**. Point at WhatsApp: connected, with the business number and name.
@@ -108,10 +108,10 @@ message". Script, about 60 seconds, screen and phone both visible:
 6. Say: "During a real call, the agent first asks the caller 'Shall I send this on WhatsApp
    to this number?' and sends only after they say yes."
 
-Written explanation to paste: *"Calevate is a voice-agent platform for small businesses in
+Written explanation to paste: *"WHYB Voice is a voice-agent platform for small businesses in
 India. Each business connects its own WhatsApp Business account through Embedded Signup.
 During or after a phone call, when the caller asks for a booking confirmation, details or a
-payment link and agrees to receive it on WhatsApp, Calevate sends the business's approved
+payment link and agrees to receive it on WhatsApp, WHYB Voice sends the business's approved
 utility template from the business's own number using this permission. We never send from
 our own account on a business's behalf."*
 
@@ -120,18 +120,18 @@ our own account on a business's behalf."*
 Meta asks for "a video of your app, or WhatsApp Manager, being used to create a message
 template". Script, about 60 seconds:
 
-1. Show `app.calevate.tech` > **Integrations > WhatsApp > Message templates**. Point at the
-   four Calevate templates in Telugu, Hindi and English and their status.
+1. Show `app.whybvoice.com` > **Integrations > WhatsApp > Message templates**. Point at the
+   four WHYB Voice templates in Telugu, Hindi and English and their status.
 2. Press **Add a template**. Name `order_ready`, category Utility, language English, body
    "Your order from Lakshmi Traders is ready for pickup, {{1}}. Thank you." with the
    example "Ravi". Show the preview, then **Send to Meta for review**.
 3. Show the new template listed as **Waiting for Meta**.
 4. Cut to WhatsApp Manager > Message templates and show the same template there, In review.
 
-Written explanation: *"When a business connects its WhatsApp Business account, Calevate
+Written explanation: *"When a business connects its WhatsApp Business account, WHYB Voice
 subscribes to its webhooks, registers its phone number and creates standard utility
 templates (booking confirmation, requested details, payment link, call-back time) in
-Telugu, Hindi and English. The business can also write its own templates in Calevate. We
+Telugu, Hindi and English. The business can also write its own templates in WHYB Voice. We
 use this permission to create templates, read their review status and the account's
 quality rating, and receive account and template webhooks."*
 
@@ -145,7 +145,7 @@ App Dashboard > **Basics > Verifications > Access verification**
 (`https://developers.facebook.com/documentation/development/release/access-verification.md`).
 
 - Meta: "Access verification is the process we use to determine if a business operates as a
-  Tech Provider." Describe how Calevate uses other businesses' data to provide a service to
+  Tech Provider." Describe how WHYB Voice uses other businesses' data to provide a service to
   them (the written explanations above work).
 - Prerequisite: business verification done.
 - Meta: "a decision will be made within approximately 5 days."
@@ -164,8 +164,8 @@ When it is approved, set **New WhatsApp clients per 7 days** to `200` in our con
    Save it in our console first (step 7), so the handshake can succeed.
 2. App Dashboard > **WhatsApp > Configuration** (for an app created with the use case:
    **Use cases > Customize > Configuration**) (`webhooks/create-webhook-endpoint.md`).
-   - **Callback URL:** `https://api.calevate.tech/hooks/v1/meta/whatsapp`
-     — **`api.`, not `hooks.`**: `hooks.calevate.tech` goes to the voice runtime, which has
+   - **Callback URL:** `https://api.whybvoice.com/hooks/v1/meta/whatsapp`
+     — **`api.`, not `hooks.`**: `hooks.whybvoice.com` goes to the voice runtime, which has
      no Meta route, so Meta's handshake would fail there.
    - **Verify token:** the one from step 6.1. Press **Verify and save**. Our endpoint answers
      only when the token matches.
@@ -184,7 +184,7 @@ our console does not match Meta's, every delivery is refused and
 
 ## 7. Paste the values into our console
 
-Admin console (`admin.calevate.tech`) > **Ops > Config > Integrations > Clients' WhatsApp
+Admin console (`admin.whybvoice.com`) > **Ops > Config > Integrations > Clients' WhatsApp
 (Meta Embedded Signup)**:
 
 | Setting | Value |
@@ -205,12 +205,12 @@ All six take effect on the next request; no deploy.
 
 ## 8. First connection, end to end (gate W-4)
 
-1. In a test client account on `app.calevate.tech`, open **Integrations > WhatsApp** and
+1. In a test client account on `app.whybvoice.com`, open **Integrations > WhatsApp** and
    press **Connect WhatsApp** with "I'm new to WhatsApp Business".
 2. In Meta's window: sign in, create or choose the business, enter the second SIM's number,
    type the 6-digit code Meta sends, choose a display name.
 3. Back on our screen: note the **two-step verification PIN** shown once. Store it in the
-   client's password manager; Calevate does not keep it, and "There is no endpoint to disable
+   client's password manager; WHYB Voice does not keep it, and "There is no endpoint to disable
    two-step verification" (`business-phone-numbers/two-step-verification.md`).
 4. In WhatsApp Manager > Overview, **Add payment method**: "Once your customer adds a payment
    method, they are fully onboarded" (`embedded-signup/onboarding-customers-as-a-tech-

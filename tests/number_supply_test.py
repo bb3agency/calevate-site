@@ -1,6 +1,6 @@
 """Buying, linking, metering and releasing a phone number (D-537).
 
-Model A is adopted on the inbound leg: Calevate buys an Indian DID through the voice
+Model A is adopted on the inbound leg: WHYB Voice buys an Indian DID through the voice
 engine and the clinic forwards its own published number to it. Five properties make that
 a product rather than a code path, and each one is a section below.
 
@@ -36,7 +36,7 @@ from apps.api.core.errors import ProblemError
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
 from apps.api.engine import get_engine, reset_engine_cache
-from calevate_shared.engine import NumberSearch, NumberSpec
+from whyb_shared.engine import NumberSearch, NumberSpec
 from sqlalchemy import text
 from tests.conftest import accept_agreements, create_org_with_receptionist
 

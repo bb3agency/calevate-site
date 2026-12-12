@@ -19,7 +19,7 @@ decision that each is separately controllable, per agent, on inbound and outboun
 WHAT IS *NOT* TOGGLEABLE, and is deliberately not a column here: answering truthfully
 when a caller ASKS. "Are you a human?" is answered "I am an AI assistant" and "is this
 recorded?" is answered "yes" on every agent, always. That behaviour lives in
-`calevate_shared.engine.TRUTHFUL_ANSWER_DIRECTIVE` — a `Final` in the portability
+`whyb_shared.engine.TRUTHFUL_ANSWER_DIRECTIVE` — a `Final` in the portability
 contract, appended by every adapter to every prompt, verified on read-back by
 `agents/verification.judge`, and absent from this schema on purpose. A column would be a
 writer, and a writer is how a client's own script could eventually reach it.

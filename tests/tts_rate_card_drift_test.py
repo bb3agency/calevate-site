@@ -51,7 +51,7 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
-from calevate_shared.engine import SELECTABLE_LLM_MODELS
+from whyb_shared.engine import SELECTABLE_LLM_MODELS
 from scripts import check_docs_drift as guard
 
 REPO_ROOT = Path(__file__).resolve().parent.parent

@@ -15,7 +15,7 @@ import re
 from collections.abc import Iterator
 
 import pytest
-from calevate_shared.spoken_style import (
+from whyb_shared.spoken_style import (
     PublishedEntry,
     PublishedLanguage,
     caller_guidance,
@@ -91,7 +91,7 @@ def test_spoken_lines_are_written_for_a_voice(tag: str) -> None:
 
 
 def test_every_business_type_has_a_telugu_example() -> None:
-    from calevate_shared import verticals
+    from whyb_shared import verticals
 
     style = style_for(TE)
     assert style is not None
@@ -227,7 +227,7 @@ def test_test_callers_are_written_in_the_caller_style() -> None:
 
 
 def test_the_slow_reply_lines_are_the_marked_fillers_of_each_language_in_order() -> None:
-    from calevate_shared.spoken_style import thinking_lines
+    from whyb_shared.spoken_style import thinking_lines
 
     assert thinking_lines(["te-IN"]) == ("ఒక్క సెకండ్ అండి",)
     assert thinking_lines(["hi-IN", "te-IN", "en-IN", "te-IN"]) == ("एक मिनट जी", "ఒక్క సెకండ్ అండి")
@@ -249,7 +249,7 @@ def test_a_filler_keeps_its_slow_reply_mark_through_the_published_layer() -> Non
             )
         }
     )
-    from calevate_shared.spoken_style import thinking_lines
+    from whyb_shared.spoken_style import thinking_lines
 
     assert thinking_lines([TE]) == ("ఒక్క నిమిషం అండి",)
 
@@ -257,8 +257,8 @@ def test_a_filler_keeps_its_slow_reply_mark_through_the_published_layer() -> Non
 @pytest.mark.parametrize("tag", [TE, "hi-IN", "en-IN"])
 def test_the_test_call_opening_is_spoken_and_says_who_why_and_asks(tag: str) -> None:
     from apps.api.agents.turn_checks import turn_problems
-    from calevate_shared.spoken_guard import textbook_problem
-    from calevate_shared.spoken_style import trial_call_opening
+    from whyb_shared.spoken_guard import textbook_problem
+    from whyb_shared.spoken_style import trial_call_opening
 
     line = trial_call_opening(tag, name="Anjali", business="Raghava Organics")
     assert line is not None

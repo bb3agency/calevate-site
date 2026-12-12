@@ -38,7 +38,7 @@ WHAT AN UPLOAD BECOMES, PER KIND — AND WHY IT IS NOT ONE ANSWER
 * **URL** — the ENGINE scrapes the page. There is nothing of ours to store, and
   `document_key` stays null.
 * **Everything else** (Word, plain text, CSV, spreadsheets, photographs) — the conversion
-  lane extracts TEXT (`calevate_shared.document_ingest`), the text is chunked into
+  lane extracts TEXT (`whyb_shared.document_ingest`), the text is chunked into
   `kb_documents` like any pasted knowledge, a human reads the chunks, and the EXISTING
   renderer makes the PDF at publish. `document_key` stays null for these too: they reach
   the engine by the path pasted text has always taken.
@@ -171,7 +171,7 @@ def upgrade() -> None:
         # took it out of a file format that stores text; `ocr` means a model looked at a
         # photograph and told us what it thought it said. They are different epistemic
         # states and the product treats them differently — OCR text is never auto-approved,
-        # whoever uploaded it (`calevate_shared.document_ingest.TextProvenance`).
+        # whoever uploaded it (`whyb_shared.document_ingest.TextProvenance`).
         sa.Column("text_provenance", sa.Text(), nullable=True),
         sa.Column("extractor", sa.Text(), nullable=True),
         sa.Column("ingest_status", sa.Text(), nullable=False, server_default="received"),

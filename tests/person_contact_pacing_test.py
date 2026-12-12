@@ -21,7 +21,7 @@ from apps.api.compliance.service import (
 )
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
-from calevate_shared.calling_window import IST
+from whyb_shared.calling_window import IST
 from sqlalchemy import text
 from tests.lead_dial_routes_test import _client, _dialable_tenant, _lead
 from tests.outbound_consent_policy_test import _fresh_phone, _gate

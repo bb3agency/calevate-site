@@ -1,5 +1,5 @@
 /**
- * "How Calevate works" (W12.3): eight short pages in the owner's words, reached from the
+ * "How WHYB Voice works" (W12.3): eight short pages in the owner's words, reached from the
  * Help menu. Each names the date it was last checked against the product, and ends on the
  * screen that does what it describes. No provider is named (D-679), and nothing here
  * states a price or a limit: those are read from the server on the screens they belong to.
@@ -88,7 +88,7 @@ export const HELP_PAGES: readonly HelpPage[] = [
     title: "Phone numbers",
     line: "Which number your calls come from.",
     points: [
-      "During the free trial, test calls ring from a shared Calevate number.",
+      "During the free trial, test calls ring from a shared WHYB Voice number.",
       "Your own number comes after you add credit and verify your business.",
       "You can also forward the number you already have.",
     ],

@@ -24,7 +24,7 @@ from apps.api.db.session import tenant_session
 from apps.api.engine.fake import FakeEngine
 from apps.workers import campaign_dispatch
 from apps.workers.retention import ANONYMIZED_PHONE, execute_deletion_request
-from calevate_shared.engine import CallContext
+from whyb_shared.engine import CallContext
 from sqlalchemy import text
 from tests.campaign_dispatch_audit_test import (  # noqa: F401 - autouse fixtures
     _calls_placed,

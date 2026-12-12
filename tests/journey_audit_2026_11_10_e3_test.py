@@ -27,7 +27,7 @@ from apps.api.engine.fake import FakeEngine
 from apps.api.engine.vendor_http import lines_busy_error
 from apps.workers import campaign_dispatch
 from apps.workers.campaign_dispatch import TenantWork
-from calevate_shared.engine import CallContext
+from whyb_shared.engine import CallContext
 from sqlalchemy import text
 
 # The launched-campaign fixture and the module teardown that cancels what it started.

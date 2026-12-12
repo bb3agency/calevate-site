@@ -404,7 +404,7 @@ async def test_a_note_reaches_its_owners_channel_and_carries_nothing_else(
 
 def test_the_hub_hands_a_persons_note_to_that_person_alone() -> None:
     live_hub = hub.LiveHub()
-    account = "calevate:live:tenant:t"
+    account = "whyb:live:tenant:t"
     mine = hub.Subscription(channel=account, also=(person_channel("client", "me"),))
     theirs = hub.Subscription(channel=account, also=(person_channel("client", "them"),))
     for sub in (mine, theirs):

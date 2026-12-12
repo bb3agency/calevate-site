@@ -36,9 +36,9 @@ from dataclasses import replace
 from typing import Any, Final, cast
 from uuid import UUID
 
-from calevate_shared.call_script import CallScript
-from calevate_shared.engine import VoiceEngine
-from calevate_shared.languages import find_language
+from whyb_shared.call_script import CallScript
+from whyb_shared.engine import VoiceEngine
+from whyb_shared.languages import find_language
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -150,10 +150,10 @@ _AI_REFUSAL: Final[dict[str, str]] = {
         "keeps happening, contact us."
     ),
     "assist_no_credential": (
-        "AI help is not switched on for your account yet. Ask your Calevate team to switch it on."
+        "AI help is not switched on for your account yet. Ask your WHYB Voice team to switch it on."
     ),
     "assist_tenant_provider_unsupported": (
-        "AI help is not switched on for your account yet. Ask your Calevate team to switch it on."
+        "AI help is not switched on for your account yet. Ask your WHYB Voice team to switch it on."
     ),
     "assist_answer_unusable": (
         "the AI's answer came back incomplete. Test again; if it keeps happening, contact us."

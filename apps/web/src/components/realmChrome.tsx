@@ -22,7 +22,7 @@
  *
  * `AdminRealmRail` was an `h-1.5` bar across the top of the whole admin window — the reason
  * the admin shell was a COLUMN where the client shell is a row. It was removed because the
- * sidebar already says "Calevate admin / Operator console" and the identity block already
+ * sidebar already says "WHYB Voice admin / Operator console" and the identity block already
  * says who you are signed in as, so the realm is stated twice in words before any chrome is
  * read.
  *

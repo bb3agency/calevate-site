@@ -40,13 +40,13 @@ from apps.api.main import app
 from apps.api.ops import pipecat_cloud_routes as routes
 from apps.api.reliability import loop_reading
 from apps.workers import pipecat_cloud_secrets
-from calevate_shared.config import Settings
+from whyb_shared.config import Settings
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from tests.cost_floor_test import _inputs
 from tests.own_loop_fakes import FakeCarrier, configured
 
-AGENT = "calevate-voice-worker"
+AGENT = "whyb-voice-worker"
 KEY = "pk_private_test_" + "x" * 24
 SESSION = "0d6a2f9e-6d6e-4c37-9c0a-6f5a0b0c1d2e"
 HOSTED: dict[str, Any] = {
@@ -68,7 +68,7 @@ def _agent(**over: Any) -> dict[str, Any]:
         "activeSessionCount": 0,
         "agentProfile": "agent-1x",
         "deployment": {
-            "manifest": {"spec": {"envFromSecretNames": ["calevate-voice-worker-secrets"]}}
+            "manifest": {"spec": {"envFromSecretNames": ["whyb-voice-worker-secrets"]}}
         },
         "currentRevision": {"phase": "Active", "readyReplicas": 1, "health": {"ready": True}},
         **over,
@@ -94,7 +94,7 @@ class Cloud:
         self.answers: dict[str, Any] = {
             f"GET /v1/agents/{AGENT}": _agent(),
             f"GET /v1/agents/{AGENT}/sessions": _sessions(3),
-            "GET /v1/secrets/calevate-voice-worker-secrets": {
+            "GET /v1/secrets/whyb-voice-worker-secrets": {
                 "region": "ap-south",
                 "status": "ready",
                 "secrets": [{"fieldName": "WORKER_API_TOKEN"}],
@@ -205,13 +205,13 @@ async def test_each_route_goes_to_its_documented_path(hosted: Cloud) -> None:
                     }
                 ]
             },
-            "PUT /v1/secrets/calevate-voice-worker-secrets": httpx.Response(
+            "PUT /v1/secrets/whyb-voice-worker-secrets": httpx.Response(
                 202, json={"status": "OK"}
             ),
             "GET /v1/secrets": {
                 "sets": [
                     {
-                        "name": "calevate-voice-worker-secrets",
+                        "name": "whyb-voice-worker-secrets",
                         "region": "ap-south",
                         "status": "ready",
                     }
@@ -224,19 +224,19 @@ async def test_each_route_goes_to_its_documented_path(hosted: Cloud) -> None:
         name=AGENT,
         build_id=build,
         region="ap-south",
-        secret_set="calevate-voice-worker-secrets",
+        secret_set="whyb-voice-worker-secrets",
         agent_profile="agent-1x",
         min_agents=1,
         max_agents=10,
     )
-    assert made.secret_sets == ("calevate-voice-worker-secrets",)
+    assert made.secret_sets == ("whyb-voice-worker-secrets",)
     sent = json.loads(hosted.said("POST", "/v1/agents")[0].content)
     assert sent == {
         "serviceName": AGENT,
         "buildId": build,
         "region": "ap-south",
         "architecture": "arm64",
-        "secretSet": "calevate-voice-worker-secrets",
+        "secretSet": "whyb-voice-worker-secrets",
         "agentProfile": "agent-1x",
         "autoScaling": {"minAgents": 1, "maxAgents": 10},
     }
@@ -263,17 +263,17 @@ async def test_each_route_goes_to_its_documented_path(hosted: Cloud) -> None:
         ("ap-south", ("arm64",))
     ]
     await cloud.upsert_secret_set(
-        "calevate-voice-worker-secrets", region="ap-south", values={"A": "b"}
+        "whyb-voice-worker-secrets", region="ap-south", values={"A": "b"}
     )
     assert json.loads(
-        hosted.said("PUT", "/v1/secrets/calevate-voice-worker-secrets")[0].content
+        hosted.said("PUT", "/v1/secrets/whyb-voice-worker-secrets")[0].content
     ) == {
         "secrets": [{"secretKey": "A", "secretValue": "b"}],
         "region": "ap-south",
     }
-    held = await cloud.get_secret_set("calevate-voice-worker-secrets")
+    held = await cloud.get_secret_set("whyb-voice-worker-secrets")
     assert (held.status, held.keys) == ("ready", ("WORKER_API_TOKEN",))
-    assert [s.name for s in await cloud.list_secret_sets()] == ["calevate-voice-worker-secrets"]
+    assert [s.name for s in await cloud.list_secret_sets()] == ["whyb-voice-worker-secrets"]
 
 
 async def test_a_name_or_id_that_is_not_their_shape_is_never_sent(hosted: Cloud) -> None:
@@ -358,10 +358,10 @@ async def test_a_control_plane_we_cannot_read_does_not_stop_calls(hosted: Cloud)
 
 async def test_a_secret_reaches_the_loop_only_once_ready_and_redeployed(hosted: Cloud) -> None:
     states = iter(["pending", "pending", "ready"])
-    hosted.answers["PUT /v1/secrets/calevate-voice-worker-secrets"] = httpx.Response(
+    hosted.answers["PUT /v1/secrets/whyb-voice-worker-secrets"] = httpx.Response(
         202, json={"status": "OK"}
     )
-    hosted.answers["GET /v1/secrets/calevate-voice-worker-secrets"] = lambda _: httpx.Response(
+    hosted.answers["GET /v1/secrets/whyb-voice-worker-secrets"] = lambda _: httpx.Response(
         200, json={"status": next(states), "secrets": []}
     )
     hosted.answers[f"POST /v1/agents/{AGENT}"] = _agent()
@@ -373,7 +373,7 @@ async def test_a_secret_reaches_the_loop_only_once_ready_and_redeployed(hosted: 
     await push_loop_secrets(
         PipecatCloud(get_settings()), get_settings(), token="t" * 40, sleep=no_wait
     )
-    written = json.loads(hosted.said("PUT", "/v1/secrets/calevate-voice-worker-secrets")[0].content)
+    written = json.loads(hosted.said("PUT", "/v1/secrets/whyb-voice-worker-secrets")[0].content)
     assert written == {
         "secrets": [
             {"secretKey": "WORKER_API_BASE_URL", "secretValue": "https://api.example.test"},
@@ -390,18 +390,18 @@ async def test_a_secret_reaches_the_loop_only_once_ready_and_redeployed(hosted: 
 async def test_a_set_that_never_gets_ready_is_retried_and_a_failed_one_is_named(
     hosted: Cloud,
 ) -> None:
-    hosted.answers["PUT /v1/secrets/calevate-voice-worker-secrets"] = httpx.Response(202, json={})
+    hosted.answers["PUT /v1/secrets/whyb-voice-worker-secrets"] = httpx.Response(202, json={})
 
     async def no_wait(_: float) -> None:
         return None
 
-    hosted.answers["GET /v1/secrets/calevate-voice-worker-secrets"] = {"status": "pending"}
+    hosted.answers["GET /v1/secrets/whyb-voice-worker-secrets"] = {"status": "pending"}
     with pytest.raises(ProblemError) as pending:
         await push_loop_secrets(
             PipecatCloud(get_settings()), get_settings(), token="t" * 40, sleep=no_wait
         )
     assert (pending.value.code, pending.value.kind) == ("pipecat_cloud_secret_pending", "transient")
-    hosted.answers["GET /v1/secrets/calevate-voice-worker-secrets"] = {
+    hosted.answers["GET /v1/secrets/whyb-voice-worker-secrets"] = {
         "status": "failed",
         "errorMessage": "bad",
     }
@@ -416,7 +416,7 @@ async def test_a_set_that_never_gets_ready_is_retried_and_a_failed_one_is_named(
 async def test_a_sync_that_gives_up_raises_the_alarm(
     hosted: Cloud, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    hosted.answers["PUT /v1/secrets/calevate-voice-worker-secrets"] = httpx.Response(
+    hosted.answers["PUT /v1/secrets/whyb-voice-worker-secrets"] = httpx.Response(
         400, json={"error": "bad", "code": "400"}
     )
     raised: list[str] = []

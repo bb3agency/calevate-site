@@ -29,7 +29,7 @@ from apps.api.core.observability import (
     sentry_readiness,
     tracing_readiness,
 )
-from calevate_shared.config import Settings
+from whyb_shared.config import Settings
 from scripts import check_observability_ready as guard
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -329,7 +329,7 @@ class TestLangfuse:
         so the explanation cannot be mistaken for the thing it explains."""
         assert (
             "langfuse"
-            in (REPO_ROOT / "packages" / "shared" / "src" / "calevate_shared" / "config.py")
+            in (REPO_ROOT / "packages" / "shared" / "src" / "whyb_shared" / "config.py")
             .read_text(encoding="utf-8")
             .lower()
         )

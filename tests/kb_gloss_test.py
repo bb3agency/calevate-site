@@ -220,7 +220,7 @@ def test_the_gate_opens_only_across_scripts() -> None:
 
 def test_every_script_an_agent_speaks_is_glossed() -> None:
     """Derived from the built languages, so staging a language glosses its script."""
-    from calevate_shared.languages import built_languages
+    from whyb_shared.languages import built_languages
 
     spoken = {row.script.iso15924 for row in built_languages()} - {SCRIPT_LATIN}
     assert spoken == set(GLOSSED_SCRIPTS)

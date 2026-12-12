@@ -34,8 +34,8 @@ from __future__ import annotations
 from typing import Any, Final
 from uuid import UUID
 
-from calevate_shared import verticals
-from calevate_shared.business_frame import BUSINESS_KIND
+from whyb_shared import verticals
+from whyb_shared.business_frame import BUSINESS_KIND
 from sqlalchemy import text
 
 from apps.api.admin.business_type import record_suggestion
@@ -74,7 +74,7 @@ SUGGEST_INSTRUCTION: Final = (
 _SUGGEST_SCHEMA: Final[dict[str, object]] = {
     "type": "json_schema",
     "json_schema": {
-        "name": "calevate_business_type",
+        "name": "whyb_business_type",
         "strict": True,
         "schema": {
             "type": "object",

@@ -15,7 +15,7 @@ from apps.api.agents.script_lint import LintContext
 from apps.api.campaigns import workspace
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
-from calevate_shared.call_script import CallScript, ConversationStage
+from whyb_shared.call_script import CallScript, ConversationStage
 from sqlalchemy import text
 from tests.conftest import create_org_with_receptionist
 

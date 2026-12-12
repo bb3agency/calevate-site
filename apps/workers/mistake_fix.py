@@ -38,7 +38,7 @@ from __future__ import annotations
 from typing import Final
 from uuid import UUID
 
-from calevate_shared.call_script import CallScript
+from whyb_shared.call_script import CallScript
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 

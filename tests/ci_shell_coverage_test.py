@@ -1,7 +1,7 @@
 """CI's `deploy-artefacts` job parses and shellchecks EVERY tracked shell script.
 
 Both steps selected their files with `git ls-files '*.sh'`, and the two scripts that run as
-root (`infra/privileged/sbin/calevate-nginx-apply`, `calevate-predeploy-backup`) carry no
+root (`infra/privileged/sbin/whyb-nginx-apply`, `whyb-predeploy-backup`) carry no
 extension, because the sudoers policy grants their installed paths by name. So the scripts
 with the most privilege on the host were the only ones neither gate ever saw. This test
 reads each step's selection out of the workflow, runs it, and compares the result with
@@ -68,8 +68,8 @@ def _selected_by(run: str) -> set[str]:
 def test_the_privileged_scripts_are_shell_scripts_this_test_can_see() -> None:
     """Without this the comparison below could pass by finding nothing."""
     scripts = _shell_scripts()
-    assert "infra/privileged/sbin/calevate-nginx-apply" in scripts
-    assert "infra/privileged/sbin/calevate-predeploy-backup" in scripts
+    assert "infra/privileged/sbin/whyb-nginx-apply" in scripts
+    assert "infra/privileged/sbin/whyb-predeploy-backup" in scripts
     assert "scripts/vps-deploy.sh" in scripts
 
 

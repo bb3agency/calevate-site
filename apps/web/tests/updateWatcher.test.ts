@@ -1,6 +1,6 @@
 /**
  * A missing code file reloads the page onto a working build; it never leaves a phone
- * looking at "Updating Calevate…" for a deploy that is not happening.
+ * looking at "Updating WHYB Voice…" for a deploy that is not happening.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -49,7 +49,7 @@ beforeEach(() => {
   );
   Object.defineProperty(navigator, "onLine", { configurable: true, get: () => true });
   window.sessionStorage.clear();
-  document.getElementById("calevate-updating")?.remove();
+  document.getElementById("whyb-updating")?.remove();
 });
 
 afterEach(() => {
@@ -63,7 +63,7 @@ describe("a missing code chunk", () => {
     expect(recoverFromMissingChunk(CHUNK_ERROR)).toBe(true);
     await settle();
     expect(reload).toHaveBeenCalledTimes(1);
-    expect(document.getElementById("calevate-updating")).toBeNull();
+    expect(document.getElementById("whyb-updating")).toBeNull();
   });
 
   it("reloads again, with no 'Updating' screen, when it happens long after an earlier reload", async () => {
@@ -78,7 +78,7 @@ describe("a missing code chunk", () => {
     watcher.recoverFromMissingChunk(CHUNK_ERROR);
     await settle();
     expect(reload).toHaveBeenCalledTimes(2);
-    expect(document.getElementById("calevate-updating")).toBeNull();
+    expect(document.getElementById("whyb-updating")).toBeNull();
   });
 
   it("waits for the new version when the page it just reloaded is still missing pieces", async () => {
@@ -91,8 +91,8 @@ describe("a missing code chunk", () => {
     watcher = await freshModule();
     watcher.recoverFromMissingChunk(CHUNK_ERROR);
     await settle();
-    const notice = document.getElementById("calevate-updating");
-    expect(notice?.textContent).toContain("Updating Calevate");
+    const notice = document.getElementById("whyb-updating");
+    expect(notice?.textContent).toContain("Updating WHYB Voice");
     expect(reload).toHaveBeenCalledTimes(1);
 
     // The notice is never a dead end: it offers its own reload.
@@ -115,7 +115,7 @@ describe("a missing code chunk", () => {
     watcher.recoverFromMissingChunk(CHUNK_ERROR);
     await settle();
     expect(reload).toHaveBeenCalledTimes(2);
-    expect(document.getElementById("calevate-updating")).toBeNull();
+    expect(document.getElementById("whyb-updating")).toBeNull();
   });
 
   it("does not reload while the phone is offline", async () => {
@@ -124,7 +124,7 @@ describe("a missing code chunk", () => {
     expect(recoverFromMissingChunk(CHUNK_ERROR)).toBe(true);
     await settle();
     expect(reload).not.toHaveBeenCalled();
-    expect(document.getElementById("calevate-updating")).toBeNull();
+    expect(document.getElementById("whyb-updating")).toBeNull();
   });
 
   it("reloads once when the same failure is reported twice", async () => {
@@ -133,7 +133,7 @@ describe("a missing code chunk", () => {
     recoverFromMissingChunk(CHUNK_ERROR);
     await settle();
     expect(reload).toHaveBeenCalledTimes(1);
-    expect(document.getElementById("calevate-updating")).toBeNull();
+    expect(document.getElementById("whyb-updating")).toBeNull();
   });
 
   it("recognises a missing stylesheet chunk", async () => {

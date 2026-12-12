@@ -187,7 +187,7 @@ def origin_only(raw: object) -> str | None:
 
 
 def document_realm(raw: object) -> str | None:
-    """`https://app.calevate.tech/c/acme/leads/018f?q=x` → `https://app.calevate.tech/c`.
+    """`https://app.whybvoice.com/c/acme/leads/018f?q=x` → `https://app.whybvoice.com/c`.
 
     One segment, never two: the second is the tenant slug. See the module docstring.
 
@@ -195,9 +195,9 @@ def document_realm(raw: object) -> str | None:
 
     This used to be `next(segment for segment in path.split("/") if segment)`, which is
     the first NON-EMPTY segment — a different function on any path with an empty one at
-    the front. A `document-uri` of `https://app.calevate.tech//acme/leads` has path
+    the front. A `document-uri` of `https://app.whybvoice.com//acme/leads` has path
     `//acme/leads`, so the old spelling skipped the empty segment and returned
-    `https://app.calevate.tech/acme` — the SECOND segment of the real path, which on
+    `https://app.whybvoice.com/acme` — the SECOND segment of the real path, which on
     `/c/{slug}` is exactly the tenant slug this function exists to drop (hard rule 6).
     The route serves no such URL today (`apps/web/src/app/c/[slug]`, so the slug is
     always segment two), but that is a property of the console's route table rather than

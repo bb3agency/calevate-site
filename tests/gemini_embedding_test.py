@@ -18,7 +18,7 @@ from apps.api.billing.rates import LlmPriceAttestation, install_llm_price_attest
 from apps.api.core.settings import get_settings
 from apps.api.retrieval import embedding
 from apps.workers import chat, gemini_native
-from calevate_shared.engine import EMBEDDING_MODELS, google_native_base_url
+from whyb_shared.engine import EMBEDDING_MODELS, google_native_base_url
 
 _KEY = "gk-test"
 
@@ -64,7 +64,7 @@ def test_no_leg_without_the_google_data_use_attestation(monkeypatch: pytest.Monk
 def test_azure_credentials_do_not_make_an_embedding_leg(monkeypatch: pytest.MonkeyPatch) -> None:
     """One encoder: with Azure configured and no Gemini key there is nothing to embed with."""
     settings = get_settings()
-    monkeypatch.setattr(settings, "azure_openai_resource", "calevate-eus2", raising=False)
+    monkeypatch.setattr(settings, "azure_openai_resource", "whyb-eus2", raising=False)
     monkeypatch.setattr(settings, "azure_openai_api_key", "az-test", raising=False)
     monkeypatch.setattr(settings, "azure_openai_deployment", "gpt-4o-mini", raising=False)
     monkeypatch.setattr(settings, "gemini_api_key", None, raising=False)

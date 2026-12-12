@@ -12,7 +12,7 @@
 
 const E164 = /^\+[1-9]\d{7,14}$/;
 const INDIA = "+91";
-/** The first digit of every Indian mobile (`calevate_shared.indian_mobile`). */
+/** The first digit of every Indian mobile (`whyb_shared.indian_mobile`). */
 const MOBILE_LEADING_DIGITS = "6789";
 
 /** `+91` and ten digits opening 6-9: an Indian mobile in the form the server stores. */

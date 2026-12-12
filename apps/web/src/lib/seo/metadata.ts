@@ -32,7 +32,7 @@ import { clientSiteUrl, siteUrl } from "@/lib/site";
 export interface PublicPageMetadata {
   /** The path this page is served on, as it appears in `lib/site.PUBLIC_ROUTES`. */
   readonly path: string;
-  /** The `<title>`, in full. Not a template — every page here already reads `X — Calevate`. */
+  /** The `<title>`, in full. Not a template — every page here already reads `X — WHYB Voice`. */
   readonly title: string;
   /** One or two sentences, under ~160 characters where possible. Shown in a search result. */
   readonly description: string;
@@ -41,7 +41,7 @@ export interface PublicPageMetadata {
 }
 
 /** The site's name, as it should appear in a link preview and in `WebSite` structured data. */
-export const SITE_NAME = "Calevate";
+export const SITE_NAME = "WHYB Voice";
 
 /**
  * The locale these pages are written in.
@@ -58,7 +58,7 @@ export const SITE_NAME = "Calevate";
 export const SITE_LOCALE = "en_IN";
 
 /** What the share card shows, for a reader who cannot see it (`og:image:alt`). */
-export const OG_IMAGE_ALT = "Calevate: AI phone agents for Indian businesses";
+export const OG_IMAGE_ALT = "WHYB Voice: AI phone agents for Indian businesses";
 
 /**
  * The share card `app/opengraph-image.tsx` renders, named explicitly on every page.

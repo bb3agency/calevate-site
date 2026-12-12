@@ -65,7 +65,7 @@ from apps.api.main import app
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from tests.conftest import _owner_of, accept_agreements, create_org_with_receptionist, fund_wallet
-from tests.forwarding_fixtures import add_line, give_calevate_number
+from tests.forwarding_fixtures import add_line, give_whyb_number
 
 pytestmark = [pytest.mark.rls]
 
@@ -351,7 +351,7 @@ async def test_our_own_forwarding_checks_do_not_make_a_quiet_account_look_busy()
     account = await _account()
     await _calls(account, count=30, days_ago=10)
     await _calls(account, count=30, days_ago=2)
-    await give_calevate_number(account.tenant_id, await _agent_id(account))
+    await give_whyb_number(account.tenant_id, await _agent_id(account))
     line = await add_line(account.tenant_id)
     async with tenant_session(account.tenant_id) as session:
         check = uuid7()
@@ -549,7 +549,7 @@ async def test_a_refusal_only_we_can_clear_is_broken_now() -> None:
     assert signal is not None
     assert (signal.severity, signal.waiting_on, tuple(signal.causes)) == (
         "stop",
-        "calevate",
+        "whyb",
         ("spend_cap",),
     )
     assert "outbound_waiting_on_client" not in _rules(row)
@@ -563,8 +563,8 @@ def test_who_clears_each_cause() -> None:
     assert cause_owner("trial_daily_cap") is None
     assert cause_owner("agreements_not_accepted") == "client"
     assert cause_owner("trial_ended") == "client"
-    assert cause_owner("kyc_not_verified") == "calevate"
-    assert cause_owner("a_gate_added_tomorrow") == "calevate"
+    assert cause_owner("kyc_not_verified") == "whyb"
+    assert cause_owner("a_gate_added_tomorrow") == "whyb"
 
 
 def test_waiting_on_the_client_ranks_below_what_will_break() -> None:
@@ -865,7 +865,7 @@ async def test_the_board_is_readable_with_a_read_permission() -> None:
     the surface that gets reflexively gated on `admin:tenants`.
     """
     declared = {
-        route.path: (route.openapi_extra or {}).get("x-calevate-permission")
+        route.path: (route.openapi_extra or {}).get("x-whyb-permission")
         for route in iter_api_routes(app)
     }
     assert BOARD_PATH in declared, f"{BOARD_PATH} is not mounted"
@@ -1000,14 +1000,14 @@ async def test_a_poll_is_served_the_stored_board_without_a_walk(
 
 async def test_only_one_request_computes_a_missing_board(monkeypatch: pytest.MonkeyPatch) -> None:
     await get_redis().delete(BOARD_KEY)
-    await get_redis().set("calevate:admin:client_health:computing", "1", ex=30)
+    await get_redis().set("whyb:admin:client_health:computing", "1", ex=30)
     try:
         async with admin_session() as directory:
             with pytest.raises(ProblemError) as refused:
                 await client_health_board(directory)
         assert refused.value.code == "client_health_computing"
     finally:
-        await get_redis().delete("calevate:admin:client_health:computing")
+        await get_redis().delete("whyb:admin:client_health:computing")
 
 
 async def test_the_worker_keeps_the_board(monkeypatch: pytest.MonkeyPatch) -> None:

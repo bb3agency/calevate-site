@@ -46,7 +46,7 @@ STAGGER_S = 0.15
 @pytest_asyncio.fixture
 async def account() -> AsyncIterator[tuple[uuid.UUID, str]]:
     user_id = uuid.uuid4()
-    email = f"race-signin-{user_id.hex[:12]}@calevate-test.example"
+    email = f"race-signin-{user_id.hex[:12]}@whyb-test.example"
     async with untenanted_session() as session:
         await session.execute(
             text(

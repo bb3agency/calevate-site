@@ -11,7 +11,7 @@ publish path, and the id it returns has to land somewhere the call path can read
 that somewhere — one nullable column on `agents` holding the `content_sha256` of the pack
 this agent's LIVE published knowledge was last frozen into. With `tenant_id` and
 `agent_id`, which the session already knows, it is the whole object key
-(`calevate_shared.knowledge_pack.pack_object_key`), which is why no URL is stored.
+(`whyb_shared.knowledge_pack.pack_object_key`), which is why no URL is stored.
 
 WHY NOT ON `agent_config_versions`, WHICH IS WHERE A DIGEST WOULD OBVIOUSLY GO
 ------------------------------------------------------------------------------

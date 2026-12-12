@@ -710,7 +710,7 @@ async def test_the_notice_lead_is_bounded_at_both_ends() -> None:
     the instant it was created, turning the dial into "always announce immediately" with no
     error anywhere; the 720-hour ceiling is comfortably inside that.
     """
-    from calevate_shared.config import Settings
+    from whyb_shared.config import Settings
 
     for silly in (0, -1, 100_000):
         with pytest.raises(ValidationError):

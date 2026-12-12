@@ -241,7 +241,7 @@ export function outboundSteps(record: KycRecord, pledge: OutboundPledge | undefi
  * unavailable (a private window, blocked site data), so every access is guarded and a
  * missing value falls back to the `provider_ref` the return URL carries.
  */
-const PENDING_RUN_PREFIX = "calevate.kyc.pendingRun";
+const PENDING_RUN_PREFIX = "whyb.kyc.pendingRun";
 
 export function pendingRunKey(orgSlug: string): string {
   return `${PENDING_RUN_PREFIX}:${orgSlug}`;

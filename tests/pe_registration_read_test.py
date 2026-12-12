@@ -3,7 +3,7 @@
 The gap this file closes. SEC-COMP §3's first bullet has two subjects and, until now,
 two write surfaces and one and a half read surfaces:
 
-- Calevate's own TM registration is written by `POST /v1/ops/platform/tm-registration`
+- WHYB Voice's own TM registration is written by `POST /v1/ops/platform/tm-registration`
   and **already readable** on `GET /v1/ops/platform` (`tm_registration`), so the ops
   half needed nothing — see `test_the_ops_surface_still_reads_back_the_tm_row`, which
   pins that rather than duplicating it.
@@ -230,13 +230,13 @@ async def test_tenant_b_cannot_see_tenant_as_registration() -> None:
     assert mine.json()["pe_id"] == pe_id
     assert theirs.status_code == 200, theirs.text
     theirs_body = theirs.json()
-    # Calevate's OWN telemarketer registration is platform-wide: the same two values reach
+    # WHYB Voice's OWN telemarketer registration is platform-wide: the same two values reach
     # every tenant, and tenant B seeing them is not tenant B seeing tenant A. Asserted to
     # be identical on both responses, then dropped, so the equality below stays the strict
     # "nothing of this tenant's is here" assertion it exists to be.
-    assert theirs_body["calevate_tm_id"] == mine.json()["calevate_tm_id"]
-    assert theirs_body["calevate_tm_active"] == mine.json()["calevate_tm_active"]
-    del theirs_body["calevate_tm_id"], theirs_body["calevate_tm_active"]
+    assert theirs_body["whyb_tm_id"] == mine.json()["whyb_tm_id"]
+    assert theirs_body["whyb_tm_active"] == mine.json()["whyb_tm_active"]
+    del theirs_body["whyb_tm_id"], theirs_body["whyb_tm_active"]
     assert theirs_body == {
         "recorded": False,
         "status": None,
@@ -268,7 +268,7 @@ async def test_the_read_is_not_gated_on_a_permission_impersonation_refuses() -> 
     pinned here for this route: support looking at a client's blocked launch must be
     able to see the registration behind it."""
     declared = {
-        route.path: (route.openapi_extra or {}).get("x-calevate-permission")
+        route.path: (route.openapi_extra or {}).get("x-whyb-permission")
         for route in iter_api_routes(app)
         if route.methods == {"GET"} or route.methods == {"GET", "HEAD"}
     }
@@ -295,7 +295,7 @@ async def test_there_is_still_no_client_route_that_writes_a_registration() -> No
 
 
 async def test_the_ops_surface_still_reads_back_the_tm_row() -> None:
-    """INVESTIGATED, HOLDS: the operator read of Calevate's own TM registration already
+    """INVESTIGATED, HOLDS: the operator read of WHYB Voice's own TM registration already
     exists — `GET /v1/ops/platform` embeds it as `tm_registration`, written by
     `POST /v1/ops/platform/tm-registration` on the same router. Pinned rather than
     rebuilt: a second ops route returning the same row is how two surfaces start
@@ -310,7 +310,7 @@ async def test_the_ops_surface_still_reads_back_the_tm_row() -> None:
     assert set(tm) == {"status", "tm_id", "registered_at", "verified_at", "is_live"}
 
 
-async def test_the_client_is_told_calevates_own_telemarketer_id() -> None:
+async def test_the_client_is_told_whybs_own_telemarketer_id() -> None:
     """The client needs OUR registration number, and this is where they get it.
 
     The PE→TM authorisation is made BY THE CLIENT on the registrar's portal, and the
@@ -346,8 +346,8 @@ async def test_the_client_is_told_calevates_own_telemarketer_id() -> None:
             response = await http.get(PATH, headers=await _headers(org))
         assert response.status_code == 200, response.text
         body = response.json()
-        assert body["calevate_tm_id"] == "1102000000000000001"
-        assert body["calevate_tm_active"] is True
+        assert body["whyb_tm_id"] == "1102000000000000001"
+        assert body["whyb_tm_active"] is True
     finally:
         # The singleton is shared by every test in the session, so it goes back exactly
         # as it was rather than to a value this test believes is the default.
@@ -389,8 +389,8 @@ async def test_a_platform_with_no_telemarketer_registration_reports_it_as_absent
         absent,
         TmRegistration(status="not_registered", tm_id=None, registered_at=None, verified_at=None),
     )
-    assert out.calevate_tm_id is None
-    assert out.calevate_tm_active is False
+    assert out.whyb_tm_id is None
+    assert out.whyb_tm_active is False
 
     # `submitted` is not live either — an application in flight registers nobody — and a
     # screen reading the raw status would offer the number as though it authorised us.
@@ -400,5 +400,5 @@ async def test_a_platform_with_no_telemarketer_registration_reports_it_as_absent
             status="submitted", tm_id="1102000000000000001", registered_at=None, verified_at=None
         ),
     )
-    assert applied.calevate_tm_id == "1102000000000000001"
-    assert applied.calevate_tm_active is False
+    assert applied.whyb_tm_id == "1102000000000000001"
+    assert applied.whyb_tm_active is False

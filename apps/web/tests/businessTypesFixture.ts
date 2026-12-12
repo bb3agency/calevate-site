@@ -6,7 +6,7 @@ import { examplesFor, type VerticalExamples } from "@/lib/verticalExamples";
 
 /**
  * `GET /v1/public/business-types` as the server builds it, from the same data file
- * (`packages/shared/src/calevate_shared/verticals.json`), so a test holds the web to what
+ * (`packages/shared/src/whyb_shared/verticals.json`), so a test holds the web to what
  * actually ships rather than to a second copy of the list.
  */
 interface ShippedType {
@@ -20,7 +20,7 @@ interface ShippedType {
 
 const SHIPPED = JSON.parse(
   readFileSync(
-    resolve(process.cwd(), "..", "..", "packages", "shared", "src", "calevate_shared", "verticals.json"),
+    resolve(process.cwd(), "..", "..", "packages", "shared", "src", "whyb_shared", "verticals.json"),
     "utf8",
   ),
 ) as { types: ShippedType[] };

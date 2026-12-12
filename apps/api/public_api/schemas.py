@@ -1,6 +1,6 @@
 """The public API's frozen request and response shapes (D-1047, W2.2).
 
-FROZEN means: within one `Calevate-Version` a field here may be ADDED and never removed,
+FROZEN means: within one `Whyb-Version` a field here may be ADDED and never removed,
 renamed or retyped. `scripts/check_public_api_snapshot.py` diffs the public OpenAPI
 document against `tests/fixtures/public_api_snapshot.json` in CI and fails on anything
 but an addition. These models are deliberately separate from the console's: the console

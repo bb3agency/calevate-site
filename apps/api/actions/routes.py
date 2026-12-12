@@ -532,7 +532,7 @@ async def complete_oauth(
             title=f"{label} returned no long-lived connection",
             detail="The connection did not include a refresh token.",
             remediation=(
-                f"Remove Calevate from your {label} account's connected apps, then connect again."
+                f"Remove WHYB Voice from your {label} account's connected apps, then connect again."
             ),
         )
     non_secret: dict[str, Any] = {"scope": str(body.get("scope") or body.get("scopes") or "")}
@@ -615,7 +615,7 @@ class SheetsPickerOut(Strict):
     """What Google's Picker needs in the browser to show this owner their spreadsheets.
 
     The access token is short-lived and carries only `drive.file`, which is what the
-    Picker uses to share the picked file with Calevate; it is minted from the account's
+    Picker uses to share the picked file with WHYB Voice; it is minted from the account's
     own connection and shown only to the owner who connected it.
     """
 
@@ -672,7 +672,7 @@ async def sheets_picker(
             kind="business_rule",
             code="sheets_connection_lapsed",
             title="Google Sheets needs reconnecting",
-            detail="Your Google account no longer lets Calevate open its file picker.",
+            detail="Your Google account no longer lets WHYB Voice open its file picker.",
             remediation="Disconnect Google Sheets and connect it again.",
         )
     return SheetsPickerOut(

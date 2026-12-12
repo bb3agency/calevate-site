@@ -59,12 +59,12 @@ export default function TenantCallHandlingPage({
             {
               key: "pause_before_reply",
               label: "Pause before agents reply, unless an agent has its own",
-              value: `${pauseLabel(data.turn_silence_ms_effective)}${data.turn_silence_ms === null ? ", the Calevate default" : ""}`,
+              value: `${pauseLabel(data.turn_silence_ms_effective)}${data.turn_silence_ms === null ? ", the WHYB Voice default" : ""}`,
             },
             {
               key: "hang_up_when_finished",
               label: "Agents hang up when the conversation ends, unless an agent has its own",
-              value: `${data.end_call_on_finish_effective ? "yes" : "no"}${data.end_call_on_finish === null ? ", the Calevate default" : ""}`,
+              value: `${data.end_call_on_finish_effective ? "yes" : "no"}${data.end_call_on_finish === null ? ", the WHYB Voice default" : ""}`,
             },
             {
               key: "if_the_caller_goes_quiet",

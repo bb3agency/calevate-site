@@ -39,7 +39,7 @@ REMOVED_SETTING: Final = "A setting that has since been removed"
 
 #: What a deploy that changed the platform's own prompt text reads as. Its reason is
 #: `platform_prompt:<revision>`, which no setting carries, so it is not a removed setting.
-PLATFORM_PROMPT_LABEL: Final = "Calevate's own call wording, changed by a release"
+PLATFORM_PROMPT_LABEL: Final = "WHYB Voice's own call wording, changed by a release"
 
 GlobalSession = Annotated[AsyncSession, Depends(global_db)]
 ConfigReader = Annotated[Principal, Depends(requires("platform:config", realm="admin"))]

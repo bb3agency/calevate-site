@@ -82,7 +82,7 @@ touching a single campaign (`apps/workers/campaign_dispatch.py`).
    (Run it as an admin/owner role — `calls` is RLS'd, so an app-role session sees only
    its own tenant. `local:` ids are pre-dial intent rows the vendor never named; nothing
    can be stopped for them and `_reap_stuck_dialing` settles them.)
-4. Note the read path is memo (5s) → Redis (`calevate:platform_state`) → Postgres
+4. Note the read path is memo (5s) → Redis (`whyb:platform_state`) → Postgres
    (`apps/api/core/loadshed.py`). Worst-case staleness after an un-halt is seconds, not
    minutes — if dialling doesn't resume within two ticks, keep going down this list.
 

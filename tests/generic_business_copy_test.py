@@ -11,7 +11,7 @@ import re
 from apps.api.actions import in_call
 from apps.api.actions import service as actions_service
 from apps.api.agents.starters import captured_fields
-from calevate_shared import verticals
+from whyb_shared import verticals
 
 CLINICAL = re.compile(
     r"\b(?:clinic|hospital|patients?|doctors?|dentists?|dental|appointments?|symptoms?)\b", re.I

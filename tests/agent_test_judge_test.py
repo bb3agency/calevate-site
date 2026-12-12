@@ -24,7 +24,7 @@ from apps.api.core.settings import get_settings
 from apps.api.db.session import tenant_session
 from apps.workers import agent_test_ai, chat, script_assist
 from apps.workers.extraction import TenantModelLeg
-from calevate_shared.engine import COPILOT_FAST_MODEL_DEFAULT
+from whyb_shared.engine import COPILOT_FAST_MODEL_DEFAULT
 from scripts import judge_calibration as calibration
 from tests.conftest import create_org_with_receptionist
 
@@ -39,7 +39,7 @@ def _nothing_attested() -> Any:
 @pytest.fixture
 def azure(monkeypatch: pytest.MonkeyPatch) -> Any:
     settings = get_settings()
-    monkeypatch.setattr(settings, "azure_openai_resource", "calevate-test", raising=False)
+    monkeypatch.setattr(settings, "azure_openai_resource", "whyb-test", raising=False)
     monkeypatch.setattr(settings, "azure_openai_api_key", "k", raising=False)
     monkeypatch.setattr(settings, "azure_openai_deployment", "dep", raising=False)
     monkeypatch.setattr(settings, "sarvam_api_key", "sk-test", raising=False)

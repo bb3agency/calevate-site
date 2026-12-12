@@ -60,7 +60,7 @@ export function checksOf(
       !(PROVENANCE_RULES as readonly string[]).includes(b.rule),
   );
   const todo =
-    listed.filter((b) => blockerNote(b.rule, { promotionalOpen })?.owner !== "calevate").length +
+    listed.filter((b) => blockerNote(b.rule, { promotionalOpen })?.owner !== "whyb").length +
     (provenanceRule ? 1 : 0);
   return { listed, provenanceRule, todo };
 }
@@ -69,7 +69,7 @@ export function checksOf(
 export function useChecksLeft(check: ReturnType<typeof useLaunchCheck>): number | null {
   const { session } = useClientRealm();
   const registration = usePeRegistration(session).data;
-  const promotionalOpen = registration ? registration.calevate_tm_active === true : null;
+  const promotionalOpen = registration ? registration.whyb_tm_active === true : null;
   if (!check.data) return null;
   return check.data.ready ? 0 : checksOf(check.data.blockers, promotionalOpen).todo;
 }
@@ -114,7 +114,7 @@ export function LaunchGate({
   const declaration = useCallingNumbers(session);
   // Unknown (null) until the registration read lands: the rule's own copy stands meanwhile.
   const registration = usePeRegistration(session).data;
-  const promotionalOpen = registration ? registration.calevate_tm_active === true : null;
+  const promotionalOpen = registration ? registration.whyb_tm_active === true : null;
 
   // A scheduled campaign has not launched either; the same gate runs when it fires.
   // Started: the same section, showing what was answered before it went out.
@@ -152,9 +152,9 @@ export function LaunchGate({
       ) : undefined;
     const link = blockerDestination(blocker.rule, at, campaignId, progress.data?.agent_id);
     const detail =
-      note?.owner === "calevate" || why ? (
+      note?.owner === "whyb" || why ? (
         <>
-          {note?.owner === "calevate" ? <span className="mr-3">{OWNER_BADGE[note.owner]}</span> : null}
+          {note?.owner === "whyb" ? <span className="mr-3">{OWNER_BADGE[note.owner]}</span> : null}
           {why ? <Why inline>{why}</Why> : null}
         </>
       ) : undefined;
@@ -162,7 +162,7 @@ export function LaunchGate({
       id: blocker.rule,
       label: note?.text ?? blocker.reason,
       // A rule we chase is a wait, not a task; the line under it says whose desk it is on.
-      state: note?.owner === "calevate" ? "waiting" : "todo",
+      state: note?.owner === "whyb" ? "waiting" : "todo",
       detail,
       link,
       action,

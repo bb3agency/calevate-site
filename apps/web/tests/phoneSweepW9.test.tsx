@@ -83,7 +83,7 @@ describe("client screens on a phone", () => {
       <SegmentedControl
         label="Which numbers"
         options={[
-          { value: "ours", label: "From Calevate" },
+          { value: "ours", label: "From WHYB Voice" },
           { value: "existing", label: "Your existing number" },
         ]}
         value="ours"

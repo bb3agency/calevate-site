@@ -53,9 +53,9 @@ THE TABLE
 
 Tenant-scoped, so it ships WITH its FORCEd `tenant_isolation` policy in this same
 migration (hard rule 1) and with the cross-tenant zero-rows test in
-`tests/legal_agreements_test.py`. Append-only, so it carries the `calevate_forbid_mutation`
+`tests/legal_agreements_test.py`. Append-only, so it carries the `whyb_forbid_mutation`
 trigger migration 05bba2f3c19c created (hard rule 4) and is listed in
-`APPEND_ONLY_TABLES`. It also carries the statement-level `calevate_forbid_truncate`
+`APPEND_ONLY_TABLES`. It also carries the statement-level `whyb_forbid_truncate`
 trigger migration a2e9f31c605d created, because a `FOR EACH ROW` trigger never fires on
 TRUNCATE and a ledger emptiable by one word is not append-only; both are `ENABLE ALWAYS`
 so a `session_replication_role = replica` session cannot step around them. An acceptance
@@ -186,17 +186,17 @@ def upgrade() -> None:
     # April.
     op.execute(
         f"CREATE TRIGGER {TABLE}_append_only BEFORE UPDATE OR DELETE ON {TABLE} "
-        "FOR EACH ROW EXECUTE FUNCTION calevate_forbid_mutation()"
+        "FOR EACH ROW EXECUTE FUNCTION whyb_forbid_mutation()"
     )
     # AND THE VERB A ROW TRIGGER CANNOT SEE. TRUNCATE removes rows without producing any,
     # so `FOR EACH ROW` never fires on it; migration a2e9f31c605d created
-    # `calevate_forbid_truncate` and gave every ledger of its day the statement-level
+    # `whyb_forbid_truncate` and gave every ledger of its day the statement-level
     # twin, and a ledger added afterwards needs both or it is emptiable by one word.
     # `check_ledger_immutability` and `check_rls_coverage` both fail on a ledger with only
     # one of them, which is how this was caught rather than shipped.
     op.execute(
         f"CREATE TRIGGER {TABLE}_forbid_truncate BEFORE TRUNCATE ON {TABLE} "
-        "FOR EACH STATEMENT EXECUTE FUNCTION calevate_forbid_truncate()"
+        "FOR EACH STATEMENT EXECUTE FUNCTION whyb_forbid_truncate()"
     )
     # ALWAYS rather than the default ORIGIN, on BOTH triggers: a session in
     # `session_replication_role = replica` skips ORIGIN triggers entirely, and a ledger

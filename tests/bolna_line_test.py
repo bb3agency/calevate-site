@@ -30,8 +30,8 @@ from apps.api.engine.hang_up import can_end
 from apps.api.engine.in_call_actions import ActionDefinition, ActionParam
 from apps.api.healer import carrier_forwards
 from apps.api.reliability.call_claims import CARRIER_PATH, read_claim
-from calevate_shared.engine import AgentConfig, HandoffSpec
-from calevate_shared.engine_scope import vendor_id
+from whyb_shared.engine import AgentConfig, HandoffSpec
+from whyb_shared.engine_scope import vendor_id
 from main import app as voice_app
 from sqlalchemy import text
 from tests.engine_subjects.bolna import BolnaDouble, completed_call, over
@@ -49,7 +49,7 @@ def _deployment(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
         monkeypatch.setattr(get_settings(), name, value)
     for name in ("sarvam_voice_api_key", "gemini_api_key", "cartesia_api_key"):
         monkeypatch.setattr(get_settings(), name, f"{name}-value")
-    monkeypatch.setattr(get_settings(), "engine_actions_base_url", "https://api.calevate.example")
+    monkeypatch.setattr(get_settings(), "engine_actions_base_url", "https://api.whyb.example")
     monkeypatch.setattr(get_settings(), "bolna_telephony_provider", "plivo")
     yield
     carriers.install_carrier(None)
@@ -269,7 +269,7 @@ async def test_a_held_agent_hands_every_caller_over_and_a_publish_gives_back_wha
     tool = ActionDefinition(
         name="arrange_return_call",
         description="Book a call back.",
-        url="https://api.calevate.example/v1/worker/engine-actions/bolna/arrange_return_call",
+        url="https://api.whyb.example/v1/worker/engine-actions/bolna/arrange_return_call",
         parameters=(ActionParam("callback_date", "The day.", True),),
     )
     await BolnaActions(engine).apply(ref, remove=(), write=(tool,), secret="s" * 32)

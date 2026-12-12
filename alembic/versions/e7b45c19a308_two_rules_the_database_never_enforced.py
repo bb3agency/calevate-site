@@ -27,7 +27,7 @@ that LEFT THE ROW GLOBAL. `SET source = 'hijacked'` keeps `tenant_id IS NULL` an
 update that MOVES the row. `a1c8e40f27b9`'s `USING` admits `tenant_id IS NULL`, so a tenant
 session may select a global row for update; the `WITH CHECK` then only asks whether the NEW
 row is a legitimate row for this tenant. `SET tenant_id = <me>, scope = 'tenant'` satisfies
-it exactly. Measured before writing this, as `calevate_app` against a scratch database
+it exactly. Measured before writing this, as `whyb_app` against a scratch database
 migrated from base to head:
 
     SET LOCAL app.tenant_id = '0190...000a';

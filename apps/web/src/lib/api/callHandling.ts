@@ -14,7 +14,7 @@
  *   PUT   /v1/admin/organizations/{org_id}/call-handling         `admin:tenants`
  *   GET/PUT /v1/admin/tenants/{tid}/agents/{aid}/turn-detection  an operator's per-agent mode
  *
- * Each value resolves agent, then the account default, then Calevate's, on the server; the
+ * Each value resolves agent, then the account default, then WHYB Voice's, on the server; the
  * screens render `*_effective` and `*_source` as they arrive and never resolve it themselves.
  * The pause is whole milliseconds on the wire; seconds are only for people.
  *
@@ -92,10 +92,10 @@ export function pauseLabel(ms: number): string {
 export function sourceLabel(source: CallHandlingSource): string {
   if (source === "agent") return "Just this agent";
   if (source === "organization") return "All my agents";
-  return "Calevate default";
+  return "WHYB Voice default";
 }
 
-/** The default "use the default" follows and what it resolves to, "Calevate default: On":
+/** The default "use the default" follows and what it resolves to, "WHYB Voice default: On":
  * the setting the account's agents share when it set one, else ours. */
 export function inheritLabels(state: AgentCallHandling): {
   pause: string;
@@ -112,28 +112,28 @@ export function inheritLabels(state: AgentCallHandling): {
   return {
     pause:
       pauseMs === null
-        ? `Calevate default: ${pauseLabel(state.bounds.platform_turn_silence_ms)}`
+        ? `WHYB Voice default: ${pauseLabel(state.bounds.platform_turn_silence_ms)}`
         : `${SHARED}: ${pauseLabel(pauseMs)}`,
     hangUp:
       hangUp === null
-        ? `Calevate default: ${state.bounds.platform_end_call_on_finish ? "On" : "Off"}`
+        ? `WHYB Voice default: ${state.bounds.platform_end_call_on_finish ? "On" : "Off"}`
         : `${SHARED}: ${hangUp ? "On" : "Off"}`,
     openingWait:
       waitMs === null
-        ? `Calevate default: ${formatPause(platformOpeningWaitMs(state.bounds))}`
+        ? `WHYB Voice default: ${formatPause(platformOpeningWaitMs(state.bounds))}`
         : `${SHARED}: ${formatPause(waitMs)}`,
     reask:
       reaskMs === null
-        ? `Calevate default: ${reaskLabel(state.bounds.platform_reask_after_ms)}`
+        ? `WHYB Voice default: ${reaskLabel(state.bounds.platform_reask_after_ms)}`
         : `${SHARED}: ${reaskLabel(reaskMs)}`,
     fillerDelay:
       delayMs === null
-        ? `Calevate default: ${formatPause(state.bounds.platform_thinking_delay_ms)}`
+        ? `WHYB Voice default: ${formatPause(state.bounds.platform_thinking_delay_ms)}`
         : `${SHARED}: ${formatPause(delayMs)}`,
   };
 }
 
-/** Calevate's own values, what "use the default" means for all agents at once. */
+/** WHYB Voice's own values, what "use the default" means for all agents at once. */
 export function platformLabels(bounds: CallHandlingBounds): {
   pause: string;
   hangUp: string;
@@ -142,11 +142,11 @@ export function platformLabels(bounds: CallHandlingBounds): {
   fillerDelay: string;
 } {
   return {
-    pause: `Calevate default: ${pauseLabel(bounds.platform_turn_silence_ms)}`,
-    hangUp: `Calevate default: ${bounds.platform_end_call_on_finish ? "On" : "Off"}`,
-    openingWait: `Calevate default: ${formatPause(platformOpeningWaitMs(bounds))}`,
-    reask: `Calevate default: ${reaskLabel(bounds.platform_reask_after_ms)}`,
-    fillerDelay: `Calevate default: ${formatPause(bounds.platform_thinking_delay_ms)}`,
+    pause: `WHYB Voice default: ${pauseLabel(bounds.platform_turn_silence_ms)}`,
+    hangUp: `WHYB Voice default: ${bounds.platform_end_call_on_finish ? "On" : "Off"}`,
+    openingWait: `WHYB Voice default: ${formatPause(platformOpeningWaitMs(bounds))}`,
+    reask: `WHYB Voice default: ${reaskLabel(bounds.platform_reask_after_ms)}`,
+    fillerDelay: `WHYB Voice default: ${formatPause(bounds.platform_thinking_delay_ms)}`,
   };
 }
 
@@ -161,7 +161,7 @@ export function reaskLabel(ms: number): string {
 /** The voice platform waits four seconds when no wait is sent (D-871, D-901). */
 export const STANDARD_OPENING_WAIT_MS = 4000;
 
-/** Calevate's wait for hello: the console's, else the voice platform's own four seconds. */
+/** WHYB Voice's wait for hello: the console's, else the voice platform's own four seconds. */
 export function platformOpeningWaitMs(bounds: CallHandlingBounds): number {
   return bounds.platform_opening_wait_ms ?? STANDARD_OPENING_WAIT_MS;
 }
@@ -243,17 +243,17 @@ export interface InheritedVoice {
   filler_lines: string[];
   ambience: Ambience;
   ambience_volume_pct: number;
-  /** Per setting, the level "use the default" follows: the one the agents share or Calevate's. */
+  /** Per setting, the level "use the default" follows: the one the agents share or WHYB Voice's. */
   from: Record<keyof VoiceSettings, typeof SHARED | typeof OURS>;
 }
 
 /** Read after "Use the": "Use the setting your agents share: Quick (0.25 s)". */
 const SHARED = "setting your agents share" as const;
 const ORG = SHARED;
-const OURS = "Calevate default" as const;
+const OURS = "WHYB Voice default" as const;
 
 /** The voice settings an agent with no value of its own follows: the account's, where it set
- * one, else Calevate's. Read from the server's fields, never resolved here beyond that. */
+ * one, else WHYB Voice's. Read from the server's fields, never resolved here beyond that. */
 export function inheritedVoice(state: AgentCallHandling): InheritedVoice {
   const b = state.bounds;
   const pick = <T,>(org: T | null, platform: T): T => (org === null ? platform : org);
@@ -554,7 +554,7 @@ export function useAdminSetOrganizationCallHandling(
   });
 }
 
-/** What "use the default" means at the organisation level: Calevate's own values. */
+/** What "use the default" means at the organisation level: WHYB Voice's own values. */
 export function platformVoice(bounds: CallHandlingBounds): InheritedVoice {
   return {
     nudge_after_seconds: bounds.platform_nudge_after_seconds,

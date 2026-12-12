@@ -58,7 +58,7 @@ export function middleware(request: NextRequest): NextResponse {
 
   // NARROWER THAN THE EDGE'S `Referrer-Policy`, ON THE ROUTES THAT ARRIVE CARRYING A
   // SINGLE-USE CREDENTIAL. The edge serves `strict-origin-when-cross-origin`
-  // (`infra/nginx/snippets/calevate-headers.conf`), whose SAME-ORIGIN arm is the full URL
+  // (`infra/nginx/snippets/whyb-headers.conf`), whose SAME-ORIGIN arm is the full URL
   // — so every chunk and font this document preloads left with
   // `Referer: …/auth/reset-password?token=<secret>` BEFORE `useLinkToken`'s effect could
   // strip the query string, and nginx logs `$http_referer` verbatim. `set` replaces the

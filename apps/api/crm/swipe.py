@@ -155,7 +155,7 @@ async def set_call_follow_up(
 # --- call back later ------------------------------------------------------------------
 
 #: The window a scheduled call-back may be put in, IST. The same hours outbound calling
-#: keeps (`calevate_shared.calling_window`), checked here so a person picking 21:30 is told
+#: keeps (`whyb_shared.calling_window`), checked here so a person picking 21:30 is told
 #: at once rather than finding the call refused at fire time.
 WINDOW_OPENS: Final = time(9, 0)
 WINDOW_CLOSES: Final = time(21, 0)
@@ -777,7 +777,7 @@ async def record_whatsapp_not_delivered(
     """Meta's failed-delivery report for a message sent to a lead, on that lead's timeline,
     found by the report's `message_ref` (`whatsapp/webhooks`). False when the message is
     not one of this tenant's lead messages (a hot-lead alert, an in-call action, a message
-    sent outside Calevate) or the report was already recorded."""
+    sent outside WHYB Voice) or the report was already recorded."""
     result = await session.execute(
         text(_NOT_DELIVERED_SQL),
         {

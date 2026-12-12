@@ -81,10 +81,10 @@ from apps.api.reliability.untaken_callers import (
     note_untaken,
     phone_for,
 )
-from calevate_shared import call_words, spoken_lines, voice_lines
-from calevate_shared.carrier import CALLBACK_SECRET_PARAM, NOT_TAKEN_MESSAGE
-from calevate_shared.plivo_signature import NONCE_HEADER
-from calevate_shared.voice_session import CarrierName
+from whyb_shared import call_words, spoken_lines, voice_lines
+from whyb_shared.carrier import CALLBACK_SECRET_PARAM, NOT_TAKEN_MESSAGE
+from whyb_shared.plivo_signature import NONCE_HEADER
+from whyb_shared.voice_session import CarrierName
 from engine_intake import keyable, scalar_hint
 from fastapi import APIRouter, BackgroundTasks, Query, Request, Response
 from fastapi.responses import JSONResponse
@@ -750,7 +750,7 @@ async def _first_word_of(stream: str, kind: str) -> bool:
     try:
         async with asyncio.timeout(READING_LOOK_S):
             first = await get_redis().set(
-                f"calevate:voice:stream_event:{stream}:{kind}", "1", ex=_STREAM_SEEN_S, nx=True
+                f"whyb:voice:stream_event:{stream}:{kind}", "1", ex=_STREAM_SEEN_S, nx=True
             )
     except (RedisError, TimeoutError) as exc:
         log.warning("carrier_stream_event_unkept", extra={"error": type(exc).__name__})

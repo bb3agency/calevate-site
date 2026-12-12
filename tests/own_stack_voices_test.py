@@ -13,7 +13,7 @@ from apps.api.core.errors import ProblemError
 from apps.api.core.settings import get_settings
 from apps.api.engine import cartesia_voices, sarvam_voices
 from apps.api.engine.own_stack import clear_voice_of, spoken_voice
-from calevate_shared.engine import AgentConfig, ByokVoiceTuning
+from whyb_shared.engine import AgentConfig, ByokVoiceTuning
 
 
 @pytest.fixture(autouse=True)

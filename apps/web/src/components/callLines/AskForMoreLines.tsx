@@ -3,7 +3,7 @@
 /**
  * "Need more? Ask us." — the client's way to ask for more calls at once.
  *
- * The number is Calevate's to set (a commercial decision), so this is a request, not a
+ * The number is WHYB Voice's to set (a commercial decision), so this is a request, not a
  * control: a button that opens a short form, then the request's state in place of the
  * button. One request is open at a time on the server, so the button is gone while one
  * waits and a double tap cannot ask twice.

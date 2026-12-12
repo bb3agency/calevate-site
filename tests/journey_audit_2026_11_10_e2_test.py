@@ -14,8 +14,8 @@ from apps.api.db.session import tenant_session
 from apps.api.team_alerts import service as team_alerts
 from apps.workers import extraction_reread, handoff, pipeline
 from apps.workers import team_alerts as team_worker
-from calevate_shared.engine import HandoffLeg
-from calevate_shared.extraction import ExtractionOutput
+from whyb_shared.engine import HandoffLeg
+from whyb_shared.extraction import ExtractionOutput
 from sqlalchemy import text
 from tests.extraction_reread_test import _failed_call, _payload
 from tests.handoff_settlement_test import _fixture as _handoff_fixture

@@ -28,7 +28,7 @@
  *   marking their own compliance gate green.
  * - **The two statuses are reported separately because they fail separately.** The entity
  *   registration is filed with the registrar; the TM link is the client authorising
- *   Calevate to dial for them. They send the client to different desks, which is why
+ *   WHYB Voice to dial for them. They send the client to different desks, which is why
  *   `pe_registration_not_active` and `tm_link_not_active` are different blocker names.
  */
 
@@ -91,19 +91,19 @@ export const PE_STATUS_COPY: Record<PeStatus, StatusCopy> = {
 export const TM_LINK_COPY: Record<TmLinkStatus, StatusCopy> = {
   not_linked: {
     label: "Not authorised",
-    next: "Your Principal Entity has not yet named Calevate as a telemarketer permitted to dial for you. That authorisation is made by you on the registrar's portal.",
+    next: "Your Principal Entity has not yet named WHYB Voice as a telemarketer permitted to dial for you. That authorisation is made by you on the registrar's portal.",
   },
   pending: {
     label: "Awaiting approval",
-    next: "The authorisation naming Calevate as your telemarketer is filed and awaiting the registrar's approval.",
+    next: "The authorisation naming WHYB Voice as your telemarketer is filed and awaiting the registrar's approval.",
   },
   active: {
     label: "Active",
-    next: "Your Principal Entity authorises Calevate to place calls on your behalf.",
+    next: "Your Principal Entity authorises WHYB Voice to place calls on your behalf.",
   },
   revoked: {
     label: "Withdrawn",
-    next: "The authorisation naming Calevate as your telemarketer has been withdrawn. You can re-authorise us on the registrar's portal.",
+    next: "The authorisation naming WHYB Voice as your telemarketer has been withdrawn. You can re-authorise us on the registrar's portal.",
   },
 };
 

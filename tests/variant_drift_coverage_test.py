@@ -36,7 +36,7 @@ from apps.api.agents.service import _load_agent, _to_config, publish_variant
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.engine.fake import FakeEngine
 from apps.workers import engine_reconciliation
-from calevate_shared.engine import AgentSnapshot, EngineAgentRef
+from whyb_shared.engine import AgentSnapshot, EngineAgentRef
 from sqlalchemy import text
 from tests.conftest import accept_agreements, create_org_with_receptionist
 from tests.kb_workflow_test import give_agent_a_script

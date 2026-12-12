@@ -7,7 +7,7 @@ Create Date: 2026-09-02
 `platform_ai_usage.viewing_tenant_id` was declared `ON DELETE SET NULL` with the reason
 written on the column in migration `f2c81a4d05e7`: *"an offboarded tenant must be
 deletable, and platform accounting outlives the account it was about."* The same migration
-then put the BLANKET `calevate_forbid_mutation` on the table for every UPDATE and DELETE,
+then put the BLANKET `whyb_forbid_mutation` on the table for every UPDATE and DELETE,
 `ENABLE ALWAYS`. Postgres executes a `SET NULL` referential action as an ordinary UPDATE of
 the referencing row, so the trigger fires on it and the delete fails:
 
@@ -69,12 +69,12 @@ branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
 TRIGGER = "platform_ai_usage_append_only"
-FUNCTION = "calevate_platform_ai_usage_append_only"
+FUNCTION = "whyb_platform_ai_usage_append_only"
 
 # Every column of `platform_ai_usage` except the one the referential action clears. Spelled
 # out rather than compared as a row (`NEW IS NOT DISTINCT FROM OLD`) because that comparison
 # would include `viewing_tenant_id` and could never be true for the transition we are
-# admitting — the same enumeration `calevate_preference_scrub_append_only` writes out.
+# admitting — the same enumeration `whyb_preference_scrub_append_only` writes out.
 _UNCHANGED = (
     "id",
     "admin_user_id",
@@ -131,5 +131,5 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    _swap_trigger("calevate_forbid_mutation")
+    _swap_trigger("whyb_forbid_mutation")
     op.execute(f"DROP FUNCTION IF EXISTS {FUNCTION}()")

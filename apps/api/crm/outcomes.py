@@ -1,6 +1,6 @@
 """What a call came to, decided from facts (founder decision 6, 10 Oct 2026).
 
-The client reads one word per call — `calevate_shared.extraction.OutcomeTag` — and the word
+The client reads one word per call — `whyb_shared.extraction.OutcomeTag` — and the word
 used to be the extraction model's own tag, defaulted to `resolved` whenever the model said
 nothing usable. That is how a call that ended with a booked call back read "Resolved" and
 the Follow up panel then refused to follow it up (first-call review F-4). The verdict is now
@@ -39,7 +39,7 @@ import re
 from dataclasses import dataclass
 from typing import Final, get_args
 
-from calevate_shared.extraction import (
+from whyb_shared.extraction import (
     OUTCOME_HINTS,
     NextStepBy,
     OutcomeHint,

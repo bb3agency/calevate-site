@@ -79,14 +79,14 @@ from functools import lru_cache
 from types import MappingProxyType
 from typing import Final, Literal, cast
 
-from calevate_shared.config import OWN_KEY_ENGINES
-from calevate_shared.engine import (
+from whyb_shared.config import OWN_KEY_ENGINES
+from whyb_shared.engine import (
     AZURE_OPENAI_DEFAULT_MODEL,
     EMBEDDING_MODELS,
     LLM_MODELS,
     SELECTABLE_LLM_MODELS,
 )
-from calevate_shared.model_lifecycle import TtsProvider
+from whyb_shared.model_lifecycle import TtsProvider
 
 from apps.api.billing.models import MONEY
 from apps.api.billing.own_stack_costs import minute_parts, parts_total
@@ -507,7 +507,7 @@ def llm_reference_inr_per_ktok(model: str) -> Mapping[str, Decimal]:
 #
 # ⚠ **THE FINDING: "SARVAM 105B IS FREE PER TOKEN" IS FALSE, AND THIS REPOSITORY IS BUILT
 # ON IT IN THREE PLACES.** D-36 priced the Sarvam chat LLM at ₹0.00 and TRD §10 reasoned
-# the margin from that zero; `calevate_shared/engine.py` (~:355) restates it, and
+# the margin from that zero; `whyb_shared/engine.py` (~:355) restates it, and
 # `workers/script_assist.py:236` and `copilot/service.py` (~:330) go further and meter
 # NOTHING for a Sarvam-served assist on the strength of it. The founder's dashboard reading
 # contradicts it outright: `sarvam-105b` and `sarvam-105b-conversations` are priced per
@@ -573,7 +573,7 @@ SARVAM_LLM_INR_PER_MTOK: Final[Mapping[str, Decimal]] = MappingProxyType(
 
 #: The one identifier this card prices. `sarvam-105b-conversations` is listed by the vendor
 #: at the same three figures, so it is deliberately NOT a second entry: one price, one home
-#: (`calevate_shared.engine.SARVAM_DEFAULT_LLM` is the identifier the code sends).
+#: (`whyb_shared.engine.SARVAM_DEFAULT_LLM` is the identifier the code sends).
 SARVAM_PRICED_LLM: Final = "sarvam-105b"
 
 
@@ -2716,7 +2716,7 @@ def prepaid_billed_inr(*, minutes: Decimal, self_serve_rate: Decimal) -> Decimal
     THE DEFECT THIS EXISTS FOR (P1.1/P1.3). `charge_for_call` was debiting the prepaid
     wallet with `cost.total_inr` — the engine's charge to US, ~₹2/min — while the runway
     framing on the client's own screen priced the same minute at `self_serve_inr_per_min`
-    (₹5.00). The balance drained at a third of the advertised rate and Calevate booked
+    (₹5.00). The balance drained at a third of the advertised rate and WHYB Voice booked
     zero gross margin on the entire self-serve motion. `spend_state.spend_used` had the
     same two-numbers-in-one-column problem one layer up, where it is the ceiling a client
     sets for themselves and the figure we print for them.

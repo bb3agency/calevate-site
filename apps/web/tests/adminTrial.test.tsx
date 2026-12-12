@@ -289,7 +289,7 @@ describe("the trial control on the credits screen", () => {
 
   it("shows what a running trial has cost us, and offers to end it or replace its terms", async () => {
     await render({ [TRIAL_PATH]: trial() });
-    await screen.findByText(/Cost to Calevate so far/);
+    await screen.findByText(/Cost to WHYB Voice so far/);
 
     const text = document.body.textContent ?? "";
     expect(text).toContain("₹1,284.50");

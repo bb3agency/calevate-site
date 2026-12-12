@@ -14,10 +14,10 @@ from typing import Annotated, Any, Final, Literal
 from uuid import UUID
 
 import openpyxl
-from calevate_shared.call_script import CallScript
-from calevate_shared.engine import VoiceEngine
-from calevate_shared.extraction import ExtractionField, RefusalReason
-from calevate_shared.lead_fields import core_fields
+from whyb_shared.call_script import CallScript
+from whyb_shared.engine import VoiceEngine
+from whyb_shared.extraction import ExtractionField, RefusalReason
+from whyb_shared.lead_fields import core_fields
 from fastapi import APIRouter, Depends, File, Request, UploadFile
 from fastapi.sse import EventSourceResponse, ServerSentEvent
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -1254,7 +1254,7 @@ GIVE_TIME_DESCRIPTION: Final = (
     f"{give_callers_time.NUDGE_AFTER_S} s, up to {give_callers_time.NUDGE_COUNT} times, and the "
     f"call ends after {give_callers_time.END_AFTER_SILENCE_S} s of silence, so a caller doing "
     "what the agent asked on their phone is not hung up on. It covers the call settings the "
-    "agent and account leave at Calevate's default. Until the owner chooses, it is on when the "
+    "agent and account leave at WHYB Voice's default. Until the owner chooses, it is on when the "
     "script asks the caller to act on their phone (`script_asks`); a choice is kept."
 )
 

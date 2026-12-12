@@ -13,8 +13,8 @@ import unicodedata
 from collections.abc import Iterable, Mapping, Sequence
 from typing import Any, Final
 
-from calevate_shared.call_script import pronunciations_of
-from calevate_shared.events import TranscriptTurn
+from whyb_shared.call_script import pronunciations_of
+from whyb_shared.events import TranscriptTurn
 
 #: The extraction keys that hold the caller's name (`lead_fields.CORE_LEAD_FIELDS` and the
 #: older `caller_name` spelling `_upsert_lead` still reads).

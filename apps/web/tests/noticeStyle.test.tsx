@@ -74,7 +74,7 @@ describe("NoticeBox", () => {
 describe("ProblemNotice", () => {
   it("is one quiet alert: a rule, ink text, retry as a text action", () => {
     const problem = new ApiProblem(503, {
-      type: "https://calevate.tech/problems/upstream_unavailable",
+      type: "https://whybvoice.com/problems/upstream_unavailable",
       title: "Service unavailable",
       detail: "We could not load your calls.",
       remediation: "Try again in a minute.",

@@ -33,7 +33,7 @@ const POLL_MS = 5 * 60 * 1000;
 /** Matches the deploy's prune of old web files (`find … -mtime +2 -delete`). */
 const STALE_MS = 2 * 24 * 60 * 60 * 1000;
 const COUNTDOWN_S = 5;
-const RELOADED_KEY = "calevate:reloaded-for";
+const RELOADED_KEY = "whyb:reloaded-for";
 
 function readKey(): string | null {
   try {
@@ -102,7 +102,7 @@ function isMissingChunk(reason: unknown): boolean {
  * dropped phone signal hours afterwards) skip the reload and sit on the "Updating" screen
  * for `DEPLOY_WAIT_MS`, with no deploy happening.
  */
-const CHUNK_RELOAD_KEY = "calevate:chunk-reload";
+const CHUNK_RELOAD_KEY = "whyb:chunk-reload";
 /** A chunk failing again this soon after its reload means the reload did not help. */
 const CHUNK_RETRY_WINDOW_MS = 2 * 60_000;
 
@@ -180,9 +180,9 @@ const DEPLOY_WAIT_MS = 10 * 60_000;
 
 /** Plain DOM, because the React tree may be the thing that failed to load. */
 function showUpdatingNotice(): void {
-  if (document.getElementById("calevate-updating")) return;
+  if (document.getElementById("whyb-updating")) return;
   const note = document.createElement("div");
-  note.id = "calevate-updating";
+  note.id = "whyb-updating";
   note.setAttribute("role", "status");
   Object.assign(note.style, {
     position: "fixed",
@@ -200,7 +200,7 @@ function showUpdatingNotice(): void {
     zIndex: "2147483647",
   });
   const text = document.createElement("p");
-  text.textContent = "Updating Calevate… This page reloads by itself in a moment.";
+  text.textContent = "Updating WHYB Voice… This page reloads by itself in a moment.";
   const button = document.createElement("button");
   button.type = "button";
   button.textContent = "Reload now";
@@ -310,8 +310,8 @@ export function UpdateWatcher() {
     >
       <span>
         {countdown != null
-          ? `A new version of Calevate is ready (v${newer.version}). Updating in ${Math.max(countdown, 0)} s…`
-          : `A new version of Calevate is ready (v${newer.version}). Save what you are typing, then update.`}
+          ? `A new version of WHYB Voice is ready (v${newer.version}). Updating in ${Math.max(countdown, 0)} s…`
+          : `A new version of WHYB Voice is ready (v${newer.version}). Save what you are typing, then update.`}
       </span>
       <button
         type="button"

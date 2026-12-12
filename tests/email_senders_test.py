@@ -18,7 +18,7 @@ from apps.api.core.platform_config import FIELD_APPLIES, LIVE
 from apps.api.core.settings import get_settings
 from apps.api.ops.config_catalog import FIELD_META
 from apps.workers import auth_email
-from calevate_shared.config import EMAIL_SENDER_FIELDS, EmailPurpose, Settings, email_sender
+from whyb_shared.config import EMAIL_SENDER_FIELDS, EmailPurpose, Settings, email_sender
 
 REPO = Path(__file__).resolve().parents[1]
 

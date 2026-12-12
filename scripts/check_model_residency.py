@@ -236,7 +236,7 @@ OPENAI_REGION_US: Final = "us"
 #: reader would not look for it, is a second spelling of a residency decision.
 REGION_CONSTANT: Final = "AZURE_LOCATION"
 OPENAI_REGION_CONSTANT: Final = "OPENAI_DATA_RESIDENCY"
-BUILDER_HOME: Final = "packages/shared/src/calevate_shared/engine.py"
+BUILDER_HOME: Final = "packages/shared/src/whyb_shared/engine.py"
 
 #: The functions permitted to produce each leg's endpoint (checks 3 and 4).
 BUILDER: Final = "azure_openai_base_url"
@@ -333,7 +333,7 @@ REGIONAL_HOST_ADOPTED: Final = False
 #: A separate name from `BUILDER_HOME` even though they are the same path today, because
 #: they are two different obligations — a posture that moved its builders would still have
 #: to declare itself here.
-CONTRACT: Final = "packages/shared/src/calevate_shared/engine.py"
+CONTRACT: Final = "packages/shared/src/whyb_shared/engine.py"
 
 #: The `Final` that NAMES the posture, the record built from it that the RUNTIME reads, and
 #: the tuple of leg constants that record carries.
@@ -362,7 +362,7 @@ class LegSpec:
     #: `DECLARED_LEGS` as a tuple of NAMES and compares it to these, in order, so a leg
     #: renamed or reordered in the contract is caught before any of its fields are read.
     constant: str
-    #: Our closed vocabulary's member for this leg (`calevate_shared.engine.LlmProvider`).
+    #: Our closed vocabulary's member for this leg (`whyb_shared.engine.LlmProvider`).
     provider: str
     #: The region this leg PINS, or `None` for one making no regional claim.
     region: str | None
@@ -1657,7 +1657,7 @@ def live_settings() -> tuple[dict[str, object], set[str]]:
     a check whose subject cannot be faked is a check nobody can watch fail.
     """
     from apps.api.core.platform_config import managed_fields
-    from calevate_shared.config import Settings
+    from whyb_shared.config import Settings
 
     return (
         {name: field.default for name, field in Settings.model_fields.items()},
@@ -2174,7 +2174,7 @@ def live_model_providers() -> dict[str, list[str]]:
     every tree. The catalogue is the thing being JUDGED, exactly like `Settings` is in check
     2, and reading it out of the AST would be a second parser for a dict nobody disputes.
     """
-    from calevate_shared.engine import LLM_MODELS
+    from whyb_shared.engine import LLM_MODELS
 
     providers: dict[str, list[str]] = {}
     for name, model in sorted(LLM_MODELS.items()):

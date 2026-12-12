@@ -1,7 +1,7 @@
 """Meta's Graph API calls for a client's WhatsApp Business Account (D-784).
 
 Every call here is made with the CLIENT's business token (one per client, sealed as their
-`integration_credentials` row), except the code exchange, which uses Calevate's app id and
+`integration_credentials` row), except the code exchange, which uses WHYB Voice's app id and
 app secret. Nothing here logs a token, a body or a number (hard rule 6): failures carry
 Meta's numeric error code and the HTTP status, which is what an operator can act on.
 
@@ -67,7 +67,7 @@ class GraphError(ProblemError):
             code=f"whatsapp_{step}_failed",
             title="Meta did not accept this step",
             detail="Meta refused a WhatsApp set-up step. Nothing was charged.",
-            remediation="Try again in a minute. If it keeps failing, contact Calevate support.",
+            remediation="Try again in a minute. If it keeps failing, contact WHYB Voice support.",
         )
         self.step = step
         self.status = status

@@ -33,7 +33,7 @@ from datetime import UTC, datetime
 from typing import Any, Final, Literal
 from uuid import UUID
 
-from calevate_shared.engine_scope import engine_of_handle
+from whyb_shared.engine_scope import engine_of_handle
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 

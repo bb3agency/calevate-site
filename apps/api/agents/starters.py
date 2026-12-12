@@ -55,8 +55,8 @@ from types import MappingProxyType
 from typing import Any, Final, Literal, get_args
 from uuid import UUID
 
-from calevate_shared import verticals
-from calevate_shared.call_script import (
+from whyb_shared import verticals
+from whyb_shared.call_script import (
     END_OF_CALL,
     MAX_SCRIPT_OBJECTIONS,
     SCRIPT_SCHEMA_VERSION,
@@ -68,8 +68,8 @@ from calevate_shared.call_script import (
     SpeakingStyle,
     StageBranch,
 )
-from calevate_shared.languages import get_language
-from calevate_shared.spoken_style import opening_in
+from whyb_shared.languages import get_language
+from whyb_shared.spoken_style import opening_in
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -172,7 +172,7 @@ class Trade:
     caution: str
 
 
-#: Each business type's words: the `starter` entry of `calevate_shared/verticals.json`, in
+#: Each business type's words: the `starter` entry of `whyb_shared/verticals.json`, in
 #: picker order.
 TRADES: Final[Mapping[str, Trade]] = MappingProxyType(
     {row.key: Trade(**row.starter) for row in verticals.all_types()}
@@ -265,7 +265,7 @@ class StarterStep:
 class Starter:
     """One vertical and job starter, before the business's name is filled in.
 
-    Written in the script v2 sections (`calevate_shared.call_script`). Instructions are in
+    Written in the script v2 sections (`whyb_shared.call_script`). Instructions are in
     English; the words a caller hears are written for the business (D-962), never kept
     here. What the agent does when it cannot help, the
     hand-over, call backs and do-not-call requests are the platform's rules

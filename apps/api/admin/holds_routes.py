@@ -85,7 +85,7 @@ def _out(row: HeldTenant) -> HeldTenantOut:
     openapi_extra=permission_meta("org:read"),
     summary="Accounts held for a human decision — subscriber KYC (R-11)",
     description=(
-        "Every self-serve account that cannot dial until someone at Calevate acts, "
+        "Every self-serve account that cannot dial until someone at WHYB Voice acts, "
         "oldest signup first: identity verification not recorded or not yet verified. "
         "Clearing the gate removes the account from this list. Read-only — the decision "
         "is recorded through the audited routes on each account."

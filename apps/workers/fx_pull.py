@@ -211,8 +211,8 @@ from urllib.parse import urlencode
 
 import httpx
 from arq import Retry
-from calevate_shared.backoff import ladder_delay_s
-from calevate_shared.calling_window import IST
+from whyb_shared.backoff import ladder_delay_s
+from whyb_shared.calling_window import IST
 
 from apps.api.core.alerting import alert
 from apps.api.core.logging import get_logger

@@ -2,7 +2,7 @@
 
 **THIS IS THE ONLY PLACE THE THREE LANES MEET.** The API stores the bytes and mints a
 `kb_sources` version (`apps/api/kb/uploads.py`); the conversion lane turns a document into
-TEXT (`calevate_shared.document_ingest`, `apps/workers/document_text.py`,
+TEXT (`whyb_shared.document_ingest`, `apps/workers/document_text.py`,
 `apps/workers/document_ocr.py`); and `kb/service.publish_source` makes an approved version
 live. This module is the sequence between them, and it runs in a worker because reading a
 document (OCR, a fetched page) takes longer than a request handler should hold open, so
@@ -52,8 +52,8 @@ from uuid import UUID
 
 import httpx
 from arq import Retry
-from calevate_shared.backoff import ladder_delay_s
-from calevate_shared.document_ingest import (
+from whyb_shared.backoff import ladder_delay_s
+from whyb_shared.document_ingest import (
     MAX_SOURCE_BYTES,
     DocumentEmptyError,
     DocumentRefusedError,

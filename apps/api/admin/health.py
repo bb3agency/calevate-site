@@ -231,8 +231,8 @@ WALK_BUDGET_S = 5.0
 
 Severity = Literal["stop", "warn"]
 CallBasis = Literal["measured", "too_new", "no_baseline"]
-#: Who has to act for a signal to clear: Calevate (the platform or an operator) or the client.
-Owner = Literal["calevate", "client"]
+#: Who has to act for a signal to clear: WHYB Voice (the platform or an operator) or the client.
+Owner = Literal["whyb", "client"]
 
 #: Who clears each account-level outbound refusal, by the gates' own rule names. `None` is a
 #: STATE rather than a fault: the account is doing what it is allowed to do, so it is not on
@@ -264,15 +264,15 @@ CAUSE_OWNER: Final[dict[str, Owner | None]] = {
     # Ours. A filed identity record waits for our review;
     # a spend cap that has bitten is raised from the account page; a payment dispute is
     # ours to settle with the provider.
-    "kyc_not_verified": "calevate",
-    "spend_cap": "calevate",
-    "payment_dispute": "calevate",
+    "kyc_not_verified": "whyb",
+    "spend_cap": "whyb",
+    "payment_dispute": "whyb",
 }
 
 
 def cause_owner(rule: str) -> Owner | None:
     """Who clears this outbound refusal, or None when it is a state and not a fault."""
-    return CAUSE_OWNER.get(rule, "calevate")
+    return CAUSE_OWNER.get(rule, "whyb")
 
 
 @dataclass(frozen=True, slots=True)
@@ -293,7 +293,7 @@ class HealthSignal:
     # The number behind a countable signal (failed deliveries, sources waiting), or None
     # for a signal that is a state rather than a count. None and 0 are different claims.
     count: int | None = None
-    waiting_on: Owner = "calevate"
+    waiting_on: Owner = "whyb"
 
 
 @dataclass(frozen=True, slots=True)
@@ -501,7 +501,7 @@ async def _outbound_signals(
         refusals += await account_dial_blockers(session, tenant_id=tenant_id, trial_call=True)
     else:
         refusals = await account_outbound_blockers(session, tenant_id=tenant_id)
-    ours = tuple(rule for rule, _ in refusals if cause_owner(rule) == "calevate")
+    ours = tuple(rule for rule, _ in refusals if cause_owner(rule) == "whyb")
     theirs = tuple(rule for rule, _ in refusals if cause_owner(rule) == "client")
     signals: list[HealthSignal] = []
     if ours:
@@ -542,7 +542,7 @@ async def _filing_signal(session: AsyncSession, *, tenant_id: UUID) -> HealthSig
     """`calling_numbers_unfiled`: numbers the client authorised us to declare that we have
     not marked filed, from `FILING_ALARM_DAYS` before the enforcement date (D-941 amended).
 
-    Ours to clear, so `waiting_on="calevate"`. A `warn` until the date and a `stop` from it:
+    Ours to clear, so `waiting_on="whyb"`. A `warn` until the date and a `stop` from it:
     the client's calls still go out (the gate does not wait for our filing), but each one
     from an unfiled number is then a call the regulation treats as undeclared.
     """
@@ -720,14 +720,14 @@ async def read_account(directory: AsyncSession, *, tenant_id: UUID) -> Account |
 
 
 #: Where the worker keeps the last computed board (`workers/client_health.refresh_client_health`).
-BOARD_KEY: Final = "calevate:admin:client_health:v1"
+BOARD_KEY: Final = "whyb:admin:client_health:v1"
 #: How often the worker recomputes the board. The console polls on the same cadence.
 BOARD_REFRESH_S: Final = 120
 #: A board older than this is not served: the worker has stopped, and an old "nothing
 #: wrong" must not stand in for a current one. Three missed refreshes.
 BOARD_STALE_AFTER: Final = timedelta(seconds=BOARD_REFRESH_S * 3)
 #: Only one request computes the board when it is missing; others are told to try again.
-_BOARD_LOCK: Final = "calevate:admin:client_health:computing"
+_BOARD_LOCK: Final = "whyb:admin:client_health:computing"
 _BOARD_LOCK_TTL_S: Final = 300
 
 

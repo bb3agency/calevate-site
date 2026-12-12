@@ -19,7 +19,7 @@ from apps.api.core.errors import ProblemError
 from apps.api.db.session import admin_session, tenant_session
 from apps.workers import step_outcomes as worker
 from apps.workers.script_assist import UnusableAnswerError
-from calevate_shared.call_script import (
+from whyb_shared.call_script import (
     SCRIPT_SCHEMA_VERSION,
     CallScript,
     ConversationStage,

@@ -259,7 +259,7 @@ def test_an_undocumented_stub_fails(tmp_path: Path) -> None:
 
 def test_a_protocol_member_is_not_a_stub(tmp_path: Path) -> None:
     """`...` in a Protocol body is the language's own spelling of "this is a signature",
-    and `calevate_shared/engine.py` is twenty of them. Excluded by CLASS, not by a list
+    and `whyb_shared/engine.py` is twenty of them. Excluded by CLASS, not by a list
     of method names that would need editing every time the Protocol grows."""
     _write(
         tmp_path,

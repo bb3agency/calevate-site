@@ -11,7 +11,7 @@
   campaign without one its agent's LIVE script (`applied=True`). A service campaign whose
   spoken script is promotional
   is refused at launch (`SCRIPT_PROMOTIONAL_RULE`): the call would be promotional in law
-  whatever the campaign was filed as, and Calevate does not place promotional calls.
+  whatever the campaign was filed as, and WHYB Voice does not place promotional calls.
 """
 
 from __future__ import annotations
@@ -20,7 +20,7 @@ from dataclasses import dataclass
 from typing import Final
 from uuid import UUID
 
-from calevate_shared.call_script import CallScript
+from whyb_shared.call_script import CallScript
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -39,7 +39,7 @@ from apps.api.core.errors import ProblemError
 SCRIPT_PROMOTIONAL_RULE: Final = "script_promotional"
 SCRIPT_PROMOTIONAL_REASON: Final = (
     "The agent's script talks about offers or selling, which would make every call in this "
-    "campaign a promotional call. Calevate places service calls only. Take the offer out of "
+    "campaign a promotional call. WHYB Voice places service calls only. Take the offer out of "
     "the script, or ask Pip to rewrite it as a service call."
 )
 

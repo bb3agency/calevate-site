@@ -31,7 +31,7 @@ const ADMIN_ME = {
   user_id: "00000000-0000-7000-8000-0000000000ad",
   role: "superadmin",
   permissions: ["org:read"],
-  email: "ops@calevate.example",
+  email: "ops@whyb.example",
 };
 
 const SWITCH_PATH = "/v1/auth/admin/stay-signed-in";
@@ -123,7 +123,7 @@ describe("the switch on the operator's own account page", () => {
           ? ON
           : problem(403, {
               kind: "auth",
-              type: "urn:calevate:auth/reauthentication_required",
+              type: "urn:whyb:auth/reauthentication_required",
               title: "Confirm it is still you",
               detail: "This action needs a recently proved second factor.",
             }),
@@ -180,7 +180,7 @@ describe("the switch on the operator's own account page", () => {
     await renderPage({
       "GET /v1/auth/admin/session": OFF,
       [`POST ${SWITCH_PATH}`]: problem(503, {
-        type: "urn:calevate:internal/unavailable",
+        type: "urn:whyb:internal/unavailable",
         title: "Unavailable",
         detail: "Unavailable",
         kind: "internal",

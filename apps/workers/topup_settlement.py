@@ -10,10 +10,10 @@ reach that handler first: `razorpay_webhook_unconfigured` (no secret),
 WRONG ADDRESS trips none of them, because nothing of ours is ever asked.
 
 That is not hypothetical. `runbooks/topup-payments.md` §0.4 names the trap it is most
-afraid of — a webhook registered against `hooks.calevate.tech` instead of
-`api.calevate.tech`. Both hostnames exist and both are ours;
-`infra/nginx/calevate.conf.template:579` sends `hooks.` to `calevate_hooks` (:8100,
-voice-runtime) and `:516` sends `api.` to `calevate_api` (:8000). Only the API mounts
+afraid of — a webhook registered against `hooks.whybvoice.com` instead of
+`api.whybvoice.com`. Both hostnames exist and both are ours;
+`infra/nginx/whyb.conf.template:579` sends `hooks.` to `whyb_hooks` (:8100,
+voice-runtime) and `:516` sends `api.` to `whyb_api` (:8000). Only the API mounts
 `POST /hooks/v1/razorpay` (`billing/payment_routes.py:119`), so a delivery to the other
 one is answered by voice-runtime's catch-all problem handler — a 404, MEASURED against
 the real app object rather than assumed, and pinned by
@@ -83,7 +83,7 @@ from typing import Any
 from uuid import UUID
 
 from arq import Retry
-from calevate_shared.backoff import jittered_delay_s
+from whyb_shared.backoff import jittered_delay_s
 from sqlalchemy import text
 
 from apps.api.core.alerting import alert

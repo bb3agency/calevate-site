@@ -55,7 +55,7 @@ type LeadsView = "table" | "desk";
 
 /** Which view this browser last chose, per account. Storage can be absent or refuse. */
 function viewKey(org: string): string {
-  return `calevate:leads-view:${org}`;
+  return `whyb:leads-view:${org}`;
 }
 
 function readView(org: string): LeadsView {

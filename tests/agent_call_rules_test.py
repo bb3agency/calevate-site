@@ -29,9 +29,9 @@ from apps.api.agents.turn_checks import (
 from apps.api.db.session import tenant_session
 from apps.api.teach import pinned
 from apps.workers.script_assist import language_problems
-from calevate_shared.call_script import CallScript, ExampleLine, compile_call_script
-from calevate_shared.engine import AgentConfig, compose_engine_prompt, engine_prompt_layers
-from calevate_shared.spoken_style import PackChoice
+from whyb_shared.call_script import CallScript, ExampleLine, compile_call_script
+from whyb_shared.engine import AgentConfig, compose_engine_prompt, engine_prompt_layers
+from whyb_shared.spoken_style import PackChoice
 from sqlalchemy import text as sql
 from tests.kb_workflow_test import _tenant_with_published_agent
 
@@ -321,7 +321,7 @@ def test_a_placed_call_tells_the_person_their_own_details_and_never_restarts() -
     """Founder's Rytu Khata call of 5 Nov 2026: a mid-call hello drew the opening again, not
     remembering signing up drew "we can end the call", and "what name did I register under?"
     was refused "for security reasons"."""
-    from calevate_shared.engine import CALL_REASON_RULE, OPENING_CONTINUES_RULE
+    from whyb_shared.engine import CALL_REASON_RULE, OPENING_CONTINUES_RULE
 
     inbound, _ = _cfg()
     placed = inbound.model_copy(update={"direction": "outbound"})

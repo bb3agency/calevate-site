@@ -205,7 +205,7 @@ async def test_readiness_is_the_same_verdict_the_client_sees() -> None:
         "matters"
     )
     assert body["may_operate"] is (not expected)
-    assert body["blocked_on_calevate"] == sum(1 for row in expected if row.actor == "calevate")
+    assert body["blocked_on_whyb"] == sum(1 for row in expected if row.actor == "whyb")
     # A fresh account has not accepted its agreements, so there is something to report —
     # without this the assertions above would also pass against an empty list.
     assert body["rows"], "a brand-new account should be blocked on something"

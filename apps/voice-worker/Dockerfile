@@ -1,9 +1,9 @@
 # syntax=docker/dockerfile:1
 # The call loop's two images, built from the repository root:
 #
-#   docker build -f apps/voice-worker/Dockerfile --target server -t calevate/voice-worker .
+#   docker build -f apps/voice-worker/Dockerfile --target server -t whyb/voice-worker .
 #       our own server (`compose.voice.yml`): many calls in one process
-#   docker build -f apps/voice-worker/Dockerfile -t calevate/voice-worker-cloud .
+#   docker build -f apps/voice-worker/Dockerfile -t whyb/voice-worker-cloud .
 #       Pipecat Cloud: one call in one process, on their base image
 #
 # `cloud` is last because Pipecat Cloud builds the last stage and takes no `--target`
@@ -22,17 +22,17 @@ WORKDIR /src/apps/voice-worker
 COPY packages/shared/pyproject.toml /src/packages/shared/pyproject.toml
 COPY apps/voice-worker/pyproject.toml apps/voice-worker/uv.lock ./
 RUN --mount=type=cache,target=/root/.cache/uv \
-    uv sync --locked --no-dev --no-install-package calevate-shared
+    uv sync --locked --no-dev --no-install-package whyb-shared
 
 # --- our own server ------------------------------------------------------------------------------
 FROM python:3.12-slim-bookworm@sha256:935c3c5b12357a7e10caa9c1e6ca5692344d97cf229832ef584be2cec9fc03df AS server
 RUN apt-get update \
  && apt-get install -y --no-install-recommends tzdata \
  && rm -rf /var/lib/apt/lists/* \
- && useradd --create-home --uid 10001 calevate
+ && useradd --create-home --uid 10001 whyb
 COPY --from=builder /opt/venv /opt/venv
 WORKDIR /srv/voice-worker
-COPY packages/shared/src/calevate_shared /srv/shared/calevate_shared
+COPY packages/shared/src/whyb_shared /srv/shared/whyb_shared
 COPY apps/voice-worker/voice_worker voice_worker
 COPY apps/voice-worker/serve.py serve.py
 ENV PATH=/opt/venv/bin:$PATH \
@@ -40,7 +40,7 @@ ENV PATH=/opt/venv/bin:$PATH \
     PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
     TZ=Asia/Kolkata
-USER calevate
+USER whyb
 EXPOSE 8080
 # Python itself and not a shell, so SIGTERM reaches the process that drains on it.
 CMD ["python", "serve.py"]
@@ -78,8 +78,8 @@ RUN --mount=type=cache,target=/root/.cache/uv \
     --mount=type=bind,source=apps/voice-worker/uv.lock,target=/src/apps/voice-worker/uv.lock \
     cd /src/apps/voice-worker \
  && UV_PROJECT_ENVIRONMENT=/app/.venv \
-    uv sync --locked --no-dev --inexact --no-install-package calevate-shared \
+    uv sync --locked --no-dev --inexact --no-install-package whyb-shared \
  && uv pip check --python /app/.venv/bin/python
-COPY packages/shared/src/calevate_shared /srv/shared/calevate_shared
+COPY packages/shared/src/whyb_shared /srv/shared/whyb_shared
 COPY apps/voice-worker/voice_worker voice_worker
 COPY apps/voice-worker/bot.py bot.py

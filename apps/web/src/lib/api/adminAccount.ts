@@ -22,7 +22,7 @@
  * readiness screen that paraphrased them would be a second opinion about a compliance
  * verdict held in the place least able to defend it, and it would drift the day a gate's
  * sentence changes. The only copy in this file is the ACTOR column — `client` /
- * `calevate` — which is an operator's word for whose move it is.
+ * `whyb` — which is an operator's word for whose move it is.
  */
 
 import { useQuery, type UseQueryResult } from "@tanstack/react-query";
@@ -102,12 +102,12 @@ export function useTenantActivity(
 }
 
 /**
- * What an operator calls an actor. The `admin` case is deliberately not "Calevate" —
+ * What an operator calls an actor. The `admin` case is deliberately not "WHYB Voice" —
  * the operator's own NAME is on the row when we have it, and this label is what fills
  * the gap for a pre-D-171 account with no name recorded.
  */
 export const ACTOR_LABELS: Record<ActorType, string> = {
-  admin: "Calevate operator",
+  admin: "WHYB Voice operator",
   user: "Someone at this client",
   system: "Automatic",
 };

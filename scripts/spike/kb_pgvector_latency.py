@@ -24,7 +24,7 @@ WHAT IT DOES AND DOES NOT MEASURE.
   mildly pessimistic (a random graph gives HNSW no cluster structure to exploit). For
   RECALL it is meaningless, and this harness therefore reports NO recall figure.
 
-SAFETY. It builds a throwaway database and refuses to touch `calevate`. On the SHARED dev
+SAFETY. It builds a throwaway database and refuses to touch `whyb`. On the SHARED dev
 Postgres it also refuses to run at all while a coverage measurement is scoring that server,
 because both the bulk load and the HNSW build are heavy enough to move somebody else's
 numbers and turn their CI red for a reason invisible in their diff.
@@ -32,7 +32,7 @@ numbers and turn their CI red for a reason invisible in their diff.
 RERUN, on the shared server:
 
     make up   # if the shared Postgres is not already listening on 5433
-    /home/user/calevate-site/.venv/bin/python -m scripts.spike.kb_pgvector_latency
+    /home/user/whyb-site/.venv/bin/python -m scripts.spike.kb_pgvector_latency
 
 RERUN, on a PRIVATE cluster — which is what was actually used for the figures in the
 report, because the shared server was busy with back-to-back coverage runs for the whole
@@ -40,11 +40,11 @@ session. Nothing here touches the shared Postgres, so the guard above does not a
 
     mkdir -p /var/tmp/kbspike && chown postgres:postgres /var/tmp/kbspike
     su postgres -c "/usr/lib/postgresql/16/bin/initdb -D /var/tmp/kbspike/data \
-        -U calevate --auth=trust"
+        -U whyb --auth=trust"
     su postgres -c "/usr/lib/postgresql/16/bin/pg_ctl -D /var/tmp/kbspike/data \
         -o '-p 55432 -k /var/tmp/kbspike' -l /var/tmp/kbspike/log start"
-    /home/user/calevate-site/.venv/bin/python -m scripts.spike.kb_pgvector_latency \
-        --dsn postgresql://calevate@127.0.0.1:55432/postgres
+    /home/user/whyb-site/.venv/bin/python -m scripts.spike.kb_pgvector_latency \
+        --dsn postgresql://whyb@127.0.0.1:55432/postgres
 
     # afterwards
     su postgres -c "/usr/lib/postgresql/16/bin/pg_ctl -D /var/tmp/kbspike/data stop"
@@ -80,14 +80,14 @@ try:
 except ModuleNotFoundError:  # pragma: no cover - spike, not app code
     sys.exit(
         "psycopg is not importable. This spike is not a workspace dependency; run it "
-        "with the root interpreter: /home/user/calevate-site/.venv/bin/python -m "
+        "with the root interpreter: /home/user/whyb-site/.venv/bin/python -m "
         "scripts.spike.kb_pgvector_latency"
     )
 
 # The shared dev Postgres. Port 5433 because 5432 is another project's (docker-compose.yml:35).
 _SHARED_PORT = 5433
-DEFAULT_DSN = f"postgresql://calevate:calevate@localhost:{_SHARED_PORT}/postgres"
-PROTECTED_DATABASES = frozenset({"calevate", "postgres", "template0", "template1"})
+DEFAULT_DSN = f"postgresql://whyb:whyb@localhost:{_SHARED_PORT}/postgres"
+PROTECTED_DATABASES = frozenset({"whyb", "postgres", "template0", "template1"})
 SPIKE_DB = "kb_spike_pgvector"
 
 # BGE-M3 / Cohere Embed v4 class. D-08 named both before D-28 superseded it; 1024 is also

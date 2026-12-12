@@ -55,7 +55,7 @@ async def add_receptionist_for_tests(
     from apps.api.agents.lifecycle import create_agent
     from apps.api.db.base import uuid7
     from apps.api.db.session import tenant_session
-    from calevate_shared import verticals
+    from whyb_shared import verticals
 
     schema_id = uuid7()
     fields = verticals.of(vertical_template).field_dicts()
@@ -96,7 +96,7 @@ async def bind_number_for_tests(
     The one place a fixture gives an agent a number to dial from.
     """
     from apps.api.db.base import uuid7
-    from calevate_shared.carrier import ENGINE_NUMBER_PROVIDER
+    from whyb_shared.carrier import ENGINE_NUMBER_PROVIDER
 
     # An engine dials only its own numbers, so the dial gate presents a number recorded under
     # that engine and nothing else, and a lawful fixture records it there. The fake keeps the
@@ -194,7 +194,7 @@ async def declare_calling_numbers_for_tests(tenant_id: uuid.UUID, agent_id: uuid
         )
 
 
-PDF_BYTES = b"%PDF-1.7\n% calevate test certificate\n%%EOF\n"
+PDF_BYTES = b"%PDF-1.7\n% whyb test certificate\n%%EOF\n"
 
 
 async def put_business_on_file_for_tests(
@@ -704,7 +704,7 @@ def _own_rate_limit_buckets(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     THE DEFECT THIS CLOSES. `ASGITransport` gives a request the peer `127.0.0.1` unless a
     test names one, and `client_ip` in `local` reports that peer as the caller — so every
     unauthenticated request in this repo, from every test, in every concurrent run,
-    counted into the ONE bucket `calevate:rl:<profile>:client:ip:127.0.0.1`. `bulk_read`
+    counted into the ONE bucket `whyb:rl:<profile>:client:ip:127.0.0.1`. `bulk_read`
     allows six a minute. A suite of ~4,000 tests sharing one Redis with a second suite on
     the same box therefore fails wherever it happens to land, with a 429 that is
     indistinguishable from the refusal a limiter test is asserting — and every one of
@@ -828,7 +828,7 @@ def _no_ambient_credentials() -> Iterator[None]:
     # developer's `.env` changes what the adapter and the webhook routes do. And every retired
     # key (`RETIRED_ENV_KEYS`): `Settings()` refuses one, so a line a developer has not yet
     # deleted would fail every test here and none in CI.
-    from calevate_shared.config import RETIRED_ENV_KEYS
+    from whyb_shared.config import RETIRED_ENV_KEYS
 
     stripped = (
         *AMBIENT_CREDENTIALS,
@@ -839,7 +839,7 @@ def _no_ambient_credentials() -> Iterator[None]:
     )
     saved = {name: os.environ.pop(name, None) for name in stripped}
     saved_home = os.environ.get("HOME")
-    empty_home = tempfile.mkdtemp(prefix="calevate-no-aws-")
+    empty_home = tempfile.mkdtemp(prefix="whyb-no-aws-")
     os.environ["HOME"] = empty_home
     try:
         yield
@@ -856,12 +856,12 @@ def _no_ambient_credentials() -> Iterator[None]:
 async def platform_tm_registration_is_live() -> None:
     """This test database's platform is a REGISTERED telemarketer (SEC-COMP §3).
 
-    Migration d7f2a3c9b410 gave `platform_state` Calevate's own DLT telemarketer
+    Migration d7f2a3c9b410 gave `platform_state` WHYB Voice's own DLT telemarketer
     registration and seeded it `not_registered` — the honest value, since R-01 is
     exactly that our TM registration is still being obtained — and
     `campaigns.service.launch_blockers` now refuses EVERY tenant's campaign while it is
     not live. That is the point of the blocker: a campaign dialled without it is not a
-    client with a paperwork gap, it is Calevate dialling India's network as an
+    client with a paperwork gap, it is WHYB Voice dialling India's network as an
     unregistered telemarketer.
 
     It is therefore a fact every launch test needs and none of them can invent per

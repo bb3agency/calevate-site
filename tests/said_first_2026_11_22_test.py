@@ -8,7 +8,7 @@ first words as THIS CALL's "Said first", and START OF THE CALL says those replac
 from __future__ import annotations
 
 import pytest
-from calevate_shared.engine import (
+from whyb_shared.engine import (
     SAID_FIRST_LINE,
     SAID_FIRST_RULE,
     START_OF_CALL_HEADER,
@@ -33,7 +33,7 @@ async def _dial(ctx: CallContext) -> dict[str, str]:
         _base_cfg(
             opening_line="Namaskaram, Sunrise nunchi.",
             engine_voice_id="sarvam-v3-priya",
-            webhook_url="https://hooks.calevate.example/hooks/v1/engine/bolna",
+            webhook_url="https://hooks.whyb.example/hooks/v1/engine/bolna",
         )
     )
     await engine.start_outbound_call(

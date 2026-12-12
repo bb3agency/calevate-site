@@ -10,7 +10,7 @@ import { describe, expect, it } from "vitest";
  * The operator console linked to a RELATIVE `/c/<slug>?view=admin`. In development both
  * realms are one origin on `localhost:3000`, so it worked. In production they are two
  * hostnames and `admin.` REFUSES `/c/` — deliberately, in
- * `infra/nginx/calevate.conf.template`, so an operator hostname cannot serve a client
+ * `infra/nginx/whyb.conf.template`, so an operator hostname cannot serve a client
  * dashboard. The link was asking the operator console for the one tree it is designed
  * never to serve.
  *
@@ -99,7 +99,7 @@ describe("the way OUT of the marketing site, which is served on the apex", () =>
   /**
    * THE SECOND HALF OF THE SIGN-IN BUG, and the half a CORS fix alone would have left.
    *
-   * `calevate.tech` serves the three auth screens and the marketing header, and nginx
+   * `whybvoice.com` serves the three auth screens and the marketing header, and nginx
    * refuses `/c/` there. So `window.location.assign("/c")` after a successful sign-in
    * reached the junction — which the apex DOES serve — and the junction forwarded to
    * `/c/<slug>`, which it does not. A correct password ended on a not-found page.
@@ -141,7 +141,7 @@ describe("the way OUT of the marketing site, which is served on the apex", () =>
  * THE MIRROR, and it reached production too — the symmetry was there the whole time and
  * only one half was guarded.
  *
- * `app.calevate.tech` refuses `/admin` in exactly the way `admin.` refuses `/c/`, and the
+ * `app.whybvoice.com` refuses `/admin` in exactly the way `admin.` refuses `/c/`, and the
  * apex refuses both. So a bare `/admin` is a 404 everywhere except the one hostname the
  * screens below are never served on:
  *
@@ -181,7 +181,7 @@ describe("every link out of the client realm and the auth screens into the opera
   });
 
   it.each([
-    ["app/c", CLIENT_TREE, "app.calevate.tech, which answers 404 for /admin"],
+    ["app/c", CLIENT_TREE, "app.whybvoice.com, which answers 404 for /admin"],
     ["app/(auth)", AUTH_TREE, "the apex, which answers 404 for /admin"],
   ])("%s never hard-codes a relative /admin path", (_label, root, where) => {
     const offenders = sourcesUnder(root)

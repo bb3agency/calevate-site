@@ -41,7 +41,7 @@ KNOWN_RESPONSE_OFFENDERS: frozenset[str] = frozenset(
 )
 
 #: Models we own. A framework or library model is not ours to configure.
-_OURS = ("apps.", "calevate_shared")
+_OURS = ("apps.", "whyb_shared")
 
 
 def _models(annotation: Any, seen: set[type[BaseModel]]) -> Iterator[type[BaseModel]]:

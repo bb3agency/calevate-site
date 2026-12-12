@@ -244,7 +244,7 @@ def main() -> None:
     parser.add_argument("--cpus", default="1", help="CPU limits to try, comma separated")
     parser.add_argument("--calls", default="1,10,20,40", help="calls at once, comma separated")
     parser.add_argument("--seconds", type=int, default=60)
-    parser.add_argument("--venv", default="calevate-ol-a-venv", help="docker volume with the loop")
+    parser.add_argument("--venv", default="whyb-ol-a-venv", help="docker volume with the loop")
     parser.add_argument("--core", default="", help="pin the loop to this CPU number")
     parser.add_argument("--neighbours", type=int, default=0, help="busy programs on that CPU")
     parser.add_argument("--shares", type=int, default=1024, help="the loop's CPU weight")

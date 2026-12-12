@@ -25,7 +25,7 @@ from apps.api.teach import facts as fact_store
 from apps.api.teach import questions
 from apps.workers import teach_questions as draft_worker
 from apps.workers.script_assist import JsonAnswer, UnusableAnswerError
-from calevate_shared import verticals
+from whyb_shared import verticals
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from tests.conftest import accept_agreements, create_org_with_receptionist
@@ -333,7 +333,7 @@ async def test_a_script_that_states_the_hours_and_address_is_not_asked_them_agai
     """A-20: coverage reads the agent's own script, not only facts and documents."""
     tenant_id, agent_id, _ = await _tenant()
     from apps.api.agents import script_builder
-    from calevate_shared.call_script import CallScript
+    from whyb_shared.call_script import CallScript
 
     async with tenant_session(tenant_id) as session:
         await script_builder.save_agent_script(

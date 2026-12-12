@@ -19,7 +19,7 @@ the edge structurally cannot do:
 3. **Cost weighting.** A 1-row read and a 20,000-row CSV export are one request each to
    nginx. `bulk_read`, `bulk_write` and `costly` below are the difference.
 
-The edge and the app both cap bodies: `infra/nginx/calevate.conf.template` sets
+The edge and the app both cap bodies: `infra/nginx/whyb.conf.template` sets
 `client_max_body_size` to 2m on the api vhost (20m on Pip's two upload paths only, D-781),
 25m on the console vhosts and 10m on `/hooks`, and `core/middleware.MAX_BODY_BYTES` is the
 app's 2 MiB. The app cap is the one that counts chunked bodies too — an earlier version of
@@ -56,7 +56,7 @@ log = get_logger(__name__)
 
 #: The Redis key namespace. Everything under it is ephemeral and expiring — a limiter
 #: bucket is never a system of record (`core/redis.py`).
-KEY_PREFIX = "calevate:rl"
+KEY_PREFIX = "whyb:rl"
 
 #: How long a key outlives its window before Redis reclaims it.
 _TTL_SLACK_S = 1

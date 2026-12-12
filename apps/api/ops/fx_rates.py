@@ -287,7 +287,7 @@ async def record_observation(
 #: row either: it would be a mutable row rewritten 288 times a day, for a value nothing
 #: reconciles money against. Redis loses it only on a flush, which costs one tick of
 #: "not checked yet" on the panel and nothing else.
-LAST_CHECK_KEY: Final = "calevate:fx:last_check"
+LAST_CHECK_KEY: Final = "whyb:fx:last_check"
 
 #: How long one Redis round trip may take before the record is skipped. A tick or a
 #: panel read must never wait on telemetry.

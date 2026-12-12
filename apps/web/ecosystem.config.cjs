@@ -1,7 +1,7 @@
 /**
  * The pm2 definition for the Next.js server, without which the deploy cannot start it.
  *
- * `scripts/vps-deploy.sh` ran `pm2 reload calevate-web`, which exits non-zero on an
+ * `scripts/vps-deploy.sh` ran `pm2 reload whyb-web`, which exits non-zero on an
  * unregistered app — and nothing in this repository ever ran `pm2 start`. There was no
  * ecosystem file, and `docs/DEPLOYMENT.md` §2 lists only `pm2 startup`, which makes pm2
  * resurrect a SAVED process list rather than create one. So a first deploy on a fresh host
@@ -24,7 +24,7 @@ module.exports = {
     {
       // The name `vps-deploy.sh` reloads and `runbooks/database-restore.md` starts. It is
       // the identifier, so it is not decorative — changing it here changes two runbooks.
-      name: "calevate-web",
+      name: "whyb-web",
       // `pnpm` rather than `next` directly: the binary lives in the workspace's virtual
       // store, and resolving it by hand is how a path breaks on the next install.
       script: "pnpm",
@@ -60,8 +60,8 @@ module.exports = {
 
       // pm2 writes to ~/.pm2/logs by default; naming them keeps the two streams separable
       // when `runbooks/deploy-failed.md` §5 asks for the web build's output.
-      out_file: "/var/log/calevate/web-out.log",
-      error_file: "/var/log/calevate/web-error.log",
+      out_file: "/var/log/whyb/web-out.log",
+      error_file: "/var/log/whyb/web-error.log",
       merge_logs: true,
       time: true,
     },

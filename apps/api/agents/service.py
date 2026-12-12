@@ -92,8 +92,8 @@ from typing import (
 )
 from uuid import UUID
 
-from calevate_shared import spoken_lines
-from calevate_shared.call_script import (
+from whyb_shared import spoken_lines
+from whyb_shared.call_script import (
     CallScript,
     call_backs_withheld,
     compile_call_script,
@@ -102,15 +102,15 @@ from calevate_shared.call_script import (
     substitute_variables,
     without_placed_opening,
 )
-from calevate_shared.calling_window import IST
-from calevate_shared.carrier import (
+from whyb_shared.calling_window import IST
+from whyb_shared.carrier import (
     ENGINE_NUMBER_PROVIDER,
     NOT_TAKEN_MESSAGE,
     RETIRED_NUMBER_PROVIDERS,
     engine_holding,
 )
-from calevate_shared.config import OWN_KEY_ENGINES, EngineName
-from calevate_shared.engine import (
+from whyb_shared.config import OWN_KEY_ENGINES, EngineName
+from whyb_shared.engine import (
     UNCONFIRMED_ENGINE_CALL_PREFIX,
     AgentConfig,
     CallContext,
@@ -137,9 +137,9 @@ from calevate_shared.engine import (
     spoken_ai_notice,
     truthful_answer_directive,
 )
-from calevate_shared.engine_scope import UNNAMED_HANDLES, engine_of_handle, is_retired_handle
-from calevate_shared.events import NotPlacedReason
-from calevate_shared.spoken_style import thinking_lines, trial_call_opening
+from whyb_shared.engine_scope import UNNAMED_HANDLES, engine_of_handle, is_retired_handle
+from whyb_shared.events import NotPlacedReason
+from whyb_shared.spoken_style import thinking_lines, trial_call_opening
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -585,7 +585,7 @@ class AgentRow(TypedDict):
     #: False while the account is a restricted free trial (`compliance/trial_access`).
     callbacks_offered: NotRequired[bool]
     detect_machines: NotRequired[bool]
-    #: The client forwards a published number to its Calevate number (D-746).
+    #: The client forwards a published number to its WHYB Voice number (D-746).
     forwarded_line: NotRequired[bool]
     #: The applied version's authored `CallScript`, or NULL for a freeform one.
     structured_script: NotRequired[dict[str, Any] | None]
@@ -979,7 +979,7 @@ def platform_nudge_phrase(languages: Sequence[str]) -> str:
 
 
 def _call_settings_fields(agent: AgentRow, *, languages: Sequence[str]) -> dict[str, Any]:
-    """The `AgentConfig` fields of the call settings, resolved agent -> account -> Calevate
+    """The `AgentConfig` fields of the call settings, resolved agent -> account -> WHYB Voice
     (`agents/call_handling`). The sentinels a client chooses become the config's own: never
     asking is no `nudge_after_seconds`, the platform's question is no `nudge_phrase`, and no
     sound is no `ambience`. The platform's filler lines are ours in the agent's `languages`
@@ -1106,7 +1106,7 @@ def _to_config(
         # FROM THE ENGINE THAT WILL RUN THIS AGENT, not from any column — no column decides
         # whether audio is captured. It composes clause 2 of the truthful-answer floor, so
         # an agent on a leg that records nothing stops telling callers otherwise
-        # (`calevate_shared.engine.truthful_answer_directive`).
+        # (`whyb_shared.engine.truthful_answer_directive`).
         call_is_recorded=engine.capabilities.records_audio,
         # DOES THIS AGENT REMEMBER ITS CALLERS (D-507/D-513)? Only the rule for using what it is
         # told goes on the agent; what was said rides each call, because a fact about ONE
@@ -3094,7 +3094,7 @@ async def _refuse_during_maintenance(session: AsyncSession) -> None:
         raise ProblemError(
             kind="business_rule",
             code="platform_maintenance",
-            title="Calevate is in a maintenance window",
+            title="WHYB Voice is in a maintenance window",
             # THE OPERATOR'S OWN SENTENCE AND THE WINDOW'S OWN END, never a generic error:
             # this is read by a client who pressed Publish, and "try again later" with no
             # later in it is the refusal that generates a support call.
@@ -5401,7 +5401,7 @@ NUMBER_MISSING_RULE: Final = "number_missing"
 NEEDS_A_NUMBER_RULES: Final = frozenset({NUMBER_NOT_ON_CARRIER_RULE, NUMBER_MISSING_RULE})
 
 #: How an operator may have typed a number provider's name into `phone_numbers.provider`,
-#: mapped to the name (`calevate_shared.carrier.NumberProvider`). Any other name records NULL.
+#: mapped to the name (`whyb_shared.carrier.NumberProvider`). Any other name records NULL.
 CARRIER_SPELLINGS: Final[dict[str, str]] = {engine: engine for engine in OWN_KEY_ENGINES}
 
 
@@ -5429,7 +5429,7 @@ def outbound_number_provider() -> str | None:
     """The provider an outbound header must be recorded under, or None when unconstrained.
 
     The engine places the call on its own account, so only a number it holds can be
-    presented (`calevate_shared.carrier.ENGINE_NUMBER_PROVIDER`). None for an engine with no
+    presented (`whyb_shared.carrier.ENGINE_NUMBER_PROVIDER`). None for an engine with no
     such rule (the fake).
     """
     return ENGINE_NUMBER_PROVIDER.get(acting_engine_name())
@@ -6616,7 +6616,7 @@ async def dispatch_call(
                 ),
                 from_e164=from_e164,
                 # Our intent row's id, for an engine whose carrier calls back into our
-                # routes with it in the path (`calevate_shared.carrier.answer_path`).
+                # routes with it in the path (`whyb_shared.carrier.answer_path`).
                 call_id=str(call_id),
                 max_call_seconds=(
                     trial.max_call_seconds

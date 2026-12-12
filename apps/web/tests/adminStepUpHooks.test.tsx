@@ -28,7 +28,7 @@ const NUMBER = "019f2000-0000-7000-8000-000000000004";
 
 function reauthRequired() {
   return problem(403, {
-    type: "https://calevate.tech/problems/reauthentication_required",
+    type: "https://whybvoice.com/problems/reauthentication_required",
     title: "Confirm it is still you",
     detail: "This action needs a second factor proved in the last 30 minutes.",
     kind: "permission",

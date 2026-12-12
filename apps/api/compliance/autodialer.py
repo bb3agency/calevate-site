@@ -19,7 +19,7 @@ gets them from a carrier. The client cannot identify that carrier or file with i
 version-1 attestation ("we declared them in advance to the telephone company") asked it to
 swear to something it could not have done, which is why D-762 removed the first one. Since
 30 Oct 2026 (founder, D-941 amended) the client CONFIRMS which numbers its agents call from
-and AUTHORISES Calevate to declare them on its behalf (version 2), and we file
+and AUTHORISES WHYB Voice to declare them on its behalf (version 2), and we file
 (`compliance/a2p_filing.py`; the route is pending the voice platform's answer, OPERATIONS
 §2 gate 59). The gate asks only for the client's part. Our filing is tracked for operations
 and never holds a client's calls: the client has done what it can.
@@ -48,7 +48,7 @@ from datetime import date, datetime
 from typing import TYPE_CHECKING, Final, Literal
 from uuid import UUID
 
-from calevate_shared.extraction import ascii_digits
+from whyb_shared.extraction import ascii_digits
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -74,7 +74,7 @@ MAX_DECLARED_CLIS: Final = 20
 DECLARATION_VERSION: Final = 2
 DECLARATION_TEXT: Final = (
     "On behalf of this business I confirm that our agents place automated calls only from "
-    "the numbers listed, and I authorise Calevate to declare these numbers to the telephone "
+    "the numbers listed, and I authorise WHYB Voice to declare these numbers to the telephone "
     "company on our behalf. We will add any new number here before it places an automated "
     "call."
 )

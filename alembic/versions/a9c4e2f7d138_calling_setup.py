@@ -113,7 +113,7 @@ def upgrade() -> None:
         sa.Column("updated_by", sa.UUID(), nullable=True),
         *_timestamps(),
         sa.CheckConstraint("wait_seconds BETWEEN 0 AND 3600", name=op.f(f"ck_{POLICIES}_wait")),
-        # Inside the platform window (09:00-21:00 IST, `calevate_shared.calling_window`): a
+        # Inside the platform window (09:00-21:00 IST, `whyb_shared.calling_window`): a
         # client may narrow it, never widen it.
         sa.CheckConstraint(
             "hours_start >= '09:00' AND hours_end <= '21:00' AND hours_start < hours_end",

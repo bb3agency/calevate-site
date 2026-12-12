@@ -43,7 +43,7 @@ from typing import Any, Final, Literal
 from uuid import UUID
 
 from arq import Retry
-from calevate_shared.backoff import ladder_delay_s
+from whyb_shared.backoff import ladder_delay_s
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 

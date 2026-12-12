@@ -18,12 +18,12 @@ import json
 from pathlib import Path
 from typing import Any
 
-from calevate_shared.extraction import (
+from whyb_shared.extraction import (
     ExtractionSchemaSpec,
     MomentsBrief,
     build_extraction_prompt,
 )
-from calevate_shared.lead_fields import with_core
+from whyb_shared.lead_fields import with_core
 
 FIXTURES = Path(__file__).parent / "fixtures" / "golden_transcripts.json"
 CASE_ID = "re_not_that_far_wants_the_other_side"

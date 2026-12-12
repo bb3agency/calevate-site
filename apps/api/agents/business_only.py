@@ -26,13 +26,13 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any, cast
 from uuid import UUID
 
-from calevate_shared.call_script import (
+from whyb_shared.call_script import (
     SCRIPT_SCHEMA_VERSION,
     CallScript,
     compile_call_script,
     upgrade_to_v2,
 )
-from calevate_shared.engine import placed_call_line, spoken_ai_notice
+from whyb_shared.engine import placed_call_line, spoken_ai_notice
 from pydantic import ValidationError
 from sqlalchemy.ext.asyncio import AsyncSession
 

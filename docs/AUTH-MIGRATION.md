@@ -1,4 +1,4 @@
-# Calevate — Replacing Clerk with a First-Party Auth Module (D-165)
+# WHYB Voice — Replacing Clerk with a First-Party Auth Module (D-165)
 
 Version 3.0 · 17 Aug 2026 · **DONE. Clerk is deleted and this is the only authentication
 this product has ever going to have without a new decision.** §5 step 6 has run (D-177):
@@ -13,7 +13,7 @@ D-177.
 > code, no recovery codes. All of that was built and then removed on the founder's
 > decision (D-170). §2.3 and §7 carry what that trade costs.
 
-This document is the plan for removing Clerk from Calevate and the acceptance criteria
+This document is the plan for removing Clerk from WHYB Voice and the acceptance criteria
 for that removal. §1 is the criteria: a capability missing from that table is a
 capability that disappears silently on cutover day. §§2–7 are the design. §8 is what the
 reference implementation gives us and what it cannot. §9 is what a person has to decide
@@ -86,7 +86,7 @@ document is the invoice for it.
 
 **The constraint the design has to respect, which the founder has not seen.** The prior
 implementation being learned from (`raghava-organics-site`) is **Node/TypeScript**;
-Calevate's backend is **Python 3.12 / FastAPI**, and CLAUDE.md's Do-NOT list forbids a
+WHYB Voice's backend is **Python 3.12 / FastAPI**, and CLAUDE.md's Do-NOT list forbids a
 second backend language. So that repository is a *requirements checklist and a design
 reference*, not a drop-in. §8 says exactly which parts survive the crossing.
 
@@ -278,15 +278,15 @@ independent mechanisms, so that no single omission collapses it:
    already insists on.)*
 2. **The `realm` column is still in the WHERE clause.** Belt to that brace. Two independent
    reasons for one refusal.
-3. **Two cookie names, one per realm.** `__Host-calevate_admin_session` and
-   `__Host-calevate_client_session`. The `__Host-` prefix forbids a `Domain` attribute and
+3. **Two cookie names, one per realm.** `__Host-whyb_admin_session` and
+   `__Host-whyb_client_session`. The `__Host-` prefix forbids a `Domain` attribute and
    forces `Path=/`, so each cookie is host-only to the API origin
    (draft-ietf-httpbis-rfc6265bis §4.1.3). **This is the part that needs stating plainly:
    because both realms' browsers talk to one API host, both cookies land on that host.**
    The cookie name is therefore an addressing convention, not a boundary — mechanisms 1, 2
    and 4 are the boundary.
-4. **Per-realm origin enforcement.** `admin.calevate.tech` and `app.calevate.tech` are
-   *different origins* but the *same site* (`calevate.tech` is the registrable domain), so
+4. **Per-realm origin enforcement.** `admin.whybvoice.com` and `app.whybvoice.com` are
+   *different origins* but the *same site* (`whybvoice.com` is the registrable domain), so
    `SameSite` does not separate them and CORS must. Admin-realm paths accept only the
    admin console's `Origin`, in CORS and in the CSRF check both
    (`core/bootstrap.credentialed_origins_for_path`); `Sec-Fetch-Site: cross-site` is
@@ -297,7 +297,7 @@ independent mechanisms, so that no single omission collapses it:
 **Two deploys stay two deploys.** `apps/web` renders the realms as disjoint route trees
 with disjoint providers, and `clerkRuntime.tsx` already records the uncomfortable fact that
 the *hostname* half of that separation is not enforced by anything (one nginx `server`
-block serves both names, so `app.calevate.tech/admin` reaches the operator console). That
+block serves both names, so `app.whybvoice.com/admin` reaches the operator console). That
 was survivable while Clerk's JWKS split did the real work. **It is less survivable with
 cookies**, because a `__Host-` cookie set by the API is sent from either hostname — so the
 edge change that file describes (`location ^~ /admin { return 404; }` on `app.`, `^~ /c/`
@@ -652,8 +652,8 @@ bullet, which is counsel's and not ours.
   sufficient without a token: no shared registrable domain, no state change via GET,
   `SameSite=Strict`, `Origin`/`Referer` verified, browser-support gap accepted. We met four
   outright. **The one we did not meet was the first, and it was a live hole rather than a
-  caveat**: `admin.calevate.tech`, `app.calevate.tech` and the API share one registrable
-  domain, so any `*.calevate.tech` host issues requests the browser labels `same-site` with
+  caveat**: `admin.whybvoice.com`, `app.whybvoice.com` and the API share one registrable
+  domain, so any `*.whybvoice.com` host issues requests the browser labels `same-site` with
   the session cookie attached — and `enforce_same_origin` returned early on `same-site`
   without consulting the allowlist. `SameSite=Strict` does not stop it (it is not
   cross-site) and `__Host-` does not stop it (that prefix stops a sibling SETTING the
@@ -763,7 +763,7 @@ convention `core/auth.py` and `core/clerk_identity.py` already use.
 | **NIST SP 800-63B** — `pages.nist.gov/800-63-4/sp800-63b` | 2026-08-17 | A verifier SHALL limit consecutive failed attempts on one account to ≤100, lower limits permitted; an increasing wait as the mitigation for lockout-as-DoS; **rate limiting REQUIRED whenever an authenticator output carries fewer than 64 bits of entropy** — which a 6-digit code does, and which is why the OTP has two independent budgets |
 | **RFC 5869** (HKDF) | prior art, cited 2026-08-17 | Extract-then-expand; salt optional when the input keying material is already uniformly random (§3.1) — the pepper derivation |
 | **RFC 9700** §4.14.2 (OAuth 2.0 Security BCP) | via the reference implementation's own citation, 2026-08-17 | Refresh-token reuse detection → revoke the family. Adapted to sessions |
-| **draft-ietf-httpbis-rfc6265bis** (Cookies) — `datatracker.ietf.org` (`httpwg.org` is blocked from this host) | 2026-08-17 | "same site" is decided by the **registrable domain**, so `admin.calevate.tech` → `api.calevate.tech` is same-site and `SameSite` does not separate the realms; `__Host-` requires `Secure`, `Path=/` and no `Domain` |
+| **draft-ietf-httpbis-rfc6265bis** (Cookies) — `datatracker.ietf.org` (`httpwg.org` is blocked from this host) | 2026-08-17 | "same site" is decided by the **registrable domain**, so `admin.whybvoice.com` → `api.whybvoice.com` is same-site and `SameSite` does not separate the realms; `__Host-` requires `Secure`, `Path=/` and no `Domain` |
 | **argon2-cffi** 25.1.0, released 2025-06-03 — `pypi.org/project/argon2-cffi` | 2026-08-17 | Library version, maintenance status, `PasswordHasher` / `verify` / `check_needs_rehash` API, and the library defaults (`m=65536,t=3,p=4`) this repo overrides |
 | **DPDP Act 2023** + **DPDP Rules 2025** (notified 13 Nov 2025; Schedule 1 penalties from 13 May 2027) | 2026-08-17 | The residency driver. The Act does not blanket-prohibit cross-border transfer — §16 permits it except to countries the Central Government restricts, and the Rules add conditions — so **Clerk is not per se unlawful.** What it is, is a foreign sub-processor holding identity data that has to be disclosed in every client DPA, kept in the sub-processor list, and defended in every enterprise conversation, while the rest of the stack is being pinned to India. Bringing authentication in-house removes a named sub-processor, shortens the breach-notification surface (a Clerk incident is our reportable incident), and makes DPDP erasure a single-database operation instead of a two-system one. **That is the honest framing: a posture and disclosure improvement, not the closing of a legal violation** — and SECURITY-COMPLIANCE §4's existing Bolna CAUTION is the precedent for saying so plainly rather than overclaiming |
 

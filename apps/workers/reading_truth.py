@@ -39,10 +39,10 @@ from datetime import date, datetime, time
 from typing import Any, Final
 from uuid import UUID
 
-from calevate_shared.call_words import Live, LivePattern, say, words
-from calevate_shared.calling_window import IST
-from calevate_shared.extraction import ExtractionField, ExtractionSchemaSpec
-from calevate_shared.lead_fields import core_meaning
+from whyb_shared.call_words import Live, LivePattern, say, words
+from whyb_shared.calling_window import IST
+from whyb_shared.extraction import ExtractionField, ExtractionSchemaSpec
+from whyb_shared.lead_fields import core_meaning
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 

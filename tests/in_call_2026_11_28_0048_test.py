@@ -12,8 +12,8 @@ from apps.api.agents.live_apply import platform_prompt_revision
 from apps.api.agents.script_lint import LintContext
 from apps.api.agents.script_structure import without_fixed_endings
 from apps.workers.step_writer import STEP_INSTRUCTION
-from calevate_shared import call_script
-from calevate_shared.call_script import (
+from whyb_shared import call_script
+from whyb_shared.call_script import (
     ACTIONS_LEAD,
     CHECK_WHAT_THEY_SEE,
     OUTCOMES_LEAD,
@@ -30,7 +30,7 @@ from calevate_shared.call_script import (
     native_steps,
     without_fixed_ending,
 )
-from calevate_shared.engine import VOICE_STYLE_GUIDANCE
+from whyb_shared.engine import VOICE_STYLE_GUIDANCE
 
 TE = "te-IN"
 

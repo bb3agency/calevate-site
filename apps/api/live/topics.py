@@ -378,7 +378,7 @@ QUIET_TABLES: Final[dict[str, str]] = {
 
 #: Redis channel names. The tenant channel carries one client's notes; the operator
 #: channel carries every note with its tenant id.
-CHANNEL_PREFIX: Final = "calevate:live:"
+CHANNEL_PREFIX: Final = "whyb:live:"
 OPERATOR_CHANNEL: Final = f"{CHANNEL_PREFIX}operators"
 
 

@@ -7,7 +7,7 @@ moved from one type's fields to another's would see its old answers vanish. So t
 come from the version the values were captured under, then from any earlier version of the
 same agent that knew the key, and only then from the key itself.
 
-The core every lead carries (`calevate_shared.lead_fields`) is always listed first, so
+The core every lead carries (`whyb_shared.lead_fields`) is always listed first, so
 "what they want" is always present and always in the same place.
 """
 
@@ -19,8 +19,8 @@ from datetime import date
 from typing import Any, Final, Literal
 from uuid import UUID
 
-from calevate_shared.extraction import ExtractionField
-from calevate_shared.lead_fields import CORE_KEYS, business_only, with_core
+from whyb_shared.extraction import ExtractionField
+from whyb_shared.lead_fields import CORE_KEYS, business_only, with_core
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -316,7 +316,7 @@ def _list_value(field: CapturedFieldOut, cell: str) -> Any:
 
 
 #: Why a captured detail is unclear, in the owner's words, from the validator's message.
-#: Matched on the validator's own fixed wording (`calevate_shared.extraction.coerce_value`),
+#: Matched on the validator's own fixed wording (`whyb_shared.extraction.coerce_value`),
 #: never shown verbatim: those messages quote the value, which can be anything the caller said.
 _UNCLEAR_WORDS: Final[dict[str, str]] = {
     "not_a_choice": "What they said is not one of this detail's choices.",

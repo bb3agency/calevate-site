@@ -16,7 +16,7 @@ import pytest
 from apps.api.agents import starters
 from apps.api.db.session import tenant_session
 from apps.api.inbound import lines
-from calevate_shared.call_script import CallScript
+from whyb_shared.call_script import CallScript
 from sqlalchemy import text
 from tests.first_run_test import _client, _owner, _tenant
 from tests.first_run_work_test import (

@@ -6,7 +6,7 @@ Create Date: 2026-11-28
 
 `api_keys` holds one row per tenant API key: the SHA-256 of the secret (never the secret),
 the scopes, the optional agent and address bindings, the per-key rate, the pinned
-`Calevate-Version`, the expiry and the revocation. FORCE RLS on the tenant, with ONE
+`Whyb-Version`, the expiry and the revocation. FORCE RLS on the tenant, with ONE
 widening of READ: the row whose `secret_sha256` equals `app.api_key_sha256`, which
 `db/session.api_key_session` sets from the presented key. That is how a bearer key finds
 its tenant before a tenant is known; naming the digest means holding the key. WITH CHECK

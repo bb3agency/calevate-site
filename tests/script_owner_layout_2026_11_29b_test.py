@@ -61,7 +61,7 @@ from apps.workers.step_writer import (
     STEP_INSTRUCTION,
     StepWords,
 )
-from calevate_shared.call_script import (
+from whyb_shared.call_script import (
     CHECK_WAIT_LEAD,
     STAGE_DETAIL_MAX,
     CallScript,
@@ -72,7 +72,7 @@ from calevate_shared.call_script import (
     compile_call_script,
     native_steps,
 )
-from calevate_shared.opening_notices import SaidNotices
+from whyb_shared.opening_notices import SaidNotices
 
 TE = "te-IN"
 PASTED = (

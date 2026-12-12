@@ -37,7 +37,7 @@ import {
 import { StatusPill } from "@/components/console/statusPill";
 import type { NoticeTone } from "@/components/ui";
 
-/** Which call an opening starts (`calevate_shared.spoken_style.OPENING_KEYS`). */
+/** Which call an opening starts (`whyb_shared.spoken_style.OPENING_KEYS`). */
 const OPENING_LABELS: Readonly<Record<string, string>> = {
   inbound: "Answering a call",
   outbound: "Calling someone",

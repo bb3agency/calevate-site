@@ -161,7 +161,7 @@ async def test_a_sole_proprietor_is_verified_outright() -> None:
     assert record.verification_provider == "fake"
     assert record.verification_reference == ref
     assert record.verified_name == "Ramesh Kumar"
-    # The operator columns stay empty: nobody at Calevate looked at a registry document,
+    # The operator columns stay empty: nobody at WHYB Voice looked at a registry document,
     # and a record that claimed otherwise would be the false half of the audit trail.
     assert record.document_ref is None
     assert record.document_kind is None
@@ -573,7 +573,7 @@ async def _an_admin_id() -> uuid.UUID:
                 "INSERT INTO admin_users (id, email, created_at, updated_at) "
                 "VALUES (:id, :email, now(), now())"
             ),
-            {"id": admin_id, "email": f"{admin_id}@calevate.test"},
+            {"id": admin_id, "email": f"{admin_id}@whyb.test"},
         )
     return admin_id
 

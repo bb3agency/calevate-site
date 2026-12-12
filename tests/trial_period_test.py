@@ -3,7 +3,7 @@
 The founder: *"any client can be given any no.of days of trail period ... for those no.of
 days we don't bill anything to the client and everything is on us and their dashboard
 should show the usage and all but should not charge them anything and when the trail is
-lifted or over or stopped by calevate the numbers should start form 0 again"*.
+lifted or over or stopped by whyb the numbers should start form 0 again"*.
 
 The tests that matter most here are the negative ones. A trial is a BILLING state, so the
 things it must NOT do — touch a ledger, exempt a compliance gate, keep bypassing the credit

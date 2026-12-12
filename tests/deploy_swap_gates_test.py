@@ -45,7 +45,7 @@ def _functions(*names: str) -> str:
 _PRELUDE = r"""
 set -Eeuo pipefail
 readonly ALL_COMPONENTS=(api voice-runtime workers workers-bulk voice-worker web nginx)
-COMPOSE_PROJECT=calevate
+COMPOSE_PROJECT=whyb
 COMPOSE_FILE=compose.prod.yml
 ROOT=/nonexistent
 HEALTH_ATTEMPTS=1
@@ -310,7 +310,7 @@ LOG=$(mktemp)
 nice() { printf 'nice %s\n' "$1 $2" >> "$LOG"; shift 2; "$@"; }
 ionice() { printf 'ionice %s\n' "$1 $2" >> "$LOG"; shift 2; "$@"; }
 pnpm() { printf 'pnpm %s | NODE_OPTIONS=%s | BUILD=%s\n' "$*" "${NODE_OPTIONS:-}" \
-  "${CALEVATE_DEPLOY_BUILD:-}" >> "$LOG"; }
+  "${WHYB_DEPLOY_BUILD:-}" >> "$LOG"; }
 pm2() { return 0; }
 wait_healthy() { :; }
 deploy_web
@@ -414,7 +414,7 @@ def _loop_deploy(
     root = tmp_path / "srv"
     root.mkdir(exist_ok=True)
     if release_has_it:
-        (root / "compose.voice.yml").write_text("name: calevate-voice\n", encoding="utf-8")
+        (root / "compose.voice.yml").write_text("name: whyb-voice\n", encoding="utf-8")
     if here:
         (root / ".env.voice").write_text("WORKER_API_TOKEN=x\n", encoding="utf-8")
     (root / "deployed-sha").write_text("old\n", encoding="utf-8")
@@ -449,7 +449,7 @@ _ELSEWHERE = "pipecat cloud deploy --config-file apps/voice-worker/pcc-deploy.to
     [
         "apps/voice-worker/voice_worker/call.py",
         "apps/voice-worker/uv.lock",
-        "packages/shared/src/calevate_shared/voice_session.py",
+        "packages/shared/src/whyb_shared/voice_session.py",
         "compose.voice.yml",
     ],
 )
@@ -585,15 +585,15 @@ def test_two_call_loops_sharing_the_calls_are_replaced_one_after_the_other() -> 
 
 def test_each_commit_of_the_call_loop_has_an_image_of_its_own_and_a_rollback_reuses_it() -> None:
     compose = (SCRIPT.parents[1] / "compose.voice.yml").read_text(encoding="utf-8")
-    assert "image: calevate/voice-worker:${CALEVATE_IMAGE_TAG:-local}" in compose
+    assert "image: whyb/voice-worker:${WHYB_IMAGE_TAG:-local}" in compose
     for held, built in (("return 0", False), ("return 1", True)):
         result = _run(
             _functions("build_voice_image")
             + f"""
-VOICE_IMAGE_REPO=calevate/voice-worker
-CALEVATE_IMAGE_TAG=0123456789ab
+VOICE_IMAGE_REPO=whyb/voice-worker
+WHYB_IMAGE_TAG=0123456789ab
 docker() {{ echo "ASKED $3"; {held}; }}
-voice_compose() {{ echo "BUILT $CALEVATE_IMAGE_TAG"; }}
+voice_compose() {{ echo "BUILT $WHYB_IMAGE_TAG"; }}
 build_voice_image
 """
         )
@@ -677,7 +677,7 @@ def test_the_deploy_is_recorded_before_the_housekeeping_prune() -> None:
 @pytest.mark.skipif(shutil.which("envsubst") is None, reason="needs envsubst")
 def test_the_rendered_nginx_config_outlives_a_private_tmp(tmp_path: Path) -> None:
     """With NGINX_AUTO_RELOAD unset the nginx step fails by printing `sudo install <file>`
-    for a human. `calevate-autodeploy.service` runs with PrivateTmp=yes, so a render under
+    for a human. `whyb-autodeploy.service` runs with PrivateTmp=yes, so a render under
     /tmp named files that vanished with the unit. It renders under the state directory, and
     keeps only the newest render."""
     state = tmp_path / "state"
@@ -699,7 +699,7 @@ echo "STAGED $NGINX_STAGING"
     assert result.returncode == 0, result.stderr
     staged = Path(result.stdout.strip().splitlines()[-1].removeprefix("STAGED "))
     assert staged.parent == state
-    assert (staged / "calevate-site.conf").is_file()
+    assert (staged / "whyb-site.conf").is_file()
     assert not stale.exists()
 
 

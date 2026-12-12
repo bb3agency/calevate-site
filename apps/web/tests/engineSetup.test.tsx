@@ -339,7 +339,7 @@ describe("the engine set-up page", () => {
       [`${BASE}/agents`]: { agents: [] },
       [`${BASE}/left`]: { working: 0, routes: 2, numbers: 1 },
       [`POST ${BASE}/gone`]: problem(409, {
-        type: "https://calevate.tech/problems/number_is_the_last_that_answers",
+        type: "https://whybvoice.com/problems/number_is_the_last_that_answers",
         detail: "1 client has no other number.",
       }),
     });

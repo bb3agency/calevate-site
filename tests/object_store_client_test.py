@@ -197,15 +197,15 @@ def test_readiness_names_the_object_store_credentials_a_prod_deploy_lacks(
     be gone.
     """
     from apps.api.core.settings import runtime_config_missing_keys
-    from calevate_shared.config import Settings
+    from whyb_shared.config import Settings
 
     def _prod(**overrides: object) -> Settings:
         base: dict[str, object] = {
             "app_env": "prod",
-            "database_url": "postgresql+psycopg://calevate_app:x@db.internal:5432/calevate",
+            "database_url": "postgresql+psycopg://whyb_app:x@db.internal:5432/whyb",
             "redis_url": "redis://redis.internal:6379/0",
             "object_store_endpoint": "https://example.invalid",
-            "object_store_bucket": "calevate-prod",
+            "object_store_bucket": "whyb-prod",
         }
         base.update(overrides)
         return Settings(_env_file=None, **base)  # type: ignore[arg-type]

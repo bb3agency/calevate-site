@@ -20,7 +20,7 @@ Both are per account. RLS scopes the read to the tenant, and the tenant id is in
 clause as well so the index's leading column is used; one account never learns how often
 another rang a number.
 
-What counts. A dial with a `not_placed_reason` proved nothing rang (`calevate_shared.events`),
+What counts. A dial with a `not_placed_reason` proved nothing rang (`whyb_shared.events`),
 so it is not counted by either, as the daily test-call caps do not count one. Inbound calls are
 never counted. For the campaign skip, an attempt nobody answered (`no_answer`, `busy`,
 `voicemail`) is not "reached": otherwise a "call the people we did not reach" duplicate of a
@@ -43,7 +43,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Final
 from uuid import UUID
 
-from calevate_shared.calling_window import DEFAULT_WINDOW, IST
+from whyb_shared.calling_window import DEFAULT_WINDOW, IST
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 

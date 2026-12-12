@@ -20,7 +20,7 @@ describe("an announcement's console link", () => {
   });
 
   it("leaves an https address and a plain path as they were", () => {
-    expect(consoleHref("https://calevate.tech/news", "acme", viewAs)).toBe("https://calevate.tech/news");
+    expect(consoleHref("https://whybvoice.com/news", "acme", viewAs)).toBe("https://whybvoice.com/news");
     expect(consoleHref("/billing", "acme", viewAs)).toBe("/c/acme/billing?as=admin");
   });
 });

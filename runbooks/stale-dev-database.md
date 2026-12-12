@@ -47,17 +47,17 @@ every table including other people's in-flight work. Point it at a database of y
 
 ```sh
 # 1. A new database, owned by the migration role.
-PGPASSWORD=calevate psql -h localhost -p 5433 -U calevate -d postgres \
-  -c 'CREATE DATABASE calevate_fresh OWNER calevate'
-PGPASSWORD=calevate psql -h localhost -p 5433 -U calevate -d calevate_fresh \
-  -c 'GRANT ALL ON SCHEMA public TO calevate_app'
+PGPASSWORD=whyb psql -h localhost -p 5433 -U whyb -d postgres \
+  -c 'CREATE DATABASE whyb_fresh OWNER whyb'
+PGPASSWORD=whyb psql -h localhost -p 5433 -U whyb -d whyb_fresh \
+  -c 'GRANT ALL ON SCHEMA public TO whyb_app'
 
 # 2. Point BOTH URLs at it, in .env. They are two different roles on purpose:
-#    DATABASE_URL is calevate_app (NOSUPERUSER NOBYPASSRLS — hard rule 1 is only real
+#    DATABASE_URL is whyb_app (NOSUPERUSER NOBYPASSRLS — hard rule 1 is only real
 #    if the role the app connects as cannot bypass a policy); ALEMBIC_DATABASE_URL is
 #    the owner role and is used ONLY by migrations.
-#      DATABASE_URL=postgresql+psycopg://calevate_app:calevate_app@localhost:5433/calevate_fresh
-#      ALEMBIC_DATABASE_URL=postgresql+psycopg://calevate:calevate@localhost:5433/calevate_fresh
+#      DATABASE_URL=postgresql+psycopg://whyb_app:whyb_app@localhost:5433/whyb_fresh
+#      ALEMBIC_DATABASE_URL=postgresql+psycopg://whyb:whyb@localhost:5433/whyb_fresh
 
 # 3. Migrate and seed.
 make db-reset

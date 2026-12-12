@@ -150,7 +150,7 @@ export function SidebarSignOut({ authn, signInPath, isCollapsed }: SidebarSignOu
           </button>
         }
       >
-        Calevate was unreachable. Other devices may stay signed in.
+        WHYB Voice was unreachable. Other devices may stay signed in.
       </NoticeBox>
     )}
     </div>

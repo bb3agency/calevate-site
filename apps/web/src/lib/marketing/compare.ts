@@ -19,7 +19,7 @@ export const RECHECK_BY = "28 December 2026";
 
 export interface CompareRow {
   readonly topic: string;
-  /** What Calevate does, true today. */
+  /** What WHYB Voice does, true today. */
   readonly us: string;
   /** What to ask of the alternative. A question, never a claim. */
   readonly ask: string;
@@ -43,7 +43,7 @@ export const COMPARE_COPY: readonly ComparePageCopy[] = [
   {
     slug: "human-telecaller",
     against: "a person on the phone",
-    title: "Calevate compared with a person on the phone",
+    title: "WHYB Voice compared with a person on the phone",
     description:
       "An AI phone agent beside a person answering and making your calls: what each does, and " +
       "the questions to ask before you choose.",
@@ -88,7 +88,7 @@ export const COMPARE_COPY: readonly ComparePageCopy[] = [
   {
     slug: "ivr",
     against: "a press-one phone menu",
-    title: "Calevate compared with a press-one phone menu",
+    title: "WHYB Voice compared with a press-one phone menu",
     description:
       "An AI phone agent beside a phone menu callers press keys on: what each does, and the " +
       "questions to ask before you choose.",
@@ -131,9 +131,9 @@ export const COMPARE_COPY: readonly ComparePageCopy[] = [
   {
     slug: "calling-software",
     against: "a typical AI calling tool",
-    title: "Calevate compared with a typical AI calling tool",
+    title: "WHYB Voice compared with a typical AI calling tool",
     description:
-      "The questions that separate AI calling tools, and Calevate's answer to each, with where " +
+      "The questions that separate AI calling tools, and WHYB Voice's answer to each, with where " +
       "it is kept.",
     heading: "Choosing an AI calling tool",
     lede: "Most tools can place a call. These are the questions that tell them apart, with our answer to each and where it is kept.",

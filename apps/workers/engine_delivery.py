@@ -28,8 +28,8 @@ from collections.abc import Mapping
 from typing import Any, Final, Protocol, cast, runtime_checkable
 from uuid import UUID
 
-from calevate_shared.config import EngineName
-from calevate_shared.engine import ExecutionSnapshot, VoiceEngine
+from whyb_shared.config import EngineName
+from whyb_shared.engine import ExecutionSnapshot, VoiceEngine
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 

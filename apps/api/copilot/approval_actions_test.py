@@ -16,7 +16,7 @@ from uuid import UUID
 import pytest
 from sqlalchemy import text
 from tests.api_security_test import _make_tenant
-from tests.forwarding_fixtures import add_line, give_calevate_number
+from tests.forwarding_fixtures import add_line, give_whyb_number
 from tests.lead_fields_test import _job_keys, _line, _request, _run_worker
 from tests.lead_fields_test import _tenant as _lead_fields_tenant
 from tests.swipe_actions_test import _grant_whatsapp_consent, _stub_whatsapp
@@ -189,7 +189,7 @@ async def test_a_whatsapp_approved_twice_carries_one_key(monkeypatch: pytest.Mon
 async def test_testing_a_forwarded_number(monkeypatch: pytest.MonkeyPatch) -> None:
     tenant_id, _slug, token = await _make_tenant()
     agent_id = (await _one(tenant_id, "SELECT id FROM agents LIMIT 1"))[0]
-    await give_calevate_number(tenant_id, agent_id)
+    await give_whyb_number(tenant_id, agent_id)
     line = await add_line(tenant_id, ring_seconds=20)
     calls, start = _recorder(SimpleNamespace(id=uuid.uuid4(), status="ringing"))
     monkeypatch.setattr("apps.api.forwarding.testing.start_test", start)

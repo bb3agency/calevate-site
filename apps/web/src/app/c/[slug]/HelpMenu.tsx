@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * THE HEADER'S HELP MENU (W12.3, W12.4): Ask Pip, the "How Calevate works" pages, the
+ * THE HEADER'S HELP MENU (W12.3, W12.4): Ask Pip, the "How WHYB Voice works" pages, the
  * account tour, and a person to talk to.
  *
  * "Talk to us" is offered only once the console holds a support number AND the hours it is
@@ -41,7 +41,7 @@ export function HelpMenu({ slug }: { slug: string }) {
       icon: <PipIcon className="h-4 w-4" />,
       onSelect: () => openAssistant(),
     },
-    { id: "pages", label: "How Calevate works", icon: <CircleHelp className="h-4 w-4" />, href: href(`/c/${slug}/help`) },
+    { id: "pages", label: "How WHYB Voice works", icon: <CircleHelp className="h-4 w-4" />, href: href(`/c/${slug}/help`) },
     { id: "tour", label: "Show me around", icon: <Compass className="h-4 w-4" />, onSelect: () => setStep(0) },
   ];
   if (contact?.available && contact.phone) {

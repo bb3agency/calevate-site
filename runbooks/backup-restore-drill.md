@@ -180,7 +180,7 @@ the part that rots.
    binary and force a segment switch: `SELECT pg_switch_wal();`.
 2. Wait 20 minutes. Run `scripts/backup/backup-health.sh`.
 3. **Expected:** a non-zero exit and an `archive_stale` (and/or `archiver_failing`) alert
-   line in the journal, tagged `calevate.alert`.
+   line in the journal, tagged `whyb.alert`.
 4. **The interesting case:** if `archive_command` was made *unfindable* rather than
    failing, `pg_stat_archiver` may show nothing at all — PostgreSQL does not record an
    archiver that aborted on a bad exit status. Confirm the **freshness** check
@@ -197,10 +197,10 @@ the part that rots.
    verified, delivery not confirmed". A detector nobody hears is not detection.
 6. **Break the SCHEDULE, not the backup** — the failure `OnFailure=` cannot report,
    because nothing runs to fail. On the scratch host:
-   `systemctl stop calevate-basebackup.timer`, then run `scripts/backup/backup-health.sh`.
+   `systemctl stop whyb-basebackup.timer`, then run `scripts/backup/backup-health.sh`.
    **Expected:** `backup_timer_inactive`, naming the unit. Re-arm it afterwards.
    Then, still on the scratch host, backdate the health heartbeat
-   (`date -d '6 hours ago' +%s > /var/lib/postgresql/.calevate-health-heartbeat`) and run
+   (`date -d '6 hours ago' +%s > /var/lib/postgresql/.whyb-health-heartbeat`) and run
    the check again: **expected** `backup_health_gap` with a `gap_s` of about 21600.
    **UNVALIDATED where it matters most:** the property names this reads from
    `systemctl show` were never exercised against a live systemd (README §9). If a healthy
@@ -221,7 +221,7 @@ the part that rots.
       shows a ping received within seconds. Exit 78 means the URL is not configured on
       this host and the dead man is not armed at all (OPERATIONS §8's gate).
    b. **It goes RED when the pings stop.** Stop the health timer
-      (`systemctl stop calevate-backup-health.timer`), then leave it stopped for the
+      (`systemctl stop whyb-backup-health.timer`), then leave it stopped for the
       period plus the grace time (15m + 1h) and confirm the notification actually reaches
       the operator — the same "look at the inbox, not at the exit status" rule as step 5,
       and the only proof that the vendor's notification channel is configured to a person
@@ -229,7 +229,7 @@ the part that rots.
       returns to green on the next run.
    c. **It stays silent for a FAILING run** — the asymmetry the whole design rests on.
       With the timer re-armed, break a check (step 6's `systemctl stop
-      calevate-basebackup.timer` is enough), run `scripts/backup/backup-health.sh` by
+      whyb-basebackup.timer` is enough), run `scripts/backup/backup-health.sh` by
       hand, and confirm the vendor shows **no new ping** from that run while the email
       alert does arrive. If a failing run pings, the dead man has been converted into a
       "this script ran" indicator and will sit green through a completely broken chain —
@@ -242,7 +242,7 @@ the part that rots.
 ## 8. Clean up — the scratch database is a full copy of everyone's personal data
 
 ```sh
-dropdb calevate_restore
+dropdb whyb_restore
 rm -rf <scratch PGDATA> ./restore/
 # Destroy the VM if it was created for this. It contains unredacted phone numbers,
 # transcripts and leads, and it is not covered by any retention policy row.

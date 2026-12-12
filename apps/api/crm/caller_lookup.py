@@ -8,7 +8,7 @@ caller hears ringing while the engine waits for the answer.
 WHAT IS SENT: `name`, `first_name` and `lead_name` (letters and spaces only), when the
 number belongs to a lead. A value is used only where a `{{key}}` names it in the greeting or
 the instructions (`call_script.substitute_variables`); `lead_name` is the script's merge field
-(`calevate_shared.call_script.STANDARD_VARIABLES`). Founder decision 15 (10 Oct 2026) also sent
+(`whyb_shared.call_script.STANDARD_VARIABLES`). Founder decision 15 (10 Oct 2026) also sent
 `product_interest`, `caller_known`, `callback_allowed`, `last_call_topic`, `open_callback` and
 `preferred_language`; no prompt, script or greeting ever named them, so they filled nothing and are
 no longer read. One comes back as a key here together with the `{{key}}` that uses it.
@@ -33,8 +33,8 @@ import unicodedata
 from typing import Any, Final
 from uuid import UUID
 
-from calevate_shared.calling_window import IST
-from calevate_shared.engine import EARLIER_CALLS_VARIABLE, call_variable_value
+from whyb_shared.calling_window import IST
+from whyb_shared.engine import EARLIER_CALLS_VARIABLE, call_variable_value
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 

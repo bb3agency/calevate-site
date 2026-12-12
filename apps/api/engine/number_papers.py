@@ -33,8 +33,8 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Final, Literal, Protocol
 from urllib.parse import quote
 
-from calevate_shared.config import EngineName
-from calevate_shared.engine import NumberApplication
+from whyb_shared.config import EngineName
+from whyb_shared.engine import NumberApplication
 
 from apps.api.core.errors import ProblemError
 from apps.api.core.settings import get_settings

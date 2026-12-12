@@ -442,7 +442,7 @@ def _hosting_engine() -> HostsVoices:
             kind="business_rule",
             code="voices_not_hosted",
             title="This voice platform does not host its own voices",
-            detail="Voices on this deployment come from Calevate's own catalogue.",
+            detail="Voices on this deployment come from WHYB Voice's own catalogue.",
             remediation="Manage voices from the Voices panel instead.",
         )
     return engine
@@ -551,7 +551,7 @@ async def _store_preview(
         "added; `?scope=all` adds every voice the last sync read, in every band the platform "
         "lists, with `band` and `sold`. Only ADDED and ENABLED voices in a sold band are offered "
         "to clients. "
-        "`available` is false on a platform whose voices come from Calevate's own catalogue."
+        "`available` is false on a platform whose voices come from WHYB Voice's own catalogue."
     ),
 )
 async def list_hosted(
@@ -569,7 +569,7 @@ async def list_hosted(
             cached=0,
             offered=0,
             studio_ready=False,
-            note="Voices on this deployment come from Calevate's own catalogue.",
+            note="Voices on this deployment come from WHYB Voice's own catalogue.",
         )
     rows = await list_hosted_voices(session, scope=scope)
     usage = await count_agents_by_engine_voice()
@@ -876,7 +876,7 @@ async def set_hosted_person_clone(
         "operator recording it, with an optional signed document (PDF, JPEG or PNG, at most "
         "2 MB, stored sealed), and marks the voice as a person's clone. Replaces an earlier "
         "record; without a new document the stored one is kept. The scope is fixed: calls "
-        "made by Calevate clients' agents. Requires "
+        "made by WHYB Voice clients' agents. Requires "
         "`X-Confirm-Action: record_voice_consent:<voice_id>`."
     ),
 )
@@ -1015,7 +1015,7 @@ async def hosted_clone_consent_document(
     summary="Upload a preview clip for one hosted voice (audited)",
     description=(
         "For a voice the platform gives no sample of: an MP3 or WAV clip, at most 2 MB, "
-        "stored here and played to clients from Calevate. Replaces any earlier preview."
+        "stored here and played to clients from WHYB Voice. Replaces any earlier preview."
     ),
 )
 async def upload_preview(
@@ -1084,7 +1084,7 @@ async def fetch_preview(
     summary="Play any hosted voice's stored preview (admin realm)",
     description=(
         "The stored preview audio for one hosted voice, added or not and in any state, "
-        "served by Calevate. A voice with no stored preview is a 404."
+        "served by WHYB Voice. A voice with no stored preview is a 404."
     ),
     responses=PREVIEW_RESPONSES,
 )

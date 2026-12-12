@@ -40,9 +40,9 @@ from apps.workers.extraction import (
     assist_unavailable,
 )
 from apps.workers.script_assist import JsonAnswer
-from calevate_shared import verticals
-from calevate_shared.extraction import ExtractionField, is_phone_field
-from calevate_shared.lead_fields import (
+from whyb_shared import verticals
+from whyb_shared.extraction import ExtractionField, is_phone_field
+from whyb_shared.lead_fields import (
     CORE_KEYS,
     CORE_LEAD_FIELDS,
     NEED_KEY,

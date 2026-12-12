@@ -48,7 +48,7 @@ from datetime import UTC, datetime
 from decimal import Decimal, InvalidOperation
 from typing import Annotated, Final, Literal, cast
 
-from calevate_shared.engine import DOCUMENT_OCR_MODEL
+from whyb_shared.engine import DOCUMENT_OCR_MODEL
 from fastapi import APIRouter, BackgroundTasks, Depends, Header, Path, Query, Request
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -493,7 +493,7 @@ class ModelPricesOut(BaseModel):
     #: an operator.
     tts_prices: list[TtsPriceOut]
     #: The ENCODERS, on the same read (D-608). One row per member of
-    #: `calevate_shared.engine.EMBEDDING_MODELS`, in catalogue order, never a shorter list —
+    #: `whyb_shared.engine.EMBEDDING_MODELS`, in catalogue order, never a shorter list —
     #: a panel that omitted the encoder nobody has priced would hide the one row that is
     #: stopping every client's knowledge upload from being embedded at all.
     embedding_prices: list[EmbeddingPriceOut]

@@ -1,7 +1,7 @@
 """A number an engine holds is presented, and answered, only on that engine (D-678, D-1097).
 
 Each engine dials on its own account, so `phone_numbers.provider` records which one holds a
-number (`calevate_shared.carrier.ENGINE_NUMBER_PROVIDER`); the dial gate and the campaign
+number (`whyb_shared.carrier.ENGINE_NUMBER_PROVIDER`); the dial gate and the campaign
 number picker present a number only when it is recorded under the engine in use, and the admin
 record route takes an engine-held provider only while that engine can be reached.
 """

@@ -340,7 +340,7 @@ function dashboardDataUse(): DashboardDataUseList {
         eligible: true,
         blocked_reason: null,
         dashboard_leg_built: true,
-        vendor_account_ref: "calevate-eastus2",
+        vendor_account_ref: "whyb-eastus2",
         paid_tier_confirmed: true,
         no_training_opt_in_confirmed: true,
         attested_at: "2026-08-20T09:00:00Z",
@@ -464,7 +464,7 @@ function configList(over: Partial<ConfigList> = {}): ConfigList {
       configField({
         key: "object_store_bucket",
         env_var: "OBJECT_STORE_BUCKET",
-        value: "calevate-prod",
+        value: "whyb-prod",
         source: "env",
         editable: false,
         kind: "string",
@@ -1291,7 +1291,7 @@ describe("the outbox dead-letter replay", () => {
       routes(platform(), SUPERADMIN, {
         [REPLAY]: problem(403, {
           kind: "permission",
-          type: "urn:calevate:error/step_up_required",
+          type: "urn:whyb:error/step_up_required",
           title: "Confirmation required",
           detail: "This action needs an explicit confirmation.",
           remediation:
@@ -2300,7 +2300,7 @@ describe("the platform configuration panel", () => {
     await screen.findByText("object_store_bucket");
     // The value is SHOWN — hiding it would leave an operator hunting for a setting they
     // can see in .env.
-    expect(screen.getByText("calevate-prod")).toBeTruthy();
+    expect(screen.getByText("whyb-prod")).toBeTruthy();
     // …and the refusal names the variable, so they know where to go instead.
     expect(container.textContent).toContain("OBJECT_STORE_BUCKET");
     expect(container.textContent).toContain("Locked by the server");
@@ -2751,8 +2751,8 @@ describe("the platform configuration panel", () => {
             configField({
               key: "object_store_bucket",
               env_var: "OBJECT_STORE_BUCKET",
-              value: "calevate-prod",
-              default: "calevate-prod",
+              value: "whyb-prod",
+              default: "whyb-prod",
               kind: "string",
               control: control("text"),
               ...placed("infrastructure", "storage", "Storage bucket"),

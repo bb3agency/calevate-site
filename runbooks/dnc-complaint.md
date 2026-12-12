@@ -32,7 +32,7 @@ WHERE phone_e164 = :phone;
 
 - **A row with `scope = 'global'`** (`tenant_id IS NULL`) — suppressed PLATFORM-WIDE.
   Every tenant is blocked; no tenant can add or remove one. It is written only by
-  operations, through `POST /v1/ops/dnc/global` (§6 below), and it means "Calevate does
+  operations, through `POST /v1/ops/dnc/global` (§6 below), and it means "WHYB Voice does
   not dial this number for anybody" — a regulator/TSP instruction naming the number, or
   our own permanent refusal. It is **not** the national customer preference register:
   that is a per-campaign scrub run on an access provider's DLT platform, recorded in
@@ -255,7 +255,7 @@ work happens on somebody else's platform and only the last step is ours.
 
 **Before anything: is this even possible today?** Running a scrub needs a login to an
 access provider's DLT platform, which comes with the Registered Telemarketer registration
-Calevate is still obtaining (R-01, `platform_state.tm_registration_status`). Until that is
+WHYB Voice is still obtaining (R-01, `platform_state.tm_registration_status`). Until that is
 `active` there is nothing true to record here. Since D-692 no gate asks
 `tm_registration_missing`, so the client's transactional and service campaigns dial
 normally and ONLY their promotional campaigns are refused, by these three blockers.

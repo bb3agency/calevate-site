@@ -15,7 +15,7 @@ from __future__ import annotations
 import re
 from typing import Final
 
-from calevate_shared.call_words import LivePattern, say
+from whyb_shared.call_words import LivePattern, say
 
 #: `(what leaked, pattern)`. Each is a class of leak, not a word list for its own sake.
 MACHINE_WORDS: Final[tuple[tuple[str, re.Pattern[str] | LivePattern], ...]] = (

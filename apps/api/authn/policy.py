@@ -8,7 +8,7 @@ at commit `4f2487bb81adecdc84ccaac6920bf0b500b379ae` (committed 2025-08-26), fil
 
 ═══ MINIMUM LENGTH: 8 ON EVERY REALM (D-765) ═══
 
-The founder decided on 13 Oct 2026 that eight characters is the minimum across Calevate,
+The founder decided on 13 Oct 2026 that eight characters is the minimum across WHYB Voice,
 on the client and admin realms alike. That is a deliberate departure from §3.1.1.2:
 
     "Verifiers and CSPs SHALL require passwords that are used as a single-factor
@@ -46,8 +46,8 @@ again without touching any caller.
     subscriber to select a different secret and SHALL provide the reason for rejection."
 
 **"The entire password SHALL be subject to comparison, not substrings"** constrains in
-BOTH directions. It forbids rejecting anything CONTAINING "calevate" or the user's name —
-that refuses `calevate-is-where-i-work-now`, a fine passphrase — so every predicate below
+BOTH directions. It forbids rejecting anything CONTAINING "whyb" or the user's name —
+that refuses `whyb-is-where-i-work-now`, a fine passphrase — so every predicate below
 consumes the whole normalized string and nothing less.
 
 **THE BREACH CORPUS.** NIST's list of what a blocklist "may include" has three entries —
@@ -123,7 +123,7 @@ MIN_CHARS_BY_REALM: Final[dict[str, int]] = {
 
 #: Context-specific words NIST names explicitly ("the name of the service"). Compared as
 #: whole passwords and as whole DERIVATIVES (see `_context_tokens`), never as substrings.
-SERVICE_WORDS: Final[frozenset[str]] = frozenset({"calevate", "calevate.tech"})
+SERVICE_WORDS: Final[frozenset[str]] = frozenset({"whyb", "whybvoice.com"})
 
 #: Keyboard walks, as full rows. A password is refused when it is a contiguous slice of
 #: one of these (or of one reversed) — that is a whole-password test, not a substring
@@ -141,8 +141,8 @@ _KEYBOARD_ROWS: Final[tuple[str, ...]] = (
 )
 
 #: Trailing decoration a person adds to reach a length requirement. Used ONLY to decide
-#: whether a whole password is a bare context word wearing a suffix — `calevate2026!`
-#: is `calevate` plus this, `calevate-runs-my-clinic` is not.
+#: whether a whole password is a bare context word wearing a suffix — `whyb2026!`
+#: is `whyb` plus this, `whyb-runs-my-clinic` is not.
 _DECORATION_RE: Final = re.compile(r"^[\W\d_]*$", re.UNICODE)
 
 
@@ -215,8 +215,8 @@ def _is_decorated(candidate: str, token: str) -> bool:
     """Is `candidate` exactly `token` with padding added to reach a length rule?
 
     Whole-password by construction: the candidate must START with the token and every
-    remaining character must be a digit, a symbol or an underscore. `calevate2026!` and
-    `calevate________` are refused; `calevatecalevate` and `calevate-my-clinic` are not,
+    remaining character must be a digit, a symbol or an underscore. `whyb2026!` and
+    `whyb________` are refused; `whybwhyb` and `whyb-my-clinic` are not,
     because letters after the token make it a different word rather than a decorated one.
     """
     if not candidate.startswith(token):

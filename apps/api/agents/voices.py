@@ -2,7 +2,7 @@
 
 `voice_tier()` is the ONE derivation of an agent's billing rung from the voice on its row
 (plan §2.3 invariant 7): the rung is derived from the id's own model prefix through the one
-model->provider registry (`calevate_shared.model_lifecycle.TTS_MODEL_LIFECYCLE`) and is
+model->provider registry (`whyb_shared.model_lifecycle.TTS_MODEL_LIFECYCLE`) and is
 stored nowhere it could disagree. Rungs are `clear`/`studio` (`billing/rates.VoiceTier`);
 providers are vendors. An id naming none of our models bills on the Clear rung, because
 Studio is chosen, never inherited.
@@ -19,7 +19,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Final, Literal, cast, get_args
 
-from calevate_shared.model_lifecycle import TTS_MODEL_LIFECYCLE, TtsProvider
+from whyb_shared.model_lifecycle import TTS_MODEL_LIFECYCLE, TtsProvider
 from pydantic import BaseModel, ConfigDict
 
 from apps.api.agents.languages import Language
@@ -32,7 +32,7 @@ from apps.api.billing.rates import VoiceTier as BillingVoiceTier
 # and the org-create route imported a catalogue to learn a commercial fact, and the vendor
 # capability behind it (Sarvam's 11-language TTS enum, which this comment used to cite)
 # looked like the same question. It is not: the speech stack can converse in eleven
-# languages (`calevate_shared.languages`), and the product sells three.
+# languages (`whyb_shared.languages`), and the product sells three.
 #
 # Imported and NOT re-exported: `Voice.languages` below is annotated with it, and every
 # other caller takes it from `agents/languages.py`. Two import paths to one name is the
@@ -369,7 +369,7 @@ def voice_ids() -> tuple[str, ...]:
 def provider_of_tts_model(tts_model: str) -> VoiceProvider | None:
     """Which vendor synthesises this model — from the ONE registry that knows, or None.
 
-    `calevate_shared.model_lifecycle.TTS_MODEL_LIFECYCLE` maps a model string to its
+    `whyb_shared.model_lifecycle.TTS_MODEL_LIFECYCLE` maps a model string to its
     provider and is already the table `scripts/check_model_lifecycle` holds `TtsModel` to,
     so there is exactly one place a model's provider is written down. A second mapping here
     (a dict beside `TtsModel`, a `startswith("sonic")`) would be the place the two could

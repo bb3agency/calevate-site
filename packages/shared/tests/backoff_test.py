@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import pytest
-from calevate_shared.backoff import jittered_delay_s, ladder_delay_s
+from whyb_shared.backoff import jittered_delay_s, ladder_delay_s
 
 LADDER = (30.0, 120.0)
 

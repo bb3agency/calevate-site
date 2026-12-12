@@ -75,7 +75,7 @@ altogether.
 
 THE SEVEN THAT STAY, with the plan that collapsed
 --------------------------------------------------
-EXPLAIN (ANALYZE, BUFFERS) as `calevate_app` with FORCEd RLS in effect, before and after
+EXPLAIN (ANALYZE, BUFFERS) as `whyb_app` with FORCEd RLS in effect, before and after
 `DROP INDEX` in a rolled-back transaction. Only regressions are listed.
 
 | index                            | what broke without it                              |

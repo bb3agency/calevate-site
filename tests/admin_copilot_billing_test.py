@@ -322,7 +322,7 @@ async def test_the_admin_realm_was_refused_outright_and_is_not_any_more() -> Non
 
     routes = {route.path: route for route in iter_api_routes(app)}
     assert "/v1/admin/copilot/ask" in routes
-    declared = (routes["/v1/admin/copilot/ask"].openapi_extra or {}).get("x-calevate-permission")
+    declared = (routes["/v1/admin/copilot/ask"].openapi_extra or {}).get("x-whyb-permission")
     assert declared == "copilot:admin"
     # An admin-realm-only permission: no client role holds it.
     assert not role_has("owner", "copilot:admin")

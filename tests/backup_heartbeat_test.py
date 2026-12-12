@@ -245,7 +245,7 @@ def test_a_healthy_run_feeds_the_external_dead_man(
     proc = _run_health(tmp_path, heartbeat_url=monitor.url)  # type: ignore[attr-defined]
     assert proc.returncode == 0, proc.stderr
     assert monitor.received == [("GET", f"/{CHECK_TOKEN}", "")], proc.stderr
-    assert (tmp_path / "state" / ".calevate-heartbeat-state").read_text(encoding="utf-8") == "sent"
+    assert (tmp_path / "state" / ".whyb-heartbeat-state").read_text(encoding="utf-8") == "sent"
 
 
 @requires_posix_shell
@@ -342,9 +342,9 @@ def test_the_dead_man_is_fed_by_the_backup_path_itself_not_by_a_second_schedule(
     """
     units = sorted((REPO_ROOT / "infra" / "backup" / "systemd").glob("*.timer"))
     assert [unit.name for unit in units] == [
-        "calevate-backup-health.timer",
-        "calevate-basebackup.timer",
-        "calevate-dump-offsite.timer",
+        "whyb-backup-health.timer",
+        "whyb-basebackup.timer",
+        "whyb-dump-offsite.timer",
     ]
     health = (REPO_ROOT / "scripts" / "backup" / "backup-health.sh").read_text(encoding="utf-8")
     assert "heartbeat.sh" in health
@@ -364,7 +364,7 @@ def test_an_undelivered_heartbeat_is_loud_but_does_not_fail_the_backup(
     assert proc.returncode == 0, proc.stderr
     assert "backup_heartbeat_undelivered" in proc.stderr
     assert "NOT delivered" in proc.stderr
-    assert (tmp_path / "state" / ".calevate-heartbeat-state").read_text(
+    assert (tmp_path / "state" / ".whyb-heartbeat-state").read_text(
         encoding="utf-8"
     ) == "failed"
 
@@ -380,7 +380,7 @@ def test_an_unconfigured_heartbeat_is_a_no_op_that_says_so(tmp_path: Path) -> No
     assert proc.returncode == 0, proc.stderr
     assert "BACKUP_HEARTBEAT_URL is not set" in proc.stderr
     assert "NO external dead-man" in proc.stderr
-    assert (tmp_path / "state" / ".calevate-heartbeat-state").read_text(
+    assert (tmp_path / "state" / ".whyb-heartbeat-state").read_text(
         encoding="utf-8"
     ) == "unconfigured"
 
@@ -391,7 +391,7 @@ def test_the_unconfigured_notice_is_a_transition_not_a_drumbeat(tmp_path: Path) 
     keeps the journal carrying transitions; the stderr line is per-run by design, since
     that stream belongs to whoever ran the script."""
     first = _run_health(tmp_path, heartbeat_url=None)
-    stamp = tmp_path / "state" / ".calevate-heartbeat-state"
+    stamp = tmp_path / "state" / ".whyb-heartbeat-state"
     assert stamp.read_text(encoding="utf-8") == "unconfigured"
     second = _run_health(tmp_path, heartbeat_url=None)
     assert first.returncode == second.returncode == 0

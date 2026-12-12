@@ -13,9 +13,9 @@ from typing import Any
 
 import pytest
 from apps.api.agents.turn_checks import formal_swaps
-from calevate_shared import engine, spoken_style
-from calevate_shared.engine import AgentConfig, compose_engine_prompt, engine_prompt_layers
-from calevate_shared.spoken_style import (
+from whyb_shared import engine, spoken_style
+from whyb_shared.engine import AgentConfig, compose_engine_prompt, engine_prompt_layers
+from whyb_shared.spoken_style import (
     AVOID_FORMS,
     COMPACT_AVOID,
     COMPACT_EXCHANGES,

@@ -177,7 +177,7 @@ export function ContactEditor({
     const url = URL.createObjectURL(new Blob([SAMPLE_CSV], { type: "text/csv" }));
     const link = document.createElement("a");
     link.href = url;
-    link.download = "calevate-contacts-sample.csv";
+    link.download = "whyb-contacts-sample.csv";
     link.click();
     URL.revokeObjectURL(url);
   };

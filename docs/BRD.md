@@ -1,4 +1,4 @@
-# Calevate — Business Requirements Document (BRD)
+# WHYB Voice — Business Requirements Document (BRD)
 
 Version 1.0 · July 2026 · Owners: Sri (founder), BuiltByThree
 Status: Decision-complete. All choices below were made deliberately; changes require a decision-log entry (see ROADMAP.md §6).
@@ -7,18 +7,18 @@ Status: Decision-complete. All choices below were made deliberately; changes req
 
 ## 1. Vision
 
-Calevate ("call + elevate", calevate.tech) is a managed AI voice-agent service for Indian SMBs.
+WHYB Voice ("call + elevate", whybvoice.com) is a managed AI voice-agent service for Indian SMBs.
 Businesses get a 24/7 AI phone employee that answers/makes calls in their customers' language
 (Telugu-first, all Indian languages by architecture), qualifies leads, books appointments,
 extracts structured data into a built-in CRM, and hands hot leads to humans — replacing manual
 telecalling at a fraction of the cost.
 
-Calevate is **platform + service**, not a self-serve tool: we build, tune, monitor, and are
+WHYB Voice is **platform + service**, not a self-serve tool: we build, tune, monitor, and are
 accountable for each client's agent. The technology layer (dashboards, CRM, extraction,
 billing) is productized; the last mile (onboarding, prompt/KB curation, campaign management)
 is our human service and our moat.
 
-Parent brand: BuiltByThree. Calevate runs as a product brand; the operating legal entity is
+Parent brand: BuiltByThree. WHYB Voice runs as a product brand; the operating legal entity is
 **TBD and is the #1 pre-launch blocker** (see §9, Risk R-01).
 
 ## 2. Problem & Opportunity
@@ -45,7 +45,7 @@ education, D2C as fast-follow templates. No vertical lock: extraction schemas ar
 per-client configurable (see TRD §7).
 
 Personas:
-- **P1 Calevate Admin (Sri/team):** onboards clients, builds agents, monitors quality,
+- **P1 WHYB Voice Admin (Sri/team):** onboards clients, builds agents, monitors quality,
   manages billing. Uses admin console.
 - **P2 Client Owner (SMB owner):** buys outcomes ("no missed calls", "qualified leads").
   Views dashboard, leads, recordings; adds KB content, which goes to the agent with no
@@ -342,7 +342,7 @@ suite, transcription error rate on names/numbers (Telugu), escalation correctnes
 
 | ID | Risk | Likelihood | Impact | Mitigation |
 |----|------|-----------|--------|------------|
-| R-01 | ~~**No legal entity decided**~~ **AMENDED (D-461): the entity is DECIDED and this row is now about the REGISTRATIONS.** `docs/legal/LEGAL-OPS-PLAYBOOK.md` §0/§3 (24 Aug 2026, the legal source of truth) fixes it: a **sole proprietor** trading under the product name Calevate — no company, no LLP, no CIN, and the playbook is explicit that incorporating would make it stale. What still blocks outbound is Calevate's own **DLT Telemarketer registration**, which follows **Udyam**. Note the correction the old text also carried: **PE registration is the CLIENT's**, in their own name (playbook §10.4) — we are the TM they bind, and we cannot file a PE for them. | Certain until the TM registration exists | Critical | Udyam (MSME) → DLT TM registration under the proprietor's PAN. Each client takes their own PE registration (₹5,900 first TSP) and binds our TM-ID; we accept the chain. Inbound-only launch is the fallback while pending. |
+| R-01 | ~~**No legal entity decided**~~ **AMENDED (D-461): the entity is DECIDED and this row is now about the REGISTRATIONS.** `docs/legal/LEGAL-OPS-PLAYBOOK.md` §0/§3 (24 Aug 2026, the legal source of truth) fixes it: a **sole proprietor** trading under the product name WHYB Voice — no company, no LLP, no CIN, and the playbook is explicit that incorporating would make it stale. What still blocks outbound is WHYB Voice's own **DLT Telemarketer registration**, which follows **Udyam**. Note the correction the old text also carried: **PE registration is the CLIENT's**, in their own name (playbook §10.4) — we are the TM they bind, and we cannot file a PE for them. | Certain until the TM registration exists | Critical | Udyam (MSME) → DLT TM registration under the proprietor's PAN. Each client takes their own PE registration (₹5,900 first TSP) and binds our TM-ID; we accept the chain. Inbound-only launch is the fallback while pending. |
 | R-02 | Engine vendor risk — REALIZED three times: ThinnestAI retired by D-31, Bolna deleted by D-639, and ThinnestAI, the production engine from D-678, closing on 31 Dec 2026 and taken out (D-1124) | Medium | High | The VoiceEngine adapter (TRD §5) and its conformance suite keep a replacement adapter cheap; we store only our normalized schemas and copy recordings to our own storage, so a retired engine's calls stay readable in our records. Bolna and our own call loop are both built, and an operator switches with one setting (D-1097, `runbooks/engine-switch.md`); OPERATIONS §2 E-series gates come before client traffic. Neither has carried a real call yet. |
 | R-03 | Platform goes direct to SMBs / commoditization | Medium | Medium | Moat = service layer, Telugu GTM, schema-driven CRM, eval process, switchable engine. |
 | R-04 | ~~Gemini 2.5 family retirement 16 Oct 2026~~ **WITHDRAWN: the date belonged to preview snapshots, and the GA ids carry no announced shutdown** | n/a | None outstanding | Gemini is on offer again (D-456) and `gemini-2.5-flash-lite` is the platform's own default (`PLATFORM_DEFAULT_LLM_MODEL`); the 16 Oct 2026 date was propagated from our own `model_lifecycle.py` as if it were a vendor fact, which is what hard rule 11 now forbids. `ModelLifecycle.retirement_stance` separates "the vendor announced nothing" from "nobody looked", and `scripts/check_model_lifecycle.py` is the mechanism if a retirement is announced for any selectable model: the date held as data in one place and a test that fails the build before it, never a calendar reminder or a widened runway constant. The first extraction pass stays on Sarvam permanently (`GEMINI_EXTRACTION_DEFAULT is False`). |
@@ -352,7 +352,7 @@ suite, transcription error rate on names/numbers (Telugu), escalation correctnes
 | R-08 | Two-person team overbuild (platform before client) | Medium | High | ROADMAP gate: client #1 live on a partly-manual stack before multi-tenant polish. |
 | R-09 | Runaway usage cost (client campaign misfire) | Low | Medium | Per-tenant hard caps enforced pre-dispatch; prepaid credit; alerts. |
 | R-10 | Telugu voice quality below expectation — no rung has a recorded ear test on a real call yet | Medium | Medium | Two rungs, chosen **per agent** (D-547, D-687): **Clear** speaks Sarvam's voices and **Studio** speaks Cartesia, both on our own keys, priced as two per-minute rates on every pack and frozen on the credit each purchase buys (§6.1, `billing/credit_packs.PACK_CATALOGUE`). So the mitigation if one rung's Telugu disappoints is the other, with a caveat that is part of the mitigation: Telugu–English code-mixing is **absent from Cartesia's docs** and must not be promised (Hinglish is documented; Telugu-English is not) — VENDOR-PUBLISHED, relayed research over `docs.cartesia.ai`, 7 Sep 2026, `docs/evidence/cartesia-tts-verification-2026-09-06.md` §A4, host egress-blocked here. The founder has placed Telugu test calls in production (24–28 Oct 2026), which shaped the call rules (D-877, D-887, D-894, D-910, D-912, D-921); the recorded ear test on Bolna or our own loop, OPERATIONS §2 gate E-2, is not filed. |
-| R-11 | **Self-serve motion creates telecom-compliance exposure** (D-34): anyone can sign up and dial, but TRAI/DLT liability lands on us as Telemarketer. A single abusive self-serve account can trigger TSP action against our Telemarketer registration — which is one registration for the whole platform — and damage every client on it | Medium once self-serve ships | **Critical** | Non-negotiable, ships WITH the self-serve flow, not after: platform-fixed calling hours (not user-editable); DNC scrub on **every** dispatch path incl. instant (Hard Rule 5 — this is precisely where Outpero fails, teardown §9c); an AI disclosure sentence on every agent, mandatory and non-blank, whose in-call delivery the client may switch off and is audited for doing (D-163) while the truthful ANSWER when asked stays unconditional; durable versioned consent-attestation ledger; per-account concurrency + spend caps; business KYC verified before any account dials or buys a number (numbers are taken in the client's own business name, `apps/api/campaigns/new_number_papers.py`); AUP with enforcement teeth (throttle/suspend on abuse signals); the accepted no-cold-calls pledge (D-692); the complaint-spike campaign pause that resumes only after the client reviews it (D-773); and the big red switch. **There is no manual review of the first campaign** (D-783, founder, 15 Oct 2026, superseding D-51: "this [adds] friction between the client and us while they try Calevate in trial"). Residual: a self-serve or trial account can dial a campaign nobody at Calevate has read. |
+| R-11 | **Self-serve motion creates telecom-compliance exposure** (D-34): anyone can sign up and dial, but TRAI/DLT liability lands on us as Telemarketer. A single abusive self-serve account can trigger TSP action against our Telemarketer registration — which is one registration for the whole platform — and damage every client on it | Medium once self-serve ships | **Critical** | Non-negotiable, ships WITH the self-serve flow, not after: platform-fixed calling hours (not user-editable); DNC scrub on **every** dispatch path incl. instant (Hard Rule 5 — this is precisely where Outpero fails, teardown §9c); an AI disclosure sentence on every agent, mandatory and non-blank, whose in-call delivery the client may switch off and is audited for doing (D-163) while the truthful ANSWER when asked stays unconditional; durable versioned consent-attestation ledger; per-account concurrency + spend caps; business KYC verified before any account dials or buys a number (numbers are taken in the client's own business name, `apps/api/campaigns/new_number_papers.py`); AUP with enforcement teeth (throttle/suspend on abuse signals); the accepted no-cold-calls pledge (D-692); the complaint-spike campaign pause that resumes only after the client reviews it (D-773); and the big red switch. **There is no manual review of the first campaign** (D-783, founder, 15 Oct 2026, superseding D-51: "this [adds] friction between the client and us while they try WHYB Voice in trial"). Residual: a self-serve or trial account can dial a campaign nobody at WHYB Voice has read. |
 
 ## 10. Assumptions Log (all remaining assumptions — everything else is decided/verified)
 

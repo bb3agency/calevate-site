@@ -18,14 +18,14 @@ from dataclasses import dataclass
 from typing import Any, Final, Literal
 from uuid import UUID
 
-from calevate_shared.call_script import (
+from whyb_shared.call_script import (
     CallScript,
     ConversationStage,
     ScriptPolicies,
 )
-from calevate_shared.engine import introduces_itself
-from calevate_shared.opening_notices import WovenNotices
-from calevate_shared.spoken_style import style_for
+from whyb_shared.engine import introduces_itself
+from whyb_shared.opening_notices import WovenNotices
+from whyb_shared.spoken_style import style_for
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 

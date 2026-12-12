@@ -62,7 +62,7 @@ describe("thumbs on a Pip answer (D-937)", () => {
   it("shows the stored vote and goes back to it when a save fails", async () => {
     renderAdminPage(
       <AnswerRating turnId={TURN} session={SESSION} realm="client" vote="up" />,
-      { [PUT]: problem(404, { type: "https://calevate.tech/problems/not_found", title: "Answer not found", status: 404 }) },
+      { [PUT]: problem(404, { type: "https://whybvoice.com/problems/not_found", title: "Answer not found", status: 404 }) },
     );
     const up = screen.getByRole("button", { name: "Helpful" });
     expect(up.getAttribute("aria-pressed")).toBe("true");
@@ -83,7 +83,7 @@ describe("thumbs on a Pip answer (D-937)", () => {
       <AnswerRating turnId={TURN} session={SESSION} realm="client" />,
       {
         [PUT]: problem(503, {
-          type: "https://calevate.tech/problems/unavailable",
+          type: "https://whybvoice.com/problems/unavailable",
           title: "Busy right now",
           status: 503,
           retryable: true,

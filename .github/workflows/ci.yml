@@ -1,4 +1,4 @@
-# Calevate CI — the guardrail pack is the point (D-29).
+# WHYB Voice CI — the guardrail pack is the point (D-29).
 #
 # "Rules that matter are executable. A Hard Rule enforced only by memory or review will
 # be violated exactly when the codebase grows fastest." This workflow is where that
@@ -40,11 +40,11 @@ permissions:
 env:
   # The app role is NOSUPERUSER NOBYPASSRLS in every environment including CI —
   # verifying RLS as a superuser would verify nothing.
-  DATABASE_URL: postgresql+psycopg://calevate_app:calevate_app@localhost:5432/calevate
-  ALEMBIC_DATABASE_URL: postgresql+psycopg://calevate:calevate@localhost:5432/calevate
+  DATABASE_URL: postgresql+psycopg://whyb_app:whyb_app@localhost:5432/whyb
+  ALEMBIC_DATABASE_URL: postgresql+psycopg://whyb:whyb@localhost:5432/whyb
   REDIS_URL: redis://localhost:6379/0
   OBJECT_STORE_ENDPOINT: http://localhost:9000
-  OBJECT_STORE_BUCKET: calevate-ci
+  OBJECT_STORE_BUCKET: whyb-ci
   APP_ENV: local
   ENGINE: fake
 
@@ -57,12 +57,12 @@ jobs:
       postgres:
         image: pgvector/pgvector:pg16
         env:
-          POSTGRES_USER: calevate
-          POSTGRES_PASSWORD: calevate
-          POSTGRES_DB: calevate
+          POSTGRES_USER: whyb
+          POSTGRES_PASSWORD: whyb
+          POSTGRES_DB: whyb
         ports: ["5432:5432"]
         options: >-
-          --health-cmd "pg_isready -U calevate"
+          --health-cmd "pg_isready -U whyb"
           --health-interval 5s --health-timeout 5s --health-retries 10
       redis:
         image: redis:7.4.11-alpine@sha256:d9436322172a5b482c187bf1f363d3c4fea086fcca6b9c8a94de8f0f39ed3193
@@ -155,7 +155,7 @@ jobs:
           set -euo pipefail
           go install github.com/minio/minio@RELEASE.2025-10-15T17-29-55Z
           mkdir -p "$RUNNER_TEMP/minio-data"
-          MINIO_ROOT_USER=calevate MINIO_ROOT_PASSWORD=calevate123 \
+          MINIO_ROOT_USER=whyb MINIO_ROOT_PASSWORD=whybvoice123 \
             nohup "$(go env GOPATH)/bin/minio" server "$RUNNER_TEMP/minio-data" --address ":9000" \
             > "$RUNNER_TEMP/minio.log" 2>&1 &
           # Poll rather than sleep. A failure to come up must fail the job: a silent
@@ -171,10 +171,10 @@ jobs:
       - name: Create the unprivileged app role
         # Migrations grant to this role, so it must exist before `alembic upgrade`.
         run: |
-          PGPASSWORD=calevate psql -h localhost -U calevate -d calevate -v ON_ERROR_STOP=1 -c \
-            "CREATE ROLE calevate_app LOGIN PASSWORD 'calevate_app' NOSUPERUSER NOBYPASSRLS;"
-          PGPASSWORD=calevate psql -h localhost -U calevate -d calevate -v ON_ERROR_STOP=1 -c \
-            "GRANT ALL ON SCHEMA public TO calevate_app;"
+          PGPASSWORD=whyb psql -h localhost -U whyb -d whyb -v ON_ERROR_STOP=1 -c \
+            "CREATE ROLE whyb_app LOGIN PASSWORD 'whyb_app' NOSUPERUSER NOBYPASSRLS;"
+          PGPASSWORD=whyb psql -h localhost -U whyb -d whyb -v ON_ERROR_STOP=1 -c \
+            "GRANT ALL ON SCHEMA public TO whyb_app;"
 
       - name: Lint
         run: uv run ruff check .
@@ -412,7 +412,7 @@ jobs:
         #
         # Every model in `AZURE_OPENAI_MODELS` now declares a retirement date and a
         # deployment-type constraint WITH its source and the date it was read
-        # (`calevate_shared/model_lifecycle.py`) — because these dates move: Microsoft
+        # (`whyb_shared/model_lifecycle.py`) — because these dates move: Microsoft
         # extended `gpt-4o-mini` from 2026-10-01 to 2027-04-14 in one unannounced edit.
         # Exit 1 = a date has passed, or nothing in the list outlives the 120-day lead.
         # Exit 2 = REFUSED: the allow-list, the table or a filed portal attestation could
@@ -482,7 +482,7 @@ jobs:
 
       - name: "Guardrail: the public API changes only by addition (D-1047)"
         if: ${{ !cancelled() }}
-        # Within a `Calevate-Version` an integration's fields never go away or change
+        # Within a `Whyb-Version` an integration's fields never go away or change
         # type (docs/WEBHOOKS.md §0); a breaking change needs a new dated version.
         run: uv run python -m scripts.check_public_api_snapshot
 
@@ -684,7 +684,7 @@ jobs:
         # is not a defect.
         #
         # The project-name assertion is the other half of a real incident shape: the
-        # deploy directory on the VPS is `/var/www/calevate`, so a dev file with no
+        # deploy directory on the VPS is `/var/www/whyb`, so a dev file with no
         # `name:` defaulted to the SAME compose project as production, and a bare
         # `docker compose up -d` there recreated production redis from the dev
         # definition. `scripts/vps-deploy.sh` refuses that at preflight; this refuses it

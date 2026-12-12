@@ -22,7 +22,7 @@ source "$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/app-python.sh"
 # at all (`scripts/check_env_parity.py` enforces exactly that), and a host path is not
 # application config. A shell wrapper is the right place for it, so it is read here.
 args=()
-[[ -n "${CALEVATE_ALERT_STATE_DIR:-}" ]] && args=(--state-dir "$CALEVATE_ALERT_STATE_DIR")
+[[ -n "${WHYB_ALERT_STATE_DIR:-}" ]] && args=(--state-dir "$WHYB_ALERT_STATE_DIR")
 
 # 90s: `host_alert.py` bounds its own wait (FLUSH_TIMEOUT_S = 45s) plus an SMTP retry;
 # this only catches an interpreter that wedges, because a backup unit must never hang on

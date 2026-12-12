@@ -11,7 +11,7 @@ from typing import Any
 from uuid import UUID
 
 import pytest
-from calevate_shared.config import SELECTABLE_ENGINES
+from whyb_shared.config import SELECTABLE_ENGINES
 from sqlalchemy import text
 from tests.conftest import declare_calling_numbers_for_tests, fund_wallet
 from tests.engine_switch_test import (

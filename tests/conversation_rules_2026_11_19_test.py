@@ -12,14 +12,14 @@ from apps.api.agents import turn_checks
 from apps.api.agents.call_mistakes import LESSONS, mistakes_in
 from apps.api.agents.test_conversations import Turn as Exchange
 from apps.api.agents.turn_checks import conversation_problems
-from calevate_shared.engine import (
+from whyb_shared.engine import (
     NAME_RULE,
     AgentConfig,
     compose_engine_prompt,
     join_first_words,
 )
-from calevate_shared.languages import offered_language_tags
-from calevate_shared.spoken_guard import SPOKEN_LINE_RULES, generation_guidance
+from whyb_shared.languages import offered_language_tags
+from whyb_shared.spoken_guard import SPOKEN_LINE_RULES, generation_guidance
 
 RULES = (
     "Open with the point in one short sentence with no comma; one or two short sentences, "
@@ -63,7 +63,7 @@ def test_a_screen_agent_keeps_its_say_a_step_again_and_adapts() -> None:
 
 
 def test_the_rules_are_english_and_name_no_business() -> None:
-    from calevate_shared.spoken_guard import has_indic_letters
+    from whyb_shared.spoken_guard import has_indic_letters
 
     for rule in (*RULES, NAME_RULE):
         assert not has_indic_letters(rule)

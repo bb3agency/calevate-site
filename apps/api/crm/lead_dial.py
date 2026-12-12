@@ -19,7 +19,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import UUID
 
-from calevate_shared.calling_window import (
+from whyb_shared.calling_window import (
     CALLING_HOURS_RULE,
     IST,
     ist_wall_clock,
@@ -60,7 +60,7 @@ async def _release_undialled_claim(tenant_id: UUID, claim: IdempotencyClaim) -> 
 
 
 #: The label a person's "anything the agent should know" travels under in THIS CALL's
-#: details line (`calevate_shared.engine.DETAILS_LINE`), ahead of the lead's stored details.
+#: details line (`whyb_shared.engine.DETAILS_LINE`), ahead of the lead's stored details.
 CALL_NOTE_LABEL = "Note"
 
 

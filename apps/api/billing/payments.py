@@ -41,7 +41,7 @@ the machine that wrote them; the docs host is reachable now and every one held.
 - Auth: HTTP Basic `key_id:key_secret` against `https://api.razorpay.com/v1`
   (`api/authentication.md`, `api/orders/create.md`).
 
-The tenant a payment belongs to is read from `notes.calevate_tenant_id`, which we put on
+The tenant a payment belongs to is read from `notes.whyb_tenant_id`, which we put on
 the order when we create it and on the Checkout options, and is then checked against OUR
 record of the order (`billing/payment_objects.py`): a captured amount that differs from
 what we asked the order for is refused, whatever the notes say.
@@ -198,12 +198,12 @@ SUBSCRIBED_EVENTS: Final[tuple[str, ...]] = (
 
 # The key our checkout attaches to the order's `notes`, carrying the tenant through
 # the provider and back. It is prefixed because `notes` is a shared free-form map.
-NOTES_TENANT_KEY: Final = "calevate_tenant_id"
+NOTES_TENANT_KEY: Final = "whyb_tenant_id"
 
 # The key carrying which prepaid PACK a payment was for, so the receiver can grant the
 # volume bonus (`billing/credit_packs.py`) attributable to a captured payment and nothing
 # else. Optional: a plain top-up (no pack) carries no such note and grants no bonus.
-NOTES_PACK_KEY: Final = "calevate_pack_id"
+NOTES_PACK_KEY: Final = "whyb_pack_id"
 
 # The ledger is INR (hard rule 7). A payment in any other currency is refused rather
 # than converted: an fx rate applied at credit time is a number nobody can reproduce.
@@ -240,7 +240,7 @@ REFUND_PROCESSING_DAYS: Final = 7
 
 # We do not send Razorpay's SDK user agent: claiming to be a library we are not makes a
 # vendor's support answer the wrong question.
-USER_AGENT: Final = "Calevate/1.0 (+https://calevate.tech)"
+USER_AGENT: Final = "Whyb/1.0 (+https://whybvoice.com)"
 
 # One order creation sits inside a client request, so the budget is a human's patience.
 ORDER_TIMEOUT_S: Final = 8.0
@@ -322,7 +322,7 @@ def razorpay_api_secret() -> str | None:
     above it said, in bold, "THIS FIELD DOES NOT EXIST ON `Settings` YET" and drew the
     consequence: that `razorpay_api_secret()` returns None on every deployment and no
     order can ever be created. `razorpay_key_secret` was declared in
-    `calevate_shared.config` IN THE SAME COMMIT that wrote that sentence, so the module
+    `whyb_shared.config` IN THE SAME COMMIT that wrote that sentence, so the module
     has been describing a blocker that was already closed — while the `getattr` silently
     turned any future rename or typo of the field name into "no payment provider
     configured" rather than into a red type check. What IS still true is operational and
@@ -441,7 +441,7 @@ class CapturedPayment:
     tenant_id: UUID
     amount_inr: Decimal
     currency: str
-    # Which prepaid pack this payment bought, if any (`notes.calevate_pack_id`). None for a
+    # Which prepaid pack this payment bought, if any (`notes.whyb_pack_id`). None for a
     # plain top-up. Carried as the raw id and resolved against the catalogue at credit time,
     # so a pack this build no longer offers resolves to "no bonus" rather than crashing.
     pack_id: str | None = None
@@ -1416,7 +1416,7 @@ def extract_refund(envelope: Any) -> RefundEvent:
     change and so being wrong is loud: a shape it cannot read is `refund_payload_unrecognized`
     and the receiver answers 422 without touching the ledger.
 
-    The tenant is resolved from `notes.calevate_tenant_id`, which `create_refund` puts on
+    The tenant is resolved from `notes.whyb_tenant_id`, which `create_refund` puts on
     every refund WE issue. A refund created from the Razorpay dashboard without those notes
     resolves to `payment_tenant_unresolved` — the same honest hole as an unattributable
     payment, and an ops problem rather than a wallet to guess at (an app-path query across

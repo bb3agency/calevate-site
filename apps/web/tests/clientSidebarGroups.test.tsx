@@ -103,7 +103,7 @@ describe("the trial sidebar", () => {
     expect(screen.getByRole("button", { name: "Show less" }).getAttribute("aria-expanded")).toBe("true");
     expect(linkNames()).toContain("Agreements");
     expect(linkNames().filter((name) => name === "Dashboard")).toHaveLength(1);
-    expect(window.localStorage.getItem("calevate:sidebar-show-everything")).toBe("1");
+    expect(window.localStorage.getItem("whyb:sidebar-show-everything")).toBe("1");
   });
 
   it("leads Your agent to Meet your agent while the first run is due", async () => {

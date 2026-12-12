@@ -185,7 +185,7 @@ def test_times_are_said_in_english_until_the_language_is_written() -> None:
 
 
 def test_every_language_row_is_either_complete_or_marked_missing() -> None:
-    from calevate_shared import spoken_style
+    from whyb_shared import spoken_style
 
     raw = spoken_style._raw()["languages"]
     for tag, row in raw.items():
@@ -200,7 +200,7 @@ def test_every_language_row_is_either_complete_or_marked_missing() -> None:
 def test_the_english_templates_take_exactly_their_fields() -> None:
     import string
 
-    from calevate_shared import spoken_style
+    from whyb_shared import spoken_style
 
     words = spoken_style.spoken_dates(spoken_style.SPOKEN_DATES_FALLBACK)
     for key, fields in spoken_style.SPOKEN_DATE_TEMPLATES.items():
@@ -209,7 +209,7 @@ def test_the_english_templates_take_exactly_their_fields() -> None:
 
 
 def test_a_language_with_written_words_is_said_in_them(monkeypatch: pytest.MonkeyPatch) -> None:
-    from calevate_shared import spoken_style
+    from whyb_shared import spoken_style
 
     english = spoken_style.spoken_dates("en-IN")
     written = spoken_style.SpokenDates(

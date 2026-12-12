@@ -425,7 +425,7 @@ describe("registering a Google Sheet", () => {
     // renders the server's own words rather than its own guess about what happened.
     await render({
       [SHEETS_PATH]: problem(422, {
-        type: "urn:calevate:business_rule/sheets_delivery_unavailable",
+        type: "urn:whyb:business_rule/sheets_delivery_unavailable",
         title: "Google Sheets delivery is not available",
         detail: "This account cannot deliver leads to Google Sheets yet.",
         remediation:
@@ -463,7 +463,7 @@ describe("registering a Google Sheet", () => {
     // this one renders through ProblemNotice with the form still there.
     await render({
       [SHEETS_PATH]: problem(422, {
-        type: "urn:calevate:validation/invalid_spreadsheet_ref",
+        type: "urn:whyb:validation/invalid_spreadsheet_ref",
         title: "Not a Google Sheets document",
         detail: "That is not a Google Sheets link or document id.",
         remediation:

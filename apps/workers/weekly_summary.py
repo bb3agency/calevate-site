@@ -39,8 +39,8 @@ from uuid import UUID
 
 import httpx
 from arq import Retry
-from calevate_shared.backoff import jittered_delay_s
-from calevate_shared.config import setting_default
+from whyb_shared.backoff import jittered_delay_s
+from whyb_shared.config import setting_default
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 

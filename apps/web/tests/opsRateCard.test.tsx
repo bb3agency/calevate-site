@@ -674,10 +674,10 @@ describe("the rate card an operator is about to date", () => {
       routes({
         [`PUT ${OPS_CONFIG_PATH}/self_serve_inr_per_min`]: problem(409, {
           kind: "conflict",
-          type: "urn:calevate:conflict/rate_card_below_floor",
+          type: "urn:whyb:conflict/rate_card_below_floor",
           title: "The rate card cannot be published",
           detail:
-            "Calevate refused to record this rate card because it would sell minutes below " +
+            "WHYB Voice refused to record this rate card because it would sell minutes below " +
             "what they cost: starter on sarvam is 4.0000/min against a floor of 4.1211; " +
             "scale on cartesia is 6.7500/min but plus is dearer at 6.5000",
           retryable: false,
@@ -1460,7 +1460,7 @@ describe("recording the next rate card", () => {
         [OPS_RATE_CARD_PATH]: fullCard(),
         [`POST ${OPS_RATE_CARD_PATH}`]: problem(422, {
           kind: "validation",
-          type: "urn:calevate:validation/rate_card_too_soon",
+          type: "urn:whyb:validation/rate_card_too_soon",
           title: "This card starts too soon",
           detail:
             "a rate card starts at least 30 days out; that instant is 4 days away",
@@ -1646,7 +1646,7 @@ describe("a dashboard data-use attestation", () => {
 
     fireEvent.click(await screen.findByRole("button", { name: /Record attestation/ }));
     fireEvent.change(screen.getByLabelText(/Vendor project or account/), {
-      target: { value: "calevate-prod" },
+      target: { value: "whyb-prod" },
     });
     fireEvent.change(screen.getByLabelText(/^Source/), {
       target: { value: "AI Studio Projects page" },

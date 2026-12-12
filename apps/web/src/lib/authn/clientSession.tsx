@@ -39,7 +39,7 @@ import { useRealmSession, type RealmSessionState } from "./useRealmSession";
 /** After the restore deadline, never before it — see `adminSession.tsx` for the argument. */
 export const CLIENT_WATCHDOG_MS = RESTORE_DEADLINE_MS + 2_000;
 
-const CLIENT_REALM_LABEL = "Calevate";
+const CLIENT_REALM_LABEL = "WHYB Voice";
 
 const CLIENT_GUEST_PATHS = [
   CLIENT_SIGN_IN_PATH,

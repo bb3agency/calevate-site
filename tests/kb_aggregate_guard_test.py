@@ -49,7 +49,7 @@ from apps.api.kb.patterns import (
 )
 from apps.workers import kb_aggregation, retention
 from arq import Retry
-from calevate_shared.extraction import ExtractionSchemaSpec
+from whyb_shared.extraction import ExtractionSchemaSpec
 from sqlalchemy import text
 
 REPO_ROOT = Path(__file__).resolve().parents[1]

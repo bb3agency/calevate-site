@@ -16,7 +16,7 @@ from pathlib import Path
 import yaml
 from apps.api.db.session import MAX_NESTED_CONNECTIONS
 from arq.worker import Worker
-from calevate_shared.config import Settings
+from whyb_shared.config import Settings
 
 COMPOSE = Path(__file__).resolve().parents[1] / "compose.prod.yml"
 
@@ -80,7 +80,7 @@ def test_unset_the_worker_keeps_arqs_own_concurrency() -> None:
 STARTER_RAM_MIB = 3800
 #: Peak RSS of importing each entrypoint, idle, no job running: `ru_maxrss` of a fresh
 #: `python -c "import <entrypoint>"`, three runs each, highest kept, in the
-#: python:3.12-bookworm test container (`calevate-test-venv`), 29 Oct 2026. A FLOOR, not a
+#: python:3.12-bookworm test container (`whyb-test-venv`), 29 Oct 2026. A FLOOR, not a
 #: peak: what a job adds while it runs is not measured.
 MEASURED_IDLE_RSS_MIB = {
     "api": 236,  # apps.api.main, 241436 KiB

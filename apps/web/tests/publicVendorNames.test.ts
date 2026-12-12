@@ -29,7 +29,7 @@ import { copyUnder, type CopyString } from "./copyScan";
  *
  * 1. **No voice or telephony vendor, anywhere a client or a stranger reads.** The list is
  *    the speech and voice vendors, the model they are sold under (`Sonic`) and, since
- *    D-679, the carriers and call platforms Calevate resells under a
+ *    D-679, the carriers and call platforms WHYB Voice resells under a
  *    white label — a sentence naming the MODEL is the same disclosure as one naming the
  *    company. The legal documents are held to the same rule by `legalVendorNames.test.ts`.
  * 2. **No wire identifier on the marketing surfaces.** `plainLanguageGuard.test.ts` already
@@ -75,7 +75,7 @@ const PUBLIC_SURFACES = [
   "src/app/security",
   "src/app/solutions",
   "src/app/industries",
-  "src/app/why-calevate",
+  "src/app/why-whyb-voice",
   "src/app/signup",
   "src/app/invite",
   "src/app/legal",

@@ -41,8 +41,8 @@ from apps.api.crm.service import (
 from apps.api.db.base import uuid7
 from apps.api.db.session import get_engine, tenant_session, untenanted_session
 from apps.api.main import app
-from calevate_shared.extraction import ExtractionField
-from calevate_shared.lead_fields import CORE_LEAD_FIELDS
+from whyb_shared.extraction import ExtractionField
+from whyb_shared.lead_fields import CORE_LEAD_FIELDS
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import event, text
 

@@ -40,10 +40,10 @@ from typing import Any, Final, Literal
 from uuid import UUID
 
 from arq import Retry
-from calevate_shared.backoff import ladder_delay_s
-from calevate_shared.engine import SARVAM_DEFAULT_LLM
-from calevate_shared.events import TranscriptTurn
-from calevate_shared.extraction import (
+from whyb_shared.backoff import ladder_delay_s
+from whyb_shared.engine import SARVAM_DEFAULT_LLM
+from whyb_shared.events import TranscriptTurn
+from whyb_shared.extraction import (
     spell_business_name,
     without_feelings,
 )

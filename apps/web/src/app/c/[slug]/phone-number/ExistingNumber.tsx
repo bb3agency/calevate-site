@@ -56,7 +56,7 @@ import { useClientRealm } from "@/lib/api/session";
  * calls reach the agent, the codes for the client's own phone and the test. Primary job: see
  * that the forward works, and fix it when it does not.
  */
-export function ExistingNumberSection({ fromCalevateHref }: { fromCalevateHref: string }) {
+export function ExistingNumberSection({ fromWhybHref }: { fromWhybHref: string }) {
   const { session, href } = useClientRealm();
   const slug = session.orgSlug;
   const forwarding = useForwarding(session);
@@ -88,13 +88,13 @@ export function ExistingNumberSection({ fromCalevateHref }: { fromCalevateHref: 
             message="No existing number set up."
             hint="Keep your number. Its calls go to your agent."
             action={
-              data.calevate_numbers.length > 0 ? (
+              data.whyb_numbers.length > 0 ? (
                 <Link href={guide} className={`${PRIMARY_BUTTON} w-full justify-center sm:w-auto`}>
                   Set it up
                 </Link>
               ) : (
-                <Link href={fromCalevateHref} scroll={false} className={`${PRIMARY_BUTTON} w-full justify-center sm:w-auto`}>
-                  Get your Calevate number first
+                <Link href={fromWhybHref} scroll={false} className={`${PRIMARY_BUTTON} w-full justify-center sm:w-auto`}>
+                  Get your WHYB Voice number first
                 </Link>
               )
             }
@@ -117,7 +117,7 @@ export function ExistingNumberSection({ fromCalevateHref }: { fromCalevateHref: 
   );
 }
 
-/** How many calls the account can have at once. Only Calevate changes it, so the row
+/** How many calls the account can have at once. Only WHYB Voice changes it, so the row
  *  offers a request for more rather than a control. */
 export function CallsAtOnce({ session }: { session: Session }) {
   const lines = useMyCallLines(session);
@@ -173,7 +173,7 @@ function LineSettings({
   const [seconds, setSeconds] = useState<number>(line.ring_seconds || DEFAULT_RING_SECONDS);
   const [confirming, setConfirming] = useState(false);
   const status = STATUS_COPY[line.status];
-  const target = line.calevate_number_e164;
+  const target = line.whyb_number_e164;
 
   return (
     <div className="space-y-6 py-6 first:pt-0">
@@ -198,7 +198,7 @@ function LineSettings({
           <span className="font-mono tabular-nums">{formatPhone(line.e164)}</span>
         </Fact>
         <Fact label="Forwards to">
-          {target ? <span className="font-mono tabular-nums">{formatPhone(target)}</span> : "No Calevate number"}
+          {target ? <span className="font-mono tabular-nums">{formatPhone(target)}</span> : "No WHYB Voice number"}
         </Fact>
         <Fact label="Line">
           {line.line_kind === "mobile"
@@ -254,7 +254,7 @@ function LineSettings({
                 carrier: line.carrier,
                 mode,
                 ring_seconds: mode === "all_calls" ? 0 : seconds,
-                calevate_number_id: line.calevate_number_id,
+                whyb_number_id: line.whyb_number_id,
               },
               { onSuccess: () => setEditing(false) },
             );
@@ -291,7 +291,7 @@ function LineSettings({
             lineKind={line.line_kind}
             mode={line.mode}
             seconds={line.ring_seconds}
-            calevateNumber={target}
+            whybNumber={target}
             headingLevel={3}
           />
         </Disclosure>

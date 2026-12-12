@@ -22,8 +22,8 @@ from apps.api.insights import detection
 from apps.api.main import app
 from apps.api.ops import call_words_store
 from apps.api.ops.call_words_routes import change_confirmation
-from calevate_shared import call_words
-from calevate_shared.config import Settings
+from whyb_shared import call_words
+from whyb_shared.config import Settings
 from httpx import ASGITransport, AsyncClient, Response
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import create_async_engine
@@ -33,7 +33,7 @@ STALLS = "detection.stalls"
 HOURS = "teach_questions._HOURS_PATTERN"
 BASE = "/v1/ops/call-words"
 #: A word no transcript holds, so a match can only come from this suite's edit.
-MARKER = "zzqcalevatestall"
+MARKER = "zzqwhybstall"
 
 
 def _client() -> AsyncClient:

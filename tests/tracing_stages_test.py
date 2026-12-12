@@ -44,7 +44,7 @@ from apps.api.core.settings import get_settings
 from apps.api.db.session import tenant_session
 from apps.api.engine import get_engine, reset_engine_cache
 from apps.workers.pipeline import ingest_engine_event, run_post_call_pipeline
-from calevate_shared.lead_fields import with_core
+from whyb_shared.lead_fields import with_core
 from fastapi import Response
 from httpx import ASGITransport, AsyncClient
 from main import app as voice_app  # apps/voice-runtime is on the pytest path (D-18)

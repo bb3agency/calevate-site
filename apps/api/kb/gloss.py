@@ -38,7 +38,7 @@ from __future__ import annotations
 import re
 from typing import Final
 
-from calevate_shared.languages import built_languages
+from whyb_shared.languages import built_languages
 
 from apps.api.kb.figures import missing_figures
 
@@ -62,7 +62,7 @@ def _span(*pairs: tuple[int, int]) -> str:
     return "".join(f"{chr(lo)}-{chr(hi)}" for lo, hi in pairs)
 
 
-#: Each script's Unicode letters, by ISO 15924 code (`calevate_shared.languages.Script`).
+#: Each script's Unicode letters, by ISO 15924 code (`whyb_shared.languages.Script`).
 #: Named by block rather than by a language guess: this is a question about CHARACTERS,
 #: which is decidable, and not about language, which is not. A romanised Telugu or Hindi
 #: sentence is Latin script and is read as such — which is the whole point, because that is

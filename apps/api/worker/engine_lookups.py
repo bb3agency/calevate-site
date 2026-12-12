@@ -8,7 +8,7 @@ gets the same variables back with no second lookup (`repeat_key`).
 
 THE ANSWER is built from our CRM for the route's tenant only (`crm/caller_lookup.py`) under
 `ANSWER_BUDGET_S`; any miss, error or overrun answers no caller values so the call goes ahead
-at once. Every answer carries today's IST date (`calevate_shared.engine.TODAY_VARIABLE`,
+at once. Every answer carries today's IST date (`whyb_shared.engine.TODAY_VARIABLE`,
 D-888): the lookup is the one way an inbound call's instructions get a value from us. HARD
 RULE 6: logs carry ids and an outcome word, never the number.
 """
@@ -22,14 +22,14 @@ from datetime import UTC, datetime
 from typing import Annotated, Final
 from uuid import UUID
 
-from calevate_shared.engine import (
+from whyb_shared.engine import (
     CALLER_HIDDEN_VARIABLE,
     PLATFORM_CALL_VARIABLES,
     TODAY_VARIABLE,
     neutralise_markers,
     today_value,
 )
-from calevate_shared.engine_scope import named_handle
+from whyb_shared.engine_scope import named_handle
 from fastapi import APIRouter, Query, Request
 from fastapi.responses import JSONResponse
 

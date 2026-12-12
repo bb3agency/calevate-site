@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from apps.api.agents.call_mistakes import mistakes_in
 from apps.api.agents.turn_checks import ENGLISH_SWITCH_LINES, english_run
-from calevate_shared.engine import VOICE_STYLE_GUIDANCE
+from whyb_shared.engine import VOICE_STYLE_GUIDANCE
 from tests.call_mistakes_test import _call
 
 GREETING = "నమస్కారం అండి, రైతు ఖాతా నుంచి మాట్లాడుతున్నాను, ఇప్పుడు మాట్లాడటానికి వీలు పడుతుందా అండి?"

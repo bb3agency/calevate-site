@@ -5,7 +5,7 @@ Revises: e8b4c1d7a2f6
 Create Date: 2026-11-09 12:00:00.000000
 
 A signed-in person now adds or changes the mobile number on their own login with no code
-(D-976). The confirmation step comes later, by a WhatsApp code from Calevate's own account.
+(D-976). The confirmation step comes later, by a WhatsApp code from WHYB Voice's own account.
 This column is where that step will record its proof, so it can be added without a second
 reshaping of `users`: it stays NULL for every typed number, and the write that changes a
 number clears it.

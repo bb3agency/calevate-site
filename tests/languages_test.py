@@ -2,7 +2,7 @@
 exists to hold — understood vs answerable — cannot be flattened by a later edit.
 
 EVERY ASSERTION HERE IS A PROPERTY, NOT A COPY. A test that restates
-`calevate_shared.languages._ROWS` as a literal passes whatever the table says, including
+`whyb_shared.languages._ROWS` as a literal passes whatever the table says, including
 the two edits that actually cost a call: a language given a TTS code it does not have,
 and a vendor wire code quietly normalised to its BCP-47 tag. So the intersection is
 re-derived from `support()` rather than read off `conversational`, and the anomaly ledger
@@ -21,7 +21,7 @@ import re
 import typing
 
 import pytest
-from calevate_shared.languages import (
+from whyb_shared.languages import (
     KNOWN_WIRE_CODE_ANOMALIES,
     LANGUAGES,
     UNVERIFIED_VENDOR_LEGS,

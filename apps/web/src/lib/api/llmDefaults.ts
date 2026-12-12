@@ -122,7 +122,7 @@ export function useAdminLlmDefaults(orgId: string): UseQueryResult<OrganizationL
  * Set this client's default model, or clear it back to the platform's.
  *
  * PUT states the WHOLE field — `caps.ts`'s argument, and `llmModels.ts` repeats it: `null`
- * is a real choice ("use whatever Calevate runs by default, whatever that becomes") rather
+ * is a real choice ("use whatever WHYB Voice runs by default, whatever that becomes") rather
  * than "leave this alone", and a partial verb would need a third state JSON makes easy to
  * send by accident.
  *

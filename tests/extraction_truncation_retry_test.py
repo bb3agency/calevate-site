@@ -25,7 +25,7 @@ from apps.workers.extraction import (
     SarvamExtractor,
     extract_call,
 )
-from calevate_shared.extraction import ExtractionField, ExtractionOutput, ExtractionSchemaSpec
+from whyb_shared.extraction import ExtractionField, ExtractionOutput, ExtractionSchemaSpec
 from sqlalchemy import text
 from tests.call_moments_ai_test import _brake_not_tripped as _brake_not_tripped
 from tests.call_moments_ai_test import attested as attested

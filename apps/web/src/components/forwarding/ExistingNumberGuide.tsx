@@ -37,16 +37,16 @@ export function looksLikeIndianNumber(raw: string): boolean {
  */
 export function ExistingNumberGuide({
   session,
-  calevateNumber,
-  calevateNumberId,
+  whybNumber,
+  whybNumberId,
   allowed,
   testingAvailable,
   onSkip,
   onDone,
 }: {
   session: Session;
-  calevateNumber: string;
-  calevateNumberId: string;
+  whybNumber: string;
+  whybNumberId: string;
   allowed: boolean;
   testingAvailable: boolean;
   onSkip?: () => void;
@@ -70,7 +70,7 @@ export function ExistingNumberGuide({
       <div className="space-y-10">
         <Section
           title="Set it on your phone"
-          description={`Forwarding ${formatPhone(saved.e164)} to ${formatPhone(calevateNumber)}. ${modeSummary(saved.mode, saved.ring_seconds)}.`}
+          description={`Forwarding ${formatPhone(saved.e164)} to ${formatPhone(whybNumber)}. ${modeSummary(saved.mode, saved.ring_seconds)}.`}
         >
           <ForwardingCodes
             session={session}
@@ -78,7 +78,7 @@ export function ExistingNumberGuide({
             lineKind={saved.line_kind}
             mode={saved.mode}
             seconds={saved.ring_seconds}
-            calevateNumber={calevateNumber}
+            whybNumber={whybNumber}
           />
         </Section>
         <Section title="Test it">
@@ -110,7 +110,7 @@ export function ExistingNumberGuide({
             carrier,
             mode,
             ring_seconds: mode === "all_calls" ? 0 : seconds,
-            calevate_number_id: calevateNumberId,
+            whyb_number_id: whybNumberId,
             attest,
           },
           { onSuccess: (line) => setSaved(line) },
@@ -211,7 +211,7 @@ export function ExistingNumberGuide({
               </div>
               <div className="flex flex-wrap justify-between gap-2 py-2.5">
                 <dt className="text-ink-muted">Forwards to</dt>
-                <dd className="font-mono tabular-nums text-ink">{formatPhone(calevateNumber)}</dd>
+                <dd className="font-mono tabular-nums text-ink">{formatPhone(whybNumber)}</dd>
               </div>
               <div className="flex flex-wrap justify-between gap-2 py-2.5">
                 <dt className="text-ink-muted">Calls</dt>
@@ -226,7 +226,7 @@ export function ExistingNumberGuide({
                 disabled={!allowed}
                 onChange={(event) => setAttest(event.target.checked)}
               />
-              <span>This number belongs to my business. Calevate may ring it to test the forward.</span>
+              <span>This number belongs to my business. WHYB Voice may ring it to test the forward.</span>
             </label>
             {!attest && <p className="text-meta text-ink-muted">Tick the box to save.</p>}
           </div>

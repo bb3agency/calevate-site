@@ -1,7 +1,7 @@
 """Operator-attested model prices, and the offerability they gate (PLATFORM-CONFIG §5).
 
 WHY THIS EXISTS, in one paragraph. Hard rule 7 does not have a REPORTED tier: a price is
-the one vendor claim that reaches `unit_cost_paid`, so `calevate_shared.engine
+the one vendor claim that reaches `unit_cost_paid`, so `whyb_shared.engine
 .LlmModelSpec` refuses to make a model selectable on an unverified price. Every OpenAI and
 Google pricing page is egress-blocked from this deployment, so no price for those two
 declared legs (D-456) can ever be VERIFIED in the tree. The founder's own workflow supplies
@@ -40,7 +40,7 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Final, Literal, cast, get_args
 
-from calevate_shared.engine import EMBEDDING_MODELS, LLM_MODELS, LlmProvider
+from whyb_shared.engine import EMBEDDING_MODELS, LLM_MODELS, LlmProvider
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -79,7 +79,7 @@ class AttestedModelPrice:
     """One model's attested vendor price, with its provenance.
 
     `input_usd_per_mtok` / `output_usd_per_mtok` are USD per MILLION tokens — the shape
-    `calevate_shared.engine.LlmPrice` publishes, so a caller can substitute this for a
+    `whyb_shared.engine.LlmPrice` publishes, so a caller can substitute this for a
     catalogue price field by field. Frozen because a price that reached a caller must not be
     mutable underneath it, and it carries its own provenance so the next reader inherits the
     evidence (`source_note`) rather than the conclusion.
@@ -452,7 +452,7 @@ def _require_declared_provider(provider: str) -> LlmProvider:
             kind="not_found",
             code="dashboard_data_use_unknown_provider",
             title="No such AI provider",
-            detail=f"{provider!r} isn't one of Calevate's declared LLM legs.",
+            detail=f"{provider!r} isn't one of WHYB Voice's declared LLM legs.",
             remediation=(
                 "The declared legs are "
                 + ", ".join(sorted(get_args(LlmProvider)))
@@ -564,7 +564,7 @@ def _require_known_model(model: str) -> None:
             kind="not_found",
             code="model_price_unknown_model",
             title="No such model",
-            detail=f"{model!r} isn't a model in Calevate's catalogue.",
+            detail=f"{model!r} isn't a model in WHYB Voice's catalogue.",
             remediation=(
                 "The model-prices list shows every model, its provider and whether it "
                 "still needs a price. Adding a new model is a code change, not something "
@@ -851,7 +851,7 @@ def _require_known_embedding_model(model: str) -> None:
             kind="not_found",
             code="embedding_price_unknown_model",
             title="No such embedding model",
-            detail=f"{model!r} isn't an embedding model in Calevate's catalogue.",
+            detail=f"{model!r} isn't an embedding model in WHYB Voice's catalogue.",
             remediation=(
                 "The model-prices list shows every encoder this deployment can buy vectors "
                 "from. Adding one is a code change — an encoder decides how every stored "
@@ -1046,7 +1046,7 @@ def _require_tts_provider(provider: str) -> str:
             kind="not_found",
             code="tts_price_unknown_provider",
             title="No such voice provider",
-            detail=f"{provider!r} isn't a voice provider Calevate synthesises with.",
+            detail=f"{provider!r} isn't a voice provider WHYB Voice synthesises with.",
             remediation=(
                 "Prices are attested per voice provider. Adding a provider is a code "
                 "change (the voice catalogue and the engine adapter both have to know "

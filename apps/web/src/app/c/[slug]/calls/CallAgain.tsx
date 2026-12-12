@@ -124,9 +124,9 @@ function CallAgainDialog({
   onPlanned: (planId: string) => void;
 }) {
   const propose = useProposePlan(session);
-  // Promotional is offered only while Calevate's telemarketer registration is live (D-838),
+  // Promotional is offered only while WHYB Voice's telemarketer registration is live (D-838),
   // as on the new-campaign screen; the server refuses it otherwise.
-  const promotionalOpen = usePeRegistration(session).data?.calevate_tm_active === true;
+  const promotionalOpen = usePeRegistration(session).data?.whyb_tm_active === true;
   const kinds = KINDS.filter((k) => k.value !== "promotional" || promotionalOpen);
   const feedback = useActionFeedback(propose, { errorDisplay: "inline" });
   const [agentId, setAgentId] = useState(dialers[0].id);

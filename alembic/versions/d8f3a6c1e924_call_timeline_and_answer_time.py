@@ -5,7 +5,7 @@ Revises: a9c4e1d7b352
 Create Date: 2026-10-27 22:00:00.000000
 
 - `calls.engine_timeline`: where the time went in each turn of the call, as the voice platform
-  timed it (`calevate_shared.events.CallTimeline`, dumped): milliseconds from the moment the
+  timed it (`whyb_shared.events.CallTimeline`, dumped): milliseconds from the moment the
   caller stopped speaking to the first sound, the answer, and the split of the wait. Times
   only, no words, so it holds nothing personal. NULL until fetched, and on calls the platform
   timed nothing for. A CHECK keeps it an object holding a `turns` array.

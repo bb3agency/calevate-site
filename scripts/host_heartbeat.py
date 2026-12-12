@@ -193,7 +193,7 @@ def ping(url: str) -> tuple[bool, str]:
                 url,
                 timeout=PING_TIMEOUT_S,
                 follow_redirects=False,
-                headers={"user-agent": "calevate-backup-heartbeat"},
+                headers={"user-agent": "whyb-backup-heartbeat"},
             )
         except httpx.HTTPError as exc:
             reason = f"{type(exc).__name__} on attempt {attempt}"

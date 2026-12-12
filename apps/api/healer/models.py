@@ -14,7 +14,7 @@ from decimal import Decimal
 from typing import Any, Final
 from uuid import UUID
 
-from calevate_shared.indian_mobile import INDIAN_MOBILE_E164_PATTERN
+from whyb_shared.indian_mobile import INDIAN_MOBILE_E164_PATTERN
 from sqlalchemy import (
     Boolean,
     CheckConstraint,

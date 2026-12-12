@@ -16,7 +16,7 @@ import unicodedata
 from collections.abc import Sequence
 from typing import Any, Final, Literal
 
-from calevate_shared.call_words import LivePattern, say
+from whyb_shared.call_words import LivePattern, say
 
 from apps.api.agents.owner_plan import OwnerPlan
 

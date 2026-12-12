@@ -33,15 +33,15 @@ from datetime import date, timedelta
 from itertools import pairwise
 from typing import Final, Literal, Protocol
 
-from calevate_shared.call_script import CallScript
-from calevate_shared.call_words import Live as _Live
-from calevate_shared.call_words import LivePattern as _LivePattern
-from calevate_shared.call_words import extend as _extend
-from calevate_shared.call_words import say as _say
-from calevate_shared.call_words import table
-from calevate_shared.call_words import words as _word_list
-from calevate_shared.languages import built_languages, conversational_languages, find_language
-from calevate_shared.spoken_guard import (
+from whyb_shared.call_script import CallScript
+from whyb_shared.call_words import Live as _Live
+from whyb_shared.call_words import LivePattern as _LivePattern
+from whyb_shared.call_words import extend as _extend
+from whyb_shared.call_words import say as _say
+from whyb_shared.call_words import table
+from whyb_shared.call_words import words as _word_list
+from whyb_shared.languages import built_languages, conversational_languages, find_language
+from whyb_shared.spoken_guard import (
     has_indic_letters,
     honorific_count,
     honorific_said_twice,
@@ -51,8 +51,8 @@ from calevate_shared.spoken_guard import (
     textbook_note,
     textbook_words,
 )
-from calevate_shared.spoken_marks import BRACKETED
-from calevate_shared.spoken_style import style_for
+from whyb_shared.spoken_marks import BRACKETED
+from whyb_shared.spoken_style import style_for
 
 from apps.api.agents.script_lint import (
     CapabilityManifest,
@@ -246,7 +246,7 @@ SOUND_KINDS: Final = frozenset(
 #: What breaks the caller's task whatever the words: the caller's part said for them, a
 #: claim that something was done when nothing did it, a number asked for or taken wrongly,
 #: goodbye while the caller is still asking. These fail the test. They are platform rules
-#: as well (`calevate_shared.engine`), so they are ours to fix, not the owner's.
+#: as well (`whyb_shared.engine`), so they are ours to fix, not the owner's.
 JOB_KINDS: Final = frozenset(
     {
         "speaker_labels",
@@ -271,7 +271,7 @@ JOB_KINDS: Final = frozenset(
         # The task called done with steps left (founder, 27 Nov 2026), read off the same
         # reading; how the agent closes is the platform prompt's, so an in-call kind.
         "claimed_complete",
-        # The knowledge section's rule (`calevate_shared.engine._knowledge_section`), an
+        # The knowledge section's rule (`whyb_shared.engine._knowledge_section`), an
         # in-call behaviour no script line causes (`mistake_lints.IN_CALL_KINDS`).
         "missed_lookup",
         # An owner's rule broken on the call; the script half is refused at publish.
@@ -782,7 +782,7 @@ def _question_problems(parts: list[str]) -> list[TurnProblem]:
 
 
 #: English lines from the caller, one after another, that move a call to English: the in-call
-#: rule (`calevate_shared.engine._SWITCH_RULE`, D-988) says two full sentences running, so one
+#: rule (`whyb_shared.engine._SWITCH_RULE`, D-988) says two full sentences running, so one
 #: "Ah, tell me." never does.
 ENGLISH_SWITCH_LINES: Final = 2
 
@@ -1067,7 +1067,7 @@ def _letter_block(block: tuple[int, int]) -> tuple[str, str]:
 
 
 #: Each Indic script's letters, keyed by the base code of every language an agent can answer
-#: in that is written in it, from the one language table (`calevate_shared.languages`).
+#: in that is written in it, from the one language table (`whyb_shared.languages`).
 _INDIC_BLOCKS: Final[dict[str, tuple[str, str]]] = {
     row.bcp47.split("-")[0]: _letter_block(row.script.block)
     for row in conversational_languages()
@@ -1489,7 +1489,7 @@ def caller_asks(said: str) -> bool:
 
 
 #: The caller stuck on a step or unable to find something: what the in-call rule asks the
-#: agent to search for (`calevate_shared.engine.STUCK_SEARCH`). The other
+#: agent to search for (`whyb_shared.engine.STUCK_SEARCH`). The other
 #: languages' words are founder-owned (`turn_checks._STUCK`). "Not there" alone is not one:
 #: "he is not there" is about a person, so it counts only after a thing on a screen.
 _STUCK: Final = _LivePattern(
@@ -2753,7 +2753,7 @@ def asks_for_english(said: str) -> bool:
     """Whether the caller asks for English, or says they follow it: a clause naming English,
     in any letters ("in English please", the word said in Telugu or Hindi letters, matched by
     its sound), that turns nothing down. The in-call rule keeps the greeting's language "until
-    asked" (`calevate_shared.engine._SWITCH_RULE`), so a reply in English to it is right."""
+    asked" (`whyb_shared.engine._SWITCH_RULE`), so a reply in English to it is right."""
     english = sound_key("English")
     for sentence in sentences(said):
         for part in _CHOICE_CLAUSE.split(sentence):

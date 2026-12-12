@@ -155,7 +155,7 @@ def upgrade() -> None:
     # migration to pass: vacuously. `d3b71c9a5e08` had already written this bracket and its
     # reasoning down for `call_extractions`; not looking is what cost the deploy.
     #
-    # It lifts RLS for the OWNER only — `calevate_app` is not the owner and is NOSUPERUSER
+    # It lifts RLS for the OWNER only — `whyb_app` is not the owner and is NOSUPERUSER
     # NOBYPASSRLS, so it keeps every policy throughout — DDL is transactional in Postgres
     # so FORCE is restored before anything commits and any failure rolls the bracket back,
     # and it needs no superuser, which a managed-Postgres owner generally is not.

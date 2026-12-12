@@ -1,4 +1,4 @@
-"""Operator endpoints — the big red switch, the outbox DLQ, the audit chain, Calevate's
+"""Operator endpoints — the big red switch, the outbox DLQ, the audit chain, WHYB Voice's
 own DLT telemarketer registration, and the spend-cap recompute.
 
 The DLT registration is a legal fact rather than an operational lever, and it is here
@@ -176,7 +176,7 @@ DIAL_RECALL_JOB: Final = halt_switch.DIAL_RECALL_JOB
 
 
 class TmRegistrationOut(BaseModel):
-    """Calevate's own telemarketer registration (SEC-COMP §3, company half).
+    """WHYB Voice's own telemarketer registration (SEC-COMP §3, company half).
 
     `is_live` is computed rather than left to the reader: "is `submitted` good enough"
     is exactly the question a console must not answer for itself, and the launch gate
@@ -738,9 +738,9 @@ async def set_platform(
     "/platform/tm-registration",
     response_model=TmRegistrationOut,
     openapi_extra=permission_meta("ops:manage"),
-    summary="Record Calevate's own DLT telemarketer registration (step-up confirmed, audited)",
+    summary="Record WHYB Voice's own DLT telemarketer registration (step-up confirmed, audited)",
     description=(
-        "Calevate's own half of SEC-COMP §3's first bullet. While this is not `active`, "
+        "WHYB Voice's own half of SEC-COMP §3's first bullet. While this is not `active`, "
         "NO tenant can launch an outbound campaign, however complete their own "
         "Principal Entity registration is. Inbound answering is unaffected."
     ),

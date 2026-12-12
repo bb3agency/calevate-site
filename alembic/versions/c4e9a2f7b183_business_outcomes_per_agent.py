@@ -30,7 +30,7 @@ down_revision: str | None = "c4f8a2d6e913"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
-#: `calevate_shared.business_outcomes.MAX_BUSINESS_OUTCOMES`, frozen at this revision.
+#: `whyb_shared.business_outcomes.MAX_BUSINESS_OUTCOMES`, frozen at this revision.
 _MAX_OUTCOMES = 8
 #: `agents.models.BUSINESS_OUTCOMES_DRAFT_STATES`, frozen at this revision.
 _DRAFT_STATES = ("queued", "running", "done", "failed", "skipped")

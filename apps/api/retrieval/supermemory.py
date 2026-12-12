@@ -1,8 +1,8 @@
 """T3 out of a self-hosted Supermemory (box 3), behind the port D-502 left for it.
 
 WHAT THE FOUNDER DECIDED, 14 Sep 2026 (TRD §6.3). Supermemory becomes
-the document store, index and caller-memory layer, running ON the Calevate VPS during
-development. It sits BEHIND `calevate_shared.retrieval.RetrievalProvider` — dashboard
+the document store, index and caller-memory layer, running ON the WHYB Voice VPS during
+development. It sits BEHIND `whyb_shared.retrieval.RetrievalProvider` — dashboard
 copilot, CRM search and caller memory read from it — and **it is never on the call path**.
 In-call knowledge is the voice platform's own knowledge base; nothing here is imported by
 `apps/voice-runtime`, and `tests/kb_tiers_test.py` pins the audio path's route inventory
@@ -72,7 +72,7 @@ from typing import Any, Final, Protocol
 from uuid import UUID
 
 import httpx
-from calevate_shared.retrieval import (
+from whyb_shared.retrieval import (
     RetrievalCapabilities,
     RetrievalProvider,
     RetrievalRequest,

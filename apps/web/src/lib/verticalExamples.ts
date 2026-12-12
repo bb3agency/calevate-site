@@ -14,7 +14,7 @@ import type { BusinessTypeOption } from "@/lib/businessTypes";
  *
  * - The admin console's new-account form, where the business type is all there is, shows
  *   that type's examples as the server sends them (`GET /v1/public/business-types`, from
- *   `calevate_shared/verticals.json`). A type the file gives none shows the neutral set.
+ *   `whyb_shared/verticals.json`). A type the file gives none shows the neutral set.
  * - A client's own screens show the account's AI-written examples (`withGeneratedCopy`) over
  *   the neutral set.
  *

@@ -2,7 +2,7 @@
 
 Symptom: a client says the phone has gone quiet. That sentence now covers at least eleven
 different conditions, three of which the client caused themselves, one of which is about
-Calevate rather than about them, and two of which are Calevate waiting on itself — an
+WHYB Voice rather than about them, and two of which are WHYB Voice waiting on itself — an
 account held for a human decision nobody has made yet. This runbook is the ordered way to
 tell them apart.
 
@@ -56,7 +56,7 @@ is not, it is the only one.
 |---|---|---|---|
 | 1 | Big red switch | `platform_state.outbound_halted` | ops only, audited |
 | 2 | Load-shed mode | `platform_state.load_shed_mode` | ops only, audited |
-| 3 | Calevate's TM registration | `platform_state.tm_registration_status` | ops only — blocks EVERY tenant's campaign |
+| 3 | WHYB Voice's TM registration | `platform_state.tm_registration_status` | ops only — blocks EVERY tenant's campaign |
 | 4 | Admin spend cap | `plans.hard_cap_min` / `hard_cap_spend` | ops only (SQL on the audited path, then the recompute in step 2) |
 | 5 | The client's OWN spend cap | `plans.client_cap_min` / `client_cap_spend` | **client, immediately** |
 | 6 | The cap flag itself | `spend_state.capped` | ops (client screen → "Spend cap") or the client — see step 2 |
@@ -135,7 +135,7 @@ Read all four fields, not just the first.
 
   The header names the TARGET mode. `campaign-stall.md` §1 lists every form of it,
   including the `+`-joined string for a request that also moves the halt.
-- **`tm_registration.is_live: false`** — Calevate's own DLT telemarketer registration is
+- **`tm_registration.is_live: false`** — WHYB Voice's own DLT telemarketer registration is
   not active. This blocks **every tenant's campaign at once**, however complete the
   client's own paperwork is. It is `is_live`, computed server-side, not `status` read by
   eye — the console must not decide for itself whether `submitted` is good enough
@@ -277,7 +277,7 @@ Remediation is a top-up, and what you can honestly promise depends on whether th
 deployment takes online payments at all — see `topup-payments.md` before telling a
 client "just pay online".
 
-## 4. Cause 9 — the hold that waits on a human at Calevate
+## 4. Cause 9 — the hold that waits on a human at WHYB Voice
 
 This is different in kind from everything above. Nothing is broken, no ceiling was hit,
 and the client cannot fix it however much they want to: **we have not done something
@@ -366,7 +366,7 @@ The rule names, from `launch_blockers` (`apps/api/campaigns/service.py`):
 | `tm_registration_missing` | OUR TM registration (step 1) | ops |
 | `pe_registration_missing` | This business has no DLT PE row at all | client files with the registrar; ops records it |
 | `pe_registration_not_active` | Filed, not active | the registrar |
-| `tm_link_not_active` | The PE has not authorised Calevate as its telemarketer | client, at the registrar — a **different desk** from the line above |
+| `tm_link_not_active` | The PE has not authorised WHYB Voice as its telemarketer | client, at the registrar — a **different desk** from the line above |
 | `consent_provenance_missing` | Nobody has declared where this list came from | client: `POST /v1/campaigns/{id}/consent-provenance` (`leads:dispatch`, audited, **draft campaigns only**) |
 | `consent_source_refused` | The declared source is `purchased_list` — the only member of `REFUSED_CONSENT_SOURCES` | not clearable by re-declaring: the list itself is the problem |
 | `agent_not_live` / `agent_missing` / `agent_inbound_only` / `disclosure_missing` | The agent may not place calls | client publishes / fixes the agent |

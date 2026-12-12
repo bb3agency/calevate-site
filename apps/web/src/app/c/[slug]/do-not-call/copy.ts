@@ -32,12 +32,12 @@ export const DNC_COPY = {
   postureOffWhy: "Turn this on if you only contact your own customers about their own bookings. Off, this system stops checking and the choice of who is called stays with you.",
 
   listHeading: "Numbers on your list",
-  platformWide: "blocked by Calevate for every account",
+  platformWide: "blocked by WHYB Voice for every account",
   unknownReason: "unknown reason",
   emptyTitle: "No numbers on your list yet",
   emptyHint: "Callers who ask to stop are added here.",
   ownerCanRestore: "opt-out — an owner can restore it",
-  opsOnly: "only Calevate can remove it",
+  opsOnly: "only WHYB Voice can remove it",
   permanent: "opt-out — cannot be undone",
   restore: "Restore",
   remove: "Remove",
@@ -71,7 +71,7 @@ export const DNC_COPY = {
 export const DNC_KEPT = {
   liveCheck: "Checked live before every single call, including for a campaign that is already running.",
   suppressed: "This number is suppressed, so no agent will call it.",
-  suppressedGlobal: " Calevate has suppressed it across the whole platform, so it cannot be removed from this account.",
+  suppressedGlobal: " WHYB Voice has suppressed it across the whole platform, so it cannot be removed from this account.",
   suppressedTenant: " It was added to your account's list.",
   clear:
     "This number is not on the do-not-call list. Other checks, such as calling hours and consent, still apply to any actual call.",

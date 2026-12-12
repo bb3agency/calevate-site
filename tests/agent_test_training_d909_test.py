@@ -30,7 +30,7 @@ from apps.api.db.session import tenant_session
 from apps.workers import agent_test_ai, chat
 from apps.workers import agent_test_conversations as worker
 from apps.workers.script_assist import UnusableAnswerError, ask_json
-from calevate_shared.call_script import CallScript, ConversationStage
+from whyb_shared.call_script import CallScript, ConversationStage
 from sqlalchemy import text
 from tests.api_security_test import _make_tenant
 
@@ -205,7 +205,7 @@ async def test_the_ladder_answers_none_offered_not_unusable(
     """FAILS IF a model that writes the founder's suggestion twice reaches the owner as "the
     AI answered, but not in a form we could use" (`assist_answer_unusable`)."""
     settings = get_settings()
-    monkeypatch.setattr(settings, "azure_openai_resource", "calevate-test", raising=False)
+    monkeypatch.setattr(settings, "azure_openai_resource", "whyb-test", raising=False)
     monkeypatch.setattr(settings, "azure_openai_api_key", "k", raising=False)
     monkeypatch.setattr(settings, "azure_openai_deployment", "dep", raising=False)
     asked: list[str] = []

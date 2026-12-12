@@ -10,7 +10,7 @@ test if they ever stop being true.
 from __future__ import annotations
 
 import pytest
-from calevate_shared.call_script import (
+from whyb_shared.call_script import (
     BUILTIN_END_CALL_RULE,
     GUARDRAILS_BLOCK,
     CallScript,
@@ -21,7 +21,7 @@ from calevate_shared.call_script import (
     extract_variable_names,
     substitute_variables,
 )
-from calevate_shared.engine import (
+from whyb_shared.engine import (
     TRUTHFUL_ANSWER_MARKER,
     AgentConfig,
     carries_truthful_answer_floor,

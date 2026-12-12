@@ -28,7 +28,7 @@ from __future__ import annotations
 #: the api and workers (D-933, docs/REBRAND-MAP.md §2B). Here rather than in `core/brand`
 #: because voice-runtime loads this module at boot and must not gain an import for it;
 #: `brand.DOMAIN` re-exports it for the email modules.
-DOMAIN = "calevate.tech"
+DOMAIN = "whybvoice.com"
 
 #: The two browser realms. Separate hostnames, separate session modules (D-177) — and
 #: separate reset pages, which is why `password_reset_link` takes a realm rather than

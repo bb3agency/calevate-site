@@ -34,8 +34,8 @@ import pytest
 import webhook_routes
 from apps.api.core.settings import get_settings
 from apps.api.db.session import untenanted_session
-from calevate_shared.config import SELECTABLE_ENGINES
-from calevate_shared.engine import WEBHOOK_AUTH_BY_ENGINE
+from whyb_shared.config import SELECTABLE_ENGINES
+from whyb_shared.engine import WEBHOOK_AUTH_BY_ENGINE
 from engine_intake import KNOWN_ENGINES, verify_source
 from httpx import ASGITransport, AsyncClient
 from main import app as voice_app  # apps/voice-runtime is on the pytest path (D-18)

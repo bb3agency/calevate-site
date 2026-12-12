@@ -376,7 +376,7 @@ async def test_the_post_call_meter_moves_the_counter_once_for_a_sarvam_call() ->
     would have gone green with the increment deleted.
     """
     from apps.workers import pipeline
-    from calevate_shared.engine import CostBreakdown, ExecutionSnapshot
+    from whyb_shared.engine import CostBreakdown, ExecutionSnapshot
 
     tenant_id, agent_id = await _tenant()
     agent_chars, caller_chars, seconds = 1500, 4000, 240
@@ -436,7 +436,7 @@ async def test_a_metered_call_with_no_transcript_does_not_enter_the_sample() -> 
     that decides whether a figure may be published — that is how a counter launders an
     absence into a low speaking rate, and a low rate makes the floor cheaper than it is."""
     from apps.workers import pipeline
-    from calevate_shared.engine import CostBreakdown, ExecutionSnapshot
+    from whyb_shared.engine import CostBreakdown, ExecutionSnapshot
 
     tenant_id, agent_id = await _tenant()
     call_id = await _call(tenant_id, agent_id, seconds=120, turns=[])

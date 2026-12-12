@@ -315,7 +315,7 @@ async def test_a_grant_minted_for_another_audience_is_refused() -> None:
     now = int(datetime.now(UTC).timestamp())
     wrong_audience = jwt.encode(
         {
-            "aud": "calevate:something-else",
+            "aud": "whyb:something-else",
             "sub": str(org["id"]),
             ACTOR_CLAIM: {"sub": str(admin_id)},
             "jti": str(uuid.uuid4()),

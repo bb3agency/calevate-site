@@ -25,9 +25,9 @@ from apps.workers import agent_test_ai, chat, script_assist
 from apps.workers import business_copy as copy_worker
 from apps.workers.extraction import TenantModelLeg
 from apps.workers.script_assist import ScriptBrief, UnusableAnswerError
-from calevate_shared import spoken_guard
-from calevate_shared.call_script import CallScript, ConversationStage
-from calevate_shared.spoken_style import (
+from whyb_shared import spoken_guard
+from whyb_shared.call_script import CallScript, ConversationStage
+from whyb_shared.spoken_style import (
     PackChoice,
     caller_guidance,
     pack_facts_rule,

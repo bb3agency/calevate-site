@@ -190,12 +190,12 @@ class TestCommands:
         (root / "docs").mkdir(parents=True, exist_ok=True)
         (root / "docs" / "X.md").write_text(
             "Start it with `uv run python -m uvicorn main:app`.\n"
-            "Then `uv run python -m calevate_no_such_dependency`.\n",
+            "Then `uv run python -m whyb_no_such_dependency`.\n",
             encoding="utf-8",
         )
         failures = guard.unresolved_commands(_claims(root / "docs" / "X.md"))
         assert not any("python -m uvicorn" in f for f in failures), failures
-        assert any("calevate_no_such_dependency" in f for f in failures), failures
+        assert any("whyb_no_such_dependency" in f for f in failures), failures
 
     def test_catches_a_bad_target_inside_a_fenced_block(self, tmp_path: Path) -> None:
         """Fenced blocks are where the copy-pasteable commands live, so a check that only

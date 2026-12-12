@@ -85,7 +85,7 @@ def _tier_words(model: str | None) -> str:
     from apps.api.agents.llm_tiers import LLM_TIER_LABELS, tier_of_model
 
     if model is None:
-        return "Calevate's default"
+        return "WHYB Voice's default"
     tier = tier_of_model(model)
     return LLM_TIER_LABELS[tier] if tier else "a model chosen for you"
 
@@ -110,7 +110,7 @@ async def _plan_tier(session: AsyncSession, actor: ToolActor, args: Mapping[str,
     chosen = None if parsed.tier == "default" else parsed.tier
     # The route's own refusal (a tier not switched on, or tiers not chosen here), at plan time.
     resolve_tier_choice(chosen, current_model=current, field="tier")
-    proposed = "Calevate's default" if chosen is None else LLM_TIER_LABELS[chosen]
+    proposed = "WHYB Voice's default" if chosen is None else LLM_TIER_LABELS[chosen]
     return Plan(
         object_id="",
         title="Change the AI model your agents use",

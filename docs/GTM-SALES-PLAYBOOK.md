@@ -1,4 +1,4 @@
-# Calevate — India GTM & Sales Playbook
+# WHYB Voice — India GTM & Sales Playbook
 
 **Status:** working sales playbook for the founder. First version 30 Aug 2026; pricing, trial and outbound rules as of 28 Oct 2026.
 **Not a pricing contract and not legal advice.** Every product claim here is backed by a
@@ -63,7 +63,7 @@ Our own compliance rules hand us a fast "yes":
   record (a PAN card reviewed by us, or DigiLocker) and an accepted no-cold-calls pledge
   (D-692). The dial gate refuses every outbound call until both are in place
   (`compliance/service.check_dispatch`). Promotional campaigns additionally need a DLT
-  Telemarketer registration Calevate does not hold yet, so they are not offered
+  Telemarketer registration WHYB Voice does not hold yet, so they are not offered
   (`compliance/registration.refuse_promotional_without_registration`).
 
 So the motion is:
@@ -103,7 +103,7 @@ Nothing in a pitch should claim a capability that isn't in the tree. These are:
 
 (Adopted positioning — `docs/POSITIONING-QUALIFICATION-LAYER.md`.)
 
-> Calevate qualifies the **whole** list; your people close only the **warm** subset.
+> WHYB Voice qualifies the **whole** list; your people close only the **warm** subset.
 
 Not "replace your telecaller" (a six-minute sales call has no cheaper substitute). Instead:
 *where does a salesperson's hour go — prospecting, or closing?* We move it to closing.
@@ -116,11 +116,11 @@ Open with the buyer's pain in their words. Tech comes only if they ask.
 
 **Clinic owner:**
 > "How many calls does your front desk miss after 8pm, at lunch, on Sundays? Each one is a
-> patient who called the next clinic. Calevate answers every call in Telugu, books the slot,
+> patient who called the next clinic. WHYB Voice answers every call in Telugu, books the slot,
 > and it's in your dashboard by morning — for less than one telecaller costs."
 
 **Real-estate broker:**
-> "When a lead drops from your Meta ad at 11pm, how fast does someone call it? Calevate calls
+> "When a lead drops from your Meta ad at 11pm, how fast does someone call it? WHYB Voice calls
 > in seconds, in Telugu, asks budget, location and timeline, and only the serious ones reach
 > your phone. You stop paying agents to chase dead numbers."
 
@@ -180,7 +180,7 @@ rate, be the comparison; the difference is it answers at midnight.
 | "It's too expensive." | Open the ROI calculator with their numbers. Never defend the price in the abstract — let their own arithmetic answer. |
 | "I'll just hire another telecaller." | "For a receptionist workload, sure — but your closer's alternative isn't a cheaper closer. Let the AI qualify the whole list; your people spend their hours only on the warm ones." (`POSITIONING-QUALIFICATION-LAYER.md §2`) |
 | "What if it says something wrong?" | "Every agent has practice tests — simulated callers it must handle before it goes live, with a readiness score and a suggested fix for each miss — and it is re-tested when it changes. Resellers can't show you that." (D-844, D-870) |
-| "Can it call my old leads too?" | "Yes. Calling your own customers needs your business verified (a PAN card or DigiLocker) and a no-cold-calls pledge accepted in the dashboard. Let's get inbound live now and turn calling on once you've seen the leads come in." (D-692; promotional campaigns need a DLT registration Calevate does not hold yet, so they are not offered.) |
+| "Can it call my old leads too?" | "Yes. Calling your own customers needs your business verified (a PAN card or DigiLocker) and a no-cold-calls pledge accepted in the dashboard. Let's get inbound live now and turn calling on once you've seen the leads come in." (D-692; promotional campaigns need a DLT registration WHYB Voice does not hold yet, so they are not offered.) |
 
 ---
 

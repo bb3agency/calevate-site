@@ -25,7 +25,7 @@ from apps.api.billing import service as billing
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
 from apps.workers.pipeline import _meter
-from calevate_shared.engine import CostBreakdown, ExecutionSnapshot
+from whyb_shared.engine import CostBreakdown, ExecutionSnapshot
 from sqlalchemy import text
 from tests.smoke_pipeline_test import _seed_tenant
 

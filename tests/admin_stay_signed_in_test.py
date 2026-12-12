@@ -69,7 +69,7 @@ async def _operator(owned: list[uuid.UUID], *, switch_on: bool = False) -> uuid.
             ),
             {
                 "id": operator_id,
-                "email": f"stay-{operator_id.hex[:10]}@calevate-test.example",
+                "email": f"stay-{operator_id.hex[:10]}@whyb-test.example",
                 "on": switch_on,
             },
         )
@@ -154,7 +154,7 @@ def _client() -> AsyncClient:
     peer = f"2001:db8:{uuid.uuid4().hex[:4]}:{uuid.uuid4().hex[:4]}::1"
     return AsyncClient(
         transport=ASGITransport(app=app, client=(peer, 12345)),
-        base_url="https://api.calevate.tech",
+        base_url="https://api.whybvoice.com",
     )
 
 

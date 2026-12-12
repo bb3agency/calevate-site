@@ -22,7 +22,7 @@ from typing import get_args
 from urllib.parse import urlsplit
 from uuid import UUID
 
-from calevate_shared.config import (
+from whyb_shared.config import (
     EMAIL_PROVIDER_NOT_IMPLEMENTED_REASON,
     NO_EMAIL_PROVIDER_REASON,
     NO_RESEND_API_KEY_REASON,
@@ -83,7 +83,7 @@ BOOTSTRAP_REQUIRED = (
 #: application role with when a human did not go first. Spelled ONCE, here, because it is
 #: a literal that must stay identical to the one in those two files and a second copy is
 #: the drift this project has already paid for twice (D-103/D-105).
-_DEV_DB_CREDENTIAL = "calevate_app:calevate_app"
+_DEV_DB_CREDENTIAL = "whyb_app:whyb_app"
 
 # Repo root: apps/api/core/settings.py -> apps/api/core -> apps/api -> apps -> root
 _ENV_FILE = Path(__file__).resolve().parents[3] / ".env"
@@ -156,7 +156,7 @@ def validate_bootstrap_env(environ: dict[str, str] | None = None) -> None:
         )
     # THE DEVELOPMENT PASSWORD, REFUSED OUTSIDE `local` (P5.14b). This is not a
     # hypothetical operator slip: `.env.example` ships the literal, AND migration
-    # `05bba2f3c19c` CREATES the `calevate_app` role with exactly this password when a
+    # `05bba2f3c19c` CREATES the `whyb_app` role with exactly this password when a
     # human has not created it first — so a deployment that follows the happy path and
     # nothing else ends up with a production database whose application role's password
     # is published in this repository.
@@ -168,7 +168,7 @@ def validate_bootstrap_env(environ: dict[str, str] | None = None) -> None:
     # what to do about a URL that does not parse, which is a second failure mode invented
     # to answer a question about a fixed string.
     #
-    # It cannot false-positive a real credential: `calevate_app:calevate_app` as a
+    # It cannot false-positive a real credential: `whyb_app:whyb_app` as a
     # password is a password identical to the username, which no secrets manager emits
     # and no operator chooses. If one somehow did, the correct response to this message
     # is still to change it.
@@ -405,7 +405,7 @@ def _current_settings() -> Settings:
 #: the change this whole design exists to avoid. A ContextVar is inherited by tasks
 #: spawned inside the scope and is invisible to everything outside it, which is exactly
 #: the shape a per-request pin needs.
-_pinned: ContextVar[Settings | None] = ContextVar("calevate_pinned_settings", default=None)
+_pinned: ContextVar[Settings | None] = ContextVar("whyb_pinned_settings", default=None)
 
 
 @contextmanager
@@ -711,12 +711,12 @@ def _unusable_hmac_key(
         code=code,
         title="Something on our side needs attention",
         detail=(
-            "A part of Calevate that keeps a tamper-proof record of what happens on your "
+            "A part of WHYB Voice that keeps a tamper-proof record of what happens on your "
             "account is not set up correctly, so we have stopped rather than carry on. "
             "Nothing of yours has been changed or lost."
         ),
         remediation=(
-            "There is nothing for you to fix. Your Calevate team has been alerted — "
+            "There is nothing for you to fix. Your WHYB Voice team has been alerted — "
             "quote the reference on this message if you contact us."
         ),
     )
@@ -730,7 +730,7 @@ def _unusable_hmac_key(
 #: and it is a mapping rather than an `if` ladder so that a reason added to the resolver
 #: shows up here as a missing entry rather than as a silently correct-looking default —
 #: `tests/health_email_readiness_test.py` asserts every constant in
-#: `calevate_shared.config`'s reason set is a key of this dict.
+#: `whyb_shared.config`'s reason set is a key of this dict.
 #:
 #: `provider_not_implemented` arrives as `provider_not_implemented:<name>` and is matched
 #: on the part before the colon; the name is the operator's next question but not a key
@@ -788,7 +788,7 @@ def runtime_config_missing_keys(settings: Settings | None = None) -> list[str]:
         # operators learn to ignore, which costs more than the feature.
         #
         # (`GCP_PROJECT_ID` and `GCP_SERVICE_ACCOUNT_JSON` used to be named here and are
-        # gone with the Vertex legs — see `calevate_shared.config`.) `GEMINI_API_KEY` is
+        # gone with the Vertex legs — see `whyb_shared.config`.) `GEMINI_API_KEY` is
         # absent from this list for the SAME reason as the Azure credentials — an optional
         # leg — and NOT for the reason this comment used to give.
         #
@@ -896,7 +896,7 @@ def runtime_config_missing_keys(settings: Settings | None = None) -> list[str]:
         # ride the same transport, so "alerts reach nobody" is the same outage.
         #
         # `email_transport_reason` rather than a field test, because it is THE resolver
-        # (`calevate_shared.config`) that `get_transport()` and `init_observability` both
+        # (`whyb_shared.config`) that `get_transport()` and `init_observability` both
         # call, and a fourth reading of `email_provider`/`resend_api_key`/`smtp_host` here
         # is the second answer this repo has already paid for once. Its `local` branch is
         # the console sink, which is why this sits inside the non-local block.
@@ -1054,7 +1054,7 @@ def webhook_receiver_missing_keys(settings: Settings | None = None) -> list[str]
     (`tests/voice_runtime_import_surface_test.FORBIDDEN`: "vendor adapters — hard rule 2"
     and "HTTP client — the receiver makes no outbound call"), and the import was measured
     at 381-435ms on a first call — 76-87% of hard rule 3's entire 500ms ack budget, paid
-    on the event loop carrying live calls. `infra/nginx/calevate.conf.template` closed the
+    on the event loop carrying live calls. `infra/nginx/whyb.conf.template` closed the
     PUBLIC path to it with a 404; the route is still served on loopback, and
     `runbooks/` tell an operator to curl it during an incident, i.e. while calls are live.
 

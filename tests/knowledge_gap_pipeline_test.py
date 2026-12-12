@@ -29,8 +29,8 @@ from apps.api.db.session import tenant_session
 from apps.api.engine import reset_engine_cache
 from apps.api.engine.fake import FakeEngine
 from apps.workers.pipeline import run_post_call_pipeline
-from calevate_shared.engine import ExecutionSnapshot
-from calevate_shared.events import TranscriptTurn
+from whyb_shared.engine import ExecutionSnapshot
+from whyb_shared.events import TranscriptTurn
 from sqlalchemy import text
 from tests.conftest import create_org_with_receptionist
 

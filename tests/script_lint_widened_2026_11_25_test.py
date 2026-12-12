@@ -20,8 +20,8 @@ from apps.api.agents.script_builder import job_details
 from apps.api.agents.script_heal import heal_findings
 from apps.api.agents.script_lint import LintContext, asks_count, script_problems
 from apps.api.agents.script_shape import closing_index, trailing_problems
-from calevate_shared.call_script import END_OF_CALL, CallScript, ConversationStage
-from calevate_shared.lead_fields import core_fields
+from whyb_shared.call_script import END_OF_CALL, CallScript, ConversationStage
+from whyb_shared.lead_fields import core_fields
 from scripts import eval_script_writer as ev
 
 JUDGED = ("Campaign goal met", "Technical comfort level", "Primary usage interest")

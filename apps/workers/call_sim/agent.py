@@ -17,13 +17,13 @@ from pathlib import Path
 from typing import Any, Final, Literal
 from uuid import UUID
 
-from calevate_shared.call_script import (
+from whyb_shared.call_script import (
     CallScript,
     CollectField,
     compile_call_script,
     substitute_variables,
 )
-from calevate_shared.engine import (
+from whyb_shared.engine import (
     AgentConfig,
     DisclosurePosture,
     compose_engine_prompt,

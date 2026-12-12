@@ -69,7 +69,7 @@ from typing import get_args
 from apps.api.agents.voices import TtsModel, provider_of_tts_model
 from apps.api.billing.plans import IST
 from apps.api.ops.model_pricing import reference_tts_price
-from calevate_shared.engine import (
+from whyb_shared.engine import (
     AZURE_LOCATION,
     AZURE_OPENAI_DEFAULT_MODEL,
     AZURE_OPENAI_MODELS,
@@ -77,7 +77,7 @@ from calevate_shared.engine import (
     LLM_MODELS,
     SELECTABLE_LLM_MODELS,
 )
-from calevate_shared.model_lifecycle import (
+from whyb_shared.model_lifecycle import (
     ATTESTATION_PATH,
     MANDATED_DEPLOYMENT_TYPE,
     MODEL_LIFECYCLE,

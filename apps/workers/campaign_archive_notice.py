@@ -1,4 +1,4 @@
-"""Telling a client that Calevate archived or deleted one of their campaigns (F-10).
+"""Telling a client that WHYB Voice archived or deleted one of their campaigns (F-10).
 
 The founder's words (5 Nov 2026): "if an admin does it the client will be alerted in app and
 over a mail and whatsapp too". One outbox job, promised in the same transaction as the
@@ -10,7 +10,7 @@ notify_account_closed` already uses for an operator's act on a client's account:
   a second one. It ends by itself after `IN_APP_DAYS`.
 - **Email**: the channel of record and never optional, to the billing address and the
   account's live owners (`account_closure.account_recipients`), retried on the email ladder.
-- **WhatsApp**: Calevate's own channel to the owner, only where the owner has a live grant
+- **WhatsApp**: WHYB Voice's own channel to the owner, only where the owner has a live grant
   in `whatsapp_alert_optin_ledger` (`whatsapp.resolve_destination`), never to anyone who has
   not opted in, never retried, and only once the email has landed or its ladder is spent.
 
@@ -26,7 +26,7 @@ from typing import Any, Final
 from uuid import UUID
 
 from arq import Retry
-from calevate_shared.backoff import ladder_delay_s
+from whyb_shared.backoff import ladder_delay_s
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -67,7 +67,7 @@ IN_APP_DAYS: Final = 14
 #: code that fills it (the construction `account_closure.TEMPLATE_ACCOUNT_CLOSED` uses), and
 #: NOT YET APPROVED:
 #:
-#:     "Calevate: a campaign on the {{1}} account was changed by our team. Check your email
+#:     "WHYB Voice: a campaign on the {{1}} account was changed by our team. Check your email
 #:      for what changed and why."
 #:
 #: ONE variable, the client's own business name (Meta requires a business-initiated message
@@ -76,7 +76,7 @@ IN_APP_DAYS: Final = 14
 #:
 #: EXTERNAL BLOCKER: usable only once approved in the WhatsApp Business account; until then
 #: `whatsapp_enabled` is off, this leg answers "disabled", and the email is the notice.
-TEMPLATE_CAMPAIGN_CHANGED: Final = "calevate_campaign_changed_v1"
+TEMPLATE_CAMPAIGN_CHANGED: Final = "whyb_campaign_changed_v1"
 
 
 def subject(event: str, campaign: str) -> str:

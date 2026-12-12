@@ -5,7 +5,7 @@ Revises: f4b8c2e6a1d9
 Create Date: 2026-11-08 12:00:00.000000
 
 Founder's ruling, 6 Nov 2026: the agent must wait "at least 10 secs" before asking whether the
-caller is still there. Calevate's own default was already 10-180 (`thinnest_nudge_after_seconds`),
+caller is still there. WHYB Voice's own default was already 10-180 (`thinnest_nudge_after_seconds`),
 but an agent's own `nudge_after_seconds` and an account's `default_nudge_after_seconds` could
 still be 5-9 (the engine's own floor, migration e7c3a1f9d2b4).
 

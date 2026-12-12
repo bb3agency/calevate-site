@@ -10,7 +10,7 @@ query filters on.
 from datetime import datetime
 from uuid import UUID
 
-from calevate_shared.document_ingest import CONVERTIBLE_KINDS
+from whyb_shared.document_ingest import CONVERTIBLE_KINDS
 from pgvector.sqlalchemy import Vector
 from sqlalchemy import (
     BigInteger,

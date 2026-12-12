@@ -28,11 +28,11 @@ export type BlockerNote = {
   why?: string;
   /** "Why?" shows the server's own sentence, which names the state this line cannot. */
   whyFromServer?: true;
-  owner?: "calevate" | "client";
+  owner?: "whyb" | "client";
 };
 
 /**
- * A promotional campaign's national check while Calevate's telemarketer registration is
+ * A promotional campaign's national check while WHYB Voice's telemarketer registration is
  * not live (D-838): the check can never be run, so "we handle this" would be untrue. The
  * client's move is to make it a service campaign (`compliance/registration.
  * PROMOTIONAL_UNAVAILABLE_REASON` says the same on the server).
@@ -48,8 +48,8 @@ export const PROMOTIONAL_UNAVAILABLE_NOTE: BlockerNote = {
 const NATIONAL_CHECK_RULES = ["national_dnd_scrub_missing", "national_dnd_scrub_expired"];
 
 /**
- * The note for one blocker. `promotionalOpen` is whether Calevate's telemarketer
- * registration is live (`usePeRegistration().calevate_tm_active`); while it is not, the
+ * The note for one blocker. `promotionalOpen` is whether WHYB Voice's telemarketer
+ * registration is live (`usePeRegistration().whyb_tm_active`); while it is not, the
  * national check rules say promotional calls are unavailable instead of "we handle this".
  */
 export function blockerNote(
@@ -134,31 +134,31 @@ export const BLOCKER_COPY: Record<string, BlockerNote> = {
   payment_dispute: {
     text: "A payment is disputed. Outgoing calls paused.",
     why: "We are sorting it out with you.",
-    owner: "calevate",
+    owner: "whyb",
   },
   agreements_not_accepted: { text: "Accept the updated terms.", owner: "client" },
   account_suspended: {
     text: "This account is suspended. It can't make calls.",
     why: "Contact us to find out why.",
-    owner: "calevate",
+    owner: "whyb",
   },
-  account_closed: { text: "This account is closed. It can't make calls.", owner: "calevate" },
+  account_closed: { text: "This account is closed. It can't make calls.", owner: "whyb" },
   national_dnd_scrub_missing: {
     text: "Waiting for today's national do-not-disturb check.",
     why:
       "Promotional calls go out only after the list is checked against the national " +
       "do-not-disturb register that day. A service campaign does not need it.",
-    owner: "calevate",
+    owner: "whyb",
   },
   national_dnd_scrub_expired: {
     text: "Today's national do-not-disturb check is due.",
     why: "The check lasts until midnight, and today's has not been recorded for this list yet.",
-    owner: "calevate",
+    owner: "whyb",
   },
   big_red_switch: {
     text: "Outgoing calls are paused for everyone. Nothing to do.",
-    why: "Calevate paused outgoing calls for a while. Calls continue when it lifts.",
-    owner: "calevate",
+    why: "WHYB Voice paused outgoing calls for a while. Calls continue when it lifts.",
+    owner: "whyb",
   },
   consent_provenance_missing: {
     text: "Say where this list came from.",
@@ -241,7 +241,7 @@ export function listBlockerNote(
 }
 
 export const OWNER_BADGE: Record<NonNullable<BlockerNote["owner"]>, string> = {
-  calevate: "We handle this",
+  whyb: "We handle this",
   client: "You can fix this",
 };
 

@@ -1,28 +1,28 @@
 """Connecting a client's own WhatsApp through Meta's Embedded Signup (D-784).
 
-Calevate is a Meta Tech Provider (founder decision, 15 Oct 2026). The client signs in to
+WHYB Voice is a Meta Tech Provider (founder decision, 15 Oct 2026). The client signs in to
 Facebook in Meta's own window on our page, chooses or creates their WhatsApp Business
-Account (WABA), verifies their own SIM number with Meta's code, and grants Calevate's app
+Account (WABA), verifies their own SIM number with Meta's code, and grants WHYB Voice's app
 access. Meta then hands the browser the WABA id, the phone number id and a code; this
 module does the rest server to server:
 
 1. exchange the code for the client's BUSINESS TOKEN (the code lives 30 seconds), and seal
    it as their `integration_credentials` row (kind `meta_cloud`), never logged, never shown;
 2. record the account (`whatsapp_accounts`);
-3. subscribe Calevate's app to the WABA's webhooks;
+3. subscribe WHYB Voice's app to the WABA's webhooks;
 4. register the number with a fresh 6-digit two-step verification PIN, shown to the owner
    ONCE and never stored (Meta has no API to turn two-step verification off, so the owner
    needs it to ever move the number; two-step-verification.md, read 15 Oct 2026). A number
    on the WhatsApp Business app (coexistence) is already registered and skips this;
 5. read the number's display name, quality rating and messaging limit;
-6. queue Calevate's standard templates (`templates.seed_standard`, an outbox job).
+6. queue WHYB Voice's standard templates (`templates.seed_standard`, an outbox job).
 
 A step that fails leaves the account `needs_attention` with the step named, and
 `finish_setup` re-runs the unfinished steps; nothing is repeated that already succeeded.
 
 WHO PAYS. Meta bills the client's own card, which they add in WhatsApp Manager; "Once your
 customer adds a payment method, they are fully onboarded" (onboarding-customers-as-a-tech-
-provider.md, Step 5). Calevate adds no mark-up and never sends from its own WABA on a
+provider.md, Step 5). WHYB Voice adds no mark-up and never sends from its own WABA on a
 client's behalf (founder decisions 2 and 8).
 
 THE WEEKLY LIMIT. Meta lets a Tech Provider onboard "up to 10 new business customers in a
@@ -74,8 +74,8 @@ LIMIT_WARNING_SHARE: Final = 0.8
 SIGNUP_STATE: Final = StatePurpose(
     kind="whatsapp_signup",
     label="WhatsApp",
-    audience="calevate:whatsapp-signup-state",
-    kdf_info=b"calevate:whatsapp-signup-state:v1",
+    audience="whyb:whatsapp-signup-state",
+    kdf_info=b"whyb:whatsapp-signup-state:v1",
     ttl=timedelta(minutes=30),
 )
 
@@ -262,7 +262,7 @@ async def _record_account(
         # another client's). Refused in the same words either way.
         raise ProblemError.conflict(
             "whatsapp_account_already_connected",
-            "This WhatsApp account is already connected to Calevate.",
+            "This WhatsApp account is already connected to WHYB Voice.",
         ) from exc
     return account_id
 

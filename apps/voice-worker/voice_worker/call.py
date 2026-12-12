@@ -15,7 +15,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Final
 
-from calevate_shared.voice_session import (
+from whyb_shared.voice_session import (
     CallReport,
     CameBack,
     EndReason,

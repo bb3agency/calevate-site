@@ -8,7 +8,7 @@ apart from the agent prompt, so it takes nothing from the room kept for the owne
 
 from __future__ import annotations
 
-from calevate_shared.engine import (
+from whyb_shared.engine import (
     CALL_INSTRUCTIONS,
     SCREEN_CALL_INSTRUCTIONS,
     SCREEN_STEP_REMINDER,

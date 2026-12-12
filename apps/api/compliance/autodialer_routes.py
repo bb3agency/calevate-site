@@ -5,7 +5,7 @@
 
 **CLIENT-REALM, AND THERE IS NO ADMIN WRITE.** The confirmation is the client's statement
 about its own numbers and its authorisation for us to declare them; a route that let
-somebody at Calevate record it would open the dial gate on an authorisation the client never
+somebody at WHYB Voice record it would open the dial gate on an authorisation the client never
 gave. Support helping on the phone still has the client press it. Our own filing of the
 numbers is a separate record (`a2p_filing_routes.py`).
 
@@ -182,7 +182,7 @@ async def read_notice(session: Session, principal: Reader) -> CallingNumberDecla
     openapi_extra=permission_meta("org:manage"),
     summary="Confirm your calling numbers, or withdraw the confirmation",
     description=(
-        "Confirm the numbers your automated calls come from and authorise Calevate to "
+        "Confirm the numbers your automated calls come from and authorise WHYB Voice to "
         "register them with the telephone company on your behalf, by accepting the "
         "statement shown. Withdrawing files a new record rather than deleting the old one."
     ),

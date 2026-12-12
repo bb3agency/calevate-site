@@ -105,7 +105,7 @@ describe("creating the account", () => {
   it("puts a taken web address on the Web address field, with the server's suggestion", async () => {
     renderAdminPage(<NewClientPage />, {
       [TENANTS]: problem(409, {
-        type: "https://calevate.tech/problems/slug_taken",
+        type: "https://whybvoice.com/problems/slug_taken",
         title: "That web address is taken",
         detail: "Another account already uses /c/sunrise-clinic.",
         remediation: "Choose another web address, for example 'sunrise-clinic-2'.",
@@ -328,7 +328,7 @@ describe("cancelling an invite the wizard already issued", () => {
     const calls = stubApi({
       [INVITATIONS]: problem(409, {
         // The `type` URL's last segment IS the machine code the screen keys on.
-        type: "https://calevate.tech/problems/invitation_already_pending",
+        type: "https://whybvoice.com/problems/invitation_already_pending",
         title: "Invitation already pending",
         detail: "There is already an unused invitation for that address.",
       }),
@@ -360,7 +360,7 @@ describe("cancelling an invite the wizard already issued", () => {
 
     stubApi({
       [INVITATIONS]: problem(409, {
-        type: "https://calevate.tech/problems/invitation_already_pending",
+        type: "https://whybvoice.com/problems/invitation_already_pending",
         title: "Already pending",
         detail: "Already pending.",
       }),
@@ -386,7 +386,7 @@ describe("cancelling an invite the wizard already issued", () => {
     // component has no id of its own and must ask.
     await reachTheInvite({
       [`POST ${INVITATIONS}`]: problem(409, {
-        type: "https://calevate.tech/problems/invitation_already_pending",
+        type: "https://whybvoice.com/problems/invitation_already_pending",
         title: "Invitation already pending",
         detail: "There is already an unused invitation for that address.",
       }),
@@ -436,7 +436,7 @@ describe("cancelling an invite the wizard already issued", () => {
 
     const calls = stubApi({
       [INVITATIONS]: problem(409, {
-        type: "https://calevate.tech/problems/invitation_already_pending",
+        type: "https://whybvoice.com/problems/invitation_already_pending",
         title: "Invitation already pending",
         detail: "There is already an unused invitation for that address.",
       }),
@@ -473,7 +473,7 @@ describe("cancelling an invite the wizard already issued", () => {
   it("refuses rather than reporting an empty list when the pending read fails", async () => {
     await reachTheInvite({
       [`POST ${INVITATIONS}`]: problem(409, {
-        type: "https://calevate.tech/problems/invitation_already_pending",
+        type: "https://whybvoice.com/problems/invitation_already_pending",
         title: "Invitation already pending",
         detail: "There is already an unused invitation for that address.",
       }),

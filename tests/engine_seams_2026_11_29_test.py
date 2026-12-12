@@ -19,8 +19,8 @@ import pytest
 from apps.api.agents import engine_settings
 from apps.api.agents.live_apply import platform_prompt_revision
 from apps.api.engine.fake import FakeEngine
-from calevate_shared import engine as shared_engine
-from calevate_shared.call_script import (
+from whyb_shared import engine as shared_engine
+from whyb_shared.call_script import (
     STAGE_DETAIL_MAX,
     CallScript,
     ConversationStage,
@@ -30,7 +30,7 @@ from calevate_shared.call_script import (
     native_steps,
     procedure_pointer,
 )
-from calevate_shared.engine import AgentConfig, EngineAgentRef
+from whyb_shared.engine import AgentConfig, EngineAgentRef
 from tests.prompt_experiment_test import CHALLENGER, _arm_ref, _running
 
 # --- 1. an experiment arm --------------------------------------------------------------------

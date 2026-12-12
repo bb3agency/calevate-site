@@ -142,7 +142,7 @@ async def test_a_failed_delivery_report_lands_on_the_leads_timeline_once() -> No
         assert not await swipe.record_whatsapp_not_delivered(
             session, ref=message_ref("wamid.v5test"), meta_code="131026"
         )
-        # A message id no lead message carries (an alert, a send outside Calevate).
+        # A message id no lead message carries (an alert, a send outside WHYB Voice).
         assert not await swipe.record_whatsapp_not_delivered(
             session, ref=message_ref("wamid.someone_else"), meta_code=None
         )

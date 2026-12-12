@@ -46,7 +46,7 @@ from html.parser import HTMLParser
 from typing import Any, Final
 from uuid import UUID
 
-from calevate_shared.document_ingest import (
+from whyb_shared.document_ingest import (
     MAX_IMAGE_BYTES,
     MAX_OCR_IMAGES,
     OCR_IMAGE_MIME_TYPES,

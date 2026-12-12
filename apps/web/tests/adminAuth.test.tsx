@@ -116,7 +116,7 @@ describe("the console with no session", () => {
      */
     const { container, calls } = renderShell({
       [SESSION_ROUTE]: problem(401, {
-        type: "urn:calevate:auth/unauthorized",
+        type: "urn:whyb:auth/unauthorized",
         title: "Unauthorized",
         detail: "Your session is not valid.",
         kind: "auth",

@@ -16,8 +16,8 @@ from apps.api.engine import reset_engine_cache
 from apps.api.engine.fake import FakeEngine
 from apps.api.main import app
 from apps.workers.pipeline import run_post_call_pipeline
-from calevate_shared.engine import ExecutionSnapshot
-from calevate_shared.events import TranscriptTurn
+from whyb_shared.engine import ExecutionSnapshot
+from whyb_shared.events import TranscriptTurn
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from tests.a2p_declaration_test import _org_headers

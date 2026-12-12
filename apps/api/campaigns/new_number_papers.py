@@ -18,7 +18,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Final
 from uuid import UUID
 
-from calevate_shared.config import EngineName
+from whyb_shared.config import EngineName
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -71,11 +71,11 @@ FILING_WITHIN: Final = timedelta(minutes=2)
 def _marker(tenant_id: UUID, attempt: int) -> str:
     """What an application is filed under, so one of ours is found again by it. Our own id, and
     nothing about the business."""
-    return f"calevate-{tenant_id}-{attempt}"
+    return f"whyb-{tenant_id}-{attempt}"
 
 
 _MARKER: Final = re.compile(
-    r"^calevate-([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})-\d+$"
+    r"^whyb-([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})-\d+$"
 )
 
 

@@ -32,7 +32,7 @@ from apps.api.campaigns.scheduling import (
 from apps.api.core.errors import ProblemError, install_error_handlers
 from apps.api.db.session import tenant_session
 from apps.workers import campaign_dispatch, campaign_engine_agents
-from calevate_shared.call_script import CallScript
+from whyb_shared.call_script import CallScript
 from fastapi import FastAPI
 from sqlalchemy import text
 from tests.agent_lifecycle_test import _client, _code, _fresh_engine

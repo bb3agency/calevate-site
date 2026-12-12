@@ -323,12 +323,12 @@ CLIENT_BILLED_UNIT_TYPES = (
 #: The cached-input unit of a call on our own model (D-817).
 LLM_CACHED_UNIT_TYPE = "llm_10ktok_cached_in"
 
-#: Units CALEVATE absorbs (D-127 G-3): metered per tenant so "which client is expensive"
+#: Units WHYB VOICE absorbs (D-127 G-3): metered per tenant so "which client is expensive"
 #: stays a query, and excluded from every client-facing rupee figure.
 #:
 #: `ai_stt_min` is speech-to-text WE run for the console rather than for a call (the teach
 #: box's voice note): per minute of audio at the Saaras card, `stt_min`'s quantum reason
-#: (founder, 11 Oct 2026: Calevate absorbs it, never charged, never against the allowance).
+#: (founder, 11 Oct 2026: WHYB Voice absorbs it, never charged, never against the allowance).
 #: Its own unit and not `stt_min`, which is a call's leg and client-billed.
 AI_STT_UNIT_TYPE = "ai_stt_min"
 #: Spelled out rather than built from the two names above: `service._NOT_AI_UNITS` splices
@@ -336,7 +336,7 @@ AI_STT_UNIT_TYPE = "ai_stt_min"
 #: `forwarding_test_min`: the minutes of the call we place to check a client's forwarding
 #: (D-746), both our outbound legs and the forwarded arrival on the client's number.
 FORWARDING_TEST_UNIT_TYPE = "forwarding_test_min"
-#: `whatsapp_msg`: one WhatsApp Calevate sends from its own business account to a caller
+#: `whatsapp_msg`: one WhatsApp WHYB Voice sends from its own business account to a caller
 #: (the "save our number" message, D-746). Its own unit, so a message is never a minute.
 WHATSAPP_MESSAGE_UNIT_TYPE = "whatsapp_msg"
 PLATFORM_ABSORBED_UNIT_TYPES = (
@@ -444,7 +444,7 @@ class UsageEvent(PKMixin, Base):
     # This note used to read "the caller mints one `ref` per request and re-sends it",
     # meaning a browser could supply it so that a double-click deduped. That is a hole
     # rather than a feature: no-op-on-duplicate means NOT METERED, so a caller that
-    # chooses its own key can spend Calevate's AI credential without moving its quota or
+    # chooses its own key can spend WHYB Voice's AI credential without moving its quota or
     # the platform brake. Double-click protection belongs at the endpoint and BEFORE the
     # model runs; deduping after the provider is paid hides the spend, it does not save
     # it. `ASSIST_REF_PREFIX` enforces the shape so the ambiguity is not re-readable.
@@ -920,7 +920,7 @@ class CreditLot(PKMixin, TimestampMixin, Base):
 class PlatformAiSpend(Base):
     """WHAT THE DASHBOARD-AI KEY HAS COST **US** THIS MONTH, across every tenant.
 
-    G-3 says Calevate owns the dashboard-AI credential and absorbs the cost — Azure
+    G-3 says WHYB Voice owns the dashboard-AI credential and absorbs the cost — Azure
     OpenAI in `AZURE_LOCATION` since D-410, and this sentence said "the Gemini
     credential" for long enough that the pricing block at the top of this same file had
     already been re-argued for `gpt-4o-mini` while this one had not. The VENDOR is named
@@ -1161,7 +1161,7 @@ class PlatformListRate(Base):
     APPEND-ONLY (hard rule 4) and effective-dated, which here is one property: a correction
     is a NEW row at a distinct `effective_from`, never an edit, so a statement re-rendered a
     year later resolves the figure it was struck at. The trigger is the blanket
-    `calevate_forbid_mutation` with no carve-out — unlike `platform_secrets`, nothing in this
+    `whyb_forbid_mutation` with no carve-out — unlike `platform_secrets`, nothing in this
     table ever needs an in-place edit.
 
     NOT tenant-scoped and never will be: one published price for the whole self-serve motion
@@ -1221,7 +1221,7 @@ class PlatformListRateCancellation(Base):
     **APPEND-ONLY (hard rule 4), and here that is not bookkeeping.** A withdrawal that
     could itself be un-recorded would spring the cancelled card back into force on every
     reader at once, with no DDL and no diff to show for it. Blanket
-    `calevate_forbid_mutation` plus `calevate_forbid_truncate`, both `ENABLE ALWAYS` so
+    `whyb_forbid_mutation` plus `whyb_forbid_truncate`, both `ENABLE ALWAYS` so
     `session_replication_role = replica` cannot switch immutability off.
 
     **HOLDS NO DATA PRINCIPAL'S DATA.** Three columns and an operator: which card, when it

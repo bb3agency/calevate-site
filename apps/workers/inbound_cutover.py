@@ -50,7 +50,7 @@ from typing import Any
 from uuid import UUID
 
 from arq import Retry
-from calevate_shared.backoff import ladder_delay_s
+from whyb_shared.backoff import ladder_delay_s
 from sqlalchemy import text
 
 from apps.api.agents.service import reconcile_inbound_answering

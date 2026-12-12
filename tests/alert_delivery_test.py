@@ -31,7 +31,7 @@ from apps.api.core.alarm_severity import ALARM_SEVERITY
 from apps.api.core.settings import get_settings
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-OPERATOR = "sri@calevate.tech"
+OPERATOR = "sri@whybvoice.com"
 PLANTED_PHONE = "+919876543210"
 
 
@@ -147,7 +147,7 @@ def test_delivery_happens_off_the_calling_thread(transport: RecordingTransport) 
 
     _delivered(transport)
     assert transport.threads[0] != caller
-    assert transport.threads[0].startswith("calevate-alert")
+    assert transport.threads[0].startswith("whyb-alert")
 
 
 def test_alerting_does_not_pull_worker_code_into_the_voice_runtime_process() -> None:
@@ -168,7 +168,7 @@ alert("ROUTE_HANDLER", "webhook_unkeyable", engine="bolna")
 with open(sys.argv[1], "w") as handle:
     json.dump(sorted(m for m in sys.modules if m.startswith("apps.workers")), handle)
 """
-    out = Path(tempfile.gettempdir()) / f"calevate-alert-surface-{uuid.uuid4().hex}.json"
+    out = Path(tempfile.gettempdir()) / f"whyb-alert-surface-{uuid.uuid4().hex}.json"
     try:
         proc = subprocess.run(
             [sys.executable, "-c", probe, str(out)],

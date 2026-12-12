@@ -3,7 +3,7 @@
 ## Authentication (two realms, one Next app, no vendor)
 
 TRD §11 puts the two realms in **two separate credential domains** — admin
-(`admin.calevate.tech`) and client (`app.calevate.tech`) — and CLAUDE.md forbids them
+(`admin.whybvoice.com`) and client (`app.whybvoice.com`) — and CLAUDE.md forbids them
 sharing session logic. Since D-177 both are ours: there is no identity vendor, and the
 credential is an `HttpOnly`, `__Host-`-prefixed session cookie the browser attaches and no
 script can read.
@@ -46,6 +46,6 @@ Leave it unset for local work: the app then speaks `dev:<realm>:<subject-uuid>`,
 API accepts only when `APP_ENV=local` AND the deployment holds no `PLATFORM_KEK`
 (`apps/api/core/auth.py::_verify_dev_token`). Both guards, always.
 
-`next.config.ts` refuses a DEPLOY build (`CALEVATE_DEPLOY_BUILD=1`) whose
+`next.config.ts` refuses a DEPLOY build (`WHYB_DEPLOY_BUILD=1`) whose
 `NEXT_PUBLIC_API_BASE_URL` is empty — the failure that builds green, health-polls green
 and serves an unusable app.

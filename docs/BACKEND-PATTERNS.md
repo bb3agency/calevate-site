@@ -1,4 +1,4 @@
-# Calevate — Backend Construction Patterns (CORE BLUEPRINT)
+# WHYB Voice — Backend Construction Patterns (CORE BLUEPRINT)
 
 Version 1.0 · July 2026. **This is the construction manual for every Python service
 — read it with TRD and DATA-MODEL before writing backend code.** It is part of the

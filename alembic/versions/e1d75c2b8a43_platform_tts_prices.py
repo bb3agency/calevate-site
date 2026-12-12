@@ -18,7 +18,7 @@ shape.
 
 ## Why a second table and not a second column on that one
 
-`platform_model_prices` is keyed on a model in `calevate_shared.engine.LLM_MODELS` and its
+`platform_model_prices` is keyed on a model in `whyb_shared.engine.LLM_MODELS` and its
 figures are USD per MILLION TOKENS. A TTS price has neither: it is per THOUSAND CHARACTERS
 and it belongs to a VOICE PROVIDER, not to a language model. Widening that table would
 have meant a nullable unit column and a key that means two things, which is the shape a
@@ -44,7 +44,7 @@ runs past it is paying more than this table says. That is a founder/vendor quest
 
 The same three properties `platform_model_prices` carries, for the same three reasons: a
 correction is a NEW instant so a re-rendered month resolves the price it was struck at;
-the shared `calevate_forbid_mutation` / `calevate_forbid_truncate` triggers apply with no
+the shared `whyb_forbid_mutation` / `whyb_forbid_truncate` triggers apply with no
 carve-out and `ENABLE ALWAYS` so `session_replication_role = replica` cannot switch them
 off; and there is no tenant whose row this could be (one Cartesia account for the whole
 deployment), so it carries no `tenant_id` and is registered in
@@ -119,12 +119,12 @@ def upgrade() -> None:
     op.execute(
         "CREATE TRIGGER platform_tts_prices_append_only "
         "BEFORE UPDATE OR DELETE ON platform_tts_prices "
-        "FOR EACH ROW EXECUTE FUNCTION calevate_forbid_mutation()"
+        "FOR EACH ROW EXECUTE FUNCTION whyb_forbid_mutation()"
     )
     op.execute(
         "CREATE TRIGGER platform_tts_prices_forbid_truncate "
         "BEFORE TRUNCATE ON platform_tts_prices "
-        "FOR EACH STATEMENT EXECUTE FUNCTION calevate_forbid_truncate()"
+        "FOR EACH STATEMENT EXECUTE FUNCTION whyb_forbid_truncate()"
     )
     op.execute(
         "ALTER TABLE platform_tts_prices ENABLE ALWAYS TRIGGER platform_tts_prices_append_only"

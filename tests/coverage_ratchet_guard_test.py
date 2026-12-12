@@ -181,7 +181,7 @@ _SELECTION = {
 _SERVICES = {
     "postgres": {
         "env": "DATABASE_URL",
-        "url": "postgresql+psycopg://localhost:5432/calevate",
+        "url": "postgresql+psycopg://localhost:5432/whyb",
         "reachable": True,
         "detail": "",
     },
@@ -1106,7 +1106,7 @@ class TestTheRecorderRecordsWhatHappened:
             env={
                 k: v
                 for k, v in os.environ.items()
-                if k not in ("COVERAGE_FILE", "COVERAGE_PROCESS_START", "CALEVATE_RATCHET_SHARD")
+                if k not in ("COVERAGE_FILE", "COVERAGE_PROCESS_START", "WHYB_RATCHET_SHARD")
             },
         )
         assert completed.returncode == 0, completed.stdout + completed.stderr

@@ -38,7 +38,7 @@ suppressions are removed by operations, not from here" named a desk that did not
 and `runbooks/dnc-complaint.md` §1 described a row nothing could produce.
 
 `add_global_numbers` is that desk. What it writes is a **platform-wide ABSOLUTE
-suppression**: a number Calevate will not dial for any tenant, on any classification,
+suppression**: a number WHYB Voice will not dial for any tenant, on any classification,
 ever — a regulator or TSP instruction naming a number, or our own permanent refusal
 after a complaint. It is deliberately NOT the national DND register: NCPR preferences
 are category-scoped and expire daily, and loading them here would refuse lawful

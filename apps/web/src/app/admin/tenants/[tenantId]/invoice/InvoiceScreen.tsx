@@ -18,7 +18,7 @@ import { PRINT_FAILED, usePrintDocument } from "@/lib/printDocument";
  * The SHEET is `components/invoiceDocument.tsx`, shared with the client's own screen: one
  * renderer, because it is one document. What is here is the operator's chrome — the month,
  * Print, and the operator-only `document_blockers` (D-659), which name the settings a GST
- * registration would need. Unset is the normal state while Calevate is below the threshold,
+ * registration would need. Unset is the normal state while WHYB Voice is below the threshold,
  * so they are a plain note and never part of the sheet: a settings name on a client's
  * statement is an internal, not an explanation.
  *

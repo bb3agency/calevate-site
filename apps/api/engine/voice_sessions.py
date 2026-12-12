@@ -12,9 +12,9 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Final, Literal, cast
 
-from calevate_shared import call_words, voice_lines
-from calevate_shared.call_script import fill_spoken_line, substitute_variables
-from calevate_shared.engine import (
+from whyb_shared import call_words, voice_lines
+from whyb_shared.call_script import fill_spoken_line, substitute_variables
+from whyb_shared.engine import (
     AgentConfig,
     HandoffSpec,
     TurnDetection,
@@ -22,9 +22,9 @@ from calevate_shared.engine import (
     compose_engine_prompt,
     compose_first_utterance,
 )
-from calevate_shared.events import CallDirection
-from calevate_shared.spoken_style import style_for
-from calevate_shared.voice_session import (
+from whyb_shared.events import CallDirection
+from whyb_shared.spoken_style import style_for
+from whyb_shared.voice_session import (
     LINE_TOOLS,
     CallManners,
     CameBack,

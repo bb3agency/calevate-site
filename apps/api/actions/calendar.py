@@ -92,12 +92,12 @@ def calendar_unavailable() -> ProblemError:
         code="calendar_not_configured",
         title="Calendar booking is not switched on yet",
         detail=(
-            "Calevate's link to Google Calendar has not been set up on our side, so an "
+            "WHYB Voice's link to Google Calendar has not been set up on our side, so an "
             "agent cannot check your diary or book into it yet. Nothing else about your "
             "agents is affected."
         ),
         remediation=(
-            "There is nothing for you to set up. Ask your Calevate team when calendar "
+            "There is nothing for you to set up. Ask your WHYB Voice team when calendar "
             "booking will be ready — quote the reference on this message."
         ),
     )

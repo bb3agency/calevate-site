@@ -42,7 +42,7 @@ defect in this repo even when both work (CLAUDE.md).
 **Deliberate non-reuse, said out loud.** Two checks here are NOT delegated, because they
 ask something the guardrails structurally cannot:
 
-* `cross_tenant_isolation` connects as the unprivileged `calevate_app` role and reads
+* `cross_tenant_isolation` connects as the unprivileged `whyb_app` role and reads
   real restored rows under two different `app.tenant_id` values. `check_rls_coverage`
   reads `pg_policy` — it proves the policy *exists and mentions the GUC*, never that it
   *behaves*. On a restored database the second question is the one that matters.
@@ -100,7 +100,7 @@ DEFAULT_RECORD_DIR = REPO_ROOT / "docs" / "evidence"
 # Every destructive statement in this file checks a database name against this pattern
 # first: the drill's worst plausible bug is pointing itself at a real database, and the
 # cheapest defence against it is a name shape that no real database has.
-SCRATCH_DB_PATTERN = re.compile(r"^calevate_drill_(src|restore)_[0-9]{8}t[0-9]{6}z$")
+SCRATCH_DB_PATTERN = re.compile(r"^whyb_drill_(src|restore)_[0-9]{8}t[0-9]{6}z$")
 
 # The one place the local drill's scope is written down. Each entry names what was NOT
 # exercised and the credential or account that would be needed to exercise it, so the
@@ -132,7 +132,7 @@ NOT_COVERED: tuple[tuple[str, str, str], ...] = (
         "`rclone copy --checksum`, the read-back it performs and "
         "`rclone delete --min-age` retention pruning are all untested.",
         "a Backblaze B2 / S3 / Hetzner Storage Box account and "
-        "/etc/calevate/rclone.conf from the secrets manager",
+        "/etc/whyb/rclone.conf from the secrets manager",
     ),
     (
         "age_identity_retrieval",
@@ -151,8 +151,8 @@ NOT_COVERED: tuple[tuple[str, str, str], ...] = (
     ),
     (
         "systemd_schedule",
-        "The timers themselves (calevate-basebackup, calevate-dump-offsite, "
-        "calevate-backup-health), OnFailure= routing, Persistent=true catch-up, and "
+        "The timers themselves (whyb-basebackup, whyb-dump-offsite, "
+        "whyb-backup-health), OnFailure= routing, Persistent=true catch-up, and "
         "backup-health.sh's reading of `systemctl show` — which infra/backup/README.md "
         "§9 flags as never exercised against a live systemd.",
         "a host booted under systemd with the units installed",
@@ -221,7 +221,7 @@ AUDIT_ENTRIES = 6
 #: not even parse — and `_raises` reads an `UndefinedColumn` as "the database did not
 #: refuse", i.e. a correct ledger reported UNPROTECTED. And a no-op write is invisible to
 #: the two triggers that compare NEW to OLD (`platform_secrets_forbid_mutation` permits
-#: exactly the D-97 KEK re-wrap columns; `calevate_preference_scrub_append_only` permits
+#: exactly the D-97 KEK re-wrap columns; `whyb_preference_scrub_append_only` permits
 #: exactly the `ON DELETE SET NULL` of `campaign_id`), so it would prove nothing about
 #: either even where it parsed.
 #:
@@ -284,7 +284,7 @@ _APPEND_ONLY_PROBE_SET = {
     "platform_engine_minute_prices": "source_note = source_note || 'x'",
     # Not tenant-scoped either; `source_note` because `band` carries a CHECK.
     "platform_engine_model_bands": "source_note = source_note || 'x'",
-    # D-499: platform-scoped for `platform_model_prices`' reason — the payer is Calevate,
+    # D-499: platform-scoped for `platform_model_prices`' reason — the payer is WHYB Voice,
     # so there is no tenant whose row this could be and no `tenant_id` to mutate. `ref` is
     # the safe target: `qty`/`unit_cost_paid` carry non-negative CHECKs and `ref` carries
     # `ck_platform_ai_usage_ref_shape`, so appending to `meta` would be the only other
@@ -449,7 +449,7 @@ class Dsns:
     """Connection strings for two roles, in the two forms this repo actually uses.
 
     `owner` runs DDL and the dump (it must bypass RLS — see `dump`); `app` is the
-    unprivileged `calevate_app` role the cross-tenant probe needs; `maintenance` is
+    unprivileged `whyb_app` role the cross-tenant probe needs; `maintenance` is
     `owner` pointed at `postgres` so CREATE/DROP DATABASE has somewhere to run.
 
     TWO FORMS, and mixing them is a real failure rather than a nicety: `alembic`,
@@ -634,15 +634,15 @@ class RestoreDrill:
             stamp=stamp,
             sabotage=args.sabotage,
         )
-        self.source_db = f"calevate_drill_src_{stamp}"
-        self.restore_db = f"calevate_drill_restore_{stamp}"
+        self.source_db = f"whyb_drill_src_{stamp}"
+        self.restore_db = f"whyb_drill_restore_{stamp}"
         assert_scratch(self.source_db, self.dsns.protected)
         assert_scratch(self.restore_db, self.dsns.protected)
-        self.work = Path(tempfile.mkdtemp(prefix=f"calevate-drill-{stamp}-"))
-        self.bucket = f"calevate-drill-{stamp}"
+        self.work = Path(tempfile.mkdtemp(prefix=f"whyb-drill-{stamp}-"))
+        self.bucket = f"whyb-drill-{stamp}"
         self.record.bucket = self.bucket
-        self.artifact = f"calevate-{stamp}.dump.age"
-        self.evidence_name = f"calevate-{stamp}.evidence.json"
+        self.artifact = f"whyb-{stamp}.dump.age"
+        self.evidence_name = f"whyb-{stamp}.evidence.json"
         day = datetime.now(UTC).strftime("%Y/%m/%d")
         # The layout dump-offsite.sh writes and database-restore.md §10 reads back.
         self.key = f"postgres/{day}/{self.artifact}"
@@ -1078,7 +1078,7 @@ class RestoreDrill:
     def dump(self) -> Path:
         with self.stage("dump") as step:
             options = production_dump_options()
-            target = self.work / f"calevate-{self.record.stamp}.dump"
+            target = self.work / f"whyb-{self.record.stamp}.dump"
             # As the OWNER, which for this cluster is a superuser. That is not a hard
             # rule 1 violation and dump-offsite.sh explains why: rule 1 forbids the
             # admin role in APP code paths, and a backup is not one. It is also not
@@ -1436,7 +1436,7 @@ class RestoreDrill:
         self.check(
             "cross_tenant_isolation",
             ok,
-            f"as calevate_app: tenant A sees {seen_a} of its {rows_a} leads, tenant B "
+            f"as whyb_app: tenant A sees {seen_a} of its {rows_a} leads, tenant B "
             f"sees {seen_b}, no GUC set sees {unset} (must be 0)",
             tenant_a_visible=seen_a,
             tenant_b_visible=seen_b,
@@ -1578,7 +1578,7 @@ class RestoreDrill:
         # never once executed — `_check_audit_chain`, two lines earlier in `verify()`,
         # aborted the stage with a TypeError on every run since both were written in the
         # same commit. Run for the first time, it went RED on a correct database, because
-        # pg_dump does not reach a policied table: `05bba2f3c19c` grants `calevate_app`
+        # pg_dump does not reach a policied table: `05bba2f3c19c` grants `whyb_app`
         # DML on tables, and `c5a9e34b71d0` grants USAGE (deliberately not SELECT) on the
         # one sequence in the schema — so pg_dump dies first on
         #
@@ -1606,10 +1606,10 @@ class RestoreDrill:
         self.check(
             "pg_dump_under_rls",
             refused,
-            f"pg_dump as calevate_app is REFUSED ({reason}, exit {process.returncode}) "
+            f"pg_dump as whyb_app is REFUSED ({reason}, exit {process.returncode}) "
             "— the loud failure, not a silent empty backup"
             if refused
-            else f"pg_dump as calevate_app SUCCEEDED (exit {process.returncode}) — that is "
+            else f"pg_dump as whyb_app SUCCEEDED (exit {process.returncode}) — that is "
             "the silent, empty-but-successful backup dump-offsite.sh's tripwire exists for",
             exit_code=process.returncode,
             refusal=reason,
@@ -1986,10 +1986,10 @@ def main(argv: list[str] | None = None) -> int:
         "--s3-endpoint", default=os.environ.get("DRILL_S3_ENDPOINT", "http://127.0.0.1:9000")
     )
     parser.add_argument(
-        "--s3-access-key", default=os.environ.get("DRILL_S3_ACCESS_KEY", "calevate")
+        "--s3-access-key", default=os.environ.get("DRILL_S3_ACCESS_KEY", "whyb")
     )
     parser.add_argument(
-        "--s3-secret-key", default=os.environ.get("DRILL_S3_SECRET_KEY", "calevate123")
+        "--s3-secret-key", default=os.environ.get("DRILL_S3_SECRET_KEY", "whybvoice123")
     )
     parser.add_argument("--internal-write-audit", type=int, help=argparse.SUPPRESS)
     parser.add_argument("--internal-verify-chain", action="store_true", help=argparse.SUPPRESS)

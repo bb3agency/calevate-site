@@ -2,7 +2,7 @@
 
     GET  /v1/admin/organizations/{org_id}/call-lines   the value in force, where it comes from,
                                                        and the client's open request
-    PUT  /v1/admin/organizations/{org_id}/call-lines   set it, or null for Calevate's default;
+    PUT  /v1/admin/organizations/{org_id}/call-lines   set it, or null for WHYB Voice's default;
                                                        a raise closes the open request
     POST /v1/admin/organizations/{org_id}/call-lines/requests/{request_id}/decline
                                                        answer a request with "no", and why
@@ -84,11 +84,11 @@ class CallLinesOut(BaseModel):
 
     #: The number of calls at once in force.
     call_lines: int
-    #: The operator's choice; `null` is Calevate's default.
+    #: The operator's choice; `null` is WHYB Voice's default.
     call_lines_chosen: int | None
     #: `organization` when an operator chose it, `platform` for the default.
     source: Literal["organization", "platform"]
-    #: A free-trial account: its default is the trial's, and Calevate's dial gate holds it.
+    #: A free-trial account: its default is the trial's, and WHYB Voice's dial gate holds it.
     on_trial: bool
     min_lines: int
     max_lines: int
@@ -107,7 +107,7 @@ class CallLinesOut(BaseModel):
 class CallLinesIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    #: `null` goes back to Calevate's default.
+    #: `null` goes back to WHYB Voice's default.
     call_lines: int | None
 
 
@@ -170,7 +170,7 @@ async def _admin_request(
 
 
 _DESCRIPTION = (
-    "How many calls this client may have at once. `null` is Calevate's default: "
+    "How many calls this client may have at once. `null` is WHYB Voice's default: "
     f"{PAID_CALL_LINES_DEFAULT} for a paying client, {TRIAL_CALL_LINES_DEFAULT} on a free "
     f"trial; a chosen value is {CALL_LINES_MIN}-{CALL_LINES_MAX}. Every dial counts the "
     "client's calls in progress and refuses one more with `call_lines_busy`. `open_request` "
@@ -267,7 +267,7 @@ class CallLineRequestOut(BaseModel):
     resolved_at: datetime | None
     #: The lines in force when a raise answered it.
     lines_granted: int | None
-    #: Calevate's reason, when it was declined.
+    #: WHYB Voice's reason, when it was declined.
     decline_reason: str | None
 
 
@@ -522,9 +522,9 @@ class CallLineRequestIn(BaseModel):
     response_model=CallLineRequestOut,
     status_code=201,
     openapi_extra=permission_meta("org:manage"),
-    summary="Ask Calevate for more calls at once",
+    summary="Ask WHYB Voice for more calls at once",
     description=(
-        "Opens a request and tells Calevate's operators. One request is open at a time: "
+        "Opens a request and tells WHYB Voice's operators. One request is open at a time: "
         "asking again while one waits answers that one with 200 and tells nobody twice. "
         "Refused on a free trial (`call_lines_request_on_trial`), at the most an account can "
         "have (`call_lines_at_most`), and for a day after a decline "

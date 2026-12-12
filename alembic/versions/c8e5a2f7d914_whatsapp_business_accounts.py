@@ -6,7 +6,7 @@ Revises: e7a3c5d9b1f4
 Create Date: 2026-10-15 12:00:00.000000
 
 1. `whatsapp_accounts` (tenant, FORCE-RLS): one WhatsApp Business Account (WABA) and its
-   sending number, connected by the client through Embedded Signup with Calevate as the
+   sending number, connected by the client through Embedded Signup with WHYB Voice as the
    Meta Tech Provider. The business token is NOT here: it is an `integration_credentials`
    row (kind `meta_cloud`, sealed per tenant) that `credential_id` points at.
    Meta's webhooks arrive for ONE app and name only the WABA, so the read policy also admits
@@ -16,7 +16,7 @@ Create Date: 2026-10-15 12:00:00.000000
    verified under OUR app secret, so the id is Meta's statement, not a stranger's guess.
    Writes are never widened. A WABA can be connected to one client at a time: a partial
    unique index over live rows enforces it across tenants (unique indexes ignore RLS).
-2. `whatsapp_templates` (tenant, FORCE-RLS): Calevate's standard UTILITY templates and the
+2. `whatsapp_templates` (tenant, FORCE-RLS): WHYB Voice's standard UTILITY templates and the
    client's own, as submitted to the client's WABA, with the review status Meta reports.
 3. `consent_ledger` gains the source `in_call_agent_question`: the voice agent asked the
    caller during the call and the caller said yes or no. Like `inbound_call_verbal`, a grant
@@ -46,7 +46,7 @@ _OWN_TENANT = f"(tenant_id = {_TENANT_GUC})"
 
 _ACCOUNT_STATUSES = ("connecting", "connected", "needs_attention", "disconnected")
 _ONBOARDINGS = ("new", "business_app", "grant_access")
-_ORIGINS = ("calevate", "client")
+_ORIGINS = ("whyb", "client")
 _CATEGORIES = ("UTILITY", "MARKETING")
 _TEMPLATE_STATUSES = (
     "draft",

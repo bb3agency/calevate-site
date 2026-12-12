@@ -20,9 +20,9 @@ from apps.api.db.session import tenant_session
 from apps.api.ingest.lead_policy import LeadCallPlan, business_holidays, save_plan
 from apps.api.tenancy import call_lines
 from apps.api.tenancy.call_lines_routes import router as call_lines_router
-from calevate_shared.call_script import CallScript, ScriptStep
-from calevate_shared.calling_window import IST
-from calevate_shared.opening_notices import OpeningNotices
+from whyb_shared.call_script import CallScript, ScriptStep
+from whyb_shared.calling_window import IST
+from whyb_shared.opening_notices import OpeningNotices
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text

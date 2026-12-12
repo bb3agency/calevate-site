@@ -12,15 +12,15 @@ from __future__ import annotations
 import pytest
 from apps.api.healer.routes import FallbackPhoneIn
 from apps.api.ingest.service import normalize_phone as ingest_normalize
-from calevate_shared.extraction import (
+from whyb_shared.extraction import (
     PHONE_NEEDS_REVIEW,
     ExtractionField,
     ExtractionSchemaSpec,
     captured_phone,
     validate_extraction,
 )
-from calevate_shared.extraction import normalize_phone as extraction_normalize
-from calevate_shared.indian_mobile import (
+from whyb_shared.extraction import normalize_phone as extraction_normalize
+from whyb_shared.indian_mobile import (
     INDIAN_MOBILE_E164_PATTERN,
     MOBILE_LEADING_DIGITS,
     is_indian_mobile,

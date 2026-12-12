@@ -1,4 +1,4 @@
-# Positioning: Calevate as the qualification layer
+# Positioning: WHYB Voice as the qualification layer
 
 **Status:** adopted, 25 Aug 2026. Governs the marketing site only
 (`apps/web/src/app/page.tsx` section 03, `apps/web/src/components/marketing/roiCalculator.tsx`,
@@ -8,14 +8,14 @@
 
 ## 1. The problem this replaces
 
-The homepage ROI calculator compared **Calevate at the published self-serve rate against
+The homepage ROI calculator compared **WHYB Voice at the published self-serve rate against
 hiring telecallers, on the same calls**. That comparison is honest for a receptionist
 workload — the default call length there is two minutes, and a two-minute call is an
 enquiry being written down.
 
 It stops being honest as the call gets long, and at the top of the slider it loses. At
 200 calls/day × 6-minute calls it showed four telecallers at ₹1,48,000/month against
-Calevate at ₹1,56,000/month, and the buyer was invited to conclude that hiring wins.
+WHYB Voice at ₹1,56,000/month, and the buyer was invited to conclude that hiring wins.
 
 The defect is not the arithmetic — the arithmetic was right. The defect is that the two
 sides were **never alternatives**. A six-minute call is a sales conversation, and nobody's
@@ -26,7 +26,7 @@ per-minute agent and got the answer that comparison deserves.
 
 The split every sales organisation already runs: **one person qualifies, another closes.**
 
-- **Stage 1 — Calevate qualifies the whole list.** Every inbound enquiry and every name on
+- **Stage 1 — WHYB Voice qualifies the whole list.** Every inbound enquiry and every name on
   the owner's list gets a short first call, quickly, and comes back categorised with
   structured fields captured.
 - **Stage 2 — humans close only the qualified subset.** The owner's salespeople spend their
@@ -46,7 +46,7 @@ demand that has been qualified for them.
   sliders for that reason, exactly as the telecaller benchmarks are.
 - `computeTwoStage(inputs)` — **composed from `computeRoi`, not re-derived.** Option A is
   `computeRoi(inputs)`; option B's first stage is `computeRoi({…, avgMinutes: qualifyMinutes})`
-  read for `calevatePaise`; option B's second stage is `computeRoi({…, callsPerDay: qualified})`
+  read for `whybPaise`; option B's second stage is `computeRoi({…, callsPerDay: qualified})`
   read for `humanTotalPaise`. One cost model at three volumes, so the two sides of the
   comparison cannot drift into disagreeing about what a telecaller costs. Money stays
   integer paise throughout (module header doctrine, hard rule 7's reasoning).
@@ -60,7 +60,7 @@ demand that has been qualified for them.
 | | |
 |---|---|
 | **A. Your people work the whole list** | 4 salespeople · **₹1,48,000/mo** |
-| B. Calevate's first call to all 5,200 | ₹52,000/mo |
+| B. WHYB Voice's first call to all 5,200 | ₹52,000/mo |
 | B. Your 2 salespeople, on the 1,560 qualified conversations | ₹74,000/mo |
 | **B. Together** | **₹1,26,000/mo** |
 | **Difference** | **₹22,000/mo**, and 4 salespeople → 2 |
@@ -121,7 +121,7 @@ Nothing on the page claims a capability that is not in the tree today.
 |---|---|
 | Every enquiry and every name gets the first call | `apps/api/ingest/service.py:1` — "Instant lead callback: webhook-in → lead → compliance gate → outbound (FLOWS §4)"; `apps/api/ingest/service.py:395` dispatches. Bulk lists: `apps/api/campaigns/service.py:1` (draft → launch gate → dispatch → retries). |
 | The gap between the form and the dial is timed | `apps/api/core/alerting.py:611` `record_speed_to_lead(seconds, outcome=…)`, called on all four exits of `ingest/service.py` (:368, :379, :390, :406). **The page states the measurement, not a duration** — see §6. |
-| Each call lands as a row with the fields you asked for | `packages/shared/src/calevate_shared/extraction.py:79` `ExtractionField` / `:105` `ExtractionSchemaSpec`; `apps/api/crm/columns.py:16` — "The extraction schema IS the Leads table's column list (TRD §7 (c))"; one registry, one resolver, screen and CSV mirrored. |
+| Each call lands as a row with the fields you asked for | `packages/shared/src/whyb_shared/extraction.py:79` `ExtractionField` / `:105` `ExtractionSchemaSpec`; `apps/api/crm/columns.py:16` — "The extraction schema IS the Leads table's column list (TRD §7 (c))"; one registry, one resolver, screen and CSV mirrored. |
 | The lead comes back marked | `apps/api/crm/schemas.py:29` — `LeadStatus = Literal["new","contacted","interested","hot","won","lost"]`, a fixed enum (D-21). |
 | Someone who wants to book reaches you as an alert | `apps/workers/pipeline.py` `reads_hot`: a connected call whose business outcome (D-836) moves the lead to Hot → `_maybe_notify_hot_lead` moves the lead through `_advance_lead_status` and enqueues the alert once per lead per call through the outbox (D-841); FLOWS §6 targets the owner within 2 minutes. |
 | Your dashboard reads it back as a funnel | `apps/api/crm/performance.py:3` (Calls → Connected → Qualified), `:46` `QUALIFIED_STATUSES = ("contacted","interested","hot","won")`, `:16` — Qualified is lead-level, so three calls that qualify one lead are one outcome. |
@@ -160,7 +160,7 @@ percentages, no `Nx` multiples, no "study/research/survey/on average", no
 
 ## 7. What did NOT change
 
-- **No price moved.** `CALEVATE_PAISE_PER_MIN` is still 500 paise, still tracking
+- **No price moved.** `WHYB_PAISE_PER_MIN` is still 500 paise, still tracking
   `self_serve_inr_per_min`. TRD §10 is untouched. This is a marketing surface only.
 - **The head-to-head comparison survives** and remains the default, because it is the
   honest one at the calculator's default two-minute call.

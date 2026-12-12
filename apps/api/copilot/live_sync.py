@@ -52,8 +52,8 @@ def answering_key(realm: ConversationRealm, owner_id: UUID, *, account: UUID | N
     if realm == "client":
         if account is None:
             raise ValueError("a client conversation is scoped to an account")
-        return f"calevate:copilot:answering:client:{account}:{owner_id}"
-    return f"calevate:copilot:answering:{realm}:{owner_id}"
+        return f"whyb:copilot:answering:client:{account}:{owner_id}"
+    return f"whyb:copilot:answering:{realm}:{owner_id}"
 
 
 async def answer_started(

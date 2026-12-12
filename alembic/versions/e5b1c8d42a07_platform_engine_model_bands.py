@@ -12,7 +12,7 @@ added (Composer v0.1, Qwen3.6 27B) stayed unsellable until somebody shipped code
 decision, 11 Oct 2026: an operator records the band in the ops console, step-up confirmed
 and audited, and the newest row per (engine, model_id) is in force.
 
-Append-only with the shared `calevate_forbid_mutation` / `calevate_forbid_truncate`
+Append-only with the shared `whyb_forbid_mutation` / `whyb_forbid_truncate`
 triggers, `ENABLE ALWAYS`, for `platform_engine_minute_prices`' reason: the band decides
 which rate a minute is metered at, and an editable row would let today's reading rewrite
 what a past publish was priced against. Platform-scoped (one engine account for the
@@ -102,11 +102,11 @@ def upgrade() -> None:
     )
     op.execute(
         f"CREATE TRIGGER {_TABLE}_append_only BEFORE UPDATE OR DELETE ON {_TABLE} "
-        "FOR EACH ROW EXECUTE FUNCTION calevate_forbid_mutation()"
+        "FOR EACH ROW EXECUTE FUNCTION whyb_forbid_mutation()"
     )
     op.execute(
         f"CREATE TRIGGER {_TABLE}_forbid_truncate BEFORE TRUNCATE ON {_TABLE} "
-        "FOR EACH STATEMENT EXECUTE FUNCTION calevate_forbid_truncate()"
+        "FOR EACH STATEMENT EXECUTE FUNCTION whyb_forbid_truncate()"
     )
     op.execute(f"ALTER TABLE {_TABLE} ENABLE ALWAYS TRIGGER {_TABLE}_append_only")
     op.execute(f"ALTER TABLE {_TABLE} ENABLE ALWAYS TRIGGER {_TABLE}_forbid_truncate")

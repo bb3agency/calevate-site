@@ -9,7 +9,7 @@ import { useShellWallet } from "@/lib/api/wallet";
 export const TRIAL_LOCK_COPY = {
   numbers: {
     title: "Your own phone number comes after the trial",
-    body: "Test calls ring from a shared Calevate number until then.",
+    body: "Test calls ring from a shared WHYB Voice number until then.",
     info: "Add credit, verify your business, then buy a number in its name.",
   },
   campaigns: {

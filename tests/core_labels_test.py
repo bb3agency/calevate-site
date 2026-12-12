@@ -25,7 +25,7 @@ from apps.api.db.session import tenant_session
 from apps.workers import core_labels as worker
 from apps.workers.extraction import AssistCapability
 from apps.workers.script_assist import JsonAnswer
-from calevate_shared.lead_fields import (
+from whyb_shared.lead_fields import (
     CORE_KEYS,
     CORE_LABEL_MAX_CHARS,
     CORE_LEAD_FIELDS,

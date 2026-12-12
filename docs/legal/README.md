@@ -3,16 +3,16 @@
 ## The source of truth: `LEGAL-OPS-PLAYBOOK.md`
 
 `LEGAL-OPS-PLAYBOOK.md` is the **decision-complete** working playbook for every legality
-Calevate faces — the founder's final scenario, dated 24 Aug 2026. Read it first for any
+WHYB Voice faces — the founder's final scenario, dated 24 Aug 2026. Read it first for any
 legal, tax, telecom, or data-protection question. Its headline decisions (the ones that
 change how the code should behave):
 
 - **India-only B2B. No foreign clients.** No FEMA / FIRC / LUT / IEC / SOFTEX / Stripe Atlas
   / US TCPA / EU workstream. Andhra Pradesh + Telangana at launch, Telugu-first.
-- **Sole proprietor** (the founder). Calevate is a product/trade name, not a company.
+- **Sole proprietor** (the founder). WHYB Voice is a product/trade name, not a company.
 - **Model B only** for phone numbers: the *client* owns and KYCs the connection on their own
-  licensed carrier account; Calevate is the **Telemarketer (TM)**, the client is the
-  **Principal Entity (PE)**. Never resell numbers from a pool in Calevate's name (Model A).
+  licensed carrier account; WHYB Voice is the **Telemarketer (TM)**, the client is the
+  **Principal Entity (PE)**. Never resell numbers from a pool in WHYB Voice's name (Model A).
 - **No GST at launch** (below the ₹20 lakh services threshold; inter-state supply does not
   force it). Proforma / bill of supply, never a GST tax invoice, until a GSTIN exists.
 - **Inbound reception can go live without DLT TM.** **Any outbound** (callback or campaign)

@@ -5,7 +5,7 @@ Revises: d4a7b2c91e30
 Create Date: 2026-10-02 00:00:00.000000
 
 `calls.carrier` is the carrier that holds this call's leg: `vobiz` or `plivo`
-(`calevate_shared.carrier.CARRIERS`). Hanging a call up, reading its call record and
+(`whyb_shared.carrier.CARRIERS`). Hanging a call up, reading its call record and
 counting the lines it occupies all have to address the carrier that actually carries it,
 and `Settings.carrier` is a live switch: reading the switch at hang-up time sends the
 request to whichever carrier the switch names NOW, which is the wrong account for every

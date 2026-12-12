@@ -18,8 +18,8 @@
 import type { OAuthKind } from "@/lib/api/actions";
 import { lookup } from "@/lib/lookup";
 
-export const OAUTH_START_KEY = "calevate.oauth.start";
-export const OAUTH_RETURN_KEY = "calevate.oauth.return";
+export const OAUTH_START_KEY = "whyb.oauth.start";
+export const OAUTH_RETURN_KEY = "whyb.oauth.return";
 /** As long as the server's own state lasts. */
 const MAX_AGE_MS = 10 * 60 * 1000;
 

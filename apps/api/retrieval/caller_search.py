@@ -9,7 +9,7 @@ property would each have to be right in every copy.
 --------------------------------------------------------------------------------
 IT RETURNS REFERENCES, NOT PASSAGES — AND SO IT IS NOT A `RetrievalProvider`
 --------------------------------------------------------------------------------
-The `calevate_shared.retrieval` port is the KNOWLEDGE port: a `Passage` carries `text`, a
+The `whyb_shared.retrieval` port is the KNOWLEDGE port: a `Passage` carries `text`, a
 `Provenance` carries a `source_id` and a KB source's own name, and a `RetrievalTier` is
 T0-T4 over published knowledge. This store deliberately holds NO CONTENT, so it cannot
 produce a `Passage` without re-reading the caller's sentence out of the source table and

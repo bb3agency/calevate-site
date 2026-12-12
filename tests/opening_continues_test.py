@@ -13,8 +13,8 @@ from apps.api.agents.test_conversations import Turn, hard_check
 from apps.api.agents.turn_checks import SOUND_KINDS, conversation_problems, opened_again
 from apps.workers.opening_line import opening_problems
 from apps.workers.script_assist import language_problems
-from calevate_shared.call_script import CallScript, compile_call_script
-from calevate_shared.engine import (
+from whyb_shared.call_script import CallScript, compile_call_script
+from whyb_shared.engine import (
     OPENING_CONTINUES_RULE,
     START_OF_CALL_HEADER,
     TRUTHFUL_ANSWER_MARKER,
@@ -24,7 +24,7 @@ from calevate_shared.engine import (
     compose_placed_call_first_words,
     engine_prompt_layers,
 )
-from calevate_shared.spoken_guard import latin_word_problem, latin_words
+from whyb_shared.spoken_guard import latin_word_problem, latin_words
 
 OPENING = "నమస్కారం అండి, Sri Estates నుంచి కాల్ చేస్తున్నాను. ఇప్పుడు రెండు నిమిషాలు మాట్లాడొచ్చా?"
 NOTICE = "ఇది Sri Estates ఏఐ అసిస్టెంట్."

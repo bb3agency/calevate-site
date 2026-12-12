@@ -28,8 +28,8 @@ import re
 from dataclasses import dataclass, field
 from typing import Final
 
-from calevate_shared.call_words import Live, table
-from calevate_shared.extraction import ascii_digits
+from whyb_shared.call_words import Live, table
+from whyb_shared.extraction import ascii_digits
 
 # --- Number-shaped patterns ---------------------------------------------------
 

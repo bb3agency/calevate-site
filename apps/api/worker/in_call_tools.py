@@ -35,8 +35,8 @@ from datetime import UTC, datetime
 from typing import Final
 from uuid import UUID
 
-from calevate_shared.calling_window import Slot, SlotRefusal, offer_on_day, resolve_slot
-from calevate_shared.worker_api import (
+from whyb_shared.calling_window import Slot, SlotRefusal, offer_on_day, resolve_slot
+from whyb_shared.worker_api import (
     CallbackBookIn,
     CallbackCancelIn,
     CallbackCancelOut,

@@ -357,7 +357,7 @@ describe("failure paths a person can act on", () => {
       page,
       routes({
         "POST /v1/agents": problem(409, {
-          type: "urn:calevate:tenancy/account_not_open",
+          type: "urn:whyb:tenancy/account_not_open",
           title: "This account is closed",
           detail: "New agents cannot be created on a closed account.",
           remediation: "Talk to us about reopening it.",

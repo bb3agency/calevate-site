@@ -14,7 +14,7 @@ from urllib.parse import parse_qs, urlsplit
 import pytest
 import pytest_asyncio
 import websockets
-from calevate_shared.voice_session import MeasureRequest, TurnTiming, VoiceSession
+from whyb_shared.voice_session import MeasureRequest, TurnTiming, VoiceSession
 from voice_worker import measure as m
 from voice_worker.latency import (
     LEGS,

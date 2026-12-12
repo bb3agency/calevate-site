@@ -9,7 +9,7 @@ registries below with the reason it cannot be one.
 THE SECOND DIRECTION LEARNED A NEW SOURCE OF TRUTH (PLATFORM-CONFIG §12). Before the
 console existed, `.env.example` was the only place a key could be declared, so "in
 Settings but not in the example" was always a documentation gap. It is not any more: a
-key an operator sets at `admin.calevate.tech/ops` is DECLARED THERE, and requiring it in
+key an operator sets at `admin.whybvoice.com/ops` is DECLARED THERE, and requiring it in
 the example as well would fail this guardrail the day the first key moves — with the
 tempting fix being to weaken the guardrail. So a console-managed key is declared, and a
 key that is in NEITHER place is still a failure, which is the half that was doing the
@@ -57,7 +57,7 @@ import sys
 from collections.abc import Iterator
 from pathlib import Path
 
-from calevate_shared.config import SDK_OWNED_ENV_KEYS, Settings
+from whyb_shared.config import SDK_OWNED_ENV_KEYS, Settings
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 SEARCH_DIRS = ("apps", "packages", "scripts")
@@ -153,12 +153,12 @@ SDK_ENV_KEYS: dict[str, str] = {
 
 # THIS DICT IS PROSE; `SDK_OWNED_ENV_KEYS` IS THE MECHANISM (D-188). `Settings` must drop
 # exactly these keys from the `.env` it reads or refuse to construct at all, so the set is
-# now enforced in `calevate_shared.config` and this registry is the explanation of it.
+# now enforced in `whyb_shared.config` and this registry is the explanation of it.
 # Asserted at import rather than described, because a key documented here and missing
 # there is a repo-root process that crashes on boot, and a key there and missing here is
 # an undocumented exception to `extra="forbid"` — both silent.
 assert set(SDK_ENV_KEYS) == set(SDK_OWNED_ENV_KEYS), (
-    "SDK_ENV_KEYS and calevate_shared.config.SDK_OWNED_ENV_KEYS disagree: "
+    "SDK_ENV_KEYS and whyb_shared.config.SDK_OWNED_ENV_KEYS disagree: "
     f"{sorted(set(SDK_ENV_KEYS) ^ set(SDK_OWNED_ENV_KEYS))}. They are one set — the "
     "reason lives here, the enforcement lives there."
 )
@@ -422,7 +422,7 @@ def main() -> int:
         for failure in failures:
             print(f"  - {failure}")
         print(
-            "\nA new key goes in BOTH .env.example and calevate_shared.config.Settings, "
+            "\nA new key goes in BOTH .env.example and whyb_shared.config.Settings, "
             "and is read through Settings — never os.getenv (DEV-SETUP §4)."
         )
         return 1

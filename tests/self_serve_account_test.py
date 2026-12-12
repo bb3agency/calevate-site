@@ -33,7 +33,7 @@ GOOD_PASSWORD = "four unrelated words here"
 
 
 def _address(prefix: str) -> str:
-    return f"{prefix}-{uuid.uuid4().hex[:10]}@calevate-test.example"
+    return f"{prefix}-{uuid.uuid4().hex[:10]}@whyb-test.example"
 
 
 @pytest.fixture(autouse=True)
@@ -164,7 +164,7 @@ async def test_a_code_mailed_to_one_address_does_not_verify_one_that_only_casefo
     `lower()` keeps them apart, so a code mailed to the second must not open a verified
     account on the first."""
     tag = uuid.uuid4().hex[:10]
-    mine, theirs = f"mass-{tag}@calevate-test.example", f"maß-{tag}@calevate-test.example"
+    mine, theirs = f"mass-{tag}@whyb-test.example", f"maß-{tag}@whyb-test.example"
     planted.extend([mine, theirs])
     box = await _start(monkeypatch, mine)
 
@@ -184,7 +184,7 @@ async def test_a_code_mailed_to_one_address_does_not_verify_one_that_only_casefo
 async def test_an_address_with_a_sharp_s_can_be_found_to_sign_in(
     monkeypatch: pytest.MonkeyPatch, planted: list[str]
 ) -> None:
-    address = f"maß-{uuid.uuid4().hex[:10]}@calevate-test.example"
+    address = f"maß-{uuid.uuid4().hex[:10]}@whyb-test.example"
     planted.append(address)
     box = await _start(monkeypatch, address)
     created = await registration.complete_signup(
@@ -229,7 +229,7 @@ def _id_token(expected_nonce: str, **over: Any) -> str:
         "sub": f"g-{uuid.uuid4().hex}",
         "email": _address("google"),
         "email_verified": True,
-        "hd": "calevate-test.example",
+        "hd": "whyb-test.example",
         "name": "Ravi Kumar",
         "nonce": expected_nonce,
         "iat": int(now.timestamp()),

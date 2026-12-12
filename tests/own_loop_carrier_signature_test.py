@@ -15,8 +15,8 @@ from apps.api.core.settings import get_settings
 from apps.api.reliability import carrier_signing
 from apps.api.reliability.call_claims import placed_claim, stream_address
 from apps.api.worker import voice_service as service
-from calevate_shared.plivo_signature import signature
-from calevate_shared.voice_session import CarrierSignature, OpenSession, RefusedSession
+from whyb_shared.plivo_signature import signature
+from whyb_shared.voice_session import CarrierSignature, OpenSession, RefusedSession
 from tests.own_loop_fakes import LOOP_SETTINGS
 
 NONCE = "a-nonce-of-plivos"

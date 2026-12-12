@@ -49,8 +49,8 @@ from collections.abc import Collection
 from dataclasses import dataclass
 from typing import Final
 
-from calevate_shared.call_words import words
-from calevate_shared.retrieval import RetrievalTier
+from whyb_shared.call_words import words
+from whyb_shared.retrieval import RetrievalTier
 
 
 @dataclass(frozen=True, slots=True)

@@ -16,7 +16,7 @@ import type { BlankValues } from "@/lib/noticeDraft/blanks";
  * client's, and an operator's browser is not where they should be left behind.
  */
 export function useBlankValues(orgSlug: string, persist: boolean) {
-  const storageKey = `calevate:caller-notice:${orgSlug}`;
+  const storageKey = `whyb:caller-notice:${orgSlug}`;
   const [values, setValues] = useState<BlankValues>({});
 
   // Read after mount, not during render: the server render has no storage, and reading

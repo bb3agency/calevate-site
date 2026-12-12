@@ -56,7 +56,7 @@ from decimal import Decimal, InvalidOperation
 from typing import Annotated, Any, Final
 from uuid import UUID
 
-from calevate_shared.engine import LLM_MODEL_NAMES, EngineCapabilities, leg_for_model
+from whyb_shared.engine import LLM_MODEL_NAMES, EngineCapabilities, leg_for_model
 from fastapi import APIRouter, BackgroundTasks, Depends, Header, Path, Request, Response
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy import text
@@ -705,7 +705,7 @@ async def _field(session: AsyncSession, key: str) -> ConfigFieldOut:
         kind="internal",
         code="config_key_vanished",
         title="The setting could not be read back",
-        detail=f"{key!r} was saved, but Calevate could not read it back afterwards.",
+        detail=f"{key!r} was saved, but WHYB Voice could not read it back afterwards.",
     )
 
 
@@ -1041,7 +1041,7 @@ def _refuse_bad_card(
             code="rate_card_below_floor",
             title="The rate card cannot be published",
             detail=(
-                "Calevate refused to record this rate card because it would sell minutes "
+                "WHYB Voice refused to record this rate card because it would sell minutes "
                 "below what they cost, or would let a bigger pack buy a dearer minute: "
                 + "; ".join(refusals)
             ),
@@ -1114,7 +1114,7 @@ def _projected_field(result: WriteResult) -> ConfigFieldOut:
         kind="internal",
         code="config_key_vanished",
         title="The setting could not be read back",
-        detail=f"{result.key!r} was saved, but Calevate could not read it back afterwards.",
+        detail=f"{result.key!r} was saved, but WHYB Voice could not read it back afterwards.",
     )
 
 

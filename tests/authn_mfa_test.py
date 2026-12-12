@@ -40,7 +40,7 @@ PASSWORD = "operator-console-passphrase"
 async def operator() -> AsyncIterator[tuple[uuid.UUID, str]]:
     """One admin-realm operator with a password and no session."""
     admin_id = uuid.uuid4()
-    email = f"mfa-{admin_id.hex[:10]}@calevate-test.example"
+    email = f"mfa-{admin_id.hex[:10]}@whyb-test.example"
     async with untenanted_session() as session:
         await session.execute(
             text(
@@ -245,7 +245,7 @@ async def test_the_client_realm_needs_no_second_factor(
     green admin test could otherwise mean 'every login demands a code'."""
     del operator
     user_id = uuid.uuid4()
-    email = f"client-{user_id.hex[:10]}@calevate-test.example"
+    email = f"client-{user_id.hex[:10]}@whyb-test.example"
     async with untenanted_session() as session:
         await session.execute(
             text(

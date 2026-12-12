@@ -3,7 +3,7 @@
 The founder's sentence is the specification and one clause of it is the whole feature:
 
     "maintenance mode is fully activated in the backend also ONLY when there are no
-    active calls or active jobs across the whole of Calevate and every client."
+    active calls or active jobs across the whole of WHYB Voice and every client."
 
 So the load-bearing test in this file is `test_active_is_unreachable_while_a_call_is_up`.
 Everything else exists to make that one meaningful: that the probe counts what it claims
@@ -47,12 +47,12 @@ from apps.workers.maintenance import (
     _restore_mode,
     probe_in_flight,
 )
-from calevate_shared.engine import (
+from whyb_shared.engine import (
     TRUTHFUL_ANSWER_DIRECTIVE,
     DisclosurePosture,
     truthful_answer_directive,
 )
-from calevate_shared.events import TERMINAL_STATUSES
+from whyb_shared.events import TERMINAL_STATUSES
 from sqlalchemy import text
 
 
@@ -207,7 +207,7 @@ async def test_the_probe_counts_the_non_terminal_statuses_and_no_others() -> Non
 
     The SQL spells its statuses as literal text (`check_raw_sql` requires every character
     of an interpolated fragment to be ours), so nothing at runtime keeps it in step with
-    `calevate_shared.events.TERMINAL_STATUSES`. This is that check. A sixth terminal status
+    `whyb_shared.events.TERMINAL_STATUSES`. This is that check. A sixth terminal status
     added there and forgotten here would make every drain wait for calls that are over.
     """
     from apps.api.crm.models import CALL_STATUSES

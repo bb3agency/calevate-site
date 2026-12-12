@@ -68,7 +68,7 @@ from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID
 
-from calevate_shared.extraction import ascii_digits
+from whyb_shared.extraction import ascii_digits
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 

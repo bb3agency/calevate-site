@@ -5,7 +5,7 @@
  *
  * ## Why two, and why the second one exists
  *
- * The original — Calevate taking the SAME calls a telecaller would — is honest for a
+ * The original — WHYB Voice taking the SAME calls a telecaller would — is honest for a
  * receptionist workload and is still the default, because the default call length here is
  * two minutes and a two-minute call is an enquiry being written down. Run at six minutes
  * it compares two things that were never alternatives: a six-minute call is a sales
@@ -13,7 +13,7 @@
  * there, and it deserved to.
  *
  * The second mode is the like-for-like one at that length, and it is the split every sales
- * organisation already runs: one person qualifies, another closes. Calevate holds the
+ * organisation already runs: one person qualifies, another closes. WHYB Voice holds the
  * short first call with the WHOLE list; the salespeople hold the full conversation only
  * with the qualified share, so headcount follows the qualified volume rather than the raw
  * one. `lib/roi.ts::computeTwoStage` prices it, and the rupee delta is the smaller half of
@@ -25,7 +25,7 @@
  *
  * The landing page deliberately publishes no plan price (see `app/page.tsx` — D-11's
  * managed pricing is per-client and unquotable). This section is the one exception, and
- * it earns it by being a TOOL rather than a tag: it shows Calevate's published self-serve
+ * it earns it by being a TOOL rather than a tag: it shows WHYB Voice's published self-serve
  * rate (`self_serve_inr_per_min`, read live — see below) as the input to a comparison the
  * prospect runs themselves, with every assumption on both sides exposed and adjustable. A
  * number a buyer can change and check is not the "quote nobody can honour" the page bans;
@@ -59,7 +59,7 @@
  *
  * **It DEFAULTS to the LIST rate, not to the cheapest pack.** The deepest pack is the
  * card's "from" figure and a buyer can pick it in the assumptions — but pre-selecting it
- * would price Calevate at its best case against a telecaller at a mid benchmark, which is
+ * would price WHYB Voice at its best case against a telecaller at a mid benchmark, which is
  * stacking the deck, and this tool's entire credibility argument (above) is that it does
  * not. So at the default the arithmetic is exactly what it was at the typed constant, and
  * `tests/roi.test.ts`'s ₹52,000 / ₹1,16,000 / ₹12,000 pins hold untouched.
@@ -67,7 +67,7 @@
  * ## The VOICE is now an input too (D-547), and it defaults the same way
  *
  * A pack carries one ₹/min per voice, and which voice an agent speaks with is chosen per
- * agent — so "what does Calevate cost" has two answers and the tool has to ask. The picker
+ * agent — so "what does WHYB Voice cost" has two answers and the tool has to ask. The picker
  * sits above the pack picker in the assumptions (the pack rates below it are rates FOR the
  * chosen voice), and it defaults to the CHEAPER voice, which is what a new agent gets: the
  * dearer one is chosen, never inherited (plan Q9). Defaulting the other way would have the
@@ -283,7 +283,7 @@ function CostLine({
 /**
  * The two comparisons this tool can run, and why there are two rather than one.
  *
- * `answers` is the original showdown: Calevate takes the same calls a telecaller would.
+ * `answers` is the original showdown: WHYB Voice takes the same calls a telecaller would.
  * It is the right comparison for a receptionist workload and it is the default, because
  * the default call length here is two minutes and a two-minute call is not a sale.
  *
@@ -291,7 +291,7 @@ function CostLine({
  * is a sales conversation; the alternative to a closer is not a cheaper closer, it is
  * having the closer talk only to people worth talking to. So the second mode compares a
  * team that calls the whole list against a team that calls the qualified share of it,
- * with Calevate holding the first, short call with everyone.
+ * with WHYB Voice holding the first, short call with everyone.
  *
  * Two modes rather than one merged screen because they answer different questions and a
  * merged one would have to average them into a number that is true of neither.
@@ -303,12 +303,12 @@ const MODES: readonly {
 }[] = [
   {
     id: "answers",
-    label: "Calevate answers the calls",
+    label: "WHYB Voice answers the calls",
     caption: "It handles the call end to end",
   },
   {
     id: "qualifies",
-    label: "Calevate calls first, your team closes",
+    label: "WHYB Voice calls first, your team closes",
     caption: "Triage, then a real conversation",
   },
 ];
@@ -456,7 +456,7 @@ export function RoiCalculator({
         </h3>
         <p className="mt-3 max-w-2xl text-base text-pretty text-ink-muted">
           Our live rate card could not be loaded, so there is no honest
-          per-minute figure to price Calevate at — and we would rather show
+          per-minute figure to price WHYB Voice at — and we would rather show
           nothing than a figure that may be out of date. Reload in a moment, or{" "}
           <Link
             href="/pricing"
@@ -491,7 +491,7 @@ function PricedCalculator({ card }: { card: PublicRateCard }) {
     voice,
     rateChoice,
   );
-  const calevatePaisePerMin = ratePaisePerMin(selectedRate);
+  const whybPaisePerMin = ratePaisePerMin(selectedRate);
   const cheapest = cheapestPack(card, voice);
   const [callsPerDay, setCallsPerDay] = useState(USAGE.callsPerDay.default);
   const [avgMinutes, setAvgMinutes] = useState(USAGE.avgMinutes.default);
@@ -536,7 +536,7 @@ function PricedCalculator({ card }: { card: PublicRateCard }) {
         avgMinutes,
         workingDays,
         coverageHours,
-        calevatePaisePerMin,
+        whybPaisePerMin,
         callsPerAgentPerDay,
         talkHoursPerDay,
         basePerAgentInr,
@@ -548,7 +548,7 @@ function PricedCalculator({ card }: { card: PublicRateCard }) {
       avgMinutes,
       workingDays,
       coverageHours,
-      calevatePaisePerMin,
+      whybPaisePerMin,
       callsPerAgentPerDay,
       talkHoursPerDay,
       basePerAgentInr,
@@ -569,7 +569,7 @@ function PricedCalculator({ card }: { card: PublicRateCard }) {
         avgMinutes,
         workingDays,
         coverageHours,
-        calevatePaisePerMin,
+        whybPaisePerMin,
         callsPerAgentPerDay,
         talkHoursPerDay,
         basePerAgentInr,
@@ -582,7 +582,7 @@ function PricedCalculator({ card }: { card: PublicRateCard }) {
       avgMinutes,
       workingDays,
       coverageHours,
-      calevatePaisePerMin,
+      whybPaisePerMin,
       callsPerAgentPerDay,
       talkHoursPerDay,
       basePerAgentInr,
@@ -640,7 +640,7 @@ function PricedCalculator({ card }: { card: PublicRateCard }) {
               means: in the second mode the call length is your salesperson's conversation,
               not the agent's. */}
           <RadioCards
-            legend="What you want Calevate to do"
+            legend="What you want WHYB Voice to do"
             options={MODES}
             value={mode}
             onChange={setMode}
@@ -682,7 +682,7 @@ function PricedCalculator({ card }: { card: PublicRateCard }) {
                 hint="Out of everyone on the list, the share that turns out to be interested. Only these reach a person."
               />
               <Control
-                label="Calevate's first call"
+                label="WHYB Voice's first call"
                 bounds={TWO_STAGE.qualifyMinutes}
                 value={qualifyMinutes}
                 onChange={setQualifyMinutes}
@@ -731,13 +731,13 @@ function PricedCalculator({ card }: { card: PublicRateCard }) {
             them only to run the comparison on your own numbers.
           </p>
           <div className="mt-6 space-y-6">
-            {/* How you pay — the ONE assumption on the Calevate side, and the reason it
+            {/* How you pay — the ONE assumption on the WHYB Voice side, and the reason it
                 sits here rather than among the three primary questions: the default is
                 the list rate, and a picker in the buyer's face would invite the cheapest
                 pack to become the number they remember. Every label is derived from the
                 card the page fetched; the legend carries the "from" figure the site
                 leads with, named with the pack that delivers it. */}
-            {/* WHICH VOICE — the assumption that moves the Calevate side hardest, and the
+            {/* WHICH VOICE — the assumption that moves the WHYB Voice side hardest, and the
                 one this tool had no way to express before D-547. It sits above "how you
                 pay" because the pack rates underneath it are rates FOR this voice; picking
                 a pack first and a voice second would silently reprice the pack the buyer
@@ -856,7 +856,7 @@ function PricedCalculator({ card }: { card: PublicRateCard }) {
                     {twoStage.allHuman.shifts}
                   </span>{" "}
                   shifts, on both sides of this comparison — every shift needs
-                  somebody on the phone. Calevate&apos;s first call costs the
+                  somebody on the phone. WHYB Voice&apos;s first call costs the
                   same at every hour.
                 </p>
               )}
@@ -877,19 +877,19 @@ function PricedCalculator({ card }: { card: PublicRateCard }) {
               </div>
             </div>
 
-            {/* Option B — triage by Calevate, closing by people. */}
+            {/* Option B — triage by WHYB Voice, closing by people. */}
             <div className="rounded-2xl border border-brand/40 bg-brand-soft/40 p-5 sm:p-8 dark:bg-brand-strong/10">
               <p className="flex items-center gap-2.5 text-base font-medium text-brand-strong dark:text-brand-bright">
                 <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-strong text-white">
                   <Filter aria-hidden className="h-5 w-5" />
                 </span>
-                Calevate calls first, your team closes
+                WHYB Voice calls first, your team closes
               </p>
               <p className="mt-3 text-4xl font-bold tracking-tight tabular-nums text-ink sm:text-5xl">
                 {formatPaiseINR(twoStage.blendedTotalPaise)}
               </p>
               <p className="mt-2 text-base text-ink-muted">
-                Calevate holds a {qualifyMinutes}-min first call with every one
+                WHYB Voice holds a {qualifyMinutes}-min first call with every one
                 of the{" "}
                 <span className="font-semibold text-ink tabular-nums">
                   {monthlyCalls}
@@ -909,7 +909,7 @@ function PricedCalculator({ card }: { card: PublicRateCard }) {
               </p>
               <div className="mt-6 space-y-3">
                 <CostLine
-                  label="Calevate, first call to everyone"
+                  label="WHYB Voice, first call to everyone"
                   value={formatPaiseINR(twoStage.qualificationPaise)}
                 />
                 <CostLine
@@ -958,7 +958,7 @@ function PricedCalculator({ card }: { card: PublicRateCard }) {
                     {result.shifts}
                   </span>{" "}
                   shifts — every shift needs someone on the phone even when it
-                  is quiet. Calevate answers all{" "}
+                  is quiet. WHYB Voice answers all{" "}
                   {coverageHours === 24 ? "24 hours" : `${coverageHours} hours`}{" "}
                   at the very same per-minute price.
                 </p>
@@ -986,10 +986,10 @@ function PricedCalculator({ card }: { card: PublicRateCard }) {
                 <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-strong text-white">
                   <Bot aria-hidden className="h-5 w-5" />
                 </span>
-                Calevate, a month
+                WHYB Voice, a month
               </p>
               <p className="mt-3 text-4xl font-bold tracking-tight tabular-nums text-ink sm:text-5xl">
-                {formatPaiseINR(result.calevatePaise)}
+                {formatPaiseINR(result.whybPaise)}
               </p>
               <p className="mt-2 text-base text-ink-muted">
                 Variable and pay-as-you-go at {formatINR(selectedRate)}/min
@@ -1048,7 +1048,7 @@ function PricedCalculator({ card }: { card: PublicRateCard }) {
               <span className="text-ink-muted">
                 {twoStageMode
                   ? "— and your people spend that month closing rather than finding out who is interested."
-                  : "with Calevate — and that is only the part a spreadsheet can see."}
+                  : "with WHYB Voice — and that is only the part a spreadsheet can see."}
               </span>
             </p>
           ) : cheaper ? (
@@ -1117,7 +1117,7 @@ function PricedCalculator({ card }: { card: PublicRateCard }) {
               conversation is not a cheaper one, it is having fewer of them with
               the wrong people. Switch the choice above to{" "}
               <span className="font-medium text-ink">
-                Calevate calls first, your team closes
+                WHYB Voice calls first, your team closes
               </span>{" "}
               to compare that instead.
             </p>
@@ -1125,7 +1125,7 @@ function PricedCalculator({ card }: { card: PublicRateCard }) {
 
           {/* The coverage reveal: when the buyer is comparing a single business-hours shift
               and the running costs are close, the honest lever is the hours themselves —
-              a human team is priced per shift, Calevate is not. This nudges without faking
+              a human team is priced per shift, WHYB Voice is not. This nudges without faking
               a gap; extend the hours above and the numbers move on their own. */}
           {!twoStageMode &&
             result.humanTotalPaise > 0 &&
@@ -1136,7 +1136,7 @@ function PricedCalculator({ card }: { card: PublicRateCard }) {
                 <span className="font-medium text-ink">business-hours</span>{" "}
                 comparison — one human shift. If your line should be answered
                 into the evening or overnight, set the hours above: a human team
-                is paid per shift, so the cost climbs, while Calevate answers
+                is paid per shift, so the cost climbs, while WHYB Voice answers
                 around the clock at the same rate.
               </p>
             )}
@@ -1219,7 +1219,7 @@ function PricedCalculator({ card }: { card: PublicRateCard }) {
             </p>
             <ul className="list-disc space-y-2 pl-5">
               <li>
-                <span className="font-medium text-ink">Calevate</span> = calls a
+                <span className="font-medium text-ink">WHYB Voice</span> = calls a
                 day × average length × {formatINR(selectedRate)}/min ×
                 working days.{" "}
                 {/* The bullet leads with the voice this opened on, then the other with why
@@ -1269,17 +1269,17 @@ function PricedCalculator({ card }: { card: PublicRateCard }) {
                 shifts — and every staffed shift needs at least one person on
                 the phone, even a quiet night one. We spread your call volume
                 evenly across the shifts you choose, which is the assumption
-                kindest to the human side. Calevate answers at every hour for
+                kindest to the human side. WHYB Voice answers at every hour for
                 the same per-minute rate, so widening the hours never changes
                 its figure.
               </li>
               <li>
                 <span className="font-medium text-ink">
-                  Calevate calls first, your team closes
+                  WHYB Voice calls first, your team closes
                 </span>
                 : the other comparison. One side is your people working the
                 whole list, every lead at the full conversation length. The
-                other is Calevate holding a short first call with everyone, and
+                other is WHYB Voice holding a short first call with everyone, and
                 your people holding the full conversation only with the share
                 that came back interested — so headcount follows the qualified
                 list, not the raw one. The two figures you set for it — how much
@@ -1312,7 +1312,7 @@ function PricedCalculator({ card }: { card: PublicRateCard }) {
             <p>
               All amounts are computed in whole paise and rounded once, so the
               rupee figures add up exactly. This is a planning estimate, not a
-              quote — your actual Calevate cost is simply your minutes used at
+              quote — your actual WHYB Voice cost is simply your minutes used at
               the rate above.
             </p>
           </div>

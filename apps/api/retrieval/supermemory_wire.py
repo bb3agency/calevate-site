@@ -37,7 +37,7 @@ from dataclasses import dataclass
 from typing import Any, Final
 from uuid import UUID
 
-from calevate_shared.retrieval import Passage, Provenance, RetrievalRequest
+from whyb_shared.retrieval import Passage, Provenance, RetrievalRequest
 
 #: The tag that carries a TENANT, and the prefix that keeps it from colliding with any
 #: other tag we ever send. Ours, not the vendor's — what a tag MEANS is our choice; only
@@ -130,10 +130,10 @@ class WireContract:
     #: back. Not vendor facts: what a metadata value MEANS is our choice, only the field it
     #: travels in is assumed. Every one of them stays optional on the way back, because a
     #: record written before this contract was corrected is still a client's own knowledge.
-    metadata_source_label: str = "calevate_source_label"
-    metadata_source_id: str = "calevate_source_id"
-    metadata_agent_id: str = "calevate_agent_id"
-    metadata_document_version: str = "calevate_document_version"
+    metadata_source_label: str = "whyb_source_label"
+    metadata_source_id: str = "whyb_source_id"
+    metadata_agent_id: str = "whyb_agent_id"
+    metadata_document_version: str = "whyb_document_version"
     #: ASSUMED — the response key holding a token-usage block, and the key inside it. This
     #: is what hard rule 7's metering reads; when it is absent the adapter records nothing
     #: and says so at ERROR rather than inventing a quantity.

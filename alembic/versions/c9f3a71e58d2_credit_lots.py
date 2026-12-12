@@ -98,7 +98,7 @@ TABLE = "credit_lots"
 POLICY = "tenant_isolation"
 FIFO_INDEX = "ix_credit_lots_fifo"
 FREEZE_TRIGGER = "credit_lots_terms_frozen"
-FREEZE_FUNCTION = "calevate_credit_lot_terms_frozen"
+FREEZE_FUNCTION = "whyb_credit_lot_terms_frozen"
 
 #: Spelled out rather than imported, as every migration here spells its constants: a
 #: migration is a snapshot of the schema on the day it ran. The STRICT repo-wide form —

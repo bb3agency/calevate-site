@@ -216,7 +216,7 @@ async def test_a_failed_step_leaves_the_account_needing_attention_and_finish_res
     assert len(fake_graph["subscribe"]) == 1
 
 
-async def test_signup_is_not_offered_until_calevates_meta_app_is_configured() -> None:
+async def test_signup_is_not_offered_until_whybs_meta_app_is_configured() -> None:
     async with untenanted_session() as session:
         setup = await signup.signup_setup(session)
     if get_settings().meta_app_id:
@@ -350,7 +350,7 @@ async def test_metas_verdict_reaches_the_template(
             await session.execute(
                 text(
                     "SELECT variables FROM whatsapp_templates WHERE account_id = :a "
-                    "AND name = 'calevate_call_back_time' AND language = 'en'"
+                    "AND name = 'whyb_call_back_time' AND language = 'en'"
                 ),
                 {"a": outcome.account_id},
             )
@@ -364,7 +364,7 @@ async def test_metas_verdict_reaches_the_template(
             account_id=outcome.account_id,
             update=templates.StatusUpdate(
                 meta_template_id=None,
-                name="calevate_payment_link",
+                name="whyb_payment_link",
                 language="hi",
                 event="REJECTED",
                 reason="INVALID_FORMAT",
@@ -376,7 +376,7 @@ async def test_metas_verdict_reaches_the_template(
             account_id=outcome.account_id,
             update=templates.StatusUpdate(
                 meta_template_id=None,
-                name="calevate_payment_link",
+                name="whyb_payment_link",
                 language="hi",
                 event="",
                 reason=None,
@@ -387,7 +387,7 @@ async def test_metas_verdict_reaches_the_template(
             await session.execute(
                 text(
                     "SELECT meta_status FROM whatsapp_templates WHERE account_id = :a "
-                    "AND name = 'calevate_payment_link' AND language = 'hi'"
+                    "AND name = 'whyb_payment_link' AND language = 'hi'"
                 ),
                 {"a": outcome.account_id},
             )
@@ -404,7 +404,7 @@ async def test_a_template_meta_never_received_is_submitted_again_by_the_next_see
     tenant_id, _ = await _client()
     outcome = await _connect(tenant_id, uuid.uuid4(), _waba())
     real_create = graph.create_template
-    down = {"name": "calevate_payment_link"}
+    down = {"name": "whyb_payment_link"}
 
     async def flaky(**kw: Any) -> tuple[str, str]:
         if kw["name"] == down["name"]:
@@ -474,7 +474,7 @@ def _delivery(waba: str) -> dict[str, Any]:
                         "value": {
                             "event": "APPROVED",
                             "message_template_id": 1234,
-                            "message_template_name": "calevate_payment_link",
+                            "message_template_name": "whyb_payment_link",
                             "message_template_language": "te",
                         },
                     },

@@ -17,7 +17,7 @@ _HERE = Path(__file__).parent
 @pytest.mark.parametrize("module", ["agent_setup_actions.py", "identity.py"])
 def test_no_indian_language_word_is_written_in_these_modules(module: str) -> None:
     """FAILS IF: a Telugu or Hindi word list moves back into code (PIP-17, PIP-18); the
-    founder edits them in `calevate_shared/*.json`."""
+    founder edits them in `whyb_shared/*.json`."""
     assert not _INDIC.search((_HERE / module).read_text(encoding="utf-8"))
 
 

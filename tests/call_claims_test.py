@@ -33,8 +33,8 @@ from apps.api.reliability.call_claims import (
 )
 from apps.api.reliability.engine_intake_keys import sign_call_claim
 from apps.api.worker import voice_service
-from calevate_shared.config import Settings
-from calevate_shared.voice_session import SESSIONS_PATH, CallReport, OpenSession, RefusedSession
+from whyb_shared.config import Settings
+from whyb_shared.voice_session import SESSIONS_PATH, CallReport, OpenSession, RefusedSession
 from tests.own_loop_fakes import LOOP_SETTINGS
 
 OURS = call_ref(uuid4(), uuid4())
@@ -170,14 +170,14 @@ def test_on_pipecat_cloud_plivo_streams_to_the_generic_endpoint_of_our_agent(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr(get_settings(), "voice_worker_runs_on", "pipecat_cloud")
-    monkeypatch.setattr(get_settings(), "voice_worker_service_host", "calevate-voice.org-1")
+    monkeypatch.setattr(get_settings(), "voice_worker_service_host", "whyb-voice.org-1")
     monkeypatch.setattr(
         get_settings(), "voice_worker_stream_url", "wss://ap-south.api.pipecat.daily.co"
     )
     address = stream_address(get_settings(), "plivo", claim=placed_claim(OURS))
     parts = urlsplit(address)
     assert parts.netloc == "ap-south.api.pipecat.daily.co"
-    assert parts.path == "/ws/generic/calevate-voice.org-1"
+    assert parts.path == "/ws/generic/whyb-voice.org-1"
     assert set(parse_qs(parts.query)) == {"body"}
     assert set(_body(address)) == {"c", "s"}
 
@@ -186,10 +186,10 @@ def test_on_pipecat_cloud_exotel_streams_where_its_guide_says(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr(get_settings(), "voice_worker_runs_on", "pipecat_cloud")
-    monkeypatch.setattr(get_settings(), "voice_worker_service_host", "calevate-voice.org-1")
+    monkeypatch.setattr(get_settings(), "voice_worker_service_host", "whyb-voice.org-1")
     parts = urlsplit(stream_address(get_settings(), "exotel", claim=placed_claim(OURS)))
     assert parts.path == "/ws/exotel"
-    assert parse_qs(parts.query)["serviceHost"] == ["calevate-voice.org-1"]
+    assert parse_qs(parts.query)["serviceHost"] == ["whyb-voice.org-1"]
 
 
 def test_pipecat_cloud_without_the_agents_name_streams_nowhere(

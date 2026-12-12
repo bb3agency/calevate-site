@@ -20,7 +20,7 @@ from apps.api.reliability import carrier_signing
 from apps.api.reliability.call_claims import CARRIER_PATH
 from apps.api.reliability.engine_intake_keys import engine_callback_secret
 from apps.workers.carrier_signing import keep_carrier_signing
-from calevate_shared.plivo_signature import (
+from whyb_shared.plivo_signature import (
     MAIN_SIGNATURE_HEADER,
     NONCE_HEADER,
     SIGNATURE_HEADER,

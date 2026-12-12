@@ -77,8 +77,8 @@ def test_an_unknown_realm_raises_rather_than_defaulting() -> None:
 @pytest.mark.parametrize(
     "password",
     [
-        "calevate2026!!!!",  # the service name, decorated to reach the floor
-        "calevate________",
+        "whyb2026!!!!",  # the service name, decorated to reach the floor
+        "whyb________",
         "qwertyuiopasdfghjkl",  # a walk along the keyboard
         "1234567890123456",
         "abcdefghijklmnopqrst",
@@ -153,10 +153,10 @@ def test_the_users_own_address_is_context_the_blocklist_knows() -> None:
     "password",
     [
         "correct-horse-battery-staple",
-        "calevate-is-where-i-work",  # CONTAINS the service name and is fine
+        "whyb-is-where-i-work",  # CONTAINS the service name and is fine
         "my-qwerty-keyboard-broke",  # CONTAINS a keyboard run and is fine
         "ramesh-took-the-bus-home",  # CONTAINS the local part and is fine
-        "CalevateDev!2026",  # what `scripts/seed_dev.py` installs
+        "WhybDev!2026",  # what `scripts/seed_dev.py` installs
     ],
 )
 def test_a_passphrase_that_merely_contains_a_blocked_word_is_allowed(password: str) -> None:
@@ -164,7 +164,7 @@ def test_a_passphrase_that_merely_contains_a_blocked_word_is_allowed(password: s
 
     "The entire password SHALL be subject to comparison, not substrings or words that
     might be contained therein." A containment check would refuse every passphrase here
-    — and refusing `calevate-is-where-i-work-now` is precisely the behaviour that teaches
+    — and refusing `whyb-is-where-i-work-now` is precisely the behaviour that teaches
     people to type `Password1!` instead.
     """
     policy.assert_password_allowed(password, realm="client", email="ramesh.kumar@sunrisedental.in")
@@ -247,7 +247,7 @@ async def test_the_store_refuses_a_blocklisted_password() -> None:
     async with credential_session() as session:
         with pytest.raises(ProblemError) as caught:
             await set_password(
-                session, realm="client", subject_id=user_id, password="calevate2026!!!!"
+                session, realm="client", subject_id=user_id, password="whyb2026!!!!"
             )
     assert caught.value.code == "password_unacceptable"
 

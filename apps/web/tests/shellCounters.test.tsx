@@ -227,7 +227,7 @@ const FEED = {
       kind: "announcement",
       title: "New voices are ready",
       detail: null,
-      href: "https://calevate.tech/changes",
+      href: "https://whybvoice.com/changes",
       link_label: "See what changed",
       occurred_at: "2026-10-23T05:00:00Z",
       tone: "success",
@@ -279,7 +279,7 @@ describe("the client shell's notification bell", () => {
     const row = await within(panel).findByRole("link", { name: /New: Ravi is interested/ });
     expect(row.getAttribute("href")).toBe("/c/acme/leads/lead-1");
     expect(within(panel).getByRole("link", { name: /New voices are ready/ }).getAttribute("href")).toBe(
-      "https://calevate.tech/changes",
+      "https://whybvoice.com/changes",
     );
     expect(calls.some((call) => call.path === "/v1/notifications/seen")).toBe(false);
     await act(async () => fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" }));

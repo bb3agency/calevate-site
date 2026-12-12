@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from apps.workers.field_suggestions import SYSTEM_PROMPT, restates
-from calevate_shared.extraction import ExtractionField
+from whyb_shared.extraction import ExtractionField
 
 
 def _enum(key: str, label: str, *choices: str) -> ExtractionField:

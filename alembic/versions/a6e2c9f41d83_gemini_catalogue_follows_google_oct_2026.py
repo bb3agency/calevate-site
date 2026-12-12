@@ -5,7 +5,7 @@ Revises: b4d7e2a9c815
 Create Date: 2026-10-15 12:00:00.000000
 
 Re-states `ck_agents_llm_model_allowed` and `ck_organizations_default_llm_model_allowed`
-over today's `calevate_shared.engine.LLM_MODEL_NAMES`: `gemini-3.5-flash` leaves (Google's
+over today's `whyb_shared.engine.LLM_MODEL_NAMES`: `gemini-3.5-flash` leaves (Google's
 models page no longer lists it and its deprecations page names `gemini-3.6-flash` as its
 replacement, both read 15 Oct 2026), `gemini-3.5-flash-lite` and `gemini-3.8-flash` arrive
 (stable, and the two models Google names for new projects).

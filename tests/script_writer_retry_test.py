@@ -6,12 +6,12 @@ from __future__ import annotations
 
 from apps.api.core.errors import ProblemError
 from apps.workers.script_assist import ANSWER_UNUSABLE_CODE, _answer_unusable
-from calevate_shared.call_script import (
+from whyb_shared.call_script import (
     SCRIPT_SCHEMA_VERSION,
     CallScript,
     ConversationStage,
 )
-from calevate_shared.spoken_guard import spoken_swapped, textbook_words
+from whyb_shared.spoken_guard import spoken_swapped, textbook_words
 
 FORMAL = "సహాయం"
 

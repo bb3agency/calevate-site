@@ -57,7 +57,7 @@ describe("calls at once", () => {
   it("shows the default in force for a paying client", async () => {
     renderAdminPage(<CallLinesPanel tenantId="t1" canWrite />, { [PATH]: lines() });
     await screen.findByText("2 calls at once");
-    expect(screen.getByText("Calevate default (paying client)")).toBeTruthy();
+    expect(screen.getByText("WHYB Voice default (paying client)")).toBeTruthy();
   });
 
   it("saves a number in range and returns to the default with an empty field", async () => {

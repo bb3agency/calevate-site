@@ -14,7 +14,7 @@ from uuid import UUID
 import pytest
 from apps.api.db.session import tenant_session
 from apps.workers import dispatcher, extraction_reread, pipeline
-from calevate_shared.extraction import ExtractionOutput
+from whyb_shared.extraction import ExtractionOutput
 from sqlalchemy import text
 from tests.pipeline_audit_test import _completed_call, _outbox_rows, _run_pipeline, _stub_storage
 from tests.postcall_crm_events_test import (

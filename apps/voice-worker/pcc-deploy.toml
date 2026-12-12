@@ -7,10 +7,10 @@
 # our API reads, scales and redeploys it (`apps/api/engine/pipecat_cloud.py`, the ops console's Pipecat Cloud panel),
 # once the console says the loop runs there.
 
-agent_name = "calevate-voice-worker"
+agent_name = "whyb-voice-worker"
 # WORKER_API_BASE_URL and WORKER_API_TOKEN, and nothing else: a call's provider keys arrive with
 # the call. A secret set belongs to a region, so it is made in this one.
-secret_set = "calevate-voice-worker-secrets"
+secret_set = "whyb-voice-worker-secrets"
 agent_profile = "agent-1x"
 region = "ap-south"
 # Their Mumbai machines are arm64. The base image in the Dockerfile carries both.

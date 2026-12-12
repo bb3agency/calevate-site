@@ -39,7 +39,7 @@ from dataclasses import dataclass
 from typing import Any, Final
 from uuid import UUID
 
-from calevate_shared.invisible_text import TAG_BLOCK
+from whyb_shared.invisible_text import TAG_BLOCK
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -923,7 +923,7 @@ async def preview(session: AsyncSession, source_id: UUID) -> list[dict[str, Any]
             "gloss": r[2],
             # The tier, never the model id (D-679, D-680): this route is the client realm.
             "gloss_model": (
-                client_model_label(r[3], unclassified="Calevate") if r[3] is not None else None
+                client_model_label(r[3], unclassified="WHYB Voice") if r[3] is not None else None
             ),
         }
         for r in rows

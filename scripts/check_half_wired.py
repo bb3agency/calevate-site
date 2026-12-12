@@ -360,7 +360,7 @@ def write_only_columns(
 #: exactly that: declared, classified `applies: live` so the ops console offered it, and
 #: read by no code path in the repository.
 _SETTINGS_DECLARATION_SITES = (
-    "packages/shared/src/calevate_shared/config.py",
+    "packages/shared/src/whyb_shared/config.py",
     "apps/api/core/platform_config.py",
     "apps/api/core/settings.py",
 )
@@ -372,7 +372,7 @@ def settings_fields() -> dict[str, int]:
     The AST rather than `Settings.model_fields`, so this answers the same way whether or
     not a `.env` in the working directory lets the model instantiate.
     """
-    path = REPO_ROOT / "packages" / "shared" / "src" / "calevate_shared" / "config.py"
+    path = REPO_ROOT / "packages" / "shared" / "src" / "whyb_shared" / "config.py"
     tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
     fields: dict[str, int] = {}
     for node in ast.walk(tree):
@@ -599,7 +599,7 @@ def stub_bodies(roots: Iterable[Path] | None = None) -> list[str]:
     """Functions whose body stands in for logic that is not there.
 
     `...` in a `Protocol` body is the language's own spelling of "this is a signature",
-    and `packages/shared/src/calevate_shared/engine.py` is 20 of them — so Protocol and
+    and `packages/shared/src/whyb_shared/engine.py` is 20 of them — so Protocol and
     ABC members are excluded by CLASS, not by an allowlist of names. What is left is a
     real stub: a concrete function that passes, ellipses, raises `NotImplementedError`,
     or returns a bare constant where logic belongs.

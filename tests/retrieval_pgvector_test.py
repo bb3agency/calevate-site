@@ -30,7 +30,7 @@ from apps.api.retrieval.tiered import KnowledgeRetriever
 from apps.workers import gemini_native
 from apps.workers.chat import ChatLeg, TokenUsage
 from apps.workers.gemini_native import EmbeddingOutcome
-from calevate_shared.retrieval import RetrievalRequest
+from whyb_shared.retrieval import RetrievalRequest
 from sqlalchemy import text
 from tests.conftest import turn_pip_on_for_tests
 from tests.kb_workflow_test import _tenant_with_published_agent

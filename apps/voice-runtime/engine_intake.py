@@ -20,9 +20,9 @@ from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.core.settings import get_settings
 from apps.api.reliability.engine_intake_keys import callback_secret_matches, intake_ring
-from calevate_shared.config import source_addresses
-from calevate_shared.engine import WEBHOOK_AUTH_BY_ENGINE, WebhookAuthMethod
-from calevate_shared.engine_scope import named_handle
+from whyb_shared.config import source_addresses
+from whyb_shared.engine import WEBHOOK_AUTH_BY_ENGINE, WebhookAuthMethod
+from whyb_shared.engine_scope import named_handle
 
 log = get_logger(__name__)
 
@@ -30,7 +30,7 @@ log = get_logger(__name__)
 # together with `is_trusted_peer` and `TRUSTED_PROXY_CIDRS`, and `apps/api` had a SECOND
 # answer to the same question (`core/auth.py::_request_ip` read the socket peer, which
 # behind the edge is nginx's address). Two answers to one question is a defect even when
-# both work, so the definition moved to `calevate_shared.client_address` — importable by
+# both work, so the definition moved to `whyb_shared.client_address` — importable by
 # both deployables, importing neither, and still nothing heavier than `ipaddress` on this
 # 500ms path (hard rule 3). The callers here pass `app_env` because the shared module may
 # not import `apps.api.core.settings` (import-linter: "shared package imports no app
@@ -71,7 +71,7 @@ KNOWN_ENGINES: frozenset[str] = frozenset(WEBHOOK_AUTH_BY_ENGINE)
 #: cheap way to hurt the monitoring of the service they are already probing"), and the
 #: `alert()` twenty lines above it passed the raw value straight into a structured log
 #: field on EVERY request and into the alert body. Measured: 414 characters of
-#: attacker-chosen text, newline included, on `calevate.alert`'s record, at request rate,
+#: attacker-chosen text, newline included, on `whyb.alert`'s record, at request rate,
 #: from any source address — the metric label beside it correctly read `unknown`.
 #:
 #: One answer, three consumers. What an operator needs from a refusal is the REASON and
@@ -102,7 +102,7 @@ class IntakeEvent:
 
 
 def verify_source(engine: str, source_ip: str | None, secret: str | None = None) -> IntakeVerdict:
-    """`source_ip` is None when `calevate_shared.client_address.client_ip` could not
+    """`source_ip` is None when `whyb_shared.client_address.client_ip` could not
     establish one (see there); `secret` is what the address the caller posted to carried.
 
     WHICH METHOD APPLIES IS LOOKED UP, NOT HARD-CODED (D-93). A vendor name compiled into

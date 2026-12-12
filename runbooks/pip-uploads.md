@@ -76,7 +76,7 @@ multipart uploads after 1 day.
 
 ## 5. The nginx change
 
-`infra/nginx/calevate.conf.template` gives `POST /v1/copilot/uploads` and
+`infra/nginx/whyb.conf.template` gives `POST /v1/copilot/uploads` and
 `POST /v1/admin/copilot/uploads` a 20 MB body limit and `proxy_request_buffering off`, and lowers the api vhost's default body limit to the app's own
 2 MB. The deploy prints the `sudo install` lines for the rendered nginx config; run them,
 then `sudo nginx -t && sudo systemctl reload nginx`.

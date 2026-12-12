@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import re
 
-from calevate_shared.extraction import ascii_digits
+from whyb_shared.extraction import ascii_digits
 
 
 def escape_like(needle: str) -> str:

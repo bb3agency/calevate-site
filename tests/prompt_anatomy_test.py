@@ -14,7 +14,7 @@ from apps.api.core.auth import ADMIN_TENANT_READ_ACTION
 from apps.api.core.errors import install_error_handlers
 from apps.api.core.rbac import assert_policy_registry_complete
 from apps.api.db.session import tenant_session
-from calevate_shared.engine import LAYER_SEPARATOR, PromptLayer, compose_engine_prompt
+from whyb_shared.engine import LAYER_SEPARATOR, PromptLayer, compose_engine_prompt
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text

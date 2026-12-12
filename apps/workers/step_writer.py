@@ -28,9 +28,9 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, Final
 
-from calevate_shared import call_words
-from calevate_shared.business_frame import BUSINESS_FRAME
-from calevate_shared.call_script import (
+from whyb_shared import call_words
+from whyb_shared.business_frame import BUSINESS_FRAME
+from whyb_shared.call_script import (
     MAX_PROCEDURE_STEPS,
     MAX_SCENARIO_QA,
     MAX_SCRIPT_OBJECTIONS,
@@ -43,7 +43,7 @@ from calevate_shared.call_script import (
     ScenarioQa,
     StepExamples,
 )
-from calevate_shared.spoken_guard import (
+from whyb_shared.spoken_guard import (
     MARKDOWN_RULE,
     english_problem,
     has_indic_letters,
@@ -51,7 +51,7 @@ from calevate_shared.spoken_guard import (
     said_as_read,
     spoken_swapped,
 )
-from calevate_shared.spoken_style import style_for
+from whyb_shared.spoken_style import style_for
 
 from apps.api.agents.call_rules import PLACED_FIRST_STAGE_RULE, fact_labels_rule
 from apps.api.agents.owner_plan_shapes import CHECK_KEY, CHECK_TURN_NOTE, REASON_FIRST
@@ -269,7 +269,7 @@ def step_format(languages: Sequence[str]) -> dict[str, object]:
     )
     return {
         "type": "json_schema",
-        "json_schema": {"name": "calevate_script_step", "strict": True, "schema": schema},
+        "json_schema": {"name": "whyb_script_step", "strict": True, "schema": schema},
     }
 
 
@@ -653,7 +653,7 @@ FRAME_INSTRUCTION: Final = (
 _FRAME_FORMAT: Final[dict[str, object]] = {
     "type": "json_schema",
     "json_schema": {
-        "name": "calevate_script_frame",
+        "name": "whyb_script_frame",
         "strict": True,
         "schema": _object(
             {
@@ -790,7 +790,7 @@ PARTS_INSTRUCTION: Final = (
 _PARTS_FORMAT: Final[dict[str, object]] = {
     "type": "json_schema",
     "json_schema": {
-        "name": "calevate_script_parts",
+        "name": "whyb_script_parts",
         "strict": True,
         "schema": _object(
             {

@@ -212,7 +212,7 @@ describe("the operator's trial test call", () => {
   it("shows a refusal's own words and remedy inside the confirmation", async () => {
     await render({
       [`POST ${CALL_PATH}`]: problem(503, {
-        type: "https://calevate.tech/problems/trial_call_not_placed",
+        type: "https://whybvoice.com/problems/trial_call_not_placed",
         title: "We couldn't place this test call",
         detail: "This is a problem on our side, not with your agent or the number you entered.",
         remediation: "Please try again later.",

@@ -3,7 +3,7 @@
 WHAT WAS WRONG. §4 lists cert expiry among the things that trigger an alert and nothing
 raised one. Every public surface of this platform — the client dashboard, the admin
 console, the API and the webhook receiver the voice engine posts into — is terminated by
-ONE certbot lineage on the deployment host (`infra/nginx/calevate.conf.template`: all four
+ONE certbot lineage on the deployment host (`infra/nginx/whyb.conf.template`: all four
 server blocks read `${TLS_LIVE_DIR}/fullchain.pem`). If that lineage stops renewing, all
 four go down together, and the only thing that would have told us is gone: **Let's Encrypt
 stopped sending expiration notification emails on 4 June 2025**
@@ -13,7 +13,7 @@ except a check we write.
 
 WHY IT HANDSHAKES WITH THE ORIGIN AND NOT WITH THE PUBLIC NAME
 ---------------------------------------------------------------
-The obvious implementation — connect to `hooks.calevate.tech:443` and read the peer
+The obvious implementation — connect to `hooks.whybvoice.com:443` and read the peer
 certificate — measures the wrong certificate. Traffic is proxied by Cloudflare in Full
 (strict) mode, so what answers on the public name is CLOUDFLARE's edge certificate: it
 renews itself, it is not ours to lose, and it stays valid for months after our origin

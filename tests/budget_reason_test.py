@@ -24,8 +24,8 @@ from apps.api.agents.script_builder import recompile_collect
 from apps.api.core.settings import get_settings
 from apps.api.db.session import tenant_session
 from apps.workers.field_reason_refresh import JOB_NAME, refresh_field_reason
-from calevate_shared.extraction import ExtractionField
-from calevate_shared.verticals import templates as vertical_templates
+from whyb_shared.extraction import ExtractionField
+from whyb_shared.verticals import templates as vertical_templates
 from sqlalchemy import create_engine, text
 from tests.conftest import create_org_with_receptionist
 

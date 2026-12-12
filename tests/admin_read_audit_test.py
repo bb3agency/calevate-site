@@ -86,7 +86,7 @@ async def _read_rows(tenant_id: uuid.UUID) -> list[Any]:
 async def _forget_the_window(admin_id: uuid.UUID, tenant_id: uuid.UUID) -> None:
     """Simulate the coalescing window elapsing, without sleeping through it."""
     await auth_module.drain_read_markers()
-    await get_redis().delete(f"calevate:adminread:seen:{admin_id}:{tenant_id}")
+    await get_redis().delete(f"whyb:adminread:seen:{admin_id}:{tenant_id}")
 
 
 def _auth(token: str) -> dict[str, str]:
@@ -212,7 +212,7 @@ async def test_a_rolled_back_read_row_does_not_silence_the_window() -> None:
     except _ReadFailedError:
         pass
     await auth_module.drain_read_markers()
-    assert not await get_redis().exists(f"calevate:adminread:seen:{admin_id}:{tenant_id}")
+    assert not await get_redis().exists(f"whyb:adminread:seen:{admin_id}:{tenant_id}")
     assert await _read_rows(tenant_id) == []
 
     async with admin_session() as session:
@@ -221,7 +221,7 @@ async def test_a_rolled_back_read_row_does_not_silence_the_window() -> None:
         )
     assert len(await _read_rows(tenant_id)) == 1, "the read after a rollback must record"
     await auth_module.drain_read_markers()
-    assert await get_redis().exists(f"calevate:adminread:seen:{admin_id}:{tenant_id}")
+    assert await get_redis().exists(f"whyb:adminread:seen:{admin_id}:{tenant_id}")
 
 
 #: Admin-realm routes that take a tenant in the PATH and deliberately write no

@@ -10,7 +10,7 @@ WHY A MODULE AND NOT A LINE IN EACH ADAPTER. Three adapters would otherwise each
 serializer, a size policy and a failure answer, and the three would drift on the leg
 nobody reads — the defect `SARVAM_DEFAULT_LLM` and `WEBHOOK_AUTH_BY_ENGINE` both exist to
 stop. It lives inside `apps/api/engine/` because it is the only package permitted to hold
-a vendor payload at all, and it logs, which `calevate_shared` may not (import-linter:
+a vendor payload at all, and it logs, which `whyb_shared` may not (import-linter:
 "shared package imports no app code").
 """
 

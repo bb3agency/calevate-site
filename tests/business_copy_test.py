@@ -37,7 +37,7 @@ from apps.workers import business_copy as worker
 from apps.workers import chat, retention, script_assist
 from apps.workers.extraction import GOOGLE_PROVIDER, AssistCapability, TenantModelLeg
 from apps.workers.settings import CRON_JOBS, WorkerSettings
-from calevate_shared.call_script import SOUNDS_LIKE_MAX, ConversationStage
+from whyb_shared.call_script import SOUNDS_LIKE_MAX, ConversationStage
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from tests.api_security_test import _make_tenant

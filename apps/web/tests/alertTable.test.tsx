@@ -130,7 +130,7 @@ describe("phone alerts", () => {
   async function turnOffThisDevice() {
     const browser = pushCapableBrowser();
     browser.registration.pushManager.getSubscription.mockResolvedValue(browser.subscription as never);
-    window.localStorage.setItem("calevate.phoneDevice.acme", "d1");
+    window.localStorage.setItem("whyb.phoneDevice.acme", "d1");
     const { calls } = await renderClientPage(
       <AlertsPage />,
       routes({
@@ -169,27 +169,27 @@ describe("phone alerts", () => {
     expect(browser.registration.pushManager.subscribe).toHaveBeenCalledWith(
       expect.objectContaining({ userVisibleOnly: true }),
     );
-    expect(window.localStorage.getItem("calevate.phoneDevice.acme")).toBe("d1");
+    expect(window.localStorage.getItem("whyb.phoneDevice.acme")).toBe("d1");
   });
 
   it("drops the browser's subscription when this device is turned off", async () => {
     const browser = await turnOffThisDevice();
     expect(browser.subscription.unsubscribe).toHaveBeenCalledTimes(1);
-    expect(window.localStorage.getItem("calevate.phoneDevice.acme")).toBeNull();
+    expect(window.localStorage.getItem("whyb.phoneDevice.acme")).toBeNull();
   });
 
   it("keeps the browser's subscription while another business on it still has alerts on", async () => {
     // One browser has one push subscription; both businesses' devices point at it.
-    window.localStorage.setItem("calevate.phoneDevice.other-business", "d9");
+    window.localStorage.setItem("whyb.phoneDevice.other-business", "d9");
     const browser = await turnOffThisDevice();
     expect(browser.subscription.unsubscribe).not.toHaveBeenCalled();
-    expect(window.localStorage.getItem("calevate.phoneDevice.acme")).toBeNull();
-    expect(window.localStorage.getItem("calevate.phoneDevice.other-business")).toBe("d9");
+    expect(window.localStorage.getItem("whyb.phoneDevice.acme")).toBeNull();
+    expect(window.localStorage.getItem("whyb.phoneDevice.other-business")).toBe("d9");
   });
 
   it("pauses this device for the rest of today", async () => {
     pushCapableBrowser();
-    window.localStorage.setItem("calevate.phoneDevice.acme", "d1");
+    window.localStorage.setItem("whyb.phoneDevice.acme", "d1");
     const { calls } = await renderClientPage(
       <AlertsPage />,
       routes({

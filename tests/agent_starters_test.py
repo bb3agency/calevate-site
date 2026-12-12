@@ -34,20 +34,20 @@ from apps.api.copilot.identity import VENDOR_WORDS
 from apps.api.core.errors import ProblemError, install_error_handlers
 from apps.api.core.rbac import assert_policy_registry_complete
 from apps.api.db.session import tenant_session, untenanted_session
-from calevate_shared.call_script import (
+from whyb_shared.call_script import (
     STANDARD_VARIABLES,
     CallScript,
     compile_call_script,
     extract_variable_names,
 )
-from calevate_shared.engine import (
+from whyb_shared.engine import (
     CONFIDENTIALITY_MARKER,
     TRUTHFUL_ANSWER_MARKER,
     AgentConfig,
     compose_engine_prompt,
 )
-from calevate_shared.lead_fields import CORE_LEAD_FIELDS
-from calevate_shared.verticals import templates as vertical_templates
+from whyb_shared.lead_fields import CORE_LEAD_FIELDS
+from whyb_shared.verticals import templates as vertical_templates
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
@@ -294,7 +294,7 @@ async def test_call_my_leads_makes_an_outbound_agent_without_being_told() -> Non
     assert "[GOAL]" in row[4]
     assert not CLINIC_ONLY.search(row[4])
     # A custom business starts with no business fields of its own: every lead still gets
-    # the core (`calevate_shared.lead_fields`), and its own fields are drafted once by AI.
+    # the core (`whyb_shared.lead_fields`), and its own fields are drafted once by AI.
     assert not row[7]
 
     code, body = await _create(

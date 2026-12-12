@@ -38,7 +38,7 @@ from typing import Any
 import apps.workers.extraction as extraction_module
 import pytest
 import scripts.eval as ev
-from calevate_shared.extraction import ExtractionSchemaSpec
+from whyb_shared.extraction import ExtractionSchemaSpec
 
 Mutator = Callable[[dict[str, Any], str], dict[str, Any]]
 
@@ -376,7 +376,7 @@ def test_the_fixtures_cover_what_this_product_actually_meets() -> None:
 
 
 def test_the_fixtures_reach_beyond_two_trades_and_one_language() -> None:
-    """Calevate serves any business in every offered language (D-1064..D-1073), so the
+    """WHYB Voice serves any business in every offered language (D-1064..D-1073), so the
     gate must hold a neutral business's calls in more than Telugu, each pinned to the
     day it happened where a date is asserted."""
     cases = _fixtures()["cases"]
@@ -393,7 +393,7 @@ async def test_a_number_the_caller_never_said_is_marked_for_review() -> None:
     """The guard after the model (`caller_evidence.unheard_numbers`), through the shipped
     path: one transposed digit keeps the value, which the eval scores as wrong, AND puts a
     note under it for the owner who would otherwise dial it."""
-    from calevate_shared.extraction import PHONE_UNHEARD_REVIEW
+    from whyb_shared.extraction import PHONE_UNHEARD_REVIEW
 
     def transposed(raw: dict[str, Any], transcript: str) -> dict[str, Any]:
         return raw | {"callback_number": "9876543201"}

@@ -49,7 +49,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Literal
 
-from calevate_shared.extraction import ExtractionField, FieldType
+from whyb_shared.extraction import ExtractionField, FieldType
 
 ColumnKind = Literal["fixed", "extraction"]
 

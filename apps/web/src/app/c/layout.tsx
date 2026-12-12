@@ -11,7 +11,7 @@ import type { Metadata } from "next";
  */
 export const metadata: Metadata = {
   manifest: "/manifest.webmanifest",
-  appleWebApp: { capable: true, title: "Calevate", statusBarStyle: "default" },
+  appleWebApp: { capable: true, title: "WHYB Voice", statusBarStyle: "default" },
 };
 
 export default function ClientConsoleLayout({ children }: { children: React.ReactNode }) {

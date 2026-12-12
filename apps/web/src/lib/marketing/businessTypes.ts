@@ -1,7 +1,7 @@
 /**
  * The business types signup offers, for `/business-types` (master plan W11.3, D-1056).
  *
- * `key`, `label` and `fields` are `calevate_shared/verticals.json` VERBATIM and in its order;
+ * `key`, `label` and `fields` are `whyb_shared/verticals.json` VERBATIM and in its order;
  * `tests/estatePages.test.tsx` reads that file and diffs. The value of the field list to a
  * reader is that it is the first screen of their agent, so a nicer label here would be a
  * small lie that shows on the day they sign in. `calls` is an illustration of what such a
@@ -25,7 +25,7 @@ export interface BusinessTypeCopy {
   readonly note?: string;
 }
 
-/** The details every lead carries whatever the type (`calevate_shared/lead_fields`). */
+/** The details every lead carries whatever the type (`whyb_shared/lead_fields`). */
 export const CORE_FIELDS: readonly string[] = [
   "Name",
   "What they want",

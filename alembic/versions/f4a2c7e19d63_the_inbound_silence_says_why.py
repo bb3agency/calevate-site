@@ -122,7 +122,7 @@ def upgrade() -> None:
     # an unset `app.tenant_id`, which a migration has no business setting. Without the
     # bracket this UPDATE would match ZERO rows on a populated database and report success,
     # leaving every existing silence with a NULL reason and the CHECK below unable to
-    # validate. It lifts RLS for the OWNER only (`calevate_app` is NOSUPERUSER NOBYPASSRLS
+    # validate. It lifts RLS for the OWNER only (`whyb_app` is NOSUPERUSER NOBYPASSRLS
     # and keeps every policy), and DDL is transactional, so FORCE is restored before commit.
     op.execute("ALTER TABLE agents NO FORCE ROW LEVEL SECURITY")
     op.execute(

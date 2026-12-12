@@ -30,13 +30,13 @@ NEW_PASSWORD = "guntur-dental-evening-shift"
 #: Seven characters: one under the realm floor (`policy.min_password_chars`).
 TOO_SHORT = "tenali7"
 #: Long enough, but the service's own name wearing decoration — refused by the blocklist.
-BLOCKLISTED = "calevate2026!!!!!"
+BLOCKLISTED = "whyb2026!!!!!"
 
 
 @pytest_asyncio.fixture
 async def live_user() -> AsyncIterator[tuple[uuid.UUID, str]]:
     user_id = uuid.uuid4()
-    email = f"reset-policy-{user_id.hex[:12]}@calevate-test.example"
+    email = f"reset-policy-{user_id.hex[:12]}@whyb-test.example"
     async with untenanted_session() as session:
         await session.execute(
             text(

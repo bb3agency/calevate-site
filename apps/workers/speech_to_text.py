@@ -26,7 +26,7 @@ from typing import Final
 from uuid import UUID
 
 import httpx
-from calevate_shared.languages import built_languages
+from whyb_shared.languages import built_languages
 
 from apps.api.billing.ai_quota import new_assist_ref, record_absorbed_stt_usage
 from apps.api.core.settings import get_settings

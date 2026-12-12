@@ -306,7 +306,7 @@ describe("§5.4 — hard and soft failures, and the audiences that hold them", (
   ): Promise<void> => {
     await vi.waitFor(() => expect(pending.length).toBeGreaterThan(index));
     pending[index].resolve(
-      { type: `urn:calevate:auth/${code}`, title: "no", detail: "no", kind: "auth" },
+      { type: `urn:whyb:auth/${code}`, title: "no", detail: "no", kind: "auth" },
       { status, headers: { "content-type": "application/problem+json" } },
     );
   };
@@ -404,7 +404,7 @@ describe("§5.3 — the retry ladder", () => {
   const rateLimit = (pending: Pending, retryAfter?: string): void => {
     pending.resolve(
       {
-        type: "urn:calevate:rate_limit/too_many_attempts",
+        type: "urn:whyb:rate_limit/too_many_attempts",
         title: "Too many",
         detail: "Too many",
         kind: "rate_limit",

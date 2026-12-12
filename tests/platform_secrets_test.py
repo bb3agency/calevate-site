@@ -52,7 +52,7 @@ from apps.api.ops.secret_service import (
     secret_context,
     set_secret,
 )
-from calevate_shared.config import Settings
+from whyb_shared.config import Settings
 from fastapi import BackgroundTasks
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
@@ -105,7 +105,7 @@ async def _purge(*keys: str) -> None:
     """Remove this suite's rows, as the table OWNER.
 
     The app role cannot do it and that is the point: `untenanted_session` connects as
-    `calevate_app`, which is neither the owner nor able to disable a trigger, so a DELETE
+    `whyb_app`, which is neither the owner nor able to disable a trigger, so a DELETE
     through the ordinary path is refused twice over. The harness therefore reaches for
     `ALEMBIC_DATABASE_URL` — the same escape hatch `tests/rls_sweep_test.py` uses for its
     ground-truth counts — and disabling the trigger for the length of one statement is

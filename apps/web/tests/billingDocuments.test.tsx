@@ -107,7 +107,7 @@ describe("the invoice sheet", () => {
   it("names the configured legal entity, and the trade name only when none is set", () => {
     const { container, unmount } = render(<InvoiceDocument data={billOfSupply()} />);
     const billedBy = within(container).getByRole("heading", { name: "Billed by" }).closest("section");
-    expect(billedBy?.textContent).toContain("Calevate");
+    expect(billedBy?.textContent).toContain("WHYB Voice");
     unmount();
 
     render(
@@ -119,7 +119,7 @@ describe("the invoice sheet", () => {
     );
     const named = screen.getByRole("heading", { name: "Billed by" }).closest("section");
     expect(named?.textContent).toContain("A. Proprietor");
-    expect(named?.textContent).not.toContain("Calevate");
+    expect(named?.textContent).not.toContain("WHYB Voice");
   });
 
   it("prints 2500.10 as ₹2,500.10 exactly, in the totals block", () => {
@@ -175,7 +175,7 @@ describe("the invoice sheet", () => {
         data={billOfSupply({
           document_type: "tax_invoice",
           supplier: {
-            legal_name: "Calevate",
+            legal_name: "WHYB Voice",
             address: "Plot 42, Madhapur, Hyderabad 500081",
             gstin: "36AABCC1234D1Z5",
             state_name: "Telangana",

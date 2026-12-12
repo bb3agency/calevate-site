@@ -63,7 +63,7 @@ from apps.workers.step_writer import (
     parsed_step,
     step_request,
 )
-from calevate_shared.call_script import (
+from whyb_shared.call_script import (
     CALL_BACK,
     END_OF_CALL,
     CallScript,
@@ -73,9 +73,9 @@ from calevate_shared.call_script import (
     StepExamples,
     StepOutcome,
 )
-from calevate_shared.device_paths import depends_on_device, named_platforms, way_for
-from calevate_shared.extraction import ExtractionField
-from calevate_shared.opening_notices import SaidNotices
+from whyb_shared.device_paths import depends_on_device, named_platforms, way_for
+from whyb_shared.extraction import ExtractionField
+from whyb_shared.opening_notices import SaidNotices
 
 TE = "te-IN"
 PLACED = LintContext(

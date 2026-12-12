@@ -35,7 +35,7 @@ from apps.api.agents.turn_checks import (
     suggested_answer,
     turn_problems,
 )
-from calevate_shared.call_script import CallScript, ConversationStage, ProcedureStep
+from whyb_shared.call_script import CallScript, ConversationStage, ProcedureStep
 
 #: What the call ran on, as far as these checks read it: the owner's steps, which place the
 #: three dots, "My Farms" and the iPhone's "Share" button and name the plus button without

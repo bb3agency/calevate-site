@@ -51,7 +51,7 @@ from apps.api.ops.pricing_snapshot import (
     refresh_pricing_snapshot,
     uninstall_pricing_readers,
 )
-from calevate_shared.config import Settings
+from whyb_shared.config import Settings
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import create_async_engine
@@ -107,7 +107,7 @@ async def _attest(**overrides: object) -> None:
     _, admin_id = await _make_admin()
     kwargs: dict[str, object] = {
         "provider": PROVIDER,
-        "vendor_account_ref": "calevate-prod-000",
+        "vendor_account_ref": "whyb-prod-000",
         "paid_tier_confirmed": True,
         "no_training_opt_in_confirmed": True,
         "attested_at": datetime.now(UTC),
@@ -282,7 +282,7 @@ async def test_attest_via_the_route_needs_step_up_and_lands_an_audit_row() -> No
     token, _ = await _make_admin()
     path = f"/v1/ops/dashboard-data-use/{PROVIDER}"
     payload = {
-        "vendor_account_ref": "calevate-prod-000",
+        "vendor_account_ref": "whyb-prod-000",
         "paid_tier_confirmed": True,
         "no_training_opt_in_confirmed": True,
         "source_note": "AI Studio Projects page, Billing Tier column, 27 Aug 2026",
@@ -298,7 +298,7 @@ async def test_attest_via_the_route_needs_step_up_and_lands_an_audit_row() -> No
         )
     assert ok.status_code == 200, ok.text
     row = ok.json()["provider"]
-    assert row["vendor_account_ref"] == "calevate-prod-000"
+    assert row["vendor_account_ref"] == "whyb-prod-000"
     assert row["paid_tier_confirmed"] is True
     # NOW ELIGIBLE (D-478): the Gemini dashboard leg is built, so this attestation clears the
     # last ground and the response says the assistant will run on it — rather than leaving an

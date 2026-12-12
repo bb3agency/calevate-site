@@ -169,7 +169,7 @@ class HandoffAttemptOut(Strict):
     explanation: str
     #: How long the person and the caller spoke, when the platform reported it.
     duration_s: int | None
-    #: The voice platform recorded the transferred leg SEPARATELY and Calevate does not
+    #: The voice platform recorded the transferred leg SEPARATELY and WHYB Voice does not
     #: hold that recording. Surfaced rather than hidden: a client answering a deletion
     #: request needs to know it exists (OPERATIONS §2 gate 46b).
     second_recording_at_platform: bool

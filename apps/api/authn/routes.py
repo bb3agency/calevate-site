@@ -332,11 +332,11 @@ def _require_enabled() -> None:
             code="first_party_auth_disabled",
             title="Sign-in is switched off",
             detail=(
-                "Nobody can sign in to Calevate at the moment. This is not a problem "
+                "Nobody can sign in to WHYB Voice at the moment. This is not a problem "
                 "with your account, your email address or your password."
             ),
             remediation=(
-                "Please try again shortly. If you need to get in now, contact Calevate "
+                "Please try again shortly. If you need to get in now, contact WHYB Voice "
                 "and quote the reference on this message."
             ),
         )

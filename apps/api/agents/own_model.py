@@ -14,8 +14,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Final
 
-from calevate_shared.config import OWN_KEY_ENGINES
-from calevate_shared.engine import VoiceEngine
+from whyb_shared.config import OWN_KEY_ENGINES
+from whyb_shared.engine import VoiceEngine
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.agents.llm_models import own_model_offerable_models, unofferable_reason

@@ -6,7 +6,7 @@
  *
  * The organisation default (`/c/[slug]/settings/models`) and the per-agent override
  * (`/c/[slug]/agents/[agentId]`) ask the same question of the same catalogue and differ
- * only in what the first option MEANS — "use Calevate's default" on one, "use my
+ * only in what the first option MEANS — "use WHYB Voice's default" on one, "use my
  * organisation's default" on the other. Two pickers would have been two places for the
  * price to stop being shown, and the price is the entire reason this control exists.
  *
@@ -22,7 +22,7 @@
  * arithmetic is where they get it wrong.
  *
  * **THE FIGURE HERE IS THE CLIENT'S, NOT OURS, AND THAT IS A CORRECTION.** This control
- * used to render `platform_cost_inr_per_minute` — what the language leg costs CALEVATE at
+ * used to render `platform_cost_inr_per_minute` — what the language leg costs WHYB VOICE at
  * list price — under the words "what every call costs them". It was wrong twice over
  * (`apps/api/billing/rates.py::llm_cost_inr_per_minute` states both halves): it printed a
  * number nobody is charged, and it published our supplier cost, and therefore our margin,
@@ -60,7 +60,7 @@
  * ## Following a default is a row, not a box
  *
  * The screens put a row with `value: null` first: "Organisation default" on an agent,
- * "Calevate's default" on the account. Choosing it follows that level, including after it
+ * "WHYB Voice's default" on the account. Choosing it follows that level, including after it
  * changes; choosing a tier below it pins that tier, even when it is the same tier today. It
  * replaced a "Keep X even if the default changes" checkbox under one row and a separate
  * reset button, which made the one choice a reader has to understand into three controls.
@@ -91,7 +91,7 @@ export interface ModelChoice {
    * What `onChange` reports and what the API is sent — `null` is the INHERIT row.
    *
    * `null` is a value here, not an absence: on the organisation screen it means "use
-   * whatever Calevate runs by default, including after we change it", and on the agent
+   * whatever WHYB Voice runs by default, including after we change it", and on the agent
    * screen it means "follow my organisation". Both are real choices a client makes.
    */
   value: string | null;
@@ -126,7 +126,7 @@ export interface ModelChoice {
    * appear on a client's screen.
    */
   surcharge: string | null;
-  /** A short badge: "Calevate's default", "your organisation default". */
+  /** A short badge: "WHYB Voice's default", "your organisation default". */
   badge?: string;
   /**
    * Is this the model in force right now — the one every other row is compared against?
@@ -148,7 +148,7 @@ export interface ModelChoice {
    *
    * THE SENTENCE IS AUDIENCE-APPROPRIATE AND THE SERVER CHOOSES IT BY REALM. This control is
    * realm-agnostic — it prints whatever the caller passes. The client screens feed it the
-   * server's CLIENT reason ("ask your Calevate team to enable it"); the admin console feeds
+   * server's CLIENT reason ("ask your WHYB Voice team to enable it"); the admin console feeds
    * the OPERATOR ground (a key, a deployment, a price). Same rendering either way, because
    * the fork lives in the API (`agents/llm_models.py::unofferable_reason`, keyed on the
    * realm's `audience`) — not here and not duplicated per screen.

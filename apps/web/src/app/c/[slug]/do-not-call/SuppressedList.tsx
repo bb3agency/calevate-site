@@ -34,7 +34,7 @@ import { plainWords } from "@/lib/plainWords";
 /**
  * Every number this account will not dial, and the one control that takes one off.
  *
- * **Each row says whether it may be undone.** A `global` entry is a Calevate
+ * **Each row says whether it may be undone.** A `global` entry is a WHYB Voice
  * platform-wide suppression — a number we will not dial for ANY account, on a regulator
  * or operator instruction or on our own permanent refusal after a complaint. It is
  * emphatically NOT the national DND register: `compliance/dnc.py` says so in terms

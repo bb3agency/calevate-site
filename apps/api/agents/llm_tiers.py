@@ -30,8 +30,8 @@ from decimal import Decimal
 from typing import Final, Literal, get_args
 from uuid import UUID
 
-from calevate_shared.config import OWN_KEY_ENGINES
-from calevate_shared.engine import GOOGLE_DIRECT_MODELS, LLM_MODELS, LlmTier
+from whyb_shared.config import OWN_KEY_ENGINES
+from whyb_shared.engine import GOOGLE_DIRECT_MODELS, LLM_MODELS, LlmTier
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -253,7 +253,7 @@ def resolve_tier_choice(
             f"{label} isn't switched on for your account yet. The tiers you can choose "
             f"are: {listed}."
         ),
-        remediation=f"Choose one of {listed} for now, or ask your Calevate team to enable {label}.",
+        remediation=f"Choose one of {listed} for now, or ask your WHYB Voice team to enable {label}.",
         fields=[{"name": field, "reason": "this tier is not switched on yet"}],
     )
 

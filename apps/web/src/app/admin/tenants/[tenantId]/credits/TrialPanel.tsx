@@ -193,7 +193,7 @@ function TrialFacts({ state }: { state: TrialStatus }) {
           figure is the visibility that makes that choice survivable. Operator-only — no
           client surface has ever shown `unit_cost_paid`. */}
       <p className="mt-2 text-meta">
-        Cost to Calevate so far:{" "}
+        Cost to WHYB Voice so far:{" "}
         <span className="font-semibold tabular-nums">{formatINRExact(state.cost_to_us_inr)}</span>{" "}
         at our supplier rates. This figure is never shown to the client.
       </p>

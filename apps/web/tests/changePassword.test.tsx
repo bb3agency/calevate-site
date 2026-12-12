@@ -58,7 +58,7 @@ const ADMIN_ME = {
   user_id: "00000000-0000-7000-8000-0000000000ad",
   role: "superadmin",
   permissions: ["org:read"],
-  email: "ops@calevate.example",
+  email: "ops@whyb.example",
 };
 
 async function renderPage(
@@ -175,7 +175,7 @@ describe("the client realm's account screen", () => {
     await renderPage(<ClientAccountPage />, {
       "POST /v1/auth/client/password/change": problem(401, {
         kind: "auth",
-        type: "urn:calevate:auth/invalid_current_password",
+        type: "urn:whyb:auth/invalid_current_password",
         title: "That is not your current password",
         detail:
           "The current password you entered does not match the one on your account.",
@@ -196,7 +196,7 @@ describe("the client realm's account screen", () => {
     await renderPage(<ClientAccountPage />, {
       "POST /v1/auth/client/password/change": problem(422, {
         kind: "validation",
-        type: "urn:calevate:auth/password_unchanged",
+        type: "urn:whyb:auth/password_unchanged",
         title: "That is the password you already have",
         detail: "The new password is the same as your current one.",
       }),
@@ -215,7 +215,7 @@ describe("the client realm's account screen", () => {
     await renderPage(<ClientAccountPage />, {
       "POST /v1/auth/client/password/change": problem(422, {
         kind: "validation",
-        type: "urn:calevate:auth/password_unacceptable",
+        type: "urn:whyb:auth/password_unacceptable",
         title: "Choose a different password",
         detail: "That password is too easy to guess.",
         fields: [
@@ -259,7 +259,7 @@ describe("the client realm's account screen", () => {
     await renderPage(<ClientAccountPage />, {
       "POST /v1/auth/client/password/change": problem(429, {
         kind: "auth",
-        type: "urn:calevate:auth/too_many_attempts",
+        type: "urn:whyb:auth/too_many_attempts",
         title: "Too many attempts",
         detail: "Wait before trying again.",
       }),
@@ -318,7 +318,7 @@ describe("the client realm's account screen", () => {
 describe("the admin realm's account screen", () => {
   it("names the operator's own sign-in address beside its verified state", async () => {
     await renderPage(<AdminSessionPage />, {});
-    expect(await screen.findByText("ops@calevate.example")).toBeTruthy();
+    expect(await screen.findByText("ops@whyb.example")).toBeTruthy();
   });
 
   it("advertises THIS realm's floor", async () => {
@@ -355,7 +355,7 @@ describe("the admin realm's account screen", () => {
           ? CHANGED(3)
           : problem(403, {
               kind: "auth",
-              type: "urn:calevate:auth/reauthentication_required",
+              type: "urn:whyb:auth/reauthentication_required",
               title: "Confirm it is still you",
               detail: "This action needs a recently proved second factor.",
             }),

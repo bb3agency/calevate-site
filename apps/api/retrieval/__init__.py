@@ -16,7 +16,7 @@ WHAT IS HERE, AND WHY ALL OF IT IS TRUE WHICHEVER WAY THE D-28 BAKE-OFF GOES:
 
 WHAT IS DELIBERATELY NOT HERE, because the bake-off has not run: no embeddings, no vector
 store, no provider client, no migration, and no `kb_chunks`. The port lives in
-`calevate_shared.retrieval`; adding a provider is a new module in this package, a branch in
+`whyb_shared.retrieval`; adding a provider is a new module in this package, a branch in
 `service.get_retriever`, and no change to a single caller.
 
 WHAT IS NOT HERE FOR A DIFFERENT REASON: an in-call route. `tests/kb_tiers_test.py` pins

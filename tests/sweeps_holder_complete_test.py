@@ -26,7 +26,7 @@ from apps.api.db.session import tenant_session
 from apps.api.engine.fake import FakeEngine
 from apps.api.inbound.publish import put_line_live
 from apps.workers import engine_reconciliation
-from calevate_shared.engine import AgentConfig, EngineAgentRef
+from whyb_shared.engine import AgentConfig, EngineAgentRef
 from sqlalchemy import text
 from tests.agent_lifecycle_test import _fresh_engine
 from tests.campaign_engine_agents_test import _campaign, _live_body

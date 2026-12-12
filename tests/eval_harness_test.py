@@ -12,7 +12,7 @@ import json
 from typing import Any
 
 import pytest
-from calevate_shared.extraction import ExtractionSchemaSpec
+from whyb_shared.extraction import ExtractionSchemaSpec
 from scripts.eval import (
     FIXTURES,
     SCENARIO_LABELS,

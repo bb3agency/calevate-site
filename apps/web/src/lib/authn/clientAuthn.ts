@@ -1,5 +1,5 @@
 /**
- * The CLIENT realm's session — `app.calevate.tech`, a tenant's own staff (D-174).
+ * The CLIENT realm's session — `app.whybvoice.com`, a tenant's own staff (D-174).
  *
  * The twin of `adminAuthn.ts`, and duplicated on purpose. See that file and `realm.ts`
  * for the argument; the short version is CLAUDE.md's "never share session logic" plus
@@ -122,7 +122,7 @@ export const GOOGLE_CALLBACK_PATH = "/auth/google/callback";
  * Held for the Google round trip only. The invitation token stays in this tab and is sent
  * again on completion, never put in the URL Google sees.
  */
-const GOOGLE_INVITE_KEY = "calevate.google-invite";
+const GOOGLE_INVITE_KEY = "whyb.google-invite";
 
 /**
  * Begin "Continue with Google": the API sets a browser-binding cookie and returns Google's

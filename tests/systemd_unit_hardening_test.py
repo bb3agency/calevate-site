@@ -47,11 +47,11 @@ def _service_settings(path: Path) -> dict[str, str]:
 def test_the_unit_set_is_found() -> None:
     names = {path.name for path in SERVICES}
     assert {
-        "calevate-backup-alert@.service",
-        "calevate-backup-health.service",
-        "calevate-basebackup.service",
-        "calevate-dump-offsite.service",
-        "calevate-hygiene.service",
+        "whyb-backup-alert@.service",
+        "whyb-backup-health.service",
+        "whyb-basebackup.service",
+        "whyb-dump-offsite.service",
+        "whyb-hygiene.service",
     } <= names
 
 

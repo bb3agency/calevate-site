@@ -9,9 +9,9 @@ from __future__ import annotations
 
 from apps.workers.agent_test_ai import IMPROVE_INSTRUCTION
 from apps.workers.script_assist import language_problems
-from calevate_shared.call_script import CallScript, ConversationStage, ExampleLine, SpeakingStyle
-from calevate_shared.engine import VOICE_STYLE_GUIDANCE
-from calevate_shared.spoken_guard import (
+from whyb_shared.call_script import CallScript, ConversationStage, ExampleLine, SpeakingStyle
+from whyb_shared.engine import VOICE_STYLE_GUIDANCE
+from whyb_shared.spoken_guard import (
     SPOKEN_LINE_RULES,
     WRITTEN_FORM_RULE,
     generation_guidance,

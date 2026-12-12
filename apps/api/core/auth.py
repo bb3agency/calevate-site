@@ -63,7 +63,7 @@ from functools import partial
 from typing import Literal, Protocol, cast
 from uuid import UUID
 
-from calevate_shared.client_address import client_ip
+from whyb_shared.client_address import client_ip
 from fastapi import Depends, Request
 from sqlalchemy import event, text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -409,7 +409,7 @@ async def _load_client_principal(verified: VerifiedCaller, org_slug: str | None)
                 title="Account closed",
                 detail="This account has been closed and can no longer be signed in to.",
                 remediation=(
-                    "Contact Calevate support if you still need an export of its calls and leads."
+                    "Contact WHYB Voice support if you still need an export of its calls and leads."
                 ),
             )
         raise ProblemError.forbidden("You are not a member of this account.")
@@ -521,7 +521,7 @@ IMPERSONATION_AUDIT_WINDOW_S = 60
 # one says an operator sent a change through the client's screens, that one says what it
 # changed.
 IMPERSONATION_WRITE_ACTION = "admin.impersonation_write"
-_VIEW_AS_WRITE_RECORDED = "calevate_view_as_write_recorded"
+_VIEW_AS_WRITE_RECORDED = "whyb_view_as_write_recorded"
 
 # The DIRECT-admin twin of the row above (D-482 L-1). The console's per-tenant screens —
 # intake, margin, spend, invoice, credits, terms, flags, erasure — read a client's
@@ -536,7 +536,7 @@ ADMIN_READ_AUDIT_WINDOW_S = IMPERSONATION_AUDIT_WINDOW_S
 
 
 #: `Session.info` key holding the read markers this transaction's audit rows will earn.
-_PENDING_READ_MARKERS = "calevate_audit_read_markers"
+_PENDING_READ_MARKERS = "whyb_audit_read_markers"
 #: Marker SETs scheduled by a commit and not yet answered by Redis, by marker.
 _landing_markers: dict[str, asyncio.Task[None]] = {}
 
@@ -660,7 +660,7 @@ async def record_admin_tenant_read_as(
     """`record_admin_tenant_read` for a read with no request of its own: the admin
     assistant's tools, which name a client by slug from any screen. `route` names what read
     (a route template or `copilot:<tool>`), never caller data."""
-    marker = f"calevate:adminread:seen:{principal.user_id}:{tenant_id}"
+    marker = f"whyb:adminread:seen:{principal.user_id}:{tenant_id}"
     if not await _first_read_in_window(
         session,
         marker,
@@ -703,7 +703,7 @@ async def _record_impersonated_read(
     ground — the request this refuses might have been a write — and the direction is the
     same one hard rule 5 takes everywhere.
     """
-    marker = f"calevate:imp:seen:{principal.user_id}:{tenant_id}"
+    marker = f"whyb:imp:seen:{principal.user_id}:{tenant_id}"
     if not await _first_read_in_window(
         session,
         marker,
@@ -927,7 +927,7 @@ def _impersonation_slug(request: Request) -> str | None:
 
 #: Set on the ASGI scope by the first dependency that resolves a principal for this
 #: request. See `_memoised_principal`.
-_PRINCIPAL_MEMO = "calevate_principal"
+_PRINCIPAL_MEMO = "whyb_principal"
 
 
 def _memoised_principal(request: Request, realm: Realm) -> Principal | None:
@@ -1026,7 +1026,7 @@ async def current_principal(request: Request) -> Principal:
 
 
 #: Set on the ASGI scope once this request has spent its per-tenant budget.
-_TENANT_QUOTA_CHARGED = "calevate_tenant_quota_charged"
+_TENANT_QUOTA_CHARGED = "whyb_tenant_quota_charged"
 
 
 async def charge_tenant_quota(request: Request, principal: Principal) -> None:
@@ -1075,12 +1075,12 @@ def client_request_ip(request: Request) -> str | None:
     shape only. The docstring defended it: "this process has no trusted-proxy predicate
     of its own". It has one now, and it is not a new one — `client_ip` is the definition
     voice-runtime has always used to authenticate an unsigned engine by source address,
-    promoted into `calevate_shared` so there is exactly one answer to "who is calling"
+    promoted into `whyb_shared` so there is exactly one answer to "who is calling"
     across both deployables (CLAUDE.md, "one way per problem").
 
     The other half of that docstring was already stale when it was written: nginx SETS
     `CF-Connecting-IP` to the real-ip-restored `$remote_addr` on every vhost, api
-    included (`infra/nginx/snippets/calevate-proxy.conf`, included by all four server
+    included (`infra/nginx/snippets/whyb-proxy.conf`, included by all four server
     blocks), so the value is the edge's statement about the caller and a forgery from
     inside the perimeter is overwritten rather than believed.
 
@@ -1181,8 +1181,8 @@ class PermissionDependency(Protocol):
     permission and forgets the dependency passes a green boot assertion.
     """
 
-    calevate_permission: Permission
-    calevate_realm: str
+    whyb_permission: Permission
+    whyb_realm: str
 
     def __call__(self, request: Request) -> Awaitable[Principal]: ...
 
@@ -1276,8 +1276,8 @@ def requires(
         return principal
 
     dep = cast(PermissionDependency, _dep)
-    dep.calevate_permission = permission
-    dep.calevate_realm = realm
+    dep.whyb_permission = permission
+    dep.whyb_realm = realm
     return dep
 
 
@@ -1293,7 +1293,7 @@ def requires(
 PUBLIC_API_PREFIX = "/api/v1/"
 #: Set on the ASGI scope by `current_api_key`; read by the public surface's middleware
 #: (rate-limit fields, version header, activity log) and by its per-agent check.
-API_KEY_CALL = "calevate_api_key_call"
+API_KEY_CALL = "whyb_api_key_call"
 _BROWSER_FETCH_SITES = frozenset({"cross-site", "same-site", "same-origin"})
 #: How often one key's `last_used_at` is written, at most.
 LAST_USED_DEBOUNCE_S = 60
@@ -1331,7 +1331,7 @@ async def _note_key_used(key: ResolvedKey) -> None:
     whose last use is a minute stale is the worst outcome of a Redis outage here."""
     try:
         first = await get_redis().set(
-            f"calevate:apikey:used:{key.id}", "1", nx=True, ex=LAST_USED_DEBOUNCE_S
+            f"whyb:apikey:used:{key.id}", "1", nx=True, ex=LAST_USED_DEBOUNCE_S
         )
     except Exception:
         log.warning("api_key_last_used_unavailable")
@@ -1424,8 +1424,8 @@ def requires_key(permission: Permission) -> PermissionDependency:
         return call.principal
 
     dep = cast(PermissionDependency, _dep)
-    dep.calevate_permission = permission
-    dep.calevate_realm = "api_key"
+    dep.whyb_permission = permission
+    dep.whyb_realm = "api_key"
     return dep
 
 

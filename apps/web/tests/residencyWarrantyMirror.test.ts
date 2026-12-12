@@ -29,7 +29,7 @@ import { DPA } from "../src/lib/legal/dpa";
  * that — only that the thing the contract describes to a client is still there to describe.
  */
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
-const CONTRACT = resolve(REPO_ROOT, "packages/shared/src/calevate_shared/engine.py");
+const CONTRACT = resolve(REPO_ROOT, "packages/shared/src/whyb_shared/engine.py");
 const GUARD = resolve(REPO_ROOT, "scripts/check_model_residency.py");
 
 function warrantyText(): string {

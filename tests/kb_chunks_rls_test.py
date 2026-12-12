@@ -28,7 +28,7 @@ import pytest
 from apps.api.db.session import tenant_session
 from apps.api.kb import service as kb_service
 from apps.api.retrieval.pgvector import PgVectorRetriever
-from calevate_shared.retrieval import RetrievalRequest
+from whyb_shared.retrieval import RetrievalRequest
 from sqlalchemy import text
 from tests.kb_workflow_test import _tenant_with_published_agent
 

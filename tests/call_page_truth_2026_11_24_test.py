@@ -28,7 +28,7 @@ from apps.workers.moments import (
     prompt_line_turns,
 )
 from apps.workers.pipeline import _persist_extraction
-from calevate_shared.extraction import (
+from whyb_shared.extraction import (
     ExtractionField,
     ExtractionSchemaSpec,
     MomentCandidate,
@@ -36,7 +36,7 @@ from calevate_shared.extraction import (
     build_extraction_prompt,
     whole_call_detail,
 )
-from calevate_shared.lead_fields import core_fields, with_core
+from whyb_shared.lead_fields import core_fields, with_core
 from sqlalchemy import text
 from tests.pipeline_audit_test import _completed_call
 

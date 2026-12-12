@@ -4,7 +4,7 @@
 no `--force`, refusing once anybody has a password. This module answers everything after
 that: a superadmin adds colleagues, promotes and demotes them, and takes their access away.
 Both halves mint the same kind of credential-setting link, redeemed on the same public
-route, so there is one way for a Calevate operator account to acquire a password and it is
+route, so there is one way for a WHYB Voice operator account to acquire a password and it is
 the one `POST /v1/auth/admin/bootstrap/confirm` already implements.
 
 ═══ WHY THIS LIVES IN `authn/` AND ITS ROUTES LIVE IN `admin/` ═══

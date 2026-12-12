@@ -127,7 +127,7 @@ from apps.api.db.base import uuid7
 log = get_logger(__name__)
 
 #: The one audience this token is minted for and the only one it is accepted under.
-GRANT_AUDIENCE: Final = "calevate:impersonation"
+GRANT_AUDIENCE: Final = "whyb:impersonation"
 
 #: Pinned on encode AND decode — see the module docstring on algorithm confusion.
 GRANT_ALGORITHM: Final = "HS256"
@@ -253,7 +253,7 @@ def _signing_key() -> bytes:
         purpose="D-22 view-as grants",
         code="impersonation_not_configured",
         title="View-as is not configured",
-        local_fallback=f"calevate-local-dev-impersonation-grant-key:{settings.app_env}",
+        local_fallback=f"whyb-local-dev-impersonation-grant-key:{settings.app_env}",
         app_env=settings.app_env,
     )
 

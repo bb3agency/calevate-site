@@ -179,7 +179,7 @@ const SIGN_IN_COPY: Record<string, string> = {
   [AUTHN_CODES.disabled]:
     "Sign-in is switched off. Contact whoever operates this service.",
   [AUTHN_CODES.crossSiteRequest]:
-    "We blocked this because it did not come from a Calevate page. Open Calevate directly, not through a link or a page that embeds it.",
+    "We blocked this because it did not come from a WHYB Voice page. Open WHYB Voice directly, not through a link or a page that embeds it.",
   [AUTHN_CODES.unauthorized]: "You are signed out. Sign in again to continue.",
   [AUTHN_CODES.secondFactorRequired]:
     "This sign-in still needs its emailed code.",
@@ -212,9 +212,9 @@ const SIGN_IN_COPY: Record<string, string> = {
   [AUTHN_CODES.alreadyBootstrapped]:
     "This account already has a password, so the setup link no longer opens anything. Sign in instead.",
   [AUTHN_CODES.invitationExistingAccountPassword]:
-    "You already have a Calevate account with this email address. Enter the password you sign in with to join — or reset it from the sign-in page, then open this invitation again.",
+    "You already have a WHYB Voice account with this email address. Enter the password you sign in with to join — or reset it from the sign-in page, then open this invitation again.",
   [AUTHN_CODES.invitationUseGoogle]:
-    "You already have a Calevate account with this email address, and it signs in with Google. Choose Accept with Google above.",
+    "You already have a WHYB Voice account with this email address, and it signs in with Google. Choose Accept with Google above.",
   [AUTHN_CODES.invitationInvalid]:
     "This invitation cannot be used. Invitations work once and expire 72 hours after they are created — ask whoever invited you for a fresh link.",
   // NOT the server's `detail`, which prints the two curl calls that clear it — correct for
@@ -243,7 +243,7 @@ export function signInMessage(error: unknown): string | null {
   // this browser can actually vouch for (`lib/api/client.ts`).
   if (error instanceof TimeoutProblem) return null;
   if (isUnreachable(error)) {
-    return "We could not reach Calevate. Check your connection and try again — nothing was submitted.";
+    return "We could not reach WHYB Voice. Check your connection and try again — nothing was submitted.";
   }
   // `lookup`, not `SIGN_IN_COPY[code]`: the key is a WIRE STRING the server chose, and a
   // bare index walks the prototype chain — a refusal carrying `code: "constructor"` would

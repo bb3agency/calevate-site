@@ -487,7 +487,7 @@ describe("one Follow-up's steps", () => {
   it("answers a colleague's earlier change the way other screens do", async () => {
     await detail({
       [`PATCH ${PATH}`]: problem(409, {
-        type: "https://calevate.tech/problems/follow_up_changed",
+        type: "https://whybvoice.com/problems/follow_up_changed",
         title: "Changed",
         detail: "Someone changed this Follow-up.",
       }),
@@ -513,7 +513,7 @@ describe("publishing", () => {
     const { calls } = await detail({
       [PATH]: draft,
       [`POST ${PATH}/publish`]: problem(422, {
-        type: "https://calevate.tech/problems/follow_up_invalid",
+        type: "https://whybvoice.com/problems/follow_up_invalid",
         title: "Fix first",
         detail: "This Follow-up has problems.",
       }),
@@ -799,7 +799,7 @@ describe("starting a Follow-up for picked leads", () => {
       { ids: [], wholeQuery: true },
       {
         [`POST /v1/follow-ups/${MANUAL_ID}/start`]: problem(409, {
-          type: "https://calevate.tech/problems/follow_up_start_set_moved",
+          type: "https://whybvoice.com/problems/follow_up_start_set_moved",
           title: "The leads changed",
           detail: "This now matches 4 leads rather than the 3 you confirmed, so nobody was started.",
         }),

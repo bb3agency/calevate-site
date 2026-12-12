@@ -13,14 +13,14 @@ whereas CSRF is a well-understood problem with well-understood controls, applied
 
 `__Host-` prefix — forbids a `Domain` attribute and forces `Path=/` and `Secure`
 (draft-ietf-httpbis-rfc6265bis §4.1.3, read 2026-08-17). It makes the cookie host-only to
-the API origin, so no sibling subdomain and no compromised `*.calevate.tech` host can set
+the API origin, so no sibling subdomain and no compromised `*.whybvoice.com` host can set
 or overwrite it. This is the one attribute that defends against cookie FIXATION from a
 neighbouring host, which `SameSite` does not touch.
 
 **That sentence is only true because `read_token` accepts ONE name per request** (D-198).
 A prefix defends nothing while an unprefixed alias of the same cookie is still read: a
-sibling host cannot overwrite `__Host-calevate_client_session`, but it can set
-`calevate_client_session` with `Domain=.calevate.tech` and have the browser send it here.
+sibling host cannot overwrite `__Host-whyb_client_session`, but it can set
+`whyb_client_session` with `Domain=.whybvoice.com` and have the browser send it here.
 See `read_token` for the attack that reached, and for why the stripped name is now honoured
 only on a request that did not arrive over TLS.
 
@@ -100,7 +100,7 @@ code branch anywhere reads the cookie's lifetime; the row remains the only clock
 
 ═══ TWO COOKIE NAMES, AND WHAT THAT IS AND IS NOT ═══
 
-`__Host-calevate_admin_session` and `__Host-calevate_client_session`. AUTH-MIGRATION §3 is
+`__Host-whyb_admin_session` and `__Host-whyb_client_session`. AUTH-MIGRATION §3 is
 blunt about the limit of this and it is repeated here because it is the thing a reader will
 get wrong: **because both consoles talk to one API host, both cookies land on that host, so
 the NAME IS AN ADDRESSING CONVENTION AND NOT A SECURITY BOUNDARY.** What actually separates
@@ -126,7 +126,7 @@ deployment meets four of the five outright — `Strict` above, no GET mutates (t
 table is walked by `tests/edge_route_policy_test.py`), verification below, and there is no
 legacy-browser population for a product that has not launched. **The one it did NOT meet was
 the first**, and that was a real hole rather than a caveat: three consoles under one
-registrable domain mean a compromised `*.calevate.tech` host issues requests the browser
+registrable domain mean a compromised `*.whybvoice.com` host issues requests the browser
 calls `same-site`, which `enforce_same_origin` used to wave through. That is fixed by
 checking the `Origin` unconditionally — see that function — which is the SAME defence a
 double-submit token would have provided against the SAME attacker, without a secret to
@@ -159,8 +159,8 @@ log = get_logger(__name__)
 
 #: One name per realm. See the module docstring on what this is not.
 COOKIE_NAMES: Final[dict[str, str]] = {
-    "admin": "__Host-calevate_admin_session",
-    "client": "__Host-calevate_client_session",
+    "admin": "__Host-whyb_admin_session",
+    "client": "__Host-whyb_client_session",
 }
 
 #: `__Host-` REQUIRES `Secure`, and browsers reject a `__Host-` cookie sent over plain
@@ -211,10 +211,10 @@ def read_token(request: Request, realm: str) -> str | None:
     `__Host-` prefix was bought for (D-198).
 
     The prefix's whole value, stated at the top of this module, is that "no sibling
-    subdomain and no compromised `*.calevate.tech` host can set or overwrite it". That is
+    subdomain and no compromised `*.whybvoice.com` host can set or overwrite it". That is
     true of the PREFIXED name and of nothing else: a page on any host under the registrable
-    domain may set `calevate_client_session=<value>; Domain=.calevate.tech; Path=/`, and the
-    browser then attaches it to `api.calevate.tech`. While the stripped name was accepted on
+    domain may set `whyb_client_session=<value>; Domain=.whybvoice.com; Path=/`, and the
+    browser then attaches it to `api.whybvoice.com`. While the stripped name was accepted on
     an HTTPS request, that cookie WAS a credential — so the prefix stopped a sibling
     overwriting the cookie and did not stop it supplying one.
 
@@ -363,7 +363,7 @@ def session_cookie_value(cookie_header: str | None) -> str | None:
     that function answers "should the origin check run", where a false positive costs a
     check that would have passed anyway. This one answers "which bucket does this request
     count against", where a wrong answer silently merges two callers' budgets — so a
-    substring test that matched a cookie named `x__Host-calevate_client_session_backup`
+    substring test that matched a cookie named `x__Host-whyb_client_session_backup`
     would be a defect rather than a harmless over-approximation.
 
     THE VALUE IS NEVER AUTHENTICATED HERE and must not be treated as a credential. This
@@ -475,9 +475,9 @@ def enforce_same_origin(request: Request) -> None:
     was consulted, and that left the one CSRF path this deployment's topology actually
     has open. OWASP's CSRF cheat sheet (re-read 2026-08-17) lists the conditions under
     which `SameSite` alone suffices and the FIRST of them is **no shared registrable
-    domain**. Ours is shared by construction: `admin.calevate.tech`, `app.calevate.tech`
-    and `api.calevate.tech` are one site (draft-ietf-httpbis-rfc6265bis decides "same
-    site" by registrable domain), so a page on ANY `*.calevate.tech` host — a compromised
+    domain**. Ours is shared by construction: `admin.whybvoice.com`, `app.whybvoice.com`
+    and `api.whybvoice.com` are one site (draft-ietf-httpbis-rfc6265bis decides "same
+    site" by registrable domain), so a page on ANY `*.whybvoice.com` host — a compromised
     marketing subdomain, a dangling CNAME, a takeover of something nobody thought was
     security-relevant — issues a request the browser labels `same-site` and attaches the
     session cookie to. `SameSite=Strict` does not stop it, because it is not cross-site.
@@ -485,7 +485,7 @@ def enforce_same_origin(request: Request) -> None:
     not the browser SENDING it.
 
     Checking the `Origin` unconditionally closes it: that sibling's origin is not
-    `admin.calevate.tech` and is not in the allowlist. The request's OWN origin is
+    `admin.whybvoice.com` and is not in the allowlist. The request's OWN origin is
     accepted alongside the list, which is what `same-origin` used to buy — the API host is
     not in `DEFAULT_CORS_ORIGINS` (that list names the marketing site and the two
     consoles), so without this the tightening would refuse a legitimate same-origin call.
@@ -518,8 +518,8 @@ def _cross_site() -> ProblemError:
         kind="permission",
         code="cross_site_request",
         title="We blocked this to keep your account safe",
-        detail="This did not come from a Calevate page.",
-        remediation="Sign in from the Calevate dashboard and try again.",
+        detail="This did not come from a WHYB Voice page.",
+        remediation="Sign in from the WHYB Voice dashboard and try again.",
     )
 
 

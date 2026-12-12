@@ -468,7 +468,7 @@ async def _running_campaign(
     """A launched campaign — through `launch_campaign`, so the compliance gate runs.
 
     Everything the gate asks for is SUPPLIED, never skipped: the client's DLT Principal
-    Entity registration and its Calevate TM link, an approved promotional template on a
+    Entity registration and its WHYB Voice TM link, an approved promotional template on a
     140-series number, and the consent provenance of the list. Hard rule 5 has no
     "for testing" door, and a fixture that opened one would be testing a dispatcher
     nobody runs.

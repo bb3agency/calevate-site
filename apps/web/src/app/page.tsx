@@ -17,7 +17,7 @@ import { SITE_DESCRIPTION } from "@/lib/seo/structuredData";
 
 /**
  * THE HOMEPAGE MUST EXPORT ITS OWN `metadata`. Without it the page inherits the root
- * layout's fallback, and `/` and `/signup` both reach search engines titled "Calevate" with
+ * layout's fallback, and `/` and `/signup` both reach search engines titled "WHYB Voice" with
  * the description "AI phone agents for Indian businesses". Two
  * public pages sharing a title and a description is a duplicate-content signal on the two
  * pages that matter most, and it was invisible because nothing renders a `<title>` where a
@@ -30,12 +30,12 @@ import { SITE_DESCRIPTION } from "@/lib/seo/structuredData";
  */
 export const metadata: Metadata = publicPageMetadata({
   path: "/",
-  title: "Calevate — AI phone agents for Indian businesses",
+  title: "WHYB Voice — AI phone agents for Indian businesses",
   description: SITE_DESCRIPTION,
 });
 
 /**
- * Root of `app.calevate.tech` — one of exactly two screens a stranger can reach.
+ * Root of `app.whybvoice.com` — one of exactly two screens a stranger can reach.
  *
  * ## Every line here is a promise, so every line is one the product already keeps
  *

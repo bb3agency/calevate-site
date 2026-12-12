@@ -9,4 +9,4 @@
  * own revisioned words.
  */
 export const GST_STATUS_SENTENCE =
-  "Calevate is a sole proprietorship below the GST registration threshold, so it is not registered for GST, charges no GST and does not issue tax invoices.";
+  "WHYB Voice is a sole proprietorship below the GST registration threshold, so it is not registered for GST, charges no GST and does not issue tax invoices.";

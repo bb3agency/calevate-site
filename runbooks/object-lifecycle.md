@@ -83,9 +83,9 @@ On the VPS, which has no host Python, run the same script in the api image with 
 mounted. Leave out `--env-file`, so only the exported Admin token reaches it:
 
 ```sh
-cd /var/www/calevate
+cd /var/www/whyb
 IMG=$(docker inspect --format '{{.Config.Image}}' \
-  "$(docker ps -q -f label=com.docker.compose.project=calevate -f label=com.docker.compose.service=api | head -n1)")
+  "$(docker ps -q -f label=com.docker.compose.project=whyb -f label=com.docker.compose.service=api | head -n1)")
 docker run --rm -e AWS_ACCESS_KEY_ID -e AWS_SECRET_ACCESS_KEY \
   -v "$PWD/infra:/infra:ro" --entrypoint python "$IMG" \
   /infra/object-lifecycle/apply_lifecycle.py --endpoint "<endpoint>" --bucket "<bucket>" \

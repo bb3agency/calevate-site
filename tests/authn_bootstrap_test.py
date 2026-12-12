@@ -74,7 +74,7 @@ async def bare_deployment() -> AsyncIterator[BareDeployment]:
     `admin_users`. The parked rows are restored verbatim, including their hashes, so a
     suite that runs after this one sees exactly what it would have seen.
     """
-    email = f"first-admin-{uuid.uuid4().hex[:10]}@calevate-test.example"
+    email = f"first-admin-{uuid.uuid4().hex[:10]}@whyb-test.example"
     async with untenanted_session() as session:
         existing = (await session.execute(text("SELECT id FROM admin_users"))).all()
     pre_existing = frozenset(uuid.UUID(str(row[0])) for row in existing)
@@ -219,7 +219,7 @@ async def test_the_second_run_does_not_mint_a_second_god_account(
     assert caught.value.status == 409
 
     with pytest.raises(ProblemError):
-        await bootstrap_first_admin(email="someone-else@calevate-test.example", name=None)
+        await bootstrap_first_admin(email="someone-else@whyb-test.example", name=None)
 
     assert await bare_deployment.new_admin_count() == 1, (
         "the refusal still created a row — the bootstrap is a back door"
@@ -261,7 +261,7 @@ async def test_a_refused_password_does_not_spend_the_link(
     """
     result = await bootstrap_first_admin(email=bare_deployment.email, name=None)
     with pytest.raises(ProblemError) as caught:
-        await confirm_bootstrap(token=result.token, password="calevate2026!!!!!", ip=None)
+        await confirm_bootstrap(token=result.token, password="whyb2026!!!!!", ip=None)
     assert caught.value.code == "password_unacceptable"
 
     assert await confirm_bootstrap(token=result.token, password=PASSWORD, ip=None) == (

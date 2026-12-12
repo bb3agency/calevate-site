@@ -48,7 +48,7 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from typing import Annotated, get_args
 
-from calevate_shared.engine import LlmProvider
+from whyb_shared.engine import LlmProvider
 from fastapi import APIRouter, BackgroundTasks, Depends, Header, Path, Request
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy.ext.asyncio import AsyncSession

@@ -278,7 +278,7 @@ _FIRST_ADMIN_READ_TOOLS: Final[tuple[ReadTool, ...]] = (
         name="platform_ops_state",
         description=(
             "The platform's own state right now: whether outbound dialling is halted (the "
-            "big red switch) and why, Calevate's telemarketer registration (on record only; "
+            "big red switch) and why, WHYB Voice's telemarketer registration (on record only; "
             "outbound does not need it), "
             "and how much of this month's platform-wide AI budget has been spent against "
             "the ceiling that pauses AI for everyone. Call this before saying anything "
@@ -297,7 +297,7 @@ _FIRST_ADMIN_READ_TOOLS: Final[tuple[ReadTool, ...]] = (
     ReadTool(
         name="search_runbooks",
         description=(
-            "Search Calevate's operator runbooks: the incident procedures and what to do about "
+            "Search WHYB Voice's operator runbooks: the incident procedures and what to do about "
             "each alarm code. Use it for any 'what do I do when X' or 'how do I recover Y' "
             "question, and quote the steps it returns rather than writing your own."
         ),

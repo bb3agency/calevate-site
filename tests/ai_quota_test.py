@@ -79,7 +79,7 @@ from apps.api.core.context import Principal
 from apps.api.core.errors import ProblemError
 from apps.api.core.settings import get_settings
 from apps.api.db.session import tenant_session, untenanted_session
-from calevate_shared.engine import AZURE_OPENAI_DEFAULT_MODEL, AZURE_OPENAI_MODELS
+from whyb_shared.engine import AZURE_OPENAI_DEFAULT_MODEL, AZURE_OPENAI_MODELS
 from fastapi import Request
 from pydantic import ValidationError
 from sqlalchemy import text
@@ -1282,7 +1282,7 @@ def test_a_metering_key_the_server_did_not_mint_is_refused() -> None:
 
     `ON CONFLICT ... DO NOTHING` means a ref seen before meters nothing, moves no quota
     and moves no platform counter. A browser allowed to choose it sends the same string
-    forever and every assist after the first runs on Calevate's credential, past a
+    forever and every assist after the first runs on WHYB Voice's credential, past a
     ceiling that can no longer move, invisible to the brake.
     """
     minted = new_assist_ref()
@@ -1546,7 +1546,7 @@ async def test_a_managed_account_is_not_promised_a_purchase_nobody_can_make() ->
     """The invoiced refusal names the WAIT and a conversation, never an add-on.
 
     It used to say "talk to your account manager to add more AI help to this month's
-    plan" — an action nobody at Calevate can perform, because there is no priced AI
+    plan" — an action nobody at WHYB Voice can perform, because there is no priced AI
     overage line on a derived invoice to add. A remediation that names an impossible act
     is worse than one that names the reset, because the client spends a phone call
     finding out.
@@ -1754,7 +1754,7 @@ async def test_a_unit_type_cannot_be_both_client_billed_and_platform_absorbed() 
     classifying it — but "classified twice" is the failure that derivation does NOT
     prevent, and it is the expensive one: the CHECK constraint would carry the name twice,
     and `_tier_totals`' split would count the same rupees on both sides of the margin, so
-    a client would be billed for what Calevate absorbs.
+    a client would be billed for what WHYB Voice absorbs.
 
     Driven with a colliding pair rather than by reading the real tuples, because the real
     ones are disjoint and a test that only asserts THAT is a test of today's data, not of

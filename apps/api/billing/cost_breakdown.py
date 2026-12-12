@@ -1,7 +1,7 @@
-"""What one client has cost Calevate over a window, split by what the money bought.
+"""What one client has cost WHYB Voice over a window, split by what the money bought.
 
 Three admin screens report this and they must not disagree: the trial panel ("cost to
-Calevate so far", counted from the trial's own start), the Spend screen and the Overview
+WHYB Voice so far", counted from the trial's own start), the Spend screen and the Overview
 (both counted over the IST billing month). Before this module each summed `usage_events`
 its own way. The trial panel summed every row; the margin read and the Spend header exclude
 the AI units by design (D-127 G-3: absorbed AI is not a call cost); the AI line was a

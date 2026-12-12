@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * The connected WhatsApp account's message templates: Calevate's four standard ones in
+ * The connected WhatsApp account's message templates: WHYB Voice's four standard ones in
  * Telugu, Hindi and English, and the owner's own (D-784).
  *
  * Every in-call WhatsApp is a template, and Meta reviews each one before it can be sent, in
@@ -82,10 +82,10 @@ export function Templates({
   const [open, setOpen] = useState<string | null>(null);
   const finish = useFinishWhatsApp(session);
   const finishFeedback = useActionFeedback(finish, { errorDisplay: "inline" });
-  // Calevate's standard templates that never reached Meta: the account's set-up re-submits
+  // WHYB Voice's standard templates that never reached Meta: the account's set-up re-submits
   // them (`accounts.finish_setup`), and nothing else does.
   const unsent = (templates.data ?? []).some(
-    (t) => t.account_id === account.id && t.origin === "calevate" && t.status === "submit_failed",
+    (t) => t.account_id === account.id && t.origin === "whyb" && t.status === "submit_failed",
   );
 
   return (
@@ -138,7 +138,7 @@ export function Templates({
         <p className="text-body text-ink-muted">
           {account.templates_submitted
             ? "No templates yet."
-            : "Calevate's standard templates are on their way to Meta."}
+            : "WHYB Voice's standard templates are on their way to Meta."}
         </p>
       ) : (
         <ul className="divide-y divide-line border-y border-line">
@@ -155,7 +155,7 @@ export function Templates({
                     <p className="text-meta text-ink-muted">
                       {templateLanguageLabel(t.language)} ·{" "}
                       {t.category === "UTILITY" ? "About something they asked for" : "Marketing"}
-                      {t.origin === "calevate" ? " · Written by Calevate" : ""}
+                      {t.origin === "whyb" ? " · Written by WHYB Voice" : ""}
                     </p>
                   </div>
                   <span className="flex items-center gap-4">

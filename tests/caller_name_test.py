@@ -17,10 +17,10 @@ from apps.workers import extraction as extraction_module
 from apps.workers import pipeline
 from apps.workers.caller_name import fold, is_self_name, self_names, without_self_names
 from apps.workers.pipeline import extractor_transcript
-from calevate_shared.call_script import PRONOUNCE_LEAD, pronunciations_of
-from calevate_shared.engine import ExecutionSnapshot
-from calevate_shared.events import TranscriptTurn
-from calevate_shared.extraction import ExtractionSchemaSpec
+from whyb_shared.call_script import PRONOUNCE_LEAD, pronunciations_of
+from whyb_shared.engine import ExecutionSnapshot
+from whyb_shared.events import TranscriptTurn
+from whyb_shared.extraction import ExtractionSchemaSpec
 from sqlalchemy import text
 from tests.smoke_pipeline_test import _seed_tenant
 

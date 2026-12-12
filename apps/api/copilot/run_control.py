@@ -120,11 +120,11 @@ def owner_of(principal: Principal) -> str:
 
 
 def _owner_key(run_id: UUID) -> str:
-    return f"calevate:copilot:run:{run_id}:owner"
+    return f"whyb:copilot:run:{run_id}:owner"
 
 
 def _stop_key(run_id: UUID) -> str:
-    return f"calevate:copilot:run:{run_id}:stop"
+    return f"whyb:copilot:run:{run_id}:stop"
 
 
 #: Runs streaming in THIS process, so a stop that lands here takes effect without a poll.

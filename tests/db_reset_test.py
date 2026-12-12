@@ -62,7 +62,7 @@ def _hermetic_env(monkeypatch: pytest.MonkeyPatch) -> dict[str, str]:
 def test_it_refuses_outside_a_local_environment(_hermetic_env: dict[str, str]) -> None:
     _hermetic_env["APP_ENV"] = "prod"
     _hermetic_env["ALEMBIC_DATABASE_URL"] = (
-        "postgresql+psycopg://calevate:calevate@localhost:5433/anything"
+        "postgresql+psycopg://whyb:whyb@localhost:5433/anything"
     )
     with pytest.raises(SystemExit) as refused:
         reset_schema()
@@ -74,7 +74,7 @@ def test_it_refuses_a_dsn_that_is_not_loopback(_hermetic_env: dict[str, str]) ->
     somewhere real, which is one mistake — this guard needs two."""
     _hermetic_env["APP_ENV"] = "local"
     _hermetic_env["ALEMBIC_DATABASE_URL"] = (
-        "postgresql+psycopg://calevate:calevate@db.example.com:5432/prod"
+        "postgresql+psycopg://whyb:whyb@db.example.com:5432/prod"
     )
     with pytest.raises(SystemExit) as refused:
         reset_schema()

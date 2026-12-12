@@ -26,7 +26,7 @@ from decimal import Decimal
 from typing import Literal
 from uuid import UUID
 
-from calevate_shared.engine import ActionParamType
+from whyb_shared.engine import ActionParamType
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 ParamSource = Literal["static", "lead_var", "ai"]

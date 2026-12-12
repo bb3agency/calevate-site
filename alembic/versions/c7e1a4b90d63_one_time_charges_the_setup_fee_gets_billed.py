@@ -93,7 +93,7 @@ def upgrade() -> None:
     op.execute(
         "CREATE TRIGGER one_time_charges_append_only "
         "BEFORE UPDATE OR DELETE ON one_time_charges "
-        "FOR EACH ROW EXECUTE FUNCTION calevate_forbid_mutation()"
+        "FOR EACH ROW EXECUTE FUNCTION whyb_forbid_mutation()"
     )
 
 

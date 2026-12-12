@@ -61,8 +61,8 @@ from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.engine import get_engine, reset_engine_cache
 from apps.api.engine.fake import DEFAULT_FAKE_CAPABILITIES, FakeEngine
-from calevate_shared.call_script import CallScript, compile_call_script
-from calevate_shared.engine import (
+from whyb_shared.call_script import CallScript, compile_call_script
+from whyb_shared.engine import (
     TRUTHFUL_ANSWER_DIRECTIVE,
     TRUTHFUL_ANSWER_MARKER,
     AgentConfig,
@@ -74,7 +74,7 @@ from calevate_shared.engine import (
     truthful_answer_directive,
     without_this_call,
 )
-from calevate_shared.languages import staged_language_tags
+from whyb_shared.languages import staged_language_tags
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import create_engine as create_sync_engine
@@ -758,7 +758,7 @@ async def test_flipping_a_switch_through_the_api_writes_one_audit_row_naming_it(
             headers={
                 "Authorization": f"Bearer {token}",
                 # `CF-Connecting-IP` is the ONE header `client_ip` believes — the edge's
-                # statement about the caller (`calevate_shared/client_address.py`).
+                # statement about the caller (`whyb_shared/client_address.py`).
                 "CF-Connecting-IP": "203.0.113.7",
             },
         )

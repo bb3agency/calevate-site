@@ -280,14 +280,14 @@ def upgrade() -> None:
     # would erase the basis for calls already placed. Both are refused.
     #
     # The exception exists because `ON DELETE SET NULL` is executed by Postgres as an
-    # ordinary UPDATE of the referencing row, so the blanket `calevate_forbid_mutation`
+    # ordinary UPDATE of the referencing row, so the blanket `whyb_forbid_mutation`
     # would fire on it and make a scrubbed campaign undeletable forever — deciding a
     # product question as a side effect of storing evidence. So the function permits
     # EXACTLY the referential action: `campaign_id` going non-NULL → NULL with every
     # other column byte-for-byte unchanged. Nothing else, and no DELETE.
     op.execute(
         """
-        CREATE FUNCTION calevate_preference_scrub_append_only() RETURNS trigger AS $$
+        CREATE FUNCTION whyb_preference_scrub_append_only() RETURNS trigger AS $$
         BEGIN
             IF TG_OP = 'UPDATE'
                AND OLD.campaign_id IS NOT NULL
@@ -310,7 +310,7 @@ def upgrade() -> None:
     op.execute(
         "CREATE TRIGGER preference_scrub_runs_append_only "
         "BEFORE UPDATE OR DELETE ON preference_scrub_runs "
-        "FOR EACH ROW EXECUTE FUNCTION calevate_preference_scrub_append_only()"
+        "FOR EACH ROW EXECUTE FUNCTION whyb_preference_scrub_append_only()"
     )
 
 
@@ -324,7 +324,7 @@ def downgrade() -> None:
     # The FUNCTION as well as the trigger. Dropping only the trigger left the function
     # behind, and the next `upgrade` then failed on `DuplicateFunction` — a downgrade
     # that cannot be followed by an upgrade is not reversible, whatever it drops.
-    op.execute("DROP FUNCTION IF EXISTS calevate_preference_scrub_append_only()")
+    op.execute("DROP FUNCTION IF EXISTS whyb_preference_scrub_append_only()")
 
     op.drop_column("campaigns", "dnc_scrubbed_at")
 

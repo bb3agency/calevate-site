@@ -7,7 +7,7 @@ Create Date: 2026-08-23 00:00:00.000000
 PLATFORM-CONFIG §5. The founder configures every vendor credential in the ops panel and,
 for the two declared-but-unpriced legs (OpenAI direct and Google Gemini, D-456), the
 AUTHORITATIVE billing price too — read off their own vendor console or invoice and typed
-in. Hard rule 7 has no REPORTED tier: `calevate_shared.engine.LlmModelSpec` refuses to
+in. Hard rule 7 has no REPORTED tier: `whyb_shared.engine.LlmModelSpec` refuses to
 make a model selectable on an unverified price, and every OpenAI/Google pricing page is
 egress-blocked from this deployment, so an attested first-party figure is the only price
 those legs can ever carry. This table is where it lives.
@@ -31,11 +31,11 @@ guarantee `billing/plans.py`'s effective-dated plans give, arrived at with the s
 because a price has no natural `effective_to`: the next attestation IS its end.
 
 It joins the hard-rule-4 family (`db/registry.APPEND_ONLY_TABLES`) with the SHARED blanket
-trigger, `calevate_forbid_mutation` — not `platform_secrets`' column-permitting variant.
+trigger, `whyb_forbid_mutation` — not `platform_secrets`' column-permitting variant.
 `platform_secrets` needs an exception because a KEK rewrap must re-wrap historical DEKs in
 place; this table needs no such thing, so EVERY column is immutable once written and the
 strongest trigger applies with no carve-out. TRUNCATE is covered by the shared
-`calevate_forbid_truncate` (migration a2e9f31c605d), and BOTH triggers are `ENABLE ALWAYS`
+`whyb_forbid_truncate` (migration a2e9f31c605d), and BOTH triggers are `ENABLE ALWAYS`
 so `SET session_replication_role = replica` cannot switch them off — the standing
 requirement `check_ledger_immutability` verifies for every ledger.
 
@@ -80,14 +80,14 @@ def upgrade() -> None:
 
     op.create_table(
         "platform_model_prices",
-        # OUR model identifier — a key of `calevate_shared.engine.LLM_MODELS`. Text, not an
+        # OUR model identifier — a key of `whyb_shared.engine.LLM_MODELS`. Text, not an
         # enum, so a price read back for a historical invoice resolves even for a model the
         # allow-list no longer carries.
         sa.Column("model", sa.Text(), nullable=False),
         # The instant this price becomes authoritative. Part of the PK, so a correction is a
         # DISTINCT instant rather than a silent second row.
         sa.Column("effective_from", sa.DateTime(timezone=True), nullable=False),
-        # USD per MILLION tokens, the unit `calevate_shared.engine.LlmPrice` publishes and
+        # USD per MILLION tokens, the unit `whyb_shared.engine.LlmPrice` publishes and
         # `billing/rates.py` converts from. NUMERIC(12,6): a per-Mtok dollar figure needs
         # the vendor's precision, and INR conversion happens downstream at a named FX rate.
         sa.Column("input_usd_per_mtok", sa.Numeric(12, 6), nullable=False),
@@ -135,14 +135,14 @@ def upgrade() -> None:
     op.execute(
         "CREATE TRIGGER platform_model_prices_append_only "
         "BEFORE UPDATE OR DELETE ON platform_model_prices "
-        "FOR EACH ROW EXECUTE FUNCTION calevate_forbid_mutation()"
+        "FOR EACH ROW EXECUTE FUNCTION whyb_forbid_mutation()"
     )
     # TRUNCATE is statement-level and a row trigger never sees it (a2e9f31c605d): the shared
-    # `calevate_forbid_truncate` closes the verb that empties a ledger fastest.
+    # `whyb_forbid_truncate` closes the verb that empties a ledger fastest.
     op.execute(
         "CREATE TRIGGER platform_model_prices_forbid_truncate "
         "BEFORE TRUNCATE ON platform_model_prices "
-        "FOR EACH STATEMENT EXECUTE FUNCTION calevate_forbid_truncate()"
+        "FOR EACH STATEMENT EXECUTE FUNCTION whyb_forbid_truncate()"
     )
     # ENABLE ALWAYS on both, so `SET session_replication_role = replica` cannot switch the
     # immutability off with no DDL and no schema diff — the standing requirement

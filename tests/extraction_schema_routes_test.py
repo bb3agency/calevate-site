@@ -31,7 +31,7 @@ from apps.api.agents.extraction_routes import (
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.inbound import lines
 from apps.api.main import app
-from calevate_shared.lead_fields import CORE_LEAD_FIELDS
+from whyb_shared.lead_fields import CORE_LEAD_FIELDS
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from tests.conftest import create_org_with_receptionist

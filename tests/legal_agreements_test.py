@@ -236,7 +236,7 @@ def test_truncate_is_refused_twice_over_and_the_trigger_is_the_half_that_matters
     Migration a2e9f31c605d gave the other nine ledgers a statement-level twin; a ledger
     added afterwards needs both.
 
-    TWO REFUSALS, AND THE ORDER THEY ARRIVE IN IS THE POINT. The app role (`calevate_app`,
+    TWO REFUSALS, AND THE ORDER THEY ARRIVE IN IS THE POINT. The app role (`whyb_app`,
     NOSUPERUSER NOBYPASSRLS) holds no TRUNCATE privilege, so a compromised application
     never gets as far as the trigger — asserted first, because it is the layer that
     actually stands in front of production. But privilege is a GRANT and grants are edited;
@@ -827,7 +827,7 @@ def test_an_unknown_rule_still_renders_and_is_ours_to_explain() -> None:
     when they are not. If the platform cannot say whose move a refusal is, telling the
     client to go and do something is worse than admitting we owe them the answer."""
     row = readiness._row("a_rule_from_the_future", "Something stopped the calls.")
-    assert row.actor == "calevate"
+    assert row.actor == "whyb"
     assert row.reason == "Something stopped the calls."
     assert row.title and row.next_step
 
@@ -1126,7 +1126,7 @@ async def test_a_platform_wide_halt_is_named_as_ours_rather_than_the_client_s() 
         )
 
     halted = next(row for row in rows if row.rule == "big_red_switch")
-    assert halted.actor == "calevate", "a platform halt must never be the client's move"
+    assert halted.actor == "whyb", "a platform halt must never be the client's move"
 
 
 @pytest.mark.asyncio
@@ -1156,7 +1156,7 @@ async def test_campaigns_with_no_current_scrub_are_counted_and_pluralised() -> N
 
 
 def test_the_national_scrub_is_nobodys_to_clear_today() -> None:
-    """A7-17: the scrub needs a registered telemarketer and Calevate is not one (D-692), so the
+    """A7-17: the scrub needs a registered telemarketer and WHYB Voice is not one (D-692), so the
     row is `outside`, never "ours to clear", and promises no check we cannot make."""
     row = readiness._row("national_dnd_scrub_missing", "Not scrubbed.")
     assert row.actor == "outside"
@@ -1169,7 +1169,7 @@ def test_a_suspended_account_has_its_own_row_copy() -> None:
     unknown-rule fallback, "Something else is blocking outgoing calls"."""
     row = readiness._row("account_suspended", "Suspended.")
     assert row.title == "This account is suspended"
-    assert row.actor == "calevate"
+    assert row.actor == "whyb"
 
 
 async def test_clearing_the_last_agreement_brings_the_live_agents_up_to_date() -> None:

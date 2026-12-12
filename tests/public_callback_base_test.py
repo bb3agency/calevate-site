@@ -15,7 +15,7 @@ from apps.api.core.settings import is_public_callback_base
     "url",
     [
         "http://localhost:8100",
-        "http://hooks.calevate.tech",
+        "http://hooks.whybvoice.com",
         "https://localhost",
         "https://api.localhost",
         "https://127.0.0.1",
@@ -33,7 +33,7 @@ def test_a_callback_base_a_vendor_cannot_reach_is_refused(url: str | None) -> No
 
 @pytest.mark.parametrize(
     "url",
-    ["https://hooks.calevate.tech", "https://hooks.calevate.tech:8443/", "https://203.0.113.7"],
+    ["https://hooks.whybvoice.com", "https://hooks.whybvoice.com:8443/", "https://203.0.113.7"],
 )
 def test_a_public_https_callback_base_is_accepted(url: str) -> None:
     assert is_public_callback_base(url) is True

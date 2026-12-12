@@ -13,7 +13,7 @@ THE HOLE. `organizations`' `tenant_isolation` policy is `FOR ALL` with
 
 and `WITH CHECK` is not consulted on DELETE — the same PostgreSQL fact `e4f2a86b13d7` was
 written about one table over. `USING` alone decides, and it admits the session's own
-organization. Reproduced as `calevate_app` against a database at the previous revision:
+organization. Reproduced as `whyb_app` against a database at the previous revision:
 
     BEGIN;
     SELECT set_config('app.tenant_id', '01a0…dead', true);

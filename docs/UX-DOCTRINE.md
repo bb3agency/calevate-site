@@ -1,4 +1,4 @@
-# UX-DOCTRINE.md — how a Calevate screen is built
+# UX-DOCTRINE.md — how a WHYB Voice screen is built
 
 **Status: binding, not advisory.** This is to `apps/web` what `docs/BACKEND-PATTERNS.md`
 is to `apps/api`. A screen that departs from a numbered rule below needs a decision-log

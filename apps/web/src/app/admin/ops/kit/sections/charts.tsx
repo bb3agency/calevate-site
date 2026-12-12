@@ -197,7 +197,7 @@ export function ChartsSection() {
         </KitDemo>
         <KitDemo label="Timeline · a lead's history">
           <Timeline label="Lead history">
-            <TimelineItem icon={PhoneCall} title="Called back, interested in a Saturday slot" meta="24 Oct, 10:42 am · Calevate" />
+            <TimelineItem icon={PhoneCall} title="Called back, interested in a Saturday slot" meta="24 Oct, 10:42 am · WHYB Voice" />
             <TimelineItem icon={CircleDot} markerClassName="bg-brand-soft text-brand-strong" title="Status: Follow-up" detail="Moved from New" meta="23 Oct, 6:05 pm · Priya" />
             <TimelineItem icon={StickyNote} markerClassName="bg-warn-soft text-warn" title="Note added" detail="Prefers Telugu, call after 5 pm" meta="23 Oct, 6:04 pm · Priya" />
           </Timeline>

@@ -47,7 +47,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 NOTIFY = REPO_ROOT / "scripts" / "backup" / "notify.sh"
 RELAY = REPO_ROOT / "scripts" / "backup" / "alert-to-app.sh"
 HEALTH = REPO_ROOT / "scripts" / "backup" / "backup-health.sh"
-OPERATOR = "sri@calevate.tech"
+OPERATOR = "sri@whybvoice.com"
 PLANTED_PHONE = "+919876543210"
 
 # A port nothing listens on. Whatever else these tests prove, they prove the alarm did
@@ -88,7 +88,7 @@ def transport(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Any:
     monkeypatch.setattr(transport_module, "get_transport", lambda _purpose=None: recorder)
     monkeypatch.setattr(get_settings(), "alerts_email", OPERATOR)
     monkeypatch.setattr(alerting, "DELIVERY_RETRY_DELAY_S", 0.0)
-    monkeypatch.setenv("CALEVATE_ALERT_STATE_DIR", str(tmp_path / "alert-state"))
+    monkeypatch.setenv("WHYB_ALERT_STATE_DIR", str(tmp_path / "alert-state"))
     yield recorder
     alerting.reset_alerts()
 
@@ -103,7 +103,7 @@ def _relay(**fields: str) -> int:
 
     line = {"failure_stage": "HOST_BACKUP", "code": "archive_stale", **fields}
     return host_alert.main(
-        io.StringIO(json.dumps(line)), state_dir=Path(os.environ["CALEVATE_ALERT_STATE_DIR"])
+        io.StringIO(json.dumps(line)), state_dir=Path(os.environ["WHYB_ALERT_STATE_DIR"])
     )
 
 
@@ -141,7 +141,7 @@ def test_notify_sh_reaches_the_applications_alert_path_with_nothing_configured(
     An opt-in hook is how this alarm went unrouted for a whole milestone. The default
     is now the repo's own relay, and an operator who wants a pager overrides it.
     """
-    env = _subprocess_env(CALEVATE_ALERT_STATE_DIR=str(tmp_path / "state"))
+    env = _subprocess_env(WHYB_ALERT_STATE_DIR=str(tmp_path / "state"))
     env.pop("BACKUP_ALERT_COMMAND", None)
     proc = subprocess.run(
         [str(NOTIFY), "archive_stale", "no WAL segment has been archived recently"],
@@ -172,7 +172,7 @@ def test_the_alarm_needs_neither_the_database_nor_redis(tmp_path: Path) -> None:
         input=line,
         capture_output=True,
         text=True,
-        env=_subprocess_env(CALEVATE_ALERT_STATE_DIR=str(tmp_path / "state")),
+        env=_subprocess_env(WHYB_ALERT_STATE_DIR=str(tmp_path / "state")),
         cwd=REPO_ROOT,
         timeout=120,
     )
@@ -194,7 +194,7 @@ def test_the_relay_wrapper_runs_without_the_repository_on_the_path(tmp_path: Pat
         input=line,
         capture_output=True,
         text=True,
-        env=_subprocess_env(CALEVATE_ALERT_STATE_DIR=str(tmp_path / "state")),
+        env=_subprocess_env(WHYB_ALERT_STATE_DIR=str(tmp_path / "state")),
         cwd="/",
         timeout=120,
     )
@@ -312,7 +312,7 @@ def test_a_delivery_that_failed_does_not_start_a_window(
     monkeypatch.setattr(transport_module, "get_transport", lambda _purpose=None: failing)
     monkeypatch.setattr(get_settings(), "alerts_email", OPERATOR)
     monkeypatch.setattr(alerting, "DELIVERY_RETRY_DELAY_S", 0.0)
-    monkeypatch.setenv("CALEVATE_ALERT_STATE_DIR", str(tmp_path / "state"))
+    monkeypatch.setenv("WHYB_ALERT_STATE_DIR", str(tmp_path / "state"))
     from scripts import host_alert
 
     assert _relay() == host_alert.EX_UNAVAILABLE
@@ -331,7 +331,7 @@ def test_an_unwritable_state_directory_sends_anyway(
     swallowed "the database is unrecoverable" is the incident."""
     blocked = tmp_path / "not-a-dir"
     blocked.write_text("this is a file, not a directory\n")
-    monkeypatch.setenv("CALEVATE_ALERT_STATE_DIR", str(blocked / "state"))
+    monkeypatch.setenv("WHYB_ALERT_STATE_DIR", str(blocked / "state"))
     assert _relay() == 0
     alerting.reset_alerts()  # the process boundary these two relays would really have
     assert _relay() == 0
@@ -350,7 +350,7 @@ def test_an_unconfigured_recipient_fails_loudly_rather_than_silently(
     a backup host quietly believing it has paging."""
     alerting.reset_alerts()
     monkeypatch.setattr(get_settings(), "alerts_email", None)
-    monkeypatch.setenv("CALEVATE_ALERT_STATE_DIR", str(tmp_path / "state"))
+    monkeypatch.setenv("WHYB_ALERT_STATE_DIR", str(tmp_path / "state"))
     from scripts import host_alert
 
     assert _relay() == host_alert.EX_CONFIG
@@ -466,11 +466,11 @@ def test_a_gap_in_the_health_checks_own_schedule_is_reported_once_it_resumes(
     state = tmp_path / "state"
     state.mkdir(parents=True, exist_ok=True)
     stale_epoch = int(time.time()) - 6 * 3600
-    (state / ".calevate-health-heartbeat").write_text(str(stale_epoch))
+    (state / ".whyb-health-heartbeat").write_text(str(stale_epoch))
     proc = _run_health(tmp_path, ARMED)
     assert "backup_health_gap" in proc.stderr, proc.stderr
     # And the heartbeat is renewed, so the same gap is not re-reported forever.
-    assert int((state / ".calevate-health-heartbeat").read_text(encoding="utf-8")) > stale_epoch
+    assert int((state / ".whyb-health-heartbeat").read_text(encoding="utf-8")) > stale_epoch
 
 
 @requires_posix_shell

@@ -40,19 +40,19 @@ from apps.workers.lead_fields_draft import fields_from_model
 from apps.workers.moments import field_backed, quotes_the_call, said_on
 from apps.workers.pipeline import _settle_summaries
 from apps.workers.step_progress import step_names
-from calevate_shared.business_outcomes import (
+from whyb_shared.business_outcomes import (
     CONDITION_MAX,
     STARTING_OUTCOMES,
     BusinessOutcome,
 )
-from calevate_shared.call_script import (
+from whyb_shared.call_script import (
     END_OF_CALL,
     SCRIPT_SCHEMA_VERSION,
     CallScript,
     ConversationStage,
     StageBranch,
 )
-from calevate_shared.extraction import (
+from whyb_shared.extraction import (
     ExtractionOutput,
     ExtractionSchemaSpec,
     build_extraction_prompt,
@@ -161,7 +161,7 @@ def test_no_prose_means_no_summary_rather_than_the_clause_alone() -> None:
 
 def test_without_a_reading_only_the_step_the_call_never_got_to_is_said() -> None:
     script = _script(["Greeting", "Install", "Record an expense"])
-    from calevate_shared.events import TranscriptTurn
+    from whyb_shared.events import TranscriptTurn
 
     turns = [
         TranscriptTurn(call_id=CALL_ID, idx=0, speaker="agent", text="Please install the app."),
@@ -447,7 +447,7 @@ async def test_the_judge_reads_the_owners_rules(monkeypatch: pytest.MonkeyPatch)
 
 
 def test_a_real_call_counts_the_broken_rule_on_the_agents_line() -> None:
-    from calevate_shared.events import TranscriptTurn
+    from whyb_shared.events import TranscriptTurn
 
     turns = [
         TranscriptTurn(call_id=CALL_ID, idx=0, speaker="agent", text="Hello, how can I help?"),

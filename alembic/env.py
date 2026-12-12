@@ -26,7 +26,7 @@ target_metadata = Base.metadata
 
 def _database_url() -> str:
     # Migrations run as the OWNER role (DDL, roles, policies); the app's DATABASE_URL is
-    # the unprivileged `calevate_app` role (NOSUPERUSER NOBYPASSRLS) and must not be used
+    # the unprivileged `whyb_app` role (NOSUPERUSER NOBYPASSRLS) and must not be used
     # here.
     #
     # THERE IS NO FALLBACK TO `DATABASE_URL`, and there used to be. The comment above has
@@ -40,7 +40,7 @@ def _database_url() -> str:
     if not url:
         raise RuntimeError(
             "ALEMBIC_DATABASE_URL is not set. Migrations run as the OWNER role; the app's "
-            "DATABASE_URL is the unprivileged calevate_app role and will fail partway "
+            "DATABASE_URL is the unprivileged whyb_app role and will fail partway "
             "through, having already applied some DDL. Copy .env.example to .env."
         )
     # Alembic runs sync; the app may use an async driver suffix later.

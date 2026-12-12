@@ -8,7 +8,7 @@ outbox row in the CALLER's transaction, so "lead created but the CRM never heard
 "CRM told about a lead that rolled back" are both impossible.
 
 **Every request is signed, and the signature covers the timestamp.** HMAC-SHA256 over
-`{timestamp}.{body}` in `X-Calevate-Signature`, the scheme SEC-COMP §5 requires of our
+`{timestamp}.{body}` in `X-Whyb-Signature`, the scheme SEC-COMP §5 requires of our
 inbound partners and therefore the one we owe ours. Signing the body alone would let a
 captured request be replayed forever; the timestamp gives the receiver a window to
 reject.
@@ -255,10 +255,10 @@ def subscribed_endpoint_sql(alias: str) -> str:
 #: is what keeps the two agreeing with `settings.FUNCTIONS`.
 OUTBOUND_WEBHOOK_JOB = "deliver_outbound_webhook"
 
-SIGNATURE_HEADER = "X-Calevate-Signature"
-TIMESTAMP_HEADER = "X-Calevate-Timestamp"
-EVENT_HEADER = "X-Calevate-Event"
-DELIVERY_HEADER = "X-Calevate-Delivery"
+SIGNATURE_HEADER = "X-Whyb-Signature"
+TIMESTAMP_HEADER = "X-Whyb-Timestamp"
+EVENT_HEADER = "X-Whyb-Event"
+DELIVERY_HEADER = "X-Whyb-Delivery"
 
 # Receivers are third-party endpoints on Indian SMB infrastructure; slow is normal,
 # hanging is not. The retry ladder is ARQ's, so the exhaustion threshold MUST be
@@ -1659,7 +1659,7 @@ async def deliver(
         TIMESTAMP_HEADER: timestamp,
         EVENT_HEADER: event,
         DELIVERY_HEADER: str(envelope["id"]),
-        "User-Agent": "Calevate-Webhooks/1",
+        "User-Agent": "Whyb-Webhooks/1",
     }
     owns_client = client is None
     http = client or egress_client(timeout=DELIVERY_TIMEOUT_S, follow_redirects=False)
@@ -1913,7 +1913,7 @@ DEFAULT_WORKSHEET = "Leads"
 # `id` and the forensic row's, which is what makes a sheet reconcilable against the
 # delivery log by a human — and what a future adapter can read back to close the crash
 # window described in `apps/workers/sheets_sync.py`.
-SHEET_DELIVERY_HEADER = "Calevate Delivery ID"
+SHEET_DELIVERY_HEADER = "WHYB Voice Delivery ID"
 
 # Column ORDER per event, for endpoints that did not choose their own. Only the events
 # whose payload shape is published (WEBHOOKS §1.2) appear here: an event with no entry

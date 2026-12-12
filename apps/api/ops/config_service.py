@@ -56,8 +56,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from calevate_shared.config import Settings
-from calevate_shared.model_lifecycle import ATTESTATION_PATH, load_attestation
+from whyb_shared.config import Settings
+from whyb_shared.model_lifecycle import ATTESTATION_PATH, load_attestation
 from pydantic import ValidationError
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -257,7 +257,7 @@ def _refuse_unmanaged(key: str) -> None:
             kind="not_found",
             code="config_key_unknown",
             title="No such setting",
-            detail=f"{key!r} isn't a setting Calevate recognises.",
+            detail=f"{key!r} isn't a setting WHYB Voice recognises.",
             remediation=(
                 "Check the name against the settings list, which shows every field you "
                 "can manage here. A field that used to exist may have been renamed."
@@ -321,7 +321,7 @@ def _refuse_unmanaged(key: str) -> None:
             code="config_key_unclassified",
             title="This build cannot say when a change here would take effect",
             detail=(
-                f"{key!r} has not been classified yet, so Calevate cannot say "
+                f"{key!r} has not been classified yet, so WHYB Voice cannot say "
                 "when a change to it would take effect."
             ),
             remediation=(

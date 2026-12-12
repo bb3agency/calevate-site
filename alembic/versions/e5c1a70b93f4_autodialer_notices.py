@@ -100,14 +100,14 @@ def upgrade() -> None:
     op.execute(
         f"CREATE TRIGGER {MUTATION_TRIGGER} "
         f"BEFORE UPDATE OR DELETE ON {TABLE} "
-        f"FOR EACH ROW EXECUTE FUNCTION calevate_forbid_mutation()"
+        f"FOR EACH ROW EXECUTE FUNCTION whyb_forbid_mutation()"
     )
     # TRUNCATE is neither an UPDATE nor a DELETE, so the trigger above never sees it and
     # one statement would empty the evidence (`a2e9f31c605d`).
     op.execute(
         f"CREATE TRIGGER {TRUNCATE_TRIGGER} "
         f"BEFORE TRUNCATE ON {TABLE} "
-        f"FOR EACH STATEMENT EXECUTE FUNCTION calevate_forbid_truncate()"
+        f"FOR EACH STATEMENT EXECUTE FUNCTION whyb_forbid_truncate()"
     )
     # ENABLE ALWAYS so neither survives a session in replica mode.
     op.execute(f"ALTER TABLE {TABLE} ENABLE ALWAYS TRIGGER {MUTATION_TRIGGER}")

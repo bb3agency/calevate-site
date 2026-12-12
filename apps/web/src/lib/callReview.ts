@@ -338,7 +338,7 @@ const LEAD_MOVE_KIND: Record<NonNullable<CallSummary["business_outcome_lead_stat
 const NOT_CONNECTED = new Set(["no_answer", "busy", "voicemail", "failed"]);
 
 /**
- * The starting set's refusal (`calevate_shared.business_outcomes.STARTING_OUTCOMES`). A
+ * The starting set's refusal (`whyb_shared.business_outcomes.STARTING_OUTCOMES`). A
  * business outcome carries how far it moves a lead and nothing about bad news (`lost` is a
  * person's verdict, never a model's), so this key is the only "said no" the structure names.
  */
@@ -559,7 +559,7 @@ export function groupTurns(turns: readonly Turn[]): TurnGroup[] {
 
 /**
  * Characters of speech a second, the server's own estimate for how long a line takes to say
- * (`calevate_shared.cut_off.AGENT_CHARS_PER_SECOND`, an ESTIMATE).
+ * (`whyb_shared.cut_off.AGENT_CHARS_PER_SECOND`, an ESTIMATE).
  */
 const SPEECH_CHARS_PER_SECOND = 20;
 

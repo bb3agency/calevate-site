@@ -6,7 +6,7 @@ from pathlib import Path
 
 from apps.api.agents.mistake_lints import moved_on_unconfirmed_problems
 from apps.api.agents.owner_plan import PlannedStep, owner_plan
-from calevate_shared.call_script import CallScript, ConversationStage, StepOutcome
+from whyb_shared.call_script import CallScript, ConversationStage, StepOutcome
 
 ASK = (Path(__file__).parent / "fixtures/owner_plans/rytu_khata_2026_11_25.txt").read_text(
     encoding="utf-8"

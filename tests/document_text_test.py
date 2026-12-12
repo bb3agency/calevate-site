@@ -21,7 +21,7 @@ import zipfile
 import pytest
 from apps.workers import document_text
 from apps.workers.document_text import extract_document
-from calevate_shared.document_ingest import (
+from whyb_shared.document_ingest import (
     MAX_EXTRACTED_CHARS,
     MAX_OOXML_ENTRIES,
     MAX_OOXML_PART_BYTES,

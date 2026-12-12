@@ -37,7 +37,7 @@ from __future__ import annotations
 
 from typing import Final
 
-from calevate_shared.engine import (
+from whyb_shared.engine import (
     EngineCapabilities,
     EngineCapabilityName,
     SpeechLeg,
@@ -85,7 +85,7 @@ _REMEDIATION: Final[dict[EngineCapabilityName, str]] = {
         "affected."
     ),
     "campaigns": (
-        "Campaigns are dispatched by Calevate rather than by the voice platform; nothing "
+        "Campaigns are dispatched by WHYB Voice rather than by the voice platform; nothing "
         "needs configuring on the platform side."
     ),
     "numbers": (
@@ -189,7 +189,7 @@ def engine_not_configured(reason: str | None) -> ProblemError:
         kind="dependency",
         code="engine_not_configured",
         title="The voice platform is unavailable",
-        detail="Calevate cannot reach its voice platform right now.",
+        detail="WHYB Voice cannot reach its voice platform right now.",
         remediation="Contact us — this is a configuration problem on our side, not yours.",
     )
 

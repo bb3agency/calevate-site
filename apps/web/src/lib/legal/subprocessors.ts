@@ -25,7 +25,7 @@ interface CategoryRow {
  *
  * ## Why categories and not names (D-679)
  *
- * Calevate does not name its telephony or voice providers publicly. The founder chose the model a competitor already
+ * WHYB Voice does not name its telephony or voice providers publicly. The founder chose the model a competitor already
  * publishes (app.outpero.com/security, read 6 Oct 2026): a table of CATEGORIES, and a named
  * list on request. The named list lives in `docs/legal/SUBPROCESSOR-REGISTER.md`, which is
  * never rendered; the per-vendor evidence classes this header used to carry moved there with
@@ -478,10 +478,10 @@ export const SUBPROCESSOR_CATEGORIES: readonly CategoryRow[] = [
     location: "Global.",
     status:
       "Client-enabled. Sheets is reached through the Google account you connect, and only " +
-      "the spreadsheets you choose in Google's file picker; disconnecting it in Calevate " +
+      "the spreadsheets you choose in Google's file picker; disconnecting it in WHYB Voice " +
       "or in your Google account withdraws access. Lead Ads works per lead source, only " +
       "where you have supplied the access token for your own Page. Calendar is " +
-      "available once Calevate's sign-in app with Google is approved; until then every " +
+      "available once WHYB Voice's sign-in app with Google is approved; until then every " +
       "calendar route refuses cleanly. Zoho CRM and HubSpot likewise reach only an account " +
       "you connect yourself by signing in, and disconnecting revokes the access (HubSpot: " +
       "uninstall the app in HubSpot as well). Razorpay uses the API keys you give us for " +
@@ -506,7 +506,7 @@ export const SUBPROCESSORS: LegalDocument = {
     "Every category of third party that processes personal data on our behalf, what " +
     "reaches it, and where it is processed. A named list is available on request.",
   appliesTo:
-    "Clients assessing Calevate, and anyone reading the Privacy Policy or the Data " +
+    "Clients assessing WHYB Voice, and anyone reading the Privacy Policy or the Data " +
     "Processing Addendum — both of which incorporate this page.",
   sections: [
     {

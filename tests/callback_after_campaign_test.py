@@ -41,7 +41,7 @@ from apps.api.follow_ups import runner
 from apps.workers import callbacks as callback_worker
 from apps.workers.callbacks import dispatch_due_callbacks
 from apps.workers.campaign_engine_agents import _retire_unneeded
-from calevate_shared.calling_window import IST
+from whyb_shared.calling_window import IST
 from sqlalchemy import text
 from tests.callback_campaign_hold_test import _book, _row
 from tests.callback_dispatch_test import _dialable_tenant

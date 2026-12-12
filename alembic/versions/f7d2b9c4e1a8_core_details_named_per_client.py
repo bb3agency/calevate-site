@@ -4,7 +4,7 @@ Revision ID: f7d2b9c4e1a8
 Revises: e3c7a1f9b542
 Create Date: 2026-11-03
 
-Every lead carries the same six core details (`calevate_shared.lead_fields.CORE_LEAD_FIELDS`)
+Every lead carries the same six core details (`whyb_shared.lead_fields.CORE_LEAD_FIELDS`)
 so the caller notice, the one phone-holding field and every reader share one meaning. What a
 client READS them as is now theirs: `core_field_labels` maps a core key to the name shown on
 that client's screens ("What they want" may read "Crop issue"). The key and the instruction

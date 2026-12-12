@@ -1,7 +1,7 @@
 """The number service behind assignment, and what still refuses.
 
 Clients buy numbers in their own business name in their own workspace (D-693), so the
-client routes that browsed and bought through Calevate are retired; the service they
+client routes that browsed and bought through WHYB Voice are retired; the service they
 called stays behind its own gate, and a client still points a number at an agent. Five
 properties.
 
@@ -293,7 +293,7 @@ async def test_a_client_cannot_be_quoted_a_price_nobody_attested(
 
 async def test_the_price_a_client_pays_is_the_attested_rupee_figure(authorized: None) -> None:
     """NUMERIC INR, frozen on the row at purchase — not the vendor's USD quote, which
-    stays in `monthly_rental_usd` as what Calevate is charged."""
+    stays in `monthly_rental_usd` as what WHYB Voice is charged."""
     amount = await _attest_price("1234.50")
     org = await _tenant()
     tenant_id = uuid.UUID(str(org["id"]))

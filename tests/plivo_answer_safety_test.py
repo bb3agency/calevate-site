@@ -21,7 +21,7 @@ from apps.api.engine import number_papers
 from apps.api.engine.carriers import PlivoCarrier
 from apps.api.reliability.call_claims import CARRIER_PATH
 from apps.api.reliability.engine_intake_keys import engine_callback_secret
-from calevate_shared import voice_lines
+from whyb_shared import voice_lines
 from main import app as voice_app
 from redis.exceptions import ConnectionError as RedisConnectionError
 from tests.own_loop_fakes import (
@@ -83,7 +83,7 @@ TROUBLE = voice_lines.shipped("trouble")[voice_lines.ENGLISH]
 
 async def test_the_application_is_made_with_a_fallback_and_an_old_one_is_repaired() -> None:
     sent: list[httpx.Request] = []
-    old = {"app_name": "calevate-calls", "app_id": "77", "answer_url": "https://old"}
+    old = {"app_name": "whyb-calls", "app_id": "77", "answer_url": "https://old"}
     rows: list[dict[str, Any]] = [old]
 
     def answer(request: httpx.Request) -> httpx.Response:
@@ -111,7 +111,7 @@ async def test_the_application_is_made_with_a_fallback_and_an_old_one_is_repaire
     sent.clear()
     assert await plivo._application() == "78"
     made = json.loads(sent[-1].content)
-    assert made["app_name"] == "calevate-calls" and "answer-fallback" in made["fallback_answer_url"]
+    assert made["app_name"] == "whyb-calls" and "answer-fallback" in made["fallback_answer_url"]
 
 
 async def test_a_caller_whose_business_gave_a_phone_is_put_through_by_the_fallback(
@@ -264,7 +264,7 @@ def queued(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, dict[str, Any], s
 async def test_plivos_word_on_an_application_queues_its_reading(
     hooks: httpx.AsyncClient, queued: list[tuple[str, dict[str, Any], str | None]]
 ) -> None:
-    marker = f"calevate-{uuid.uuid4()}-1"
+    marker = f"whyb-{uuid.uuid4()}-1"
     told = await hooks.post(_at("plivo/papers", application=marker), data={"status": "accepted"})
     assert told.status_code == 200
     bare = await hooks.post(_at("plivo/papers"), content=b"{}")
@@ -291,18 +291,18 @@ async def test_a_word_that_cannot_be_queued_waits_for_the_quarter_hour(
 async def test_plivo_is_given_our_address_only_where_it_can_reach_one(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    told = number_papers._plivo_callback("calevate-x-1")
+    told = number_papers._plivo_callback("whyb-x-1")
     assert told["callback_method"] == "POST"
-    assert parse_qs(urlsplit(told["callback_url"]).query)["application"] == ["calevate-x-1"]
+    assert parse_qs(urlsplit(told["callback_url"]).query)["application"] == ["whyb-x-1"]
     assert told["callback_url"].startswith("https://")
 
     def no_key(*_a: Any, **_kw: Any) -> str:
         raise ProblemError(kind="dependency", code="intake_key_missing", title="x", detail="x")
 
     monkeypatch.setattr(number_papers, "callback_address", no_key)
-    assert number_papers._plivo_callback("calevate-x-1") == {}
+    assert number_papers._plivo_callback("whyb-x-1") == {}
     monkeypatch.setattr(get_settings(), "webhook_base_url", "http://localhost:8100")
-    assert number_papers._plivo_callback("calevate-x-1") == {}
+    assert number_papers._plivo_callback("whyb-x-1") == {}
 
 
 # --- moving a caller to a person ------------------------------------------------------------------

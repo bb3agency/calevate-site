@@ -2,7 +2,7 @@
  * Google's file picker, restricted to spreadsheets (D-703).
  *
  * The owner picks a spreadsheet on their own Google account; with the `drive.file` scope
- * that pick is what shares the file with Calevate. The access token, browser key and app id
+ * that pick is what shares the file with WHYB Voice. The access token, browser key and app id
  * (the Cloud project number) come from `POST /v1/integrations/google-sheets/{id}/picker`.
  * The loader and builder calls follow developers.google.com/workspace/drive/picker/guides/
  * web-picker (read 10 Oct 2026); `setAppId` must be the same project as the OAuth client.

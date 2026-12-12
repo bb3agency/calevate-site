@@ -132,7 +132,7 @@ async def _start_signup(*, email: str, ip: str | None, now: datetime | None) -> 
 def _address_taken() -> ProblemError:
     return ProblemError.conflict(
         "account_exists",
-        "There is already a Calevate account for this email address.",
+        "There is already a WHYB Voice account for this email address.",
         remediation="Sign in instead, or choose a new password from the sign-in page.",
     )
 

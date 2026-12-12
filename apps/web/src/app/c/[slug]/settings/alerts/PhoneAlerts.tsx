@@ -27,7 +27,7 @@ import {
 
 /**
  * PHONE ALERTS (D-1054): the same urgent alerts as the Computer column, on a phone, even with
- * Calevate closed. Which alerts is the Phone column of the table above; this section turns a
+ * WHYB Voice closed. Which alerts is the Phone column of the table above; this section turns a
  * device on, pauses it and sends it a test. On iPhone the app must be on the Home Screen first,
  * and the screen says so rather than "not supported".
  */
@@ -35,7 +35,7 @@ export function PhoneAlerts() {
   const session = useClientSession();
   const status = usePushStatus(session);
   return (
-    <Section title="On your phone" description="Alerts even when Calevate is closed.">
+    <Section title="On your phone" description="Alerts even when WHYB Voice is closed.">
       {status.error != null ? (
         <ProblemNotice error={status.error} onRetry={() => void status.refetch()} />
       ) : !status.data ? (

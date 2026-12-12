@@ -21,7 +21,7 @@ from apps.api.agents.script_lint import (
 )
 from apps.api.agents.script_structure import settled, ways_out_wired
 from apps.workers import script_heal as heal_job
-from calevate_shared.call_script import (
+from whyb_shared.call_script import (
     CALL_BACK,
     END_OF_CALL,
     HAND_OVER,

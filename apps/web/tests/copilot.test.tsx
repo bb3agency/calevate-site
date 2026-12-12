@@ -647,7 +647,7 @@ describe("the panel", () => {
     stubCopilot({
       askStatus: 402,
       askBody: {
-        type: "urn:calevate:billing/ai_quota_exceeded",
+        type: "urn:whyb:billing/ai_quota_exceeded",
         title: "No AI help left",
       },
       quota: {
@@ -1039,7 +1039,7 @@ describe("a proposal", () => {
       confirm: {
         status: 422,
         body: {
-          type: "urn:calevate:billing/ai_quota_exceeded",
+          type: "urn:whyb:billing/ai_quota_exceeded",
           title: "No AI help left",
           detail: "This account has used all of this month's included AI help.",
         },
@@ -1124,7 +1124,7 @@ describe("a proposal", () => {
       what: "an expired, replayed or tampered token",
       status: 403,
       body: {
-        type: "urn:calevate:permission/copilot_proposal_invalid",
+        type: "urn:whyb:permission/copilot_proposal_invalid",
         title: "That change could not be confirmed",
         detail: "This suggestion is no longer valid.",
         remediation: "Ask the assistant again — nothing has been changed.",
@@ -1137,7 +1137,7 @@ describe("a proposal", () => {
       what: "a proposal somebody already confirmed",
       status: 403,
       body: {
-        type: "urn:calevate:permission/copilot_proposal_already_used",
+        type: "urn:whyb:permission/copilot_proposal_already_used",
         title: "That change could not be confirmed",
         detail: "This suggestion has already been confirmed.",
         remediation: "Check the record — the change was made the first time.",
@@ -1150,7 +1150,7 @@ describe("a proposal", () => {
       what: "a role that may not do it",
       status: 403,
       body: {
-        type: "urn:calevate:permission/forbidden",
+        type: "urn:whyb:permission/forbidden",
         title: "Forbidden",
         detail: "You do not have permission to make this change.",
         remediation:
@@ -1164,7 +1164,7 @@ describe("a proposal", () => {
       what: "a campaign that is no longer running",
       status: 409,
       body: {
-        type: "urn:calevate:conflict/campaign_not_running",
+        type: "urn:whyb:conflict/campaign_not_running",
         title: "Conflict",
         detail: "That campaign is not running.",
         remediation: "Reload the campaign and check its state.",
@@ -1177,7 +1177,7 @@ describe("a proposal", () => {
       what: "the replay guard being unreachable",
       status: 503,
       body: {
-        type: "urn:calevate:dependency/copilot_confirm_unavailable",
+        type: "urn:whyb:dependency/copilot_confirm_unavailable",
         title: "That change could not be confirmed",
         detail:
           "The assistant could not check that this suggestion is still unused.",

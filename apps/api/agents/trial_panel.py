@@ -57,7 +57,7 @@ class TrialPanelOut(BaseModel):
     #: A paying account only: the most a test call from its own number may run, in seconds. Each
     #: agent's own longest-call setting applies up to this (D-904). Null otherwise.
     own_number_max_call_seconds: int | None = None
-    #: A paying account only: whether a shared Calevate number is set for test calls. When it
+    #: A paying account only: whether a shared WHYB Voice number is set for test calls. When it
     #: is not, test calls ring only from the account's own numbers.
     shared_line: bool = False
     #: A paying account only: no shared number and no number of its own, so a test call needs a

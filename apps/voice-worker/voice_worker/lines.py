@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from calevate_shared import voice_lines
-from calevate_shared.voice_lines import LineKey, stand_in_voice
-from calevate_shared.voice_session import VoiceSession
+from whyb_shared import voice_lines
+from whyb_shared.voice_lines import LineKey, stand_in_voice
+from whyb_shared.voice_session import VoiceSession
 
 
 def line_for(key: LineKey, session: VoiceSession, speaking: str = "") -> str:

@@ -29,7 +29,7 @@ class LineIn(Strict):
     mode: Mode
     #: 5-30 in steps of 5 for `conditional`; 0 for `all_calls`.
     ring_seconds: int = Field(ge=0, le=30)
-    calevate_number_id: UUID | None = None
+    whyb_number_id: UUID | None = None
     #: "This number belongs to my business."
     attest: bool
 
@@ -39,7 +39,7 @@ class LineChangeIn(Strict):
     carrier: Carrier
     mode: Mode
     ring_seconds: int = Field(ge=0, le=30)
-    calevate_number_id: UUID | None = None
+    whyb_number_id: UUID | None = None
 
 
 class LineOut(Strict):
@@ -50,8 +50,8 @@ class LineOut(Strict):
     carrier: Carrier
     mode: Mode
     ring_seconds: int
-    calevate_number_id: UUID | None
-    calevate_number_e164: str | None
+    whyb_number_id: UUID | None
+    whyb_number_e164: str | None
     status: LineStatus
     attested_at: datetime
     last_tested_at: datetime | None
@@ -62,7 +62,7 @@ class LineOut(Strict):
     quiet_since: datetime | None
 
 
-class CalevateNumberOut(Strict):
+class WhybNumberOut(Strict):
     id: UUID
     e164: str
     answering: bool
@@ -70,7 +70,7 @@ class CalevateNumberOut(Strict):
 
 class ForwardingOut(Strict):
     lines: list[LineOut]
-    calevate_numbers: list[CalevateNumberOut]
+    whyb_numbers: list[WhybNumberOut]
     #: The verification call can be placed on this deployment.
     testing_available: bool
     #: Two calls can be placed at once, so a test checks two callers get through.
@@ -138,7 +138,7 @@ class AdminForwardingOut(Strict):
 
 __all__ = [
     "AdminForwardingOut",
-    "CalevateNumberOut",
+    "WhybNumberOut",
     "CarrierGuideOut",
     "CodesOut",
     "ForwardingOut",

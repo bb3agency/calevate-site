@@ -18,7 +18,7 @@ import uuid
 from apps.api.agents import lifecycle, publishing, script_builder
 from apps.api.agents.live_apply import converge_agent
 from apps.api.db.session import tenant_session
-from calevate_shared.call_script import CallScript
+from whyb_shared.call_script import CallScript
 from sqlalchemy import text
 from tests.agent_lifecycle_test import _fresh_engine, _number, _tenant, _write_script
 from tests.live_apply_support import drain_live_apply

@@ -38,7 +38,7 @@ Checks, in the order that fails cheapest-first:
    scoped to that verdict alone: ordinary drift does not stop a client's calling.
 6. **India-only destination** — a non-`+91` number is out of scope for the freeze
    (LEGAL-OPS-PLAYBOOK §14/§18) and refused before a line is seized (`destination_not_india`).
-7. **The DLT regulatory layer — INACTIVE under D-692.** Calevate's TM registration, the
+7. **The DLT regulatory layer — INACTIVE under D-692.** WHYB Voice's TM registration, the
    client's PE-TM chain (`registration.outbound_entity_blockers`) and the agent's own
    DLT-registered header (`agents.service.agent_outbound_number_blocker`) are no longer
    asked by this gate. The functions and the data stay (hard rule 8); KYC and the pledge
@@ -62,23 +62,23 @@ from datetime import UTC, datetime, time
 from typing import TYPE_CHECKING, Any, Final
 from uuid import UUID
 
-from calevate_shared.call_script import (
+from whyb_shared.call_script import (
     CallScript,
     compile_call_script,
     opening_line_of,
     outbound_opening_of,
 )
-from calevate_shared.calling_window import CALLING_HOURS_RULE as _CALLING_HOURS_RULE
-from calevate_shared.calling_window import DEFAULT_WINDOW as _DEFAULT_WINDOW
-from calevate_shared.calling_window import IST
-from calevate_shared.engine import (
+from whyb_shared.calling_window import CALLING_HOURS_RULE as _CALLING_HOURS_RULE
+from whyb_shared.calling_window import DEFAULT_WINDOW as _DEFAULT_WINDOW
+from whyb_shared.calling_window import IST
+from whyb_shared.engine import (
     DisclosurePosture,
     join_first_words,
     notice_fields,
     said_as_taught,
     said_notices,
 )
-from calevate_shared.opening_notices import first_words_disclose
+from whyb_shared.opening_notices import first_words_disclose
 from sqlalchemy import Row, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -146,7 +146,7 @@ log = get_logger(__name__)
 # IMPORTED, NOT DEFINED. The window is needed by `apps/voice-runtime`'s in-call callback
 # tool, which may not import this module (hard rule 3;
 # `tests/voice_runtime_import_surface_test.py` boots the service and reads `sys.modules`),
-# so it lives in `calevate_shared.calling_window` with `IST`; one definition both
+# so it lives in `whyb_shared.calling_window` with `IST`; one definition both
 # deployables reach, rather than two spellings of a legal boundary.
 DEFAULT_WINDOW = _DEFAULT_WINDOW
 
@@ -208,12 +208,12 @@ BIG_RED_SWITCH_REASON = "Outbound calling is halted platform-wide by the operati
 #: having never rung them.
 MAINTENANCE_DRAIN_RULE = "platform_maintenance"
 MAINTENANCE_DRAIN_REASON = (
-    "Calevate is in a planned maintenance window, so no new calls are being started "
+    "WHYB Voice is in a planned maintenance window, so no new calls are being started "
     "right now. Calls already in progress are finishing normally, your campaign keeps "
     "its place, and dialling resumes by itself when the window closes."
 )
 
-#: The refusal outside 09:00-21:00 IST (`calevate_shared.calling_window.CALLING_HOURS_RULE`,
+#: The refusal outside 09:00-21:00 IST (`whyb_shared.calling_window.CALLING_HOURS_RULE`,
 #: shared with the engine adapter's refusal of the same hours) and its sentence.
 CALLING_HOURS_RULE = _CALLING_HOURS_RULE
 CALLING_HOURS_REASON = "Outbound calls are only placed between 9:00 and 21:00 IST."
@@ -319,11 +319,11 @@ async def outbound_requires_consent(session: AsyncSession, *, tenant_id: UUID) -
 #: The India-only freeze, as a dial predicate. LEGAL-OPS-PLAYBOOK's scope is frozen to
 #: Andhra Pradesh + Telangana / India-only B2B: no foreign clients, and its stop-list is
 #: explicit that no US/EU/UK outbound goes out "just this once" (§18.8, §14). `+91` is the
-#: only country code Calevate dials, so a destination that is not `+91` is refused at the
+#: only country code WHYB Voice dials, so a destination that is not `+91` is refused at the
 #: gate before a line is seized — the authoritative enforcement point for the freeze.
 INDIA_E164_PREFIX = "+91"
 DESTINATION_NOT_INDIA_REASON = (
-    "Calevate places calls to Indian (+91) numbers only. This destination is outside "
+    "WHYB Voice places calls to Indian (+91) numbers only. This destination is outside "
     "India and cannot be dialled."
 )
 #: The account has rung this person `person_daily_call_cap` times in 24 hours (D-1046,
@@ -1407,10 +1407,10 @@ async def check_dispatch(
     if pacing is not None:
         return pacing
 
-    # THE DLT LAYER IS INACTIVE UNDER D-692. This branch used to refuse on Calevate's TM
+    # THE DLT LAYER IS INACTIVE UNDER D-692. This branch used to refuse on WHYB Voice's TM
     # registration and the client's PE-TM chain (`registration.outbound_entity_blockers`)
     # and on the agent's DLT-registered header (`agents.service.agent_outbound_number_blocker`).
-    # The founder decided on 8 Oct 2026 that clients do not register on DLT and Calevate
+    # The founder decided on 8 Oct 2026 that clients do not register on DLT and WHYB Voice
     # does not register as a telemarketer; KYC and the no-cold-calls pledge, asked above,
     # replace both. `docs/ROADMAP.md` D-692 names the counsel questions that stay open.
 

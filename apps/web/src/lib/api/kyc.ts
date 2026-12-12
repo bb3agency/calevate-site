@@ -25,7 +25,7 @@
  *   new account, so the screens render it as a state and never as an error.
  * - **`is_verified` and `number_purchase_available` are the SERVER's answers and are
  *   never re-derived here.** (`number_purchase_available` is false for every account
- *   everywhere: Calevate does not supply telephone numbers — the client takes the
+ *   everywhere: WHYB Voice does not supply telephone numbers — the client takes the
  *   connection on their own operator account. See `campaigns/provisioning.py`.) "Is `in_review` good enough" is the question the dispatch
  *   gate answers; a console that answered it for itself would eventually disagree with
  *   the gate. Same rule `messagingConsent.ts` states about `messageable`.
@@ -284,7 +284,7 @@ export function recordBlockReason(body: KycRecordIn): string | null {
   if (looksLikeAadhaar(body.document_ref)) {
     return (
       "That is twelve digits, which is an Aadhaar, not a business registry number. " +
-      "Calevate never records an individual's identity document — use the entity's " +
+      "WHYB Voice never records an individual's identity document — use the entity's " +
       "CIN, GSTIN, LLPIN or Udyam number instead."
     );
   }
@@ -333,7 +333,7 @@ export function toRecordBody(body: KycRecordIn): KycRecordIn {
  * No `refetchInterval`. A blocked client refreshing this page is the expected
  * behaviour, and the route deliberately writes no audit row so that polling stays
  * cheap; a timer would still be a load generator on a page whose answer changes when a
- * human at Calevate does something, which is minutes-to-days, not seconds. Refetch on
+ * human at WHYB Voice does something, which is minutes-to-days, not seconds. Refetch on
  * focus (TanStack Query's default) covers the case that actually matters: the client
  * coming back to the tab after we told them it had cleared.
  */

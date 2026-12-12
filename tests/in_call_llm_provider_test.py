@@ -18,7 +18,7 @@ it in the portal. So what is asserted here is one link of a three-link chain:
 `AZURE_LOCATION` says which region the resource must be in, `Settings.azure_openai_resource`
 points at a resource an operator asserts is there, and a HUMAN confirms it once in the
 Azure portal (OPERATIONS §2). No test in this repository can close the last link, and one
-claiming to would be worse than the gap. `calevate_shared.engine.AZURE_LOCATION` carries
+claiming to would be worse than the gap. `whyb_shared.engine.AZURE_LOCATION` carries
 the same warning in the other place a reader looks.
 
 WHAT IS STILL PROVED, WHICH IS NOT NOTHING: no endpoint reaches an engine except one
@@ -44,19 +44,19 @@ How an engine renders the leg onto its own wire is that adapter's test.
 from __future__ import annotations
 
 import pytest
-from calevate_shared.engine import (
+from whyb_shared.engine import (
     AZURE_LOCATION,
     ModelConfig,
     azure_openai_base_url,
 )
 from pydantic import ValidationError
 
-RESOURCE = "calevate-voice"
+RESOURCE = "whyb-voice"
 #: The DEPLOYMENT ID, which is what travels in the vendor's one model slot. Deliberately
 #: unlike any model name in `AZURE_OPENAI_MODELS`, so a test that confuses the two fails
 #: instead of coincidentally passing — the whole point of the distinction is that on every
 #: other OpenAI-compatible provider these two strings are one string.
-DEPLOYMENT = "calevate-voice-inbound"
+DEPLOYMENT = "whyb-voice-inbound"
 ENDPOINT = azure_openai_base_url(RESOURCE)
 
 
@@ -139,7 +139,7 @@ def test_a_resource_that_is_not_one_dns_label_is_refused_rather_than_interpolate
         # THE CLASSIC AZURE SURFACE, on our own resource. Right host, wrong door: it wants
         # a dated `api-version` and an `api-key:` header, and it is the shape somebody
         # copies out of an Azure quickstart.
-        "https://calevate-voice.openai.azure.com/openai/deployments/d/chat/completions",
+        "https://whyb-voice.openai.azure.com/openai/deployments/d/chat/completions",
         # THE REGIONAL HOSTNAME. It would restore the AST proof of residency and is
         # rejected FOR NOW because the v1 surface is documented only on the custom
         # subdomain — so this is a refusal with a reason, not an oversight (`AZURE_LOCATION`).
@@ -158,7 +158,7 @@ def test_a_resource_that_is_not_one_dns_label_is_refused_rather_than_interpolate
         # a residency posture with two answers is two postures.
         "https://asia-south1-aiplatform.googleapis.com/v1/projects/p/locations/asia-south1/endpoints/openapi",
         # Plain HTTP to the right host: the transcript would cross the network in clear.
-        "http://calevate-voice.openai.azure.com/openai/v1",
+        "http://whyb-voice.openai.azure.com/openai/v1",
     ],
 )
 def test_no_endpoint_but_our_own_can_be_configured(base_url: str) -> None:

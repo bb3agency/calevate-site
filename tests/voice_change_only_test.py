@@ -19,8 +19,8 @@ import pytest
 from apps.api.agents import lifecycle, prompts
 from apps.api.agents.service import _load_agent, dial_first_words, publish_agent
 from apps.api.db.session import tenant_session
-from calevate_shared.engine import AgentConfig
-from calevate_shared.invisible_text import plain_joins
+from whyb_shared.engine import AgentConfig
+from whyb_shared.invisible_text import plain_joins
 from sqlalchemy import text
 from tests.engine_choice_test import (  # noqa: F401 - pytest fixtures
     _agent,

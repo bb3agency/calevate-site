@@ -7,7 +7,7 @@ that: only people who already deal with the business or asked to be called, neve
 bought, rented or scraped list. It does not replace the DNC scrub or calling hours, which
 still run on every dial.
 
-VERSION 2 ADDS A DISCLOSURE (D-762): how the calls are placed, what Calevate records for
+VERSION 2 ADDS A DISCLOSURE (D-762): how the calls are placed, what WHYB Voice records for
 each one, and that the records may be shared with a telecom provider or regulator that asks.
 It sits beside the client's declaration of its calling numbers (D-941, `autodialer.py`),
 which the dial gate asks separately. It names no vendor (D-679) and claims no compliance
@@ -47,8 +47,8 @@ PLEDGE_TEXT: Final = (
     "called, and that our outbound calling will be suspended if we break this pledge."
     "\n\n"
     "How your automated calls are placed. Your agent's outbound calls are automated calls "
-    "made by Calevate's AI voice agent through Calevate's licensed telephony partners, "
-    "from numbers rented in your business's name. For every call Calevate keeps your "
+    "made by WHYB Voice's AI voice agent through WHYB Voice's licensed telephony partners, "
+    "from numbers rented in your business's name. For every call WHYB Voice keeps your "
     "verified business details, the number the call came from, what the call was for, the "
     "person's consent and do-not-call records, and the call record, and may share these "
     "with a telecom provider or regulator that asks for them. I confirm that our calls are "

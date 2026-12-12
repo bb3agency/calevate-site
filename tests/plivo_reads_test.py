@@ -27,7 +27,7 @@ from apps.api.main import app
 from apps.api.ops import carrier_list_price
 from apps.api.ops.carrier_recordings_routes import delete_confirmation
 from apps.workers import plivo_reads as jobs
-from calevate_shared.config import Settings
+from whyb_shared.config import Settings
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import create_async_engine

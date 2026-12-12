@@ -20,7 +20,7 @@ from apps.api.main import app
 from apps.api.ops import engine_setup_routes
 from apps.api.reliability import loop_reading
 from apps.workers import voice_loop_watch
-from calevate_shared.voice_session import SESSIONS_PATH
+from whyb_shared.voice_session import SESSIONS_PATH
 from sqlalchemy import text
 from tests.own_loop_fakes import LOOP_SETTINGS, FakeCarrier, configured, loop_says
 
@@ -226,7 +226,7 @@ async def test_pipecat_cloud_unread_and_a_missing_address_raise_nothing(
         (
             {
                 "voice_worker_runs_on": "pipecat_cloud",
-                "voice_worker_service_host": "calevate-voice.calevate",
+                "voice_worker_service_host": "whyb-voice.whyb",
                 "pipecat_cloud_private_key": None,
             },
             "hosted",

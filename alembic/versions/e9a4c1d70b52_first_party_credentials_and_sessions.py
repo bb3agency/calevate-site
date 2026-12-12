@@ -35,7 +35,7 @@ anybody's.
 missing-GUC value on a pooled connection is `NULL` on first use and `''` after a
 transaction that set it has ended, and both compare false here. There is no spelling of
 "unset" that opens this table. FORCE is what makes the policy apply to the table OWNER
-too, which matters because migrations run as `calevate` and a future admin-role query
+too, which matters because migrations run as `whyb` and a future admin-role query
 must not quietly bypass it.
 
 WHAT IS NOT HERE, AND WHY

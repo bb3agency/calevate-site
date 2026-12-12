@@ -53,7 +53,7 @@ import {
 } from "@/lib/authn/adminSession";
 
 /**
- * Admin realm shell — `admin.calevate.tech`.
+ * Admin realm shell — `admin.whybvoice.com`.
  *
  * A SEPARATE route group from `/c/[slug]` on purpose (TRD §11): different realm,
  * different `__Host-` session cookie, different navigation. ("Different Clerk
@@ -275,7 +275,7 @@ function Sidebar({
         isCollapsed={isCollapsed}
         onClose={onClose}
         onToggle={toggle}
-        title="Calevate admin"
+        title="WHYB Voice admin"
         subtitle="Operator console"
       />
 

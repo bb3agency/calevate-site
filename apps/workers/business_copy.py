@@ -47,11 +47,11 @@ from datetime import UTC, datetime
 from typing import Any, Final, cast
 from uuid import UUID
 
-from calevate_shared.business_frame import BUSINESS_KIND
-from calevate_shared.call_script import SOUNDS_LIKE_MAX
-from calevate_shared.calling_window import ist_wall_clock
-from calevate_shared.languages import find_language
-from calevate_shared.spoken_guard import generation_guidance
+from whyb_shared.business_frame import BUSINESS_KIND
+from whyb_shared.call_script import SOUNDS_LIKE_MAX
+from whyb_shared.calling_window import ist_wall_clock
+from whyb_shared.languages import find_language
+from whyb_shared.spoken_guard import generation_guidance
 from pydantic import ValidationError
 from sqlalchemy import text
 
@@ -140,7 +140,7 @@ JOB_NAME: Final = "generate_business_copy"
 #: Version 6: the instruction states every rule the checks enforce (the medical words, the
 #: symbols, the ellipsis, the spoken push-backs, the line caps), so a first answer can pass.
 #: Version 7: "appointment" is no longer a medical word, and the business is not framed as
-#: small (`calevate_shared.business_frame.BUSINESS_FRAME`).
+#: small (`whyb_shared.business_frame.BUSINESS_FRAME`).
 #: Version 8: what a caller may ask that the agent must never advise on or must route
 #: (`sensitive`, W3.8).
 #: Version 9: each capability quotes the owner's words that show it, or is null when none
@@ -240,7 +240,7 @@ def answer_schema(starter_counts: dict[str, int]) -> dict[str, object]:
     return {
         "type": "json_schema",
         "json_schema": {
-            "name": "calevate_business_copy",
+            "name": "whyb_business_copy",
             "strict": True,
             "schema": _object(
                 {

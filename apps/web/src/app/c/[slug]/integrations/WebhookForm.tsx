@@ -72,7 +72,7 @@ export function WebhookForm({
               value={url}
               disabled={!write.allowed}
               onChange={(e) => setUrl(e.target.value)}
-              placeholder="https://your-crm.example.com/calevate"
+              placeholder="https://your-crm.example.com/whyb"
               className={INPUT}
             />
           </label>

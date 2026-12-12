@@ -22,7 +22,7 @@ predicate is not the isolation — the GUC is — but a read whose predicate nam
 cannot silently start returning another tenant's row if a policy is ever loosened; it
 returns zero rows twice over.
 
-**Not the TM registration.** Calevate's own telemarketer registration is one global fact in
+**Not the TM registration.** WHYB Voice's own telemarketer registration is one global fact in
 `platform_state`, read by `ops.service.read_tm_registration` and surfaced on
 `GET /v1/ops/platform`. It is not per tenant and is not repeated here.
 """
@@ -62,7 +62,7 @@ class PeRegistration:
         """The client half of SEC-COMP §3's first bullet, in one property.
 
         Both halves, because both are required and either one failing stops the dialling:
-        an entity registration that never authorised Calevate as its telemarketer places
+        an entity registration that never authorised WHYB Voice as its telemarketer places
         no calls. Computed here rather than in the console so this and
         `campaigns.service.launch_blockers` can never answer the question differently.
         """
@@ -78,12 +78,12 @@ PE_MISSING_REASON = (
     "cannot launch until it is; answering inbound calls is unaffected."
 )
 TM_LINK_REASON = (
-    "Your DLT Principal Entity has not authorised Calevate as its telemarketer. "
+    "Your DLT Principal Entity has not authorised WHYB Voice as its telemarketer. "
     "Outbound campaigns cannot launch until that link is active."
 )
 PE_VERIFICATION_STALE_REASON = (
     "This business's DLT Principal Entity registration has not been re-checked against "
-    "the registrar recently enough. Ask Calevate to re-verify it before launching."
+    "the registrar recently enough. Ask WHYB Voice to re-verify it before launching."
 )
 
 
@@ -165,7 +165,7 @@ async def pe_registration_blocker(
     disables the check.
 
     LAST, deliberately. "We have not re-checked this recently" is the weakest of the four
-    and the only one whose next action is Calevate's rather than the client's, so it must
+    and the only one whose next action is WHYB Voice's rather than the client's, so it must
     not mask a registration the registrar has actually suspended.
     """
     registration = await read_pe_registration(session, tenant_id=tenant_id)
@@ -212,7 +212,7 @@ def pe_verification_is_stale(verified_at: datetime | None, *, now: datetime | No
 async def outbound_entity_blockers(
     session: AsyncSession, *, tenant_id: UUID
 ) -> list[tuple[str, str]]:
-    """WHO may place an outbound call under the DLT model: Calevate's TM registration live
+    """WHO may place an outbound call under the DLT model: WHYB Voice's TM registration live
     AND this client's DLT Principal Entity registration + TM link active.
 
     INACTIVE UNDER D-692: no gate calls this. `campaigns.service.launch_blockers`,
@@ -221,10 +221,10 @@ async def outbound_entity_blockers(
     DLT model returns, so the launch and per-dial gates would again ask it the same way.
 
     Returns a LIST rather than short-circuiting because a launch preview must be able to
-    show BOTH that Calevate's TM registration is down (nothing to do at the client's end)
+    show BOTH that WHYB Voice's TM registration is down (nothing to do at the client's end)
     AND that their own PE chain is incomplete. Ours comes first because it is not a
     fact about this client at all — one row in `platform_state`, false for everybody at
-    once — and a call placed while it is down is Calevate dialling as an unregistered
+    once — and a call placed while it is down is WHYB Voice dialling as an unregistered
     telemarketer, not a client with a paperwork gap.
     """
     blockers: list[tuple[str, str]] = []
@@ -247,7 +247,7 @@ PROMOTIONAL_UNAVAILABLE_REASON = (
 async def refuse_promotional_without_registration(
     session: AsyncSession, *, classification: str
 ) -> None:
-    """Refuse a PROMOTIONAL campaign while Calevate's telemarketer registration is not live.
+    """Refuse a PROMOTIONAL campaign while WHYB Voice's telemarketer registration is not live.
 
     The founder's rule of 20 Oct 2026, recorded under D-692's context in D-838. A
     promotional list dials only after a same-day check against the national preference

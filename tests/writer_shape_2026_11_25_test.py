@@ -33,15 +33,15 @@ from apps.api.agents.script_shape import (
     uncovered_items,
 )
 from apps.api.agents.script_structure import collected, settled, without_judged_asks
-from calevate_shared.call_script import (
+from whyb_shared.call_script import (
     CALL_BACK,
     END_OF_CALL,
     CallScript,
     ConversationStage,
     StageBranch,
 )
-from calevate_shared.extraction import whole_call_detail
-from calevate_shared.lead_fields import core_fields
+from whyb_shared.extraction import whole_call_detail
+from whyb_shared.lead_fields import core_fields
 
 MAIN_TASK = (
     "Existing customers registered on the ShopBook web app. Help them install it as an app.\n"

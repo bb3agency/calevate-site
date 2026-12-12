@@ -68,7 +68,7 @@ from apps.workers.step_writer import (
     frame_request,
     step_request,
 )
-from calevate_shared.call_script import (
+from whyb_shared.call_script import (
     CallScript,
     ConversationStage,
     FaqEntry,
@@ -77,7 +77,7 @@ from calevate_shared.call_script import (
     ScenarioQa,
     StepExamples,
 )
-from calevate_shared.opening_notices import SaidNotices
+from whyb_shared.opening_notices import SaidNotices
 
 TE = "te-IN"
 HI = "hi-IN"

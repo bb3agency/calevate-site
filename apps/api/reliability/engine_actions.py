@@ -28,7 +28,7 @@ through, offer a call back": the model fired it for questions it could not answe
 searching its knowledge (first live call, `docs/evidence/first-call-review-2026-10-10.md`
 F-2). So it is never registered, and one held from before is removed at the next publish or
 drift sweep. What the agent says when nobody is on duty is in its prompt
-(`calevate_shared.engine.compose_engine_prompt`).
+(`whyb_shared.engine.compose_engine_prompt`).
 
 DESCRIPTIONS. Our actions carry platform text only (hard rule 5, D-674): an action
 description is a prompt the model obeys. A CLIENT's action (D-700, `client_definitions`)
@@ -47,7 +47,7 @@ from typing import Final, Literal, cast
 from urllib.parse import urlencode
 from uuid import UUID
 
-from calevate_shared.config import SELECTABLE_ENGINES, EngineName
+from whyb_shared.config import SELECTABLE_ENGINES, EngineName
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -609,7 +609,7 @@ def _refuse_private_base() -> None:
             ),
             remediation=(
                 "Set ENGINE_ACTIONS_BASE_URL in the ops console to the API's public secure "
-                "address, such as api.calevate.tech, and publish again."
+                "address, such as api.whybvoice.com, and publish again."
             ),
         )
 

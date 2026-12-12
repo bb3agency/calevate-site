@@ -22,9 +22,9 @@ import { publicPageMetadata } from "@/lib/seo/metadata";
  */
 export const metadata: Metadata = publicPageMetadata({
   path: "/developers",
-  title: "Developers — Calevate",
+  title: "Developers — WHYB Voice",
   description:
-    "The Calevate public API and signed webhooks: keys, versions, limits, every endpoint " +
+    "The WHYB Voice public API and signed webhooks: keys, versions, limits, every endpoint " +
     "with the permission it needs, and the events you can receive.",
 });
 
@@ -75,7 +75,7 @@ const CONVENTIONS: readonly { term: string; detail: string }[] = [
       `There is one version, ${API_VERSION}. Within a version we only add: an endpoint, an ` +
       "optional field, an event. A change that would break you is a new dated version; your " +
       "key stays on the one it was made under, and a request may name one in the " +
-      "Calevate-Version header. Every answer says its version in the same header.",
+      "Whyb-Version header. Every answer says its version in the same header.",
   },
   {
     term: "Limits",
@@ -217,7 +217,7 @@ export default function DevelopersPage() {
             </dl>
             <div className={`min-w-0 space-y-4 text-pretty text-ink ${HOME.bodySm}`}>
               <p>
-                The X-Calevate-Signature header is an HMAC-SHA256 of the timestamp, a dot and
+                The X-Whyb-Signature header is an HMAC-SHA256 of the timestamp, a dot and
                 the raw body, keyed with the destination’s secret. Verify it on the bytes you
                 received, reject a timestamp more than five minutes off, and compare in constant
                 time.

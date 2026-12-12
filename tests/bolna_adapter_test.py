@@ -34,7 +34,7 @@ from apps.api.engine.vendor_http import EngineRateLimitedError
 from apps.api.ops import engine_setup_routes
 from apps.api.reliability.engine_intake_keys import engine_callback_secret
 from apps.workers import bolna_keys
-from calevate_shared.engine import (
+from whyb_shared.engine import (
     CONFIDENTIALITY_MARKER,
     AgentConfig,
     CallContext,
@@ -45,7 +45,7 @@ from calevate_shared.engine import (
     compose_engine_prompt,
     without_this_call,
 )
-from calevate_shared.engine_scope import vendor_id
+from whyb_shared.engine_scope import vendor_id
 from tests.engine_subjects.bolna import BolnaDouble, completed_call, over
 
 CALL_REF = "0199a0b0-0000-7000-8000-0000000000aa"
@@ -55,7 +55,7 @@ CALL_REF = "0199a0b0-0000-7000-8000-0000000000aa"
 def keys(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     for name in ("sarvam_voice_api_key", "gemini_api_key", "cartesia_api_key"):
         monkeypatch.setattr(get_settings(), name, f"{name}-value")
-    monkeypatch.setattr(get_settings(), "engine_actions_base_url", "https://api.calevate.example")
+    monkeypatch.setattr(get_settings(), "engine_actions_base_url", "https://api.whyb.example")
     yield
 
 
@@ -70,7 +70,7 @@ def _cfg(**changes: Any) -> AgentConfig:
         "system_prompt": "Greet {{lead_name}} and offer {{offer}}. Say {sic} as written.",
         "opening_line": "",
         "engine_voice_id": "sarvam-v3-priya",
-        "webhook_url": "https://hooks.calevate.example/hooks/v1/engine/bolna",
+        "webhook_url": "https://hooks.whyb.example/hooks/v1/engine/bolna",
     }
     return AgentConfig(**{**values, **changes})
 
@@ -84,7 +84,7 @@ def _tool(name: str = "arrange_return_call") -> ActionDefinition:
     return ActionDefinition(
         name=name,
         description="Book a call back.",
-        url=f"https://api.calevate.example/v1/worker/engine-actions/bolna/{name}?agent=x",
+        url=f"https://api.whyb.example/v1/worker/engine-actions/bolna/{name}?agent=x",
         parameters=(
             ActionParam("callback_date", "The day.", True),
             ActionParam("note", "What for.", False),
@@ -1198,7 +1198,7 @@ async def test_a_quiet_caller_is_asked_before_the_call_is_ended() -> None:
 
 
 def test_the_webhook_address_carries_the_secret_the_receiver_checks() -> None:
-    address = webhook_address("https://hooks.calevate.example/hooks/v1/engine/bolna")
+    address = webhook_address("https://hooks.whyb.example/hooks/v1/engine/bolna")
     assert address is not None and address.endswith(engine_callback_secret("bolna"))
     assert webhook_address(None) is None
 

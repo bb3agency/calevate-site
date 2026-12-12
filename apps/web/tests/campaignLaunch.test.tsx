@@ -212,7 +212,7 @@ describe("the launch panel with blockers outstanding", () => {
         },
         { rule: "no_contacts", reason: "The campaign has no contacts." },
       ),
-      // Calevate's telemarketer registration is live, so the national check is ours to run.
+      // WHYB Voice's telemarketer registration is live, so the national check is ours to run.
       ME,
       dltRegistrationRoute(true),
     );

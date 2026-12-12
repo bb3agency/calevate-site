@@ -27,7 +27,7 @@ from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from tests.deletion_request_test import _tenant
-from tests.forwarding_fixtures import give_calevate_number
+from tests.forwarding_fixtures import give_whyb_number
 from tests.remembered_callers_test import _call
 
 
@@ -45,7 +45,7 @@ def _client() -> AsyncClient:
 
 async def _business(role: str = "owner") -> tuple[uuid.UUID, uuid.UUID, dict[str, str], str, str]:
     """A client whose own mobile is published (forwarded to its agent) and who holds one
-    Calevate number: (tenant, agent, headers, published, held)."""
+    WHYB Voice number: (tenant, agent, headers, published, held)."""
     tenant_id, agent_id, slug, token = await _tenant(role)
     published = _mobile()
     async with tenant_session(tenant_id) as session:
@@ -57,7 +57,7 @@ async def _business(role: str = "owner") -> tuple[uuid.UUID, uuid.UUID, dict[str
             ),
             {"i": uuid.uuid4(), "t": tenant_id, "e": published},
         )
-    _number_id, held = await give_calevate_number(tenant_id, agent_id)
+    _number_id, held = await give_whyb_number(tenant_id, agent_id)
     headers = {"Authorization": f"Bearer {token}", "X-Org-Slug": slug}
     return tenant_id, agent_id, headers, published, held
 

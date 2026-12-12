@@ -386,7 +386,7 @@ describe("arming a schedule while the gate is refusing", () => {
       launched_at: null,
     }),
     [`/v1/campaigns/${CAMPAIGN_ID}/launch-check`]: BLOCKED,
-    // Calevate's telemarketer registration live: the national check is ours to run.
+    // WHYB Voice's telemarketer registration live: the national check is ours to run.
     ...dltRegistrationRoute(true),
   };
 
@@ -541,7 +541,7 @@ describe("cancelling a schedule that has since acquired a blocker", () => {
           schedule_blocked_rules: ["national_dnd_scrub_missing"],
         }),
         [`/v1/campaigns/${CAMPAIGN_ID}/launch-check`]: BLOCKED,
-        // Calevate's telemarketer registration live, so the national check is ours to run
+        // WHYB Voice's telemarketer registration live, so the national check is ours to run
         // and its line names it. Without this the registration read settles on "not live"
         // and the line becomes "Promotional calls are not available yet."; the check's
         // wording is only what shows while that read is still loading.

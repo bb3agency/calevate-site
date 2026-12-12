@@ -15,7 +15,7 @@ from __future__ import annotations
 from typing import Final
 from uuid import UUID
 
-from calevate_shared.config import Settings
+from whyb_shared.config import Settings
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 

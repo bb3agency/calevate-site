@@ -20,7 +20,7 @@ from typing import Any
 
 import httpx
 import pytest
-from calevate_shared.engine import GOOGLE_DIRECT_MODELS
+from whyb_shared.engine import GOOGLE_DIRECT_MODELS
 
 from apps.workers import chat, gemini_native
 

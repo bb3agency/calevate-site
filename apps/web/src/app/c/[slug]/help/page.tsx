@@ -14,7 +14,7 @@ import { HELP_PAGES } from "@/lib/helpPages";
 import { TourLayer } from "../agents/[agentId]/tour/AgentTour";
 
 /**
- * `/c/{slug}/help`: the eight "How Calevate works" pages (W12.3), opened from Help. It also
+ * `/c/{slug}/help`: the eight "How WHYB Voice works" pages (W12.3), opened from Help. It also
  * holds the tour and the way to a person, so a phone, whose header has no Help menu, has
  * all of Help here.
  */

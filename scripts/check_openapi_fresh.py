@@ -10,7 +10,7 @@ compares the CONTRACT rather than the whole document, because the parts that
 legitimately churn (descriptions, summaries, titles, examples) are not what breaks a
 typed client. The contract is:
 
-- per operation: the methods, the **declared permission** (`x-calevate-permission`),
+- per operation: the methods, the **declared permission** (`x-whyb-permission`),
   the parameters (name/in/required), the request body model and the response status
   codes with their models. A route whose permission changed while its path did not is
   a client-visible change — the old shape compared paths and property NAMES only, so
@@ -90,7 +90,7 @@ def _signature(node: Any) -> Any:
 def _operation_shape(operation: dict[str, Any]) -> dict[str, Any]:
     body = operation.get("requestBody", {}) or {}
     return {
-        "permission": operation.get("x-calevate-permission"),
+        "permission": operation.get("x-whyb-permission"),
         "operationId": operation.get("operationId"),
         "parameters": sorted(
             [

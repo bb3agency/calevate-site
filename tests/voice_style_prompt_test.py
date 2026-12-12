@@ -17,7 +17,7 @@ engine-side dynamics (turn-taking, endpointing) are a separate, measured concern
 
 from __future__ import annotations
 
-from calevate_shared.engine import (
+from whyb_shared.engine import (
     CLIENT_SCRIPT_OPEN,
     PLATFORM_RULES_PREAMBLE,
     TRUTHFUL_ANSWER_MARKER,

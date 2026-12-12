@@ -68,7 +68,7 @@ export function AuthPageFrame({
         <div className="flex min-w-0 flex-1 flex-col">
           <header className="flex items-center justify-between gap-4 px-5 pt-5 sm:px-8 sm:pt-7">
             {/* The wordmark is the link's whole content, so its `alt` is the link's
-                accessible name — "Calevate". */}
+                accessible name — "WHYB Voice". */}
             <Link
               href="/"
               className={`flex items-center rounded-md touch:min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 ${ground === "surface" ? "focus-visible:ring-offset-surface" : "focus-visible:ring-offset-app"}`}

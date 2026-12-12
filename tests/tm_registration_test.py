@@ -1,6 +1,6 @@
-"""Calevate's OWN telemarketer registration, and the admin surface for the client's.
+"""WHYB Voice's OWN telemarketer registration, and the admin surface for the client's.
 
-SEC-COMP §3's first bullet is one sentence with two subjects: "Calevate TM registration
+SEC-COMP §3's first bullet is one sentence with two subjects: "WHYB Voice TM registration
 exists AND this client's PE registration + TM-link are active". The client half landed
 with `dlt_registrations` (migration c5a930e6b1d4). This file covers the two gaps that
 work left behind:
@@ -257,7 +257,7 @@ async def test_the_platform_tm_registration_no_longer_blocks_a_launch() -> None:
     green = await _with_platform_tm(tenant_id, "active", _rules, tm_id=LIVE_TM_ID)
     assert green == set(), f"the fixture campaign is not otherwise launchable: {green}"
 
-    # D-692: Calevate does not register as a telemarketer; no status blocks a launch.
+    # D-692: WHYB Voice does not register as a telemarketer; no status blocks a launch.
     for status in ("not_registered", "submitted", "suspended", "revoked"):
         rules = await _with_platform_tm(tenant_id, status, _rules)
         assert rules == set(), f"platform TM status {status!r} must not block, got {rules}"

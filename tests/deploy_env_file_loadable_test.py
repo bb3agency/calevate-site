@@ -41,7 +41,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 import pytest
-from calevate_shared.config import (
+from whyb_shared.config import (
     DROPPED_SETTINGS,
     RETIRED_ENV_KEY_ERROR,
     RETIRED_ENV_KEYS,
@@ -56,11 +56,11 @@ from pydantic import ValidationError
 #: reaching anything.
 _DEPLOY_ENV = {
     "APP_ENV": "prod",
-    "DATABASE_URL": "postgresql+psycopg://app:pw@host.docker.internal:5432/calevate",
-    "ALEMBIC_DATABASE_URL": "postgresql+psycopg://owner:pw@host.docker.internal:5432/calevate",
+    "DATABASE_URL": "postgresql+psycopg://app:pw@host.docker.internal:5432/whyb",
+    "ALEMBIC_DATABASE_URL": "postgresql+psycopg://owner:pw@host.docker.internal:5432/whyb",
     "REDIS_URL": "redis://redis:6379/0",
     "OBJECT_STORE_ENDPOINT": "https://account.r2.cloudflarestorage.com",
-    "OBJECT_STORE_BUCKET": "calevate-prod",
+    "OBJECT_STORE_BUCKET": "whyb-prod",
     "AWS_ACCESS_KEY_ID": "placeholder-key-id",
     "AWS_SECRET_ACCESS_KEY": "placeholder-secret",
     "AWS_REGION": "auto",

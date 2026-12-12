@@ -165,9 +165,9 @@ export async function authnRequest<T>(
     // impossible here. `cause` is attached rather than logged (hard rule 6).
     throw new ApiProblem(0, {
       kind: "auth",
-      type: "urn:calevate:browser/authn_unreachable",
-      title: "Calevate could not be reached",
-      detail: "We could not reach Calevate.",
+      type: "urn:whyb:browser/authn_unreachable",
+      title: "WHYB Voice could not be reached",
+      detail: "We could not reach WHYB Voice.",
       remediation: "Check your connection and try again.",
       retryable: true,
       cause,

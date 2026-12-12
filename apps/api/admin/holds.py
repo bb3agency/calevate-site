@@ -1,6 +1,6 @@
 """The hold queue — which accounts are waiting on a human, and on what.
 
-Subscriber KYC (`compliance/kyc.py`) blocks a tenant until a person at Calevate acts.
+Subscriber KYC (`compliance/kyc.py`) blocks a tenant until a person at WHYB Voice acts.
 It shipped without the other half of the control. An operator found out an account was
 held when the client emailed to ask why nothing worked, which makes a mitigation depend
 on the client complaining — that is a support queue, not a control, and it is worst for

@@ -57,7 +57,7 @@ from apps.api.core.platform_config import (
     managed_fields,
 )
 from apps.api.ops.secret_service import manageable_secret_keys
-from calevate_shared.config import Settings
+from whyb_shared.config import Settings
 from pydantic import TypeAdapter
 
 #: Keys whose bound is CARRIED BY THE TYPE rather than by a `Field(...)` constraint.
@@ -227,7 +227,7 @@ def check_bounds() -> list[str]:
             failures.append(
                 f"{key!r} is settable from the ops console and is {reason}. A value can be "
                 "type-valid and catastrophic; the bound belongs on the field in "
-                "packages/shared/src/calevate_shared/config.py, where the write path, the "
+                "packages/shared/src/whyb_shared/config.py, where the write path, the "
                 "boot-time load and the console all read it from one place."
             )
     return failures

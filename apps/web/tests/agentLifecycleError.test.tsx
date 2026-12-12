@@ -16,7 +16,7 @@ import { renderClientPage } from "./harness";
 
 function refusal(code: string, detail: string): ApiProblem {
   return new ApiProblem(409, {
-    type: `https://calevate.tech/problems/${code}`,
+    type: `https://whybvoice.com/problems/${code}`,
     title: "We could not complete that",
     detail,
     kind: "conflict",

@@ -41,7 +41,7 @@ const ADMIN_SESSION = {
 
 const unauthorized = () =>
   problem(401, {
-    type: "urn:calevate:auth/unauthorized",
+    type: "urn:whyb:auth/unauthorized",
     title: "Unauthorized",
     detail: "Your session is not valid.",
     kind: "auth",
@@ -101,7 +101,7 @@ describe("§5.5 — the gate is fail-closed", () => {
   it("shows the second-factor screen for a half-authenticated session", async () => {
     const view = await renderGuarded({
       "GET /v1/auth/admin/session": problem(401, {
-        type: "urn:calevate:auth/second_factor_required",
+        type: "urn:whyb:auth/second_factor_required",
         title: "Two-factor authentication required",
         detail: "This session has not completed two-factor authentication.",
         kind: "auth",
@@ -170,7 +170,7 @@ describe("§5.4 — the generation counter", () => {
       settle(
         new Response(
           JSON.stringify({
-            type: "urn:calevate:auth/unauthorized",
+            type: "urn:whyb:auth/unauthorized",
             kind: "auth",
           }),
           {
@@ -324,7 +324,7 @@ describe("§5.6 — the idle modal re-checks the SERVER'S answer before extendin
     vi.useFakeTimers();
     const calls = stubApi({
       "GET /v1/auth/admin/session": problem(503, {
-        type: "urn:calevate:internal/unavailable",
+        type: "urn:whyb:internal/unavailable",
         title: "Unavailable",
         detail: "Unavailable",
         kind: "internal",
@@ -356,7 +356,7 @@ describe("§5.6 — the idle modal re-checks the SERVER'S answer before extendin
     /* REPORTED FROM THE LIVE CONSOLE: "Stay signed in basically doesn't work".
 
        The panel had ONE failure branch, and it printed a claim about the network — "the
-       request did not reach Calevate. Check your connection" — for every rejection
+       request did not reach WHYB Voice. Check your connection" — for every rejection
        `rotateSession` can produce. A 401 saying the session is already gone took that
        branch too, so an operator was told their session "has not been ended" (it had),
        handed a button that could never succeed, and left pressing it.
@@ -371,7 +371,7 @@ describe("§5.6 — the idle modal re-checks the SERVER'S answer before extendin
     vi.useFakeTimers();
     const calls = stubApi({
       "GET /v1/auth/admin/session": problem(401, {
-        type: "https://calevate.tech/problems/unauthorized",
+        type: "https://whybvoice.com/problems/unauthorized",
         title: "Sign in to continue",
         detail: "This session has ended.",
         kind: "auth",
@@ -390,7 +390,7 @@ describe("§5.6 — the idle modal re-checks the SERVER'S answer before extendin
     });
 
     expect(calls.some((c) => c.path.endsWith("/logout"))).toBe(true);
-    expect(view.container.textContent).not.toContain("did not reach Calevate");
+    expect(view.container.textContent).not.toContain("did not reach WHYB Voice");
   });
 
   /**
@@ -429,7 +429,7 @@ describe("§5.6 — the idle modal re-checks the SERVER'S answer before extendin
     vi.useFakeTimers();
     stubApi({
       "GET /v1/auth/admin/session": problem(503, {
-        type: "urn:calevate:internal/unavailable",
+        type: "urn:whyb:internal/unavailable",
         title: "Unavailable",
         detail: "Unavailable",
         kind: "internal",

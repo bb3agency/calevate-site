@@ -4,7 +4,7 @@
  * ## The idea
  *
  * A pip is a small dot, and Pip is one lifting off: a round dot rising up and to the
- * right, with a dotted trail behind it, for a product called Calevate. It is deliberately
+ * right, with a dotted trail behind it, for a product called WHYB Voice. It is deliberately
  * not a face (an earlier face read as unsettling at icon size), and not a sparkle, robot
  * head, brain or gradient orb: those are every AI product's mark, and this product
  * already uses `Bot` for voice agents.

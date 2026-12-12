@@ -22,8 +22,8 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Final
 
-from calevate_shared.config import OWN_KEY_ENGINES
-from calevate_shared.engine import EngineCapabilities
+from whyb_shared.config import OWN_KEY_ENGINES
+from whyb_shared.engine import EngineCapabilities
 
 #: The section a key with no catalogue entry lands in. Only served when something is in it.
 OTHER_SECTION: Final = "other"
@@ -373,7 +373,7 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "voice-engine",
         "own-loop",
         "Pipecat Cloud name of our call loop",
-        "Agent and organisation, like calevate-voice.calevate. Empty on our own server.",
+        "Agent and organisation, like whyb-voice.whyb. Empty on our own server.",
         _OWN_LOOP,
     ),
     "voice_worker_measure_keys": _m(
@@ -1746,7 +1746,7 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "integrations",
         "client_whatsapp",
         "Meta app ID",
-        "Calevate's Meta app that every client's WhatsApp connection is made through.",
+        "WHYB Voice's Meta app that every client's WhatsApp connection is made through.",
     ),
     "whatsapp_signup_config_id": _m(
         "integrations",
@@ -2020,7 +2020,7 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "speech-habits",
         "Longest speech-habit block",
         "The block is cut to this many characters, keeping each habit's most-used words.",
-        details="It is read on every turn of every call, after Calevate's call rules.",
+        details="It is read on every turn of every call, after WHYB Voice's call rules.",
     ),
     "speech_heal_calls_read": _m(
         "healer",
@@ -2734,16 +2734,16 @@ CONTROL_HINTS: Final[dict[str, ControlHint]] = {
     "db_pool_size": ControlHint(unit="connections"),
     "worker_max_jobs": ControlHint(unit="jobs"),
     # ---- formats --------------------------------------------------------------------
-    "engine_actions_base_url": ControlHint(placeholder="https://api.calevate.tech"),
+    "engine_actions_base_url": ControlHint(placeholder="https://api.whybvoice.com"),
     "voice_worker_stream_url": ControlHint(placeholder="wss://ap-south.api.pipecat.daily.co"),
     "voice_worker_service_host": ControlHint(help="name.organisation, as Pipecat Cloud shows it."),
-    "pipecat_cloud_env_set": ControlHint(placeholder="calevate-voice-worker-secrets"),
+    "pipecat_cloud_env_set": ControlHint(placeholder="whyb-voice-worker-secrets"),
     "bolna_webhook_source_ips": ControlHint(help="Comma separated."),
     "closed_engines": ControlHint(help="Comma separated. Empty: none."),
     "plivo_known_applications": ControlHint(help="Application ids, comma separated."),
     "exotel_api_host": ControlHint(placeholder="api.in.exotel.com"),
     "exotel_flow_id": ControlHint(help="Digits only, from the flow's address in Exotel."),
-    "tls_origin_address": ControlHint(placeholder="api.calevate.tech:443", help="host:port"),
+    "tls_origin_address": ControlHint(placeholder="api.whybvoice.com:443", help="host:port"),
     "google_cloud_project_number": ControlHint(help="Digits only, from the Google Cloud console."),
     "whatsapp_cloud_graph_version": ControlHint(placeholder="v22.0"),
     "whatsapp_template_locale": ControlHint(placeholder="en"),

@@ -33,7 +33,7 @@ export function ClientShellFallback({ slug }: { slug: string }) {
         <div className="flex items-center gap-3 px-[18px] pt-5 pb-3">
           <BrandIcon size={36} />
           <span>
-            <span className="block text-[17px] font-bold leading-none tracking-tight text-ink">Calevate</span>
+            <span className="block text-[17px] font-bold leading-none tracking-tight text-ink">WHYB Voice</span>
             <span className="block text-[11px] font-medium text-ink-muted">AI agents</span>
           </span>
         </div>

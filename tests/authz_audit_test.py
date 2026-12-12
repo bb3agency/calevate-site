@@ -435,7 +435,7 @@ async def test_every_mutating_route_is_gated_by_a_mutating_permission() -> None:
         methods = route.methods or set()
         if not methods & {"POST", "PUT", "PATCH", "DELETE"}:
             continue
-        declared = (route.openapi_extra or {}).get("x-calevate-permission")
+        declared = (route.openapi_extra or {}).get("x-whyb-permission")
         if declared not in MUTATING_PERMISSIONS:
             offenders.append(f"{sorted(methods)} {route.path} -> {declared}")
     assert not offenders, f"mutating routes with a non-mutating permission: {offenders}"
@@ -693,7 +693,7 @@ async def test_a_declared_permission_is_a_permission_the_route_checks() -> None:
     for route in iter_api_routes(app):
         if any(route.path.startswith(prefix) for prefix in PUBLIC_PREFIXES):
             continue
-        declared = (route.openapi_extra or {}).get("x-calevate-permission")
+        declared = (route.openapi_extra or {}).get("x-whyb-permission")
         enforced, _identified = route_enforcement(route)
         assert declared in enforced, (
             f"{route.path} declares {declared}, enforces {sorted(enforced)}"

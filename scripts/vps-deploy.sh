@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Calevate VPS deploy — the mechanism DEPLOYMENT §4 describes.
+# WHYB Voice VPS deploy — the mechanism DEPLOYMENT §4 describes.
 #
 # WHAT IT DOES, IN ONE SENTENCE: fast-forwards the checkout to a CI-validated commit,
 # builds one image, runs migrations from THAT image, then swaps the affected containers
@@ -69,8 +69,8 @@ set -Eeuo pipefail
 # Every one of these is a path, a port, a count or a timeout. None is a credential.
 ROOT=${VPS_CLIENT_PATH:-$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)}
 COMPOSE_FILE=${COMPOSE_FILE:-compose.prod.yml}
-COMPOSE_PROJECT=${COMPOSE_PROJECT:-calevate}
-STATE_DIR=${CALEVATE_DEPLOY_STATE:-$ROOT/.deploy-state}
+COMPOSE_PROJECT=${COMPOSE_PROJECT:-whyb}
+STATE_DIR=${WHYB_DEPLOY_STATE:-$ROOT/.deploy-state}
 
 # Health poll: 90 attempts x 2s = 180s. DEPLOYMENT §10 records why it is not 60s — a
 # window shorter than a slow start trains operators to ignore red deploys, which is worse
@@ -106,7 +106,7 @@ WEB_BUILD_HEAP_MB=${WEB_BUILD_HEAP_MB:-2048}
 NGINX_AUTO_RELOAD=${NGINX_AUTO_RELOAD:-0}
 # These two are the deploy's view of where the config lands: they are what `preflight_plan`
 # probes and what the manual install instructions print. They are NOT what the automated
-# path writes to — `calevate-nginx-apply` hardcodes both, because a root script that takes
+# path writes to — `whyb-nginx-apply` hardcodes both, because a root script that takes
 # its destination from the caller is a root script with an argument, and the whole shape of
 # `infra/privileged/` is that it has none. Overriding them here changes the probe and the
 # printed commands and nothing else; if a host really does put nginx elsewhere, the
@@ -120,7 +120,7 @@ NGINX_SNIPPET_DIR=${NGINX_SNIPPET_DIR:-/etc/nginx/snippets}
 # Read by `preflight_plan`; the argument is at the check.
 NGINX_MIN_VERSION=${NGINX_MIN_VERSION:-1.25.1}
 
-# Cloudflare publishes its edge ranges and changes them. `calevate-origin.conf` carries
+# Cloudflare publishes its edge ranges and changes them. `whyb-origin.conf` carries
 # the date it was last refreshed; past this age the deploy stops, because a stale list
 # does not degrade gracefully — it either blocks live traffic or trusts an address
 # Cloudflare has released.
@@ -128,7 +128,7 @@ CLOUDFLARE_IPS_MAX_AGE_DAYS=${CLOUDFLARE_IPS_MAX_AGE_DAYS:-180}
 
 # ONE IMAGE PER COMMIT, and this is what makes a rollback cheap enough to take.
 #
-# `compose.prod.yml` names the image `calevate/app:${CALEVATE_IMAGE_TAG:-local}` and
+# `compose.prod.yml` names the image `whyb/app:${WHYB_IMAGE_TAG:-local}` and
 # NOTHING used to set that variable, so every build overwrote one mutable `:local` tag.
 # Two consequences, both paid during an incident: a rollback had no artefact to go back to
 # and meant a full serial `docker build` on a degraded host, and an api-only build replaced
@@ -139,19 +139,19 @@ CLOUDFLARE_IPS_MAX_AGE_DAYS=${CLOUDFLARE_IPS_MAX_AGE_DAYS:-180}
 # already exists, and `IMAGE_KEEP` bounds what that costs on disk. 12 hex characters: long
 # enough that a collision is not a thing that happens to a repository, short enough to read
 # in `docker image ls`.
-IMAGE_REPO=${IMAGE_REPO:-calevate/app}
+IMAGE_REPO=${IMAGE_REPO:-whyb/app}
 IMAGE_KEEP=${IMAGE_KEEP:-5}
 
 # Where the nginx step hands its rendered files to root. FIXED, and that is the point:
-# `infra/privileged/sudoers.d/calevate-deploy` grants exactly one command with an EMPTY
+# `infra/privileged/sudoers.d/whyb-deploy` grants exactly one command with an EMPTY
 # argument list, so the privileged script cannot be told which files to install — it reads
 # this directory and validates everything in it. See `infra/privileged/README.md`.
-NGINX_STAGING_ROOT=${NGINX_STAGING_ROOT:-/var/lib/calevate/nginx-staging}
-NGINX_APPLY=${NGINX_APPLY:-/usr/local/sbin/calevate-nginx-apply}
+NGINX_STAGING_ROOT=${NGINX_STAGING_ROOT:-/var/lib/whyb/nginx-staging}
+NGINX_APPLY=${NGINX_APPLY:-/usr/local/sbin/whyb-nginx-apply}
 
 # The call loop's image, named as `compose.voice.yml` names it and tagged the same way.
 VOICE_COMPOSE_FILE=${VOICE_COMPOSE_FILE:-compose.voice.yml}
-VOICE_IMAGE_REPO=${VOICE_IMAGE_REPO:-calevate/voice-worker}
+VOICE_IMAGE_REPO=${VOICE_IMAGE_REPO:-whyb/voice-worker}
 
 readonly ALL_COMPONENTS=(api voice-runtime workers workers-bulk voice-worker web nginx)
 
@@ -402,7 +402,7 @@ preflight_plan() {
     done
 
     # THE pm2 LOG DIRECTORY, and it is here because its absence cost a whole deploy.
-    # `ecosystem.config.cjs` names `/var/log/calevate/web-*.log`, NOTHING in this
+    # `ecosystem.config.cjs` names `/var/log/whyb/web-*.log`, NOTHING in this
     # repository creates it, and no document listed it as a host prerequisite. pm2 tries
     # to create it, cannot (that path needs root; this script deliberately holds no
     # privilege), and fails the ONE step that runs after migrations and all three
@@ -417,14 +417,14 @@ preflight_plan() {
       "$ROOT/apps/web/ecosystem.config.cjs" | head -n 1)
     [[ -n "$log_dir" ]] || die "could not read out_file from apps/web/ecosystem.config.cjs —
      this preflight cannot tell whether pm2's log directory exists. Check that file."
-    [[ -d "$log_dir" ]] && touch "$log_dir/.calevate-write-probe" 2>/dev/null || die \
+    [[ -d "$log_dir" ]] && touch "$log_dir/.whyb-write-probe" 2>/dev/null || die \
       "pm2's log directory $log_dir is missing or not writable by $(id -un).
      apps/web/ecosystem.config.cjs writes web-out.log and web-error.log there, pm2 cannot
      create it (that path needs root, and this script holds no privilege), and the failure
      lands on the LAST step of the deploy — after migrations and after every container has
      been swapped. Create it once, as root:
        sudo install -d -o $(id -un) -g $(id -gn) -m 0755 $log_dir"
-    rm -f "$log_dir/.calevate-write-probe"
+    rm -f "$log_dir/.whyb-write-probe"
   fi
 
   # The five the nginx step needs. They are NOT in .env and are not Settings fields — this
@@ -443,7 +443,7 @@ preflight_plan() {
      fields. See DEPLOYMENT §9 step 4."
 
     # THE VERSION, and it is a REFUSAL because the config does not degrade (D-188).
-    # `infra/nginx/calevate.conf.template` uses the standalone `http2 on;` directive in all
+    # `infra/nginx/whyb.conf.template` uses the standalone `http2 on;` directive in all
     # four TLS server blocks. That directive APPEARED IN nginx 1.25.1, replacing the
     # `listen ... http2` parameter deprecated in the same release
     # (https://nginx.org/en/docs/http/ngx_http_v2_module.html#http2 — read Aug 2026). An
@@ -470,7 +470,7 @@ preflight_plan() {
       elif [[ "$(printf '%s\n%s\n' "$NGINX_MIN_VERSION" "$nginx_version" | sort -V | head -1)" \
               != "$NGINX_MIN_VERSION" ]]; then
         die "nginx is $nginx_version and this config needs >= $NGINX_MIN_VERSION.
-     infra/nginx/calevate.conf.template uses the standalone 'http2 on;' directive, which
+     infra/nginx/whyb.conf.template uses the standalone 'http2 on;' directive, which
      appeared in nginx 1.25.1. On $nginx_version 'nginx -t' fails with
      'unknown directive \"http2\"' and NO server block loads — the whole edge, not one
      vhost. Ubuntu 22.04 ships 1.18 and 24.04 ships 1.24, so a stock VPS needs the
@@ -490,7 +490,7 @@ preflight_plan() {
      nothing; either way the install step would create files nginx never reads."
       done
       # THE EXACT COMMAND, not `sudo -n true`. The policy in
-      # `infra/privileged/sudoers.d/calevate-deploy` grants ONE command and nothing else, so
+      # `infra/privileged/sudoers.d/whyb-deploy` grants ONE command and nothing else, so
       # `sudo -n true` is refused on a correctly configured host — it would have failed the
       # deploy for having the right policy. `sudo -n -l <path>` asks the question actually
       # worth asking ("may this account run THAT, without a prompt?") and exits non-zero
@@ -504,7 +504,7 @@ preflight_plan() {
      installed. It is the root-owned, argument-free script that installs and tests the edge
      config; install it per infra/privileged/README.md §2 before enabling auto-reload."
       sudo -n -l "$NGINX_APPLY" >/dev/null 2>&1 || die "this account may not run
-     $NGINX_APPLY without a password prompt. Install infra/privileged/sudoers.d/calevate-deploy
+     $NGINX_APPLY without a password prompt. Install infra/privileged/sudoers.d/whyb-deploy
      and check it with 'sudo -l -U <deploy-user>' — sudo silently IGNORES any file in
      /etc/sudoers.d whose name contains a dot, so a policy installed under the wrong name
      is not a policy. Under CD a prompting sudo does not fail, it hangs until the job times
@@ -588,8 +588,8 @@ preflight_plan() {
 # The deploy root is a checkout of this repository, so `docker-compose.yml` — the DEV
 # infra file — is always sitting next to `compose.prod.yml`, and `docker compose` with no
 # `-f` picks the dev one. What made that dangerous was not its presence, it was its
-# ABSENT project name: compose falls back to the directory basename, `/var/www/calevate`
-# is `calevate`, and `compose.prod.yml` declares `name: calevate`. One project, two files,
+# ABSENT project name: compose falls back to the directory basename, `/var/www/whyb`
+# is `whyb`, and `compose.prod.yml` declares `name: whyb`. One project, two files,
 # both defining a service called `redis` — so a bare `docker compose up -d` recreated
 # PRODUCTION redis from the dev definition (no `--appendonly yes`, no `redis-data`
 # volume: the ARQ queue and the webhook dedupe keys, gone), published Postgres and MinIO
@@ -616,7 +616,7 @@ check_dev_compose_cannot_collide() {
      directory's basename ($(basename "$ROOT")). If that equals the production project
      ($COMPOSE_PROJECT), a bare 'docker compose up -d' here recreates production redis
      from the DEV definition — no appendonly, no redis-data volume — and 'down -v'
-     deletes the production volumes. Add 'name: calevate-dev' to it."
+     deletes the production volumes. Add 'name: whyb-dev' to it."
 
   [[ "$declared" != "$COMPOSE_PROJECT" ]] || die \
     "$dev declares 'name: $declared', which is the production compose project. Two files
@@ -626,12 +626,12 @@ check_dev_compose_cannot_collide() {
 
 check_cloudflare_ip_age() {
   # BOTH FILES CARRY THE RANGES NOW and both carry the stamp: `origin-trust.conf` decides
-  # who may connect, `snippets/calevate-origin.conf` decides whose `CF-Connecting-IP` to
+  # who may connect, `snippets/whyb-origin.conf` decides whose `CF-Connecting-IP` to
   # trust. Checking only one would let the other go stale silently — and the stale one
   # would be the security control either way round.
   local conf stamp age_days
   for conf in "$ROOT/infra/nginx/origin-trust.conf.template" \
-              "$ROOT/infra/nginx/snippets/calevate-origin.conf"; do
+              "$ROOT/infra/nginx/snippets/whyb-origin.conf"; do
   [[ -f "$conf" ]] || die "missing $conf"
   # `if grep`, not `grep || true`. The header of this file says there is no `|| true` in
   # it and none should be added; there was one, here, and it made that sentence false in
@@ -703,8 +703,8 @@ sync_checkout() {
   # `up` in this script. Set here rather than at the build step so that the migrate `run`,
   # the bootstrap-env `run` and each swap all resolve the SAME artefact as the build did —
   # a deploy where those disagree is one nobody can reason about afterwards.
-  export CALEVATE_IMAGE_TAG="${HEAD_SHA:0:12}"
-  IMAGE_REF="$IMAGE_REPO:$CALEVATE_IMAGE_TAG"
+  export WHYB_IMAGE_TAG="${HEAD_SHA:0:12}"
+  IMAGE_REF="$IMAGE_REPO:$WHYB_IMAGE_TAG"
 
   log "deploying $HEAD_SHA as $IMAGE_REF"
 }
@@ -955,7 +955,7 @@ build_images() {
 
 # The call loop's image, from its own lock and its own Dockerfile target.
 build_voice_image() {
-  local ref="$VOICE_IMAGE_REPO:$CALEVATE_IMAGE_TAG"
+  local ref="$VOICE_IMAGE_REPO:$WHYB_IMAGE_TAG"
   step "build voice-worker"
   if docker image inspect "$ref" >/dev/null 2>&1; then
     log "$ref already exists — reusing it (this is what makes a rollback fast)"
@@ -1135,7 +1135,7 @@ run_migrations() {
   # db-reset`, which is the dev reset — so `reserved_slugs` was empty on every deployed
   # database. That table is the sole enforcement of slug reservation (`admin/service.py`
   # probes it and refuses only if a row exists), so against an empty table `admin`, `api`,
-  # `app`, `www`, `hooks`, `login`, `billing`, `support`, `security` and `calevate` were
+  # `app`, `www`, `hooks`, `login`, `billing`, `support`, `security` and `whyb` were
   # all claimable. Contained today because self-serve signup defaults OFF, and a public
   # impersonation surface the minute it is switched on.
   #
@@ -1297,7 +1297,7 @@ deploy_web() {
   # BUILT BESIDE THE LIVE ONE, NEVER INTO IT. `next build` used to write into
   # apps/web/.next while pm2 served from it, so for the four minutes of a build a page could
   # ask for a file that had just been replaced and render blank (15-16 Nov 2026). The new
-  # build goes to .next-build (`CALEVATE_DIST_DIR`, read by next.config) and is swapped in
+  # build goes to .next-build (`WHYB_DIST_DIR`, read by next.config) and is swapped in
   # by two renames once complete; the live tier never sees a half-written directory.
   local web="$ROOT/apps/web"
   rm -rf "$web/.next-build" "$web/.next-prev"
@@ -1315,9 +1315,9 @@ deploy_web() {
     # compiles to "" rather than throwing. It is a flag rather than an unconditional check
     # because CI builds this package as a COMPILE check with no environment at all, and
     # that is a legitimate build; see the config's comment for the full argument.
-    # `CALEVATE_SKIP_BUILD_CHECKS`: lint and type checks are CI's (`frontend` job), and here
+    # `WHYB_SKIP_BUILD_CHECKS`: lint and type checks are CI's (`frontend` job), and here
     # they were 95 of a 270-second build on a live host.
-    CALEVATE_DEPLOY_BUILD=1 CALEVATE_SKIP_BUILD_CHECKS=1 CALEVATE_DIST_DIR=.next-build \
+    WHYB_DEPLOY_BUILD=1 WHYB_SKIP_BUILD_CHECKS=1 WHYB_DIST_DIR=.next-build \
       NODE_OPTIONS="${NODE_OPTIONS:+$NODE_OPTIONS }--max-old-space-size=${WEB_BUILD_HEAP_MB}" \
       "${yield_to_live[@]}" pnpm -C apps/web build
   fi
@@ -1345,13 +1345,13 @@ deploy_web() {
   #
   # `pm2 save` after a start so `pm2 startup`'s resurrect actually has a list to restore;
   # without it a host reboot brings the containers back and leaves the web tier down.
-  if pm2 describe calevate-web >/dev/null 2>&1; then
+  if pm2 describe whyb-web >/dev/null 2>&1; then
     # `--update-env` so a changed .env is actually picked up; without it pm2 re-executes
     # with the environment it was first started with, and an operator who rotated a key
     # watches the old one keep working.
-    pm2 reload calevate-web --update-env
+    pm2 reload whyb-web --update-env
   else
-    log "  calevate-web is not registered with pm2 — starting it for the first time"
+    log "  whyb-web is not registered with pm2 — starting it for the first time"
     pm2 start "$ROOT/apps/web/ecosystem.config.cjs" --update-env
     pm2 save
   fi
@@ -1359,12 +1359,12 @@ deploy_web() {
   rm -rf "$web/.next-prev"
 }
 
-# The CI build carries the commit it was made from (`.calevate-commit`, written by the
+# The CI build carries the commit it was made from (`.whyb-commit`, written by the
 # deploy workflow's build job). Only a build of exactly this checkout is used.
 web_build_matches() {
   local file=$1 built here
   [[ -f "$file" ]] || { warn "  --web-build $file does not exist; building the web here"; return 1; }
-  built=$(tar -xzOf "$file" ./.calevate-commit 2>/dev/null) || built=""
+  built=$(tar -xzOf "$file" ./.whyb-commit 2>/dev/null) || built=""
   here=$(git -C "$ROOT" rev-parse HEAD)
   if [[ "$built" != "$here" ]]; then
     warn "  the CI web build is for ${built:-an unknown commit}, not $here; building the web here"
@@ -1377,22 +1377,22 @@ web_build_matches() {
 render_nginx() {
   step "render nginx config"
 
-  : "${ROOT_DOMAIN:?ROOT_DOMAIN must be set (e.g. calevate.tech) to render nginx config}"
-  : "${TLS_LIVE_DIR:?TLS_LIVE_DIR must be set (e.g. /etc/ssl/calevate/live)}"
+  : "${ROOT_DOMAIN:?ROOT_DOMAIN must be set (e.g. whybvoice.com) to render nginx config}"
+  : "${TLS_LIVE_DIR:?TLS_LIVE_DIR must be set (e.g. /etc/ssl/whyb/live)}"
   : "${ACME_WEBROOT:=/var/www/certbot}"
   : "${ORIGIN_CERT_PATH:?ORIGIN_CERT_PATH must be set — the Cloudflare Origin CA cert for the default_server (DEPLOYMENT §5)}"
   : "${ORIGIN_KEY_PATH:?ORIGIN_KEY_PATH must be set — the Cloudflare Origin CA key}"
   # Cloudflare Authenticated Origin Pulls (D-734): off | optional | on, OFF unless the
   # operator sets it. Requiring the client certificate before zone-level AOP is switched on
   # in Cloudflare refuses every request, so the switch is the operator's, in that order
-  # (infra/nginx/snippets/calevate-origin-pull-on.conf).
+  # (infra/nginx/snippets/whyb-origin-pull-on.conf).
   : "${CF_ORIGIN_PULL:=off}"
   case "$CF_ORIGIN_PULL" in
     off|optional|on) ;;
     *) die "CF_ORIGIN_PULL must be off, optional or on (got: $CF_ORIGIN_PULL)" ;;
   esac
-  if [[ "$CF_ORIGIN_PULL" != off && ! -r /etc/nginx/certs/calevate-origin-pull-ca.pem ]]; then
-    die "CF_ORIGIN_PULL=$CF_ORIGIN_PULL needs the zone's origin-pull CA at /etc/nginx/certs/calevate-origin-pull-ca.pem"
+  if [[ "$CF_ORIGIN_PULL" != off && ! -r /etc/nginx/certs/whyb-origin-pull-ca.pem ]]; then
+    die "CF_ORIGIN_PULL=$CF_ORIGIN_PULL needs the zone's origin-pull CA at /etc/nginx/certs/whyb-origin-pull-ca.pem"
   fi
   # nginx loads an expired certificate without complaint (`nginx -t` passes) and Cloudflare
   # then answers 526 on every host: the 23 Nov 2026 outage (D-1037). Refuse to render over one.
@@ -1407,7 +1407,7 @@ render_nginx() {
 
   # Rendered under the state directory, not /tmp. With NGINX_AUTO_RELOAD unset the step
   # fails by printing `sudo install <rendered file> …` for a human, and when the deploy runs
-  # from `calevate-autodeploy.service` (PrivateTmp=yes) a /tmp path is in a namespace that
+  # from `whyb-autodeploy.service` (PrivateTmp=yes) a /tmp path is in a namespace that
   # is gone when the unit stops: the printed commands would name files nobody can reach.
   # Only the newest render is kept, since a re-run renders and prints afresh.
   local staging
@@ -1424,17 +1424,17 @@ render_nginx() {
 
   # FIRST, and the `00-` prefix is load-bearing: `nginx.conf` includes `conf.d/*.conf` in
   # ALPHABETICAL order and `log_format` must be defined before the `access_log` that names
-  # it. Named `log-format.conf` this sorted after `calevate-site.conf` and every vhost
-  # failed to load with `unknown log format "calevate_redacted"` — measured with `nginx -t`
+  # it. Named `log-format.conf` this sorted after `whyb-site.conf` and every vhost
+  # failed to load with `unknown log format "whyb_redacted"` — measured with `nginx -t`
   # over the rendered prefix, not reasoned about.
-  envsubst "$subst" < "$ROOT/infra/nginx/00-log-format.conf.template" > "$staging/00-calevate-log-format.conf"
-  envsubst "$subst" < "$ROOT/infra/nginx/calevate.conf.template"     > "$staging/calevate-site.conf"
+  envsubst "$subst" < "$ROOT/infra/nginx/00-log-format.conf.template" > "$staging/00-whyb-log-format.conf"
+  envsubst "$subst" < "$ROOT/infra/nginx/whyb.conf.template"     > "$staging/whyb-site.conf"
   envsubst "$subst" < "$ROOT/infra/nginx/000-default.conf.template"  > "$staging/000-default.conf"
-  envsubst "$subst" < "$ROOT/infra/nginx/rate-zones.conf.template"   > "$staging/calevate-rate-zones.conf"
+  envsubst "$subst" < "$ROOT/infra/nginx/rate-zones.conf.template"   > "$staging/whyb-rate-zones.conf"
   # http-scope, and it must be a conf.d file rather than a snippet: `geo` and `map` are
   # only valid there, which is the whole reason the origin decision could not stay in
-  # `snippets/calevate-origin.conf` (see that file, and origin-trust.conf.template).
-  envsubst "$subst" < "$ROOT/infra/nginx/origin-trust.conf.template"  > "$staging/calevate-origin-trust.conf"
+  # `snippets/whyb-origin.conf` (see that file, and origin-trust.conf.template).
+  envsubst "$subst" < "$ROOT/infra/nginx/origin-trust.conf.template"  > "$staging/whyb-origin-trust.conf"
   # Only where the call loop runs: its name needs a DNS record and a place on the certificate
   # that no other server has.
   if voice_worker_here; then
@@ -1443,7 +1443,7 @@ render_nginx() {
       die "the certificate at $leaf does not cover voice.$ROOT_DOMAIN, so every call to our own
      loop would be refused at the edge. Add the name to it (runbooks/voice-worker.md)."
     fi
-    envsubst "$subst" < "$ROOT/infra/nginx/voice.conf.template" > "$staging/calevate-voice.conf"
+    envsubst "$subst" < "$ROOT/infra/nginx/voice.conf.template" > "$staging/whyb-voice.conf"
   fi
 
   # An unsubstituted placeholder means a variable was added to a template and not to the
@@ -1466,7 +1466,7 @@ install_nginx() {
     # `record_deploy` filed `nginx` as deployed at HEAD while the files on disk were still
     # whatever the last successful install left. On the first host to use it that gap ran
     # two commits deep: `.deploy-state` claimed the apex vhost was live and
-    # `/etc/nginx/conf.d/calevate-site.conf` had never heard of it. A deploy record that
+    # `/etc/nginx/conf.d/whyb-site.conf` had never heard of it. A deploy record that
     # can be wrong is worse than no record, because the next operator reads it instead of
     # the disk.
     #
@@ -1522,7 +1522,7 @@ $command_list       sudo nginx -t && sudo systemctl reload nginx
   # available outcome.
   #
   # So the privileged half moved WHOLE into a root-owned, argument-free script
-  # (`infra/privileged/sbin/calevate-nginx-apply`), including the backup-and-restore dance
+  # (`infra/privileged/sbin/whyb-nginx-apply`), including the backup-and-restore dance
   # that used to live here — the reasoning for that dance is now in that file's header,
   # where the code it explains actually is. What is left for this account is: put the files
   # somewhere agreed, then name the action.
@@ -1663,8 +1663,8 @@ reclaim_disk() {
 # also covers a hand-run deploy during a CD run, and it is the only thing that covers the
 # timer.
 if ! take_host_lock vps-deploy; then
-  die "another deploy or the daily hygiene job has held $CALEVATE_HOST_LOCK for
-     ${CALEVATE_LOCK_WAIT_S}s. 'fuser -v $CALEVATE_HOST_LOCK' names the process. If it is a
+  die "another deploy or the daily hygiene job has held $WHYB_HOST_LOCK for
+     ${WHYB_LOCK_WAIT_S}s. 'fuser -v $WHYB_HOST_LOCK' names the process. If it is a
      dead deploy the lock is already gone — flock releases on exit, so a stale lock file is
      never the problem."
 fi
@@ -1739,7 +1739,7 @@ for component in api voice-runtime; do
 done
 
 # After the api and the receiver it talks to. Each side ignores what it does not know in what it
-# is sent (`calevate_shared.voice_session`), so the order is a preference and not a need.
+# is sent (`whyb_shared.voice_session`), so the order is a preference and not a need.
 if in_plan voice-worker; then deploy_voice; fi
 
 if in_plan web; then deploy_web; fi

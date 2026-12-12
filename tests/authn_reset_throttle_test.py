@@ -63,7 +63,7 @@ async def _count(budget_name: str, subject_id: uuid.UUID) -> int:
 async def live_user() -> AsyncIterator[tuple[uuid.UUID, str]]:
     """One real, active `users` row with a real password."""
     user_id = uuid.uuid4()
-    email = f"reset-{user_id.hex[:12]}@calevate-test.example"
+    email = f"reset-{user_id.hex[:12]}@whyb-test.example"
     async with untenanted_session() as session:
         await session.execute(
             text(
@@ -118,7 +118,7 @@ async def test_a_known_address_is_throttled_exactly_like_an_unknown_one(
     straight off the status code, without timing anything and without holding an account.
     """
     _, email = live_user
-    unknown = f"nobody-{uuid.uuid4().hex[:12]}@calevate-test.example"
+    unknown = f"nobody-{uuid.uuid4().hex[:12]}@whyb-test.example"
     ghost = pseudo_subject(REALM, unknown)
     attempts = RESET_BUDGET.threshold + 3
     try:

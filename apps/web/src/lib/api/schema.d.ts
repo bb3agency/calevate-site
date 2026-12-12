@@ -613,7 +613,7 @@ export interface paths {
         put?: never;
         /**
          * Verification outcome from the configured identity aggregator
-         * @description Signed webhook. The signature is verified over the raw bytes before anything is parsed; the tenant is resolved from the run Calevate opened, never from the payload; and a redelivery is acknowledged without changing anything.
+         * @description Signed webhook. The signature is verified over the raw bytes before anything is parsed; the tenant is resolved from the run WHYB Voice opened, never from the payload; and a redelivery is acknowledged without changing anything.
          */
         post: operations["receive_verification_outcome_hooks_v1_kyc__provider__post"];
         delete?: never;
@@ -866,7 +866,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Clients' authorised calling numbers and whether Calevate has filed them */
+        /** Clients' authorised calling numbers and whether WHYB Voice has filed them */
         get: operations["read_filing_board_v1_admin_calling_number_filings_get"];
         put?: never;
         post?: never;
@@ -925,7 +925,7 @@ export interface paths {
         };
         /**
          * Accounts held for a human decision — subscriber KYC (R-11)
-         * @description Every self-serve account that cannot dial until someone at Calevate acts, oldest signup first: identity verification not recorded or not yet verified. Clearing the gate removes the account from this list. Read-only — the decision is recorded through the audited routes on each account.
+         * @description Every self-serve account that cannot dial until someone at WHYB Voice acts, oldest signup first: identity verification not recorded or not yet verified. Clearing the gate removes the account from this list. Read-only — the decision is recorded through the audited routes on each account.
          */
         get: operations["list_held_tenants_v1_admin_compliance_holds_get"];
         put?: never;
@@ -991,7 +991,7 @@ export interface paths {
          * @description The admin console's own assistant. Answers about the screen the operator is on, about
          *     PLATFORM state (the client roster, the triage board, whether outbound dialling is halted,
          *     whether our telemarketer registration is live, how much of this month's AI budget is
-         *     spent), about the ONE account named in `tenant_id` when one is open, and about Calevate's
+         *     spent), about the ONE account named in `tenant_id` when one is open, and about WHYB Voice's
          *     own runbooks — every one of those by calling a read tool, never from memory.
          *
          *     `tenant_id` is the account whose admin page is open, or null. It scopes the account tools,
@@ -1649,7 +1649,7 @@ export interface paths {
         };
         /**
          * Numbers that account holds and no client has
-         * @description Read live from the platform. Leaves out every number recorded for a client and the ones Calevate's own test calls ring from.
+         * @description Read live from the platform. Leaves out every number recorded for a client and the ones WHYB Voice's own test calls ring from.
          */
         get: operations["read_held_numbers_v1_admin_numbers_accounts__engine__held_get"];
         put?: never;
@@ -1905,12 +1905,12 @@ export interface paths {
         };
         /**
          * One client's default call settings
-         * @description The account defaults every agent without a value of its own follows. `null` follows Calevate's. `turn_silence_ms` and `end_call_on_finish` are always stated; any other setting left out of a PUT is kept. A change reaches every live agent that inherits it, from its next call.
+         * @description The account defaults every agent without a value of its own follows. `null` follows WHYB Voice's. `turn_silence_ms` and `end_call_on_finish` are always stated; any other setting left out of a PUT is kept. A change reaches every live agent that inherits it, from its next call.
          */
         get: operations["admin_get_organization_call_handling_v1_admin_organizations__org_id__call_handling_get"];
         /**
          * Set one client's default call settings
-         * @description The account defaults every agent without a value of its own follows. `null` follows Calevate's. `turn_silence_ms` and `end_call_on_finish` are always stated; any other setting left out of a PUT is kept. A change reaches every live agent that inherits it, from its next call.
+         * @description The account defaults every agent without a value of its own follows. `null` follows WHYB Voice's. `turn_silence_ms` and `end_call_on_finish` are always stated; any other setting left out of a PUT is kept. A change reaches every live agent that inherits it, from its next call.
          */
         put: operations["admin_set_organization_call_handling_v1_admin_organizations__org_id__call_handling_put"];
         post?: never;
@@ -1929,12 +1929,12 @@ export interface paths {
         };
         /**
          * How many calls one client may have at once
-         * @description How many calls this client may have at once. `null` is Calevate's default: 2 for a paying client, 1 on a free trial; a chosen value is 1-50. Every dial counts the client's calls in progress and refuses one more with `call_lines_busy`. `open_request` is the client's request for more, if one waits; raising the lines above what the client had closes it at once.
+         * @description How many calls this client may have at once. `null` is WHYB Voice's default: 2 for a paying client, 1 on a free trial; a chosen value is 1-50. Every dial counts the client's calls in progress and refuses one more with `call_lines_busy`. `open_request` is the client's request for more, if one waits; raising the lines above what the client had closes it at once.
          */
         get: operations["admin_get_call_lines_v1_admin_organizations__org_id__call_lines_get"];
         /**
          * Set how many calls one client may have at once
-         * @description How many calls this client may have at once. `null` is Calevate's default: 2 for a paying client, 1 on a free trial; a chosen value is 1-50. Every dial counts the client's calls in progress and refuses one more with `call_lines_busy`. `open_request` is the client's request for more, if one waits; raising the lines above what the client had closes it at once.
+         * @description How many calls this client may have at once. `null` is WHYB Voice's default: 2 for a paying client, 1 on a free trial; a chosen value is 1-50. Every dial counts the client's calls in progress and refuses one more with `call_lines_busy`. `open_request` is the client's request for more, if one waits; raising the lines above what the client had closes it at once.
          */
         put: operations["admin_set_call_lines_v1_admin_organizations__org_id__call_lines_put"];
         post?: never;
@@ -1975,7 +1975,7 @@ export interface paths {
          * Which language model one client's agents run
          * @description The language model one client's agents run when the agent itself names none, with the real model identifiers the client realm never sees (it reads tiers).
          *
-         *     Each row carries TWO figures of different kinds. `client_surcharge_inr_per_minute` is what choosing that model ADDS to the client's bill per minute. `platform_cost_inr_per_minute` is what the language leg costs CALEVATE at list price, per minute of a 5-minute call. `tier` is the word the client reads for the model. `agents` lists each agent with the model it runs and the level that chose it.
+         *     Each row carries TWO figures of different kinds. `client_surcharge_inr_per_minute` is what choosing that model ADDS to the client's bill per minute. `platform_cost_inr_per_minute` is what the language leg costs WHYB VOICE at list price, per minute of a 5-minute call. `tier` is the word the client reads for the model. `agents` lists each agent with the model it runs and the level that chose it.
          *
          *     A row with `is_available: false` cannot be chosen; `unavailable_reason` says what is missing.
          */
@@ -1984,7 +1984,7 @@ export interface paths {
          * Set the language model one client's agents run by default
          * @description The language model one client's agents run when the agent itself names none, with the real model identifiers the client realm never sees (it reads tiers).
          *
-         *     Each row carries TWO figures of different kinds. `client_surcharge_inr_per_minute` is what choosing that model ADDS to the client's bill per minute. `platform_cost_inr_per_minute` is what the language leg costs CALEVATE at list price, per minute of a 5-minute call. `tier` is the word the client reads for the model. `agents` lists each agent with the model it runs and the level that chose it.
+         *     Each row carries TWO figures of different kinds. `client_surcharge_inr_per_minute` is what choosing that model ADDS to the client's bill per minute. `platform_cost_inr_per_minute` is what the language leg costs WHYB VOICE at list price, per minute of a 5-minute call. `tier` is the word the client reads for the model. `agents` lists each agent with the model it runs and the level that chose it.
          *
          *     A row with `is_available: false` cannot be chosen; `unavailable_reason` says what is missing.
          *
@@ -2285,7 +2285,7 @@ export interface paths {
         };
         /**
          * What has been done to this account, and by whom — read from the audit ledger
-         * @description This account's entries from `audit_log`, newest first: every audited act in either realm, with the Calevate operator named where one acted and the view-as grant named where the act came through one. It is a view of the existing tamper-evident ledger and not a second store, so nothing on it can be edited or removed. It carries no personal data: `audit_log` records an action, an object type and an object id, never a phone number, a transcript or a form payload. Filter by `actor_type` to separate what we did from what the client did. Reading this writes an `admin.tenant_read` audit row of its own.
+         * @description This account's entries from `audit_log`, newest first: every audited act in either realm, with the WHYB Voice operator named where one acted and the view-as grant named where the act came through one. It is a view of the existing tamper-evident ledger and not a second store, so nothing on it can be edited or removed. It carries no personal data: `audit_log` records an action, an object type and an object id, never a phone number, a transcript or a form payload. Filter by `actor_type` to separate what we did from what the client did. Reading this writes an `admin.tenant_read` audit row of its own.
          */
         get: operations["read_tenant_activity_v1_admin_tenants__tenant_id__activity_get"];
         put?: never;
@@ -2356,13 +2356,13 @@ export interface paths {
          * One client agent's call settings
          * @description `turn_silence_ms` is the quiet after the caller's last words that ends their turn, 200-3000 ms; longer suits callers reading out numbers, shorter answers sooner. It is used however turns end: under real-time listening it is the recogniser's end-of-speech silence, under the timer the wait after the final words. `end_call_on_finish` releases the line when the agent has finished; with it off a finished call stays connected, and charged, until the caller hangs up.
          *
-         *     If the caller goes quiet: `nudge_after_seconds` (10-180, or 0 for never) is when the agent asks whether they are still there, `nudge_count` (1-5) how many times, `nudge_phrase` (up to 120 characters, "" for the standard question: Calevate's own line in the agent's language for an agent of one language that has one, otherwise the voice platform's in the caller's language) what it says, and `end_after_silence_seconds` (5-180) when it hangs up. `filler_lines` (up to 8 of 60 characters, [] for the standard ones) are said while the agent looks something up. `ambience` is a background sound (`off`, `office`, `office-quiet`) at `ambience_volume_pct` (5-100).
+         *     If the caller goes quiet: `nudge_after_seconds` (10-180, or 0 for never) is when the agent asks whether they are still there, `nudge_count` (1-5) how many times, `nudge_phrase` (up to 120 characters, "" for the standard question: WHYB Voice's own line in the agent's language for an agent of one language that has one, otherwise the voice platform's in the caller's language) what it says, and `end_after_silence_seconds` (5-180) when it hangs up. `filler_lines` (up to 8 of 60 characters, [] for the standard ones) are said while the agent looks something up. `ambience` is a background sound (`off`, `office`, `office-quiet`) at `ambience_volume_pct` (5-100).
          *
          *     `opening_waits_for_caller` holds the agent's first words until the person who picked up speaks, or `opening_wait_ms` of silence; it is the agent's own (true or false, never inherited), on by default for an agent that places calls. `opening_wait_ms` (500-10000 in steps of 100) inherits like the settings below; it may be set only while `bounds.opening_wait_available`, and an effective null is four seconds (`opening_wait_unavailable` otherwise).
          *
          *     `reask_after_ms` is how long the agent waits, after a question it asked has had no answer, before asking it again: 1500-10000 in steps of 100, or 0 for never. `thinking_delay_ms` (200-5000) is how long a slow reply waits before the agent says a filler line.
          *
-         *     Each other setting resolves agent, then the account default, then Calevate's: hang-up on, standard lines and no sound, and the console's values for the rest (each `bounds.platform_*`); `*_source` names the level in force.
+         *     Each other setting resolves agent, then the account default, then WHYB Voice's: hang-up on, standard lines and no sound, and the console's values for the rest (each `bounds.platform_*`); `*_source` names the level in force.
          *
          *     A change reaches a live agent straight after the save and applies from its next call; a call in progress finishes as it started. Out-of-range values are refused with `turn_silence_out_of_range` or `call_setting_out_of_range`.
          */
@@ -2376,13 +2376,13 @@ export interface paths {
          * Set one client agent's call settings
          * @description `turn_silence_ms` is the quiet after the caller's last words that ends their turn, 200-3000 ms; longer suits callers reading out numbers, shorter answers sooner. It is used however turns end: under real-time listening it is the recogniser's end-of-speech silence, under the timer the wait after the final words. `end_call_on_finish` releases the line when the agent has finished; with it off a finished call stays connected, and charged, until the caller hangs up.
          *
-         *     If the caller goes quiet: `nudge_after_seconds` (10-180, or 0 for never) is when the agent asks whether they are still there, `nudge_count` (1-5) how many times, `nudge_phrase` (up to 120 characters, "" for the standard question: Calevate's own line in the agent's language for an agent of one language that has one, otherwise the voice platform's in the caller's language) what it says, and `end_after_silence_seconds` (5-180) when it hangs up. `filler_lines` (up to 8 of 60 characters, [] for the standard ones) are said while the agent looks something up. `ambience` is a background sound (`off`, `office`, `office-quiet`) at `ambience_volume_pct` (5-100).
+         *     If the caller goes quiet: `nudge_after_seconds` (10-180, or 0 for never) is when the agent asks whether they are still there, `nudge_count` (1-5) how many times, `nudge_phrase` (up to 120 characters, "" for the standard question: WHYB Voice's own line in the agent's language for an agent of one language that has one, otherwise the voice platform's in the caller's language) what it says, and `end_after_silence_seconds` (5-180) when it hangs up. `filler_lines` (up to 8 of 60 characters, [] for the standard ones) are said while the agent looks something up. `ambience` is a background sound (`off`, `office`, `office-quiet`) at `ambience_volume_pct` (5-100).
          *
          *     `opening_waits_for_caller` holds the agent's first words until the person who picked up speaks, or `opening_wait_ms` of silence; it is the agent's own (true or false, never inherited), on by default for an agent that places calls. `opening_wait_ms` (500-10000 in steps of 100) inherits like the settings below; it may be set only while `bounds.opening_wait_available`, and an effective null is four seconds (`opening_wait_unavailable` otherwise).
          *
          *     `reask_after_ms` is how long the agent waits, after a question it asked has had no answer, before asking it again: 1500-10000 in steps of 100, or 0 for never. `thinking_delay_ms` (200-5000) is how long a slow reply waits before the agent says a filler line.
          *
-         *     Each other setting resolves agent, then the account default, then Calevate's: hang-up on, standard lines and no sound, and the console's values for the rest (each `bounds.platform_*`); `*_source` names the level in force.
+         *     Each other setting resolves agent, then the account default, then WHYB Voice's: hang-up on, standard lines and no sound, and the console's values for the rest (each `bounds.platform_*`); `*_source` names the level in force.
          *
          *     A change reaches a live agent straight after the save and applies from its next call; a call in progress finishes as it started. Out-of-range values are refused with `turn_silence_out_of_range` or `call_setting_out_of_range`.
          */
@@ -2975,7 +2975,7 @@ export interface paths {
         put?: never;
         /**
          * Close this client now and schedule the erasure of their records
-         * @description Stops the account immediately — nobody at the client can sign in, no outbound call or campaign runs, no agent can be published, no invitation can be issued or redeemed — and sets the date their call records, transcripts and leads are permanently erased. The client is emailed, and messaged on WhatsApp where they have opted in. NOTHING IS DELETED BY THIS CALL: until the date passes the closure can be undone with DELETE on this same path. Needs the header `X-Confirm-Action: close_and_schedule_erasure:<tenant_id>`. Closing an already-closed account returns its FIRST closure unchanged rather than restarting the clock. The client's telephone numbers are detached from their agents at the carrier where the carrier supports it, and Calevate's own call program holds no conversation for a closed account; the numbers are NOT released, which is arranged with the telephony provider on the client's instruction. Undoing the closure re-attaches the numbers of its live answering agents. Unused prepaid credit is forfeited, not refunded (D-699); the GET returns the amount as `forfeited_credit_inr` so it is shown before this is confirmed.
+         * @description Stops the account immediately — nobody at the client can sign in, no outbound call or campaign runs, no agent can be published, no invitation can be issued or redeemed — and sets the date their call records, transcripts and leads are permanently erased. The client is emailed, and messaged on WhatsApp where they have opted in. NOTHING IS DELETED BY THIS CALL: until the date passes the closure can be undone with DELETE on this same path. Needs the header `X-Confirm-Action: close_and_schedule_erasure:<tenant_id>`. Closing an already-closed account returns its FIRST closure unchanged rather than restarting the clock. The client's telephone numbers are detached from their agents at the carrier where the carrier supports it, and WHYB Voice's own call program holds no conversation for a closed account; the numbers are NOT released, which is arranged with the telephony provider on the client's instruction. Undoing the closure re-attaches the numbers of its live answering agents. Unused prepaid credit is forfeited, not refunded (D-699); the GET returns the amount as `forfeited_credit_inr` so it is shown before this is confirmed.
          */
         post: operations["close_v1_admin_tenants__tenant_id__closure_post"];
         /**
@@ -3125,7 +3125,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Record the client's DLT Principal Entity registration and its Calevate TM link
+         * Record the client's DLT Principal Entity registration and its WHYB Voice TM link
          * @description The third registration in the same family as the number header and the voice template, and the one the campaign launch gate reads as `pe_registration_*` / `tm_link_not_active`. Upserts: re-recording is what happens every time we re-verify with the registrar.
          */
         post: operations["record_dlt_registration_v1_admin_tenants__tenant_id__dlt_registration_post"];
@@ -3580,7 +3580,7 @@ export interface paths {
         put?: never;
         /**
          * Record the outcome of verifying this business's identity (R-11's last gate)
-         * @description Records what Calevate verified about a client's business, against which registry document, and who verified it. Upserts: re-recording is what happens on every re-verification. Only a `verified` record clears the identity gate (every plan tier) and opens outbound dialling for a self-serve account. There is deliberately no client-facing twin — a business that could mark its own identity verified would be marking the telecom gate green on a check nobody performed.
+         * @description Records what WHYB Voice verified about a client's business, against which registry document, and who verified it. Upserts: re-recording is what happens on every re-verification. Only a `verified` record clears the identity gate (every plan tier) and opens outbound dialling for a self-serve account. There is deliberately no client-facing twin — a business that could mark its own identity verified would be marking the telecom gate green on a check nobody performed.
          */
         post: operations["record_kyc_verification_v1_admin_tenants__tenant_id__kyc_post"];
         delete?: never;
@@ -4095,7 +4095,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * End a trial — converted, or stopped by Calevate
+         * End a trial — converted, or stopped by WHYB Voice
          * @description Closes the trial and starts a fresh counting period: from this instant the client's own usage figures count from zero, exactly as they do on the 1st of a month. NOTHING IS DELETED — every ledger keeps every row (hard rule 4); what moves is the window their screens count over. `converted` keeps this client's data for good. `stopped` schedules a tenant erasure for the end of the grace period agreed when the trial was opened.
          */
         post: operations["close_trial_v1_admin_tenants__tenant_id__trial_end_post"];
@@ -4245,7 +4245,7 @@ export interface paths {
         };
         /**
          * Play one voice's preview clip
-         * @description The stored preview audio for one voice, served by Calevate (never a link to the voice platform). A client may play a voice on offer; an admin impersonating a client may play any voice that has a preview. A voice with no preview, or one the reader may not see, is a 404. The ops console plays from `GET /v1/ops/voices/hosted/preview`.
+         * @description The stored preview audio for one voice, served by WHYB Voice (never a link to the voice platform). A client may play a voice on offer; an admin impersonating a client may play any voice that has a preview. A voice with no preview, or one the reader may not see, is a 404. The ops console plays from `GET /v1/ops/voices/hosted/preview`.
          */
         get: operations["engine_voice_preview_v1_agents_engine_catalogue_preview_get"];
         put?: never;
@@ -4580,13 +4580,13 @@ export interface paths {
          * An agent's call settings, and where each comes from
          * @description `turn_silence_ms` is the quiet after the caller's last words that ends their turn, 200-3000 ms; longer suits callers reading out numbers, shorter answers sooner. It is used however turns end: under real-time listening it is the recogniser's end-of-speech silence, under the timer the wait after the final words. `end_call_on_finish` releases the line when the agent has finished; with it off a finished call stays connected, and charged, until the caller hangs up.
          *
-         *     If the caller goes quiet: `nudge_after_seconds` (10-180, or 0 for never) is when the agent asks whether they are still there, `nudge_count` (1-5) how many times, `nudge_phrase` (up to 120 characters, "" for the standard question: Calevate's own line in the agent's language for an agent of one language that has one, otherwise the voice platform's in the caller's language) what it says, and `end_after_silence_seconds` (5-180) when it hangs up. `filler_lines` (up to 8 of 60 characters, [] for the standard ones) are said while the agent looks something up. `ambience` is a background sound (`off`, `office`, `office-quiet`) at `ambience_volume_pct` (5-100).
+         *     If the caller goes quiet: `nudge_after_seconds` (10-180, or 0 for never) is when the agent asks whether they are still there, `nudge_count` (1-5) how many times, `nudge_phrase` (up to 120 characters, "" for the standard question: WHYB Voice's own line in the agent's language for an agent of one language that has one, otherwise the voice platform's in the caller's language) what it says, and `end_after_silence_seconds` (5-180) when it hangs up. `filler_lines` (up to 8 of 60 characters, [] for the standard ones) are said while the agent looks something up. `ambience` is a background sound (`off`, `office`, `office-quiet`) at `ambience_volume_pct` (5-100).
          *
          *     `opening_waits_for_caller` holds the agent's first words until the person who picked up speaks, or `opening_wait_ms` of silence; it is the agent's own (true or false, never inherited), on by default for an agent that places calls. `opening_wait_ms` (500-10000 in steps of 100) inherits like the settings below; it may be set only while `bounds.opening_wait_available`, and an effective null is four seconds (`opening_wait_unavailable` otherwise).
          *
          *     `reask_after_ms` is how long the agent waits, after a question it asked has had no answer, before asking it again: 1500-10000 in steps of 100, or 0 for never. `thinking_delay_ms` (200-5000) is how long a slow reply waits before the agent says a filler line.
          *
-         *     Each other setting resolves agent, then the account default, then Calevate's: hang-up on, standard lines and no sound, and the console's values for the rest (each `bounds.platform_*`); `*_source` names the level in force.
+         *     Each other setting resolves agent, then the account default, then WHYB Voice's: hang-up on, standard lines and no sound, and the console's values for the rest (each `bounds.platform_*`); `*_source` names the level in force.
          *
          *     A change reaches a live agent straight after the save and applies from its next call; a call in progress finishes as it started. Out-of-range values are refused with `turn_silence_out_of_range` or `call_setting_out_of_range`.
          */
@@ -4600,13 +4600,13 @@ export interface paths {
          * Set an agent's call settings, or let them inherit
          * @description `turn_silence_ms` is the quiet after the caller's last words that ends their turn, 200-3000 ms; longer suits callers reading out numbers, shorter answers sooner. It is used however turns end: under real-time listening it is the recogniser's end-of-speech silence, under the timer the wait after the final words. `end_call_on_finish` releases the line when the agent has finished; with it off a finished call stays connected, and charged, until the caller hangs up.
          *
-         *     If the caller goes quiet: `nudge_after_seconds` (10-180, or 0 for never) is when the agent asks whether they are still there, `nudge_count` (1-5) how many times, `nudge_phrase` (up to 120 characters, "" for the standard question: Calevate's own line in the agent's language for an agent of one language that has one, otherwise the voice platform's in the caller's language) what it says, and `end_after_silence_seconds` (5-180) when it hangs up. `filler_lines` (up to 8 of 60 characters, [] for the standard ones) are said while the agent looks something up. `ambience` is a background sound (`off`, `office`, `office-quiet`) at `ambience_volume_pct` (5-100).
+         *     If the caller goes quiet: `nudge_after_seconds` (10-180, or 0 for never) is when the agent asks whether they are still there, `nudge_count` (1-5) how many times, `nudge_phrase` (up to 120 characters, "" for the standard question: WHYB Voice's own line in the agent's language for an agent of one language that has one, otherwise the voice platform's in the caller's language) what it says, and `end_after_silence_seconds` (5-180) when it hangs up. `filler_lines` (up to 8 of 60 characters, [] for the standard ones) are said while the agent looks something up. `ambience` is a background sound (`off`, `office`, `office-quiet`) at `ambience_volume_pct` (5-100).
          *
          *     `opening_waits_for_caller` holds the agent's first words until the person who picked up speaks, or `opening_wait_ms` of silence; it is the agent's own (true or false, never inherited), on by default for an agent that places calls. `opening_wait_ms` (500-10000 in steps of 100) inherits like the settings below; it may be set only while `bounds.opening_wait_available`, and an effective null is four seconds (`opening_wait_unavailable` otherwise).
          *
          *     `reask_after_ms` is how long the agent waits, after a question it asked has had no answer, before asking it again: 1500-10000 in steps of 100, or 0 for never. `thinking_delay_ms` (200-5000) is how long a slow reply waits before the agent says a filler line.
          *
-         *     Each other setting resolves agent, then the account default, then Calevate's: hang-up on, standard lines and no sound, and the console's values for the rest (each `bounds.platform_*`); `*_source` names the level in force.
+         *     Each other setting resolves agent, then the account default, then WHYB Voice's: hang-up on, standard lines and no sound, and the console's values for the rest (each `bounds.platform_*`); `*_source` names the level in force.
          *
          *     A change reaches a live agent straight after the save and applies from its next call; a call in progress finishes as it started. Out-of-range values are refused with `turn_silence_out_of_range` or `call_setting_out_of_range`.
          */
@@ -5619,7 +5619,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** What Calevate is telling this account now, most urgent first, minus dismissed */
+        /** What WHYB Voice is telling this account now, most urgent first, minus dismissed */
         get: operations["my_announcements_v1_announcements_get"];
         put?: never;
         post?: never;
@@ -6761,7 +6761,7 @@ export interface paths {
         };
         /**
          * This account's own invoice statement for an IST billing month
-         * @description The same statement the Calevate team sees for this account, recomputed from the usage ledger on every request — there is no stored invoice row to go stale. Requires `billing:read`, which account owners hold and staff do not. `document_type` is `bill_of_supply` (CGST Rules r.49): Calevate is a sole proprietorship below the GST registration threshold, so it is not registered for GST, charges no GST and does not issue tax invoices.
+         * @description The same statement the WHYB Voice team sees for this account, recomputed from the usage ledger on every request — there is no stored invoice row to go stale. Requires `billing:read`, which account owners hold and staff do not. `document_type` is `bill_of_supply` (CGST Rules r.49): WHYB Voice is a sole proprietorship below the GST registration threshold, so it is not registered for GST, charges no GST and does not issue tax invoices.
          */
         get: operations["my_invoice_v1_billing_invoice_get"];
         put?: never;
@@ -6842,7 +6842,7 @@ export interface paths {
         };
         /**
          * This month's bill, itemised by agent and by call
-         * @description Every rupee on this account's calling charge, attributed to the agent and the call that produced it. `charge_basis` says what kind of number the per-call figure is: `wallet_debit` is the exact amount taken off a prepaid balance for that call, `allocated` is that call's share of a month priced as a whole. Requires `billing:read`, which account owners hold and staff do not. Calevate's own supplier cost never appears here.
+         * @description Every rupee on this account's calling charge, attributed to the agent and the call that produced it. `charge_basis` says what kind of number the per-call figure is: `wallet_debit` is the exact amount taken off a prepaid balance for that call, `allocated` is that call's share of a month priced as a whole. Requires `billing:read`, which account owners hold and staff do not. WHYB Voice's own supplier cost never appears here.
          */
         get: operations["my_spend_v1_billing_spend_get"];
         put?: never;
@@ -7080,7 +7080,7 @@ export interface paths {
         get?: never;
         /**
          * Choose the balance at which you are warned that credit is running low
-         * @description Sets the rupee balance below which the low-credit warning is sent and shown. `null` returns to Calevate's line; `"0"` stops the low warning (the warning that credit has run out is always sent). Nothing is charged.
+         * @description Sets the rupee balance below which the low-credit warning is sent and shown. `null` returns to WHYB Voice's line; `"0"` stops the low warning (the warning that credit has run out is always sent). Nothing is charged.
          */
         put: operations["set_low_balance_alert_v1_billing_wallet_low_balance_alert_put"];
         post?: never;
@@ -7099,7 +7099,7 @@ export interface paths {
         };
         /**
          * A receipt for one payment — NOT a tax invoice
-         * @description An acknowledgement that money was received against this reference. Calevate is a sole proprietorship below the GST registration threshold, so it is not registered for GST, charges no GST and does not issue tax invoices. `document_type` says what this document is and the console renders its heading from that field.
+         * @description An acknowledgement that money was received against this reference. WHYB Voice is a sole proprietorship below the GST registration threshold, so it is not registered for GST, charges no GST and does not issue tax invoices. `document_type` says what this document is and the console renders its heading from that field.
          */
         get: operations["read_payment_receipt_v1_billing_wallet_receipts__payment_ref__get"];
         put?: never;
@@ -7226,8 +7226,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Ask Calevate for more calls at once
-         * @description Opens a request and tells Calevate's operators. One request is open at a time: asking again while one waits answers that one with 200 and tells nobody twice. Refused on a free trial (`call_lines_request_on_trial`), at the most an account can have (`call_lines_at_most`), and for a day after a decline (`call_lines_request_too_soon`).
+         * Ask WHYB Voice for more calls at once
+         * @description Opens a request and tells WHYB Voice's operators. One request is open at a time: asking again while one waits answers that one with 200 and tells nobody twice. Refused on a free trial (`call_lines_request_on_trial`), at the most an account can have (`call_lines_at_most`), and for a day after a decline (`call_lines_request_too_soon`).
          */
         post: operations["ask_for_more_call_lines_v1_call_lines_requests_post"];
         delete?: never;
@@ -8058,12 +8058,12 @@ export interface paths {
         };
         /**
          * Whether this campaign's calls give a quiet caller time
-         * @description On, a quiet caller is asked whether they are still there after 20 s, up to 3 times, and the call ends after 120 s of silence, so a caller doing what the agent asked on their phone is not hung up on. It covers the call settings the agent and account leave at Calevate's default. Until the owner chooses, it is on when the script asks the caller to act on their phone (`script_asks`); a choice is kept.
+         * @description On, a quiet caller is asked whether they are still there after 20 s, up to 3 times, and the call ends after 120 s of silence, so a caller doing what the agent asked on their phone is not hung up on. It covers the call settings the agent and account leave at WHYB Voice's default. Until the owner chooses, it is on when the script asks the caller to act on their phone (`script_asks`); a choice is kept.
          */
         get: operations["campaign_give_time_v1_campaigns__campaign_id__give_callers_time_get"];
         /**
          * Switch giving a quiet caller time on or off for this campaign
-         * @description On, a quiet caller is asked whether they are still there after 20 s, up to 3 times, and the call ends after 120 s of silence, so a caller doing what the agent asked on their phone is not hung up on. It covers the call settings the agent and account leave at Calevate's default. Until the owner chooses, it is on when the script asks the caller to act on their phone (`script_asks`); a choice is kept. A running or paused campaign's calls carry the choice from the next call.
+         * @description On, a quiet caller is asked whether they are still there after 20 s, up to 3 times, and the call ends after 120 s of silence, so a caller doing what the agent asked on their phone is not hung up on. It covers the call settings the agent and account leave at WHYB Voice's default. Until the owner chooses, it is on when the script asks the caller to act on their phone (`script_asks`); a choice is kept. A running or paused campaign's calls carry the choice from the next call.
          */
         put: operations["set_campaign_give_time_v1_campaigns__campaign_id__give_callers_time_put"];
         post?: never;
@@ -9320,7 +9320,7 @@ export interface paths {
         put?: never;
         /**
          * Confirm your calling numbers, or withdraw the confirmation
-         * @description Confirm the numbers your automated calls come from and authorise Calevate to register them with the telephone company on your behalf, by accepting the statement shown. Withdrawing files a new record rather than deleting the old one.
+         * @description Confirm the numbers your automated calls come from and authorise WHYB Voice to register them with the telephone company on your behalf, by accepting the statement shown. Withdrawing files a new record rather than deleting the old one.
          */
         post: operations["record_notice_v1_compliance_autodialer_notice_post"];
         delete?: never;
@@ -9396,7 +9396,7 @@ export interface paths {
         };
         /**
          * A draft of the privacy notice you owe your own callers
-         * @description Indian data-protection law requires you to tell your callers, item by item, what you collect from them and how long you keep it. For a Calevate account that list is the fields your agents capture, your retention settings and your announcement settings — which live here. This generates a DRAFT from them, with blanks marked where only you can answer. It is not legal advice and must be reviewed by your own advocate before you publish it.
+         * @description Indian data-protection law requires you to tell your callers, item by item, what you collect from them and how long you keep it. For a WHYB Voice account that list is the fields your agents capture, your retention settings and your announcement settings — which live here. This generates a DRAFT from them, with blanks marked where only you can answer. It is not legal advice and must be reviewed by your own advocate before you publish it.
          */
         get: operations["read_caller_notice_v1_compliance_caller_notice_get"];
         put?: never;
@@ -9516,7 +9516,7 @@ export interface paths {
         };
         /**
          * This account's DLT Principal Entity registration — absence is data, not a 404
-         * @description What the DLT registrar holds for this business, as the platform last verified it, plus Calevate's own Telemarketer registration number, which the client needs in order to authorise us on the registrar's portal. Read-only: registrations are recorded by Calevate operations against the registrar, never by the client. A business with nothing filed yet gets `recorded: false` and a 200.
+         * @description What the DLT registrar holds for this business, as the platform last verified it, plus WHYB Voice's own Telemarketer registration number, which the client needs in order to authorise us on the registrar's portal. Read-only: registrations are recorded by WHYB Voice operations against the registrar, never by the client. A business with nothing filed yet gets `recorded: false` and a 200.
          */
         get: operations["read_registration_v1_compliance_dlt_registration_get"];
         put?: never;
@@ -9536,7 +9536,7 @@ export interface paths {
         };
         /**
          * This account's identity verification — absence is data, not a 404
-         * @description What Calevate has verified about this business. Read-only: Indian telecom rules make the subscriber's identity something the provider verifies, never something the subscriber asserts, so verification is recorded by Calevate operations. `number_purchase_available` is always false — Calevate does not supply telephone numbers; the client takes the connection on their own operator account. A business with nothing on file yet gets `recorded: false` and a 200.
+         * @description What WHYB Voice has verified about this business. Read-only: Indian telecom rules make the subscriber's identity something the provider verifies, never something the subscriber asserts, so verification is recorded by WHYB Voice operations. `number_purchase_available` is always false — WHYB Voice does not supply telephone numbers; the client takes the connection on their own operator account. A business with nothing on file yet gets `recorded: false` and a 200.
          */
         get: operations["read_kyc_record_v1_compliance_kyc_get"];
         put?: never;
@@ -9638,7 +9638,7 @@ export interface paths {
         put?: never;
         /**
          * Begin verifying this business's identity with a licensed aggregator
-         * @description Opens a verification run and returns the provider URL to send the signed-in user to. Calevate receives only whether it succeeded, the provider's reference and the verified name — never an Aadhaar number, a PAN or a document. A sole proprietorship is verified outright; for any other entity type this verifies the authorised signatory and Calevate operations still checks the business against its public registry entry.
+         * @description Opens a verification run and returns the provider URL to send the signed-in user to. WHYB Voice receives only whether it succeeded, the provider's reference and the verified name — never an Aadhaar number, a PAN or a document. A sole proprietorship is verified outright; for any other entity type this verifies the authorised signatory and WHYB Voice operations still checks the business against its public registry entry.
          */
         post: operations["start_verification_v1_compliance_kyc_verification_post"];
         delete?: never;
@@ -9658,7 +9658,7 @@ export interface paths {
         put?: never;
         /**
          * Finish a DigiLocker verification when the client returns from the provider
-         * @description Asks the provider, with Calevate's own credentials, how this run ended and records the result. The run must be one this account opened. Calevate keeps the result, the ID type, the verified name, a masked ID number and the provider's reference — never the document.
+         * @description Asks the provider, with WHYB Voice's own credentials, how this run ended and records the result. The run must be one this account opened. WHYB Voice keeps the result, the ID type, the verified name, a masked ID number and the provider's reference — never the document.
          */
         post: operations["complete_verification_v1_compliance_kyc_verification_complete_post"];
         delete?: never;
@@ -11696,7 +11696,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The Calevate support number and the hours it is answered
+         * The WHYB Voice support number and the hours it is answered
          * @description Both are console settings; `available` is false until both are set.
          */
         get: operations["support_contact_v1_help_contact_get"];
@@ -11892,12 +11892,12 @@ export interface paths {
         };
         /**
          * Whether this line's calls give a quiet caller time
-         * @description On, a quiet caller is asked whether they are still there after 20 s, up to 3 times, and the call ends after 120 s of silence, so a caller doing what the agent asked on their phone is not hung up on. It covers the call settings the agent and account leave at Calevate's default. Until the owner chooses, it is on when the script asks the caller to act on their phone (`script_asks`); a choice is kept.
+         * @description On, a quiet caller is asked whether they are still there after 20 s, up to 3 times, and the call ends after 120 s of silence, so a caller doing what the agent asked on their phone is not hung up on. It covers the call settings the agent and account leave at WHYB Voice's default. Until the owner chooses, it is on when the script asks the caller to act on their phone (`script_asks`); a choice is kept.
          */
         get: operations["line_give_time_v1_inbound_lines__line_id__give_callers_time_get"];
         /**
          * Switch giving a quiet caller time on or off for this line
-         * @description On, a quiet caller is asked whether they are still there after 20 s, up to 3 times, and the call ends after 120 s of silence, so a caller doing what the agent asked on their phone is not hung up on. It covers the call settings the agent and account leave at Calevate's default. Until the owner chooses, it is on when the script asks the caller to act on their phone (`script_asks`); a choice is kept. A live line is put live again with the choice.
+         * @description On, a quiet caller is asked whether they are still there after 20 s, up to 3 times, and the call ends after 120 s of silence, so a caller doing what the agent asked on their phone is not hung up on. It covers the call settings the agent and account leave at WHYB Voice's default. Until the owner chooses, it is on when the script asks the caller to act on their phone (`script_asks`); a choice is kept. A live line is put live again with the choice.
          */
         put: operations["set_line_give_time_v1_inbound_lines__line_id__give_callers_time_put"];
         post?: never;
@@ -13963,7 +13963,7 @@ export interface paths {
         };
         /**
          * A lead's captured details, each under the name it was captured with
-         * @description The core every lead carries first (`calevate_shared.lead_fields`), then the
+         * @description The core every lead carries first (`whyb_shared.lead_fields`), then the
          *     business fields of the version the lead was captured under, then any value from an
          *     earlier version — so a business moved to new fields still reads its old answers.
          */
@@ -14149,7 +14149,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Is Calevate about to go down, or down now?
+         * Is WHYB Voice about to go down, or down now?
          * @description The banner's source, and the only maintenance fact a client is given by name.
          *
          *     ═══ WHY THIS EXISTS AT ALL, GIVEN THE 503 CARRIES THE SAME WORDS ═══
@@ -15999,8 +15999,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Record Calevate's own DLT telemarketer registration (step-up confirmed, audited)
-         * @description Calevate's own half of SEC-COMP §3's first bullet. While this is not `active`, NO tenant can launch an outbound campaign, however complete their own Principal Entity registration is. Inbound answering is unaffected.
+         * Record WHYB Voice's own DLT telemarketer registration (step-up confirmed, audited)
+         * @description WHYB Voice's own half of SEC-COMP §3's first bullet. While this is not `active`, NO tenant can launch an outbound campaign, however complete their own Principal Entity registration is. Inbound answering is unaffected.
          */
         post: operations["set_tm_registration_route_v1_ops_platform_tm_registration_post"];
         delete?: never;
@@ -16678,7 +16678,7 @@ export interface paths {
         };
         /**
          * The voices the voice platform hosts, as curated here (admin realm)
-         * @description On a voice platform that hosts its own voices: by default the voices an operator added; `?scope=all` adds every voice the last sync read, in every band the platform lists, with `band` and `sold`. Only ADDED and ENABLED voices in a sold band are offered to clients. `available` is false on a platform whose voices come from Calevate's own catalogue.
+         * @description On a voice platform that hosts its own voices: by default the voices an operator added; `?scope=all` adds every voice the last sync read, in every band the platform lists, with `band` and `sold`. Only ADDED and ENABLED voices in a sold band are offered to clients. `available` is false on a platform whose voices come from WHYB Voice's own catalogue.
          */
         get: operations["list_hosted_v1_ops_voices_hosted_get"];
         put?: never;
@@ -16728,7 +16728,7 @@ export interface paths {
         put?: never;
         /**
          * Record a real person's consent to their cloned voice (step-up, audited)
-         * @description Records the speaker's name, the statement they consented to, the date, and the operator recording it, with an optional signed document (PDF, JPEG or PNG, at most 2 MB, stored sealed), and marks the voice as a person's clone. Replaces an earlier record; without a new document the stored one is kept. The scope is fixed: calls made by Calevate clients' agents. Requires `X-Confirm-Action: record_voice_consent:<voice_id>`.
+         * @description Records the speaker's name, the statement they consented to, the date, and the operator recording it, with an optional signed document (PDF, JPEG or PNG, at most 2 MB, stored sealed), and marks the voice as a person's clone. Replaces an earlier record; without a new document the stored one is kept. The scope is fixed: calls made by WHYB Voice clients' agents. Requires `X-Confirm-Action: record_voice_consent:<voice_id>`.
          */
         post: operations["record_hosted_clone_consent_v1_ops_voices_hosted_clone_consent_post"];
         delete?: never;
@@ -16803,13 +16803,13 @@ export interface paths {
         };
         /**
          * Play any hosted voice's stored preview (admin realm)
-         * @description The stored preview audio for one hosted voice, added or not and in any state, served by Calevate. A voice with no stored preview is a 404.
+         * @description The stored preview audio for one hosted voice, added or not and in any state, served by WHYB Voice. A voice with no stored preview is a 404.
          */
         get: operations["hosted_voice_preview_v1_ops_voices_hosted_preview_get"];
         put?: never;
         /**
          * Upload a preview clip for one hosted voice (audited)
-         * @description For a voice the platform gives no sample of: an MP3 or WAV clip, at most 2 MB, stored here and played to clients from Calevate. Replaces any earlier preview.
+         * @description For a voice the platform gives no sample of: an MP3 or WAV clip, at most 2 MB, stored here and played to clients from WHYB Voice. Replaces any earlier preview.
          */
         post: operations["upload_preview_v1_ops_voices_hosted_preview_post"];
         delete?: never;
@@ -16941,12 +16941,12 @@ export interface paths {
         };
         /**
          * This account's default call settings
-         * @description The account defaults every agent without a value of its own follows. `null` follows Calevate's. `turn_silence_ms` and `end_call_on_finish` are always stated; any other setting left out of a PUT is kept. A change reaches every live agent that inherits it, from its next call.
+         * @description The account defaults every agent without a value of its own follows. `null` follows WHYB Voice's. `turn_silence_ms` and `end_call_on_finish` are always stated; any other setting left out of a PUT is kept. A change reaches every live agent that inherits it, from its next call.
          */
         get: operations["get_organization_call_handling_v1_organization_call_handling_get"];
         /**
          * Set this account's default call settings
-         * @description The account defaults every agent without a value of its own follows. `null` follows Calevate's. `turn_silence_ms` and `end_call_on_finish` are always stated; any other setting left out of a PUT is kept. A change reaches every live agent that inherits it, from its next call.
+         * @description The account defaults every agent without a value of its own follows. `null` follows WHYB Voice's. `turn_silence_ms` and `end_call_on_finish` are always stated; any other setting left out of a PUT is kept. A change reaches every live agent that inherits it, from its next call.
          */
         put: operations["set_organization_call_handling_v1_organization_call_handling_put"];
         post?: never;
@@ -16967,7 +16967,7 @@ export interface paths {
         put?: never;
         /**
          * Use call settings on every agent of this account
-         * @description Each named setting becomes the account default (`null` follows Calevate's) and every agent's own value for it is dropped, so all agents, and any made later, use it. Settings left out are untouched. `agents_reset` counts the agents that had a value of their own. A change reaches every live agent it moves, from its next call.
+         * @description Each named setting becomes the account default (`null` follows WHYB Voice's) and every agent's own value for it is dropped, so all agents, and any made later, use it. Settings left out are untouched. `agents_reset` counts the agents that had a value of their own. A change reaches every live agent it moves, from its next call.
          */
         post: operations["set_call_handling_for_all_agents_v1_organization_call_handling_all_agents_post"];
         delete?: never;
@@ -17017,26 +17017,26 @@ export interface paths {
         };
         /**
          * Which AI model tier this account's agents run, and which tiers it could choose
-         * @description The AI model tier this account's agents run when the agent itself names none: `standard`, `plus` or `pro`. Which model answers each tier is Calevate's, and is not part of this response.
+         * @description The AI model tier this account's agents run when the agent itself names none: `standard`, `plus` or `pro`. Which model answers each tier is WHYB Voice's, and is not part of this response.
          *
-         *     Resolution is three levels: the agent's own choice, then this account default, then Calevate's default. `effective_tier` is what an agent that has chosen nothing runs.
+         *     Resolution is three levels: the agent's own choice, then this account default, then WHYB Voice's default. `effective_tier` is what an agent that has chosen nothing runs.
          *
-         *     `client_surcharge_inr_per_minute` on each tier is what choosing it ADDS to this account's bill for every minute it runs — the plan's own model surcharge, `0` when the plan quotes none and `0` on a tier that is not an upgrade. `in_force_surcharge_inr_per_minute` is what the tier in force adds now; following Calevate's default is never surcharged.
+         *     `client_surcharge_inr_per_minute` on each tier is what choosing it ADDS to this account's bill for every minute it runs — the plan's own model surcharge, `0` when the plan quotes none and `0` on a tier that is not an upgrade. `in_force_surcharge_inr_per_minute` is what the tier in force adds now; following WHYB Voice's default is never surcharged.
          *
          *     A tier with `is_available: false` cannot be chosen yet; `unavailable_reason` says so.
          */
         get: operations["get_organization_llm_defaults_v1_organization_llm_defaults_get"];
         /**
          * Choose the AI model tier this account's agents run by default
-         * @description The AI model tier this account's agents run when the agent itself names none: `standard`, `plus` or `pro`. Which model answers each tier is Calevate's, and is not part of this response.
+         * @description The AI model tier this account's agents run when the agent itself names none: `standard`, `plus` or `pro`. Which model answers each tier is WHYB Voice's, and is not part of this response.
          *
-         *     Resolution is three levels: the agent's own choice, then this account default, then Calevate's default. `effective_tier` is what an agent that has chosen nothing runs.
+         *     Resolution is three levels: the agent's own choice, then this account default, then WHYB Voice's default. `effective_tier` is what an agent that has chosen nothing runs.
          *
-         *     `client_surcharge_inr_per_minute` on each tier is what choosing it ADDS to this account's bill for every minute it runs — the plan's own model surcharge, `0` when the plan quotes none and `0` on a tier that is not an upgrade. `in_force_surcharge_inr_per_minute` is what the tier in force adds now; following Calevate's default is never surcharged.
+         *     `client_surcharge_inr_per_minute` on each tier is what choosing it ADDS to this account's bill for every minute it runs — the plan's own model surcharge, `0` when the plan quotes none and `0` on a tier that is not an upgrade. `in_force_surcharge_inr_per_minute` is what the tier in force adds now; following WHYB Voice's default is never surcharged.
          *
          *     A tier with `is_available: false` cannot be chosen yet; `unavailable_reason` says so.
          *
-         *     Send `null` to go back to following Calevate's default. A tier that is not switched on yet is refused with `llm_tier_not_available`. Choosing the tier the account is already on changes nothing. Where `tier_choosable` is false (a voice platform that runs its own models, whose model is included in the per-minute price) any tier is refused with `llm_tier_not_chosen_here`; `null` is still accepted.
+         *     Send `null` to go back to following WHYB Voice's default. A tier that is not switched on yet is refused with `llm_tier_not_available`. Choosing the tier the account is already on changes nothing. Where `tier_choosable` is false (a voice platform that runs its own models, whose model is included in the per-minute price) any tier is refused with `llm_tier_not_chosen_here`; `null` is still accepted.
          *
          *     Every LIVE agent that has not chosen a model of its own is re-published to the voice platform in the same transaction, so the change reaches the phone line and not only this record. If that push fails, nothing is saved. Agents that have chosen a model of their own are untouched — this sets what the others follow.
          */
@@ -17588,7 +17588,7 @@ export interface components {
     schemas: {
         /**
          * AbsorbedAiSpendOut
-         * @description The dashboard-AI cost Calevate ABSORBED for this client this month (D-127 G-3).
+         * @description The dashboard-AI cost WHYB Voice ABSORBED for this client this month (D-127 G-3).
          *
          *     Admin realm only, and deliberately SEPARATE from the four margin figures above it. Our
          *     dashboard-AI cost (the re-summarise, the script draft and the in-app copilot) is metered
@@ -18135,7 +18135,7 @@ export interface components {
          *
          *     `document_blockers` names the `GST_SUPPLIER_*` settings a registration would need, as
          *     an operator types them. It lives ONLY here (D-659): unset is the normal state while
-         *     Calevate is below the registration threshold, and a settings name on a client's
+         *     WHYB Voice is below the registration threshold, and a settings name on a client's
          *     statement is an internal, not an explanation.
          */
         AdminInvoiceOut: {
@@ -19522,7 +19522,7 @@ export interface components {
         /**
          * AllAgentsCallHandlingIn
          * @description The settings to use on every agent. A field left out is untouched; `null` follows
-         *     Calevate's default. At least one is named.
+         *     WHYB Voice's default. At least one is named.
          */
         AllAgentsCallHandlingIn: {
             /** Ambience */
@@ -20456,7 +20456,7 @@ export interface components {
          * BusinessFact
          * @description One fact the agents tell callers that the common sections do not hold: delivery
          *     areas, batch timings, an app link. `slot` is the business type's fact it answers
-         *     (`calevate_shared.verticals.FactSlot.key`), so the form keeps it beside that slot's
+         *     (`whyb_shared.verticals.FactSlot.key`), so the form keeps it beside that slot's
          *     hint; None for a fact the owner named themselves. The label is stored with the value,
          *     so a fact keeps its name when the business type changes.
          */
@@ -20537,7 +20537,7 @@ export interface components {
         /**
          * BusinessTypeExamplesOut
          * @description The placeholders the admin console shows while it creates an account of this type
-         *     (`calevate_shared.verticals.EXAMPLE_KEYS`).
+         *     (`whyb_shared.verticals.EXAMPLE_KEYS`).
          */
         BusinessTypeExamplesOut: {
             /** Booking Job Line */
@@ -20652,8 +20652,8 @@ export interface components {
             /** Authorize Url */
             authorize_url: string;
         };
-        /** CalevateNumberOut */
-        CalevateNumberOut: {
+        /** WhybNumberOut */
+        WhybNumberOut: {
             /** Answering */
             answering: boolean;
             /** E164 */
@@ -21075,7 +21075,7 @@ export interface components {
         };
         /**
          * CallHandlingBoundsOut
-         * @description What may be chosen and what Calevate's own defaults are.
+         * @description What may be chosen and what WHYB Voice's own defaults are.
          */
         CallHandlingBoundsOut: {
             /** Ambience Volume Max Pct */
@@ -22951,7 +22951,7 @@ export interface components {
          * CapturedFieldOut
          * @description One captured detail under the name it was captured with (`crm/captured.py`).
          *
-         *     `core` marks the details every business captures (`calevate_shared.lead_fields`);
+         *     `core` marks the details every business captures (`whyb_shared.lead_fields`);
          *     `current` is False for a detail the agent no longer captures, whose value is still shown.
          *     `unlisted` is what the caller said for a choice detail none of whose choices fitted
          *     (D-889); `value` is then null, because the nearest choice would have been wrong.
@@ -23703,7 +23703,7 @@ export interface components {
         };
         /**
          * ClientLlmDefaultIn
-         * @description The tier for every agent that chooses none, or `null` to follow the Calevate default.
+         * @description The tier for every agent that chooses none, or `null` to follow the WHYB Voice default.
          *     Required for `LlmDefaultIn`'s reason. A `Literal` here is right where a model allow-list
          *     was not: the tier vocabulary is ours and closed, and which model each tier runs is not
          *     on the wire at all.
@@ -29237,8 +29237,8 @@ export interface components {
         };
         /** ForwardingOut */
         ForwardingOut: {
-            /** Calevate Numbers */
-            calevate_numbers: components["schemas"]["CalevateNumberOut"][];
+            /** WHYB Voice Numbers */
+            whyb_numbers: components["schemas"]["WhybNumberOut"][];
             /** Concurrency Testable */
             concurrency_testable: boolean;
             /** Lines */
@@ -29775,10 +29775,10 @@ export interface components {
             severity: "stop" | "warn";
             /**
              * Waiting On
-             * @default calevate
+             * @default whyb
              * @enum {string}
              */
-            waiting_on: "calevate" | "client";
+            waiting_on: "whyb" | "client";
         };
         /** HeatmapCellOut */
         HeatmapCellOut: {
@@ -30891,7 +30891,7 @@ export interface components {
          * InvoiceSupplierOut
          * @description Who issued this document (Rule 46(a)-(b), CGST Rules 2017).
          *
-         *     EVERY FIELD IS NULLABLE and today every one of them is null: Calevate is not
+         *     EVERY FIELD IS NULLABLE and today every one of them is null: WHYB Voice is not
          *     GST-registered (D-659), so there is no GSTIN to print. That is the normal state, not a
          *     gap — see `document_type`.
          */
@@ -32721,8 +32721,8 @@ export interface components {
         };
         /** LineChangeIn */
         LineChangeIn: {
-            /** Calevate Number Id */
-            calevate_number_id?: string | null;
+            /** WHYB Voice Number Id */
+            whyb_number_id?: string | null;
             /**
              * Carrier
              * @enum {string}
@@ -32745,8 +32745,8 @@ export interface components {
         LineIn: {
             /** Attest */
             attest: boolean;
-            /** Calevate Number Id */
-            calevate_number_id?: string | null;
+            /** WHYB Voice Number Id */
+            whyb_number_id?: string | null;
             /**
              * Carrier
              * @enum {string}
@@ -32784,10 +32784,10 @@ export interface components {
              * Format: date-time
              */
             attested_at: string;
-            /** Calevate Number E164 */
-            calevate_number_e164: string | null;
-            /** Calevate Number Id */
-            calevate_number_id: string | null;
+            /** WHYB Voice Number E164 */
+            whyb_number_e164: string | null;
+            /** WHYB Voice Number Id */
+            whyb_number_id: string | null;
             /** Caller Id Finding */
             caller_id_finding: ("caller_shown" | "business_number_shown" | "other_number_shown") | null;
             /**
@@ -33115,7 +33115,7 @@ export interface components {
         };
         /**
          * LowBalanceAlertIn
-         * @description `null` returns to Calevate's line; `"0"` switches the low warning off. Money is a
+         * @description `null` returns to WHYB Voice's line; `"0"` switches the low warning off. Money is a
          *     decimal string, never a JSON float (hard rule 7).
          */
         LowBalanceAlertIn: {
@@ -34043,7 +34043,7 @@ export interface components {
          *     are opposite instructions, and a screen that cannot tell them apart gives the wrong
          *     one to somebody about to reconfigure their clinic's phone.
          *
-         *     NO COST FIELD, deliberately. What a number costs CALEVATE is on the admin-realm view
+         *     NO COST FIELD, deliberately. What a number costs WHYB VOICE is on the admin-realm view
          *     (`/v1/admin/numbers/tenants/{tenant_id}`); whether that cost is absorbed, passed
          *     through or an add-on is a pricing decision nobody has taken (OPERATIONS §2 gate 26),
          *     and publishing our cost on a client's screen would take it for them.
@@ -34534,8 +34534,8 @@ export interface components {
         };
         /**
          * OrganizationCallHandlingIn
-         * @description The pause and the hang-up, required as before (`null` is "follow Calevate"). Every
-         *     other setting is optional: named, it is set (`null` follows Calevate); left out, it is
+         * @description The pause and the hang-up, required as before (`null` is "follow WHYB Voice"). Every
+         *     other setting is optional: named, it is set (`null` follows WHYB Voice); left out, it is
          *     kept.
          */
         OrganizationCallHandlingIn: {
@@ -35110,10 +35110,10 @@ export interface components {
          *     gate must never disagree about it.
          */
         PeRegistrationOut: {
-            /** Calevate Tm Active */
-            calevate_tm_active: boolean;
-            /** Calevate Tm Id */
-            calevate_tm_id: string | null;
+            /** WHYB Voice Tm Active */
+            whyb_tm_active: boolean;
+            /** WHYB Voice Tm Id */
+            whyb_tm_id: string | null;
             /** Entity Name */
             entity_name: string | null;
             /** Is Active */
@@ -37996,7 +37996,7 @@ export interface components {
              * Actor
              * @enum {string}
              */
-            actor: "client" | "calevate" | "outside";
+            actor: "client" | "whyb" | "outside";
             /** Next Step */
             next_step: string;
             /** Reason */
@@ -40270,7 +40270,7 @@ export interface components {
          * @description What Google's Picker needs in the browser to show this owner their spreadsheets.
          *
          *     The access token is short-lived and carries only `drive.file`, which is what the
-         *     Picker uses to share the picked file with Calevate; it is minted from the account's
+         *     Picker uses to share the picked file with WHYB Voice; it is minted from the account's
          *     own connection and shown only to the owner who connected it.
          */
         SheetsPickerOut: {
@@ -41383,7 +41383,7 @@ export interface components {
          *     Present because `/legal/privacy` §3 lists the do-not-call entry among the data held
          *     about a caller, so a disclosure that omitted it was incomplete against our own
          *     published notice — and because it is the fact a complainant most often wants
-         *     confirmed. `scope: "global"` is a platform-wide Calevate suppression rather than this
+         *     confirmed. `scope: "global"` is a platform-wide WHYB Voice suppression rather than this
          *     account's own list, and it is disclosed even though it is not the tenant's row: it is
          *     still a record held about the subject.
          */
@@ -42533,8 +42533,8 @@ export interface components {
         };
         /** TenantReadinessOut */
         TenantReadinessOut: {
-            /** Blocked On Calevate */
-            blocked_on_calevate: number;
+            /** Blocked On WHYB Voice */
+            blocked_on_whyb: number;
             /** May Operate */
             may_operate: boolean;
             /** Rows */
@@ -42562,7 +42562,7 @@ export interface components {
              * Actor
              * @enum {string}
              */
-            actor: "client" | "calevate" | "outside";
+            actor: "client" | "whyb" | "outside";
             /** Next Step */
             next_step: string;
             /** Reason */
@@ -43435,7 +43435,7 @@ export interface components {
         };
         /**
          * TmRegistrationOut
-         * @description Calevate's own telemarketer registration (SEC-COMP §3, company half).
+         * @description WHYB Voice's own telemarketer registration (SEC-COMP §3, company half).
          *
          *     `is_live` is computed rather than left to the reader: "is `submitted` good enough"
          *     is exactly the question a console must not answer for itself, and the launch gate
@@ -44331,7 +44331,7 @@ export interface components {
         /**
          * TurnTimingOut
          * @description One turn's timings, in milliseconds from the moment the caller stopped speaking; a
-         *     step that did not happen is null, never zero (`calevate_shared.events.TurnTiming`).
+         *     step that did not happen is null, never zero (`whyb_shared.events.TurnTiming`).
          */
         TurnTimingOut: {
             /** Answer Estimated */
@@ -44740,7 +44740,7 @@ export interface components {
          * @description Whether this client's calling is on us, and until when (D-536).
          *
          *     The CLIENT's view of a trial. It carries no cost figure of any kind — what this trial
-         *     costs Calevate is our supplier price and lives on the operator's own read
+         *     costs WHYB Voice is our supplier price and lives on the operator's own read
          *     (`billing/trial_routes.TrialStatusOut.cost_to_us_inr`); what the client is being given
          *     is `trial_absorbed_inr` beside this block, at their own rate.
          */

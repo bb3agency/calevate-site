@@ -60,8 +60,8 @@ from dataclasses import dataclass
 from typing import Annotated, Any, Final, cast
 from uuid import UUID
 
-from calevate_shared.config import EngineName, source_addresses
-from calevate_shared.worker_api import (
+from whyb_shared.config import EngineName, source_addresses
+from whyb_shared.worker_api import (
     MAX_IDENTIFIER,
     MAX_TOOL_TEXT,
     CallbackBookIn,

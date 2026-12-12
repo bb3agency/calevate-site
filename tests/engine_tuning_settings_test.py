@@ -12,7 +12,7 @@ from apps.api.core.platform_config import LIVE_AGENTS, applies_rule
 from apps.api.core.settings import get_settings
 from apps.api.db.session import tenant_session
 from apps.api.ops.config_service import validated_value
-from calevate_shared.config import Settings
+from whyb_shared.config import Settings
 from tests.agent_config_fixtures import _cfg
 from tests.call_handling_test import _tenant
 from tests.engine_subjects.bolna import BolnaDouble, over

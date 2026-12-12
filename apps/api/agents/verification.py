@@ -64,7 +64,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Literal
 
-from calevate_shared.engine import (
+from whyb_shared.engine import (
     CONFIDENTIALITY_MARKER,
     TRUTHFUL_ANSWER_MARKER,
     AgentConfig,
@@ -77,8 +77,8 @@ from calevate_shared.engine import (
     quoted_client_words,
     said_notices,
 )
-from calevate_shared.invisible_text import plain_joins
-from calevate_shared.opening_notices import first_words_disclose
+from whyb_shared.invisible_text import plain_joins
+from whyb_shared.opening_notices import first_words_disclose
 
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger

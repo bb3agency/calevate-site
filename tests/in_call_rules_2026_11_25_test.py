@@ -7,13 +7,13 @@ from __future__ import annotations
 
 import re
 
-from calevate_shared.call_script import (
+from whyb_shared.call_script import (
     PROCEDURE_LEAD,
     CallScript,
     ConversationStage,
     compile_call_script,
 )
-from calevate_shared.engine import (
+from whyb_shared.engine import (
     CALLER_NAME_MARK,
     CALLER_NAME_ONLY_MARK,
     CLIENT_SCRIPT_OPEN,
@@ -25,7 +25,7 @@ from calevate_shared.engine import (
     quoted_client_words,
     screen_steps_bullet,
 )
-from calevate_shared.spoken_style import style_for
+from whyb_shared.spoken_style import style_for
 
 _VALUE = re.compile(r"\{\{\s*\w+\s*\}\}")
 

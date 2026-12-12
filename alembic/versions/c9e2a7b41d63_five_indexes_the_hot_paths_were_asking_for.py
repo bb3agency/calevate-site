@@ -26,7 +26,7 @@ pointers (`agents.system_prompt_id`, `campaigns.number_id`), or references to
 
 MEASURED, not assumed. Private database at this revision, PostgreSQL 16.15, seeded with
 8 tenants / 86,013 leads / 72,000 calls / 360,000 usage_events / 51,920 campaign_contacts
-spread over 2.5 years, `VACUUM ANALYZE`d, every statement run as `calevate_app` with
+spread over 2.5 years, `VACUUM ANALYZE`d, every statement run as `whyb_app` with
 `app.tenant_id` set — so RLS is in every plan. Times and buffers are
 `EXPLAIN (ANALYZE, BUFFERS)`. The measured tenant holds 50,001 leads / 45,000 calls /
 225,000 usage_events.

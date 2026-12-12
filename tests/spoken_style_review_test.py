@@ -4,7 +4,7 @@
 2. An entry change is audited and touches only the working copy; nothing reaches an agent
    until the language is published.
 3. Publishing stamps the reviewer, queues a platform live-apply in the same transaction, and
-   the published layer is what `calevate_shared.spoken_style` serves after a refresh.
+   the published layer is what `whyb_shared.spoken_style` serves after a refresh.
 
 Written against Odia (`or-IN`), whose table is short, so a run never changes the Telugu
 words another suite reads. The tables are append-only, so `_clean` removes this suite's
@@ -22,8 +22,8 @@ from apps.api.db.session import untenanted_session
 from apps.api.main import app
 from apps.api.ops import spoken_style_store
 from apps.api.ops.spoken_style_routes import MAX_ADDED_ENTRIES, publish_confirmation
-from calevate_shared.config import Settings
-from calevate_shared.spoken_style import default_entries, style_for
+from whyb_shared.config import Settings
+from whyb_shared.spoken_style import default_entries, style_for
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import create_async_engine

@@ -10,8 +10,8 @@ from __future__ import annotations
 import pytest
 from apps.api.core.settings import get_settings
 from apps.api.engine.publish_view import publish_view
-from calevate_shared.engine import IN_CALL_MODEL_DEFAULT, call_temperature
-from calevate_shared.engine_scope import vendor_id
+from whyb_shared.engine import IN_CALL_MODEL_DEFAULT, call_temperature
+from whyb_shared.engine_scope import vendor_id
 from tests.agent_config_fixtures import _cfg
 from tests.engine_subjects.bolna import BolnaDouble, over
 
@@ -26,7 +26,7 @@ async def test_our_gemini_3_model_runs_at_the_console_temperature(
         temperature=0.3,
         engine_own_model=IN_CALL_MODEL_DEFAULT,
         engine_voice_id="sarvam-v3-priya",
-        webhook_url="https://hooks.calevate.example/hooks/v1/engine/bolna",
+        webhook_url="https://hooks.whyb.example/hooks/v1/engine/bolna",
     )
     assert call_temperature(cfg) == 0.3
     ref = await over(vendor).create_agent(cfg)

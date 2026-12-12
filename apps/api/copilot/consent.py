@@ -7,8 +7,8 @@ for them (lead phone numbers, contact details, raw call transcripts). Until then
 ask and every upload is refused with `consent_required`, so there is no masked mode on the
 client realm to keep in step with the unmasked one.
 
-The admin console's Pip never asks (`ADMIN_UNMASKED`): it is Calevate's own staff on
-Calevate's own console, and the founder exempted it.
+The admin console's Pip never asks (`ADMIN_UNMASKED`): it is WHYB Voice's own staff on
+WHYB Voice's own console, and the founder exempted it.
 
 WHAT CONSENT DOES NOT CHANGE, and the code that holds each line:
 * the standby leg (`service._answer_via_sarvam`) masks every message it sends, because

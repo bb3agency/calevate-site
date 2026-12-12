@@ -26,8 +26,8 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any, Final
 
-from calevate_shared.business_frame import BUSINESS_FRAME
-from calevate_shared.opening_notices import (
+from whyb_shared.business_frame import BUSINESS_FRAME
+from whyb_shared.opening_notices import (
     WOVEN_AI_CHARS,
     WOVEN_RECORDING_CHARS,
     OpeningNotices,
@@ -36,7 +36,7 @@ from calevate_shared.opening_notices import (
     unwoven_notice_problems,
     woven_notice_problems,
 )
-from calevate_shared.spoken_guard import (
+from whyb_shared.spoken_guard import (
     INTRODUCED_GREETING_RULE,
     INTRODUCED_NAMES_RULE,
     OWN_LETTER_LANGUAGES,

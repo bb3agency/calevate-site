@@ -1,5 +1,5 @@
 /*
- * Calevate's service worker: phone alerts only (D-1054).
+ * WHYB Voice's service worker: phone alerts only (D-1054).
  *
  * It does one thing: show the alert the server pushed (`apps/workers/push_alerts`), and open the
  * console where a tap points. It caches nothing and intercepts no request, so it cannot serve a
@@ -13,7 +13,7 @@
  * (a retried send) replaces the first without buzzing again.
  */
 
-const FALLBACK = { title: "Calevate", body: "Something needs you. Open your dashboard.", url: "/c", tag: "calevate" };
+const FALLBACK = { title: "WHYB Voice", body: "Something needs you. Open your dashboard.", url: "/c", tag: "whyb" };
 
 /** Only a path on this origin under the console; anything else opens the console's front door. */
 function safePath(value) {

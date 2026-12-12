@@ -23,7 +23,7 @@ import { BrandIcon, BrandLockup, BrandWordmark } from "@/components/brand";
  *    the product name, so they must have a real `alt` or the marketing header and the
  *    sign-in door lose their accessible name entirely. The square mark always sits beside
  *    that name in text, so a non-empty `alt` there would make a screen reader say
- *    "Calevate" twice.
+ *    "WHYB Voice" twice.
  *
  * The assets themselves are checked as FILES rather than mocked: a test that stubs the
  * image cannot tell a shipped asset from a 404, and the whole failure mode here is a
@@ -72,9 +72,9 @@ describe("which form carries the product name", () => {
         <BrandLockup />
       </>,
     );
-    expect(screen.getByAltText("Calevate")).toBeTruthy();
+    expect(screen.getByAltText("WHYB Voice")).toBeTruthy();
     expect(
-      screen.getByAltText("Calevate — AI voice calling agents"),
+      screen.getByAltText("WHYB Voice — AI voice calling agents"),
     ).toBeTruthy();
   });
 

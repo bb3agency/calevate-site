@@ -988,7 +988,7 @@ describe("the call back and the details, round two", () => {
       page,
       routes(detail({ outcome_tag: "call_back_booked", callback: booked }), {
         "DELETE /v1/callbacks/cb1": problem(409, {
-          type: "https://calevate.tech/problems/callback_not_stoppable",
+          type: "https://whybvoice.com/problems/callback_not_stoppable",
           title: "This call-back can no longer be cancelled.",
         }),
       }),
@@ -1008,7 +1008,7 @@ describe("the call back and the details, round two", () => {
         "DELETE /v1/callbacks/cb1": () => {
           status = "dialing";
           return problem(409, {
-            type: "https://calevate.tech/problems/callback_not_stoppable",
+            type: "https://whybvoice.com/problems/callback_not_stoppable",
             title: "This call-back can no longer be cancelled.",
           });
         },

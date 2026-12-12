@@ -158,7 +158,7 @@ export class AuthProblem extends ApiProblem {
       kind: "auth",
       // `ApiProblem` reads the last path segment of `type` as the machine code, so this
       // keeps `error.code` usable by callers the same way a server problem would.
-      type: `urn:calevate:browser/${code}`,
+      type: `urn:whyb:browser/${code}`,
       title: "You are not signed in",
       detail,
       remediation,
@@ -290,7 +290,7 @@ export class TransportProblem extends ApiProblem {
     const interrupted = reason === "cancelled";
     super(0, {
       kind: "transient",
-      type: `urn:calevate:browser/transport_${reason}`,
+      type: `urn:whyb:browser/transport_${reason}`,
       title: isRead ? "This did not load" : "We could not confirm that went through",
       detail: isRead
         ? interrupted
@@ -339,7 +339,7 @@ export class TransportProblem extends ApiProblem {
  * person could act on. That is the failure this closes.
  *
  * **70s is deliberately LONGER than `proxy_read_timeout 60s`**
- * (`infra/nginx/snippets/calevate-proxy.conf`), and inverting them would make the product
+ * (`infra/nginx/snippets/whyb-proxy.conf`), and inverting them would make the product
  * worse, not safer. Any request that REACHES nginx already ends at ~60s with a real status
  * — a 504 carrying a problem body, or at worst a status line `problemFrom` can render a
  * sentence from. A 30s client cap would pre-empt every one of those and replace the
@@ -383,7 +383,7 @@ export class TimeoutProblem extends ApiProblem {
   constructor(timeoutMs: number) {
     super(0, {
       kind: "transient",
-      type: "urn:calevate:browser/request_timeout",
+      type: "urn:whyb:browser/request_timeout",
       title: "This took too long",
       // `Math.max(1, …)` so a sub-second budget — which only a test has a reason to set —
       // cannot produce "did not answer within 0 seconds", a sentence that reads as a bug
@@ -1175,7 +1175,7 @@ function retryAfterSeconds(response: Response): number | undefined {
  *
  * It used to be the whole of this fallback, and it is unusable in production for two
  * reasons that only appear once TLS and HTTP/2 are in front of the app —
- * `infra/nginx/calevate.conf.template` sets `http2 on` on every server block, so this is
+ * `infra/nginx/whyb.conf.template` sets `http2 on` on every server block, so this is
  * the ordinary case rather than an exotic one:
  *
  * - **HTTP/2 carries no reason phrase.** RFC 9113 §8.3.2: it "does not define a way to
@@ -1213,7 +1213,7 @@ function transportProblem(status: number): Record<string, unknown> {
   if (status >= 500)
     return {
       kind: "unavailable",
-      detail: "Calevate is not answering right now.",
+      detail: "WHYB Voice is not answering right now.",
       // True and useful together: these clear on their own, and the client is not the
       // one who can clear them. Saying "check your connection" here would be a wrong
       // diagnosis — the connection reached us, which is how we got a status at all.

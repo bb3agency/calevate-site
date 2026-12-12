@@ -33,9 +33,9 @@ server {
 
     ssl_certificate     ${ORIGIN_CERT_PATH};
     ssl_certificate_key ${ORIGIN_KEY_PATH};
-    include /etc/nginx/snippets/calevate-tls.conf;
+    include /etc/nginx/snippets/whyb-tls.conf;
 
-    # This block does not include `calevate-headers.conf`, which is where every named vhost
+    # This block does not include `whyb-headers.conf`, which is where every named vhost
     # gets `server_tokens off`, and it is the block that answers a malformed or SNI-less
     # request: nginx's own 400/408 page from here would otherwise name its version.
     server_tokens off;

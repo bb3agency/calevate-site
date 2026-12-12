@@ -20,7 +20,7 @@ from apps.api.agents.verification import judge
 from apps.api.core.errors import ProblemError
 from apps.api.db.session import tenant_session
 from apps.api.engine.fake import FakeEngine
-from calevate_shared.engine import (
+from whyb_shared.engine import (
     CONFIDENTIALITY_MARKER,
     TRUTHFUL_ANSWER_MARKER,
     AgentConfig,

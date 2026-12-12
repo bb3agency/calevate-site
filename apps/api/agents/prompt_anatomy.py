@@ -3,7 +3,7 @@
 Since D-1019 an agent holds no engine agent of its own: its campaigns, Inbound lines, test copy
 and experiment arms do, each published from its own config (`service.holder_config`, the
 builders their publishes use). So the screen shows one anatomy per holder: the layers are
-`calevate_shared.engine.engine_prompt_layers` over that config and the counts
+`whyb_shared.engine.engine_prompt_layers` over that config and the counts
 `prompt_size.measure_config` over the same config, so it shows the prompt the engine receives
 and the meter the publish refusal applies, never a second rendering of either. Everything else
 the publish sends is `engine/publish_view.publish_view` of that config, the adapter's own body
@@ -20,7 +20,7 @@ from datetime import datetime
 from typing import Any, Final, Literal
 from uuid import UUID
 
-from calevate_shared.engine import AgentConfig, PromptLayer, VoiceEngine, engine_prompt_layers
+from whyb_shared.engine import AgentConfig, PromptLayer, VoiceEngine, engine_prompt_layers
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 

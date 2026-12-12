@@ -44,8 +44,8 @@ it is the exact window a restore could not reach past.
 ## 2. Ask the host what it thinks happened
 
 ```sh
-systemctl status calevate-backup-health.timer calevate-basebackup.timer
-journalctl -t calevate.alert -t calevate.backup --since '-3h' --no-pager
+systemctl status whyb-backup-health.timer whyb-basebackup.timer
+journalctl -t whyb.alert -t whyb.backup --since '-3h' --no-pager
 ```
 
 - `Unit ... not found` / `masked` / `inactive` → cause 3. `systemctl enable --now` the
@@ -64,13 +64,13 @@ journalctl -t calevate.alert -t calevate.backup --since '-3h' --no-pager
 ## 3. The chain is fine and the ping is not leaving
 
 ```sh
-sudo -u postgres /var/www/calevate/scripts/backup/heartbeat.sh; echo "exit=$?"
+sudo -u postgres /var/www/whyb/scripts/backup/heartbeat.sh; echo "exit=$?"
 ```
 
 | exit | meaning | do |
 |---|---|---|
 | 0 | the ping went through just now | a transient network blip; confirm the vendor check went green and close it. If this repeats, note it — repeated blips at one time of day are a real network fault |
-| 78 | `BACKUP_HEARTBEAT_URL` is not set/readable by `postgres` | re-inject it (repo `.env` or `/etc/calevate/alerts.env`, per `infra/backup/README.md` §5) |
+| 78 | `BACKUP_HEARTBEAT_URL` is not set/readable by `postgres` | re-inject it (repo `.env` or `/etc/whyb/alerts.env`, per `infra/backup/README.md` §5) |
 | 69 | configured, undelivered | the printed reason distinguishes them: `ConnectError`/timeout = egress or DNS; `HTTP 404` = the check was deleted or the URL is stale — **create/rotate it and update the secret**; `HTTP 5xx` = the vendor is having an incident, check their status page and wait |
 
 The output names the check as a digest (`check=abcd…`), never the URL — the URL is a
@@ -83,7 +83,7 @@ secret, and nothing else.
 - [ ] Confirm the vendor check has gone back to green — an alarm you silenced by fixing
       the SYMPTOM (e.g. pausing the check) is worse than the outage.
 - [ ] If the cause was cause 1 or 2: was a nightly base backup or offsite dump missed?
-      `journalctl -t calevate.backup --since '-2d'`. A missed night is not automatically
+      `journalctl -t whyb.backup --since '-2d'`. A missed night is not automatically
       re-run by `Persistent=true` unless the host was off at the scheduled time — check,
       and run `scripts/backup/basebackup.sh` by hand if the night was simply lost.
 - [ ] If the silence lasted longer than the grace time by much, say so in the ops review:

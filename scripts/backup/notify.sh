@@ -56,7 +56,7 @@ line=$(jq -cn "${args[@]}" "$filter")
 # container, a rescue boot, a broken systemd — all situations in which backups are
 # exactly what you need) would exit HERE, before the delivery below. The durable log is
 # the first destination, never the gate on the other two.
-logger -t calevate.alert -p daemon.err -- "$line" \
+logger -t whyb.alert -p daemon.err -- "$line" \
   || echo "notify.sh: journald unavailable; the line below is the only local record" >&2
 echo "$line" >&2
 
@@ -69,7 +69,7 @@ echo "$line" >&2
 #
 # Override to send somewhere else instead (a pager, an SMS gateway):
 #
-#   BACKUP_ALERT_COMMAND=/usr/local/bin/calevate-page
+#   BACKUP_ALERT_COMMAND=/usr/local/bin/whyb-page
 #
 # It stays an indirection because no endpoint, token or phone number belongs in this
 # repository — and because ONE command, not a list: two delivery paths are two dedupe
@@ -86,7 +86,7 @@ fi
 
 if [[ -n "$alert_command" ]]; then
   if ! printf '%s\n' "$line" | "$alert_command"; then
-    logger -t calevate.alert -p daemon.err -- \
+    logger -t whyb.alert -p daemon.err -- \
       '{"failure_stage":"HOST_BACKUP","code":"alert_delivery_failed","detail":"the alert command exited non-zero; the alert above reached journald and NOBODY ELSE"}' \
       || true
     echo "notify.sh: alert delivery FAILED; the alert above reached journald only" >&2
@@ -94,7 +94,7 @@ if [[ -n "$alert_command" ]]; then
 else
   # Neither configured nor present. Said out loud, because a backup host that believes
   # it has paging and does not is the failure this whole file exists to prevent.
-  logger -t calevate.alert -p daemon.err -- \
+  logger -t whyb.alert -p daemon.err -- \
     '{"failure_stage":"HOST_BACKUP","code":"alert_delivery_unconfigured","detail":"no BACKUP_ALERT_COMMAND and no alert-to-app.sh beside this script; host alerts reach journald only"}' \
     || true
   echo "notify.sh: no alert delivery configured; this alert reached journald only" >&2

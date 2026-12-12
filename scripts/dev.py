@@ -445,7 +445,7 @@ def main() -> int:
         return 2
 
     procs: list[tuple[Service, subprocess.Popen[str], list[str]]] = []
-    print(_paint("  Calevate dev — codes only. Ctrl-C to stop, --verbose for everything.", "1"))
+    print(_paint("  WHYB Voice dev — codes only. Ctrl-C to stop, --verbose for everything.", "1"))
     for service in services():
         # `CREATE_NEW_PROCESS_GROUP` on Windows so Ctrl-C reaches THIS process first and
         # the shutdown below is what stops the children, rather than the console killing

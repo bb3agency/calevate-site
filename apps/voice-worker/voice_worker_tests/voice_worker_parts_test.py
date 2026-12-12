@@ -13,16 +13,16 @@ from typing import IO, Any, Literal, cast
 import httpx
 import numpy as np
 import pytest
-from calevate_shared import voice_lines
-from calevate_shared.engine import (
+from whyb_shared import voice_lines
+from whyb_shared.engine import (
     CLIENT_SCRIPT_CLOSE,
     CLIENT_SCRIPT_OPEN,
     PLATFORM_RULES_TAIL_HEADER,
     START_OF_CALL_HEADER,
     quoted_client_words,
 )
-from calevate_shared.languages import offered_language_tags, staged_language_tags
-from calevate_shared.voice_session import HearingConfig, OpenSession, RefusedSession, VoiceSession
+from whyb_shared.languages import offered_language_tags, staged_language_tags
+from whyb_shared.voice_session import HearingConfig, OpenSession, RefusedSession, VoiceSession
 from loguru import logger
 from pipecat.processors.aggregators.llm_context import LLMContext
 from voice_worker import api_client, logs, providers
@@ -511,7 +511,7 @@ async def test_sarvam_is_asked_to_decide_the_turns_at_the_phones_own_rate(
 
 
 PAGES = Path(__file__).parents[3] / "own-loop-findings/2026-12-02"
-#: The languages a client can have or is next to get (`calevate_shared.languages`).
+#: The languages a client can have or is next to get (`whyb_shared.languages`).
 OFFERED = sorted({*offered_language_tags(), *staged_language_tags()})
 
 

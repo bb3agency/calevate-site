@@ -20,9 +20,9 @@ from datetime import timedelta
 from typing import Final, cast
 from uuid import UUID
 
-from calevate_shared.carrier import ENGINE_NUMBER_PROVIDER
-from calevate_shared.config import EngineName
-from calevate_shared.engine import VoiceEngine
+from whyb_shared.carrier import ENGINE_NUMBER_PROVIDER
+from whyb_shared.config import EngineName
+from whyb_shared.engine import VoiceEngine
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 

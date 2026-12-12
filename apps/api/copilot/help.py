@@ -1,4 +1,4 @@
-"""`help_lookup`: "how do I…" about Calevate itself, answered from the product's own words (D-938).
+"""`help_lookup`: "how do I…" about WHYB Voice itself, answered from the product's own words (D-938).
 
 Pip already carries the screen directory in its prompt, so it can say WHERE a screen is. What
 it could not do was answer "how do I add a team member" without composing a procedure of its
@@ -160,7 +160,7 @@ async def _help_lookup(session: AsyncSession, context: ToolContext, args: Mappin
             "the directory if one fits; never describe steps that are not written here."
         )
     return _clean(
-        "Calevate's own help. Answer from these lines only; never add steps they do not "
+        "WHYB Voice's own help. Answer from these lines only; never add steps they do not "
         "state. Offer to do it if an action is listed, or open_screen to take them there.\n"
         + "\n".join(lines)
     )
@@ -168,7 +168,7 @@ async def _help_lookup(session: AsyncSession, context: ToolContext, args: Mappin
 
 HELP_LOOKUP: Final = ReadTool(
     name="help_lookup",
-    description="How to do something in Calevate: the screen, the term, and what Pip can do.",
+    description="How to do something in WHYB Voice: the screen, the term, and what Pip can do.",
     parameters={
         "type": "object",
         "properties": {"question": {"type": "string"}},

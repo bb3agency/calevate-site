@@ -91,7 +91,7 @@ export function AddOperatorDrawer({
               value={email}
               onChange={(event) => setEmail(event.target.value)}
               autoComplete="off"
-              placeholder="asha@calevate.tech"
+              placeholder="asha@whybvoice.com"
               aria-label="Email address of the admin to add"
               className={FIELD}
             />

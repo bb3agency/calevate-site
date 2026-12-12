@@ -25,7 +25,7 @@ from apps.api.main import app
 from apps.api.ops import config_routes
 from apps.api.ops.engine_minute_routes import cost_confirmation
 from apps.workers import number_rental
-from calevate_shared.config import Settings
+from whyb_shared.config import Settings
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import create_async_engine

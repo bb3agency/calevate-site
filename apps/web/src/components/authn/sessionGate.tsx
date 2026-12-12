@@ -108,7 +108,7 @@ export function SessionGate({
         tabIndex={-1}
         className="mx-auto w-full max-w-lg flex-1 overflow-y-auto p-6"
       >
-        <h1 className="sr-only">Calevate {realmLabel}</h1>
+        <h1 className="sr-only">WHYB Voice {realmLabel}</h1>
         {body}
       </main>
     ) : (

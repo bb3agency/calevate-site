@@ -67,8 +67,8 @@ from apps.api.reliability.service import (
     inbox_fast_path_key,
     mark_inbox_enqueued,
 )
-from calevate_shared.carrier import CALLBACK_SECRET_PARAM
-from calevate_shared.client_address import client_ip
+from whyb_shared.carrier import CALLBACK_SECRET_PARAM
+from whyb_shared.client_address import client_ip
 from engine_intake import engine_label, extract, verify_source
 from fastapi import APIRouter, Request, Response
 from pydantic import BaseModel, ConfigDict
@@ -187,7 +187,7 @@ _MAX_BODY_BYTES = 1_048_576
 #
 # THE EDGE DOES NOT COVER THIS ONE, which is why it matters here rather than in nginx.
 # `hooks.` is the one vhost that sets `proxy_request_buffering off`
-# (`infra/nginx/calevate.conf.template`) — deliberately, so the ack clock starts at the
+# (`infra/nginx/whyb.conf.template`) — deliberately, so the ack clock starts at the
 # first byte the app sees — so the app is exposed to the client's own upload pacing, and
 # nginx's `client_body_timeout` bounds the gap BETWEEN reads (60s by default), not the
 # total. A sender emitting one byte a minute is inside every timeout in the chain and

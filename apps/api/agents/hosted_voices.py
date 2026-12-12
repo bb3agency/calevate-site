@@ -35,8 +35,8 @@ from datetime import UTC, date, datetime
 from typing import Final, Literal, cast, get_args
 from uuid import UUID
 
-from calevate_shared.config import OWN_KEY_ENGINES
-from calevate_shared.languages import find_language, language_of_tag
+from whyb_shared.config import OWN_KEY_ENGINES
+from whyb_shared.languages import find_language, language_of_tag
 from sqlalchemy import ColumnElement, and_, func, select, text, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -88,7 +88,7 @@ STUDIO_VOICE_PROVIDER: Final = "cartesia"
 
 def _tag_name(tag: str) -> str:
     """A listing's language tag as a person reads it, from the one language table
-    (`calevate_shared.languages`), so a voice's accent and an agent's language are named by
+    (`whyb_shared.languages`), so a voice's accent and an agent's language are named by
     one string; a tag the table does not know is shown as given. A region the table does not
     declare is named without one ("en-US" is "English"), never as the table's own region."""
     base, _, region = tag.replace("_", "-").partition("-")
@@ -557,7 +557,7 @@ def _hosted_rows() -> ColumnElement[bool]:
 
 #: What a consent record covers (D-721): the founder's decision, recorded on every record so
 #: a later change of wording cannot silently widen an old consent.
-CLONE_CONSENT_SCOPE: Final = "Calls made by Calevate clients' agents."
+CLONE_CONSENT_SCOPE: Final = "Calls made by WHYB Voice clients' agents."
 
 
 @dataclass(frozen=True, slots=True)

@@ -33,11 +33,11 @@ from dataclasses import dataclass
 from itertools import pairwise
 from typing import Final
 
-from calevate_shared.call_script import CallScript, ConversationStage, fixed_ending, stage_steps
-from calevate_shared.call_words import NEVER, Live, LivePattern, say, table, words
-from calevate_shared.device_paths import named_platforms, names_setup_place
-from calevate_shared.extraction import whole_call_detail
-from calevate_shared.spoken_guard import has_indic_letters
+from whyb_shared.call_script import CallScript, ConversationStage, fixed_ending, stage_steps
+from whyb_shared.call_words import NEVER, Live, LivePattern, say, table, words
+from whyb_shared.device_paths import named_platforms, names_setup_place
+from whyb_shared.extraction import whole_call_detail
+from whyb_shared.spoken_guard import has_indic_letters
 
 from apps.api.agents.script_lint import (
     OPENING_FIELDS,
@@ -704,7 +704,7 @@ _RECORDS_CLAIM: Final = LivePattern(lambda: say("script_shape._RECORDS_CLAIM"), 
 def records_claim_problems(script: CallScript) -> list[str]:
     """An instruction or English line that has the agent say records or a system show
     something (`_RECORDS_CLAIM`). What the call was placed from is its list, which the
-    platform rule names (`calevate_shared.engine.CALL_REASON_RULE`)."""
+    platform rule names (`whyb_shared.engine.CALL_REASON_RULE`)."""
     if script.raw_override is not None:
         return []
     lines = [*instruction_fields(script), *_english_lines(script)]

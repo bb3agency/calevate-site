@@ -69,15 +69,15 @@ from apps.api.compliance.service import (
 from apps.api.core.loadshed import PlatformStatus
 from apps.api.legal import service as legal_service
 
-#: Whose move it is: something this client can act on, something Calevate must do, or
+#: Whose move it is: something this client can act on, something WHYB Voice must do, or
 #: `outside`, which neither can do today.
 #:
 #: `outside` exists for the national preference scrub. It is made by a registered
-#: telemarketer on an access provider's DLT platform, and D-692 records that Calevate does not
+#: telemarketer on an access provider's DLT platform, and D-692 records that WHYB Voice does not
 #: register as one; whether promotional calls may go out without one is an open legal
-#: question (docs/ROADMAP.md, D-692). Filing it as `calevate` told an operator it was theirs
+#: question (docs/ROADMAP.md, D-692). Filing it as `whyb` told an operator it was theirs
 #: to clear, with a button, when no operator can honestly perform the check.
-Actor = Literal["client", "calevate", "outside"]
+Actor = Literal["client", "whyb", "outside"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -114,12 +114,12 @@ ROW_COPY: dict[str, _Copy] = {
         actor="client",
         next_step=(
             "The account owner reads each agreement and accepts it on this screen. "
-            "Nobody else can accept for them: not another admin here, and not Calevate."
+            "Nobody else can accept for them: not another admin here, and not WHYB Voice."
         ),
     ),
     "big_red_switch": _Copy(
         title="Outbound calling is halted platform-wide",
-        actor="calevate",
+        actor="whyb",
         next_step=(
             "Nothing to do at your end. Our operations team has stopped all outgoing "
             "calls across the platform and will release them. Calls coming in are "
@@ -128,12 +128,12 @@ ROW_COPY: dict[str, _Copy] = {
     ),
     "account_closed": _Copy(
         title="This account is closed",
-        actor="calevate",
+        actor="whyb",
         next_step="Talk to us before doing anything else — nothing on this screen will help.",
     ),
     "account_suspended": _Copy(
         title="This account is suspended",
-        actor="calevate",
+        actor="whyb",
         next_step=(
             "Talk to us; outgoing calls stay stopped until we lift the "
             "suspension. Calls coming in are still answered."
@@ -141,7 +141,7 @@ ROW_COPY: dict[str, _Copy] = {
     ),
     "account_missing": _Copy(
         title="We could not confirm this account",
-        actor="calevate",
+        actor="whyb",
         next_step="Contact support. Outgoing calls stay stopped until we can read the account.",
     ),
     "kyc_missing": _Copy(
@@ -188,15 +188,15 @@ ROW_COPY: dict[str, _Copy] = {
     ),
     "kyc_not_verified": _Copy(
         title="Business verification not cleared",
-        actor="calevate",
+        actor="whyb",
         next_step=(
             "The Verify your business page says which state it is in and whether we owe "
             "you a review or you owe us a correction."
         ),
     ),
     "tm_registration_missing": _Copy(
-        title="Calevate's telemarketer registration",
-        actor="calevate",
+        title="WHYB Voice's telemarketer registration",
+        actor="whyb",
         next_step=(
             "Nothing to do at your end. This is our own registration with an access "
             "provider, and no client can place campaign calls until it is live."
@@ -220,10 +220,10 @@ ROW_COPY: dict[str, _Copy] = {
         ),
     ),
     "tm_link_not_active": _Copy(
-        title="Calevate is not authorised on your DLT account",
+        title="WHYB Voice is not authorised on your DLT account",
         actor="client",
         next_step=(
-            "On your DLT platform, authorise Calevate as your telemarketer. Until that "
+            "On your DLT platform, authorise WHYB Voice as your telemarketer. Until that "
             "link is active nobody may dial on your behalf, whatever else is in order."
         ),
     ),
@@ -237,7 +237,7 @@ ROW_COPY: dict[str, _Copy] = {
     ),
     "payment_dispute": _Copy(
         title="A payment is disputed",
-        actor="calevate",
+        actor="whyb",
         next_step="Nothing for you to do: we will email you once the dispute is resolved.",
     ),
     "platform_fee_overdue": _Copy(
@@ -283,7 +283,7 @@ ROW_COPY: dict[str, _Copy] = {
 #: and do something is worse than admitting we owe them the answer.
 _UNKNOWN = _Copy(
     title="Something else is blocking outgoing calls",
-    actor="calevate",
+    actor="whyb",
     next_step="Contact support with this screen open — we will say what this one is.",
 )
 
@@ -397,7 +397,7 @@ async def a2p_readiness_row(
             title=f"Confirm your calling numbers before {due.day} {due:%b}",
             reason=(
                 f"From {due.day} {due:%b %Y}, the law needs the numbers your agent calls from "
-                "to be registered. Calevate registers them once you confirm them. Incoming "
+                "to be registered. WHYB Voice registers them once you confirm them. Incoming "
                 "calls are not affected."
             ),
             actor="client",

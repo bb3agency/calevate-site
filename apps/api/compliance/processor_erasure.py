@@ -63,7 +63,7 @@ from datetime import datetime
 from typing import Final
 from uuid import UUID
 
-from calevate_shared.engine_scope import engine_of_handle, vendor_id
+from whyb_shared.engine_scope import engine_of_handle, vendor_id
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 

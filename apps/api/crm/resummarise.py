@@ -18,7 +18,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from uuid import UUID
 
-from calevate_shared.extraction import spell_business_name
+from whyb_shared.extraction import spell_business_name
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 

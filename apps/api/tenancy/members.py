@@ -2,7 +2,7 @@
 
 ROADMAP M3's third leg. Lead assignment and the `lead_events` timeline shipped first
 and both NAME colleagues; until this module existed the only way to add, promote or
-remove one of those colleagues was a Calevate operator running SQL. That is a support
+remove one of those colleagues was a WHYB Voice operator running SQL. That is a support
 ticket for a routine act, and — worse — an audit trail whose actor is always "us".
 
 Everything here is one of two shapes: a check that stops a privilege from being

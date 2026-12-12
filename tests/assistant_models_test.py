@@ -20,9 +20,9 @@ from apps.api.copilot import model_tiers, service
 from apps.api.core import platform_config
 from apps.api.core.settings import get_settings
 from apps.workers import chat, document_ocr, gemini_native
-from calevate_shared.config import Settings
-from calevate_shared.document_ingest import OcrUnavailableError
-from calevate_shared.engine import (
+from whyb_shared.config import Settings
+from whyb_shared.document_ingest import OcrUnavailableError
+from whyb_shared.engine import (
     COPILOT_FAST_MODEL_DEFAULT,
     COPILOT_PLANNING_MODEL_DEFAULT,
     DOCUMENT_OCR_MODEL,
@@ -34,7 +34,7 @@ from calevate_shared.engine import (
     GoogleDirectModel,
     keeps_default_temperature,
 )
-from calevate_shared.model_lifecycle import MODEL_LIFECYCLE
+from whyb_shared.model_lifecycle import MODEL_LIFECYCLE
 from pydantic import ValidationError
 
 #: Read back from the retired set rather than spelled: `sarvam_model_identifier_test` keeps

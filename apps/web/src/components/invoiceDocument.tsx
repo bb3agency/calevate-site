@@ -85,14 +85,14 @@ export function InvoiceDocument({ data }: { data: Invoice }) {
 
       <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
         <PartyCard heading="Billed by">
-          {/* The supplier's LEGAL NAME from config, never a literal. Calevate is a trade
+          {/* The supplier's LEGAL NAME from config, never a literal. WHYB Voice is a trade
               name of a sole proprietor (`docs/legal/LEGAL-OPS-PLAYBOOK.md:16`, `:80-96`),
               so the party to the supply is the individual and what an accountant needs to
               see is whatever `GST_SUPPLIER_LEGAL_NAME` is set to — which is a decision
               taken with a CA, not one this component may make. The fallback is the trade
               name the founder contracts under (`lib/legal/placeholders.ts`,
               LEGAL_ENTITY_NAME), so an unconfigured document still names somebody. */}
-          <p className="font-medium">{data.supplier.legal_name ?? "Calevate"}</p>
+          <p className="font-medium">{data.supplier.legal_name ?? "WHYB Voice"}</p>
           {data.supplier.address && <PartyDetail preLine>{data.supplier.address}</PartyDetail>}
           {data.supplier.gstin && (
             <PartyDetail>

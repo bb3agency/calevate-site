@@ -140,7 +140,7 @@ ALWAYS_ALLOWED_PATHS: frozenset[str] = frozenset(
 _SHED_WRITES: frozenset[LoadShedMode] = frozenset({"reduced", "emergency", "maintenance"})
 _SHED_READS: frozenset[LoadShedMode] = frozenset({"maintenance"})
 
-_REDIS_KEY = "calevate:platform_state"
+_REDIS_KEY = "whyb:platform_state"
 _MEMO_TTL_S = 5.0
 # How long a cached status may survive without anyone re-reading Postgres. Short on
 # purpose: it is the ceiling on how long a HALT can go unnoticed if its invalidation

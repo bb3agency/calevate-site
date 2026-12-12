@@ -20,7 +20,7 @@ nothing in any server log.
 ═══════════════════════════════════════════════════════════════════════════════
 THE ABUSE STORY, in the order a request meets it
 ═══════════════════════════════════════════════════════════════════════════════
-1. **The edge.** `infra/nginx/calevate.conf.template`'s `api.` vhost puts everything
+1. **The edge.** `infra/nginx/whyb.conf.template`'s `api.` vhost puts everything
    outside `/healthz`, `/v1/auth/` and `/v1/admin/` in the `client_api` zone, so this path
    inherits a per-real-IP `limit_req` before the process is reached. Nothing new was added
    there: a report is a small POST from a real browser, which is what that zone is sized

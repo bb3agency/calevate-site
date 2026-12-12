@@ -1,7 +1,7 @@
 """A trial client's absorbed usage reaches every admin screen that reports it.
 
 Reproduces the founder's report of 10 Oct 2026 (Raghava Organics: prepaid, on a trial, no
-calls, ₹0 credit): the trial panel showed ₹1.08 "cost to Calevate so far" while the client's
+calls, ₹0 credit): the trial panel showed ₹1.08 "cost to WHYB Voice so far" while the client's
 Spend screen and Overview showed no usage at all. The production ledger held eight
 `ai_assist_ktok_*` rows, all with a `ref`: three assistant answers (`copilot`) and one
 standby answer (`assist_standby`). The rows below are those rows' shape and prices.

@@ -1,6 +1,6 @@
 """The pause before an agent replies and hanging up when it has finished (D-751).
 
-Storage and the agent -> organisation -> Calevate resolution, the range, the Bolna body,
+Storage and the agent -> organisation -> WHYB Voice resolution, the range, the Bolna body,
 the routes in both realms, the live apply each save queues, and
 that one client cannot read or move another's.
 """
@@ -23,7 +23,7 @@ from apps.api.core.rbac import assert_policy_registry_complete
 from apps.api.core.settings import get_settings
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.engine import get_engine
-from calevate_shared.engine_scope import vendor_id
+from whyb_shared.engine_scope import vendor_id
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
@@ -35,7 +35,7 @@ from tests.engine_subjects.bolna import BolnaDouble, over
 # --- resolution ----------------------------------------------------------------------
 
 
-def test_each_setting_resolves_agent_then_account_then_calevate() -> None:
+def test_each_setting_resolves_agent_then_account_then_whyb() -> None:
     assert resolve_turn_silence(700, 500).ms == 700
     assert resolve_turn_silence(700, 500).source == "agent"
     assert resolve_turn_silence(None, 500).source == "organization"
@@ -58,7 +58,7 @@ async def test_the_agent_body_states_both_settings(monkeypatch: pytest.MonkeyPat
         turn_silence_ms=700,
         end_call_on_finish=False,
         engine_voice_id="sarvam-v3-priya",
-        webhook_url="https://hooks.calevate.example/hooks/v1/engine/bolna",
+        webhook_url="https://hooks.whyb.example/hooks/v1/engine/bolna",
     )
     ref = await over(vendor).create_agent(cfg)
     task = vendor.agents[vendor_id(ref)]["tasks"][0]
@@ -579,7 +579,7 @@ async def test_all_agents_sets_the_shared_value_and_drops_every_agents_own() -> 
     assert audited == 1
 
 
-async def test_all_agents_null_puts_every_agent_on_calevates_default() -> None:
+async def test_all_agents_null_puts_every_agent_on_whybs_default() -> None:
     _tenant_id, agent_id, headers = await _tenant()
     async with _client() as client:
         await client.put(

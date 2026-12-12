@@ -50,12 +50,12 @@ const TM_STATUSES: TmStatus[] = [
  */
 
 /**
- * Calevate's own DLT telemarketer registration. Under D-692 no outbound gate reads it.
+ * WHYB Voice's own DLT telemarketer registration. Under D-692 no outbound gate reads it.
  *
  * The symptom this fixes: the registration became a launch-gate input, and no surface
  * showed it. Every client's campaign could be refused with `tm_registration_missing`
  * while the ops console reported a healthy platform — outbound not halted, load-shed
- * normal, and nothing anywhere saying that Calevate itself may not lawfully dial.
+ * normal, and nothing anywhere saying that WHYB Voice itself may not lawfully dial.
  *
  * `is_live` comes from the server and is rendered as-is. The status is shown BESIDE it
  * rather than instead of it, because the two answer different questions: `submitted`
@@ -119,7 +119,7 @@ export function TmRegistrationPanel({
     >
       <div className="space-y-4">
         <p className="text-body text-ink-muted">
-          Calevate is the registered{" "}
+          WHYB Voice is the registered{" "}
           <Term id="tm" term="telemarketer (TM)" audience="operator" />
           ; each client is its own{" "}
           <Term id="pe" term="principal entity (PE)" audience="operator" />.
@@ -134,7 +134,7 @@ export function TmRegistrationPanel({
           <p className="mt-1">
             {live
               ? "Kept on record. No outbound gate asks for this registration."
-              : "Calevate does not register as a telemarketer and no outbound gate asks for this. Outbound needs each client's verified KYC and accepted no-cold-calls pledge instead."}
+              : "WHYB Voice does not register as a telemarketer and no outbound gate asks for this. Outbound needs each client's verified KYC and accepted no-cold-calls pledge instead."}
           </p>
         </NoticeBox>
 

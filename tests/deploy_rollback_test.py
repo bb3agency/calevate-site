@@ -126,7 +126,7 @@ def test_the_deploy_script_skips_only_on_a_clean_3() -> None:
 
 
 def test_the_image_tag_is_per_commit_so_a_rollback_has_something_to_land_on() -> None:
-    """`compose.prod.yml` reads `CALEVATE_IMAGE_TAG`; something must set it.
+    """`compose.prod.yml` reads `WHYB_IMAGE_TAG`; something must set it.
 
     While nothing did, every build overwrote one mutable `:local` tag: a rollback had no
     artefact and meant a full serial rebuild on a degraded host, and an api-only build
@@ -134,9 +134,9 @@ def test_the_image_tag_is_per_commit_so_a_rollback_has_something_to_land_on() ->
     at the container level and not at the artefact level.
     """
     script = DEPLOY_SCRIPT.read_text(encoding="utf-8")
-    assert re.search(r"export CALEVATE_IMAGE_TAG=", script), (
-        "nothing sets CALEVATE_IMAGE_TAG, so compose.prod.yml falls back to `:local`"
+    assert re.search(r"export WHYB_IMAGE_TAG=", script), (
+        "nothing sets WHYB_IMAGE_TAG, so compose.prod.yml falls back to `:local`"
     )
     assert "${HEAD_SHA:0:12}" in script, "the tag must identify the commit"
     compose = (REPO_ROOT / "compose.prod.yml").read_text(encoding="utf-8")
-    assert "${CALEVATE_IMAGE_TAG:-local}" in compose, "compose stopped reading the tag"
+    assert "${WHYB_IMAGE_TAG:-local}" in compose, "compose stopped reading the tag"

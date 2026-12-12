@@ -16,7 +16,7 @@ from apps.api.core.errors import ProblemError
 from apps.api.db.session import tenant_session
 from apps.api.engine import get_engine, reset_engine_cache
 from apps.api.engine.fake import FakeEngine
-from calevate_shared.engine import AgentSnapshot, EngineAgentRef
+from whyb_shared.engine import AgentSnapshot, EngineAgentRef
 from sqlalchemy import text
 from tests.conftest import accept_agreements, create_org_with_receptionist
 

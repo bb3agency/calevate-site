@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # What our own call loop still needs on this server. One line each, and nothing is changed.
 #
-#   sudo -u calevate scripts/voice-loop-check.sh
+#   sudo -u whyb scripts/voice-loop-check.sh
 #
 # Run it before the first start (runbooks/voice-worker.md) and when `voice_loop_down` pages. The
 # last line is the next thing to do, and it exits 0 only when the loop takes calls at its public
@@ -13,9 +13,9 @@
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-VHOST="${NGINX_CONF_DIR:-/etc/nginx/conf.d}/calevate-voice.conf"
+VHOST="${NGINX_CONF_DIR:-/etc/nginx/conf.d}/whyb-voice.conf"
 RUNBOOK="runbooks/voice-worker.md"
-DEPLOY="sudo -u calevate scripts/vps-deploy.sh --no-pull"
+DEPLOY="sudo -u whyb scripts/vps-deploy.sh --no-pull"
 # What building its image takes (673 MB kept, and the layers of the build).
 BUILD_MIB=3000
 # Two loops at ten calls, as during a deploy.
@@ -53,7 +53,7 @@ if docker compose version >/dev/null 2>&1; then
   ok "Docker Compose"
 else
   missing "Docker Compose does not run for this account" \
-    "run this as the account that deploys: sudo -u calevate scripts/voice-loop-check.sh"
+    "run this as the account that deploys: sudo -u whyb scripts/voice-loop-check.sh"
 fi
 
 free_mib="$(df -Pm "$ROOT" | awk 'NR == 2 {print $4}')"
@@ -78,7 +78,7 @@ if [[ ! -f .env.voice ]]; then
   missing ".env.voice is not in $ROOT, so a deploy leaves the loop alone" "$RUNBOOK, step 2"
 elif [[ ! -r .env.voice ]]; then
   missing ".env.voice cannot be read by $(id -un)" \
-    "run this as the account that deploys: sudo -u calevate scripts/voice-loop-check.sh"
+    "run this as the account that deploys: sudo -u whyb scripts/voice-loop-check.sh"
 else
   api="$(value_of WORKER_API_BASE_URL)" token="$(value_of WORKER_API_TOKEN)"
   case "$(stat -c %a .env.voice)" in
@@ -101,9 +101,9 @@ if [[ -n "$api" && -n "$token" ]]; then
     401|403) missing "our API refuses WORKER_API_TOKEN" \
       "put the console's VOICE_WORKER_API_TOKEN in .env.voice ($RUNBOOK, step 2), then: $DEPLOY voice-worker" ;;
     404|405) missing "our API is older than this check" \
-      "sudo -u calevate scripts/vps-deploy.sh api voice-runtime workers web" ;;
+      "sudo -u whyb scripts/vps-deploy.sh api voice-runtime workers web" ;;
     *) missing "our API does not answer at $api (${said:-no answer})" \
-      "docker compose -p calevate -f compose.prod.yml ps" ;;
+      "docker compose -p whyb -f compose.prod.yml ps" ;;
   esac
 fi
 

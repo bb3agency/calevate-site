@@ -17,7 +17,7 @@ from apps.workers.call_language import _prompt as language_pass_prompt
 from apps.workers.moments import model_moments, prompt_line_turns
 from apps.workers.pipeline import _settle_summaries
 from apps.workers.redaction import redact
-from calevate_shared.extraction import (
+from whyb_shared.extraction import (
     MOMENT_KINDS,
     PHONE_NEEDS_REVIEW,
     ExtractionField,
@@ -28,7 +28,7 @@ from calevate_shared.extraction import (
     owner_step,
     validate_extraction,
 )
-from calevate_shared.lead_fields import with_core
+from whyb_shared.lead_fields import with_core
 
 FIXTURES = Path(__file__).parent / "fixtures" / "golden_transcripts.json"
 

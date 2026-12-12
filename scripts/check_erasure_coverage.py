@@ -285,13 +285,13 @@ ERASURE_EXEMPT: dict[str, str] = {
         "removing nothing of the caller's. Staff numbers end with the ENGAGEMENT."
     ),
     "admin_copilot_conversation_turns": (
-        "What a CALEVATE OPERATOR typed to the admin console assistant, redacted on write. "
+        "What a WHYB VOICE OPERATOR typed to the admin console assistant, redacted on write. "
         "It is platform-scoped (no tenant_id, RLS-exempt for that reason) and holds our "
         "own staff's words about the platform, not a caller's; it expires on the operator's "
         "own session-run clock."
     ),
     "admin_copilot_actions": (
-        "What the ADMIN assistant did on PLATFORM state for a Calevate operator (D-694): a "
+        "What the ADMIN assistant did on PLATFORM state for a WHYB Voice operator (D-694): a "
         "tool name, a status and our own sentence, redacted on write. Platform-scoped, no "
         "tenant_id, and never a caller's record — the only admin action today halts "
         "outbound calling for everyone."
@@ -390,7 +390,7 @@ ERASURE_EXEMPT: dict[str, str] = {
         "than per subject — a subject predicate over a hashed replay key does not exist."
     ),
     "qa_reports": (
-        "The stored monthly QA report. Its `data` is a `calevate_shared.QaReport`, "
+        "The stored monthly QA report. Its `data` is a `whyb_shared.QaReport`, "
         "computed by `scripts/qa_report` from the GOLDEN-TRANSCRIPT FIXTURES rather than "
         "from any tenant's calls, and the model is built so there is nothing to mask: "
         "scenario class labels (ours), extraction field labels (the client's own column "
@@ -477,7 +477,7 @@ ENTRYPOINT_EXEMPT: dict[str, dict[str, str]] = {
             "which `execute_tenant_erasure` covers."
         ),
         "call_line_requests": (
-            "The BUSINESS asking Calevate for more calls at once: a number, a short note from "
+            "The BUSINESS asking WHYB Voice for more calls at once: a number, a short note from "
             "the account's owner to us, and our answer. It is about the account's capacity, "
             "never about a caller, so a caller's deletion request has nothing to match here. "
             "The rows end with the engagement, which `execute_tenant_erasure` covers."
@@ -538,14 +538,14 @@ ENTRYPOINT_EXEMPT: dict[str, dict[str, str]] = {
             "`execute_tenant_erasure` covers."
         ),
         "forwarded_lines": (
-            "The business's OWN published phone number, forwarded to its Calevate number "
+            "The business's OWN published phone number, forwarded to its WHYB Voice number "
             "(D-746), recorded by the account owner who confirmed it belongs to the "
             "business: never a caller's. A caller's deletion request has nothing to match "
             "here; the row ends with the engagement, which `execute_tenant_erasure` covers."
         ),
         "whatsapp_templates": (
             "The BUSINESS's own WhatsApp message templates (D-784): wording the owner or "
-            "Calevate wrote with numbered blanks, submitted to the owner's own WhatsApp "
+            "WHYB Voice wrote with numbered blanks, submitted to the owner's own WhatsApp "
             "account. No caller's words or number is ever stored in one (the blanks are "
             "filled at send time and not kept), so a caller's deletion request has nothing to "
             "match. The rows end with the engagement, which `execute_tenant_erasure` covers."

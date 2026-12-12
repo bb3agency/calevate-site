@@ -29,7 +29,7 @@ import { AI_ASSIST_COPY as COPY, aboutMore, overBy, prepJobs, usedOf } from "./c
  *
  * ## What this screen is for
  *
- * Calevate owns the AI credential and absorbs the cost (G-3), which is invisible until
+ * WHYB Voice owns the AI credential and absorbs the cost (G-3), which is invisible until
  * the moment it stops — so this screen exists to make the ceiling visible BEFORE it is
  * reached, and to be the one place a person can agree to spend money on more.
  *

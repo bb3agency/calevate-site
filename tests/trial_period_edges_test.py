@@ -4,7 +4,7 @@
 the meter, the boundary, what is not exempt. This file covers the surface an operator
 actually touches and the edges the service refuses at, because both are places where the
 founder's sentence — *"any client can be given any no.of days ... and when the trail is
-lifted or over or stopped by calevate the numbers should start form 0 again"* — is turned
+lifted or over or stopped by whyb the numbers should start form 0 again"* — is turned
 into an HTTP contract that a console and a curl both have to obey.
 
 What is pinned here, and why each one is its own test:

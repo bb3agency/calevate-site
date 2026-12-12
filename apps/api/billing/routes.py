@@ -78,7 +78,7 @@ def _stringify(value: Any) -> Any:
 class InvoiceSupplierOut(Strict):
     """Who issued this document (Rule 46(a)-(b), CGST Rules 2017).
 
-    EVERY FIELD IS NULLABLE and today every one of them is null: Calevate is not
+    EVERY FIELD IS NULLABLE and today every one of them is null: WHYB Voice is not
     GST-registered (D-659), so there is no GSTIN to print. That is the normal state, not a
     gap — see `document_type`.
     """
@@ -121,7 +121,7 @@ class InvoiceLineItemOut(Strict):
     qty: str
     unit_inr: str
     amount_inr: str
-    # Rule 46(g). Null while Calevate is not GST-registered.
+    # Rule 46(g). Null while WHYB Voice is not GST-registered.
     sac: str | None
 
 
@@ -215,7 +215,7 @@ class AdminInvoiceOut(InvoiceOut):
 
     `document_blockers` names the `GST_SUPPLIER_*` settings a registration would need, as
     an operator types them. It lives ONLY here (D-659): unset is the normal state while
-    Calevate is below the registration threshold, and a settings name on a client's
+    WHYB Voice is below the registration threshold, and a settings name on a client's
     statement is an internal, not an explanation.
     """
 
@@ -259,7 +259,7 @@ async def tenant_invoice(
     openapi_extra=permission_meta("billing:read"),
     summary="This account's own invoice statement for an IST billing month",
     description=(
-        "The same statement the Calevate team sees for this account, recomputed from the "
+        "The same statement the WHYB Voice team sees for this account, recomputed from the "
         "usage ledger on every request — there is no stored invoice row to go stale. "
         "Requires `billing:read`, which account owners hold and staff do not. "
         "`document_type` is `bill_of_supply` (CGST Rules r.49): "

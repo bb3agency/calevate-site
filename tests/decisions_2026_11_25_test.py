@@ -1,7 +1,7 @@
 """The founder's decisions of 25 Nov 2026 ("go with all your recommendations").
 
 1. "Give callers time" is on a campaign's or line's engine agent when its script asks the
-   caller to act on their phone, over the settings left at Calevate's level; the owner's
+   caller to act on their phone, over the settings left at WHYB Voice's level; the owner's
    choice for that holder is kept and the script no longer decides.
 2. Acknowledgements are off by default, end to end, and a console row holding the old default
    follows the new one.
@@ -32,15 +32,15 @@ from apps.api.db.session import tenant_session
 from apps.api.follow_ups.campaign_routes import router as follow_up_router
 from apps.api.inbound.routes import router as inbound_router
 from apps.api.whatsapp.templates import TEMPLATE_PERMISSION
-from calevate_shared import spoken_lines
-from calevate_shared.call_script import (
+from whyb_shared import spoken_lines
+from whyb_shared.call_script import (
     CallScript,
     ConversationStage,
     FaqEntry,
     ProcedureStep,
 )
-from calevate_shared.config import Settings
-from calevate_shared.engine import AgentConfig
+from whyb_shared.config import Settings
+from whyb_shared.engine import AgentConfig
 from fastapi import FastAPI
 from fastapi.routing import APIRoute
 from httpx import ASGITransport, AsyncClient
@@ -434,7 +434,7 @@ def _permission(method: str, path: str) -> object:
         for r in follow_up_router.routes
         if isinstance(r, APIRoute) and r.path == path and method in r.methods
     )
-    return (route.openapi_extra or {}).get("x-calevate-permission")
+    return (route.openapi_extra or {}).get("x-whyb-permission")
 
 
 def test_setting_up_takes_the_template_permission_and_switching_stays_with_dispatch() -> None:

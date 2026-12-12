@@ -87,16 +87,16 @@ ARCHIVER_FAILING_GRACE_S=${ARCHIVER_FAILING_GRACE_S:-600}
 # One directory for every stamp this host keeps, so there is one thing to `chown postgres`
 # and one thing to look at when a check believes the wrong thing about time.
 HEALTH_STATE_DIR=${HEALTH_STATE_DIR:-/var/lib/postgresql}
-WAL_VERIFY_STAMP=${WAL_VERIFY_STAMP:-$HEALTH_STATE_DIR/.calevate-wal-verify-stamp}
-HEALTH_HEARTBEAT_STAMP=${HEALTH_HEARTBEAT_STAMP:-$HEALTH_STATE_DIR/.calevate-health-heartbeat}
+WAL_VERIFY_STAMP=${WAL_VERIFY_STAMP:-$HEALTH_STATE_DIR/.whyb-wal-verify-stamp}
+HEALTH_HEARTBEAT_STAMP=${HEALTH_HEARTBEAT_STAMP:-$HEALTH_STATE_DIR/.whyb-health-heartbeat}
 # Last outcome of the EXTERNAL heartbeat (sent | unconfigured | failed), so a state
 # CHANGE is what reaches the journal. Without it, an unarmed dead man would either be
 # announced 96 times a day — which is how a line stops being read — or not at all.
-HEARTBEAT_STATE_STAMP=${HEARTBEAT_STATE_STAMP:-$HEALTH_STATE_DIR/.calevate-heartbeat-state}
+HEARTBEAT_STATE_STAMP=${HEARTBEAT_STATE_STAMP:-$HEALTH_STATE_DIR/.whyb-heartbeat-state}
 # `<last_archived_wal> <epoch>`: when this check first saw WAL waiting behind that segment.
-WAL_PENDING_STAMP=${WAL_PENDING_STAMP:-$HEALTH_STATE_DIR/.calevate-wal-pending-since}
+WAL_PENDING_STAMP=${WAL_PENDING_STAMP:-$HEALTH_STATE_DIR/.whyb-wal-pending-since}
 # `<epoch>`: when this check first saw the latest archive attempt failing.
-ARCHIVER_FAILING_STAMP=${ARCHIVER_FAILING_STAMP:-$HEALTH_STATE_DIR/.calevate-archiver-failing-since}
+ARCHIVER_FAILING_STAMP=${ARCHIVER_FAILING_STAMP:-$HEALTH_STATE_DIR/.whyb-archiver-failing-since}
 # Three missed runs of a 15-minute timer. Two would fire on a slow boot or a long
 # `wal-verify`; three is a schedule that stopped rather than one that slipped.
 MAX_HEALTH_GAP_S=${MAX_HEALTH_GAP_S:-2700}
@@ -107,8 +107,8 @@ MAX_HEALTH_GAP_S=${MAX_HEALTH_GAP_S:-2700}
 # that means the run came from somewhere else (a drill, a hand invocation) or the stamp is
 # stale. Format: `unit:max_age_seconds`. The offsite dump timer is not in the default:
 # production keeps one chain, wal-g to R2 (D-927). A host that installs the offsite chain
-# adds `calevate-dump-offsite.timer:129600` here through a drop-in setting BACKUP_TIMERS.
-BACKUP_TIMERS=${BACKUP_TIMERS:-calevate-basebackup.timer:129600 calevate-backup-health.timer:3600}
+# adds `whyb-dump-offsite.timer:129600` here through a drop-in setting BACKUP_TIMERS.
+BACKUP_TIMERS=${BACKUP_TIMERS:-whyb-basebackup.timer:129600 whyb-backup-health.timer:3600}
 
 PSQL=(psql --no-psqlrc --tuples-only --no-align --quiet --dbname "${HEALTH_DB:-postgres}")
 
@@ -340,7 +340,7 @@ fi
 #
 # If systemd cannot be reached at all we say so on stderr and DO NOT alert. That is not
 # timidity: this script is also run by hand on a scratch host during the quarterly drill,
-# where there are no Calevate timers and an alert would be false. A host that is supposed
+# where there are no WHYB Voice timers and an alert would be false. A host that is supposed
 # to have these timers and cannot answer for them has a bigger problem than this check,
 # and it shows up as the gap above on the next real run.
 if command -v systemctl >/dev/null 2>&1; then
@@ -440,7 +440,7 @@ if (( failures == 0 )); then
     0)  # Fed. Announced only on a transition, so the journal carries "it came back"
         # without carrying "it is still fine" ninety-six times a day.
         if [[ "$heartbeat_state" != "sent" ]]; then
-          logger -t calevate.backup -p daemon.notice -- \
+          logger -t whyb.backup -p daemon.notice -- \
             "external backup heartbeat is being sent again (dead-man's switch armed)" || true
         fi
         printf '%s' sent > "$HEARTBEAT_STATE_STAMP" || true
@@ -449,7 +449,7 @@ if (( failures == 0 )); then
         # never silently: a host that believes it has a dead man and does not is the
         # exact failure this section exists to remove (OPERATIONS §8 gates arming it).
         if [[ "$heartbeat_state" != "unconfigured" ]]; then
-          logger -t calevate.backup -p daemon.warning -- \
+          logger -t whyb.backup -p daemon.warning -- \
             "no BACKUP_HEARTBEAT_URL on this host: backups are healthy but NOTHING outside this host is watching for its silence" || true
         fi
         printf '%s' unconfigured > "$HEARTBEAT_STATE_STAMP" || true
@@ -462,7 +462,7 @@ if (( failures == 0 )); then
         # human sees running this by hand — and a host with no journal socket (a
         # container, a rescue boot) must still say it.
         heartbeat_line='{"failure_stage":"HOST_BACKUP","code":"backup_heartbeat_undelivered","detail":"backups are healthy but the external dead-man heartbeat could not be sent; the monitor will page on the silence"}'
-        logger -t calevate.alert -p daemon.err -- "$heartbeat_line" || true
+        logger -t whyb.alert -p daemon.err -- "$heartbeat_line" || true
         echo "$heartbeat_line" >&2
         echo "backup-health: the external heartbeat was NOT delivered; expect the dead-man's switch to fire" >&2
         printf '%s' failed > "$HEARTBEAT_STATE_STAMP" || true
@@ -473,4 +473,4 @@ fi
 if (( failures > 0 )); then
   exit 1
 fi
-logger -t calevate.backup -p daemon.info -- "backup health checks passed" || true
+logger -t whyb.backup -p daemon.info -- "backup health checks passed" || true

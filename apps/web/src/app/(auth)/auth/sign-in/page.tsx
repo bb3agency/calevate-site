@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * `app.calevate.tech/auth/sign-in` — where a client's staff sign in (D-174).
+ * `app.whybvoice.com/auth/sign-in` — where a client's staff sign in (D-174).
  *
  * The client realm is not in `MFA_REQUIRED_REALMS`, so `POST /login` answers
  * `authenticated` here and the form never reaches its second step. It is the SAME form as
@@ -37,7 +37,7 @@ export default function ClientSignInPage() {
   return (
     <Providers>
       <AuthPageFrame realmLabel="Client console" aside={<AuthShowcase />}>
-        <SignedOutToast realm="client" realmLabel="Calevate" />
+        <SignedOutToast realm="client" realmLabel="WHYB Voice" />
         <AuthCard>
           <ClientGuestOnly>
             <SignInForm
@@ -59,7 +59,7 @@ export default function ClientSignInPage() {
           </ClientGuestOnly>
         </AuthCard>
         <p className="mt-6 text-center text-body text-ink-muted">
-          New to Calevate?{" "}
+          New to WHYB Voice?{" "}
           <Link
             href="/signup"
             className="font-medium text-brand-strong underline underline-offset-2 dark:text-brand-bright"
@@ -77,7 +77,7 @@ function SignInHeading() {
   const google = useSignInOptions().data?.google === true;
   return (
     <AuthHeading
-      title="Sign in to Calevate"
+      title="Sign in to WHYB Voice"
       lead={google ? "Welcome back. Use Google or your email." : "Welcome back."}
     />
   );

@@ -212,7 +212,7 @@ const LOTS = {
 
 /**
  * THE STATEMENT THE TRANSACTIONS TAB ASKS FOR, as this deployment actually issues it: a
- * BILL OF SUPPLY. Calevate is not registered for GST (`billing/gst.py`), so CGST s.32
+ * BILL OF SUPPLY. WHYB Voice is not registered for GST (`billing/gst.py`), so CGST s.32
  * forbids collecting tax, Rule 49 makes this the document, and `gst_inr` is ₹0 with the
  * `estimated_*` fields carrying what 18% WOULD add once registered — labelled an estimate
  * so nothing renders it as due.
@@ -228,7 +228,7 @@ const BILL_OF_SUPPLY: Invoice = {
   document_type: "bill_of_supply",
   tax_note: `Bill of supply. ${GST_STATUS_SENTENCE} No input tax credit can be claimed against this document.`,
   supplier: {
-    legal_name: "Calevate",
+    legal_name: "WHYB Voice",
     address: "Hyderabad",
     gstin: null,
     state_name: "Telangana",

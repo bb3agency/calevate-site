@@ -351,7 +351,7 @@ def _kb_sentence(matched: int | None) -> str:
     return (
         f"{_plural(matched, 'uploaded knowledge document')} mention this number. They "
         "were not changed by this request: removing the person from them is a manual "
-        "step, in Calevate and on the voice platform's copy of the same source."
+        "step, in WHYB Voice and on the voice platform's copy of the same source."
     )
 
 

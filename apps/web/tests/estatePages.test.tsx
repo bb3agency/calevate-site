@@ -120,11 +120,11 @@ describe("the partner page", () => {
 describe("the developers page", () => {
   it("lists exactly the operations in the public API snapshot, with their permissions", () => {
     const snapshot = JSON.parse(readFileSync(resolve(REPO, "docs/api/public-openapi.json"), "utf8")) as {
-      paths: Record<string, Record<string, { "x-calevate-permission"?: string }>>;
+      paths: Record<string, Record<string, { "x-whyb-permission"?: string }>>;
     };
     const expected = Object.entries(snapshot.paths)
       .flatMap(([path, ops]) =>
-        Object.entries(ops).map(([method, op]) => `${method.toUpperCase()} ${path} ${op["x-calevate-permission"]}`),
+        Object.entries(ops).map(([method, op]) => `${method.toUpperCase()} ${path} ${op["x-whyb-permission"]}`),
       )
       .sort();
     const listed = API_GROUPS.flatMap((group) =>
@@ -144,7 +144,7 @@ describe("the developers page", () => {
 describe("the business types page", () => {
   it("is the seed's types, labels and fields, verbatim and in order", () => {
     const seed = JSON.parse(
-      readFileSync(resolve(REPO, "packages/shared/src/calevate_shared/verticals.json"), "utf8"),
+      readFileSync(resolve(REPO, "packages/shared/src/whyb_shared/verticals.json"), "utf8"),
     ) as { types: { key: string; label: string; fields: { label: string }[] }[] };
     expect(BUSINESS_TYPE_COPY.map(({ key, label, fields }) => ({ key, label, fields }))).toEqual(
       seed.types.map((type) => ({ key: type.key, label: type.label, fields: type.fields.map((f) => f.label) })),

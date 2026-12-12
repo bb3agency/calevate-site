@@ -28,7 +28,7 @@ from apps.api.engine import get_engine
 from apps.api.engine.bolna import BolnaEngine
 from apps.api.engine.fake import FakeEngine
 from apps.api.engine.publish_view import publish_view
-from calevate_shared.engine import (
+from whyb_shared.engine import (
     LAYER_SEPARATOR,
     call_instructions,
     compose_engine_prompt,

@@ -7,7 +7,7 @@ from __future__ import annotations
 import uuid
 
 import pytest
-from calevate_shared.retrieval import RetrievalRequest
+from whyb_shared.retrieval import RetrievalRequest
 
 from apps.api.retrieval.cache import (
     KEY_PREFIX,

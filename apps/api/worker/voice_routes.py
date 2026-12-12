@@ -4,7 +4,7 @@
 session when the audio arrives, reports the call once when it ends, and asks for a caller to be
 put through. Nothing here takes a tenant, an agent or a person from the request: the call is
 known from a claim we signed (`worker/voice_service`). The wire shapes are
-`calevate_shared.voice_session`.
+`whyb_shared.voice_session`.
 """
 
 from __future__ import annotations
@@ -12,7 +12,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import Annotated, Any, Final
 
-from calevate_shared.voice_session import (
+from whyb_shared.voice_session import (
     SESSIONS_PATH,
     CallReport,
     HandOverAsk,

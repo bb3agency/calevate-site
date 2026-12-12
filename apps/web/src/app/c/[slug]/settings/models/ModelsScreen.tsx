@@ -82,7 +82,7 @@ export function ModelsScreen({ slug }: { slug: string }) {
             {
               key: "account_choice",
               label: "The AI model tier this account has chosen",
-              value: state.data.default_llm_tier ?? "none — it follows the Calevate default",
+              value: state.data.default_llm_tier ?? "none — it follows the WHYB Voice default",
             },
             {
               key: "effective_default",
@@ -96,7 +96,7 @@ export function ModelsScreen({ slug }: { slug: string }) {
                 .map(
                   (option) =>
                     `${option.label}: ${option.client_surcharge_inr_per_minute} per minute${
-                      option.is_platform_default ? ", the Calevate default" : ""
+                      option.is_platform_default ? ", the WHYB Voice default" : ""
                     }${option.is_available ? "" : ` — unavailable: ${option.unavailable_reason ?? "no reason given"}`}`,
                 )
                 .join("; "),

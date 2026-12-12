@@ -13,7 +13,7 @@ import { EMPTY_WALLET_LOTS } from "./fixtures/sharedReads";
 /**
  * The client's own invoice (SLICE AL / BRD §51 — the persona that pays it).
  *
- * Until this screen existed, the only way to see a Calevate invoice was the admin
+ * Until this screen existed, the only way to see a WHYB Voice invoice was the admin
  * console. What lands here is not a client-flavoured summary but THE document: the sheet
  * is `components/invoiceDocument.tsx`, shared with `/admin/tenants/[tenantId]/invoice`,
  * and the API is one computation behind two routes.
@@ -61,7 +61,7 @@ function invoice(over: Partial<Invoice> = {}): Invoice {
     document_type: "tax_invoice",
     tax_note: null,
     supplier: {
-      legal_name: "Calevate",
+      legal_name: "WHYB Voice",
       address: "Plot 42, Madhapur, Hyderabad 500081",
       gstin: "36AABCC1234D1Z5",
       state_name: "Telangana",
@@ -199,7 +199,7 @@ describe("the client's own invoice", () => {
         gst_inr: "0.00",
         total_inr: "10145.06",
         supplier: {
-          legal_name: "Calevate",
+          legal_name: "WHYB Voice",
           address: "Plot 42, Madhapur, Hyderabad 500081",
           gstin: null,
           state_name: null,
@@ -209,7 +209,7 @@ describe("the client's own invoice", () => {
           state_code: null,
           state_name: null,
           supply_type: "undetermined",
-          basis: "No GST registration is configured for Calevate.",
+          basis: "No GST registration is configured for WHYB Voice.",
         },
         tax_components: [],
       }),
@@ -243,8 +243,8 @@ describe("the client's own invoice", () => {
     await screen.findByText("TAX INVOICE");
 
     // Supplier: the LEGAL ENTITY and its registered address, not the brand word
-    // "Calevate" that used to be hardcoded in this markup.
-    expect(container.textContent).toContain("Calevate");
+    // "WHYB Voice" that used to be hardcoded in this markup.
+    expect(container.textContent).toContain("WHYB Voice");
     expect(container.textContent).toContain(
       "Plot 42, Madhapur, Hyderabad 500081",
     );

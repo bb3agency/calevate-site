@@ -27,7 +27,7 @@ from __future__ import annotations
 
 import pytest
 from apps.api.core.settings import _EMAIL_KEY_FOR_REASON, runtime_config_missing_keys
-from calevate_shared.config import (
+from whyb_shared.config import (
     EMAIL_PROVIDER_NOT_IMPLEMENTED_REASON,
     NO_EMAIL_PROVIDER_REASON,
     NO_RESEND_API_KEY_REASON,
@@ -144,7 +144,7 @@ def test_every_reason_the_resolver_can_return_has_a_key() -> None:
     fails instead.
 
     Enumerated against the constants rather than by parsing the resolver: they are its
-    public vocabulary (`calevate_shared.config.__all__`), and a new one has to be added
+    public vocabulary (`whyb_shared.config.__all__`), and a new one has to be added
     there to be returned.
     """
     for reason in (

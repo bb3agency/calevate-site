@@ -1,5 +1,5 @@
 [project]
-name = "calevate-voice-worker"
+name = "whyb-voice-worker"
 version = "0.1.0"
 description = "Our own phone-call loop: hears, thinks and speaks on a carrier's audio stream"
 requires-python = ">=3.12,<3.13"
@@ -7,7 +7,7 @@ requires-python = ">=3.12,<3.13"
 # protobuf and numpy to ranges the API's dependencies do not share, and one workspace is one
 # environment, so a member here would set the API's versions (D-1097).
 dependencies = [
-    "calevate-shared",
+    "whyb-shared",
     # Exact: `voice_worker/providers.py` overrides methods of this release by name. Each upgrade
     # diffs those methods against the new source (runbooks/voice-worker.md, "Upgrading Pipecat").
     "pipecat-ai[sarvam]==1.18.0",
@@ -35,7 +35,7 @@ exclude-newer = "2026-11-18T00:00:00Z"
 exclude-newer-package = { pipecat-ai = "2026-12-06T00:00:00Z", sentencex = "2026-12-05T00:00:00Z" }
 
 [tool.uv.sources]
-calevate-shared = { path = "../../packages/shared", editable = true }
+whyb-shared = { path = "../../packages/shared", editable = true }
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"

@@ -28,10 +28,10 @@ from typing import Any, Final, Literal, get_args
 from uuid import UUID
 
 from arq import Retry
-from calevate_shared.backoff import ladder_delay_s
-from calevate_shared.config import EngineName, engine_is_closed
-from calevate_shared.engine import PIPECAT_REF_PREFIX
-from calevate_shared.engine_scope import UNNAMED_HANDLE_PATTERN, is_retired_handle
+from whyb_shared.backoff import ladder_delay_s
+from whyb_shared.config import EngineName, engine_is_closed
+from whyb_shared.engine import PIPECAT_REF_PREFIX
+from whyb_shared.engine_scope import UNNAMED_HANDLE_PATTERN, is_retired_handle
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 

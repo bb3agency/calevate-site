@@ -27,7 +27,7 @@ owner's phone: a model that is what is broken may not do it, which is why the sc
 best effort. Numbers on our own Plivo account are forwarded by the phone company instead
 (`healer/carrier_forwards.py`), which does not depend on the agent at all.
 
-**Answering Calevate's test numbers** (`campaigns/platform_line_answer.py`). The agent is written
+**Answering WHYB Voice's test numbers** (`campaigns/platform_line_answer.py`). The agent is written
 from our composed document like every other, without the caller lookup: it asks us nothing,
 because its calls are no client's, and it has no webhook for the same reason. It places no call,
 so it has no placed version.
@@ -38,9 +38,9 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import TYPE_CHECKING, Any, Final
 
-from calevate_shared.engine import AgentConfig, EngineAgentRef, HandoffSpec
-from calevate_shared.engine_scope import named_handle, vendor_id
-from calevate_shared.voice_session import CarrierName
+from whyb_shared.engine import AgentConfig, EngineAgentRef, HandoffSpec
+from whyb_shared.engine_scope import named_handle, vendor_id
+from whyb_shared.voice_session import CarrierName
 
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
@@ -180,7 +180,7 @@ async def forward_line(
 
 
 async def converge_line_answerer(engine: BolnaEngine, cfg: AgentConfig) -> str:
-    """Make or rewrite the agent that answers Calevate's test numbers; its handle."""
+    """Make or rewrite the agent that answers WHYB Voice's test numbers; its handle."""
     from apps.api.engine.bolna import _bad_response, _text, name_tag
 
     body = engine._agent_body(cfg, placed=False, voice=await engine._agent_voice(cfg), tools=None)

@@ -7,7 +7,7 @@ against, never a chilli shop's lines. Every test run carries two of them, rotati
 run's round key, ahead of the AI-written callers; the hard checks (`agents/turn_checks`) fail
 the shapes a rule can see and the judge reads `expect` for the rest.
 
-What each caller SAYS is the founder's, in `calevate_shared/spoken_lines.json` (entries
+What each caller SAYS is the founder's, in `whyb_shared/spoken_lines.json` (entries
 `specimen.<class>`), so no Telugu or Hindi is written here. Nothing in it is a trade's: the
 per-type rows ("one kilo of the powder", "a haircut slot") gave a business filed under the
 wrong type another trade's products (A-17). The one line about the business itself is its
@@ -23,7 +23,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Final
 
-from calevate_shared import spoken_lines
+from whyb_shared import spoken_lines
 
 from apps.api.agents.business_fit import UNKNOWN, BusinessFit
 from apps.api.agents.test_conversations import ASKS_WHAT_BUSINESS, Scenario

@@ -10,7 +10,7 @@ operator's trial panel writes, so there is no second source to drift. What is pi
 * a trial past its end date reads as over before the nightly sweep has closed it;
 * an account that never had a trial gets `null`, not an inactive block;
 * one tenant's trial is invisible to another (RLS on `tenant_trials`);
-* neither client payload carries what the trial costs Calevate — that figure is the
+* neither client payload carries what the trial costs WHYB Voice — that figure is the
   operator's (`trial_routes.TrialStatusOut.cost_to_us_inr`) and no client panel shows it;
 * the low-balance email does not tell a client on a trial that their calls have stopped.
 """

@@ -266,7 +266,7 @@ TENANT_TABLES = [
     "tenant_trials",
     "consent_ledger",
     # The CLIENT-side WhatsApp opt-in (migration e6b2d94f31a7): our own customer's owner
-    # agreeing to receive hot-lead alerts from the Calevate WABA. Tenant data — it names
+    # agreeing to receive hot-lead alerts from the WHYB Voice WABA. Tenant data — it names
     # a person at one client and the number they opted in on — and the read that decides
     # whether `notify_hot_lead_whatsapp` may send runs inside `tenant_session`.
     "whatsapp_alert_optin_ledger",
@@ -282,7 +282,7 @@ TENANT_TABLES = [
     # client's contact list, read by that client's launch gate and by every dispatch
     # tick. Carries counts and a provider reference and no phone number at all.
     "preference_scrub_runs",
-    # The client's DLT Principal Entity registration + its Calevate TM link. Tenant
+    # The client's DLT Principal Entity registration + its WHYB Voice TM link. Tenant
     # data (their registrar ids), read by the campaign launch gate (SEC-COMP §3).
     "dlt_registrations",
     # Subscriber KYC for a telecom connection (R-11's last mitigation). Tenant data —
@@ -364,7 +364,7 @@ TENANT_TABLES = [
     # A client's declaration of the numbers its automated calls come from (migration
     # e5c1a70b93f4, D-941). Tenant data: one client's calling numbers and its statement.
     "autodialer_notices",
-    # Calevate's filing of one client's authorised calling numbers with the telephone
+    # WHYB Voice's filing of one client's authorised calling numbers with the telephone
     # company (migration c4e1a9b7d305, D-941 amended). Tenant data: that client's numbers.
     "a2p_number_filings",
     # One recording whose destruction an erasure OWES but could not lawfully perform yet
@@ -586,7 +586,7 @@ TENANT_TABLES = [
     # Pip's paragraph about each IST week of an account, from counts only. FORCE-RLS'd.
     "weekly_summaries",
     "company_training_materials",
-    # A client's existing number forwarded to its Calevate number (D-746, migration
+    # A client's existing number forwarded to its WHYB Voice number (D-746, migration
     # d6f2b8a41c73): the line and its findings, each verification-call run (CAS-updated;
     # `audit_log` is the immutable record), and the once-per-caller "save our number"
     # message, keyed on a keyed hash of the caller's number.
@@ -653,7 +653,7 @@ RLS_EXEMPT_TENANT_COLUMNS = {
         "(FOR SELECT USING (<guc> IS NULL)) is what keeps that working. THAT ARM IS THE "
         "UNTENANTED SESSION AND ONLY IT since migration d7c2f4a91b83: it was "
         "`USING (true)`, which — permissive policies being OR'd per command — let a "
-        "session scoped to tenant A READ tenant B's routes (measured as `calevate_app`, "
+        "session scoped to tenant A READ tenant B's routes (measured as `whyb_app`, "
         "14 Sep 2026: `count = 1` on a neighbour's row). Nothing in this entry ever "
         "argued for that; every question it names is one no tenant session can ask. "
         "EVERY WRITE VERB IS "
@@ -663,7 +663,7 @@ RLS_EXEMPT_TENANT_COLUMNS = {
         "worker, a sweep — can read every row here and write none of them. IT USED TO "
         "CARRY `OR <guc> IS NULL` ON BOTH, which handed every untenanted writer, present "
         "and future, INSERT/UPDATE/DELETE over any tenant's row (measured as "
-        "`calevate_app`: an untenanted INSERT naming an arbitrary tenant returned "
+        "`whyb_app`: an untenanted INSERT naming an arbitrary tenant returned "
         "`INSERT 0 1`), on the table that decides WHICH AGENT AN INBOUND NUMBER REACHES. "
         "c4b70e928a1f wrote that arm down as deliberate because the drift sweeps used "
         "it; what closed it is that they never needed it. The sweeps' cross-tenant leg "
@@ -791,7 +791,7 @@ RLS_EXEMPT_TENANT_COLUMNS = {
     "platform_state": (
         "platform-scoped, admin realm only. The big red switch and the telemarketer "
         "registration: one halt for every client at the same instant, and one TM "
-        "registration for Calevate as an entity — the same shape as platform_settings "
+        "registration for WHYB Voice as an entity — the same shape as platform_settings "
         "above and listed for the same reason. No tenant_id, because there is no tenant "
         "whose row this could be; a decorative one would make it LOOK tenant-scoped to "
         "every column-driven sweep and invite a policy that would let one client's "
@@ -981,7 +981,7 @@ RLS_EXEMPT_TENANT_COLUMNS = {
     "platform_ai_usage": (
         "platform-scoped, admin realm only (D-499). The ADMIN copilot's AI spend — an "
         "operator asking the assistant about platform state, or asking it while viewing a "
-        "client. The payer is Calevate, never the client, so there is no tenant whose row "
+        "client. The payer is WHYB Voice, never the client, so there is no tenant whose row "
         "this could be and it carries no tenant_id. `viewing_tenant_id` is CONTEXT and not "
         "a payer: nothing prices it, it is nullable, and it is SET NULL on tenant delete. "
         "Holds unit types, NUMERIC token quantities and INR unit costs, an operator id, a "
@@ -1309,7 +1309,7 @@ APPEND_ONLY_TABLES = [
     # A calling-number declaration and its withdrawal are two rows, never one row edited
     # (migration e5c1a70b93f4): the record of what was declared while a call was placed.
     "autodialer_notices",
-    # When Calevate filed a client's numbers (migration c4e1a9b7d305): a correction is a new
+    # When WHYB Voice filed a client's numbers (migration c4e1a9b7d305): a correction is a new
     # filing, never an edit of the evidence of the first.
     "a2p_number_filings",
     "credit_ledger",
@@ -1341,7 +1341,7 @@ APPEND_ONLY_TABLES = [
     "number_price_attestations",
     # Vendor credentials, versioned (PLATFORM-CONFIG §5). A new value is a new VERSION so
     # that "which key was live when this call was billed?" stays answerable a year later.
-    # Its trigger is NOT the blanket `calevate_forbid_mutation` the others carry: a KEK
+    # Its trigger is NOT the blanket `whyb_forbid_mutation` the others carry: a KEK
     # rotation must re-wrap historical DEKs in place, or the retired KEK could never be
     # removed from the environment. The trigger permits exactly `dek_wrapped`,
     # `dek_nonce`, `kek_version` and `retired_at` to change and RAISEs on everything else
@@ -1351,7 +1351,7 @@ APPEND_ONLY_TABLES = [
     # Operator-attested model prices, effective-dated (PLATFORM-CONFIG §5). A correction is
     # a NEW effective-dated row so that "which price was live when this month's minutes ran"
     # stays answerable for a re-rendered invoice. Unlike platform_secrets there is NO
-    # rewrap exception: the blanket `calevate_forbid_mutation` applies, so every column is
+    # rewrap exception: the blanket `whyb_forbid_mutation` applies, so every column is
     # immutable once written and there is no UPDATE this table ever needs.
     # What an operator attested about a provider's data-use terms for the dashboard assist
     # leg (D-477). Append-only for platform_model_prices' reason: "what did we believe, on
@@ -1403,7 +1403,7 @@ APPEND_ONLY_TABLES = [
     # `platform_model_prices`' reason, one surface closer to the client: a closed month's
     # statement is DERIVED, so a rate row somebody could edit would silently re-price a
     # month the client already paid for out of their wallet. A correction is a new row at a
-    # later instant, and the blanket `calevate_forbid_mutation` applies with no carve-out.
+    # later instant, and the blanket `whyb_forbid_mutation` applies with no carve-out.
     "platform_list_rates",
     # Withdrawing a scheduled card (D-550). Append-only for `platform_list_rates`' reason,
     # inverted: the rate rows cannot be deleted, so this row is the only thing standing
@@ -1423,7 +1423,7 @@ APPEND_ONLY_TABLES = [
     # attestation is a witness that can be told what it saw — which is the entire property
     # these two tables exist to provide once there is no vendor left to disagree with us.
     # A correction is a new attestation at a later `observed_at`; a config change is a new
-    # version. The blanket `calevate_forbid_mutation` applies with no carve-out.
+    # version. The blanket `whyb_forbid_mutation` applies with no carve-out.
     "agent_config_versions",
     "agent_config_attestations",
     # Every step the auto-healer took (D-701). A record of automatic action on clients'

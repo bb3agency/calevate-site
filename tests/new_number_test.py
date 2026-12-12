@@ -48,7 +48,7 @@ from apps.api.engine.number_papers import (
 from apps.api.forwarding import service as forwarding
 from apps.api.main import app
 from apps.workers import new_numbers as jobs
-from calevate_shared.engine import AvailableNumber, NumberSpec, ProvisionedNumber
+from whyb_shared.engine import AvailableNumber, NumberSpec, ProvisionedNumber
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -592,8 +592,8 @@ async def test_plivos_word_that_an_application_changed_reads_that_client_at_once
 
 async def test_only_an_alias_of_ours_names_a_client() -> None:
     tenant = uuid.uuid4()
-    assert new_number_papers.marked_tenant(f"calevate-{tenant}-3") == tenant
-    for other in ("", f"calevate-{tenant}", f"other-{tenant}-1", "calevate-nope-1"):
+    assert new_number_papers.marked_tenant(f"whyb-{tenant}-3") == tenant
+    for other in ("", f"whyb-{tenant}", f"other-{tenant}-1", "whyb-nope-1"):
         assert new_number_papers.marked_tenant(other) is None
 
 
@@ -848,7 +848,7 @@ async def test_callers_are_not_told_while_an_own_line_still_rings_the_old_number
         await session.execute(
             text(
                 "INSERT INTO forwarded_lines (id, tenant_id, e164, line_kind, carrier, mode, "
-                "ring_seconds, calevate_number_id, status, attested_by, attested_at) VALUES "
+                "ring_seconds, whyb_number_id, status, attested_by, attested_at) VALUES "
                 "(:id, :t, :e, 'mobile', 'airtel', 'all_calls', 0, :old, 'working', :u, now())"
             ),
             {
@@ -866,7 +866,7 @@ async def test_callers_are_not_told_while_an_own_line_still_rings_the_old_number
     await account.move("pipecat")
     async with tenant_session(account.tenant_id) as session:
         # A line added now goes to the number that answers now.
-        assert (await forwarding.calevate_numbers(session))[0].id == given
+        assert (await forwarding.whyb_numbers(session))[0].id == given
     async with _http(await _owner(account)) as owner:
         (line,) = (await owner.get("/v1/new-number")).json()["forwarded"]
         assert line["reaches_new"] is False
@@ -874,7 +874,7 @@ async def test_callers_are_not_told_while_an_own_line_still_rings_the_old_number
         assert refused.json()["type"].endswith("new_number_still_forwards")
         async with tenant_session(account.tenant_id) as session:
             await session.execute(
-                text("UPDATE forwarded_lines SET calevate_number_id = :n"), {"n": given}
+                text("UPDATE forwarded_lines SET whyb_number_id = :n"), {"n": given}
             )
         assert (await owner.post("/v1/new-number/callers-told")).json()["step"] == "done"
 

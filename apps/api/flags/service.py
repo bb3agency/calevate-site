@@ -81,7 +81,7 @@ log = get_logger(__name__)
 #: per-session dict, and in this repo a session's life IS a request's transaction
 #: (`db/session.tenant_session` opens one per `async with`), so the memo cannot outlive
 #: the transaction that read it. A module-level dict keyed by tenant would outlive both.
-_MEMO_KEY = "calevate.feature_flag_overrides"
+_MEMO_KEY = "whyb.feature_flag_overrides"
 
 FlagSource = Literal["platform_default", "tenant_override"]
 

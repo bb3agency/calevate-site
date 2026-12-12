@@ -240,7 +240,7 @@ async def test_a_real_worker_drops_an_unregistered_job_and_the_alerter_reports_i
     async def registered(ctx: dict[str, object], payload: dict[str, object]) -> str:
         return "ok"
 
-    queue = f"calevate:test:terminal-alert:{secrets.token_hex(4)}"
+    queue = f"whyb:test:terminal-alert:{secrets.token_hex(4)}"
     redis_settings = RedisSettings.from_dsn(get_settings().redis_url)
     try:
         pool = await create_pool(redis_settings, default_queue_name=queue)

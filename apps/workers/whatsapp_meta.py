@@ -4,7 +4,7 @@
   webhooks.py`) to the client it belongs to: a template's review verdict, an account or
   number event, a failed delivery. The WABA names the client through
   `whatsapp_waba_session`, then everything runs under that client's `tenant_session`.
-* `seed_whatsapp_templates` submits Calevate's standard templates to a newly connected
+* `seed_whatsapp_templates` submits WHYB Voice's standard templates to a newly connected
   account (enqueued through the outbox by `api/whatsapp/signup.queue_templates`).
 
 Alarms an operator acts on: a rejected or paused template, an account Meta restricted or a
@@ -19,7 +19,7 @@ from typing import Any, Final
 from uuid import UUID
 
 from arq import Retry
-from calevate_shared.backoff import ladder_delay_s
+from whyb_shared.backoff import ladder_delay_s
 from sqlalchemy import text
 
 from apps.api.core.alerting import alert

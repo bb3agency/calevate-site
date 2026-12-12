@@ -195,7 +195,7 @@ check the test before anything else.
 
 Retries reuse the same `delivery_id` (minted at enqueue time in `enqueue_event`, NOT in
 the worker), so one delivery = one forensic row, and a receiver deduplicating on the
-`X-Calevate-Delivery` header sees a retry as a retry.
+`X-Whyb-Delivery` header sees a retry as a retry.
 
 ## 5. Delivery forensics: webhook_deliveries
 
@@ -245,15 +245,15 @@ All from `deliver` / `sign_payload` / `verify_signature` in
    `follow_redirects=False` and will not chase a redirect with a signed body. An
    endpoint behind an http→https redirect fails every delivery.
 2. **Respond within 10 seconds** (`DELIVERY_TIMEOUT_S`). Ack fast, process async.
-3. **Verify the signature correctly.** Header `X-Calevate-Signature`, format
+3. **Verify the signature correctly.** Header `X-Whyb-Signature`, format
    `t={timestamp},v1={hex}` (two `v1` during a rotation; accept any match) — HMAC-SHA256 over the string `{timestamp}.{body}` with
    their endpoint secret. Tolerance is 5 minutes (`tolerance_s = 300` in
    `verify_signature` — shipped reference implementation). The two classic client bugs:
    verifying over the body alone (missing the `{timestamp}.` prefix), and a server
    clock skewed past 5 minutes rejecting every event as stale.
-4. **Other headers**: `X-Calevate-Timestamp`, `X-Calevate-Event`,
-   `X-Calevate-Delivery` (dedupe key — the envelope's `id` is the delivery id, not the
-   object id), User-Agent `Calevate-Webhooks/1`.
+4. **Other headers**: `X-Whyb-Timestamp`, `X-Whyb-Event`,
+   `X-Whyb-Delivery` (dedupe key — the envelope's `id` is the delivery id, not the
+   object id), User-Agent `Whyb-Webhooks/1`.
 5. **Phone is masked by default** in `lead.*` payloads (`lead_payload`) — a "the phone
    field looks redacted" complaint is the default working, not a bug. Raw phone is a
    per-endpoint opt-in recorded in the config row, changed by us on request.

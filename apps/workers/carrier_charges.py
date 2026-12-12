@@ -36,7 +36,7 @@ from typing import Any, Final, cast
 from uuid import UUID
 
 from arq import Retry
-from calevate_shared.backoff import ladder_delay_s
+from whyb_shared.backoff import ladder_delay_s
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.billing.engine_minutes import (
@@ -75,7 +75,7 @@ _PRICE_Q: Final = Decimal("0.01")
 
 
 def ledger_key(day: date) -> str:
-    return f"calevate:carrier:plivo:charges:{day.isoformat()}"
+    return f"whyb:carrier:plivo:charges:{day.isoformat()}"
 
 
 def _day_of(at: datetime) -> date:

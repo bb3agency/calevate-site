@@ -14,7 +14,7 @@ import pytest
 import serve
 import uvicorn
 import websockets
-from calevate_shared import voice_lines
+from whyb_shared import voice_lines
 from voice_worker import api_client
 from voice_worker import call as call_module
 from voice_worker.call import RECORDING_PATIENCE_S, SETTLE_BUDGET_S

@@ -48,7 +48,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from uuid import UUID
 
-from calevate_shared.retrieval import (
+from whyb_shared.retrieval import (
     Passage,
     RetrievalProvider,
     RetrievalRequest,

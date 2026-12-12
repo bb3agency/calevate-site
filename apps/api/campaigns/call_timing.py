@@ -18,7 +18,7 @@ from dataclasses import dataclass
 from datetime import UTC, date, datetime, time, timedelta
 from typing import Any, Final
 
-from calevate_shared.calling_window import DEFAULT_WINDOW, IST
+from whyb_shared.calling_window import DEFAULT_WINDOW, IST
 
 from apps.api.campaigns.business_window import day_open
 

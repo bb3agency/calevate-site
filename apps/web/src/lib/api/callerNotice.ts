@@ -6,7 +6,7 @@
  * `GET /v1/compliance/caller-notice` shipped complete — mounted, permissioned, response-
  * modelled, generated into `schema.d.ts` — and reachable by nothing. DPDP Rule 3 requires
  * a client to tell their callers, ITEM BY ITEM, what is collected and how long it is
- * kept; for a Calevate account that list is their extraction schema, their retention
+ * kept; for a WHYB Voice account that list is their extraction schema, their retention
  * settings and their announcement toggles, and all three live in OUR database. So the one
  * party who owes the notice is the one party who cannot see the facts it has to state.
  * Leaving the endpoint uncalled meant a client wrote that notice from memory, or did not

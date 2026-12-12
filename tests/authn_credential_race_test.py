@@ -58,7 +58,7 @@ STAGGER_S = 0.15
 async def operator() -> AsyncIterator[tuple[uuid.UUID, str]]:
     """One admin-realm operator with no credentials of any kind yet."""
     admin_id = uuid.uuid4()
-    email = f"race-{admin_id.hex[:10]}@calevate-test.example"
+    email = f"race-{admin_id.hex[:10]}@whyb-test.example"
     async with untenanted_session() as session:
         await session.execute(
             text(

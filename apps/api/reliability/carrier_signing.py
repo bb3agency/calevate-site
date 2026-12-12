@@ -1,7 +1,7 @@
 """The token Plivo signs its requests with, handed from the workers to voice-runtime.
 
 Plivo signs every request it makes to us with HMAC-SHA256 under the account's Auth Token
-(`calevate_shared.plivo_signature`), so checking it needs the token itself. voice-runtime does not
+(`whyb_shared.plivo_signature`), so checking it needs the token itself. voice-runtime does not
 read `platform_secrets` (`apps/voice-runtime/main.py`, `start_config_refresher(with_secrets=False)`)
 and holds no `PLATFORM_KEK`, so the token reaches it the way the loop's reading does
 (`reliability/loop_reading`): the workers, which hold every credential, keep it in Redis
@@ -25,7 +25,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Final
 
-from calevate_shared.plivo_signature import (
+from whyb_shared.plivo_signature import (
     MAIN_SIGNATURE_HEADER,
     NONCE_HEADER,
     SIGNATURE_HEADER,
@@ -38,7 +38,7 @@ from apps.api.reliability.engine_intake_keys import open_carrier_tokens, seal_ca
 
 log = get_logger(__name__)
 
-KEY: Final = "calevate:carrier:plivo_signing"
+KEY: Final = "whyb:carrier:plivo_signing"
 #: How long what the workers kept lasts with nobody keeping it again. They keep it every minute,
 #: so this only runs out when the workers have been down for a day.
 KEPT_S: Final = 86_400

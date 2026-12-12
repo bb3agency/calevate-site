@@ -48,7 +48,7 @@ minute wait for `completed` (TRD §5) rather than anything a caller experienced.
 
 WHAT THE ENGINE ACTUALLY REPORTS — AND THE FINDING THAT CHANGES A GATE
 ----------------------------------------------------------------------
-`ExecutionSnapshot` (packages/shared/src/calevate_shared/engine.py) carries no timing
+`ExecutionSnapshot` (packages/shared/src/whyb_shared/engine.py) carries no timing
 finer than `duration_s`, and `BolnaEngine._snapshot` maps nothing finer: `transcript`
 comes from `parse_transcript`, which reads prefix-tagged plain text and leaves
 `TranscriptTurn.start_ms` / `end_ms` NULL for every Bolna turn. So today nothing reaches

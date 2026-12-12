@@ -30,22 +30,22 @@ UV = "ghcr.io/astral-sh/uv:python3.12-bookworm-slim"
 NGINX = "nginx:mainline"
 POSTGRES = "pgvector/pgvector:pg16"
 REDIS = "redis:7-alpine"
-STORE = "calevate-dev-minio"
+STORE = "whyb-dev-minio"
 #: Containers, networks and volume of one walk are named after this, and only those are removed.
-NAME = "calevate-bolna-walk"
+NAME = "whyb-bolna-walk"
 #: Our own machines, and the world. The front is on both, as on the server.
 INSIDE, OUTSIDE = f"{NAME}-inside", f"{NAME}-outside"
 #: A range holding an address Bolna's call events come from (the default of the setting
 #: `bolna_webhook_source_ips`), and public, which a recording's address must be.
 WORLD_RANGE, BOLNA_ADDRESS = "13.203.39.0/24", "13.203.39.153"
 TLS = f"{NAME}-tls"
-DOMAIN = "calevate-walk.test"
+DOMAIN = "whyb-walk.test"
 
 
 def _google_host() -> str:
     """Where our model is asked, from the one line allowed to name it
     (`scripts/check_model_residency.py`). Read as text: this script runs without our packages."""
-    source = ROOT / "packages/shared/src/calevate_shared/engine.py"
+    source = ROOT / "packages/shared/src/whyb_shared/engine.py"
     held = re.search(
         r'^_GOOGLE_OPENAI_COMPAT_SUFFIX: Final = "([^/"]+)/', source.read_text("utf-8"), re.M
     )
@@ -80,7 +80,7 @@ def made(subject, issuer, key, signer, *extensions):
 def called(name):
     return x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, name)])
 root, leaf = ec.generate_private_key(ec.SECP256R1()), ec.generate_private_key(ec.SECP256R1())
-authority = called("calevate walk")
+authority = called("whyb walk")
 usage = x509.KeyUsage(True, False, False, False, False, True, True, False, False)
 ca = made(authority, authority, root, root, (x509.BasicConstraints(True, 0), True), (usage, True),
           (x509.SubjectKeyIdentifier.from_public_key(root.public_key()), False))
@@ -108,7 +108,7 @@ _PREPARE = "alembic upgrade head && python -m scripts.seed && python -c '{bucket
 
 def _nginx_conf() -> str:
     # The headers the server's own nginx sends, so a caller's address is proved the same way.
-    proxied = (ROOT / "infra/nginx/snippets/calevate-proxy.conf").read_text(encoding="utf-8")
+    proxied = (ROOT / "infra/nginx/snippets/whyb-proxy.conf").read_text(encoding="utf-8")
     proxied += "proxy_connect_timeout 5s; proxy_read_timeout 120s; client_max_body_size 64m;"
 
     def server(names: str, target: str) -> str:
@@ -134,13 +134,13 @@ def _stack_env() -> dict[str, str]:
     return {
         "APP_ENV": "local",
         "ENGINE": "bolna",
-        "DATABASE_URL": "postgresql+psycopg://calevate_app:calevate_app@postgres:5432/calevate",
-        "ALEMBIC_DATABASE_URL": "postgresql+psycopg://calevate:calevate@postgres:5432/calevate",
+        "DATABASE_URL": "postgresql+psycopg://whyb_app:whyb_app@postgres:5432/whyb",
+        "ALEMBIC_DATABASE_URL": "postgresql+psycopg://whyb:whyb@postgres:5432/whyb",
         "REDIS_URL": "redis://redis:6379/0",
         "OBJECT_STORE_ENDPOINT": "http://store:9000",
-        "OBJECT_STORE_BUCKET": "calevate-walk",
-        "AWS_ACCESS_KEY_ID": "calevate",
-        "AWS_SECRET_ACCESS_KEY": "calevate123",
+        "OBJECT_STORE_BUCKET": "whyb-walk",
+        "AWS_ACCESS_KEY_ID": "whyb",
+        "AWS_SECRET_ACCESS_KEY": "whybvoice123",
         "AWS_DEFAULT_REGION": "us-east-1",
         "SARVAM_API_KEY": "walk-sarvam",
         "WEBHOOK_BASE_URL": f"https://{OURS[1]}",
@@ -221,17 +221,17 @@ def up(venv: str) -> None:
     made = ["-v", f"{TLS}:/tls", "-v", f"{venv}:/opt/venv:ro", UV, "/opt/venv/bin/python"]
     docker("run", "--rm", *made, "-c", _CERTIFICATE, *OURS, *PROVIDERS)
 
-    account = {"POSTGRES_USER": "calevate", "POSTGRES_PASSWORD": "calevate"}
+    account = {"POSTGRES_USER": "whyb", "POSTGRES_PASSWORD": "whyb"}
     start("postgres", "--tmpfs", "/var/lib/postgresql/data", *_flags(account), POSTGRES)
     start("redis", REDIS, "redis-server", "--save", "")
     keys = {
-        "MINIO_ROOT_USER": "calevate",
-        "MINIO_ROOT_PASSWORD": "calevate123",
+        "MINIO_ROOT_USER": "whyb",
+        "MINIO_ROOT_PASSWORD": "whybvoice123",
         # What we put is asked to be encrypted at rest, which this store refuses without a key.
         "MINIO_KMS_SECRET_KEY": "walk:" + base64.b64encode(b"w" * 32).decode(),
     }
     start("store", *_flags(keys), STORE, "server", "/data")
-    until("postgres", "exec", f"{NAME}-postgres", "pg_isready", "-U", "calevate", "-h", "localhost")
+    until("postgres", "exec", f"{NAME}-postgres", "pg_isready", "-U", "whyb", "-h", "localhost")
 
     stack = _python(venv)
     print("migrating and seeding", flush=True)
@@ -303,7 +303,7 @@ def main() -> None:
     parser.add_argument("--keep", action="store_true", help="leave the stack up afterwards")
     parser.add_argument("--again", action="store_true", help="walk on the stack left up")
     parser.add_argument("--down", action="store_true", help="take the stack down and stop")
-    parser.add_argument("--venv", default="calevate-walk-api-venv", help="Docker volume")
+    parser.add_argument("--venv", default="whyb-walk-api-venv", help="Docker volume")
     args = parser.parse_args()
     if args.down:
         down()

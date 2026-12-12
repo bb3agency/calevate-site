@@ -217,7 +217,7 @@ class SupportContactOut(BaseModel):
     "/help/contact",
     response_model=SupportContactOut,
     openapi_extra=permission_meta("org:read"),
-    summary="The Calevate support number and the hours it is answered",
+    summary="The WHYB Voice support number and the hours it is answered",
     description="Both are console settings; `available` is false until both are set.",
 )
 async def support_contact(
@@ -470,7 +470,7 @@ def requires_membership_write() -> PermissionDependency:
 
     A DEPENDENCY RATHER THAN FOUR CALLS, for `kb/curation.requires_kb_curation`'s reason:
     the four routes are one surface with one rule, and the fourth is where a per-handler
-    line gets forgotten. It carries `calevate_permission` / `calevate_realm` because
+    line gets forgotten. It carries `whyb_permission` / `whyb_realm` because
     `rbac.route_enforcement` reads exactly those to prove at boot that the declared
     permission is the one enforced — a hand-rolled dependency without them fails
     `assert_policy_registry_complete`, correctly.
@@ -483,8 +483,8 @@ def requires_membership_write() -> PermissionDependency:
         return principal
 
     dep = cast("PermissionDependency", _dep)
-    dep.calevate_permission = "org:manage"
-    dep.calevate_realm = "any"
+    dep.whyb_permission = "org:manage"
+    dep.whyb_realm = "any"
     return dep
 
 

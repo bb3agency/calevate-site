@@ -50,7 +50,7 @@ from apps.api.engine.fake import FakeEngine
 from apps.workers import engine_reconciliation
 from apps.workers.engine_reconciliation import SWEEP_INTERVAL_S, sweep_engine_drift
 from arq import Retry
-from calevate_shared.engine import AgentConfig, AgentSnapshot, EngineAgentRef
+from whyb_shared.engine import AgentConfig, AgentSnapshot, EngineAgentRef
 from sqlalchemy import text
 from tests.conftest import accept_agreements, create_org_with_receptionist
 

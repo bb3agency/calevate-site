@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from apps.api.agents import script_checks
 from apps.api.agents.script_lint import LintContext, OwnerRule, owner_prohibitions
-from calevate_shared.call_script import CallScript, ConversationStage, StepExamples
+from whyb_shared.call_script import CallScript, ConversationStage, StepExamples
 
 EN = "en-IN"
 NO_CALL_BACK_TIME = "Never promise a call-back time."

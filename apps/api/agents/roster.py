@@ -36,8 +36,8 @@ from __future__ import annotations
 from typing import Any, cast
 from uuid import UUID
 
-from calevate_shared.call_script import opening_line_of, outbound_opening_of, said_notices_of
-from calevate_shared.engine import (
+from whyb_shared.call_script import opening_line_of, outbound_opening_of, said_notices_of
+from whyb_shared.engine import (
     DisclosurePosture,
     compose_opening_line,
     introduction_names,
@@ -45,8 +45,8 @@ from calevate_shared.engine import (
     placed_call_first_words,
     spoken_ai_notice,
 )
-from calevate_shared.extraction import ExtractionField
-from calevate_shared.lead_fields import business_only
+from whyb_shared.extraction import ExtractionField
+from whyb_shared.lead_fields import business_only
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -191,7 +191,7 @@ def agent_out(r: Any) -> AgentOut:
         engine=r[6],
         published=is_published(r[3]),
         # What its campaigns and lines note, one per key; the core every call also notes is
-        # `GET /v1/lead-fields` (`calevate_shared.lead_fields`).
+        # `GET /v1/lead-fields` (`whyb_shared.lead_fields`).
         extraction_fields=_jobs_fields(r[8]),
         ai_disclosure_line=r[9],
         ai_disclosure_enabled=bool(r[10]),

@@ -23,7 +23,7 @@ from datetime import UTC, date, datetime, time, timedelta
 from typing import Annotated, Any, Final
 from uuid import UUID
 
-from calevate_shared.config import CAMPAIGN_CONCURRENCY_CEILING, CAMPAIGN_RETRY_ATTEMPTS_CEILING
+from whyb_shared.config import CAMPAIGN_CONCURRENCY_CEILING, CAMPAIGN_RETRY_ATTEMPTS_CEILING
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -1170,7 +1170,7 @@ async def _plan_consent(session: AsyncSession, actor: ToolActor, args: Mapping[s
         title=f"Record where “{name}”'s list came from",
         summary=(
             f"Record for “{name}” that {_CONSENT_WORDS[parsed.source]}, and that this "
-            f"permission was collected on {when}. Calevate checks this before the campaign "
+            f"permission was collected on {when}. WHYB Voice checks this before the campaign "
             "can start; say it only if it is true."
         ),
         current=None,

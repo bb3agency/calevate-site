@@ -211,7 +211,7 @@ async def test_the_dial_context_carries_the_floor_only_where_the_engine_needs_it
     refuse — the safe direction, and still a broken product.
     """
     from apps.api.agents.service import _call_prompt_for
-    from calevate_shared.engine import TRUTHFUL_ANSWER_MARKER
+    from whyb_shared.engine import TRUTHFUL_ANSWER_MARKER
 
     tenant_id, agent_id = await _publishable_agent()
     async with tenant_session(tenant_id) as session:

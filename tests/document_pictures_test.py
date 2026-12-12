@@ -31,7 +31,7 @@ from apps.workers.document_ocr import OcrImage, PictureText, PictureTranscripts
 from apps.workers.document_pictures import PICTURE_LABEL, PictureCollector, picture_block
 from apps.workers.document_text import assemble, read_document
 from apps.workers.first_run import documents_block
-from calevate_shared.document_ingest import MAX_OCR_IMAGES
+from whyb_shared.document_ingest import MAX_OCR_IMAGES
 from fpdf import FPDF
 from openpyxl import Workbook
 from openpyxl.drawing.image import Image as SheetImage

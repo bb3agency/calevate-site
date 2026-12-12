@@ -15,8 +15,8 @@ from typing import Any
 import pytest
 from apps.workers import opening_line
 from apps.workers.script_assist import ScriptBrief, UnusableAnswerError
-from calevate_shared.opening_notices import NONE_SAID
-from calevate_shared.spoken_guard import (
+from whyb_shared.opening_notices import NONE_SAID
+from whyb_shared.spoken_guard import (
     INTRODUCED_NAMES_RULE,
     QUESTION_END_RULE,
     UNINTRODUCED_RULE,

@@ -259,10 +259,10 @@ def test_every_permission_the_live_route_table_declares_is_real_and_reachable() 
     should be able to see the live table stated in the terms the checks use.
     """
     declared = {
-        str((route.openapi_extra or {}).get("x-calevate-permission"))
+        str((route.openapi_extra or {}).get("x-whyb-permission"))
         for route in iter_api_routes(app)
         if not any(route.path.startswith(prefix) for prefix in PUBLIC_PREFIXES)
-        and (route.openapi_extra or {}).get("x-calevate-permission")
+        and (route.openapi_extra or {}).get("x-whyb-permission")
     }
     assert declared, "no route declares a permission — route discovery is broken"
     assert declared <= KNOWN_PERMISSIONS, sorted(declared - KNOWN_PERMISSIONS)
@@ -289,7 +289,7 @@ def test_every_mutating_permission_is_a_permission() -> None:
     route's permission against this set, and a member nothing declares is never hit."""
     assert MUTATING_PERMISSIONS <= KNOWN_PERMISSIONS
     declared = {
-        (route.openapi_extra or {}).get("x-calevate-permission") for route in iter_api_routes(app)
+        (route.openapi_extra or {}).get("x-whyb-permission") for route in iter_api_routes(app)
     }
     unused = MUTATING_PERMISSIONS - declared
     assert not unused, f"MUTATING_PERMISSIONS names permissions no route declares: {sorted(unused)}"

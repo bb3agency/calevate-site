@@ -21,8 +21,8 @@ from datetime import UTC, datetime, timedelta
 from typing import Any, Final, Literal, cast, get_args
 from uuid import UUID
 
-from calevate_shared.config import OWN_KEY_ENGINES, EngineName, Settings
-from calevate_shared.languages import find_language
+from whyb_shared.config import OWN_KEY_ENGINES, EngineName, Settings
+from whyb_shared.languages import find_language
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 

@@ -6,7 +6,7 @@ Create Date: 2026-10-12 12:00:00.000000
 
 The client's voice settings of founder decisions F3 and F9 (12 Oct 2026), on the D-751 pattern:
 seven nullable columns on `agents` (NULL inherits the account's value) and the same seven as
-`default_*` on `organizations` (NULL follows Calevate's, `agents/call_handling`), so no row is
+`default_*` on `organizations` (NULL follows WHYB Voice's, `agents/call_handling`), so no row is
 backfilled and no live agent changes until somebody chooses.
 
 - `nudge_after_seconds`: ask "are you still there?" after this many seconds, 5-180, or 0 for
@@ -19,7 +19,7 @@ backfilled and no live agent changes until somebody chooses.
 Ranges are ThinnestAI's `voice` fields (ThinnestAI email of 12 Oct 2026, VENDOR-STATED).
 
 And `organizations.call_lines` (F7): how many calls one client may have at once, 1-50; NULL is
-Calevate's default (2 for a paying client, 1 on a free trial, `tenancy/call_lines`).
+WHYB Voice's default (2 for a paying client, 1 on a free trial, `tenancy/call_lines`).
 
 Both tables already carry FORCEd row-level security on `tenant_id` / `id`; a column adds no
 policy. Locking: ADD COLUMN without a default is a catalog change; each CHECK is added NOT VALID

@@ -30,20 +30,20 @@ from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Any, Final
 
 import httpx
-from calevate_shared import verticals
-from calevate_shared.call_script import (
+from whyb_shared import verticals
+from whyb_shared.call_script import (
     CALL_BACK,
     END_OF_CALL,
     CallScript,
     ConversationStage,
 )
-from calevate_shared.engine import (
+from whyb_shared.engine import (
     SARVAM_DEFAULT_LLM,
     azure_openai_base_url,
     google_openai_compat_base_url,
 )
-from calevate_shared.opening_notices import WovenNotices, woven_notice_problems
-from calevate_shared.spoken_guard import (
+from whyb_shared.opening_notices import WovenNotices, woven_notice_problems
+from whyb_shared.spoken_guard import (
     english_problem,
     generation_guidance,
     introduced_opening_problem,

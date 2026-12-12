@@ -39,7 +39,7 @@ from apps.api.db.session import untenanted_session
 from apps.api.engine import get_engine, reset_engine_cache
 from apps.api.reliability.service import body_hash, claim_inbox_event
 from apps.workers import pipeline
-from calevate_shared.engine import ExecutionSnapshot
+from whyb_shared.engine import ExecutionSnapshot
 from httpx import ASGITransport, AsyncClient
 from main import app as voice_app  # apps/voice-runtime is on the pytest path (D-18)
 from sqlalchemy import text

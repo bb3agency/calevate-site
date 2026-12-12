@@ -52,7 +52,7 @@ export default function RootError({
   // into the server log for a server-side throw, since Next strips the message in
   // production and leaves only that hash.
   useEffect(() => {
-    console.error("[calevate] uncaught render error", {
+    console.error("[whyb] uncaught render error", {
       digest: error.digest,
       name: error.name,
       message: error.message,

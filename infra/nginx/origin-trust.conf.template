@@ -18,7 +18,7 @@
 # It fails in the direction that looks like a working lock. Direct-to-IP is refused —
 # correct — and every real visitor is refused too, with the identical 403, so the config
 # reads as "origin locked" right up until the moment somebody tries to use the product.
-# `admin.calevate.tech` returned 403 to its own first administrator holding a valid
+# `admin.whybvoice.com` returned 403 to its own first administrator holding a valid
 # single-use setup link.
 #
 # THE ADDRESS TO TEST IS `$realip_remote_addr`, which is the one realip preserves: the
@@ -46,7 +46,7 @@
 # Substituted variables: none. Kept as a `.template` so `render_nginx` stages every
 # conf.d file the same way and `install_nginx`'s byte-comparison covers this one too.
 
-geo $realip_remote_addr $calevate_from_cloudflare {
+geo $realip_remote_addr $whyb_from_cloudflare {
     default 0;
 
     173.245.48.0/20 1;
@@ -74,14 +74,14 @@ geo $realip_remote_addr $calevate_from_cloudflare {
     2c0f:f248::/32 1;
 }
 
-geo $remote_addr $calevate_from_loopback {
+geo $remote_addr $whyb_from_loopback {
     default 0;
     127.0.0.1 1;
     ::1 1;
 }
 
 # 1 only when BOTH are 0 — not from Cloudflare and not from this box.
-map "$calevate_from_cloudflare$calevate_from_loopback" $calevate_origin_denied {
+map "$whyb_from_cloudflare$whyb_from_loopback" $whyb_origin_denied {
     default 0;
     "00" 1;
 }

@@ -25,7 +25,7 @@ from datetime import time
 from typing import Any, Final, Literal, get_args
 from uuid import UUID
 
-from calevate_shared.call_words import LivePattern, say
+from whyb_shared.call_words import LivePattern, say
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.agents.call_rules import BASED_IN, CALLS_BETWEEN, OPEN, SERVES

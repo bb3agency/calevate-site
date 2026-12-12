@@ -17,7 +17,7 @@ from dataclasses import dataclass, field
 from typing import Any, Final
 from urllib.parse import parse_qsl
 
-from calevate_shared.voice_session import CarrierName, CarrierSignature, OpenSession
+from whyb_shared.voice_session import CarrierName, CarrierSignature, OpenSession
 from fastapi import WebSocket, WebSocketDisconnect
 from pipecat.frames.frames import Frame
 from pipecat.serializers.base_serializer import FrameSerializer

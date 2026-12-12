@@ -27,7 +27,7 @@ of which are decidable from the source, plus the one cluster-level hazard the wa
    walks; a source rule finds it on the first CI run after the mistake.
 
 3. **A ROLE is cluster-wide and a migration is not.** `05bba2f3c19c` creates
-   `calevate_app`; its downgrade used to `DROP ROLE` it unconditionally. On a cluster
+   `whyb_app`; its downgrade used to `DROP ROLE` it unconditionally. On a cluster
    hosting a second database that also uses the role, PostgreSQL refuses ("cannot be
    dropped because some objects depend on it: N objects in database X") and the whole
    downgrade rolls back — `alembic downgrade base` simply cannot complete. On a cluster
@@ -45,7 +45,7 @@ import re
 from pathlib import Path
 
 import pytest
-from calevate_shared.config import Settings
+from whyb_shared.config import Settings
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import create_async_engine
@@ -54,7 +54,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 VERSIONS = REPO_ROOT / "alembic" / "versions"
 
 CORE_REVISION = "05bba2f3c19c"
-APP_ROLE = "calevate_app"
+APP_ROLE = "whyb_app"
 
 #: A migration may name a function through an f-string over a module constant
 #: (`f"DROP FUNCTION IF EXISTS {TRUNCATE_FN}()"`). Matching the literal name would then

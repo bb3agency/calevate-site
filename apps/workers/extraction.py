@@ -105,13 +105,13 @@ from functools import lru_cache
 from typing import TYPE_CHECKING, Any, Final, Protocol, cast
 
 import httpx
-from calevate_shared.business_outcomes import BusinessOutcome, match_outcome
-from calevate_shared.call_words import Live as _Live
-from calevate_shared.call_words import LivePattern as _LivePattern
-from calevate_shared.call_words import extend as _extend
-from calevate_shared.call_words import say as _say
-from calevate_shared.call_words import words as _words
-from calevate_shared.engine import (
+from whyb_shared.business_outcomes import BusinessOutcome, match_outcome
+from whyb_shared.call_words import Live as _Live
+from whyb_shared.call_words import LivePattern as _LivePattern
+from whyb_shared.call_words import extend as _extend
+from whyb_shared.call_words import say as _say
+from whyb_shared.call_words import words as _words
+from whyb_shared.engine import (
     AZURE_LOCATION,
     AZURE_OPENAI_DEFAULT_MODEL,
     SARVAM_DEFAULT_LLM,
@@ -119,7 +119,7 @@ from calevate_shared.engine import (
     google_openai_compat_base_url,
     keeps_default_temperature,
 )
-from calevate_shared.extraction import (
+from whyb_shared.extraction import (
     GOAL_REASON_MAX,
     GOAL_VERDICTS,
     MODEL_MOMENT_KINDS,
@@ -148,8 +148,8 @@ from calevate_shared.extraction import (
     settled_next_step,
     validate_extraction,
 )
-from calevate_shared.lead_fields import core_meaning
-from calevate_shared.said_choice import catch_all, named_choices
+from whyb_shared.lead_fields import core_meaning
+from whyb_shared.said_choice import catch_all, named_choices
 
 from apps.api.core import provider_health
 from apps.api.core.alerting import record_extraction_failure
@@ -271,7 +271,7 @@ class ExtractionUnusableError(ValueError):
 #:
 #: THE NUMBER IS PINNED TO NGINX BY A TEST, NOT BY THIS COMMENT.
 #: `tests/assist_deadline_test.py` reads `proxy_read_timeout` out of
-#: `infra/nginx/snippets/calevate-proxy.conf` and asserts
+#: `infra/nginx/snippets/whyb-proxy.conf` and asserts
 #: `2 * ASSIST_TIMEOUT_S + ASSIST_ROUTE_RESERVE_S < proxy` — two numbers in two languages
 #: in two files, which a comment cannot keep honest.
 ASSIST_TIMEOUT_S: Final = 15.0
@@ -565,7 +565,7 @@ class SarvamExtractor:
 #:
 #: `date` is `string` and not `format: "date"`. A date field resolves a day the caller named
 #: from today only when the prompt carries the call's date, and is null otherwise
-#: (`calevate_shared.extraction._date_field_rule`); `coerce_value` turns anything that is not
+#: (`whyb_shared.extraction._date_field_rule`); `coerce_value` turns anything that is not
 #: ISO into null. A schema-level date format would force a calendar date out of the model
 #: where null is the right answer. Strict mode does not support `format` anyway (Microsoft
 #: Learn, "How to use structured outputs", unsupported string keywords, read 29 Nov 2026).
@@ -602,7 +602,7 @@ _FIXED_PROPERTIES: Final[dict[str, dict[str, Any]]] = {
 #: spelled here rather than derived from a tenant's anything — and it is a LABEL, not an
 #: identity: the schema itself differs per agent, so a name that tried to identify one
 #: would be a second, wronger version of `extraction_schemas.version`.
-RESPONSE_SCHEMA_NAME: Final = "calevate_call_extraction"
+RESPONSE_SCHEMA_NAME: Final = "whyb_call_extraction"
 
 
 def _schema_property(field: ExtractionField) -> dict[str, Any]:
@@ -628,7 +628,7 @@ def _schema_property(field: ExtractionField) -> dict[str, Any]:
     return prop
 
 
-#: The `moments` list, as `calevate_shared.extraction._moments_section` asks for it. Only
+#: The `moments` list, as `whyb_shared.extraction._moments_section` asks for it. Only
 #: in the schema when the request asks for moments; `clean_moment_candidates` still
 #: validates each entry, because the schema has no bounds (strict mode keywords, below).
 _MOMENTS_PROPERTY: Final[dict[str, Any]] = {
@@ -660,7 +660,7 @@ def build_response_schema(
 
     Both model legs send it: Azure (below) and Sarvam (`SarvamExtractor`). `moments` adds
     the key-moments list and the `evidence` object (the numbered lines each value rests on,
-    `calevate_shared.extraction.grounded`) for a request that numbers the transcript's
+    `whyb_shared.extraction.grounded`) for a request that numbers the transcript's
     lines; `unlisted=False` leaves out the
     D-889 `unlisted` object, matching `build_extraction_prompt(unlisted=False)`.
 
@@ -926,7 +926,7 @@ class AzureOpenAIExtractor:
         #: question one of them cannot (no network) and the other need not (D-36 prices
         #: the Sarvam leg at zero), i.e. two implementations forced to state a number
         #: nobody meters. `record_ai_assist_usage` (D-137) meters the ASSIST leg, because
-        #: that is the one that costs Calevate rupees.
+        #: that is the one that costs WHYB Voice rupees.
         self.last_usage: TokenUsage | None = None
         #: When the assist this pass serves must be done by (`ladder_deadlines`).
         self.deadline: float | None = None
@@ -1508,7 +1508,7 @@ def said_choice(
     choices: Sequence[str], caller_turns: list[str], *, catch_alls: bool = True
 ) -> str | None:
     """The listed choice the caller left standing, said in any script or spelling
-    (`calevate_shared.said_choice`); None when they named none. `catch_alls=False` leaves
+    (`whyb_shared.said_choice`); None when they named none. `catch_alls=False` leaves
     the "something else" choices out, for asking whether a listed one was said at all."""
     named = [named_choices(turn, choices) for turn in caller_turns]
     return OfflineExtractor._settled(
@@ -1687,14 +1687,14 @@ _FALLBACK_DISCLOSURE: Final[dict[tuple[str, str], str]] = {
         "the in-app assistant."
     ),
     (AZURE_PROVIDER, TENANT_PROVIDER_UNSUPPORTED_REASON): (
-        "This was written by Calevate's own assistant model, not the AI model you chose "
+        "This was written by WHYB Voice's own assistant model, not the AI model you chose "
         "for your account: your chosen model runs your phone agents, but it cannot be "
         "used for the in-app assistant."
     ),
 }
 
 #: The same two events, for an account that HAS CHOSEN NOTHING and is therefore running the
-#: model Calevate picked (`resolve_llm_model`'s `platform` rung).
+#: model WHYB Voice picked (`resolve_llm_model`'s `platform` rung).
 #:
 #: ⚠ **"YOU CHOSE" IS FALSE ON THAT RUNG, AND IT IS THE ORDINARY RUNG, NOT A CORNER.** The
 #: platform default is `Settings.platform_llm_model` and an account that has never opened the
@@ -1717,7 +1717,7 @@ _PLATFORM_DEFAULT_DISCLOSURE: Final[dict[tuple[str, str], str]] = {
         "model runs your phone agents, but it cannot be used for the in-app assistant."
     ),
     (AZURE_PROVIDER, TENANT_PROVIDER_UNSUPPORTED_REASON): (
-        "This was written by Calevate's own assistant model, not the AI model on your "
+        "This was written by WHYB Voice's own assistant model, not the AI model on your "
         "account: that model runs your phone agents, but it cannot be used for the in-app "
         "assistant."
     ),
@@ -1759,7 +1759,7 @@ class TenantModelLeg:
 
     #: The identifier the account's agents actually run, from `resolve_llm_model`.
     model: str
-    #: OUR provider vocabulary for that model's leg (`calevate_shared.engine.LlmProvider`),
+    #: OUR provider vocabulary for that model's leg (`whyb_shared.engine.LlmProvider`),
     #: carried as a plain `str` so this module needs no engine import to hold it.
     provider: str
     #: May the DASHBOARD assist run on this provider here — the compliance question AND the
@@ -1768,7 +1768,7 @@ class TenantModelLeg:
     #: Why not, for an operator. `None` exactly when `serves_dashboard`.
     blocked_reason: str | None = None
     #: Did the ACCOUNT choose this model, or did we? `resolve_llm_model`'s `agent` and
-    #: `organization` rungs are the account's own choice; its `platform` rung is Calevate's,
+    #: `organization` rungs are the account's own choice; its `platform` rung is WHYB Voice's,
     #: and an account on it has chosen nothing. Carried because several client-facing
     #: sentences below say "the model you chose", which is only true on the first two.
     #:
@@ -2074,7 +2074,7 @@ def assist_capability(
 #: DEPLOYMENT**, because a client console has none of those and telling somebody to install
 #: `AZURE_OPENAI_RESOURCE` is instructing them to do something they have no power to do. It
 #: says what happened in their terms, keeps the support reference visible, and where the
-#: honest answer is "your Calevate team has to finish this" it says exactly that.
+#: honest answer is "your WHYB Voice team has to finish this" it says exactly that.
 #:
 #: **THE OPERATOR HALF IS THE OLD TEXT, PRESERVED RATHER THAN DELETED.** A refusal that
 #: became friendly and untraceable would be a worse defect than the one this table fixes, so
@@ -2092,7 +2092,7 @@ _ASSIST_REMEDIATION: Final[dict[tuple[str, str], str]] = {
     ("client", PROVIDER_UNAVAILABLE_REASON): (
         "The assistant did not answer just now, and there is no second assistant set up "
         "for your account. Please try again in a few minutes; if it keeps happening, "
-        "contact Calevate support and mention the AI assistant."
+        "contact WHYB Voice support and mention the AI assistant."
     ),
     ("operator", PROVIDER_UNAVAILABLE_REASON): (
         "The assistant model did not answer and this deployment has no second model "
@@ -2100,7 +2100,7 @@ _ASSIST_REMEDIATION: Final[dict[tuple[str, str], str]] = {
     ),
     ("client", NO_CREDENTIAL_REASON): (
         "The in-app assistant has not been switched on for your account yet. Your phone "
-        "agents are not affected and are running normally. Ask your Calevate team to "
+        "agents are not affected and are running normally. Ask your WHYB Voice team to "
         "enable it — there is nothing to change on your side."
     ),
     ("operator", NO_CREDENTIAL_REASON): (
@@ -2113,7 +2113,7 @@ _ASSIST_REMEDIATION: Final[dict[tuple[str, str], str]] = {
     ("client", TENANT_PROVIDER_UNSUPPORTED_REASON): (
         "The AI model you chose for your account runs your phone agents, but it cannot be "
         "used for the in-app assistant, and no other assistant is set up for your account "
-        "yet. Your agents are not affected. Ask your Calevate team to enable the "
+        "yet. Your agents are not affected. Ask your WHYB Voice team to enable the "
         "assistant — there is nothing to change on your side."
     ),
     ("operator", TENANT_PROVIDER_UNSUPPORTED_REASON): (
@@ -2144,7 +2144,7 @@ _PLATFORM_DEFAULT_REMEDIATION: Final[dict[tuple[str, str], str]] = {
     ("client", TENANT_PROVIDER_UNSUPPORTED_REASON): (
         "The AI model on your account runs your phone agents, but it cannot be used for the "
         "in-app assistant, and no other assistant is set up for your account yet. Your "
-        "agents are not affected. Ask your Calevate team to enable the assistant — there is "
+        "agents are not affected. Ask your WHYB Voice team to enable the assistant — there is "
         "nothing to change on your side."
     ),
 }

@@ -1,4 +1,4 @@
-"""Shared set-up for the forwarding tests (D-746): a client with a Calevate number, a fake
+"""Shared set-up for the forwarding tests (D-746): a client with a WHYB Voice number, a fake
 engine that places test legs, and the switches that keep the test off the network."""
 
 from __future__ import annotations
@@ -22,7 +22,7 @@ from tests.conftest import create_org_with_receptionist
 
 TRIAL_NUMBER = "+918000000501"
 SECOND_NUMBER = "+918000000502"
-CALEVATE_NUMBER_PREFIX = "+9180000"
+WHYB_NUMBER_PREFIX = "+9180000"
 
 
 async def make_client(prefix: str = "fwd") -> tuple[UUID, UUID, str]:
@@ -37,7 +37,7 @@ async def make_client(prefix: str = "fwd") -> tuple[UUID, UUID, str]:
     return UUID(str(created["id"])), UUID(str(created["agent_id"])), str(created["slug"])
 
 
-async def give_calevate_number(tenant_id: UUID, agent_id: UUID) -> tuple[UUID, str]:
+async def give_whyb_number(tenant_id: UUID, agent_id: UUID) -> tuple[UUID, str]:
     """A number we rented for the client on our own call loop, as production records one:
     `provider = 'pipecat'`. Without a provider the row is an engine-owned number with no
     rental on file, which the monthly number meter rightly alarms on for every suite after."""
@@ -81,7 +81,7 @@ async def add_line(
             carrier="airtel",
             mode=mode,
             ring_seconds=ring_seconds,
-            calevate_number_id=None,
+            whyb_number_id=None,
             attest=True,
             ip=None,
         )

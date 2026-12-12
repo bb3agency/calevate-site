@@ -31,7 +31,7 @@ from apps.api.db.session import tenant_session
 from apps.workers import starter_steps as worker
 from apps.workers.extraction import AssistCapability
 from apps.workers.script_assist import JsonAnswer
-from calevate_shared.call_script import STAGE_DETAIL_MAX, CallScript
+from whyb_shared.call_script import STAGE_DETAIL_MAX, CallScript
 from sqlalchemy import text
 from tests.agent_starters_test import _agent_rows, _create, _starters, _tenant
 

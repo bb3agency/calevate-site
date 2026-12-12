@@ -300,7 +300,7 @@ export function MarketingFooter() {
           </ul>
         </nav>
         <p className="text-xs text-ink-faint">
-          Calevate — AI phone agents for Indian businesses.
+          WHYB Voice — AI phone agents for Indian businesses.
         </p>
       </div>
     </footer>

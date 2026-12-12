@@ -21,7 +21,7 @@ import pytest
 from apps.api.agents.languages import published_extra_languages
 from apps.api.agents.service import _to_config
 from apps.api.engine import get_engine
-from calevate_shared.engine import (
+from whyb_shared.engine import (
     CLIENT_SCRIPT_OPEN,
     TRUTHFUL_ANSWER_MARKER,
     AgentConfig,

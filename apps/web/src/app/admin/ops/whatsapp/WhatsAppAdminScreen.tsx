@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * Clients' WhatsApp, for the operator (D-784): whether Calevate's Meta app is set up, how
+ * Clients' WhatsApp, for the operator (D-784): whether WHYB Voice's Meta app is set up, how
  * many new clients Meta's weekly limit has left, when Meta last delivered a webhook, and
  * each client's numbers with their templates.
  *
@@ -50,7 +50,7 @@ function setupRows(data: AdminWhatsApp): ChecklistRow[] {
       label: "Webhook verify token",
       status: data.verify_token_set ? "done" : "not_started",
       statusText: data.verify_token_set ? "Saved" : "Not saved",
-      info: `Ops > Secrets, then the same string in Meta with the callback URL https://api.calevate.tech${data.callback_path}.`,
+      info: `Ops > Secrets, then the same string in Meta with the callback URL https://api.whybvoice.com${data.callback_path}.`,
     },
     {
       id: "coexistence",
@@ -93,7 +93,7 @@ export function WhatsAppAdminScreen() {
 
   return (
     <div className="max-w-4xl space-y-10 pb-12">
-      <PageHeader description="Each client's own WhatsApp, connected through Meta with Calevate as the Tech Provider." />
+      <PageHeader description="Each client's own WhatsApp, connected through Meta with WHYB Voice as the Tech Provider." />
       <RestrictionNote reason={access.refused ? access.reason : null} />
       {access.refused ? null : report.isPending ? (
         <Skeleton rows={6} />
@@ -124,7 +124,7 @@ export function WhatsAppAdminScreen() {
             </div>
           </Section>
 
-          <ChecklistRows heading="Calevate's Meta set-up" headingLevel={2} rows={setupRows(data)} />
+          <ChecklistRows heading="WHYB Voice's Meta set-up" headingLevel={2} rows={setupRows(data)} />
 
           <Section
             title="Webhooks"
@@ -145,7 +145,7 @@ export function WhatsAppAdminScreen() {
                 {data.last_event_at === null ? "Nothing received yet" : `Last heard ${formatIST(data.last_event_at)}`}
               </StatusPill>
               <span className="text-meta text-ink-muted [overflow-wrap:anywhere]">
-                Callback https://api.calevate.tech{data.callback_path}
+                Callback https://api.whybvoice.com{data.callback_path}
               </span>
             </p>
           </Section>

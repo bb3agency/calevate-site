@@ -20,7 +20,7 @@ import { createPortal } from "react-dom";
 
 import { ScrollRegion } from "@/components/ui";
 
-const KEY = "calevate:view";
+const KEY = "whyb:view";
 const PHONE = { w: 390, h: 844 };
 
 function remembered(): "wide" | "mobile" {

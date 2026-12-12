@@ -9,8 +9,8 @@ shape (its own words, `billing/rates.install_llm_price_attestations` and
     database.
 
     price attestations   () -> Mapping[str, billing.rates.LlmPriceAttestation]
-    installed legs        () -> frozenset[calevate_shared.engine.LlmProvider]
-    dashboard data use    () -> frozenset[calevate_shared.engine.LlmProvider]
+    installed legs        () -> frozenset[whyb_shared.engine.LlmProvider]
+    dashboard data use    () -> frozenset[whyb_shared.engine.LlmProvider]
     TTS price billable    (VoiceProvider) -> bool
 
 The fourth (D-547) is the voice twin of the first, and it is a PREDICATE rather than a
@@ -60,7 +60,7 @@ from datetime import UTC, datetime
 from types import MappingProxyType
 from typing import cast
 
-from calevate_shared.engine import LlmProvider
+from whyb_shared.engine import LlmProvider
 
 from apps.api.agents.llm_models import (
     install_dashboard_data_use_reader,

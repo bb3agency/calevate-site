@@ -3,7 +3,7 @@
     GET /v1/compliance/caller-notice
 
 DPDP Rule 3 wants an ITEMISED description of the personal data collected, and for a
-Calevate client that list is their extraction schema — which only we hold. This hands it
+WHYB Voice client that list is their extraction schema — which only we hold. This hands it
 back in the shape the rule asks for, as a draft for their counsel. The reasoning, and
 everything it deliberately refuses to do, is in `compliance/caller_notice.py`; this module
 is the surface.
@@ -107,7 +107,7 @@ class CallerNoticeOut(BaseModel):
     summary="A draft of the privacy notice you owe your own callers",
     description=(
         "Indian data-protection law requires you to tell your callers, item by item, "
-        "what you collect from them and how long you keep it. For a Calevate account "
+        "what you collect from them and how long you keep it. For a WHYB Voice account "
         "that list is the fields your agents capture, your retention settings and your "
         "announcement settings — which live here. This generates a DRAFT from them, "
         "with blanks marked where only you can answer. It is not legal advice and must "

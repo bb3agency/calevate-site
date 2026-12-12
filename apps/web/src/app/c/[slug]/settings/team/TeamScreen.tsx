@@ -46,7 +46,7 @@ import { teamColumns, type TeamRow } from "./teamRows";
  * Team — who has access to this account, and who may change that (ROADMAP M3).
  *
  * Until this screen existed, adding a colleague or taking someone's access away was a
- * support ticket that ended with a Calevate operator running SQL. Three things about it
+ * support ticket that ended with a WHYB Voice operator running SQL. Three things about it
  * are decisions rather than layout:
  *
  * 1. **Every refusal is explained WHERE the control is.** A `staff` member sees the

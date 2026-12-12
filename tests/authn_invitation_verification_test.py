@@ -65,7 +65,7 @@ class Planted:
         self.tenants: list[uuid.UUID] = []
 
     def address(self, prefix: str) -> str:
-        chosen = f"{prefix}-{uuid.uuid4().hex[:10]}@calevate-test.example"
+        chosen = f"{prefix}-{uuid.uuid4().hex[:10]}@whyb-test.example"
         self.addresses.append(chosen)
         return chosen
 

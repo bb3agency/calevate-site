@@ -7,7 +7,7 @@ import type { components } from "@/lib/api/schema";
 
 /**
  * THE BUSINESS TYPES, as every picker names them, read from the server
- * (`GET /v1/public/business-types`, built from `calevate_shared/verticals.json`). The web
+ * (`GET /v1/public/business-types`, built from `whyb_shared/verticals.json`). The web
  * keeps no copy: adding a type is an edit to that file, and every picker, label and example
  * follows. The order is the server's, and it does not start with a clinic because no trade
  * is anybody's default.

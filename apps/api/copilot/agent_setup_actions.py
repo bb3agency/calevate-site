@@ -32,7 +32,7 @@ from decimal import Decimal, InvalidOperation
 from typing import Annotated, Any, Final, Literal, get_args
 from uuid import UUID
 
-from calevate_shared.engine import ByokVoiceTuning, LlmTier
+from whyb_shared.engine import ByokVoiceTuning, LlmTier
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -612,7 +612,7 @@ async def _plan_settings(session: AsyncSession, actor: ToolActor, args: Mapping[
     def line(setting: str, value: Any) -> str:
         if setting not in shared:
             return f"{_LABELS[setting]}: {_shown(setting, value)}"
-        shown = "Calevate's default" if value is None else _shown(setting, value)
+        shown = "WHYB Voice's default" if value is None else _shown(setting, value)
         return f"every agent's {_LABELS[setting]}: {shown}"
 
     was = [
@@ -816,7 +816,7 @@ AGENT_SETTINGS_SET: Final = ActionTool(
         "`all_agents` puts "
         "the call-handling settings (pause, hang-up, quiet caller, filler lines, background "
         "sound) on every agent of the account, replacing any agent's own; `default` then "
-        "means Calevate's. Use it only when the person asks for all agents. Current values: "
+        "means WHYB Voice's. Use it only when the person asks for all agents. Current values: "
         "`agent_settings`." + PROPOSES_ONLY,
         {
             "agent_id": _ID,

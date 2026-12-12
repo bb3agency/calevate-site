@@ -644,7 +644,7 @@ reviewed. No model is called, so nothing is metered and no allowance is checked.
 ## 15. A screen that leads the conversation (D-854)
 
 * **Per-screen guides ride the last user message.** `copilot/screen_guides.screen_guide(route)`
-  returns Calevate's own instructions for a screen built around a chat with Pip, and
+  returns WHYB Voice's own instructions for a screen built around a chat with Pip, and
   `prompt.build_messages` places it after the live block and before the closing rules. It is
   trusted text, so it is never sent as SCREEN STATE, and it is per-screen, so it never enters
   the cached prefix. Today only `/c/{slug}/agents/first` has one.

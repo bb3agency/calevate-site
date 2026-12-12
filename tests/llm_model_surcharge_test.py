@@ -65,7 +65,7 @@ from apps.api.billing.service import (
 )
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
-from calevate_shared.engine import (
+from whyb_shared.engine import (
     AZURE_OPENAI_MODELS,
     LLM_MODEL_NAMES,
     LLM_MODELS,
@@ -298,7 +298,7 @@ def test_the_baseline_is_the_frozen_constant_and_not_the_live_setting() -> None:
     """If it read `Settings.azure_openai_model`, flipping the platform default would
     silently re-classify every historical minute — throwing away the exact property the
     ledger stamp exists to give."""
-    from calevate_shared.engine import AZURE_OPENAI_DEFAULT_MODEL
+    from whyb_shared.engine import AZURE_OPENAI_DEFAULT_MODEL
 
     assert BASE_RATE_LLM_MODEL == AZURE_OPENAI_DEFAULT_MODEL
     assert not is_surchargeable_llm_model(BASE_RATE_LLM_MODEL)
@@ -932,14 +932,14 @@ def _gst_registered_supplier(monkeypatch: pytest.MonkeyPatch):
     """Register a specimen GST supplier for this suite.
 
     These tests assert the TAX-INVOICE arithmetic (18% GST split into heads), which is only
-    lawful once Calevate is GST-registered. An UNregistered supplier now issues a bill of
+    lawful once WHYB Voice is GST-registered. An UNregistered supplier now issues a bill of
     supply with no tax (CGST s.32, Rule 49; billing/invoice.py), so without a registered
     supplier ``gst_inr`` would be zero and these arithmetic assertions would test nothing.
     The specimen GSTIN is Telangana (36) so an intra-State supply splits into CGST+SGST.
     """
     from apps.api.core.settings import get_settings
 
-    monkeypatch.setenv("GST_SUPPLIER_LEGAL_NAME", "Calevate")
+    monkeypatch.setenv("GST_SUPPLIER_LEGAL_NAME", "WHYB Voice")
     monkeypatch.setenv("GST_SUPPLIER_ADDRESS", "Plot 42, Madhapur, Hyderabad 500081")
     monkeypatch.setenv("GST_SUPPLIER_GSTIN", "36AABCC1234D1Z5")
     monkeypatch.setenv("GST_SUPPLY_SAC", "998315")

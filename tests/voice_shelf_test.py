@@ -18,7 +18,7 @@ from apps.api.core.errors import install_error_handlers
 from apps.api.core.rbac import assert_policy_registry_complete
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.main import app
-from calevate_shared.call_script import CallScript
+from whyb_shared.call_script import CallScript
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text

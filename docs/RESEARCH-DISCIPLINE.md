@@ -1,4 +1,4 @@
-# Calevate — Research & Evaluation Discipline
+# WHYB Voice — Research & Evaluation Discipline
 
 How vendor/competitor claims get handled here, and the mistakes already made so they
 aren't repeated. Exported from the local rememory store (Aug 2026) so the lessons travel

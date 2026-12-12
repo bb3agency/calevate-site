@@ -15,7 +15,7 @@ provenances, neither of which is the caller:
 1. **OUR closed enums** — `calls.outcome_tag`, `calls.sentiment` (`crm/models.py`). Four
    and three members respectively, fixed by a CHECK constraint in the database.
 2. **The TENANT's own extraction schema** — a field `key` they defined, or a member of
-   the `enum_values` they declared for it (`calevate_shared.extraction.ExtractionField`).
+   the `enum_values` they declared for it (`whyb_shared.extraction.ExtractionField`).
    The client typed these into the admin console before any call was placed; they are
    the client's vocabulary describing their own business, not anything a caller said.
 
@@ -73,7 +73,7 @@ from dataclasses import dataclass
 from typing import Final, Literal
 from uuid import UUID
 
-from calevate_shared.extraction import ExtractionSchemaSpec
+from whyb_shared.extraction import ExtractionSchemaSpec
 
 from apps.api.crm.models import OUTCOME_TAGS, SENTIMENTS
 

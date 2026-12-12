@@ -341,7 +341,7 @@ export const RUN_STATUS_LABELS: Record<string, string> = {
   blocked: "Number may not be contacted",
   slot_taken: "Slot already taken",
   timeout: "Took too long",
-  sheet_not_shared: "Sheet not chosen for Calevate",
+  sheet_not_shared: "Sheet not chosen for WHYB Voice",
   trial_payment_links: "Not on a free trial",
   amount_outside_rules: "Amount outside your limits",
   link_not_sent: "Payment link made but not sent",

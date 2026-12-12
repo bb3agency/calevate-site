@@ -1,4 +1,4 @@
-"""The public status page's data (status.calevate.tech, D-701).
+"""The public status page's data (status.whybvoice.com, D-701).
 
 Built from `heal_incidents` rows an operator or the outage playbook marked `public`, and
 nothing else: no tenant, no agent, no alarm code, no count of affected clients. A

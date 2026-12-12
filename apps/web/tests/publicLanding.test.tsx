@@ -35,7 +35,7 @@ import { stubApi } from "./harness";
 /**
  * The whole page's text, MINUS the ROI calculator (section 03).
  *
- * The calculator is the one section that deliberately shows a price — Calevate's published
+ * The calculator is the one section that deliberately shows a price — WHYB Voice's published
  * self-serve rate, as the input to a comparison the buyer drives (see `roiCalculator.tsx`).
  * Its own positive assertions live in "the ROI calculator" describe below. Everywhere ELSE
  * the no-price / no-percent bans stay in full force, so they run against this subtracted
@@ -158,7 +158,7 @@ describe("the landing page's claims", () => {
   it("promises no number of simultaneous callers", () => {
     const pages = [
       "src/components/marketing/home/cost.tsx",
-      "src/app/why-calevate/page.tsx",
+      "src/app/why-whyb-voice/page.tsx",
       "src/components/marketing/roiCalculator.tsx",
     ].map((path) => readFileSync(resolve(__dirname, "..", path), "utf8"));
     for (const source of pages) {
@@ -385,7 +385,7 @@ describe("the landing page's claims", () => {
 
 /**
  * The verticals grid shows the field list a new agent REALLY starts with, so the page
- * and `calevate_shared/verticals.json` have to agree — and the way that agreement dies is
+ * and `whyb_shared/verticals.json` have to agree — and the way that agreement dies is
  * a data edit nobody carries over, leaving a landing page advertising a column the product
  * stopped shipping. The chips are read back out of the rendered DOM and matched against
  * the file's own labels rather than against a second copy in this file, which would only
@@ -393,7 +393,7 @@ describe("the landing page's claims", () => {
  */
 const SHIPPED_TYPES = JSON.parse(
   readFileSync(
-    resolve(process.cwd(), "..", "..", "packages", "shared", "src", "calevate_shared", "verticals.json"),
+    resolve(process.cwd(), "..", "..", "packages", "shared", "src", "whyb_shared", "verticals.json"),
     "utf8",
   ),
 ) as { types: { key: string; fields: { label: string }[] }[] };
@@ -1285,7 +1285,7 @@ describe("the ROI calculator", () => {
     return el as HTMLElement;
   }
 
-  it("shows the published self-serve rate as its Calevate input", async () => {
+  it("shows the published self-serve rate as its WHYB Voice input", async () => {
     const { container } = render(await Home());
     // The card's OWN list rate must appear, and it must be inside the calculator (never
     // leaking into the rest of the page, which the no-price bans still guard). Read from
@@ -1313,7 +1313,7 @@ describe("the ROI calculator", () => {
     expect(calc(container).textContent).toMatch(/hire\s*1\s*telecaller(?!s)/);
   });
 
-  it("recomputes the Calevate monthly figure as inputs change", async () => {
+  it("recomputes the WHYB Voice monthly figure as inputs change", async () => {
     const { container } = render(await Home());
     // Default 200 × 26 × 2 min × ₹7.00 = ₹72,800.00 — the STUDIO list rate, because that is
     // the voice the calculator opens on (D-629): no agent can be put on a Clear voice until
@@ -1356,7 +1356,7 @@ describe("the ROI calculator", () => {
    * THE TWO-STAGE MODE — the comparison that is honest once a call is a sales
    * conversation rather than an enquiry being written down.
    *
-   * The head-to-head mode compares Calevate against a telecaller on the SAME calls, which
+   * The head-to-head mode compares WHYB Voice against a telecaller on the SAME calls, which
    * at six minutes compares two things nobody was ever choosing between: the alternative
    * to a closer is not a cheaper closer. The second mode compares a team working the whole
    * list against a team working only the qualified share of it. These assertions pin the
@@ -1366,21 +1366,21 @@ describe("the ROI calculator", () => {
    */
   function chooseTwoStage() {
     fireEvent.click(
-      screen.getByRole("radio", { name: /Calevate calls first/i }),
+      screen.getByRole("radio", { name: /WHYB Voice calls first/i }),
     );
   }
 
   it("defaults to the head-to-head comparison and offers the two-stage one", async () => {
     render(await Home());
     const group = screen.getByRole("radiogroup", {
-      name: "What you want Calevate to do",
+      name: "What you want WHYB Voice to do",
     });
     expect(group).not.toBeNull();
     const answers = screen.getByRole("radio", {
-      name: /Calevate answers the calls/i,
+      name: /WHYB Voice answers the calls/i,
     });
     const qualifies = screen.getByRole("radio", {
-      name: /Calevate calls first/i,
+      name: /WHYB Voice calls first/i,
     });
     expect(answers.getAttribute("aria-checked")).toBe("true");
     expect(qualifies.getAttribute("aria-checked")).toBe("false");
@@ -1392,7 +1392,7 @@ describe("the ROI calculator", () => {
       }),
     ).toBeNull();
     expect(
-      screen.queryByRole("spinbutton", { name: "Calevate's first call" }),
+      screen.queryByRole("spinbutton", { name: "WHYB Voice's first call" }),
     ).toBeNull();
   });
 
@@ -1401,7 +1401,7 @@ describe("the ROI calculator", () => {
     chooseTwoStage();
     expect(
       screen
-        .getByRole("radio", { name: /Calevate calls first/i })
+        .getByRole("radio", { name: /WHYB Voice calls first/i })
         .getAttribute("aria-checked"),
     ).toBe("true");
     // Labelled number field AND slider for each, the same pair every other input uses.
@@ -1414,10 +1414,10 @@ describe("the ROI calculator", () => {
       screen.getByRole("slider", { name: "Leads worth a real conversation" }),
     ).not.toBeNull();
     expect(
-      screen.getByRole("spinbutton", { name: "Calevate's first call" }),
+      screen.getByRole("spinbutton", { name: "WHYB Voice's first call" }),
     ).not.toBeNull();
     expect(
-      screen.getByRole("slider", { name: "Calevate's first call" }),
+      screen.getByRole("slider", { name: "WHYB Voice's first call" }),
     ).not.toBeNull();
     // And the call-length control is renamed, because in this mode it is the SALESPERSON's
     // conversation rather than the agent's call — the same number meaning a different thing

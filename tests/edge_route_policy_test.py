@@ -36,12 +36,12 @@ from apps.api.core.middleware import (
 )
 from apps.api.core.rbac import iter_api_routes
 from apps.api.main import app as api_app
-from calevate_shared.config import SELECTABLE_ENGINES
+from whyb_shared.config import SELECTABLE_ENGINES
 from main import app as voice_app  # apps/voice-runtime is on the pytest path (D-18)
 from tests.nginx_hooks_vhost_test import _server_blocks
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-NGINX_TEMPLATE = REPO_ROOT / "infra" / "nginx" / "calevate.conf.template"
+NGINX_TEMPLATE = REPO_ROOT / "infra" / "nginx" / "whyb.conf.template"
 
 
 @dataclass(frozen=True, slots=True)
@@ -215,7 +215,7 @@ def test_the_published_webhook_url_is_a_route_voice_runtime_serves() -> None:
 
     `agents/service._to_config` bakes `{webhook_base_url}/hooks/v1/engine/{engine}` into
     every agent's engine-side config at publish time, and `webhook_base_url` is
-    `hooks.calevate.tech`, whose nginx block proxies to VOICE-RUNTIME. So that path is a
+    `hooks.whybvoice.com`, whose nginx block proxies to VOICE-RUNTIME. So that path is a
     contract between two deployables written down in a third place, and if it stops
     matching, the engine posts every call's outcome to a 404 — with no retry (D-31), no
     error on our side, and nothing but the ten-minute reconciliation poller between us and
@@ -261,8 +261,8 @@ def test_the_published_webhook_url_is_a_route_voice_runtime_serves() -> None:
         for engine in SELECTABLE_ENGINES
     ), (
         f"the engine callback URL publishes {published!r}, which voice-runtime does not "
-        f"serve ({sorted(served)}). hooks.calevate.tech proxies to voice-runtime "
-        "(infra/nginx/calevate.conf.template), so a mismatch is an at-most-once feed "
+        f"serve ({sorted(served)}). hooks.whybvoice.com proxies to voice-runtime "
+        "(infra/nginx/whyb.conf.template), so a mismatch is an at-most-once feed "
         "delivered to a 404."
     )
 

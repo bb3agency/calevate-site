@@ -37,11 +37,11 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Any, Final
 
-from calevate_shared.business_outcomes import BusinessOutcome
-from calevate_shared.call_script import CallScript
-from calevate_shared.call_words import Live, LivePattern, say, words
-from calevate_shared.events import TranscriptTurn
-from calevate_shared.extraction import ExtractionOutput, ExtractionSchemaSpec, whole_call_detail
+from whyb_shared.business_outcomes import BusinessOutcome
+from whyb_shared.call_script import CallScript
+from whyb_shared.call_words import Live, LivePattern, say, words
+from whyb_shared.events import TranscriptTurn
+from whyb_shared.extraction import ExtractionOutput, ExtractionSchemaSpec, whole_call_detail
 
 from apps.api.crm.review_words import (
     step_phrase,

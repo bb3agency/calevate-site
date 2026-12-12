@@ -78,7 +78,7 @@ from dataclasses import dataclass
 from functools import lru_cache
 from typing import Any, Final
 
-from calevate_shared.config import Settings
+from whyb_shared.config import Settings
 from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
@@ -109,7 +109,7 @@ NONCE_BYTES = 12
 #: It is PUBLIC — it is printed here — and that is exactly why it may only ever apply
 #: under `local`. A fallback that applied everywhere would not be a development
 #: convenience, it would be a production key with a development name.
-_LOCAL_KEK_SEED = b"calevate-local-dev-platform-kek/"
+_LOCAL_KEK_SEED = b"whyb-local-dev-platform-kek/"
 
 
 def _local_kek(app_env: str) -> bytes:
@@ -337,12 +337,12 @@ def _unusable_kek(env_var: str, what: str) -> ProblemError:
         code="platform_kek_unusable",
         title="Something on our side needs attention",
         detail=(
-            "A part of Calevate that keeps your saved details safe is not set up "
+            "A part of WHYB Voice that keeps your saved details safe is not set up "
             "correctly, so we have stopped rather than carry on. Nothing of yours has "
             "been changed or lost."
         ),
         remediation=(
-            "There is nothing for you to fix. Your Calevate team has been alerted — "
+            "There is nothing for you to fix. Your WHYB Voice team has been alerted — "
             "quote the reference on this message if you contact us."
         ),
     )
@@ -358,7 +358,7 @@ _SECRET_REFUSAL_DETAIL = (
     "of yours has been changed or lost."
 )
 _SECRET_REFUSAL_REMEDIATION = (
-    "There is nothing for you to fix. Your Calevate team has been alerted — quote the "
+    "There is nothing for you to fix. Your WHYB Voice team has been alerted — quote the "
     "reference on this message if you contact us."
 )
 

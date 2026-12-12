@@ -26,9 +26,9 @@ import { publicPageMetadata } from "@/lib/seo/metadata";
  */
 export const metadata: Metadata = publicPageMetadata({
   path: "/partners",
-  title: "Partner programme — Calevate",
+  title: "Partner programme — WHYB Voice",
   description:
-    "Refer a business to Calevate and receive calling credit when it first pays. How the " +
+    "Refer a business to WHYB Voice and receive calling credit when it first pays. How the " +
     "link works, what counts, and the programme's terms.",
 });
 
@@ -55,7 +55,7 @@ const HOW: readonly { title: string; body: string }[] = [
   {
     title: "Make your link",
     body:
-      "The owner of any Calevate business account makes a partner link on the billing screen. " +
+      "The owner of any WHYB Voice business account makes a partner link on the billing screen. " +
       "It carries a code that names your business and never changes.",
   },
   {
@@ -76,7 +76,7 @@ export default async function PartnersPage() {
   const terms = await fetchPartnerTerms();
   const minimum = terms ? formatPayableINR(terms.min_first_payment_inr) : null;
   const TERMS: readonly string[] = [
-    "Anyone with a Calevate business account may take part. The account’s owner makes the link.",
+    "Anyone with a WHYB Voice business account may take part. The account’s owner makes the link.",
     "A business counts as referred only if it signs up through your link or gives your code at signup.",
     minimum
       ? `The reward is earned once per referred business, on its first payment of at least ${minimum}.`

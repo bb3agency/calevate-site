@@ -433,7 +433,7 @@ async def test_a_rotated_meta_app_secret_keeps_verifying_deliveries_in_flight() 
     """The grace window covers the OTHER receiver too.
 
     A client rotating their Meta App Secret changes it in the Meta App Dashboard and in
-    Calevate at two different moments, and the notifications in between are signed with
+    WHYB Voice at two different moments, and the notifications in between are signed with
     the one they have not replaced yet. Those are leads.
 
     The HANDSHAKE deliberately does not get the same treatment (see `meta_verify`): a

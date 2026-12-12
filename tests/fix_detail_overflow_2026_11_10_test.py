@@ -10,7 +10,7 @@ the ten-minute stale note."""
 
 from __future__ import annotations
 
-from calevate_shared.call_script import STAGE_DETAIL_MAX, CallScript, ConversationStage
+from whyb_shared.call_script import STAGE_DETAIL_MAX, CallScript, ConversationStage
 
 LINE = "Signing up takes two minutes on the app, and the first season is free for every farmer."
 #: Fits beside LINE (the owner's script), and does not once it is longer by the fix.

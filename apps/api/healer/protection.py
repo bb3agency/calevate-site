@@ -31,7 +31,7 @@ from datetime import datetime
 from typing import Literal
 from uuid import UUID
 
-from calevate_shared.engine_scope import engine_of_handle
+from whyb_shared.engine_scope import engine_of_handle
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -76,7 +76,7 @@ async def set_fallback_phone(
     and Pip's `line_protection_phone_set` both call this; the number is validated by the
     caller's model (`routes.FallbackPhoneIn`).
 
-    A phone that forwards to the Calevate number would bring a held line's callers straight
+    A phone that forwards to the WHYB Voice number would bring a held line's callers straight
     back to it (D-746), so it is refused here rather than in each door."""
     from apps.api.forwarding.service import assert_not_forwarded
 

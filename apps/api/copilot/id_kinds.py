@@ -78,7 +78,7 @@ KINDS: Final[tuple[Kind, ...]] = (
         "phone_number",
         "phone number",
         "phone_numbers",
-        ("number", "calevate number"),
+        ("number", "whyb number"),
         listed_by="`numbers_list`",
     ),
     Kind("forwarded_line", "forwarded line", "forwarded_lines", listed_by="`numbers_list`"),

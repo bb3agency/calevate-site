@@ -141,7 +141,7 @@ export function useEndpointOptions(session: Session): UseQueryResult<EndpointOpt
         // `retryable: false` keeps a retry button off a response that will not change.
         throw new ApiProblem(0, {
           kind: "internal",
-          type: "urn:calevate:browser/unreadable_endpoint_options",
+          type: "urn:whyb:browser/unreadable_endpoint_options",
           title: "The integration options could not be read",
           detail: "The list of events did not arrive in a shape we understand.",
           remediation:

@@ -70,7 +70,7 @@ Taken by the founder, 15 Aug 2026. Each becomes a decision-log row when the work
 |---|---|
 | **G-1** | Gemini is reached through **Vertex AI, `asia-south1` (Mumbai)** — never the AI Studio Developer API. |
 | **G-2** | Dashboard AI sees **tenant-authored config plus REDACTED call data**. Never raw PII. |
-| **G-3** | **One Calevate-owned key, cost absorbed.** Metered per tenant; charged only past an included quota. |
+| **G-3** | **One WHYB Voice-owned key, cost absorbed.** Metered per tenant; charged only past an included quota. |
 | **G-4** | Overage is **one `credit_ledger` row, reason `usage`** — no per-request billing, no new ledger. |
 | **G-5** | **Quota exhaustion prompts a modal.** Nothing is debited from the wallet until the user explicitly accepts. |
 | **G-6** | On Gemini failure: **fall back to Sarvam or refuse with a message.** A fallback is always disclosed. |
@@ -456,7 +456,7 @@ Bonus: **`llm_tok_in` is a column with no writer anywhere in the tree.**
   idempotency key — these are console-button calls and a double-click is the realistic
   duplicate.
   ⚠ `usage_events` is append-only, so `ON CONFLICT DO UPDATE` fires
-  `calevate_forbid_mutation`; `DO NOTHING` must repeat the partial predicate verbatim as an
+  `whyb_forbid_mutation`; `DO NOTHING` must repeat the partial predicate verbatim as an
   `index_predicate` or Postgres will not infer the index.
 - **Quota: per tenant per month, with the ceiling per plan tier.** Counted in **rupees**,
   displayed as **both**. A rupee ceiling is what actually protects you — one 1M-token

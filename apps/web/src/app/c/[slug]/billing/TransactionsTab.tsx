@@ -52,7 +52,7 @@ function WalletExport({ session }: { session: Session }) {
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url;
-      link.download = `calevate-transactions-${istDateStamp()}.csv`;
+      link.download = `whyb-transactions-${istDateStamp()}.csv`;
       link.click();
       URL.revokeObjectURL(url);
     },

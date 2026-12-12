@@ -54,7 +54,7 @@ closes is in `runbooks/processor-erasure.md`.
 
 ## What is never done
 
-- No action uses Calevate's own Razorpay keys: a payment link is created on the client's
+- No action uses WHYB Voice's own Razorpay keys: a payment link is created on the client's
   account with the client's keys, and no money touches ours.
 - No WhatsApp goes to a number without the dispatch gate (DNC) and the caller's messaging
   consent, and never as free text: always an approved template.

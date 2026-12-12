@@ -16,8 +16,8 @@ from typing import Any, cast
 
 import httpx
 import pytest
-from calevate_shared.engine import GOOGLE_DIRECT_MODELS, google_openai_compat_base_url
-from calevate_shared.spoken_style import style_for
+from whyb_shared.engine import GOOGLE_DIRECT_MODELS, google_openai_compat_base_url
+from whyb_shared.spoken_style import style_for
 
 from apps.api.copilot import actions as actions_module
 from apps.api.copilot import grounding, navigation, service, write_tools
@@ -57,7 +57,7 @@ def azure_only(monkeypatch: pytest.MonkeyPatch) -> None:
     `azure_credentials()` requires all three and a half-set deployment is a different
     state with its own test."""
     settings = get_settings()
-    monkeypatch.setattr(settings, "azure_openai_resource", "calevate-test", raising=False)
+    monkeypatch.setattr(settings, "azure_openai_resource", "whyb-test", raising=False)
     monkeypatch.setattr(settings, "azure_openai_api_key", "k", raising=False)
     monkeypatch.setattr(settings, "azure_openai_deployment", "dep", raising=False)
     monkeypatch.setattr(settings, "sarvam_api_key", None, raising=False)

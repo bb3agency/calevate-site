@@ -14,7 +14,7 @@ import { metadata as securityMetadata } from "@/app/security/page";
 import { metadata as signupMetadata } from "@/app/signup/layout";
 import { metadata as solutionsMetadata } from "@/app/solutions/page";
 import { metadata as statusMetadata } from "@/app/status/page";
-import { metadata as whyCalevateMetadata } from "@/app/why-calevate/page";
+import { metadata as whyWhybMetadata } from "@/app/why-whyb-voice/page";
 import { metadata as trustMetadata } from "@/app/(public)/trust/page";
 import { metadata as atAGlanceMetadata } from "@/app/(public)/at-a-glance/page";
 import { metadata as developersMetadata } from "@/app/(public)/developers/page";
@@ -59,7 +59,7 @@ const STATIC_METADATA: Readonly<Record<string, Metadata>> = {
   "/": homeMetadata,
   "/solutions": solutionsMetadata,
   "/industries": industriesMetadata,
-  "/why-calevate": whyCalevateMetadata,
+  "/why-whyb-voice": whyWhybMetadata,
   "/pricing": pricingMetadata,
   "/roi": roiMetadata,
   "/security": securityMetadata,
@@ -226,7 +226,7 @@ describe("every public page's metadata", () => {
 
   it("has a title and a description shared with NO other public page", () => {
     // The defect this catches is real and was live: `/` and `/signup` both inherited the
-    // root layout's fallback ("Calevate" / "AI phone agents for Indian businesses"),
+    // root layout's fallback ("WHYB Voice" / "AI phone agents for Indian businesses"),
     // because a client-component page silently cannot export `metadata`.
     const titles = Object.entries(STATIC_METADATA).map(([path, meta]) => [path, titleOf(meta)]);
     const descriptions = Object.entries(STATIC_METADATA).map(([path, meta]) => [
@@ -261,7 +261,7 @@ describe("every public page's metadata", () => {
       expect(String(og?.title)).toBe(titleOf(meta));
       expect(String((og as { description?: string })?.description)).toBe(String(meta.description));
       expect(String((og as { url?: string })?.url)).toBe(servedAt(path));
-      expect((og as { siteName?: string })?.siteName).toBe("Calevate");
+      expect((og as { siteName?: string })?.siteName).toBe("WHYB Voice");
       expect((og as { type?: string })?.type).toBe("website");
       expect((og as { locale?: string })?.locale).toBe("en_IN");
       expect((meta.twitter as { card?: string })?.card).toBe("summary_large_image");
@@ -354,15 +354,15 @@ describe("the site's JSON-LD", () => {
 
   it("carries the sourced identity fields, spelled as the legal documents spell them", () => {
     const org = organizationJsonLd() as Record<string, string>;
-    expect(org.name).toBe("Calevate");
-    expect(org.legalName).toBe("Calevate");
+    expect(org.name).toBe("WHYB Voice");
+    expect(org.legalName).toBe("WHYB Voice");
     // The Udyam number, the city-level address, the published phone and the published
     // mailbox — all four come from `lib/legal/placeholders.ts`, whose source is the Udyam
     // certificate the founder read on 25 Aug 2026.
     expect(JSON.stringify(org)).toContain("UDYAM-AP-04-0146106");
     expect(org.address).toBe("Guntur, Andhra Pradesh, India");
     expect(org.telephone).toBe("+91 80198 57559");
-    expect(org.email).toBe("calevate.voice@gmail.com");
+    expect(org.email).toBe("support@whybvoice.com");
     expect(org.url).toBe(SITE_ORIGIN);
     // ⚠ THE STREET LINES WERE REMOVED FROM THE LEGAL SET ON 4 SEP 2026 BECAUSE THEY ARE
     // THE FOUNDER'S HOME. They must not reappear here, which is a place nobody would look.

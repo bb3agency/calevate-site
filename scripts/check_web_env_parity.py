@@ -43,7 +43,7 @@ WHERE THE KEYS ARE DECLARED, AND WHY IT IS A SECOND FILE
 `apps/web/.env.example`, not a section of the repo root's. Three reasons, in order of
 weight:
 
-* The root file is checked BOTH WAYS against `calevate_shared.config.Settings`, so a real
+* The root file is checked BOTH WAYS against `whyb_shared.config.Settings`, so a real
   `KEY=` line there that is not a Settings field fails `check_env_parity` — and none of
   these may BE Settings fields, because the API neither reads them nor should be able to
   (D-49 moved PostHog out of `Settings` for exactly this reason). That is what forced the

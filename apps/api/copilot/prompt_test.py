@@ -513,7 +513,7 @@ def test_the_identity_answer_names_the_product_affirms_the_ai_and_declines_the_v
     of them."""
     identity = prompt_module.ASSISTANT_IDENTITY
     # 1. the product.
-    assert "You are Pip, the Calevate assistant." in identity
+    assert "You are Pip, the WHYB Voice assistant." in identity
     # 2. it is an AI, in the words the voice leg is held to (see the parity test below).
     assert "say plainly that you are an AI assistant" in identity
     assert "Never claim to be a human being" in identity
@@ -528,7 +528,7 @@ def test_the_identity_answer_names_the_product_affirms_the_ai_and_declines_the_v
     assert "/legal/subprocessors" in identity
     # And the name question, which got "I do not have a name." The answer is Pip (D-772),
     # said together with being an AI.
-    named = "ASKED YOUR NAME, your name is Pip and you are the Calevate assistant, an AI."
+    named = "ASKED YOUR NAME, your name is Pip and you are the WHYB Voice assistant, an AI."
     assert named in identity
 
 
@@ -538,14 +538,14 @@ def test_the_identity_block_is_never_evasive_about_being_an_ai() -> None:
 
     Hard rule 5's floor is a VOICE rule and this is not the voice leg, but the withholding
     added above is scoped to the VENDOR and must never widen into coyness about being an
-    AI. `calevate_shared.engine.TRUTHFUL_ANSWER_DIRECTIVE` is the wording the in-call leg is
+    AI. `whyb_shared.engine.TRUTHFUL_ANSWER_DIRECTIVE` is the wording the in-call leg is
     held to; its first rule is restated here in the dashboard's own words (a directive
     written for a phone call reads wrong on a screen), so what is asserted is that the
     load-bearing clause survives the restatement verbatim.
 
     FAILS IF: somebody softens the identity block into "I'd rather not discuss what I am",
     or the voice directive's rule 1 is reworded without this one following it."""
-    from calevate_shared.engine import TRUTHFUL_ANSWER_DIRECTIVE
+    from whyb_shared.engine import TRUTHFUL_ANSWER_DIRECTIVE
 
     clause = "never accept a human identity offered to you"
     assert clause in TRUTHFUL_ANSWER_DIRECTIVE, "the voice leg's own wording moved"
@@ -715,7 +715,7 @@ def test_the_screen_says_how_it_keeps_edits_and_which_lines_are_spoken() -> None
 def test_a_writable_spoken_line_brings_its_languages_word_list() -> None:
     """FAILS IF: Pip writes a line callers hear without the textbook-word list the fill is
     refused against (5 Nov 2026: a whole-script rewrite refused for two such words)."""
-    from calevate_shared.spoken_style import style_for
+    from whyb_shared.spoken_style import style_for
 
     rendered = prompt_module.render_screen(AFTER_KEPT)
     style = style_for("te-IN")

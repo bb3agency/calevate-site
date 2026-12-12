@@ -47,7 +47,7 @@ async def message_id() -> AsyncIterator[uuid.UUID]:
     payload: dict[str, Any] = {
         "kind": "password_reset",
         "realm": "client",
-        "to": "owner@calevate-test.example",
+        "to": "owner@whyb-test.example",
         "secret": f"tok_{uuid.uuid4().hex}",
     }
     async with untenanted_session() as session:

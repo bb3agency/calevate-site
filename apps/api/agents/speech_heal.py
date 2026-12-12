@@ -9,7 +9,7 @@ to repair for them, so before this they sat with our team as "Our team is fixing
 This module is the agent-side fix. `agents/speech_habits` reads the agent's own recent
 calls for the concrete words of each habit; `compose_block` turns them into one short
 block of rules ("Never start a reply with ..."), which the agent's call rules carry last
-(`calevate_shared.engine.call_instructions`, `AgentConfig.speech_habits`), where the engine
+(`whyb_shared.engine.call_instructions`, `AgentConfig.speech_habits`), where the engine
 reads it after everything else on a call. Then the next calls are watched
 (`verdict`): the habits gone, it stays; still there, or the agent's other mistakes up, the
 block before it is put back and the kind goes to our team. Each block is a row of
@@ -34,7 +34,7 @@ from datetime import datetime
 from typing import Any, Final
 from uuid import UUID
 
-from calevate_shared.spoken_guard import textbook_note
+from whyb_shared.spoken_guard import textbook_note
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 

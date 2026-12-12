@@ -23,9 +23,9 @@ from apps.api.engine.forwarding_probe import (
 )
 from apps.api.forwarding import testing
 from apps.workers import pipeline
-from calevate_shared.engine import TRUTHFUL_ANSWER_MARKER
-from calevate_shared.engine_scope import vendor_id
-from calevate_shared.events import CallLlmUsage
+from whyb_shared.engine import TRUTHFUL_ANSWER_MARKER
+from whyb_shared.engine_scope import vendor_id
+from whyb_shared.events import CallLlmUsage
 from sqlalchemy import text
 from tests.engine_subjects.bolna import BolnaDouble, over
 from tests.forwarding_fixtures import TRIAL_NUMBER, add_line, owner

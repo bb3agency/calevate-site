@@ -26,7 +26,7 @@ NO EMBEDDING COLUMN, AND THAT IS A FINDING RATHER THAN AN OMISSION. The obvious 
 embedding path here to reuse.** D-28 made retrieval a managed API service that owns its
 own embeddings, `apps/api/kb/models.KbDocument` says in terms "No embedding column, by
 decision (D-28)", `kb_chunks` + pgvector are recorded as CONTINGENCY in
-`apps/api/kb/__init__.py:11`, and `packages/shared/src/calevate_shared/config.py:766-774`
+`apps/api/kb/__init__.py:11`, and `packages/shared/src/whyb_shared/config.py:766-774`
 records `COHERE_API_KEY` being REMOVED because "NOTHING in this repository ever read it"
 and "a knob that does nothing is worse than no knob". Grepped, not recalled: no
 `CREATE EXTENSION vector`, no `vector(` in any migration, no embedding call anywhere in

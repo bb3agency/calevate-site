@@ -3,7 +3,7 @@
  *
  * Before this module the site had no idea what its own address was and no single list of
  * the pages it publishes. The address was prose in three places (`lib/consoleOrigin.ts:4`
- * names `calevate.tech` as the marketing apex, `lib/legal/cookies.ts:62` and
+ * names `whybvoice.com` as the marketing apex, `lib/legal/cookies.ts:62` and
  * `lib/legal/privacy.ts:87` publish it to readers), and the page list existed twice — in
  * `components/marketing/siteHeader.NAV_ROUTES` and again, spelled by hand, in
  * `tests/browser/gate.ts::SCAN_TARGETS`. A sitemap would have been a THIRD copy, which is
@@ -29,7 +29,7 @@
  * WHERE THE PUBLIC SITE LIVES. Canonical URLs, the sitemap and `metadataBase` all resolve
  * against it, so it is the one string that decides what a search engine indexes us as.
  *
- * `calevate.tech` — the APEX, not `app.` and not `admin.`. This deployment is three
+ * `whybvoice.com` — the APEX, not `app.` and not `admin.`. This deployment is three
  * hostnames and one bundle (`lib/consoleOrigin.ts` sets that out in full): the apex serves
  * the marketing site and the three auth screens, and nginx answers 404 there for `/admin`
  * and `/c/`. Every page in `PUBLIC_ROUTES` below is served on the apex and only on the
@@ -46,7 +46,7 @@
  * is how a preview gets indexed instead of the real site. One constant, changed in a diff
  * with a name on it, is the honest shape.
  */
-export const SITE_ORIGIN = "https://calevate.tech";
+export const SITE_ORIGIN = "https://whybvoice.com";
 
 /** How often a page's content actually changes, in `sitemap.xml`'s vocabulary. */
 export type ChangeFrequency = "daily" | "weekly" | "monthly" | "yearly";
@@ -78,7 +78,7 @@ export interface PublicRoute {
   readonly why: string;
   /**
    * `"app"` for a page served only on the client console host. nginx answers it on the
-   * apex with a 301 to `app.` (D-732, `infra/nginx/calevate.conf.template`), so its
+   * apex with a 301 to `app.` (D-732, `infra/nginx/whyb.conf.template`), so its
    * canonical is the `app.` URL and the apex sitemap leaves it out: a sitemap lists URLs
    * from its own host only (sitemaps.org/protocol.html#location), and an entry that
    * redirects is not a canonical URL.
@@ -153,8 +153,8 @@ export const PUBLIC_ROUTES: readonly PublicRoute[] = [
     why: "the same product in the four trades it is sold to",
   },
   {
-    path: "/why-calevate",
-    navLabel: "Why Calevate",
+    path: "/why-whyb-voice",
+    navLabel: "Why WHYB Voice",
     priority: 0.8,
     changeFrequency: "monthly",
     why: "the argument against the alternatives, and the claims we refuse",
@@ -204,7 +204,7 @@ export const PUBLIC_ROUTES: readonly PublicRoute[] = [
     path: "/status",
     priority: 0.3,
     changeFrequency: "daily",
-    why: "the public status page (status.calevate.tech once OPERATIONS gate H-2 is done)",
+    why: "the public status page (status.whybvoice.com once OPERATIONS gate H-2 is done)",
   },
   // ---- wave C, lane C5 (D-1055, D-1056) --------------------------------------------
   {
@@ -315,7 +315,7 @@ export const DISALLOWED_PREFIXES: readonly { readonly prefix: string; readonly w
  * The client console host, for the canonical of a public page nginx serves only there
  * (`PublicRoute.host`). A constant beside `SITE_ORIGIN`, for that constant's reason.
  */
-export const CLIENT_SITE_ORIGIN = "https://app.calevate.tech";
+export const CLIENT_SITE_ORIGIN = "https://app.whybvoice.com";
 
 /** An absolute URL on the client console host, for a `host: "app"` page's canonical. */
 export function clientSiteUrl(path: string): string {
@@ -326,7 +326,7 @@ export function clientSiteUrl(path: string): string {
 /** An absolute URL on the public site, for a canonical tag or a sitemap entry. */
 export function siteUrl(path: string): string {
   if (!path.startsWith("/")) throw new Error(`siteUrl expects a rooted path, got ${path}`);
-  // `/` must not become `https://calevate.tech/` + `/`, and every other path must not
+  // `/` must not become `https://whybvoice.com/` + `/`, and every other path must not
   // gain a trailing slash: a canonical URL that differs from the served URL by a slash is
   // two URLs to a search engine and one page to everybody else.
   return path === "/" ? SITE_ORIGIN : `${SITE_ORIGIN}${path}`;

@@ -1,4 +1,4 @@
-"""Calevate's filing of the calling numbers clients authorise us to declare (D-941 amended).
+"""WHYB Voice's filing of the calling numbers clients authorise us to declare (D-941 amended).
 
 The client confirms its numbers and authorises us (`compliance/autodialer.py`); we declare
 them to the telephone company and record that here. The route for filing is pending the

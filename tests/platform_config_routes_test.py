@@ -45,8 +45,8 @@ from apps.api.ops.config_routes import (
     set_config,
 )
 from apps.api.ops.config_service import WriteResult
-from calevate_shared.config import Settings
-from calevate_shared.model_lifecycle import ATTESTATION_PATH
+from whyb_shared.config import Settings
+from whyb_shared.model_lifecycle import ATTESTATION_PATH
 from fastapi import BackgroundTasks, Response
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
@@ -652,7 +652,7 @@ async def _read_version() -> int:
 # resource being set. These pin that gate: refused with no/mismatched attestation, allowed
 # when it matches, and wired into `set_value` before any database work.
 
-_ATTESTED_RESOURCE = "calevate-eastus2"
+_ATTESTED_RESOURCE = "whyb-eastus2"
 
 
 def _write_attestation(root: Path, resource: str) -> None:
@@ -689,11 +689,11 @@ def test_the_resource_gate_refuses_a_resource_the_attestation_does_not_name(
     _write_attestation(tmp_path, _ATTESTED_RESOURCE)
     monkeypatch.setattr(config_service, "_ATTESTATION_ROOT", tmp_path)
     with pytest.raises(ProblemError) as raised:
-        config_service._assert_resource_attested("calevate-southindia")
+        config_service._assert_resource_attested("whyb-southindia")
     assert raised.value.code == "config_resource_unattested"
     # The refusal names both sides so the operator knows what to file.
     assert _ATTESTED_RESOURCE in raised.value.detail
-    assert "calevate-southindia" in raised.value.detail
+    assert "whyb-southindia" in raised.value.detail
 
 
 def test_the_resource_gate_refuses_a_revert_to_the_unattested_default(

@@ -24,7 +24,7 @@ One way only:
 
 ```
 uv run python -m scripts.pilot.record --gate 4 --name execution_completed \
-    --source "GET /executions/{id}" --by "ops@calevate" --input payload.json
+    --source "GET /executions/{id}" --by "ops@whyb" --input payload.json
 ```
 
 `scripts/pilot/record.py` **redacts on capture** — caller numbers, transcript text,

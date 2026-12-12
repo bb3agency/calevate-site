@@ -9,7 +9,7 @@ Caller-facing lines are placeholders: Telugu is written by the step writer, neve
 from __future__ import annotations
 
 import pytest
-from calevate_shared.call_script import (
+from whyb_shared.call_script import (
     CALLER_NAME_SLOT,
     ENDING_HEADER,
     OBJECTIONS_LEAD,
@@ -29,7 +29,7 @@ from calevate_shared.call_script import (
     native_steps,
     without_outline,
 )
-from calevate_shared.engine import (
+from whyb_shared.engine import (
     CALLER_NAME_ONLY_MARK,
     THIS_CALL_HEADER,
     AgentConfig,

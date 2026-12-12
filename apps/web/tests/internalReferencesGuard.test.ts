@@ -44,7 +44,7 @@ const CLIENT_SURFACES = [
   "src/app/security",
   "src/app/solutions",
   "src/app/industries",
-  "src/app/why-calevate",
+  "src/app/why-whyb-voice",
   "src/app/signup",
   "src/app/invite",
   "src/app/legal",

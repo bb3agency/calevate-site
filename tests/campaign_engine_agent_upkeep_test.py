@@ -31,8 +31,8 @@ from apps.api.core.rbac import assert_policy_registry_complete
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
 from apps.workers.campaign_dispatch import _settle_finished_campaign
-from calevate_shared.call_script import CallScript
-from calevate_shared.extraction import ExtractionField
+from whyb_shared.call_script import CallScript
+from whyb_shared.extraction import ExtractionField
 from fastapi import FastAPI
 from sqlalchemy import text
 from tests.agent_lifecycle_test import _client, _fresh_engine, _move, _tenant, _write_script

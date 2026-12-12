@@ -215,7 +215,7 @@ def requires_kb_curation() -> PermissionDependency:
     """`requires("kb:write")` plus the owner's switch — the dependency the three curation
     routes spend.
 
-    IT CARRIES `calevate_permission = "kb:write"` AND `calevate_realm = "any"`, which is
+    IT CARRIES `whyb_permission = "kb:write"` AND `whyb_realm = "any"`, which is
     not decoration: `core/rbac.route_enforcement` reads exactly those attributes to prove
     at boot that a route's declared permission is the one it actually verifies. A
     hand-rolled dependency without them would make every route using it fail
@@ -255,8 +255,8 @@ def requires_kb_curation() -> PermissionDependency:
         raise ProblemError.forbidden(_REFUSAL)
 
     dep = cast("PermissionDependency", _dep)
-    dep.calevate_permission = CURATE_PERMISSION
-    dep.calevate_realm = "any"
+    dep.whyb_permission = CURATE_PERMISSION
+    dep.whyb_realm = "any"
     return dep
 
 

@@ -1976,7 +1976,7 @@
             }
           }
         },
-        "x-calevate-permission": "agents:read"
+        "x-whyb-permission": "agents:read"
       }
     },
     "/api/v1/agents/{agent_id}": {
@@ -2009,7 +2009,7 @@
             }
           }
         },
-        "x-calevate-permission": "agents:read"
+        "x-whyb-permission": "agents:read"
       }
     },
     "/api/v1/balance": {
@@ -2031,7 +2031,7 @@
             }
           }
         },
-        "x-calevate-permission": "wallet:read"
+        "x-whyb-permission": "wallet:read"
       }
     },
     "/api/v1/calls": {
@@ -2130,7 +2130,7 @@
             }
           }
         },
-        "x-calevate-permission": "calls:read"
+        "x-whyb-permission": "calls:read"
       },
       "post": {
         "operationId": "place_call_api_v1_calls_post",
@@ -2160,7 +2160,7 @@
             }
           }
         },
-        "x-calevate-permission": "leads:dispatch"
+        "x-whyb-permission": "leads:dispatch"
       }
     },
     "/api/v1/calls/{call_id}": {
@@ -2204,7 +2204,7 @@
             }
           }
         },
-        "x-calevate-permission": "calls:read"
+        "x-whyb-permission": "calls:read"
       }
     },
     "/api/v1/campaigns": {
@@ -2255,7 +2255,7 @@
             }
           }
         },
-        "x-calevate-permission": "leads:read"
+        "x-whyb-permission": "leads:read"
       }
     },
     "/api/v1/campaigns/{campaign_id}": {
@@ -2288,7 +2288,7 @@
             }
           }
         },
-        "x-calevate-permission": "leads:read"
+        "x-whyb-permission": "leads:read"
       }
     },
     "/api/v1/campaigns/{campaign_id}/contacts": {
@@ -2331,7 +2331,7 @@
             }
           }
         },
-        "x-calevate-permission": "leads:dispatch"
+        "x-whyb-permission": "leads:dispatch"
       }
     },
     "/api/v1/campaigns/{campaign_id}/launch": {
@@ -2364,7 +2364,7 @@
             }
           }
         },
-        "x-calevate-permission": "leads:dispatch"
+        "x-whyb-permission": "leads:dispatch"
       }
     },
     "/api/v1/campaigns/{campaign_id}/launch-check": {
@@ -2397,7 +2397,7 @@
             }
           }
         },
-        "x-calevate-permission": "leads:read"
+        "x-whyb-permission": "leads:read"
       }
     },
     "/api/v1/campaigns/{campaign_id}/pause": {
@@ -2430,7 +2430,7 @@
             }
           }
         },
-        "x-calevate-permission": "leads:dispatch"
+        "x-whyb-permission": "leads:dispatch"
       }
     },
     "/api/v1/campaigns/{campaign_id}/resume": {
@@ -2463,7 +2463,7 @@
             }
           }
         },
-        "x-calevate-permission": "leads:dispatch"
+        "x-whyb-permission": "leads:dispatch"
       }
     },
     "/api/v1/campaigns/{campaign_id}/stop": {
@@ -2496,7 +2496,7 @@
             }
           }
         },
-        "x-calevate-permission": "leads:dispatch"
+        "x-whyb-permission": "leads:dispatch"
       }
     },
     "/api/v1/dnc": {
@@ -2547,7 +2547,7 @@
             }
           }
         },
-        "x-calevate-permission": "leads:read"
+        "x-whyb-permission": "leads:read"
       },
       "post": {
         "operationId": "add_dnc_api_v1_dnc_post",
@@ -2577,7 +2577,7 @@
             }
           }
         },
-        "x-calevate-permission": "leads:dispatch"
+        "x-whyb-permission": "leads:dispatch"
       }
     },
     "/api/v1/dnc/check": {
@@ -2609,7 +2609,7 @@
             }
           }
         },
-        "x-calevate-permission": "leads:read"
+        "x-whyb-permission": "leads:read"
       }
     },
     "/api/v1/dnc/{entry_id}": {
@@ -2644,7 +2644,7 @@
             }
           }
         },
-        "x-calevate-permission": "leads:dispatch"
+        "x-whyb-permission": "leads:dispatch"
       }
     },
     "/api/v1/events": {
@@ -2723,7 +2723,7 @@
             }
           }
         },
-        "x-calevate-permission": "org:read"
+        "x-whyb-permission": "org:read"
       }
     },
     "/api/v1/events/next": {
@@ -2786,7 +2786,7 @@
             }
           }
         },
-        "x-calevate-permission": "org:read"
+        "x-whyb-permission": "org:read"
       }
     },
     "/api/v1/events/next/ack": {
@@ -2818,7 +2818,7 @@
             }
           }
         },
-        "x-calevate-permission": "org:read"
+        "x-whyb-permission": "org:read"
       }
     },
     "/api/v1/inbound-calls": {
@@ -2885,7 +2885,7 @@
             }
           }
         },
-        "x-calevate-permission": "calls:read"
+        "x-whyb-permission": "calls:read"
       }
     },
     "/api/v1/leads": {
@@ -2952,7 +2952,7 @@
             }
           }
         },
-        "x-calevate-permission": "leads:read"
+        "x-whyb-permission": "leads:read"
       },
       "post": {
         "operationId": "create_lead_api_v1_leads_post",
@@ -2982,7 +2982,7 @@
             }
           }
         },
-        "x-calevate-permission": "leads:dispatch"
+        "x-whyb-permission": "leads:dispatch"
       }
     },
     "/api/v1/leads/{lead_id}": {
@@ -3015,7 +3015,7 @@
             }
           }
         },
-        "x-calevate-permission": "leads:read"
+        "x-whyb-permission": "leads:read"
       }
     },
     "/api/v1/me": {
@@ -3037,7 +3037,7 @@
             }
           }
         },
-        "x-calevate-permission": "org:read"
+        "x-whyb-permission": "org:read"
       }
     },
     "/api/v1/numbers": {
@@ -3088,7 +3088,7 @@
             }
           }
         },
-        "x-calevate-permission": "agents:read"
+        "x-whyb-permission": "agents:read"
       }
     },
     "/api/v1/webhooks": {
@@ -3120,7 +3120,7 @@
             }
           }
         },
-        "x-calevate-permission": "org:manage"
+        "x-whyb-permission": "org:manage"
       }
     },
     "/api/v1/webhooks/{webhook_id}": {
@@ -3145,7 +3145,7 @@
             }
           }
         },
-        "x-calevate-permission": "org:manage"
+        "x-whyb-permission": "org:manage"
       }
     }
   },

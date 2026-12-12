@@ -51,7 +51,7 @@ function deferredFetch(): Pending[] {
 }
 
 const UNAUTHORIZED = {
-  type: "https://calevate.tech/problems/unauthorized",
+  type: "https://whybvoice.com/problems/unauthorized",
   kind: "auth",
   title: "Please sign in",
   detail: "Your session is not valid. Sign in again.",

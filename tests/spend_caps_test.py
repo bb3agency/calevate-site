@@ -34,7 +34,7 @@ from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
 from apps.api.engine import get_engine
 from apps.workers.pipeline import _meter, ingest_engine_event, run_post_call_pipeline
-from calevate_shared.engine import CostBreakdown, ExecutionSnapshot
+from whyb_shared.engine import CostBreakdown, ExecutionSnapshot
 from sqlalchemy import text
 from tests.conftest import accept_agreements
 from tests.smoke_pipeline_test import _seed_tenant

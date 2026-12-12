@@ -4,7 +4,7 @@ Run: `uv run python -m scripts.seed` (also invoked by `make db-reset`).
 
 The per-tenant defaults account creation applies are not here, because runtime code must
 not import a script: the business types and their starting lead fields are
-`calevate_shared/verticals.json` (`calevate_shared.verticals`), and the retention policies
+`whyb_shared/verticals.json` (`whyb_shared.verticals`), and the retention policies
 are `apps/api/compliance/retention_defaults.py`. Both are tenant-scoped rows
 (`extraction_schemas.tenant_id`, `retention_policies.tenant_id`) that cannot exist without
 an organization.
@@ -20,7 +20,7 @@ import sys
 
 from apps.api.compliance.retention_defaults import DEFAULT_RETENTION_POLICIES
 from apps.api.db.session import untenanted_session
-from calevate_shared import verticals
+from whyb_shared import verticals
 from sqlalchemy import text
 
 # --- Global: reserved slugs -------------------------------------------------
@@ -52,7 +52,7 @@ RESERVED_SLUGS: tuple[str, ...] = (
     "cdn",
     "media",
     # brand / trust-sensitive
-    "calevate",
+    "whyb",
     "bb3",
     "builtbythree",
     "security",

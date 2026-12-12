@@ -2,7 +2,7 @@
 
 Data, not screen copy: the guide, the settings screen and the admin card all read it through
 `GET /v1/forwarding/codes`, and every code carries its evidence class and source (hard rule
-11). Codes are templates: `{number}` is the client's Calevate number in the form a phone in
+11). Codes are templates: `{number}` is the client's WHYB Voice number in the form a phone in
 India dials it (`dialled_form`), `{seconds}` the ring time.
 
 WHAT THE STANDARD SAYS, which is why the "set it once" mode works (3GPP TS 22.082, read 11 Oct
@@ -146,7 +146,7 @@ PROVIDER_GUIDE: Final = CarrierGuide(
     carrier="provider",
     method="ask_provider",
     codes=(),
-    note="Ask your provider to enable call divert to your Calevate number.",
+    note="Ask your provider to enable call divert to your WHYB Voice number.",
 )
 
 JIO_SOURCE: Final = (_JIO, "carrier_own")
@@ -154,7 +154,7 @@ AIRTEL_SOURCE: Final = (_AIRTEL, "carrier_own")
 
 
 def dialled_form(e164: str) -> str:
-    """The Calevate number as a phone in India dials it inside a code: 0 and the ten digits.
+    """The WHYB Voice number as a phone in India dials it inside a code: 0 and the ten digits.
     A mobile-series and a landline number cannot be told apart by their first digit (80 is
     both a Bengaluru area code and a mobile series), and the 0 prefix reaches both. Whether
     every network takes it inside a forwarding code is confirmed by the test (gate F-3)."""

@@ -94,17 +94,17 @@ if TYPE_CHECKING:
 # `test_every_seeded_login_is_one_the_api_would_accept` pins this against the same validator
 # the sign-in route uses, so the next person cannot reintroduce it by picking a TLD that
 # reads as safe.
-ADMIN_EMAIL = "ops@calevate.example.com"
+ADMIN_EMAIL = "ops@whyb.example.com"
 ADMIN_NAME = "Dev Operator"
-ADMIN_PASSWORD = "CalevateDev!2026"
+ADMIN_PASSWORD = "WhybDev!2026"
 
 OWNER_EMAIL = "owner@sunrise-homes.example.com"
 OWNER_NAME = "Padma Rao"
-OWNER_PASSWORD = "CalevateDev!2026"
+OWNER_PASSWORD = "WhybDev!2026"
 
 STAFF_EMAIL = "staff@sunrise-homes.example.com"
 STAFF_NAME = "Kiran Kumar"
-STAFF_PASSWORD = "CalevateDev!2026"
+STAFF_PASSWORD = "WhybDev!2026"
 
 TENANT_NAME = "Sunrise Homes"
 TENANT_SLUG = "sunrise-homes"
@@ -161,7 +161,7 @@ class DemoCall:
 # Six calls: two hot leads, one resolved, one follow-up, one transfer, one dropped — so the
 # "needs attention" queue, the funnel and the outcome breakdown all have something in them
 # rather than each needing its own hand-made row later. The extraction keys are the real
-# estate type's lead fields (`calevate_shared/verticals.json`).
+# estate type's lead fields (`whyb_shared/verticals.json`).
 DEMO_CALLS: tuple[DemoCall, ...] = (
     DemoCall(
         minutes_ago=35,
@@ -959,7 +959,7 @@ async def _run() -> str:
             "",
             outreach,
             "",
-            "ADMIN CONSOLE  (admin.calevate.tech / http://localhost:3000 admin realm)",
+            "ADMIN CONSOLE  (admin.whybvoice.com / http://localhost:3000 admin realm)",
             f"  email     {ADMIN_EMAIL}",
             f"  password  {ADMIN_PASSWORD}",
             "  SECOND FACTOR: the admin realm needs an emailed six-digit code (D-170),",
@@ -975,7 +975,7 @@ async def _run() -> str:
             "  (This note used to say the API server printed it. Both halves were wrong:",
             "  the sink logged only a character count, and the sender is the worker.)",
             "",
-            "CLIENT DASHBOARD  (app.calevate.tech / http://localhost:3000 client realm)",
+            "CLIENT DASHBOARD  (app.whybvoice.com / http://localhost:3000 client realm)",
             f"  owner     {OWNER_EMAIL}  /  {OWNER_PASSWORD}",
             f"  staff     {STAFF_EMAIL}  /  {STAFF_PASSWORD}",
             "  The staff account exists to show what the role does NOT get: no billing,",

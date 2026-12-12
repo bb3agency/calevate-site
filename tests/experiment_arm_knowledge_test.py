@@ -20,7 +20,7 @@ from apps.api.engine import get_engine
 from apps.api.engine.fake import FakeEngine
 from apps.api.kb import service as kb_service
 from apps.api.teach import pinned
-from calevate_shared.call_script import QUICK_FACTS_HEADER
+from whyb_shared.call_script import QUICK_FACTS_HEADER
 from sqlalchemy import text
 from tests.kb_workflow_test import _tenant_with_published_agent
 from tests.variant_drift_coverage_test import _running_arm

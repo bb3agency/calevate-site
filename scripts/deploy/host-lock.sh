@@ -35,37 +35,37 @@
 # Same computation as `vps-deploy.sh`'s ROOT/STATE_DIR, deliberately: CD exports
 # VPS_CLIENT_PATH (DEPLOYMENT §3), and a hand-run script falls back to the checkout it is
 # part of. Two callers resolving the lock differently is the one bug this file cannot have.
-calevate_repo_root() {
+whyb_repo_root() {
   printf '%s' "${VPS_CLIENT_PATH:-$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)}"
 }
 
-CALEVATE_STATE_DIR=${CALEVATE_DEPLOY_STATE:-$(calevate_repo_root)/.deploy-state}
-CALEVATE_HOST_LOCK=$CALEVATE_STATE_DIR/host.lock
+WHYB_STATE_DIR=${WHYB_DEPLOY_STATE:-$(whyb_repo_root)/.deploy-state}
+WHYB_HOST_LOCK=$WHYB_STATE_DIR/host.lock
 
 # How long a caller waits before giving up. The deploy waits: it is attended (or it is CD,
 # where the concurrency group already serialises deploys) and a hygiene run is minutes at
 # worst, so blocking is better than failing a deploy over housekeeping. The hygiene job
 # does NOT wait long — see its own call site.
-CALEVATE_LOCK_WAIT_S=${CALEVATE_LOCK_WAIT_S:-900}
+WHYB_LOCK_WAIT_S=${WHYB_LOCK_WAIT_S:-900}
 
 # --- take ------------------------------------------------------------------------------
 # Returns 0 with the lock held for the lifetime of this process, or 1 on timeout. The
 # caller decides what a timeout means, because the two callers mean different things by it.
 take_host_lock() {
-  local holder=${1:?take_host_lock needs a holder name} wait_s=${2:-$CALEVATE_LOCK_WAIT_S}
+  local holder=${1:?take_host_lock needs a holder name} wait_s=${2:-$WHYB_LOCK_WAIT_S}
 
-  mkdir -p "$CALEVATE_STATE_DIR"
+  mkdir -p "$WHYB_STATE_DIR"
   # `>>` and not `>` for the LOCK fd: opening with `>` truncates before flock is called,
   # i.e. it writes to a file another process is holding — a write we have no business
   # making while waiting for a lock.
-  exec {CALEVATE_HOST_LOCK_FD}>>"$CALEVATE_HOST_LOCK"
+  exec {WHYB_HOST_LOCK_FD}>>"$WHYB_HOST_LOCK"
 
-  flock -w "$wait_s" "$CALEVATE_HOST_LOCK_FD" || return 1
+  flock -w "$wait_s" "$WHYB_HOST_LOCK_FD" || return 1
 
   # Who holds it, for a human reading `cat .deploy-state/host.lock` during an incident.
   # Written only AFTER the lock is held, through a separate truncating open, so the file
   # stays one line instead of growing a line per run. `fuser` answers the same question
   # from the kernel; this answers it after the fact, which `fuser` cannot.
-  printf '%s %s pid=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$holder" "$$" > "$CALEVATE_HOST_LOCK"
+  printf '%s %s pid=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$holder" "$$" > "$WHYB_HOST_LOCK"
   return 0
 }

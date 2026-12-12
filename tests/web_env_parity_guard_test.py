@@ -161,7 +161,7 @@ class TestUnreadDeclarations:
     ) -> None:
         """How a stale key survives a refactor: it stays in the template and in three deploy
         environments, and the next person configures something that decides nothing."""
-        _append(tree, DECLARATION, "NEXT_PUBLIC_LEGACY_PORTAL_URL=https://old.calevate.tech\n")
+        _append(tree, DECLARATION, "NEXT_PUBLIC_LEGACY_PORTAL_URL=https://old.whybvoice.com\n")
         code, output = _run(tree, capsys)
         assert code == 1
         assert "declares NEXT_PUBLIC_LEGACY_PORTAL_URL and nothing" in output
@@ -386,19 +386,19 @@ class TestBlindSpots:
         the word "config" would have quietly exempted the second."""
         config = tree / "apps/web/next.config.ts"
         config.write_text(
-            'const deployBuild = process.env.CALEVATE_DEPLOY_BUILD_MIRROR === "1";\n'
+            'const deployBuild = process.env.WHYB_DEPLOY_BUILD_MIRROR === "1";\n'
             "export default { deployBuild };\n"
         )
         code, output = _run(tree, capsys)
         assert code == 0, output
-        assert "CALEVATE_DEPLOY_BUILD_MIRROR" not in output
+        assert "WHYB_DEPLOY_BUILD_MIRROR" not in output
 
         (tree / "apps/web/src/next.config.ts").write_text(
-            'export const x = process.env.CALEVATE_DEPLOY_BUILD_MIRROR ?? "";\n'
+            'export const x = process.env.WHYB_DEPLOY_BUILD_MIRROR ?? "";\n'
         )
         code, output = _run(tree, capsys)
         assert code == 1, output
-        assert "CALEVATE_DEPLOY_BUILD_MIRROR" in output
+        assert "WHYB_DEPLOY_BUILD_MIRROR" in output
 
     def test_a_missing_declaration_file_fails(
         self, tree: Path, capsys: pytest.CaptureFixture[str]

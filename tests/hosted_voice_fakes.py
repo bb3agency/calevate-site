@@ -28,7 +28,7 @@ from apps.api.engine.catalogue import (
 )
 from apps.api.engine.fake import FakeEngine
 from apps.api.engine.own_stack import CLEAR_PROVIDER, clear_voice_id
-from calevate_shared.engine import AgentConfig, AgentSnapshot, ByokVoiceTuning, EngineAgentRef
+from whyb_shared.engine import AgentConfig, AgentSnapshot, ByokVoiceTuning, EngineAgentRef
 from sqlalchemy import text
 
 READY_KEY = OwnVoiceKeyState(

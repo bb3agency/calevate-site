@@ -45,7 +45,7 @@ from apps.api.retrieval.compare import (
     score_arm,
 )
 from apps.api.retrieval.compiled_facts import score_line, tokens
-from calevate_shared.retrieval import (
+from whyb_shared.retrieval import (
     Passage,
     Provenance,
     RetrievalCapabilities,

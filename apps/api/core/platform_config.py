@@ -76,7 +76,7 @@ from decimal import Decimal
 from types import UnionType
 from typing import TYPE_CHECKING, Any, Literal, Union, get_args, get_origin
 
-from calevate_shared.config import Settings
+from whyb_shared.config import Settings
 from pydantic import TypeAdapter, ValidationError
 from sqlalchemy import text
 
@@ -106,7 +106,7 @@ _POLL_INTERVAL_S = 3.0
 #: It is a BACKSTOP, not the mechanism — the writer publishes through on every change —
 #: so its only job is bounding staleness when that publish is lost.
 _SENTINEL_TTL_S = 5
-_SENTINEL_KEY = "calevate:platform_config_version"
+_SENTINEL_KEY = "whyb:platform_config_version"
 
 #: The version of a database that has never had a config change. Also what a cold start
 #: with no store reports, so `version == 0` reads as "nothing from the store yet".
@@ -385,7 +385,7 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
     "own_loop_idle_seconds": AppliesRule(LIVE),
     "own_loop_stall_seconds": AppliesRule(LIVE),
     "own_loop_voice_failover": AppliesRule(LIVE),
-    # `calevate_shared.config.source_addresses`, per delivery in voice-runtime.
+    # `whyb_shared.config.source_addresses`, per delivery in voice-runtime.
     "bolna_webhook_source_ips": AppliesRule(LIVE),
     # `engine/carriers.py` reads these per request, and rebuilds its client when the key changed.
     "carrier": AppliesRule(LIVE),
@@ -455,7 +455,7 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
     "copilot_upload_secret_access_key": AppliesRule(LIVE),
     # WHICH email transport this deployment sends through. `live`, and checked rather
     # than assumed: `core/transport.get_transport()` resolves it through
-    # `calevate_shared.config.email_transport_reason()` on EVERY send and builds a fresh
+    # `whyb_shared.config.email_transport_reason()` on EVERY send and builds a fresh
     # transport each time — no adapter instance is cached anywhere, unlike `engine`.
     "email_provider": AppliesRule(LIVE),
     "smtp_host": AppliesRule(LIVE),  # core/transport.get_transport(), per send
@@ -677,7 +677,7 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
     # The wrong-region hazard is a data-residency change that no code here can detect:
     # `<resource>.openai.azure.com` names no region (the region is a property of the
     # resource in the Azure portal), so unlike the old Vertex hostname there is nothing in
-    # `calevate_shared.engine.AZURE_LOCATION` or the AST for a guard to check against.
+    # `whyb_shared.engine.AZURE_LOCATION` or the AST for a guard to check against.
     "azure_openai_resource": AppliesRule(
         LIVE_AGENTS,
         "this is each agent's LLM endpoint, so saving it moves every live agent to the new "
@@ -783,7 +783,7 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
         LIVE_AGENTS,
         f"saving it moves every live agent whose own and account's wait are unset onto it{_NOW}",
     ),
-    # Calevate's level of the per-agent and account call settings, stamped at publish
+    # WHYB Voice's level of the per-agent and account call settings, stamped at publish
     # (`agents/call_handling.platform_settings`), like the "still there?" wait.
     "call_turn_silence_ms": AppliesRule(
         LIVE_AGENTS,
@@ -928,7 +928,7 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
     # ⚠ **ITS OLD GROUND WAS FALSE IN THIS TREE, AND THAT IS WORTH MORE THAN THE
     # RECLASSIFICATION.** It justified `live` with "no `openai`-leg model is selectable
     # (`LlmModelSpec` refuses an unverified price), so no adapter is built with it and the
-    # engine holds no copy" — but `calevate_shared.engine`'s catalogue carries
+    # engine holds no copy" — but `whyb_shared.engine`'s catalogue carries
     # `gpt-5.4-mini` with `provider="openai"` and **`selectable=True`**. What holds it back
     # is the PRICE ATTESTATION gate, which is a thing an operator opens from the ops
     # console in five minutes, not a property of the code. So the row's own instruction

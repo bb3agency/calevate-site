@@ -12,7 +12,7 @@ from __future__ import annotations
 from typing import Any
 
 from apps.api.crm.turn_times import LineTime, TimedLine, line_times, stored_timeline
-from calevate_shared.events import CallTimeline, TurnTiming
+from whyb_shared.events import CallTimeline, TurnTiming
 
 #: A stored call's lines, counted from the answer: each agent line written down a few hundred
 #: ms after the caller line it answers, which is written once the caller stopped.

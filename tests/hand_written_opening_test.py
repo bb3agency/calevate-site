@@ -7,7 +7,7 @@ brief below it as the opening line.
 
 from __future__ import annotations
 
-from calevate_shared.call_script import CallScript, compile_call_script, opening_line_of
+from whyb_shared.call_script import CallScript, compile_call_script, opening_line_of
 
 
 def test_the_box_written_opening_is_read_as_the_line_alone() -> None:

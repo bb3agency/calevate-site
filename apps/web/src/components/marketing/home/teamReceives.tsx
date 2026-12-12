@@ -84,7 +84,7 @@ export function TeamReceives() {
         tone="dark"
         className={HOME.bandGap}
         title="Your salespeople should be closing, not finding out who is interested"
-        lede="Calevate is not your salesperson. It is the layer that makes your salesperson more productive: it takes the first call to every enquiry and every name on your list, works out who is worth a conversation, and hands your people the shortlist."
+        lede="WHYB Voice is not your salesperson. It is the layer that makes your salesperson more productive: it takes the first call to every enquiry and every name on your list, works out who is worth a conversation, and hands your people the shortlist."
       >
         {/* The three steps as one panel of rows — a sequence, read as one consequence —
             beside the campaign screen that produces them. */}

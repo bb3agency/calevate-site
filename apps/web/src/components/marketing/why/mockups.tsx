@@ -11,7 +11,7 @@ import {
 } from "@/components/marketing/home/mockups/kit";
 
 /**
- * The `/why-calevate` screens. Same kit and same honesty rules as the homepage mockups
+ * The `/why-whyb-voice` screens. Same kit and same honesty rules as the homepage mockups
  * (`home/mockups/kit.tsx`): console labels, made-up people, masked numbers, no figure that
  * could read as a result.
  */
@@ -132,8 +132,8 @@ export function DialRulesMock() {
 
 /**
  * "They come back sorted, not just recorded": a voicemail — a recording somebody still has
- * to play — above the row the same enquiry becomes in Calevate. The lead uses the
- * real-estate template's own columns (`calevate_shared/verticals.json`: "Budget (lakhs)", "Location",
+ * to play — above the row the same enquiry becomes in WHYB Voice. The lead uses the
+ * real-estate template's own columns (`whyb_shared/verticals.json`: "Budget (lakhs)", "Location",
  * "BHK") for an illustrative Vijayawada property office.
  */
 export function RecordedVsSortedMock() {

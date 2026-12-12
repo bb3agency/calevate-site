@@ -62,7 +62,7 @@ type Schemas = components["schemas"];
 export type Trial = Schemas["TrialOut"];
 
 /**
- * The read: the same facts plus what the trial has cost CALEVATE so far.
+ * The read: the same facts plus what the trial has cost WHYB VOICE so far.
  *
  * `active` is the SERVER's verdict and is not `status === "active"`: the sweep that
  * expires a row runs daily, so a row can read `active` for up to a day past its end date.

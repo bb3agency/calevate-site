@@ -1,11 +1,11 @@
 """The "save our number" WhatsApp (founder, 11 Oct 2026; D-746).
 
-When a caller books an appointment or a call-back, Calevate can send them one WhatsApp:
+When a caller books an appointment or a call-back, WHYB Voice can send them one WhatsApp:
 "Reminders from <business> come from <the number our agent calls from>. Please save it." so
 they pick up the reminder call instead of ignoring an unknown number. A per-client switch,
 off by default.
 
-WHO SENDS IT, AND THEREFORE WHAT IT SAYS. It goes from Calevate's own WhatsApp business
+WHO SENDS IT, AND THEREFORE WHAT IT SAYS. It goes from WHYB Voice's own WhatsApp business
 account (the hot-lead alert's sender, `workers/whatsapp.py`), never from the calling number,
 so the message names the calling number in full. The in-call WhatsApp action is the
 client's own provider and account; that is a client feature they configure, not ours to
@@ -22,7 +22,7 @@ consent rule working, not a gap to code around.
 
 WHO PAYS. We do. It is our account and our template, so it is metered as `whatsapp_msg`,
 absorbed, at the operator-attested per-message price (`Settings.whatsapp_message_inr`), the
-way Calevate's other sends are ours. The client pays nothing for it.
+way WHYB Voice's other sends are ours. The client pays nothing for it.
 """
 
 from __future__ import annotations
@@ -41,11 +41,11 @@ from apps.api.reliability.service import enqueue_outbox_once
 
 SEND_JOB: Final = "send_save_number_message"
 
-#: Pre-approved utility templates in Calevate's own account, one per language; a template
+#: Pre-approved utility templates in WHYB Voice's own account, one per language; a template
 #: name only means something beside the body approved for it, so they are constants. Every
 #: language's body says the English one's two variables, the business name and the calling
 #: number: "Reminders from {{1}} come from {{2}}. Please save this number."
-TEMPLATE: Final = "calevate_save_our_number_v1"
+TEMPLATE: Final = "whyb_save_our_number_v1"
 #: The languages approved in our account, a platform fact rather than a business's choice;
 #: `whatsapp.caller_locale` picks one per caller. A language joins once Meta approves it.
 LOCALES: Final = ("en", "hi", "te")
@@ -85,7 +85,7 @@ def caller_ref(tenant_id: UUID, phone_e164: str) -> str:
         purpose="save-our-number caller references",
         code="idempotency_not_configured",
         title="Idempotent requests are not configured",
-        local_fallback=f"calevate-local-dev-idempotency-scope-key:{settings.app_env}",
+        local_fallback=f"whyb-local-dev-idempotency-scope-key:{settings.app_env}",
         app_env=settings.app_env,
     )
     message = f"save-number:{tenant_id}:{phone_e164}".encode()

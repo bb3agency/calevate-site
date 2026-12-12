@@ -17,8 +17,8 @@ from apps.api.agents.trade_playbooks import (
     playbook_guidance,
 )
 from apps.api.tenancy.business_copy import StarterWords
-from calevate_shared.call_script import native_steps
-from calevate_shared.spoken_guard import has_indic_letters
+from whyb_shared.call_script import native_steps
+from whyb_shared.spoken_guard import has_indic_letters
 
 
 def test_every_trade_and_job_has_a_plan() -> None:

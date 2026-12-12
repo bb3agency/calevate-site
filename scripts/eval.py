@@ -127,8 +127,8 @@ from apps.workers.extraction import (
     get_extractor,
 )
 from apps.workers.redaction import redact, spoken_digit_runs
-from calevate_shared.business_outcomes import STARTING_OUTCOMES
-from calevate_shared.extraction import (
+from whyb_shared.business_outcomes import STARTING_OUTCOMES
+from whyb_shared.extraction import (
     DEFAULT_EXTRACTION_LANGUAGE,
     ExtractionField,
     ExtractionSchemaSpec,
@@ -165,7 +165,7 @@ SCENARIO_LABELS: dict[int, str] = {
 }
 
 #: Verticals a case can belong to — the unit "50-100 scenarios per client" is counted
-#: in. One shipped template per entry (`calevate_shared/verticals.json`); the suite
+#: in. One shipped template per entry (`whyb_shared/verticals.json`); the suite
 #: runs one union schema across all of them, so a field another vertical declares is a
 #: free restraint assertion on every case that never mentions it. `custom` is the neutral
 #: type (`verticals.CUSTOM`): businesses of any trade, in any offered language, read with
@@ -1042,7 +1042,7 @@ def _counts(by_vertical: Mapping[str, int]) -> str:
 
 def render(results: list[CaseResult], meta: dict[str, Any]) -> str:
     lines = [
-        "# Calevate regression report",
+        "# WHYB Voice regression report",
         "",
         f"- Client: **{meta['client']}**",
         f"- Extraction model: **{meta['model']}**",

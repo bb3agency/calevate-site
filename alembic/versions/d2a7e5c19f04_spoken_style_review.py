@@ -4,15 +4,15 @@ Revision ID: d2a7e5c19f04
 Revises: c4f7a2e9d1b6
 Create Date: 2026-10-11 00:00:00.000000
 
-D-744. The founder reviews the spoken-style table (`calevate_shared/spoken_style.json`) on
+D-744. The founder reviews the spoken-style table (`whyb_shared/spoken_style.json`) on
 the admin screen Ops > Spoken style. Each approve, edit, add or retire is a row in
 `spoken_style_revisions`; publishing a language is a row in `spoken_style_publications`
 that takes every revision of that language up to `through_revision`. What prompts read is
 the file with the latest publication's revisions layered over it.
 
 Both tables are platform-scoped (how the platform speaks a language belongs to no tenant,
-so no `tenant_id` and no policy) and append-only with the shared `calevate_forbid_mutation`
-and `calevate_forbid_truncate` triggers, `ENABLE ALWAYS`: the history is the record of who
+so no `tenant_id` and no policy) and append-only with the shared `whyb_forbid_mutation`
+and `whyb_forbid_truncate` triggers, `ENABLE ALWAYS`: the history is the record of who
 approved which words, and a change is a new revision rather than an edit.
 
 Locking: two `CREATE TABLE`s, two indexes, four triggers on the new tables; nothing existing
@@ -94,11 +94,11 @@ def upgrade() -> None:
     for table in _TABLES:
         op.execute(
             f"CREATE TRIGGER {table}_append_only BEFORE UPDATE OR DELETE ON {table} "
-            "FOR EACH ROW EXECUTE FUNCTION calevate_forbid_mutation()"
+            "FOR EACH ROW EXECUTE FUNCTION whyb_forbid_mutation()"
         )
         op.execute(
             f"CREATE TRIGGER {table}_forbid_truncate BEFORE TRUNCATE ON {table} "
-            "FOR EACH STATEMENT EXECUTE FUNCTION calevate_forbid_truncate()"
+            "FOR EACH STATEMENT EXECUTE FUNCTION whyb_forbid_truncate()"
         )
         op.execute(f"ALTER TABLE {table} ENABLE ALWAYS TRIGGER {table}_append_only")
         op.execute(f"ALTER TABLE {table} ENABLE ALWAYS TRIGGER {table}_forbid_truncate")

@@ -103,7 +103,7 @@ describe("the root error boundary", () => {
   it("gives the operator the log line the user does not get", () => {
     render(<RootError error={crash("boom", "d1g35t")} reset={vi.fn()} />);
     expect(logged).toHaveBeenCalledWith(
-      "[calevate] uncaught render error",
+      "[whyb] uncaught render error",
       expect.objectContaining({ digest: "d1g35t", message: "boom" }),
     );
   });
@@ -131,7 +131,7 @@ describe("the root error boundary", () => {
 
   it("unwraps an ApiProblem rather than flattening it to 'something went wrong'", () => {
     const problem = new ApiProblem(422, {
-      type: "https://calevate.tech/problems/dnc-listed",
+      type: "https://whybvoice.com/problems/dnc-listed",
       detail: "That number is on the do-not-call list.",
       remediation:
         "Remove it from the campaign, or ask the client to re-consent.",
@@ -237,12 +237,12 @@ describe("global-error, the boundary for the root layout itself", () => {
   });
 
   it("names the tab, since the root layout's metadata went with the root layout", () => {
-    expect(markup()).toContain("<title>Something went wrong — Calevate</title>");
+    expect(markup()).toContain("<title>Something went wrong — WHYB Voice</title>");
   });
 
   it("still says something a user can act on, and still quotes the reference", () => {
     const html = markup();
-    expect(html).toContain("Calevate could not finish loading.");
+    expect(html).toContain("WHYB Voice could not finish loading.");
     expect(html).toContain("d1g35t");
     expect(html).not.toContain("boom");
   });
@@ -250,10 +250,10 @@ describe("global-error, the boundary for the root layout itself", () => {
 
 describe("the 404", () => {
   it("names the tab through route metadata, not a <title> the root layout's title outranks", () => {
-    // A <title> rendered in the body sat beside the root layout's "Calevate" in the server
-    // HTML of an unmatched URL, and the tab read "Calevate" (lane W6, 8 Nov 2026).
+    // A <title> rendered in the body sat beside the root layout's "WHYB Voice" in the server
+    // HTML of an unmatched URL, and the tab read "WHYB Voice" (lane W6, 8 Nov 2026).
     const { metadata } = notFoundModule as { metadata?: { title?: unknown; robots?: unknown } };
-    expect(metadata?.title).toBe("Page not found — Calevate");
+    expect(metadata?.title).toBe("Page not found — WHYB Voice");
     expect(metadata?.robots).toEqual({ index: false });
     const { container } = render(<NotFound />);
     expect(container.querySelector("title")).toBeNull();

@@ -5,7 +5,7 @@ Revises: 9c3e5b7a1f28
 Create Date: 2026-11-24 18:00:00.000000
 
 One nullable column on `calls`, `refusal_reason`: the post-call reading's category for why
-the person refused or put off what the call was for (`calevate_shared.extraction.
+the person refused or put off what the call was for (`whyb_shared.extraction.
 REFUSAL_REASONS`), counted by a campaign's or Inbound line's Improve tab. A category only,
 never the caller's words, so it carries no prose to erase (hard rule 6).
 

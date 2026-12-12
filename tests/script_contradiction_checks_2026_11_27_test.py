@@ -17,7 +17,7 @@ from typing import Any
 import pytest
 from apps.api.agents import prompt_size, script_checks, script_gate
 from apps.api.agents.script_lint import LintContext, contact_channels
-from calevate_shared.call_script import (
+from whyb_shared.call_script import (
     END_OF_CALL,
     CallScript,
     ConversationStage,
@@ -27,7 +27,7 @@ from calevate_shared.call_script import (
     ScenarioQaText,
     StepExamples,
 )
-from calevate_shared.engine import AgentConfig
+from whyb_shared.engine import AgentConfig
 
 TE = "te-IN"
 LINT = LintContext(language=TE, business_name="Rytu Khata")
@@ -277,7 +277,7 @@ def test_a_repair_never_rewrites_a_steps_plan() -> None:
     2026: the repair right after a kept Rytu Khata draft rewrote eight owner instructions and
     added call backs the owner had forbidden). Spoken lines stay repairable."""
     from apps.api.agents.script_checks import repairable
-    from calevate_shared.call_script import CallScript, ConversationStage, ProcedureStep
+    from whyb_shared.call_script import CallScript, ConversationStage, ProcedureStep
 
     script = CallScript(
         schema_version=2,

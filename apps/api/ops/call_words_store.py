@@ -1,12 +1,12 @@
 """The founder's edits to the words the call checks listen for (G-C2) and to the lines of
-Ops > Call lines (D-1119), and the refresh that installs them into `calevate_shared.call_words` and
-`calevate_shared.spoken_lines` in every API and worker process.
+Ops > Call lines (D-1119), and the refresh that installs them into `whyb_shared.call_words` and
+`whyb_shared.spoken_lines` in every API and worker process.
 
 One append-only table (`ops/models.CallWordRevision`). The newest revision of each entry is
 in force; a NULL value puts the shipped entry back. `version()` is the row count with the
 newest `seq`.
 
-HOW AN EDIT REACHES A RUNNING CHECK. `calevate_shared` cannot import this, and the checks run
+HOW AN EDIT REACHES A RUNNING CHECK. `whyb_shared` cannot import this, and the checks run
 synchronously inside the post-call pipeline, so each process holds the entries in memory and
 refreshes them off the request path: `refresh_call_words` rides `ops/pricing_snapshot`'s
 30-second poll, which the API and the worker both start, and reads `version()` before
@@ -26,7 +26,7 @@ from datetime import datetime
 from typing import Any, Final
 from uuid import UUID
 
-from calevate_shared import call_words, spoken_lines
+from whyb_shared import call_words, spoken_lines
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 

@@ -13,7 +13,7 @@ entirely about READING:
 
 That is true and it is why the table exists. It says nothing about writing, and the table
 had no RLS at all, so a session scoped to tenant A could do all of this to tenant B's
-rows — measured, not inferred, on a migrated database as `calevate_app`:
+rows — measured, not inferred, on a migrated database as `whyb_app`:
 
     SET app.tenant_id = A;
     UPDATE engine_agent_routes SET active = false WHERE tenant_id = B;   -->  UPDATE 1

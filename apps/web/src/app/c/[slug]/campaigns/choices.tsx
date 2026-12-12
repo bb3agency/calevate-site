@@ -108,7 +108,7 @@ export const CLASSIFICATIONS: {
 ];
 
 /**
- * The classifications this account may pick. Promotional is hidden until Calevate's
+ * The classifications this account may pick. Promotional is hidden until WHYB Voice's
  * telemarketer registration is live (D-838, under D-692): a promotional list dials only
  * after a same-day national preference check that only a registered telemarketer can run,
  * and the server refuses to file one without it (`promotional_campaigns_unavailable`).

@@ -18,32 +18,32 @@ workspace slug; `{business}` = the client's business name; `{agent}` = the agent
 
 Sender purposes (Part 2): **SEC** security · **NOT** notifications · **BIL** billing ·
 **ALR** alerts · **OPS** operator. Every client email carries the Reply-To
-`notifications_reply_to` (today `calevate.voice@gmail.com`).
+`notifications_reply_to` (today `support@whybvoice.com`).
 
 ### Sign-in and account security (`apps/workers/auth_email.py`, composed in `apps/workers/email_render.py`)
 
 | # | Email | Trigger | Recipient | Purpose | Subject today |
 |---|---|---|---|---|---|
-| A1 | Sign-in code | password accepted on a realm that asks for a second factor (admin always, D-170) | the person signing in | SEC | Your Calevate sign-in code |
-| A2 | Confirm-it's-you code | a signed-in person makes a sensitive change (step-up) | that person | SEC | Your Calevate authorization code |
-| A3 | Email verification code | an address is added or changed on an account | the new address | SEC | Your Calevate verification code |
-| A4 | Sign-up code | self-serve sign-up (`authn/registration.py`) | the address signing up | SEC | Your Calevate sign-up code |
-| A5 | Already have an account | sign-up attempted with an address that has an account | that address | SEC | You already have a Calevate account |
-| A6 | Password reset | "Forgot password" | the account's address | SEC | Reset your Calevate password |
-| A7 | Invitation | an owner invites a team member | the invitee | NOT | You have been invited to Calevate |
-| A8 | Administrator set-up | `scripts/bootstrap_admin.py` on a new deployment | the first administrator | SEC | Set up your Calevate administrator account |
-| A9 | Account address changed | an operator changes a client's billing (notice) address (`admin/routes.py` → `account_closure.py`, `address_changed`) | the PREVIOUS address | SEC | The email address for your Calevate account was changed |
+| A1 | Sign-in code | password accepted on a realm that asks for a second factor (admin always, D-170) | the person signing in | SEC | Your WHYB Voice sign-in code |
+| A2 | Confirm-it's-you code | a signed-in person makes a sensitive change (step-up) | that person | SEC | Your WHYB Voice authorization code |
+| A3 | Email verification code | an address is added or changed on an account | the new address | SEC | Your WHYB Voice verification code |
+| A4 | Sign-up code | self-serve sign-up (`authn/registration.py`) | the address signing up | SEC | Your WHYB Voice sign-up code |
+| A5 | Already have an account | sign-up attempted with an address that has an account | that address | SEC | You already have a WHYB Voice account |
+| A6 | Password reset | "Forgot password" | the account's address | SEC | Reset your WHYB Voice password |
+| A7 | Invitation | an owner invites a team member | the invitee | NOT | You have been invited to WHYB Voice |
+| A8 | Administrator set-up | `scripts/bootstrap_admin.py` on a new deployment | the first administrator | SEC | Set up your WHYB Voice administrator account |
+| A9 | Account address changed | an operator changes a client's billing (notice) address (`admin/routes.py` → `account_closure.py`, `address_changed`) | the PREVIOUS address | SEC | The email address for your WHYB Voice account was changed |
 
 ### Account and product (`NOT`)
 
 | # | Email | Trigger | Recipient | Subject today | Code |
 |---|---|---|---|---|---|
-| N1 | Account closed | an account is closed (owner or operator) | billing address + active owners | Your Calevate account has been closed | `workers/account_closure.py` |
-| N2 | Account reopened | a closed account is restored before erasure | billing address + active owners | Your Calevate account has been reopened | `workers/account_closure.py` |
+| N1 | Account closed | an account is closed (owner or operator) | billing address + active owners | Your WHYB Voice account has been closed | `workers/account_closure.py` |
+| N2 | Account reopened | a closed account is restored before erasure | billing address + active owners | Your WHYB Voice account has been reopened | `workers/account_closure.py` |
 | N3 | Trial started | a free trial begins | billing address | Your free trial has started | `workers/trial_notices.py` |
 | N4 | Trial ending | about a day before the trial ends | billing address | Your free trial ends in about a day | `workers/trial_notices.py` |
 | N5 | Free test minutes used | trial minutes run out before the end date | billing address | Your free test minutes are used | `workers/trial_notices.py` |
-| N6 | Maintenance planned / changed / started / finished | an operator schedules, amends, opens or closes a window | billing address + active owners | Planned Calevate maintenance · Change to the planned Calevate maintenance · Calevate is in maintenance now · Calevate maintenance is finished | `workers/maintenance.py` |
+| N6 | Maintenance planned / changed / started / finished | an operator schedules, amends, opens or closes a window | billing address + active owners | Planned WHYB Voice maintenance · Change to the planned WHYB Voice maintenance · WHYB Voice is in maintenance now · WHYB Voice maintenance is finished | `workers/maintenance.py` |
 | N7 | Line notice (healer) | an agent's line is struggling, down, back, or a platform outage (D-701) | owners' addresses | the notice headline, e.g. "{agent} is not taking calls properly", "Calls are affected for everyone right now", "{agent} is answering calls again" | `workers/healer.py`, `healer/notices.py` |
 | N8 | Number held / released / calls stopped | a number goes on hold, is about to be released, or released | billing address + active owners | Calls to your phone number have stopped · Your phone number will be given up soon · We have given up your phone number(s) | `workers/number_holds.py` |
 | N9 | Weekly knowledge digest | weekly, per agent with enough calls | billing address | What your callers asked this week | `workers/kb_aggregation.py` |
@@ -62,10 +62,10 @@ Sender purposes (Part 2): **SEC** security · **NOT** notifications · **BIL** b
 | B1 | Platform fee due / reminder / outgoing paused | monthly fee issued; reminder; grace ends unpaid | billing address | Your monthly platform fee is due · Reminder: your monthly platform fee is unpaid · Outgoing calls are paused: your platform fee is unpaid | `workers/billing.py` |
 | B2 | Low credit / credit run out | wallet crosses the low or empty level | billing address | Your calling credit is running low · Your calling credit has run out | `workers/wallet_alerts.py` |
 | B3 | Credit lapsing | a credit lot nears its lapse date | billing address | Some of your calling credit lapses soon | `workers/credit_expiry.py` |
-| B4 | Auto-recharge started / done / failed / switched off | the auto-recharge flow | billing address | We are topping up your Calevate balance · Your Calevate balance has been topped up · Your automatic top-up did not go through · Auto-recharge is now off | `workers/razorpay_jobs.py` |
+| B4 | Auto-recharge started / done / failed / switched off | the auto-recharge flow | billing address | We are topping up your WHYB Voice balance · Your WHYB Voice balance has been topped up · Your automatic top-up did not go through · Auto-recharge is now off | `workers/razorpay_jobs.py` |
 | B5 | Mandate approved / ended | the card or UPI mandate is confirmed or ends | billing address | Automatic top-ups are approved · Your automatic top-up approval has ended | `workers/razorpay_jobs.py` |
-| B6 | Complimentary credit / made a paid account | a super admin grants credit or converts a trial | billing address | ₹X of credit added to your Calevate account · Your Calevate account is now a paid account | `workers/comp_notices.py` |
-| B7 | Calling rates changing | the rate card changes for this client | billing address | Your Calevate calling rates are changing | `workers/rate_card_notice.py` |
+| B6 | Complimentary credit / made a paid account | a super admin grants credit or converts a trial | billing address | ₹X of credit added to your WHYB Voice account · Your WHYB Voice account is now a paid account | `workers/comp_notices.py` |
+| B7 | Calling rates changing | the rate card changes for this client | billing address | Your WHYB Voice calling rates are changing | `workers/rate_card_notice.py` |
 | B8 | Dispute decided (won / lost / closed) | the first won, lost or closed outcome of a payment dispute (D-932) | billing address and owners | Dispute outcome wording, kinds `dispute_won` / `dispute_lost` / `dispute_closed` | `workers/razorpay_jobs.py` |
 
 ### Call, lead and team alerts (`ALR`)
@@ -80,10 +80,10 @@ Sender purposes (Part 2): **SEC** security · **NOT** notifications · **BIL** b
 
 | # | Email | Trigger | Recipient | Subject today | Code |
 |---|---|---|---|---|---|
-| O1 | Alarm | an `alert()` classed as needing action (D-790) | `alerts_email` | [calevate/{env}/{service}] Action needed / Still open: {headline} ({code}) | `core/alerting.py`, `core/alert_email.py` |
-| O2 | Alarm cleared | an episode stays quiet | `alerts_email` | [calevate/{env}/{service}] Cleared: {headline} ({code}) | `workers/alerts.py` |
-| O3 | Complimentary grant made | a super admin grants credit | every super admin | Calevate: {business} {what} | `workers/comp_notices.py` |
-| O4 | Backup alarms | the host's backup checks fail | `/etc/calevate/alerts.env` | set by `scripts/backup/*`, not by the app transport | `scripts/backup/` |
+| O1 | Alarm | an `alert()` classed as needing action (D-790) | `alerts_email` | [whyb/{env}/{service}] Action needed / Still open: {headline} ({code}) | `core/alerting.py`, `core/alert_email.py` |
+| O2 | Alarm cleared | an episode stays quiet | `alerts_email` | [whyb/{env}/{service}] Cleared: {headline} ({code}) | `workers/alerts.py` |
+| O3 | Complimentary grant made | a super admin grants credit | every super admin | WHYB Voice: {business} {what} | `workers/comp_notices.py` |
+| O4 | Backup alarms | the host's backup checks fail | `/etc/whyb/alerts.env` | set by `scripts/backup/*`, not by the app transport | `scripts/backup/` |
 | O5 | Erasure request to a voice platform | an erasure reaches calls or agents Bolna holds, which it deletes only on a written request | Bolna's support address (`processor_erasure.MANUAL_ERASURE_ADDRESSES`) | Data deletion request: {n} calls · Data deletion request: {n} agents (its own ids only, at most once per task) | `workers/engine_erasure_requests.py` |
 
 ### Not sent today
@@ -99,7 +99,7 @@ and given a purpose (`BIL` for disputes and refunds, `NOT` for KYC outcomes).
 
 ## 2. Senders (built, live, unchanged until set)
 
-`calevate_shared.config.EmailPurpose` and `email_sender()`; every `get_transport(purpose)`
+`whyb_shared.config.EmailPurpose` and `email_sender()`; every `get_transport(purpose)`
 call names its purpose and `tests/email_senders_test.py` holds each module to the table
 above.
 
@@ -112,7 +112,7 @@ above.
 | OPS | `sender_operator` | `ops@{domain}` | {Product} Ops |
 
 - **Unset means `notifications_from`**, so today every email still comes from
-  `support@calevate.tech`. Reply-To stays `notifications_reply_to` for every purpose.
+  `support@whybvoice.com`. Reply-To stays `notifications_reply_to` for every purpose.
 - **DNS:** none beyond the domain itself. Resend: "Once a domain is verified in your Resend
   account, you can send from any email address at that domain"
   (resend.com/docs/knowledge-base/how-do-I-create-an-email-address-or-sender-in-resend, read

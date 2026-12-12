@@ -19,7 +19,7 @@ from datetime import datetime
 from typing import Final
 from uuid import UUID
 
-from calevate_shared.engine import AgentConfig
+from whyb_shared.engine import AgentConfig
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 

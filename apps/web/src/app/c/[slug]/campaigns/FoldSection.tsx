@@ -173,7 +173,7 @@ export function FoldSection({
   const [open, setOpenState] = useState(defaultOpen);
   const command = useContext(FoldCommand);
   const bodyId = useId();
-  const storageKey = `calevate:fold:${usePathname()}:${id ?? title}`;
+  const storageKey = `whyb:fold:${usePathname()}:${id ?? title}`;
   const setOpen = useCallback(
     (next: boolean) => {
       setOpenState(next);

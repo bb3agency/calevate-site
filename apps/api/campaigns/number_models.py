@@ -4,7 +4,7 @@ Two tables, both written once and never changed, for two facts a purchase cannot
 without.
 
 **`number_holders` — WHOSE CONNECTION IS THIS.** The registered owner of the connection is
-the CLIENT, not Calevate, and that is the whole difference between connecting a number for
+the CLIENT, not WHYB Voice, and that is the whole difference between connecting a number for
 a business and reselling numbers to strangers. The identity is collected ONCE per tenant
 and reused for every subsequent number, because a holder that could be edited after a
 number was registered would mean the connection is registered to somebody who no longer

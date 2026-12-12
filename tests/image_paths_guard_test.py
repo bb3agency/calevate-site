@@ -8,7 +8,7 @@ check that fails on everything is as useless as one that passes on everything.
 The mutations are the plausible refactors, not invented ones: moving the runtime to
 `/srv/app` (an FHS-tidiness change), copying the tree into a subdirectory (a "keep /app
 clean" change), and renaming a stage. Each leaves a Dockerfile that BUILDS, and an image
-that cannot import `calevate_shared`.
+that cannot import `whyb_shared`.
 """
 
 from __future__ import annotations
@@ -33,7 +33,7 @@ RUN uv sync --frozen --no-dev --all-packages
 
 FROM python:3.12-slim AS runtime
 WORKDIR /app
-COPY --from=builder --chown=calevate:calevate /app /app
+COPY --from=builder --chown=whyb:whyb /app /app
 ENV PYTHONPATH=/app
 """
 
@@ -58,11 +58,11 @@ def test_the_tree_copied_to_a_different_destination_is_caught(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The one that costs the most to debug: the venv is present and complete, lists
-    `calevate-shared`, and cannot import it, because the `.pth` still names `/app`."""
+    `whyb-shared`, and cannot import it, because the `.pth` still names `/app`."""
     _write(tmp_path, monkeypatch, _GOOD.replace("/app /app\n", "/app /srv/app\n"))
     failures = check_image_paths.check()
     assert failures, "a copy that relocates the built tree was accepted"
-    assert any("calevate_shared" in f for f in failures), failures
+    assert any("whyb_shared" in f for f in failures), failures
 
 
 def test_a_runtime_that_copies_nothing_from_the_builder_is_refused(
@@ -71,7 +71,7 @@ def test_a_runtime_that_copies_nothing_from_the_builder_is_refused(
     _write(
         tmp_path,
         monkeypatch,
-        _GOOD.replace("COPY --from=builder --chown=calevate:calevate /app /app\n", ""),
+        _GOOD.replace("COPY --from=builder --chown=whyb:whyb /app /app\n", ""),
     )
     failures = check_image_paths.check()
     assert any("REFUSED" in f for f in failures), failures

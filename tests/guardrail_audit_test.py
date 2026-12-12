@@ -599,7 +599,7 @@ class TestRlsCoverage:
             "platform_ai_spend",
             # D-499: the ADMIN copilot's own AI spend, and the operator memories that go
             # with it. Platform state for `platform_ai_spend`'s reason with one extra turn
-            # of the screw — the payer is CALEVATE, never a client, so there is not merely
+            # of the screw — the payer is WHYB VOICE, never a client, so there is not merely
             # no tenant whose row this could be, there is a decision that it must not be a
             # client's. `viewing_tenant_id` on both tables is CONTEXT (which account was on
             # screen) and is nullable and SET NULL on delete; nothing prices it and no
@@ -833,7 +833,7 @@ class TestLedgerImmutability:
 
     def test_the_database_function_actually_refuses(self, engine: Engine) -> None:
         """End-to-end proof that the catalog facts mean what they say: attach the REAL
-        `calevate_forbid_mutation` to a temp table and watch it refuse. Everything runs
+        `whyb_forbid_mutation` to a temp table and watch it refuse. Everything runs
         inside a transaction that is rolled back, so no shared state is touched."""
         from sqlalchemy.exc import DatabaseError
 
@@ -847,7 +847,7 @@ class TestLedgerImmutability:
                     text(
                         "CREATE TRIGGER guardrail_probe_append_only "
                         "BEFORE UPDATE OR DELETE ON guardrail_probe "
-                        "FOR EACH ROW EXECUTE FUNCTION calevate_forbid_mutation()"
+                        "FOR EACH ROW EXECUTE FUNCTION whyb_forbid_mutation()"
                     )
                 )
                 connection.execute(text("INSERT INTO guardrail_probe VALUES (1)"))
@@ -909,7 +909,7 @@ class TestRedactionExposure:
         offenders = check_redaction_exposure.check(spec)
         assert not any("from_e164" in o for o in offenders)
         # And the calls list really is the role-checked route this claim rests on.
-        assert live_spec["paths"]["/v1/calls"]["get"]["x-calevate-permission"] == "calls:read", (
+        assert live_spec["paths"]["/v1/calls"]["get"]["x-whyb-permission"] == "calls:read", (
             "if this route stops declaring a permission the allowance above evaporates"
         )
 
@@ -1253,7 +1253,7 @@ class TestEnvParity:
 
     def test_catches_a_key_only_in_the_example_file(self) -> None:
         declared, _ = check_env_parity.example_keys(REPO_ROOT / ".env.example")
-        from calevate_shared.config import Settings
+        from whyb_shared.config import Settings
 
         failures = check_env_parity.evaluate(
             declared | {"whatsapp_token"}, set(Settings.model_fields), {}
@@ -1262,7 +1262,7 @@ class TestEnvParity:
 
     def test_catches_a_key_only_in_settings(self) -> None:
         declared, _ = check_env_parity.example_keys(REPO_ROOT / ".env.example")
-        from calevate_shared.config import Settings
+        from whyb_shared.config import Settings
 
         fields = set(Settings.model_fields) | {"whatsapp_token"}
         failures = check_env_parity.evaluate(declared, fields, {})
@@ -1274,7 +1274,7 @@ class TestEnvParity:
     def test_catches_a_worker_reading_the_environment_directly(self) -> None:
         """The direction the old check had no way to see: a key that exists in neither
         place because a job reads it straight off `os.environ`."""
-        from calevate_shared.config import Settings
+        from whyb_shared.config import Settings
 
         declared, _ = check_env_parity.example_keys(REPO_ROOT / ".env.example")
         reads = {"WHATSAPP_TOKEN": ["apps/workers/notify.py:42"]}
@@ -1282,7 +1282,7 @@ class TestEnvParity:
         assert any("WHATSAPP_TOKEN" in f and "never fails fast" in f for f in failures)
 
     def test_catches_a_duplicate_key(self) -> None:
-        from calevate_shared.config import Settings
+        from whyb_shared.config import Settings
 
         declared, _ = check_env_parity.example_keys(REPO_ROOT / ".env.example")
         failures = check_env_parity.evaluate(
@@ -1305,7 +1305,7 @@ class TestEnvParity:
     def test_settings_reads_in_the_repo_are_accounted_for(self) -> None:
         """Wiring: the scan runs over the real tree and every key it finds is either a
         Settings field or a named infra variable."""
-        from calevate_shared.config import Settings
+        from whyb_shared.config import Settings
 
         fields = set(Settings.model_fields)
         for key in check_env_parity.direct_env_reads():
@@ -1328,7 +1328,7 @@ class TestEnvParity:
         never fails fast" this direction exists to catch. So the registry is a list, and
         an unlisted sibling of a listed key still fails.
         """
-        from calevate_shared.config import Settings
+        from whyb_shared.config import Settings
 
         declared, _ = check_env_parity.example_keys(REPO_ROOT / ".env.example")
         fields = set(Settings.model_fields)
@@ -1418,7 +1418,7 @@ class TestOpenApiFresh:
         only those reports a fresh snapshot."""
         weakened = copy.deepcopy(live_spec)
         route = weakened["paths"]["/v1/calls/{call_id}/transcript/raw"]["get"]
-        route["x-calevate-permission"] = "calls:read"
+        route["x-whyb-permission"] = "calls:read"
         assert check_openapi_fresh._shape(live_spec) != check_openapi_fresh._shape(weakened)
 
     def test_catches_a_property_type_change(self, live_spec: dict[str, Any]) -> None:

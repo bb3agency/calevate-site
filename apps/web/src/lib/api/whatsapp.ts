@@ -7,7 +7,7 @@
  * Connecting is three calls: `POST /v1/whatsapp/signup` hands back what Meta's window needs
  * (and a single-use state), Meta's window runs in the browser (`lib/facebookSignup.ts`), and
  * `POST /v1/whatsapp/connect` sends Meta's code to the server, which must exchange it within
- * 30 seconds. The PIN in the connect answer is shown once: Calevate never stores it.
+ * 30 seconds. The PIN in the connect answer is shown once: WHYB Voice never stores it.
  */
 
 import { useMutation, useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
@@ -67,7 +67,7 @@ export function templateLanguages(offered: readonly string[]): string[] {
   return [...new Set(offered.map(baseOf).filter(Boolean))];
 }
 
-/** What each of Calevate's own templates is for, in the owner's words. */
+/** What each of WHYB Voice's own templates is for, in the owner's words. */
 export const PURPOSE_LABELS: Record<string, string> = {
   booking_confirmed: "Booking confirmed",
   details_requested: "The details you asked for",

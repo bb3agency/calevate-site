@@ -191,13 +191,13 @@ TENANT_ERASURE_LIMITATIONS: tuple[str, ...] = (
     "Call rows survive with their personal fields cleared — both numbers, the summary "
     "and the link to the audio — rather than being deleted, so the minutes that were "
     "billed stay countable against the invoices that were issued.",
-    "Audio recordings still inside the 90-day floor Calevate applies to call "
+    "Audio recordings still inside the 90-day floor WHYB Voice applies to call "
     "recordings as a matter of its own platform policy are not destroyed early. They "
     "are not kept indefinitely either: each is scheduled, and this certificate states "
     "the date the last of them is destroyed on, which happens without a second "
     "request.",
-    "Copies held outside Calevate's database by the engine that ran the calls are "
-    "reported as 'unconfirmed_pending_vendor_api'. Calevate's own records of the calls are "
+    "Copies held outside WHYB Voice's database by the engine that ran the calls are "
+    "reported as 'unconfirmed_pending_vendor_api'. WHYB Voice's own records of the calls are "
     "erased here, but the calls ran on a third-party voice platform, which keeps its own "
     "record of them, and this system cannot delete it, so this certificate does not claim "
     "a deletion it cannot show: confirm the engine-side erasure in writing before telling "
@@ -306,7 +306,7 @@ TENANT_ERASURE_EXCEPTIONS: tuple[ErasureLimitation, ...] = (
         outcome="retained_under_legal_floor",
         why=(
             "The link this system held to every recording was cleared, so nothing in "
-            "Calevate can play, download or export any of them, and every audio file "
+            "WHYB Voice can play, download or export any of them, and every audio file "
             "past the 90-day floor was destroyed. The ones still inside it are not "
             "destroyed early and are not kept: each has a destruction date fixed at the "
             "moment this erasure ran, and the nightly sweep destroys it on that date "
@@ -321,7 +321,7 @@ TENANT_ERASURE_EXCEPTIONS: tuple[ErasureLimitation, ...] = (
         # the exposure (hard rule 11). SECURITY-COMPLIANCE §4 is where the doubt is
         # recorded, and the floor is published to clients in the DPA §8.
         authority=(
-            "Calevate's own 90-day recording-retention floor, published in section 8 "
+            "WHYB Voice's own 90-day recording-retention floor, published in section 8 "
             "of the data-processing agreement — a conservative policy we set ourselves "
             "and NOT a statutory requirement — read against DPDP §12(3): erasure is "
             "required 'unless retention of the same is "
@@ -334,13 +334,13 @@ TENANT_ERASURE_EXCEPTIONS: tuple[ErasureLimitation, ...] = (
     ),
     ErasureLimitation(
         what=(
-            "Copies held outside Calevate by the engine that ran these calls, and the "
+            "Copies held outside WHYB Voice by the engine that ran these calls, and the "
             "agents and telephone numbers still configured."
         ),
         keyword="engine",
         outcome="unconfirmed",
         why=(
-            "Calevate's own records of these calls are erased here, but the calls ran on a "
+            "WHYB Voice's own records of these calls are erased here, but the calls ran on a "
             "third-party voice platform, which left a record there. This system cannot "
             "delete it, so this certificate reports engine-side deletion as "
             "'unconfirmed_pending_vendor_api' rather than claiming something it cannot "
@@ -422,7 +422,7 @@ TENANT_ERASURE_EXCEPTIONS: tuple[ErasureLimitation, ...] = (
         # `storage.kb_tenant_prefix`, `storage.carrier_tenant_prefix` and
         # `storage.kyc_tenant_prefix`.
         authority=(
-            "Calevate's erasure scope is the caller data this account collected — calls, "
+            "WHYB Voice's erasure scope is the caller data this account collected — calls, "
             "transcripts, extracted fields, leads and recordings — and a document the "
             "client uploaded about their own business is not in it. That is a scope "
             "decision rather than a legal position, and it is stated here so it can be "

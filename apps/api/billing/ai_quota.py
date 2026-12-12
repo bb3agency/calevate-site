@@ -1,7 +1,7 @@
 """Dashboard AI: what it costs us, what a client gets free, and what happens at the
 ceiling (D-127 — G-3, G-4, G-5).
 
-G-3 puts ONE Calevate-owned credential behind every client's dashboard assist and absorbs
+G-3 puts ONE WHYB Voice-owned credential behind every client's dashboard assist and absorbs
 the cost — an Azure OpenAI key since D-410, where it was a Gemini one. Three things follow
 from that sentence and this module is all three:
 
@@ -46,7 +46,7 @@ not a negotiated commercial term, and nobody has priced one.
 So it is NOT a `plans` column, and the reasoning matters more than the conclusion:
 `plans` is resolved by valid time (`billing/plans.py::plan_in_effect_sql` — the half-open
 window, the total order, `month_pricing_instant`), and that is THE mechanism for anything
-a client and Calevate agreed. The day a founder prices per-tenant AI quota, it becomes a
+a client and WHYB Voice agreed. The day a founder prices per-tenant AI quota, it becomes a
 nullable `plans` column resolved by that same function and defaulting to the tier value
 here when NULL — exactly the shape `plans.overage_rate_second` already has. What is
 refused is a SECOND effective-dating mechanism for one more number, and what is refused
@@ -70,7 +70,7 @@ reason, no new table, deduped by the existing `ux_credit_ledger_tenant_reason_re
 - *bill each assist as it happens* — G-4 rules it out in words ("no per-request
   billing"), and it would put one ledger row per button press on a client's statement;
 - *one row per month that grows as they spend* — an UPDATE on an append-only ledger,
-  which the `calevate_forbid_mutation` trigger refuses outright;
+  which the `whyb_forbid_mutation` trigger refuses outright;
 - *a row per assist netted at month end* — the same thing with extra steps, and it
   charges money before anyone agreed to it.
 
@@ -433,7 +433,7 @@ ExtraUnavailable = Literal[
 EXTRA_REFUSAL: Final[dict[str, tuple[str, str, str]]] = {
     "platform_paused": (
         "ai_paused_platform_wide",
-        "AI help is paused across Calevate right now, so there is nothing to add to. "
+        "AI help is paused across WHYB Voice right now, so there is nothing to add to. "
         "Nothing has been charged.",
         "Try again later, or ask us for an update.",
     ),
@@ -963,7 +963,7 @@ def _announce_platform_headroom(*, month: str, spend_after: Decimal, added: Deci
 # button a client just pressed. `tests/ai_quota_test.py` reads both and fails on drift.
 #
 # `DO NOTHING`, never `DO UPDATE`: `usage_events` is in `APPEND_ONLY_TABLES` and
-# `DO UPDATE` fires `calevate_forbid_mutation`. The silence `b8d3f47c2a19` rejects
+# `DO UPDATE` fires `whyb_forbid_mutation`. The silence `b8d3f47c2a19` rejects
 # `DO NOTHING` for is the right answer HERE and the wrong one there, and the difference
 # is what a duplicate MEANS: on the call path it means two runs interleaved and wrote a
 # partial row set, which must abort; here it means the same button was pressed twice,
@@ -997,7 +997,7 @@ RETURNING id, {_IST_MONTH}
 #: moves no quota and moves no platform counter. That is exactly right for a retry of one
 #: server-side attempt and exactly wrong for anything a caller can pick — a browser
 #: allowed to send its own key sends `"1"` forever, and every assist after the first runs
-#: on Calevate's credential, past a ceiling that can no longer move, invisible to the
+#: on WHYB Voice's credential, past a ceiling that can no longer move, invisible to the
 #: brake. `billing/models.py` used to describe this as "the caller mints one `ref` per
 #: request", which is true and ambiguous about which caller; this makes it structural.
 #:
@@ -1368,7 +1368,7 @@ async def require_ai_assist(session: AsyncSession, *, tenant_id: UUID) -> AiQuot
             code="ai_paused_platform_wide",
             title="AI help is paused",
             detail=(
-                "AI help is paused across Calevate while we check unusually high usage. "
+                "AI help is paused across WHYB Voice while we check unusually high usage. "
                 "Your calls, campaigns and leads are unaffected."
             ),
             remediation="Try again later, or ask us for an update.",
@@ -1391,7 +1391,7 @@ async def require_ai_assist(session: AsyncSession, *, tenant_id: UUID) -> AiQuot
         # A MANAGED tenant cannot be offered the block: their wallet is not what pays for
         # anything, and there is no priced AI-overage line on a derived invoice to put
         # this on. The remediation used to say "talk to us to add more
-        # AI help to this month's plan", which names an action nobody at Calevate can
+        # AI help to this month's plan", which names an action nobody at WHYB Voice can
         # currently perform — the line does not exist. Promising a purchase that cannot
         # be made is worse than naming the wait, so it names the wait, and asking is
         # offered as what it is: a conversation, not a transaction. "Your account

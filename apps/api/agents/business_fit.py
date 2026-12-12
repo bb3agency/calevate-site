@@ -29,7 +29,7 @@ from dataclasses import dataclass, replace
 from typing import Final
 from uuid import UUID
 
-from calevate_shared.call_script import ScriptPolicies
+from whyb_shared.call_script import ScriptPolicies
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 

@@ -13,7 +13,7 @@ import { publicPageMetadata } from "@/lib/seo/metadata";
  * a session provider. A client component MAY NOT export `metadata`: Next's metadata is
  * resolved on the server, and the export is silently ignored rather than rejected, which is
  * the failure this file removes. Before it, `/signup` inherited the root layout's fallback
- * and went to search engines as "Calevate / AI phone agents for Indian businesses" — the
+ * and went to search engines as "WHYB Voice / AI phone agents for Indian businesses" — the
  * same title and the same description as `/`, on the two public pages that matter most.
  *
  * It renders nothing VISIBLE besides `{children}`, deliberately. The marketing chrome is a
@@ -25,13 +25,13 @@ import { publicPageMetadata } from "@/lib/seo/metadata";
 export const metadata: Metadata = publicPageMetadata({
   path: "/signup",
   host: "app",
-  title: "Get started — Calevate",
+  title: "Get started — WHYB Voice",
   // True whether or not self-serve signup is open on this deployment. `SIGNUP_OPEN`
   // defaults to CLOSED and the page then renders the "how an account is obtained today"
   // panel instead of the form, so a description promising a form would be false half the
   // time — and the half where it is false is the one a stranger arrives on.
   description:
-    "How a business gets started on Calevate: what you choose during setup, the " +
+    "How a business gets started on WHYB Voice: what you choose during setup, the " +
     "languages an agent can answer in, and who to contact if self-serve signup is closed.",
 });
 

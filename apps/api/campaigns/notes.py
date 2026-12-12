@@ -12,7 +12,7 @@ extraction-schema field shape. It is read in two places, both from these columns
   campaign's list, else its line's).
 
 A call with no job (an agent's own test call) notes only the core every lead carries
-(`calevate_shared.lead_fields`).
+(`whyb_shared.lead_fields`).
 
 The list is held to the extraction rules (`agents/extraction_routes._validate_fields`) and
 saved whole under a compare-and-set on the digest of the list the editor was showing, so two
@@ -27,8 +27,8 @@ from dataclasses import dataclass
 from typing import Any, Final, Literal
 from uuid import UUID
 
-from calevate_shared.extraction import ExtractionField
-from calevate_shared.lead_fields import business_only
+from whyb_shared.extraction import ExtractionField
+from whyb_shared.lead_fields import business_only
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 

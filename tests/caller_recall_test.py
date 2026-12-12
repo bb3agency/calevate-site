@@ -19,7 +19,7 @@ from apps.api.engine.own_stack import call_variables
 from apps.api.engine.voice_records import HeldAgent
 from apps.api.engine.voice_sessions import call_prompt
 from apps.api.worker.engine_lookups import _bolna_body, lookup_answer
-from calevate_shared.engine import (
+from whyb_shared.engine import (
     EARLIER_CALLS_LINE,
     EARLIER_CALLS_VARIABLE,
     ENGINE_MEMORY_RULE,

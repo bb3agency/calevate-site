@@ -48,7 +48,7 @@ from apps.workers.script_writer import (
     outline_tasks,
 )
 from apps.workers.step_writer import StepWords
-from calevate_shared.call_script import (
+from whyb_shared.call_script import (
     CallScript,
     ConversationStage,
     ProcedureStep,

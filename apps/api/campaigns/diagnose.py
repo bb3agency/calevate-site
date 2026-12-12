@@ -16,7 +16,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Final, Literal
 from uuid import UUID
 
-from calevate_shared.extraction import REFUSAL_REASONS, RefusalReason
+from whyb_shared.extraction import REFUSAL_REASONS, RefusalReason
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 

@@ -30,7 +30,7 @@ from apps.workers import call_language, call_translation, pipeline
 from apps.workers.call_language import LanguagePass
 from apps.workers.extraction import OfflineExtractor, extract_call
 from apps.workers.pipeline import _settle_summaries, after_call_status
-from calevate_shared.extraction import (
+from whyb_shared.extraction import (
     ExtractionSchemaSpec,
     clip_headline,
 )
@@ -508,7 +508,7 @@ async def test_a_trial_account_books_no_call_back_and_the_agent_is_told_what_to_
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     from apps.api.worker import in_call_tools as tools
-    from calevate_shared.worker_api import CallbackBookIn
+    from whyb_shared.worker_api import CallbackBookIn
 
     async def _restricted(session: Any, *, tenant_id: UUID) -> object:
         return object()

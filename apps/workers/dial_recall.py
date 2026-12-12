@@ -44,9 +44,9 @@ from typing import Any, NamedTuple, Protocol, runtime_checkable
 from uuid import UUID
 
 from arq import Retry
-from calevate_shared.backoff import jittered_delay_s
-from calevate_shared.engine import RecallOutcome, VoiceEngine
-from calevate_shared.engine_scope import engine_of_handle
+from whyb_shared.backoff import jittered_delay_s
+from whyb_shared.engine import RecallOutcome, VoiceEngine
+from whyb_shared.engine_scope import engine_of_handle
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 

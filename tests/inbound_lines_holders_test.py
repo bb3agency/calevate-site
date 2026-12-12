@@ -26,7 +26,7 @@ from apps.api.engine.fake import FakeEngine
 from apps.api.inbound import lines
 from apps.api.inbound.publish import put_line_live, route_numbers
 from apps.api.reliability import engine_actions
-from calevate_shared.engine import AgentConfig, EngineAgentRef
+from whyb_shared.engine import AgentConfig, EngineAgentRef
 from sqlalchemy import text
 from tests.agent_lifecycle_test import _fresh_engine, _number
 from tests.inbound_lines_test import _attach, _line, _live_agent
@@ -209,8 +209,8 @@ async def test_a_lines_first_words_do_not_introduce_its_agent_twice() -> None:
     itself by its agent's name. The first words drop a sentence of the opening that names
     the agent after the AI introduction (D-965); read against the line's label, nothing
     matched, and every answered call said who it was twice."""
-    from calevate_shared.call_script import CallScript
-    from calevate_shared.engine import compose_first_utterance
+    from whyb_shared.call_script import CallScript
+    from whyb_shared.engine import compose_first_utterance
 
     _fresh_engine()
     tenant_id, agent_id, _ = await _live_agent()

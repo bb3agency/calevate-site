@@ -32,7 +32,7 @@ from apps.api.agents.service import (
 from apps.api.campaigns import service as campaigns
 from apps.api.db.session import tenant_session
 from apps.api.engine import get_engine
-from calevate_shared.call_script import (
+from whyb_shared.call_script import (
     NOTICES_HEADER,
     OPENING_HEADER,
     OUTBOUND_OPENING_HEADER,
@@ -42,7 +42,7 @@ from calevate_shared.call_script import (
     outbound_opening_of,
     without_placed_opening,
 )
-from calevate_shared.engine import (
+from whyb_shared.engine import (
     START_OF_CALL_HEADER,
     AgentConfig,
     compose_engine_prompt,
@@ -50,7 +50,7 @@ from calevate_shared.engine import (
     engine_prompt_layers,
     quoted_client_words,
 )
-from calevate_shared.opening_notices import OpeningNotices
+from whyb_shared.opening_notices import OpeningNotices
 from tests.dispatch_budget_test import _dlt_rows, _tenant
 
 SHORT = "Namaskaram, I am calling from Rytu Khata. Is now a good time to talk?"

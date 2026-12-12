@@ -3,7 +3,7 @@
 THE SPLIT THIS EXISTS FOR. The address a legal document PUBLISHES has to be a mailbox a
 human actually reads; the address a platform SENDS FROM has to be one the delivery
 provider will accept. Those are different requirements, and the documents now publish a
-public-webmail address while the platform sends from the verified `calevate.tech` domain.
+public-webmail address while the platform sends from the verified `whybvoice.com` domain.
 
 Without a Reply-To that is a real defect with no error attached: a client answers a
 hot-lead notification or a low-balance warning, the reply goes to the From address, and
@@ -23,8 +23,8 @@ from __future__ import annotations
 
 from apps.api.core.transport import ResendTransport, SmtpTransport
 
-SENDER = "support@calevate.tech"
-READ_MAILBOX = "calevate.voice@gmail.com"
+SENDER = "support@whybvoice.com"
+READ_MAILBOX = "support@whybvoice.com"
 
 
 def test_the_resend_payload_carries_the_reply_address_when_one_is_set() -> None:
@@ -71,7 +71,7 @@ def test_the_configured_default_points_at_the_published_mailbox() -> None:
     If somebody changes one and not the other, a client's reply goes nowhere again — which
     is the whole defect, returned.
     """
-    from calevate_shared.config import Settings
+    from whyb_shared.config import Settings
 
     field = Settings.model_fields["notifications_reply_to"]
     assert field.default == READ_MAILBOX, (

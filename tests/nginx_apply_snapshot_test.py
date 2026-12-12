@@ -1,4 +1,4 @@
-"""`calevate-nginx-apply` reads staged files as the deploy account, after validation.
+"""`whyb-nginx-apply` reads staged files as the deploy account, after validation.
 
 The script validates each staged file (regular, not a symlink) and used to hand the
 staged PATH to `install` later. The deploy account owns the staging directory, so it could
@@ -21,7 +21,7 @@ from pathlib import Path
 import pytest
 
 SCRIPT = (
-    Path(__file__).resolve().parents[1] / "infra" / "privileged" / "sbin" / "calevate-nginx-apply"
+    Path(__file__).resolve().parents[1] / "infra" / "privileged" / "sbin" / "whyb-nginx-apply"
 )
 BASH = shutil.which("bash")
 
@@ -31,7 +31,7 @@ pytestmark = pytest.mark.skipif(BASH is None, reason="needs bash")
 def _snapshot_block() -> str:
     source = SCRIPT.read_text(encoding="utf-8")
     start = source.find("# --- snapshot the staged files AS THE DEPLOY ACCOUNT")
-    assert start >= 0, "the snapshot step is gone from calevate-nginx-apply"
+    assert start >= 0, "the snapshot step is gone from whyb-nginx-apply"
     end = source.index("# --- back up what is about to be overwritten", start)
     return source[start:end]
 
@@ -39,7 +39,7 @@ def _snapshot_block() -> str:
 _HARNESS = r"""
 set -Eeuo pipefail
 die() { printf '[abort] %s\n' "$*" >&2; exit 1; }
-DEPLOY_USER=calevate
+DEPLOY_USER=whyb
 work=$(mktemp -d)
 mkdir -p "$work/staging/conf.d" "$work/root-only"
 printf 'server {}\n' > "$work/staging/conf.d/site.conf"
@@ -47,7 +47,7 @@ printf 'root:secret\n' > "$work/root-only/shadow"
 ALLOWED="$work/staging"
 # The deploy account may read the staging tree and nothing else.
 runuser() {
-  [[ "$1 $2 $3" == "-u calevate --" ]] || { echo "unexpected runuser argv: $*" >&2; return 2; }
+  [[ "$1 $2 $3" == "-u whyb --" ]] || { echo "unexpected runuser argv: $*" >&2; return 2; }
   shift 3
   local target
   target=$(readlink -f "$3")

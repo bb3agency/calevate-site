@@ -25,7 +25,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Final
 
-from calevate_shared.engine import VoiceEngine
+from whyb_shared.engine import VoiceEngine
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.agents.hosted_voices import (
@@ -67,7 +67,7 @@ def _not_offered(code: str, what: str) -> ProblemError:
         code,
         title=f"This account does not choose a {what} this way",
         detail=(
-            f"The voice platform this account uses runs Calevate's own {what}s, so a "
+            f"The voice platform this account uses runs WHYB Voice's own {what}s, so a "
             f"{what} from the platform's own list cannot be set."
         ),
         remediation=f"Choose the {what} from the agent's voice and model settings instead.",

@@ -34,8 +34,8 @@ from apps.api.db.session import tenant_session
 from apps.api.inbound import lines
 from apps.api.main import app
 from apps.workers.pipeline import _campaign_goal, _load_call_context
-from calevate_shared.call_script import SCRIPT_SCHEMA_VERSION, CallScript
-from calevate_shared.lead_fields import CORE_KEYS
+from whyb_shared.call_script import SCRIPT_SCHEMA_VERSION, CallScript
+from whyb_shared.lead_fields import CORE_KEYS
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import create_engine, text
 from tests.agent_lifecycle_test import _tenant

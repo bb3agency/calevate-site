@@ -118,8 +118,8 @@ describe("the trial strip above the top bar", () => {
     );
     fireEvent.click(within(container).getByRole("button", { name: "Close until tomorrow" }));
     expect(container.textContent).toBe("");
-    expect(trialStripClosedKey("acme", now)).toBe("calevate:trial-strip-closed:acme:2026-10-10");
-    expect(window.localStorage.getItem("calevate:trial-strip-closed:acme:2026-10-10")).toBe("1");
+    expect(trialStripClosedKey("acme", now)).toBe("whyb:trial-strip-closed:acme:2026-10-10");
+    expect(window.localStorage.getItem("whyb:trial-strip-closed:acme:2026-10-10")).toBe("1");
     cleanup();
     // Same day: stays closed. The next IST day: back.
     const same = render(

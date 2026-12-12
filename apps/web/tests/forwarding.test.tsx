@@ -30,7 +30,7 @@ function settingsRoutes(over: Routes = {}): Routes {
   };
 }
 
-describe("dialled form of the Calevate number", () => {
+describe("dialled form of the WHYB Voice number", () => {
   it("is 0 and the ten digits, whatever the series", () => {
     expect(dialledForm("+918012345678")).toBe("08012345678");
     expect(dialledForm("+919812345678")).toBe("09812345678");
@@ -102,7 +102,7 @@ describe("Phone numbers > Your existing number", () => {
     expect(screen.queryByText("That removal was refused.")).toBeNull();
   });
 
-  it("fills the Calevate number and ring time into the codes, with no tel: links", async () => {
+  it("fills the WHYB Voice number and ring time into the codes, with no tel: links", async () => {
     const { container } = await renderClientPage(<PhoneNumbersSettingsPage />, settingsRoutes());
     expect(await screen.findByText("**61*08012345678**20#")).toBeTruthy();
     expect(screen.getByText("**67*08012345678#")).toBeTruthy();
@@ -170,12 +170,12 @@ describe("Use your existing number (onboarding)", () => {
     expect(await screen.findByText(/Enter your Indian business number/)).toBeTruthy();
   });
 
-  it("sends the client to get a Calevate number first", async () => {
+  it("sends the client to get a WHYB Voice number first", async () => {
     await renderClientPage(<ExistingNumberPage />, {
       "/v1/me": ME,
-      "/v1/forwarding": { ...READY_TO_FORWARD, calevate_numbers: [] },
+      "/v1/forwarding": { ...READY_TO_FORWARD, whyb_numbers: [] },
     });
-    expect(await screen.findByText("Get your Calevate number first")).toBeTruthy();
+    expect(await screen.findByText("Get your WHYB Voice number first")).toBeTruthy();
   });
 });
 

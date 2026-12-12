@@ -6,7 +6,7 @@
 # container, a locked-down laptop). It provisions the same three things compose does,
 # on the same ports, from distro packages:
 #
-#   postgres 16 on 5433 · redis on 6380 · roles calevate + calevate_app · migrations
+#   postgres 16 on 5433 · redis on 6380 · roles whyb + whyb_app · migrations
 #
 # Object storage (MinIO) is NOT provisioned: nothing in the test suite needs it, and
 # the one place that does — the recording copy — is stubbed in the smoke test with an
@@ -18,9 +18,9 @@ set -euo pipefail
 PG_VERSION="${PG_VERSION:-16}"
 PG_PORT="${PG_PORT:-5433}"
 REDIS_PORT="${REDIS_PORT:-6380}"
-DB_NAME="${DB_NAME:-calevate}"
-OWNER_ROLE="${OWNER_ROLE:-calevate}"
-APP_ROLE="${APP_ROLE:-calevate_app}"
+DB_NAME="${DB_NAME:-whyb}"
+OWNER_ROLE="${OWNER_ROLE:-whyb}"
+APP_ROLE="${APP_ROLE:-whyb_app}"
 
 say() { printf '\033[1;36m==>\033[0m %s\n' "$1"; }
 

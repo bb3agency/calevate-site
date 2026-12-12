@@ -1042,7 +1042,7 @@ def azure_only(monkeypatch: pytest.MonkeyPatch) -> None:
     """A deployment holding an Azure credential and no Sarvam key — `loop_test.py`'s
     fixture, so the tool-capable leg is the one that answers."""
     settings = get_settings()
-    monkeypatch.setattr(settings, "azure_openai_resource", "calevate-test", raising=False)
+    monkeypatch.setattr(settings, "azure_openai_resource", "whyb-test", raising=False)
     monkeypatch.setattr(settings, "azure_openai_api_key", "k", raising=False)
     monkeypatch.setattr(settings, "azure_openai_deployment", "dep", raising=False)
     monkeypatch.setattr(settings, "sarvam_api_key", None, raising=False)

@@ -72,7 +72,7 @@ function formatDay(isoDate: string): string {
   return isISODate(isoDate) ? formatDateShort(isoDate) : isoDate;
 }
 const DEFAULT_STATEMENT =
-  "I agree that a cloned copy of my voice may be used by Calevate as a voice option for the AI phone agents of Calevate's clients. I understand callers will hear it as an AI voice under a name Calevate chooses, and that I can withdraw this consent in writing.";
+  "I agree that a cloned copy of my voice may be used by WHYB Voice as a voice option for the AI phone agents of WHYB Voice's clients. I understand callers will hear it as an AI voice under a name WHYB Voice chooses, and that I can withdraw this consent in writing.";
 
 /**
  * One voice in full (D-687, D-721): listen and fix its preview, offer it, the name clients see,

@@ -17,10 +17,10 @@ from apps.api.db.session import tenant_session
 from apps.api.engine import carriers, pipecat
 from apps.api.engine import voice_records as records
 from apps.api.reliability.loop_reading import LoopReading, LoopStanding
-from calevate_shared.engine import AvailableNumber, NumberSearch, NumberSpec, ProvisionedNumber
-from calevate_shared.plivo_signature import MAIN_SIGNATURE_HEADER, NONCE_HEADER, SIGNATURE_HEADER
-from calevate_shared.plivo_signature import signature as plivo_signature
-from calevate_shared.voice_session import CallReport, CallSpend, ReportedTurn, TurnTiming
+from whyb_shared.engine import AvailableNumber, NumberSearch, NumberSpec, ProvisionedNumber
+from whyb_shared.plivo_signature import MAIN_SIGNATURE_HEADER, NONCE_HEADER, SIGNATURE_HEADER
+from whyb_shared.plivo_signature import signature as plivo_signature
+from whyb_shared.voice_session import CallReport, CallSpend, ReportedTurn, TurnTiming
 from sqlalchemy import text
 
 LOOP_SETTINGS: dict[str, Any] = {

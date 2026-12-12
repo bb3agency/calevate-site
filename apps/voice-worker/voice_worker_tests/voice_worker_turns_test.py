@@ -7,7 +7,7 @@ import time
 
 import numpy as np
 import pytest
-from calevate_shared.voice_session import TurnTaking
+from whyb_shared.voice_session import TurnTaking
 from voice_worker.ambience import Ambience, office
 from voice_worker.guard import said_aloud
 from voice_worker.letters import in_the_letters_of, language_of

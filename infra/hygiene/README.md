@@ -3,8 +3,8 @@
 The daily host clean. `docs/DEPLOYMENT.md` §7 listed this as "still unbuilt" for as long as
 that section has existed; it is built now, and this file is the authority on what it does.
 
-> **`calevate-hygiene.timer` is installed on the production VPS**: `systemctl list-timers
-> 'calevate-*'` listed it on 10 Oct 2026 (DEPLOYMENT §7). `systemd-analyze verify` has not
+> **`whyb-hygiene.timer` is installed on the production VPS**: `systemctl list-timers
+> 'whyb-*'` listed it on 10 Oct 2026 (DEPLOYMENT §7). `systemd-analyze verify` has not
 > been run against these units in the environment that wrote them. Read §5 before believing
 > the rest of it works.
 
@@ -13,8 +13,8 @@ that section has existed; it is built now, and this file is the authority on wha
 ## 1. What is here
 
 ```
-infra/hygiene/systemd/calevate-hygiene.service   the unit
-infra/hygiene/systemd/calevate-hygiene.timer     daily, 00:30 IST (19:00 UTC), Persistent
+infra/hygiene/systemd/whyb-hygiene.service   the unit
+infra/hygiene/systemd/whyb-hygiene.timer     daily, 00:30 IST (19:00 UTC), Persistent
 infra/hygiene/journald-cap.conf                  journald drop-in — the cap that replaces a vacuum
 scripts/deploy/host-hygiene.sh                   the job itself; its header lists every
                                                  step it deliberately does NOT do
@@ -63,7 +63,7 @@ day of dangling images, while a hygiene run racing a build costs the build.
 
 **(c) Prunes are scoped to our compose project.** `docker container prune` with no filter
 removes every stopped container on the box; this host also runs the dev compose project
-(`calevate-dev`) during an operator's debugging session. Dangling *images* are not scoped,
+(`whyb-dev`) during an operator's debugging session. Dangling *images* are not scoped,
 because a dangling image belongs to nobody by definition.
 
 ## 4. Idempotence, and what "failed" means
@@ -82,10 +82,10 @@ Two different signals, kept apart deliberately:
 Collapsing them would send two mails about one event and one mail about two. A host that
 needs disk and a job that broke have different first actions.
 
-The `OnFailure=` target is `calevate-backup-alert@%n.service` — the existing relay, reused
+The `OnFailure=` target is `whyb-backup-alert@%n.service` — the existing relay, reused
 rather than copied. **Its detail text says "a backup systemd unit terminated abnormally",
 which is inaccurate for this caller.** It is reused anyway: the payload carries `unit=%i`,
-which names `calevate-hygiene.service` exactly, and a second alert unit would be a second
+which names `whyb-hygiene.service` exactly, and a second alert unit would be a second
 delivery path with its own dedupe window and its own rate limit — the drift `notify.sh`'s
 own header warns about. Flagged here rather than silently forked.
 
@@ -98,18 +98,18 @@ which is why `scripts/backup/backup-health.sh` check 4 already watches `pg_wal` 
 
 1. **Install the unit and timer.**
    ```sh
-   sudo install -o root -g root -m 0644 infra/hygiene/systemd/calevate-hygiene.service \
-       infra/hygiene/systemd/calevate-hygiene.timer /etc/systemd/system/
-   sudo systemd-analyze verify /etc/systemd/system/calevate-hygiene.service
+   sudo install -o root -g root -m 0644 infra/hygiene/systemd/whyb-hygiene.service \
+       infra/hygiene/systemd/whyb-hygiene.timer /etc/systemd/system/
+   sudo systemd-analyze verify /etc/systemd/system/whyb-hygiene.service
    sudo systemctl daemon-reload
-   sudo systemctl enable --now calevate-hygiene.timer
+   sudo systemctl enable --now whyb-hygiene.timer
    ```
-   *Pass condition*: `systemctl list-timers calevate-hygiene.timer` shows a next elapse.
-2. **Check the user and paths in the unit against the host.** `User=calevate`,
-   `Environment=HOME=/home/calevate` and `WorkingDirectory=/var/www/calevate` are written
+   *Pass condition*: `systemctl list-timers whyb-hygiene.timer` shows a next elapse.
+2. **Check the user and paths in the unit against the host.** `User=whyb`,
+   `Environment=HOME=/home/whyb` and `WorkingDirectory=/var/www/whyb` are written
    for the account and layout `DEPLOYMENT.md` §2 describes. A different deploy user means
    editing three lines here, the `DEPLOY_USER` constant in
-   `infra/privileged/sbin/calevate-nginx-apply`, and the sudoers policy — all three, or
+   `infra/privileged/sbin/whyb-nginx-apply`, and the sudoers policy — all three, or
    none.
 3. **Install the journald cap** (`infra/hygiene/journald-cap.conf` → its own header says
    where) and restart `systemd-journald`. *Pass condition*: `journalctl --disk-usage`

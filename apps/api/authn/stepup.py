@@ -164,7 +164,7 @@ ACTION_PROOF_TTL: Final = timedelta(minutes=5)
 #: large Redis key.
 ACTION_MAX_CHARS: Final = 200
 
-_PROOF_PREFIX: Final = "calevate:stepup-proof"
+_PROOF_PREFIX: Final = "whyb:stepup-proof"
 
 
 def _proof_key(realm: str, subject_id: UUID, action: str) -> str:

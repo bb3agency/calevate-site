@@ -14,7 +14,7 @@ import pytest
 from apps.api.campaigns import workspace
 from apps.api.campaigns.script_merge import three_way
 from apps.api.db.session import tenant_session
-from calevate_shared.call_script import CallScript
+from whyb_shared.call_script import CallScript
 from sqlalchemy import text
 from tests.campaign_script_writer_2026_11_15_test import _script
 from tests.script_draft_live_test import _campaign, _http, _row

@@ -36,7 +36,7 @@ from apps.api.core.rbac import assert_policy_registry_complete
 from apps.api.db.session import tenant_session
 from apps.api.teach import pinned as pinned_store
 from apps.api.tenancy import business_profile as bp
-from calevate_shared.call_script import CallScript
+from whyb_shared.call_script import CallScript
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text

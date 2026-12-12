@@ -376,8 +376,8 @@ def _enforced(route: APIRoute) -> list[tuple[str, str]]:
 
     def _walk(dependant: Dependant) -> None:
         call = dependant.call
-        permission = getattr(call, "calevate_permission", None)
-        realm = getattr(call, "calevate_realm", None)
+        permission = getattr(call, "whyb_permission", None)
+        realm = getattr(call, "whyb_realm", None)
         if isinstance(permission, str) and isinstance(realm, str):
             found.append((permission, realm))
         for sub in dependant.dependencies:

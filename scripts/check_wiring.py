@@ -260,7 +260,7 @@ UNWIRED_BASELINE: dict[str, str] = {
         "hard rule 8; closes with the migration that drops the two columns"
     ),
     "AutodialerNotice.notice_reference": (
-        "D-941 as amended 30 Oct 2026: the client authorises Calevate and files nothing, so it "
+        "D-941 as amended 30 Oct 2026: the client authorises WHYB Voice and files nothing, so it "
         "gives no reference; our filing reference lives in `a2p_number_filings`. Kept with the "
         "D-637 and version-1 rows under hard rule 8; closes with the migration that drops it"
     ),

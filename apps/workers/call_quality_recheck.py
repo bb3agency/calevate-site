@@ -20,7 +20,7 @@ from typing import Any, Final
 from uuid import UUID
 
 from arq import Retry
-from calevate_shared.backoff import jittered_delay_s
+from whyb_shared.backoff import jittered_delay_s
 from sqlalchemy.exc import DBAPIError
 
 from apps.api.agents.call_mistakes import recheck_call_mistakes

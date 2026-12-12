@@ -214,7 +214,7 @@ describe("one agent's call handling", () => {
       fireEvent.click(changes[0]!);
       fireEvent.click(changes[1]!);
     });
-    await toggle("Use the Calevate default: On");
+    await toggle("Use the WHYB Voice default: On");
     await act(async () => {
       fireEvent.click(screen.getByRole("switch", { name: /^Hang up when the agent has finished/ }));
     });
@@ -246,7 +246,7 @@ describe("one agent's call handling", () => {
     await act(async () => {
       fireEvent.click(changes[1]);
     });
-    await toggle("Use the Calevate default: On");
+    await toggle("Use the WHYB Voice default: On");
     const hangUp = screen.getByRole("switch", { name: /^Hang up when the agent has finished/ });
     expect((hangUp as HTMLInputElement).checked).toBe(true);
     await act(async () => {
@@ -353,12 +353,12 @@ describe("one agent's call handling", () => {
     });
     await screen.findByText("How long to wait for hello");
     expect(screen.getByText(/after their hello, or after 1.5 s\./)).toBeTruthy();
-    expect(screen.getByText(/If nobody speaks, your agent opens after this\. Calevate default\./)).toBeTruthy();
+    expect(screen.getByText(/If nobody speaks, your agent opens after this\. WHYB Voice default\./)).toBeTruthy();
     const changes = screen.getAllByRole("button", { name: "Change" });
     await act(async () => {
       fireEvent.click(changes[3]);
     });
-    await toggle(/^Use the Calevate default: 1.5 s/);
+    await toggle(/^Use the WHYB Voice default: 1.5 s/);
     const slider = screen.getByLabelText("Wait") as HTMLInputElement;
     expect([slider.min, slider.max, slider.step]).toEqual(["500", "10000", "100"]);
     await act(async () => {
@@ -372,7 +372,7 @@ describe("one agent's call handling", () => {
     expect(container.textContent).not.toMatch(/bolna|cartesia|sarvam/i);
   });
 
-  it("saves a pause for all agents through the account's door, with Calevate's as the default", async () => {
+  it("saves a pause for all agents through the account's door, with WHYB Voice's as the default", async () => {
     const { calls } = await renderClientPage(rows(), {
       "/v1/me": OWNER,
       [ORG_PATH]: organization({
@@ -395,8 +395,8 @@ describe("one agent's call handling", () => {
     expect(screen.queryByRole("button", { name: "Save pause" })).toBeNull();
     await pick(/^All my agents/);
     expect(screen.getByText("Every agent uses this. 2 agents that have their own setting will change too.")).toBeTruthy();
-    // For every agent, the default to follow is Calevate's, not the shared one being set.
-    expect(screen.getByRole("checkbox", { name: "Use the Calevate default: Quick (0.25 s)" })).toBeTruthy();
+    // For every agent, the default to follow is WHYB Voice's, not the shared one being set.
+    expect(screen.getByRole("checkbox", { name: "Use the WHYB Voice default: Quick (0.25 s)" })).toBeTruthy();
     // The same value as this agent's own is still a change: the other agents move to it.
     await press("Save for all agents");
     await waitFor(() => expect(calls.some((c) => c.method === "POST")).toBe(true));
@@ -476,7 +476,7 @@ describe("the voice settings", () => {
     });
     await pick(/^All my agents/);
     expect(screen.getByText("Every agent uses this. 1 agent that has its own setting will change too.")).toBeTruthy();
-    await toggle("Use the Calevate default: asks after 15 s");
+    await toggle("Use the WHYB Voice default: asks after 15 s");
     await pick("Never ask");
     await press("Save for all agents");
     await waitFor(() => expect(calls.some((c) => c.method === "POST")).toBe(true));
@@ -515,7 +515,7 @@ describe("the voice settings", () => {
     expect(screen.queryByRole("spinbutton")).toBeNull();
     expect(screen.queryByText(/empty:/)).toBeNull();
 
-    await toggle("Use the Calevate default: asks after 15 s");
+    await toggle("Use the WHYB Voice default: asks after 15 s");
     const wait = screen.getByLabelText("Quiet before asking") as HTMLInputElement;
     expect([wait.min, wait.max, wait.value]).toEqual(["10", "180", "15"]);
     await act(async () => {
@@ -528,7 +528,7 @@ describe("the voice settings", () => {
       fireEvent.click(within(times).getByRole("radio", { name: "3" }));
     });
 
-    await toggle("Use the Calevate default: the standard question");
+    await toggle("Use the WHYB Voice default: the standard question");
     await pick("Our own words");
     const question = screen.getByLabelText("The question");
     await act(async () => {
@@ -539,7 +539,7 @@ describe("the voice settings", () => {
       fireEvent.change(question, { target: { value: " Hello, still with me? " } });
     });
 
-    await toggle("Use the Calevate default: hangs up after 20 s");
+    await toggle("Use the WHYB Voice default: hangs up after 20 s");
     await act(async () => {
       fireEvent.change(screen.getByLabelText("Silence before hanging up"), { target: { value: "999" } });
     });
@@ -569,7 +569,7 @@ describe("the voice settings", () => {
     await act(async () => {
       fireEvent.click(changes[4]);
     });
-    await toggle("Use the Calevate default: the standard lines");
+    await toggle("Use the WHYB Voice default: the standard lines");
     await pick("Our own lines");
     const box = screen.getByLabelText(/One line per row/);
     await act(async () => {
@@ -615,7 +615,7 @@ describe("the voice settings", () => {
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Change" }));
     });
-    const followDefault = screen.getByRole("checkbox", { name: "Use the Calevate default: Off" });
+    const followDefault = screen.getByRole("checkbox", { name: "Use the WHYB Voice default: Off" });
     expect((followDefault as HTMLInputElement).checked).toBe(true);
     await act(async () => {
       fireEvent.click(followDefault);
@@ -664,7 +664,7 @@ describe("a client's call handling defaults, from the operator console", () => {
       fireEvent.click(pauseChange!);
     });
     expect(
-      (screen.getByRole("checkbox", { name: /^Use the Calevate default/ }) as HTMLInputElement).checked,
+      (screen.getByRole("checkbox", { name: /^Use the WHYB Voice default/ }) as HTMLInputElement).checked,
     ).toBe(false);
     await pick("Unhurried");
     await press("Save pause");
@@ -729,7 +729,7 @@ describe("asking an unanswered question again, and the 'Give callers time' prese
     await act(async () => {
       fireEvent.click(changes[changes.length - 1]);
     });
-    await toggle("Use the Calevate default: After 5 s");
+    await toggle("Use the WHYB Voice default: After 5 s");
     const slider = screen.getByLabelText("Wait before asking again") as HTMLInputElement;
     expect([slider.min, slider.max, slider.step]).toEqual(["1500", "10000", "100"]);
     await pick("Never");
@@ -788,7 +788,7 @@ describe("asking an unanswered question again, and the 'Give callers time' prese
 });
 
 describe("the wait before a filler line (D-1064)", () => {
-  it("shows Calevate's wait and saves one of this agent's own", async () => {
+  it("shows WHYB Voice's wait and saves one of this agent's own", async () => {
     const { calls } = await renderClientPage(<AgentCallHandlingRows agentId="agent-1" />, {
       "/v1/me": OWNER,
       [ORG_PATH]: organization(),
@@ -806,7 +806,7 @@ describe("the wait before a filler line (D-1064)", () => {
     await act(async () => {
       fireEvent.click(changes[changes.length - 2]);
     });
-    await toggle("Use the Calevate default: 3.5 s");
+    await toggle("Use the WHYB Voice default: 3.5 s");
     const slider = screen.getByLabelText("Wait") as HTMLInputElement;
     expect([slider.min, slider.max, slider.step]).toEqual(["200", "5000", "100"]);
     await act(async () => {

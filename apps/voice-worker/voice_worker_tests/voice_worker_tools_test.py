@@ -10,7 +10,7 @@ from datetime import datetime
 from typing import Any
 
 import pytest
-from calevate_shared.voice_session import VoiceSession
+from whyb_shared.voice_session import VoiceSession
 from voice_worker.lines import line_for
 
 from voice_worker_tests.conftest import OPENING, Stand, report_of, said_by

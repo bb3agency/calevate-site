@@ -7,16 +7,16 @@ import { publicPageMetadata } from "@/lib/seo/metadata";
 import { StatusScreen } from "./StatusScreen";
 
 /**
- * The public status page, meant for status.calevate.tech; until that host is served
+ * The public status page, meant for status.whybvoice.com; until that host is served
  * (OPERATIONS §2 gate H-2: DNS, certificate and the nginx block in `runbooks/auto-healer.md`
- * §5) it is live at calevate.tech/status only. It reads one unauthenticated endpoint and
+ * §5) it is live at whybvoice.com/status only. It reads one unauthenticated endpoint and
  * names no client: only what an operator or the outage playbook chose to post (D-701).
  */
 export const metadata: Metadata = publicPageMetadata({
   path: "/status",
-  title: "Service status — Calevate",
+  title: "Service status — WHYB Voice",
   description:
-    "Whether Calevate's phone calls, phone numbers, dashboard and assistant are working " +
+    "Whether WHYB Voice's phone calls, phone numbers, dashboard and assistant are working " +
     "right now, and the problems posted in the last ninety days.",
 });
 

@@ -47,7 +47,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 from apps.api.db.base import Base, PKMixin
 
 #: A vendor LIST PRICE, in **USD per MILLION tokens** — the unit
-#: `calevate_shared.engine.LlmPrice` publishes and `billing/rates.py` converts from. Six
+#: `whyb_shared.engine.LlmPrice` publishes and `billing/rates.py` converts from. Six
 #: decimals rather than `billing.models.MONEY`'s four: this is a per-MILLION-token dollar
 #: figure ($0.15, $0.075, …), and the conversion to a NUMERIC(12,4) rupee `unit_cost_paid`
 #: multiplies by the FX rate and divides by 1,000 downstream — so the precision that
@@ -244,7 +244,7 @@ class PlatformEngineState(Base):
 class PlatformModelPrice(Base):
     """One OPERATOR-ATTESTED vendor list price for one LLM model, effective-dated (§5).
 
-    THE PRICE HARD RULE 7 HAS NO 'REPORTED' TIER FOR. `calevate_shared.engine.LlmModelSpec`
+    THE PRICE HARD RULE 7 HAS NO 'REPORTED' TIER FOR. `whyb_shared.engine.LlmModelSpec`
     refuses to make a model selectable on an unverified price, and every OpenAI/Google
     pricing page is egress-blocked from this deployment — so no price for those legs can be
     VERIFIED in the tree. The founder's own workflow supplies the missing evidence class:
@@ -266,7 +266,7 @@ class PlatformModelPrice(Base):
     since. It joins the hard-rule-4 family: the immutability + truncate triggers ship in the
     migration and `check_ledger_immutability` picks the table up from
     `db/registry.APPEND_ONLY_TABLES`. There is no rewrap exception (unlike
-    `platform_secrets`); the blanket `calevate_forbid_mutation` applies, so EVERY column is
+    `platform_secrets`); the blanket `whyb_forbid_mutation` applies, so EVERY column is
     immutable once written.
 
     NOT tenant-scoped and never will be: one account, one Azure/OpenAI/Google subscription,
@@ -281,7 +281,7 @@ class PlatformModelPrice(Base):
 
     __tablename__ = "platform_model_prices"
 
-    #: The model identifier in OUR vocabulary — a key of `calevate_shared.engine.LLM_MODELS`.
+    #: The model identifier in OUR vocabulary — a key of `whyb_shared.engine.LLM_MODELS`.
     #: A plain string and not a `Literal`, because a price read back for a historical invoice
     #: must resolve even for a model the allow-list no longer carries — the same reason
     #: `LLM_MODELS` itself is keyed by `str` (see its comment).
@@ -664,7 +664,7 @@ class PlatformDashboardDataUse(Base):
 
     __tablename__ = "platform_dashboard_data_use"
 
-    #: `calevate_shared.engine.LlmProvider`, as text. A plain string and not an enum for
+    #: `whyb_shared.engine.LlmProvider`, as text. A plain string and not an enum for
     #: `PlatformModelPrice.model`'s reason: an attestation read back to explain a decision
     #: must still resolve for a leg the product no longer declares.
     provider: Mapped[str] = mapped_column(Text, primary_key=True)
@@ -941,7 +941,7 @@ class SpokenStyleRevision(Base):
 
     The working copy is the latest revision of each (language, kind, entry_key); nothing
     reaches an agent until a `SpokenStylePublication` takes the revisions up to its
-    `through_revision`. Layered over `calevate_shared/spoken_style.json`: `value` is the
+    `through_revision`. Layered over `whyb_shared/spoken_style.json`: `value` is the
     entry's whole value (`spoken_style.normalize_value`), NULL retires the file's entry,
     and `approved` is the reviewer's yes. Append-only and platform-scoped: one table of how
     the platform speaks a language, no tenant, and the history is the record of who
@@ -1008,7 +1008,7 @@ class SpokenStylePublication(Base):
 
 class CallWordRevision(Base):
     """One change to one entry of the words the call checks listen for (G-C2), made on Ops >
-    Call words. Layered over `calevate_shared/call_words.json`, which stays the shipped
+    Call words. Layered over `whyb_shared/call_words.json`, which stays the shipped
     default: the newest revision of each `entry_key` is in force, and a NULL `value` puts the
     shipped entry back. There is no separate publish step because a save is already
     step-up confirmed and the checks only read words, they say nothing to a caller.

@@ -7,7 +7,7 @@ same one the admin console reads. Our team sends the business details from New n
 (`new_number_papers`), and this screen reads where they stand (`bolna_own_numbers`).
 
 WHITE-LABEL. Nothing a client reads here names the voice platform, its plans or its
-prices: the price is the attested Calevate rate, never the vendor's `monthlyPrice`.
+prices: the price is the attested WHYB Voice rate, never the vendor's `monthlyPrice`.
 
 `org:manage` for anything that spends money; `org:read` for
 the screens, so support impersonating a client can read them.

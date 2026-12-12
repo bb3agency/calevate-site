@@ -54,7 +54,7 @@ from typing import Any, Literal
 from urllib.parse import quote
 
 import httpx
-from calevate_shared.engine import google_openai_compat_base_url
+from whyb_shared.engine import google_openai_compat_base_url
 
 from apps.api.core.logging import get_logger
 from apps.api.core.settings import get_settings

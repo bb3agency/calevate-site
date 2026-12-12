@@ -156,7 +156,7 @@ async def test_a_campaign_cannot_dial_from_a_neighbours_registered_number(
     """The number and the DLT template are the two that carry a REGULATOR's name.
 
     A 140-series header and an approved voice template are registered to the client's own
-    Principal Entity. A campaign of B's that cites A's is Calevate placing traffic under
+    Principal Entity. A campaign of B's that cites A's is WHYB Voice placing traffic under
     the wrong PE — which is whose complaint count it lands on (SEC-COMP §1).
     """
     org_a, org_b = neighbours
@@ -374,7 +374,7 @@ async def _admin_token() -> str:
                 "created_at, updated_at) VALUES (:id, NULL, :email, 'Xref Operator', "
                 "'superadmin', now(), now())"
             ),
-            {"id": admin_id, "email": f"xref-{admin_id.hex[:10]}@calevate-test.example"},
+            {"id": admin_id, "email": f"xref-{admin_id.hex[:10]}@whyb-test.example"},
         )
     return f"dev:admin:{admin_id}"
 

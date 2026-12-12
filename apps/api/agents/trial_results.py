@@ -76,7 +76,7 @@ _SEVERITY: Final[dict[str, int]] = {"passed": 0, "unjudged": 1, "needs_fix": 2, 
 
 
 #: Standing callers (`specimen_scenarios.CLASSES`) whose good answer is a platform rule in
-#: `calevate_shared.engine` (numbers, claims of done, goodbye, a shorter repeat), so a fail
+#: `whyb_shared.engine` (numbers, claims of done, goodbye, a shorter repeat), so a fail
 #: is ours to fix and never goes to the script improver (D-899).
 PLATFORM_RULE_TESTS: Final = frozenset(
     {

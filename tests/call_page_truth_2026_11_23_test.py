@@ -22,16 +22,16 @@ from apps.workers import pipeline
 from apps.workers.call_language import _prompt as language_pass_prompt
 from apps.workers.extraction import CallSetting
 from apps.workers.pipeline import extractor_transcript
-from calevate_shared.engine import ExecutionSnapshot
-from calevate_shared.events import TranscriptTurn
-from calevate_shared.extraction import (
+from whyb_shared.engine import ExecutionSnapshot
+from whyb_shared.events import TranscriptTurn
+from whyb_shared.extraction import (
     OUTBOUND_NEED_REASON,
     ExtractionSchemaSpec,
     MomentsBrief,
     build_extraction_prompt,
     spell_business_name,
 )
-from calevate_shared.lead_fields import with_core
+from whyb_shared.lead_fields import with_core
 from tests.smoke_pipeline_test import _seed_tenant
 
 MARKED = f"Rai{chr(0x1E6D)}a Kh{chr(0x101)}ta"

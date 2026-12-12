@@ -109,7 +109,7 @@ async def _completed_call(tenant_id: UUID, agent_id: UUID, *, ended_minutes_ago:
 
 
 def _private_key() -> str:
-    return f"calevate:platform_state:test:{uuid.uuid4().hex}"
+    return f"whyb:platform_state:test:{uuid.uuid4().hex}"
 
 
 async def test_filling_the_load_shed_cache_never_leaves_an_immortal_key(

@@ -23,8 +23,8 @@ from __future__ import annotations
 
 from typing import Final
 
-from calevate_shared.call_script import CallScript, stage_steps, substitute_variables
-from calevate_shared.spoken_guard import textbook_note
+from whyb_shared.call_script import CallScript, stage_steps, substitute_variables
+from whyb_shared.spoken_guard import textbook_note
 
 from apps.api.agents import turn_checks
 from apps.api.agents.script_lint import (

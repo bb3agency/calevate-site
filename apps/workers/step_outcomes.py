@@ -53,7 +53,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any, Final
 from uuid import UUID
 
-from calevate_shared.call_script import (
+from whyb_shared.call_script import (
     STEP_OUTCOME_MAX,
     CallScript,
     ConversationStage,

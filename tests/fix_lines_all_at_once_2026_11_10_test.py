@@ -11,7 +11,7 @@ from __future__ import annotations
 from typing import Any
 
 from apps.api.agents.script_lint import LintContext, script_problems
-from calevate_shared.call_script import CallScript, ConversationStage
+from whyb_shared.call_script import CallScript, ConversationStage
 
 DETAIL = "Is currently using the app?"
 SAID_BEFORE = "Rytu Khata app lets you keep your farm accounts on your phone easily."

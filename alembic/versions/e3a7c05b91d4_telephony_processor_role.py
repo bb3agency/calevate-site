@@ -54,7 +54,7 @@ def downgrade() -> None:
     # unset `app.tenant_id`, so a migration's DELETE matches ZERO rows and reports success —
     # after which `create_check_constraint` fails on the rows it believed gone, naming a
     # constraint violation rather than the real cause. `tests/migration_rls_bracket_test.py`
-    # caught exactly this. The bracket lifts RLS for the OWNER only: `calevate_app` is
+    # caught exactly this. The bracket lifts RLS for the OWNER only: `whyb_app` is
     # NOSUPERUSER NOBYPASSRLS and keeps every policy, and DDL is transactional so FORCE is
     # restored before commit (`d3b71c9a5e08` is the precedent and carries the full argument).
     op.execute("ALTER TABLE processor_erasure_tasks NO FORCE ROW LEVEL SECURITY")

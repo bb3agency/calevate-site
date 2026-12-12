@@ -9,7 +9,7 @@ compared it with the carrier a dial actually goes out on. The dial gate now does
 (`agents.service.agent_outbound_number_blocker`, rule `number_not_on_carrier`): a caller id
 that is not on the carrier placing the call is a number that account cannot present.
 
-So the column now holds `calevate_shared.carrier.CarrierName` or NULL:
+So the column now holds `whyb_shared.carrier.CarrierName` or NULL:
 
 1. Every value is trimmed and lower-cased.
 2. The spellings an operator would type for the two carriers map to the carrier's name.

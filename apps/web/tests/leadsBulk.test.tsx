@@ -575,7 +575,7 @@ describe("the result is the server's answer, and a partial failure reads as one"
     await renderClientPage(<LeadsPage />, {
       ...routes(),
       "POST /v1/leads/bulk": problem(409, {
-        type: "https://calevate.tech/problems/lead_bulk_set_moved",
+        type: "https://whybvoice.com/problems/lead_bulk_set_moved",
         title: "Conflicting request",
         detail:
           "This now matches 141 leads rather than the 140 you confirmed, so nothing was changed.",
@@ -601,7 +601,7 @@ describe("inline edit says so on the row when it fails", () => {
     await renderClientPage(<LeadsPage />, {
       ...routes(),
       "PATCH /v1/leads/lead-1001": problem(422, {
-        type: "https://calevate.tech/problems/lead_assignee_not_a_member",
+        type: "https://whybvoice.com/problems/lead_assignee_not_a_member",
         title: "Request rejected by a business rule",
         detail:
           "That person is not on this account's team, so this lead cannot be assigned to them.",

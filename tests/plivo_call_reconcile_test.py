@@ -24,8 +24,8 @@ from apps.api.engine.carriers import PlivoCarrier
 from apps.api.engine.voice_records import CallFacts
 from apps.workers import carrier_reconcile as recon
 from apps.workers import voice_calls
-from calevate_shared.calling_window import IST
-from calevate_shared.config import Settings
+from whyb_shared.calling_window import IST
+from whyb_shared.config import Settings
 from sqlalchemy import text
 from tests.conftest import create_org_with_receptionist
 from tests.own_loop_fakes import LOOP_SETTINGS
@@ -115,7 +115,7 @@ class Plivo:
 
     def _subaccount(self, sub: str) -> httpx.Response:
         rows = [
-            {"auth_id": s, "auth_token": f"token-{s}", "name": f"calevate-{s}", "enabled": True}
+            {"auth_id": s, "auth_token": f"token-{s}", "name": f"whyb-{s}", "enabled": True}
             for s in self.subs
         ]
         if not sub:
@@ -156,7 +156,7 @@ async def plivo(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[Plivo]:
     before = dict(carriers._CARRIERS)
     carriers.install_carrier(PlivoCarrier(client))
     redis = get_redis()
-    for key in [k async for k in redis.scan_iter("calevate:plivo:*")]:
+    for key in [k async for k in redis.scan_iter("whyb:plivo:*")]:
         await redis.delete(key)
     yield stand_in
     carriers._CARRIERS.clear()

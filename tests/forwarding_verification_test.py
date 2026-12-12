@@ -20,7 +20,7 @@ from tests.forwarding_fixtures import (
     TRIAL_NUMBER,
     Rig,
     add_line,
-    give_calevate_number,
+    give_whyb_number,
     make_client,
     owner,
     rig_fixture,  # noqa: F401  (the `rig` fixture)
@@ -31,7 +31,7 @@ pytestmark = [pytest.mark.rls]
 
 async def _client_with_line(**kwargs: object) -> tuple[UUID, UUID, UUID, str]:
     tenant_id, agent_id, _ = await make_client("verify")
-    await give_calevate_number(tenant_id, agent_id)
+    await give_whyb_number(tenant_id, agent_id)
     line = await add_line(tenant_id, **kwargs)  # type: ignore[arg-type]
     return tenant_id, agent_id, line.id, line.e164
 

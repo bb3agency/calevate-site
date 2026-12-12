@@ -72,7 +72,7 @@ ALARM_SUMMARIES: Final[dict[str, AlarmSummary]] = {
     ),
     "engine_agent_drift_detected": _s(
         "A live agent is running a script we did not publish",
-        "One client's callers are hearing a script someone edited outside Calevate.",
+        "One client's callers are hearing a script someone edited outside WHYB Voice.",
     ),
     "voice_call_not_answerable": _s(
         "Calls are hearing a busy line",
@@ -138,10 +138,10 @@ ALARM_SUMMARIES: Final[dict[str, AlarmSummary]] = {
     ),
     "number_bought_but_not_recorded": _s(
         "A phone number was bought but not recorded",
-        "Our account: we are paying for a number that nothing in Calevate points at.",
+        "Our account: we are paying for a number that nothing in WHYB Voice points at.",
     ),
     "number_rented_but_unrecorded": _s(
-        "We are paying for numbers Calevate does not know about",
+        "We are paying for numbers WHYB Voice does not know about",
         "Our account: monthly rent is going on numbers that serve no client.",
     ),
     "number_recorded_but_not_held": _s(
@@ -186,7 +186,7 @@ ALARM_SUMMARIES: Final[dict[str, AlarmSummary]] = {
     ),
     "engine_drift_sweep_abandoned": _s(
         "Live agents are no longer being checked",
-        "Every client: changes made to a live agent outside Calevate go unnoticed until the "
+        "Every client: changes made to a live agent outside WHYB Voice go unnoticed until the "
         "check runs again.",
     ),
     "postcall_pipeline_stalled": _s(

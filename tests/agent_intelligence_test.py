@@ -15,7 +15,7 @@ from apps.api.agents import lifecycle, test_conversations
 from apps.api.core.errors import ProblemError
 from apps.api.db.session import tenant_session
 from apps.api.engine.hosted_platform import hosted_agent_limits
-from calevate_shared.call_script import (
+from whyb_shared.call_script import (
     BUILTIN_END_CALL_RULE,
     BUSINESS_HEADER,
     GUARDRAILS_BLOCK,
@@ -38,7 +38,7 @@ from calevate_shared.call_script import (
     upgrade_to_v2,
     without_outline,
 )
-from calevate_shared.engine import (
+from whyb_shared.engine import (
     CANNOT_HELP_HEADER,
     CLIENT_SCRIPT_CLOSE,
     CONFIDENTIALITY_MARKER,
@@ -53,7 +53,7 @@ from calevate_shared.engine import (
     engine_prompt_layers,
     role_sentence,
 )
-from calevate_shared.spoken_style import (
+from whyb_shared.spoken_style import (
     ExampleTurn,
     _prompt_examples,
     example_exchange,
@@ -506,7 +506,7 @@ def test_a_section_detail_fits_the_engines_step() -> None:
 
 
 def test_a_conversion_shows_what_it_could_not_place() -> None:
-    from calevate_shared.call_script import unplaced_lines
+    from whyb_shared.call_script import unplaced_lines
 
     raw = "Greet the caller warmly.\nAsk which product they want.\nNever discuss competitors."
     proposal = CallScript(

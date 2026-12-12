@@ -11,8 +11,8 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 
-from calevate_shared.call_script import opening_line_of
-from calevate_shared.engine import (
+from whyb_shared.call_script import opening_line_of
+from whyb_shared.engine import (
     AgentConfig,
     VoiceEngine,
     join_first_words,

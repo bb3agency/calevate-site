@@ -34,7 +34,7 @@ from apps.api.main import app
 from apps.api.tenancy import business_copy
 from apps.workers import business_copy as worker
 from apps.workers import chat
-from calevate_shared.call_script import SOUNDS_LIKE_MAX
+from whyb_shared.call_script import SOUNDS_LIKE_MAX
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from tests.api_security_test import _make_tenant

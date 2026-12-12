@@ -10,7 +10,7 @@ proven against this, and swapping in a vendor changes one file.
 ITS SIGNATURE SCHEME IS OURS AND THEREFORE VERIFIABLE
 ------------------------------------------------------
 HMAC-SHA256 over the RAW REQUEST BYTES, hex, compared with `hmac.compare_digest`, in the
-header `x-calevate-kyc-signature`. Every element is a choice this repo makes and can
+header `x-whyb-kyc-signature`. Every element is a choice this repo makes and can
 state, which is the whole point: `billing/payments.verify_signature` implements the same
 three properties against Razorpay's scheme, and the reasons carry over unchanged —
 
@@ -47,7 +47,7 @@ from apps.api.compliance.kyc_providers.base import (
 )
 
 #: The header this adapter signs into. Ours, so it is spelled once and here.
-SIGNATURE_HEADER = "x-calevate-kyc-signature"
+SIGNATURE_HEADER = "x-whyb-kyc-signature"
 
 #: Our own field names — the four facts of `VerificationOutcome`, nothing more. A vendor
 #: adapter maps ITS names onto these; this one has no mapping to do.

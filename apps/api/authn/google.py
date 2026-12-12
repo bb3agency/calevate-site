@@ -1,6 +1,6 @@
 """Sign in with Google: OpenID Connect authorization code flow, client realm only (D-703).
 
-Google vouches for WHO the person is; Calevate still mints its own session (`sessions.py`)
+Google vouches for WHO the person is; WHYB Voice still mints its own session (`sessions.py`)
 and Google holds no session of ours. The flow, against Google's OIDC guide
 (developers.google.com/identity/openid-connect/openid-connect, read 10 Oct 2026):
 
@@ -75,9 +75,9 @@ STATE_TTL: Final = timedelta(minutes=10)
 LEEWAY_S: Final = 60
 EXCHANGE_TIMEOUT_S: Final = 10.0
 #: The browser-binding cookie. `__Host-` pins it to the API host (no Domain, Path=/).
-BINDING_COOKIE: Final = "__Host-calevate_google_signin"
-_STATE_AUDIENCE: Final = "calevate:google-sign-in"
-_KDF_INFO: Final = b"calevate:google-sign-in:v1"
+BINDING_COOKIE: Final = "__Host-whyb_google_signin"
+_STATE_AUDIENCE: Final = "whyb:google-sign-in"
+_KDF_INFO: Final = b"whyb:google-sign-in:v1"
 _ALGORITHM: Final = "HS256"
 _NEXT_MAX: Final = 512
 #: The connect flows' single-use `state` store (`actions/oauth.spend_purpose_state`), which
@@ -155,7 +155,7 @@ def _key() -> bytes:
         purpose="Google sign-in state",
         code="google_sign_in_unavailable",
         title="Google sign-in is not available yet",
-        local_fallback=f"calevate-local-dev-impersonation-grant-key:{settings.app_env}",
+        local_fallback=f"whyb-local-dev-impersonation-grant-key:{settings.app_env}",
         app_env=settings.app_env,
     )
     return hmac.new(parent, _KDF_INFO + b"\x01", hashlib.sha256).digest()
@@ -405,7 +405,7 @@ async def _link(subject_id: Any, provider_subject: str, at: datetime) -> None:
         raise _refused(
             "google_account_mismatch",
             "This account uses a different Google account",
-            "Your Calevate account is already linked to another Google account.",
+            "Your WHYB Voice account is already linked to another Google account.",
             "Choose that Google account, or sign in with your email address and password.",
         )
 
@@ -443,7 +443,7 @@ async def finish(
     client: httpx.AsyncClient | None = None,
     now: datetime | None = None,
 ) -> SignedIn:
-    """Finish a Google sign-in and start a Calevate session. See the module docstring.
+    """Finish a Google sign-in and start a WHYB Voice session. See the module docstring.
 
     `invited_email` is the address of a live invitation the person arrived with. An
     invitation to the very address Google vouches for opens an account even while
@@ -472,7 +472,7 @@ async def finish(
             raise _refused(
                 "account_unavailable",
                 "This account cannot sign in",
-                "The Calevate account linked to this Google account is not active.",
+                "The WHYB Voice account linked to this Google account is not active.",
                 "Ask your workspace owner, or write to us.",
             )
     else:
@@ -490,7 +490,7 @@ async def finish(
                 "google_email_not_authoritative",
                 "Google cannot vouch for this email address",
                 "This Google account uses an address Google does not host, so we cannot "
-                "use it to open or create a Calevate account.",
+                "use it to open or create a WHYB Voice account.",
                 "Sign in or sign up with your email address and password.",
             )
         existing = await resolve_by_email(REALM, email)
@@ -508,8 +508,8 @@ async def finish(
             if not signup_open and not invited:
                 raise _refused(
                     "no_account_for_google",
-                    "There is no Calevate account for this Google account",
-                    "No Calevate account uses this Google account's email address.",
+                    "There is no WHYB Voice account for this Google account",
+                    "No WHYB Voice account uses this Google account's email address.",
                     "Use the invitation your workspace owner sent, or write to us.",
                 )
             name = str(id_claims.get("name") or "").strip()[:120] or None

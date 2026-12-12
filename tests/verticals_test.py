@@ -1,9 +1,9 @@
 """The business types live in one data file, and every reader takes them from it.
 
-`calevate_shared/verticals.json` is the list; the admin and signup validation, the type
+`whyb_shared/verticals.json` is the list; the admin and signup validation, the type
 suggestion, the starting lead fields, the ready-made agents' words, the cross-call memory
 refusal and `GET /v1/public/business-types` (which the web pickers read) all go through
-`calevate_shared.verticals`.
+`whyb_shared.verticals`.
 """
 
 from __future__ import annotations
@@ -22,7 +22,7 @@ from apps.api.tenancy.signup_routes import (
     BusinessTypeOptionOut,
 )
 from apps.workers import business_type as suggest
-from calevate_shared import verticals
+from whyb_shared import verticals
 from httpx import ASGITransport, AsyncClient
 from pydantic import TypeAdapter, ValidationError
 from scripts.check_public_routes import UNAUTHENTICATED_ROUTES

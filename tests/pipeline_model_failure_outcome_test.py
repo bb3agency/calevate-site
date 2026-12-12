@@ -13,7 +13,7 @@ from __future__ import annotations
 from typing import Any
 
 from apps.workers import pipeline
-from calevate_shared.extraction import ExtractionOutput
+from whyb_shared.extraction import ExtractionOutput
 from tests.pipeline_audit_test import (
     _completed_call,
     _outbox_rows,

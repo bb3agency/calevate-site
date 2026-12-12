@@ -331,7 +331,7 @@ const DASHBOARD_DATA_USE: DashboardDataUseList = {
       eligible: true,
       blocked_reason: null,
       dashboard_leg_built: true,
-      vendor_account_ref: "calevate-eastus2",
+      vendor_account_ref: "whyb-eastus2",
       paid_tier_confirmed: true,
       no_training_opt_in_confirmed: true,
       attested_at: "2026-08-20T09:00:00Z",
@@ -446,7 +446,7 @@ function writeCount(calls: { method: string }[], method: string): number {
 function stalePrecondition() {
   return problem(412, {
     kind: "conflict",
-    type: "urn:calevate:conflict/config_value_changed",
+    type: "urn:whyb:conflict/config_value_changed",
     title: "Somebody else changed this setting first",
     detail:
       "'self_serve_inr_per_min' moved between the value you read and this request, so " +
@@ -691,7 +691,7 @@ describe("two operators, one key", () => {
       // replace theirs" here would be a control with no possible outcome.
       [`PUT ${OPS_CONFIG_PATH}/self_serve_inr_per_min`]: problem(409, {
         kind: "conflict",
-        type: "urn:calevate:conflict/config_key_set_in_environment",
+        type: "urn:whyb:conflict/config_key_set_in_environment",
         title: "This setting is fixed by the environment",
         detail:
           "'self_serve_inr_per_min' is set as SELF_SERVE_INR_PER_MIN on this deployment.",
@@ -727,7 +727,7 @@ describe("two operators, one key", () => {
     const conflict = (status: number, code: string) =>
       new ApiProblem(status, {
         kind: "conflict",
-        type: `urn:calevate:conflict/${code}`,
+        type: `urn:whyb:conflict/${code}`,
       });
 
     // The one the server actually raises for a stale token.
@@ -857,7 +857,7 @@ describe("what saving will actually do, said before the save", () => {
             key: "webhook_base_url",
             ...placed("voice-engine", "engine", "Webhook base URL"),
             env_var: "WEBHOOK_BASE_URL",
-            value: "https://hooks.calevate.tech",
+            value: "https://hooks.whybvoice.com",
             default: null,
             has_default: false,
             kind: "string",
@@ -1142,7 +1142,7 @@ describe("the receipt is the server's answer", () => {
       opsRoutes({
         [`PUT ${OPS_CONFIG_PATH}/self_serve_inr_per_min`]: problem(422, {
           kind: "validation",
-          type: "urn:calevate:validation/config_value_invalid",
+          type: "urn:whyb:validation/config_value_invalid",
           title: "That value would not be accepted at boot",
           detail: "'self_serve_inr_per_min' cannot be set to that value.",
         }),
@@ -1280,7 +1280,7 @@ describe("a key the environment pins", () => {
       ]);
 
     const { client, container } = renderOps(
-      opsRoutes({ [OPS_CONFIG_PATH]: pinned("calevate-prod") }),
+      opsRoutes({ [OPS_CONFIG_PATH]: pinned("whyb-prod") }),
     );
 
     await screen.findByText("object_store_bucket");
@@ -1295,9 +1295,9 @@ describe("a key the environment pins", () => {
 
     // The deployment's environment changed and the process reloaded. Still no form.
     act(() =>
-      client.setQueryData(OPS_CONFIG_QUERY_KEY, pinned("calevate-prod-2")),
+      client.setQueryData(OPS_CONFIG_QUERY_KEY, pinned("whyb-prod-2")),
     );
-    await screen.findByText("calevate-prod-2");
+    await screen.findByText("whyb-prod-2");
     expect(screen.queryByRole("button", { name: /Change/ })).toBeNull();
     expect(screen.queryByLabelText(/New value/)).toBeNull();
   });

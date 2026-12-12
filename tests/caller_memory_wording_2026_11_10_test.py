@@ -5,10 +5,10 @@ of 10 Nov 2026)."""
 
 from __future__ import annotations
 
-import calevate_shared.engine as engine
+import whyb_shared.engine as engine
 import pytest
 from apps.api.agents.live_apply import platform_prompt_revision
-from calevate_shared.engine import (
+from whyb_shared.engine import (
     CALL_REASON_RULE,
     ENGINE_MEMORY_RULE,
     AgentConfig,

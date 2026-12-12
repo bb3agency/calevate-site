@@ -74,10 +74,10 @@ export const TERMS_OF_SERVICE: LegalDocument = {
   title: "Terms of Service",
   shortTitle: "Terms of Service",
   summary:
-    "The agreement between Calevate and the business that uses it — what we supply, " +
+    "The agreement between WHYB Voice and the business that uses it — what we supply, " +
     "what you are responsible for, what is owed, and what happens when it goes wrong.",
   appliesTo:
-    "Every business with a Calevate account, and everyone who signs in to one. If you " +
+    "Every business with a WHYB Voice account, and everyone who signs in to one. If you " +
     "are accepting on behalf of a business, you confirm you may bind it.",
   sections: [
     {
@@ -90,7 +90,7 @@ export const TERMS_OF_SERVICE: LegalDocument = {
             "These terms are between {{LEGAL_ENTITY_NAME}} (Udyam registration " +
             "number {{ENTITY_REGISTRATION_NUMBER}}, principal place of business " +
             "{{REGISTERED_ADDRESS}}) — " +
-            '"Calevate", "we", "us" — and the business that opens or uses an account — ' +
+            '"WHYB Voice", "we", "us" — and the business that opens or uses an account — ' +
             '"you", "the Client". They apply from the moment you create an account, sign ' +
             "an order form, or use the service, whichever is earliest.",
         },
@@ -109,7 +109,7 @@ export const TERMS_OF_SERVICE: LegalDocument = {
           tone: "warning",
           title: "This service is offered in India only",
           text:
-            "Calevate is offered to businesses established in India, for calls to " +
+            "WHYB Voice is offered to businesses established in India, for calls to " +
             "recipients in India. By using the service you confirm that you are " +
             "established in India and that you will not use it to place calls to numbers " +
             "outside India. We do not currently offer outbound calling to destinations " +
@@ -190,7 +190,7 @@ export const TERMS_OF_SERVICE: LegalDocument = {
             "We are not a telecommunications licensee and we do not provide the " +
             "telecommunications service itself. We are not your legal, tax, medical or " +
             "financial adviser, and nothing an agent says on your behalf is advice from " +
-            "us. A telephone number you rent through Calevate is provided by a telephone " +
+            "us. A telephone number you rent through WHYB Voice is provided by a telephone " +
             "carrier, in your business's name and on the " +
             "business details you verified with us; you are the sender of every call " +
             "placed from it. Its monthly charge is shown before you rent it.",
@@ -204,7 +204,7 @@ export const TERMS_OF_SERVICE: LegalDocument = {
         {
           kind: "list",
           items: [
-            "Calevate is for business use. You confirm you are a business, or a person " +
+            "WHYB Voice is for business use. You confirm you are a business, or a person " +
               "acting for the purposes of a business, and that you are 18 or over.",
             "You are responsible for everyone you give access to, and for keeping " +
               "credentials safe. Tell us at once if you think an account has been " +
@@ -219,7 +219,7 @@ export const TERMS_OF_SERVICE: LegalDocument = {
               "transcript says; and " +
               "they may curate the knowledge your agents answer from, but only if you as " +
               "owner switch that on. It is off until you turn it on, and neither staff " +
-              "nor anyone at Calevate viewing your account can turn it on for you. What " +
+              "nor anyone at WHYB Voice viewing your account can turn it on for you. What " +
               "staff add goes to your agents once it has been read, without review by you " +
               "or by us, the same as what you add yourself.",
             "The information you give us must be accurate — your legal name, your GST " +
@@ -265,7 +265,7 @@ export const TERMS_OF_SERVICE: LegalDocument = {
             "Keeping the outbound pledge: your agents call only people who already have " +
               "a relationship with you or asked to be called, never a purchased, rented, " +
               "scraped or otherwise acquired list, and stop calling anyone who asks. " +
-              "Only the account owner can accept the pledge; nobody at Calevate can " +
+              "Only the account owner can accept the pledge; nobody at WHYB Voice can " +
               "accept it for you, even while helping you with your account. Breaking it " +
               "lets us suspend your outbound calling under clause 10.",
             "Making your calls only for the purposes you set in your campaigns. With the " +
@@ -329,9 +329,9 @@ export const TERMS_OF_SERVICE: LegalDocument = {
         {
           kind: "callout",
           tone: "note",
-          title: "What Calevate is not responsible for",
+          title: "What WHYB Voice is not responsible for",
           text:
-            "Calevate is not responsible for: the personal data you put into Calevate, " +
+            "WHYB Voice is not responsible for: the personal data you put into WHYB Voice, " +
             "how it was collected and your lawful basis for it; the notices you give and " +
             "the consents you obtain from your callers, leads and contacts; your " +
             "instructions, including turning the in-app assistant on; what you and your " +
@@ -589,7 +589,7 @@ export const TERMS_OF_SERVICE: LegalDocument = {
         {
           kind: "para",
           text:
-            "Every Calevate administrator and staff member who works on the service can " +
+            "Every WHYB Voice administrator and staff member who works on the service can " +
             "see all of your data — calls, recordings, transcripts, leads, contacts and " +
             "your conversations with the in-app assistant — including through our own " +
             "staff's assistant in our administration console, which reads it unmasked. " +
@@ -714,7 +714,7 @@ export const TERMS_OF_SERVICE: LegalDocument = {
           tone: "note",
           title: "What happens to your telephone numbers",
           text:
-            "A number you rented through Calevate is released when your account closes, " +
+            "A number you rented through WHYB Voice is released when your account closes, " +
             "and its monthly charge stops from then; a released number cannot be " +
             "recovered. A number you hold with your own operator stays yours: we stop " +
             "using it, and we revoke the API keys and webhook signing secrets issued for " +
@@ -855,7 +855,7 @@ export const TERMS_OF_SERVICE: LegalDocument = {
             {
               kind: "para",
               text:
-                "We will indemnify you against a third-party claim that the Calevate " +
+                "We will indemnify you against a third-party claim that the WHYB Voice " +
                 "platform itself, used as we intended, infringes that party's intellectual " +
                 "property rights in India.",
             },
@@ -963,7 +963,7 @@ export const TERMS_OF_SERVICE: LegalDocument = {
           tone: "note",
           title: "If you are a consumer",
           text:
-            "Calevate is sold for business use, and these terms are written for a " +
+            "WHYB Voice is sold for business use, and these terms are written for a " +
             "business counterparty. If you nonetheless have rights as a consumer under " +
             "the Consumer Protection Act 2019 — a sole proprietor buying to earn a " +
             "livelihood by self-employment may — nothing here takes them away, the " +

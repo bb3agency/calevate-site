@@ -18,7 +18,7 @@ from apps.api.core.settings import get_settings
 from scripts import check_rls_coverage
 from sqlalchemy import Connection, create_engine, text
 
-APP_ROLE = "calevate_app"
+APP_ROLE = "whyb_app"
 
 
 @pytest.fixture

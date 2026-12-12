@@ -29,15 +29,15 @@ from apps.api.agents.script_lint import (
 )
 from apps.api.core.settings import get_settings
 from apps.workers.opening_line import PLACED_TASK
-from calevate_shared.call_script import (
+from whyb_shared.call_script import (
     CallScript,
     ConversationStage,
     ProcedureStep,
     StageBranch,
     fill_spoken_line,
 )
-from calevate_shared.engine import CallContext
-from calevate_shared.engine_scope import vendor_id
+from whyb_shared.engine import CallContext
+from whyb_shared.engine_scope import vendor_id
 from tests.bolna_adapter_test import _cfg as _bolna_cfg
 from tests.engine_subjects.bolna import BolnaDouble, over
 
@@ -149,7 +149,7 @@ async def test_the_dial_with_no_name_leaves_no_title_alone(
 ) -> None:
     for name in ("sarvam_voice_api_key", "gemini_api_key", "cartesia_api_key"):
         monkeypatch.setattr(get_settings(), name, f"{name}-value")
-    monkeypatch.setattr(get_settings(), "engine_actions_base_url", "https://api.calevate.example")
+    monkeypatch.setattr(get_settings(), "engine_actions_base_url", "https://api.whyb.example")
     vendor = BolnaDouble()
     engine = over(vendor)
     ref = await engine.create_agent(_bolna_cfg())

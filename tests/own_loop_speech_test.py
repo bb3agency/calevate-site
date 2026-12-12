@@ -16,9 +16,9 @@ from apps.api.engine.voice_parts import on_the_calls_clock, one_report
 from apps.api.engine.voice_records import HeldAgent
 from apps.api.engine.voice_sessions import SessionCall, build_session
 from apps.api.ops.call_words_routes import MAX_LIST_ITEMS
-from calevate_shared import call_words
-from calevate_shared.engine import AgentConfig
-from calevate_shared.voice_session import (
+from whyb_shared import call_words
+from whyb_shared.engine import AgentConfig
+from whyb_shared.voice_session import (
     CallReport,
     CallSpend,
     ReportedTurn,

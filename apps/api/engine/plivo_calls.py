@@ -30,7 +30,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any, Final, Literal
 from urllib.parse import quote
 
-from calevate_shared.events import CallDirection
+from whyb_shared.events import CallDirection
 
 from apps.api.engine.carriers import PlivoCarrier
 from apps.api.engine.pipecat import CARRIER_LIMIT_MAX_S

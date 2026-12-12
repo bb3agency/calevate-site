@@ -130,12 +130,12 @@ def upgrade() -> None:
     op.execute(
         "CREATE TRIGGER platform_tts_plan_fees_append_only "
         "BEFORE UPDATE OR DELETE ON platform_tts_plan_fees "
-        "FOR EACH ROW EXECUTE FUNCTION calevate_forbid_mutation()"
+        "FOR EACH ROW EXECUTE FUNCTION whyb_forbid_mutation()"
     )
     op.execute(
         "CREATE TRIGGER platform_tts_plan_fees_forbid_truncate "
         "BEFORE TRUNCATE ON platform_tts_plan_fees "
-        "FOR EACH STATEMENT EXECUTE FUNCTION calevate_forbid_truncate()"
+        "FOR EACH STATEMENT EXECUTE FUNCTION whyb_forbid_truncate()"
     )
     op.execute(
         "ALTER TABLE platform_tts_plan_fees "

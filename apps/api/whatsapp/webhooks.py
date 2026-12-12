@@ -1,6 +1,6 @@
 """Meta's WhatsApp webhooks, normalized to OUR events (D-784).
 
-Calevate runs one Meta app for every client, so every client's WABA delivers to one
+WHYB Voice runs one Meta app for every client, so every client's WABA delivers to one
 callback (`hook_routes.py`). Each delivery is `{"object": "whatsapp_business_account",
 "entry": [{"id": <WABA id>, "changes": [{"field", "value"}]}]}` and may batch up to 1,000
 updates; Meta retries a failed delivery "for up to 7 days" and asks receivers to deduplicate
@@ -10,7 +10,7 @@ WHAT IS KEPT, WHAT IS DROPPED (hard rule 6). Only what an operator or the client
 leaves this module: a template's verdict, an account or quality event's code, a failed
 delivery's error code and a digest of Meta's message id (`message_ref`). A status's
 `recipient_id` is a person's number and is dropped here, and so is the message id itself,
-which carries the same number; an inbound customer message is counted and dropped (Calevate keeps no
+which carries the same number; an inbound customer message is counted and dropped (WHYB Voice keeps no
 WhatsApp inbox — founder decision 6, send-only). Coexistence echoes (`smb_message_echoes`)
 are likewise not stored while coexistence is off; showing them is a condition of turning it
 on (OPERATIONS gate W-6).

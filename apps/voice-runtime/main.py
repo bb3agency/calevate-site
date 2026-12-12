@@ -1,4 +1,4 @@
-"""Calevate voice-runtime — engine webhooks and phone-company callbacks.
+"""WHYB Voice voice-runtime — engine webhooks and phone-company callbacks.
 
 Run: uv run python -m uvicorn main:app --reload --port 8100 --app-dir apps/voice-runtime
 (the directory is hyphenated by decision D-18, so it is not importable as a module
@@ -87,7 +87,7 @@ async def _startup() -> AsyncIterator[None]:
 
 app: FastAPI = create_app(
     service="voice-runtime",
-    title="Calevate voice-runtime",
+    title="WHYB Voice voice-runtime",
     version="0.1.0",
     on_startup=_startup,
     # No CORS, no rate limiter, no load-shed middleware: no browser calls this service,

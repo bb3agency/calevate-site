@@ -1,11 +1,11 @@
-"""A client's existing number forwarded to its Calevate number, its tests, and "save our number" (D-746)
+"""A client's existing number forwarded to its WHYB Voice number, its tests, and "save our number" (D-746)
 
 Revision ID: d6f2b8a41c73
 Revises: e9b4c2a7d136
 Create Date: 2026-10-11 18:00:00.000000
 
 1. `forwarded_lines` (tenant, FORCE-RLS): the number a client already publishes, its line
-   kind, carrier, chosen mode and ring time, the Calevate number it forwards to, its test
+   kind, carrier, chosen mode and ring time, the WHYB Voice number it forwards to, its test
    status and the two findings a test records (which caller number arrived, and whether two
    calls at once both got through), plus the quiet-line episode.
 2. `forwarding_tests` (tenant, FORCE-RLS): one run of the verification call, CAS-updated
@@ -19,7 +19,7 @@ Create Date: 2026-10-11 18:00:00.000000
    (a forwarded call that showed the client's own number instead of the caller's).
 6. `organizations.save_number_message_enabled`, off by default.
 7. Two absorbed `usage_events` units: `forwarding_test_min` (the verification call's
-   minutes) and `whatsapp_msg` (Calevate's own WhatsApp sends). Both are ours, never billed.
+   minutes) and `whatsapp_msg` (WHYB Voice's own WhatsApp sends). Both are ours, never billed.
 
 Downgrade refuses while any row of the two new units exists (`usage_events` is append-only).
 """
@@ -113,7 +113,7 @@ def upgrade() -> None:
         sa.Column("carrier", sa.String(length=16), nullable=False),
         sa.Column("mode", sa.String(length=16), nullable=False),
         sa.Column("ring_seconds", sa.SmallInteger(), nullable=False),
-        sa.Column("calevate_number_id", sa.UUID(), nullable=True),
+        sa.Column("whyb_number_id", sa.UUID(), nullable=True),
         sa.Column("status", sa.String(length=16), server_default="untested", nullable=False),
         sa.Column("attested_by", sa.UUID(), nullable=True),
         sa.Column("attested_at", sa.DateTime(timezone=True), nullable=False),
@@ -155,9 +155,9 @@ def upgrade() -> None:
             ondelete="RESTRICT",
         ),
         sa.ForeignKeyConstraint(
-            ["calevate_number_id"],
+            ["whyb_number_id"],
             ["phone_numbers.id"],
-            name=op.f("fk_forwarded_lines_calevate_number_id_phone_numbers"),
+            name=op.f("fk_forwarded_lines_whyb_number_id_phone_numbers"),
             ondelete="SET NULL",
         ),
         sa.PrimaryKeyConstraint("id", name=op.f("pk_forwarded_lines")),

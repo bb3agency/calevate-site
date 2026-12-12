@@ -24,7 +24,7 @@ from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
 from apps.api.engine import get_engine
 from apps.workers import company_training_draft
-from calevate_shared.engine import (
+from whyb_shared.engine import (
     CLIENT_SCRIPT_OPEN,
     AgentConfig,
     compose_engine_prompt,

@@ -162,7 +162,7 @@ _installed: FxQuote | None = None
 #: `tuple[...]` distinguishes "pinned to no quote" from "not inside a scope": without it a
 #: job that opened before the first pull would silently start reading whatever the
 #: refresher installed halfway through, which is the straddle the scope prevents.
-_pinned: ContextVar[tuple[FxQuote | None] | None] = ContextVar("calevate_fx_pin", default=None)
+_pinned: ContextVar[tuple[FxQuote | None] | None] = ContextVar("whyb_fx_pin", default=None)
 
 
 def install_fx_quote(quote: FxQuote | None) -> None:

@@ -1,6 +1,6 @@
 """How many calls one client may have at once (founder decision F7, 12 Oct 2026).
 
-Calevate's default (2 paying, 1 on a free trial) and an operator's choice; a free trial's cap
+WHYB Voice's default (2 paying, 1 on a free trial) and an operator's choice; a free trial's cap
 is held by our dial gate, which counts the client's own calls in progress and no one else's.
 """
 

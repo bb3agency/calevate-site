@@ -30,7 +30,7 @@ def test_a_configured_recipient_is_reported_in_the_startup_line(
 ) -> None:
     """An operator should be able to see at a glance whether alarms go anywhere."""
     settings = get_settings()
-    monkeypatch.setattr(settings, "alerts_email", "sri@calevate.tech")
+    monkeypatch.setattr(settings, "alerts_email", "sri@whybvoice.com")
     monkeypatch.setattr(settings, "sentry_dsn", None)
     monkeypatch.setattr(observability, "init_tracing", lambda _service: False)
 
@@ -43,7 +43,7 @@ def test_a_recipient_with_no_transport_behind_it_is_called_out_at_boot(
     """ALERTS_EMAIL set and SMTP_HOST unset in prod is the pre-launch gate failing in
     the least visible way available: every alert would reach `NullTransport`."""
     settings = get_settings()
-    monkeypatch.setattr(settings, "alerts_email", "sri@calevate.tech")
+    monkeypatch.setattr(settings, "alerts_email", "sri@whybvoice.com")
     monkeypatch.setattr(settings, "smtp_host", None)
     monkeypatch.setattr(settings, "app_env", "prod")
     monkeypatch.setattr(settings, "sentry_dsn", None)

@@ -207,7 +207,7 @@ async def save_contacts(
     name and number are refreshed in the same transaction: the dialling path reads them.
     """
     numbers = [c.phone_e164 for c in contacts]
-    # A contact is where agents hand callers to a person; one that forwards to the Calevate
+    # A contact is where agents hand callers to a person; one that forwards to the WHYB Voice
     # number would send them straight back (D-746).
     await assert_not_forwarded(session, numbers)
     if len(set(numbers)) != len(numbers):

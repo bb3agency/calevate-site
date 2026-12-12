@@ -28,14 +28,14 @@ from apps.api.engine.fake import DICTATED_SPEECH_CAPABILITIES, FakeEngine
 from apps.workers import opening_line
 from apps.workers import opening_notices as weave_worker
 from apps.workers.script_assist import JsonAnswer, ScriptBrief, UnusableAnswerError
-from calevate_shared.call_script import (
+from whyb_shared.call_script import (
     SCRIPT_SCHEMA_VERSION,
     CallScript,
     compile_call_script,
     opening_line_of,
     said_notices_of,
 )
-from calevate_shared.engine import (
+from whyb_shared.engine import (
     AgentConfig,
     AgentSnapshot,
     DisclosurePosture,
@@ -44,7 +44,7 @@ from calevate_shared.engine import (
     join_first_words,
     notice_fields,
 )
-from calevate_shared.opening_notices import (
+from whyb_shared.opening_notices import (
     NONE_SAID,
     WOVEN_AI_RULE,
     OpeningNotices,
@@ -127,8 +127,8 @@ def test_woven_recording_words_cut_by_the_introduction_bring_the_stored_sentence
     and the stored recording sentence had already been dropped for them, so the first words
     carried no recording notice."""
     from apps.api.compliance.disclosure import ai_disclosure_for, recording_notice_for
-    from calevate_shared.engine import introduction_names
-    from calevate_shared.opening_notices import first_words_disclose
+    from whyb_shared.engine import introduction_names
+    from whyb_shared.opening_notices import first_words_disclose
 
     language = "te-IN"
     posture = DisclosurePosture(

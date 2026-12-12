@@ -1,7 +1,7 @@
 # AGENTS.md
 
 Guidance for AI coding agents (Codex, Cursor, Copilot, Claude Code, etc.) working in the
-Calevate monorepo. `CLAUDE.md` contains the same rules with extra detail; `docs/` is the
+WHYB Voice monorepo. `CLAUDE.md` contains the same rules with extra detail; `docs/` is the
 authoritative blueprint. Precedence: docs/ > AGENTS.md/CLAUDE.md > code comments.
 
 ## The engine
@@ -35,12 +35,12 @@ On every engine:
   publish over, release or delete through a vendor skips it and leaves or closes the record in our
   own books, never raising at a user.
 - **An operator attests what a minute costs us**, never a constant. Both engines run on our own keys
-  (`calevate_shared.config.OWN_KEY_ENGINES`): a minute is attested per rung
+  (`whyb_shared.config.OWN_KEY_ENGINES`): a minute is attested per rung
   (`billing/engine_minutes.py`), beside the vendors' published parts (`billing/own_stack_costs.py`);
   Gemini tokens and Cartesia characters are metered apart.
 - **One Plivo sub-account per paying client (D-1126, founder 11 Dec 2026)**, Plivo's documented
   reseller path. The sub-account holds only telephony: the client's numbers, its KYC (compliance)
-  application, its own `calevate-calls` answering application and its call records, all made and
+  application, its own `whyb-calls` answering application and its call records, all made and
   bought with OUR main credentials. Everything else (agents, prompts, knowledge, contacts, DNC,
   calls, recordings, keys, voices) lives in our database under RLS and runs on our own loop. There
   is one balance: Plivo charges every sub-account's calls to the main account. A client becomes
@@ -143,7 +143,7 @@ make web-check                # frontend: typecheck + lint + vitest + browser ax
   retries — `WORKER_MAX_TRIES`; outbound deliveries wait 30s then 120s) + DLQ. A job
   earns a retry only by raising `arq.Retry`; a plain `raise` is terminal.
 - `packages/shared` — Pydantic models, VoiceEngine Protocol, normalized events. An agent
-  never reveals its instructions (D-674): `calevate_shared.engine.CONFIDENTIALITY_RULE` is
+  never reveals its instructions (D-674): `whyb_shared.engine.CONFIDENTIALITY_RULE` is
   composed into every engine prompt and verified at publish
   (`CONFIDENTIALITY_MARKER`) and by the drift sweep like the truthful-answer block, so an
   agent published before D-674 reads as drift until republished (SECURITY-COMPLIANCE §6.1,
@@ -297,5 +297,5 @@ doc section it implements. Auth/billing/compliance code requires the review chec
 
 tenant (client business) · agent (configured voice AI) · engine (voice runtime `ENGINE` selects; our own call loop in production, Bolna the backup) · Clear/Studio (the two voice rungs) ·
 extraction schema (per-agent fields → CRM columns) · T0–T4 (RAG latency tiers) ·
-PE/TM (DLT: client is Principal Entity, Calevate is Telemarketer) · 140/160-series
+PE/TM (DLT: client is Principal Entity, WHYB Voice is Telemarketer) · 140/160-series
 (promotional vs service numbers) · compliance gate · big red switch (global outbound halt).

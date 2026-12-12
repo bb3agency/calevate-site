@@ -83,7 +83,7 @@ back is the same button (section 6).
 | `bolna_wallet_low` | The wallet on Bolna's Account page | Add money. With none, Bolna takes a dial and refuses it a moment later. Nobody on a campaign's list loses a try, and no call is placed, until there is money again |
 | `bolna_call_limit_lower` | Total concurrency on Bolna's Account page; with a SIP trunk, its channel count | Lower **Simultaneous calls on the Bolna account** to that figure, or ask Bolna for more. A dial Bolna refused for this rang nobody: the person keeps the attempt and is tried again |
 | `engine_own_key_not_used` | **Our keys in Bolna** under Check now on the set-up page | A call ran on Bolna's own provider key and Bolna bills it. Save that provider's key in our console again |
-| `healer_carrier_forward_refused`, `healer_carrier_forward_not_restored`, `carrier_hold_record_lost` | The number in Plivo's console, and the `calevate-hold-` application | Line protection, below |
+| `healer_carrier_forward_refused`, `healer_carrier_forward_not_restored`, `carrier_hold_record_lost` | The number in Plivo's console, and the `whyb-hold-` application | Line protection, below |
 | `engine_erasure_request_unconfirmed`, `engine_erasure_request_not_sent` | `/admin/ops#vendor-deletions` | `processor-erasure.md` §3 |
 | `engine_agent_settings_repaired` | What it names | Somebody changed an agent on Bolna's screen, or who takes the calls changed. Ours was put back within half an hour. If the same agent is named every half hour, Bolna returns a setting in a form we do not expect: tell a developer which |
 | Calls end early; `engine_own_key_failed` | Which provider it names | That provider's balance, limit and key. Save a new key in our console, then press Check now on the set-up page |
@@ -97,9 +97,9 @@ back is the same button (section 6).
 
 With **Answer callers who ring our test numbers back** off (the default), nothing answers the shared
 trial number or the forwarding test's second number on Bolna, and Bolna's documents do not say what a
-caller then hears. On, an agent of ours named "Calevate test number (automated reply)" is mapped to each
+caller then hears. On, an agent of ours named "WHYB Voice test number (automated reply)" is mapped to each
 of them our Bolna account holds (`inbound/agent.md`). It says the fixed line (`platform_line.callback`
-in `packages/shared/src/calevate_shared/spoken_lines.json`), answers truthfully if asked whether it is
+in `packages/shared/src/whyb_shared/spoken_lines.json`), answers truthfully if asked whether it is
 an AI or the call is recorded, and the call ends: after the line, after 6 seconds of silence, or at 60
 seconds. Each such call is billed by Bolna per minute (`pricing/call-pricing.md`, "Bolna platform fee")
 and runs on our keys; no client pays for it and none sees it.
@@ -159,11 +159,11 @@ rents. If the call does not name its Plivo id yet, the owner is told to try agai
 When the healer holds a broken agent's line and the client has a backup phone:
 
 - **Every number of the agent's on our own Plivo account** is pointed at an application of ours,
-  `calevate-hold-<the number's digits>`, whose answer rings the backup phone. The application's answer
+  `whyb-hold-<the number's digits>`, whose answer rings the backup phone. The application's answer
   URL keeps, as `was`, the Plivo application the number answered through before; when the line is
   given back the number is pointed at that one again and the hold application is deleted. If it fails,
   `healer_carrier_forward_not_restored` pages and the line stays held until it succeeds. By hand: point
-  the number at the `was` application in Plivo's console and delete the `calevate-hold-` application.
+  the number at the `was` application in Plivo's console and delete the `whyb-hold-` application.
 - **The agent itself** is told to greet the caller, give the notices and hand over at once with Bolna's
   transfer tool. This covers numbers Bolna rents and Exotel numbers. It is best effort: a broken model
   may not call the tool. The client's screen says so. The next publish puts the agent back as it was.

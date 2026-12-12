@@ -20,9 +20,9 @@ from typing import Any, Final, cast
 from uuid import UUID, uuid4
 
 import httpx
-from calevate_shared.call_script import substitute_variables
-from calevate_shared.config import OWN_KEY_ENGINES
-from calevate_shared.engine import EngineAgentRef, VoiceEngine, google_openai_compat_base_url
+from whyb_shared.call_script import substitute_variables
+from whyb_shared.config import OWN_KEY_ENGINES
+from whyb_shared.engine import EngineAgentRef, VoiceEngine, google_openai_compat_base_url
 from sqlalchemy import text
 
 from apps.api.core.errors import ProblemError
@@ -43,7 +43,7 @@ from apps.workers.chat import replayed_tool_call as replayed
 
 log = get_logger(__name__)
 
-_KEY: Final = "calevate:own-stack-chat:{session}"
+_KEY: Final = "whyb:own-stack-chat:{session}"
 _TTL_S: Final = 3600
 #: Lines kept. A rehearsal longer than this forgets its beginning, as a long call does.
 _MAX_MESSAGES: Final = 80

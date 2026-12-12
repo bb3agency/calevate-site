@@ -22,8 +22,8 @@ from apps.api.main import app
 from apps.api.teach import questions
 from apps.api.tenancy import business_profile as bp
 from apps.api.tenancy.business_copy import CAPABILITY_KEYS, Capabilities
-from calevate_shared import verticals
-from calevate_shared.config import setting_default
+from whyb_shared import verticals
+from whyb_shared.config import setting_default
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from tests.a2p_declaration_test import _org_headers

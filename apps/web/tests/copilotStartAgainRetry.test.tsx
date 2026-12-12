@@ -67,7 +67,7 @@ describe("Try again after Start again was refused", () => {
             if (deletes === 1) {
               return json(
                 {
-                  type: "https://calevate.tech/problems/unavailable",
+                  type: "https://whybvoice.com/problems/unavailable",
                   title: "Unavailable",
                   detail: "Not now.",
                   kind: "transient",

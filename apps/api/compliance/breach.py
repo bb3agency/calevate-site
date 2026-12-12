@@ -41,7 +41,7 @@ why counsel reviews the wording before a notice is ever sent. What those sources
   with what is known, and is updated — which is why `BreachFacts` treats "what we do not
   yet know" as a field to be stated rather than a reason to wait.
 
-**Calevate is the PROCESSOR** for callers' personal data (LEGAL-SURFACE §1), so the Rule 7
+**WHYB Voice is the PROCESSOR** for callers' personal data (LEGAL-SURFACE §1), so the Rule 7
 duties above are the CLIENT'S. Ours is contractual: tell the client fast enough and fully
 enough that they can discharge theirs. That is why `client_notification` carries every
 element the client's own Board report and data-principal notices need — a notification
@@ -77,7 +77,7 @@ from dataclasses import dataclass, fields
 from datetime import UTC, datetime, timedelta
 from typing import Final
 
-from calevate_shared.calling_window import IST
+from whyb_shared.calling_window import IST
 
 # WHEN, and the three numbers named once.
 #
@@ -93,7 +93,7 @@ BOARD_REPORT_HOURS: Final = 72
 # CERT-In Direction 20(3)/2022 (issued 28 Apr 2022 under s.70B(6) of the IT Act 2000):
 # a NOTIFIED cyber incident must be reported to CERT-In within SIX HOURS of noticing it,
 # and ICT logs kept 180 days within Indian jurisdiction (LEGAL-SURFACE §9 row S-7,
-# LEGAL-OPS-PLAYBOOK §12.1). This is a SEPARATE regime from DPDP Rule 7: it binds Calevate
+# LEGAL-OPS-PLAYBOOK §12.1). This is a SEPARATE regime from DPDP Rule 7: it binds WHYB Voice
 # as a "body corporate" directly and its clock is far tighter, so a breach procedure built
 # only around the 48/72 clocks would blow the tightest deadline in the whole incident.
 #
@@ -278,7 +278,7 @@ WHAT WE DO NOT YET KNOW
 {facts.unknowns or "The investigation is closed as at the time of this notice."}
 
 WHAT THIS REQUIRES OF YOU
-You are the Data Fiduciary for the caller data held in your Calevate account; we process
+You are the Data Fiduciary for the caller data held in your WHYB Voice account; we process
 it on your instructions. Under Rule 7 of the DPDP Rules 2025 the duties below are yours
 and we cannot discharge them for you:
   - intimate each affected Data Principal {WITHOUT_DELAY}, describing the breach, its
@@ -290,7 +290,7 @@ and we cannot discharge them for you:
     is later.
 We will supply any further detail you need for either, on request and at priority. Ask.
 
-WHO TO CONTACT AT CALEVATE
+WHO TO CONTACT AT WHYB VOICE
 {facts.contact}
 """
 

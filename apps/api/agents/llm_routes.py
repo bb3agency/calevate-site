@@ -35,7 +35,7 @@ from decimal import Decimal
 from typing import Annotated
 from uuid import UUID
 
-from calevate_shared.engine import LlmTier
+from whyb_shared.engine import LlmTier
 from fastapi import APIRouter, Depends, Header, Request
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy import text
@@ -188,7 +188,7 @@ class LlmTierOptionOut(BaseModel):
     #: What choosing this tier adds to the account's bill per minute, as a STRING — the
     #: plan's `llm_model_surcharge` when the tier's model is an upgrade, else `"0"`.
     client_surcharge_inr_per_minute: str
-    #: The tier the Calevate default runs on.
+    #: The tier the WHYB Voice default runs on.
     is_platform_default: bool
     is_available: bool
     #: The client sentence (`llm_models.CLIENT_UNAVAILABLE_REASON`), never the operator
@@ -201,7 +201,7 @@ class ClientLlmDefaultsOut(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    #: The tier the account chose, or `null` when it follows the Calevate default.
+    #: The tier the account chose, or `null` when it follows the WHYB Voice default.
     default_llm_tier: LlmTier | None
     #: The tier its agents run when they choose nothing themselves. Never null.
     effective_tier: LlmTier
@@ -210,7 +210,7 @@ class ClientLlmDefaultsOut(BaseModel):
     #: default is a live setting and its credential and price are live properties.
     effective_is_available: bool
     #: What the tier in force adds to every minute, as the meter will apply it — `"0"` when
-    #: the account follows the Calevate default, whatever that resolves to.
+    #: the account follows the WHYB Voice default, whatever that resolves to.
     in_force_surcharge_inr_per_minute: str
     #: The plan's per-minute surcharge for an upgraded tier, `"0"` when the plan quotes none.
     #: An agent that `llm_surcharged` pays this; a screen multiplies nothing.
@@ -224,7 +224,7 @@ class ClientLlmDefaultsOut(BaseModel):
 
 
 class ClientLlmDefaultIn(BaseModel):
-    """The tier for every agent that chooses none, or `null` to follow the Calevate default.
+    """The tier for every agent that chooses none, or `null` to follow the WHYB Voice default.
     Required for `LlmDefaultIn`'s reason. A `Literal` here is right where a model allow-list
     was not: the tier vocabulary is ours and closed, and which model each tier runs is not
     on the wire at all."""
@@ -415,15 +415,15 @@ async def _write_default(session: AsyncSession, *, tenant_id: UUID, model: str |
 
 _CLIENT_DESCRIPTION = (
     "The AI model tier this account's agents run when the agent itself names none: "
-    "`standard`, `plus` or `pro`. Which model answers each tier is Calevate's, and is not "
+    "`standard`, `plus` or `pro`. Which model answers each tier is WHYB Voice's, and is not "
     "part of this response.\n\n"
     "Resolution is three levels: the agent's own choice, then this account default, then "
-    "Calevate's default. `effective_tier` is what an agent that has chosen nothing runs.\n\n"
+    "WHYB Voice's default. `effective_tier` is what an agent that has chosen nothing runs.\n\n"
     "`client_surcharge_inr_per_minute` on each tier is what choosing it ADDS to this "
     "account's bill for every minute it runs — the plan's own model surcharge, `0` when the "
     "plan quotes none and `0` on a tier that is not an upgrade. "
     "`in_force_surcharge_inr_per_minute` is what the tier in force adds now; following "
-    "Calevate's default is never surcharged.\n\n"
+    "WHYB Voice's default is never surcharged.\n\n"
     "A tier with `is_available: false` cannot be chosen yet; `unavailable_reason` says so."
 )
 
@@ -432,7 +432,7 @@ _ADMIN_DESCRIPTION = (
     "the real model identifiers the client realm never sees (it reads tiers).\n\n"
     "Each row carries TWO figures of different kinds. `client_surcharge_inr_per_minute` is "
     "what choosing that model ADDS to the client's bill per minute. "
-    "`platform_cost_inr_per_minute` is what the language leg costs CALEVATE at list price, "
+    "`platform_cost_inr_per_minute` is what the language leg costs WHYB VOICE at list price, "
     f"per minute of a {QUOTED_CALL_MINUTES}-minute call. `tier` is the word the client "
     "reads for the model. `agents` lists each agent with the model it runs and the level "
     "that chose it.\n\n"
@@ -476,7 +476,7 @@ async def get_organization_llm_defaults(session: Session, _: Reader) -> ClientLl
     openapi_extra=permission_meta("org:manage"),
     summary="Choose the AI model tier this account's agents run by default",
     description=(
-        f"{_CLIENT_DESCRIPTION}\n\nSend `null` to go back to following Calevate's default. "
+        f"{_CLIENT_DESCRIPTION}\n\nSend `null` to go back to following WHYB Voice's default. "
         "A tier that is not switched on yet is refused with `llm_tier_not_available`. "
         "Choosing the tier the account is already on changes nothing. Where `tier_choosable` "
         "is false (a voice platform that runs its own models, whose model is included in the "

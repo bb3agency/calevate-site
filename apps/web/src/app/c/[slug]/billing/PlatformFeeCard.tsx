@@ -274,7 +274,7 @@ function FeeBody({ session, fee }: { session: Session; fee: PlatformFee }) {
 function feePaymentFailed(): ApiProblem {
   return new ApiProblem(0, {
     kind: "transient",
-    type: "urn:calevate:browser/platform_fee_payment_failed",
+    type: "urn:whyb:browser/platform_fee_payment_failed",
     title: "The payment did not go through",
     detail: "The platform fee was not paid.",
     remediation:

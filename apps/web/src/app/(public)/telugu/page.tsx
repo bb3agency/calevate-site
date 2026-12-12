@@ -20,7 +20,7 @@ import { publicPageMetadata } from "@/lib/seo/metadata";
  * no-competitor-wording; nothing machine-translated), so `TELUGU` is null and renders
  * nothing until his text is put here. Each English claim rests on code:
  *
- * - the three offered languages, Telugu first: `calevate_shared.languages.OFFERED_LANGUAGE_IDS`;
+ * - the three offered languages, Telugu first: `whyb_shared.languages.OFFERED_LANGUAGE_IDS`;
  * - the truthful answers in the call's language: `compliance/disclosure.py`, keyed by language;
  * - a Telugu booking among the tested calls: `lib/marketing/compliance.TESTED_SCENARIOS`,
  *   backed by `telugu_script_booking` in the golden transcripts;
@@ -30,9 +30,9 @@ import { publicPageMetadata } from "@/lib/seo/metadata";
  */
 export const metadata: Metadata = publicPageMetadata({
   path: "/telugu",
-  title: "AI phone calls in Telugu — Calevate",
+  title: "AI phone calls in Telugu — WHYB Voice",
   description:
-    "What a Calevate agent does in Telugu: the languages it speaks, how it answers when " +
+    "What a WHYB Voice agent does in Telugu: the languages it speaks, how it answers when " +
     "asked if it is an AI, and what we have and have not measured.",
 });
 
@@ -73,7 +73,7 @@ export default async function TeluguPage() {
       <PageHero
         label="Telugu calls"
         title="An agent that speaks Telugu"
-        lede="Calevate was built for businesses whose callers speak Telugu. Here is what that means on a call, and what we have not yet measured."
+        lede="WHYB Voice was built for businesses whose callers speak Telugu. Here is what that means on a call, and what we have not yet measured."
       />
 
       <Chapter tone="app">

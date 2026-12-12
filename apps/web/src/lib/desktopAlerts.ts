@@ -25,8 +25,8 @@ import { computerAllows, useAlertPreferences } from "@/lib/api/alertPreferences"
 import type { AttentionKind, AttentionQueue } from "@/lib/api/attention";
 import type { Session } from "@/lib/api/client";
 
-const KEY = (slug: string) => `calevate.desktopAlerts.${slug}`;
-const EVENT = "calevate:desktop-alerts";
+const KEY = (slug: string) => `whyb.desktopAlerts.${slug}`;
+const EVENT = "whyb:desktop-alerts";
 
 /**
  * The kinds that pop up on the desktop (founder, 10 Oct 2026): hot leads, failed calls and
@@ -168,7 +168,7 @@ export function usePersonDesktopAlerts(
 // "add it to your Home Screen first" rather than "not supported".
 
 export const SERVICE_WORKER_PATH = "/sw.js";
-const DEVICE_KEY = (slug: string) => `calevate.phoneDevice.${slug}`;
+const DEVICE_KEY = (slug: string) => `whyb.phoneDevice.${slug}`;
 
 export type PhoneAlertSupport = "supported" | "needs-install" | "unsupported";
 

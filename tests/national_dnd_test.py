@@ -56,7 +56,7 @@ from apps.api.core.rbac import iter_api_routes
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.main import app
-from calevate_shared.calling_window import IST
+from whyb_shared.calling_window import IST
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError

@@ -10,9 +10,9 @@ from __future__ import annotations
 import pytest
 from apps.api.reliability.engine_actions import ACTION_NAMES, CALLBACK, definitions
 from apps.api.worker.in_call_tools import callback_booked_say
-from calevate_shared import spoken_style
-from calevate_shared.call_script import PROCEDURE_HEADER, PROCEDURE_LEAD, STEP_EXAMPLES_LEAD
-from calevate_shared.engine import (
+from whyb_shared import spoken_style
+from whyb_shared.call_script import PROCEDURE_HEADER, PROCEDURE_LEAD, STEP_EXAMPLES_LEAD
+from whyb_shared.engine import (
     CALL_BACK_TIME_RULE,
     DAYS_RULE,
     SCREEN_PLACE_RULE,

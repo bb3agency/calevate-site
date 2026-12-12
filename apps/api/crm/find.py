@@ -30,7 +30,7 @@ from datetime import datetime
 from typing import Final, cast
 from uuid import UUID
 
-from calevate_shared.extraction import OutcomeTag
+from whyb_shared.extraction import OutcomeTag
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 

@@ -1,12 +1,12 @@
 """Whose connection a bought number is — collected once per tenant, never changed.
 
-The registered owner of a connection Calevate arranges is the CLIENT. That is not
+The registered owner of a connection WHYB Voice arranges is the CLIENT. That is not
 paperwork trivia: it is the difference between connecting a number for a business and
 reselling numbers in our own name, which is the shape
 `docs/legal/LEGAL-OPS-PLAYBOOK.md`'s stop-list refuses (`:600-614`, items 1 and 10).
 
 ONE ROW PER TENANT, AND THE DATABASE ENFORCES IT. `tenant_id` is UNIQUE and the table
-carries `calevate_forbid_mutation`, so "collected once, then reused for every future
+carries `whyb_forbid_mutation`, so "collected once, then reused for every future
 number, cannot be changed later" is a property rather than a screen's good manners. A
 holder edited after a number was registered would leave the operator's record of who owns
 the connection and ours disagreeing, and only theirs decides who is liable.

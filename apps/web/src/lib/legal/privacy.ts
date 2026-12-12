@@ -53,7 +53,7 @@ import type { LegalDocument } from "./types";
  *    statement about the supplier's legal FORM, because none of those rules asks for one
  *    and a document that editorialises about its own author's constitution reads as a
  *    draft. What it must never do instead is claim an incorporation that has not
- *    happened: there is no assertion anywhere in this set that Calevate is a company, a
+ *    happened: there is no assertion anywhere in this set that WHYB Voice is a company, a
  *    private limited or the holder of a CIN, and `tests/legal.test.tsx` fails on the
  *    shapes of all three.
  * 5. **The AI-disclosure paragraph describes the toggle, not an always-on greeting.**
@@ -187,11 +187,11 @@ export const PRIVACY_POLICY: LegalDocument = {
   title: "Privacy Policy",
   shortTitle: "Privacy Policy",
   summary:
-    "What personal data Calevate handles, why, where it goes, how long it is kept, and " +
+    "What personal data WHYB Voice handles, why, where it goes, how long it is kept, and " +
     "who to contact about it.",
   appliesTo:
-    "Visitors to calevate.tech, people who use a Calevate client account, and people " +
-    "whose call is handled by an agent a Calevate client operates.",
+    "Visitors to whybvoice.com, people who use a WHYB Voice client account, and people " +
+    "whose call is handled by an agent a WHYB Voice client operates.",
   sections: [
     {
       id: "who-we-are",
@@ -200,17 +200,17 @@ export const PRIVACY_POLICY: LegalDocument = {
         {
           kind: "para",
           text:
-            "Calevate is a product operated by {{LEGAL_ENTITY_NAME}} (Udyam " +
+            "WHYB Voice is a product operated by {{LEGAL_ENTITY_NAME}} (Udyam " +
             "registration number {{ENTITY_REGISTRATION_NUMBER}}), whose principal " +
             'place of business is {{REGISTERED_ADDRESS}}. In this notice "we", "us" and ' +
-            '"Calevate" mean that business; "you" means whichever of the three groups ' +
+            '"WHYB Voice" mean that business; "you" means whichever of the three groups ' +
             "below you fall into.",
         },
         {
           kind: "para",
           text:
-            "Calevate supplies AI telephone agents to businesses in India. A business " +
-            "that buys Calevate — we call them the client — configures an agent that " +
+            "WHYB Voice supplies AI telephone agents to businesses in India. A business " +
+            "that buys WHYB Voice — we call them the client — configures an agent that " +
             "answers their incoming calls and, if they have the registrations to do it, " +
             "calls a list they upload. This notice covers three different relationships, " +
             "and the answer to almost every question depends on which one you are in.",
@@ -219,16 +219,16 @@ export const PRIVACY_POLICY: LegalDocument = {
           kind: "definitions",
           items: [
             {
-              term: "You are visiting calevate.tech",
+              term: "You are visiting whybvoice.com",
               detail:
                 "Section 3.1 is your section. The public pages set no cookies, load no " +
                 "analytics and send nothing to a third party beyond the ordinary " +
                 "request logging described there.",
             },
             {
-              term: "You use a Calevate client account",
+              term: "You use a WHYB Voice client account",
               detail:
-                "You signed in to a dashboard at app.calevate.tech, or somebody invited " +
+                "You signed in to a dashboard at app.whybvoice.com, or somebody invited " +
                 "you to one. For your own account data we are the Data Fiduciary and " +
                 "this notice is our notice to you. Sections 3.2, 5, 10 and 12 apply.",
             },
@@ -254,7 +254,7 @@ export const PRIVACY_POLICY: LegalDocument = {
             "The Digital Personal Data Protection Act 2023 splits responsibility between " +
             'a "Data Fiduciary", who decides why and how personal data is processed, and ' +
             'a "Data Processor", who processes it on the Fiduciary\'s behalf and on its ' +
-            "instructions. Calevate sits on both sides of that line depending on whose " +
+            "instructions. WHYB Voice sits on both sides of that line depending on whose " +
             "data is in question.",
         },
         {
@@ -263,9 +263,9 @@ export const PRIVACY_POLICY: LegalDocument = {
           columns: ["Data", "Data Fiduciary", "Our role"],
           rows: [
             [
-              "Your Calevate account: your name, work email, phone, role, the settings " +
+              "Your WHYB Voice account: your name, work email, phone, role, the settings " +
                 "you change, your billing and tax details.",
-              "Calevate",
+              "WHYB Voice",
               "We decide why we hold it, and this notice is our notice to you.",
             ],
             [
@@ -303,7 +303,7 @@ export const PRIVACY_POLICY: LegalDocument = {
       subsections: [
         {
           id: "visitors",
-          heading: "3.1 If you only visit calevate.tech",
+          heading: "3.1 If you only visit whybvoice.com",
           blocks: [
             {
               kind: "para",
@@ -329,7 +329,7 @@ export const PRIVACY_POLICY: LegalDocument = {
         },
         {
           id: "client-users",
-          heading: "3.2 If you use a Calevate client account",
+          heading: "3.2 If you use a WHYB Voice client account",
           blocks: [
             {
               kind: "para",
@@ -342,12 +342,12 @@ export const PRIVACY_POLICY: LegalDocument = {
                   term: "Identity and sign-in",
                   detail:
                     "Your name, work email address and (if you give one) your phone " +
-                    "number, together with your role in the account. Your Calevate session " +
+                    "number, together with your role in the account. Your WHYB Voice session " +
                     "is ours end to end. If you choose \"Continue with Google\", Google " +
                     "tells us your name, email address, whether Google has verified that " +
                     "address, and a fixed identifier for your Google account, which we keep " +
                     "to recognise you next time; Google learns that you signed in to " +
-                    "Calevate, under Google's own privacy policy. We receive no Google " +
+                    "WHYB Voice, under Google's own privacy policy. We receive no Google " +
                     "password and no access to anything else in your Google account unless " +
                     "you separately connect Google Calendar or Google Sheets. If you choose " +
                     "a password instead, we store it only as an Argon2id hash and never in " +
@@ -364,10 +364,10 @@ export const PRIVACY_POLICY: LegalDocument = {
                     "spreadsheets you pick in Google's file picker. We do not sell this " +
                     "information, use it for advertising, or use it to train AI models, and " +
                     "people here read it only with your permission, for security, or where " +
-                    "the law requires. Calevate's use and transfer of information received " +
+                    "the law requires. WHYB Voice's use and transfer of information received " +
                     "from Google APIs adheres to the Google API Services User Data Policy, " +
                     "including the Limited Use requirements. You can disconnect Google at " +
-                    "any time from Integrations, or remove Calevate in your Google account " +
+                    "any time from Integrations, or remove WHYB Voice in your Google account " +
                     "settings.",
                 },
                 {
@@ -710,12 +710,12 @@ export const PRIVACY_POLICY: LegalDocument = {
         },
         {
           id: "who-can-access",
-          heading: "4.3 Who inside Calevate can reach it",
+          heading: "4.3 Who inside WHYB Voice can reach it",
           blocks: [
             {
               kind: "para",
               text:
-                "Every Calevate administrator and staff member who works on the service " +
+                "Every WHYB Voice administrator and staff member who works on the service " +
                 "can see all of a client's data: calls, recordings, full transcripts, " +
                 "leads, contacts and the client's conversations with the in-app " +
                 "assistant. That includes our own staff's version of the assistant in " +
@@ -747,7 +747,7 @@ export const PRIVACY_POLICY: LegalDocument = {
         {
           kind: "para",
           text:
-            "Every Calevate agent is an artificial voice running a language model. It is " +
+            "Every WHYB Voice agent is an artificial voice running a language model. It is " +
             "not a person, and it is not a recording of a person.",
         },
         {
@@ -1203,7 +1203,7 @@ export const PRIVACY_POLICY: LegalDocument = {
           tone: "warning",
           title: "One claim you may have seen elsewhere",
           text:
-            "If any Calevate page, deck or proposal tells you that all data stays in " +
+            "If any WHYB Voice page, deck or proposal tells you that all data stays in " +
             "India, it is stating an intention rather than the enforced position, and " +
             "this section overrides it. That now includes anything of ours written " +
             "before 22 August 2026 which said the language model runs in an Indian " +
@@ -1364,7 +1364,7 @@ export const PRIVACY_POLICY: LegalDocument = {
               tone: "warning",
               title: "No certification, and no pretence of one",
               text:
-                "Calevate holds no ISO 27001 certificate, no SOC 2 report and no other " +
+                "WHYB Voice holds no ISO 27001 certificate, no SOC 2 report and no other " +
                 "third-party security certification, and has not been independently " +
                 "penetration-tested. The backup and restore mechanism is built but the " +
                 "restore drill has not yet been run successfully. If a certification " +
@@ -1399,7 +1399,7 @@ export const PRIVACY_POLICY: LegalDocument = {
         {
           kind: "para",
           text:
-            "Calevate is a business tool. It is not directed at children, we do not " +
+            "WHYB Voice is a business tool. It is not directed at children, we do not " +
             "knowingly create accounts for anyone under 18, and no part of the product is " +
             "designed to be used by a child.",
         },
@@ -1549,7 +1549,7 @@ export const PRIVACY_POLICY: LegalDocument = {
                   "would rewrite a closed billing period.",
                 "Call rows survive with their personal fields cleared, rather than being " +
                   "deleted, so the minutes that were billed stay countable.",
-                "A recording younger than the 90-day floor Calevate applies to all " +
+                "A recording younger than the 90-day floor WHYB Voice applies to all " +
                   "recordings as a platform policy is not " +
                   "destroyed early. It is scheduled: the link to it is cleared " +
                   "immediately so nothing in the product can reach, play or export it, a " +

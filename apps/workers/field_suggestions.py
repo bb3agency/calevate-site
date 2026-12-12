@@ -33,12 +33,12 @@ from dataclasses import dataclass, field
 from typing import Any, Final
 from uuid import UUID
 
-from calevate_shared.business_frame import BUSINESS_KIND
-from calevate_shared.call_words import LivePattern, say
-from calevate_shared.device_paths import named_platforms
-from calevate_shared.extraction import ExtractionField, FieldType, call_level_detail
-from calevate_shared.lead_fields import CORE_KEYS, OUTPUT_KEYS, business_only, core_meaning
-from calevate_shared.lead_fields import CORE_LEAD_FIELDS as CORE_FIELDS
+from whyb_shared.business_frame import BUSINESS_KIND
+from whyb_shared.call_words import LivePattern, say
+from whyb_shared.device_paths import named_platforms
+from whyb_shared.extraction import ExtractionField, FieldType, call_level_detail
+from whyb_shared.lead_fields import CORE_KEYS, OUTPUT_KEYS, business_only, core_meaning
+from whyb_shared.lead_fields import CORE_LEAD_FIELDS as CORE_FIELDS
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 

@@ -231,7 +231,7 @@ describe("view-as sends a grant, and mints it once", () => {
       [`POST ${IMPERSONATION_GRANT_PATH}`]: problem(403, {
         title: "Forbidden",
         detail: "This account may not view client accounts.",
-        type: "https://calevate.tech/problems/forbidden",
+        type: "https://whybvoice.com/problems/forbidden",
       }),
     });
 

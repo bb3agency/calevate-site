@@ -89,7 +89,7 @@ describe("auto top-up and the payment route it needs", () => {
       "/v1/billing/auto-recharge/charges?limit=20": [],
       "POST /v1/billing/auto-recharge/mandate": problem(422, {
         kind: "business_rule",
-        type: "urn:calevate:error/auto_recharge_needs_contact",
+        type: "urn:whyb:error/auto_recharge_needs_contact",
         title: "We cannot do that",
         detail: "Automatic payments need your email address and mobile number.",
         remediation: "Add your mobile number under Your account, then try again.",
@@ -414,7 +414,7 @@ describe("payments page", () => {
         [`POST ${acceptPath}`]: () =>
           refuse
             ? problem(403, {
-                type: "https://calevate.tech/problems/reauthentication_required",
+                type: "https://whybvoice.com/problems/reauthentication_required",
                 title: "Confirm it is still you",
                 detail: "This action needs a second factor proved in the last 30 minutes.",
                 kind: "permission",

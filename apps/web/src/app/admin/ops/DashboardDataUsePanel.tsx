@@ -452,7 +452,7 @@ export function AttestForm({
           minLength={3}
           value={sourceNote}
           onChange={(e) => setSourceNote(e.target.value)}
-          placeholder="e.g. AI Studio Projects page read today, project 'calevate-prod'"
+          placeholder="e.g. AI Studio Projects page read today, project 'whyb-prod'"
           className={FIELD}
         />
         {valid.error("sourceNote")}

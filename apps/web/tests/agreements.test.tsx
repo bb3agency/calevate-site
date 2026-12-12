@@ -282,7 +282,7 @@ describe("accepting", () => {
       ...ME_ROUTE,
       [READINESS_PATH]: readiness(),
       [ACCEPTANCES_PATH]: problem(409, {
-        type: "https://calevate.tech/problems/legal_version_not_current",
+        type: "https://whybvoice.com/problems/legal_version_not_current",
         title: "The version of this document on your screen is out of date.",
         remediation: "Reload the page and read it again.",
       }),

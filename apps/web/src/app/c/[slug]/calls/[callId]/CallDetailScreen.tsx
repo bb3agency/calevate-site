@@ -313,7 +313,7 @@ export function CallDetailScreen({
             { key: "moments", label: "Marked moments on the timeline", value: String((call.data.moments ?? []).length) },
             {
               key: "mistakes",
-              label: "Mistakes the agent made on this call (Calevate fixes these)",
+              label: "Mistakes the agent made on this call (WHYB Voice fixes these)",
               value: (call.data.mistakes ?? []).map((m) => m.label).join("; ") || "none",
             },
           ]

@@ -26,9 +26,9 @@ import { PendingReviewBanner, PRINT_WITHOUT_CHROME } from "@/lib/legal/document"
  */
 export const metadata: Metadata = publicPageMetadata({
   path: "/legal",
-  title: "Legal — Calevate",
+  title: "Legal — WHYB Voice",
   description:
-    "Calevate's privacy policy, terms of service, acceptable use policy, data " +
+    "WHYB Voice's privacy policy, terms of service, acceptable use policy, data " +
     "processing addendum, sub-processor list, refund policy, grievance redressal and " +
     "cookie notice.",
 });
@@ -50,8 +50,8 @@ export default function LegalIndexPage() {
               Legal
             </h1>
             <p className="mt-5 max-w-[68ch] text-lg text-pretty text-ink-muted sm:text-xl">
-              Calevate supplies AI telephone agents to businesses in India. Which of
-              these documents applies to you depends on whether you buy Calevate,
+              WHYB Voice supplies AI telephone agents to businesses in India. Which of
+              these documents applies to you depends on whether you buy WHYB Voice,
               work for a business that does, or received a call from one — each page
               says so at the top.
             </p>

@@ -19,7 +19,7 @@ kept costing 0.01 apart and why the balance-read assertion in
 `tests/schema_hardening_test.py` flapped for a week before `c0ce977` established that
 the test, not the index, was the defect.
 
-THE OBSERVATION, on a loaded database (`calevate_bal_big`, 18,437 entries, ANALYZEd),
+THE OBSERVATION, on a loaded database (`whyb_bal_big`, 18,437 entries, ANALYZEd),
 every query in the repo that touches `credit_ledger`, EXPLAIN ANALYZEd before and
 after the drop:
 

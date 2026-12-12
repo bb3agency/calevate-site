@@ -10,7 +10,7 @@ by remembering which file it is in.
 D-28 is OPEN. pgvector, Pinecone and Weaviate are all live options and the founder has
 picked none, so adopting one here — for an internal convenience — would settle a platform
 decision on the wrong surface. `copilot/memory.py` and `kb/models.py` both already refuse
-an embedding column for the same reason, and `calevate_shared/config.py` records
+an embedding column for the same reason, and `whyb_shared/config.py` records
 `COHERE_API_KEY` being deleted because nothing read it.
 
 So this is OUR OWN TEXT scored by OUR OWN RANKER: `retrieval/compiled_facts.tokens` and

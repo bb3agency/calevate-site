@@ -57,7 +57,7 @@ async function renderTeam() {
       role: "staff",
       invited_at: "2026-08-01T09:00:00Z",
       expires_at: "2026-08-04T09:00:00Z",
-      url: "https://app.calevate.tech/invite/abc",
+      url: "https://app.whybvoice.com/invite/abc",
     },
   });
 }
@@ -175,8 +175,8 @@ describe("an admin form with two answers missing", () => {
     fireEvent.input(email, { target: { value: "asha" } });
     await screen.findByText("Enter an email address, like name@example.com.");
 
-    fireEvent.change(email, { target: { value: "asha@calevate.tech" } });
-    fireEvent.input(email, { target: { value: "asha@calevate.tech" } });
+    fireEvent.change(email, { target: { value: "asha@whybvoice.com" } });
+    fireEvent.input(email, { target: { value: "asha@whybvoice.com" } });
     fireEvent.change(reason, { target: { value: "joining ops" } });
     fireEvent.input(reason, { target: { value: "joining ops" } });
     fireEvent.submit(form);
@@ -195,7 +195,7 @@ describe("an admin form with two answers missing", () => {
  *
  * A behavioural test can only prove the forms it renders. The rule is about every form in
  * EITHER realm, including the one added next week: the browser never writes a refusal on a
- * Calevate screen. It is a tripwire on the obvious spelling — a `<form>` opening tag
+ * WHYB Voice screen. It is a tripwire on the obvious spelling — a `<form>` opening tag
  * without `noValidate` — which is the spelling a well-meaning change actually takes.
  */
 describe("no form in either realm leaves its refusals to the browser", () => {

@@ -546,7 +546,7 @@ def upgrade() -> None:
     #    Fixes are compensating entries, never UPDATE/DELETE.
     op.execute(
         """
-        CREATE FUNCTION calevate_forbid_mutation() RETURNS trigger AS $$
+        CREATE FUNCTION whyb_forbid_mutation() RETURNS trigger AS $$
         BEGIN
             RAISE EXCEPTION '% is append-only (hard rule 4): use a compensating entry',
                 TG_TABLE_NAME USING ERRCODE = 'raise_exception';
@@ -558,13 +558,13 @@ def upgrade() -> None:
         op.execute(
             f"CREATE TRIGGER {table}_append_only "
             f"BEFORE UPDATE OR DELETE ON {table} "
-            f"FOR EACH ROW EXECUTE FUNCTION calevate_forbid_mutation()"
+            f"FOR EACH ROW EXECUTE FUNCTION whyb_forbid_mutation()"
         )
 
     # 3. Slug immutability (DATA-MODEL §2: slugs are in client URLs, never change).
     op.execute(
         """
-        CREATE FUNCTION calevate_forbid_slug_change() RETURNS trigger AS $$
+        CREATE FUNCTION whyb_forbid_slug_change() RETURNS trigger AS $$
         BEGIN
             IF NEW.slug IS DISTINCT FROM OLD.slug THEN
                 RAISE EXCEPTION 'organizations.slug is immutable';
@@ -577,36 +577,36 @@ def upgrade() -> None:
     op.execute(
         "CREATE TRIGGER organizations_slug_immutable "
         "BEFORE UPDATE ON organizations "
-        "FOR EACH ROW EXECUTE FUNCTION calevate_forbid_slug_change()"
+        "FOR EACH ROW EXECUTE FUNCTION whyb_forbid_slug_change()"
     )
 
     # 4. Application role. The compose bootstrap user is a SUPERUSER and
     #    superusers bypass RLS entirely (FORCE included) — so the app NEVER
-    #    connects as it. calevate_app: NOSUPERUSER NOBYPASSRLS, plain DML only.
+    #    connects as it. whyb_app: NOSUPERUSER NOBYPASSRLS, plain DML only.
     #    Migrations keep running as the owner (ALEMBIC_DATABASE_URL);
-    #    the app's DATABASE_URL uses calevate_app. Password is a local-dev
+    #    the app's DATABASE_URL uses whyb_app. Password is a local-dev
     #    default — staging/prod set it from the secrets manager.
     op.execute(
         """
         DO $$
         BEGIN
-            IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'calevate_app') THEN
-                CREATE ROLE calevate_app LOGIN PASSWORD 'calevate_app'
+            IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'whyb_app') THEN
+                CREATE ROLE whyb_app LOGIN PASSWORD 'whyb_app'
                     NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE;
             END IF;
         END
         $$
         """
     )
-    op.execute("GRANT USAGE ON SCHEMA public TO calevate_app")
+    op.execute("GRANT USAGE ON SCHEMA public TO whyb_app")
     op.execute(
-        "GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO calevate_app"
+        "GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO whyb_app"
     )
     op.execute(
         "ALTER DEFAULT PRIVILEGES IN SCHEMA public "
-        "GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO calevate_app"
+        "GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO whyb_app"
     )
-    # The append-only triggers still fire for calevate_app (they fire for everyone);
+    # The append-only triggers still fire for whyb_app (they fire for everyone);
     # UPDATE/DELETE grants exist so non-ledger tables work normally.
 
 
@@ -672,15 +672,15 @@ def downgrade() -> None:
     # ### end Alembic commands ###
 
     # Policies and triggers were dropped with their tables; the functions remain.
-    op.execute("DROP FUNCTION IF EXISTS calevate_forbid_mutation()")
-    op.execute("DROP FUNCTION IF EXISTS calevate_forbid_slug_change()")
+    op.execute("DROP FUNCTION IF EXISTS whyb_forbid_mutation()")
+    op.execute("DROP FUNCTION IF EXISTS whyb_forbid_slug_change()")
     # A ROLE IS CLUSTER-WIDE; THIS MIGRATION IS NOT. `DROP OWNED BY` is scoped to the
     # current database and is always correct here. `DROP ROLE` is not: the role is shared
     # by every database in the cluster, and both outcomes of dropping it from one
     # database's downgrade are wrong.
     #
     #   * If the role is still used elsewhere, `DROP ROLE` raises
-    #     ("role calevate_app cannot be dropped because some objects depend on it:
+    #     ("role whyb_app cannot be dropped because some objects depend on it:
     #     62 objects in database <other>"), the whole downgrade transaction rolls back,
     #     and `alembic downgrade base` fails on the last step having done nothing. That
     #     is what a `pg_shdepend` scan found on a cluster hosting a second database.
@@ -704,21 +704,21 @@ def downgrade() -> None:
         DECLARE
             elsewhere int;
         BEGIN
-            IF EXISTS (SELECT FROM pg_roles WHERE rolname = 'calevate_app') THEN
+            IF EXISTS (SELECT FROM pg_roles WHERE rolname = 'whyb_app') THEN
                 -- DROP OWNED revokes every privilege granted TO the role in THIS
                 -- database (including on alembic_version), which plain REVOKEs miss.
-                DROP OWNED BY calevate_app;
+                DROP OWNED BY whyb_app;
 
                 SELECT count(*) INTO elsewhere
                 FROM pg_shdepend s
-                WHERE s.refobjid = (SELECT oid FROM pg_roles WHERE rolname = 'calevate_app')
+                WHERE s.refobjid = (SELECT oid FROM pg_roles WHERE rolname = 'whyb_app')
                   AND s.dbid <> (SELECT oid FROM pg_database WHERE datname = current_database());
 
                 IF elsewhere = 0 THEN
-                    DROP ROLE calevate_app;
+                    DROP ROLE whyb_app;
                 ELSE
                     RAISE NOTICE
-                        'calevate_app kept: % dependency row(s) in other databases of '
+                        'whyb_app kept: % dependency row(s) in other databases of '
                         'this cluster. A role is cluster-wide and this downgrade is not.',
                         elsewhere;
                 END IF;

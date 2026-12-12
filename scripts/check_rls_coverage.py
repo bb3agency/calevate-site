@@ -42,7 +42,7 @@ that CLAIMS to have created a policy:
    `engine_agent_routes` and `engine_kb_routes` both carried `tenant_isolation` FOR ALL
    with `USING`/`WITH CHECK` = `tenant_id = <guc> OR <guc> IS NULL`, so an untenanted
    session could INSERT, UPDATE or DELETE a row naming ANY tenant — measured against the
-   live catalogue as `calevate_app` on 10 Sep 2026 (rowcount 1 on another tenant's row,
+   live catalogue as `whyb_app` on 10 Sep 2026 (rowcount 1 on another tenant's row,
    both tables, both verbs) while this gate printed OK. Migration b8e2d47f0c19 narrowed
    both to the strict form. An exempt table is now judged on that ONE question and only
    that one — see `_check_untenanted_write`.
@@ -53,7 +53,7 @@ that CLAIMS to have created a policy:
    FORCE. So `CREATE VIEW lead_totals AS SELECT tenant_id, count(*) FROM leads GROUP BY 1`
    in a migration hands every tenant session every tenant's rows (default privileges grant
    the app role SELECT on it), while every table above still passes. Measured against the
-   live catalogue as `calevate_app`: `leads` showed one tenant, such a view showed 77, and
+   live catalogue as `whyb_app`: `leads` showed one tenant, such a view showed 77, and
    this gate printed OK. A materialized view carries no RLS at all, and a SECURITY DEFINER
    function owned by an RLS-bypassing role is the same hole in procedural form. Each is
    refused when it reads a policied or tenant-column table.

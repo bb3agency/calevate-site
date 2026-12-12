@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { relPosix } from "./repoPaths";
 
 /**
- * The `/why-calevate`, `/security` and `/resources` mockups, held to the homepage mockups'
+ * The `/why-whyb-voice`, `/security` and `/resources` mockups, held to the homepage mockups'
  * three rules (`homeMockups.test.ts` gives the reasons): no fixed width wider than a
  * phone's content box, no prose or outline elements, no diallable number.
  *

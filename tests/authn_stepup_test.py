@@ -49,7 +49,7 @@ ACTION = "halt_outbound"
 async def operator() -> AsyncIterator[uuid.UUID]:
     """One admin-realm operator with a password. Sessions are minted per test."""
     admin_id = uuid.uuid4()
-    email = f"stepup-{admin_id.hex[:10]}@calevate-test.example"
+    email = f"stepup-{admin_id.hex[:10]}@whyb-test.example"
     async with untenanted_session() as session:
         await session.execute(
             text(
@@ -801,7 +801,7 @@ async def test_a_step_up_request_records_where_it_came_from(operator: uuid.UUID)
     peer = f"2001:db8:{uuid.uuid4().hex[:4]}:{uuid.uuid4().hex[:4]}::1"
     async with AsyncClient(
         transport=ASGITransport(app=app, client=(peer, 12345)),
-        base_url="https://api.calevate.tech",
+        base_url="https://api.whybvoice.com",
     ) as http:
         response = await http.post(
             "/v1/auth/admin/step-up",

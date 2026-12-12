@@ -10,7 +10,7 @@ from decimal import Decimal
 from typing import Any
 from uuid import UUID
 
-from calevate_shared.engine import LLM_MODEL_NAMES
+from whyb_shared.engine import LLM_MODEL_NAMES
 from sqlalchemy import (
     Boolean,
     CheckConstraint,
@@ -40,7 +40,7 @@ from apps.api.core.rbac import ADMIN_ROLES as RBAC_ADMIN_ROLES
 from apps.api.db.base import Base, PKMixin, TimestampMixin
 
 #: How many calls one client may have at once (F7, 12 Oct 2026): an operator's choice in this
-#: range, or NULL for Calevate's default (`tenancy/call_lines`). Migration e7c3a1f9d2b4.
+#: range, or NULL for WHYB Voice's default (`tenancy/call_lines`). Migration e7c3a1f9d2b4.
 CALL_LINES_MIN = 1
 CALL_LINES_MAX = 50
 
@@ -158,7 +158,7 @@ class Organization(PKMixin, TimestampMixin, Base):
             name="default_turn_silence_range",
         ),
         *call_setting_checks("default_"),
-        # How many calls this client may have at once (F7); NULL is Calevate's default.
+        # How many calls this client may have at once (F7); NULL is WHYB Voice's default.
         CheckConstraint(
             f"call_lines IS NULL OR (call_lines >= {CALL_LINES_MIN} "
             f"AND call_lines <= {CALL_LINES_MAX})",
@@ -243,7 +243,7 @@ class Organization(PKMixin, TimestampMixin, Base):
     # console switch — the D-105 defect with a clock attached.
     default_llm_model: Mapped[str | None] = mapped_column(Text)
     # The account's call handling defaults (D-751): the pause before an agent replies, and
-    # whether it hangs up when it has finished. NULL follows Calevate's
+    # whether it hangs up when it has finished. NULL follows WHYB Voice's
     # (`agents/call_handling`); an agent's own value wins over both.
     default_turn_silence_ms: Mapped[int | None] = mapped_column(Integer)
     default_end_call_on_finish: Mapped[bool | None] = mapped_column(Boolean)
@@ -259,14 +259,14 @@ class Organization(PKMixin, TimestampMixin, Base):
     default_reask_after_ms: Mapped[int | None] = mapped_column(Integer)
     default_thinking_delay_ms: Mapped[int | None] = mapped_column(Integer)
     #: How many calls this client may have at once (F7, `tenancy/call_lines`): NULL is
-    #: Calevate's default, 2 for a paying client and 1 on a free trial.
+    #: WHYB Voice's default, 2 for a paying client and 1 on a free trial.
     call_lines: Mapped[int | None] = mapped_column(Integer)
     #: Written only while a client's own voice workspace held its cap (D-693, retired D-1124);
     #: nothing writes or reads them now. Kept until a later release drops them.
     call_lines_applied: Mapped[int | None] = mapped_column(Integer)
     call_lines_applied_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     #: Where the client wants to be warned that credit is running low, in rupees; NULL is
-    #: Calevate's line (the console's `wallet_low_balance_default_inr`). 0 turns the
+    #: WHYB Voice's line (the console's `wallet_low_balance_default_inr`). 0 turns the
     #: warning off; the empty-wallet warning is sent whatever this holds.
     low_balance_alert_inr: Mapped[Decimal | None] = mapped_column(Numeric(12, 2))
     #: The client's own names for the core lead details, core key to shown name

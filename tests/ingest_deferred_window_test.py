@@ -31,7 +31,7 @@ from apps.api.follow_ups.runner import CALLBACK_PREFIX
 from apps.api.ingest import service as ingest_service
 from apps.api.ingest.routes import SECRET_HEADER
 from apps.api.ingest.service import next_allowed_dial
-from calevate_shared.calling_window import IST
+from whyb_shared.calling_window import IST
 from sqlalchemy import text
 from tests.lead_ingest_test import SECRET, _client, _tenant_with_ingest
 
@@ -262,7 +262,7 @@ async def test_a_person_called_too_often_today_is_booked_for_when_the_cap_lifts(
     from apps.api.core.settings import get_settings
     from apps.api.db.base import uuid7
     from apps.api.ingest.lead_policy import align, load_plan
-    from calevate_shared.calling_window import ist_wall_clock, next_window_opening
+    from whyb_shared.calling_window import ist_wall_clock, next_window_opening
 
     _pin_gate_clock(monkeypatch, _utc_at_ist(2026, 10, 3, 11))
     dialled = _no_dial(monkeypatch)

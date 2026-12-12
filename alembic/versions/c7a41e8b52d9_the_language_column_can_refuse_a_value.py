@@ -30,7 +30,7 @@ made.
 WHY THE OFFERED THREE AND NOT THE CONVERSATIONAL ELEVEN
 --------------------------------------------------------------------------------
 
-`calevate_shared.languages` declares, from the vendor's own SDK, that Sarvam's STT can
+`whyb_shared.languages` declares, from the vendor's own SDK, that Sarvam's STT can
 transcribe 23 languages and its TTS can speak 11 — so an agent could hold a call in any of
 those 11. The product SELLS three (`OFFERED_LANGUAGE_IDS`), and this constraint admits
 exactly those three, because the column is not a capability register: it decides which

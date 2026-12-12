@@ -23,8 +23,8 @@ from decimal import Decimal
 from typing import Any, Final
 from uuid import UUID
 
-from calevate_shared.events import TERMINAL_STATUSES
-from calevate_shared.lead_fields import business_only, with_core
+from whyb_shared.events import TERMINAL_STATUSES
+from whyb_shared.lead_fields import business_only, with_core
 from fastapi import APIRouter, Depends, Query, Request, Response
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession

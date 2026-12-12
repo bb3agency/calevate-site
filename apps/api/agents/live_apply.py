@@ -36,7 +36,7 @@ from datetime import datetime
 from typing import Any, Final, Literal
 from uuid import UUID
 
-from calevate_shared.config import EngineName
+from whyb_shared.config import EngineName
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -195,7 +195,7 @@ def platform_prompt_revision() -> str:
     section builder (registers, knowledge, the cannot-help rules) moves it too. Stable across
     processes: no ids, clocks or settings go in.
     """
-    from calevate_shared.call_script import (
+    from whyb_shared.call_script import (
         COLLECT_HEADER,
         ENDING_HEADER,
         OPENING_HEADER,
@@ -212,7 +212,7 @@ def platform_prompt_revision() -> str:
         native_steps,
         render_steps,
     )
-    from calevate_shared.engine import (
+    from whyb_shared.engine import (
         CALL_INSTRUCTIONS,
         COMPUTER_SCREEN_CALL_INSTRUCTIONS,
         INTRODUCTION_SALUTATIONS,
@@ -223,7 +223,7 @@ def platform_prompt_revision() -> str:
         join_first_words,
         said_as_taught,
     )
-    from calevate_shared.languages import built_language_tags, offered_language_tags
+    from whyb_shared.languages import built_language_tags, offered_language_tags
 
     script = CallScript(
         schema_version=2,
@@ -368,12 +368,12 @@ def platform_prompt_revision() -> str:
     parts.append(json.dumps(PLATFORM_AGENT_VALUES, sort_keys=True))
     # The reply ceiling's code default, which every agent without its own is published with
     # while the console holds no value: a deploy that moves it republishes.
-    from calevate_shared.engine import REPLY_TOKENS_DEFAULT
+    from whyb_shared.engine import REPLY_TOKENS_DEFAULT
 
     parts.append(f"reply_tokens_default:{REPLY_TOKENS_DEFAULT}")
     # Likewise the code defaults of the console's stated agent values: saving one republishes
     # (`LIVE_AGENTS`), but a deploy that moves a default an unset console follows must too.
-    from calevate_shared.config import Settings
+    from whyb_shared.config import Settings
 
     for key in ENGINE_CONSOLE_DEFAULT_KEYS:
         parts.append(f"{key}:{Settings.model_fields[key].default}")

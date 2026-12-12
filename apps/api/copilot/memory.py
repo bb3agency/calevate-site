@@ -40,7 +40,7 @@ THE THREE THINGS THAT ARE DIFFERENT FROM A NAIVE MEMORY STORE, in the order they
    embedding path in this repository to reuse. D-28 made retrieval a managed API service
    that owns its own embeddings; `kb/models.KbDocument` says "No embedding column, by
    decision (D-28)"; `kb/__init__.py:11` records `kb_chunks` + pgvector as CONTINGENCY;
-   `calevate_shared/config.py:766-774` records `COHERE_API_KEY` being REMOVED because
+   `whyb_shared/config.py:766-774` records `COHERE_API_KEY` being REMOVED because
    "NOTHING in this repository ever read it". Grepped this session, not recalled: no
    `CREATE EXTENSION vector`, no `vector(` in any migration, no embedding call in `apps/`.
    So the honest options were a lexical channel that works today or a vector column nobody

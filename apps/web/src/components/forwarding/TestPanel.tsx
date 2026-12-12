@@ -13,7 +13,7 @@ import { CALLER_ID_COPY, CONCURRENCY_COPY, FINDING_WHY, OUTCOME_COPY, SELF_CHECK
  * THE VERIFICATION CALL for one number: run it, watch it, read what it found.
  *
  * We ring the business's own number from our side; through its forward it should reach the
- * business's Calevate number. It records whether it arrived, whose number the network
+ * business's WHYB Voice number. It records whether it arrived, whose number the network
  * showed, and (when two can be placed) whether two calls at once both got through. The
  * call is ours to pay for. The button is full width on a phone.
  */

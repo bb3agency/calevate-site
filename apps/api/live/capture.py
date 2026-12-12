@@ -48,9 +48,9 @@ from apps.api.live.topics import TABLE_TOPICS, Topic
 
 #: Set on `Session.info` by `db.session.tenant_session`.
 TENANT_INFO_KEY: Final = LIVE_TENANT_INFO_KEY
-_PENDING: Final = "calevate_live_pending"
-_SINK: Final = "calevate_live_sink"
-_INSTALLED: Final = "_calevate_live_capture"
+_PENDING: Final = "whyb_live_pending"
+_SINK: Final = "whyb_live_sink"
+_INSTALLED: Final = "_whyb_live_capture"
 #: How long a shutting-down process waits for its last notes to reach Redis.
 LIVE_DRAIN_S: Final = 2.0
 

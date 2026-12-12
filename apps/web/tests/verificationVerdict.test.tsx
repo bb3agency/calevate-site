@@ -95,8 +95,8 @@ async function renderWith(data: KycRecord) {
       registered_at: "2026-07-01T04:00:00Z",
       verified_at: "2026-08-01T04:00:00Z",
       is_active: true,
-      calevate_tm_id: "1102345678901234567",
-      calevate_tm_active: true,
+      whyb_tm_id: "1102345678901234567",
+      whyb_tm_active: true,
     },
   });
 }

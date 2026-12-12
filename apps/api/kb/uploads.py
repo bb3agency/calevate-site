@@ -13,7 +13,7 @@ sweep and `publish_source`. This module adds exactly three things:
 
 1. the bytes (`kb_uploads`, object storage, and a 20 MB ceiling);
 2. the conversion seam — a Word file, a spreadsheet, plain text or a photograph becomes
-   TEXT (`calevate_shared.document_ingest`, implemented by a separate lane), which is then
+   TEXT (`whyb_shared.document_ingest`, implemented by a separate lane), which is then
    chunked, previewed, approved and published by the path pasted knowledge has always
    taken. A client's PDF is read for its words (`workers/kb_read.py`), and what a reviewer
    approves is the file itself;
@@ -55,7 +55,7 @@ import re
 from typing import Any, Final
 from uuid import UUID
 
-from calevate_shared.document_ingest import CONVERTIBLE_KINDS
+from whyb_shared.document_ingest import CONVERTIBLE_KINDS
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -789,7 +789,7 @@ async def original_download(session: AsyncSession, upload_id: UUID) -> str:
     THE APPROVAL GATE IS A HUMAN READING WHAT THE AGENT WILL BE HANDED, and for typed text
     that is the chunk preview. For a document there are no chunks to preview and inventing
     some would mean parsing the file into a second rendering nobody signed off (see
-    `calevate_shared.kb_conversion` on why the converter is not asked for text). So the
+    `whyb_shared.kb_conversion` on why the converter is not asked for text). So the
     artefact itself is what a reviewer opens, through a presigned URL with the repo's
     five-minute TTL and no public object anywhere.
 

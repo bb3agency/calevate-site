@@ -130,7 +130,7 @@ export function ActivityScreen({ tenantId }: { tenantId: string }) {
 
   /*
    * Counts and action names, not rows. The actor labels are NOT declared: they name
-   * Calevate staff, and a colleague's name has no business in a model conversation.
+   * WHYB Voice staff, and a colleague's name has no business in a model conversation.
    */
   useCopilotSurface({
     route: "/admin/tenants/{id}/activity",

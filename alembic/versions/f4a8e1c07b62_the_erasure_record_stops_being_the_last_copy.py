@@ -111,7 +111,7 @@ is FORCE ROW LEVEL SECURITY — with no `app.tenant_id` GUC the policy is fail-c
 both statements would touch zero rows, report success, and leave the SET NOT NULL in
 step 5 to fail on data the migration believed it had filled. The `NO FORCE` / `FORCE`
 bracket (d3b71c9a5e08's, for the same reason) lifts RLS for the OWNER ONLY, for the
-duration of this transaction: `calevate_app` is not the owner and is NOSUPERUSER
+duration of this transaction: `whyb_app` is not the owner and is NOSUPERUSER
 NOBYPASSRLS, so it keeps every policy throughout, and DDL being transactional means FORCE
 is restored before anything commits.
 
@@ -166,7 +166,7 @@ CK_SUBJECT_REF = "ck_deletion_requests_subject_ref_not_null"
 _SUBJECT_REF = "substr(encode(sha256(convert_to(phone_e164, 'UTF8')), 'hex'), 1, 32)"
 
 TRIGGER = "deletion_requests_subject_ref"
-FUNCTION = "calevate_deletion_request_subject_ref"
+FUNCTION = "whyb_deletion_request_subject_ref"
 
 # Fills, never overwrites: the application stays the author of the reference and this is
 # the floor under it, so a writer that predates the column cannot produce a row with no

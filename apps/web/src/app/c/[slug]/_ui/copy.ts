@@ -171,7 +171,7 @@ export const SETUP = {
   existingTitle: "Use your existing number",
   existingHint: "Keep the number callers already know.",
   existingWhy: "How it works",
-  needNumber: "Get your Calevate number first",
+  needNumber: "Get your WHYB Voice number first",
   needNumberAction: "Get a number",
   existingDone: "Your existing number is set up",
   existingSettings: "See your number",

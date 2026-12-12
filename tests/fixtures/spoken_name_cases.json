@@ -1,5 +1,5 @@
 {
-  "about": "How a line the agent says word for word is filled on a call we place, with and without the person's name. Read by tests/script_writer_call_review_2026_11_06_test.py (calevate_shared.call_script.fill_spoken_line) and apps/web/tests/spokenName.test.ts (the Script tab preview's fillSpokenLine), so the preview shows exactly what the dial says.",
+  "about": "How a line the agent says word for word is filled on a call we place, with and without the person's name. Read by tests/script_writer_call_review_2026_11_06_test.py (whyb_shared.call_script.fill_spoken_line) and apps/web/tests/spokenName.test.ts (the Script tab preview's fillSpokenLine), so the preview shows exactly what the dial says.",
   "cases": [
     {"text": "Hello {{lead_name}} sir, this is Asha from Acme. Can we talk now?", "values": {}, "spoken": "Hello, this is Asha from Acme. Can we talk now?"},
     {"text": "Hello {{lead_name}} sir, this is Asha.", "values": {"lead_name": "Ravi"}, "spoken": "Hello Ravi sir, this is Asha."},

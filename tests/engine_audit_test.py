@@ -49,7 +49,7 @@ from apps.api.engine.fake import (
 )
 from apps.api.reliability import service as reliability
 from apps.api.reliability.service import body_hash
-from calevate_shared.engine import (
+from whyb_shared.engine import (
     AgentConfig,
     AgentSnapshot,
     CallContext,
@@ -61,7 +61,7 @@ from calevate_shared.engine import (
     VoiceEngine,
     WebhookVerdict,
 )
-from calevate_shared.events import CallEvent, TranscriptTurn
+from whyb_shared.events import CallEvent, TranscriptTurn
 from httpx import ASGITransport, AsyncClient
 from main import app as voice_app
 from sqlalchemy import event, text
@@ -1051,7 +1051,7 @@ async def test_a_later_status_transition_is_not_reported_as_a_doctored_payload()
             cached = await http.post(HOOK, json=retry, headers=_engine_headers())
             # THEN with the key removed, so the inbox — where the tautology above lives —
             # is exercised rather than assumed.
-            settled = f"calevate:wh:fake:{execution_id}:{completed}"
+            settled = f"whyb:wh:fake:{execution_id}:{completed}"
             assert await get_redis().delete(settled) == 1, "the accepted transition was not cached"
             repeated = await http.post(HOOK, json=retry, headers=_engine_headers())
 
@@ -1115,7 +1115,7 @@ async def test_a_rejected_caller_is_named_in_the_alert(caplog: pytest.LogCapture
     response body, where it would confirm something to a prober.
     """
     _execution_id, _status, body = _event()
-    with caplog.at_level("ERROR", logger="calevate.alert"):
+    with caplog.at_level("ERROR", logger="whyb.alert"):
         async with _client(ATTACKER_IP) as http:
             response = await http.post(SIGNED_HOOK, json=body)
 
@@ -1144,7 +1144,7 @@ async def test_a_rejected_caller_is_named_in_the_alert(caplog: pytest.LogCapture
 #:
 #: The whole PACKAGE, not just the adapters: `apps.api.engine.__init__` builds them, so
 #: importing any submodule pulls httpx and the vendor clients into a process that must
-#: ack in 500ms (hard rule 3). The receiver reads `calevate_shared.engine` instead, which
+#: ack in 500ms (hard rule 3). The receiver reads `whyb_shared.engine` instead, which
 #: imports nothing.
 _ENGINE_MODULES = (
     "apps.api.engine",
@@ -1653,7 +1653,7 @@ _SHARED_PAYLOAD_KEYS = frozenset(
         "wallet",
         # Our own reference, carried through Bolna's `user_data` and read back off the
         # execution; the name is ours.
-        "calevate_call_id",
+        "whyb_call_id",
         # THE VOICE-CONFIG LISTING'S FOUR SHARED WORDS (D-585). `items` is Bolna's
         # pagination envelope, `providers` their top-level array and `models` the array on
         # each provider row — and every one is a word this product already uses in its own
@@ -1671,7 +1671,7 @@ _SHARED_PAYLOAD_KEYS = frozenset(
         "agent_id",
         "agent_ref",
         # OUR OWN VOCABULARY, WHICH IS THE STRONGEST CASE IN EITHER LIST. `azure_openai` is
-        # a member of `calevate_shared.engine.LlmProvider` — a closed `Literal` we define —
+        # a member of `whyb_shared.engine.LlmProvider` — a closed `Literal` we define —
         # and it appears in the adapter only as a KEY of `_WIRE_PROVIDER`, the table that
         # maps our spelling onto the vendor's. THE VENDOR'S SPELLING IS THE HYPHENATED
         # `azure-openai`, and that one IS banned above: the arrow's two ends are classified
@@ -1735,7 +1735,7 @@ _SHARED_PAYLOAD_KEYS = frozenset(
         # `reasoning_effort` really is a vendor field name and by the letter of the rule
         # above it belongs in the ban list. It cannot go there, and the reason is worth
         # stating because it bounds what this guard can promise: the TRAP CATALOGUE in
-        # `calevate_shared.engine` has to NAME the field to be evidence — a trap record that
+        # `whyb_shared.engine` has to NAME the field to be evidence — a trap record that
         # said "a certain request field" instead of `reasoning_effort` would be a citation
         # nobody could check — and `config.py` names it explaining why an Azure deployment
         # must be named after its model. So the word appears in our contract as the SUBJECT

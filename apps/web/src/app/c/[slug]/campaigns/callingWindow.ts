@@ -1,5 +1,5 @@
 /**
- * The window every dial is held to (the dispatcher's 9am–9pm IST bound, `calevate_shared.
+ * The window every dial is held to (the dispatcher's 9am–9pm IST bound, `whyb_shared.
  * calling_window.DEFAULT_WINDOW`). A requested window may only narrow it. Every sentence and
  * time input that states the window reads it from here.
  */

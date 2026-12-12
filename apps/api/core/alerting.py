@@ -120,8 +120,8 @@ if TYPE_CHECKING:  # `alert_records` imports psycopg; keep it off the ack path's
     from apps.api.core.alert_email import AlertEmail
     from apps.api.core.alert_records import RecordOutcome
 
-log = get_logger("calevate.alert")
-metrics_log = get_logger("calevate.metric")
+log = get_logger("whyb.alert")
+metrics_log = get_logger("whyb.metric")
 
 FailureStage = Literal[
     "ROUTE_HANDLER",
@@ -163,7 +163,7 @@ FailureStage = Literal[
 #: The codes `alert()` raised inside the current alert scope, or None outside one. A LIST
 #: rather than a counter in the variable itself so that a task the job spawns — which runs
 #: on a COPY of the context — still appends to the one object the scope's owner reads.
-_alert_scope: ContextVar[list[str] | None] = ContextVar("calevate_alert_scope", default=None)
+_alert_scope: ContextVar[list[str] | None] = ContextVar("whyb_alert_scope", default=None)
 
 
 @contextmanager
@@ -552,7 +552,7 @@ def _ensure_worker() -> None:
         return  # another thread is starting it; the notice is already queued
     try:
         if _worker is None or not _worker.is_alive():
-            _worker = threading.Thread(target=_drain, name="calevate-alerts", daemon=True)
+            _worker = threading.Thread(target=_drain, name="whyb-alerts", daemon=True)
             _worker.start()
     finally:
         _worker_lock.release()

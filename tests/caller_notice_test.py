@@ -1,7 +1,7 @@
 """The draft notice a client owes their own callers (LEGAL-SURFACE F-8, D-179).
 
 DPDP Rule 3 requires an ITEMISED description of the personal data a Data Fiduciary
-collects. For a Calevate client that list is their extraction schema, their retention
+collects. For a WHYB Voice client that list is their extraction schema, their retention
 settings and their announcement settings — every one of which lives in our database and
 nowhere else. Before this, a client who had to give their callers a notice reconstructed
 it by hand off screens never designed to be read that way, and the itemisation is exactly
@@ -46,7 +46,7 @@ FIELDS = [
     },
     {
         # Not `preferred_time`: that key is in the core every lead carries
-        # (`calevate_shared.lead_fields`), itemised once in the caller's words.
+        # (`whyb_shared.lead_fields`), itemised once in the caller's words.
         "key": "preferred_slot",
         "label": "Preferred appointment time",
         "type": "text",
@@ -205,7 +205,7 @@ async def test_the_periods_are_the_tenants_own_retention_rows() -> None:
 
 
 async def test_the_notice_does_not_promise_the_law_requires_the_ninety_days() -> None:
-    """The floor is CALEVATE'S, and the notice a client publishes must say so.
+    """The floor is WHYB VOICE'S, and the notice a client publishes must say so.
 
     It read "Some records are kept longer where the law requires it: call recordings are
     kept for at least 90 days." No primary source for such a requirement exists —
@@ -226,7 +226,7 @@ async def test_the_notice_does_not_promise_the_law_requires_the_ninety_days() ->
 
     assert "kept longer where the law requires it" not in markdown
     assert "90 days" in markdown, "the floor itself is unchanged and still published"
-    assert "Calevate applies to every account as a matter of its own policy" in markdown
+    assert "WHYB Voice applies to every account as a matter of its own policy" in markdown
 
 
 async def test_the_notice_prints_no_period_for_the_record_nothing_expires() -> None:
@@ -281,7 +281,7 @@ async def test_the_notice_does_not_condition_recording_on_a_switch_that_does_not
     """LEGAL-SURFACE F-14's exact sentence, corrected on `/legal/privacy` §4.1 and left
     alive in the generator. `agents` carries `ai_disclosure_enabled` and
     `recording_notice_enabled` and NO recording switch; what those toggle is the
-    ANNOUNCEMENT. `calevate_shared.engine.TRUTHFUL_ANSWER_DIRECTIVE` records that nothing
+    ANNOUNCEMENT. `whyb_shared.engine.TRUTHFUL_ANSWER_DIRECTIVE` records that nothing
     in this repository can turn a call's recording off.
     """
     tenant_id, agent_id, _, _ = await _tenant()

@@ -17,7 +17,7 @@
  * ## The content lives in `lib/marketing/industries.ts`
  *
  * One copy, shared with `/industries`, which renders the same four at full length. That
- * module's header carries the rules the data is held to — `fields` is `calevate_shared/verticals.json`'s
+ * module's header carries the rules the data is held to — `fields` is `whyb_shared/verticals.json`'s
  * own labels in the seed's own order, `suite` is stated on every vertical in both
  * directions, and the example lead is captioned as an illustration wherever it renders.
  *

@@ -73,7 +73,7 @@ export const consentConfirmation = (voiceId: string) => `record_voice_consent:${
 export const personCloneConfirmation = (voiceId: string) => `set_voice_person_clone:${voiceId}`;
 
 /** What every consent record covers (the server stores the same sentence on each). */
-export const CONSENT_SCOPE = "Calls made by Calevate clients' agents.";
+export const CONSENT_SCOPE = "Calls made by WHYB Voice clients' agents.";
 
 /** The size the preview route accepts (the API's own request limit). */
 export const MAX_SAMPLE_BYTES = 2 * 1024 * 1024;

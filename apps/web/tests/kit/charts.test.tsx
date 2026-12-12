@@ -189,13 +189,13 @@ describe("Timeline", () => {
   it("is an ordered list of items with their meta line", () => {
     render(
       <Timeline label="Lead history">
-        <TimelineItem title="Called back" meta="24 Oct · Calevate" />
+        <TimelineItem title="Called back" meta="24 Oct · WHYB Voice" />
         <TimelineItem title="Note added" detail="Prefers Telugu" />
       </Timeline>,
     );
     const list = screen.getByRole("list", { name: "Lead history" });
     expect(within(list).getAllByRole("listitem")).toHaveLength(2);
-    expect(screen.getByText("24 Oct · Calevate")).toBeTruthy();
+    expect(screen.getByText("24 Oct · WHYB Voice")).toBeTruthy();
   });
 });
 

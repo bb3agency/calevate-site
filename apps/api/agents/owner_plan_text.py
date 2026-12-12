@@ -20,8 +20,8 @@ import re
 from dataclasses import dataclass, replace
 from typing import Final
 
-from calevate_shared.call_words import Live, LivePattern, say, words
-from calevate_shared.device_paths import named_platforms, platforms
+from whyb_shared.call_words import Live, LivePattern, say, words
+from whyb_shared.device_paths import named_platforms, platforms
 
 #: A heading: "STEP 3:", or one to six words in capitals ("WHY NOT YET:", "SET-UP STEPS:"),
 #: with an optional "(...)" after it, at a line start or after a sentence. A capital word in a

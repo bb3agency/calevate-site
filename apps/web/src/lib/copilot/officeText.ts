@@ -1,7 +1,7 @@
 /**
  * Word, Excel and PowerPoint files → plain text, IN THE BROWSER (D-781).
  *
- * The founder's rule is that an uploaded file is never parsed on Calevate's servers, so an
+ * The founder's rule is that an uploaded file is never parsed on WHYB Voice's servers, so an
  * Office file is opened here, on the person's own device, and only the text it holds is
  * sent. Pip's model reads text; the original file never leaves the browser.
  *

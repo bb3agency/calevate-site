@@ -16,8 +16,8 @@ from collections.abc import Awaitable, Callable, Iterable, Sequence
 from difflib import SequenceMatcher
 from typing import Final
 
-from calevate_shared.indian_mobile import MOBILE_LEADING_DIGITS
-from calevate_shared.voice_session import TurnTaking
+from whyb_shared.indian_mobile import MOBILE_LEADING_DIGITS
+from whyb_shared.voice_session import TurnTaking
 from loguru import logger
 from pipecat.frames.frames import (
     EagerTranscriptionFrame,

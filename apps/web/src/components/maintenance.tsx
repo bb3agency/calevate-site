@@ -121,7 +121,7 @@ export function MaintenanceGate({ children }: { children: ReactNode }) {
     <div className="mx-auto max-w-2xl py-10">
       <NoticeBox
         tone="warn"
-        title="Calevate is down for planned maintenance"
+        title="WHYB Voice is down for planned maintenance"
       >
         {/* THE OPERATOR'S OWN SENTENCE, VERBATIM. It is what the client was emailed and
             what they read in the banner; re-wording it here would give them two accounts

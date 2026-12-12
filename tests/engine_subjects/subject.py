@@ -6,7 +6,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 import httpx
-from calevate_shared.engine import VoiceEngine
+from whyb_shared.engine import VoiceEngine
 
 
 @dataclass(frozen=True, slots=True)

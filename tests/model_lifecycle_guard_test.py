@@ -20,8 +20,8 @@ from datetime import date, timedelta
 from pathlib import Path
 
 import pytest
-from calevate_shared.engine import Evidence
-from calevate_shared.model_lifecycle import (
+from whyb_shared.engine import Evidence
+from whyb_shared.model_lifecycle import (
     ATTESTATION_PATH,
     MODEL_LIFECYCLE,
     TTS_MODEL_LIFECYCLE,
@@ -133,7 +133,7 @@ def test_attestation_with_an_invented_deployment_type_refuses(tmp_path: Path) ->
     path.write_text(
         json.dumps(
             {
-                "resource": "calevate-eastus2",
+                "resource": "whyb-eastus2",
                 "resource_location": "eastus2",
                 "deployment_model": "gpt-4o-mini",
                 "deployment_type": "Standard-ish",
@@ -280,7 +280,7 @@ def test_the_default_not_offered_on_the_mandated_type_is_named() -> None:
         for n in guard.warnings(dict(MODEL_LIFECYCLE), TODAY, None)
     ), "the shipped table trips this warning again — the region or the default has moved"
 
-    from calevate_shared.engine import AZURE_OPENAI_DEFAULT_MODEL
+    from whyb_shared.engine import AZURE_OPENAI_DEFAULT_MODEL
 
     doctored = {
         AZURE_OPENAI_DEFAULT_MODEL: _entry(
@@ -304,7 +304,7 @@ def test_the_shipped_table_covers_the_shipped_catalogue() -> None:
     """Every model on every declared leg, not only the Azure ones. The widening is the whole
     of what a second and third leg cost this registry: a withdrawn model is exactly the kind
     that sits undated for a year, and `gemini-2.5-flash` has 55 days on it."""
-    from calevate_shared.engine import LLM_MODEL_NAMES
+    from whyb_shared.engine import LLM_MODEL_NAMES
 
     assert guard.refusals(LLM_MODEL_NAMES, dict(MODEL_LIFECYCLE)) == []
 
@@ -522,7 +522,7 @@ def test_the_shipped_gemini_ga_rows_carry_no_shutdown_and_are_selectable() -> No
     FAILS IF: a GA Gemini row grows a shutdown date without somebody re-reading the page, or
     drops back to `unread`, or leaves the selectable set.
     """
-    from calevate_shared.engine import SELECTABLE_LLM_MODELS
+    from whyb_shared.engine import SELECTABLE_LLM_MODELS
 
     for name in ("gemini-2.5-flash", "gemini-2.5-flash-lite"):
         entry = MODEL_LIFECYCLE[name]

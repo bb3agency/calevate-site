@@ -21,8 +21,8 @@ from __future__ import annotations
 from datetime import datetime
 from uuid import UUID
 
-from calevate_shared.engine import LlmTier
-from calevate_shared.extraction import ExtractionField
+from whyb_shared.engine import LlmTier
+from whyb_shared.extraction import ExtractionField
 from pydantic import BaseModel, ConfigDict
 
 from apps.api.agents.languages import Language

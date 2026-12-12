@@ -35,8 +35,8 @@ from apps.api.agents.own_model import own_model_choice_id
 from apps.api.billing.rates import BASE_RATE_LLM_MODEL, is_surchargeable_llm_model
 from apps.api.core.errors import ProblemError
 from apps.api.core.settings import get_settings
-from calevate_shared.config import Settings
-from calevate_shared.engine import GOOGLE_DIRECT_MODELS, LLM_MODELS, PLATFORM_DEFAULT_LLM_MODEL
+from whyb_shared.config import Settings
+from whyb_shared.engine import GOOGLE_DIRECT_MODELS, LLM_MODELS, PLATFORM_DEFAULT_LLM_MODEL
 
 
 def _offer(monkeypatch: pytest.MonkeyPatch, *models: str) -> None:
@@ -192,7 +192,7 @@ def test_client_labels_name_tiers_once_each(monkeypatch: pytest.MonkeyPatch) -> 
         "Pro",
     ]
     assert client_model_label("sarvam-m") == "Custom"
-    assert client_model_label("sarvam-m", unclassified="Calevate") == "Calevate"
+    assert client_model_label("sarvam-m", unclassified="WHYB Voice") == "WHYB Voice"
 
 
 # --- 5. client tokens -------------------------------------------------------------------------

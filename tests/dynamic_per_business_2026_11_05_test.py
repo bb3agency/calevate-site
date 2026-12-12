@@ -14,15 +14,15 @@ from apps.api.compliance.optout import detect_opt_out
 from apps.api.core.settings import get_settings
 from apps.api.tenancy.business_copy import STARTER_WORD_KEYS, StarterWords
 from apps.api.tenancy.caller_words import CallerWords
-from calevate_shared import spoken_lines, spoken_style
-from calevate_shared.call_script import ScriptPolicies
-from calevate_shared.engine import (
+from whyb_shared import spoken_lines, spoken_style
+from whyb_shared.call_script import ScriptPolicies
+from whyb_shared.engine import (
     AgentConfig,
     compose_engine_prompt,
     engine_prompt_layers,
 )
-from calevate_shared.extraction import ExtractionSchemaSpec, build_extraction_prompt
-from calevate_shared.lead_fields import CORE_LEAD_FIELDS, with_core
+from whyb_shared.extraction import ExtractionSchemaSpec, build_extraction_prompt
+from whyb_shared.lead_fields import CORE_LEAD_FIELDS, with_core
 from tests.call_optout_test import _Turn
 
 # --- F-5: words written joined, as native speakers write them -----------------------------
@@ -72,7 +72,7 @@ def test_the_rule_names_no_language_and_quotes_the_founders_example_only_when_wr
     assert "Like:" not in rule
 
     monkeypatch.setattr(
-        "calevate_shared.engine.written_form", lambda tag: "EXAMPLE" if tag == "te-IN" else None
+        "whyb_shared.engine.written_form", lambda tag: "EXAMPLE" if tag == "te-IN" else None
     )
     how = dict(engine_prompt_layers(_cfg()))["how_to_speak"]
     assert 'print does. Like: "EXAMPLE"\n' in how
@@ -225,7 +225,7 @@ def test_can_you_see_it_is_only_the_founders() -> None:
 
 
 def test_a_textbook_word_is_found_whatever_its_case() -> None:
-    from calevate_shared.spoken_guard import textbook_words
+    from whyb_shared.spoken_guard import textbook_words
 
     assert textbook_words("Please kindly wait.", "en-IN")
     assert textbook_words("KINDLY wait.", "en-IN")
@@ -238,7 +238,7 @@ def test_a_textbook_word_is_found_whatever_its_case() -> None:
 def test_a_listed_word_matches_the_start_of_a_longer_word_today(tag: str) -> None:
     """Pinned, not endorsed: whether a listed word should also match the start of a longer,
     inflected word is the founder's decision (PIP-11). This fails the day it changes."""
-    from calevate_shared.spoken_guard import textbook_words
+    from whyb_shared.spoken_guard import textbook_words
 
     style = spoken_style.style_for(tag)
     assert style is not None

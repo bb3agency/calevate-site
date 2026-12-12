@@ -24,7 +24,7 @@ import { deadLetterState, engineDriftState } from "./opsSurfaceState";
 
 /**
  * The operations surface — the big red switch, the load-shed mode, the one legal fact
- * with the same shape as a switch (whether Calevate is a live registered telemarketer,
+ * with the same shape as a switch (whether WHYB Voice is a live registered telemarketer,
  * SEC-COMP §3 company half), and the two platform recovery levers: the outbox dead-letter
  * replay and the audit-chain verification.
  *
@@ -223,7 +223,7 @@ export function OpsSurface() {
           { key: "load_shed_mode", label: "Load-shed mode", value: platform.load_shed_mode },
           {
             key: "tm_registration",
-            label: "Calevate's telemarketer registration",
+            label: "WHYB Voice's telemarketer registration",
             value: `${platform.tm_registration.status}${platform.tm_registration.is_live ? " (live)" : " (not live)"}`,
           },
           {

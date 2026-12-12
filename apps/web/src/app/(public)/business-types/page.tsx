@@ -21,7 +21,7 @@ import { publicPageMetadata } from "@/lib/seo/metadata";
  */
 export const metadata: Metadata = publicPageMetadata({
   path: "/business-types",
-  title: "Business types — Calevate",
+  title: "Business types — WHYB Voice",
   description:
     "The kinds of business you can choose at signup, and the details an agent for " +
     "each one writes down from every call before you change a thing.",

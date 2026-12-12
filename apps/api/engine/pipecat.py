@@ -22,8 +22,8 @@ from datetime import UTC, datetime, timedelta
 from typing import Any, Final, cast
 from uuid import UUID
 
-from calevate_shared.call_script import fill_spoken_line
-from calevate_shared.engine import (
+from whyb_shared.call_script import fill_spoken_line
+from whyb_shared.engine import (
     E164,
     SARVAM_VOICE_PROVIDER,
     AgentConfig,
@@ -48,7 +48,7 @@ from calevate_shared.engine import (
     RecallOutcome,
     WebhookVerdict,
 )
-from calevate_shared.events import (
+from whyb_shared.events import (
     TERMINAL_STATUSES,
     CallBackupUsage,
     CallDirection,
@@ -61,9 +61,9 @@ from calevate_shared.events import (
     TranscriptTurn,
     TurnTiming,
 )
-from calevate_shared.voice_lines import stand_in_voice
-from calevate_shared.voice_session import CallReport, CarrierName
-from calevate_shared.voice_session import TurnTiming as ReportedTiming
+from whyb_shared.voice_lines import stand_in_voice
+from whyb_shared.voice_session import CallReport, CarrierName
+from whyb_shared.voice_session import TurnTiming as ReportedTiming
 from sqlalchemy import text
 
 from apps.api.core.errors import ProblemError

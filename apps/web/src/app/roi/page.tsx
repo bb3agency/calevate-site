@@ -34,7 +34,7 @@ import { RoiCalculator } from "@/components/marketing/roiCalculator";
  * ## THE METHODOLOGY IS THE CALCULATOR'S OWN DISCLOSURE, NOT A SECOND COPY ON THE PAGE
  *
  * This page used to restate the whole model in a seven-row `<dl>` under "The working" —
- * the Calevate side, headcount, loaded cost, what is left out, hours covered, the
+ * the WHYB Voice side, headcount, loaded cost, what is left out, hours covered, the
  * two-stage mode and rounding. Every one of those is already written, at greater length
  * and with the live figures in it, inside `RoiCalculator`'s own "How we calculate this,
  * and where the numbers come from" disclosure, one screen above it. That is UX-DOCTRINE
@@ -56,7 +56,7 @@ import { RoiCalculator } from "@/components/marketing/roiCalculator";
  * - **The one real price is ours**, and it is now a CARD rather than a number: the
  *   six-rung prepaid catalogue with a ₹/min for each of the two voices
  *   (`apps/api/billing/credit_packs.py::PACK_CATALOGUE`, D-547), fetched here at request
- *   time and used as the Calevate side of the comparison. `self_serve_inr_per_min` no
+ *   time and used as the WHYB Voice side of the comparison. `self_serve_inr_per_min` no
  *   longer prices it. It is published because it is real, and it is a self-serve rate
  *   rather than a quote —
  *   `/pricing` explains why the managed number is a conversation.
@@ -73,9 +73,9 @@ import { RoiCalculator } from "@/components/marketing/roiCalculator";
  */
 export const metadata: Metadata = publicPageMetadata({
   path: "/roi",
-  title: "ROI — Calevate",
+  title: "ROI — WHYB Voice",
   description:
-    "Compare Calevate against hiring telecallers with your own numbers, with every " +
+    "Compare WHYB Voice against hiring telecallers with your own numbers, with every " +
     "assumption on both sides exposed — including the branches where the comparison " +
     "goes against us.",
 });
@@ -109,7 +109,7 @@ const INPUTS: readonly string[] = [
   "Average call length",
   "What one telecaller costs you a month",
 ];
-const OUTPUTS: readonly string[] = ["Telecallers, a month", "Calevate, a month"];
+const OUTPUTS: readonly string[] = ["Telecallers, a month", "WHYB Voice, a month"];
 
 const H2 =
   "mt-4 max-w-3xl text-2xl font-semibold tracking-tight text-balance text-ink sm:text-3xl lg:text-4xl";
@@ -235,13 +235,13 @@ export default async function RoiPage() {
             <p className="text-base text-pretty text-ink-muted">
               What this tool cannot put a number on is the call nobody answered, and the
               hours your salespeople spend finding out who was never going to buy —{" "}
-              <Link href="/why-calevate" className={INLINE_LINK}>
+              <Link href="/why-whyb-voice" className={INLINE_LINK}>
                 the part a headcount comparison cannot see
               </Link>
               .
             </p>
             <p className="text-base text-pretty text-ink-muted">
-              The figure this tool uses for Calevate is our published list rate, the same for
+              The figure this tool uses for WHYB Voice is our published list rate, the same for
               every client — see{" "}
               <Link href="/pricing" className={INLINE_LINK}>
                 the pricing page

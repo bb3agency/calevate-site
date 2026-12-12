@@ -23,7 +23,7 @@ import asyncio
 from typing import Any, Final
 from uuid import UUID
 
-from calevate_shared.config import email_transport_reason
+from whyb_shared.config import email_transport_reason
 from sqlalchemy import text
 
 from apps.api.compliance.processor_erasure import (

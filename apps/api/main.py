@@ -1,4 +1,4 @@
-"""Calevate API — FastAPI modular monolith.
+"""WHYB Voice API — FastAPI modular monolith.
 
 Run: uv run uvicorn apps.api.main:app --reload --port 8000
 
@@ -118,7 +118,7 @@ async def _startup() -> AsyncIterator[None]:
             await stop_config_refresher()
 
 
-app: FastAPI = create_app(service="api", title="Calevate API", version="0.1.0", on_startup=_startup)
+app: FastAPI = create_app(service="api", title="WHYB Voice API", version="0.1.0", on_startup=_startup)
 install_error_handlers(app)
 # Outermost, so every `/api/v1/` answer leaves with its version, limits and activity
 # entry, the problem documents the inner layers write included (`public_api/middleware.py`).
@@ -344,7 +344,7 @@ def _mount_routers(application: FastAPI) -> None:
     # operating on one.
     #
     # NO DEFAULT RESTATED HERE, because the one that was restated was WRONG: this said
-    # "(default off)" while `calevate_shared.config` declares `= True` and
+    # "(default off)" while `whyb_shared.config` declares `= True` and
     # `authn/routes.py`'s own header says True. It is a KILL SWITCH over the only
     # authentication this product has, not a cutover gate — a deployment that came up with
     # it off would have nobody able to sign in — so a reader who believed this line
@@ -496,7 +496,7 @@ def _mount_routers(application: FastAPI) -> None:
     application.include_router(callbacks_router)
     # The engine's in-call actions and caller lookups (D-678), under the literal
     # `/v1/worker` prefix declared in `core.rbac.PUBLIC_PREFIXES`: the engine holds no
-    # Calevate session and each request is authenticated per vendor agent.
+    # WHYB Voice session and each request is authenticated per vendor agent.
     application.include_router(engine_actions_router)
     # The caller lookup the same engine asks before its agent answers (D-716).
     application.include_router(engine_lookups_router)
@@ -547,7 +547,7 @@ def _mount_routers(application: FastAPI) -> None:
     # `/v1/admin/tenants/{tenant_id}/...` for the per-tenant scrub.
     application.include_router(global_dnc_router)
     application.include_router(preference_scrub_router)
-    # Calevate's filing of the calling numbers clients authorise (D-941 amended).
+    # WHYB Voice's filing of the calling numbers clients authorise (D-941 amended).
     application.include_router(a2p_filing_board_router)
     application.include_router(a2p_filing_router)
     application.include_router(subject_export_router)

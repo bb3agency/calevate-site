@@ -41,8 +41,8 @@ from apps.api.agents.turn_checks import (
 )
 from apps.workers import pipeline
 from apps.workers.moments import derive_moments
-from calevate_shared import spoken_lines
-from calevate_shared.engine import (
+from whyb_shared import spoken_lines
+from whyb_shared.engine import (
     ACTION_CLAIM_RULE,
     CALL_NUMBER_RULE,
     CANNOT_HELP_HEADER,
@@ -52,8 +52,8 @@ from calevate_shared.engine import (
     ExecutionSnapshot,
     compose_engine_prompt,
 )
-from calevate_shared.events import TranscriptTurn
-from calevate_shared.extraction import MODEL_MOMENT_KINDS, MOMENT_KINDS
+from whyb_shared.events import TranscriptTurn
+from whyb_shared.extraction import MODEL_MOMENT_KINDS, MOMENT_KINDS
 
 
 @dataclass(frozen=True)

@@ -12,7 +12,7 @@ leaves, the read-back that `get_agent` exists for loses its independent witness.
 rented engine we ask the vendor what it is running and it may disagree with us; with no
 vendor, `get_agent` would read our own tables and hand back the configuration
 `create_agent` had just written. That is *"it agrees with the caller by construction"*
-(`packages/shared/src/calevate_shared/engine.py`, `get_agent`'s own docstring), which
+(`packages/shared/src/whyb_shared/engine.py`, `get_agent`'s own docstring), which
 turns OPERATIONS §2 gate 2's APPLIED-not-merely-ACCEPTED property from false into
 unfalsifiable — a green gate that measured nothing, with nothing saying so.
 
@@ -79,7 +79,7 @@ loads a VERSION rather than a hash pair.
 APPEND-ONLY (HARD RULE 4)
 -------------------------
 Both tables are in `apps/api/db/registry.APPEND_ONLY_TABLES` and carry the shared
-`calevate_forbid_mutation` / `calevate_forbid_truncate` triggers with NO carve-out,
+`whyb_forbid_mutation` / `whyb_forbid_truncate` triggers with NO carve-out,
 `ENABLE ALWAYS` so `session_replication_role = replica` cannot switch them off. The reason
 is the same one `platform_model_prices` gives, pointed at evidence rather than money: an
 UPDATE here would let today's belief rewrite what a worker attested last month, which is
@@ -281,11 +281,11 @@ def upgrade() -> None:
         # replica` cannot switch the guarantee off.
         op.execute(
             f"CREATE TRIGGER {table}_append_only BEFORE UPDATE OR DELETE ON {table} "
-            "FOR EACH ROW EXECUTE FUNCTION calevate_forbid_mutation()"
+            "FOR EACH ROW EXECUTE FUNCTION whyb_forbid_mutation()"
         )
         op.execute(
             f"CREATE TRIGGER {table}_forbid_truncate BEFORE TRUNCATE ON {table} "
-            "FOR EACH STATEMENT EXECUTE FUNCTION calevate_forbid_truncate()"
+            "FOR EACH STATEMENT EXECUTE FUNCTION whyb_forbid_truncate()"
         )
         op.execute(f"ALTER TABLE {table} ENABLE ALWAYS TRIGGER {table}_append_only")
         op.execute(f"ALTER TABLE {table} ENABLE ALWAYS TRIGGER {table}_forbid_truncate")

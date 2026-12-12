@@ -223,7 +223,7 @@ CLIENT_SCREENS: Final[tuple[Screen, ...]] = (
         name="Phone numbers",
         group=CALLING,
         summary=(
-            "Two sections: the numbers Calevate provides (getting one, which agent answers "
+            "Two sections: the numbers WHYB Voice provides (getting one, which agent answers "
             "it, calls at once, the save-our-number message), and the business's existing "
             "number forwarded to one of them (phone codes, the forwarding test)."
         ),
@@ -450,7 +450,7 @@ CLIENT_SCREENS: Final[tuple[Screen, ...]] = (
         route="/c/{slug}/settings/alerts",
         name="Alerts",
         group=ACCOUNT,
-        summary="What Calevate is allowed to notify this account about.",
+        summary="What WHYB Voice is allowed to notify this account about.",
         aliases=("notifications", "emails", "reminders", "warnings"),
     ),
     Screen(

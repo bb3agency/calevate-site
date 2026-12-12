@@ -18,8 +18,8 @@ from typing import Any, Final, Literal
 from urllib.parse import quote
 
 import httpx
-from calevate_shared.backoff import ladder_delay_s
-from calevate_shared.voice_session import (
+from whyb_shared.backoff import ladder_delay_s
+from whyb_shared.voice_session import (
     SESSIONS_PATH,
     CallReport,
     HandOverAsk,

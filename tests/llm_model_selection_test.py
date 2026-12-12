@@ -71,7 +71,7 @@ from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.engine import get_engine
 from apps.api.engine.fake import FakeEngine
 from apps.workers import live_apply as live_apply_worker
-from calevate_shared.engine import (
+from whyb_shared.engine import (
     AZURE_OPENAI_DEFAULT_MODEL,
     AZURE_OPENAI_MODELS,
     GOOGLE_DIRECT_MODELS,
@@ -92,11 +92,11 @@ from tests.live_apply_support import drain_live_apply
 # `-m rls` picks the cross-tenant case up with the rest of the isolation suite.
 pytestmark = [pytest.mark.rls]
 
-RESOURCE = "calevate-voice"
+RESOURCE = "whyb-voice"
 API_KEY = "azure-static-key-under-test"
 #: The deployment for the PLATFORM's model. Deliberately unlike any model identifier, so a
 #: test that confuses a deployment with a model fails rather than coincidentally passing.
-DEFAULT_DEPLOYMENT = "calevate-voice-default"
+DEFAULT_DEPLOYMENT = "whyb-voice-default"
 
 #: The Azure model the deployment was NOT made from: permitted, but not addressable here.
 #: Named by derivation rather than typed, so a change to the Literal moves this file with it
@@ -377,7 +377,7 @@ def test_the_client_audience_hides_the_operator_ground_but_not_availability(
 ) -> None:
     """THE AUDIENCE SPLIT. A client has no ops console, no keys and no vendor portal, so the
     three operator grounds (a deployment, a key, a price) collapse to the ONE action a client
-    has — ask their Calevate team. What must NOT change between audiences is WHICH models are
+    has — ask their WHYB Voice team. What must NOT change between audiences is WHICH models are
     available: only the wording of a blocked row's reason forks, never the flag."""
     _azure(monkeypatch)
 
@@ -415,7 +415,7 @@ def test_the_client_validator_refusal_names_no_operator_ground(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """A client submitting a blocked model (the picker disables it, but a hand-built request
-    can still reach the validator) is told to ask their Calevate team — never to edit a
+    can still reach the validator) is told to ask their WHYB Voice team — never to edit a
     deployments setting or install a key."""
     _azure(monkeypatch)
     with pytest.raises(ProblemError) as refused:
@@ -1286,7 +1286,7 @@ async def test_an_account_default_change_reaches_a_ready_agent_not_taking_calls(
     """D-838's ready agent (paused, on the voice platform) runs the inherited model in its Try
     it chat and trial calls, so the default's live apply must cover it, not only live ones."""
     from apps.api.agents.llm_routes import _write_default
-    from calevate_shared.engine import PLATFORM_DEFAULT_LLM_MODEL
+    from whyb_shared.engine import PLATFORM_DEFAULT_LLM_MODEL
     from tests.call_handling_test import _make_live, _tenant
 
     tenant_id, agent_id, _headers = await _tenant()

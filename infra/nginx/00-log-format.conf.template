@@ -4,9 +4,9 @@
 #
 # `core/console_links.py` mails links whose secret is in the QUERY STRING:
 #
-#     https://app.calevate.tech/auth/reset-password?token=<43 url-safe chars>
-#     https://app.calevate.tech/auth/accept-invitation?token=...
-#     https://admin.calevate.tech/auth/admin/bootstrap?token=...
+#     https://app.whybvoice.com/auth/reset-password?token=<43 url-safe chars>
+#     https://app.whybvoice.com/auth/accept-invitation?token=...
+#     https://admin.whybvoice.com/auth/admin/bootstrap?token=...
 #
 # The browser's first GET of that page carries the token, and none of the vhosts declared
 # a `log_format` or an `access_log`, so nginx used the built-in `combined` — whose
@@ -29,7 +29,7 @@
 # front of it is a 20 req/min per-address limit.
 #
 # `console_links.py:19-22` claims the page-not-API design keeps the secret "out of the
-# API's access logs". That is true of `api.calevate.tech` and was false of the two console
+# API's access logs". That is true of `api.whybvoice.com` and was false of the two console
 # vhosts served by this same nginx. `docs/evidence/audit-security.md:150-154` established
 # the identical `combined`/`$request` fact for a phone number and proposed exactly this
 # remedy; that instance was closed by moving lead search to POST, which a mailed link
@@ -40,7 +40,7 @@
 # `log_format` takes variables, not expressions, so the redaction has to happen where a
 # variable is COMPUTED. `map` is an `http`-scope directive, which is why this is a
 # `conf.d` file and not a snippet — the same constraint that put `geo` in
-# `origin-trust.conf.template` rather than in `snippets/calevate-origin.conf`.
+# `origin-trust.conf.template` rather than in `snippets/whyb-origin.conf`.
 #
 # The map is evaluated lazily and only for requests whose vhost actually logs with this
 # format, so vhosts that do not name it pay nothing.
@@ -50,9 +50,9 @@
 # `nginx.conf` includes `conf.d/*.conf`, and a glob include is processed in ALPHABETICAL
 # order. `log_format` must be defined BEFORE the `access_log` directive that names it —
 # nginx does not defer the lookup — so a file named `log-format.conf` sorts AFTER
-# `calevate.conf` and every vhost fails to load with:
+# `whyb.conf` and every vhost fails to load with:
 #
-#     [emerg] unknown log format "calevate_redacted" in .../calevate.conf:91
+#     [emerg] unknown log format "whyb_redacted" in .../whyb.conf:91
 #
 # That is not hypothetical: it is what the first version of this file did, measured by
 # running `nginx -t` over the rendered prefix rather than reasoned about. The deployed
@@ -75,18 +75,18 @@
 # add to this alternation in the same change that mints a second.
 #
 # `callback_key` is the second name: the shared callback secret our former carrier URLs
-# carried (`calevate_shared.carrier.CALLBACK_SECRET_PARAM`, D-673).
-map $request_uri $calevate_logged_uri {
+# carried (`whyb_shared.carrier.CALLBACK_SECRET_PARAM`, D-673).
+map $request_uri $whyb_logged_uri {
     default                                                   $request_uri;
-    "~^(?<calevate_log_path>[^?]*)\?(?:.*&)?token="           "$calevate_log_path?token=[redacted]";
-    "~^(?<calevate_log_cbpath>[^?]*)\?(?:.*&)?callback_key="  "$calevate_log_cbpath?callback_key=[redacted]";
+    "~^(?<whyb_log_path>[^?]*)\?(?:.*&)?token="           "$whyb_log_path?token=[redacted]";
+    "~^(?<whyb_log_cbpath>[^?]*)\?(?:.*&)?callback_key="  "$whyb_log_cbpath?callback_key=[redacted]";
     # Bolna asks who is calling with the caller's number in the query
     # (`apps/api/worker/engine_lookups.bolna_caller_lookup`), so every caller would be logged.
-    "~^(?<calevate_log_cnpath>[^?]*)\?(?:.*&)?contact_number="  "$calevate_log_cnpath?[number-redacted]";
+    "~^(?<whyb_log_cnpath>[^?]*)\?(?:.*&)?contact_number="  "$whyb_log_cnpath?[number-redacted]";
     # An OAuth return (`/oauth/callback/<provider>`, `/auth/google/callback`) carries the
     # authorization `code` and a `state` naming the tenant and user; Meta's subscription
     # check carries the endpoint's `hub.verify_token` on `api.`. Each is a credential.
-    "~^(?<calevate_log_oapath>[^?]*)\?(?:.*&)?(?:code|state|hub\.verify_token)="  "$calevate_log_oapath?[credential-redacted]";
+    "~^(?<whyb_log_oapath>[^?]*)\?(?:.*&)?(?:code|state|hub\.verify_token)="  "$whyb_log_oapath?[credential-redacted]";
 }
 
 # THE SAME SECRET ARRIVES THROUGH THE FIELD BESIDE IT, AND THIS FILE USED TO LOG THAT ONE
@@ -100,7 +100,7 @@ map $request_uri $calevate_logged_uri {
 # the `next/font/local` files) was issued with `Referer:` still carrying the full URL —
 # and `Referrer-Policy: strict-origin-when-cross-origin`, the edge default, sends the FULL
 # URL on same-origin requests. So `GET /_next/static/chunks/… 200` logged with
-# `"https://app.calevate.tech/auth/reset-password?token=<43 chars>"` beside it: the exact
+# `"https://app.whybvoice.com/auth/reset-password?token=<43 chars>"` beside it: the exact
 # value this file exists to keep out of `/var/log/nginx/access.log`, with the path field
 # dutifully redacted one column to the left.
 #
@@ -117,12 +117,12 @@ map $request_uri $calevate_logged_uri {
 # (the referring page is what an operator debugging a 404 needs), name the parameter that
 # was removed, and redact only the query string that has a `token=` in it. A distinct
 # capture name because two maps in one http block may not both declare
-# `calevate_log_path`.
-map $http_referer $calevate_logged_referer {
+# `whyb_log_path`.
+map $http_referer $whyb_logged_referer {
     default                                           $http_referer;
-    "~^(?<calevate_log_ref>[^?]*)\?(?:.*&)?token="    "$calevate_log_ref?token=[redacted]";
+    "~^(?<whyb_log_ref>[^?]*)\?(?:.*&)?token="    "$whyb_log_ref?token=[redacted]";
     # The OAuth return page's subresources carry its `?code=&state=` the same way.
-    "~^(?<calevate_log_oaref>[^?]*)\?(?:.*&)?(?:code|state)="  "$calevate_log_oaref?[credential-redacted]";
+    "~^(?<whyb_log_oaref>[^?]*)\?(?:.*&)?(?:code|state)="  "$whyb_log_oaref?[credential-redacted]";
 }
 
 # `combined`, with `$request` decomposed so the URI can be the redacted one.
@@ -134,7 +134,7 @@ map $http_referer $calevate_logged_referer {
 # Reproduced field for field below — anything that parses `combined` today keeps parsing
 # this — with `"$request"` expanded to its three components and the middle one swapped,
 # and the referer field swapped for its redacted twin.
-log_format calevate_redacted
+log_format whyb_redacted
     '$remote_addr - $remote_user [$time_local] '
-    '"$request_method $calevate_logged_uri $server_protocol" '
-    '$status $body_bytes_sent "$calevate_logged_referer" "$http_user_agent"';
+    '"$request_method $whyb_logged_uri $server_protocol" '
+    '$status $body_bytes_sent "$whyb_logged_referer" "$http_user_agent"';

@@ -1,7 +1,7 @@
 """The public API's dated versions (W2.13, `docs/WEBHOOKS.md` §0).
 
 One version exists. A key is pinned to the version current when it was made, a request may
-name one in `Calevate-Version`, and every answer says which version it was written in. Within
+name one in `Whyb-Version`, and every answer says which version it was written in. Within
 a version every change is additive, which `scripts/check_public_api_snapshot.py` enforces in
 CI. The first breaking change ships as a new date here plus a transform from the newer shape
 to each older one; there are no transforms yet because there is nothing to transform.
@@ -13,7 +13,7 @@ from typing import Final
 
 from apps.api.core.errors import ProblemError
 
-VERSION_HEADER: Final = "Calevate-Version"
+VERSION_HEADER: Final = "Whyb-Version"
 CURRENT_VERSION: Final = "2026-12-01"
 #: Every version this API still answers in, oldest first.
 SUPPORTED_VERSIONS: Final[tuple[str, ...]] = (CURRENT_VERSION,)

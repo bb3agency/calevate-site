@@ -19,14 +19,14 @@ keys this deployment has not installed yet — `fields[].field` is
 `runtime_config_missing_keys`, i.e. `CARTESIA_API_KEY`, `PLATFORM_KEK`,
 `AUDIT_CHAIN_SECRET` — plus which of DB/Redis is down and how far behind the job queue
 is. Unauthenticated, exempt from the in-app rate limiter, and proxied from
-`api.calevate.tech` by `infra/nginx/calevate.conf.template`. That is a targeting oracle:
+`api.whybvoice.com` by `infra/nginx/whyb.conf.template`. That is a targeting oracle:
 it tells a stranger which credentials are NOT installed, and it is loudest during
 exactly the window before the real keys land.
 
-The origin lock (`infra/nginx/snippets/calevate-origin.conf`) is not the answer and
+The origin lock (`infra/nginx/snippets/whyb-origin.conf`) is not the answer and
 never was: it is already included by the api vhost, and what it admits is every
 Cloudflare edge address — i.e. the whole internet, because the zone is proxied. It
-stops a direct-to-IP scan; it does not stop `curl https://api.calevate.tech/healthz/ready`.
+stops a direct-to-IP scan; it does not stop `curl https://api.whybvoice.com/healthz/ready`.
 
 So the split is:
 
@@ -302,7 +302,7 @@ def build_health_router(service: str, *, detail_gate: HealthDetailGate | None = 
 
     `detail_gate` decides who is told the detail. Absent — which is voice-runtime, and
     is not an oversight — NOBODY is: that service authenticates no human being, and
-    `hooks.calevate.tech/healthz/ready` published the same key names from the same
+    `hooks.whybvoice.com/healthz/ready` published the same key names from the same
     `runtime_config_missing_keys` call. Its operators read the log line instead, which
     is where they already are when a webhook receiver is unhealthy.
     """

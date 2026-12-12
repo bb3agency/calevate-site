@@ -1,4 +1,4 @@
-"""The reads behind the ops switchboard: the big red switch's REASON, and Calevate's own
+"""The reads behind the ops switchboard: the big red switch's REASON, and WHYB Voice's own
 DLT telemarketer registration — the platform-level compliance fact.
 
 Both live on `platform_state`, both are read here rather than through `core.loadshed`'s
@@ -10,7 +10,7 @@ SEC-COMP §3's first bullet has two halves and they live in two different places
 
 - the CLIENT is the Principal Entity — per tenant, in `dlt_registrations`, recorded by
   the admin surface and read by the launch gate as `pe_registration_*`;
-- **CALEVATE is the registered Telemarketer** — one fact for the whole platform, in
+- **WHYB VOICE is the registered Telemarketer** — one fact for the whole platform, in
   `platform_state`, recorded here and read by the launch gate as
   `tm_registration_missing`.
 
@@ -54,11 +54,11 @@ from apps.api.reliability.models import (
 # ORM and this validator are one list rather than three that agree today.
 TM_REGISTRATION_STATUSES = _TM_REGISTRATION_STATUSES
 
-# Client-facing wording for the launch blocker. It says "Calevate", not "you": a client
+# Client-facing wording for the launch blocker. It says "WHYB Voice", not "you": a client
 # reading this has done nothing wrong and has nothing to fix, and a blocker that reads
 # like a to-do item they cannot action is worse than no message at all.
 TM_REGISTRATION_MISSING_REASON = (
-    "Calevate's own telemarketer (TM) registration with the DLT registrar is not "
+    "WHYB Voice's own telemarketer (TM) registration with the DLT registrar is not "
     "active, so no outbound campaign can be dialled on any account right now. Your "
     "agents keep answering inbound calls normally. Nothing to do at your end — we are "
     "on it."
@@ -123,7 +123,7 @@ async def read_load_shed_reason(session: AsyncSession, *, mode: str) -> str | No
 
 @dataclass(frozen=True, slots=True)
 class TmRegistration:
-    """What the registrar says about Calevate, as the platform last verified it."""
+    """What the registrar says about WHYB Voice, as the platform last verified it."""
 
     status: str
     tm_id: str | None

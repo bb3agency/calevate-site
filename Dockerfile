@@ -1,4 +1,4 @@
-# Calevate — ONE image, three services (api, voice-runtime, workers).
+# WHYB Voice — ONE image, three services (api, voice-runtime, workers).
 #
 # DEPLOYMENT §1 fixes this shape: "Python services (api, voice-runtime, workers) run in
 # Compose — one image, three services." The three differ only in their command, so one
@@ -91,21 +91,21 @@ COPY packages/shared/pyproject.toml packages/shared/pyproject.toml
 RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --frozen --no-dev --group errors --no-install-workspace
 
-# Phase 2: the workspace. `calevate-shared` is the only DISTRIBUTION here (hatchling build
+# Phase 2: the workspace. `whyb-shared` is the only DISTRIBUTION here (hatchling build
 # backend); apps/* are `package = false` virtual members, which is why PYTHONPATH below is
 # /app rather than a site-packages install.
 #
 # BOTH OF THEM RUN FROM SOURCE, and this comment used to imply otherwise. `uv sync`
 # installs a workspace distribution EDITABLE, so site-packages gets no package — it gets
-# `_editable_impl_calevate_shared.pth`, whose whole content is one absolute path:
+# `_editable_impl_whyb_shared.pth`, whose whole content is one absolute path:
 #
 #     /app/packages/shared/src
 #
 # baked from THIS stage's WORKDIR at build time. `COPY --from=builder /app /app` below
-# lands the tree back at that same path, which is the only reason `import calevate_shared`
+# lands the tree back at that same path, which is the only reason `import whyb_shared`
 # resolves at runtime — not a site-packages copy. Move either WORKDIR, or copy the tree
 # anywhere but `/app`, and the build still succeeds, the venv still lists
-# `calevate-shared 0.1.0`, and all four entrypoints die on their first import. That is
+# `whyb-shared 0.1.0`, and all four entrypoints die on their first import. That is
 # D-188's shape one layer along, so it is guarded rather than remembered:
 # `scripts/check_image_paths.py`, negative controls in tests/image_paths_guard_test.py.
 COPY packages/shared packages/shared
@@ -160,10 +160,10 @@ RUN apt-get update \
 
 # Non-root. The container writes nothing to disk in normal operation (recordings and raw
 # payloads go to object storage — hard rule 2), so there is no volume to chown.
-RUN useradd --create-home --uid 10001 calevate
+RUN useradd --create-home --uid 10001 whyb
 
 WORKDIR /app
-COPY --from=builder --chown=calevate:calevate /app /app
+COPY --from=builder --chown=whyb:whyb /app /app
 
 # IST is the platform's standard time (D-709). TZ sets the process's LOCAL zone, which is
 # what anything that names no zone falls back to. What matters names its own and is not
@@ -175,7 +175,7 @@ ENV PATH="/app/.venv/bin:${PATH}" \
     PYTHONDONTWRITEBYTECODE=1 \
     TZ=Asia/Kolkata
 
-USER calevate
+USER whyb
 
 # Deliberately no CMD. Three services share this image and each names its own command in
 # compose.prod.yml; a default here would be a fourth, unowned way to start the process

@@ -2,7 +2,7 @@
 
 /**
  * The client's confirmation of the numbers its automated calls come from, and its
- * authorisation for Calevate to register them (D-941, amended 30 Oct 2026).
+ * authorisation for WHYB Voice to register them (D-941, amended 30 Oct 2026).
  *
  * What the server decides and this module never re-derives: `effective`, `blocker` and
  * `enforced`. They come from the predicate the dial gate uses, and a browser comparing

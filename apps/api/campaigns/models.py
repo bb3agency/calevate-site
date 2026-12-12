@@ -84,7 +84,7 @@ class Campaign(PKMixin, TimestampMixin, Base):
         # Per-campaign concurrency slider, bounded by the plan ceiling at launch time
         # (FLOWS §5 rule 4) and by the console's `campaign_max_concurrency` on every write;
         # the DB bound is the absolute sanity limit, the code ceiling
-        # (`calevate_shared.config.CAMPAIGN_CONCURRENCY_CEILING`).
+        # (`whyb_shared.config.CAMPAIGN_CONCURRENCY_CEILING`).
         CheckConstraint("concurrency BETWEEN 1 AND 20", name="concurrency_range"),
         # NULL is a legal value — it means "nobody has said yet", which is exactly what
         # every campaign that predates these columns can honestly claim. What is NOT
@@ -324,7 +324,7 @@ class Campaign(PKMixin, TimestampMixin, Base):
     #: because the two realms keep their people in different tables.
     archived_by: Mapped[UUID | None]
     archived_by_realm: Mapped[str | None] = mapped_column(String)
-    #: Why, in an operator's words when Calevate archived it (required there); shown to the
+    #: Why, in an operator's words when WHYB Voice archived it (required there); shown to the
     #: client in the notice.
     archive_reason: Mapped[str | None] = mapped_column(String)
     # Consent provenance for THIS campaign's contact list (SEC-COMP §3). It sits on the

@@ -81,7 +81,7 @@ export type KbSource = Schemas["SourceOut"];
 export type KbChunk = Schemas["ChunkOut"];
 
 /**
- * The admin realm's session — the `__Host-calevate_admin_session` cookie, or
+ * The admin realm's session — the `__Host-whyb_admin_session` cookie, or
  * `dev:admin:<uuid>` locally.
  *
  * The credential is chosen in `lib/authn/realmSessions.ts`; the choice is
@@ -215,7 +215,7 @@ export const HANDOFF_EXPIRES_KEY = "ve";
  * the operator back through the operator console. `sessionStorage`, never `localStorage`: the grant is
  * worthless without the operator's own cookie, and it should not outlive the tab.
  */
-const GRANT_STORAGE_PREFIX = "calevate:view-as-grant:";
+const GRANT_STORAGE_PREFIX = "whyb:view-as-grant:";
 
 /**
  * Re-mint this long before the grant expires.
@@ -795,7 +795,7 @@ export function usePlatformState(): UseQueryResult<PlatformState> {
 }
 
 /**
- * Calevate's OWN telemarketer registration (SEC-COMP §3, company half).
+ * WHYB Voice's OWN telemarketer registration (SEC-COMP §3, company half).
  *
  * `is_live` is read, never computed here. "Is `submitted` good enough?" is the exact
  * question the server answers for both this response and `launch_blockers` from one

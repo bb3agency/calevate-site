@@ -30,8 +30,8 @@ import pytest
 from apps.api.core.settings import get_settings
 from apps.workers import extraction
 from apps.workers.extraction import AZURE_PROVIDER, SARVAM_PROVIDER, OfflineExtractor
-from calevate_shared.engine import AZURE_OPENAI_MODELS
-from calevate_shared.extraction import ExtractionSchemaSpec
+from whyb_shared.engine import AZURE_OPENAI_MODELS
+from whyb_shared.extraction import ExtractionSchemaSpec
 from scripts.eval import (
     CANNOT_RUN,
     FIXTURES,
@@ -95,7 +95,7 @@ def test_the_wrong_kind_of_key_cannot_produce_an_azure_column(monkeypatch: Any) 
 
     `Settings.gemini_api_key` outlived Gemini deliberately — its whole job is now to tell
     an operator who installed the WRONG credential apart from one who installed none
-    (`assist_capability`, and see the field's comment in `calevate_shared/config.py`). What
+    (`assist_capability`, and see the field's comment in `whyb_shared/config.py`). What
     it must never do is open a door. A score measured through a credential the residency
     decision forbids would be evidence gathered by the means the decision forbids, so the
     `azure` column comes from `azure_extractor()` or from nothing.
@@ -124,7 +124,7 @@ def test_a_half_configured_azure_credential_refuses_rather_than_scoring(
     """
     _with_settings(
         monkeypatch,
-        azure_openai_resource="calevate-prod",
+        azure_openai_resource="whyb-prod",
         azure_openai_api_key="k",
         azure_openai_deployment=None,
     )
@@ -146,9 +146,9 @@ def test_a_fully_configured_azure_credential_scores_as_the_model_it_names(
     """
     _with_settings(
         monkeypatch,
-        azure_openai_resource="calevate-prod",
+        azure_openai_resource="whyb-prod",
         azure_openai_api_key="k",
-        azure_openai_deployment="calevate-4o-mini-eastus2",
+        azure_openai_deployment="whyb-4o-mini-eastus2",
     )
     scorable, refused = resolve_providers([AZURE_PROVIDER])
     assert refused == []
@@ -345,7 +345,7 @@ async def test_no_provider_flag_runs_the_gate_exactly_as_before(capsys: Any) -> 
     code = await main_async("ci", None, update_baseline=False)
     printed = capsys.readouterr().out
     assert code == 0
-    assert printed.startswith("# Calevate regression report")
+    assert printed.startswith("# WHYB Voice regression report")
     assert "EVIDENCE ARTIFACT" not in printed
 
 

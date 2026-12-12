@@ -8,7 +8,7 @@ Create Date: 2026-08-22 09:40:00.000000
 `agents/service.py::in_call_llm` reads it, so it is not unwired — it is a column with a
 reader, no writer and no constraint, which is the shape a typo becomes a model identifier
 in: a value outside the allow-list reaching that reader is a 404 from a third party in
-the middle of a live phone call (`calevate_shared.engine.AzureOpenAIModel` records the
+the middle of a live phone call (`whyb_shared.engine.AzureOpenAIModel` records the
 same failure class for `SARVAM_RETIRED_LLMS`).
 
 WHAT THIS REVISION ADDS
@@ -31,7 +31,7 @@ all reach these columns without passing a Pydantic model. The constraint is what
 of every writer remembering.
 
 THE ALLOW-LIST IS COPIED, FROZEN, HERE — and that is the alembic discipline rather than
-an oversight. Importing `calevate_shared.engine.AZURE_OPENAI_MODELS` would make THIS
+an oversight. Importing `whyb_shared.engine.AZURE_OPENAI_MODELS` would make THIS
 revision replay differently after a future model is added, so the values are written out
 as they read today and `tests/llm_model_selection_test.py` asserts the frozen copy still
 equals the live allow-list. The drift is therefore caught while it is still free: adding
@@ -70,7 +70,7 @@ depends_on = None
 CK_ORG_MODEL = "ck_organizations_default_llm_model_allowed"
 CK_AGENT_MODEL = "ck_agents_llm_model_allowed"
 
-# FROZEN COPY of `calevate_shared.engine.AZURE_OPENAI_MODELS` as it read the day this
+# FROZEN COPY of `whyb_shared.engine.AZURE_OPENAI_MODELS` as it read the day this
 # revision was written. See the docstring for why it is a copy and what keeps it honest.
 ALLOWED_LLM_MODELS = ("gpt-4.1-mini", "gpt-4o-mini")
 

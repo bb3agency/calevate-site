@@ -17,8 +17,8 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from uuid import UUID
 
-from calevate_shared.calling_window import ist_wall_clock, next_window_opening
-from calevate_shared.engine import ExecutionSnapshot
+from whyb_shared.calling_window import ist_wall_clock, next_window_opening
+from whyb_shared.engine import ExecutionSnapshot
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 

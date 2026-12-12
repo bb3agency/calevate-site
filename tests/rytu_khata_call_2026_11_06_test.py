@@ -2,7 +2,7 @@
 
 1. The caller said "give me a minute, I'll do it" while installing the app, and was asked
    "are you there?" about every 11 s, twice. That question is the engine's own nudge
-   (`voice.nudgeAfterSeconds`, `nudgePhrase`), not the model: Calevate sent 8 s and no phrase.
+   (`voice.nudgeAfterSeconds`, `nudgePhrase`), not the model: WHYB Voice sent 8 s and no phrase.
    The wait is now the console's `call_nudge_after_seconds` (default 15, floor 10), and an
    agent of one language asks in the founder's words from `spoken_lines.json`.
 2. The caller spoke over "Android or iPhone?" and the next turn asked it word for word; asked
@@ -25,13 +25,13 @@ from apps.api.core.errors import ProblemError
 from apps.api.core.platform_config import LIVE_AGENTS, applies_rule
 from apps.api.core.settings import get_settings
 from apps.api.ops.config_service import validated_value
-from calevate_shared import spoken_lines
-from calevate_shared.engine import (
+from whyb_shared import spoken_lines
+from whyb_shared.engine import (
     OPENING_CONTINUES_RULE,
     VOICE_STYLE_GUIDANCE,
     compose_engine_prompt,
 )
-from calevate_shared.spoken_guard import opens_with_greeting
+from whyb_shared.spoken_guard import opens_with_greeting
 from tests.agent_call_rules_test import _cfg
 
 # --- 1. "are you there?" while the caller does what was asked ------------------------------

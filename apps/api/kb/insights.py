@@ -87,7 +87,7 @@ from datetime import datetime
 from typing import Any
 from uuid import UUID
 
-from calevate_shared.extraction import ExtractionSchemaSpec
+from whyb_shared.extraction import ExtractionSchemaSpec
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -306,7 +306,7 @@ def render_digest(insights: AgentInsights, *, agent_name: str, limit: int = 5) -
         lines += [
             "",
             "Adding a fact about these usually fixes them. Open What your agents know in "
-            "your Calevate dashboard and write what the agent should say — it reaches your "
+            "your WHYB Voice dashboard and write what the agent should say — it reaches your "
             "agents in a minute or two, like anything else you write there.",
         ]
     if follow_up is not None:

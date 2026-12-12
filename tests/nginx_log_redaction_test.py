@@ -16,7 +16,7 @@ INFRA = Path(__file__).resolve().parents[1] / "infra" / "nginx"
 LOG_FORMAT = (INFRA / "00-log-format.conf.template").read_text(encoding="utf-8")
 VHOSTS = "\n".join(
     (INFRA / name).read_text(encoding="utf-8")
-    for name in ("calevate.conf.template", "voice.conf.template")
+    for name in ("whyb.conf.template", "voice.conf.template")
 )
 
 
@@ -51,7 +51,7 @@ def _logged(variable: str, value: str) -> str:
     ],
 )
 def test_a_credential_in_the_query_is_not_logged(uri: str) -> None:
-    logged = _logged("calevate_logged_uri", uri)
+    logged = _logged("whyb_logged_uri", uri)
     assert "SECRET" not in logged
     assert logged.startswith(uri.split("?", 1)[0] + "?")
 
@@ -64,7 +64,7 @@ def test_a_callers_number_in_the_lookup_address_is_in_neither_log() -> None:
         f"{LOOKUP_PATH}?contact_number=+919812345678&agent_id=a&execution_id=b",
         f"{LOOKUP_PATH}?agent_id=a&contact_number=%2B919812345678",
     ):
-        assert "9812345678" not in _logged("calevate_logged_uri", uri)
+        assert "9812345678" not in _logged("whyb_logged_uri", uri)
     block = VHOSTS[VHOSTS.index("server_name api.") :].split("\nserver {")[0]
     quiet = re.search(r"location = " + re.escape(LOOKUP_PATH) + r" \{(.*?)\n    \}", block, re.S)
     assert quiet and "error_log /var/log/nginx/error.log crit;" in quiet.group(1)
@@ -99,12 +99,12 @@ def test_a_one_time_secret_in_an_address_is_not_in_the_error_log(host: str, uri:
 
 
 def test_an_oauth_return_page_does_not_leak_through_the_referer() -> None:
-    referer = "https://app.calevate.tech/oauth/callback/hubspot?code=SECRET&state=SECRET"
-    assert "SECRET" not in _logged("calevate_logged_referer", referer)
+    referer = "https://app.whybvoice.com/oauth/callback/hubspot?code=SECRET&state=SECRET"
+    assert "SECRET" not in _logged("whyb_logged_referer", referer)
 
 
 def test_an_honest_query_is_logged_unchanged() -> None:
-    assert _logged("calevate_logged_uri", "/v1/calls?window=30d") == "/v1/calls?window=30d"
+    assert _logged("whyb_logged_uri", "/v1/calls?window=30d") == "/v1/calls?window=30d"
 
 
 def test_every_tls_vhost_logs_with_the_redacted_format() -> None:
@@ -116,7 +116,7 @@ def test_every_tls_vhost_logs_with_the_redacted_format() -> None:
         if "listen 443" not in block:
             continue
         name = re.search(r"server_name ([^;]+);", block)
-        if "access_log /var/log/nginx/access.log calevate_redacted;" not in block:
+        if "access_log /var/log/nginx/access.log whyb_redacted;" not in block:
             missing.append(name.group(1) if name else "<unnamed>")
     assert not missing, f"TLS vhosts logging without redaction: {missing}"
 

@@ -25,7 +25,7 @@ the first candidate, and its own registry docstring is what rules it out. A flag
 defined as "a per-tenant, reversible, OPERATOR-owned switch on OUR OWN product behaviour"
 — set from the admin console at `PUT /v1/admin/tenants/{id}/feature-flags`. Both halves
 are wrong here. The ACTOR is wrong: the founder gave this switch to the owner, and a
-mechanism whose only writer is a Calevate operator cannot express "the owner turns it on".
+mechanism whose only writer is a WHYB Voice operator cannot express "the owner turns it on".
 And the SUBJECT is wrong: a flag gates product behaviour, whereas this decides who may
 act — authorization, which the same docstring keeps at arm's length when it forbids a flag
 from gating a compliance control. Building an owner-writable path into the flags table

@@ -28,7 +28,7 @@ from apps.api.crm.attention import attention_queue
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
 from apps.api.ingest.service import _record_dial_consent_granted
-from calevate_shared.call_script import CallScript
+from whyb_shared.call_script import CallScript
 from sqlalchemy import text
 from tests.outbound_consent_policy_test import _fresh_phone, _tenant
 
@@ -307,7 +307,7 @@ async def test_the_agent_is_not_given_a_call_back_to_offer_inside_the_lockout(
     """The call-back tool is the in-call place a call-consent yes is collected: inside the
     window it books nothing, files nothing, and tells the agent not to offer one."""
     from apps.api.worker import in_call_tools as tools
-    from calevate_shared.worker_api import CallbackBookIn
+    from whyb_shared.worker_api import CallbackBookIn
 
     async def _not_restricted(session: object, *, tenant_id: UUID) -> None:
         return None
@@ -555,7 +555,7 @@ async def test_the_short_notice_in_each_language(language: str, marker: str) -> 
     assert "{{YOUR REGISTERED BUSINESS NAME}}" in body
     assert "{{YOUR CONTACT FOR DATA QUESTIONS" in body
     assert "90" in body
-    assert "Calevate" in body
+    assert "WHYB Voice" in body
 
 
 # --- the campaign launch refusal ---------------------------------------------------------

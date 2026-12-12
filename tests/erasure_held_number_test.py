@@ -20,13 +20,13 @@ from apps.api.db.session import tenant_session
 from apps.workers.retention import REDACTED_MARK, execute_deletion_request
 from sqlalchemy import text
 from tests.deletion_request_test import _tenant
-from tests.forwarding_fixtures import give_calevate_number, random_mobile
+from tests.forwarding_fixtures import give_whyb_number, random_mobile
 
 pytestmark = pytest.mark.rls
 
 
 async def _released_number(tenant_id: uuid.UUID, agent_id: uuid.UUID) -> str:
-    number_id, e164 = await give_calevate_number(tenant_id, agent_id)
+    number_id, e164 = await give_whyb_number(tenant_id, agent_id)
     async with tenant_session(tenant_id) as session:
         await session.execute(
             text("UPDATE phone_numbers SET released_at = now(), agent_id = NULL WHERE id = :n"),
@@ -136,7 +136,7 @@ async def test_a_late_call_never_refiles_an_erasure_of_the_business_line() -> No
     """FAILS IF: an erasure of the account's own held number, completed while a call to it was
     under way (filed before such erasures were refused), is filed again for that call."""
     tenant_id, agent_id, _slug, _token = await _tenant()
-    _number_id, held = await give_calevate_number(tenant_id, agent_id)
+    _number_id, held = await give_whyb_number(tenant_id, agent_id)
     caller = random_mobile()
     in_flight = await _call(
         tenant_id,

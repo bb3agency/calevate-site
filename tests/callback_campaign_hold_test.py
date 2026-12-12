@@ -22,7 +22,7 @@ from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.engine import reset_engine_cache
 from apps.workers.callbacks import dispatch_due_callbacks
-from calevate_shared.calling_window import IST
+from whyb_shared.calling_window import IST
 from sqlalchemy import text
 from tests.callback_dispatch_test import _dialable_tenant
 

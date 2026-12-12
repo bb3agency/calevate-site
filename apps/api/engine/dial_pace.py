@@ -28,7 +28,7 @@ import asyncio
 import math
 from typing import Final
 
-from calevate_shared.voice_session import CarrierName
+from whyb_shared.voice_session import CarrierName
 
 from apps.api.core.logging import get_logger
 from apps.api.core.redis import get_redis
@@ -37,7 +37,7 @@ from apps.api.engine.vendor_http import EngineRateLimitedError
 log = get_logger(__name__)
 
 #: Every carrier's schedule lives under this.
-KEY_PREFIX = "calevate:dial_pace"
+KEY_PREFIX = "whyb:dial_pace"
 
 #: The longest a dial waits for its slot before it is refused instead.
 MAX_WAIT_S: Final = 5.0

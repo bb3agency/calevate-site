@@ -1,4 +1,4 @@
-"""OAuth connections a client makes in Calevate: Google Calendar, Zoho CRM and HubSpot.
+"""OAuth connections a client makes in WHYB Voice: Google Calendar, Zoho CRM and HubSpot.
 
 ONE flow for all three (D-700). The platform holds one OAuth app per vendor (the founder
 registers them, OPERATIONS gates A-1..A-3); each client consents once, and the refresh token
@@ -92,7 +92,7 @@ GOOGLE_CALENDAR_SCOPES: Final = (
     "https://www.googleapis.com/auth/calendar.freebusy",
 )
 #: Google Sheets: `drive.file` only, a NON-SENSITIVE scope that reaches just the files the
-#: client opens with Calevate or picks in Google's Picker (developers.google.com/workspace/
+#: client opens with WHYB Voice or picks in Google's Picker (developers.google.com/workspace/
 #: drive/api/guides/api-specific-auth, read 10 Oct 2026). Never `spreadsheets`, which is
 #: sensitive and reaches every sheet the person owns.
 GOOGLE_SHEETS_SCOPES: Final = ("https://www.googleapis.com/auth/drive.file",)
@@ -146,20 +146,20 @@ _PROVIDERS: Final[dict[OAuthKind, _Provider]] = {
     "google_calendar": _Provider(
         "google_calendar",
         "Google Calendar",
-        "calevate:google-calendar-oauth-state",
-        b"calevate:google-calendar-oauth-state:v1",
+        "whyb:google-calendar-oauth-state",
+        b"whyb:google-calendar-oauth-state:v1",
     ),
     "google_sheets": _Provider(
         "google_sheets",
         "Google Sheets",
-        "calevate:google-sheets-oauth-state",
-        b"calevate:google-sheets-oauth-state:v1",
+        "whyb:google-sheets-oauth-state",
+        b"whyb:google-sheets-oauth-state:v1",
     ),
     "zoho_crm": _Provider(
-        "zoho_crm", "Zoho CRM", "calevate:zoho-crm-oauth-state", b"calevate:zoho-crm-oauth-state:v1"
+        "zoho_crm", "Zoho CRM", "whyb:zoho-crm-oauth-state", b"whyb:zoho-crm-oauth-state:v1"
     ),
     "hubspot": _Provider(
-        "hubspot", "HubSpot", "calevate:hubspot-oauth-state", b"calevate:hubspot-oauth-state:v1"
+        "hubspot", "HubSpot", "whyb:hubspot-oauth-state", b"whyb:hubspot-oauth-state:v1"
     ),
 }
 
@@ -216,11 +216,11 @@ def unavailable(kind: OAuthKind) -> ProblemError:
         code=f"{kind}_not_configured",
         title=f"Connecting {label} is not switched on yet",
         detail=(
-            f"Calevate's link to {label} has not been set up on our side yet, so it cannot "
+            f"WHYB Voice's link to {label} has not been set up on our side yet, so it cannot "
             "be connected. Nothing else about your agents is affected."
         ),
         remediation=(
-            f"There is nothing for you to set up. Ask your Calevate team when {label} will "
+            f"There is nothing for you to set up. Ask your WHYB Voice team when {label} will "
             "be ready — quote the reference on this message."
         ),
     )
@@ -244,7 +244,7 @@ def _purpose_key(purpose: StatePurpose) -> bytes:
         purpose=f"{purpose.label} OAuth state",
         code="oauth_state_not_configured",
         title="Connecting accounts is not available",
-        local_fallback=f"calevate-local-dev-impersonation-grant-key:{settings.app_env}",
+        local_fallback=f"whyb-local-dev-impersonation-grant-key:{settings.app_env}",
         app_env=settings.app_env,
     )
     return hmac.new(parent, purpose.kdf_info + b"\x01", hashlib.sha256).digest()
@@ -351,7 +351,7 @@ def state_refused(kind: OAuthKind) -> ProblemError:
 def authorize_url(kind: OAuthKind, *, state: str, login_hint: str | None = None) -> str:
     """The consent URL a client is sent to.
 
-    For Google, `login_hint` is the address the person signed in to Calevate with, so
+    For Google, `login_hint` is the address the person signed in to WHYB Voice with, so
     Google offers that same account, and `include_granted_scopes` keeps whatever that
     account already granted us: Calendar and Sheets end up on ONE Google account, asked
     for only when each is connected.

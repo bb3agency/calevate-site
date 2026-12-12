@@ -2,8 +2,8 @@
 # driven exclusively by `scripts/vps-deploy.sh`.
 #
 # WHY THIS FILE DECLARES A PROJECT NAME. Compose defaults the project name to the
-# directory basename. The deploy root on the VPS is `/var/www/calevate`, so this file's
-# default there was `calevate` — the exact name `compose.prod.yml` declares. Both files
+# directory basename. The deploy root on the VPS is `/var/www/whyb`, so this file's
+# default there was `whyb` — the exact name `compose.prod.yml` declares. Both files
 # then addressed ONE compose project, and both define a service called `redis`: a bare
 # `docker compose up -d` in the deploy directory (this file is the default one) would
 # recreate PRODUCTION redis from the definition below — no `--appendonly yes`, no
@@ -23,22 +23,22 @@
 # directory basename) and this file no longer sees them. Local Postgres will look empty.
 # `make db-reset` reseeds; `docker volume ls` still lists the old ones if something in
 # there was worth keeping. Written up in docs/DEV-SETUP.md §2.
-name: calevate-dev
+name: whyb-dev
 
 services:
   postgres:
     image: pgvector/pgvector:pg16
     environment:
-      POSTGRES_USER: calevate
-      POSTGRES_PASSWORD: calevate
-      POSTGRES_DB: calevate
+      POSTGRES_USER: whyb
+      POSTGRES_PASSWORD: whyb
+      POSTGRES_DB: whyb
     # Host port 5433: 5432 is occupied by another project on this machine.
     ports:
       - "5433:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U calevate"]
+      test: ["CMD-SHELL", "pg_isready -U whyb"]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -65,8 +65,8 @@ services:
       context: infra/minio
     command: server /data --console-address ":9001"
     environment:
-      MINIO_ROOT_USER: calevate
-      MINIO_ROOT_PASSWORD: calevate123
+      MINIO_ROOT_USER: whyb
+      MINIO_ROOT_PASSWORD: whybvoice123
     ports:
       - "9000:9000"
       - "9001:9001"

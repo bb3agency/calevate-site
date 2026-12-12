@@ -14,7 +14,7 @@ Board, and an answer within 90 days (DPDP Rules 2025, official per the PIB backg
 india_regulation.md` §3). Its blanks are the long notice's blanks, spelled the same, so a
 value the client fills once fills both.
 
-The wording lives in `calevate_shared/spoken_lines.json` (G4-2), entries `privacy_notice.*`,
+The wording lives in `whyb_shared/spoken_lines.json` (G4-2), entries `privacy_notice.*`,
 keyed by the language's base code ("te", not "te-IN"). The languages offered are exactly
 those every one of those entries has lines for, so a language gains a notice by gaining its
 lines, never by a code change, and a staged agent language without them is held back by its
@@ -29,8 +29,8 @@ from __future__ import annotations
 from typing import Final, cast
 from uuid import UUID
 
-from calevate_shared import spoken_lines
-from calevate_shared.languages import built_languages
+from whyb_shared import spoken_lines
+from whyb_shared.languages import built_languages
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.compliance.caller_notice import (

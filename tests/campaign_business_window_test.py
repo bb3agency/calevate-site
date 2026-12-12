@@ -29,7 +29,7 @@ from apps.api.ingest import lead_policy
 from apps.api.ingest.lead_policy import CallbackPolicy, LeadCallPlan
 from apps.api.ingest.policy_routes import router as lead_calling_router
 from apps.workers.after_call_callbacks import default_bounds, default_slot
-from calevate_shared.calling_window import IST
+from whyb_shared.calling_window import IST
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text

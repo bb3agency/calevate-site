@@ -15,7 +15,7 @@ No URL to the store and no object key leaves this module, in a response or a log
 THIS PATH HAS ITS OWN BODY LIMIT. `core/middleware.MAX_BODY_BYTES` stays 2 MiB for every
 other route; `core/middleware.ROUTE_BODY_LIMITS` names these two POSTs at the file limit,
 and nginx gives the same two paths their own `client_max_body_size` and stops buffering
-them (`infra/nginx/calevate.conf.template`).
+them (`infra/nginx/whyb.conf.template`).
 """
 
 from __future__ import annotations

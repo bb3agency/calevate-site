@@ -30,7 +30,7 @@ from apps.api.crm import service as crm
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.workers.extraction import OfflineExtractor
 from apps.workers.redaction import redact
-from calevate_shared.extraction import ExtractionField, ExtractionSchemaSpec
+from whyb_shared.extraction import ExtractionField, ExtractionSchemaSpec
 from sqlalchemy import text
 from tests.api_security_test import _client, _make_tenant
 

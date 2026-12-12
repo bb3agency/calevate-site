@@ -26,8 +26,8 @@ from apps.api.ops.reply_times import (
     build_report,
     reply_time_report,
 )
-from calevate_shared.engine import ExecutionSnapshot
-from calevate_shared.events import CallQuality, CallTimeline, TurnTiming
+from whyb_shared.engine import ExecutionSnapshot
+from whyb_shared.events import CallQuality, CallTimeline, TurnTiming
 from sqlalchemy import text
 from tests.lead_columns_test import Tenant, _tenant
 
@@ -184,7 +184,7 @@ async def test_a_call_from_before_answer_times_is_not_measured_for_the_answer() 
 
 def test_the_targets_default_to_the_founders_typical_and_slow_figures() -> None:
     """D-896: 1.6 s typical, 2.2 s slow, replacing the unreachable 500 ms."""
-    from calevate_shared.config import Settings
+    from whyb_shared.config import Settings
 
     fields = Settings.model_fields
     assert fields["reply_time_typical_target_ms"].default == 1600

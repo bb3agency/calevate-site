@@ -61,7 +61,7 @@ import uuid_utils
 
 from apps.api.core.logging import get_logger, redact_mapping
 
-log = get_logger("calevate.alert")
+log = get_logger("whyb.alert")
 
 #: How long the writer waits for a connection and for the statement. Short on purpose: the
 #: delivery thread has a `flush_alerts` deadline in front of it and an atexit drain behind

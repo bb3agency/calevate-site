@@ -9,7 +9,7 @@ import { OTP_RESEND_COOLDOWN_MS } from "@/lib/authn/otp";
 import { problem, stubApi } from "./harness";
 
 const WRONG_CODE = problem(400, {
-  type: "urn:calevate:auth/invalid_second_factor",
+  type: "urn:whyb:auth/invalid_second_factor",
   title: "Wrong code",
   detail: "That code is not right.",
   code: "invalid_second_factor",
@@ -43,7 +43,7 @@ describe("verifying an address by emailed code", () => {
 
     stubApi({
       "POST /v1/auth/client/otp/request": problem(503, {
-        type: "urn:calevate:internal/unavailable",
+        type: "urn:whyb:internal/unavailable",
         title: "Unavailable",
         detail: "Unavailable",
         kind: "internal",

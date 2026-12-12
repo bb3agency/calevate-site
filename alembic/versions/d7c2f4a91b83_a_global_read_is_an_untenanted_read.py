@@ -14,7 +14,7 @@ WHAT WAS WRONG, MEASURED
 Permissive policies are OR'd per command, so `USING (true)` on a SELECT policy makes the
 table's `tenant_isolation` policy irrelevant to every read — by ANY session, not only by
 the untenanted one the exemption was written for. Measured on a migrated database as
-`calevate_app` (NOSUPERUSER NOBYPASSRLS), 14 Sep 2026: tenant B opens `tenant_session(B)`,
+`whyb_app` (NOSUPERUSER NOBYPASSRLS), 14 Sep 2026: tenant B opens `tenant_session(B)`,
 selects tenant A's row by its vendor reference, and gets `count = 1` on
 `engine_agent_routes` and on `engine_kb_routes`. `pipecat_kb_objects` carries the same
 expression and therefore the same property.

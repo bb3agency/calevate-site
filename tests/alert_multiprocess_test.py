@@ -68,7 +68,7 @@ with open(sys.argv[1], "w") as handle:
 
 def _fire_in_a_separate_process(*, service: str, code: str) -> int:
     """How many alerts that process actually SENT. A real fork, not a thread."""
-    out = Path(tempfile.gettempdir()) / f"calevate-alert-mp-{uuid.uuid4().hex}.json"
+    out = Path(tempfile.gettempdir()) / f"whyb-alert-mp-{uuid.uuid4().hex}.json"
     try:
         proc = subprocess.run(
             [sys.executable, "-c", _WORKER, str(out), service, code],

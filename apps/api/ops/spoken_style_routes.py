@@ -20,8 +20,8 @@ from datetime import datetime
 from typing import Annotated, Any, Literal
 from uuid import UUID
 
-from calevate_shared.languages import find_language
-from calevate_shared.spoken_style import (
+from whyb_shared.languages import find_language
+from whyb_shared.spoken_style import (
     EntryKind,
     StyleEntry,
     default_entries,
@@ -231,7 +231,7 @@ async def _view(session: AsyncSession, tag: str) -> LanguageOut:
             )
         )
     # Reviewed when a publication exists and every entry it puts in force carries the
-    # reviewer's approval: the rule `calevate_shared.spoken_style` applies to the prompt.
+    # reviewer's approval: the rule `whyb_shared.spoken_style` applies to the prompt.
     reviewed = publication is not None and all(k in published_approved for k in in_force)
     live = [e for e in entries if e.status != "retired"]
     history = await store.publication_history(session, language=tag)

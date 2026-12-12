@@ -101,7 +101,7 @@ describe("the test-call button", () => {
   it("shows a press the dial hold refused as the pause, not as a red failure", async () => {
     // `engine/outage.outage_hold_error`, as the API sends it.
     const refused = new ApiProblem(503, {
-      type: "https://calevate.tech/problems/engine_outage_hold",
+      type: "https://whybvoice.com/problems/engine_outage_hold",
       title: "Calls are paused for a moment",
       detail: "The phone system is not answering right now, so this call was not placed.",
       kind: "transient",
@@ -115,7 +115,7 @@ describe("the test-call button", () => {
 
 describe("a save kept while the phone service is down", () => {
   const kept = new ApiProblem(503, {
-    type: "https://calevate.tech/problems/saved_goes_live_later",
+    type: "https://whybvoice.com/problems/saved_goes_live_later",
     title: "Saved",
     detail: "It goes live when our phone service answers again, usually within minutes.",
     kind: "dependency",

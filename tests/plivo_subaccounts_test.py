@@ -37,7 +37,7 @@ from apps.api.ops import trial_number
 from apps.workers import carrier_accounts as carrier_jobs
 from apps.workers.fleet_walk import resumed_walk
 from arq import Retry
-from calevate_shared.engine import NumberSpec
+from whyb_shared.engine import NumberSpec
 from sqlalchemy import text
 from tests.conftest import create_org_with_receptionist
 from tests.plivo_subaccount_fakes import MAIN_AUTH, PlivoReseller
@@ -109,7 +109,7 @@ async def test_it_is_made_once_switched_on_named_by_our_id_and_its_token_is_neve
     assert made == {
         "auth_id": first,
         "auth_token": "a-sub-account-token",
-        "name": f"calevate-{tenant_id}",
+        "name": f"whyb-{tenant_id}",
         "enabled": True,
     }
     async with tenant_session(tenant_id) as session:
@@ -130,7 +130,7 @@ async def test_one_made_before_a_crash_is_found_by_name_and_one_switched_off_is_
     tenant_id = await _org()
     for n in range(25):  # More than one page of the list.
         plivo.make_subaccount(f"someone-else-{n}")
-    lost = plivo.make_subaccount(f"calevate-{tenant_id}", enabled=False)
+    lost = plivo.make_subaccount(f"whyb-{tenant_id}", enabled=False)
     with alert_scope() as raised:
         assert await ensure_carrier_account(tenant_id) == lost
     assert len(plivo.subaccounts) == 26 and plivo.subaccounts[lost]["enabled"] is True
@@ -219,7 +219,7 @@ async def test_the_job_retries_then_alarms_and_leaves_a_trial_alone(
 async def test_a_number_is_bought_into_it_answering_through_its_own_application(
     plivo: PlivoReseller,
 ) -> None:
-    sub = plivo.make_subaccount("calevate-x")
+    sub = plivo.make_subaccount("whyb-x")
     ref = plivo.paper("accepted", sub)
     carrier = PlivoCarrier(plivo.client())
     bought = await carrier.buy(
@@ -227,7 +227,7 @@ async def test_a_number_is_bought_into_it_answering_through_its_own_application(
     )
     held = plivo.numbers[plivo.sold]
     app = plivo.voice_apps[held["application"].rstrip("/").rsplit("/", 1)[1]]
-    assert (held["subaccount"], app["subaccount"], app["app_name"]) == (sub, sub, "calevate-calls")
+    assert (held["subaccount"], app["subaccount"], app["app_name"]) == (sub, sub, "whyb-calls")
     assert bought.account_ref == sub
     # The main account's own application is a different one, and both are found again.
     main = await carrier._application()
@@ -296,7 +296,7 @@ async def test_a_sub_account_is_read_from_an_id_or_a_uri() -> None:
 async def test_a_number_held_while_its_agent_is_broken_is_held_inside_its_sub_account(
     plivo: PlivoReseller,
 ) -> None:
-    sub = plivo.make_subaccount("calevate-x")
+    sub = plivo.make_subaccount("whyb-x")
     number = plivo.sold
     plivo.numbers[number] = {"number": number, "subaccount": sub, "application": None}
     e164 = f"+{number}"
@@ -313,7 +313,7 @@ async def test_a_number_our_main_account_holds_moves_into_the_client_before_it_i
 ) -> None:
     from apps.api.engine.number_papers import number_papers
 
-    sub = plivo.make_subaccount("calevate-x")
+    sub = plivo.make_subaccount("whyb-x")
     ref = plivo.paper("accepted", sub)
     plivo.numbers[plivo.sold] = {"number": plivo.sold, "subaccount": None}
     desk = number_papers("plivo")
@@ -324,7 +324,7 @@ async def test_a_number_our_main_account_holds_moves_into_the_client_before_it_i
     # Linked where it already is: nothing moves.
     await desk.link(f"+{plivo.sold}", ref, account_ref=sub)
     # A number tied to another business's papers does not move, and says why.
-    other = plivo.make_subaccount("calevate-y")
+    other = plivo.make_subaccount("whyb-y")
     with pytest.raises(ProblemError) as refused:
         await desk.link(f"+{plivo.sold}", ref, account_ref=other)
     assert refused.value.code == "carrier_number_tied_to_account"
@@ -467,7 +467,7 @@ async def test_a_missing_one_of_a_closed_account_is_simply_marked_closed(
 async def test_the_shared_trial_number_is_only_ever_one_of_our_main_account(
     plivo: PlivoReseller, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    sub = plivo.make_subaccount("calevate-x")
+    sub = plivo.make_subaccount("whyb-x")
     ours, theirs = "918011110001", "918011110002"
     plivo.numbers[ours] = {"number": ours, "voice_enabled": True, "subaccount": None}
     plivo.numbers[theirs] = {"number": theirs, "voice_enabled": True, "subaccount": sub}
@@ -532,7 +532,7 @@ async def test_papers_are_filed_and_read_for_the_clients_sub_account() -> None:
 async def test_a_call_on_a_clients_number_is_handled_acting_as_its_sub_account(
     plivo: PlivoReseller,
 ) -> None:
-    sub = plivo.make_subaccount("calevate-x")
+    sub = plivo.make_subaccount("whyb-x")
     plivo.numbers[plivo.sold] = {"number": plivo.sold, "subaccount": sub}
     plivo.numbers["918011112222"] = {"number": "918011112222", "subaccount": None}
     plivo.sub_calls[sub] = {
@@ -565,7 +565,7 @@ async def test_a_number_nobody_holds_falls_back_to_our_account_except_for_a_dial
 async def test_a_dial_from_a_clients_number_is_placed_by_its_sub_account(
     plivo: PlivoReseller,
 ) -> None:
-    sub = plivo.make_subaccount("calevate-x")
+    sub = plivo.make_subaccount("whyb-x")
     plivo.numbers[plivo.sold] = {"number": plivo.sold, "subaccount": sub}
     line = await line_of_number(PlivoCarrier(plivo.client()), f"+{plivo.sold}", strict=True)
     placed = await line.dial(

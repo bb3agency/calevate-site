@@ -40,7 +40,7 @@ from apps.api.db.session import tenant_session
 from apps.api.engine import get_engine, reset_engine_cache
 from apps.api.engine.vendor_http import EngineRejectedError
 from apps.workers.callbacks import UNCONFIRMED_REASON, dispatch_due_callbacks
-from calevate_shared.engine import CallContext
+from whyb_shared.engine import CallContext
 from sqlalchemy import text
 from tests.conftest import (
     _owner_of,
@@ -413,7 +413,7 @@ async def test_a_halt_the_memo_has_not_seen_still_stops_the_callback(
     async def _halted() -> loadshed.PlatformStatus:
         return loadshed.PlatformStatus(mode="normal", outbound_halted=True)
 
-    monkeypatch.setattr(loadshed, "_REDIS_KEY", f"calevate:test:{uuid.uuid4().hex}")
+    monkeypatch.setattr(loadshed, "_REDIS_KEY", f"whyb:test:{uuid.uuid4().hex}")
     monkeypatch.setattr(loadshed, "_read_durable", _halted)
     monkeypatch.setattr(
         loadshed,

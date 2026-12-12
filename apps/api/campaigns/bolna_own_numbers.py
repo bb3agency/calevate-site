@@ -36,7 +36,7 @@ from decimal import Decimal
 from typing import Final, Literal
 from uuid import UUID
 
-from calevate_shared.engine import AvailableNumber, VoiceEngine
+from whyb_shared.engine import AvailableNumber, VoiceEngine
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 

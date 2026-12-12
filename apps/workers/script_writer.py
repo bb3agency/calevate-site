@@ -42,7 +42,7 @@ from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Any, Final, Literal
 from uuid import UUID
 
-from calevate_shared.call_script import (
+from whyb_shared.call_script import (
     MAX_PROCEDURE_STEPS,
     MAX_SCENARIO_QA,
     MAX_SCRIPT_STAGES,
@@ -59,11 +59,11 @@ from calevate_shared.call_script import (
     check_wait,
     is_example_led,
 )
-from calevate_shared.call_words import LivePattern, say
-from calevate_shared.config import setting_default
-from calevate_shared.device_paths import named_platforms
-from calevate_shared.opening_notices import OpeningNotices
-from calevate_shared.spoken_guard import (
+from whyb_shared.call_words import LivePattern, say
+from whyb_shared.config import setting_default
+from whyb_shared.device_paths import named_platforms
+from whyb_shared.opening_notices import OpeningNotices
+from whyb_shared.spoken_guard import (
     ENGLISH_RUN,
     OWN_SCRIPT_RULE,
     english_problem,
@@ -2021,7 +2021,7 @@ EDIT_MAP_INSTRUCTION: Final = (
 _EDIT_MAP_FORMAT: Final[dict[str, object]] = {
     "type": "json_schema",
     "json_schema": {
-        "name": "calevate_script_edit_map",
+        "name": "whyb_script_edit_map",
         "strict": True,
         "schema": {
             "type": "object",

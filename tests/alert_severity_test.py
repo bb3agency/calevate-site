@@ -39,7 +39,7 @@ from apps.api.core.settings import get_settings
 from apps.api.db.session import untenanted_session
 from sqlalchemy import text
 
-OPERATOR = "sri@calevate.tech"
+OPERATOR = "sri@whybvoice.com"
 PLANTED_PHONE = "+919876543210"
 
 #: One code per rung, chosen from the real registry rather than invented, so a

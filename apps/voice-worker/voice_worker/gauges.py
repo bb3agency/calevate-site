@@ -20,7 +20,7 @@ from collections import defaultdict
 from collections.abc import Mapping
 from typing import Final
 
-from calevate_shared.voice_session import CallSpend, ServiceTiming
+from whyb_shared.voice_session import CallSpend, ServiceTiming
 from pipecat.frames.frames import MetricsFrame
 from pipecat.metrics.metrics import (
     LLMUsageMetricsData,

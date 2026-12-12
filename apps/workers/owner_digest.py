@@ -11,7 +11,7 @@ lead, nothing waiting, nothing spent) sends nothing: a summary of zeros every ev
 the owner to ignore it.
 
 Email to the owners and billing address (`account_recipients`), sender purpose NOTIFICATIONS
-(`docs/EMAILS.md` N11). WhatsApp only through Calevate's own account, only while
+(`docs/EMAILS.md` N11). WhatsApp only through WHYB Voice's own account, only while
 `whatsapp_enabled`, and only to an owner whose opt-in is on file (`whatsapp.resolve_
 destination`), with the counts-only template `whatsapp_template_owner_digest`.
 """
@@ -24,7 +24,7 @@ from typing import Any, Final
 from uuid import UUID
 
 from arq import Retry
-from calevate_shared.backoff import ladder_delay_s
+from whyb_shared.backoff import ladder_delay_s
 from sqlalchemy import text
 
 from apps.api.billing.plans import IST

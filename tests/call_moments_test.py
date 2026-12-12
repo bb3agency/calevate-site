@@ -43,7 +43,7 @@ from apps.workers.moments import (
     merge_moments,
 )
 from apps.workers.pipeline import _persist_extraction
-from calevate_shared.extraction import MOMENT_KINDS
+from whyb_shared.extraction import MOMENT_KINDS
 from sqlalchemy import text
 from tests.pipeline_audit_test import _completed_call
 
@@ -422,7 +422,7 @@ def test_the_module_and_the_wire_agree_on_the_closed_sets() -> None:
 
     from apps.api.crm.schemas import CallMomentOut
     from apps.workers.moments import MomentKind, MomentPrecision, MomentSource
-    from calevate_shared.extraction import MOMENT_KINDS, MomentCategory
+    from whyb_shared.extraction import MOMENT_KINDS, MomentCategory
 
     def wire(name: str) -> set[Any]:
         return set(get_args(CallMomentOut.model_fields[name].annotation))

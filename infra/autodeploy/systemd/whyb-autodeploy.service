@@ -1,0 +1,32 @@
+[Unit]
+Description=WHYB Voice automatic deploy of the production branch (backup first)
+Documentation=file:///var/www/whyb/docs/DEPLOYMENT.md
+After=docker.service network-online.target postgresql.service
+Wants=network-online.target
+# A run that fails or is killed reaches the same alert path as the backup units.
+OnFailure=whyb-backup-alert@%n.service
+
+[Service]
+Type=oneshot
+User=whyb
+Group=whyb
+SupplementaryGroups=docker
+WorkingDirectory=/var/www/whyb
+Environment=HOME=/home/whyb
+Environment=VPS_CLIENT_PATH=/var/www/whyb
+# The four nginx values vps-deploy.sh needs when nginx is in the plan. Hostnames and paths,
+# never secrets (DEPLOYMENT §9.4a); NGINX_AUTO_RELOAD stays unset, so an nginx change stops
+# the deploy with the `sudo install` lines for a human, as a hand deploy does.
+Environment=ROOT_DOMAIN=whybvoice.com
+Environment=TLS_LIVE_DIR=/etc/ssl/whyb/live
+Environment=ORIGIN_CERT_PATH=/etc/ssl/whyb/origin.pem
+Environment=ORIGIN_KEY_PATH=/etc/ssl/whyb/origin.key
+# A login shell, so node, pnpm, pm2 and uv are on PATH exactly as they are for
+# `sudo -iu whyb`, the shell every hand deploy has run in.
+ExecStart=/bin/bash -lc 'exec /var/www/whyb/scripts/deploy/auto-deploy.sh'
+# A full web build on the starter host takes well over ten minutes; a wedged run is still
+# ended and reported.
+TimeoutStartSec=90m
+# NoNewPrivileges is deliberately NOT set: the backup is taken through sudo, which it
+# would disable.
+PrivateTmp=yes

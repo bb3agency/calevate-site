@@ -35,7 +35,7 @@ became a conjunction of three facts with three different owners:
 1. **`selectable`** — this repository permits the model on merit: the engine supports the
    identifier, its request-field traps are ones we mitigate at the wire, and it sits in the
    per-minute cost tier a voice product can carry. A reviewed commit; lives in
-   `calevate_shared.engine.LLM_MODELS`.
+   `whyb_shared.engine.LLM_MODELS`.
 2. **The leg is addressable here** — a credential for the provider, and on Azure ALSO a
    deployment, because Azure alone addresses an operator-chosen deployment id that can
    never be derived from a model name.
@@ -109,7 +109,7 @@ from dataclasses import dataclass
 from decimal import Decimal
 from typing import Final, Literal, get_args
 
-from calevate_shared.engine import (
+from whyb_shared.engine import (
     LLM_MODELS,
     OFF_CALL_LLM_MODELS,
     OWN_MODEL_CALL_LLM_MODELS,
@@ -117,7 +117,7 @@ from calevate_shared.engine import (
     LlmProvider,
     leg_for_model,
 )
-from calevate_shared.model_lifecycle import MODEL_LIFECYCLE
+from whyb_shared.model_lifecycle import MODEL_LIFECYCLE
 
 from apps.api.billing.engine_minutes import ATTESTED_MINUTE_ENGINES
 from apps.api.billing.rates import (
@@ -155,7 +155,7 @@ LLM_MODEL_SOURCES: Final[tuple[LlmModelSource, ...]] = get_args(LlmModelSource)
 #: five-minute jobs. A CLIENT has no ops console, no vendor portal and no keys; the ground is
 #: not a thing they can act on, and printing it ("install the provider's key in the ops
 #: console") tells them to do something impossible. So a client is told the one true thing
-#: they CAN act on: the model is not on their account yet, and their Calevate team enables it.
+#: they CAN act on: the model is not on their account yet, and their WHYB Voice team enables it.
 #:
 #: The split is chosen at the ROUTE by realm, not inferred from a role: the client realm's
 #: reader asks for `"client"` and the admin realm's for `"operator"`, so an operator viewing
@@ -391,7 +391,7 @@ UNAVAILABLE_REASON: Final = NO_DEPLOYMENT_REASON
 #: and no internal em-dash so it completes both "Cannot be chosen — {…}" on the picker and
 #: "…is a model this platform supports, but {…}. Until it is, …" in the validator refusal.
 CLIENT_UNAVAILABLE_REASON: Final = (
-    "it isn't switched on for your account yet; ask your Calevate team to enable it"
+    "it isn't switched on for your account yet; ask your WHYB Voice team to enable it"
 )
 
 
@@ -542,9 +542,9 @@ def own_model_offerable_models() -> frozenset[str]:
 # The contradiction, recorded rather than resolved here, because resolving it is not this
 # module's to do (D-477, OPERATIONS §2 gate 41):
 #
-#   * `calevate_shared/config.py`'s `gemini_api_key` comment bars the Google AI Studio
+#   * `whyb_shared/config.py`'s `gemini_api_key` comment bars the Google AI Studio
 #     Developer API from the DASHBOARD leg, on a stated ground about free-tier data use.
-#   * `calevate_shared/engine.py`'s `GoogleDirectModel` block permits two Gemini models on
+#   * `whyb_shared/engine.py`'s `GoogleDirectModel` block permits two Gemini models on
 #     the IN-CALL leg on entirely different grounds — the thinking-budget trap being
 #     eliminated, and price — and does not mention data use at all.
 #
@@ -681,7 +681,7 @@ NO_DASHBOARD_LEG_REASON: Final = (
 #: their agents are running on it, and the limitation is entirely ours — so the only true
 #: sentence is the one that says so and does not ask them to do anything.
 CLIENT_DASHBOARD_UNAVAILABLE_REASON: Final = (
-    "the AI model on your account runs your phone agents, but Calevate cannot yet use it for "
+    "the AI model on your account runs your phone agents, but WHYB Voice cannot yet use it for "
     "the in-app assistant"
 )
 
@@ -799,7 +799,7 @@ def tenant_dashboard_leg(*, model: str, source: LlmModelSource = "organization")
     **`source` IS `resolve_llm_model`'s OWN THIRD FIELD, CARRIED RATHER THAN RE-DERIVED**,
     and it is here because the assist surfaces put sentences like "the AI model you chose" in
     front of a client. That is true on the `agent` and `organization` rungs and FALSE on the
-    `platform` one, where the account chose nothing and Calevate picked for it — the state a
+    `platform` one, where the account chose nothing and WHYB Voice picked for it — the state a
     new account is in, and (since D-530 moved the platform default to a leg this dashboard
     cannot serve) the state that reaches the substitution sentence by default rather than by
     accident. The leg is still the platform model's leg, so the assistant keeps behaving
@@ -941,7 +941,7 @@ def validate_llm_model(
 
     `audience` decides only the WORDING of the `llm_model_not_deployed` refusal's ground —
     the client realm passes `"client"` so a client submitting a blocked model (the picker
-    disables it, but a hand-built request can still reach here) is told to ask their Calevate
+    disables it, but a hand-built request can still reach here) is told to ask their WHYB Voice
     team rather than to edit a deployments setting. Default `"operator"` for the admin realm
     and every existing caller.
 

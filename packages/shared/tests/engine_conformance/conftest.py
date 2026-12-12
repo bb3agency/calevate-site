@@ -21,7 +21,7 @@ from apps.api.engine.fake import (
     EXTERNAL_DEPLOYMENT_CAPABILITIES,
     FakeEngine,
 )
-from calevate_shared.engine import VoiceEngine
+from whyb_shared.engine import VoiceEngine
 from tests.engine_subjects.bolna import BOLNA
 from tests.engine_subjects.pipecat import PIPECAT, PipecatSubject
 from tests.engine_subjects.subject import Subject

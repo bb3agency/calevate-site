@@ -153,7 +153,7 @@ from datetime import UTC, date, datetime, time, timedelta
 from typing import Any, Final, Literal
 from uuid import UUID
 
-from calevate_shared.calling_window import IST
+from whyb_shared.calling_window import IST
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -852,7 +852,7 @@ def _parse_schedule(raw: object, *, campaign_id: UUID) -> DueSchedule | None:
             "WORKER_TERMINAL",
             "campaign_schedule_kind_unknown",
             detail=(
-                f"this schedule type ({kind!r}) isn't one Calevate can run; campaign not started"
+                f"this schedule type ({kind!r}) isn't one WHYB Voice can run; campaign not started"
             ),
             campaign_id=str(campaign_id),
         )

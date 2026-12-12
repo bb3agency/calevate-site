@@ -1,0 +1,1838 @@
+{
+  "about": "Spoken-register guidance for voice agents, per call language and business type. AI-drafted 10 Oct 2026 and expanded 11 Oct 2026 (founder decisions 3, 10 Oct, and the 11 Oct spoken-style rules). EVERY entry here is needs_native_review except prompt_examples (founder approved 14 Oct 2026, see its note): the founder reviews them on the admin screen Ops > Spoken style, whose published edits are stored in the database and layered over this file (whyb_shared.spoken_style.install_published). What each part is for: register is the one-line description of how the language is spoken; word_swaps pairs a formal or written form (left) with what people actually say (right), and the ones named in prompt_swaps go into every agent's prompt in that language, while the whole list guides the script writer, the test callers and the test checks; fillers are the spoken tags and light fillers people use; number_rules and punctuation say how numbers and sentences are written for a voice; examples are example exchanges per business type that show HOW to speak, never facts (no price, time, address or stock level, so an agent cannot repeat a made-up fact); openings are a starter's greeting; spelled_address is how an agent whose caller follows along on a screen spells a web address (D-906): each letter by its English name in the language's letters, a comma between, so a spelled letter is not heard as a word of the language. SCRIPT (founder, 23 Oct 2026, D-861, reversing the 11 Oct English-letters rule): every spoken line is written wholly in the language's own letters, English words and amounts too (కాల్, డెలివరీ, వన్ ట్వంటీ రూపీస్; कॉल, डिलीवरी), after the founder heard a competitor's agent written that way as very human-sounding on Cartesia; every line rewritten to that rule is needs_native_review. Telugu went back on 20 Nov 2026 (founder, after a Varsha call where call and app were misread): Telugu words in Telugu letters, English words and amounts in English letters; Hindi is unchanged. Register sources for te-IN: Telugu has a literary register (grandhika) and a spoken standard (vyavaharika, the sishta vyavaharika of educated everyday speech), the latter championed by Gidugu Venkata Ramamurthy (https://en.wikipedia.org/wiki/Gidugu_Venkata_Ramamurthy; https://www.deccanchronicle.com/lifestyle/culture-and-society/telugu-language-day-commemorates-gidugu-revolutionary-behind-simple-telugu-usage-1983163). Telugu-English code-mixing ('Tenglish') is extensively used in Hyderabad (Dutta and Rajeswari, Texas Linguistics Forum 2015, https://asol.ling.utexas.edu/salsa/proceedings/2015/Dutta.pdf); Standard and Telangana Telugu differences and code-mixing in speech are studied in Sravani, Kameswari and Mamidi 2021 (https://aclanthology.org/2021.calcs-1.1). Voice facts (Cartesia, read 11 Oct 2026): sonic-3.6 lists Telugu (te); it varies pacing and intonation to the transcript without SSML, pause length adapts to the sentence, and disfluencies such as 'uhm' give a thinking pace (https://docs.cartesia.ai/build-with-cartesia/tts-models/latest); full, punctuated sentences ending in . ? or ! give the best pacing (https://docs.cartesia.ai/build-with-cartesia/sonic-3-5/prompting-tips). Code-switching is documented only for Hindi written in Latin script; Telugu-English mixing is UNVERIFIED in the vendor docs and confirmed only by the founder's ear test (\"whole chilli\", \"call\", \"kg\" spoken naturally). The number style (prices, quantities and times in English words as shop people say them) is the founder's decision of 11 Oct 2026; Cartesia's own guidance would let the model normalise digits, which the founder's ear test overrode for Telugu calls. written_form (F-5, 5 Nov 2026) is one short line the founder writes in the language's own letters the way native speakers write it, suffixes and question particles joined to their word; the in-call written-form rule quotes it, and it stays empty until he writes it. spoken_dates holds how a booked or offered time is said on a call in the language (weekday and month names and fill-in templates, file-only); a language whose block says missing is spoken in English until the founder writes it. english_in_own_letters (true on a language row) marks a language whose spoken lines write English words in its own letters too, so a line with English letters in it is refused (D-861; Hindi only since Telugu went back on 20 Nov 2026); absent means English words may stay in English letters.",
+  "languages": {
+    "te-IN": {
+      "review": "needs_native_review",
+      "reviewed_by": null,
+      "spoken_dates": {
+        "missing": "Not written yet: the founder writes this language's weekday and month names and the same templates as en-IN (moment, window, any_time, every_day, on_days, day_hours, day_all_day, week_hours, the two separators and meridiem). Until then booked and offered times on a call in this language are said in English."
+      },
+      "written_form": "",
+      "register_name": "Neutral spoken Telugu",
+      "spelled_address": "బీ, సీ, డీ, డాట్ కామ్",
+      "spoken_amounts": "\"one twenty rupees\", \"five thousand\"",
+      "register": "Spoken Telugu as friends talk on the phone, neutral for Telangana and Andhra: English words people use, in English letters; spoken verbs. అండి or గారు once a reply at most, never after ండి: చెయ్యండి, not చేయండి అండి.",
+      "examples": {
+        "_default": [
+          [
+            "agent",
+            "హా, చెప్పండి. ఒక్క సెకండ్ అండి, చూసి చెప్తాను."
+          ],
+          [
+            "caller",
+            "తర్వాత చెప్తాను, ఇప్పుడు కొంచెం బిజీ."
+          ],
+          [
+            "agent",
+            "సరే అండి, no problem. మీకు వీలైనప్పుడు call చెయ్యండి."
+          ]
+        ],
+        "retail": [
+          [
+            "caller",
+            "మీ దగ్గర ఎండు మిర్చి దొరుకుతుందా అండి?"
+          ],
+          [
+            "agent",
+            "హా అండి, చెప్తాను. మీకు whole chilli కావాలా, powder కావాలా?"
+          ],
+          [
+            "caller",
+            "powder. ఒక kg ఎంత?"
+          ],
+          [
+            "agent",
+            "ఒక్క సెకండ్ అండి, price చూసి చెప్తాను."
+          ],
+          [
+            "caller",
+            "సరే. home delivery ఉంటుందా?"
+          ],
+          [
+            "agent",
+            "delivery details నా దగ్గర లేవండి. మీది ఏ area?"
+          ]
+        ],
+        "local_services": [
+          [
+            "caller",
+            "రేపు హెయిర్ కట్ కి slot ఉందా?"
+          ],
+          [
+            "agent",
+            "ఒక్క సెకండ్ అండి, చూసి చెప్తాను."
+          ],
+          [
+            "agent",
+            "రేపు ఏ టైమ్ అయితే మీకు వీలవుతుంది?"
+          ],
+          [
+            "caller",
+            "సాయంత్రం ఐదు తర్వాత."
+          ],
+          [
+            "agent",
+            "మీ పేరు చెప్తారా?"
+          ]
+        ],
+        "automobile": [
+          [
+            "caller",
+            "bike సర్వీస్ కి ఇవ్వాలి, ఎప్పుడు తీసుకురావొచ్చు?"
+          ],
+          [
+            "agent",
+            "మీ bike ఏ model?"
+          ],
+          [
+            "caller",
+            "Splendor. brakes కొంచెం problem ఉంది."
+          ],
+          [
+            "agent",
+            "ఏ రోజు తీసుకురాగలరు?"
+          ],
+          [
+            "caller",
+            "Saturday morning."
+          ],
+          [
+            "agent",
+            "ఓకే అండి, Saturday మార్నింగ్. మీ పేరు చెప్తారా?"
+          ]
+        ],
+        "real_estate": [
+          [
+            "caller",
+            "మీ project లో two BHK ఫ్లాట్స్ ఉన్నాయా?"
+          ],
+          [
+            "agent",
+            "ఒక్క నిమిషం అండి, చూసి చెప్తాను."
+          ],
+          [
+            "agent",
+            "మీ budget దాదాపు ఎంతలో చూస్తున్నారు?"
+          ],
+          [
+            "caller",
+            "seventy lakhs వరకు. ముందు site చూడాలి."
+          ],
+          [
+            "agent",
+            "site visit కి ఏ రోజు వీలవుతుంది?"
+          ]
+        ],
+        "clinic": [
+          [
+            "caller",
+            "doctor గారిని చూపించుకోవాలి, appointment దొరుకుతుందా?"
+          ],
+          [
+            "agent",
+            "తప్పకుండా అండి. ఏ problem తో వస్తున్నారు?"
+          ],
+          [
+            "caller",
+            "రెండు రోజుల నుంచి జ్వరం."
+          ],
+          [
+            "agent",
+            "అయ్యో, అర్థమైంది అండి. మీకు ఏ రోజు, ఏ టైమ్ వీలవుతుంది?"
+          ]
+        ],
+        "insurance": [
+          [
+            "caller",
+            "నా policy renewal date ఎప్పుడు?"
+          ],
+          [
+            "agent",
+            "మీ policy details నా దగ్గర లేవండి. ఏ policy తీసుకున్నారు?"
+          ],
+          [
+            "caller",
+            "హెల్త్ policy అండి."
+          ],
+          [
+            "agent",
+            "మీ పేరు, policy number చెప్తే note చేసుకుంటాను."
+          ]
+        ],
+        "education": [
+          [
+            "caller",
+            "స్పోకెన్ ఇంగ్లీష్ కోర్స్ కి admission ఉందా?"
+          ],
+          [
+            "agent",
+            "హా అండి, చెప్తాను. student ఏ class చదువుతున్నారు?"
+          ],
+          [
+            "caller",
+            "Inter second year."
+          ],
+          [
+            "agent",
+            "ముందు ఒక demo class చూస్తారా?"
+          ]
+        ]
+      },
+      "word_swaps": [
+        [
+          "ధన్యవాదాలు",
+          "thanks అండి"
+        ],
+        [
+          "మరియు",
+          "(join with ఇంకా or leave it out)"
+        ],
+        [
+          "కొనుగోలు",
+          "కొంటారు"
+        ],
+        [
+          "సుమారు",
+          "దాదాపు"
+        ],
+        [
+          "అవసరం",
+          "కావాలి"
+        ],
+        [
+          "దయచేసి",
+          "(leave it out)"
+        ],
+        [
+          "సమాచారం",
+          "details"
+        ],
+        [
+          "ప్రస్తుతం",
+          "ఇప్పుడు"
+        ],
+        [
+          "వేచి ఉండండి",
+          "ఒక్క నిమిషం అండి"
+        ],
+        [
+          "క్షమించండి",
+          "sorry అండి"
+        ],
+        [
+          "తెలియజేయండి",
+          "చెప్పండి"
+        ],
+        [
+          "తెలియజేస్తాను",
+          "చెప్తాను"
+        ],
+        [
+          "వివరాలు",
+          "details"
+        ],
+        [
+          "ధర",
+          "price"
+        ],
+        [
+          "అందుబాటులో ఉంది",
+          "ఉంది"
+        ],
+        [
+          "తిరిగి కాల్ చేస్తాము",
+          "మళ్ళీ call చేస్తాం"
+        ],
+        [
+          "సహజంగా పండించిన",
+          "natural గా పండించిన"
+        ],
+        [
+          "ఆహార పదార్థాలు",
+          "items"
+        ],
+        [
+          "ఆహారాలు",
+          "items"
+        ],
+        [
+          "సాధారణంగా",
+          "మామూలుగా"
+        ],
+        [
+          "యొక్క",
+          "(leave it out)"
+        ],
+        [
+          "చేయాలనుకుంటున్నారా",
+          "చేస్తారా"
+        ],
+        [
+          "కోరుకుంటున్నారా",
+          "కావాలా"
+        ],
+        [
+          "ఏమిటి",
+          "ఏంటి"
+        ],
+        [
+          "ఏమి కావాలి",
+          "ఏం కావాలి"
+        ],
+        [
+          "చేస్తాము",
+          "చేస్తాం"
+        ],
+        [
+          "ఉన్నాము",
+          "ఉన్నాం"
+        ],
+        [
+          "అమ్ముతాము",
+          "అమ్ముతాం"
+        ],
+        [
+          "నమోదు చేసుకున్నారు",
+          "register చేసుకున్నారు"
+        ],
+        [
+          "నమోదు చేసుకున్నారా",
+          "register చేసుకున్నారా"
+        ],
+        [
+          "నమోదు చేసుకున్న",
+          "register చేసుకున్న"
+        ],
+        [
+          "నమోదు",
+          "note"
+        ],
+        [
+          "నిర్ధారించండి",
+          "confirm చెయ్యండి"
+        ],
+        [
+          "నిర్ధారిస్తాను",
+          "confirm చేస్తాను"
+        ],
+        [
+          "ధృవీకరించండి",
+          "confirm చెయ్యండి"
+        ],
+        [
+          "సంప్రదించండి",
+          "call చెయ్యండి"
+        ],
+        [
+          "అభ్యర్థన",
+          "request"
+        ],
+        [
+          "సేవలు",
+          "services"
+        ],
+        [
+          "ఉత్పత్తులు",
+          "products"
+        ],
+        [
+          "పరిమాణం",
+          "quantity"
+        ],
+        [
+          "చిరునామా",
+          "address"
+        ],
+        [
+          "చెల్లింపు",
+          "payment"
+        ],
+        [
+          "రుసుము",
+          "charges"
+        ],
+        [
+          "పంపిణీ",
+          "delivery"
+        ],
+        [
+          "అనుకూలంగా",
+          "వీలుగా"
+        ],
+        [
+          "ఎందుకనగా",
+          "ఎందుకంటే"
+        ],
+        [
+          "కావున",
+          "అందుకే"
+        ],
+        [
+          "అయినప్పటికీ",
+          "అయినా"
+        ],
+        [
+          "చేయుచున్నాను",
+          "చేస్తున్నాను"
+        ],
+        [
+          "కలదు",
+          "ఉంది"
+        ],
+        [
+          "సహాయం",
+          "help"
+        ],
+        [
+          "సహాయపడతాను",
+          "help చేస్తాను"
+        ],
+        [
+          "వినియోగదారులు",
+          "customers"
+        ],
+        [
+          "ఖాతాదారులు",
+          "customers"
+        ],
+        [
+          "సంస్థ",
+          "company"
+        ],
+        [
+          "స్వాగతం",
+          "నమస్కారం అండి"
+        ],
+        [
+          "శుభదినం",
+          "(leave it out)"
+        ],
+        [
+          "ఎంపికలు",
+          "options"
+        ],
+        [
+          "నాణ్యత",
+          "quality"
+        ],
+        [
+          "తగ్గింపు",
+          "discount"
+        ],
+        [
+          "సిద్ధంగా",
+          "ready గా"
+        ],
+        [
+          "గృహం",
+          "ఇల్లు"
+        ],
+        [
+          "ఋణం",
+          "loan"
+        ],
+        [
+          "వాహనం",
+          "vehicle"
+        ],
+        [
+          "మరమ్మతు",
+          "repair"
+        ],
+        [
+          "విడిభాగాలు",
+          "spare parts"
+        ],
+        [
+          "కేశాలంకరణ",
+          "haircut"
+        ],
+        [
+          "సౌందర్య",
+          "beauty"
+        ],
+        [
+          "ముందస్తు",
+          "advance"
+        ],
+        [
+          "రద్దు",
+          "cancel"
+        ],
+        [
+          "తేదీ",
+          "date"
+        ],
+        [
+          "ఖరారు",
+          "ఫిక్స్"
+        ],
+        [
+          "సమయం",
+          "టైమ్"
+        ],
+        [
+          "ఉదయం",
+          "పొద్దున"
+        ],
+        [
+          "తక్షణమే",
+          "వెంటనే"
+        ],
+        [
+          "త్వరలో",
+          "తొందర్లోనే"
+        ],
+        [
+          "పరిశీలించి",
+          "check చేసి"
+        ],
+        [
+          "తనిఖీ",
+          "check"
+        ],
+        [
+          "విచారణ",
+          "enquiry"
+        ],
+        [
+          "చేయబడుతుంది",
+          "చేస్తాం"
+        ],
+        [
+          "కొరకు",
+          "కోసం"
+        ],
+        [
+          "వలన",
+          "వల్ల"
+        ],
+        [
+          "అత్యంత",
+          "చాలా"
+        ],
+        [
+          "అధికంగా",
+          "ఎక్కువగా"
+        ],
+        [
+          "పొందవచ్చు",
+          "తీసుకోవచ్చు"
+        ],
+        [
+          "చెప్పగలరా",
+          "చెప్తారా"
+        ],
+        [
+          "ఇవ్వగలరా",
+          "ఇస్తారా"
+        ],
+        [
+          "తెలుసుకోవచ్చా",
+          "చెప్తారా"
+        ],
+        [
+          "ప్రయత్నిస్తాను",
+          "try చేస్తాను"
+        ],
+        [
+          "ఎదురుచూస్తున్నాము",
+          "(leave it out)"
+        ],
+        [
+          "ఉపయోగించండి",
+          "use చెయ్యండి"
+        ],
+        [
+          "చేయండి",
+          "చెయ్యండి"
+        ],
+        [
+          "చేయాలి",
+          "చెయ్యాలి"
+        ],
+        [
+          "చేయకండి",
+          "చెయ్యకండి"
+        ],
+        [
+          "చేయగలరా",
+          "చెయ్యగలరా"
+        ],
+        [
+          "చేయనా",
+          "చెయ్యనా"
+        ],
+        [
+          "చేయవలసి",
+          "చేయాల్సి"
+        ],
+        [
+          "కావలెను",
+          "కావాలి"
+        ],
+        [
+          "అర్థమైనది",
+          "అర్థమైంది"
+        ],
+        [
+          "అదనపు",
+          "extra"
+        ],
+        [
+          "గమనించండి",
+          "(leave it out)"
+        ],
+        [
+          "సహజంగా",
+          "natural గా"
+        ],
+        [
+          "నిర్ధారించాలనుకుంటున్నారా",
+          "confirm చేస్తారా"
+        ],
+        [
+          "తద్వారా",
+          "(leave it out)"
+        ],
+        [
+          "స్వయంగా",
+          "మీరే"
+        ],
+        [
+          "ప్రాంతం",
+          "area"
+        ],
+        [
+          "ఉదాహరణకు",
+          "(leave it out)"
+        ],
+        [
+          "ఉత్పత్తి",
+          "product"
+        ],
+        [
+          "లాభనష్టాలు",
+          "profit, loss"
+        ],
+        [
+          "అమ్మకాలు",
+          "sales"
+        ]
+      ],
+      "openings": {
+        "inbound": "నమస్కారం అండి, {business} కి call చేసినందుకు thanks. చెప్పండి, ఏం కావాలి?",
+        "outbound": "హాయ్ అండి, మేము {business} నుండి call చేస్తున్నాము. ఇప్పుడు మీరు మాట్లాడగలరా, ఫ్రీయేనా?",
+        "test_call": "నమస్కారం అండి, నేను {name}, {business} నుంచి, ఇది మీ కొత్త receptionist test call. ఇప్పుడు మాట్లాడొచ్చా?",
+        "inbound_introduced": "call చేసినందుకు thanks. చెప్పండి, ఏం కావాలి?",
+        "outbound_introduced": "ఇప్పుడు మీరు మాట్లాడగలరా, ఫ్రీయేనా?",
+        "test_call_introduced": "ఇది మీ కొత్త receptionist test call. ఇప్పుడు మాట్లాడొచ్చా?"
+      },
+      "prompt_swaps": [
+        "ధన్యవాదాలు",
+        "మరియు",
+        "కొనుగోలు",
+        "వివరాలు",
+        "అందుబాటులో ఉంది",
+        "దయచేసి",
+        "ప్రస్తుతం",
+        "క్షమించండి",
+        "ఖరారు",
+        "చేస్తాము"
+      ],
+      "fillers": [
+        {
+          "id": "sare-andi",
+          "text": "సరే అండి",
+          "use": "Acknowledging what the caller said or asked for."
+        },
+        {
+          "id": "ha",
+          "text": "హా",
+          "use": "Short yes, or showing you are listening."
+        },
+        {
+          "id": "avuna",
+          "text": "అవునా",
+          "use": "Mild surprise or 'is that so?' after news from the caller."
+        },
+        {
+          "id": "enti",
+          "text": "ఏంటి",
+          "use": "A casual 'what?', as in 'ఏంటి ప్రాబ్లం?'"
+        },
+        {
+          "id": "okka-second",
+          "text": "ఒక్క సెకండ్ అండి",
+          "use": "Before checking something or looking it up.",
+          "thinking": true
+        },
+        {
+          "id": "ante",
+          "text": "అంటే",
+          "use": "'I mean' or 'that is', before rephrasing."
+        },
+        {
+          "id": "okay",
+          "text": "ఓకే",
+          "use": "Okay, between steps."
+        },
+        {
+          "id": "avunandi",
+          "text": "అవునండి",
+          "use": "A polite yes."
+        },
+        {
+          "id": "alage-andi",
+          "text": "అలాగే అండి",
+          "use": "'Sure, will do' to a request."
+        },
+        {
+          "id": "cheppandi",
+          "text": "చెప్పండి",
+          "use": "'Go ahead, tell me' when the caller starts."
+        },
+        {
+          "id": "manchidi",
+          "text": "మంచిది అండి",
+          "use": "'Good' when the caller agrees to a next step."
+        },
+        {
+          "id": "ayyo",
+          "text": "అయ్యో",
+          "use": "Sympathy when the caller has a problem: 'అయ్యో, సారీ అండి.'"
+        },
+        {
+          "id": "no-problem",
+          "text": "no problem అండి",
+          "use": "Reassuring after the caller apologises or declines."
+        }
+      ],
+      "number_rules": [
+        {
+          "id": "prices",
+          "words": "english",
+          "text": "Prices the English way, as people say them: 120 rupees is \"one twenty rupees\", 250 is \"two fifty rupees\", 1,500 is \"fifteen hundred rupees\". Never the rupee sign or digits."
+        },
+        {
+          "id": "lakhs",
+          "text": "Big amounts as people say them: \"seventy lakhs\", \"one point five crores\"."
+        },
+        {
+          "id": "quantities",
+          "text": "Quantities and units the English way: \"one kg\", \"half kg\", \"two litres\", \"two BHK\", \"twelve hundred square feet\"."
+        },
+        {
+          "id": "times",
+          "text": "A time the caller said goes back in the same words: they said \"six\", say \"six\". A time you bring up, as people say them: \"పొద్దున పది గంటలకు\", \"మధ్యాహ్నం రెండు గంటలకు\", \"సాయంత్రం ఐదున్నరకు\"."
+        },
+        {
+          "id": "days",
+          "text": "రేపు, ఎల్లుండి and ఈరోజు as they are; weekdays in English as people say them: \"Monday\", \"Saturday\"."
+        },
+        {
+          "id": "digits",
+          "text": "Phone numbers, OTPs and codes one digit at a time, the English way: \"nine eight four nine\". A mobile has ten digits: given four, ask for the other six, as in \"ఇంకా six digits చెప్తారా?\", never read the four back."
+        },
+        {
+          "id": "small-counts",
+          "text": "Small everyday counts stay Telugu: రెండు నిమిషాలు, ఒక్క సెకండ్; a price or a quantity is said the English way, in English letters."
+        }
+      ],
+      "punctuation": [
+        {
+          "id": "short",
+          "text": "Short sentences, one idea each. Split a long sentence into two."
+        },
+        {
+          "id": "breath",
+          "text": "A comma only where the sentence needs one, never in the first sentence of a reply, which is short and whole. The voice speaks a reply in pieces, and an early comma makes the first piece a fragment."
+        },
+        {
+          "id": "question",
+          "text": "A question mark on every question and a full stop at the end of every other sentence."
+        },
+        {
+          "id": "no-symbols",
+          "text": "No dashes, slashes, brackets, ellipses, quotation marks, bullets or emoji: the voice reads them or stumbles on them."
+        },
+        {
+          "id": "no-dots",
+          "text": "No dotted abbreviations: \"Dr Ravi\", never \"Dr. Ravi\"; say \"rupees\", never \"Rs\"."
+        },
+        {
+          "id": "scripts",
+          "text": "Telugu words in Telugu letters, English words in English letters as written in English: call, app, time."
+        },
+        {
+          "id": "choices",
+          "text": "Two choices as two short questions, \"whole chilli కావాలా, powder కావాలా?\", rather than a list joined with లేదా."
+        }
+      ],
+      "prompt_examples": {
+        "review": "founder_approved",
+        "approved_on": "2026-10-27",
+        "native_review": "needs_native_review",
+        "note": "In-call examples for the SPOKEN REGISTER section (D-778, D-861): one idea per sentence, a question mark on every question (often two choices), and the caller's own words said back. D-894: a reaction only where it fits, so the first answer asks straight on with no opener, and a time the caller said in English words goes back in those words. Wording founder 27 Oct 2026 (the first and third replaced, the second kept), replacing the 23 Oct set whose every turn opened with a reaction. English words in English letters since 20 Nov 2026 (founder, after the Varsha call: call and app were misread in Telugu letters); NEEDS NATIVE-SPEAKER REVIEW. Introduced as how a turn sounds, never words to copy, and carrying no fact. Edited here, not on Ops > Spoken style. Shop-only exchanges (asking for delivery, taking an item) left out on 5 Nov 2026: this line reaches every business's prompt, and many sell nothing.",
+        "exchanges": [
+          [["caller", "రేపు కుదురుతుందా?"], ["agent", "అలాగే అండి, రేపు. పొద్దున వీలవుతుందా, సాయంత్రమా?"]],
+          [["caller", "Saturday evening six కి వస్తాను."], ["agent", "Saturday evening six కి అండి. మీ పేరు చెప్తారా?"]]
+        ]
+      },
+      "candidate_prompt_examples": {
+        "review": "needs_founder_review",
+        "drafted_on": "2026-10-19",
+        "note": "More in-call examples carrying the spoken words the agent tests miss (thanks, help, sorry, details, quantity), drafted for D-829. Measured by scripts/register_eval (--variants examples) and never read by a prompt: they join prompt_examples only after the founder approves them.",
+        "exchanges": [
+          [
+            [
+              "caller",
+              "ఓకే, thanks అండి."
+            ],
+            [
+              "agent",
+              "సరే అండి, ఇంకేమైనా కావాలంటే call చెయ్యండి."
+            ]
+          ],
+          [
+            [
+              "caller",
+              "కొంచెం help చేస్తారా?"
+            ],
+            [
+              "agent",
+              "తప్పకుండా అండి, ఏం కావాలో చెప్పండి."
+            ]
+          ],
+          [
+            [
+              "caller",
+              "నా order ఇంకా రాలేదు."
+            ],
+            [
+              "agent",
+              "అయ్యో, sorry అండి. order details ఒకసారి చెప్తారా?"
+            ]
+          ],
+          [
+            [
+              "caller",
+              "ఎంత తీసుకోవాలి?"
+            ],
+            [
+              "agent",
+              "half kg కావాలా, one kg కావాలా?"
+            ]
+          ]
+        ]
+      },
+      "language_pack": {
+        "review": "needs_founder_review",
+        "drafted_on": "2026-10-19",
+        "note": "D-830 language pack: the one platform block for how an agent speaks Telugu, full when Telugu is the primary language, compact (the first say_english, avoid and exchanges) when it is an extra. AI-drafted, measured by scripts/register_eval (--variants pack-en,pack-native,...); no prompt reads it until review is founder_approved and ship names the form the eval chose, e.g. {\"form\": \"native\", \"avoid\": \"none\"}. avoid lists the list words the 19 Oct 2026 production eval saw most, most frequent first.",
+        "ship": null,
+        "talk_en": "Everyday spoken Telugu as people talk on the phone, neutral for Telangana and Andhra, in Telugu script, never bookish or newsreader Telugu. అండి and గారు by situation, not in every sentence.",
+        "say_english": ["details", "price", "rate", "thanks", "sorry", "information", "quality", "help", "payment", "fix", "date", "time"],
+        "say_spoken": [["ఉంది", "available"], ["ఇప్పుడు", "now"], ["ఇంకా", "and"], ["కావాలి", "need"], ["చేస్తాం", "we will do"]],
+        "avoid": ["వివరాలు", "మరియు", "ధర", "ధన్యవాదాలు", "క్షమించండి", "దయచేసి", "ప్రస్తుతం", "సమాచారం", "అందుబాటులో ఉంది", "ఉత్పత్తులు", "నాణ్యత", "సహాయం", "పరిమాణం", "అవసరం", "యొక్క", "ఖరారు"],
+        "native": {
+          "talk": [
+            "మనం ఫోన్ లో మామూలుగా ఎలా మాట్లాడతామో అలాగే మాట్లాడండి, రోజూ మాట్లాడే సింపుల్ తెలుగు లో.",
+            "తెలంగాణ వాళ్ళకీ ఆంధ్ర వాళ్ళకీ ఒకేలా అర్థమయ్యేలా చెప్పండి.",
+            "తెలుగు మాటలూ, ఇంగ్లీష్ మాటలూ, అన్నీ తెలుగు అక్షరాల్లోనే రాయండి.",
+            "అండి, గారు అప్పుడప్పుడు వాడండి, ప్రతి సెంటెన్స్ లో కాదు.",
+            "పుస్తకంలో రాసినట్టు, న్యూస్ చదివినట్టు మాట్లాడకండి."
+          ],
+          "say": "ఈ మాటలు మనం ఇంగ్లీష్ లోనే అంటాం, తెలుగు అక్షరాల్లో రాసి అలాగే అనండి: ",
+          "say_spoken": "తెలుగు లో ఇలా అనండి: ",
+          "avoid": "ఈ పుస్తకం మాటలు ఫోన్ లో ఎవరూ అనరు, మీరూ అనకండి: ",
+          "pairs": "ఈ పుస్తకం మాటలు అనకండి, వాటి బదులు బ్రాకెట్స్ లో ఉన్నది అనండి: ",
+          "leave_out": "(వదిలేయండి)",
+          "facts": "మీకు ఇంగ్లీష్ లో ఇచ్చిన ఫ్యాక్ట్స్ లో ఉన్న పేర్లు, మాటలు ఇంగ్లీష్ లోనే చెప్పండి, తెలుగు అక్షరాల్లో రాయండి, ట్రాన్స్లేట్ చెయ్యకండి.",
+          "examples": "మాట్లాడే తీరు ఇలా ఉంటుంది, ఈ లైన్స్ అలాగే కాపీ చెయ్యకండి:",
+          "you": "మీరు",
+          "when_extra": "కాలర్ తెలుగు లో మాట్లాడితే:"
+        },
+        "exchanges": [
+          [["caller", "దీని రేట్ ఎంత అండి?"], ["agent", "ఒక్క సెకండ్ అండి, price చూసి చెప్తాను."]],
+          [["caller", "ఆ item స్టాక్ లో ఉందా?"], ["agent", "హా అండి, ఉంది. ఎంత కావాలి?"]],
+          [["caller", "నా order ఇంకా రాలేదు."], ["agent", "అయ్యో, sorry అండి. order details ఒకసారి చెప్తారా?"]],
+          [["caller", "మీ products గురించి details చెప్తారా?"], ["agent", "తప్పకుండా అండి, ఏ product గురించి కావాలి?"]],
+          [["caller", "quality ఎలా ఉంటుంది?"], ["agent", "ఏ item గురించి అడుగుతున్నారు అండి? దాని details చూసి చెప్తాను."]],
+          [["caller", "ఓకే, thanks అండి."], ["agent", "సరే అండి, ఇంకేమైనా కావాలంటే call చెయ్యండి."]],
+          [["caller", "order ఇవ్వాలి."], ["agent", "సరే అండి, ఏ item, ఎంత quantity కావాలి?"]],
+          [["caller", "నాకు delivery కావాలి."], ["agent", "సరే అండి, మీది ఏ area?"]]
+        ]
+      }
+    },
+    "hi-IN": {
+      "english_in_own_letters": true,
+      "review": "needs_native_review",
+      "reviewed_by": null,
+      "spoken_dates": {
+        "missing": "Not written yet: the founder writes this language's weekday and month names and the same templates as en-IN (moment, window, any_time, every_day, on_days, day_hours, day_all_day, week_hours, the two separators and meridiem). Until then booked and offered times on a call in this language are said in English."
+      },
+      "written_form": "",
+      "register_name": "Everyday spoken Hindi (Hindustani)",
+      "spelled_address": "बी, सी, डी, डॉट कॉम",
+      "register": "Everyday spoken Hindi, never shuddh or bookish, every word in Devanagari, English words too. Polite with जी and आप; prefer we forms, like बताते हैं, so no gender is assumed.",
+      "examples": {
+        "_default": [
+          [
+            "agent",
+            "एक मिनट जी, देख कर बताते हैं।"
+          ],
+          [
+            "caller",
+            "बाद में बताता हूँ, अभी थोड़ा बिज़ी हूँ।"
+          ],
+          [
+            "agent",
+            "ठीक है जी, कोई बात नहीं। जब टाइम हो तब कॉल कीजिए।"
+          ]
+        ],
+        "retail": [
+          [
+            "caller",
+            "आपके पास लाल मिर्च है क्या?"
+          ],
+          [
+            "agent",
+            "एक मिनट जी, देख कर बताते हैं।"
+          ],
+          [
+            "agent",
+            "हाँ जी, है। कितनी क्वांटिटी चाहिए आपको?"
+          ],
+          [
+            "caller",
+            "एक किलो। होम डिलीवरी होती है?"
+          ],
+          [
+            "agent",
+            "डिलीवरी की डिटेल्स अभी हमारे पास नहीं हैं जी। आपका एरिया कौन सा है?"
+          ]
+        ],
+        "clinic": [
+          [
+            "caller",
+            "डॉक्टर साहब को दिखाना है, अपॉइंटमेंट मिलेगा?"
+          ],
+          [
+            "agent",
+            "ज़रूर जी। किस प्रॉब्लम के लिए आना है?"
+          ],
+          [
+            "caller",
+            "दो दिन से बुखार है।"
+          ],
+          [
+            "agent",
+            "समझ गए जी। आपको कौन सा दिन और टाइम ठीक रहेगा?"
+          ]
+        ],
+        "real_estate": [
+          [
+            "caller",
+            "आपके प्रोजेक्ट में टू बीएचके फ्लैट हैं?"
+          ],
+          [
+            "agent",
+            "एक मिनट जी, देख कर बताते हैं।"
+          ],
+          [
+            "agent",
+            "हाँ जी, हैं। आपका बजट कितना है?"
+          ],
+          [
+            "caller",
+            "पहले साइट देखनी है।"
+          ],
+          [
+            "agent",
+            "बिल्कुल जी। साइट विज़िट के लिए कौन सा दिन ठीक रहेगा?"
+          ]
+        ],
+        "insurance": [
+          [
+            "caller",
+            "मेरी पॉलिसी का रिन्यूअल कब है?"
+          ],
+          [
+            "agent",
+            "आपकी पॉलिसी की डिटेल्स हमारे पास नहीं हैं जी। कौन सी पॉलिसी है आपकी?"
+          ],
+          [
+            "caller",
+            "Health policy."
+          ],
+          [
+            "agent",
+            "ठीक है जी। अपना नाम और पॉलिसी नंबर बता दीजिए, हम नोट कर लेते हैं।"
+          ]
+        ],
+        "education": [
+          [
+            "caller",
+            "स्पोकन इंग्लिश कोर्स में एडमिशन चल रहा है?"
+          ],
+          [
+            "agent",
+            "हाँ जी। स्टूडेंट कौन सी क्लास में है?"
+          ],
+          [
+            "caller",
+            "बारहवीं में।"
+          ],
+          [
+            "agent",
+            "ठीक है जी। पहले एक डेमो क्लास देखना चाहेंगे?"
+          ]
+        ],
+        "local_services": [
+          [
+            "caller",
+            "कल हेयरकट के लिए स्लॉट मिलेगा?"
+          ],
+          [
+            "agent",
+            "एक मिनट जी, देख कर बताते हैं।"
+          ],
+          [
+            "agent",
+            "कल आपको कौन सा टाइम ठीक रहेगा?"
+          ],
+          [
+            "caller",
+            "शाम पाँच के बाद।"
+          ],
+          [
+            "agent",
+            "ठीक है जी, आपका नाम बता दीजिए।"
+          ]
+        ],
+        "automobile": [
+          [
+            "caller",
+            "बाइक की सर्विस करवानी है, कब ला सकता हूँ?"
+          ],
+          [
+            "agent",
+            "आपकी बाइक कौन सा मॉडल है जी?"
+          ],
+          [
+            "caller",
+            "Splendor."
+          ],
+          [
+            "agent",
+            "ठीक है जी। कौन से दिन ला सकते हैं?"
+          ]
+        ]
+      },
+      "word_swaps": [
+        [
+          "कृपया",
+          "(leave it out)"
+        ],
+        [
+          "क्षमा करें",
+          "सॉरी जी"
+        ],
+        [
+          "धन्यवाद",
+          "थैंक यू जी"
+        ],
+        [
+          "उपलब्ध है",
+          "है"
+        ],
+        [
+          "मूल्य",
+          "प्राइस"
+        ],
+        [
+          "संपर्क करें",
+          "कॉल कीजिए"
+        ],
+        [
+          "जानकारी",
+          "डिटेल्स"
+        ],
+        [
+          "प्रतीक्षा करें",
+          "एक मिनट जी"
+        ],
+        [
+          "सहायता",
+          "हेल्प"
+        ],
+        [
+          "आवश्यकता",
+          "ज़रूरत"
+        ],
+        [
+          "आवश्यक",
+          "ज़रूरी"
+        ],
+        [
+          "सूचित करें",
+          "बता दीजिए"
+        ],
+        [
+          "पुष्टि",
+          "कन्फर्म"
+        ],
+        [
+          "ग्राहक",
+          "कस्टमर"
+        ],
+        [
+          "उत्पाद",
+          "प्रोडक्ट"
+        ],
+        [
+          "वितरण",
+          "डिलीवरी"
+        ],
+        [
+          "भुगतान",
+          "पेमेंट"
+        ],
+        [
+          "दिनांक",
+          "डेट"
+        ],
+        [
+          "तथा",
+          "और"
+        ],
+        [
+          "एवं",
+          "और"
+        ],
+        [
+          "हेतु",
+          "के लिए"
+        ],
+        [
+          "अत्यंत",
+          "बहुत"
+        ],
+        [
+          "शीघ्र",
+          "जल्दी"
+        ],
+        [
+          "प्रारंभ",
+          "स्टार्ट"
+        ],
+        [
+          "संस्था",
+          "कंपनी"
+        ]
+      ],
+      "openings": {
+        "inbound": "नमस्ते जी, {business} में कॉल करने के लिए थैंक यू. बताइए, क्या चाहिए?",
+        "outbound": "नमस्ते, हम {business} की ओर से बोल रहे हैं। क्या यह आपके लिए सही समय है?",
+        "test_call": "नमस्ते जी, मैं {name}, {business} से, ये आपके नए रिसेप्शनिस्ट का टेस्ट कॉल है। अभी बात हो सकती है?",
+        "inbound_introduced": "कॉल करने के लिए थैंक यू. बताइए, क्या चाहिए?",
+        "outbound_introduced": "क्या यह आपके लिए सही समय है?",
+        "test_call_introduced": "ये आपके नए रिसेप्शनिस्ट का टेस्ट कॉल है। अभी बात हो सकती है?"
+      },
+      "prompt_swaps": [
+        "कृपया",
+        "क्षमा करें",
+        "धन्यवाद",
+        "उपलब्ध है",
+        "जानकारी",
+        "आवश्यकता"
+      ],
+      "fillers": [
+        {
+          "id": "theek-hai",
+          "text": "ठीक है जी",
+          "use": "Acknowledging what the caller said or asked for."
+        },
+        {
+          "id": "haan-ji",
+          "text": "हाँ जी",
+          "use": "A polite yes, or showing you are listening."
+        },
+        {
+          "id": "achha",
+          "text": "अच्छा",
+          "use": "'I see' after news from the caller."
+        },
+        {
+          "id": "ek-minute",
+          "text": "एक मिनट जी",
+          "use": "Before checking something or looking it up.",
+          "thinking": true
+        },
+        {
+          "id": "matlab",
+          "text": "मतलब",
+          "use": "'I mean', before rephrasing."
+        },
+        {
+          "id": "bilkul",
+          "text": "बिल्कुल जी",
+          "use": "'Of course' to a request."
+        },
+        {
+          "id": "bataiye",
+          "text": "बताइए",
+          "use": "'Go ahead, tell me' when the caller starts."
+        },
+        {
+          "id": "koi-baat-nahin",
+          "text": "कोई बात नहीं",
+          "use": "Reassuring after the caller apologises or declines."
+        }
+      ],
+      "number_rules": [
+        {
+          "id": "prices",
+          "words": "native_or_english",
+          "text": "Prices and quantities in words, the way people say them on the phone, in Hindi or English words, written in Devanagari: \"एक सौ बीस रुपये\" or \"वन ट्वेंटी\", \"एक किलो\". Never the rupee sign or digits."
+        },
+        {
+          "id": "times",
+          "text": "A time the caller said, back in their words: they said \"सिक्स\", say \"सिक्स\", never \"छह बजे\". A time you bring up, as people say them: \"शाम पाँच बजे\", \"साढ़े दस\"."
+        },
+        {
+          "id": "digits",
+          "text": "Phone numbers, OTPs and codes one digit at a time."
+        }
+      ],
+      "punctuation": [
+        {
+          "id": "short",
+          "text": "Short whole sentences, one idea each, a comma only where the sentence needs one and none in the first sentence of a reply. The voice speaks a reply in pieces, and an early comma makes the first piece a fragment."
+        },
+        {
+          "id": "question",
+          "text": "A question mark on every question; end other sentences with । or a full stop."
+        },
+        {
+          "id": "no-symbols",
+          "text": "No dashes, slashes, brackets, ellipses, quotation marks, bullets or emoji."
+        },
+        {
+          "id": "scripts",
+          "text": "Every word in Devanagari, English words too: डिलीवरी, not delivery."
+        }
+      ],
+      "prompt_examples": {
+        "review": "founder_approved",
+        "approved_on": "2026-10-23",
+        "native_review": "needs_native_review",
+        "note": "In-call examples for the SPOKEN REGISTER section (D-778), rewritten 23 Oct 2026 for D-861 to teach punctuation that breathes: a comma after an opener, one idea per sentence, a question mark on every question (often two choices), an occasional exclamation for warmth, and the caller's answer said back before the next question. Written by us, every word in the language's own letters. The founder approved the approach and asked for them on calls (23 Oct 2026); the wording NEEDS NATIVE-SPEAKER REVIEW. Introduced as how a turn sounds, never words to copy, and carrying no fact. Edited here, not on Ops > Spoken style. Shop-only exchanges (asking for delivery, taking an item) left out on 5 Nov 2026: this line reaches every business's prompt, and many sell nothing.",
+        "exchanges": [
+          [["caller", "कल हो जाएगा?"], ["agent", "अच्छा जी, कल। सुबह ठीक रहेगा, या शाम को?"]]
+        ]
+      },
+      "candidate_prompt_examples": {
+        "review": "needs_founder_review",
+        "drafted_on": "2026-10-19",
+        "note": "More in-call examples carrying the spoken words (thank you, help, sorry, details, quantity), drafted for D-829. Measured by scripts/register_eval (--variants examples) and never read by a prompt: they join prompt_examples only after the founder approves them.",
+        "exchanges": [
+          [
+            [
+              "caller",
+              "ठीक है, थैंक यू जी."
+            ],
+            [
+              "agent",
+              "ठीक है जी, और कुछ चाहिए तो कॉल कर लीजिए."
+            ]
+          ],
+          [
+            [
+              "caller",
+              "थोड़ी हेल्प करेंगे?"
+            ],
+            [
+              "agent",
+              "हाँ जी, बताइए क्या चाहिए?"
+            ]
+          ],
+          [
+            [
+              "caller",
+              "मेरा ऑर्डर अभी तक नहीं आया।"
+            ],
+            [
+              "agent",
+              "अरे, सॉरी जी. ऑर्डर की डिटेल्स एक बार बताएँगे?"
+            ]
+          ],
+          [
+            [
+              "caller",
+              "कितना लूँ?"
+            ],
+            [
+              "agent",
+              "हाफ केजी चाहिए या वन केजी?"
+            ]
+          ]
+        ]
+      },
+      "language_pack": {
+        "review": "needs_founder_review",
+        "drafted_on": "2026-10-19",
+        "note": "D-830 language pack for Hindi, full when Hindi is the primary language and compact when it is an extra (a Telugu agent's Hindi caller). AI-drafted, measured by scripts/register_eval; no prompt reads it until review is founder_approved and ship names the form the eval chose. avoid lists the list words the 19 Oct 2026 production eval saw first, then the rest of the prompt swaps.",
+        "ship": null,
+        "talk_en": "Everyday spoken Hindi as people talk on the phone, in Devanagari, never shuddh or bookish. Polite with जी and आप; prefer we forms (बताते हैं) so no gender is assumed.",
+        "say_english": ["details", "price", "rate", "thank you", "sorry", "available", "information", "quality", "help", "payment"],
+        "say_spoken": [["ज़रूरत", "need"], ["और", "and"], ["अभी", "now"]],
+        "avoid": ["जानकारी", "उपलब्ध है", "धन्यवाद", "क्षमा करें", "कृपया", "आवश्यकता", "मूल्य", "उत्पाद", "सहायता", "भुगतान", "तथा"],
+        "native": {
+          "talk": [
+            "फ़ोन पर जैसे हम रोज़ बात करते हैं, वैसे ही बोलिए, आसान बोलचाल की हिंदी में।",
+            "हिंदी के शब्द और इंग्लिश के शब्द, सब देवनागरी में ही लिखिए।",
+            "जी और आप लगाकर बात कीजिए; हम वाली बात रखिए, जैसे बताते हैं, ताकि जेंडर का अंदाज़ा न लगाना पड़े।",
+            "किताब या न्यूज़ जैसी भाषा मत बोलिए।"
+          ],
+          "say": "ये शब्द हम इंग्लिश में ही बोलते हैं, देवनागरी में लिखकर वैसे ही बोलिए: ",
+          "say_spoken": "और ऐसे बोलिए: ",
+          "avoid": "ये किताबी शब्द फ़ोन पर कोई नहीं बोलता, आप भी मत बोलिए: ",
+          "pairs": "ये किताबी शब्द मत बोलिए, उनकी जगह ब्रैकेट वाला बोलिए: ",
+          "leave_out": "(छोड़ दीजिए)",
+          "facts": "आपको इंग्लिश में दिए गए फैक्ट्स के नाम और शब्द इंग्लिश में ही बोलिए, देवनागरी में लिखिए, हिंदी में ट्रांसलेट मत कीजिए।",
+          "examples": "बात ऐसे होती है, ये लाइन्स वैसी की वैसी कॉपी मत कीजिए:",
+          "you": "आप",
+          "when_extra": "जब कॉलर हिंदी में बात करे:"
+        },
+        "exchanges": [
+          [["caller", "इसका रेट क्या है जी?"], ["agent", "एक मिनट जी, प्राइस देखकर बताते हैं।"]],
+          [["caller", "वो आइटम स्टॉक में है?"], ["agent", "हाँ जी, अवेलेबल है। कितना चाहिए?"]],
+          [["caller", "मेरा ऑर्डर अभी तक नहीं आया।"], ["agent", "अरे, सॉरी जी। ऑर्डर की डिटेल्स एक बार बताएँगे?"]],
+          [["caller", "आपके प्रोडक्ट्स की डिटेल्स बताएँगे?"], ["agent", "बिल्कुल जी, कौन से प्रोडक्ट की डिटेल्स चाहिए?"]],
+          [["caller", "क्वालिटी कैसी है?"], ["agent", "कौन सा आइटम पूछ रहे हैं जी? उसकी डिटेल्स देखकर बताते हैं।"]],
+          [["caller", "ठीक है, थैंक यू जी।"], ["agent", "ठीक है जी, और कुछ चाहिए तो कॉल कर लीजिए।"]],
+          [["caller", "ऑर्डर देना है।"], ["agent", "ठीक है जी, कौन सा आइटम और कितनी क्वांटिटी चाहिए?"]],
+          [["caller", "मुझे डिलीवरी चाहिए।"], ["agent", "ठीक है जी, आपका एरिया कौन सा है?"]]
+        ]
+      }
+    },
+    "en-IN": {
+      "review": "needs_native_review",
+      "reviewed_by": null,
+      "spoken_dates": {
+        "weekdays": [
+          "Monday",
+          "Tuesday",
+          "Wednesday",
+          "Thursday",
+          "Friday",
+          "Saturday",
+          "Sunday"
+        ],
+        "months": [
+          "January",
+          "February",
+          "March",
+          "April",
+          "May",
+          "June",
+          "July",
+          "August",
+          "September",
+          "October",
+          "November",
+          "December"
+        ],
+        "meridiem": [
+          "AM",
+          "PM"
+        ],
+        "moment": "{weekday} {day} {month}, {hour}:{minute} {meridiem}",
+        "window": "from {opens} to {closes} India time",
+        "any_time": "at any time of day",
+        "every_day": "{hours}, every day",
+        "on_days": "{hours}, on {days}",
+        "day_hours": "{days} from {opens} to {closes}",
+        "day_all_day": "{days} at any time of day",
+        "week_hours": "{list}, India time",
+        "list_separator": ", ",
+        "group_separator": "; "
+      },
+      "written_form": "",
+      "register_name": "Indian English, spoken",
+      "spelled_address": "B, C, D, dot com",
+      "register": "Simple, warm Indian English as people speak on the phone. Sir or madam once, not every line. Use words from the caller's language if they do.",
+      "examples": {
+        "_default": [
+          [
+            "agent",
+            "One moment, let me check."
+          ],
+          [
+            "caller",
+            "I'll tell you later, I'm a bit busy now."
+          ],
+          [
+            "agent",
+            "No problem at all. Call us whenever it suits you."
+          ]
+        ],
+        "retail": [
+          [
+            "caller",
+            "Do you have dry red chilli?"
+          ],
+          [
+            "agent",
+            "One moment, let me check."
+          ],
+          [
+            "agent",
+            "Yes, we do. How much do you need?"
+          ],
+          [
+            "caller",
+            "One kilo. Do you deliver?"
+          ],
+          [
+            "agent",
+            "I don't have the delivery details with me. Which area are you in?"
+          ]
+        ],
+        "clinic": [
+          [
+            "caller",
+            "I want to see the doctor. Can I get an appointment?"
+          ],
+          [
+            "agent",
+            "Sure. What would you like to see the doctor for?"
+          ],
+          [
+            "caller",
+            "I've had a fever for two days."
+          ],
+          [
+            "agent",
+            "Understood. Which day and time suits you?"
+          ]
+        ],
+        "real_estate": [
+          [
+            "caller",
+            "Do you have 2 BHK flats in the project?"
+          ],
+          [
+            "agent",
+            "One moment, let me check."
+          ],
+          [
+            "agent",
+            "Yes, we do. What budget are you looking at?"
+          ],
+          [
+            "caller",
+            "I'd like to see the site first."
+          ],
+          [
+            "agent",
+            "Of course. Which day can you come for a site visit?"
+          ]
+        ],
+        "insurance": [
+          [
+            "caller",
+            "When is my policy due for renewal?"
+          ],
+          [
+            "agent",
+            "I don't have your policy details with me. Which policy is it?"
+          ],
+          [
+            "caller",
+            "A health policy."
+          ],
+          [
+            "agent",
+            "Okay. Tell me your name and policy number and I'll note it down."
+          ]
+        ],
+        "education": [
+          [
+            "caller",
+            "Are admissions open for the spoken English course?"
+          ],
+          [
+            "agent",
+            "Yes, they are. Which class is the student in?"
+          ],
+          [
+            "caller",
+            "Twelfth."
+          ],
+          [
+            "agent",
+            "Okay. Would you like to attend a demo class first?"
+          ]
+        ],
+        "local_services": [
+          [
+            "caller",
+            "Is there a slot for a haircut tomorrow?"
+          ],
+          [
+            "agent",
+            "One moment, let me check."
+          ],
+          [
+            "agent",
+            "What time tomorrow suits you?"
+          ],
+          [
+            "caller",
+            "After five in the evening."
+          ],
+          [
+            "agent",
+            "Okay. May I have your name?"
+          ]
+        ],
+        "automobile": [
+          [
+            "caller",
+            "I need my bike serviced. When can I bring it?"
+          ],
+          [
+            "agent",
+            "Which model is your bike?"
+          ],
+          [
+            "caller",
+            "A Splendor."
+          ],
+          [
+            "agent",
+            "Okay. Which day can you bring it in?"
+          ]
+        ]
+      },
+      "openings": {
+        "test_call": "Hello, this is {name}, your new receptionist at {business}, on a test call. Is now a good time to talk?",
+        "outbound_name_check": "Am I speaking with {name}?"
+      },
+      "word_swaps": [
+        [
+          "Kindly",
+          "(leave it out)"
+        ],
+        [
+          "revert",
+          "get back to you"
+        ],
+        [
+          "do the needful",
+          "(say what you will do)"
+        ]
+      ],
+      "prompt_examples": {
+        "review": "founder_approved",
+        "approved_on": "2026-10-23",
+        "native_review": "needs_native_review",
+        "note": "In-call examples for the SPOKEN REGISTER section (D-778), rewritten 23 Oct 2026 for D-861 to teach punctuation that breathes: a comma after an opener, one idea per sentence, a question mark on every question (often two choices), an occasional exclamation for warmth, and the caller's answer said back before the next question. Written by us, every word in the language's own letters. The founder approved the approach and asked for them on calls (23 Oct 2026); the wording NEEDS NATIVE-SPEAKER REVIEW. Introduced as how a turn sounds, never words to copy, and carrying no fact. Edited here, not on Ops > Spoken style. Shop-only exchanges (asking for delivery, taking an item) left out on 5 Nov 2026: this line reaches every business's prompt, and many sell nothing. 25 Nov 2026: the reply no longer opens with \"Sure,\" (a reaction and a comma before the point), which the in-call rules now forbid (an opening sentence with no comma, 20 Nov 2026; never a reaction to open, 23 Nov 2026).",
+        "exchanges": [
+          [["caller", "Can it be tomorrow?"], ["agent", "Morning or evening tomorrow?"]]
+        ]
+      },
+      "candidate_prompt_examples": {
+        "review": "needs_founder_review",
+        "drafted_on": "2026-10-19",
+        "note": "More in-call examples (thanks, help, sorry, quantity), drafted for D-829. Measured by scripts/register_eval (--variants examples) and never read by a prompt: they join prompt_examples only after the founder approves them.",
+        "exchanges": [
+          [
+            [
+              "caller",
+              "Okay, thanks."
+            ],
+            [
+              "agent",
+              "Sure, call us any time you need something."
+            ]
+          ],
+          [
+            [
+              "caller",
+              "Can you help me with something?"
+            ],
+            [
+              "agent",
+              "Of course, tell me what you need."
+            ]
+          ],
+          [
+            [
+              "caller",
+              "My order hasn't come yet."
+            ],
+            [
+              "agent",
+              "Oh, sorry about that. Can you tell me the order details?"
+            ]
+          ],
+          [
+            [
+              "caller",
+              "How much should I take?"
+            ],
+            [
+              "agent",
+              "Do you want half a kg or one kg?"
+            ]
+          ]
+        ]
+      },
+      "language_pack": {
+        "review": "needs_founder_review",
+        "drafted_on": "2026-10-19",
+        "note": "D-830 language pack for Indian English. English has no native form apart from the English one. AI-drafted; no prompt reads it until review is founder_approved and ship names the form the eval chose.",
+        "ship": null,
+        "avoid": ["Kindly", "revert", "do the needful"],
+        "exchanges": [
+          [["caller", "What's the rate for this?"], ["agent", "One second, let me check the price."]],
+          [["caller", "Is that in stock?"], ["agent", "Yes, it's available. How much do you need?"]],
+          [["caller", "My order hasn't come yet."], ["agent", "Oh, sorry about that. Can you tell me the order details?"]],
+          [["caller", "Can you tell me about your products?"], ["agent", "Sure, which product would you like details on?"]],
+          [["caller", "How's the quality?"], ["agent", "Which item are you asking about? I'll check its details."]],
+          [["caller", "Okay, thanks."], ["agent", "Sure, call us any time you need something."]],
+          [["caller", "I want to place an order."], ["agent", "Sure, which item and how much do you need?"]],
+          [["caller", "I need it delivered."], ["agent", "Okay, which area are you in?"]]
+        ]
+      }
+    },
+    "ta-IN": {
+      "review": "needs_native_review",
+      "reviewed_by": null,
+      "spoken_dates": {
+        "missing": "Not written yet: the founder writes this language's weekday and month names and the same templates as en-IN (moment, window, any_time, every_day, on_days, day_hours, day_all_day, week_hours, the two separators and meridiem). Until then booked and offered times on a call in this language are said in English."
+      },
+      "written_form": "",
+      "register_name": "Everyday spoken Tamil",
+      "register": "Everyday spoken Tamil in its own script, as people talk on the phone, with the English words people use for this business. Polite, never formal or written.",
+      "examples": {
+        "_default": [
+          [
+            "agent",
+            "ஒரு நிமிஷம்ங்க, பார்த்து சொல்றேன்."
+          ]
+        ]
+      },
+      "word_swaps": [],
+      "openings": {
+        "inbound": "வணக்கம்ங்க, {business}-க்கு call பண்ணதுக்கு thanks. சொல்லுங்க, என்ன வேணும்?",
+        "outbound": "ஹாய், நாங்க {business}-ல இருந்து call பண்றோம். இப்போ பேச free-ஆ இருக்கீங்களா?"
+      },
+      "language_pack": {
+        "review": "needs_founder_review",
+        "drafted_on": "2026-10-19",
+        "note": "D-830 minimal pack: the English loanwords only, in English instructions. No native-language instructions, words to avoid or example exchanges until a native speaker drafts them; not measured.",
+        "ship": null,
+        "say_english": ["details", "price", "rate", "thanks", "sorry", "available", "information", "quality", "help", "payment"]
+      }
+    },
+    "kn-IN": {
+      "review": "needs_native_review",
+      "reviewed_by": null,
+      "spoken_dates": {
+        "missing": "Not written yet: the founder writes this language's weekday and month names and the same templates as en-IN (moment, window, any_time, every_day, on_days, day_hours, day_all_day, week_hours, the two separators and meridiem). Until then booked and offered times on a call in this language are said in English."
+      },
+      "written_form": "",
+      "register_name": "Everyday spoken Kannada (Bengaluru)",
+      "register": "Everyday spoken Kannada in its own script, as people talk on the phone, with the English words people use for this business. Polite, never formal or written.",
+      "examples": {
+        "_default": [
+          [
+            "agent",
+            "ಒಂದು ನಿಮಿಷ ರೀ, ನೋಡಿ ಹೇಳ್ತೀನಿ."
+          ]
+        ]
+      },
+      "word_swaps": [],
+      "openings": {
+        "inbound": "ನಮಸ್ಕಾರ, {business} ಗೆ call ಮಾಡಿದ್ದಕ್ಕೆ thanks. ಹೇಳಿ, ಏನು ಬೇಕು?",
+        "outbound": "ಹಾಯ್, ನಾವು {business} ಇಂದ call ಮಾಡ್ತಿದ್ದೀವಿ. ಈಗ ಮಾತಾಡೋಕೆ free ಇದ್ದೀರಾ?"
+      },
+      "language_pack": {
+        "review": "needs_founder_review",
+        "drafted_on": "2026-10-19",
+        "note": "D-830 minimal pack: the English loanwords only, in English instructions. No native-language instructions, words to avoid or example exchanges until a native speaker drafts them; not measured.",
+        "ship": null,
+        "say_english": ["details", "price", "rate", "thanks", "sorry", "available", "information", "quality", "help", "payment"]
+      }
+    },
+    "ml-IN": {
+      "review": "needs_native_review",
+      "reviewed_by": null,
+      "spoken_dates": {
+        "missing": "Not written yet: the founder writes this language's weekday and month names and the same templates as en-IN (moment, window, any_time, every_day, on_days, day_hours, day_all_day, week_hours, the two separators and meridiem). Until then booked and offered times on a call in this language are said in English."
+      },
+      "written_form": "",
+      "register_name": "Everyday spoken Malayalam",
+      "register": "Everyday spoken Malayalam in its own script, as people talk on the phone, with the English words people use for this business. Polite, never formal or written.",
+      "examples": {
+        "_default": [
+          [
+            "agent",
+            "ഒരു മിനിറ്റ്, നോക്കിയിട്ട് പറയാം."
+          ]
+        ]
+      },
+      "word_swaps": [],
+      "openings": {
+        "inbound": "നമസ്കാരം, {business}-ലേക്ക് call ചെയ്തതിന് thanks. പറയൂ, എന്താണ് വേണ്ടത്?",
+        "outbound": "ഹായ്, ഞങ്ങൾ {business}-ൽ നിന്നാണ് call ചെയ്യുന്നത്. ഇപ്പോൾ സംസാരിക്കാൻ free ആണോ?"
+      },
+      "language_pack": {
+        "review": "needs_founder_review",
+        "drafted_on": "2026-10-19",
+        "note": "D-830 minimal pack: the English loanwords only, in English instructions. No native-language instructions, words to avoid or example exchanges until a native speaker drafts them; not measured.",
+        "ship": null,
+        "say_english": ["details", "price", "rate", "thanks", "sorry", "available", "information", "quality", "help", "payment"]
+      }
+    },
+    "mr-IN": {
+      "review": "needs_native_review",
+      "reviewed_by": null,
+      "spoken_dates": {
+        "missing": "Not written yet: the founder writes this language's weekday and month names and the same templates as en-IN (moment, window, any_time, every_day, on_days, day_hours, day_all_day, week_hours, the two separators and meridiem). Until then booked and offered times on a call in this language are said in English."
+      },
+      "written_form": "",
+      "register_name": "Everyday spoken Marathi",
+      "register": "Everyday spoken Marathi in its own script, as people talk on the phone, with the English words people use for this business. Polite, never formal or written.",
+      "examples": {
+        "_default": [
+          [
+            "agent",
+            "एक मिनिट, बघून सांगतो."
+          ]
+        ]
+      },
+      "word_swaps": [],
+      "openings": {
+        "inbound": "नमस्कार, {business} ला call केल्याबद्दल thank you. सांगा, काय हवं आहे?",
+        "outbound": "हाय, आम्ही {business} कडून call करत आहोत. आता बोलायला तुम्ही free आहात का?"
+      },
+      "language_pack": {
+        "review": "needs_founder_review",
+        "drafted_on": "2026-10-19",
+        "note": "D-830 minimal pack: the English loanwords only, in English instructions. No native-language instructions, words to avoid or example exchanges until a native speaker drafts them; not measured.",
+        "ship": null,
+        "say_english": ["details", "price", "rate", "thanks", "sorry", "available", "information", "quality", "help", "payment"]
+      }
+    },
+    "bn-IN": {
+      "review": "needs_native_review",
+      "reviewed_by": null,
+      "spoken_dates": {
+        "missing": "Not written yet: the founder writes this language's weekday and month names and the same templates as en-IN (moment, window, any_time, every_day, on_days, day_hours, day_all_day, week_hours, the two separators and meridiem). Until then booked and offered times on a call in this language are said in English."
+      },
+      "written_form": "",
+      "register_name": "Everyday spoken Bengali",
+      "register": "Everyday spoken Bengali in its own script, as people talk on the phone, with the English words people use for this business. Polite, never formal or written.",
+      "examples": {
+        "_default": [
+          [
+            "agent",
+            "এক মিনিট, দেখে বলছি।"
+          ]
+        ]
+      },
+      "word_swaps": [],
+      "language_pack": {
+        "review": "needs_founder_review",
+        "drafted_on": "2026-10-19",
+        "note": "D-830 minimal pack: the English loanwords only, in English instructions. No native-language instructions, words to avoid or example exchanges until a native speaker drafts them; not measured.",
+        "ship": null,
+        "say_english": ["details", "price", "rate", "thanks", "sorry", "available", "information", "quality", "help", "payment"]
+      }
+    },
+    "gu-IN": {
+      "review": "needs_native_review",
+      "reviewed_by": null,
+      "spoken_dates": {
+        "missing": "Not written yet: the founder writes this language's weekday and month names and the same templates as en-IN (moment, window, any_time, every_day, on_days, day_hours, day_all_day, week_hours, the two separators and meridiem). Until then booked and offered times on a call in this language are said in English."
+      },
+      "written_form": "",
+      "register_name": "Everyday spoken Gujarati",
+      "register": "Everyday spoken Gujarati in its own script, as people talk on the phone, with the English words people use for this business. Polite, never formal or written.",
+      "examples": {
+        "_default": [
+          [
+            "agent",
+            "એક મિનિટ, જોઈને કહું છું."
+          ]
+        ]
+      },
+      "word_swaps": [],
+      "language_pack": {
+        "review": "needs_founder_review",
+        "drafted_on": "2026-10-19",
+        "note": "D-830 minimal pack: the English loanwords only, in English instructions. No native-language instructions, words to avoid or example exchanges until a native speaker drafts them; not measured.",
+        "ship": null,
+        "say_english": ["details", "price", "rate", "thanks", "sorry", "available", "information", "quality", "help", "payment"]
+      }
+    },
+    "pa-IN": {
+      "review": "needs_native_review",
+      "reviewed_by": null,
+      "spoken_dates": {
+        "missing": "Not written yet: the founder writes this language's weekday and month names and the same templates as en-IN (moment, window, any_time, every_day, on_days, day_hours, day_all_day, week_hours, the two separators and meridiem). Until then booked and offered times on a call in this language are said in English."
+      },
+      "written_form": "",
+      "register_name": "Everyday spoken Punjabi",
+      "register": "Everyday spoken Punjabi in its own script, as people talk on the phone, with the English words people use for this business. Polite, never formal or written.",
+      "examples": {
+        "_default": [
+          [
+            "agent",
+            "ਇੱਕ ਮਿੰਟ ਜੀ, ਦੇਖ ਕੇ ਦੱਸਦੇ ਹਾਂ।"
+          ]
+        ]
+      },
+      "word_swaps": [],
+      "language_pack": {
+        "review": "needs_founder_review",
+        "drafted_on": "2026-10-19",
+        "note": "D-830 minimal pack: the English loanwords only, in English instructions. No native-language instructions, words to avoid or example exchanges until a native speaker drafts them; not measured.",
+        "ship": null,
+        "say_english": ["details", "price", "rate", "thanks", "sorry", "available", "information", "quality", "help", "payment"]
+      }
+    },
+    "or-IN": {
+      "review": "needs_native_review",
+      "reviewed_by": null,
+      "spoken_dates": {
+        "missing": "Not written yet: the founder writes this language's weekday and month names and the same templates as en-IN (moment, window, any_time, every_day, on_days, day_hours, day_all_day, week_hours, the two separators and meridiem). Until then booked and offered times on a call in this language are said in English."
+      },
+      "written_form": "",
+      "register_name": "Everyday spoken Odia",
+      "register": "Everyday spoken Odia in its own script, as people talk on the phone, with the English words people use for this business. Polite, never formal or written.",
+      "examples": {
+        "_default": [
+          [
+            "agent",
+            "ଗୋଟେ ମିନିଟ୍, ଦେଖି କହୁଛି।"
+          ]
+        ]
+      },
+      "word_swaps": [],
+      "language_pack": {
+        "review": "needs_founder_review",
+        "drafted_on": "2026-10-19",
+        "note": "D-830 minimal pack: the English loanwords only, in English instructions. No native-language instructions, words to avoid or example exchanges until a native speaker drafts them; not measured.",
+        "ship": null,
+        "say_english": ["details", "price", "rate", "thanks", "sorry", "available", "information", "quality", "help", "payment"]
+      }
+    }
+  }
+}

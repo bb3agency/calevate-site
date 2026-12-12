@@ -8,7 +8,7 @@ from typing import Any
 
 import pytest
 from apps.workers.step_writer import UnusableAnswerError, parsed_step
-from calevate_shared.call_script import CallScript, ConversationStage
+from whyb_shared.call_script import CallScript, ConversationStage
 from tests.script_writer_rebuild_2026_11_26_test import fake as fake
 
 
@@ -85,7 +85,7 @@ async def test_a_broken_opening_carried_from_pips_own_script_is_rewritten(
     from apps.workers import script_writer
     from apps.workers.opening_line import WrittenOpening
     from apps.workers.script_assist import JsonAnswer
-    from calevate_shared.opening_notices import SaidNotices
+    from whyb_shared.opening_notices import SaidNotices
     from tests.script_writer_rebuild_2026_11_26_test import CAP, _context, _script
 
     async def opening(brief: object, **kw: object) -> JsonAnswer[WrittenOpening]:
@@ -106,7 +106,7 @@ async def test_a_broken_opening_carried_from_pips_own_script_is_rewritten(
 
 
 def _stale() -> CallScript:
-    from calevate_shared.call_script import ExampleLine
+    from whyb_shared.call_script import ExampleLine
     from tests.script_writer_rebuild_2026_11_26_test import _script
 
     script = _script()
@@ -160,7 +160,7 @@ def test_the_steps_are_written_against_the_opening_the_call_speaks() -> None:
 
 
 def _spoken(sid: str, turns: int) -> ConversationStage:
-    from calevate_shared.call_script import StepExamples
+    from whyb_shared.call_script import StepExamples
 
     said = [f"line {n} " + "x" * 40 for n in range(turns)]
     return ConversationStage(
@@ -235,7 +235,7 @@ def test_a_doubled_particle_is_said_once() -> None:
 
 
 def _scoped() -> CallScript:
-    from calevate_shared.call_script import ProcedureStep, StepExamples
+    from whyb_shared.call_script import ProcedureStep, StepExamples
 
     def stage(sid: str, name: str, step: int, action: str, said: StepExamples) -> ConversationStage:
         return ConversationStage(

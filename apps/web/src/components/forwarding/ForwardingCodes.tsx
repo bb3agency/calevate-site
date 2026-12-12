@@ -69,7 +69,7 @@ function CodeList({
 
 /**
  * THE CODES FOR ONE PHONE: what to dial once to switch the chosen forward on, and what
- * switches it off, with the Calevate number and ring time filled in. Copy buttons only:
+ * switches it off, with the WHYB Voice number and ring time filled in. Copy buttons only:
  * a `tel:` link holding `*` or `#` is not dialled on an iPhone. Where a provider publishes
  * no codes (Jio) or the line is set by its provider (a landline, an office system), the
  * screen says so instead of guessing.
@@ -80,7 +80,7 @@ export function ForwardingCodes({
   lineKind,
   mode,
   seconds,
-  calevateNumber,
+  whybNumber,
   headingLevel = 3,
 }: {
   session: Session;
@@ -88,7 +88,7 @@ export function ForwardingCodes({
   lineKind: LineKind;
   mode: ForwardingMode;
   seconds: number;
-  calevateNumber: string;
+  whybNumber: string;
   headingLevel?: 2 | 3 | 4;
 }) {
   const catalogue = useForwardingCodes(session);
@@ -100,7 +100,7 @@ export function ForwardingCodes({
     lineKind === "mobile"
       ? (catalogue.data.carriers.find((g) => g.carrier === carrier) ?? catalogue.data.provider)
       : catalogue.data.provider;
-  const number = formatPhone(calevateNumber);
+  const number = formatPhone(whybNumber);
   const when = mode === "all_calls" ? "every call" : `unanswered after ${seconds}s, busy, or phone off`;
 
   if (guide.method === "ask_provider") {
@@ -139,7 +139,7 @@ export function ForwardingCodes({
             </InfoTip>
           </div>
           <div className="mt-2">
-            <CodeList codes={activating(guide.codes, mode)} numberE164={calevateNumber} seconds={seconds} />
+            <CodeList codes={activating(guide.codes, mode)} numberE164={whybNumber} seconds={seconds} />
           </div>
           {guide.note && <p className="mt-2 text-meta text-ink-muted">{guide.note}</p>}
         </div>
@@ -158,7 +158,7 @@ export function ForwardingCodes({
                 <p className="text-meta font-medium text-ink">{set.label}</p>
                 <CodeList
                   codes={set.label === "Standard codes" ? activating(set.codes, mode) : set.codes.filter((c) => c.activate)}
-                  numberE164={calevateNumber}
+                  numberE164={whybNumber}
                   seconds={seconds}
                 />
               </div>
@@ -173,7 +173,7 @@ export function ForwardingCodes({
             codes={guide.codes.filter((code) =>
               mode === "all_calls" ? code.condition === "all_calls" || code.condition === "everything" : code.condition !== "all_calls",
             )}
-            numberE164={calevateNumber}
+            numberE164={whybNumber}
             seconds={seconds}
             deactivate
           />

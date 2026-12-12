@@ -33,7 +33,7 @@ describe("what the agent is told", () => {
     expect(await screen.findByRole("heading", { level: 3, name: "Diwali orders" })).toBeTruthy();
     const layers = screen.getAllByRole("heading", { level: 4 }).map((h) => h.textContent);
     expect(layers.slice(0, 3)).toEqual([
-      "Calevate's opening rules",
+      "WHYB Voice's opening rules",
       "The client's script",
       "Truthful answers (AI and recording)",
     ]);

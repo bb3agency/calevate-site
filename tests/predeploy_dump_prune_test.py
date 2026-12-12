@@ -1,6 +1,6 @@
 """Pre-deploy pg_dumps are pruned to the newest 5 or the last 14 days, never fewer.
 
-Only the names `calevate-predeploy-backup` writes are pruned; a dump made by hand in the same
+Only the names `whyb-predeploy-backup` writes are pruned; a dump made by hand in the same
 directory survives every rule.
 """
 
@@ -17,13 +17,13 @@ from tests.platform_support import requires_posix_shell
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 PRUNE = REPO_ROOT / "scripts" / "backup" / "prune-predeploy-dumps.sh"
-PREDEPLOY_BACKUP = REPO_ROOT / "infra" / "privileged" / "sbin" / "calevate-predeploy-backup"
+PREDEPLOY_BACKUP = REPO_ROOT / "infra" / "privileged" / "sbin" / "whyb-predeploy-backup"
 DAY = 86400
 _OWN_DUMP = re.compile(r"^OWN_DUMP='([^']+)'$", re.MULTILINE)
 
 
 def _own_name(when: float) -> str:
-    """The name `calevate-predeploy-backup` gives a dump taken at `when`."""
+    """The name `whyb-predeploy-backup` gives a dump taken at `when`."""
     stamp = datetime.fromtimestamp(when, tz=UTC).strftime("%Y%m%dT%H%M%SZ")
     return f"pre-deploy-{stamp}.dump"
 

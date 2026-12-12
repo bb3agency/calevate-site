@@ -28,7 +28,7 @@ OUTBOX_STATUSES = ("pending", "published", "failed")
 INBOX_STATUSES = ("processing", "enqueued", "processed", "failed")
 IDEMPOTENCY_STATUSES = ("processing", "in_doubt", "completed", "failed")
 LOAD_SHED_MODES: tuple[LoadShedMode, ...] = ("normal", "reduced", "emergency", "maintenance")
-# Calevate's own telemarketer registration (SEC-COMP §3). Declared beside the column
+# WHYB Voice's own telemarketer registration (SEC-COMP §3). Declared beside the column
 # it constrains so the CHECK and the service that writes it cannot drift apart.
 TM_REGISTRATION_STATUSES: tuple[str, ...] = (
     "not_registered",
@@ -301,7 +301,7 @@ class PlatformState(Base):
     load_shed_reason: Mapped[str | None] = mapped_column(Text)
     changed_by: Mapped[UUID | None] = mapped_column(PgUUID(as_uuid=True))
     changed_at: Mapped[datetime] = mapped_column(server_default=func.now(), nullable=False)
-    # Calevate's OWN telemarketer registration (SEC-COMP §3). One fact for the whole
+    # WHYB Voice's OWN telemarketer registration (SEC-COMP §3). One fact for the whole
     # platform, so it lives here rather than per-tenant: N copies of one registration
     # eventually disagree, and the launch gate would then depend on which copy it read.
     # The per-tenant half — the client's Principal Entity — is `dlt_registrations`.

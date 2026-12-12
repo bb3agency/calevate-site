@@ -34,7 +34,7 @@ not have to go looking):
   the *connection*: no address tied to the number's city, no end-user list, no CAF.
   So this table deliberately does NOT re-ask what `dlt_registrations` already holds,
   and it does not duplicate `pe_id`. It records the one fact that registration cannot
-  supply: **that a person at Calevate verified this business's identity against a
+  supply: **that a person at WHYB Voice verified this business's identity against a
   named document, on a date, and the evidence for it is filed under a reference.**
 
 SHAPE, AND THE TWO QUESTIONS IT HAS TO ANSWER

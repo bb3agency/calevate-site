@@ -369,7 +369,7 @@ export function splitMarker(content: string): { count: number; text: string } {
   return { count: Number(match[1]), text: content.slice(match[0].length) };
 }
 
-const NOTICE_KEY = "calevate.pip.attachNotice";
+const NOTICE_KEY = "whyb.pip.attachNotice";
 
 /** Has this browser shown the first-use notice? Storage can be unavailable; then the
  *  notice simply shows again, which is the safe direction. */

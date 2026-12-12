@@ -82,5 +82,5 @@ fi
 "$here/backup-health.sh" || fail basebackup_health_failed \
   "the post-backup health check refused the archive; treat the new backup as unproven"
 
-logger -t calevate.backup -p daemon.info -- \
+logger -t whyb.backup -p daemon.info -- \
   "base backup complete started_at=$started keep_full=$KEEP_FULL_BACKUPS"

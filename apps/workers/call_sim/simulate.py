@@ -30,11 +30,11 @@ from decimal import Decimal
 from typing import Any, Final
 
 import httpx
-from calevate_shared.calling_window import IST
-from calevate_shared.engine import google_openai_compat_base_url
-from calevate_shared.events import TranscriptTurn
-from calevate_shared.extraction import ExtractionSchemaSpec
-from calevate_shared.languages import find_language
+from whyb_shared.calling_window import IST
+from whyb_shared.engine import google_openai_compat_base_url
+from whyb_shared.events import TranscriptTurn
+from whyb_shared.extraction import ExtractionSchemaSpec
+from whyb_shared.languages import find_language
 
 from apps.api.reliability.engine_actions import ACTION_NAMES, CALLBACK, OPT_OUT
 from apps.workers.call_sim.agent import AgentUnderTest

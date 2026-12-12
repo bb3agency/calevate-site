@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from datetime import UTC, datetime, time, timedelta
 
-from calevate_shared.calling_window import (
+from whyb_shared.calling_window import (
     DEFAULT_WINDOW,
     IST,
     MAX_AHEAD,

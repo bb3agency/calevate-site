@@ -8,7 +8,7 @@
  *   GET /v1/ops/voices/hosted/preview?voice_id=…         `ops:manage`, realm ADMIN
  *       — the Voices page, which has no tenant to view as and so cannot use the first.
  *
- * The clip is served by Calevate, never as a vendor link, so it is read through
+ * The clip is served by WHYB Voice, never as a vendor link, so it is read through
  * `apiRequest` like everything else (the session cookie, the view-as grant, problem+json on
  * a 404) and handed to an `<audio>` element as an object URL. It is fetched only when
  * somebody presses play: a picker of twenty voices must not download twenty clips.

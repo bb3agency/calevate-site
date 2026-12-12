@@ -19,8 +19,8 @@ from dataclasses import dataclass, fields
 from typing import Any, Final
 from uuid import UUID
 
-from calevate_shared.carrier import ENGINE_NUMBER_PROVIDER
-from calevate_shared.config import EngineName
+from whyb_shared.carrier import ENGINE_NUMBER_PROVIDER
+from whyb_shared.config import EngineName
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 

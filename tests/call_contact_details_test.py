@@ -14,7 +14,7 @@ from apps.api.crm.lens import LeadRowFilters
 from apps.api.crm.schemas import LeadLensIn
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
-from calevate_shared.engine import (
+from whyb_shared.engine import (
     CALL_VARIABLE_VALUE_MAX,
     DETAILS_LINE,
     NAME_LINE,

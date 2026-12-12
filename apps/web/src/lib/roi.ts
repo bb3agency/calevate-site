@@ -43,7 +43,7 @@ import { formatINR } from "@/lib/numberDisplay";
  * at a known rate, and a default keeps `RoiInputs` usable without one. It is a fixture
  * of the model, not a claim about the backend price, and it is pinned as such.
  */
-export const CALEVATE_PAISE_PER_MIN = 500;
+export const WHYB_PAISE_PER_MIN = 500;
 
 /** A benchmark figure shown to the buyer, with the range the slider allows. */
 export interface Benchmark {
@@ -72,7 +72,7 @@ export interface Benchmark {
  * human side of the comparison, which is the honest direction, and what remains is a figure
  * the buyer recognises as their own payroll.
  *
- * These are relayed benchmarks, not measurements Calevate has taken; the UI labels them
+ * These are relayed benchmarks, not measurements WHYB Voice has taken; the UI labels them
  * so and the buyer moves them.
  */
 export const TELECALLER: {
@@ -117,10 +117,10 @@ export const SHIFT_HOURS = 9;
  * The coverage lever: how many hours a day the line must actually be answered.
  *
  * This is the one advantage a pure per-minute-vs-salary showdown hides. A telecaller works
- * one shift; a Calevate agent answers whenever the phone rings, at the SAME per-minute
+ * one shift; a WHYB Voice agent answers whenever the phone rings, at the SAME per-minute
  * price whether the call is at 11am or 2am. So to compare like with like, the human side
  * has to staff every shift the buyer needs covered — `ceil(coverageHours / SHIFT_HOURS)`
- * teams — while Calevate's cost does not move. Default is one shift, so the comparison only
+ * teams — while WHYB Voice's cost does not move. Default is one shift, so the comparison only
  * widens when the buyer says out loud that they need the evenings or the nights too.
  */
 export const COVERAGE: readonly { hours: number; shifts: number; label: string; caption: string }[] = [
@@ -132,7 +132,7 @@ export const COVERAGE: readonly { hours: number; shifts: number; label: string; 
 /**
  * The two-stage (qualification-layer) inputs.
  *
- * WHY A SECOND SHAPE OF COMPARISON EXISTS AT ALL. The showdown above — Calevate answering
+ * WHY A SECOND SHAPE OF COMPARISON EXISTS AT ALL. The showdown above — WHYB Voice answering
  * the SAME calls a telecaller would — is the honest one for a receptionist workload, where
  * a call is short because the job is "find out what they want and write it down". It stops
  * being honest as the call gets long, because a six-minute call is a SALES CONVERSATION,
@@ -145,7 +145,7 @@ export const COVERAGE: readonly { hours: number; shifts: number; label: string; 
  * came back qualified. So the two options here are
  *
  *   A. people call the WHOLE list, every one at the full conversation length; versus
- *   B. Calevate calls the whole list at a short qualification length, and people hold the
+ *   B. WHYB Voice calls the whole list at a short qualification length, and people hold the
  *      full conversation only with the qualified share.
  *
  * Both figures below are assumptions about the BUYER'S list, not measurements of anything,
@@ -180,21 +180,21 @@ export interface RoiInputs {
   workingDays: number;
   /**
    * Hours a day the line must be answered. Optional; omit for a single business-hours
-   * shift. Longer windows need more human shifts staffed (see {@link COVERAGE}); Calevate's
+   * shift. Longer windows need more human shifts staffed (see {@link COVERAGE}); WHYB Voice's
    * cost is unaffected because it answers at the same rate around the clock.
    */
   coverageHours?: number;
   /** Hours one human shift covers — defaults to {@link SHIFT_HOURS}. */
   shiftHours?: number;
   /**
-   * Calevate price in paise/min, to a HUNDREDTH of a paisa — the API's 4dp rupee rate
+   * WHYB Voice price in paise/min, to a HUNDREDTH of a paisa — the API's 4dp rupee rate
    * (`₹4.7000/min` is `470.00`; `lib/api/rateCard.ts::ratePaisePerMin` converts). The
    * caller supplies the rate for the PACK and the VOICE the buyer chose (a pack carries one
    * of each since D-547); it is priced exactly rather than rounded to the paisa first, and
    * the line's single rounding still happens once, at the end. Defaults to
-   * {@link CALEVATE_PAISE_PER_MIN} for callers of the pure model; no page passes that.
+   * {@link WHYB_PAISE_PER_MIN} for callers of the pure model; no page passes that.
    */
-  calevatePaisePerMin?: number;
+  whybPaisePerMin?: number;
   /** Dial ceiling: the most calls one telecaller can start in a day (dialling/wrap-limited). */
   callsPerAgentPerDay: number;
   /** Productive talk hours per agent per day — the talk-time ceiling on daily calls. */
@@ -217,14 +217,14 @@ export interface RoiResult {
   /**
    * Calls ONE agent can actually handle a day at this call length = the smaller of the
    * dial ceiling and the talk-time ceiling (floor(talkHours×60 / avgMinutes)). This is
-   * what falls as calls get longer, so headcount rises with duration just as Calevate's
+   * what falls as calls get longer, so headcount rises with duration just as WHYB Voice's
    * per-minute cost does — the honest apples-to-apples the fixed "100 calls" hid.
    */
   effectiveCallsPerAgentPerDay: number;
   /**
    * Shifts the human side must staff to cover the requested window =
    * `clamp(ceil(coverageHours / shiftHours), 1..3)`. 1 for a business-hours line; 3 for
-   * around-the-clock. Calevate needs none of this — it is the same price at every hour.
+   * around-the-clock. WHYB Voice needs none of this — it is the same price at every hour.
    */
   shifts: number;
   /**
@@ -244,9 +244,9 @@ export interface RoiResult {
   humanUpliftPaise: number;
   /** Total telecaller cost per month (base + uplift), in paise. */
   humanTotalPaise: number;
-  /** Calevate cost per month (variable, pay-per-minute), in paise. */
-  calevatePaise: number;
-  /** humanTotal − calevate; positive means Calevate is cheaper. May be negative. */
+  /** WHYB Voice cost per month (variable, pay-per-minute), in paise. */
+  whybPaise: number;
+  /** humanTotal − whyb; positive means WHYB Voice is cheaper. May be negative. */
   deltaPaise: number;
   /**
    * Optional: monthly value of conversions across these calls
@@ -270,7 +270,7 @@ export function computeRoi(inputs: RoiInputs): RoiResult {
   const workingDays = Math.floor(nonNeg(inputs.workingDays));
   const callsPerMonth = callsPerDay * workingDays;
 
-  // Calevate: integer paise throughout. avgMinutes may be fractional, so carry it as an
+  // WHYB Voice: integer paise throughout. avgMinutes may be fractional, so carry it as an
   // integer count of hundredths-of-a-minute and divide (with a single final round) only
   // once the multiply is done — never `minutes * price` in floating point.
   const minuteHundredths = Math.round(nonNeg(inputs.avgMinutes) * 100);
@@ -279,9 +279,9 @@ export function computeRoi(inputs: RoiInputs): RoiResult {
   // only place anything is rounded. At a whole-paisa rate this is byte-identical to the
   // old `/ 100` form: 500 paise is 50,000 hundredths over a divisor 100 times larger.
   const rateHundredthsOfPaise = Math.round(
-    nonNeg(inputs.calevatePaisePerMin ?? CALEVATE_PAISE_PER_MIN) * 100,
+    nonNeg(inputs.whybPaisePerMin ?? WHYB_PAISE_PER_MIN) * 100,
   );
-  const calevatePaise = Math.round(
+  const whybPaise = Math.round(
     (callsPerMonth * minuteHundredths * rateHundredthsOfPaise) / 10_000,
   );
 
@@ -300,8 +300,8 @@ export function computeRoi(inputs: RoiInputs): RoiResult {
   const perAgent = Math.max(0, Math.min(dialCeiling, talkCeiling));
 
   // Coverage: a person works ONE shift, so answering a wider window means staffing more
-  // shifts. Calevate answers every hour at the same rate, so this multiplies the human side
-  // and leaves Calevate untouched — the honest core of "always on" that a per-minute-only
+  // shifts. WHYB Voice answers every hour at the same rate, so this multiplies the human side
+  // and leaves WHYB Voice untouched — the honest core of "always on" that a per-minute-only
   // comparison hides. Volume is spread across the staffed shifts (an even split is the
   // conservative, human-favourable assumption), but every staffed shift still needs at
   // least one agent on the phone, which is what an always-on human rota really costs.
@@ -324,7 +324,7 @@ export function computeRoi(inputs: RoiInputs): RoiResult {
   const humanUpliftPaise = headcount * upliftInr * 100;
 
   const humanTotalPaise = humanBasePaise + humanUpliftPaise;
-  const deltaPaise = humanTotalPaise - calevatePaise;
+  const deltaPaise = humanTotalPaise - whybPaise;
 
   let pipelineValuePaise: number | null = null;
   if (inputs.leadValue?.enabled) {
@@ -343,7 +343,7 @@ export function computeRoi(inputs: RoiInputs): RoiResult {
     humanBasePaise,
     humanUpliftPaise,
     humanTotalPaise,
-    calevatePaise,
+    whybPaise,
     deltaPaise,
     pipelineValuePaise,
   };
@@ -355,7 +355,7 @@ export interface TwoStageInputs extends RoiInputs {
    * 30%). Clamped to 0..100.
    */
   qualifiedPct: number;
-  /** How long Calevate's qualification call runs, in minutes (may be fractional). */
+  /** How long WHYB Voice's qualification call runs, in minutes (may be fractional). */
   qualifyMinutes: number;
 }
 
@@ -370,11 +370,11 @@ export interface TwoStageResult {
   triagedAwayPerMonth: number;
   /**
    * Option B's human half: the SAME cost model, run at the qualified volume only. Its
-   * `headcount` is the closers you staff; its `calevatePaise` is meaningless here and is
+   * `headcount` is the closers you staff; its `whybPaise` is meaningless here and is
    * not read.
    */
   humans: RoiResult;
-  /** Option B's Calevate half: the qualification pass over the WHOLE list, in paise. */
+  /** Option B's WHYB Voice half: the qualification pass over the WHOLE list, in paise. */
   qualificationPaise: number;
   /** Option B's total = `qualificationPaise + humans.humanTotalPaise`, in paise. */
   blendedTotalPaise: number;
@@ -405,12 +405,12 @@ export function computeTwoStage(inputs: TwoStageInputs): TwoStageResult {
   // A: the whole list, by people, at the full conversation length.
   const allHuman = computeRoi(inputs);
 
-  // B, first stage: Calevate calls EVERY lead, at the short qualification length. Priced
+  // B, first stage: WHYB Voice calls EVERY lead, at the short qualification length. Priced
   // by the same module so a rate change moves both surfaces at once.
   const qualificationPaise = computeRoi({
     ...inputs,
     avgMinutes: inputs.qualifyMinutes,
-  }).calevatePaise;
+  }).whybPaise;
 
   // B, second stage: people, at the full length, but only over the qualified share.
   // `ceil` because a fractional lead is still a conversation somebody has to hold — the

@@ -19,7 +19,7 @@ from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any, Literal
 from uuid import UUID
 
-from calevate_shared.call_script import CallScript, CollectField
+from whyb_shared.call_script import CallScript, CollectField
 from sqlalchemy import text
 
 from apps.api.agents import script_proposals

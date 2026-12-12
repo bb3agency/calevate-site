@@ -18,7 +18,7 @@ import pytest
 from apps.workers import campaign_script, script_writer, step_writer
 from apps.workers.script_assist import JsonAnswer, UnusableAnswerError
 from apps.workers.script_writer import EditMap, WriteRequest, write_script
-from calevate_shared.call_script import CallScript, FaqEntry
+from whyb_shared.call_script import CallScript, FaqEntry
 from tests.script_writer_rebuild_2026_11_26_test import (
     CAP,
     LANG,
@@ -166,7 +166,7 @@ async def test_a_change_that_reshapes_the_call_is_written_whole(
 
     async def opening(*_a: Any, **_k: Any) -> Any:
         from apps.workers.opening_line import WrittenOpening
-        from calevate_shared.opening_notices import SaidNotices
+        from whyb_shared.opening_notices import SaidNotices
 
         return JsonAnswer(
             value=WrittenOpening(line=base.opening_line, said=SaidNotices()),

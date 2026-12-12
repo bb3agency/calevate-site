@@ -22,7 +22,7 @@ safety: one function per best-practice check the founder approved on 12 Nov 2026
 * **The healer's own breaker** (`actions_recent`) and **post-incident summaries**
   (`summarize_resolved`): deterministic, from the ledger, no model (D-776).
 
-Every threshold is a console setting read per call (`calevate_shared.config.Settings`).
+Every threshold is a console setting read per call (`whyb_shared.config.Settings`).
 """
 
 from __future__ import annotations

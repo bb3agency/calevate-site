@@ -12,14 +12,14 @@ import { Band, Chapter, HOME } from "./band";
 /**
  * CHAPTER 6 — what it costs, and what the maths misses. BANDS 10 AND 11, IN ONE ARGUMENT.
  *
- * "Why Calevate" (band 11) was headed *"The part a headcount comparison cannot see"* and sat
+ * "Why WHYB Voice" (band 11) was headed *"The part a headcount comparison cannot see"* and sat
  * in its own numbered chapter AFTER the headcount comparison, separated from it by a rule
  * and a colour change — a section whose whole subject is the section above it, presented as
  * a new topic. It is a sub-heading of the cost argument, and it is one here.
  *
  * ## The one place a price appears, and it is served
  *
- * `RoiCalculator` shows Calevate's published self-serve rates as the INPUT to a comparison
+ * `RoiCalculator` shows WHYB Voice's published self-serve rates as the INPUT to a comparison
  * the buyer drives with their own numbers (D-545, reshaped by D-547). Those rates are
  * FETCHED: `app/page.tsx` awaits `GET /v1/public/rate-card` and hands the card down here.
  * `null` is a first-class answer — the calculator renders "the comparison cannot run right

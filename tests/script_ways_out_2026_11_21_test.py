@@ -19,7 +19,7 @@ from apps.workers.script_assist import (
     language_problems,
     way_out_problems,
 )
-from calevate_shared.call_script import (
+from whyb_shared.call_script import (
     CALL_BACK,
     END_OF_CALL,
     CallScript,

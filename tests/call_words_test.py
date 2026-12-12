@@ -18,7 +18,7 @@ from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
-from calevate_shared import call_words
+from whyb_shared import call_words
 
 ROOT = Path(__file__).resolve().parents[1]
 CHECKED = (
@@ -27,12 +27,12 @@ CHECKED = (
     "apps/workers/call_language.py",
     "apps/api/compliance/optout.py",
     "apps/api/agents/languages.py",
-    "packages/shared/src/calevate_shared/opening_notices.py",
+    "packages/shared/src/whyb_shared/opening_notices.py",
     "apps/api/agents/script_lint.py",
     "apps/api/teach/questions.py",
     "apps/api/agents/test_conversations.py",
     "apps/api/compliance/call_purpose.py",
-    "packages/shared/src/calevate_shared/spoken_guard.py",
+    "packages/shared/src/whyb_shared/spoken_guard.py",
     "apps/workers/step_writer.py",
     "apps/api/retrieval/query_terms.py",
 )
@@ -76,7 +76,7 @@ def test_every_key_the_code_reads_is_in_the_data() -> None:
     for relative in (
         *CHECKED,
         "apps/workers/extraction.py",
-        "packages/shared/src/calevate_shared/extraction.py",
+        "packages/shared/src/whyb_shared/extraction.py",
     ):
         tree = ast.parse((ROOT / relative).read_text(encoding="utf-8"))
         for node in ast.walk(tree):
@@ -107,8 +107,8 @@ def test_an_emptied_entry_keeps_the_english_check(monkeypatch: pytest.MonkeyPatc
 def test_detector_words_live_in_one_file() -> None:
     """The do-not-call phrases moved from the spoken-lines file unchanged: each language's
     rules, and the opening's AI and recording words in both Indian scripts."""
-    from calevate_shared import spoken_lines
-    from calevate_shared.opening_notices import says_ai, says_recorded
+    from whyb_shared import spoken_lines
+    from whyb_shared.opening_notices import says_ai, says_recorded
 
     assert {"te", "hi"} <= set(call_words.table("optout.patterns"))
     assert set(call_words.table("optout.not_now")) == {"te", "hi"}
@@ -123,7 +123,7 @@ def test_the_promo_and_greeting_words_moved_unchanged_and_still_match() -> None:
     """G4-6: the launch gate's promotional words and the greeting detector read the founder's
     file, and still see what they saw when the words sat in code."""
     from apps.api.compliance.call_purpose import first_finding
-    from calevate_shared.spoken_guard import opens_with_greeting, without_greeting
+    from whyb_shared.spoken_guard import opens_with_greeting, without_greeting
 
     rules = call_words.table("call_purpose.rules")
     assert {"te discount strong", "hi discount strong", "te urgency soft"} <= set(rules)
@@ -152,7 +152,7 @@ def _file_alone() -> Iterator[None]:
 
 
 def test_an_installed_edit_rebuilds_the_pattern_without_a_restart(_file_alone: None) -> None:
-    from calevate_shared.opening_notices import says_ai
+    from whyb_shared.opening_notices import says_ai
 
     assert not says_ai("zzqmachine speaking")
     entry = call_words.shipped()["opening_notices.AI_WORDS"]
@@ -193,7 +193,7 @@ def _module_level_reads(path: Path) -> list[int]:
     aliases = {
         alias.asname or alias.name
         for node in ast.walk(tree)
-        if isinstance(node, ast.ImportFrom) and node.module == "calevate_shared.call_words"
+        if isinstance(node, ast.ImportFrom) and node.module == "whyb_shared.call_words"
         for alias in node.names
         if alias.name in _READERS
     }

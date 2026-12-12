@@ -450,7 +450,7 @@ later choice. Every price sentence that cited a settings constant as "the site's
 stopped being true when the card became a ladder, and the prose now says what is served.
 - `pricing/page.tsx`: the stale header doc (`:20-52`) goes; the lede prints both "from" rates; the pack table has both rate columns; `METERED[1]` (`:70-77`, "two voice tiers, a plan can quote them") is rewritten for the per-agent meaning; `PLAN_SHAPE` (`:100-105`) likewise.
 - Provenance test (`tests/marketingPages.test.tsx:200-241`): `fromCard` is extended to both rate fields per pack — the rule (every ₹ figure on the page must be one the API sent) is unchanged. Fixture `tests/fixtures/rateCard.ts:17-30` gains `plus` and the second rate.
-- ROI calculator (`components/marketing/roiCalculator.tsx`, `lib/roi.ts:173-212`): gains a voice choice; `calevatePaisePerMin` is fed from the chosen voice's rate on the chosen pack; `tests/roi.test.ts:31-53` re-pointed.
+- ROI calculator (`components/marketing/roiCalculator.tsx`, `lib/roi.ts:173-212`): gains a voice choice; `whybPaisePerMin` is fed from the chosen voice's rate on the chosen pack; `tests/roi.test.ts:31-53` re-pointed.
 
 ### F3 — LANDED `38d5fcb`, `be5a5ec` (7–8 Sep 2026). Agent voice (admin picker + client display)
 

@@ -30,9 +30,9 @@ from apps.api.engine import get_engine
 from apps.api.engine.fake import SAMPLE_TURNS
 from apps.workers import pipeline
 from apps.workers.pipeline import ingest_engine_event, run_post_call_pipeline
-from calevate_shared.call_script import CallScript, compile_call_script
-from calevate_shared.events import TranscriptTurn
-from calevate_shared.opening_notices import OpeningNotices
+from whyb_shared.call_script import CallScript, compile_call_script
+from whyb_shared.events import TranscriptTurn
+from whyb_shared.opening_notices import OpeningNotices
 from sqlalchemy import text
 from tests.smoke_pipeline_test import _seed_tenant
 

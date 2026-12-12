@@ -78,9 +78,9 @@ import { lookup } from "@/lib/lookup";
  */
 export const metadata: Metadata = publicPageMetadata({
   path: "/security",
-  title: "Security & compliance — Calevate",
+  title: "Security & compliance — WHYB Voice",
   description:
-    "What Calevate enforces on every dial, where each part of a call runs, who can see " +
+    "What WHYB Voice enforces on every dial, where each part of a call runs, who can see " +
     "your customers' data, and the published legal documents behind all of it.",
 });
 
@@ -254,7 +254,7 @@ export default function SecurityPage() {
                   Inside your own account it is your team who sees your callers, and
                   which of them is your choice: roles decide who reads the CRM at
                   all, and downloading the whole contact list is a separate
-                  permission that writes an audit entry naming who took it. Calevate’s
+                  permission that writes an audit entry naming who took it. WHYB Voice’s
                   own staff can also see your account, to run and support the
                   service, and are bound by confidentiality.
                 </p>
@@ -314,7 +314,7 @@ export default function SecurityPage() {
           id="documents"
           eyebrow="The documents"
           title="The whole of it, in the documents themselves"
-          lede="Everything above is a summary of behaviour; these are the instruments. Which of them applies to you depends on whether you buy Calevate, work for a business that does, or received a call from one — each page says so at the top."
+          lede="Everything above is a summary of behaviour; these are the instruments. Which of them applies to you depends on whether you buy WHYB Voice, work for a business that does, or received a call from one — each page says so at the top."
         >
           <ul className={`${HOME.contentGap} grid gap-3 sm:grid-cols-2 lg:grid-cols-4`}>
             {LEGAL_DOCUMENTS.map((doc) => (

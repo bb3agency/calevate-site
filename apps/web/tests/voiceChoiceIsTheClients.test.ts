@@ -58,7 +58,7 @@ const CLIENT_FACING = [
   "src/app/pricing",
   "src/app/roi",
   "src/app/page.tsx",
-  "src/app/why-calevate",
+  "src/app/why-whyb-voice",
   "src/app/solutions",
   "src/app/industries",
   "src/app/resources",
@@ -70,7 +70,7 @@ const CLIENT_FACING = [
   "src/lib/marketing",
 ];
 
-/** Somebody at Calevate, in every spelling these surfaces use for one. */
+/** Somebody at WHYB Voice, in every spelling these surfaces use for one. */
 const A_PERSON =
   /account manager|talk to us|ask us|contact us|we set it|we will set/i;
 

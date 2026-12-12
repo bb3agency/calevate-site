@@ -35,7 +35,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from itertools import pairwise
 
-from calevate_shared.events import CallTimeline, TurnTiming
+from whyb_shared.events import CallTimeline, TurnTiming
 from pydantic import ValidationError
 
 

@@ -4,7 +4,7 @@ import { lookup } from "@/lib/lookup";
 /**
  * The founder's sample lines in Indian languages that the website shows (founder rule 2: never
  * hand-written in code). The words live in `founderLines.json`, which the founder edits; the
- * server's spoken lines are its own file (`calevate_shared/spoken_lines.json`).
+ * server's spoken lines are its own file (`whyb_shared/spoken_lines.json`).
  */
 const LINES: Readonly<Record<string, string>> = data.lines;
 

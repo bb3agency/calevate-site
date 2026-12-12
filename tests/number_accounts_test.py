@@ -22,7 +22,7 @@ from apps.api.core.settings import get_settings
 from apps.api.db.session import admin_session, tenant_session
 from apps.api.engine.hosted_platform import settings_not_followed
 from apps.api.main import app
-from calevate_shared.engine import AvailableNumber, ProvisionedNumber
+from whyb_shared.engine import AvailableNumber, ProvisionedNumber
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession

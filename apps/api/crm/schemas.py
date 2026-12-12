@@ -24,8 +24,8 @@ from decimal import Decimal
 from typing import Annotated, Any, Literal
 from uuid import UUID
 
-from calevate_shared.business_outcomes import LeadMove
-from calevate_shared.events import (
+from whyb_shared.business_outcomes import LeadMove
+from whyb_shared.events import (
     CallInsights,
     InsightNoReason,
     InsightOutcome,
@@ -34,7 +34,7 @@ from calevate_shared.events import (
     NextStepStatus,
     ObjectionKind,
 )
-from calevate_shared.extraction import GoalVerdict, NextStepBy, OutcomeTag
+from whyb_shared.extraction import GoalVerdict, NextStepBy, OutcomeTag
 from pydantic import (
     ConfigDict,
     Field,
@@ -73,7 +73,7 @@ class TranscriptTurnOut(Strict):
     #: the engine before Bolna). Shown as "~0:21".
     start_approximate: bool = False
     #: An agent turn longer to say than the time before the caller's next turn: the caller
-    #: probably spoke over it and may not have heard all of it (`calevate_shared.cut_off`,
+    #: probably spoke over it and may not have heard all of it (`whyb_shared.cut_off`,
     #: an estimate).
     likely_cut_off: bool = False
     redacted: bool = True
@@ -200,7 +200,7 @@ class CallSummaryOut(Strict):
     captured_preview: list[CapturedChipOut] = Field(default_factory=list)
 
 
-#: `calevate_shared.extraction.MomentKind`, spelled here so the wire schema is explicit;
+#: `whyb_shared.extraction.MomentKind`, spelled here so the wire schema is explicit;
 #: `tests/call_moments_test.py` keeps the two equal.
 MomentKindOut = Literal[
     "field_captured",
@@ -292,7 +292,7 @@ class CallMomentOut(Strict):
 class CapturedFieldOut(Strict):
     """One captured detail under the name it was captured with (`crm/captured.py`).
 
-    `core` marks the details every business captures (`calevate_shared.lead_fields`);
+    `core` marks the details every business captures (`whyb_shared.lead_fields`);
     `current` is False for a detail the agent no longer captures, whose value is still shown.
     `unlisted` is what the caller said for a choice detail none of whose choices fitted
     (D-889); `value` is then null, because the nearest choice would have been wrong.
@@ -388,7 +388,7 @@ class CallQualityOut(Strict):
 
 class TurnTimingOut(Strict):
     """One turn's timings, in milliseconds from the moment the caller stopped speaking; a
-    step that did not happen is null, never zero (`calevate_shared.events.TurnTiming`)."""
+    step that did not happen is null, never zero (`whyb_shared.events.TurnTiming`)."""
 
     turn: int
     first_sound_ms: int | None
@@ -505,7 +505,7 @@ class CallDetailOut(CallSummaryOut):
     moments: list[CallMomentOut]
     #: What this business calls the moments in the `buying` category: "Buying signal", or
     #: "Strong interest" for a business that sells nothing
-    #: (`calevate_shared.extraction.interest_moments_label`).
+    #: (`whyb_shared.extraction.interest_moments_label`).
     interest_moments_label: str
     #: What the agent got wrong on this call (D-949), most worth the owner's attention first
     #: (`call_mistakes.call_rank`). Required for `moments`' reason.
@@ -537,7 +537,7 @@ class CallDetailOut(CallSummaryOut):
     #: Captured fields a human should confirm before acting on — `{field_key: reason}`,
     #: PII-free (the value is in `extraction`). Empty when nothing was flagged. Today the
     #: one producer is a dial-critical field (a phone) whose captured value is not a
-    #: standard Indian mobile — see `calevate_shared.extraction.validate_extraction`.
+    #: standard Indian mobile — see `whyb_shared.extraction.validate_extraction`.
     extraction_needs_review: dict[str, str] = Field(default_factory=dict)
     has_recording: bool = False
     disclosure_played: bool | None = None
@@ -1147,7 +1147,7 @@ class SavedViewFilters(Strict):
         if len(v) > MAX_VIEW_FILTER_KEYS:
             raise ValueError(f"a view may filter on at most {MAX_VIEW_FILTER_KEYS} fields")
         for key, values in v.items():
-            # The extraction-schema key grammar (`calevate_shared.extraction`). Checked
+            # The extraction-schema key grammar (`whyb_shared.extraction`). Checked
             # here as well as against the live schema at read time, because this is what
             # lands in the DB and the live check is what a schema edit invalidates.
             if not re.fullmatch(r"[a-z][a-z0-9_]{0,39}", key):
@@ -1745,7 +1745,7 @@ class UsageTrialOut(Strict):
     """Whether this client's calling is on us, and until when (D-536).
 
     The CLIENT's view of a trial. It carries no cost figure of any kind — what this trial
-    costs Calevate is our supplier price and lives on the operator's own read
+    costs WHYB Voice is our supplier price and lives on the operator's own read
     (`billing/trial_routes.TrialStatusOut.cost_to_us_inr`); what the client is being given
     is `trial_absorbed_inr` beside this block, at their own rate.
     """

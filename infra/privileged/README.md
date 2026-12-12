@@ -4,7 +4,7 @@ The complete list of root privilege the deploy account holds on the VPS, the scr
 privilege points at, and the argument for the shape.
 
 > **Nothing here has been installed on a host.** The production VPS exists (DEPLOYMENT §4d)
-> and its deploy account `calevate` holds no sudo at all, so nginx config is installed by a
+> and its deploy account `whyb` holds no sudo at all, so nginx config is installed by a
 > sudo-capable login by hand. `visudo -c` has not been run against the policy in an
 > environment with sudo. Read §5 before believing any of it works.
 
@@ -39,26 +39,26 @@ Sources (accessed 17 Aug 2026):
 ## 2. What is here, and where each file installs
 
 ```
-infra/privileged/sudoers.d/calevate-deploy      -> /etc/sudoers.d/calevate-deploy   root:root 0440
-infra/privileged/sbin/calevate-nginx-apply      -> /usr/local/sbin/calevate-nginx-apply  root:root 0755
+infra/privileged/sudoers.d/whyb-deploy      -> /etc/sudoers.d/whyb-deploy   root:root 0440
+infra/privileged/sbin/whyb-nginx-apply      -> /usr/local/sbin/whyb-nginx-apply  root:root 0755
 ```
 
 ```sh
-sudo install -o root -g root -m 0755 infra/privileged/sbin/calevate-nginx-apply /usr/local/sbin/
-sudo install -o root -g root -m 0440 infra/privileged/sudoers.d/calevate-deploy /etc/sudoers.d/
-sudo visudo -c -f /etc/sudoers.d/calevate-deploy        # must print "parsed OK"
+sudo install -o root -g root -m 0755 infra/privileged/sbin/whyb-nginx-apply /usr/local/sbin/
+sudo install -o root -g root -m 0440 infra/privileged/sudoers.d/whyb-deploy /etc/sudoers.d/
+sudo visudo -c -f /etc/sudoers.d/whyb-deploy        # must print "parsed OK"
 
 # the staging directory the script reads, owned by the deploy account and nobody else
-sudo install -d -o root     -g root     -m 0755 /var/lib/calevate
-sudo install -d -o calevate -g calevate -m 0750 /var/lib/calevate/nginx-staging
-sudo install -d -o calevate -g calevate -m 0750 /var/lib/calevate/nginx-staging/conf.d
-sudo install -d -o calevate -g calevate -m 0750 /var/lib/calevate/nginx-staging/snippets
+sudo install -d -o root     -g root     -m 0755 /var/lib/whyb
+sudo install -d -o whyb -g whyb -m 0750 /var/lib/whyb/nginx-staging
+sudo install -d -o whyb -g whyb -m 0750 /var/lib/whyb/nginx-staging/conf.d
+sudo install -d -o whyb -g whyb -m 0750 /var/lib/whyb/nginx-staging/snippets
 ```
 
 **The scripts must be root-owned and not writable by the deploy account**, or the grant is
 equivalent to full root: a script the caller can rewrite is a command the caller can
 construct. That is why they are installed to `/usr/local/sbin` by root rather than executed
-out of `/var/www/calevate`, which the deploy account owns and rewrites on every deploy.
+out of `/var/www/whyb`, which the deploy account owns and rewrites on every deploy.
 
 ## 3. The shape, and the one rule
 
@@ -71,13 +71,13 @@ successor, not "just for `mktemp`". `tests/host_hygiene_test.py` fails the build
 or a `?` anywhere in a Cmnd line and on any Cmnd that does not end in `""`.
 
 Everything that varies about an action travels through a fixed staging directory the root
-script validates. `calevate-nginx-apply` refuses: a symlinked staging root, a staging root
+script validates. `whyb-nginx-apply` refuses: a symlinked staging root, a staging root
 owned by anyone but the deploy account, a world-writable staging root, a subdirectory, a
 symlink, a non-regular file, and any basename outside `^[a-z0-9][a-z0-9._-]*\.conf$`. The
 threat model it is written against is "the deploy account is compromised", in which the
 staging directory is attacker-controlled input. Because that account can change a file after
 it is validated, the script then copies every staged file into a root-only snapshot by
-reading it through `runuser -u calevate -- cat` (util-linux, present on Ubuntu 24.04), and
+reading it through `runuser -u whyb -- cat` (util-linux, present on Ubuntu 24.04), and
 installs only from the snapshot. A symlink swapped in after validation cannot make root
 read a file the deploy account could not read itself. `tests/nginx_apply_snapshot_test.py`
 covers this.
@@ -98,8 +98,8 @@ below, and it is why the protection that matters is on what reaches `main`, not 
 script.
 
 **The deploy user's name appears in exactly three places and they must agree:** the
-`Defaults:` and Cmnd lines in `sudoers.d/calevate-deploy`, `DEPLOY_USER` in
-`sbin/calevate-nginx-apply`, and the owner of `/var/lib/calevate/nginx-staging`. The script
+`Defaults:` and Cmnd lines in `sudoers.d/whyb-deploy`, `DEPLOY_USER` in
+`sbin/whyb-nginx-apply`, and the owner of `/var/lib/whyb/nginx-staging`. The script
 verifies the third against the second at run time and refuses on a mismatch, so a
 half-renamed account fails loudly instead of installing config staged by the wrong user.
 
@@ -126,12 +126,12 @@ are *not* Docker — and those are exactly one.
 1. **Install both files** as §2 shows, and run `visudo -c -f` on the policy. *Pass
    condition*: "parsed OK". A syntax error in `/etc/sudoers.d/` can lock the host out of
    sudo entirely, so `visudo` is not optional and `cp` is not a substitute.
-2. **Check the filename survived.** `sudo -l -U calevate` must list
-   `/usr/local/sbin/calevate-nginx-apply`. If it lists nothing, the file is being ignored —
+2. **Check the filename survived.** `sudo -l -U whyb` must list
+   `/usr/local/sbin/whyb-nginx-apply`. If it lists nothing, the file is being ignored —
    sudo's `#includedir` silently skips any name containing a `.` or ending in `~`.
-3. **Prove the argument refusal**: `sudo -n /usr/local/sbin/calevate-nginx-apply --help`
+3. **Prove the argument refusal**: `sudo -n /usr/local/sbin/whyb-nginx-apply --help`
    must be refused by *sudo*, before the script runs. *Pass condition*: "Sorry, user
-   calevate is not allowed to execute…".
+   whyb is not allowed to execute…".
 4. **Prove the happy path once, attended**, with `NGINX_AUTO_RELOAD=1` and a rendered
    config already reviewed by hand (DEPLOYMENT §9.5a keeps `NGINX_AUTO_RELOAD` unset for the
    whole first pass, so this is step 5's successor, not part of it). *Pass condition*: the

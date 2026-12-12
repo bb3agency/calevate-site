@@ -6,7 +6,7 @@ out of one clause of it:
     "We can have scheduled maintenances also which can be scheduled from the admin
     panel. And this maintenance should also handle in-process actions, and maintenance
     mode is fully activated in the backend also ONLY when there are no active calls or
-    active jobs across the whole of Calevate and every client. And during maintenance the
+    active jobs across the whole of WHYB Voice and every client. And during maintenance the
     clients will not be able to access their portal at all."
 
 ═══ THE TWO STATES, WHICH ARE THE WHOLE FEATURE ═══
@@ -651,11 +651,11 @@ class InFlight:
     """What the platform was still doing when the drain probe ran.
 
     THE TWO NUMBERS ARE THE FOUNDER'S TWO NOUNS — "no active calls or active jobs across
-    the whole of Calevate and every client" — and each is counted from the DURABLE record
+    the whole of WHYB Voice and every client" — and each is counted from the DURABLE record
     rather than from a live gauge:
 
     * **`calls`** is `calls` rows in a non-terminal status
-      (`calevate_shared.events.TERMINAL_STATUSES` is the complement), summed one tenant
+      (`whyb_shared.events.TERMINAL_STATUSES` is the complement), summed one tenant
       session at a time because the table is FORCE-RLS'd.
     * **`jobs`** is queued work that has been ACCEPTED and not yet finished: `outbox_messages`
       still `pending` (a side effect promised inside a committed transaction) plus

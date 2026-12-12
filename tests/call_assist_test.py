@@ -73,8 +73,8 @@ from apps.workers.extraction import (
     SarvamExtractor,
 )
 from apps.workers.redaction import redact
-from calevate_shared.engine import AZURE_OPENAI_DEFAULT_MODEL, LLM_MODELS
-from calevate_shared.extraction import ExtractionOutput, ExtractionSchemaSpec
+from whyb_shared.engine import AZURE_OPENAI_DEFAULT_MODEL, LLM_MODELS
+from whyb_shared.extraction import ExtractionOutput, ExtractionSchemaSpec
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from tests.api_security_test import _make_tenant

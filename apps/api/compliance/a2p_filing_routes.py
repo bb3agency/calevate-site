@@ -1,10 +1,10 @@
-"""The operations view of clients' authorised calling numbers, and Calevate's filing of them.
+"""The operations view of clients' authorised calling numbers, and WHYB Voice's filing of them.
 
     GET  /v1/admin/calling-number-filings                         every client with numbers
                                                                   to file, and our state
     POST /v1/admin/tenants/{tenant_id}/calling-number-filings     mark numbers filed
 
-D-941 as amended 30 Oct 2026: the client authorises, Calevate declares
+D-941 as amended 30 Oct 2026: the client authorises, WHYB Voice declares
 (`compliance/a2p_filing.py`). The board is the work list an operator files from; the write
 records the date and the reference the filing returned.
 
@@ -135,7 +135,7 @@ def _client_out(
     "",
     response_model=FilingBoardOut,
     openapi_extra=permission_meta("org:read"),
-    summary="Clients' authorised calling numbers and whether Calevate has filed them",
+    summary="Clients' authorised calling numbers and whether WHYB Voice has filed them",
 )
 async def read_filing_board(directory: AdminSession, principal: BoardReader) -> FilingBoardOut:
     del principal

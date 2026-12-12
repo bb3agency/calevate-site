@@ -20,7 +20,7 @@ import re
 from dataclasses import asdict, dataclass
 from typing import Any, Final, Literal, get_args
 
-from calevate_shared.call_script import (
+from whyb_shared.call_script import (
     MAX_SCRIPT_OBJECTIONS,
     MAX_SCRIPT_STAGES,
     STAGE_TITLE_MAX,
@@ -29,7 +29,7 @@ from calevate_shared.call_script import (
     Objection,
     says_instruction,
 )
-from calevate_shared.spoken_guard import english_problem, has_indic_letters, textbook_problem
+from whyb_shared.spoken_guard import english_problem, has_indic_letters, textbook_problem
 from pydantic import ValidationError
 
 from apps.api.agents.call_rules import said_line_problem

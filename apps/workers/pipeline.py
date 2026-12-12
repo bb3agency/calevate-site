@@ -40,24 +40,24 @@ from typing import Any, Final, Literal, NoReturn, cast
 from uuid import UUID
 
 from arq import Retry
-from calevate_shared.backoff import ladder_delay_s
-from calevate_shared.business_outcomes import BusinessOutcome, LeadMove, match_outcome
-from calevate_shared.call_script import CallScript, compile_call_script
-from calevate_shared.cut_off import UNHEARD_LABEL, likely_cut_off
-from calevate_shared.engine import (
+from whyb_shared.backoff import ladder_delay_s
+from whyb_shared.business_outcomes import BusinessOutcome, LeadMove, match_outcome
+from whyb_shared.call_script import CallScript, compile_call_script
+from whyb_shared.cut_off import UNHEARD_LABEL, likely_cut_off
+from whyb_shared.engine import (
     SARVAM_DEFAULT_LLM,
     SARVAM_VOICE_PROVIDER,
     ExecutionSnapshot,
     said_notices,
 )
-from calevate_shared.events import (
+from whyb_shared.events import (
     TERMINAL_STATUSES,
     CallBackupUsage,
     CallInsights,
     CallLlmUsage,
     TranscriptTurn,
 )
-from calevate_shared.extraction import (
+from whyb_shared.extraction import (
     ExtractionOutput,
     ExtractionSchemaSpec,
     MomentsBrief,
@@ -73,8 +73,8 @@ from calevate_shared.extraction import (
     withheld_moment_kinds,
     without_feelings,
 )
-from calevate_shared.lead_fields import with_core
-from calevate_shared.opening_notices import NONE_SAID, SaidNotices
+from whyb_shared.lead_fields import with_core
+from whyb_shared.opening_notices import NONE_SAID, SaidNotices
 from sqlalchemy import Numeric, text
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -906,7 +906,7 @@ async def _upsert_call_row(
                     # `TERMINAL_STATUSES` was already imported at the top of this file
                     # and bound as `:terminal` by `_OUTSTANDING_CALLS_SQL` and
                     # `reconcile_outstanding_calls`. A sixth terminal status added to
-                    # `calevate_shared.events` would have been terminal to those two and
+                    # `whyb_shared.events` would have been terminal to those two and
                     # NOT to this one — so a stale webhook could reopen it, silently, on
                     # the one statement that owns the call row's status.
                     "WHERE calls.status <> ALL(:terminal) OR EXCLUDED.status = 'completed' "
@@ -3896,7 +3896,7 @@ async def _record_business_outcome(
 #: the system set, and `won`/`lost` are a person's verdicts it never reaches. The one step
 #: down is `_withdraw_goal_stage`: a later call whose goal was judged not met.
 _LEAD_STATUS_RANK: Final[dict[str, int]] = {"new": 0, "contacted": 1, "interested": 2, "hot": 3}
-#: Campaign goal verdicts that do not show the goal met (`calevate_shared.extraction.
+#: Campaign goal verdicts that do not show the goal met (`whyb_shared.extraction.
 #: GoalVerdict`); None is a call no campaign goal was judged on.
 _GOAL_NOT_SHOWN: Final = frozenset({"no", "unclear"})
 
@@ -4007,7 +4007,7 @@ async def _withdraw_goal_stage(
     The ladder only climbs, so one early call read as reaching the goal kept the stage for
     every call after it: a caller who stopped before recording an expense, with a call back
     booked to finish, still read "Goal reached" (29 Nov 2026). The verdict is the state at
-    the END of the call (`calevate_shared.extraction._goal_section`), so the latest call's
+    the END of the call (`whyb_shared.extraction._goal_section`), so the latest call's
     "no" is newer evidence about the same question than an earlier call's "yes".
 
     Only `no` withdraws it. `unclear` means the call never came to the goal (a caller who
@@ -4109,7 +4109,7 @@ async def _load_call_context(
     disclosure_line = str(row[4] or "")
     recording_notice_line = str(row[5] or "")
     # The core every business captures, then the job's own fields
-    # (`calevate_shared.lead_fields`). A call with no job still captures the core.
+    # (`whyb_shared.lead_fields`). A call with no job still captures the core.
     spec = ExtractionSchemaSpec(version=version or 1, fields=with_core(fields))
     return spec, spec.version, agent_id, direction, disclosure_line, recording_notice_line
 
@@ -4822,7 +4822,7 @@ SELECT
     CAST(:minutes AS numeric), CAST(:spend AS numeric), CAST(:billed AS numeric),
     -- THE CAP IS COMPARED AGAINST THE CLIENT'S NUMBER, not ours. It used to read
     -- `:spend`, so a client who capped themselves at ₹5,000 was stopped at ₹5,000 of
-    -- CALEVATE's supplier cost — roughly ₹20,000 of their own bill.
+    -- WHYB VOICE's supplier cost — roughly ₹20,000 of their own bill.
     {over_cap_sql("CAST(:minutes AS numeric)", "CAST(:billed AS numeric)")},
     now(), now()
 ON CONFLICT (tenant_id) DO UPDATE SET
@@ -7231,7 +7231,7 @@ LISTING_CATCH_UP_MAX = OUTSTANDING_PROBE_HORIZON
 
 # When the last listing tick heard the engine, as epoch seconds. A hint in Redis: a lost
 # key falls back to `LISTING_WINDOW`, which is how the sweep always ran.
-_LISTING_HEARD_KEY = "calevate:reconcile:listing-heard:{engine}"
+_LISTING_HEARD_KEY = "whyb:reconcile:listing-heard:{engine}"
 
 
 async def _listing_since(engine_name: str, now: datetime) -> tuple[datetime, bool]:

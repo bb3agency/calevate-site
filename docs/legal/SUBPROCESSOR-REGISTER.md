@@ -1,7 +1,7 @@
 # Sub-processor register — INTERNAL, NAMED
 
 **Not published.** `/legal/subprocessors` lists sub-processors by CATEGORY only and says a
-named list is available on request (D-679, founder decision 6 Oct 2026: Calevate does not
+named list is available on request (D-679, founder decision 6 Oct 2026: WHYB Voice does not
 name its telephony or voice providers publicly; reference model app.outpero.com/security, read by the founder 6 Oct
 2026). This file is that named list. It is what an "on request" answer is built from, and
 it is what `scripts/check_subprocessor_coverage.py` reads.
@@ -235,7 +235,7 @@ category rows say the same facts without the names. Evidence classes follow hard
   open to trial accounts (D-727). No DPA with Cartesia is recorded as entered (DPA clause 5
   exception still stands). Public page: sub-processors revision 20; privacy 21 and DPA 13
   say the same. All three revisions are MATERIAL.
-- Also holds one voice clone made by Calevate staff from a staff member's own voice,
+- Also holds one voice clone made by WHYB Voice staff from a staff member's own voice,
   recorded with that person's written consent, offered to clients as a voice option. Not a
   caller's or a client's voice; no client data goes into it (founder, 11 Oct 2026; disclosed
   on the public page from sub-processors revision 20).

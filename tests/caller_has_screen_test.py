@@ -21,8 +21,8 @@ from apps.api.engine import get_engine
 from apps.api.engine.fake import FakeEngine
 from apps.api.main import app
 from apps.workers.agent_test_ai import SCREEN_BRIEF_LINE, brief_text
-from calevate_shared import spoken_lines
-from calevate_shared.engine import (
+from whyb_shared import spoken_lines
+from whyb_shared.engine import (
     CALL_INSTRUCTIONS,
     SCREEN_CALL_INSTRUCTIONS,
     WALK_THROUGH_REMINDER,

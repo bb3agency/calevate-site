@@ -2,7 +2,7 @@
 
 If the caller goes quiet (ask after N seconds or never, how many times, in whose words, and
 when to hang up), the lines said while the agent looks something up, and a background office
-sound: resolved agent -> account -> Calevate, stored in range, refused in plain words, carried
+sound: resolved agent -> account -> WHYB Voice, stored in range, refused in plain words, carried
 into the published config, and a change queues the live apply.
 """
 
@@ -23,7 +23,7 @@ from apps.api.agents.call_handling_routes import _audit_summary
 from apps.api.agents.service import _load_agent, _to_config
 from apps.api.db.session import tenant_session
 from apps.api.engine import get_engine
-from calevate_shared.spoken_style import thinking_lines
+from whyb_shared.spoken_style import thinking_lines
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 from tests.call_handling_test import _client, _make_live, _operator, _runs, _tenant
@@ -31,7 +31,7 @@ from tests.call_handling_test import _client, _make_live, _operator, _runs, _ten
 # --- resolution ----------------------------------------------------------------------
 
 
-def test_calevates_defaults_are_the_founders() -> None:
+def test_whybs_defaults_are_the_founders() -> None:
     """F9: ask once, after the console's wait (15 s, founder 6 Nov 2026), hang up after 20; the
     platform's question and lines; no background sound, at 15% once switched on."""
     p = platform_settings()

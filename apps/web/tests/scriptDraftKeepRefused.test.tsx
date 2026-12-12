@@ -36,7 +36,7 @@ const READY = [
 ];
 
 const UNAVAILABLE = {
-  type: "urn:calevate:dependency/engine_unavailable",
+  type: "urn:whyb:dependency/engine_unavailable",
   title: "Calls are not answering",
   detail: "We could not reach the calling system.",
   kind: "dependency",
@@ -106,7 +106,7 @@ describe("other refusals of Keep", () => {
 
   it("a final refusal keeps Keep's own label", async () => {
     stubRoutes(() =>
-      json({ type: "urn:calevate:conflict/draft_not_ready", detail: "Not this draft.", kind: "conflict", retryable: false }, 409),
+      json({ type: "urn:whyb:conflict/draft_not_ready", detail: "Not this draft.", kind: "conflict", retryable: false }, 409),
     );
     await pressKeep({ kind: "campaign", id: "c1" });
     const keep = await screen.findByRole("button", { name: "Keep" });

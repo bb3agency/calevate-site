@@ -14,7 +14,7 @@ entirely under `session_replication_role = replica`. Migration a2e9f31c605d adds
 statement-level `BEFORE TRUNCATE` trigger to each ledger and promotes every blocking
 trigger to `ENABLE ALWAYS`; this file is what fails if either is undone.
 
-WHY THE OWNER ROLE, NOT `calevate_app`. `calevate_app` was never the risk and this file
+WHY THE OWNER ROLE, NOT `whyb_app`. `whyb_app` was never the risk and this file
 proves it (`test_the_app_role_holds_no_truncate_grant`): 05bba2f3c19c grants it exactly
 SELECT/INSERT/UPDATE/DELETE, and `session_replication_role` is superuser-only. The role
 that can do both is the OWNER — what `alembic upgrade` runs as, and what a human
@@ -39,8 +39,8 @@ signatures are distinct, and none of them is "everything went red":
         -> [UPDATE] / [DELETE] under session_replication_role=replica, ... not refused
         -> ...switched_off_by_a_session_variable: audit_log.audit_log_append_only is
            ENABLE ORIGIN, not ENABLE ALWAYS
-    GRANT TRUNCATE ON leads TO calevate_app
-        -> test_the_app_role_holds_no_truncate_grant: calevate_app can TRUNCATE ['leads']
+    GRANT TRUNCATE ON leads TO whyb_app
+        -> test_the_app_role_holds_no_truncate_grant: whyb_app can TRUNCATE ['leads']
     DROP TRIGGER usage_events_forbid_truncate ON usage_events
         -> [usage_events] TRUNCATE usage_events was not refused ... (sqlstate=None)
 
@@ -60,7 +60,7 @@ from collections.abc import AsyncIterator
 
 import pytest
 from apps.api.db.registry import APPEND_ONLY_TABLES
-from calevate_shared.config import Settings
+from whyb_shared.config import Settings
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine, create_async_engine
@@ -91,7 +91,7 @@ async def owner() -> AsyncIterator[AsyncEngine]:
     url = Settings().alembic_database_url
     assert url, (
         "ALEMBIC_DATABASE_URL (owner role) required: TRUNCATE and "
-        "session_replication_role are exactly the privileges calevate_app does not hold, "
+        "session_replication_role are exactly the privileges whyb_app does not hold, "
         "so an app-role connection would pass this file for the wrong reason"
     )
     engine = create_async_engine(url)
@@ -242,7 +242,7 @@ async def test_the_app_role_holds_no_truncate_grant(owner: AsyncEngine) -> None:
                         "SELECT c.relname FROM pg_class c "
                         "JOIN pg_namespace n ON n.oid = c.relnamespace "
                         "WHERE n.nspname = 'public' AND c.relkind = 'r' "
-                        "AND has_table_privilege('calevate_app', c.oid, 'TRUNCATE')"
+                        "AND has_table_privilege('whyb_app', c.oid, 'TRUNCATE')"
                     )
                 )
             )
@@ -250,7 +250,7 @@ async def test_the_app_role_holds_no_truncate_grant(owner: AsyncEngine) -> None:
             .all()
         )
     assert not held, (
-        f"calevate_app can TRUNCATE {sorted(held)}. It is granted exactly "
+        f"whyb_app can TRUNCATE {sorted(held)}. It is granted exactly "
         "SELECT/INSERT/UPDATE/DELETE (05bba2f3c19c) and must stay that way — the app "
         "role has no business emptying a table."
     )

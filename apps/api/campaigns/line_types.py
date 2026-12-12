@@ -36,9 +36,9 @@ from apps.api.reliability.service import enqueue_outbox
 
 #: HKDF `info` of the key the number pseudonyms are MACed under (RFC 5869 §3.2 separation).
 LINE_TYPE_INFO: Final = b"calevate/number-line-type/v1"
-_KEY_PREFIX: Final = "calevate:line_type"
+_KEY_PREFIX: Final = "whyb:line_type"
 #: The switch revision a refusal stood the lookup down at.
-STOOD_DOWN_KEY: Final = "calevate:plivo_lookup:stood_down"
+STOOD_DOWN_KEY: Final = "whyb:plivo_lookup:stood_down"
 SWITCH: Final = "plivo_lookup_on"
 #: Plivo's word for a landline (`carrier.type`).
 LANDLINE: Final = "fixed"

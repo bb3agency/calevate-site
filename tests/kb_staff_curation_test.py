@@ -16,7 +16,7 @@ since the KB slice: `agents:write`, `realm="admin"`, reached by an admin AS THEM
 executing `kb_service.approve_source` — the same function the client path's queue waits
 on — and writing `kb.approved` through `write_audit`, which resolves `actor_type="admin"`
 (the realm) and `actor_id` (the identity) from the principal. `ROLE_PERMISSIONS` grants
-`agents:write` to `operator` and, by derivation, to `superadmin`, so "every Calevate
+`agents:write` to `operator` and, by derivation, to `superadmin`, so "every WHYB Voice
 admin" is already the population that can call it.
 
 **NO HOLE WAS CARVED, AND `test_the_admin_approval_path_names_the_admin_even_from_inside_
@@ -642,7 +642,7 @@ async def test_every_admin_tier_approves_as_themselves_and_the_row_names_realm_a
 
     Both admin tiers hold `agents:write` — `operator` by an explicit line in
     `ROLE_PERMISSIONS` and `superadmin` by derivation from `KNOWN_PERMISSIONS` — so "every
-    Calevate admin" is already the population this route admits. The audit row is checked
+    WHYB Voice admin" is already the population this route admits. The audit row is checked
     for both halves an investigator needs: `actor_type` is the REALM and `actor_id` is the
     IDENTITY, resolved by `write_audit` from the principal rather than passed by the
     handler.

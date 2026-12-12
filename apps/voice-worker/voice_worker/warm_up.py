@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import gc
 
-from calevate_shared import voice_lines
+from whyb_shared import voice_lines
 from google.genai.types import GenerateContentConfig, GenerateContentResponse
 from loguru import logger
 

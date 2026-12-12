@@ -16,7 +16,7 @@ import { useEffect } from "react";
  * and write is guarded and a screen without it simply starts fresh, as it always did.
  */
 
-const PREFIX = "calevate:screen:";
+const PREFIX = "whyb:screen:";
 
 /** What `key` held when the screen was last left in this tab, or null. */
 export function readScreenMemory<T extends object>(key: string): Partial<T> | null {

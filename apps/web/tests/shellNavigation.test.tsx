@@ -422,7 +422,7 @@ describe("the two consoles do not look like each other", () => {
     // THE RAIL IS GONE (founder, 9 Sep 2026). It was an `h-1.5` slate bar above the
     // sidebar and the content — which is why this shell was a COLUMN where the client
     // shell is a row — and the founder removed it on the ground that the sidebar already
-    // says "Calevate admin / Operator console" and the identity block already says who
+    // says "WHYB Voice admin / Operator console" and the identity block already says who
     // you are signed in as, so the realm is stated twice in words before any chrome.
     //
     // This asserts the ABSENCE and the SHAPE together, because half a removal is the

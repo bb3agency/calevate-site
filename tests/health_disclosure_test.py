@@ -7,16 +7,16 @@ TWO SURFACES, ONE PROPERTY: the status is public, the reasons are not.
    not installed (`BOLNA_API_KEY`, `CLERK_ADMIN_SECRET_KEY`, `AUDIT_CHAIN_SECRET`) —
    alongside queue depth, oldest-waiting age and which of DB/Redis is down. It is
    unauthenticated, exempt from the in-app rate limiter, and proxied from
-   `api.calevate.tech` (and `hooks.calevate.tech`) by the nginx template. That is a
+   `api.whybvoice.com` (and `hooks.whybvoice.com`) by the nginx template. That is a
    targeting oracle, and it is loudest during the window before the real keys land.
 
-   The origin lock is not a defence and never was: `calevate-origin.conf` is already
+   The origin lock is not a defence and never was: `whyb-origin.conf` is already
    included by the api vhost, and what it admits is every Cloudflare edge — the whole
    internet, since the zone is proxied. So the detail moves behind `ops:manage`, which
    is the incident permission this repo already has.
 
 2. **`/docs`, `/redoc`, `/openapi.json`**, served unauthenticated in every environment:
-   the whole path list, every schema, and `x-calevate-permission` — a map of which
+   the whole path list, every schema, and `x-whyb-permission` — a map of which
    permission guards which route. Off in `prod`.
 
 WHY THE POSITIVE HALF OF EVERY PAIR IS HERE. "The secret is not in the response" passes
@@ -50,7 +50,7 @@ from apps.api.core.errors import ProblemError
 from apps.api.core.logging import JsonFormatter
 from apps.api.db.session import untenanted_session
 from apps.api.main import app as api_app
-from calevate_shared.config import Settings
+from whyb_shared.config import Settings
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient, Response
 from main import app as voice_app
@@ -423,7 +423,7 @@ async def test_liveness_never_grows_a_detail_for_anybody(healthy: None) -> None:
 
 
 async def test_voice_runtime_discloses_nothing_to_anyone(missing_a_credential: None) -> None:
-    """`hooks.calevate.tech/healthz/ready` published the same key names from the same
+    """`hooks.whybvoice.com/healthz/ready` published the same key names from the same
     call. It authenticates no human being — `core.auth` is not on its pinned import
     surface (tests/voice_runtime_import_surface_test.py) and putting the Clerk verifier
     on a live-call service's boot graph to answer a probe would be hard rule 3 traded for
@@ -492,10 +492,10 @@ def _prod_settings() -> Settings:
     return Settings(  # type: ignore[call-arg]
         _env_file=None,
         app_env="prod",
-        database_url="postgresql+psycopg://calevate_app:x@db.internal:5432/calevate",
+        database_url="postgresql+psycopg://whyb_app:x@db.internal:5432/whyb",
         redis_url="redis://redis.internal:6379/0",
         object_store_endpoint="https://example.invalid",
-        object_store_bucket="calevate-prod",
+        object_store_bucket="whyb-prod",
     )
 
 

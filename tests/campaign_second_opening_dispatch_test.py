@@ -18,7 +18,7 @@ from apps.api.db.session import tenant_session
 from apps.api.engine.fake import FakeEngine
 from apps.workers import campaign_dispatch
 from apps.workers.campaign_dispatch import TenantWork, _Settling, opening_variant
-from calevate_shared.engine import CallContext
+from whyb_shared.engine import CallContext
 from sqlalchemy import text
 from tests.dispatch_budget_test import (
     _daytime,  # noqa: F401  (autouse: the dial runs inside calling hours)

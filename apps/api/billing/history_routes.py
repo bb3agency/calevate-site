@@ -41,7 +41,7 @@ class StatementSummaryOut(Strict):
     month: str
     #: False for the current IST month, whose statement still grows.
     closed: bool
-    #: `bill_of_supply` while Calevate is not GST-registered (D-659), as on the statement.
+    #: `bill_of_supply` while WHYB Voice is not GST-registered (D-659), as on the statement.
     document_type: str
     invoice_number: str
     #: The statement's own `total_inr`, from the same `build_invoice` call.

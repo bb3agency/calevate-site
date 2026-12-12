@@ -94,7 +94,7 @@ regeneration a diff, and the month is the only time granularity G3 cares about.
 ONE COMPUTATION, TWO RENDERINGS (SURFACES §2, "rendered in-app, not just PDF")
 ------------------------------------------------------------------------------
 The in-app report is NOT a second implementation of this one. The counting happens once,
-in `summarize()`, and produces `calevate_shared.qa_report.QaReport`; `render()` turns
+in `summarize()`, and produces `whyb_shared.qa_report.QaReport`; `render()` turns
 that into the Markdown this file has always emitted, and `--store` writes the very same
 object into `qa_reports` for the client's screen to read back. The API recomputes
 nothing — it revalidates the stored row and serves it (`apps/api/quality/service.py`).
@@ -115,15 +115,15 @@ from collections.abc import Sequence
 from datetime import UTC, date, datetime
 from pathlib import Path
 
-from calevate_shared.calling_window import IST
-from calevate_shared.extraction import ExtractionField, ExtractionSchemaSpec
+from whyb_shared.calling_window import IST
+from whyb_shared.extraction import ExtractionField, ExtractionSchemaSpec
 
 #: The report's own vocabulary, in `shared` because three processes read it: this CLI
 #: computes it, `apps/api` serves it and the browser renders it (the reasoning is in
-#: `calevate_shared/qa_report.py`). `MIN_FOR_PERCENT` and `Basis` are IMPORTED rather
+#: `whyb_shared/qa_report.py`). `MIN_FOR_PERCENT` and `Basis` are IMPORTED rather
 #: than defined here — a second floor would be a second answer to "when is a percentage
 #: earned", and the client reads both documents.
-from calevate_shared.qa_report import (
+from whyb_shared.qa_report import (
     MIN_FOR_PERCENT,
     Basis,
     FieldLimit,

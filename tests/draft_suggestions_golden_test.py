@@ -37,9 +37,9 @@ from apps.workers import business_outcomes_draft, field_suggestions, lead_fields
 from apps.workers import teach_questions as teach_draft
 from apps.workers.business_outcomes_draft import _SYSTEM_MEANING
 from apps.workers.script_assist import UnusableAnswerError
-from calevate_shared.business_outcomes import LEAD_MOVES, RESERVED_KEYS
-from calevate_shared.extraction import ExtractionField, call_level_detail
-from calevate_shared.lead_fields import CORE_LEAD_FIELDS, core_meaning
+from whyb_shared.business_outcomes import LEAD_MOVES, RESERVED_KEYS
+from whyb_shared.extraction import ExtractionField, call_level_detail
+from whyb_shared.lead_fields import CORE_LEAD_FIELDS, core_meaning
 
 CASES_DIR = Path(__file__).parent / "fixtures" / "draft_suggestion_cases"
 CASES = sorted(CASES_DIR.glob("*.json"))

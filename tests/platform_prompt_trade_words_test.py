@@ -19,12 +19,12 @@ from pathlib import Path
 
 import pytest
 from apps.api.copilot.prompt import CLOSING_RULES, SYSTEM_PROMPT
-from calevate_shared.call_script import CODE_MIX_SENTENCES
-from calevate_shared.engine import AgentConfig, ModelConfig, engine_prompt_layers
-from calevate_shared.languages import built_language_tags
+from whyb_shared.call_script import CODE_MIX_SENTENCES
+from whyb_shared.engine import AgentConfig, ModelConfig, engine_prompt_layers
+from whyb_shared.languages import built_language_tags
 
 ROOT = Path(__file__).resolve().parents[1]
-SPOKEN_STYLE = ROOT / "packages/shared/src/calevate_shared/spoken_style.json"
+SPOKEN_STYLE = ROOT / "packages/shared/src/whyb_shared/spoken_style.json"
 
 #: Words tied to one kind of business. Singular stems; `s`/`es` plurals match too.
 TRADE_WORDS: tuple[str, ...] = (
@@ -94,7 +94,7 @@ ALLOWED: dict[str, str] = {
         "a business taking neither never reaches the rule"
     ),
     "prices, stock, hours": _LIST_OF_FACTS,
-    "calevate product": "our own software",
+    "whyb product": "our own software",
     "of that product": "our own software",
     "in the product": "our own software",
 }

@@ -35,9 +35,9 @@ import { publicPageMetadata } from "@/lib/seo/metadata";
  */
 export const metadata: Metadata = publicPageMetadata({
   path: "/trust",
-  title: "The rules on every dial — Calevate",
+  title: "The rules on every dial — WHYB Voice",
   description:
-    "Each rule a Calevate call keeps, how the product keeps it, and the published document " +
+    "Each rule a WHYB Voice call keeps, how the product keeps it, and the published document " +
     "that says so. No certification claimed, no superlatives.",
 });
 

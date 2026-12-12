@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
-from calevate_shared.voice_session import CallReport, CallSpend, ReportedTurn, ServiceTiming
+from whyb_shared.voice_session import CallReport, CallSpend, ReportedTurn, ServiceTiming
 from pydantic import BaseModel, ConfigDict
 
 #: What `CallReport` holds at the most.

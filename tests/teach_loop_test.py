@@ -662,7 +662,7 @@ async def test_one_business_never_sees_anothers_teachings_facts_rules_or_tests()
 
 
 def test_splicing_replaces_any_quick_facts_or_old_faq_and_keeps_everything_else() -> None:
-    from calevate_shared.call_script import QUICK_FACTS_LEAD, splice_quick_facts
+    from whyb_shared.call_script import QUICK_FACTS_LEAD, splice_quick_facts
 
     body = (
         "[IDENTITY]\nYou answer for Raghava.\n\n[FAQ] Answer ONLY from these.\nQ: old\nA: old\n\n"
@@ -744,7 +744,7 @@ async def test_the_migration_copies_every_quick_fact_once_per_business() -> None
 async def test_a_script_save_moves_its_quick_facts_into_pinned_facts_and_splices_them() -> None:
     from apps.api.agents import script_builder
     from apps.api.teach import pinned as pinned_store
-    from calevate_shared.call_script import CallScript, FaqEntry
+    from whyb_shared.call_script import CallScript, FaqEntry
 
     tenant_id, agent_id = await _tenant()
     async with tenant_session(tenant_id) as session:

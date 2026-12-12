@@ -15,7 +15,7 @@ from typing import Any
 from apps.api.agents.service import _to_config
 from apps.api.engine.fake import FakeEngine
 from apps.api.engine.hosted_platform import hosted_agent_limits
-from calevate_shared.engine import (
+from whyb_shared.engine import (
     CALLER_HIDDEN_LINE,
     CALLER_HIDDEN_VARIABLE,
     CONFIDENTIALITY_MARKER,

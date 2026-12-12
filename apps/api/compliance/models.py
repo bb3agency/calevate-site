@@ -94,7 +94,7 @@ _WITHDRAWAL_ONLY_SQL = ", ".join(repr(source) for source in WITHDRAWAL_ONLY_CONS
 # `not_started` exists so a row can say "we have not begun" without being absent —
 # absence and "pending" are different facts to an operator chasing an onboarding step.
 PE_REGISTRATION_STATUSES = ("not_started", "submitted", "active", "suspended", "rejected")
-# The PE→TM authorisation: the client (PE) naming Calevate (TM) as permitted to place
+# The PE→TM authorisation: the client (PE) naming WHYB Voice (TM) as permitted to place
 # calls on their behalf. Separate from the PE's own status because it fails separately:
 # a perfectly registered entity that never linked us is a different to-do item.
 TM_LINK_STATUSES = ("not_linked", "pending", "active", "revoked")
@@ -124,7 +124,7 @@ KYC_ENTITY_TYPES = (
 # out of DPDP scope and out of hard rule 6's reach. Aadhaar and personal PAN are absent
 # on purpose and there is a CHECK constraint standing behind that absence.
 KYC_DOCUMENT_KINDS = ("cin", "llpin", "gstin", "udyam", "shop_establishment", "trade_licence")
-# WHO performed a verification (D-635). `operator` is D-47's path — a person at Calevate
+# WHO performed a verification (D-635). `operator` is D-47's path — a person at WHYB Voice
 # against a public registry — and `aggregator` is the client authenticating themselves
 # with a licensed intermediary. It is the DISCRIMINANT of
 # `ck_kyc_records_verified_names_its_evidence`, not a label: each source has to name its
@@ -165,7 +165,7 @@ FIRST_CAMPAIGN_REVIEW_STATUSES = ("approved", "rejected")
 FIRST_CAMPAIGN_DECISION_SOURCES = ("operator", "migration_backfill")
 CONSENT_STATUSES = ("granted", "declined", "withdrawn")
 # The CLIENT-side WhatsApp opt-in (migration e6b2d94f31a7) — our own customer's owner
-# agreeing to receive hot-lead alerts from the Calevate WABA. Deliberately a separate
+# agreeing to receive hot-lead alerts from the WHYB Voice WABA. Deliberately a separate
 # vocabulary from `CONSENT_STATUSES` above, which describes a CONSUMER's statement about
 # a client's messages: there is no `declined` here because nobody asks a client on our
 # behalf and records the no — an owner who has not opted in simply has no row, and
@@ -631,7 +631,7 @@ class DltRegistration(PKMixin, TimestampMixin, Base):
     """Whether this client may lawfully have calls placed on their behalf (SEC-COMP §3).
 
     The DLT role model, per §3: the **client is the Principal Entity (PE)** and
-    **Calevate is the registered Telemarketer (TM)** linked to them. Three registrations
+    **WHYB Voice is the registered Telemarketer (TM)** linked to them. Three registrations
     exist at the registrar and only two of them had a home in this schema —
     `phone_numbers.dlt_status` (the header) and `dlt_templates.status` (the voice
     template). This is the third and the widest: the ENTITY. A registered header on an
@@ -642,7 +642,7 @@ class DltRegistration(PKMixin, TimestampMixin, Base):
     row is MUTABLE — a registration is suspended and restored over its life — so this
     is deliberately not an append-only ledger; `audit_log` carries who changed it.
 
-    NOT modelled here: Calevate's OWN TM registration, which §3 also names. That is a
+    NOT modelled here: WHYB Voice's OWN TM registration, which §3 also names. That is a
     company-level fact, true or false for every tenant at once, and it belongs with the
     other global switches in `platform_state` (DATA-MODEL §9a), not in a per-tenant
     table where it would be stored N times and disagree with itself.
@@ -681,7 +681,7 @@ class KycRecord(PKMixin, TimestampMixin, Base):
     **Not the same fact as `DltRegistration`, and deliberately not overlapping it.** PE
     registration proves the client may have commercial calls sent under their headers
     and templates, verified by an access provider on a DLT portal. This proves that a
-    named person at Calevate checked this business's identity against a named document
+    named person at WHYB Voice checked this business's identity against a named document
     before a *connection* was provisioned for them — the DoT business-connection regime
     (CIN/licence + address + GST + end-user list), which attaches to the number, not to
     the message. The two ask for overlapping documents and are held by different
@@ -1028,7 +1028,7 @@ class CarrierComplianceApplication(PKMixin, TimestampMixin, Base):
             "status <> 'rejected' OR (rejection_reason IS NOT NULL AND decided_at IS NOT NULL)",
             name="rejected_names_its_reason",
         ),
-        # A decision is a fact a person at Calevate relayed from the carrier. One nobody
+        # A decision is a fact a person at WHYB Voice relayed from the carrier. One nobody
         # signed is not evidence — `FirstCampaignReview` makes the same demand.
         CheckConstraint(
             "status NOT IN ('accepted', 'rejected') OR recorded_by_admin_id IS NOT NULL",
@@ -1053,7 +1053,7 @@ class CarrierComplianceApplication(PKMixin, TimestampMixin, Base):
     # The application form signed by the authorised signatory, carrying the company seal.
     signed_application_ref: Mapped[str | None] = mapped_column(Text)
     rejection_reason: Mapped[str | None] = mapped_column(Text)
-    # WHO at Calevate relayed the carrier's decision. An `admin_users.id`, not a name:
+    # WHO at WHYB Voice relayed the carrier's decision. An `admin_users.id`, not a name:
     # an auditor asks who, and a string nobody can resolve to a person is not an answer.
     recorded_by_admin_id: Mapped[UUID | None] = mapped_column(
         ForeignKey("admin_users.id", ondelete="RESTRICT")
@@ -1065,7 +1065,7 @@ class CarrierComplianceApplication(PKMixin, TimestampMixin, Base):
 class FirstCampaignReview(PKMixin, TimestampMixin, Base):
     """RETIRED (D-783): the first-campaign manual review, which no code reads or writes.
 
-    D-51 held a self-serve account's campaigns until a human at Calevate released it.
+    D-51 held a self-serve account's campaigns until a human at WHYB Voice released it.
     The founder removed the review on 15 Oct 2026 (ROADMAP D-783). The table, its rows and
     its RLS stay for one release (hard rule 8: never drop in the release that stops
     writing); a later release's migration drops it along with this model, its registry
@@ -1612,7 +1612,7 @@ class AutodialerNotice(PKMixin, Base):
 
 
 class A2pNumberFiling(PKMixin, Base):
-    """Calevate's filing of a client's authorised calling numbers with the telephone
+    """WHYB Voice's filing of a client's authorised calling numbers with the telephone
     company (D-941, as amended 30 Oct 2026). Written by `compliance/a2p_filing.record_filing`.
 
     A table of its own rather than our rows in `autodialer_notices`: the gate reads the

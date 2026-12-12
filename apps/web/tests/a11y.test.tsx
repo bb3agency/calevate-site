@@ -194,7 +194,7 @@ import PartnersPage from "@/app/partners/page";
 import RoiPage from "@/app/roi/page";
 import SecurityPage from "@/app/security/page";
 import SolutionsPage from "@/app/solutions/page";
-import WhyCalevatePage from "@/app/why-calevate/page";
+import WhyWhybPage from "@/app/why-whyb-voice/page";
 import Home from "@/app/page";
 import ClientConsoleJunction from "@/app/c/page";
 import TenantActivityPage from "@/app/admin/tenants/[tenantId]/activity/page";
@@ -557,7 +557,7 @@ const CLIENT_SESSION_ROW = {
 
 /** The one refusal that means "there is no session here" — never `invalid_credentials`. */
 const UNAUTHORIZED_SESSION = problem(401, {
-  type: "urn:calevate:auth/unauthorized",
+  type: "urn:whyb:auth/unauthorized",
   title: "Unauthorized",
   detail: "Your session is not valid.",
   kind: "auth",
@@ -795,7 +795,7 @@ const INVOICE = {
   document_type: "tax_invoice",
   document_blockers: [],
   supplier: {
-    legal_name: "Calevate",
+    legal_name: "WHYB Voice",
     address: "Plot 42, Madhapur, Hyderabad 500081",
     gstin: "36AABCC1234D1Z5",
     state_name: "Telangana",
@@ -1604,7 +1604,7 @@ const OPS_CONFIG = {
       engine_scope: null,
       used_by_current_engine: true,
       env_var: "OBJECT_STORE_BUCKET",
-      value: "calevate-prod",
+      value: "whyb-prod",
       source: "env",
       default: null,
       has_default: false,
@@ -1708,7 +1708,7 @@ const OPS_MODEL_PRICES = {
       inr_per_1k_chars: "2.7000",
       effective_from: "2026-09-20T00:00:00Z",
       attested_at: "2026-09-20T05:30:00Z",
-      attested_by: "ops@calevate.tech",
+      attested_by: "ops@whybvoice.com",
       source_note: "Sarvam pricing page, 8 Oct 2026",
     },
     {
@@ -1780,7 +1780,7 @@ const OPS_DASHBOARD_DATA_USE = {
       eligible: true,
       blocked_reason: null,
       dashboard_leg_built: true,
-      vendor_account_ref: "calevate-eastus2",
+      vendor_account_ref: "whyb-eastus2",
       paid_tier_confirmed: true,
       no_training_opt_in_confirmed: true,
       attested_at: "2026-08-20T09:00:00Z",
@@ -2050,7 +2050,7 @@ const TENANT_ROUTES: Routes = {
     messageable: true,
     current_notice_version: "whatsapp-alerts-v1",
     current_notice_text:
-      "I agree that Calevate may send WhatsApp messages to this number to alert me about activity in my own account, such as a hot lead.",
+      "I agree that WHYB Voice may send WhatsApp messages to this number to alert me about activity in my own account, such as a hot lead.",
     delivery_available: false,
     delivery_unavailable_reason: "no_credential",
   },
@@ -2269,7 +2269,7 @@ const CLIENT_SCREENS: Screen[] = [
     },
   },
   {
-    // D-746: the onboarding guide's first step (a Calevate number, no existing number).
+    // D-746: the onboarding guide's first step (a WHYB Voice number, no existing number).
     file: "c/[slug]/phone-number/existing-number/page.tsx",
     realm: "client",
     element: () => <ExistingNumberPage />,
@@ -2404,7 +2404,7 @@ const CLIENT_SCREENS: Screen[] = [
       // D-944: the daily summary offered (off) and the cost per lead, both swept.
       [DAILY_SUMMARY_PATH]: { enabled: false, email_addresses: 1, whatsapp: false },
       [COST_PER_RESULT_ROUTE]: COST_PER_RESULT,
-      // A Calevate number and no existing number yet, so the forwarding prompt is swept.
+      // A WHYB Voice number and no existing number yet, so the forwarding prompt is swept.
       "/v1/forwarding": READY_TO_FORWARD,
       // Setup not finished, so the setup step in the dashboard's next steps is swept.
       "/v1/business-profile": businessProfileFixture({
@@ -3588,7 +3588,7 @@ const CLIENT_SCREENS: Screen[] = [
         {
           id: "e1",
           kind: "webhook",
-          url: "https://crm.example.com/calevate",
+          url: "https://crm.example.com/whyb",
           events: ["lead.created", "call.completed"],
           active: true,
           secret_fingerprint: "abc12345",
@@ -3994,7 +3994,7 @@ const CLIENT_SCREENS: Screen[] = [
       }),
       "/v1/forwarding": {
         ...WITH_LINE,
-        calevate_numbers: [{ id: "new-1", e164: "+918047110001", answering: true }],
+        whyb_numbers: [{ id: "new-1", e164: "+918047110001", answering: true }],
       },
       "/v1/call-lines": { call_lines: 2, in_progress: 1, on_trial: false },
       "/v1/forwarding/save-number": { enabled: true },
@@ -4214,7 +4214,7 @@ const CLIENT_SCREENS: Screen[] = [
         messageable: false,
         current_notice_version: "whatsapp-alerts-v1",
         current_notice_text:
-          "I agree that Calevate may send WhatsApp messages to this number to alert me about activity in my own account, such as a hot lead. I can withdraw this at any time from this screen.",
+          "I agree that WHYB Voice may send WhatsApp messages to this number to alert me about activity in my own account, such as a hot lead. I can withdraw this at any time from this screen.",
         delivery_available: false,
         delivery_unavailable_reason: "no_credential",
       },
@@ -4404,9 +4404,9 @@ const CLIENT_SCREENS: Screen[] = [
     routes: {},
   },
   {
-    file: "why-calevate/page.tsx",
+    file: "why-whyb-voice/page.tsx",
     realm: "client",
-    element: () => <WhyCalevatePage />,
+    element: () => <WhyWhybPage />,
     routes: {},
   },
   {
@@ -4736,13 +4736,13 @@ const ADMIN_SCREENS: Screen[] = [
       "/v1/admin/tenants/t1/readiness": {
         tenant_id: "t1",
         may_operate: false,
-        blocked_on_calevate: 1,
+        blocked_on_whyb: 1,
         rows: [
           {
             rule: "kyc_missing",
             title: "Identity not verified",
             reason: "This account has no verification on file.",
-            actor: "calevate",
+            actor: "whyb",
             next_step: "Record the verification on the Identity screen.",
           },
           {
@@ -4823,7 +4823,7 @@ const ADMIN_SCREENS: Screen[] = [
               severity: "stop",
               causes: [],
               count: 3,
-              waiting_on: "calevate",
+              waiting_on: "whyb",
             },
             // A trial waiting on its agreements, so the neutral pills are scanned too.
             {
@@ -5551,7 +5551,7 @@ const ADMIN_SCREENS: Screen[] = [
         operators: [
           {
             id: "0192f0aa-7777-7000-8000-0000000000a1",
-            email: "founder@calevate.tech",
+            email: "founder@whybvoice.com",
             name: "Sri J",
             role: "superadmin",
             created_at: "2026-07-01T04:30:00Z",
@@ -5559,7 +5559,7 @@ const ADMIN_SCREENS: Screen[] = [
           },
           {
             id: "0192f0aa-7777-7000-8000-0000000000a2",
-            email: "asha@calevate.tech",
+            email: "asha@whybvoice.com",
             name: "Asha Rao",
             role: "operator",
             created_at: "2026-08-14T09:15:00Z",
@@ -5995,7 +5995,7 @@ const ADMIN_SCREENS: Screen[] = [
     },
   },
   {
-    // A client with a pause of its own beside rows on Calevate's defaults, and an agent with
+    // A client with a pause of its own beside rows on WHYB Voice's defaults, and an agent with
     // its own background sound, so both hints, the agent link and every row are scanned.
     file: "admin/tenants/[tenantId]/call-handling/page.tsx",
     realm: "admin",
@@ -6247,7 +6247,7 @@ const AUTHN_SCREENS: Screen[] = [
         user_id: "00000000-0000-7000-8000-0000000000ad",
         role: "superadmin",
         permissions: ["org:read"],
-        email: "ops@calevate.example",
+        email: "ops@whyb.example",
       },
     },
   },

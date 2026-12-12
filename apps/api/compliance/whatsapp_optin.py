@@ -1,4 +1,4 @@
-"""The CLIENT's WhatsApp opt-in — may WE alert this person from the Calevate WABA?
+"""The CLIENT's WhatsApp opt-in — may WE alert this person from the WHYB Voice WABA?
 
 The gap this closes: `workers/whatsapp.notify_hot_lead_whatsapp` has refused every
 hot-lead alert since it shipped, because `resolve_destination` had nowhere to read an
@@ -120,7 +120,7 @@ log = get_logger(__name__)
 # alerts it agreed to are the same kind, so it stays a valid opt-in.
 ALERT_NOTICE_VERSION = "whatsapp-alerts-v2"
 ALERT_NOTICE_TEXT = (
-    "I agree that Calevate may send WhatsApp messages to this number to alert me about "
+    "I agree that WHYB Voice may send WhatsApp messages to this number to alert me about "
     "activity in my own account, such as a caller who reached my goal or a change to a "
     "campaign. I can withdraw this at any time "
     "from this screen."

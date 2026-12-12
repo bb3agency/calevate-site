@@ -140,7 +140,7 @@ function Papers({
           >
             Send to {to}
           </ActionButton>
-          <p className={FIELD_HINT}>The documents leave Calevate and go to {to} only.</p>
+          <p className={FIELD_HINT}>The documents leave WHYB Voice and go to {to} only.</p>
           <ProblemNotice error={send.error} />
         </div>
       )}

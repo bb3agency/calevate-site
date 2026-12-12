@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * Create a Calevate account without an invitation (D-703): "Continue with Google", or an
+ * Create a WHYB Voice account without an invitation (D-703): "Continue with Google", or an
  * email address proved by a six-digit code and then a password.
  *
  * The server answers "code sent" the same way whether or not the address already has an
@@ -99,7 +99,7 @@ export function CreateAccountForm({ onCreated }: { onCreated: () => void }) {
       <form className="space-y-5" onSubmit={onEmail} noValidate>
         <div className="space-y-1.5">
           <h1 className="text-balance text-2xl font-semibold tracking-tight text-ink">
-            Create your Calevate account
+            Create your WHYB Voice account
           </h1>
           <p className="text-body text-ink-muted">
             Your free trial starts once you add your business.

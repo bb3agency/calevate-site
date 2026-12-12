@@ -3,7 +3,7 @@
 **Alarms:** `tls_certificate_expiring`, `tls_certificate_unreadable`.
 **Blast radius when it lands:** all four public surfaces at once — `app.` (client
 dashboard), `admin.` (console), `api.` and `hooks.` (the voice engine's webhook
-receiver). They share ONE certbot lineage (`infra/nginx/calevate.conf.template`), so they
+receiver). They share ONE certbot lineage (`infra/nginx/whyb.conf.template`), so they
 do not fail one at a time.
 
 **Nobody else is watching.** Let's Encrypt stopped sending expiration notices on
@@ -12,7 +12,7 @@ thing between a broken renewal and an outage.
 
 ## 0. What the alarm actually measured
 
-The check does **not** connect to `hooks.calevate.tech`. Cloudflare proxies that name in
+The check does **not** connect to `hooks.whybvoice.com`. Cloudflare proxies that name in
 Full (strict) mode, so a handshake with the public name returns Cloudflare's own edge
 certificate — which renews itself and stays valid long after ours has died. The check
 handshakes with the **origin** (`TLS_ORIGIN_ADDRESS`, default `host.docker.internal:443`)

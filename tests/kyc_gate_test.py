@@ -456,7 +456,7 @@ async def test_staff_may_read_it_too() -> None:
 
 async def test_the_read_is_not_gated_on_a_permission_impersonation_refuses() -> None:
     declared = {
-        route.path: (route.openapi_extra or {}).get("x-calevate-permission")
+        route.path: (route.openapi_extra or {}).get("x-whyb-permission")
         for route in iter_api_routes(app)
         if route.methods in ({"GET"}, {"GET", "HEAD"})
     }
@@ -519,7 +519,7 @@ async def test_is_verified_is_false_for_a_rejection_which_is_a_filed_record() ->
     A rejection is the dangerous one: it is a FILED record, so any check shaped like
     "do we have something on file?" reads it as satisfied. Getting that wrong buys a
     phone number for a business nobody cleared, and the DLT registration behind that
-    number is one TRAI holds Calevate liable for.
+    number is one TRAI holds WHYB Voice liable for.
 
     Written through the real recording route rather than a raw INSERT, because the
     table's CHECKs are the guarantee here — a `verified` row must name what, against

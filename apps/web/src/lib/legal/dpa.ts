@@ -1,7 +1,7 @@
 import type { LegalDocument } from "./types";
 
 /**
- * The Data Processing Addendum — Calevate as Processor, the client as Fiduciary.
+ * The Data Processing Addendum — WHYB Voice as Processor, the client as Fiduciary.
  *
  * Written against the DPDP Act's own vocabulary rather than the GDPR's, because the
  * instrument that binds here is section 8(1)-(2): the Fiduciary is responsible for
@@ -47,10 +47,10 @@ export const DPA: LegalDocument = {
   title: "Data Processing Addendum",
   shortTitle: "Data Processing Addendum",
   summary:
-    "The contract term that governs how Calevate processes your callers' personal data " +
+    "The contract term that governs how WHYB Voice processes your callers' personal data " +
     "as your Data Processor.",
   appliesTo:
-    "Every Calevate client. It forms part of the Terms of Service and applies " +
+    "Every WHYB Voice client. It forms part of the Terms of Service and applies " +
     "automatically — you do not need to sign a separate copy, though we will sign one if " +
     "your procurement requires it.",
   sections: [
@@ -84,12 +84,12 @@ export const DPA: LegalDocument = {
           items: [
             "As Data Fiduciary you, not we, are responsible for: having a lawful basis " +
               "for, and giving the notice the law requires to, the people whose data you " +
-              "put into Calevate — your callers, leads and contacts; what you and your " +
+              "put into WHYB Voice — your callers, leads and contacts; what you and your " +
               "people type into the in-app assistant, attach to it or ask it to read; " +
               "turning the assistant on, because the account owner's tick is your " +
               "instruction to process that data with AI models (clause 2); and your own " +
               "use of the answers it gives.",
-            "Calevate is not responsible for: that data, how it was collected and your " +
+            "WHYB Voice is not responsible for: that data, how it was collected and your " +
               "lawful basis for it; your notices to and consents from your callers, leads " +
               "and contacts; your instructions, including turning the assistant on; what " +
               "your people enter into the assistant; and the decisions you take on what " +
@@ -254,7 +254,7 @@ export const DPA: LegalDocument = {
               "attaches to the operator sign-in realm and not to the person signing in, " +
               "so there is no account it does not apply to, and the audit entries below " +
               "are written by the same code whoever triggers them.",
-            "Every Calevate administrator and staff member who works on the service can " +
+            "Every WHYB Voice administrator and staff member who works on the service can " +
               "see all of your data — calls, recordings, transcripts, leads, contacts and " +
               "your people's conversations with the in-app assistant — including through " +
               "our own staff's assistant in our administration console, which reads it " +
@@ -308,7 +308,7 @@ export const DPA: LegalDocument = {
           tone: "warning",
           title: "No certification is claimed",
           text:
-            "Calevate holds no ISO 27001 certificate, no SOC 2 report and no equivalent " +
+            "WHYB Voice holds no ISO 27001 certificate, no SOC 2 report and no equivalent " +
             "third-party attestation, and has not been independently penetration-tested. " +
             "The backup and restore mechanism exists and its restore drill has not yet " +
             "been passed. This clause is the commitment; Annex B is what stands behind it; " +
@@ -806,7 +806,7 @@ export const DPA: LegalDocument = {
           rows: [
             [
               "Subject matter",
-              "Providing the Calevate AI telephone agent service to the Client.",
+              "Providing the WHYB Voice AI telephone agent service to the Client.",
             ],
             [
               "Duration",
@@ -927,7 +927,7 @@ export const DPA: LegalDocument = {
                   "switched that on; it is off for every account until an owner turns " +
                   "it on, staff cannot turn it on for themselves, and an operator " +
                   "viewing the account cannot turn it on either.",
-                "Every Calevate administrator and staff member who works on the service " +
+                "Every WHYB Voice administrator and staff member who works on the service " +
                   "can see all of a Client's data (clause 3). Viewing a Client's own screens " +
                   "is read-only, requires a short-lived signed grant bound to that person " +
                   "and that Client, is revoked instantly by sign-out or role change, and is " +

@@ -278,7 +278,7 @@ async def test_a_hold_application_is_deleted_only_when_its_number_has_left_it(
     assert set(plivo.apps) == {held_app}
     # Not a name our hold makes, or one that changed since it was listed.
     assert not await plivo_hygiene.delete_stray_hold(
-        plivo_hygiene.AccountApplication("1", "calevate-hold-abc")
+        plivo_hygiene.AccountApplication("1", "whyb-hold-abc")
     )
     assert not await plivo_hygiene.delete_stray_hold(
         plivo_hygiene.AccountApplication("2", hold_name(f"+{held}"))

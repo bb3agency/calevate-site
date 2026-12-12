@@ -113,7 +113,7 @@ function withAnUnavailableTier(): ClientLlmDefaults {
             ...option,
             is_available: false,
             unavailable_reason:
-              "it isn't switched on for your account yet; ask your Calevate team to enable it",
+              "it isn't switched on for your account yet; ask your WHYB Voice team to enable it",
           }
         : option,
     ),
@@ -205,8 +205,8 @@ describe("the account's default model tier", () => {
       settingsPage,
       settingsRoutes({
         "/v1/organization/llm-defaults": problem(503, {
-          title: "Calevate could not read your settings.",
-          detail: "Calevate could not read your settings.",
+          title: "WHYB Voice could not read your settings.",
+          detail: "WHYB Voice could not read your settings.",
           retryable: true,
         }),
       }),
@@ -247,7 +247,7 @@ describe("the account's default model tier", () => {
     });
   });
 
-  it("sends null when the client hands the choice back to Calevate", async () => {
+  it("sends null when the client hands the choice back to WHYB Voice", async () => {
     const { calls } = await renderClientPage(
       settingsPage,
       settingsRoutes({
@@ -260,7 +260,7 @@ describe("the account's default model tier", () => {
       }),
     );
 
-    const follow = await enabledRadio(/^Calevate's default/);
+    const follow = await enabledRadio(/^WHYB Voice's default/);
     await act(async () => {
       fireEvent.click(follow);
     });
@@ -278,10 +278,10 @@ describe("the account's default model tier", () => {
       settingsPage,
       settingsRoutes({
         "PUT /v1/organization/llm-defaults": problem(422, {
-          type: "urn:calevate:validation/llm_tier_not_available",
+          type: "urn:whyb:validation/llm_tier_not_available",
           title: "That AI model tier is not switched on yet",
           detail: "Plus isn't switched on for your account yet.",
-          remediation: "Choose one of Standard for now, or ask your Calevate team to enable Plus.",
+          remediation: "Choose one of Standard for now, or ask your WHYB Voice team to enable Plus.",
           retryable: false,
         }),
       }),
@@ -296,8 +296,8 @@ describe("the account's default model tier", () => {
 
     const refusal = await screen.findByRole("alert");
     expect(refusal.textContent).toContain("Plus isn't switched on for your account yet.");
-    // Nothing moved: the account still follows Calevate's default, which is what runs now.
-    expect(radio(/^Calevate's default/).closest("label")?.textContent).toContain("the model running now");
+    // Nothing moved: the account still follows WHYB Voice's default, which is what runs now.
+    expect(radio(/^WHYB Voice's default/).closest("label")?.textContent).toContain("the model running now");
     // The bar stays, its button on the error face; no saved tick anywhere.
     expect(screen.getByRole("button", { name: /Save model/ }).getAttribute("data-status")).toBe("error");
     expect(container.querySelector('[data-status="success"]')).toBeNull();
@@ -317,7 +317,7 @@ describe("the account's default model tier", () => {
                   ...option,
                   is_available: false,
                   unavailable_reason:
-                    "it isn't switched on for your account yet; ask your Calevate team to enable it",
+                    "it isn't switched on for your account yet; ask your WHYB Voice team to enable it",
                 }
               : option,
           ),
@@ -331,7 +331,7 @@ describe("the account's default model tier", () => {
     // "Ask us" comes with the way to ask, not as a dead end.
     expect(screen.getByRole("link", { name: "Contact us" }).getAttribute("href")).toMatch(/^mailto:.*Turn%20on/);
     // Following the default stays possible; pinning a tier that cannot run does not.
-    await waitFor(() => expect(radio(/^Calevate's default/).disabled).toBe(false));
+    await waitFor(() => expect(radio(/^WHYB Voice's default/).disabled).toBe(false));
     expect(radio(/^Standard/).disabled).toBe(true);
     expect(screen.queryByRole("checkbox")).toBeNull();
   });
@@ -344,7 +344,7 @@ describe("the account's default model tier", () => {
 
     await waitFor(() => expect(radio(/^Standard/).disabled).toBe(false));
     expect(radio(/^Plus/).disabled).toBe(true);
-    expect(container.textContent).toContain("ask your Calevate team to enable it");
+    expect(container.textContent).toContain("ask your WHYB Voice team to enable it");
     expect(container.textContent).not.toContain("deployment");
     expect(container.textContent).not.toContain("ops console");
     expect(container.textContent).toContain("+₹1.5 / min");
@@ -601,7 +601,7 @@ describe("where one agent's model tier came from", () => {
 
     await waitFor(() => expect(radio(/^Standard/).disabled).toBe(false));
     expect(radio(/^Plus/).disabled).toBe(true);
-    expect(container.textContent).toContain("ask your Calevate team to enable it");
+    expect(container.textContent).toContain("ask your WHYB Voice team to enable it");
     expect(container.textContent).not.toContain("deployment");
   });
 
@@ -620,10 +620,10 @@ describe("where one agent's model tier came from", () => {
 });
 
 describe("each fact is said once", () => {
-  it("lists each tier once, after one row for following Calevate's default", async () => {
+  it("lists each tier once, after one row for following WHYB Voice's default", async () => {
     const { container } = await renderClientPage(settingsPage, settingsRoutes());
 
-    const follow = await screen.findByRole("radio", { name: /^Calevate's default/ });
+    const follow = await screen.findByRole("radio", { name: /^WHYB Voice's default/ });
     expect((follow as HTMLInputElement).checked).toBe(true);
     expect(follow.closest("label")?.textContent).toContain("Standard now");
     const standard = radio(/^Standard/);
@@ -631,7 +631,7 @@ describe("each fact is said once", () => {
     expect(screen.getAllByRole("radio")).toHaveLength(4);
     const text = container.textContent ?? "";
     expect(text).not.toContain("In force now");
-    expect(text).not.toContain("Use the Calevate default");
+    expect(text).not.toContain("Use the WHYB Voice default");
     expect(text).not.toContain("The tier we run by default");
     // Once on the follow row and once on Standard, and nowhere else.
     expect(text.split("No extra charge")).toHaveLength(3);
@@ -670,7 +670,7 @@ describe("each fact is said once", () => {
 
     const plus = await screen.findByRole("radio", { name: /^Plus/ });
     const row = plus.closest("label")?.textContent ?? "";
-    expect(row).toContain("It isn't switched on for your account yet; ask your Calevate team to enable it.");
+    expect(row).toContain("It isn't switched on for your account yet; ask your WHYB Voice team to enable it.");
     expect(row).not.toContain("₹");
     expect(row).not.toContain("No extra charge");
     expect(row).not.toContain("Unavailable");

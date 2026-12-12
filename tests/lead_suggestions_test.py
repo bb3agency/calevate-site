@@ -51,13 +51,13 @@ from apps.workers.extraction import (
 )
 from apps.workers.pipeline import ingest_engine_event
 from apps.workers.settings import WorkerSettings
-from calevate_shared.extraction import (
+from whyb_shared.extraction import (
     ExtractionField,
     ExtractionSchemaSpec,
     build_extraction_prompt,
     clean_unlisted,
 )
-from calevate_shared.lead_fields import OUTPUT_KEYS
+from whyb_shared.lead_fields import OUTPUT_KEYS
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from tests.admin_account_management_test import _operator

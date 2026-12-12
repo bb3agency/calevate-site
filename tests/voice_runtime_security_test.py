@@ -4,7 +4,7 @@ These are the tests that would have to fail before a forged engine event, a
 double-metered call or a synchronous pipeline in the ack path could ship. Suffix
 `_security_test` per BACKEND-PATTERNS §9.
 
-The receiver is the only unauthenticated write surface Calevate exposes to the public
+The receiver is the only unauthenticated write surface WHYB Voice exposes to the public
 internet. Which deliveries it admits is decided per engine by `WEBHOOK_AUTH_BY_ENGINE`
 (`engine_intake.verify_source`): a signing engine is refused until a verifier exists, and
 an engine that verifies nothing is admitted only where it is this deployment's engine
@@ -224,7 +224,7 @@ async def test_a_repeated_delivery_yields_one_inbox_row_and_one_job(
     # the delivery body as well, which made the cache and the claim disagree about what a
     # duplicate is: a replay with one byte changed missed the cache and opened a Postgres
     # transaction every time (D-147).
-    fast_path_key = f"calevate:wh:fake:{execution_id}:{status}"
+    fast_path_key = f"whyb:wh:fake:{execution_id}:{status}"
     assert await get_redis().delete(fast_path_key) == 1, (
         "the key the receiver wrote is not the one this test knows about"
     )
@@ -545,7 +545,7 @@ async def test_the_same_transition_with_a_different_body_is_deduped_not_conflict
         # about what a duplicate is, so any body-varying replay opened a Postgres
         # transaction. Now the key is the transition, the cache absorbs the replay — and
         # this test would pass without ever exercising the claim if it did not do this.
-        deleted = await get_redis().delete(f"calevate:wh:fake:{execution_id}:{status}")
+        deleted = await get_redis().delete(f"whyb:wh:fake:{execution_id}:{status}")
         assert deleted == 1, "the fast path did not settle the first delivery"
         second = await http.post(HOOK, json=doctored, headers=headers)
 
@@ -595,7 +595,7 @@ async def test_an_inbox_payload_mismatch_surfaces_as_409_not_500(
     # Nothing was written and nothing was remembered: a conflicted claim rolls back with
     # the transaction, and the fast-path key is only ever written past the commit.
     assert await _counts(execution_id=execution_id, event_type=status) == (0, 0)
-    assert await get_redis().get(f"calevate:wh:fake:{execution_id}:{body_hash(body)[:16]}") is None
+    assert await get_redis().get(f"whyb:wh:fake:{execution_id}:{body_hash(body)[:16]}") is None
 
 
 # --- 10. the fake engine's open door stays shut where it matters --------------
@@ -700,7 +700,7 @@ async def test_a_strangers_engine_name_reaches_no_alert_field_either(
     `webhook_routes._receive` — passed the raw path segment through into a structured log
     field, on EVERY request rather than on every fifteenth minute, and into the alert email
     body. Measured before the fix: 414 characters of attacker-chosen text with an embedded
-    newline on `calevate.alert`'s record, from an unauthenticated caller at any source
+    newline on `whyb.alert`'s record, from an unauthenticated caller at any source
     address, while the metric label beside it correctly read `unknown`.
 
     Nothing about the OPERATOR's information is lost: the reason
@@ -1205,7 +1205,7 @@ async def test_a_carrier_event_claimed_with_no_job_behind_it_raises_an_alarm() -
         key_id=f"evt_{token}",
         event_name="hangup:completed",
         payload_hash=body_hash({"evt": token}),
-        redis_key=f"calevate:wh:pipecat:evt_{token}:hangup:completed",
+        redis_key=f"whyb:wh:pipecat:evt_{token}:hangup:completed",
         job=CARRIER_EVENT_JOB,
         job_id=f"{CARRIER_EVENT_JOB}:pipecat:evt_{token}",
         job_payload={"engine": "pipecat", "execution_id": f"evt_{token}"},

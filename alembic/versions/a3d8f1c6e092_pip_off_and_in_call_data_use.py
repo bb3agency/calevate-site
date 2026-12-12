@@ -78,11 +78,11 @@ def upgrade() -> None:
     op.create_index(f"ix_{IN_CALL}_provider", IN_CALL, ["provider", sa.text("attested_at DESC")])
     op.execute(
         f"CREATE TRIGGER {IN_CALL}_append_only BEFORE UPDATE OR DELETE ON {IN_CALL} "
-        "FOR EACH ROW EXECUTE FUNCTION calevate_forbid_mutation()"
+        "FOR EACH ROW EXECUTE FUNCTION whyb_forbid_mutation()"
     )
     op.execute(
         f"CREATE TRIGGER {IN_CALL}_forbid_truncate BEFORE TRUNCATE ON {IN_CALL} "
-        "FOR EACH STATEMENT EXECUTE FUNCTION calevate_forbid_truncate()"
+        "FOR EACH STATEMENT EXECUTE FUNCTION whyb_forbid_truncate()"
     )
     op.execute(f"ALTER TABLE {IN_CALL} ENABLE ALWAYS TRIGGER {IN_CALL}_append_only")
     op.execute(f"ALTER TABLE {IN_CALL} ENABLE ALWAYS TRIGGER {IN_CALL}_forbid_truncate")

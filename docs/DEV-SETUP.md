@@ -1,4 +1,4 @@
-# Calevate — DEV-SETUP.md
+# WHYB Voice — DEV-SETUP.md
 
 Version 1.0. From zero to a running local stack. Target machine: Linux/macOS/WSL2.
 
@@ -63,7 +63,7 @@ account (D-165/D-170/D-177 — Clerk is deleted).
 ## 2. Bootstrap
 
 ```bash
-git clone <repo> calevate && cd calevate
+git clone <repo> whyb && cd whyb
 cp .env.example .env                  # fill values per §4
 make up                               # = docker compose up -d: postgres:16+pgvector, redis:7, minio
                                       # (minio is compiled from source on the first run:
@@ -112,10 +112,10 @@ Two things about it that are honest rather than convenient:
 **6380** (5432/6379 are taken by another project on the build machine). `.env.example`
 already points at those — do not "fix" them back.
 
-**The dev compose project is named `calevate-dev`**, declared at the top of
+**The dev compose project is named `whyb-dev`**, declared at the top of
 `docker-compose.yml` rather than defaulted from the directory name. The reason is in that
 file's header and it is a production one: on the VPS the deploy directory is
-`/var/www/calevate`, so an unnamed dev file resolved to the same compose project as
+`/var/www/whyb`, so an unnamed dev file resolved to the same compose project as
 `compose.prod.yml` and a bare `docker compose up -d` there would have recreated
 production redis from the dev definition. **If you ran `make up` before this line
 existed**, your old containers and volumes still exist under the previous project name
@@ -126,7 +126,7 @@ lists the old volumes if anything in there mattered.
 **No Docker? `bash scripts/dev_bootstrap.sh`.** Compose stays the documented default; the
 script is the fallback for a machine where Docker is unavailable or its registry is
 unreachable (sandboxed CI container, locked-down laptop). It provisions the same
-postgres 16 on 5433, redis on 6380, the `calevate` owner and `calevate_app` app roles, and
+postgres 16 on 5433, redis on 6380, the `whyb` owner and `whyb_app` app roles, and
 runs the migrations — from distro packages, idempotently. It does NOT provision MinIO:
 nothing in the suite needs it, and the one place that would (the recording copy) is
 stubbed in the smoke test.
@@ -168,7 +168,7 @@ actions need public `https` addresses, which a local stack does not expose by it
 `.env.example` used to carry 58 keys. It carries **8**, and they are exactly the ones
 without which no process can start (D-95, PLATFORM-CONFIG §4). The other **55** — 37
 core-config values and 18 credentials — are set from the ops console at
-`admin.calevate.tech/ops`, live, with no SSH session and no restart.
+`admin.whybvoice.com/ops`, live, with no SSH session and no restart.
 
 *(Those three numbers are a CENSUS, not a memory: `Settings.model_fields` is 63, eight of
 them are the block below, `core/platform_config.managed_fields()` is the console's
@@ -178,13 +178,13 @@ both directions, D-410's among them. If you change it, count it — do not adjus
 
 ```
 APP_ENV=local|staging|prod
-DATABASE_URL=postgresql+psycopg://calevate_app:calevate_app@localhost:5433/calevate
-ALEMBIC_DATABASE_URL=postgresql+psycopg://calevate:calevate@localhost:5433/calevate
+DATABASE_URL=postgresql+psycopg://whyb_app:whyb_app@localhost:5433/whyb
+ALEMBIC_DATABASE_URL=postgresql+psycopg://whyb:whyb@localhost:5433/whyb
 REDIS_URL=redis://localhost:6380/0
 PLATFORM_KEK=                                 # blank locally, see below
 PLATFORM_KEK_RETIRED=                         # blank until you have rotated
 OBJECT_STORE_ENDPOINT=http://localhost:9000   # MinIO locally; R2/Spaces in cloud
-OBJECT_STORE_BUCKET=calevate-dev
+OBJECT_STORE_BUCKET=whyb-dev
 ```
 
 **The bootstrap ordering problem — the whole reason these eight stayed.** Resolution
@@ -208,7 +208,7 @@ Concretely:
 boots, and dropping any one type-required key refuses.
 
 **Rules.** `.env` is never committed. A NEW variable goes in
-`packages/shared/src/calevate_shared/config.py` and is console-managed from that moment —
+`packages/shared/src/whyb_shared/config.py` and is console-managed from that moment —
 it belongs in `.env.example` only if a process cannot reach the store without it, which
 is a claim the floor test will check. Env still wins over the store everywhere, so
 pasting a key into `.env` is the 3am escape hatch when the console itself is what is

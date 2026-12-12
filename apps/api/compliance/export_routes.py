@@ -226,7 +226,7 @@ class SubjectExportDoNotCallOut(Strict):
     Present because `/legal/privacy` §3 lists the do-not-call entry among the data held
     about a caller, so a disclosure that omitted it was incomplete against our own
     published notice — and because it is the fact a complainant most often wants
-    confirmed. `scope: "global"` is a platform-wide Calevate suppression rather than this
+    confirmed. `scope: "global"` is a platform-wide WHYB Voice suppression rather than this
     account's own list, and it is disclosed even though it is not the tenant's row: it is
     still a record held about the subject.
     """

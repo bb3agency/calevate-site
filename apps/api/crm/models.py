@@ -10,15 +10,15 @@ from decimal import Decimal
 from typing import Literal
 from uuid import UUID
 
-from calevate_shared.events import NOT_PLACED_REASONS, CallDirection, CallStatus, Speaker
-from calevate_shared.extraction import (
+from whyb_shared.events import NOT_PLACED_REASONS, CallDirection, CallStatus, Speaker
+from whyb_shared.extraction import (
     GOAL_VERDICTS,
     LEGACY_OUTCOME_TAGS,
     OUTCOME_HINTS,
     OutcomeTag,
     Sentiment,
 )
-from calevate_shared.worker_api import DEGRADED_KNOWLEDGE_STATES, KNOWLEDGE_STATES
+from whyb_shared.worker_api import DEGRADED_KNOWLEDGE_STATES, KNOWLEDGE_STATES
 from sqlalchemy import (
     Boolean,
     CheckConstraint,
@@ -43,8 +43,8 @@ from apps.api.db.base import Base, PKMixin, TimestampMixin
 
 # EVERY TUPLE BELOW IS ANNOTATED WITH THE TYPE ITS MEMBERS ARE, and that is the whole
 # guard. Each one is interpolated into a `CheckConstraint` below, so it is the DATABASE's
-# copy of a vocabulary whose other copy is a `Literal` — `calevate_shared.events`,
-# `calevate_shared.extraction`, `crm.schemas`. Unannotated they infer `tuple[str, ...]`,
+# copy of a vocabulary whose other copy is a `Literal` — `whyb_shared.events`,
+# `whyb_shared.extraction`, `crm.schemas`. Unannotated they infer `tuple[str, ...]`,
 # which means a typo ("no_ansewr") or an invented member ("abandoned") produced a CHECK
 # the API's Literal did not name, and nothing said a word: the two halves only met at
 # runtime, where Postgres refuses the row or Pydantic refuses the response. Annotated,
@@ -364,7 +364,7 @@ class Call(PKMixin, TimestampMixin, Base):
     next_step: Mapped[str | None] = mapped_column(Text)
     #: Who acts on `next_step`: `business` / `caller` / `nobody` (migration a9d3f6c2b7e4).
     next_step_by: Mapped[str | None] = mapped_column(String)
-    #: Why the person said no or put it off, one of `calevate_shared.extraction.
+    #: Why the person said no or put it off, one of `whyb_shared.extraction.
     #: REFUSAL_REASONS`; NULL when they did not (migration b7e2c4a91d06).
     refusal_reason: Mapped[str | None] = mapped_column(String)
     #: Why `goal_reached` is what it is, one English sentence, stored redacted.
@@ -381,7 +381,7 @@ class Call(PKMixin, TimestampMixin, Base):
         String, nullable=False, server_default="pending"
     )
     #: Whether a call of the former owned runtime had its client's knowledge (migration
-    #: e2a91c7f45b8; `calevate_shared.worker_api.KnowledgeState`). No longer written; NULL on
+    #: e2a91c7f45b8; `whyb_shared.worker_api.KnowledgeState`). No longer written; NULL on
     #: every engine call. Kept until the column is dropped (hard rule 8).
     knowledge_state: Mapped[str | None] = mapped_column(Text)
     campaign_id: Mapped[UUID | None] = mapped_column(PgUUID(as_uuid=True))  # FK lands M2
@@ -412,7 +412,7 @@ class Call(PKMixin, TimestampMixin, Base):
         Boolean, nullable=False, server_default=false()
     )
     #: A call the engine held for later that never rang, and why, as our code
-    #: (`calevate_shared.events.NotPlacedReason`, D-842). Never the engine's own words.
+    #: (`whyb_shared.events.NotPlacedReason`, D-842). Never the engine's own words.
     not_placed_reason: Mapped[str | None] = mapped_column(Text)
     lead_id: Mapped[UUID | None] = mapped_column(ForeignKey("leads.id", ondelete="SET NULL"))
     # D-21 M2: the call this one follows up. Bounds the callback chain — see migration
@@ -440,19 +440,19 @@ class Call(PKMixin, TimestampMixin, Base):
     #: (hard rule 7).
     engine_charged_inr: Mapped[Decimal | None] = mapped_column(Numeric(14, 6))
     #: How the call went as the voice platform measured it once it ended
-    #: (`calevate_shared.events.CallQuality`, dumped): reply times, silences, interruptions,
+    #: (`whyb_shared.events.CallQuality`, dumped): reply times, silences, interruptions,
     #: model errors and backup answers, each NULL when not measured. Numbers only, which the
     #: CHECK of migration a5d1c7e93f28 enforces. NULL until the platform reports it.
     engine_quality: Mapped[dict[str, object] | None] = mapped_column(JSONB)
     #: Where the time went in each turn, as the voice platform timed it
-    #: (`calevate_shared.events.CallTimeline`, dumped; D-902): times only, no words. NULL until
+    #: (`whyb_shared.events.CallTimeline`, dumped; D-902): times only, no words. NULL until
     #: `workers/call_timeline` fetches it, and on calls the platform timed nothing for.
     engine_timeline: Mapped[dict[str, object] | None] = mapped_column(JSONB)
     #: Where the call got to against its script's step outcomes (`crm/step_progress`): one
     #: reading per step with turn indexes and step names, never words. NULL until judged.
     #: Migration c4f1a8d2e7b3 holds its CHECK.
     step_progress: Mapped[dict[str, object] | None] = mapped_column(JSONB)
-    #: What the call came to as the voice platform read it (`calevate_shared.events.
+    #: What the call came to as the voice platform read it (`whyb_shared.events.
     #: CallInsights`, dumped; D-940), its customer-quoted texts redacted. Transcript-derived,
     #: so it is expired and erased with `summary` (`workers/retention`). NULL when the
     #: platform did not read the call (migration f2a8d5c3b917).
@@ -813,7 +813,7 @@ class CallEngineLatency(PKMixin, TimestampMixin, Base):
 
 
 #: What the voice platform reports about a call beside its result: a problem while it was
-#: live (`calevate_shared.events.EngineProblemKind`) or a notice its agent raised.
+#: live (`whyb_shared.events.EngineProblemKind`) or a notice its agent raised.
 CALL_ENGINE_SIGNAL_KINDS = (
     "conversation_escalated",
     "lead_captured",

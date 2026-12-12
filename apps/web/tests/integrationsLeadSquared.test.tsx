@@ -163,7 +163,7 @@ describe("connecting LeadSquared", () => {
   it("keeps the form and shows the server's words when the host is refused", async () => {
     await render({
       [LSQ_PATH]: problem(422, {
-        type: "https://calevate.tech/problems/leadsquared_host_unknown",
+        type: "https://whybvoice.com/problems/leadsquared_host_unknown",
         title: "That is not a LeadSquared API host",
         detail: "Use the API host LeadSquared shows for your account.",
       }),

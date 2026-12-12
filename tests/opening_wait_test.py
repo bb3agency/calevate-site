@@ -63,7 +63,7 @@ def test_unset_console_refuses_any_wait_and_resolves_to_not_sent() -> None:
 
 
 @pytest.mark.usefixtures("console_wait")
-def test_the_console_is_calevates_level_and_each_level_above_wins() -> None:
+def test_the_console_is_whybs_level_and_each_level_above_wins() -> None:
     assert resolve_settings(CallSettings(), CallSettings()).values.opening_wait_ms == 1500
     account = CallSettings(opening_wait_ms=2000)
     assert resolve_settings(CallSettings(), account).sources["opening_wait_ms"] == "organization"

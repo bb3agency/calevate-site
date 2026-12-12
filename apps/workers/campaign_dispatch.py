@@ -18,7 +18,7 @@ OUR `calls` table (status queued/ringing/in_progress).
 TWO GATES RUN HERE, and they answer different questions:
 
 - `campaigns.service.dispatch_blockers`, ONCE PER CAMPAIGN, in the claiming
-  transaction: the §3 paperwork — Calevate's TM registration, the client's PE
+  transaction: the §3 paperwork — WHYB Voice's TM registration, the client's PE
   registration and TM link, the consent provenance of the list, the DLT voice template,
   the calling number's series and header registration. Launch checked all of it once;
   registrars and TSPs withdraw things while campaigns run, and `resume` is a bare CAS
@@ -90,7 +90,7 @@ from functools import wraps
 from typing import Any, Final, NamedTuple
 from uuid import UUID
 
-from calevate_shared.events import NotPlacedReason
+from whyb_shared.events import NotPlacedReason
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -245,7 +245,7 @@ TICK_SECONDS = frozenset(range(0, 60, TICK_INTERVAL_S))
 
 # ONE tick at a time, platform-wide. See `_tick_lease` for why arq does not give us this
 # and why the answer is not `cron(job_id=...)`.
-_TICK_LEASE_KEY = "calevate:campaign_dispatch:tick"
+_TICK_LEASE_KEY = "whyb:campaign_dispatch:tick"
 # Longer than `WorkerSettings.job_timeout` (300s), which is the longest a tick can run
 # before arq cancels it: a lease that expired UNDER a still-running tick would hand the
 # shared line pool to a second one, which is the exact failure it exists to prevent.
@@ -1083,7 +1083,7 @@ async def _dispatch_for_campaign(
         #
         # `check_dispatch` below is per NUMBER and per AGENT; it structurally cannot see
         # the campaign's DLT template, its calling number's header registration, the
-        # client's Principal Entity registration or Calevate's own TM registration.
+        # client's Principal Entity registration or WHYB Voice's own TM registration.
         # Those were verified once, at launch, and every one of them can be withdrawn by
         # a registrar or a TSP while the campaign runs. `resume` makes it worse: it is a
         # bare CAS from `paused` back to `running` with no gate at all.

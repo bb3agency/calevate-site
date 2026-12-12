@@ -1056,7 +1056,7 @@ async def test_the_operator_read_is_not_gated_on_the_permission_to_write() -> No
 
     declared = {
         (route.path, frozenset(route.methods)): (route.openapi_extra or {}).get(
-            "x-calevate-permission"
+            "x-whyb-permission"
         )
         for route in iter_api_routes(app)
         if route.path == ADMIN_ENDPOINT.replace("{tenant_id}", "{tenant_id}")

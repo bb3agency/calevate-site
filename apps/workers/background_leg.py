@@ -2,7 +2,7 @@
 
 Pip's memory distillation and the knowledge glosses run with nobody waiting and no account
 choosing a model, so they take the platform's leg in the founder's order (D-899: Gemini is
-Calevate's main model; Azure is used only when it is configured). There is no Sarvam rung:
+WHYB Voice's main model; Azure is used only when it is configured). There is no Sarvam rung:
 both jobs write durable rows that are read back into later prompts, and the standby's terms
 permit training on its inputs (CLAUDE.md, "Language models outside the call").
 
@@ -22,7 +22,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
-from calevate_shared.engine import azure_openai_base_url, google_openai_compat_base_url
+from whyb_shared.engine import azure_openai_base_url, google_openai_compat_base_url
 
 from apps.api.core.settings import get_settings
 from apps.workers import chat

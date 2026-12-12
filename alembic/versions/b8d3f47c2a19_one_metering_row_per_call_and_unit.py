@@ -50,7 +50,7 @@ short:
   can undo* to *one failed job attempt and a self-healing retry*. That is the whole
   trade, and it is the right way round on a ledger.
 * **`ON CONFLICT` is deliberately NOT used at the insert site.** `DO UPDATE` is
-  unavailable here on principle and in fact — it would fire `calevate_forbid_mutation`,
+  unavailable here on principle and in fact — it would fire `whyb_forbid_mutation`,
   the append-only trigger — and `DO NOTHING` would convert the conflict into silence,
   which is worse than an abort: it would let a run that believed it was metering a call
   report success having written a partial, interleaved row set. A future writer that does

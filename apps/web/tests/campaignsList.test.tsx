@@ -90,7 +90,7 @@ describe("the campaign list", () => {
       "/v1/me": ME,
       [LIST_PATH]: pageFixture([paused]),
       [`POST /v1/campaigns/${paused.id}/resume`]: problem(422, {
-        type: "https://calevate.tech/problems/no_credits",
+        type: "https://whybvoice.com/problems/no_credits",
         title: "Out of credit",
         status: 422,
         detail: "Your balance is used up.",

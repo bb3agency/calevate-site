@@ -12,7 +12,7 @@ what production does.
 
 from apps.api.main import app as api_app
 from apps.workers.settings import CRON_JOBS, FUNCTIONS
-from calevate_shared.events import CallEvent, TranscriptTurn
+from whyb_shared.events import CallEvent, TranscriptTurn
 from httpx import ASGITransport, AsyncClient
 
 

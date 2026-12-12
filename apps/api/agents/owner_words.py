@@ -22,7 +22,7 @@ import re
 from datetime import time
 from typing import Final
 
-from calevate_shared.call_words import LivePattern, say
+from whyb_shared.call_words import LivePattern, say
 
 from apps.api.agents.owner_plan import numbered_items
 

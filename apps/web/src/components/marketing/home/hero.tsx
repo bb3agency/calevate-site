@@ -86,7 +86,7 @@ export function Hero() {
           <p
             className="mk-hero-in mk-h3 mt-6 max-w-2xl text-xl text-pretty text-ink-muted sm:mt-7 sm:text-2xl"
           >
-            Calevate answers your calls, follows up on every enquiry, works out who is worth
+            WHYB Voice answers your calls, follows up on every enquiry, works out who is worth
             your team’s time, and turns each conversation into a lead they can act on.
           </p>
           <p className="mk-hero-in mk-h4 mt-4 max-w-2xl text-base text-pretty text-ink-muted sm:text-lg">

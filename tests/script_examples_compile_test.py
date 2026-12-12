@@ -9,7 +9,7 @@ writer and reviewed by the owner, never typed into a test.
 from __future__ import annotations
 
 import pytest
-from calevate_shared.call_script import (
+from whyb_shared.call_script import (
     ACTIONS_LEAD,
     EXAMPLE_HEADER,
     EXAMPLE_LEAD,
@@ -32,7 +32,7 @@ from calevate_shared.call_script import (
     without_opening_sections,
     without_outline,
 )
-from calevate_shared.engine import (
+from whyb_shared.engine import (
     CONFIDENTIALITY_RULE,
     EXAMPLE_LED_GUIDANCE,
     VOICE_STYLE_GUIDANCE,
@@ -41,8 +41,8 @@ from calevate_shared.engine import (
     engine_prompt_layers,
     truthful_answer_directive,
 )
-from calevate_shared.languages import find_language
-from calevate_shared.spoken_style import FILLERS_LEAD, style_for
+from whyb_shared.languages import find_language
+from whyb_shared.spoken_style import FILLERS_LEAD, style_for
 
 TE = "te-IN"
 EN = "en-IN"
@@ -288,7 +288,7 @@ def test_without_opening_sections_keeps_everything_else() -> None:
 
 def test_the_example_led_rules_move_the_platform_revision(monkeypatch: pytest.MonkeyPatch) -> None:
     from apps.api.agents.live_apply import platform_prompt_revision
-    from calevate_shared import call_script, engine
+    from whyb_shared import call_script, engine
 
     before = platform_prompt_revision()
     for module, name in (

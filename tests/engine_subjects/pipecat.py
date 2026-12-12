@@ -19,7 +19,7 @@ from uuid import UUID
 
 from apps.api.engine import voice_records as records
 from apps.api.engine.pipecat import PipecatEngine
-from calevate_shared.engine import AgentConfig, CallContext, ExecutionListing
+from whyb_shared.engine import AgentConfig, CallContext, ExecutionListing
 from tests.engine_subjects.subject import Subject
 from tests.own_loop_fakes import FakeCarrier, a_report, configured, ensure_tenant
 
@@ -72,7 +72,7 @@ class PipecatSubject(PipecatEngine):
         from apps.api.reliability.call_claims import placed_claim
         from apps.api.reliability.engine_intake_keys import sign_call_claim
         from apps.api.worker.voice_service import open_session, record_report
-        from calevate_shared.voice_session import OpenSession
+        from whyb_shared.voice_session import OpenSession
 
         row = await records.read_call(handle)
         claim = placed_claim(handle, carrier_call_id=row.carrier_call_id or "")

@@ -170,7 +170,7 @@ describe("EmptyState variants", () => {
       <EmptyState
         variant="error"
         message="Calls did not load."
-        error={new ApiProblem(503, { detail: "Calevate is not answering right now.", retryable: true })}
+        error={new ApiProblem(503, { detail: "WHYB Voice is not answering right now.", retryable: true })}
         onRetry={() => {}}
       />,
     );

@@ -112,7 +112,7 @@ def test_the_detector_catches_each_class() -> None:
         "Voiced by Cartesia",
     ):
         assert leaks(bad), bad
-    assert not leaks(f"Open it: https://app.calevate.tech/c/acme/leads/{LEAD_ID}")
+    assert not leaks(f"Open it: https://app.whybvoice.com/c/acme/leads/{LEAD_ID}")
 
 
 # --- the helpers -------------------------------------------------------------------------
@@ -200,7 +200,7 @@ def test_team_alert_email(test_call: bool) -> None:
         reasons=[{"kind": "outcome", "key": "wants_callback", "label": ""}],
         problem="",
         summary=None,
-        link=f"https://app.calevate.tech/c/acme/calls/{CALL_ID}",
+        link=f"https://app.whybvoice.com/c/acme/calls/{CALL_ID}",
         test_call=test_call,
     )
     assert_clean(body)
@@ -368,7 +368,7 @@ def test_credit_kyc_and_campaign_notices() -> None:
     )
 
 
-# --- Calevate's own WhatsApp template drafts ---------------------------------------------
+# --- WHYB Voice's own WhatsApp template drafts ---------------------------------------------
 
 
 def test_whatsapp_template_drafts() -> None:

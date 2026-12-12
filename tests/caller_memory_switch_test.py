@@ -36,7 +36,7 @@ from apps.api.compliance.caller_memory import (
 from apps.api.core.errors import ProblemError
 from apps.api.crm.attention import attention_queue
 from apps.api.db.session import tenant_session
-from calevate_shared.engine import (
+from whyb_shared.engine import (
     ENGINE_MEMORY_RULE,
     AgentConfig,
     DisclosurePosture,

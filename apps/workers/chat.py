@@ -23,7 +23,7 @@ WHAT IS AND IS NOT IN HERE. This module knows the OpenAI chat wire format and no
 else. It does not know what a transcript is, what an extraction schema is, which provider
 should serve a request (`extraction.assist_capability` is the ONE selector), what a token
 costs (`billing/rates.llm_inr_per_ktok`), or how to build an endpoint
-(`calevate_shared.engine.azure_openai_base_url` is the one builder and
+(`whyb_shared.engine.azure_openai_base_url` is the one builder and
 `scripts/check_model_residency.py` proves it). A `ChatLeg` arrives already addressed.
 
 HARD RULE 6 THROUGHOUT: no function here logs a message, a delta, a tool argument or a
@@ -326,7 +326,7 @@ class ChatLeg:
     field is spelled for what it holds rather than "model". On Sarvam the two coincide.
 
     NO BUILDER HERE, deliberately. `azure_openai_base_url()` in
-    `packages/shared/src/calevate_shared/engine.py` is the single constructor
+    `packages/shared/src/whyb_shared/engine.py` is the single constructor
     `scripts/check_model_residency.py` grants the tree's one host literal to; a second
     place that assembled a URL would be the exact thing that check exists to refuse.
 
@@ -625,7 +625,7 @@ def provider_of(leg: ChatLeg) -> str:
     a host literal (`scripts/check_model_residency.py` grants Azure host literals to one file).
     """
     if leg.dialect == "openai":
-        from calevate_shared.engine import openai_base_url
+        from whyb_shared.engine import openai_base_url
 
         return "openai" if leg.url.startswith(openai_base_url()) else "azure"
     return leg.dialect

@@ -37,7 +37,7 @@ account's own state and therefore writes nothing.
 payload or a caller. The activity trail carries `audit_log`'s own columns and no summary —
 `audit_log` HAS no summary column (`write_audit`'s summary goes to the log stream, not the
 ledger), which is why an operator-facing trail of it is safe to render at all. The one
-identity it resolves is the CALEVATE OPERATOR who acted; a client-side actor is reported
+identity it resolves is the WHYB VOICE OPERATOR who acted; a client-side actor is reported
 as `user` with no address attached, because an operator reading an account's history has
 no need for the personal data of the person who clicked and the console has a members
 screen for the question they actually mean.
@@ -103,7 +103,7 @@ class TenantReadinessRowOut(BaseModel):
     #: the same one the dial gate returns. An operator on the phone and the client reading
     #: their screen are then quoting one sentence to each other.
     reason: str
-    #: Whose move: `client`, `calevate`, or `outside` (neither can clear it today). The
+    #: Whose move: `client`, `whyb`, or `outside` (neither can clear it today). The
     #: column that turns a list of blockers into a decision about who to chase.
     actor: Actor
     next_step: str
@@ -118,7 +118,7 @@ class TenantReadinessOut(BaseModel):
     may_operate: bool
     #: How many of the blockers are ours to clear. On screen this is the number that
     #: decides whether the operator closes the tab or opens a gate.
-    blocked_on_calevate: int
+    blocked_on_whyb: int
     rows: list[TenantReadinessRowOut]
 
 
@@ -166,7 +166,7 @@ async def read_tenant_readiness(
     return TenantReadinessOut(
         tenant_id=tenant_id,
         may_operate=not rows,
-        blocked_on_calevate=sum(1 for row in rows if row.actor == "calevate"),
+        blocked_on_whyb=sum(1 for row in rows if row.actor == "whyb"),
         rows=[
             TenantReadinessRowOut(
                 rule=row.rule,
@@ -250,7 +250,7 @@ _ACTIVITY_TOTAL = (
     summary="What has been done to this account, and by whom — read from the audit ledger",
     description=(
         "This account's entries from `audit_log`, newest first: every audited act in "
-        "either realm, with the Calevate operator named where one acted and the view-as "
+        "either realm, with the WHYB Voice operator named where one acted and the view-as "
         "grant named where the act came through one. It is a view of the existing "
         "tamper-evident ledger and not a second store, so nothing on it can be edited or "
         "removed. It carries no personal data: `audit_log` records an action, an object "

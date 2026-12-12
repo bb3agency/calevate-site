@@ -2,7 +2,7 @@
 
 `rates.own_model_floor_inr_per_min` prices `REFERENCE_CALL` with OUR prompt in place of its
 900 tokens, because every agent's engine prompt is the client's script plus the platform's
-fixed layers (`calevate_shared.engine.engine_prompt_layers`), resent on every turn. This
+fixed layers (`whyb_shared.engine.engine_prompt_layers`), resent on every turn. This
 module decides that prompt size, best source first:
 
 1. **Measured**: the input tokens counted on our own-model calls
@@ -51,8 +51,8 @@ from math import ceil
 from typing import Final, Literal
 from uuid import UUID
 
-from calevate_shared.config import OWN_KEY_ENGINES
-from calevate_shared.engine import VoiceEngine, compose_engine_prompt
+from whyb_shared.config import OWN_KEY_ENGINES
+from whyb_shared.engine import VoiceEngine, compose_engine_prompt
 from redis.exceptions import RedisError
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -91,7 +91,7 @@ MIN_CALL_SECONDS: Final = 60
 #: How long a computed basis stands. The sweep is hourly; three hours survives two missed
 #: runs, after which the floor reverts to the ceiling rather than serving an old figure.
 CACHE_TTL_S: Final = 3 * 3600
-_CACHE_KEY: Final = "calevate:own_model_prompt_basis"
+_CACHE_KEY: Final = "whyb:own_model_prompt_basis"
 
 PromptSource = Literal["measured", "published", "ceiling"]
 

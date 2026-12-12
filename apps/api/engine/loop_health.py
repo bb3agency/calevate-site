@@ -22,7 +22,7 @@ from typing import Final, Literal
 from urllib.parse import urlsplit, urlunsplit
 
 import httpx
-from calevate_shared.config import Settings
+from whyb_shared.config import Settings
 
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger

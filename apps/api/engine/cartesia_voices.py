@@ -14,8 +14,8 @@ from __future__ import annotations
 from typing import Any, Final
 
 import httpx
-from calevate_shared.engine import ByokVoiceTuning
-from calevate_shared.languages import offered_language_tags
+from whyb_shared.engine import ByokVoiceTuning
+from whyb_shared.languages import offered_language_tags
 
 from apps.api.core.settings import get_settings
 from apps.api.engine.capabilities import NO_CREDENTIALS_REASON, engine_not_configured

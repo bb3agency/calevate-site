@@ -1213,15 +1213,15 @@ describe("what each document must contain", () => {
     // Staff access, in all three documents the founder named.
     for (const text of [privacy, dpa, terms]) {
       expect(text).toMatch(
-        /Every Calevate administrator and staff member who works on the service (?:can see|can\s+see)/,
+        /Every WHYB Voice administrator and staff member who works on the service (?:can see|can\s+see)/,
       );
       expect(text).toMatch(/not limited to particular people/);
       expect(text).toMatch(/run, support, secure and fix the service/);
     }
 
     // Who is responsible: the client's list, our "not responsible" clause, and our own duties.
-    expect(terms).toMatch(/Calevate is not responsible for: the personal data you put/);
-    expect(dpa).toMatch(/Calevate is not responsible for: that data/);
+    expect(terms).toMatch(/WHYB Voice is not responsible for: the personal data you put/);
+    expect(dpa).toMatch(/WHYB Voice is not responsible for: that data/);
     expect(terms).toMatch(/Nothing\s+in this clause limits a duty the law places on us/);
     expect(dpa).toMatch(/Nothing in this Addendum limits a duty the law places on us/);
     expect(terms).toMatch(/the account owner's decision\s+to turn it on/);

@@ -14,7 +14,7 @@ the same two rules as the client one:
 
 THE PROPOSAL TOKEN IS THE CLIENT ONE'S SHAPE UNDER A DIFFERENT AUDIENCE. `sub` is the fixed
 string `platform` rather than a tenant, `act.sub` is the operator, and the audience is
-`calevate:admin-copilot-proposal`, so a client token cannot be confirmed here and an admin
+`whyb:admin-copilot-proposal`, so a client token cannot be confirmed here and an admin
 token cannot be confirmed on the client door. The `jti` burn is the same Redis marker.
 """
 
@@ -61,7 +61,7 @@ log = get_logger(__name__)
 
 #: The admin proposal's audience. Distinct from `write_tools.PROPOSAL_AUDIENCE`, so neither
 #: realm's door accepts the other's token.
-ADMIN_PROPOSAL_AUDIENCE: Final = "calevate:admin-copilot-proposal"
+ADMIN_PROPOSAL_AUDIENCE: Final = "whyb:admin-copilot-proposal"
 
 #: `sub` on every admin token: the platform, not a tenant.
 PLATFORM_SUBJECT: Final = "platform"

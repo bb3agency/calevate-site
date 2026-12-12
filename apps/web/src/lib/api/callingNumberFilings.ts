@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * Calevate's filing of the calling numbers clients authorise us to register (D-941,
+ * WHYB Voice's filing of the calling numbers clients authorise us to register (D-941,
  * amended 30 Oct 2026). The board is `org:read`; marking filed is `admin:tenants` and
  * audited server-side. The client's calls never wait for this; the client-health board
  * raises `calling_numbers_unfiled` when we are late.

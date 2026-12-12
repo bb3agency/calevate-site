@@ -185,12 +185,12 @@ function TimelineRow({
       meta={
         <>
           {formatIST(event.occurred_at)}
-          {/* "Calevate" for a platform event and the colleague's name for a human one.
+          {/* "WHYB Voice" for a platform event and the colleague's name for a human one.
               A member the account can no longer name arrives as `actor_kind: "member"`
               with no name, and reads as a colleague rather than as the platform —
               because that is what it was. */}
           {" · "}
-          {event.actor_kind === "system" ? "Calevate" : (event.actor_name ?? "A colleague")}
+          {event.actor_kind === "system" ? "WHYB Voice" : (event.actor_name ?? "A colleague")}
           {event.call_id && (
             <>
               {" · "}

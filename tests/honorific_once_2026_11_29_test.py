@@ -10,8 +10,8 @@ from apps.api.agents.script_lint import LintContext, later_problem, names_caller
 from apps.api.agents.turn_checks import turn_problems
 from apps.api.compliance.optout import detect_opt_out
 from apps.workers.step_writer import undoubled
-from calevate_shared.spoken_guard import honorific_once, honorific_said_twice, spoken_swapped
-from calevate_shared.spoken_style import style_for
+from whyb_shared.spoken_guard import honorific_once, honorific_said_twice, spoken_swapped
+from whyb_shared.spoken_style import style_for
 
 TELUGU = "te-IN"
 

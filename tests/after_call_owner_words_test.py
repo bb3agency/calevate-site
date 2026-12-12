@@ -21,7 +21,7 @@ from apps.api.crm.service import _moments_out, _project_event
 from apps.api.crm.step_progress import StepProgress, StepReading, side_steps, with_sides
 from apps.workers import step_truth
 from apps.workers.step_progress import step_names
-from calevate_shared.extraction import MOMENT_KINDS
+from whyb_shared.extraction import MOMENT_KINDS
 from tests.post_call_truth_w3_test import _script
 
 CASES = json.loads(
@@ -117,7 +117,7 @@ def test_a_goal_verdict_names_the_step_by_its_number() -> None:
     script, progress = _progress(case)
     progress = StepProgress(steps=progress.steps, goal_step=7)
     facts = step_truth.facts_of(script, progress, [])
-    from calevate_shared.extraction import ExtractionOutput, ExtractionSchemaSpec
+    from whyb_shared.extraction import ExtractionOutput, ExtractionSchemaSpec
 
     out, _ = step_truth.settle(
         ExtractionOutput(data={}, goal_reached="yes", valid=True, errors={}),

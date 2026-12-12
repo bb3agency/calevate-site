@@ -1,4 +1,4 @@
-"""Someone ringing Calevate's test numbers back on Bolna hears what they are, only while the
+"""Someone ringing WHYB Voice's test numbers back on Bolna hears what they are, only while the
 console says so, and the call is nobody's (`apps/api/campaigns/platform_line_answer.py`).
 
 Bolna is `tests/engine_subjects/bolna.BolnaDouble`, its documented REST surface in memory.
@@ -31,9 +31,9 @@ from apps.api.db.session import untenanted_session
 from apps.api.ops import config_service
 from apps.workers import bolna_trial_line, pipeline
 from arq import Retry
-from calevate_shared.engine import CONFIDENTIALITY_MARKER, TRUTHFUL_ANSWER_MARKER
-from calevate_shared.engine_scope import named_handle, vendor_id
-from calevate_shared.opening_notices import says_ai
+from whyb_shared.engine import CONFIDENTIALITY_MARKER, TRUTHFUL_ANSWER_MARKER
+from whyb_shared.engine_scope import named_handle, vendor_id
+from whyb_shared.opening_notices import says_ai
 from sqlalchemy import text
 from tests.engine_subjects.bolna import BolnaDouble, completed_call, over
 
@@ -49,7 +49,7 @@ def bolna(monkeypatch: pytest.MonkeyPatch) -> Iterator[BolnaDouble]:
     cfg = get_settings()
     for name in ("sarvam_voice_api_key", "gemini_api_key", "cartesia_api_key"):
         monkeypatch.setattr(cfg, name, f"{name}-value")
-    monkeypatch.setattr(cfg, "engine_actions_base_url", "https://api.calevate.example")
+    monkeypatch.setattr(cfg, "engine_actions_base_url", "https://api.whyb.example")
     monkeypatch.setattr(cfg, "engine", "bolna")
     vendor = BolnaDouble()
     for e164 in (SECOND, CLIENTS):
@@ -111,7 +111,7 @@ async def test_switched_on_the_agent_carries_the_floor_and_answers_every_test_nu
     assert TRUTHFUL_ANSWER_MARKER in prompt and CONFIDENTIALITY_MARKER in prompt
     assert agent["agent_welcome_message"] == line_message()
     assert says_ai(line_message()), "the line says it is an AI before anything else"
-    assert "Calevate" in line_message() and "Bolna" not in line_message()
+    assert "WHYB Voice" in line_message() and "Bolna" not in line_message()
     # It asks us nothing and reports nothing: its calls are no client's.
     assert "ingest_source_config" not in agent and "webhook_url" not in agent
     rules = agent["tasks"][0]["task_config"]

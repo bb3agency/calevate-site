@@ -102,7 +102,7 @@ export function AgentCallHandlingRows({
   const labels = inheritLabels(data);
   // Where calls always open at once, the row says so and offers nothing to change.
   const waits = callsFollow(data.bounds, "waits_for_hello");
-  const calevate = platformLabels(data.bounds);
+  const whyb = platformLabels(data.bounds);
   // Without the account read there is no count to state, so "All my agents" waits for it
   // rather than offering a change whose reach it cannot say.
   const others = write.allowed && account.data ? othersWithOwn(account.data, agentId) : null;
@@ -144,7 +144,7 @@ export function AgentCallHandlingRows({
           status={rowStatus("pause")}
           waitingFor={waiting("pause")}
           error={failed("pause")}
-          scope={offer("pause", calevate.pause)}
+          scope={offer("pause", whyb.pause)}
           onSave={(next, done, scope) => send("pause", { turn_silence_ms: next }, done, scope)}
         />
         <HangUpRow
@@ -157,7 +157,7 @@ export function AgentCallHandlingRows({
           status={rowStatus("hang-up")}
           waitingFor={waiting("hang-up")}
           error={failed("hang-up")}
-          scope={offer("hang-up", calevate.hangUp)}
+          scope={offer("hang-up", whyb.hangUp)}
           onSave={(next, done, scope) => send("hang-up", { end_call_on_finish: next }, done, scope)}
         />
         <OpeningWaitsRow
@@ -183,7 +183,7 @@ export function AgentCallHandlingRows({
             status={rowStatus("opening-wait")}
             waitingFor={waiting("opening-wait")}
             error={failed("opening-wait")}
-            scope={offer("opening-wait", calevate.openingWait)}
+            scope={offer("opening-wait", whyb.openingWait)}
             onSave={(next, done, scope) => send("opening-wait", { opening_wait_ms: next }, done, scope)}
           />
         )}
@@ -217,7 +217,7 @@ export function AgentCallHandlingRows({
             status={rowStatus("filler-delay")}
             waitingFor={waiting("filler-delay")}
             error={failed("filler-delay")}
-            scope={offer("filler-delay", calevate.fillerDelay)}
+            scope={offer("filler-delay", whyb.fillerDelay)}
             onSave={(next, done, scope) =>
               send("filler-delay", { thinking_delay_ms: next }, done, scope)
             }
@@ -238,7 +238,7 @@ export function AgentCallHandlingRows({
             status={rowStatus("reask")}
             waitingFor={waiting("reask")}
             error={failed("reask")}
-            scope={offer("reask", calevate.reask)}
+            scope={offer("reask", whyb.reask)}
             onSave={(next, done, scope) => send("reask", { reask_after_ms: next }, done, scope)}
           />
         )}

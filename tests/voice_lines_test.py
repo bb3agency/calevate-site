@@ -15,9 +15,9 @@ import pytest
 from apps.api.db.session import untenanted_session
 from apps.api.ops import call_words_store
 from apps.api.ops.voice_lines_routes import change_confirmation
-from calevate_shared import spoken_lines, voice_lines
-from calevate_shared.config import Settings
-from calevate_shared.languages import built_language_tags
+from whyb_shared import spoken_lines, voice_lines
+from whyb_shared.config import Settings
+from whyb_shared.languages import built_language_tags
 from httpx import AsyncClient, Response
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import create_async_engine

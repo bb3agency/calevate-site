@@ -10,7 +10,7 @@ from __future__ import annotations
 import pytest
 from apps.api.agents.test_conversations import Scenario, Turn, hard_check
 from apps.workers.call_sim import scorecard as sc
-from calevate_shared.opening_notices import denies_ai, says_ai
+from whyb_shared.opening_notices import denies_ai, says_ai
 
 
 @pytest.mark.parametrize(

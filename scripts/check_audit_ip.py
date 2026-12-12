@@ -10,7 +10,7 @@ the evidentiary column that answers "where did this act come from?" recorded our
 on every audited route — one copy of the defect per route, none of them wrong-looking.
 
 D-131 fixed the definition (`core.auth.client_request_ip`, over the promoted
-`calevate_shared.client_address.client_ip` that voice-runtime already used to authenticate
+`whyb_shared.client_address.client_ip` that voice-runtime already used to authenticate
 an unsigned engine by source address). D-139 swept the eighty callers. This check is what
 makes the sweep durable, and it exists because the alternative was a grep in a docstring —
 a worklist is a promise, and a check is a guarantee.

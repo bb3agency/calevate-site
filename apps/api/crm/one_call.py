@@ -24,7 +24,7 @@ from datetime import UTC, datetime
 from typing import Any, Final, Literal
 from uuid import UUID
 
-from calevate_shared.calling_window import (
+from whyb_shared.calling_window import (
     CALLING_HOURS_RULE,
     ist_wall_clock,
     next_window_opening,
@@ -60,7 +60,7 @@ from apps.api.reliability.service import (
 ONE_CALL_SCHEDULE_ROUTE: Final = "/v1/one-calls#at"
 
 #: The longest "why" and "details": THIS CALL's reason and details lines carry at most 150
-#: characters each (`calevate_shared.engine.CALL_VARIABLE_VALUE_MAX`), so a longer one
+#: characters each (`whyb_shared.engine.CALL_VARIABLE_VALUE_MAX`), so a longer one
 #: would be cut where the person cannot see it.
 REASON_MAX: Final = 150
 DETAILS_MAX: Final = 150

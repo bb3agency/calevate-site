@@ -50,8 +50,8 @@ carriers and every provider have been proved only against doubles (`voice-worker
   2070 on the Voice API, `carriers.md`). This says what is still missing on our own server, at any point:
 
   ```
-  cd /var/www/calevate
-  sudo -u calevate env ROOT_DOMAIN=calevate.tech scripts/voice-loop-check.sh
+  cd /var/www/whyb
+  sudo -u whyb env ROOT_DOMAIN=whybvoice.com scripts/voice-loop-check.sh
   ```
 - **Sarvam, Google and Cartesia** accounts with money and enough calls at once (gate E-10). How many
   calls at once is the smallest of what Plivo, Sarvam, Cartesia and the loop allow.
@@ -80,7 +80,7 @@ In the ops console: **Switch engine**, then **Set up** beside our own call loop,
 - `sarvam_voice_api_key`, `gemini_api_key` and `cartesia_api_key`.
 - The loop's shared secret: **Make one**, then the same value in the loop's settings (`voice-worker.md`,
   step 2, or the Pipecat Cloud secret).
-- **Address of our call loop**: `wss://voice.calevate.tech` on our own server,
+- **Address of our call loop**: `wss://voice.whybvoice.com` on our own server,
   `wss://ap-south.api.pipecat.daily.co` and its **Pipecat Cloud name** on Pipecat Cloud.
 - The prices, from what your own invoices or quotes say: `Clear minute`, `Studio minute` and
   **`Phone line only`**. The last is what a call that ends before the agent speaks costs, and what the

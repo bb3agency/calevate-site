@@ -25,7 +25,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any, Final
 
-from calevate_shared.config import Settings
+from whyb_shared.config import Settings
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -121,12 +121,12 @@ def _refuse_unmanageable(key: str) -> None:
             kind="not_found",
             code="secret_key_unknown",
             title="No such credential",
-            detail=f"{key!r} isn't a credential Calevate recognises.",
+            detail=f"{key!r} isn't a credential WHYB Voice recognises.",
             remediation="The Secrets list shows every credential this deployment uses.",
         )
     if key in ENV_ONLY_KEYS:
         # THE REASON IS THE KEY'S OWN, NOT A SENTENCE ABOUT THE BOOTSTRAP SET (D-614).
-        # This refusal used to say "must be in place before Calevate starts", which is
+        # This refusal used to say "must be in place before WHYB Voice starts", which is
         # true of the six bootstrap keys and false of every other member of
         # `ENV_ONLY_KEYS`: `resend_api_key` is env-only because the host that sends the
         # most important email cannot reach this store. Telling an operator

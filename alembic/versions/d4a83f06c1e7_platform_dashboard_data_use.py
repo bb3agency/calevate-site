@@ -40,9 +40,9 @@ today's belief. Resolution is the row for the provider with the greatest `attest
 `ix_platform_dashboard_data_use_provider`.
 
 It joins the hard-rule-4 family (`db/registry.APPEND_ONLY_TABLES`) with the SHARED blanket
-trigger `calevate_forbid_mutation` — no rewrap exception, because nothing here is encrypted
+trigger `whyb_forbid_mutation` — no rewrap exception, because nothing here is encrypted
 and no column ever needs rewriting. TRUNCATE is covered by the shared
-`calevate_forbid_truncate`, and BOTH are `ENABLE ALWAYS` so
+`whyb_forbid_truncate`, and BOTH are `ENABLE ALWAYS` so
 `SET session_replication_role = replica` cannot switch them off.
 
 ## Not tenant-scoped, and not a secret
@@ -84,7 +84,7 @@ def upgrade() -> None:
 
     op.create_table(
         "platform_dashboard_data_use",
-        # `calevate_shared.engine.LlmProvider` as text, not an enum, for
+        # `whyb_shared.engine.LlmProvider` as text, not an enum, for
         # `platform_model_prices.model`'s reason: an attestation read back to explain a past
         # decision must resolve even for a leg the product no longer declares.
         sa.Column("provider", sa.Text(), nullable=False),
@@ -128,12 +128,12 @@ def upgrade() -> None:
     op.execute(
         "CREATE TRIGGER platform_dashboard_data_use_append_only "
         "BEFORE UPDATE OR DELETE ON platform_dashboard_data_use "
-        "FOR EACH ROW EXECUTE FUNCTION calevate_forbid_mutation()"
+        "FOR EACH ROW EXECUTE FUNCTION whyb_forbid_mutation()"
     )
     op.execute(
         "CREATE TRIGGER platform_dashboard_data_use_forbid_truncate "
         "BEFORE TRUNCATE ON platform_dashboard_data_use "
-        "FOR EACH STATEMENT EXECUTE FUNCTION calevate_forbid_truncate()"
+        "FOR EACH STATEMENT EXECUTE FUNCTION whyb_forbid_truncate()"
     )
     op.execute(
         "ALTER TABLE platform_dashboard_data_use "

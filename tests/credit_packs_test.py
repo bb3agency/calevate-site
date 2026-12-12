@@ -52,7 +52,7 @@ from apps.api.core.errors import install_error_handlers
 from apps.api.core.settings import get_settings
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.tenancy.signup_routes import router as signup_router
-from calevate_shared.config import Settings
+from whyb_shared.config import Settings
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
@@ -196,7 +196,7 @@ def test_the_legacy_list_rate_setting_still_equals_the_entry_rungs_clear_rate() 
     card to ₹4.00 they were not: for one commit a wallet was debited ₹4.00 from the lot
     while a closed month on a deployment with no recorded card still rendered at ₹5.00.
     `tests/client_rate_billing_test.py` caught it. The two figures cannot be derived from
-    one another (`calevate_shared` may not import `apps.api`), so the equality is asserted
+    one another (`whyb_shared` may not import `apps.api`), so the equality is asserted
     here instead.
     """
     # The CODE DEFAULT, not the live value: the setting is operator-editable by design, and

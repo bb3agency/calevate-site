@@ -10,7 +10,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from apps.workers.moments import derive_moments, model_moments, prompt_line_turns
-from calevate_shared.cut_off import (
+from whyb_shared.cut_off import (
     AGENT_CHARS_PER_SECOND,
     TOLERANCE_MS,
     UNHEARD_LABEL,
@@ -18,7 +18,7 @@ from calevate_shared.cut_off import (
     likely_cut_off_rows,
     speaking_ms,
 )
-from calevate_shared.extraction import MomentCandidate
+from whyb_shared.extraction import MomentCandidate
 
 
 @dataclass(frozen=True)

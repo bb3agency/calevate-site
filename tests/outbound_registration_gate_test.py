@@ -1,7 +1,7 @@
 """The DLT + India-only layer of `check_dispatch`, for the SINGLE-LEAD and instant
 callback paths (LEGAL-OPS-PLAYBOOK §10.8 / §16-C).
 
-Campaigns were always gated on Calevate's TM registration, the client's PE-TM chain and
+Campaigns were always gated on WHYB Voice's TM registration, the client's PE-TM chain and
 the calling number's series/registration (`campaigns.service.dispatch_blockers`). The
 D-21 "call this lead" button and the instant-callback webhook went through
 `check_dispatch`, which had none of that — so a requested callback, which the playbook
@@ -157,7 +157,7 @@ async def test_single_lead_is_not_refused_for_an_inactive_pe() -> None:
 
 
 async def test_single_lead_is_not_refused_for_an_inactive_tm_link() -> None:
-    """PE registered but its PE-TM chain to Calevate is not Active — the client has to
+    """PE registered but its PE-TM chain to WHYB Voice is not Active — the client has to
     bind and approve the TM before any outbound (playbook §10.4)."""
     tenant_id, agent_id = await _tenant_agent()
     await _bind_number(tenant_id, agent_id, dlt_status="registered")

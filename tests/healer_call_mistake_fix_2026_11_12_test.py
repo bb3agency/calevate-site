@@ -38,7 +38,7 @@ from apps.workers import mistake_fix, script_writer, step_writer
 from apps.workers import script_heal as heal_job
 from apps.workers.extraction import AssistCapability
 from apps.workers.script_assist import JsonAnswer
-from calevate_shared.call_script import CallScript, ConversationStage, StepExamples
+from whyb_shared.call_script import CallScript, ConversationStage, StepExamples
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import create_engine, text
 from tests.a2p_declaration_test import _org_headers

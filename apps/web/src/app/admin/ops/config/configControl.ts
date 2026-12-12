@@ -323,7 +323,7 @@ export function validateDraft(field: ConfigField, draft: string): string | null 
   if (control.min_length !== null && trimmed.length < control.min_length) {
     return `Use at least ${control.min_length} characters.`;
   }
-  if (kind === "email" && !EMAIL.test(trimmed)) return "Use an email address, like ops@calevate.tech.";
+  if (kind === "email" && !EMAIL.test(trimmed)) return "Use an email address, like ops@whybvoice.com.";
   if (kind === "url" && !/^[a-z][a-z0-9+.-]*:\/\/\S+$/i.test(trimmed)) {
     return `Use a full address, starting ${control.placeholder ?? "https://"}`;
   }

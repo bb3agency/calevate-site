@@ -86,7 +86,7 @@ SHEET_URL = f"https://docs.google.com/spreadsheets/d/{SHEET_ID}/edit#gid=0"
 
 # A secrets-manager REFERENCE, which is all `secret_ref` may ever hold (DATA-MODEL §6).
 # It is not a credential and cannot be turned into one — that is the point of the column.
-CREDENTIAL_REF = "sm://calevate/local/tenants/test/google-service-account"
+CREDENTIAL_REF = "sm://whyb/local/tenants/test/google-service-account"
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 

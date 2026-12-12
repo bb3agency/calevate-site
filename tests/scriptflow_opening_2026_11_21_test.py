@@ -26,8 +26,8 @@ from apps.api.agents.script_lint import CapabilityManifest, LintContext
 from apps.workers import opening_line, script_assist
 from apps.workers.opening_line import WrittenOpening
 from apps.workers.script_assist import ScriptBrief
-from calevate_shared.call_script import CallScript
-from calevate_shared.opening_notices import NONE_SAID
+from whyb_shared.call_script import CallScript
+from whyb_shared.opening_notices import NONE_SAID
 
 AGENT = "Varsha"
 BUSINESS = "Rytu Khata"

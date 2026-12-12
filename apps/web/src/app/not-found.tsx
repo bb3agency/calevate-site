@@ -18,7 +18,7 @@
  * file-conventions/not-found, "Metadata"), which only a Server Component can do; the
  * path-dependent exits live in `NotFoundPage`. A `<title>` rendered by the body instead
  * lost to the root layout's `metadata.title` on an unmatched URL: the server HTML carried
- * both titles and the tab read the bare "Calevate".
+ * both titles and the tab read the bare "WHYB Voice".
  */
 
 import type { Metadata } from "next";
@@ -26,7 +26,7 @@ import type { Metadata } from "next";
 import { NotFoundPage } from "@/components/notFoundPage";
 
 export const metadata: Metadata = {
-  title: "Page not found — Calevate",
+  title: "Page not found — WHYB Voice",
   robots: { index: false },
 };
 

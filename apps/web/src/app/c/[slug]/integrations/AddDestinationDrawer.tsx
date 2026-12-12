@@ -75,7 +75,7 @@ export function AddDestinationDrawer({
           <CopyRow label="Signing secret" value={secret} copyLabel="Copy signing secret" />
           <p className="flex items-center gap-1 text-meta text-ink-muted">
             <span>
-              Check the <code>X-Calevate-Signature</code> header on every request.
+              Check the <code>X-Whyb-Signature</code> header on every request.
             </span>
             <InfoTip label="How to verify a delivery">
               It is the HMAC-SHA256 of <code>{"{timestamp}.{body}"}</code> using this secret.

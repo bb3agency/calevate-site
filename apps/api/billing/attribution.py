@@ -350,7 +350,7 @@ class UnattributedCost:
     """Cost this month that belongs to no call.
 
     `number_rental` is the whole of it and NOTHING WRITES ONE. Under Model B the client
-    rents their number from their own operator and Calevate never pays for it
+    rents their number from their own operator and WHYB Voice never pays for it
     (`campaigns/provisioning.py`; `docs/legal/LEGAL-OPS-PLAYBOOK.md` §9), so this is
     `None` on every real month. It exists rather than being assumed away because the
     alternative is a `cost_inr` that silently stops being the sum of its parts the day

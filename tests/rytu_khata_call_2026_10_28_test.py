@@ -15,14 +15,14 @@ from apps.api.agents.prompt_size import SCRIPT_SECTION_LABELS
 from apps.api.agents.service import dial_first_words
 from apps.api.agents.test_conversations import Turn
 from apps.api.agents.turn_checks import conversation_problems, turn_problems
-from calevate_shared.call_script import (
+from whyb_shared.call_script import (
     OUTBOUND_OPENING_HEADER,
     CallScript,
     compile_call_script,
     opening_line_of,
     outbound_opening_of,
 )
-from calevate_shared.engine import (
+from whyb_shared.engine import (
     OPENING_CONTINUES_RULE,
     START_OF_CALL_HEADER,
     TRUTHFUL_ANSWER_MARKER,
@@ -32,8 +32,8 @@ from calevate_shared.engine import (
     compose_placed_call_first_words,
     engine_prompt_layers,
 )
-from calevate_shared.invisible_text import plain_joins
-from calevate_shared.spoken_style import opening_in, placed_call_opening
+from whyb_shared.invisible_text import plain_joins
+from whyb_shared.spoken_style import opening_in, placed_call_opening
 
 ANSWERING = "call చేసినందుకు thanks. చెప్పండి, ఏం కావాలి?"
 AI_NOTICE = "నేను Rytu Khata నుండి Sindhuని, ఏఐ అసిస్టెంట్‌ని మాట్లాడుతున్నాను అండి."

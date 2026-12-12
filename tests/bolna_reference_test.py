@@ -19,8 +19,8 @@ from apps.api.core.settings import get_settings
 from apps.api.engine import bolna
 from apps.api.engine.vendor_http import EngineRejectedError
 from apps.api.worker import engine_lookups
-from calevate_shared.engine import AgentConfig, CallContext, RecallOutcome
-from calevate_shared.engine_scope import named_handle, vendor_id
+from whyb_shared.engine import AgentConfig, CallContext, RecallOutcome
+from whyb_shared.engine_scope import named_handle, vendor_id
 from tests.engine_subjects.bolna import BolnaDouble, over
 
 CALL_REF = "0199a0b0-0000-7000-8000-0000000000aa"
@@ -30,7 +30,7 @@ CALL_REF = "0199a0b0-0000-7000-8000-0000000000aa"
 def keys(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     for name in ("sarvam_voice_api_key", "gemini_api_key", "cartesia_api_key"):
         monkeypatch.setattr(get_settings(), name, f"{name}-value")
-    monkeypatch.setattr(get_settings(), "engine_actions_base_url", "https://api.calevate.example")
+    monkeypatch.setattr(get_settings(), "engine_actions_base_url", "https://api.whyb.example")
     yield
 
 
@@ -45,7 +45,7 @@ def _cfg(**changes: Any) -> AgentConfig:
         "system_prompt": "Greet {{lead_name}}.",
         "opening_line": "",
         "engine_voice_id": "sarvam-v3-priya",
-        "webhook_url": "https://hooks.calevate.example/hooks/v1/engine/bolna",
+        "webhook_url": "https://hooks.whyb.example/hooks/v1/engine/bolna",
     }
     return AgentConfig(**{**values, **changes})
 

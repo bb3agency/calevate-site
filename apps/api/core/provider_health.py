@@ -50,7 +50,7 @@ import httpx
 from apps.api.core.alerting import alert, resolve_alert
 from apps.api.core.logging import get_logger
 
-log = get_logger("calevate.provider_health")
+log = get_logger("whyb.provider_health")
 
 #: The platform AI legs whose MAIN provider failing degrades the product. A closed set of
 #: our own words, because it becomes part of an alert fingerprint.

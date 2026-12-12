@@ -1,4 +1,4 @@
-# The Calevate interface kit
+# The WHYB Voice interface kit
 
 This is the reference the screen lanes build from. Every shared component, what it takes,
 when to use it and when not to, and the feedback standard every action follows. The living
@@ -273,7 +273,7 @@ Helpers: `addDays`, `addMonths`, `monthGrid`, `weekdayIndex`, `startOfMonth`, `e
 
 ## Charts and figures
 
-Plain SVG on Calevate tokens; no chart library. Kit page: `/admin/ops/kit#charts`. Tests: `apps/web/tests/kit/charts.test.tsx`.
+Plain SVG on WHYB Voice tokens; no chart library. Kit page: `/admin/ops/kit#charts`. Tests: `apps/web/tests/kit/charts.test.tsx`.
 
 ### Rules every chart follows
 - **Two renderings of one dataset.** The marks are `aria-hidden`; a real `<table>` (visually hidden, revealed by "Show as table") carries the numbers for screen readers and as relief when colours are hard to tell apart. Hover readouts are a pointer enhancement only.

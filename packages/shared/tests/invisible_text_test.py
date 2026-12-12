@@ -13,7 +13,7 @@ would be invisible in the diff that added it, in the file whose subject is exact
 
 from __future__ import annotations
 
-from calevate_shared.invisible_text import (
+from whyb_shared.invisible_text import (
     PROMPT_INVISIBLE,
     SHADOW_TEXT,
     TAG_BLOCK,

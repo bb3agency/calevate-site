@@ -31,7 +31,7 @@ from datetime import UTC, datetime
 from typing import Any, Final, Literal
 from uuid import UUID
 
-from calevate_shared.call_script import CallScript
+from whyb_shared.call_script import CallScript
 from fastapi.sse import ServerSentEvent
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import text

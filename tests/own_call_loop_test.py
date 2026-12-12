@@ -79,16 +79,16 @@ from apps.api.reliability.engine_intake_keys import (
 from apps.api.worker import voice_service as service
 from apps.workers import dial_recall, pipeline, recording_watch, retention, voice_calls
 from apps.workers.storage import StorageUnavailableError, recording_key
-from calevate_shared import spoken_lines, voice_lines
-from calevate_shared.carrier import NOT_TAKEN_MESSAGE
-from calevate_shared.engine import (
+from whyb_shared import spoken_lines, voice_lines
+from whyb_shared.carrier import NOT_TAKEN_MESSAGE
+from whyb_shared.engine import (
     TRUTHFUL_ANSWER_MARKER,
     AgentConfig,
     CallContext,
     HandoffSpec,
     RecallOutcome,
 )
-from calevate_shared.voice_session import (
+from whyb_shared.voice_session import (
     END_CALL,
     LINE_TOOLS,
     SESSIONS_PATH,
@@ -853,7 +853,7 @@ async def test_strangers_who_name_calls_do_not_use_up_our_requests_to_the_phone_
 
     monkeypatch.setattr(carrier, "call", call)
     monkeypatch.setattr(service, "UNSIGNED_A_MINUTE", 3)
-    for key in await get_redis().keys("calevate:voice:unsigned:*"):
+    for key in await get_redis().keys("whyb:voice:unsigned:*"):
         await get_redis().delete(key)
     for number in range(12):
         body = {"carrier": "plivo", "carrier_call_id": f"made-up-{number}"}

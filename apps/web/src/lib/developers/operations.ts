@@ -11,7 +11,7 @@
 export interface ApiOperation {
   readonly method: "GET" | "POST" | "DELETE";
   readonly path: string;
-  /** The permission the key's maker must hold (`x-calevate-permission`). */
+  /** The permission the key's maker must hold (`x-whyb-permission`). */
   readonly permission: string;
   readonly summary: string;
 }
@@ -23,7 +23,7 @@ export interface ApiGroup {
 }
 
 /** Where the API answers. The API host is separate from the site (`infra/nginx`). */
-export const API_BASE_URL = "https://api.calevate.tech/api/v1";
+export const API_BASE_URL = "https://api.whybvoice.com/api/v1";
 
 /** The one version there is today (`docs/WEBHOOKS.md` §0). */
 export const API_VERSION = "2026-12-01";

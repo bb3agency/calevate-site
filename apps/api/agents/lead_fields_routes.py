@@ -33,15 +33,15 @@ from datetime import datetime
 from typing import Annotated, Literal, cast
 from uuid import UUID
 
-from calevate_shared.extraction import ExtractionField
-from calevate_shared.lead_fields import (
+from whyb_shared.extraction import ExtractionField
+from whyb_shared.lead_fields import (
     CORE_LABEL_MAX_CHARS,
     CORE_LEAD_FIELDS,
     NEED_KEY,
     clean_core_labels,
     core_fields,
 )
-from calevate_shared.verticals import BusinessTypeKey
+from whyb_shared.verticals import BusinessTypeKey
 from fastapi import APIRouter, Depends, Path, Request
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.ext.asyncio import AsyncSession

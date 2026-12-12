@@ -8,7 +8,7 @@ D-940 (founder, 30 Oct 2026), docs/FOLLOW-UPS.md.
 
 * `follow_ups`, `follow_up_versions` (INSERT-only), `follow_up_runs`, `follow_up_run_events`
   (INSERT-only). Four tenant tables, each with FORCEd `tenant_isolation` here (hard rule 1);
-  the two ledgers get `calevate_forbid_mutation` and `calevate_forbid_truncate`, ENABLE ALWAYS
+  the two ledgers get `whyb_forbid_mutation` and `whyb_forbid_truncate`, ENABLE ALWAYS
   (hard rule 4). The cross-tenant zero-rows proof is `tests/follow_ups_rls_test.py`.
 * `follow_up_scan(stale_s)`: the minute tick's worklist, one statement. A SECURITY INVOKER
   loop that binds `app.tenant_id` to one tenant per query (`call_reply_scan`'s shape); the
@@ -95,11 +95,11 @@ def _force_rls(table: str) -> None:
 def _append_only(table: str) -> None:
     op.execute(
         f"CREATE TRIGGER {table}_append_only BEFORE UPDATE OR DELETE ON {table} "
-        "FOR EACH ROW EXECUTE FUNCTION calevate_forbid_mutation()"
+        "FOR EACH ROW EXECUTE FUNCTION whyb_forbid_mutation()"
     )
     op.execute(
         f"CREATE TRIGGER {table}_forbid_truncate BEFORE TRUNCATE ON {table} "
-        "FOR EACH STATEMENT EXECUTE FUNCTION calevate_forbid_truncate()"
+        "FOR EACH STATEMENT EXECUTE FUNCTION whyb_forbid_truncate()"
     )
     op.execute(f"ALTER TABLE {table} ENABLE ALWAYS TRIGGER {table}_append_only")
     op.execute(f"ALTER TABLE {table} ENABLE ALWAYS TRIGGER {table}_forbid_truncate")

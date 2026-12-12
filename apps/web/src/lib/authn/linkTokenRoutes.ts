@@ -10,9 +10,9 @@
  * files under `/_next/static/media`) was issued while `location.href` still carried the
  * token, so each one sent
  *
- *     Referer: https://app.calevate.tech/auth/reset-password?token=<43 url-safe chars>
+ *     Referer: https://app.whybvoice.com/auth/reset-password?token=<43 url-safe chars>
  *
- * `infra/nginx/snippets/calevate-headers.conf` sets `strict-origin-when-cross-origin`,
+ * `infra/nginx/snippets/whyb-headers.conf` sets `strict-origin-when-cross-origin`,
  * whose SAME-ORIGIN arm is the full URL — that is the documented behaviour of that value,
  * and it is the right default everywhere else in this console. And
  * `infra/nginx/00-log-format.conf.template` logs `"$http_referer"` on the field right

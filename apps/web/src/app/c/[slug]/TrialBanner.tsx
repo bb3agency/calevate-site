@@ -89,7 +89,7 @@ function urgencyHeadline(urgency: TrialUrgency): string {
 
 /** Closing the strip hides it for the rest of this IST day, on this browser, for this account. */
 export function trialStripClosedKey(slug: string, now: Date = new Date()): string {
-  return `calevate:trial-strip-closed:${slug}:${istDateStamp(now)}`;
+  return `whyb:trial-strip-closed:${slug}:${istDateStamp(now)}`;
 }
 
 function readClosed(key: string): boolean {

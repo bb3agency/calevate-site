@@ -22,12 +22,12 @@ from apps.api.agents.call_mistakes import LESSONS
 from apps.api.agents.call_rules import said_line_problem
 from apps.api.reliability import engine_actions
 from apps.api.worker import in_call_tools
-from calevate_shared.call_script import (
+from whyb_shared.call_script import (
     CallScript,
     compile_call_script,
 )
-from calevate_shared.calling_window import IST, Slot, offer_on_day
-from calevate_shared.engine import (
+from whyb_shared.calling_window import IST, Slot, offer_on_day
+from whyb_shared.engine import (
     ADDRESS_RULE,
     CALL_BACK_TIME_RULE,
     IN_CALL_MODEL_DEFAULT,
@@ -39,8 +39,8 @@ from calevate_shared.engine import (
     compose_engine_prompt,
     engine_prompt_layers,
 )
-from calevate_shared.spoken_guard import brackets_problem, said_as_read
-from calevate_shared.spoken_marks import without_glosses
+from whyb_shared.spoken_guard import brackets_problem, said_as_read
+from whyb_shared.spoken_marks import without_glosses
 
 FIXTURE = Path(__file__).parent / "fixtures" / "call_2026_12_01_varsha.json"
 CALL: dict[str, Any] = json.loads(FIXTURE.read_text(encoding="utf-8"))

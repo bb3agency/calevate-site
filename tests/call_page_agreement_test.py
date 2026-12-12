@@ -29,8 +29,8 @@ from apps.workers import call_translation
 from apps.workers.call_language import LanguagePass
 from apps.workers.extraction import ExtractionOutput
 from apps.workers.pipeline import _persist_extraction, _settle_summaries
-from calevate_shared.cut_off import likely_cut_off_rows
-from calevate_shared.extraction import ExtractionField, without_feelings
+from whyb_shared.cut_off import likely_cut_off_rows
+from whyb_shared.extraction import ExtractionField, without_feelings
 from sqlalchemy import text
 from tests.agent_lifecycle_test import _tenant
 from tests.call_turn_times_test import STORED_LINES, STORED_TIMELINE

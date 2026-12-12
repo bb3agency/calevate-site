@@ -33,7 +33,7 @@ QA_VERDICTS: tuple[Verdict, ...] = ("clean", "concern", "defect")
 class QaReport(PKMixin, TenantMixin, TimestampMixin, Base):
     """One monthly report, as COMPUTED — the CLI writes it, the client's screen reads it.
 
-    `data` is `calevate_shared.qa_report.QaReport`, which is the single computation the
+    `data` is `whyb_shared.qa_report.QaReport`, which is the single computation the
     Markdown is also rendered from. The Markdown is deliberately NOT stored beside it:
     two representations of one document is a chance for them to disagree.
     """

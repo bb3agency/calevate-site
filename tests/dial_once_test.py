@@ -37,9 +37,9 @@ from apps.workers import callbacks as callback_worker
 from apps.workers import campaign_dispatch
 from apps.workers.after_call_callbacks import Booked, book_requested_callback
 from apps.workers.callbacks import dispatch_due_callbacks
-from calevate_shared.engine import CallContext
-from calevate_shared.extraction import ExtractionOutput
-from calevate_shared.worker_api import CallbackCancelIn
+from whyb_shared.engine import CallContext
+from whyb_shared.extraction import ExtractionOutput
+from whyb_shared.worker_api import CallbackCancelIn
 from sqlalchemy import text
 from tests.callback_dispatch_test import _book, _dialable_tenant, _row
 from tests.campaign_dispatch_audit_test import _contacts, _launched, _tick_one_campaign

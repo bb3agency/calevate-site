@@ -41,7 +41,7 @@ from apps.api.retrieval.shadow import (
     UnavailableArm,
     shadowed_tenants,
 )
-from calevate_shared.retrieval import (
+from whyb_shared.retrieval import (
     Passage,
     Provenance,
     RetrievalRequest,

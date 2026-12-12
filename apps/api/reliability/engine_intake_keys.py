@@ -45,7 +45,7 @@ INTAKE_KEK_RETIRED_ENV: Final = "ENGINE_INTAKE_KEK_RETIRED"
 _KEY_BYTES: Final = 32
 #: Public and `local`-only, domain-separated from `PLATFORM_KEK`'s development seed so the
 #: two development keys are never the same bytes.
-_LOCAL_SEED: Final = b"calevate-local-dev-engine-intake-kek/"
+_LOCAL_SEED: Final = b"whyb-local-dev-engine-intake-kek/"
 
 
 def _unusable(what: str) -> ProblemError:

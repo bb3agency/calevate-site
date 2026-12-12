@@ -9,7 +9,7 @@ import time
 from typing import Any
 
 import pytest
-from calevate_shared.voice_session import LoopTuning, VoiceSession
+from whyb_shared.voice_session import LoopTuning, VoiceSession
 from loguru import logger
 from pipecat.frames.frames import ErrorFrame
 from pipecat.processors.aggregators.llm_context import LLMContext

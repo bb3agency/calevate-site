@@ -27,14 +27,14 @@ from apps.api.agents.script_lint import (
     same_opener_problems,
 )
 from apps.api.agents.script_structure import time_taken
-from calevate_shared.call_script import (
+from whyb_shared.call_script import (
     CALL_BACK,
     CallScript,
     ConversationStage,
     ProcedureStep,
     StageBranch,
 )
-from calevate_shared.lead_fields import core_fields
+from whyb_shared.lead_fields import core_fields
 
 TE = "te-IN"
 #: The call's opening in its shape: a greeting, who is calling, then "can you talk now?".

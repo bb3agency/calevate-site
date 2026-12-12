@@ -11,7 +11,7 @@ from __future__ import annotations
 import pytest
 from apps.api.core.errors import ProblemError
 from apps.api.engine.fake import FakeEngine
-from calevate_shared.engine import (
+from whyb_shared.engine import (
     CLIENT_SCRIPT_OPEN,
     TRUTHFUL_ANSWER_DIRECTIVE,
     AgentConfig,

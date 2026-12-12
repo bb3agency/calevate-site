@@ -39,12 +39,12 @@ app_python_exec() {
   local module=$2
   shift 2
 
-  local python=${CALEVATE_PYTHON:-$_app_python_root/.venv/bin/python}
+  local python=${WHYB_PYTHON:-$_app_python_root/.venv/bin/python}
   if [[ ! -x "$python" ]]; then
     # Deliberately not falling back to `python3`: a system interpreter without the app's
     # dependencies would fail on an import three seconds later with a traceback nobody
     # reads. Say which file is missing, once, in words.
-    echo "app-python: no interpreter at $python (set CALEVATE_PYTHON); $module NOT run" >&2
+    echo "app-python: no interpreter at $python (set WHYB_PYTHON); $module NOT run" >&2
     exit "$APP_PYTHON_EX_CONFIG"
   fi
 
@@ -53,7 +53,7 @@ app_python_exec() {
   #     other process on this host sees it (the simple deployment);
   #   * `.env` NOT readable (the hardened one: `postgres` must not hold the app's
   #     secrets) -> run from `/`, and the unit supplies
-  #     `EnvironmentFile=/etc/calevate/alerts.env` with only the keys `Settings`
+  #     `EnvironmentFile=/etc/whyb/alerts.env` with only the keys `Settings`
   #     requires plus SMTP_*, ALERTS_EMAIL and BACKUP_HEARTBEAT_URL.
   # Both work, and neither needs an argument. PYTHONPATH is what makes `apps` importable
   # from either place.

@@ -18,7 +18,7 @@ from collections.abc import Awaitable, Callable, Coroutine, Iterator
 from contextlib import contextmanager, suppress
 from typing import Any, Final, Literal, Protocol
 
-from calevate_shared.voice_session import EndReason, VoiceSession
+from whyb_shared.voice_session import EndReason, VoiceSession
 from loguru import logger
 from pipecat.frames.frames import (
     ErrorFrame,

@@ -35,7 +35,7 @@ from apps.workers.pipeline import (
 )
 from apps.workers.retention import _apply_one, apply_retention, execute_deletion_request
 from arq import Retry
-from calevate_shared.extraction import ExtractionOutput, ExtractionSchemaSpec
+from whyb_shared.extraction import ExtractionOutput, ExtractionSchemaSpec
 from sqlalchemy import text
 from tests.conftest import FakeS3, untenanted_session
 

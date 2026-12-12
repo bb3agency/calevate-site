@@ -4,7 +4,7 @@
  * ONE ACCOUNT'S CALL HANDLING DEFAULTS as editable rows: the pause before replying, hanging up
  * when finished, what agents do when the caller goes quiet, how soon an unanswered question
  * is asked again, the lines said while looking something up and how long a slow reply waits
- * before one, and a background sound. "Calevate default" saves `null`.
+ * before one, and a background sound. "WHYB Voice default" saves `null`.
  *
  * The operator's screen (`/admin/tenants/[tenantId]/call-handling`). A client sets the same
  * values from an agent's Settings ("All my agents"); there is no client page of defaults.
@@ -108,7 +108,7 @@ export function CallHandlingDefaultsRows({
           source={data.turn_silence_ms === null ? "platform" : "organization"}
           sourceHint={hint("pause", data.turn_silence_ms)}
           own={data.turn_silence_ms}
-          inheritLabel={`Calevate default: ${pauseLabel(data.bounds.platform_turn_silence_ms)}`}
+          inheritLabel={`WHYB Voice default: ${pauseLabel(data.bounds.platform_turn_silence_ms)}`}
           minMs={data.bounds.turn_silence_min_ms}
           maxMs={data.bounds.turn_silence_max_ms}
           canChange={canChange}
@@ -123,7 +123,7 @@ export function CallHandlingDefaultsRows({
           source={data.end_call_on_finish === null ? "platform" : "organization"}
           sourceHint={hint("hang-up", data.end_call_on_finish)}
           own={data.end_call_on_finish}
-          inheritLabel={`Calevate default: ${data.bounds.platform_end_call_on_finish ? "On" : "Off"}`}
+          inheritLabel={`WHYB Voice default: ${data.bounds.platform_end_call_on_finish ? "On" : "Off"}`}
           canChange={canChange}
           status={rowStatus("hang-up")}
           waitingFor={waiting("hang-up")}
@@ -181,7 +181,7 @@ export function CallHandlingDefaultsRows({
             source={data.thinking_delay_ms === null ? "platform" : "organization"}
             sourceHint={hint("filler-delay", data.thinking_delay_ms)}
             own={data.thinking_delay_ms}
-            inheritLabel={`Calevate default: ${formatPause(data.bounds.platform_thinking_delay_ms)}`}
+            inheritLabel={`WHYB Voice default: ${formatPause(data.bounds.platform_thinking_delay_ms)}`}
             minMs={data.bounds.thinking_delay_min_ms}
             maxMs={data.bounds.thinking_delay_max_ms}
             canChange={canChange}
@@ -216,7 +216,7 @@ export function CallHandlingDefaultsRows({
             source={data.reask_after_ms === null ? "platform" : "organization"}
             sourceHint={hint("reask", data.reask_after_ms)}
             own={data.reask_after_ms}
-            inheritLabel={`Calevate default: ${reaskLabel(data.bounds.platform_reask_after_ms)}`}
+            inheritLabel={`WHYB Voice default: ${reaskLabel(data.bounds.platform_reask_after_ms)}`}
             minMs={data.bounds.reask_after_min_ms}
             maxMs={data.bounds.reask_after_max_ms}
             stepMs={data.bounds.reask_after_step_ms}
@@ -239,9 +239,9 @@ export function CallHandlingDefaultsRows({
   );
 }
 
-/** The organisation level: its own choice, or Calevate's. */
+/** The organisation level: its own choice, or WHYB Voice's. */
 function ownOrOurs(ownLabel: string, ...values: readonly unknown[]): string {
-  return values.some((value) => value !== null) ? ownLabel : "Calevate default";
+  return values.some((value) => value !== null) ? ownLabel : "WHYB Voice default";
 }
 
 /** "Anjali uses its own: Office at 15%", one line per agent, each name a link to it. */

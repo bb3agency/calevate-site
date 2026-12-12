@@ -64,7 +64,7 @@ const ME = {
 const STAFF = { ...ME, role: "staff", permissions: ["org:read"] };
 
 const NOTICE =
-  "I agree that Calevate may send WhatsApp messages to this number…";
+  "I agree that WHYB Voice may send WhatsApp messages to this number…";
 
 function optIn(over: Partial<AlertOptIn> = {}): AlertOptIn {
   return {
@@ -164,7 +164,7 @@ describe("the client's own WhatsApp alert opt-in", () => {
         ...clientRoutes(optIn()),
         [WHATSAPP_ALERTS_PATH]: problem(422, {
           kind: "business_rule",
-          type: "urn:calevate:error/alert_optin_needs_a_number",
+          type: "urn:whyb:error/alert_optin_needs_a_number",
           title: "We cannot do that",
           detail: "There is no mobile number on this account to send alerts to.",
           remediation: "Add your mobile number under Your account, then turn alerts on.",
@@ -191,7 +191,7 @@ describe("the client's own WhatsApp alert opt-in", () => {
         {
           [`POST ${WHATSAPP_ALERTS_PATH}`]: problem(422, {
             kind: "validation",
-            type: "urn:calevate:error/alert_optin_notice_out_of_date",
+            type: "urn:whyb:error/alert_optin_notice_out_of_date",
             title: "The wording on your screen is out of date",
             detail: "The wording on your screen is out of date.",
             remediation: "Reload the page and confirm again.",
@@ -468,7 +468,7 @@ describe("the operator's record of a client's opt-in", () => {
       tenantRoutes(
         problem(422, {
           kind: "validation",
-          type: "urn:calevate:error/alert_optin_no_owner_with_a_number",
+          type: "urn:whyb:error/alert_optin_no_owner_with_a_number",
           title: "This account has no active owner with a mobile number",
           detail: "This account has no active owner with a mobile number.",
           remediation:

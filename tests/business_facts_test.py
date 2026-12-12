@@ -18,7 +18,7 @@ from apps.api.main import app
 from apps.api.teach.questions import TOPIC_QUESTIONS
 from apps.api.tenancy import business_profile as bp
 from apps.api.tenancy.profile_service import ProfilePatch
-from calevate_shared import verticals
+from whyb_shared import verticals
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from tests.conftest import accept_agreements, create_org_with_receptionist

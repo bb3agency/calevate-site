@@ -143,7 +143,7 @@ describe("adding a mobile number", () => {
     await renderPage({
       "/v1/me": ME,
       [SET_PATH]: problem(422, {
-        type: "urn:calevate:error/mobile_number_invalid",
+        type: "urn:whyb:error/mobile_number_invalid",
         title: "Check your mobile number",
         detail: "Enter a 10-digit mobile number, or the full number starting with +.",
         kind: "validation",

@@ -30,7 +30,7 @@ from apps.api.core import loadshed
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.workers import dial_recall
-from calevate_shared.engine import RecallOutcome
+from whyb_shared.engine import RecallOutcome
 from sqlalchemy import text
 
 _TENANTS: list[uuid.UUID] = []

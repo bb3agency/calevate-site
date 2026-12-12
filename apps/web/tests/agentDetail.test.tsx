@@ -294,7 +294,7 @@ function routes(over: Record<string, unknown> = {}) {
     "/v1/integrations/credentials": [],
     // The Questions to answer read (the Training badge and list), for the SAME reason — and
     // it is not optional. Left unstubbed, the harness throws, the list renders the generic
-    // "We could not reach Calevate" notice, and the screen then holds TWO elements with
+    // "We could not reach WHYB Voice" notice, and the screen then holds TWO elements with
     // role="alert", so every `findByRole("alert")` here becomes a race. Empty because the
     // list is `teachQuestions.test.tsx`'s subject.
     "/v1/teach/questions?agent_id=agent-1": { items: [], open_count: 0 },
@@ -1534,7 +1534,7 @@ describe("switching an agent on, off and deleting it (D-440, D-527)", () => {
       routes({
         "/v1/agents/agent-1": agent({ status: "draft", published: false }),
         "POST /v1/agents/agent-1/activate": problem(409, {
-          type: "urn:calevate:agents/agent_has_no_script",
+          type: "urn:whyb:agents/agent_has_no_script",
           title: "This agent has no script yet",
           detail: "Nothing has been written for it to say.",
           remediation: "Ask us to write its script.",
@@ -1567,7 +1567,7 @@ describe("switching an agent on, off and deleting it (D-440, D-527)", () => {
       routes({
         "/v1/agents/agent-1": agent({ status: "draft", published: false }),
         "POST /v1/agents/agent-1/activate": problem(409, {
-          type: "urn:calevate:tenancy/business_profile_incomplete",
+          type: "urn:whyb:tenancy/business_profile_incomplete",
           title: "Finish your business profile first",
           detail: "Your agent needs a few facts about your business before it can take calls.",
           fields: [{ field: "setup.hours", rule: "business_hours_missing", message: "Add your opening hours." }],
@@ -1661,7 +1661,7 @@ describe("a deleted agent offers nothing to tweak (the founder's screenshot)", (
       routes({
         ...DELETED,
         "POST /v1/agents/agent-1/restore": problem(503, {
-          type: "urn:calevate:agents/engine_unavailable",
+          type: "urn:whyb:agents/engine_unavailable",
           title: "The calling system did not answer",
           detail: "We could not set this agent up again just now.",
           remediation: "Try again in a minute.",

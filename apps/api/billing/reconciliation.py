@@ -223,7 +223,7 @@ async def _check_payment(
         tenant_id=tenant_id,
         amount_inr=paise_to_inr(payment.amount_paise),
         currency=SUPPORTED_CURRENCY,
-        pack_id=payment.notes.get("calevate_pack_id"),
+        pack_id=payment.notes.get("whyb_pack_id"),
         order_id=payment.order_id,
         international=payment.international,
         token_id=payment.token_id,

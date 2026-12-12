@@ -17,7 +17,7 @@ export const PARTNER_LINK_PATH = "/v1/billing/partner-link";
 
 /** Where a partner link sends a business: signup, on the client host, with the code. */
 export function partnerLinkUrl(code: string): string {
-  return `https://app.calevate.tech/signup?partner=${encodeURIComponent(code)}`;
+  return `https://app.whybvoice.com/signup?partner=${encodeURIComponent(code)}`;
 }
 
 /** The public route reads nothing about its caller, so nothing is sent. */

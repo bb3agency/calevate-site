@@ -45,8 +45,8 @@ from apps.api.agents.llm_tiers import client_model_label
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.main import app
 from apps.api.quality.service import list_reports, store_report
-from calevate_shared.extraction import ExtractionSchemaSpec
-from calevate_shared.qa_report import QaReport
+from whyb_shared.extraction import ExtractionSchemaSpec
+from whyb_shared.qa_report import QaReport
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from tests.conftest import create_org_with_receptionist
@@ -218,7 +218,7 @@ async def test_the_route_recomputes_nothing_it_serves_what_was_stored() -> None:
     assert response.json()[0]["red_team"] == 3
     # Verbatim except the model id, which a client reads as a tier word (D-679, D-680).
     assert response.json()[0]["model"] == client_model_label(
-        computed.model, unclassified="Calevate"
+        computed.model, unclassified="WHYB Voice"
     )
 
 

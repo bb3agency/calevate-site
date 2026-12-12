@@ -1,4 +1,4 @@
-# Calevate — Legal Surface
+# WHYB Voice — Legal Surface
 
 **Version 1.0 · 17 August 2026.** Derived by reading the tree, not by recalling a template.
 Every obligation below names the instrument it comes from and the code, schema, config or
@@ -24,7 +24,7 @@ Read in full or in relevant part: `docs/SECURITY-COMPLIANCE.md`, `docs/DATA-MODE
 (deletion, deletion_proof, export, consent, dnc, disclosure, service, kyc, models);
 `apps/api/core/rbac.py`, `apps/api/billing/{terms,gst,invoice,service,payments}.py`,
 `apps/api/engine/{bolna,cartesia}.py`, `apps/api/tenancy/models.py`;
-`packages/shared/src/calevate_shared/config.py`; `scripts/seed.py`, `scripts/check_*.py`;
+`packages/shared/src/whyb_shared/config.py`; `scripts/seed.py`, `scripts/check_*.py`;
 the whole of `apps/web/src/app` and `apps/web/src/lib/auth`. *(That last path is the
 17-Aug spelling. D-177 deleted `lib/auth/`; the successor is `apps/web/src/lib/authn/`, and
 the sub-processor and cookie copy this audit read now lives in `apps/web/src/lib/legal/` —
@@ -43,7 +43,7 @@ closed now. The rows say which.
 **The legal entity IS now decided — this line said "no legal entity decided" and the 24
 Aug 2026 playbook settles it.** Per `docs/legal/LEGAL-OPS-PLAYBOOK.md` §0 and §3 (the
 playbook is the legal source of truth and wins over this document), the entity is a **sole
-proprietor / trade name under the founder's PAN** — "Calevate is a product operated by
+proprietor / trade name under the founder's PAN** — "WHYB Voice is a product operated by
 [legal name], sole proprietor", not a separate company. That decision changes what several
 EXTERNAL rows are blocked ON — they wait on the registrars a sole proprietor uses (Udyam,
 then DLT TM-ID, GST only on a trigger), not on an entity choice that has not been made — but
@@ -59,14 +59,14 @@ premise that the shape of the legal person is still open.
 
 | Fact | Evidence |
 |---|---|
-| **Calevate is a Data Processor** for callers' personal data; the client business is the **Data Fiduciary**. | `apps/api/compliance/deletion_routes.py` docstring: *"A data principal asks the CLIENT to erase them; the client — the Data Fiduciary, we are their Processor — asks us."* Erasure is a **client-realm** surface requiring `org:manage`; there is no admin-realm route that erases one data principal on their own request. `docs/SECURITY-COMPLIANCE.md` §4. |
-| **Calevate is the Data Fiduciary** for client-account data (users, org, billing, KYC). | `apps/api/tenancy/models.py` — `users(email, name, phone)`, `organizations(name, slug, billing_email, intake)`; `apps/api/compliance/models.py` `kyc_records`; and since D-170 the CREDENTIAL itself, `auth_credentials` (Argon2id hash + KEK-derived pepper) and `auth_sessions`, which Clerk used to hold outside India. Nothing treats these as processed on anyone's instruction. |
-| **Calevate is the Telemarketer (TM); the client is the Principal Entity (PE).** | `docs/SECURITY-COMPLIANCE.md` §3 (*"DLT role model (corrected)"*); `platform_state.tm_id` and blocker `tm_registration_missing`; `dlt_registrations(tenant_id, pe_id, status, tm_link_status)` in `docs/DATA-MODEL.md` §9. |
+| **WHYB Voice is a Data Processor** for callers' personal data; the client business is the **Data Fiduciary**. | `apps/api/compliance/deletion_routes.py` docstring: *"A data principal asks the CLIENT to erase them; the client — the Data Fiduciary, we are their Processor — asks us."* Erasure is a **client-realm** surface requiring `org:manage`; there is no admin-realm route that erases one data principal on their own request. `docs/SECURITY-COMPLIANCE.md` §4. |
+| **WHYB Voice is the Data Fiduciary** for client-account data (users, org, billing, KYC). | `apps/api/tenancy/models.py` — `users(email, name, phone)`, `organizations(name, slug, billing_email, intake)`; `apps/api/compliance/models.py` `kyc_records`; and since D-170 the CREDENTIAL itself, `auth_credentials` (Argon2id hash + KEK-derived pepper) and `auth_sessions`, which Clerk used to hold outside India. Nothing treats these as processed on anyone's instruction. |
+| **WHYB Voice is the Telemarketer (TM); the client is the Principal Entity (PE).** | `docs/SECURITY-COMPLIANCE.md` §3 (*"DLT role model (corrected)"*); `platform_state.tm_id` and blocker `tm_registration_missing`; `dlt_registrations(tenant_id, pe_id, status, tm_link_status)` in `docs/DATA-MODEL.md` §9. |
 
 **Consequence the public documents had to be written around:** the disclosure duty, the
 consent basis and the notice to callers all attach to the **client**, and DPDP §8(1) makes
 the Fiduciary responsible for processing carried out on its behalf — a liability it cannot
-contract away. Calevate's own duties are contractual (DPA), plus rule 6 security safeguards
+contract away. WHYB Voice's own duties are contractual (DPA), plus rule 6 security safeguards
 flowing through the s.8(2) contract.
 
 ---
@@ -170,7 +170,7 @@ s.43A + SPDI Rules 2011 remain operative (§3.3). Sources §9.
 | DP-11 | Data-processor contract imposing equivalent safeguards | §8(2), Rule 6(f) | **MET as text, UNMET as practice** | `/legal/dpa` is that contract, and Annex B is the equivalent-safeguards clause. **Downward**: we owe the same to *our* sub-processors, and **no vendor contract has been signed** — the Bolna residency commitment is an unrun pilot gate (`evidence/bolna-pilot-scorecard.md` is an empty template). |
 | DP-12 | Breach notification: Board without delay, detailed report ≤72h, affected principals with no threshold | Rule 7 | **MET as procedure; one lookup outstanding** | D-179: `runbooks/data-breach-notification.md` (the three clocks, the role split, the scope walk, the sign-off), `apps/api/compliance/breach.py` (the Rule 7 content, refused if an element is missing or a phone number is present) and `scripts/breach_notice.py`. The 48-hour DPA promise is pinned by test across the DPA, the runbook and the notice. **Outstanding: the Board's own reporting channel** — a lookup nobody has done, recorded in the runbook's §7 rather than left to be discovered mid-incident — and counsel's review of the wording. |
 | DP-13 | Retention limited to purpose; erase when purpose served | §8(7), Rule 8 | **PARTIAL** | Nightly sweep enforces per-tenant TTLs (`apps/workers/retention.py`). The two stores that escaped it are closed (F-2, F-3, D-179). **One store still has no clock: uploaded campaign contacts** — the category is deliberately absent because the period is a DPA commitment the founder must give, and `tests/dpdp_known_gaps_test.py` holds that open by probing the CHECK constraint. |
-| DP-14 | Third Schedule erasure periods + 48h pre-erasure notice | Rule 8(3) | **NOT ENGAGED** | Correctly analysed already in SEC-COMP §4: they bind e-commerce/gaming/social-media fiduciaries above 2 crore / 50 lakh user thresholds. Calevate is none of those. |
+| DP-14 | Third Schedule erasure periods + 48h pre-erasure notice | Rule 8(3) | **NOT ENGAGED** | Correctly analysed already in SEC-COMP §4: they bind e-commerce/gaming/social-media fiduciaries above 2 crore / 50 lakh user thresholds. WHYB Voice is none of those. |
 | DP-15 | Children: verifiable parental consent, no tracking/behavioural ads | §9 | **PARTIAL** | We build no profiles and run no advertising, so the prohibition half is met by construction. **Nothing detects or handles a child caller**, and it is the client's duty. Disclosed in `/legal/privacy` §11 and `/legal/acceptable-use` §3. |
 | DP-16 | Significant Data Fiduciary duties (DPO, DPIA, annual audit) | §10, Rule 12 | **NOT ENGAGED** | SDF status arises only on Government notification. None. Must be re-checked if the Government notifies a class covering voice/AI processors. Add to the OPERATIONS quarterly re-verify list. |
 | DP-17 | Cross-border transfer: permitted except to notified countries; observe conditions | §16, Rule 15, **Rule 13(4)** | **NOT ENGAGED YET — this row said MET, and "met" was the wrong word for a section that is not in force** | §16 sits in sections 3–17 and **commences 13 May 2027**. No restricted-country list is notified, which is an ABSENCE OF NOTIFICATION and not a permission you can cite; the operative transfer test today is SPDI rule 7 (§3.3, S-5). **Rule 15** affirms permission and hooks only making data available to a foreign State or a State-controlled entity — nothing imposed on us. **Rule 13(4)** — the real localisation power over a Significant Data Fiduciary, reaching specified categories *and the traffic data pertaining to their flow* — is dormant on three unmet conditions (no SDF notification of us, no class covering voice-AI processors, no category specified) and is what DP-16's quarterly re-check actually arms. The obligation that bites today is **disclosure**, and that is F-1. Corrected in `/legal/dpa` clause 9 and `/legal/privacy` §8 on 22 Aug 2026 — both previously stated the §16 permission with no commencement date. |
@@ -189,7 +189,7 @@ s.43A + SPDI Rules 2011 remain operative (§3.3). Sources §9.
 | T-8 | No cross-selling on service calls | **PARTIAL** | Topic fencing is config + a regression scenario, not a runtime gate. Acceptable; state it rather than imply enforcement. |
 | T-9 | Consent provenance for uploaded lists | **MET** | `consent_provenance_missing`, `consent_source_refused`; the enum deliberately includes `purchased_list` so the refusal is expressible. Excellent design and now quoted verbatim in `/legal/acceptable-use` §2.5. |
 | T-10 | **AI identification on a commercial voice call** | **NO NOTIFIED RULE TODAY** | Researched 16 Aug 2026: the TCCCPR **Third Amendment 2026 is a draft** — consultation opened 13 March 2026 and it had not been notified as final. The IT (Intermediary Guidelines) Amendment Rules 2026 (notified 10 Feb 2026, in force 20 Feb 2026) impose synthetically-generated-information labelling on **intermediaries publishing content**, which a telephone call is not. **So the founder's per-agent toggle is not currently unlawful in India.** The exposures that remain are real and are named in F-4. |
-| T-11 | Telecommunications Act 2023 s.28 — prior consent, DND registers | **Applies to licensees, flows to us via the client** | s.28 duties sit on the access provider; TCCCPR is the instrument that reaches a telemarketer. Recorded so nobody cites s.28 at Calevate directly. |
+| T-11 | Telecommunications Act 2023 s.28 — prior consent, DND registers | **Applies to licensees, flows to us via the client** | s.28 duties sit on the access provider; TCCCPR is the instrument that reaches a telemarketer. Recorded so nobody cites s.28 at WHYB Voice directly. |
 
 ### 3.3 IT Act 2000 + SPDI Rules 2011 — **operative law today**
 
@@ -213,7 +213,7 @@ obligations commence **13 May 2027**; until then s.43A and the SPDI Rules 2011 a
 | C-1 | Display legal name, office address, website and customer-care + grievance-officer contact | **PARTIAL** | Now on `/legal/*` as placeholders. **The site footer carries none of it** — see FOLLOW-UP-1. |
 | C-2 | Acknowledge a complaint in 48h, redress in one month | **PARTIAL as published, UNMET as process — this row said "MET as published" and the published figure does not meet the 48h leg** | See DP-8. What `/legal/grievance` §2 publishes is **2 business days** to acknowledge — which across a weekend can exceed 48 CALENDAR hours — and 15 business days / 30 days to resolve (inside the one-month leg). Whether the E-Commerce Rules even reach a B2B SaaS is unanalysed and is printed with an "if" on the page itself, routed to the advocate; since 31 Aug 2026 the page states the business-days/48-hours arithmetic instead of claiming every commitment sits inside every limit, and `tests/legal.test.tsx` pins that. Closing the 48h leg for real is a founder decision (commit to 48 calendar hours) or the advocate's finding that the Rules do not apply. |
 | C-3 | No misleading claims about the service | **CLOSED** | See F-1 — the claim was removed and `publicLanding.test.tsx` bans its return. |
-| C-4 | Applicability | Calevate sells B2B, and CPA excludes purchases for a "commercial purpose" — but a sole proprietor buying to earn a livelihood by self-employment is a consumer. Given the target market (Indian SMBs, many proprietorships) **assume the Act applies** and do not draft as if it does not. `/legal/terms` §16 carries an express carve-out. |
+| C-4 | Applicability | WHYB Voice sells B2B, and CPA excludes purchases for a "commercial purpose" — but a sole proprietor buying to earn a livelihood by self-employment is a consumer. Given the target market (Indian SMBs, many proprietorships) **assume the Act applies** and do not draft as if it does not. `/legal/terms` §16 carries an express carve-out. |
 | C-5 | A prepaid balance that lapses is disclosed before purchase, with its date, and the lapse is not a surprise (D-840, D-897, D-900, 27 Oct 2026) | **MET as built; the clause awaits the founder's read** | Terms 6.1 revision 19 and Refunds revision 7 state the 12-month term, the cut-off date (credit bought before 27 Oct 2026 never expires), that lapsed credit is not refunded, and how a correction of a lapsed purchase is handled. Both revisions are MATERIAL, so every client re-accepts the Terms. **A term applies only to credit that lands after the client has accepted revision 19 or later (D-900):** `billing/credit_expiry.credit_expiry_months_for` reads the acceptance in the transaction that credits the money, so credit put on the wallet before acceptance never expires and accepting later does not stamp it; a client still under revision 18, whose Terms say credit does not expire, never loses credit to a clause it did not agree to. Until the owner accepts, the top-up screen states no lapse date; after, it states the term and the date before payment (`c/[slug]/billing/TopUp.tsx`, from the pack card's `credit_lapses_on_if_bought_now`), the billing page shows each purchase's lapse date, and the owner is emailed 30 days before (`workers/credit_expiry.notify_credit_lapsing`). |
 
 ### 3.5 GST and payments
@@ -236,7 +236,7 @@ obligations commence **13 May 2027**; until then s.43A and the SPDI Rules 2011 a
 Stated so the DPA's Annex B is verifiable and so nobody has to trust a marketing list.
 
 - **Tenant isolation**: forced RLS on every tenant table; app connects as
-  `calevate_app: NOSUPERUSER NOBYPASSRLS` (`.env.example`); `scripts/check_rls_coverage.py`
+  `whyb_app: NOSUPERUSER NOBYPASSRLS` (`.env.example`); `scripts/check_rls_coverage.py`
   in `make guardrails`; cross-tenant zero-rows tests mandatory per hard rule 1.
 - **Two realms, separated four independent ways** — and the vendor that used to do this is
   gone (D-177), so the separation is now built out of our own materials and each mechanism
@@ -631,7 +631,7 @@ configurable behaviour. `/legal/privacy` §5 and `/legal/acceptable-use` §2.6 s
 identical words, and `tests/legal.test.tsx` asserts both documents carry it.
 
 **How the code keeps it** (SECURITY-COMPLIANCE §2.0-§2.2): the truthful answer is
-`calevate_shared.engine.TRUTHFUL_ANSWER_DIRECTIVE`, composed after the client's script on
+`whyb_shared.engine.TRUTHFUL_ANSWER_DIRECTIVE`, composed after the client's script on
 every agent and read back off the engine on every publish and drift sweep; no column or
 script can withdraw it. The two volunteered notices are separate switches of the client account (D-1021, one each for every call),
 `organizations.notice_ai_enabled` and `organizations.notice_recording_enabled`, both off by default
@@ -675,7 +675,7 @@ where the law requires it"), the DPDP erasure certificate ("the 90-day period In
 telecom rules require call recordings to be retained for") and `/legal/privacy` ("the
 90-day telecom retention floor"). All three are reworded, and the floor is now described
 everywhere as what `docs/SECURITY-COMPLIANCE.md` §4 actually supports: **a conservative
-Calevate platform floor whose statutory basis is with counsel.** That section records why
+WHYB Voice platform floor whose statutory basis is with counsel.** That section records why
 — TRAI's 90-day figure in the TCCCPR framework is the opt-out cooling period before a
 sender may seek fresh consent, and the two-year commercial-records archive is Unified
 Licence clause 39.20, which binds LICENSEES and not a telemarketer — and it records the
@@ -761,7 +761,7 @@ for is the thing that shipped: `apps/api/compliance/deletion.py` carries
 ### F-8 — ~~No mechanism helps a client produce their own privacy notice to callers.~~ **CLOSED (D-179).**
 
 The finding as recorded: we are the Processor, the notice duty is the client's, and DPDP
-Rule 3 requires an itemised description of the personal data — which for a Calevate client
+Rule 3 requires an itemised description of the personal data — which for a WHYB Voice client
 is *whatever extraction schema they defined*, a thing only the product knows. A client could
 not write that notice accurately without us, and nothing helped them.
 
@@ -846,7 +846,7 @@ half of that entry is superseded by D-449 and now reads East US 2; the India war
 withdrawn, not restated**; the Vertex row is
 gone and its history is stated in place; there is no Clerk row anywhere in
 `apps/web/src/lib/legal/`. `cookies.ts` names the two real cookies —
-`__Host-calevate_client_session` and `__Host-calevate_admin_session` — attributes them to
+`__Host-whyb_client_session` and `__Host-whyb_admin_session` — attributes them to
 us, and states the real lifetimes (`authn/sessions.REALM_TIMEOUTS`: client 12 h idle /
 14 d absolute, admin 30 min / 8 h). `privacy.ts` and `dpa.ts` say the region is *"attested
 in evidence, not proved by a build check"*. **If that change is abandoned before it lands,
@@ -936,7 +936,7 @@ or environment variable can move the model to a third country"*) and
 language leg to a third country"*) saying it in their own words. Three surfaces, one
 claim, and this repository contradicts it in two places of its own:
 
-- `packages/shared/src/calevate_shared/config.py:664` — *"Azure hides the region inside
+- `packages/shared/src/whyb_shared/config.py:664` — *"Azure hides the region inside
   the resource rather than in the URL, which makes `azure_openai_resource` **the value
   that decides residency in practice** … note that **no code here can check it**"*;
 - `apps/api/core/platform_config.py:418` — the field's own `AppliesRule` reason: *"a
@@ -1020,7 +1020,7 @@ direction each time, and every rewrite that tried to KEEP a promise by qualifyin
 one that had to be undone.
 
 **The third is a money claim and it is not consistent with the contract.**
-`inr_per_minute_five_min` is derived from `AZURE_LIST_PRICE_USD_PER_MTOK` — Calevate's own
+`inr_per_minute_five_min` is derived from `AZURE_LIST_PRICE_USD_PER_MTOK` — WHYB Voice's own
 list-price COST of the language leg — and `apps/api/billing/rates.py` states in capitals
 that **nothing is billing the in-call leg and that this is permanent**: the leg is BYOK, so
 the engine pays nothing and reports no tokens. A client's charge is their plan's overage
@@ -1042,7 +1042,7 @@ owner they are being charged something they are not. Owner: the agents/billing U
 **One adjacent correction made in the same pass, because D-454 widened it.** DPA clause 3
 said only that operator access to a client account is read-only and "cannot make
 changes" — true of the impersonation grant it describes, and read by an ordinary client
-as "Calevate staff cannot change anything on my account". The admin realm writes plenty:
+as "WHYB Voice staff cannot change anything on my account". The admin realm writes plenty:
 plans, credits, spend caps, agents, and now **which model a tenant's agents run**
 (`POST /v1/admin/organizations/{org_id}/llm-defaults`, `agents/llm_routes.py`). Clause 3
 now carries a fourth bullet saying so, and saying that each such change is audited —
@@ -1224,7 +1224,7 @@ clause 9 and `/legal/privacy` §8 — a decision taken and a document that never
 ## 8. Additions to the OPERATIONS §7 compliance calendar
 
 - **14 November 2026** — DPDP Consent Manager provisions commence. Re-check whether any
-  Calevate flow needs a registered Consent Manager. (Assessment today: no — we collect no
+  WHYB Voice flow needs a registered Consent Manager. (Assessment today: no — we collect no
   consent in our own right.)
 - **13 May 2027** — **sections 3–17 of the DPDP Act commence, §16 among them.** Until that date §16
   neither permits nor restricts a transfer: it forecloses a restriction nobody has made. Two
@@ -1331,7 +1331,7 @@ now traces to one of them.
 2. **F-4.** The disclosure/recording toggle. Confirm the position that no notified Indian
    rule requires AI identification on a voice call **as at the date of advice**, and advise
    on recording-notice exposure given the conflict between *R.M. Malkani* and the *Sanjay
-   Pandey* line. Advise specifically on whether Calevate, as designer of the toggle,
+   Pandey* line. Advise specifically on whether WHYB Voice, as designer of the toggle,
    acquires exposure the client would otherwise carry alone.
 3. **The liability allocation in `/legal/terms` §14** — the cap at twelve months' fees with
    an uncapped client indemnity for telecom and consent breaches. It is the commercially

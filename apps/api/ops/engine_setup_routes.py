@@ -32,8 +32,8 @@ from typing import Annotated, Final
 from uuid import UUID
 
 import httpx
-from calevate_shared.config import OWN_KEY_ENGINES, EngineName, Settings
-from calevate_shared.languages import find_language, offered_language_tags
+from whyb_shared.config import OWN_KEY_ENGINES, EngineName, Settings
+from whyb_shared.languages import find_language, offered_language_tags
 from fastapi import APIRouter, BackgroundTasks, Depends, Header, Path, Query, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.ext.asyncio import AsyncSession

@@ -19,8 +19,8 @@ import re
 from collections.abc import Iterable, Sequence
 from typing import Final
 
-from calevate_shared.call_words import Live, LivePattern, say, words
-from calevate_shared.extraction import ExtractionField
+from whyb_shared.call_words import Live, LivePattern, say, words
+from whyb_shared.extraction import ExtractionField
 
 from apps.api.kb.figures import figures
 from apps.workers.redaction import MASK, redact

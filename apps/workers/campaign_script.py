@@ -31,7 +31,7 @@ from dataclasses import dataclass
 from typing import Any, Final
 from uuid import UUID
 
-from calevate_shared.call_script import (
+from whyb_shared.call_script import (
     MAX_SCRIPT_STAGES,
     CallScript,
     StepExamples,

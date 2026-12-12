@@ -24,9 +24,9 @@ from apps.api.agents import trial_calls
 from apps.api.core.context import Principal
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.engine.fake import FakeEngine
-from calevate_shared import spoken_lines
-from calevate_shared.call_script import CallScript
-from calevate_shared.engine import (
+from whyb_shared import spoken_lines
+from whyb_shared.call_script import CallScript
+from whyb_shared.engine import (
     CALL_INSTRUCTIONS,
     SCREEN_CALL_INSTRUCTIONS,
     AgentConfig,

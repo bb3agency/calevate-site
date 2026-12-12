@@ -51,7 +51,7 @@ from apps.api.core.settings import (
     platform_overrides,
 )
 from apps.api.ops.secret_service import manageable_secret_keys
-from calevate_shared.config import Settings
+from whyb_shared.config import Settings
 
 #: §4's table, as `Settings` field names. Spelled HERE, independently of
 #: `core/settings.ENV_ONLY_KEYS`, and that duplication is the entire mechanism: a

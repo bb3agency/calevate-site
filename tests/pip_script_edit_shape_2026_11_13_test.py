@@ -29,7 +29,7 @@ from apps.workers.script_assist import (
     ScriptBrief,
     ask_json,
 )
-from calevate_shared.call_script import CallScript, ConversationStage
+from whyb_shared.call_script import CallScript, ConversationStage
 
 CURRENT = CallScript(
     schema_version=2,
@@ -104,7 +104,7 @@ class Model:
 @pytest.fixture(autouse=True)
 def model_keys(monkeypatch: pytest.MonkeyPatch) -> None:
     settings = get_settings()
-    monkeypatch.setattr(settings, "azure_openai_resource", "calevate-test", raising=False)
+    monkeypatch.setattr(settings, "azure_openai_resource", "whyb-test", raising=False)
     monkeypatch.setattr(settings, "azure_openai_api_key", "k", raising=False)
     monkeypatch.setattr(settings, "azure_openai_deployment", "dep", raising=False)
     monkeypatch.setattr(settings, "sarvam_api_key", "sk-test", raising=False)

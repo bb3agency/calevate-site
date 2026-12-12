@@ -66,7 +66,7 @@ def _words(text: str) -> set[str]:
 def test_the_subject_is_human_and_keeps_the_code_for_mail_filters() -> None:
     subject = _compose().subject
     summary = alarm_guide.ALARM_SUMMARIES[CODE]
-    assert subject == f"[calevate/prod/api] Action needed: {summary.headline} ({CODE})"
+    assert subject == f"[whyb/prod/api] Action needed: {summary.headline} ({CODE})"
 
 
 def test_the_mail_leads_with_what_happened_who_is_affected_and_what_to_do() -> None:
@@ -207,7 +207,7 @@ def test_the_clear_mail_names_the_episode_in_ist() -> None:
     )
     message = compose_clear(episode, app_env="prod", status="the condition reported recovery")
     headline = alarm_guide.ALARM_SUMMARIES[CODE].headline
-    assert message.subject == f"[calevate/prod/api] Cleared: {headline} ({CODE})"
+    assert message.subject == f"[whyb/prod/api] Cleared: {headline} ({CODE})"
     for part in (message.text, _visible(message.html)):
         assert "reported recovery" in part
         assert "15 Oct 2026, 03:12 IST" in part

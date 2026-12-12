@@ -15,7 +15,7 @@ from apps.api.agents.hosted_voices import agent_voice_withdrawn
 from apps.api.agents.reconciliation import DriftCandidate
 from apps.api.db.session import tenant_session
 from apps.workers import engine_delivery, engine_reconciliation, storage
-from calevate_shared.engine import ExecutionSnapshot
+from whyb_shared.engine import ExecutionSnapshot
 from sqlalchemy import text
 from tests.conftest import create_org_with_receptionist
 from tests.hosted_voice_fakes import CatalogueRows, HostingEngine, selected
@@ -198,7 +198,7 @@ async def test_a_switch_repair_the_platform_refuses_is_left_to_the_next_tick(
 
 async def test_a_judged_switch_mismatch_is_not_applied_and_names_the_expectation() -> None:
     from apps.api.agents.verification import judge
-    from calevate_shared.engine import AgentConfig, AgentSnapshot
+    from whyb_shared.engine import AgentConfig, AgentSnapshot
 
     cfg = AgentConfig(
         tenant_id=str(uuid.uuid4()),

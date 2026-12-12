@@ -6,8 +6,8 @@ from __future__ import annotations
 
 import pytest
 from apps.api.agents import live_apply
-from calevate_shared import engine as shared_engine
-from calevate_shared.engine import CALL_INSTRUCTIONS, compose_engine_prompt
+from whyb_shared import engine as shared_engine
+from whyb_shared.engine import CALL_INSTRUCTIONS, compose_engine_prompt
 from tests.agent_config_fixtures import _cfg
 
 

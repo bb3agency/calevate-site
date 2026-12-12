@@ -320,7 +320,7 @@ async def test_the_post_call_meter_moves_the_counter_exactly_once_for_a_studio_c
     from apps.api.db.session import tenant_session
     from apps.api.ops.model_pricing import attest_tts_price
     from apps.workers import pipeline
-    from calevate_shared.engine import CostBreakdown, ExecutionSnapshot
+    from whyb_shared.engine import CostBreakdown, ExecutionSnapshot
 
     created = await create_org_with_receptionist(
         name="Studio Clinic",

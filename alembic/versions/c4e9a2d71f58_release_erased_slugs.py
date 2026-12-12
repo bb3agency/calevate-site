@@ -11,7 +11,7 @@ erased and signed up again could not have its old address back.
 
 UPGRADE
 
-* `calevate_forbid_slug_change()` now permits ONE change: to `erased-` plus all 32
+* `whyb_forbid_slug_change()` now permits ONE change: to `erased-` plus all 32
   hex characters of the id (39 characters, unique because the id is; the first 12 alone
   are a uuid7's creation millisecond and could collide), on a row whose `deleted_at` is
   set (by that UPDATE or an earlier one). The tenant erasure writes it in the same statement as `deleted_at`
@@ -37,7 +37,7 @@ branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
 _TRIGGER = "organizations_slug_immutable"
-_FUNCTION = "calevate_forbid_slug_change"
+_FUNCTION = "whyb_forbid_slug_change"
 
 _RELEASING_FUNCTION_SQL = f"""
 CREATE OR REPLACE FUNCTION {_FUNCTION}() RETURNS trigger AS $$

@@ -8,7 +8,7 @@ from collections.abc import Sequence
 from functools import cache
 from typing import Final
 
-from calevate_shared.languages import LANGUAGES
+from whyb_shared.languages import LANGUAGES
 
 _LATIN: Final = "Latn"
 #: A Telugu call has English words and whole short answers in English letters ("OK", "Main Road").

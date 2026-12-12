@@ -8,12 +8,12 @@ import { NoticeBox, SECONDARY_BUTTON } from "@/components/ui";
 import { useClientRealm } from "@/lib/api/session";
 import { helpPage } from "@/lib/helpPages";
 
-/** `/c/{slug}/help/{topic}`: one "How Calevate works" page, with the date it was checked. */
+/** `/c/{slug}/help/{topic}`: one "How WHYB Voice works" page, with the date it was checked. */
 export default function HelpTopicPage({ params }: { params: Promise<{ slug: string; topic: string }> }) {
   const { slug, topic } = use(params);
   const { href } = useClientRealm();
   const page = helpPage(topic);
-  const back = { href: href(`/c/${slug}/help`), label: "How Calevate works" };
+  const back = { href: href(`/c/${slug}/help`), label: "How WHYB Voice works" };
   if (!page) {
     return (
       <div className="max-w-2xl space-y-6 pb-12">

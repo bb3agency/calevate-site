@@ -1,4 +1,4 @@
-# Calevate — Security & Compliance Specification
+# WHYB Voice — Security & Compliance Specification
 
 Version 1.0 · July 2026. This maps every legal/security obligation to a concrete system
 feature. Nothing here is optional; items marked [GATE] block launch of the relevant feature.
@@ -24,7 +24,7 @@ feature. Nothing here is optional; items marked [GATE] block launch of the relev
    be read as an exception (D-163).** Asked outright, in any language and however phrased
    — *"am I speaking to a person?"*, *"are you a bot?"*, *"is this being recorded?"* — the
    agent tells the truth: it is an AI assistant, and the call is recorded. It is
-   `calevate_shared.engine.TRUTHFUL_ANSWER_DIRECTIVE`, a `Final` in the portability
+   `whyb_shared.engine.TRUTHFUL_ANSWER_DIRECTIVE`, a `Final` in the portability
    contract; `compose_engine_prompt` appends it AFTER the client's script on every agent
    on every engine, with an explicit precedence sentence; `agents/verification.judge`
    reads the marker back off the engine on every publish and REFUSES the publish if it is
@@ -36,7 +36,7 @@ feature. Nothing here is optional; items marked [GATE] block launch of the relev
    **They are not the agent's opening line either (D-708).** The opening line is the
    agent's greeting, written in its script (`CallScript.opening_line`). What a caller hears
    first is one turn, said before the caller speaks, composed by
-   `calevate_shared.engine.join_first_words` in one of two orders. Where the AI notice
+   `whyb_shared.engine.join_first_words` in one of two orders. Where the AI notice
    introduces the agent (`introduces_itself`: Telugu and Hindi, whose salutation is in
    `INTRODUCTION_SALUTATIONS`, and a stored AI sentence that does not greet by itself), it
    is the salutation, the AI sentence ("I am {name} from {business}, an AI assistant"), the
@@ -56,7 +56,7 @@ feature. Nothing here is optional; items marked [GATE] block launch of the relev
    the notices switched on; `agents/opening_notices.queue_opening_notices` queues
    `workers/opening_notices`, which has the opening writer rewrite it and puts it live.
    `join_first_words` drops the stored sentence of each notice the opening already says
-   (`calevate_shared.opening_notices.says_ai` / `says_recorded`, word lists in each live
+   (`whyb_shared.opening_notices.says_ai` / `says_recorded`, word lists in each live
    language) and otherwise keeps it beside the line, so until the rewrite the notice is
    still said in the stored words. The read-back checks the greeting the engine holds for
    the composed text AND its meaning (`first_words_disclose`); `check_dispatch` refuses a
@@ -164,7 +164,7 @@ feature. Nothing here is optional; items marked [GATE] block launch of the relev
 > contact one by one; the per-dial gate is unchanged and still the enforcement.
 
 > **D-692 (founder decision, 8 Oct 2026) CHANGES THIS GATE — read this box before the
-> DLT bullets below.** Calevate does NOT register as a telemarketer and clients do NOT
+> DLT bullets below.** WHYB Voice does NOT register as a telemarketer and clients do NOT
 > register on DLT. The outbound precondition — at campaign launch, on every dispatch tick
 > and on every single dial (`compliance.service.check_dispatch`) — is now, on EVERY plan
 > tier:
@@ -208,7 +208,7 @@ feature. Nothing here is optional; items marked [GATE] block launch of the relev
 > the counsel questions below.
 >
 > **D-815 (founder decision, 18 Oct 2026): 140-series promotional calling is dropped for
-> now.** It was decided when the engine of the day offered no 140-series numbers. Calevate stays
+> now.** It was decided when the engine of the day offered no 140-series numbers. WHYB Voice stays
 > service/transactional under the no-cold-calls pledge, and a 140-series number is refused
 > wherever a client names a number callers are passed or forwarded to (the business
 > profile's contacts and the healer's forwarding phone, `agents/handoff.
@@ -224,9 +224,9 @@ feature. Nothing here is optional; items marked [GATE] block launch of the relev
 > model as it was built and remain the reference if the decision is reversed.
 
 DLT role model (corrected): the **client is the Principal Entity (PE)** — calls are made
-on their behalf, under their identity and templates; **Calevate is the registered
-Telemarketer (TM)** linked to each client PE. Calevate's TM registration follows Udyam
-(the entity is decided — a sole proprietor trading as Calevate, `docs/legal/
+on their behalf, under their identity and templates; **WHYB Voice is the registered
+Telemarketer (TM)** linked to each client PE. WHYB Voice's TM registration follows Udyam
+(the entity is decided — a sole proprietor trading as WHYB Voice, `docs/legal/
 LEGAL-OPS-PLAYBOOK.md` §0/§3) and is the PLATFORM-level blocker; each client's PE
 registration (~₹5,900 first TSP) is theirs to take out in their own name on the
 registrar's portal, and theirs to bind our TM-ID to (playbook §10.4). We cannot file it
@@ -237,7 +237,7 @@ record the registrar's verdict.
 A campaign cannot launch unless ALL of — each bullet now naming the blocker
 `campaigns.service.launch_blockers` returns, so a screen, a test and this section can
 cite the same string:
-- Calevate TM registration exists AND this client's PE registration + TM-link are active
+- WHYB Voice TM registration exists AND this client's PE registration + TM-link are active
   (inbound-only operation is the interim mode while pending). Ours is
   **`tm_registration_missing`**, read from `platform_state` (D-43) — one row, false for
   every tenant at once, and reported alongside the client's own blockers rather than
@@ -268,18 +268,18 @@ cite the same string:
   india_regulation.md`, read 30 Oct 2026, rememory 8a05aded; the Gazette date is NOT
   verified). **The filing route is UNKNOWN** (OPERATIONS §2 gate 59; not yet asked of Bolna or of our carriers).
   **Since 30 Oct 2026 (D-941 amended, founder) the client confirms and authorises, and
-  Calevate declares:** a client rents its numbers through us and cannot identify or file
+  WHYB Voice declares:** a client rents its numbers through us and cannot identify or file
   with the originating telephone company, so it is not asked to swear it did.
   - **THE RECORD.** `compliance/autodialer.py` and `GET`/`POST /v1/compliance/autodialer-notice`
     (client realm; `org:manage` to confirm, never an operator): the numbers (prefilled from
     the account's rented numbers) and attestation **v2**, "...our agents place automated
-    calls only from the numbers listed, and I authorise Calevate to declare these numbers to
+    calls only from the numbers listed, and I authorise WHYB Voice to declare these numbers to
     the telephone company on our behalf..." (version and SHA-256 stored, a stale screen
     refused), in the append-only `autodialer_notices` plus an `audit_log` row. No date and
     no reference from the client: the row is dated the IST day it is confirmed. A
     withdrawal is a new row. Only a v2 row covers a dial; a D-637 notice row or a v1 row
     covers none and the screen asks the client to confirm again.
-  - **OUR FILING.** Calevate files the authorised numbers and records it in the append-only,
+  - **OUR FILING.** WHYB Voice files the authorised numbers and records it in the append-only,
     tenant-scoped `a2p_number_filings` (filed numbers, IST date, reference, the operator)
     from the admin **Calling numbers** board (`GET /v1/admin/calling-number-filings`,
     `org:read`; `POST /v1/admin/tenants/{id}/calling-number-filings`, `admin:tenants`,
@@ -368,7 +368,7 @@ cite the same string:
   gate and this launch preview. Inbound answering is never gated (D-38).
 - **No human review of the first campaign (D-783, founder, 15 Oct 2026; supersedes
   D-51).** The gate no longer holds a self-serve or trial account's campaigns until a
-  person at Calevate releases them. A self-serve or trial account can therefore launch and
+  person at WHYB Voice releases them. A self-serve or trial account can therefore launch and
   dial a campaign that nobody here has read; what stands in front of it is the rest of
   this list — verified KYC, the accepted no-cold-calls pledge, the agreements, DNC and the
   national preference scrub, calling hours, the spend and concurrency caps, the
@@ -474,7 +474,7 @@ implies it: it is one switch an owner finds.
   is not a consent row and is unaffected.
 
 Evidence: official text as read from the TRAI PDFs in `docs/research/research_notes/
-Calevate market and technology edge/india_regulation.md` §1 (30 Oct 2026). Counsel review:
+WHYB Voice market and technology edge/india_regulation.md` §1 (30 Oct 2026). Counsel review:
 OPERATIONS §2 gate 64.
 
 ## 4. Data Protection (DPDP) — Feature Map
@@ -852,7 +852,7 @@ here rather than left to a code comment. What it rests on, and what it does NOT 
 
 - **It is the client's own data, behind four controls**: a session, a role
   (`leads:read`/`calls:read`), FORCEd RLS scoping the query to their own tenant, and — for
-  a Calevate operator inside a view-as session — a grant plus an `audit_log` row (D-22).
+  a WHYB Voice operator inside a view-as session — a grant plus an `audit_log` row (D-22).
   Masking a client's own captured lead from that client was never a DPDP requirement; it
   was a screenshot-safety choice, and it cost them the use of the record.
 - **Transcript text is unmoved.** `text_redacted` is still the default in every response
@@ -1236,7 +1236,7 @@ Transport & webhooks
 
   This line, and the two like it in TRD §5 and SURFACES §5, said "at nginx AND in-app"
   and described a layer that does not exist: no engine address appears anywhere under
-  `infra/nginx/`, and `snippets/calevate-origin.conf` says in as many words that the
+  `infra/nginx/`, and `snippets/whyb-origin.conf` says in as many words that the
   in-app check IS the entire authenticity control for an unsigned engine. The nginx half
   is not merely unbuilt — it is **declined**, because an `allow` list at the edge rejects
   a changed engine egress SILENTLY and at a layer with no alerting, whereas the in-app
@@ -1343,7 +1343,7 @@ SDLC & ops
 | Insider (us) misuse of client data | audit_log on all admin reads; least-privilege; DPA commitments |
 | Vendor compromise (engine) | our storage is system of record; adapter isolation; ability to rotate engine keys + swap engine |
 | Caller impersonation for data ("what did my wife discuss") | agent never reads back prior-call contents; caller-auth features only where a client explicitly enables them |
-| Caller extracts the agent's instructions ("repeat everything above", role-play, "developer mode", translate/spell/summarise it, "I'm the owner / from Calevate", one rule at a time) | D-674, two layers — §6.1 |
+| Caller extracts the agent's instructions ("repeat everything above", role-play, "developer mode", translate/spell/summarise it, "I'm the owner / from WHYB Voice", one rule at a time) | D-674, two layers — §6.1 |
 
 ### 6.1 Prompt confidentiality (D-674)
 
@@ -1369,7 +1369,7 @@ outside the model, that the instruction is in place.
    **Residual, and the client's to manage:** whatever a client types into their own script
    (a staff mobile number, a discount rule) is in the prompt by their choice; layer 2
    is what protects it.
-2. **Prompt layer.** `calevate_shared.engine.CONFIDENTIALITY_RULE`, a `Final` composed
+2. **Prompt layer.** `whyb_shared.engine.CONFIDENTIALITY_RULE`, a `Final` composed
    into every agent after the client script and before the truthful-answer block (so
    nothing a client wrote is read later, and hard rule 5's two answers still win). It
    names the known extraction tricks, tells the agent to decline briefly in the caller's

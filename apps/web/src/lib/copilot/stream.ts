@@ -140,7 +140,7 @@ export class StreamDroppedProblem extends ApiProblem {
   constructor() {
     super(0, {
       kind: "transient",
-      type: "urn:calevate:browser/copilot_stream_dropped",
+      type: "urn:whyb:browser/copilot_stream_dropped",
       title: "The answer stopped part-way",
       detail: `The connection closed before ${ASSISTANT_NAME} finished answering.`,
       remediation:

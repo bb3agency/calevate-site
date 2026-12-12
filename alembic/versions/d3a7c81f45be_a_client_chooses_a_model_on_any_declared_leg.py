@@ -29,7 +29,7 @@ success. Postgres has no `ALTER CONSTRAINT` for a CHECK's expression, so drop-an
 the SAME name is the only way to widen one, and it is atomic inside this transaction.
 
 THE ALLOW-LIST IS COPIED, FROZEN, HERE — the same alembic discipline `b7d2f10c93ae`
-argued at length and for the same reason: importing `calevate_shared.engine` would make
+argued at length and for the same reason: importing `whyb_shared.engine` would make
 THIS revision replay differently after a future model is added, so the values are written
 out as they read today and `tests/llm_model_selection_test.py` asserts the frozen copy
 still equals the live set. Adding a model to a `Literal` fails that test until a new
@@ -96,7 +96,7 @@ depends_on = None
 CK_ORG_MODEL = "ck_organizations_default_llm_model_allowed"
 CK_AGENT_MODEL = "ck_agents_llm_model_allowed"
 
-# FROZEN COPY of `calevate_shared.engine.LLM_MODEL_NAMES` as it read the day this revision
+# FROZEN COPY of `whyb_shared.engine.LLM_MODEL_NAMES` as it read the day this revision
 # was written — the three per-leg Literals unioned. See the docstring for why it is a copy,
 # and for why it is the catalogue rather than the selectable set.
 ALLOWED_LLM_MODELS = (

@@ -71,7 +71,7 @@ SEC-COMP §4 records that TRAI's 90-day figure in the TCCCPR framework is the op
 cooling period before a sender may seek fresh consent, and that the two-year archive of
 commercial records is Unified Licence clause 39.20, which binds LICENSEES rather than a
 telemarketer. So the floor stays — it is conservative, it is enforced, and moving it is
-counsel's call — but every sentence that leaves this system describes it as CALEVATE'S
+counsel's call — but every sentence that leaves this system describes it as WHYB VOICE'S
 POLICY. Asserting a legal basis we cannot cite is not a conservative error: DPDP §8(7)
 makes retaining personal data on a basis that does not exist a storage-limitation breach
 in its own right, so the false citation is itself the exposure (hard rule 11).
@@ -99,7 +99,7 @@ sat in the bucket, which is the precise failure this whole notice exists to avoi
 
 `ERASURE_LIMITATIONS` and `ERASURE_EXCEPTIONS` state
 that position — in the reader's own terms, citing DPDP rather than our own filenames, and
-naming the floor as Calevate's policy (see `ErasureLimitation`) — so whoever hands the
+naming the floor as WHYB Voice's policy (see `ErasureLimitation`) — so whoever hands the
 certificate to a data principal is describing a scheduled destruction with a stated date,
 not standing on an open question.
 
@@ -209,7 +209,7 @@ DELETION_SCOPE = "all"
 STATUS_PENDING = "pending"
 STATUS_COMPLETED = "completed"
 
-# Calevate's own recording-retention floor (SEC-COMP §4) — see the docstring above for why
+# WHYB Voice's own recording-retention floor (SEC-COMP §4) — see the docstring above for why
 # this is NOT described as a TRAI or "Indian telecom" requirement anywhere a client or a
 # data principal can read. Duplicated from `apps/workers/retention.RECORDING_FLOOR_DAYS`
 # rather than imported, for the reason `infra/object-lifecycle/apply_lifecycle.py`
@@ -421,12 +421,12 @@ ERASURE_LIMITATIONS: tuple[str, ...] = (
     "Call recordings: the pointer to the audio is cleared immediately, so nothing in "
     "this system can reach, play or export it. The audio files themselves are destroyed "
     "by this request too, EXCEPT any that are still inside the "
-    f"{RECORDING_FLOOR_DAYS}-day floor Calevate applies to call recordings as a matter "
+    f"{RECORDING_FLOOR_DAYS}-day floor WHYB Voice applies to call recordings as a matter "
     "of its own platform policy. Those are not destroyed early and they are not kept "
     "indefinitely either: each one is scheduled, and the "
-    "certificate states the date the last of them is destroyed on. Calevate has decided "
+    "certificate states the date the last of them is destroyed on. WHYB Voice has decided "
     "that a request does not destroy an under-age recording early, and the voice "
-    "platform's copy of one is asked deleted only once Calevate holds its own.",
+    "platform's copy of one is asked deleted only once WHYB Voice holds its own.",
     "The consent records for these calls are retained, and they carry the caller's "
     "number. They are the append-only proof that the calls were lawful — an entry can "
     "be added but never edited or deleted — and destroying them would remove the "
@@ -457,7 +457,7 @@ ERASURE_LIMITATIONS: tuple[str, ...] = (
     "give us the number — and once they do, a second request for that number erases the "
     "call like any other. They are not kept indefinitely: they expire on this business's "
     "own retention clock and every one of them is destroyed if the account is closed.",
-    "Anything a person at the client TYPED into Calevate's assistant about this caller "
+    "Anything a person at the client TYPED into WHYB Voice's assistant about this caller "
     "is erased where it names their number, but not where it names them by NAME. The "
     "assistant stores what was typed with phone numbers already replaced by placeholders, "
     'and this erasure is keyed on a number — so a question such as "what did this '
@@ -466,8 +466,8 @@ ERASURE_LIMITATIONS: tuple[str, ...] = (
     "on their own schedule whether or not an erasure is requested.",
     "Call rows survive with their personal fields cleared rather than being deleted, so "
     "the minutes that were billed stay countable.",
-    "The conversation itself runs on a third-party voice platform. Calevate's own record "
-    "of each call — the call itself, the transcript and the outcome — is in Calevate's "
+    "The conversation itself runs on a third-party voice platform. WHYB Voice's own record "
+    "of each call — the call itself, the transcript and the outcome — is in WHYB Voice's "
     "database and is erased by this request. The voice platform keeps its own record of "
     "the call and offers no way to delete one call, so a written request naming these calls "
     "is sent to it; the certificate says so, and the platform's answer is recorded on the "
@@ -482,8 +482,8 @@ ERASURE_LIMITATIONS: tuple[str, ...] = (
     "The telephone carrier that connects the call is a fourth processor this request "
     "does not reach: it handles the caller's number, the number dialled, its own record "
     "of the call, and the sound of the call in both directions for its whole length. "
-    "Calevate holds no account with that carrier — it is the voice platform's, or the "
-    "business's own phone company for a number the business brought — so Calevate has no "
+    "WHYB Voice holds no account with that carrier — it is the voice platform's, or the "
+    "business's own phone company for a number the business brought — so WHYB Voice has no "
     "way to delete what it keeps. Removing it is a written request to whoever holds that "
     "account, and this certificate does not record one as made: until the carrier "
     "confirms a deletion in writing, a copy exists.",
@@ -512,7 +512,7 @@ ERASURE_LIMITATIONS: tuple[str, ...] = (
     "also froze the approved text into a sealed knowledge pack. A pack is never edited, "
     "and no erasure and no retention period deletes one — so a pack frozen before a "
     "manual removal still contains the sentence it was removed from, and a request to "
-    "erase it is a request Calevate has to carry out by hand.",
+    "erase it is a request WHYB Voice has to carry out by hand.",
     "Backups: this erasure runs against the live systems, and a backup taken BEFORE it "
     f"still contains the erased records until that backup ages out — up to "
     f"{BACKUP_WINDOW_DAYS} days. Backups are never searched or edited to remove one "
@@ -532,9 +532,9 @@ ERASURE_EXCEPTIONS: tuple[ErasureLimitation, ...] = (
         outcome=FLOOR_OUTCOME,
         why=(
             "The link this system held to every recording was cleared, so nothing in "
-            "Calevate can play, download or export any of them. The audio files were "
+            "WHYB Voice can play, download or export any of them. The audio files were "
             "destroyed as well — except those less than "
-            f"{RECORDING_FLOOR_DAYS} days old, which Calevate keeps for that long under "
+            f"{RECORDING_FLOOR_DAYS} days old, which WHYB Voice keeps for that long under "
             "its own platform retention floor. Those are not destroyed early. They are "
             "also not kept: "
             "each one has a destruction date fixed at the moment this request ran, and "
@@ -544,7 +544,7 @@ ERASURE_EXCEPTIONS: tuple[ErasureLimitation, ...] = (
         # are written down for us; the sentence below says both things without citing it,
         # because the reader has no copy of that document.
         authority=(
-            f"Calevate's own {RECORDING_FLOOR_DAYS}-day recording-retention floor, "
+            f"WHYB Voice's own {RECORDING_FLOOR_DAYS}-day recording-retention floor, "
             "published in section 8 of the data-processing agreement — a conservative "
             "policy we set ourselves, NOT a statutory requirement: the statute said to "
             "impose it has not been identified, and whether one exists is a question "
@@ -554,7 +554,7 @@ ERASURE_EXCEPTIONS: tuple[ErasureLimitation, ...] = (
             "force'. A retention obligation therefore DEFERS an erasure rather than "
             "cancelling it, and DPDP §8(7)'s storage limitation makes keeping the data "
             "beyond that obligation a breach in itself — which is why the deferral is a "
-            "scheduled destruction and not an exemption. Calevate has decided that a "
+            "scheduled destruction and not an exemption. WHYB Voice has decided that a "
             "request does not destroy an under-age recording early: the pointer is "
             "cleared at every age, and no under-age audio is destroyed early, by us or, "
             "while we do not yet hold our own copy, at the voice platform."
@@ -572,7 +572,7 @@ ERASURE_EXCEPTIONS: tuple[ErasureLimitation, ...] = (
         ),
         # Hard rule 4 (append-only ledgers), SECURITY-COMPLIANCE §4.
         authority=(
-            "Calevate's consent ledger is append-only by design: an entry can be added "
+            "WHYB Voice's consent ledger is append-only by design: an entry can be added "
             "but never edited or deleted, which is the property that lets it prove a "
             "call was permitted."
         ),
@@ -588,7 +588,7 @@ ERASURE_EXCEPTIONS: tuple[ErasureLimitation, ...] = (
         ),
         # Hard rule 4 (append-only ledgers), hard rule 7 (money).
         authority=(
-            "Calevate's billing ledger is append-only by design and money is never "
+            "WHYB Voice's billing ledger is append-only by design and money is never "
             "restated in place: a correction is a new entry, never a deletion."
         ),
     ),
@@ -616,7 +616,7 @@ ERASURE_EXCEPTIONS: tuple[ErasureLimitation, ...] = (
         # is the same limit told for the one surface a client asks about by name. Both stay:
         # this one states the RULE, that one answers "what about the assistant?".
         authority=(
-            "Calevate's erasure identifies a data principal by the telephone number the "
+            "WHYB Voice's erasure identifies a data principal by the telephone number the "
             "request is made for. Searching free text for a name instead would be less "
             "protective, not more: a name is not unique, so a match would destroy the "
             "records of everyone who shares it. Widening this needs a way to establish "
@@ -645,7 +645,7 @@ ERASURE_EXCEPTIONS: tuple[ErasureLimitation, ...] = (
         # Whether the number was withheld or merely not passed is not recorded, so this
         # cannot be narrowed. `tests/erasure_subjectless_call_test.py` holds the gap.
         authority=(
-            "Calevate's erasure identifies a data principal by the telephone number the "
+            "WHYB Voice's erasure identifies a data principal by the telephone number the "
             "request is made for, and a call that carries no number carries nothing for "
             "it to identify. Deleting unattributable calls on receipt of somebody's "
             "request would destroy other callers' records on a guess; keeping them "
@@ -657,13 +657,13 @@ ERASURE_EXCEPTIONS: tuple[ErasureLimitation, ...] = (
     ),
     ErasureLimitation(
         what=(
-            "What a person at this business typed to Calevate's assistant, where they "
+            "What a person at this business typed to WHYB Voice's assistant, where they "
             "named the caller by name rather than by number."
         ),
         keyword="assistant",
         outcome="not_reachable_by_number",
         why=(
-            "Calevate's assistant keeps what was typed to it with phone numbers already "
+            "WHYB Voice's assistant keeps what was typed to it with phone numbers already "
             "replaced by placeholders, so this erasure — which finds records BY the "
             "number — removes every place the number appears. It cannot find a sentence "
             "that named the person instead, because no number appears in it to match. "
@@ -674,7 +674,7 @@ ERASURE_EXCEPTIONS: tuple[ErasureLimitation, ...] = (
         # the raw conversation as well, so ONE entry covers both rather than two entries
         # describing the same gap in a document a data principal reads.
         authority=(
-            "Calevate redacts phone numbers before anything reaches the assistant, so "
+            "WHYB Voice redacts phone numbers before anything reaches the assistant, so "
             "the number is not stored there to be found; what remains is ordinary text "
             "somebody wrote, and it expires on the same clock as the calls it discusses."
         ),
@@ -692,7 +692,7 @@ ERASURE_EXCEPTIONS: tuple[ErasureLimitation, ...] = (
         ),
         # SECURITY-COMPLIANCE §4.
         authority=(
-            "Calevate's erasure policy: erasure removes the personal data, not the fact "
+            "WHYB Voice's erasure policy: erasure removes the personal data, not the fact "
             "that a call happened and was billed."
         ),
     ),
@@ -701,9 +701,9 @@ ERASURE_EXCEPTIONS: tuple[ErasureLimitation, ...] = (
         keyword="voice platform",
         outcome=ENGINE_OUTCOME,
         why=(
-            "The conversation itself runs on a third-party voice platform. Calevate's own "
+            "The conversation itself runs on a third-party voice platform. WHYB Voice's own "
             "record of each call — the call itself, the transcript and the outcome — is in "
-            "Calevate's database and was erased by this request. The voice platform keeps "
+            "WHYB Voice's database and was erased by this request. The voice platform keeps "
             "its own copy of each call: the recording, the transcript and the call's "
             "details. It offers no way to delete one call; its only deletion removes an "
             "agent together with every call that agent ever took, which would erase other "
@@ -761,16 +761,16 @@ ERASURE_EXCEPTIONS: tuple[ErasureLimitation, ...] = (
             "A telephone call reaches the voice platform over a carrier, and the carrier "
             "is not a wire: it handles the caller's number, the number dialled, its own "
             "record of the call, and the sound of the call in both directions for its "
-            "whole length. Calevate holds no account with that carrier — it is the voice "
+            "whole length. WHYB Voice holds no account with that carrier — it is the voice "
             "platform's, or the business's own phone company for a number the business "
-            "brought — so Calevate has no way to delete what it keeps. Removing it takes "
+            "brought — so WHYB Voice has no way to delete what it keeps. Removing it takes "
             "a written request to whoever holds that account, and this certificate does "
             "not record one as made: until the carrier confirms a deletion in writing, "
             "the honest statement is that this copy exists."
         ),
         authority=(
             "DPDP §8(7) storage limitation and §12(3) erasure: the carrier is contracted "
-            "by the voice platform or by the business, not by Calevate, so the deletion "
+            "by the voice platform or by the business, not by WHYB Voice, so the deletion "
             "has to be asked of whoever holds that contract."
         ),
     ),
@@ -786,7 +786,7 @@ ERASURE_EXCEPTIONS: tuple[ErasureLimitation, ...] = (
         ),
         # Hard rule 6 (no personal data in logs or trails); migration f4a8e1c07b62.
         authority=(
-            "Calevate's rule that no personal data is kept in a log or an audit trail: "
+            "WHYB Voice's rule that no personal data is kept in a log or an audit trail: "
             "the number is replaced by a one-way reference in the same write that "
             "completes the erasure."
         ),
@@ -803,7 +803,7 @@ ERASURE_EXCEPTIONS: tuple[ErasureLimitation, ...] = (
         ),
         # Hard rule 5 (DNC additions propagate before the next dispatch tick).
         authority=(
-            "Calevate's rule that a do-not-call entry takes effect before the next call "
+            "WHYB Voice's rule that a do-not-call entry takes effect before the next call "
             "is dispatched. Deleting the entry would put the number back in reach, which "
             "is why an erasure does not touch it."
         ),
@@ -828,12 +828,12 @@ ERASURE_EXCEPTIONS: tuple[ErasureLimitation, ...] = (
             "sealed, content-addressed knowledge pack. Packs are never rewritten and "
             "nothing deletes one, so a pack frozen before a removal still holds the "
             "sentence, and taking it out of the packs is a separate manual act on "
-            "Calevate's side."
+            "WHYB Voice's side."
         ),
         # SECURITY-COMPLIANCE §4 is the scope; D-179 closed our two halves;
         # DATA-MODEL §9 carries the `kb` retention category.
         authority=(
-            "Calevate's erasure scope is calls, transcript turns, extracted fields, "
+            "WHYB Voice's erasure scope is calls, transcript turns, extracted fields, "
             "leads and recordings — knowledge-base content is not a record of a caller "
             "and is not in it. The two halves of that gap that were ours are closed: "
             "superseded and rejected knowledge versions now expire under this account's "
@@ -860,7 +860,7 @@ ERASURE_EXCEPTIONS: tuple[ErasureLimitation, ...] = (
             "DPDP §8(7)'s storage limitation read against §8(5)'s duty to keep "
             "reasonable security safeguards: a backup window is a safeguard, and the "
             "erasure is completed rather than cancelled by it — which is why the window "
-            "is bounded and stated rather than open-ended. The number is Calevate's "
+            "is bounded and stated rather than open-ended. The number is WHYB Voice's "
             "own backup-retention window — both copies of the backup are pruned on the "
             "same clock — and we keep it as short as restoring safely allows, for the "
             "reason it is written down with: every extra day of retention is an extra "

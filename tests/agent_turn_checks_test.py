@@ -28,15 +28,15 @@ from apps.api.agents.turn_checks import (
     sentences,
     turn_problems,
 )
-from calevate_shared.call_script import (
+from whyb_shared.call_script import (
     ONE_DETAIL_PER_TURN,
     STAGE_DETAIL_MAX,
     CallScript,
     ConversationStage,
     native_steps,
 )
-from calevate_shared.engine import VOICE_STYLE_GUIDANCE
-from calevate_shared.spoken_style import languages, register_guidance, style_for
+from whyb_shared.engine import VOICE_STYLE_GUIDANCE
+from whyb_shared.spoken_style import languages, register_guidance, style_for
 
 RAGHAVA_TURN = (
     "మీకు whole chilli కావాలా, chilli powder కావాలా? Whole chilli or chilli powder? "

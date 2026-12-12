@@ -45,8 +45,8 @@ instead, which keeps the money and drops the pointer.
 ## Append-only, blanket trigger, ENABLE ALWAYS — the same family as `platform_model_prices`
 
 Hard rule 4. A ledger somebody can edit is not evidence of anything, and this one is the
-sole record of spend on our own credential. `calevate_forbid_mutation` (05bba2f3c19c) for
-every UPDATE and DELETE, `calevate_forbid_truncate` (a2e9f31c605d) for the statement-level
+sole record of spend on our own credential. `whyb_forbid_mutation` (05bba2f3c19c) for
+every UPDATE and DELETE, `whyb_forbid_truncate` (a2e9f31c605d) for the statement-level
 case a row trigger never sees, and `ENABLE ALWAYS` on both so
 `SET session_replication_role = replica` cannot switch the immutability off with no DDL.
 Registered in `db/registry.APPEND_ONLY_TABLES`, which is what `check_ledger_immutability`
@@ -203,12 +203,12 @@ def upgrade() -> None:
     op.execute(
         "CREATE TRIGGER platform_ai_usage_append_only "
         "BEFORE UPDATE OR DELETE ON platform_ai_usage "
-        "FOR EACH ROW EXECUTE FUNCTION calevate_forbid_mutation()"
+        "FOR EACH ROW EXECUTE FUNCTION whyb_forbid_mutation()"
     )
     op.execute(
         "CREATE TRIGGER platform_ai_usage_forbid_truncate "
         "BEFORE TRUNCATE ON platform_ai_usage "
-        "FOR EACH STATEMENT EXECUTE FUNCTION calevate_forbid_truncate()"
+        "FOR EACH STATEMENT EXECUTE FUNCTION whyb_forbid_truncate()"
     )
     op.execute(
         "ALTER TABLE platform_ai_usage ENABLE ALWAYS TRIGGER platform_ai_usage_append_only"

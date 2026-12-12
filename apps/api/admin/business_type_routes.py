@@ -18,7 +18,7 @@ from datetime import datetime
 from typing import Annotated
 from uuid import UUID
 
-from calevate_shared import verticals
+from whyb_shared import verticals
 from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, ConfigDict
 
@@ -63,7 +63,7 @@ class BusinessTypeOut(_Out):
     business_type: str | None
     business_type_label: str | None
     unconfirmed: UnconfirmedOut | None
-    #: Every type, in picker order (`calevate_shared/verticals.json`).
+    #: Every type, in picker order (`whyb_shared/verticals.json`).
     choices: list[BusinessTypeChoiceOut]
 
 

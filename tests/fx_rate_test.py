@@ -84,7 +84,7 @@ from apps.workers.fx_pull import (
     parse_rate_response,
     pull_fx_rate,
 )
-from calevate_shared.config import Settings
+from whyb_shared.config import Settings
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import create_async_engine
 

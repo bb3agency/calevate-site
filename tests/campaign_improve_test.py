@@ -18,10 +18,10 @@ from apps.api.core.errors import ProblemError
 from apps.api.db.session import tenant_session
 from apps.workers import campaign_dispatch
 from apps.workers.campaign_dispatch import dispatch_campaign_tick
-from calevate_shared.call_script import CallScript
-from calevate_shared.calling_window import IST
-from calevate_shared.engine import notice_fields
-from calevate_shared.opening_notices import first_words_disclose
+from whyb_shared.call_script import CallScript
+from whyb_shared.calling_window import IST
+from whyb_shared.engine import notice_fields
+from whyb_shared.opening_notices import first_words_disclose
 from sqlalchemy import text
 from tests.campaign_controls_test import Account, _account, _campaign, _one
 from tests.campaigns_test import _daytime as _daytime

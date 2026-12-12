@@ -680,7 +680,7 @@ def _require_vector_extension() -> None:
     except Exception as failure:  # pragma: no cover - exercised only without superuser
         raise RuntimeError(
             "pgvector is available but this role may not install it. Run "
-            "`CREATE EXTENSION vector;` in the calevate database as a superuser, then "
+            "`CREATE EXTENSION vector;` in the whyb database as a superuser, then "
             "re-run this migration."
         ) from failure
 

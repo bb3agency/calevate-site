@@ -10,7 +10,7 @@ import uuid
 import pytest
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.forwarding.testing import forwarding_legs_in_use
-from calevate_shared.config import Settings
+from whyb_shared.config import Settings
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import create_async_engine
 

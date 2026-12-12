@@ -39,7 +39,7 @@ from apps.api.agents.turn_checks import (
     turn_problems,
 )
 from apps.workers.step_writer import OPENING_NOTE, STEP_INSTRUCTION
-from calevate_shared.call_script import CallScript, ConversationStage, ProcedureStep
+from whyb_shared.call_script import CallScript, ConversationStage, ProcedureStep
 
 #: The turn that gave two steps and then asked to be told.
 STACKED = (

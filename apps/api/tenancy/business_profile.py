@@ -20,8 +20,8 @@ from datetime import datetime
 from typing import Annotated, Any, Final, Literal
 from uuid import UUID
 
-from calevate_shared import verticals
-from calevate_shared.verticals import FactSlot
+from whyb_shared import verticals
+from whyb_shared.verticals import FactSlot
 from pydantic import AfterValidator, BaseModel, Field, ValidationError
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -100,7 +100,7 @@ class StaffMember(_Strict):
 class BusinessFact(_Strict):
     """One fact the agents tell callers that the common sections do not hold: delivery
     areas, batch timings, an app link. `slot` is the business type's fact it answers
-    (`calevate_shared.verticals.FactSlot.key`), so the form keeps it beside that slot's
+    (`whyb_shared.verticals.FactSlot.key`), so the form keeps it beside that slot's
     hint; None for a fact the owner named themselves. The label is stored with the value,
     so a fact keeps its name when the business type changes."""
 

@@ -33,7 +33,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any, Final
 
 import httpx
-from calevate_shared.engine_scope import named_handle, vendor_id
+from whyb_shared.engine_scope import named_handle, vendor_id
 
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
@@ -361,7 +361,7 @@ class BolnaActions:
             return None
         telephony = _mapping(row.get("telephony_data"))
         sent = _mapping(_mapping(row.get("context_details")).get("recipient_data"))
-        reference = sent.get("calevate_call_id")
+        reference = sent.get("whyb_call_id")
         reference = reference if isinstance(reference, str) and reference else None
         direction = telephony.get("call_type")
         if direction not in ("inbound", "outbound"):

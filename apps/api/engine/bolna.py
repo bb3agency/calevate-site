@@ -51,10 +51,10 @@ from urllib.parse import quote
 from uuid import UUID
 
 import httpx
-from calevate_shared.call_script import fill_spoken_line
-from calevate_shared.carrier import CALLBACK_SECRET_PARAM
-from calevate_shared.config import setting_default
-from calevate_shared.engine import (
+from whyb_shared.call_script import fill_spoken_line
+from whyb_shared.carrier import CALLBACK_SECRET_PARAM
+from whyb_shared.config import setting_default
+from whyb_shared.engine import (
     E164,
     AgentConfig,
     AgentSnapshot,
@@ -85,8 +85,8 @@ from calevate_shared.engine import (
     compose_engine_prompt,
     compose_first_utterance,
 )
-from calevate_shared.engine_scope import named_handle, vendor_id
-from calevate_shared.events import (
+from whyb_shared.engine_scope import named_handle, vendor_id
+from whyb_shared.events import (
     CallBackupUsage,
     CallEvent,
     CallLlmUsage,
@@ -98,7 +98,7 @@ from calevate_shared.events import (
     TranscriptTurn,
     TurnTiming,
 )
-from calevate_shared.languages import offered_language_tags
+from whyb_shared.languages import offered_language_tags
 
 from apps.api.core.alerting import alert
 from apps.api.core.errors import ProblemError
@@ -178,7 +178,7 @@ _RECORDING_HOSTS: Final = frozenset(
 )
 
 #: The saved version every call we place runs on, and the variable its welcome message is.
-PLACED_VERSION: Final = "calevate-placed"
+PLACED_VERSION: Final = "whyb-placed"
 FIRST_WORDS_VARIABLE: Final = "first_words"
 
 #: Bolna's execution statuses (`api-reference/errors.md`, "Execution status enum").
@@ -570,7 +570,7 @@ def _listing_moment(moment: datetime, *, upper: bool) -> str:
 
 def _our_call_id(document: bytes | None) -> str | None:
     """Our `calls.id` in a call's record, which came back in its `context_details`."""
-    found = re.search(rb'"calevate_call_id":"([0-9a-f-]{36})"', document or b"")
+    found = re.search(rb'"whyb_call_id":"([0-9a-f-]{36})"', document or b"")
     return found.group(1).decode() if found else None
 
 
@@ -1741,7 +1741,7 @@ class BolnaEngine:
                 FIRST_WORDS_VARIABLE: opening,
                 # Read back from `context_details`, so a dial whose answer was lost is still
                 # matched to the row written before it.
-                **({"calevate_call_id": ctx.call_id} if ctx.call_id else {}),
+                **({"whyb_call_id": ctx.call_id} if ctx.call_id else {}),
             },
         }
         data = await self.request("POST", "/call", route="/call", json=body)
@@ -1811,7 +1811,7 @@ class BolnaEngine:
         ends at the agent's own limit (`call_terminate`, `TEST_CALL_MAX_SECONDS`)."""
         await self.end_call(handle)
 
-    # --- Calevate's test numbers (`campaigns/platform_line_answer.py`) ------------------
+    # --- WHYB Voice's test numbers (`campaigns/platform_line_answer.py`) ------------------
 
     async def read_platform_line_answerer(self, cfg: AgentConfig) -> str | None:
         raw = await self._find_agent(cfg)

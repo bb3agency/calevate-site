@@ -13,7 +13,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from uuid import UUID
 
-from calevate_shared.extraction import ExtractionField
+from whyb_shared.extraction import ExtractionField
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.agents import lead_fields as service

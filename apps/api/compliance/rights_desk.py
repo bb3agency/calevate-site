@@ -1,6 +1,6 @@
 """The rights desk: a client's customers' DPDP requests, each with a 90-day clock (D-943).
 
-The client is the Data Fiduciary for its callers (DPDP Act 2023; Calevate is its
+The client is the Data Fiduciary for its callers (DPDP Act 2023; WHYB Voice is its
 processor), and the DPDP Rules 2025 give a fiduciary 90 days to answer a request to see,
 correct or erase a person's data (official, PIB backgrounder 17 Nov 2025, as read in
 `docs/research/research_notes/Calevate market and technology edge/india_regulation.md` §3).

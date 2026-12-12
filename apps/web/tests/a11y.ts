@@ -253,7 +253,7 @@ export function assertScreenRendered(container: Element, screen: string): void {
   // NON-EMPTY `alt` COUNTS AS TEXT, and that is a correction to what this measures
   // rather than a relaxation of the floor.
   //
-  // The auth frame used to render the product name as the literal string "Calevate";
+  // The auth frame used to render the product name as the literal string "WHYB Voice";
   // it now renders the wordmark image, whose `alt` is that same string. Nothing on
   // `invite/page.tsx` or `c/page.tsx` became less perceivable — a screen reader
   // announces exactly what it did before — but `textContent` stopped seeing it, and both

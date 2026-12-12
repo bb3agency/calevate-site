@@ -44,7 +44,7 @@ export default function ClientRealmError({
     : "/c";
 
   useEffect(() => {
-    console.error("[calevate] uncaught render error in the client realm", {
+    console.error("[whyb] uncaught render error in the client realm", {
       digest: error.digest,
       name: error.name,
       message: error.message,

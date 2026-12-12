@@ -1,4 +1,4 @@
-"""Calevate's filing of the calling numbers clients authorise (D-941 amended 30 Oct 2026).
+"""WHYB Voice's filing of the calling numbers clients authorise (D-941 amended 30 Oct 2026).
 
 The client confirms and authorises; we file and record it. Pinned here: only a current
 authorisation gives us numbers to file, the record is append-only, audited, tenant-isolated
@@ -195,7 +195,7 @@ async def test_the_board_raises_unfiled_numbers_from_seven_days_before_the_date(
     assert (warned.rule, warned.severity, warned.waiting_on) == (
         "calling_numbers_unfiled",
         "warn",
-        "calevate",
+        "whyb",
     )
     assert warned.count == len(numbers)
 

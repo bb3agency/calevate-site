@@ -54,7 +54,7 @@ import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
 interface Common {
   idPrefix: string;
-  /** "Set for this agent", "Your organisation default", "Calevate default", or mixed; on an
+  /** "Set for this agent", "Your organisation default", "WHYB Voice default", or mixed; on an
    * account default, also the agents that do not follow it. */
   hint: ReactNode;
   bounds: CallHandlingBounds;
@@ -90,7 +90,7 @@ function ScopeField({
   );
 }
 
-/** What "use the default" means for the scope picked: for every agent, Calevate's. */
+/** What "use the default" means for the scope picked: for every agent, WHYB Voice's. */
 function inheritedFor(
   scope: CallHandlingScope,
   offer: ScopeOffer<InheritedVoice> | undefined,
@@ -167,7 +167,7 @@ const SILENCE_INFO =
   "hangs up, so an empty call is not charged.";
 
 /**
- * The waits are whole seconds, step 1: the Calevate default of 8 s is on no coarser grid that
+ * The waits are whole seconds, step 1: the WHYB Voice default of 8 s is on no coarser grid that
  * starts at the 5 s minimum, and every whole second the server accepts stays reachable (arrow
  * keys move one at a time). The count is 1 to 5, so it is five segments, one tap each, rather
  * than a slider with five stops or a stepper that hides the other four values.
@@ -787,9 +787,9 @@ export function AgentVoiceRows({
 }) {
   const [row, setRow] = useState<VoiceRow | null>(null);
   const inherited = inheritedVoice(data);
-  const calevate = platformVoice(data.bounds);
+  const whyb = platformVoice(data.bounds);
   const offer = (which: VoiceRow): ScopeOffer<InheritedVoice> | undefined =>
-    others ? { others: others[which], inherit: calevate } : undefined;
+    others ? { others: others[which], inherit: whyb } : undefined;
   const send = (
     which: VoiceRow,
     payload: AgentCallHandlingIn,

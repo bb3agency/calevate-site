@@ -1,10 +1,10 @@
 [project]
-name = "calevate-api"
+name = "whyb-api"
 version = "0.1.0"
 description = "FastAPI modular monolith — tenancy, agents, crm, billing, kb, compliance"
 requires-python = ">=3.12,<3.13"
 dependencies = [
-    "calevate-shared",
+    "whyb-shared",
     "fastapi>=0.121",
     "uvicorn[standard]>=0.38",
     "sqlalchemy>=2.0.44",

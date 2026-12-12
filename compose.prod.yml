@@ -1,7 +1,7 @@
-# Calevate production stack (DEPLOYMENT §1). Compose project name: `calevate`.
+# WHYB Voice production stack (DEPLOYMENT §1). Compose project name: `whyb`.
 #
-#   api            :8000  ← api.calevate.tech
-#   voice-runtime  :8100  ← hooks.calevate.tech      LATENCY-CRITICAL, hard rule 3
+#   api            :8000  ← api.whybvoice.com
+#   voice-runtime  :8100  ← hooks.whybvoice.com      LATENCY-CRITICAL, hard rule 3
 #   workers               ← ARQ, no listener: the default queue and every cron
 #   workers-bulk          ← ARQ, no listener: the slow-job queue (D-929)
 #   redis                 ← NO published host port (raghava rule, DEPLOYMENT §10)
@@ -18,17 +18,17 @@
 # `docker compose -f compose.prod.yml up -d` by hand skips the preflight, the migration
 # ordering and the health gate, and is how a half-deployed stack happens quietly.
 #
-# SECRETS: every one comes from `/var/www/calevate/.env` (DEPLOYMENT §6 tier 1), which is
+# SECRETS: every one comes from `/var/www/whyb/.env` (DEPLOYMENT §6 tier 1), which is
 # placed by a human from the secrets manager, is never written by any script, and is
 # never in git. This file names variables; it never carries values.
 
-name: calevate
+name: whyb
 
 # YAML anchors, not copy-paste. The python services share one image and one set of host
 # plumbing; a service added by copy-paste is how one of them ends up without
 # `extra_hosts` and fails to reach Postgres in a way that looks like a network problem.
 x-python-service: &python-service
-  image: calevate/app:${CALEVATE_IMAGE_TAG:-local}
+  image: whyb/app:${WHYB_IMAGE_TAG:-local}
   build:
     context: .
     dockerfile: Dockerfile
@@ -37,7 +37,7 @@ x-python-service: &python-service
     - "host.docker.internal:host-gateway"
   restart: unless-stopped
   init: true
-  # The image runs as uid 10001 (Dockerfile `USER calevate`), which holds no capability
+  # The image runs as uid 10001 (Dockerfile `USER whyb`), which holds no capability
   # and needs none: it binds ports above 1024 and owns everything it writes. Dropping the
   # bounding set and forbidding setuid escalation means code execution in the app cannot
   # regain root through a setuid binary in the base image (CIS Docker Benchmark 5.3, 5.25).

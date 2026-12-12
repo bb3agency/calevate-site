@@ -56,7 +56,7 @@ def _headers(slug: str, token: str) -> dict[str, str]:
 async def _create_endpoint(http: httpx.AsyncClient, slug: str, token: str) -> str:
     created = await http.post(
         "/v1/integrations/endpoints",
-        json={"url": "https://crm.example.com/hooks/calevate", "events": ["lead.created"]},
+        json={"url": "https://crm.example.com/hooks/whyb", "events": ["lead.created"]},
         headers=_headers(slug, token),
     )
     assert created.status_code == 201, created.text

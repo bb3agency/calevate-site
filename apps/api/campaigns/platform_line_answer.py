@@ -1,4 +1,4 @@
-"""Someone ringing Calevate's test numbers back on Bolna hears what they are (D-1097).
+"""Someone ringing WHYB Voice's test numbers back on Bolna hears what they are (D-1097).
 
 Bolna has no agent that only plays a message: a number is answered by an agent
 mapped to it or by nothing, and its documents do not say what a caller to an unmapped number
@@ -28,8 +28,8 @@ from dataclasses import dataclass
 from typing import Final, Literal, Protocol, runtime_checkable
 from uuid import UUID
 
-from calevate_shared import spoken_lines
-from calevate_shared.engine import AgentConfig, ProvisionedNumber, VoiceEngine
+from whyb_shared import spoken_lines
+from whyb_shared.engine import AgentConfig, ProvisionedNumber, VoiceEngine
 
 from apps.api.agents.languages import FALLBACK_REPLY_LANGUAGE, every_client_language_tags
 from apps.api.campaigns.engine_numbers import PLATFORM_LINE_KEYS, platform_lines
@@ -55,7 +55,7 @@ _ENGINE: Final = "bolna"
 
 #: The engine agent's name on Bolna. Its tag is derived from the fixed identity below, so it is
 #: found again rather than made twice.
-AGENT_NAME: Final = "Calevate test number (automated reply)"
+AGENT_NAME: Final = "WHYB Voice test number (automated reply)"
 _NO_ONE: Final = str(UUID(int=0))
 _HOLDER: Final = "platform-line-answer"
 
@@ -66,7 +66,7 @@ LINE_ENTRY: Final = "platform_line.callback"
 #: the truthful answers and the confidentiality rule around it.
 _SCRIPT: Final = (
     "You answer a phone number that only places automated test calls for businesses trying "
-    "Calevate. Nobody can take a call on this number. You have already told the caller so. If "
+    "WHYB Voice. Nobody can take a call on this number. You have already told the caller so. If "
     "the caller says anything, say once more, in a short sentence in their language, that this "
     "number cannot take calls, then say goodbye. Do not ask questions and do not offer anything."
 )
@@ -79,7 +79,7 @@ SILENCE_SECONDS: Final = 6
 
 @runtime_checkable
 class AnswersPlatformLines(Protocol):
-    """An engine whose numbers answer only with an agent, which keeps ours on Calevate's test
+    """An engine whose numbers answer only with an agent, which keeps ours on WHYB Voice's test
     numbers."""
 
     async def read_platform_line_answerer(self, cfg: AgentConfig) -> str | None: ...

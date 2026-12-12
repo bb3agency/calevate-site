@@ -457,7 +457,7 @@ async def assert_public_http_url(raw_url: str, *, field: str = "url") -> VettedD
         # would fail anyway" hands an attacker the one thing they need: control of
         # whether we look at all. NXDOMAIN on our lookup and an A record on httpx's is a
         # rebinding attack with an extra step. Same doctrine as
-        # `calevate_shared.client_address.client_ip`.
+        # `whyb_shared.client_address.client_ip`.
         log.warning(
             "egress_refused",
             # Host, port and reason — never the URL. Path and query are tenant free text

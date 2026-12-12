@@ -27,20 +27,20 @@ set -euo pipefail
 here=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 notify="$here/notify.sh"
 
-# rclone remote name, configured in /etc/calevate/rclone.conf from the secrets manager.
+# rclone remote name, configured in /etc/whyb/rclone.conf from the secrets manager.
 # NO bucket name, account id, endpoint or key appears in this repository — the remote name
 # is an indirection, and the thing it points at is operator-supplied.
-OFFSITE_REMOTE=${OFFSITE_REMOTE:?set OFFSITE_REMOTE, e.g. calevate-offsite:calevate-dr}
-RCLONE_CONFIG=${RCLONE_CONFIG:-/etc/calevate/rclone.conf}
+OFFSITE_REMOTE=${OFFSITE_REMOTE:?set OFFSITE_REMOTE, e.g. whyb-offsite:whyb-dr}
+RCLONE_CONFIG=${RCLONE_CONFIG:-/etc/whyb/rclone.conf}
 export RCLONE_CONFIG
 # age recipients (public keys). Public keys are not secrets, but they are deployment
 # facts, so they live on the host next to the rclone config, not in git.
-AGE_RECIPIENTS=${AGE_RECIPIENTS:-/etc/calevate/backup-recipients.txt}
+AGE_RECIPIENTS=${AGE_RECIPIENTS:-/etc/whyb/backup-recipients.txt}
 STAGING=${STAGING:-/var/lib/postgresql/backup-staging}
 OFFSITE_KEEP_DAYS=${OFFSITE_KEEP_DAYS:-35}
 # The RLS tripwire, explained at the check below. 0 disables it (first run only).
 MIN_DUMP_RATIO_PCT=${MIN_DUMP_RATIO_PCT:-50}
-SIZE_STAMP=${SIZE_STAMP:-/var/lib/postgresql/.calevate-dump-size}
+SIZE_STAMP=${SIZE_STAMP:-/var/lib/postgresql/.whyb-dump-size}
 
 fail() { "$notify" "$1" "$2" "${@:3}"; exit 1; }
 
@@ -58,7 +58,7 @@ mkdir -p "$STAGING"
 trap 'rm -f "$STAGING"/*.dump "$STAGING"/*.rdb' EXIT
 chmod 700 "$STAGING"
 
-dump="$STAGING/calevate-$stamp.dump"
+dump="$STAGING/whyb-$stamp.dump"
 
 # -Fc: the custom format, which is compressed and, unlike a plain SQL file, supports
 # selective restore (`pg_restore -t leads`) — the "give me back yesterday's table" case
@@ -71,7 +71,7 @@ dump="$STAGING/calevate-$stamp.dump"
 # rule 1 forbids the admin role in APP code paths, and a host backup is not one. It is
 # also why the size tripwire below is not optional.
 if ! pg_dump --format=custom --compress=6 --file="$dump" \
-     --dbname="${BACKUP_DSN:-postgresql:///calevate}"; then
+     --dbname="${BACKUP_DSN:-postgresql:///whyb}"; then
   fail offsite_pgdump_failed "pg_dump exited non-zero; no logical dump exists tonight"
 fi
 
@@ -109,9 +109,9 @@ encrypted_size=$(stat -c %s "$dump.age")
 # Evidence, not decoration. This is what the quarterly drill quotes and what an auditor is
 # shown: an artifact name, a hash, a size and a wall-clock instant. It contains no personal
 # data and no credential, so it can be committed to docs/evidence/ verbatim.
-evidence="$STAGING/calevate-$stamp.evidence.json"
+evidence="$STAGING/whyb-$stamp.evidence.json"
 jq -n \
-  --arg artifact "calevate-$stamp.dump.age" \
+  --arg artifact "whyb-$stamp.dump.age" \
   --arg sha256 "$digest" \
   --arg created_at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
   --arg pg_version "$(psql --no-psqlrc -Atqc 'SHOW server_version;' 2>/dev/null || echo unknown)" \
@@ -134,7 +134,7 @@ rclone copy "$evidence" "$OFFSITE_REMOTE/postgres/$day/" --checksum \
 # up to 3x stored volume, and a Hetzner Storage Box has no traffic charge at all.
 verify_dir=$(mktemp -d)
 trap 'rm -f "$STAGING"/*.dump "$STAGING"/*.rdb; rm -rf "$verify_dir"' EXIT
-if ! rclone copyto "$OFFSITE_REMOTE/postgres/$day/calevate-$stamp.dump.age" "$verify_dir/roundtrip.age"; then
+if ! rclone copyto "$OFFSITE_REMOTE/postgres/$day/whyb-$stamp.dump.age" "$verify_dir/roundtrip.age"; then
   fail offsite_readback_failed "the dump uploaded but could not be read back; treat it as absent"
 fi
 if [[ "$(sha256sum "$verify_dir/roundtrip.age" | cut -d' ' -f1)" != "$digest" ]]; then
@@ -167,4 +167,4 @@ rclone delete "$OFFSITE_REMOTE/" --min-age "${OFFSITE_KEEP_DAYS}d" \
      "keep_days=$OFFSITE_KEEP_DAYS"
 
 rm -f "$dump.age" "$evidence"
-logger -t calevate.backup -p daemon.info -- "offsite dump complete sha256=$digest bytes=$encrypted_size"
+logger -t whyb.backup -p daemon.info -- "offsite dump complete sha256=$digest bytes=$encrypted_size"

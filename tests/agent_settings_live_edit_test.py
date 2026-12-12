@@ -344,7 +344,7 @@ async def test_every_client_route_holding_agents_write_is_declared() -> None:
         if "agents:write" not in permissions:
             continue
         realms = {
-            getattr(dependency.call, "calevate_realm", None)
+            getattr(dependency.call, "whyb_realm", None)
             for dependency in route.dependant.dependencies
         }
         if "admin" not in realms:
@@ -374,8 +374,8 @@ async def test_the_call_cap_door_admits_an_impersonating_admin_by_declaration() 
     declared = {
         route.path: {
             (
-                getattr(dependency.call, "calevate_permission", None),
-                getattr(dependency.call, "calevate_realm", None),
+                getattr(dependency.call, "whyb_permission", None),
+                getattr(dependency.call, "whyb_realm", None),
             )
             for dependency in route.dependant.dependencies
         }

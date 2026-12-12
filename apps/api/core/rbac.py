@@ -712,7 +712,7 @@ PUBLIC_PREFIXES: tuple[str, ...] = (
     # exemption to the reporting surface; there is exactly one route under it.
     "/reports/v1/",
     # THE VOICE ENGINE'S IN-CALL ACTIONS AND CALLER LOOKUPS (D-678). Unauthenticated in the
-    # registry's sense — the engine holds no Calevate session and has no membership to
+    # registry's sense — the engine holds no WHYB Voice session and has no membership to
     # check a permission against — and gated per request by the secret minted for each
     # vendor agent (`worker/engine_actions.py`) or the engine's signature
     # (`worker/engine_lookups.py`). The trailing slash keeps the exemption to this surface;
@@ -742,8 +742,8 @@ PUBLIC_PREFIXES: tuple[str, ...] = (
 # The attribute `auth.requires()` stamps on the dependency it returns, and the names of
 # the dependencies that resolve an identity without checking a permission. Read by
 # attribute rather than imported, because `core.auth` imports THIS module.
-PERMISSION_ATTR = "calevate_permission"
-REALM_ATTR = "calevate_realm"
+PERMISSION_ATTR = "whyb_permission"
+REALM_ATTR = "whyb_realm"
 IDENTITY_DEPENDENCIES: frozenset[str] = frozenset(
     {"current_any", "current_admin", "current_principal", "current_identity"}
 )
@@ -819,8 +819,8 @@ def route_enforcement(route: APIRoute) -> tuple[frozenset[str], bool]:
 def route_realms(route: APIRoute) -> frozenset[str]:
     """Which realm(s) this route's permission dependencies resolve the caller against.
 
-    Read off `requires()`'s `calevate_realm` attribute the same way `route_enforcement`
-    reads `calevate_permission`, and for the same reason: the registry must compare what
+    Read off `requires()`'s `whyb_realm` attribute the same way `route_enforcement`
+    reads `whyb_permission`, and for the same reason: the registry must compare what
     a route DOES against what it says, and importing `core.auth` here is impossible
     (that module imports this one).
 
@@ -861,7 +861,7 @@ def assert_policy_registry_complete(app: FastAPI) -> None:
             continue
         checked += 1
         name = f"{sorted(route.methods or [])} {route.path}"
-        declared = (route.openapi_extra or {}).get("x-calevate-permission")
+        declared = (route.openapi_extra or {}).get("x-whyb-permission")
         if not declared:
             offenders.append(name)
             continue
@@ -930,7 +930,7 @@ def assert_policy_registry_complete(app: FastAPI) -> None:
 def permission_meta(permission: Permission) -> dict[str, object]:
     """OpenAPI extension the boot assertion reads; also documents the requirement in
     the generated TS client."""
-    return {"x-calevate-permission": permission}
+    return {"x-whyb-permission": permission}
 
 
 __all__ = [

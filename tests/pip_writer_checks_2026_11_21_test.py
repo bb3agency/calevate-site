@@ -19,9 +19,9 @@ from apps.api.agents.script_checks import mistake_findings
 from apps.api.agents.script_lint import CapabilityManifest, LintContext
 from apps.api.agents.turn_checks import reaction_lead
 from apps.workers import script_assist
-from calevate_shared.call_script import CallScript, ConversationStage
-from calevate_shared.call_words import say, table
-from calevate_shared.spoken_guard import has_indic_letters, honorific_count
+from whyb_shared.call_script import CallScript, ConversationStage
+from whyb_shared.call_words import say, table
+from whyb_shared.spoken_guard import has_indic_letters, honorific_count
 
 TE = "te-IN"
 OUTBOUND = LintContext(manifest=CapabilityManifest(direction="outbound"))

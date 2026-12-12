@@ -31,7 +31,7 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from calevate_shared.qa_report import QaReport
+from whyb_shared.qa_report import QaReport
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -70,7 +70,7 @@ async def list_quality_reports(
     # stored report keeps the id: it is what the regression run was measured against.
     return [
         report.model_copy(
-            update={"model": client_model_label(report.model, unclassified="Calevate")}
+            update={"model": client_model_label(report.model, unclassified="WHYB Voice")}
         )
         for report in await service.list_reports(session, limit=limit)
     ]

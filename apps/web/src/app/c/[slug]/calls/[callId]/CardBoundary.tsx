@@ -19,7 +19,7 @@ export class CardBoundary extends Component<{ name: string; children: ReactNode 
   componentDidCatch(error: Error, info: ErrorInfo): void {
     // The operator's line: which card, and the error's name and message. Never the call's
     // data, which may hold a caller's details.
-    console.error("[calevate] call card failed", {
+    console.error("[whyb] call card failed", {
       card: this.props.name,
       name: error.name,
       message: error.message,

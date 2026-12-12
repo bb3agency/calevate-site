@@ -6,7 +6,7 @@
     PUT /v1/ops/call-words/{key}    save an entry, or put the shipped one back (null);
                                      step-up `change_call_words:<key>`
 
-The list is `calevate_shared/call_words.json`'s entries, read at request time, so an entry a
+The list is `whyb_shared/call_words.json`'s entries, read at request time, so an entry a
 release adds to the file appears here without a change to this screen. A save is checked three
 ways before it is written: the value keeps the shipped shape and every word or pattern in it
 compiles (`call_words.problems`); every check this process has loaded still builds with it
@@ -22,7 +22,7 @@ from datetime import datetime
 from typing import Annotated, Any, Literal
 from uuid import UUID
 
-from calevate_shared import call_words
+from whyb_shared import call_words
 from fastapi import APIRouter, BackgroundTasks, Depends, Header, Path, Request
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import text

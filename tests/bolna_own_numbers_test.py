@@ -739,7 +739,7 @@ async def test_the_engine_refuses_an_indian_number_with_no_application_named(
     vendor: BolnaDouble,
 ) -> None:
     from apps.api.engine import engine_named
-    from calevate_shared.engine import NumberSpec
+    from whyb_shared.engine import NumberSpec
 
     _apply(vendor, "accepted")
     with pytest.raises(ProblemError) as refused:

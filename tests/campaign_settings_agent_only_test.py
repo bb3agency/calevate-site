@@ -47,7 +47,7 @@ async def test_a_campaign_in_its_own_language_keeps_the_step_examples_written_in
 
     from apps.api.agents.service import campaign_agent_row
     from apps.api.db.session import tenant_session
-    from calevate_shared.call_script import CallScript, ConversationStage, StepExamples
+    from whyb_shared.call_script import CallScript, ConversationStage, StepExamples
     from sqlalchemy import text
     from tests.campaign_controls_test import _account, _campaign
 
@@ -109,7 +109,7 @@ async def test_a_campaign_whose_own_language_is_not_offered_is_not_published() -
 
     from apps.api.agents.service import _campaign_holder, _campaign_publishable
     from apps.api.db.session import tenant_session
-    from calevate_shared.call_script import CallScript
+    from whyb_shared.call_script import CallScript
     from sqlalchemy import text
     from tests.campaign_controls_test import _account, _campaign
 

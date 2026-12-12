@@ -28,8 +28,8 @@ from typing import Any, Final, cast
 from uuid import UUID
 
 from arq import Retry
-from calevate_shared.backoff import ladder_delay_s
-from calevate_shared.config import EngineName
+from whyb_shared.backoff import ladder_delay_s
+from whyb_shared.config import EngineName
 from sqlalchemy import text
 
 from apps.api.agents.live_apply import (

@@ -1,8 +1,8 @@
-"""WhatsApp message templates in a client's own account: Calevate's standard ones and the
+"""WhatsApp message templates in a client's own account: WHYB Voice's standard ones and the
 client's own (D-784).
 
 Every in-call WhatsApp is a template, because we cannot see the client's 24-hour window
-(`actions/whatsapp.py`). On connect, Calevate submits up to four UTILITY templates (those the
+(`actions/whatsapp.py`). On connect, WHYB Voice submits up to four UTILITY templates (those the
 business needs, `standard_for`) to the client's account, in each language it may use that
 has the founder's wording (`standard_languages`); the client may add their own. Meta
 reviews each one ("can take up to 24 hours", templates/template-review.md, read 15 Oct
@@ -29,7 +29,7 @@ from datetime import UTC, datetime
 from typing import Any, Final
 from uuid import UUID
 
-from calevate_shared import spoken_lines
+from whyb_shared import spoken_lines
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -98,15 +98,15 @@ BUSINESS_PHONE_VARIABLE: Final = "Your phone number"
 FALLBACK_LANGUAGE: Final = "en"
 
 
-#: Calevate's standard UTILITY templates, their bodies the founder's
-#: (`calevate_shared/spoken_lines.json`, entries `whatsapp.<purpose>`, G4-2). Every body
+#: WHYB Voice's standard UTILITY templates, their bodies the founder's
+#: (`whyb_shared/spoken_lines.json`, entries `whatsapp.<purpose>`, G4-2). Every body
 #: names the business and, where it can, the business's own number to call: Meta's policy
 #: asks automated messaging to offer an escalation path (whatsappbusiness.com/policy, read
 #: 15 Oct 2026).
 STANDARD: Final[tuple[StandardTemplate, ...]] = (
     StandardTemplate(
         purpose="booking_confirmed",
-        name="calevate_booking_confirmed",
+        name="whyb_booking_confirmed",
         variables=("Your business name", "Booking date and time", "Your phone number"),
         examples=("Your business", "Friday 18 October, 4 pm", "+91 98765 43210"),
         needs=("takes_bookings",),
@@ -114,14 +114,14 @@ STANDARD: Final[tuple[StandardTemplate, ...]] = (
     ),
     StandardTemplate(
         purpose="details_requested",
-        name="calevate_details_you_asked_for",
+        name="whyb_details_you_asked_for",
         variables=("Your business name", "The details", "Your phone number"),
         examples=("Your business", "the address and opening hours", "+91 98765 43210"),
         bodies=spoken_lines.lines("whatsapp.details_requested"),
     ),
     StandardTemplate(
         purpose="payment_link",
-        name="calevate_payment_link",
+        name="whyb_payment_link",
         # The order a payment-link action fills: description, amount, link
         # (`actions/schema.PaymentMessage.body_values`).
         variables=("What the payment is for", "Amount in rupees", "Payment link"),
@@ -131,7 +131,7 @@ STANDARD: Final[tuple[StandardTemplate, ...]] = (
     ),
     StandardTemplate(
         purpose="callback_time",
-        name="calevate_call_back_time",
+        name="whyb_call_back_time",
         variables=("Your business name", "Call-back time", "Your phone number"),
         examples=("Your business", "Friday 18 October, 4 pm", "+91 98765 43210"),
         bodies=spoken_lines.lines("whatsapp.callback_time"),
@@ -412,7 +412,7 @@ async def seed_standard(
                     {"label": label, "example": example}
                     for label, example in zip(template.variables, examples, strict=True)
                 ],
-                origin="calevate",
+                origin="whyb",
                 purpose=template.purpose,
             )
             if new_id is None:

@@ -92,7 +92,7 @@ def upgrade() -> None:
 
     # THE APP ROLE NEEDS THE SEQUENCE, AND NOTHING WAS GRANTING IT.
     #
-    # `05bba2f3c19c` grants `calevate_app` DML on all tables and sets ALTER DEFAULT
+    # `05bba2f3c19c` grants `whyb_app` DML on all tables and sets ALTER DEFAULT
     # PRIVILEGES for future TABLES — and says nothing about SEQUENCES, because until now
     # this schema had none (every primary key is a uuid_v7). The first one lands here,
     # and without these two statements every console write fails with "permission denied
@@ -107,10 +107,10 @@ def upgrade() -> None:
         """
         DO $$
         BEGIN
-            IF EXISTS (SELECT FROM pg_roles WHERE rolname = 'calevate_app') THEN
-                GRANT USAGE ON SEQUENCE platform_settings_revision_seq TO calevate_app;
+            IF EXISTS (SELECT FROM pg_roles WHERE rolname = 'whyb_app') THEN
+                GRANT USAGE ON SEQUENCE platform_settings_revision_seq TO whyb_app;
                 ALTER DEFAULT PRIVILEGES IN SCHEMA public
-                    GRANT USAGE ON SEQUENCES TO calevate_app;
+                    GRANT USAGE ON SEQUENCES TO whyb_app;
             END IF;
         END
         $$
@@ -145,9 +145,9 @@ def downgrade() -> None:
         """
         DO $$
         BEGIN
-            IF EXISTS (SELECT FROM pg_roles WHERE rolname = 'calevate_app') THEN
+            IF EXISTS (SELECT FROM pg_roles WHERE rolname = 'whyb_app') THEN
                 ALTER DEFAULT PRIVILEGES IN SCHEMA public
-                    REVOKE USAGE ON SEQUENCES FROM calevate_app;
+                    REVOKE USAGE ON SEQUENCES FROM whyb_app;
             END IF;
         END
         $$

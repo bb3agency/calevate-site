@@ -96,7 +96,7 @@ describe("the account this session is in", () => {
   it("refuses rather than inventing an account when the read fails", async () => {
     await renderPage({
       "/v1/me": problem(503, {
-        type: "urn:calevate:common/unavailable",
+        type: "urn:whyb:common/unavailable",
         title: "Service unavailable",
         detail: "We could not reach the account service.",
         kind: "server",
@@ -151,7 +151,7 @@ describe("ending every session", () => {
     const calls = await renderPage({
       "/v1/me": ME,
       "POST /v1/auth/client/logout/all": problem(503, {
-        type: "urn:calevate:common/unavailable",
+        type: "urn:whyb:common/unavailable",
         title: "Service unavailable",
         detail: "We could not reach the sign-in service.",
         kind: "server",

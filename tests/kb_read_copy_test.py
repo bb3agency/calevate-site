@@ -37,7 +37,7 @@ from apps.api.kb import service as kb_service
 from apps.api.kb import store, uploads
 from apps.api.kb.reading import READ_KB_UPLOAD_JOB, queue_read
 from apps.workers import document_ocr, kb_ingest, kb_read
-from calevate_shared.document_ingest import ExtractedText
+from whyb_shared.document_ingest import ExtractedText
 from fpdf import FPDF
 from PIL import Image
 from sqlalchemy import text

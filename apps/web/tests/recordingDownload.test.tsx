@@ -129,7 +129,7 @@ describe("downloading the recording", () => {
     const detailText = "Recordings are kept for 90 days, and this one has been deleted. The transcript and summary stay.";
     await renderClientPage(
       page,
-      routes(OWNER, problem(404, { kind: "not_found", type: "https://calevate.tech/problems/recording_expired", title: "This recording is no longer kept", detail: detailText })),
+      routes(OWNER, problem(404, { kind: "not_found", type: "https://whybvoice.com/problems/recording_expired", title: "This recording is no longer kept", detail: detailText })),
     );
     await openPlayer();
     fireEvent.click(screen.getByRole("button", { name: "Download recording" }));
@@ -140,7 +140,7 @@ describe("downloading the recording", () => {
   it("gives the refusal's own reason rather than asking for a retry that cannot succeed", async () => {
     await renderClientPage(
       page,
-      routes(OWNER, problem(404, { kind: "not_found", type: "https://calevate.tech/problems/not_found", title: "Recording not found", detail: "We could not find that recording." })),
+      routes(OWNER, problem(404, { kind: "not_found", type: "https://whybvoice.com/problems/not_found", title: "Recording not found", detail: "We could not find that recording." })),
     );
     await openPlayer();
     fireEvent.click(screen.getByRole("button", { name: "Download recording" }));

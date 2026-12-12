@@ -27,7 +27,7 @@ from apps.api.db.session import tenant_session
 from apps.api.healer import ledger, protection
 from apps.workers import document_ocr, healer, interrupted_work, kb_aggregation, kb_read
 from apps.workers.settings import CRON_JOBS
-from calevate_shared.document_ingest import ExtractedText
+from whyb_shared.document_ingest import ExtractedText
 from sqlalchemy import text
 from tests.conftest import FakeS3, create_org_with_receptionist
 from tests.healer_flow_test import _incident, _notice_state, _org

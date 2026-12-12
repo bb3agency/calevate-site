@@ -47,7 +47,7 @@ from datetime import datetime
 from typing import Final, Literal
 from uuid import UUID
 
-from calevate_shared.invisible_text import strip_invisible
+from whyb_shared.invisible_text import strip_invisible
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 

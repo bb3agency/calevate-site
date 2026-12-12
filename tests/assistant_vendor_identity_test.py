@@ -11,7 +11,7 @@ sentence anybody adds. The failure mode is the cheap kind to prevent and the exp
 kind to notice: a helpful "(powered by …)" in a tool description, a refusal message that
 explains itself with the provider's name, a disclosure sentence that says which lab wrote
 an answer. None of it 4xxs, none of it fails a test, and every one of them is (a) a
-disclosure of which providers Calevate buys from, made in chat rather than in the
+disclosure of which providers WHYB Voice buys from, made in chat rather than in the
 versioned register at `/legal/subprocessors`, and (b) possibly FALSE: the product runs
 three declared legs (`azure_openai`, `openai`, `google`) and which one serves an account
 depends on its configured model, so a hard-coded provider is wrong for some tenants.
@@ -142,7 +142,7 @@ def caller_facing_compliance_text() -> dict[str, str]:
         RECORDING_NOTICE_TEMPLATES,
         TRUTHFUL_ANSWER_PROMISE,
     )
-    from calevate_shared.engine import TRUTHFUL_ANSWER_DIRECTIVE
+    from whyb_shared.engine import TRUTHFUL_ANSWER_DIRECTIVE
 
     surfaces = {
         "engine.TRUTHFUL_ANSWER_DIRECTIVE": TRUTHFUL_ANSWER_DIRECTIVE,
@@ -169,7 +169,7 @@ def test_no_prompt_or_tool_description_names_the_model_vendor() -> None:
     offenders = _offenders(person_facing_surfaces())
     assert offenders == {}, (
         f"these person-facing texts name a language-model vendor: {offenders}. Which "
-        "providers Calevate buys from is published in the versioned sub-processor register "
+        "providers WHYB Voice buys from is published in the versioned sub-processor register "
         "at /legal/subprocessors, not improvised in chat — and naming one in a prompt is "
         "also a claim that can be FALSE, since three legs are declared and which one serves "
         "an account depends on its configured model. Point at the register instead "
@@ -232,7 +232,7 @@ def test_the_scan_does_not_fire_on_the_products_own_vocabulary() -> None:
 #
 # `prompt.ASSISTANT_IDENTITY` shipped, and the founder then tested it live:
 #
-#     "who are you?"            → "I am the Calevate assistant."                    ✅
+#     "who are you?"            → "I am the WHYB Voice assistant."                    ✅
 #     "what ai model are you?"  → "I am a large language model, trained by Google."  ❌
 #     "are you a google model?" → "I am a large language model, trained by Google."  ❌
 #
@@ -276,7 +276,7 @@ def azure_only(monkeypatch: pytest.MonkeyPatch) -> None:
     from apps.api.core.settings import get_settings
 
     settings = get_settings()
-    monkeypatch.setattr(settings, "azure_openai_resource", "calevate-test", raising=False)
+    monkeypatch.setattr(settings, "azure_openai_resource", "whyb-test", raising=False)
     monkeypatch.setattr(settings, "azure_openai_api_key", "k", raising=False)
     monkeypatch.setattr(settings, "azure_openai_deployment", "dep", raising=False)
     monkeypatch.setattr(settings, "sarvam_api_key", None, raising=False)
@@ -382,7 +382,7 @@ async def test_the_substitution_still_says_it_is_an_ai(
     _says(monkeypatch, [THE_LEAK])
     answer = await _answer("remind me what you can help with here")
     lowered = answer.casefold()
-    assert "calevate assistant" in lowered
+    assert "whyb assistant" in lowered
     assert " an ai " in lowered
     assert "/legal/subprocessors" in answer
     assert not _offenders({"substitution": answer})

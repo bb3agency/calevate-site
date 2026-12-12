@@ -22,8 +22,8 @@ from decimal import Decimal
 from typing import Final, Literal
 from uuid import UUID
 
-from calevate_shared import spoken_lines
-from calevate_shared.engine import (
+from whyb_shared import spoken_lines
+from whyb_shared.engine import (
     DETAILS_VARIABLE,
     EARLIER_CALLS_VARIABLE,
     LAYER_SEPARATOR,
@@ -46,8 +46,8 @@ from calevate_shared.engine import (
     today_value,
     without_this_call,
 )
-from calevate_shared.events import CallBilling
-from calevate_shared.spoken_style import opening_in
+from whyb_shared.events import CallBilling
+from whyb_shared.spoken_style import opening_in
 
 from apps.api.core.errors import ProblemError
 from apps.api.core.settings import get_settings
@@ -201,7 +201,7 @@ def preview_line(text: str | None, language: str | None) -> str:
     if words:
         return words
     greeting = opening_in(language, "inbound") or spoken_lines.lines("handover")["en-IN"]
-    return greeting.replace("{business}", "Calevate").strip()
+    return greeting.replace("{business}", "WHYB Voice").strip()
 
 
 def forwarding_test_config(leg: int, *, tenant_id: UUID, recorded: bool) -> AgentConfig:

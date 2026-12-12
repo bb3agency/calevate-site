@@ -31,12 +31,12 @@ from apps.api.tenancy.caller_words import CallerWords
 from apps.api.whatsapp.templates import STANDARD, standard_for
 from apps.workers.business_outcomes_draft import SYSTEM_PROMPT, system_prompt
 from apps.workers.notifications import HOT_LEAD_SUBJECT, _compose, hot_lead_subject
-from calevate_shared.business_outcomes import (
+from whyb_shared.business_outcomes import (
     PAST_STARTING_OUTCOMES,
     STARTING_OUTCOMES,
     BusinessOutcome,
 )
-from calevate_shared.extraction import (
+from whyb_shared.extraction import (
     ExtractionField,
     ExtractionSchemaSpec,
     MomentsBrief,

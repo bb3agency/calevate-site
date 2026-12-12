@@ -125,7 +125,7 @@ export interface CardPick {
 const NOTHING_HELD: CardPick = { job: null, language: null };
 
 function pickKey(slug: string): string {
-  return `calevate:first-run-card:${slug}`;
+  return `whyb:first-run-card:${slug}`;
 }
 
 export function readCardPick(slug: string): CardPick {

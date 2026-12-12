@@ -32,7 +32,7 @@ from sqlalchemy import text
 from tests.hosted_voice_fakes import CatalogueRows, HostingEngine, selected
 
 PDF = b"%PDF-1.4\n%consent\n"
-STATEMENT = "I agree that a cloned copy of my voice may be offered to Calevate's clients."
+STATEMENT = "I agree that a cloned copy of my voice may be offered to WHYB Voice's clients."
 
 
 def _http() -> AsyncClient:
@@ -164,7 +164,7 @@ async def test_a_marked_clone_cannot_be_offered_until_its_consent_and_name_are_r
     assert recorded.status_code == 200, recorded.text
     consent = recorded.json()["voice"]["clone_consent"]
     assert consent["speaker_name"] == "Test Speaker"
-    assert consent["scope"] == "Calls made by Calevate clients' agents."
+    assert consent["scope"] == "Calls made by WHYB Voice clients' agents."
     assert consent["recorded_by"] == str(admin_id) and consent["recorded_by_name"] == "Ops"
     assert consent["has_document"] is True
     # The document is kept sealed, never as the bytes uploaded.

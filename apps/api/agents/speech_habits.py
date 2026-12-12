@@ -29,9 +29,9 @@ from datetime import datetime
 from typing import Final
 from uuid import UUID
 
-from calevate_shared.cut_off import likely_cut_off_rows
-from calevate_shared.opening_notices import denies_ai, says_ai, says_recorded
-from calevate_shared.spoken_guard import opens_with_greeting, without_greeting
+from whyb_shared.cut_off import likely_cut_off_rows
+from whyb_shared.opening_notices import denies_ai, says_ai, says_recorded
+from whyb_shared.spoken_guard import opens_with_greeting, without_greeting
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 

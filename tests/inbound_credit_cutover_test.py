@@ -44,7 +44,7 @@ from apps.api.engine.fake import DEFAULT_FAKE_CAPABILITIES, FakeEngine
 from apps.api.tenancy import business_copy
 from apps.workers import pipeline
 from apps.workers.inbound_cutover import apply_inbound_credit_state
-from calevate_shared.engine import TRUTHFUL_ANSWER_DIRECTIVE, truthful_answer_directive
+from whyb_shared.engine import TRUTHFUL_ANSWER_DIRECTIVE, truthful_answer_directive
 from sqlalchemy import text
 from tests.conftest import accept_agreements, create_org_with_receptionist
 from tests.spend_caps_test import _snapshot

@@ -13,8 +13,8 @@ from collections.abc import Iterator
 
 import pytest
 from apps.workers.extraction import OfflineExtractor
-from calevate_shared import call_words
-from calevate_shared.extraction import (
+from whyb_shared import call_words
+from whyb_shared.extraction import (
     ExtractionField,
     ExtractionSchemaSpec,
     build_extraction_prompt,

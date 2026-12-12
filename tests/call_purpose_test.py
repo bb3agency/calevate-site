@@ -16,7 +16,7 @@ from apps.api.compliance.call_purpose import (
     lint,
     script_parts,
 )
-from calevate_shared.call_script import CallScript, FaqEntry
+from whyb_shared.call_script import CallScript, FaqEntry
 
 
 def _verdict(wording: str, kind: str = "instruction") -> str:

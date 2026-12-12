@@ -16,7 +16,7 @@ nothing fresh (`core/fx.MAX_QUOTE_AGE`).
 ## Append-only, and this one is not a formality
 
 It joins the hard-rule-4 family (`db/registry.APPEND_ONLY_TABLES`) with the SHARED
-blanket trigger `calevate_forbid_mutation`, plus the shared `calevate_forbid_truncate`,
+blanket trigger `whyb_forbid_mutation`, plus the shared `whyb_forbid_truncate`,
 both `ENABLE ALWAYS` so `SET session_replication_role = replica` cannot switch them off —
 the standing requirement `check_ledger_immutability` verifies for every ledger.
 
@@ -148,12 +148,12 @@ def upgrade() -> None:
     op.execute(
         "CREATE TRIGGER fx_rate_observations_append_only "
         "BEFORE UPDATE OR DELETE ON fx_rate_observations "
-        "FOR EACH ROW EXECUTE FUNCTION calevate_forbid_mutation()"
+        "FOR EACH ROW EXECUTE FUNCTION whyb_forbid_mutation()"
     )
     op.execute(
         "CREATE TRIGGER fx_rate_observations_forbid_truncate "
         "BEFORE TRUNCATE ON fx_rate_observations "
-        "FOR EACH STATEMENT EXECUTE FUNCTION calevate_forbid_truncate()"
+        "FOR EACH STATEMENT EXECUTE FUNCTION whyb_forbid_truncate()"
     )
     op.execute(
         "ALTER TABLE fx_rate_observations "

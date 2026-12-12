@@ -14,7 +14,7 @@ from apps.api.crm.lead_projection import (
     project_lead,
 )
 from apps.api.kb.service import MAX_CHUNK_CHARS
-from calevate_shared.extraction import ExtractionField
+from whyb_shared.extraction import ExtractionField
 
 
 def _field(key: str, label: str, type_: str = "text", **kw: object) -> ExtractionField:

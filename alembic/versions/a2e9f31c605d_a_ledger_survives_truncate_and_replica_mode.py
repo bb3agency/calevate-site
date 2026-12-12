@@ -24,7 +24,7 @@ separate statement-level trigger (`BEFORE TRUNCATE ... FOR EACH STATEMENT`), and
 is what the eight ledgers were missing. So the guarantee held against the verb the
 guardrail asked about and not against the verb that erases the most, fastest.
 
-`calevate_app` could not reach it — it holds no TRUNCATE grant (05bba2f3c19c grants
+`whyb_app` could not reach it — it holds no TRUNCATE grant (05bba2f3c19c grants
 exactly SELECT/INSERT/UPDATE/DELETE), and that is verified, not assumed. The owner
 could, and the owner is not a hypothetical: it is what `alembic upgrade` runs as and
 what a human debugging production types. A compliance ledger whose only protection is
@@ -59,7 +59,7 @@ also fires inside a logical-replication apply worker, and an apply worker for th
 tables only ever replays INSERTs — the tables are append-only, so there is no UPDATE or
 DELETE in the stream for the trigger to refuse.
 
-`calevate_app` cannot set the parameter at all (`permission denied to set parameter
+`whyb_app` cannot set the parameter at all (`permission denied to set parameter
 "session_replication_role"` — superuser-only), so this too is an owner-reachable hole,
 and the same argument applies.
 
@@ -111,11 +111,11 @@ LEDGERS: tuple[tuple[str, str], ...] = (
     ("platform_secrets", "platform_secrets_append_only"),
 )
 
-TRUNCATE_FN = "calevate_forbid_truncate"
+TRUNCATE_FN = "whyb_forbid_truncate"
 
 
 def upgrade() -> None:
-    # A separate function from `calevate_forbid_mutation`: the message has to name the
+    # A separate function from `whyb_forbid_mutation`: the message has to name the
     # verb an operator actually typed, or the refusal reads as a bug in their DELETE.
     op.execute(
         f"""

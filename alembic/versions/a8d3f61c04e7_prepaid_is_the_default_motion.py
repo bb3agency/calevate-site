@@ -50,7 +50,7 @@ THE THREE OPTIONS, AND WHY THIS ONE
 WHAT IS KNOWN ABOUT WHO THIS HITS, AND WHAT IS NOT
 --------------------------------------------------
 Measured, not assumed: on the database this revision was written against
-(`calevate_wt5`, migrated base->head and seeded), `SELECT plan_tier, count(*) FROM
+(`whyb_wt5`, migrated base->head and seeded), `SELECT plan_tier, count(*) FROM
 organizations GROUP BY 1` returns **zero rows** — there is no organisation at all, so
 the UPDATE moves nothing there. **UNKNOWN — the author of this revision cannot reach the
 production database from the container it was written in**, so "the only accounts are

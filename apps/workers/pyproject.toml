@@ -1,10 +1,10 @@
 [project]
-name = "calevate-workers"
+name = "whyb-workers"
 version = "0.1.0"
 description = "ARQ workers — post-call pipeline, embeddings, campaigns, retention"
 requires-python = ">=3.12,<3.13"
 dependencies = [
-    "calevate-shared",
+    "whyb-shared",
     "arq>=0.27",
     "sqlalchemy>=2.0.44",
     "psycopg[binary,pool]>=3.2",

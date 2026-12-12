@@ -20,7 +20,7 @@ import { WhyTip } from "./_ui/WhyTip";
 /** Whose move a blocker is, in the words its status says. */
 const ACTOR_STATUS: Record<ReadinessBlocker["actor"], { label: string; tone: NoticeTone }> = {
   client: { label: COPY.yourMove, tone: "warn" },
-  calevate: { label: COPY.oursToDo, tone: "neutral" },
+  whyb: { label: COPY.oursToDo, tone: "neutral" },
   outside: { label: COPY.notYet, tone: "neutral" },
 };
 

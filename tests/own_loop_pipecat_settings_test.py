@@ -14,8 +14,8 @@ from apps.api.engine.voice_records import HeldAgent
 from apps.api.engine.voice_sessions import SessionCall, build_session
 from apps.api.ops.config_catalog import FIELD_META
 from apps.api.ops.config_service import validated_value
-from calevate_shared.engine import AgentConfig
-from calevate_shared.voice_session import CameBack, VoiceSession
+from whyb_shared.engine import AgentConfig
+from whyb_shared.voice_session import CameBack, VoiceSession
 
 #: Each setting, its default, a value inside its range and one outside.
 SETTINGS = (

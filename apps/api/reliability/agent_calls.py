@@ -14,7 +14,7 @@ from datetime import datetime
 from typing import Any, Final
 from uuid import UUID
 
-from calevate_shared.engine import VoiceEngine
+from whyb_shared.engine import VoiceEngine
 from sqlalchemy import Row, text
 from sqlalchemy.ext.asyncio import AsyncSession
 

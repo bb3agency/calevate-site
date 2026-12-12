@@ -28,7 +28,7 @@ Consequences accepted, both deliberate:
   identical rows and a question about which one the client sees. The history that must
   be immutable is `audit_log` (hard rule 4), not this.
 
-`data` is the computed report (`calevate_shared.qa_report.QaReport`) and it is the ONLY
+`data` is the computed report (`whyb_shared.qa_report.QaReport`) and it is the ONLY
 representation stored. The Markdown is not stored beside it: it is derived from `data`
 by `scripts/qa_report.render_report`, and storing both is storing a chance for them to
 disagree — the exact fork this slice exists to prevent.
@@ -131,7 +131,7 @@ def upgrade() -> None:
         # a query can answer "which reports were produced on the old model" without
         # opening every JSON document.
         sa.Column("model", sa.String(), nullable=False),
-        # The computed report — `calevate_shared.qa_report.QaReport`, carrying its own
+        # The computed report — `whyb_shared.qa_report.QaReport`, carrying its own
         # `version` so a reader can refuse a shape it does not understand.
         sa.Column("data", sa.dialects.postgresql.JSONB(), nullable=False),
         sa.Column("generated_at", sa.DateTime(timezone=True), nullable=False),

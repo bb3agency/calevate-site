@@ -46,7 +46,7 @@ MODES: Final = ("conditional", "all_calls")
 RING_SECONDS: Final = (5, 10, 15, 20, 25, 30)
 DEFAULT_RING_SECONDS: Final = 20
 LINE_STATUSES: Final = ("untested", "testing", "working", "not_working")
-#: Which number arrived on the Calevate number when our test call was forwarded.
+#: Which number arrived on the WHYB Voice number when our test call was forwarded.
 CALLER_ID_FINDINGS: Final = ("caller_shown", "business_number_shown", "other_number_shown")
 CONCURRENCY_FINDINGS: Final = ("both_arrived", "one_arrived", "not_tested")
 TEST_STATUSES: Final = ("placing", "ringing", "settled", "failed")
@@ -62,7 +62,7 @@ def _in(column: str, values: tuple[str, ...]) -> str:
 
 
 class ForwardedLine(PKMixin, TimestampMixin, Base):
-    """A number the client already publishes, forwarded by its carrier to its Calevate number."""
+    """A number the client already publishes, forwarded by its carrier to its WHYB Voice number."""
 
     __tablename__ = "forwarded_lines"
     __table_args__ = (
@@ -97,8 +97,8 @@ class ForwardedLine(PKMixin, TimestampMixin, Base):
     carrier: Mapped[str] = mapped_column(String(16), nullable=False)
     mode: Mapped[str] = mapped_column(String(16), nullable=False)
     ring_seconds: Mapped[int] = mapped_column(SmallInteger, nullable=False)
-    #: The client's Calevate number the forward points at.
-    calevate_number_id: Mapped[UUID | None] = mapped_column(
+    #: The client's WHYB Voice number the forward points at.
+    whyb_number_id: Mapped[UUID | None] = mapped_column(
         ForeignKey("phone_numbers.id", ondelete="SET NULL")
     )
     status: Mapped[str] = mapped_column(String(16), nullable=False, server_default="untested")

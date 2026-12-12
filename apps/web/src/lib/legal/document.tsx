@@ -391,7 +391,7 @@ export function PendingReviewBanner() {
         {PENDING_LEGAL_REVIEW_MARKER}
       </p>
       <p className="mt-1 text-[15px] leading-7 text-ink-muted">
-        These documents were drafted against what the Calevate codebase actually
+        These documents were drafted against what the WHYB Voice codebase actually
         does and against Indian law as researched, and they have not been
         reviewed by a lawyer qualified in India. Highlighted tokens are facts
         about the business that have not been decided or established yet. Do not

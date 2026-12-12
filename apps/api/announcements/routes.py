@@ -5,7 +5,7 @@ a message to clients and every operator who looks after them may write one. Ever
 audited with the fields that moved; the one-client audience records that client as the
 audit row's tenant, so it appears in that client's own trail.
 
-CLIENT: reading is `org:read`, which every role holds — a notice from Calevate is not a
+CLIENT: reading is `org:read`, which every role holds — a notice from WHYB Voice is not a
 privilege. Dismissing is the same permission, as a person's own act: an operator viewing the
 account cannot put a notice away on the client's behalf, because the client would then
 never see it.
@@ -158,7 +158,7 @@ async def end_announcement(
     "",
     response_model=AnnouncementListOut,
     openapi_extra=permission_meta("org:read"),
-    summary="What Calevate is telling this account now, most urgent first, minus dismissed",
+    summary="What WHYB Voice is telling this account now, most urgent first, minus dismissed",
 )
 async def my_announcements(
     session: Session,

@@ -48,7 +48,7 @@ from apps.api.ops.model_pricing import (
     _refuse_unmeterable_rate,
     reference_tts_price,
 )
-from calevate_shared.engine import EMBEDDING_MODELS, LLM_MODELS, SELECTABLE_LLM_MODELS
+from whyb_shared.engine import EMBEDDING_MODELS, LLM_MODELS, SELECTABLE_LLM_MODELS
 
 #: HOW EACH METERED UNIT'S `unit_cost_paid` IS ARRIVED AT. Two shapes and no third:
 #:

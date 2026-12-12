@@ -20,21 +20,21 @@ def test_the_web_app_spells_the_name_the_api_does() -> None:
 
 def test_the_canonical_answer_gives_the_name_and_says_it_is_an_ai() -> None:
     answer = identity.CANONICAL_IDENTITY_ANSWER
-    assert answer.startswith(f"I am {ASSISTANT_NAME}, the Calevate assistant — an AI")
+    assert answer.startswith(f"I am {ASSISTANT_NAME}, the WHYB Voice assistant — an AI")
     # A name is not a claim to be a person, and a caught vendor answer becomes this text.
     assert not identity.names_a_vendor(answer)
 
 
 def test_both_ends_of_the_prompt_name_the_assistant_and_say_it_is_an_ai() -> None:
-    assert f"You are {ASSISTANT_NAME}, the Calevate assistant. You are an AI" in (
+    assert f"You are {ASSISTANT_NAME}, the WHYB Voice assistant. You are an AI" in (
         prompt.ASSISTANT_IDENTITY
     )
-    assert f"You are {ASSISTANT_NAME}, the Calevate assistant, and you are an AI" in (
+    assert f"You are {ASSISTANT_NAME}, the WHYB Voice assistant, and you are an AI" in (
         prompt.CLOSING_RULES
     )
 
 
 def test_the_admin_prompt_names_it_too() -> None:
-    assert f"You are {ASSISTANT_NAME}, the Calevate assistant, and you are an AI" in (
+    assert f"You are {ASSISTANT_NAME}, the WHYB Voice assistant, and you are an AI" in (
         admin_prompt.ADMIN_CLOSING_RULES
     )

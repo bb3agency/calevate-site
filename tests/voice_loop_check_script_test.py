@@ -77,12 +77,12 @@ class Server:
 @pytest.fixture
 def ready(tmp_path: Path) -> Server:
     """A server with nothing missing. Each test takes one thing away."""
-    root, stubs = tmp_path / "calevate", tmp_path / "bin"
+    root, stubs = tmp_path / "whyb", tmp_path / "bin"
     (root / "scripts").mkdir(parents=True)
     (root / "conf.d").mkdir()
     stubs.mkdir()
     shutil.copy(REPO_ROOT / "scripts" / "voice-loop-check.sh", root / "scripts")
-    (root / "conf.d" / "calevate-voice.conf").touch()
+    (root / "conf.d" / "whyb-voice.conf").touch()
     server = Server(root, stubs)
     server.settings(f"WORKER_API_BASE_URL=https://api.example.com\nWORKER_API_TOKEN={TOKEN}\n")
     server.answers = {

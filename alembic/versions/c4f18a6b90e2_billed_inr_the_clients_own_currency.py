@@ -17,7 +17,7 @@ ENGINE charges US, converted from USD cents by `engine/bolna.py`. Three things r
   * `billing/service.py::usage_summary`, which publishes it to that client as
     `spend_used_inr`.
 
-So a client who caps themselves at ₹5,000 is stopped at ₹5,000 of **Calevate's** cost —
+So a client who caps themselves at ₹5,000 is stopped at ₹5,000 of **WHYB Voice's** cost —
 roughly ₹20,000 of their own bill at a 3x markup — and the number on their screen is our
 supplier pricing. `billing/service.py` states the rule it was breaking in as many words:
 *"The client panel never shows `unit_cost_paid`. Our supplier pricing is commercially

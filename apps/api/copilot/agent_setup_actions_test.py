@@ -13,7 +13,7 @@ from typing import Any
 from uuid import UUID
 
 import pytest
-from calevate_shared.call_script import CALL_BACK, CallScript, ConversationStage, StageBranch
+from whyb_shared.call_script import CALL_BACK, CallScript, ConversationStage, StageBranch
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from tests.api_security_test import _make_tenant

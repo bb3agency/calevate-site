@@ -225,7 +225,7 @@ describe("the retained delivery body", () => {
       // The refusal the API actually sends (integrations/routes.py). `ProblemNotice`
       // renders `detail`, which is the sentence written for the client.
       "/v1/integrations/deliveries/d1/payload": problem(404, {
-        type: "https://calevate.tech/problems/delivery_body_not_retained",
+        type: "https://whybvoice.com/problems/delivery_body_not_retained",
         title: "No copy of this delivery is kept",
         detail: "We no longer hold a copy of what was sent for this delivery.",
         status: 404,

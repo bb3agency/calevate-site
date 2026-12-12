@@ -31,7 +31,7 @@ from apps.workers import (
     script_assist,
 )
 from apps.workers.extraction import TenantModelLeg
-from calevate_shared.extraction import ExtractionField, ExtractionSchemaSpec
+from whyb_shared.extraction import ExtractionField, ExtractionSchemaSpec
 
 GEMINI = "gemini-3.1-flash-lite"
 GOOGLE_LEG = TenantModelLeg(model=GEMINI, provider="google", serves_dashboard=True)

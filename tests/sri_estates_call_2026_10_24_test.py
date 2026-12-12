@@ -22,8 +22,8 @@ from apps.api.agents.turn_checks import (
     formal_swaps,
     turn_problems,
 )
-from calevate_shared.call_script import CallScript, compile_call_script
-from calevate_shared.engine import (
+from whyb_shared.call_script import CallScript, compile_call_script
+from whyb_shared.engine import (
     ACTION_CLAIM_RULE,
     TRUTHFUL_ANSWER_MARKER,
     VOICE_STYLE_GUIDANCE,

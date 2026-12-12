@@ -194,7 +194,7 @@ describe("the voice response time report", () => {
       <ReplyTimesPage />,
       routes({
         [WINDOW_PATH(7)]: problem(503, {
-          type: "urn:calevate:ops/unavailable",
+          type: "urn:whyb:ops/unavailable",
           title: "Service unavailable",
           detail: "The report could not be assembled.",
         }),

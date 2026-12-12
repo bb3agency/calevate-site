@@ -20,7 +20,7 @@ from apps.workers import forwarding as worker
 from apps.workers.whatsapp import SendResult, SendStatus, WhatsAppMessage
 from arq import Retry
 from sqlalchemy import text
-from tests.forwarding_fixtures import give_calevate_number, make_client
+from tests.forwarding_fixtures import give_whyb_number, make_client
 
 pytestmark = [pytest.mark.rls]
 
@@ -67,7 +67,7 @@ async def _booked_call(
     caller: str = CALLER,
 ) -> tuple[UUID, UUID]:
     tenant_id, agent_id, _ = await make_client("save")
-    _number_id, ours = await give_calevate_number(tenant_id, agent_id)
+    _number_id, ours = await give_whyb_number(tenant_id, agent_id)
     call_id = uuid.uuid4()
     async with tenant_session(tenant_id) as session:
         await save_number.write_switch(session, enabled=switched_on)

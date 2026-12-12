@@ -78,7 +78,7 @@ with open(sys.argv[1], "w") as handle:
 
 def _boot_modules() -> frozenset[str]:
     """Every module a freshly booted voice-runtime process holds."""
-    out = Path(tempfile.gettempdir()) / f"calevate-import-surface-{uuid.uuid4().hex}.json"
+    out = Path(tempfile.gettempdir()) / f"whyb-import-surface-{uuid.uuid4().hex}.json"
     try:
         proc = subprocess.run(
             [sys.executable, "-c", _PROBE, str(out)],
@@ -265,7 +265,7 @@ ALLOWED_APPS_MODULES: frozenset[str] = frozenset(
         # AES-GCM primitive the envelope already loads, and the intake keys beside it.
         "apps.api.reliability.call_claims",
         # Plivo's signing token, kept by the workers sealed under the intake key: one Redis read
-        # per process every fifteen seconds, and the HMAC check in `calevate_shared`.
+        # per process every fifteen seconds, and the HMAC check in `whyb_shared`.
         "apps.api.reliability.carrier_signing",
         # D-1120. How our own loop stands, and who takes a caller it did not: one Redis read on
         # every ringing phone, and three short queries on none of those our loop takes.
@@ -307,10 +307,10 @@ def test_the_apps_surface_this_service_holds_is_the_pinned_one(
 ALLOWED_THIRD_PARTY: frozenset[str] = frozenset(
     {
         # First-party. `apps` is pinned module-by-module by ALLOWED_APPS_MODULES above;
-        # `calevate_shared` is the Settings/normalized-models package, which by its own
+        # `whyb_shared` is the Settings/normalized-models package, which by its own
         # import-linter contract depends on no app code.
         "apps",
-        "calevate_shared",
+        "whyb_shared",
         # The service's own modules (importable only via --app-dir; D-18).
         "main",
         "webhook_routes",
@@ -556,7 +556,7 @@ async def test_no_module_is_imported_while_serving_a_request() -> None:
 # which was the only thing anything checked, and did not keep it out of the process.
 #
 # The module was never worker code in any real sense — an SMTP client importing nothing
-# but stdlib, `calevate_shared.config` and `apps.api.core` — and it now lives at
+# but stdlib, `whyb_shared.config` and `apps.api.core` — and it now lives at
 # `apps/api/core/transport.py`, the tree voice-runtime already borrows as a library. So
 # `RUNTIME_IMPORTS_ON_THE_ALERT_THREAD` and the consistency test that pinned it are
 # DELETED rather than emptied: a recorded gap that outlives the gap is a hole with a
@@ -580,7 +580,7 @@ INTENDED_RUNTIME_IMPORTS_ON_THE_ALERT_THREAD: dict[str, str] = {
     # The SMTP/console/null transport `_deliver` sends through. It is here rather than in
     # a gap list because no rule bans it: `apps.api.core` is the library tree this service
     # already imports at boot. The cost is bounded and stated — its only imports are
-    # stdlib (`smtplib`, `email`), `calevate_shared.config` and two `apps.api.core`
+    # stdlib (`smtplib`, `email`), `whyb_shared.config` and two `apps.api.core`
     # modules already resident, so the delta is this one module and it lands on a daemon
     # thread, never the ack path. `httpx` is NOT here: the Resend transport imports it
     # inside the send, so a deployment on SMTP or console never pays for it.
@@ -713,7 +713,7 @@ def test_the_alert_delivery_thread_acquires_only_the_recorded_exception() -> Non
     # The service's hourly mail budget is in Redis, and other tests spend it: an alert over the
     # budget is never delivered, and then this measures nothing.
     reset_admission(service="voice-runtime")
-    out = Path(tempfile.gettempdir()) / f"calevate-alert-surface-{uuid.uuid4().hex}.json"
+    out = Path(tempfile.gettempdir()) / f"whyb-alert-surface-{uuid.uuid4().hex}.json"
     try:
         proc = subprocess.run(
             [sys.executable, "-c", _ALERT_PROBE, str(out)],
@@ -853,7 +853,7 @@ asyncio.run(go(), loop_factory=asyncio.SelectorEventLoop if sys.platform == "win
 
 
 def _poll_measurement() -> dict[str, Any]:
-    out = Path(tempfile.gettempdir()) / f"calevate-poll-surface-{uuid.uuid4().hex}.json"
+    out = Path(tempfile.gettempdir()) / f"whyb-poll-surface-{uuid.uuid4().hex}.json"
     try:
         proc = subprocess.run(
             [sys.executable, "-c", _POLL_PROBE, str(out)],

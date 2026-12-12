@@ -18,12 +18,12 @@ ROOT = Path(__file__).resolve().parents[1]
 INFRA = ROOT / "infra" / "nginx"
 SITE = "\n".join(
     (INFRA / name).read_text(encoding="utf-8")
-    for name in ("calevate.conf.template", "voice.conf.template")
+    for name in ("whyb.conf.template", "voice.conf.template")
 )
 SNIPPETS = INFRA / "snippets"
 DEPLOY = (ROOT / "scripts" / "vps-deploy.sh").read_text(encoding="utf-8")
 
-INCLUDE = "include /etc/nginx/snippets/calevate-origin-pull-${CF_ORIGIN_PULL}.conf;"
+INCLUDE = "include /etc/nginx/snippets/whyb-origin-pull-${CF_ORIGIN_PULL}.conf;"
 
 
 def _server_blocks(text: str) -> list[str]:
@@ -72,13 +72,13 @@ def test_no_plain_http_vhost_asks_for_a_client_certificate() -> None:
 def test_each_switch_state_has_a_snippet_saying_what_it_does(
     state: str, verify: str | None
 ) -> None:
-    body = _uncommented((SNIPPETS / f"calevate-origin-pull-{state}.conf").read_text("utf-8"))
+    body = _uncommented((SNIPPETS / f"whyb-origin-pull-{state}.conf").read_text("utf-8"))
     found = re.findall(r"ssl_verify_client\s+(\w+);", body)
     if verify is None:
         assert not found and "ssl_client_certificate" not in body
     else:
         assert found == [verify]
-        assert "ssl_client_certificate /etc/nginx/certs/calevate-origin-pull-ca.pem;" in body
+        assert "ssl_client_certificate /etc/nginx/certs/whyb-origin-pull-ca.pem;" in body
 
 
 def test_the_deploy_renders_the_switch_and_defaults_it_off() -> None:
@@ -89,8 +89,8 @@ def test_the_deploy_renders_the_switch_and_defaults_it_off() -> None:
 
 
 def test_a_proxied_response_carries_one_hsts_header_the_edges() -> None:
-    proxy = _uncommented((SNIPPETS / "calevate-proxy.conf").read_text("utf-8"))
-    headers = _uncommented((SNIPPETS / "calevate-headers.conf").read_text("utf-8"))
+    proxy = _uncommented((SNIPPETS / "whyb-proxy.conf").read_text("utf-8"))
+    headers = _uncommented((SNIPPETS / "whyb-headers.conf").read_text("utf-8"))
     for name in ("Strict-Transport-Security", "X-Content-Type-Options", "X-Frame-Options"):
         assert f"proxy_hide_header {name};" in proxy
         assert len(re.findall(rf"add_header {name} ", headers)) == 1

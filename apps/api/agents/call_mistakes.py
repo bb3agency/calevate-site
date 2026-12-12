@@ -40,8 +40,8 @@ from datetime import UTC, datetime, timedelta
 from typing import Final, Literal, Protocol
 from uuid import UUID
 
-from calevate_shared.call_script import script_text
-from calevate_shared.cut_off import likely_cut_off_rows
+from whyb_shared.call_script import script_text
+from whyb_shared.cut_off import likely_cut_off_rows
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -65,7 +65,7 @@ class Lesson:
     label: str
     #: What a good telecaller does instead.
     instead: str
-    #: Where in the platform prompt (`calevate_shared.engine`) the fix goes. Operator-only;
+    #: Where in the platform prompt (`whyb_shared.engine`) the fix goes. Operator-only;
     #: empty where no rule is known to govern the kind yet.
     rule: str = ""
 
@@ -267,7 +267,7 @@ def owner_rule_mistakes(
 # "Replies that looked up your information: 0 of 12" read as a failure on a step-by-step call
 # that needed no lookup. The in-call rule asks for a search before answering about the
 # business, if stuck on a step, and before saying it does not know
-# (`calevate_shared.engine._knowledge_section`), so those replies are the ones measured.
+# (`whyb_shared.engine._knowledge_section`), so those replies are the ones measured.
 LESSONS["missed_lookup"] = Lesson(
     "Did not look up your information when it was needed",
     "Search the business's information before answering about it, or when the caller is "
@@ -511,7 +511,7 @@ class _Reply:
 
 
 class SpokenTurn(Protocol):
-    """What `mistakes_in` reads of a transcript turn (`calevate_shared.events.TranscriptTurn`
+    """What `mistakes_in` reads of a transcript turn (`whyb_shared.events.TranscriptTurn`
     has it)."""
 
     @property

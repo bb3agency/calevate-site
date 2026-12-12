@@ -53,7 +53,7 @@ from apps.api.billing.service import _ROW_COST_SQL, lock_tenant_credits
 from apps.api.core.logging import get_logger
 from apps.api.db.base import uuid7
 
-log = get_logger("calevate.billing.cost_unit")
+log = get_logger("whyb.billing.cost_unit")
 
 #: `meta.kind` on every row this module writes. A CONSTANT because the dedupe below and
 #: any future reader must agree on it exactly, and so it stays distinct from every other

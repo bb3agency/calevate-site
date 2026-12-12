@@ -24,7 +24,7 @@ from collections.abc import Mapping, Sequence
 from typing import Any, Final
 from uuid import UUID
 
-from calevate_shared.call_script import (
+from whyb_shared.call_script import (
     CALL_BACK,
     END_OF_CALL,
     HAND_OVER,
@@ -83,13 +83,13 @@ _TEST_FIXED_BY: Final[dict[str, str]] = {
     "script": "a script change (`agent_tests_fix`)",
     "knowledge": "something the agent should know (`agent_tests_fix`)",
     "setting": "a setting",
-    "platform": "Calevate, not the owner",
+    "platform": "WHYB Voice, not the owner",
     "test": "the test itself is wrong",
 }
 #: The What it knows tab's words for a practice test verdict.
 _VERDICTS: Final[dict[str, str]] = {"needs_fix": "needs a fix", "failed": "failed"}
 #: The What it knows tab's words for a call-mistake state (`lib/api/callMistakes.ts`
-#: `clientStateLine`). Each kind is a rule Calevate fixes, never the owner. Keyed by every
+#: `clientStateLine`). Each kind is a rule WHYB Voice fixes, never the owner. Keyed by every
 #: `call_mistakes.AgentState`; the `script_live` .. `script_undone` words are fixes made in
 #: the agent's own script before D-1005.
 _MISTAKE_STATES: Final[dict[str, str]] = {
@@ -107,14 +107,14 @@ _MISTAKE_STATES: Final[dict[str, str]] = {
     "has been told",
     "script_undone": "the owner undid our script fix",
     "with_team": "our team is fixing this",
-    "agent_pending": "a habit of how the agent speaks; if it shows on more calls, Calevate "
+    "agent_pending": "a habit of how the agent speaks; if it shows on more calls, WHYB Voice "
     "writes a rule against it into this agent's call rules",
-    "agent_fixing": "a habit of how the agent speaks; Calevate is writing a rule against it "
+    "agent_fixing": "a habit of how the agent speaks; WHYB Voice is writing a rule against it "
     "into this agent's call rules within the hour",
-    "agent_watching": "Calevate wrote a rule against it into this agent's call rules on the "
+    "agent_watching": "WHYB Voice wrote a rule against it into this agent's call rules on the "
     "date given; the next calls are being watched",
     "agent_fixed": "fixed by a rule in this agent's call rules, and it held on the calls since",
-    "agent_rolled_back": "the rule Calevate wrote did not help, so it was taken out again; "
+    "agent_rolled_back": "the rule WHYB Voice wrote did not help, so it was taken out again; "
     "our team has been told",
 }
 #: Versions listed in the `script` part.
@@ -484,7 +484,7 @@ async def _mistakes_part(session: AsyncSession, agent_id: UUID) -> list[str]:
         # The agent's own words, quoted back to its owner: Pip may explain them, and the owner
         # cannot edit them, since the healer writes and takes them out (D-1089).
         lines.append(
-            "Rules Calevate added to this agent's call rules from its own calls (only the "
+            "Rules WHYB Voice added to this agent's call rules from its own calls (only the "
             f"healer changes them): {block}"
         )
     return lines

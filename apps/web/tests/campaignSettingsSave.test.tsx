@@ -73,7 +73,7 @@ describe("saving a campaign's script language", () => {
   it("reads them again after a refused put-live too, which kept the change", async () => {
     const { calls, save } = mount(
       problem(409, {
-        type: "https://calevate.tech/problems/engine_agent_allowance_used",
+        type: "https://whybvoice.com/problems/engine_agent_allowance_used",
         title: "Saved, but not on its calls yet",
         status: 409,
       }),

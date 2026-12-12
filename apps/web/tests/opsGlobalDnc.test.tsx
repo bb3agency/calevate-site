@@ -482,7 +482,7 @@ describe("the platform-wide do-not-call list", () => {
           kind: "permission",
           // The machine code is the last segment of `type` (`ApiProblem`), which is the
           // shape `core/stepup.py` actually sends.
-          type: "urn:calevate:error/step_up_required",
+          type: "urn:whyb:error/step_up_required",
           title: "Confirmation required",
           detail: "This action needs an explicit confirmation.",
           remediation:

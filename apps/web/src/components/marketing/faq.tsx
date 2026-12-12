@@ -123,7 +123,7 @@ const QUESTIONS: { q: string; a: string }[] = [
       "the whole contact list is a separate permission that writes an audit entry naming " +
       "who took it. Transcripts are stricter still: they come back with numbers, IDs and " +
       "card details stripped out, and reading the raw text takes that same audited role. " +
-      "Calevate's own staff can also see your account to run and support the service, " +
+      "WHYB Voice's own staff can also see your account to run and support the service, " +
       "and Pip reads your data in full once your account owner turns it on.",
   },
   {

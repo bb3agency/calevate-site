@@ -21,8 +21,8 @@ from collections.abc import Coroutine
 from typing import Any, Final
 from uuid import UUID
 
-from calevate_shared.engine import neutralise_markers
-from calevate_shared.retrieval import RetrievalRequest, RetrievalResult
+from whyb_shared.engine import neutralise_markers
+from whyb_shared.retrieval import RetrievalRequest, RetrievalResult
 
 from apps.api.core.logging import get_logger
 from apps.api.core.settings import get_settings

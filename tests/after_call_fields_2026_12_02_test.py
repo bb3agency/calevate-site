@@ -1,7 +1,7 @@
 """Two after-call readings from the 1 Dec 2026 Telugu app-onboarding call.
 
 * "Which phone: Other" for a caller who said Android in Telugu script: a choice said in any
-  script or spelling is that choice (`calevate_shared.said_choice`), in the reading's
+  script or spelling is that choice (`whyb_shared.said_choice`), in the reading's
   validation, the no-network reader and the check after the model (`heard_choices`).
 * "Call Back Time: this Monday" (in Telugu) beside a call back booked for Mon 7 Dec 12:30:
   a call-back time field is stored as the IST day and time it resolves to
@@ -25,15 +25,15 @@ from apps.workers import extraction as extraction_module
 from apps.workers import reading_truth
 from apps.workers.extraction import OfflineExtractor, extract_call, heard_choices
 from apps.workers.reading_truth import BookedFacts
-from calevate_shared.extraction import (
+from whyb_shared.extraction import (
     ExtractionField,
     ExtractionSchemaSpec,
     build_extraction_prompt,
     coerce_value,
     whole_call_detail,
 )
-from calevate_shared.lead_fields import CORE_LEAD_FIELDS
-from calevate_shared.said_choice import catch_all, romanised, sounds_like
+from whyb_shared.lead_fields import CORE_LEAD_FIELDS
+from whyb_shared.said_choice import catch_all, romanised, sounds_like
 from sqlalchemy import text
 from tests.caller_name_test import _outbound_call, _read_and_file, _Runner, _turns
 from tests.smoke_pipeline_test import _seed_tenant

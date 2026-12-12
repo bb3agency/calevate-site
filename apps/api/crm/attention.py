@@ -30,7 +30,7 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Any
 
-from calevate_shared.extraction import owner_step
+from whyb_shared.extraction import owner_step
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -264,7 +264,7 @@ def block_remedy(rule: str) -> str:
 # error code on it and no next step.
 SHEET_FAILURE_REMEDIES: dict[str, str] = {
     "sheet_not_shared": (
-        "Your Google account has not given Calevate this spreadsheet. On the Integrations "
+        "Your Google account has not given WHYB Voice this spreadsheet. On the Integrations "
         "page, choose the spreadsheet again in Google's file picker."
     ),
     "spreadsheet_not_found": (
@@ -280,7 +280,7 @@ SHEET_FAILURE_REMEDIES: dict[str, str] = {
         "Integrations page, then set this sheet up again."
     ),
     "google_auth_failed": (
-        "Your Google account stopped letting Calevate write to your sheets. Disconnect "
+        "Your Google account stopped letting WHYB Voice write to your sheets. Disconnect "
         "Google Sheets on the Integrations page and connect it again."
     ),
     "google_rate_limited": (

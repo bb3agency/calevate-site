@@ -43,8 +43,8 @@ from typing import Any
 from uuid import UUID
 
 from arq import Retry
-from calevate_shared.backoff import jittered_delay_s
-from calevate_shared.engine import RecallOutcome, VoiceEngine
+from whyb_shared.backoff import jittered_delay_s
+from whyb_shared.engine import RecallOutcome, VoiceEngine
 from sqlalchemy import text
 
 from apps.api.compliance.dnc_recall import RECALL_CAUSE_CONSENT

@@ -64,7 +64,7 @@ def shell(
 
     The PREHEADER is the hidden line an inbox shows beside the subject. Left out, clients
     scrape the first visible text, which here is the wordmark, so every message would
-    preview as "Calevate Calevate". It is hidden with the four properties that work
+    preview as "WHYB Voice WHYB Voice". It is hidden with the four properties that work
     together across clients; any one of them alone is defeated somewhere.
 
     `footer` is plain text, one paragraph per entry. `logo_url` and `footer_html` are the

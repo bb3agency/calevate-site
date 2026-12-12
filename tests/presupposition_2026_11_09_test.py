@@ -19,13 +19,13 @@ from apps.api.agents.turn_checks import (
     said_presumed_line,
 )
 from apps.workers.opening_line import OPENING_WRITER_INSTRUCTION, PLACED_TASK
-from calevate_shared.call_script import (
+from whyb_shared.call_script import (
     CallScript,
     ConversationStage,
     StageBranch,
 )
-from calevate_shared.engine import CALL_REASON_RULE, AgentConfig, compose_engine_prompt
-from calevate_shared.spoken_guard import WRITTEN_FORM_RULE
+from whyb_shared.engine import CALL_REASON_RULE, AgentConfig, compose_engine_prompt
+from whyb_shared.spoken_guard import WRITTEN_FORM_RULE
 
 USED_LINE = "You already use the app, right? What do you use it for most?"
 

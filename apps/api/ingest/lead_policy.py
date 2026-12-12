@@ -18,7 +18,7 @@ No row means the business's own opening days and hours from its profile
 existed: call at once, any day, inside the platform window, defer to the next opening, no
 retries, no machine check.
 
-TIME: compared on the IST wall clock (`calevate_shared.calling_window.IST`); instants in
+TIME: compared on the IST wall clock (`whyb_shared.calling_window.IST`); instants in
 and out are UTC.
 """
 
@@ -30,7 +30,7 @@ from datetime import UTC, date, datetime, time, timedelta
 from typing import Any, Final, Literal
 from uuid import UUID
 
-from calevate_shared.calling_window import DEFAULT_WINDOW, IST
+from whyb_shared.calling_window import DEFAULT_WINDOW, IST
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 

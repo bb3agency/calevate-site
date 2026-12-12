@@ -123,6 +123,6 @@ async def test_a_trial_that_pays_files_buys_and_tests_from_its_own_number_on_its
     rented = plivo.numbers[offer["e164"][1:]]
     assert rented["subaccount"] == sub
     app = plivo.voice_apps[rented["application"].rstrip("/").rsplit("/", 1)[1]]
-    assert app["subaccount"] == sub and app["app_name"] == "calevate-calls"
+    assert app["subaccount"] == sub and app["app_name"] == "whyb-calls"
     async with tenant_session(tenant_id) as session:
         assert await rings_from_own_number(session, tenant_id=tenant_id)

@@ -79,7 +79,7 @@ from __future__ import annotations
 
 from uuid import UUID
 
-from calevate_shared.retrieval import (
+from whyb_shared.retrieval import (
     RetrievalCapabilities,
     RetrievalProvider,
     RetrievalRequest,

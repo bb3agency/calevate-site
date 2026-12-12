@@ -5,7 +5,7 @@ turn it on); `workers/owner_digest` sends it once a day by email to the account'
 billing address, and by WhatsApp to the owner where their WhatsApp opt-in is on file.
 
 WHAT EACH CHANNEL CARRIES, AND WHY THEY DIFFER. The WhatsApp template carries counts and
-rupees only: Calevate's WhatsApp account goes through a foreign processor, and the platform's
+rupees only: WHYB Voice's WhatsApp account goes through a foreign processor, and the platform's
 templates carry no caller's details (`workers/whatsapp.py`, the hot-lead reasoning). The email
 also names the top three people who reached a goal and are waiting, each by the business's
 own outcome for their call, the name whole and the number masked to its last two

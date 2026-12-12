@@ -16,8 +16,8 @@ from dataclasses import dataclass
 from typing import Any
 from uuid import UUID
 
-from calevate_shared.engine import ActionToolParam, ActionToolSpec
-from calevate_shared.lead_fields import CORE_KEYS
+from whyb_shared.engine import ActionToolParam, ActionToolSpec
+from whyb_shared.lead_fields import CORE_KEYS
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -316,7 +316,7 @@ def _validate(
             kind="validation",
             code="action_param_reserved",
             title="That parameter name is reserved",
-            detail=f"`{reserved[0]}` is filled in by Calevate on every call.",
+            detail=f"`{reserved[0]}` is filled in by WHYB Voice on every call.",
             remediation="Rename the parameter.",
         )
     # A WhatsApp-sending action also declares the caller's spoken answer (two parameters).
@@ -363,7 +363,7 @@ def check_definition(
 async def agent_field_keys(session: AsyncSession, *, agent_id: UUID) -> set[str]:
     """The keys of the details this agent's calls note, for validating `field:<key>`
     bindings: what any campaign or line in its voice notes (D-1028), and the core every call
-    notes (`calevate_shared.lead_fields`). RLS scopes the read to this tenant."""
+    notes (`whyb_shared.lead_fields`). RLS scopes the read to this tenant."""
     from apps.api.campaigns.notes import account_fields
 
     return set(CORE_KEYS) | {f.key for f in await account_fields(session, agent_id=agent_id)}

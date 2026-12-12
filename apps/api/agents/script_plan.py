@@ -28,7 +28,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Final, Literal
 
-from calevate_shared.call_script import (
+from whyb_shared.call_script import (
     CALL_BACK,
     END_OF_CALL,
     HAND_OVER,
@@ -46,8 +46,8 @@ from calevate_shared.call_script import (
     StepOutcome,
     stage_steps,
 )
-from calevate_shared.call_words import LivePattern, say
-from calevate_shared.spoken_guard import has_indic_letters
+from whyb_shared.call_words import LivePattern, say
+from whyb_shared.spoken_guard import has_indic_letters
 
 from apps.api.agents.business_fit import UNKNOWN, BusinessFit
 from apps.api.agents.owner_plan import (

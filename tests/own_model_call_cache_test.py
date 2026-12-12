@@ -27,16 +27,16 @@ from apps.api.core.settings import get_settings
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
 from apps.workers import pipeline
-from calevate_shared.config import Settings
-from calevate_shared.engine import (
+from whyb_shared.config import Settings
+from whyb_shared.engine import (
     GOOGLE_DIRECT_MODELS,
     IN_CALL_MODEL_DEFAULT,
     LLM_MODELS,
     OWN_MODEL_CALL_LLM_MODELS,
     SELECTABLE_LLM_MODELS,
 )
-from calevate_shared.events import CallLlmUsage
-from calevate_shared.model_lifecycle import MODEL_LIFECYCLE
+from whyb_shared.events import CallLlmUsage
+from whyb_shared.model_lifecycle import MODEL_LIFECYCLE
 from sqlalchemy import text
 from tests.publish_fixtures import _agent_with_script, bolna_fake
 

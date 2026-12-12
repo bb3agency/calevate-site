@@ -23,7 +23,7 @@ from collections.abc import Callable, Mapping
 
 import pytest
 from apps.api.core.envelope import _local_kek
-from calevate_shared.config import Settings
+from whyb_shared.config import Settings
 from scripts.check_deploy_env import (
     REFUSAL_CODES,
     REFUSE,
@@ -49,7 +49,7 @@ GOOD_HMAC = "audit-chain-key-of-thirty-two-by"
 OTHER_HMAC = "idempotency-key-of-thirty-two-by"
 #: The development intake key `reliability/engine_intake_keys.py` derives in `local`.
 PUBLISHED_INTAKE_KEK = base64.b64encode(
-    hashlib.sha256(b"calevate-local-dev-engine-intake-kek/local").digest()
+    hashlib.sha256(b"whyb-local-dev-engine-intake-kek/local").digest()
 ).decode()
 
 
@@ -62,11 +62,11 @@ def good_env() -> dict[str, str]:
     """
     return {
         "APP_ENV": "prod",
-        "DATABASE_URL": "postgresql+psycopg://calevate_app:pw-one@host.docker.internal:5432/calevate",
-        "ALEMBIC_DATABASE_URL": "postgresql+psycopg://calevate:pw-two@host.docker.internal:5432/calevate",
+        "DATABASE_URL": "postgresql+psycopg://whyb_app:pw-one@host.docker.internal:5432/whyb",
+        "ALEMBIC_DATABASE_URL": "postgresql+psycopg://whyb:pw-two@host.docker.internal:5432/whyb",
         "REDIS_URL": "redis://redis:6379/0",
         "OBJECT_STORE_ENDPOINT": "https://account.r2.cloudflarestorage.com",
-        "OBJECT_STORE_BUCKET": "calevate-prod",
+        "OBJECT_STORE_BUCKET": "whyb-prod",
         "PLATFORM_KEK": GOOD_KEK,
         "PLATFORM_KEK_RETIRED": "",
         "AWS_ACCESS_KEY_ID": "0123456789abcdef0123456789abcdef",
@@ -109,20 +109,20 @@ MUTATIONS: tuple[tuple[str, Callable[[dict[str, str]], None]], ...] = (
     # `alembic/env.py` has no fallback to DATABASE_URL: migrations would run as the
     # unprivileged app role and die on the first CREATE POLICY.
     ("alembic_dsn_missing", _drop("ALEMBIC_DATABASE_URL")),
-    ("dsn_unparseable", _set("ALEMBIC_DATABASE_URL", "calevate.db")),
+    ("dsn_unparseable", _set("ALEMBIC_DATABASE_URL", "whyb.db")),
     # Migrate one database, serve another: green deploy, missing table under load.
     (
         "dsn_database_mismatch",
         _set(
             "ALEMBIC_DATABASE_URL",
-            "postgresql+psycopg://calevate:pw-two@host.docker.internal:5432/calevate_old",
+            "postgresql+psycopg://whyb:pw-two@host.docker.internal:5432/whyb_old",
         ),
     ),
     (
         "dsn_host_mismatch",
         _set(
             "ALEMBIC_DATABASE_URL",
-            "postgresql+psycopg://calevate:pw-two@db.internal:5432/calevate",
+            "postgresql+psycopg://whyb:pw-two@db.internal:5432/whyb",
         ),
     ),
     # One role for both means either migrations run unprivileged or every request runs as
@@ -131,13 +131,13 @@ MUTATIONS: tuple[tuple[str, Callable[[dict[str, str]], None]], ...] = (
         "dsn_role_collision",
         _set(
             "ALEMBIC_DATABASE_URL",
-            "postgresql+psycopg://calevate_app:pw-two@host.docker.internal:5432/calevate",
+            "postgresql+psycopg://whyb_app:pw-two@host.docker.internal:5432/whyb",
         ),
     ),
     # Postgres is on the HOST (D-26); a container's localhost is the container.
     (
         "dsn_host_unreachable_from_container",
-        _set("DATABASE_URL", "postgresql+psycopg://calevate_app:pw-one@localhost:5432/calevate"),
+        _set("DATABASE_URL", "postgresql+psycopg://whyb_app:pw-one@localhost:5432/whyb"),
     ),
     ("redis_url_unparseable", _set("REDIS_URL", "redis")),
     # Redis publishes no host port; localhost reaches nothing and every job stops.
@@ -160,7 +160,7 @@ MUTATIONS: tuple[tuple[str, Callable[[dict[str, str]], None]], ...] = (
     # Signing the tamper-evident ledger with a constant printed in this repository (D-81).
     ("audit_chain_secret_is_published_constant", _set("AUDIT_CHAIN_SECRET", "local-dev:prod")),
     # The bucket from `.env.example`: a copied template pointed at somebody's laptop.
-    ("example_value_verbatim", _set("OBJECT_STORE_BUCKET", "calevate-dev")),
+    ("example_value_verbatim", _set("OBJECT_STORE_BUCKET", "whyb-dev")),
     ("placeholder_value", _set("SARVAM_API_KEY", "your-key-here")),
     # A field a decision deleted: every process refuses to boot on it (D-639).
     ("retired_env_key", _set("BOLNA_LLM_CREDENTIAL_NAME", "a-leftover-vendor-key")),
@@ -342,11 +342,11 @@ def test_entry_point_fails_the_deploy_and_names_every_problem(
     env_file = tmp_path / ".env"
     env_file.write_text(
         "APP_ENV=prod\n"
-        "DATABASE_URL=postgresql+psycopg://calevate_app:pw@localhost:5432/calevate\n"
-        "ALEMBIC_DATABASE_URL=postgresql+psycopg://calevate:pw@host.docker.internal:5432/other\n"
+        "DATABASE_URL=postgresql+psycopg://whyb_app:pw@localhost:5432/whyb\n"
+        "ALEMBIC_DATABASE_URL=postgresql+psycopg://whyb:pw@host.docker.internal:5432/other\n"
         "REDIS_URL=redis://localhost:6379/0\n"
         "OBJECT_STORE_ENDPOINT=http://localhost:9000\n"
-        "OBJECT_STORE_BUCKET=calevate-dev\n"
+        "OBJECT_STORE_BUCKET=whyb-dev\n"
         "PLATFORM_KEK=changeme\n",
         encoding="utf-8",
     )
@@ -421,7 +421,7 @@ def test_local_is_not_asked_for_a_public_callback_base() -> None:
 
 
 def test_a_public_callback_base_declared_in_env_is_accepted() -> None:
-    env = good_env() | {"WEBHOOK_BASE_URL": "https://hooks.calevate.tech"}
+    env = good_env() | {"WEBHOOK_BASE_URL": "https://hooks.whybvoice.com"}
     assert refuse_codes(env) == set()
 
 

@@ -46,7 +46,7 @@ pointing at a remote host, and a tunnel makes a remote database look like `local
 Both together require two mistakes at once.
 
 It runs as the OWNER role (`ALEMBIC_DATABASE_URL`), the same role migrations use and for
-the same reason: `calevate_app` is `NOSUPERUSER NOBYPASSRLS` and cannot drop a schema it
+the same reason: `whyb_app` is `NOSUPERUSER NOBYPASSRLS` and cannot drop a schema it
 does not own. There is deliberately no `--force` flag: a flag that turns the guard off is
 the guard nobody has.
 """
@@ -68,7 +68,7 @@ LOOPBACK_HOSTS = frozenset({"localhost", "127.0.0.1", "::1", ""})
 #: The role the app connects as. Re-granted after the drop because schema privileges do
 #: not survive `DROP SCHEMA`, and the next `alembic upgrade head` would otherwise build a
 #: schema the application cannot see into.
-APP_ROLE_DEFAULT = "calevate_app"
+APP_ROLE_DEFAULT = "whyb_app"
 
 
 def _env() -> Mapping[str, str]:
@@ -97,7 +97,7 @@ def _owner_url() -> str:
         raise SystemExit(
             "ALEMBIC_DATABASE_URL is not set. A reset drops and rebuilds the schema, which "
             "only the OWNER role may do; the app's DATABASE_URL is the unprivileged "
-            "calevate_app role. Copy .env.example to .env."
+            "whyb_app role. Copy .env.example to .env."
         )
     return url.replace("+asyncpg", "+psycopg")
 
@@ -145,7 +145,7 @@ def reset_schema() -> None:
             # took them with it. Quoted identifier: the role name comes from a DSN.
             #
             # SKIPPED WHEN THE ROLE DOES NOT EXIST YET, which is the state of a genuinely
-            # fresh cluster: `calevate_app` is created by the FIRST migration
+            # fresh cluster: `whyb_app` is created by the FIRST migration
             # (`05bba2f3c19c`), and this target runs before `alembic upgrade head`. So on a
             # database nobody has migrated — a new developer's first `make db-reset`, or a
             # rebuilt local server — the grant failed with `role does not exist` and took

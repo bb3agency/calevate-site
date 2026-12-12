@@ -28,7 +28,7 @@ from apps.api.db.session import APP_SESSION_TIMEZONE, migration_connect_args, un
 from apps.api.quality.sampling import _IST_WEEK_SQL
 from apps.workers.settings import CRON_TIMEZONE, WorkerSettings
 from arq.cron import next_cron
-from calevate_shared.calling_window import ist_wall_clock, next_window_opening, within_window
+from whyb_shared.calling_window import ist_wall_clock, next_window_opening, within_window
 from sqlalchemy import text
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -93,9 +93,9 @@ def test_the_python_billing_month_agrees_with_the_sql_one() -> None:
 
 
 def test_every_python_reader_of_ist_holds_the_shared_zone() -> None:
-    """One definition, `calevate_shared.calling_window.IST`; the role names are that object."""
+    """One definition, `whyb_shared.calling_window.IST`; the role names are that object."""
     from apps.api.compliance.service import ist_now
-    from calevate_shared.calling_window import IST as SHARED_IST
+    from whyb_shared.calling_window import IST as SHARED_IST
 
     assert SHARED_IST.key == "Asia/Kolkata"
     assert IST is SHARED_IST

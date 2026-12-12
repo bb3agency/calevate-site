@@ -1,6 +1,6 @@
 """Free-trial TEST CALLS: one outbound call to a number the client types (D-697).
 
-A trial account has no number of its own, so every test call rings from ONE shared Calevate
+A trial account has no number of its own, so every test call rings from ONE shared WHYB Voice
 number (`Settings.trial_caller_number`), held in our one account on Bolna and our own loop,
 where any agent may call out on it. The order:
 
@@ -40,7 +40,7 @@ from functools import wraps
 from typing import Any, Final, Literal, TypeVar, cast
 from uuid import UUID
 
-from calevate_shared.config import OWN_KEY_ENGINES
+from whyb_shared.config import OWN_KEY_ENGINES
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -168,7 +168,7 @@ def own_number_ref(tenant_id: UUID, phone_e164: str) -> str:
         purpose="own-number attestations",
         code="idempotency_not_configured",
         title="Idempotent requests are not configured",
-        local_fallback=f"calevate-local-dev-idempotency-scope-key:{settings.app_env}",
+        local_fallback=f"whyb-local-dev-idempotency-scope-key:{settings.app_env}",
         app_env=settings.app_env,
     )
     message = f"own-number:{tenant_id}:{phone_e164}".encode()

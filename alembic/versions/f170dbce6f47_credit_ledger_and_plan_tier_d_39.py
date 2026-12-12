@@ -61,7 +61,7 @@ def upgrade() -> None:
     op.execute(
         "CREATE TRIGGER credit_ledger_append_only "
         "BEFORE UPDATE OR DELETE ON credit_ledger "
-        "FOR EACH ROW EXECUTE FUNCTION calevate_forbid_mutation()"
+        "FOR EACH ROW EXECUTE FUNCTION whyb_forbid_mutation()"
     )
 
     # The balance read on every pre-dispatch check: newest entry per tenant.

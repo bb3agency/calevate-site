@@ -54,15 +54,15 @@ from apps.api.db.session import tenant_session
 from apps.api.first_run.questions import ONE_THING, with_one_thing
 from apps.workers import agent_test_ai
 from apps.workers.script_assist import language_problems
-from calevate_shared.call_script import CallScript, ConversationStage, ExampleLine, ScriptPolicies
-from calevate_shared.engine import (
+from whyb_shared.call_script import CallScript, ConversationStage, ExampleLine, ScriptPolicies
+from whyb_shared.engine import (
     DAYS_RULE,
     NAME_VARIABLE,
     OPENING_CONTINUES_RULE,
     named_lead_opening,
     today_value,
 )
-from calevate_shared.spoken_style import (
+from whyb_shared.spoken_style import (
     NAME_CHECK_KEY,
     OPENING_KEYS,
     REASON_KEY,
@@ -216,7 +216,7 @@ def test_a_negation_in_another_clause_does_not_hide_a_promise() -> None:
 
 
 def test_an_sms_promise_is_unbacked_on_every_account() -> None:
-    """Calevate sends no SMS (messaging is WhatsApp only, D-700), so no manifest backs it."""
+    """WHYB Voice sends no SMS (messaging is WhatsApp only, D-700), so no manifest backs it."""
     for manifest in (NOTHING, EVERYTHING):
         assert unbacked_promise("I'll send you the location by SMS.", manifest)
         assert unbacked_promise("I can't send it on WhatsApp, but I'll share it by SMS.", manifest)

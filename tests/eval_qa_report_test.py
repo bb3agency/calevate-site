@@ -30,7 +30,7 @@ from pathlib import Path
 import pytest
 import scripts.eval as ev
 import scripts.qa_report as qa
-from calevate_shared.extraction import ExtractionSchemaSpec
+from whyb_shared.extraction import ExtractionSchemaSpec
 
 AS_OF = date(2026, 8, 31)
 

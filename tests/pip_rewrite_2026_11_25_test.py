@@ -18,7 +18,7 @@ from apps.api.db.session import tenant_session
 from apps.api.inbound import lines
 from apps.workers import campaign_script
 from apps.workers import script_heal as heal_job
-from calevate_shared.call_script import CallScript, ConversationStage
+from whyb_shared.call_script import CallScript, ConversationStage
 from sqlalchemy import text
 from tests import script_heal_2026_11_24_test as heal_test
 

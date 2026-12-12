@@ -57,7 +57,7 @@ and the CREATE UNIQUE INDEX behind it would then fail on data the migration beli
 had cleaned. The `NO FORCE` / `FORCE` bracket is how this one statement gets to see
 every tenant's rows:
 
-- it lifts RLS for the OWNER only — `calevate_app`, which is not the owner and is
+- it lifts RLS for the OWNER only — `whyb_app`, which is not the owner and is
   NOSUPERUSER NOBYPASSRLS, keeps every policy for the whole duration;
 - DDL is transactional in Postgres, so FORCE is restored before anything commits, and
   any failure in between rolls the whole bracket back;

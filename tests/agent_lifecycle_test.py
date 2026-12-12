@@ -1028,7 +1028,7 @@ async def test_an_agent_whose_line_is_answering_cannot_be_deleted() -> None:
 
 async def test_a_draft_line_of_a_deleted_agent_cannot_be_put_live() -> None:
     from apps.api.inbound import lines
-    from calevate_shared.call_script import CallScript
+    from whyb_shared.call_script import CallScript
 
     _fresh_engine()
     tenant_id, agent_id, token = await _tenant()
@@ -1052,7 +1052,7 @@ async def test_a_line_cannot_go_live_on_an_agent_being_deleted() -> None:
     working; the line then went live in a deleted agent's voice. Both take the tenant's
     knowledge lock first, so the put-live waits and reads the agent deleted."""
     from apps.api.inbound import lines
-    from calevate_shared.call_script import CallScript
+    from whyb_shared.call_script import CallScript
 
     _fresh_engine()
     tenant_id, agent_id, _token = await _tenant()

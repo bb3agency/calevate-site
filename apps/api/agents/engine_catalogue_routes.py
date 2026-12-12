@@ -141,7 +141,7 @@ class EngineCatalogueOut(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     #: Does the selected voice platform host its own voices? False on every engine whose
-    #: voices come from Calevate's catalogue (`/v1/agents/voices`).
+    #: voices come from WHYB Voice's catalogue (`/v1/agents/voices`).
     available: bool
     note: str
     #: Can this reader put an agent on a Studio voice? False before Studio is ready on this
@@ -228,7 +228,7 @@ async def engine_catalogue(
     if not isinstance(engine, HostsVoices):
         return EngineCatalogueOut(
             available=False,
-            note="Voices on this account come from Calevate's own catalogue.",
+            note="Voices on this account come from WHYB Voice's own catalogue.",
             voices=[],
             models=[],
         )
@@ -327,7 +327,7 @@ def _own_model_rows() -> list[EngineCatalogueModelOut]:
     openapi_extra=permission_meta("agents:read"),
     summary="Play one voice's preview clip",
     description=(
-        "The stored preview audio for one voice, served by Calevate (never a link to the "
+        "The stored preview audio for one voice, served by WHYB Voice (never a link to the "
         "voice platform). A client may play a voice on offer; an admin impersonating a "
         "client may play any voice that has a preview. A voice with no preview, or one the "
         "reader may not see, is a 404. The ops console plays from "

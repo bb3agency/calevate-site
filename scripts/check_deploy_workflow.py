@@ -284,7 +284,7 @@ def check_run_blocks_parse(blocks: list[tuple[str, str]]) -> list[str]:
 #: satisfied by the first job that still carries it, so the job that deploys could lose
 #: its kill switch and the check would stay green.
 JOB_GATES = ("vars.VPS_DEPLOY_ENABLED == 'true'", "github.ref == 'refs/heads/production'")
-HOST_RUNNER_LABEL = "calevate-vps"
+HOST_RUNNER_LABEL = "whyb-vps"
 
 
 def check_safety_properties() -> list[str]:

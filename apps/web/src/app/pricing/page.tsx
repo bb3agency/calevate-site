@@ -78,9 +78,9 @@ import {
  */
 export const metadata: Metadata = publicPageMetadata({
   path: "/pricing",
-  title: "Pricing — Calevate",
+  title: "Pricing — WHYB Voice",
   description:
-    "How Calevate is billed: prepaid credit at a published rate card, what is metered, " +
+    "How WHYB Voice is billed: prepaid credit at a published rate card, what is metered, " +
     "spend caps, and the optional monthly platform fee. One pricing model for every client.",
 });
 

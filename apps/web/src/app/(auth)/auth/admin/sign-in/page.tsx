@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * `admin.calevate.tech/auth/admin/sign-in` — the operator door (D-174).
+ * `admin.whybvoice.com/auth/admin/sign-in` — the operator door (D-174).
  *
  * Two steps, because `MFA_REQUIRED_REALMS` contains this realm: a password, then the
  * six-digit code emailed to the address on file. Which step comes next is the server's

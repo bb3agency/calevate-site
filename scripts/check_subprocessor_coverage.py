@@ -2,7 +2,7 @@
 
 **THE TWO DOCUMENTS (D-679).** The authorised sub-processor list has two halves since the
 founder's decision of 6 Oct 2026 that the public legal pages name no telephony or voice
-vendor (Calevate resells a voice platform under a white-label programme):
+vendor (WHYB Voice resells a voice platform under a white-label programme):
 
 * `docs/legal/SUBPROCESSOR-REGISTER.md` — the INTERNAL named register, one row per company
   per role, each filed under one or more category keys. It is what a request for the named
@@ -25,7 +25,7 @@ this guard the ONLY thing between a new integration and an undisclosed recipient
 **HOW VENDOR IDENTITY IS DERIVED FROM CODE, AND WHY THIS SHAPE.** Two signals, both
 structural, both chosen because they are what a vendor integration cannot exist without:
 
-1. **A CREDENTIAL-SHAPED `Settings` FIELD.** `calevate_shared.config.Settings` is where
+1. **A CREDENTIAL-SHAPED `Settings` FIELD.** `whyb_shared.config.Settings` is where
    every platform-held vendor credential and endpoint lives, and a field named
    `<vendor>_api_key` / `_auth_token` / `_base_url` / `_dsn` is the strongest evidence in
    this tree that we can reach a vendor at all. Derived by SHAPE rather than listed, so a
@@ -68,11 +68,11 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import get_args
 
-from calevate_shared.config import EngineName
+from whyb_shared.config import EngineName
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
-SETTINGS_SOURCE = REPO_ROOT / "packages" / "shared" / "src" / "calevate_shared" / "config.py"
+SETTINGS_SOURCE = REPO_ROOT / "packages" / "shared" / "src" / "whyb_shared" / "config.py"
 REGISTER_SOURCE = REPO_ROOT / "docs" / "legal" / "SUBPROCESSOR-REGISTER.md"
 PUBLIC_PAGE_SOURCE = REPO_ROOT / "apps" / "web" / "src" / "lib" / "legal" / "subprocessors.ts"
 ADAPTER_DIRECTORIES: tuple[Path, ...] = (
@@ -210,7 +210,7 @@ def _engine_vendor(engine: str) -> str | None:
     """The company behind one engine name, or `None` where there is no company.
 
     ⚠ **A FUNCTION OF COMPARISONS RATHER THAN A DICT, AND THE SHAPE IS THE POINT.** The
-    engine set has exactly two homes (`calevate_shared.config.EngineName` and
+    engine set has exactly two homes (`whyb_shared.config.EngineName` and
     `pyproject.toml`'s import-linter contract), and `tests/engine_name_drift_test.py`
     refuses a third copy — correctly: this file had all three engine names as keys of one
     dict, which is a SET spelled a third time and the exact drift that guard exists to

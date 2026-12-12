@@ -66,7 +66,7 @@ import { addScenario, placed, withPipOutcomes, type Placed } from "./scenarioMod
 import { examplesAsk } from "../agents/[agentId]/script/stepExamples";
 import { languageName } from "./ScriptLanguages";
 
-const FOLD_KEY = "calevate:fold:call-flow";
+const FOLD_KEY = "whyb:fold:call-flow";
 /** How many changes Undo can step back through. */
 const HISTORY = 100;
 /** Changes closer together than this (typing a sentence) undo as one. */

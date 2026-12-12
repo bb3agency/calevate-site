@@ -154,7 +154,7 @@ describe("the account's call notices (D-1021)", () => {
 describe("a switch an agent's opening cannot take (D-865)", () => {
   it("refused because the opening already says who is calling, the owner rewrites the line", async () => {
     const introduces = problem(409, {
-      type: "https://calevate.tech/problems/opening_introduces_agent",
+      type: "https://whybvoice.com/problems/opening_introduces_agent",
       title: "The opening line already says who is calling",
       detail: "Varsha: With this on, your agent says who it is before the opening line, so callers would hear it twice.",
       remediation: "Open Varsha's script and change its opening line, then switch this on again.",

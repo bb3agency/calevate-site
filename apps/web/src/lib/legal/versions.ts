@@ -470,8 +470,8 @@ export const LEGAL_VERSIONS: Readonly<Record<string, LegalVersionEntry>> = {
           "sha256:3797db2fafabcbb66c415b4fe0b8336279262b54f21616d4203b466205792ee3",
       },
       // D-692: outbound calling rests on verification and the no-cold-calls pledge, not DLT
-      // registrations; Calevate is no longer described as the client's telemarketer; numbers
-      // rented through Calevate are described, and released on closure. MATERIAL: the
+      // registrations; WHYB Voice is no longer described as the client's telemarketer; numbers
+      // rented through WHYB Voice are described, and released on closure. MATERIAL: the
       // client's outbound obligations change.
       {
         revision: "12",
@@ -531,7 +531,7 @@ export const LEGAL_VERSIONS: Readonly<Record<string, LegalVersionEntry>> = {
           "sha256:a3f2ef1e614924b27b9f63e20be853ce3982854f66369360097756ad5ca4b503",
       },
       // D-788: clause 4 and 5 make the owner's tick the client's instruction to send assistant
-      // content unmasked, list what the client is responsible for and what Calevate is not,
+      // content unmasked, list what the client is responsible for and what WHYB Voice is not,
       // with our own duties; clause 7 discloses that all our staff see all client data;
       // clause 14.2 widens the indemnity. MATERIAL: new obligations and a wider indemnity.
       {
@@ -752,7 +752,7 @@ export const LEGAL_VERSIONS: Readonly<Record<string, LegalVersionEntry>> = {
         contentHash:
           "sha256:1d2122279cbbb42f454ed660e700055ade60624d9ae41b6192f59ab2c1452a0b",
       },
-      // D-788: clause 1 lists the client's responsibilities, what Calevate is not responsible
+      // D-788: clause 1 lists the client's responsibilities, what WHYB Voice is not responsible
       // for and our own duties; clause 2 makes the owner's tick the instruction to send
       // assistant content unmasked (standby masked); clause 3 replaces need-to-know with all
       // staff seeing all data; clause 8, Annexes A and B follow. MATERIAL: the processing.

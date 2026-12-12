@@ -14,7 +14,7 @@ Two shapes, each chosen from what the call is for and never from one business's 
 * **One path per device.** A step whose actions differ by device (installing an app, adding a
   website to the home screen, opening a portal) asks which device they use and goes to a side
   step written for that device alone, for each device the call's task or the owner's facts
-  name (`calevate_shared.device_paths`). The device is asked once: every later step goes by
+  name (`whyb_shared.device_paths`). The device is asked once: every later step goes by
   that answer (`device_split`), and steps an outline laid out one per device are regrouped
   under the one question (`device_grouped`).
 
@@ -33,22 +33,22 @@ from dataclasses import replace
 from itertools import pairwise
 from typing import Final
 
-from calevate_shared.call_script import (
+from whyb_shared.call_script import (
     MAX_PROCEDURE_STEPS,
     MAX_SCRIPT_STAGES,
     MAX_STAGE_BRANCHES,
     SPECIAL_TARGETS,
     STAGE_TITLE_MAX,
 )
-from calevate_shared.call_words import Live, LivePattern, say, words
-from calevate_shared.device_paths import (
+from whyb_shared.call_words import Live, LivePattern, say, words
+from whyb_shared.device_paths import (
     Platform,
     depends_on_device,
     named_platforms,
     task_in,
     way_for,
 )
-from calevate_shared.extraction import ExtractionField
+from whyb_shared.extraction import ExtractionField
 
 from apps.api.agents.owner_plan import numbered_items
 from apps.api.agents.owner_plan_text import (

@@ -37,7 +37,7 @@ from apps.api.core import provider_health
 from apps.api.core.settings import get_settings
 from apps.workers import chat
 from apps.workers.extraction import TenantModelLeg
-from calevate_shared.call_script import (
+from whyb_shared.call_script import (
     CallScript,
     ConversationStage,
     StageBranch,

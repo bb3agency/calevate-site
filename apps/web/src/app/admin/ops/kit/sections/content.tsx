@@ -207,7 +207,7 @@ export function ContentSection() {
           <EmptyState
             variant="error"
             message="Calls did not load."
-            error={new ApiProblem(503, { title: "We could not load your calls", detail: "Calevate is not answering right now.", retryable: true })}
+            error={new ApiProblem(503, { title: "We could not load your calls", detail: "WHYB Voice is not answering right now.", retryable: true })}
             onRetry={() => undefined}
           />
         </KitDemo>

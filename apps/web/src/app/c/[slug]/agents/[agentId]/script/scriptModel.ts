@@ -13,7 +13,7 @@ import { exampleProblems } from "./stepExamples";
  * to keep in step, and an edit in either view is already an edit in the other.
  *
  * Every function here is pure: a script in, a script out. The limits mirror
- * `calevate_shared.call_script` (the server refuses a draft that breaks them, so the
+ * `whyb_shared.call_script` (the server refuses a draft that breaks them, so the
  * builder holds the autosave and says why instead of sending a save that would bounce).
  */
 

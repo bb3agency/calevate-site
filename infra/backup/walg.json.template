@@ -40,5 +40,5 @@
 
   "PGHOST": "/var/run/postgresql",
   "PGUSER": "postgres",
-  "PGDATABASE": "calevate"
+  "PGDATABASE": "whyb"
 }

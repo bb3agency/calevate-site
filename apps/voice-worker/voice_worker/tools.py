@@ -12,7 +12,7 @@ import json
 from collections.abc import Mapping
 from typing import Any, Final
 
-from calevate_shared.voice_session import (
+from whyb_shared.voice_session import (
     END_CALL,
     HAND_OVER,
     HAND_OVER_REASON,

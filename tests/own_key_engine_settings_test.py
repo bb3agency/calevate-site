@@ -15,7 +15,7 @@ from apps.api.core.settings import (
 from apps.api.engine import engine_named, reset_engine_cache
 from apps.api.ops import secret_probes
 from apps.api.ops.secret_probes import probe_credential
-from calevate_shared.config import Settings
+from whyb_shared.config import Settings
 
 
 def _cfg(**changes: object) -> Settings:

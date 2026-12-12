@@ -25,7 +25,7 @@ from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
 from apps.api.engine import reset_engine_cache
 from apps.api.engine.fake import FakeEngine
-from calevate_shared.engine import compose_engine_prompt
+from whyb_shared.engine import compose_engine_prompt
 from sqlalchemy import text
 from tests.conftest import accept_agreements, create_org_with_receptionist
 
@@ -177,13 +177,13 @@ async def test_a_refreshed_basis_is_what_the_routes_read(monkeypatch: pytest.Mon
 
     monkeypatch.setattr(omp, "compute_prompt_basis", computed)
     await omp.refresh_prompt_basis(FakeEngine())
-    assert await get_redis().ttl("calevate:own_model_prompt_basis") > 0
+    assert await get_redis().ttl("whyb:own_model_prompt_basis") > 0
     assert await omp.current_prompt_basis() == stored
     monkeypatch.setattr(get_settings(), "engine", "fake")
     assert await omp.floor_prompt_basis() is None  # not on our own keys: no model half
     monkeypatch.setattr(get_settings(), "engine", "bolna")
     assert omp.tokens_of(await omp.floor_prompt_basis()) == 6_150
-    await get_redis().delete("calevate:own_model_prompt_basis")
+    await get_redis().delete("whyb:own_model_prompt_basis")
     assert await omp.current_prompt_basis() == omp.assumed_basis()
 
 

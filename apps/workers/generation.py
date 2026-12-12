@@ -42,7 +42,7 @@ from dataclasses import dataclass
 from types import MappingProxyType
 from typing import Final, Literal
 
-from calevate_shared.engine import keeps_default_temperature
+from whyb_shared.engine import keeps_default_temperature
 
 from apps.api.core.logging import get_logger
 from apps.workers.chat import ReasoningEffort

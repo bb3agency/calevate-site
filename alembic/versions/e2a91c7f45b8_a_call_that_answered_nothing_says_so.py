@@ -43,7 +43,7 @@ Only the four failure states are counted or alarmed on.
 
 THE VOCABULARY IS THE WIRE'S
 ----------------------------
-The CHECK is written from `calevate_shared.worker_api.KNOWLEDGE_STATES`, the same Literal
+The CHECK is written from `whyb_shared.worker_api.KNOWLEDGE_STATES`, the same Literal
 the worker's `UnavailableReason` is aliased to and the same one the request body validates
 against, so a reason invented in one deployable cannot reach this column from the other.
 
@@ -82,7 +82,7 @@ from collections.abc import Sequence
 
 import sqlalchemy as sa
 from alembic import op
-from calevate_shared.worker_api import DEGRADED_KNOWLEDGE_STATES, KNOWLEDGE_STATES
+from whyb_shared.worker_api import DEGRADED_KNOWLEDGE_STATES, KNOWLEDGE_STATES
 
 revision: str = "e2a91c7f45b8"
 down_revision: str | None = "b6e41d9c3a72"

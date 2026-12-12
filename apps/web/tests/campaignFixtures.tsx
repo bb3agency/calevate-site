@@ -336,7 +336,7 @@ export function newCampaignPage() {
 }
 
 /**
- * `GET /v1/compliance/dlt-registration` as the campaign form reads it: whether Calevate's
+ * `GET /v1/compliance/dlt-registration` as the campaign form reads it: whether WHYB Voice's
  * telemarketer registration is live, which decides whether Promotional is offered (D-838).
  */
 export function dltRegistrationRoute(tmActive = false): Routes {
@@ -350,8 +350,8 @@ export function dltRegistrationRoute(tmActive = false): Routes {
       registered_at: null,
       verified_at: null,
       is_active: false,
-      calevate_tm_id: tmActive ? "1701000000000000001" : null,
-      calevate_tm_active: tmActive,
+      whyb_tm_id: tmActive ? "1701000000000000001" : null,
+      whyb_tm_active: tmActive,
     },
   };
 }

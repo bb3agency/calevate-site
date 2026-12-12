@@ -30,7 +30,7 @@ from collections.abc import Awaitable, Callable, Sequence
 from datetime import UTC, datetime
 from typing import Any
 
-from calevate_shared.client_address import client_ip
+from whyb_shared.client_address import client_ip
 from fastapi import FastAPI
 from starlette.middleware.cors import CORSMiddleware
 from starlette.requests import Request
@@ -144,7 +144,7 @@ SECURITY_HEADERS = {
     # **NO `preload`, AND THAT IS A DECISION, NOT AN OMISSION — the next auditor can stop
     # here.** The token does nothing on its own: it is a marker that the domain has been
     # SUBMITTED to hstspreload.org and baked into browser binaries, and what gets baked in
-    # is `calevate.tech` plus every subdomain, for every visitor, with a removal path
+    # is `whybvoice.com` plus every subdomain, for every visitor, with a removal path
     # measured in browser release cycles. That commits hosts nobody has issued a
     # certificate for yet (a status page, a docs site, a partner CNAME) to HTTPS-or-
     # nothing before they exist, and it is irreversible on the timescale this product
@@ -315,7 +315,7 @@ class BodyLimitMiddleware:
     That used to be the whole of it, and `Transfer-Encoding: chunked` — one header, no
     credential — declares no length at all, so an oversized chunked body walked straight
     past into `await request.json()` and was buffered whole. **The edge does not cover
-    this**: `infra/nginx/calevate.conf.template` sets `client_max_body_size 25m` on the api
+    this**: `infra/nginx/whyb.conf.template` sets `client_max_body_size 25m` on the api
     vhost, which is twelve times this cap, so "nginx catches it" was true only of bodies
     twelve times bigger than the ones we meant to refuse.
 
@@ -601,7 +601,7 @@ def _shed_problem(status: PlatformStatus) -> ProblemError:
     # an end time, without one there is the fallback below.
     if status.maintenance == "active" or status.mode == "maintenance":
         detail = status.maintenance_reason or (
-            "Calevate is closed for planned maintenance. Your agents' recordings, leads "
+            "WHYB Voice is closed for planned maintenance. Your agents' recordings, leads "
             "and settings are untouched and will be here when we reopen."
         )
         return ProblemError(
@@ -621,7 +621,7 @@ def _shed_problem(status: PlatformStatus) -> ProblemError:
         code="service_load_shed",
         title="Temporarily unavailable",
         # 503 is the ONE status allowed to keep its detailed message (§3).
-        detail="Calevate is very busy for a moment and could not take this. Try again shortly.",
+        detail="WHYB Voice is very busy for a moment and could not take this. Try again shortly.",
         status=503,
         remediation="Try again in a minute. Our team already knows.",
         headers={"Retry-After": str(_RETRY_AFTER_FLOOR_S)},
@@ -649,7 +649,7 @@ class RateLimitMiddleware:
     first moment the tenant is a verified fact rather than a header a stranger typed.
 
     The caller is the bearer-token fingerprint when the request carries one, else the
-    client address as `calevate_shared.client_address.client_ip` can vouch for it — the
+    client address as `whyb_shared.client_address.client_ip` can vouch for it — the
     same one definition the audit rows and the signup quota now use. Presenting a token
     never buys more room than presenting none: see `_subjects`.
 
@@ -910,7 +910,7 @@ class UnhandledExceptionMiddleware:
     `SECURITY_HEADERS`. MEASURED against the assembled `apps.api.main.app` on
     11 Sep 2026 — a handler raising `RuntimeError` answered 500 with exactly those two
     headers, while the same route raising `ProblemError(status=502)` came back carrying
-    ACAO for `https://app.calevate.tech` and `https://admin.calevate.tech` both.
+    ACAO for `https://app.whybvoice.com` and `https://admin.whybvoice.com` both.
 
     WHAT THAT COSTS IS NOT COSMETIC. A cross-origin response with no ACAO is one the
     browser refuses to hand to the page: `fetch` REJECTS. The console therefore cannot

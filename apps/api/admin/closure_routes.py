@@ -242,7 +242,7 @@ async def read_closure(tenant_id: UUID, request: Request, principal: Reader) -> 
         "`X-Confirm-Action: close_and_schedule_erasure:<tenant_id>`. Closing an "
         "already-closed account returns its FIRST closure unchanged rather than "
         "restarting the clock. The client's telephone numbers are detached from their "
-        "agents at the carrier where the carrier supports it, and Calevate's own call "
+        "agents at the carrier where the carrier supports it, and WHYB Voice's own call "
         "program holds no conversation for a closed account; the numbers are NOT "
         "released, which is arranged with the telephony provider on the client's "
         "instruction. Undoing the closure "

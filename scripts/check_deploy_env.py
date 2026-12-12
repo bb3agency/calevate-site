@@ -98,7 +98,7 @@ from apps.api.core.settings import (
 )
 from apps.api.ops.secret_service import manageable_secret_keys
 from apps.api.reliability.engine_intake_keys import build_intake_ring
-from calevate_shared.config import (
+from whyb_shared.config import (
     RETIRED_ENV_KEY_ERROR,
     SDK_OWNED_ENV_KEYS,
     Settings,
@@ -139,7 +139,7 @@ def config_keys() -> frozenset[str]:
 
 #: The three HMAC secrets, each signing for a DIFFERENT PURPOSE, and the purpose is why
 #: they must differ. NIST SP 800-57 Part 1 Rev. 5 §5.2 asks for one key per purpose;
-#: `calevate_shared/config.py` argues the split for these three specifically (the audit
+#: `whyb_shared/config.py` argues the split for these three specifically (the audit
 #: chain is tamper-evidence, `idempotency_scope_secret` is a PSEUDONYMISATION key under
 #: EDPS/AEPD's hashing guidance, `impersonation_grant_secret` is forgeable ACCESS to a
 #: client's data). Reusing one across two of them collapses three blast radii into one and
@@ -292,7 +292,7 @@ def _is_loopback(host: str | None) -> bool:
 
 def bootstrap_gate(env: Mapping[str, str]) -> list[Finding]:
     """Delegated, never re-implemented: presence of the bootstrap five, APP_ENV's exact
-    spelling, and the published `calevate_app:calevate_app` password outside `local`.
+    spelling, and the published `whyb_app:whyb_app` password outside `local`.
 
     It raises on the first problem, which is right for a boot gate and wrong for a
     preflight, so its refusal is captured as ONE finding and the rest of this file keeps
@@ -667,7 +667,7 @@ def console_managed_in_env(
                     "empty string and the console's value is never read (D-95). Remove the "
                     "line — an unset key is what lets the store answer."
                     if blank
-                    else "is managed from admin.calevate.tech/ops AND set here. The "
+                    else "is managed from admin.whybvoice.com/ops AND set here. The "
                     "environment wins, so a rotation performed on the screen will be "
                     "accepted and ignored. Deliberate as a break-glass; remove it "
                     "otherwise."
@@ -679,7 +679,7 @@ def console_managed_in_env(
 
 
 def retired_keys(env: Mapping[str, str]) -> list[Finding]:
-    """A key whose field a decision deleted (`calevate_shared.config.RETIRED_ENV_KEYS`).
+    """A key whose field a decision deleted (`whyb_shared.config.RETIRED_ENV_KEYS`).
 
     `Settings()` refuses these too, but only in the process that constructs it; this is
     what refuses them in a `--env-file` check and names them under their own code. Every

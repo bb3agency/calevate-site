@@ -32,11 +32,11 @@ import { noFill, type CopilotFact } from "@/lib/copilot/types";
 export const CALLING_NUMBERS_ANCHOR = "calling-numbers";
 
 /** The one line under the button: who registers the numbers. No provider is named (D-679). */
-export const WE_REGISTER = "Calevate registers them with the telephone company for you.";
+export const WE_REGISTER = "WHYB Voice registers them with the telephone company for you.";
 
 /**
  * Calling numbers (D-941, amended 30 Oct 2026): the client confirms the numbers its agents
- * call from and authorises Calevate to register them. The client files nothing itself, so
+ * call from and authorises WHYB Voice to register them. The client files nothing itself, so
  * the form asks for no date and no reference.
  *
  * Every verdict here is the server's: `effective`, `blocker` and `enforced` come from the

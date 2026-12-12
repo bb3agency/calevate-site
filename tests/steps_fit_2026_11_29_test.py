@@ -20,7 +20,7 @@ from apps.workers import script_writer
 from apps.workers.script_assist import ScriptBrief
 from apps.workers.script_context import ScriptContext
 from apps.workers.script_writer import outline_request, outline_room
-from calevate_shared.call_script import MAX_SCRIPT_STAGES
+from whyb_shared.call_script import MAX_SCRIPT_STAGES
 
 SECTIONS = owner_sections(laid_out(layout.KEPT))
 

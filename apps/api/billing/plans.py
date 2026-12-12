@@ -86,7 +86,7 @@ from datetime import UTC, date, datetime, timedelta
 from typing import Final
 from uuid import UUID
 
-from calevate_shared.calling_window import IST
+from whyb_shared.calling_window import IST
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -96,7 +96,7 @@ from apps.api.core.logging import get_logger
 log = get_logger(__name__)
 
 # THE BILLING MONTH'S TIMEZONE, BY NAME AND NEVER BY A FIXED OFFSET: `IST` (imported above,
-# re-exported through `__all__`) is `calevate_shared.calling_window.IST`, the one Python
+# re-exported through `__all__`) is `whyb_shared.calling_window.IST`, the one Python
 # definition, so this window and the SQL side (`billing.service._IST_MONTH`, `AT TIME ZONE
 # 'Asia/Kolkata'`) both resolve the named zone. A fixed offset would stop agreeing with the
 # SQL the moment the zone's rules changed, putting a boundary call in one month for the

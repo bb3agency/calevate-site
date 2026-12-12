@@ -54,7 +54,7 @@ export function leadNextStep(lead: Pick<Lead, "next_callback_at" | "next_step">)
 /**
  * The columns a lead list shows before anyone chooses: who, what they want, what is next,
  * what the last call came to, and the stage. Business fields and the rest wait in the
- * column chooser. `need` is the core field `calevate_shared.lead_fields.NEED_KEY` names
+ * column chooser. `need` is the core field `whyb_shared.lead_fields.NEED_KEY` names
  * (served as `LeadFieldsOut.need_key`).
  */
 export const DEFAULT_LEAD_COLUMNS: readonly string[] = ["name", "need", "next_step", "last_call", "status"];

@@ -111,7 +111,7 @@ const notoDevanagari = Noto_Sans_Devanagari({
  */
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_ORIGIN),
-  title: "Calevate",
+  title: "WHYB Voice",
   description: "AI phone agents for Indian businesses",
   openGraph: {
     type: "website",

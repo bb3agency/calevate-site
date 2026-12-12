@@ -30,7 +30,7 @@ from typing import Any, Final
 from urllib.parse import quote
 from uuid import UUID
 
-from calevate_shared.engine import E164
+from whyb_shared.engine import E164
 
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger

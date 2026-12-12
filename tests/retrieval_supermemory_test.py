@@ -51,7 +51,7 @@ from apps.api.retrieval.supermemory_wire import (
     parse_search,
     search_payload,
 )
-from calevate_shared.retrieval import RetrievalProvider, RetrievalRequest
+from whyb_shared.retrieval import RetrievalProvider, RetrievalRequest
 from sqlalchemy import text
 from tests.kb_workflow_test import _tenant_with_published_agent
 
@@ -131,7 +131,7 @@ class RecordingFallback:
         self.epochs = 0
 
     async def retrieve(self, request: RetrievalRequest) -> Any:
-        from calevate_shared.retrieval import RetrievalResult
+        from whyb_shared.retrieval import RetrievalResult
 
         self.retrieved.append(request)
         return RetrievalResult(requested_tier=request.tier, served_tier="t0", provider=self.name)

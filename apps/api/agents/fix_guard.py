@@ -25,8 +25,8 @@ import re
 from collections.abc import Mapping
 from typing import TYPE_CHECKING, Any, Final
 
-from calevate_shared.call_script import CallScript
-from calevate_shared.call_words import Live, LivePattern, say, words
+from whyb_shared.call_script import CallScript
+from whyb_shared.call_words import Live, LivePattern, say, words
 from pydantic import ValidationError
 
 from apps.api.agents.script_edits import ScriptEdit, added_text, kept_problem, sentences

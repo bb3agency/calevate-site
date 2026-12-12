@@ -1,10 +1,10 @@
-# Calevate Webhooks — Integration Contract
+# WHYB Voice Webhooks — Integration Contract
 
-This is the contract between Calevate and your systems, in both directions:
+This is the contract between WHYB Voice and your systems, in both directions:
 
-1. **Events we send you** — signed POSTs from Calevate to your endpoint when a lead
+1. **Events we send you** — signed POSTs from WHYB Voice to your endpoint when a lead
    lands or a call finishes.
-2. **Sending leads to us** — your forms/CRM POSTing leads into Calevate for the
+2. **Sending leads to us** — your forms/CRM POSTing leads into WHYB Voice for the
    instant-callback flow.
 
 Everything below is generated against the shipping code. Where a feature exists in the
@@ -25,10 +25,10 @@ these webhooks share them.
   checked, not hoped. Write your code to ignore fields it does not know.
 - **A breaking change is a new dated version.** Your integration keeps the version it was
   built on: each API key is pinned to the version current when it was made, and a request
-  can name one with the `Calevate-Version` header. An unknown version is refused (`400
+  can name one with the `Whyb-Version` header. An unknown version is refused (`400
   api_version_unknown`). When a second version ships, the first keeps answering in its
   own shape.
-- **Every answer says its version** in the `Calevate-Version` response header.
+- **Every answer says its version** in the `Whyb-Version` response header.
 - **Limits are in every answer**, in the IETF `RateLimit-Policy` and `RateLimit` fields
   (draft-ietf-httpapi-ratelimit-headers-11): the key's own per-minute bucket (`"per-key"`)
   and, on a call, the account's calls placed through the API today (`"calls-today"`, IST
@@ -204,11 +204,11 @@ Ask us to set this up if your CRM needs fixed column names.
 | Header                 | Value |
 | ---------------------- | ----- |
 | `Content-Type`         | `application/json` |
-| `X-Calevate-Signature` | `t={timestamp},v1={hmac_hex}`, with a second `,v1={hmac_hex}` during a secret rotation — see §1.4 and §1.6 |
-| `X-Calevate-Timestamp` | Unix seconds, same value as `t` in the signature |
-| `X-Calevate-Event`     | The event type, e.g. `lead.created` |
-| `X-Calevate-Delivery`  | The delivery id (same as the envelope `id`) |
-| `User-Agent`           | `Calevate-Webhooks/1` |
+| `X-Whyb-Signature` | `t={timestamp},v1={hmac_hex}`, with a second `,v1={hmac_hex}` during a secret rotation — see §1.4 and §1.6 |
+| `X-Whyb-Timestamp` | Unix seconds, same value as `t` in the signature |
+| `X-Whyb-Event`     | The event type, e.g. `lead.created` |
+| `X-Whyb-Delivery`  | The delivery id (same as the envelope `id`) |
+| `User-Agent`           | `Whyb-Webhooks/1` |
 
 ### 1.4 Verifying the signature
 
@@ -317,7 +317,7 @@ Four rules that matter:
   `include_recording_url: true` in the same request, or it is refused with
   `422 recording_ready_requires_recording_url`: the event exists to carry that link.
   Registering an endpoint asks for a code entered for that act (D-730), because it starts
-  the account's lead data leaving Calevate: `POST /v1/auth/client/step-up` emails a code,
+  the account's lead data leaving WHYB Voice: `POST /v1/auth/client/step-up` emails a code,
   `POST /v1/auth/client/step-up/verify` takes it with `"action": "create_endpoint:<account
   slug>"`, and the create is sent again with `X-Confirm-Action` naming the same action.
   Without it the answer is `reauthentication_required`, whose `remediation` names the
@@ -444,7 +444,7 @@ by pulling them with an API key holding `events:read`, under `/api/v1`:
 ### 2.1 The ingest endpoint
 
 ```
-POST https://api.calevate.tech/hooks/v1/ingest/{webhook_id}
+POST https://api.whybvoice.com/hooks/v1/ingest/{webhook_id}
 X-Ingest-Secret: <your lead-source secret>
 Content-Type: application/json
 
@@ -507,7 +507,7 @@ Errors are RFC-9457 `application/problem+json`. A wrong or missing `X-Ingest-Sec
 
 ```json
 {
-  "type": "https://calevate.tech/problems/unauthorized",
+  "type": "https://whybvoice.com/problems/unauthorized",
   "title": "Unauthorized",
   "status": 401,
   "detail": "This lead source rejected the credentials.",
@@ -534,7 +534,7 @@ A lead source whose `source` is `meta_lead_ads` gets a second endpoint, spoken i
 Meta's own protocol rather than ours:
 
 ```
-GET|POST https://api.calevate.tech/hooks/v1/ingest/meta/{webhook_id}
+GET|POST https://api.whybvoice.com/hooks/v1/ingest/meta/{webhook_id}
 ```
 
 - `POST /v1/lead-sources/{webhook_id}/meta/setup` (org-manage) returns the **callback path**,

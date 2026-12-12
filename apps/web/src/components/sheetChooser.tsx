@@ -5,7 +5,7 @@
  *
  * One control for both places a sheet is chosen: lead delivery (Integrations) and the
  * in-call Sheets actions. It opens Google's picker on the owner's connected Google account;
- * picking the file is what lets Calevate write to it (`drive.file`), so there is no address
+ * picking the file is what lets WHYB Voice write to it (`drive.file`), so there is no address
  * to paste and nothing to share by hand.
  */
 

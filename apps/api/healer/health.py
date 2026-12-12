@@ -27,7 +27,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from typing import Any, Final
 from uuid import UUID
 
-from calevate_shared.events import CALLER_HEARD_FAILURE
+from whyb_shared.events import CALLER_HEARD_FAILURE
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -134,7 +134,7 @@ def window_start(at: datetime) -> datetime:
 
 
 #: (D-987) An answered call that never became a conversation, from the call's own quality
-#: block (`calevate_shared.events.CallQuality`): at least `:silent_s` long with no turn at
+#: block (`whyb_shared.events.CallQuality`): at least `:silent_s` long with no turn at
 #: all, or with no quality block at all (the platform's voice connection never reported).
 #: A quality block can land after the call's first row (`call.analysed` follows
 #: `call.completed`), so a missing one counts only on a row untouched since `:settled_before`.

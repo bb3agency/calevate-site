@@ -1,7 +1,7 @@
 """The company training: one per client, given to every agent (founder, 16 Nov 2026).
 
 A real calling company gives every person it hires the same overview of the business before
-assigning them to work. Calevate does the same: Pip writes the training from the business
+assigning them to work. WHYB Voice does the same: Pip writes the training from the business
 profile, the client's knowledge and the owner's own words (`workers/company_training_draft.
 py`), and every agent of the client is given it, ahead of its own script. It is shown as the
 "How they speak" tab of What your agents know: the knowledge holds the facts agents look up,
@@ -42,7 +42,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any, Final, Literal
 from uuid import UUID
 
-from calevate_shared.engine import AgentConfig
+from whyb_shared.engine import AgentConfig
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 

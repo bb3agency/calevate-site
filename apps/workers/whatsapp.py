@@ -58,7 +58,7 @@ telecom traffic to subscribers) is not the operative regime here, and neither is
 caller-consent machinery in `consent_ledger` (that ledger records the CALLER's consent,
 keyed to a call). What does bite:
   * Meta's own policy — the business owner must have opted in to receive messages from
-    the Calevate WABA, and the opt-in must be recorded with when and how.
+    the WHYB Voice WABA, and the opt-in must be recorded with when and how.
   * DPDP — the client owner's phone number is personal data we process, and the lead's
     details would be a THIRD party's personal data handed to a US-headquartered
     processor. Which is why the template below carries no consumer data whatsoever:
@@ -168,7 +168,7 @@ from typing import Any, Protocol
 from uuid import UUID
 
 from arq import Retry
-from calevate_shared.backoff import ladder_delay_s
+from whyb_shared.backoff import ladder_delay_s
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -341,7 +341,7 @@ PROVIDER_NOT_IMPLEMENTED_REASON = "provider_not_implemented"
 # THE SHIM THAT USED TO BE HERE IS GONE, AND IT IS WORTH ONE PARAGRAPH BECAUSE OF HOW
 # LONG IT LASTED. This block was headed "TEMPORARY SHIM — DELETE THE `getattr`s WHEN THE
 # SETTINGS KEYS LAND", read all three values through `getattr(settings, "...", "")`
-# because `calevate_shared.config` was owned by another slice, and named the three fields
+# because `whyb_shared.config` was owned by another slice, and named the three fields
 # to declare verbatim. They were never declared — and `Settings` is `extra="forbid"`, so
 # no environment variable, no console row and no test could supply them. Every `getattr`
 # returned its default for ever: `whatsapp_delivery_status()` answered
@@ -502,7 +502,7 @@ def get_whatsapp_transport() -> WhatsAppTransport:
 @dataclass(frozen=True, slots=True)
 class Destination:
     to_e164: str
-    # When the recipient opted in to WhatsApp from the Calevate WABA. `None` means "we
+    # When the recipient opted in to WhatsApp from the WHYB Voice WABA. `None` means "we
     # cannot show an opt-in", which is treated as "not opted in" — never as consent.
     opt_in_at: datetime | None
 
@@ -817,13 +817,13 @@ ESCALATION_KIND = "campaign_escalation"
 #
 # ONE variable, and it is the CLIENT's business name — Meta requires a business-initiated
 # message to identify who is contacting the recipient, and the recipient has no idea who
-# "Calevate" is. Nothing about the enquiry, the call or the person crosses to a foreign
+# "WHYB Voice" is. Nothing about the enquiry, the call or the person crosses to a foreign
 # processor: the number is already the minimum a message needs, and everything else stays
 # behind the client's login (the same DPDP reasoning as the hot-lead template above).
 #
 # It is a module constant rather than a setting because a template name is only meaningful
 # alongside the body approved for it, and the two must not drift.
-TEMPLATE_MISSED_CALL = "calevate_missed_call_follow_up_v1"
+TEMPLATE_MISSED_CALL = "whyb_missed_call_follow_up_v1"
 # The languages it is submitted in. Only the English body above exists, so every caller
 # whose language is not English gets the platform locale (`whatsapp.caller_locale`); a
 # language is added here together with its body, once Meta has approved that pair.

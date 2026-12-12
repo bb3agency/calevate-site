@@ -59,7 +59,7 @@ import asyncio
 from typing import Any
 
 from arq import Retry
-from calevate_shared.backoff import ladder_delay_s
+from whyb_shared.backoff import ladder_delay_s
 
 from apps.api.core.alerting import alert
 from apps.api.core.console_links import CONSOLE_BASE

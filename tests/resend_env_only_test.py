@@ -28,7 +28,7 @@ from apps.api.core.platform_config import FIELD_APPLIES, managed_fields
 from apps.api.core.settings import ENV_ONLY_DISPLAY, ENV_ONLY_KEYS, ENV_ONLY_REASONS
 from apps.api.ops.secret_probes import PROBES
 from apps.api.ops.secret_service import manageable_secret_keys
-from calevate_shared.config import Settings
+from whyb_shared.config import Settings
 
 KEY = "resend_api_key"
 

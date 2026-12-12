@@ -20,12 +20,12 @@ const SESSION = "0d6a2f9e-6d6e-4c37-9c0a-6f5a0b0c1d2e";
 
 const HOSTED: PipecatCloudOverview = {
   runs_on: "pipecat_cloud",
-  agent_name: "calevate-voice-worker",
+  agent_name: "whyb-voice-worker",
   organization: "org-1",
   region: "ap-south",
   connected: true,
   agent: {
-    name: "calevate-voice-worker",
+    name: "whyb-voice-worker",
     region: "ap-south",
     ready: true,
     available: true,
@@ -36,7 +36,7 @@ const HOSTED: PipecatCloudOverview = {
     phase: "Active",
     ready_replicas: 2,
     image: null,
-    secret_sets: ["calevate-voice-worker-secrets"],
+    secret_sets: ["whyb-voice-worker-secrets"],
     health: null,
     updated_at: null,
   },
@@ -55,7 +55,7 @@ const HOSTED: PipecatCloudOverview = {
     },
   ],
   secret_set: {
-    name: "calevate-voice-worker-secrets",
+    name: "whyb-voice-worker-secrets",
     region: "ap-south",
     status: "ready",
     keys: ["WORKER_API_BASE_URL", "WORKER_API_TOKEN"],
@@ -95,13 +95,13 @@ describe("PipecatCloudPanel", () => {
         ...HOSTED,
         agent: {
           ...agent,
-          image: "calevate-voice-worker:0.12.0",
+          image: "whyb-voice-worker:0.12.0",
           health: { ready: true, state: "Healthy", restart_count: 4, message: null },
         },
       },
     });
     expect(await screen.findByText("2 · restarted 4 times")).toBeTruthy();
-    expect(screen.getByText("calevate-voice-worker:0.12.0")).toBeTruthy();
+    expect(screen.getByText("whyb-voice-worker:0.12.0")).toBeTruthy();
   });
 
   it("saves the instances, stops a session and syncs the secret, each under its step-up", async () => {

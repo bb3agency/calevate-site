@@ -20,7 +20,7 @@ from __future__ import annotations
 import re
 from typing import Final
 
-from calevate_shared.invisible_text import strip_invisible
+from whyb_shared.invisible_text import strip_invisible
 
 PURPOSE_MIN: Final = 3
 PURPOSE_MAX: Final = 90

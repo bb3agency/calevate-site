@@ -41,7 +41,7 @@ from apps.api.retrieval import service as retrieval_service
 from apps.api.retrieval.pgvector import PgVectorRetriever
 from apps.api.retrieval.shadow import SHADOW_OFF
 from apps.workers.kb_gloss import MAX_GLOSS_CHARS
-from calevate_shared.retrieval import RetrievalRequest
+from whyb_shared.retrieval import RetrievalRequest
 from sqlalchemy import text
 from tests.conftest import accept_agreements, create_org_with_receptionist
 from tests.kb_workflow_test import give_agent_a_script

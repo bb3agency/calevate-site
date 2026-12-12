@@ -18,7 +18,7 @@ from apps.api.retrieval import query_terms
 from apps.api.retrieval.compiled_facts import tokens
 from apps.api.teach.models import MAX_FACT_CHARS
 from apps.workers import kb_teach
-from calevate_shared import call_words
+from whyb_shared import call_words
 
 
 def _native(language: str, concept: str) -> str:

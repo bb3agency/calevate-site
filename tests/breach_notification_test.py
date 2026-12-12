@@ -1,6 +1,6 @@
 """The breach notification: the promise, the procedure, and the content the rule requires.
 
-`/legal/dpa` §7 commits Calevate to notifying a client within 48 hours of becoming aware of
+`/legal/dpa` §7 commits WHYB Voice to notifying a client within 48 hours of becoming aware of
 a personal data breach. Until D-179 there was nothing behind it — no template, no Board
 route, no procedure — which LEGAL-SURFACE F-6 called the highest-value unmet item on the
 audit. A clock in a contract with nothing on the other side of it is not a control.
@@ -47,12 +47,12 @@ def _facts(**overrides: object) -> BreachFacts:
         "nature": "A storage credential was used to list one object-storage prefix.",
         "extent": "Recordings and archived payloads for approximately 1,200 calls, 2 accounts.",
         "timing": "Valid from 2 August; single unauthorised listing on 16 August.",
-        "consequences": "Someone outside Calevate may hold the audio and transcript of calls.",
+        "consequences": "Someone outside WHYB Voice may hold the audio and transcript of calls.",
         "mitigation": "The credential was revoked and the public-access block verified.",
         "safety_measures": "Nothing is required of you; do not act on unexpected callers.",
         "cause_findings": "Committed by us and missed by the secret scan. No third party.",
         "remedial_measures": "Secret scanning is blocking and credentials are prefix-scoped.",
-        "contact": "Sri J, Data Protection Contact, security@calevate.tech",
+        "contact": "Sri J, Data Protection Contact, security@whybvoice.com",
         "unknowns": "Whether objects were fetched as well as listed is not yet established.",
     }
     return BreachFacts(**{**base, **overrides})  # type: ignore[arg-type]

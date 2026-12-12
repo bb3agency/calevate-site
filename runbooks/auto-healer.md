@@ -213,7 +213,7 @@ and suggests one of two confirmed actions, each going through the screen's own c
 
 ## 5. Founder actions before every part works
 
-1. **Calevate's own WhatsApp (OPERATIONS gate H-1).** Create the WhatsApp Business account
+1. **WHYB Voice's own WhatsApp (OPERATIONS gate H-1).** Create the WhatsApp Business account
    (the same Meta Cloud API account D-91 chose for hot-lead alerts), get the three utility
    templates in H-1 approved, then set in the console: the access token (Secrets), the
    sending number id, `whatsapp_provider` = meta_cloud_api, `whatsapp_enabled`, and
@@ -221,29 +221,29 @@ and suggests one of two confirmed actions, each going through the screen's own c
    record of your opt-in; a number that only exists in the server environment is not
    messaged. Until then pages and client notices go by email and dashboard, and
    `/admin/ops/healer` says so.
-2. **status.calevate.tech (OPERATIONS gate H-2).** Add a DNS record for `status` pointing
+2. **status.whybvoice.com (OPERATIONS gate H-2).** Add a DNS record for `status` pointing
    at the VPS (proxied, like the other hosts), make sure the origin certificate covers
    it, and add this server block beside the site's other blocks in
-   `infra/nginx/calevate.conf.template`, then deploy:
+   `infra/nginx/whyb.conf.template`, then deploy:
 
    ```nginx
    server {
        listen 443 ssl;
        listen [::]:443 ssl;
        server_name status.${ROOT_DOMAIN};
-       include /etc/nginx/snippets/calevate-tls.conf;
-       include /etc/nginx/snippets/calevate-origin.conf;
-       include /etc/nginx/snippets/calevate-headers.conf;
-       location = / { rewrite ^ /status break; proxy_pass http://127.0.0.1:3000; include /etc/nginx/snippets/calevate-proxy.conf; }
-       location ^~ /_next/ { proxy_pass http://127.0.0.1:3000; include /etc/nginx/snippets/calevate-proxy.conf; }
-       location = /v1/public/status { proxy_pass http://127.0.0.1:8000; include /etc/nginx/snippets/calevate-proxy.conf; }
+       include /etc/nginx/snippets/whyb-tls.conf;
+       include /etc/nginx/snippets/whyb-origin.conf;
+       include /etc/nginx/snippets/whyb-headers.conf;
+       location = / { rewrite ^ /status break; proxy_pass http://127.0.0.1:3000; include /etc/nginx/snippets/whyb-proxy.conf; }
+       location ^~ /_next/ { proxy_pass http://127.0.0.1:3000; include /etc/nginx/snippets/whyb-proxy.conf; }
+       location = /v1/public/status { proxy_pass http://127.0.0.1:8000; include /etc/nginx/snippets/whyb-proxy.conf; }
        location / { return 404; }
    }
    ```
 
    Check the upstream ports against the other blocks before deploying; they are written
    here as the defaults, not read from the live box. Until then the page is at
-   `https://calevate.tech/status`.
+   `https://whybvoice.com/status`.
 
 ## 6. Turning it off
 

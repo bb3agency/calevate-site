@@ -8,7 +8,7 @@ Widens the two CHECK-pinned vocabularies the ACTIONS feature (D-615, migration
 `e1f7a3c920b4`) keeps:
 
 * `integration_credentials.kind` gains `razorpay` (the CLIENT's own key pair, never
-  Calevate's billing keys), `zoho_crm` and `hubspot` (OAuth refresh tokens).
+  WHYB Voice's billing keys), `zoho_crm` and `hubspot` (OAuth refresh tokens).
 * `action_tools.kind` gains `sheets`, `payment_link`, `crm` and `caller_lookup`.
 * `action_tools.provider` gains `zoho`, `hubspot`, `razorpay`, `sheet` and `api` (the
   caller lookup's sources).

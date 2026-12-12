@@ -60,8 +60,8 @@ def test_a_link_that_a_browser_reads_as_another_site_is_refused(link: str) -> No
 
 def test_console_paths_and_https_links_still_pass() -> None:
     assert AnnouncementIn(message="x", link_url=" /billing ").link_url == "/billing"
-    assert AnnouncementIn(message="x", link_url="https://calevate.tech/a").link_url == (
-        "https://calevate.tech/a"
+    assert AnnouncementIn(message="x", link_url="https://whybvoice.com/a").link_url == (
+        "https://whybvoice.com/a"
     )
 
 

@@ -599,7 +599,7 @@ function CartesiaVolumeNotice({ volume }: { volume: CartesiaVolume }) {
  * The rendered arm is `null`-guarded for `CartesiaVolumeNotice`'s reason: an API older than
  * 9 Sep 2026 sends no such field, and the generated type cannot describe an older deployment.
  */
-/** The engines whose calls run on our own provider keys (`calevate_shared.config`). */
+/** The engines whose calls run on our own provider keys (`whyb_shared.config`). */
 const OWN_KEY_ENGINES: ReadonlySet<string> = new Set(["bolna", "pipecat"]);
 
 function SpeakingRateNotice({ rate, engine }: { rate: SpeakingRate; engine: string }) {

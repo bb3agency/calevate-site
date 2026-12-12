@@ -8,7 +8,7 @@
  * confirmation or a payment link while the caller is on the line. One primary action:
  * "Connect WhatsApp", which opens Meta's own window. Before it, the screen says in plain
  * words what to have ready, what Meta's window will ask, and who pays Meta (the owner, on
- * their own card; Calevate adds nothing). Until Calevate's Meta set-up is finished, or this
+ * their own card; WHYB Voice adds nothing). Until WHYB Voice's Meta set-up is finished, or this
  * week's Meta onboarding limit is used, the same space shows the provider-key guides instead
  * of a button that cannot work.
  *
@@ -60,7 +60,7 @@ function cancelledWords(step: string | null): string {
 
 const SETUP_STEPS = [
   { id: "meta", label: "Connected to Meta" },
-  { id: "webhooks", label: "Calevate hears from Meta about this number" },
+  { id: "webhooks", label: "WHYB Voice hears from Meta about this number" },
   { id: "number", label: "Number ready to send" },
   { id: "templates", label: "Standard messages sent to Meta for review" },
 ];
@@ -351,7 +351,7 @@ function ConnectFlow({
           successLabel="Connected"
           onClick={() => void start()}
         >
-          {isExisting ? "Give Calevate access through Meta" : "Connect WhatsApp"}
+          {isExisting ? "Give WHYB Voice access through Meta" : "Connect WhatsApp"}
         </ActionButton>
       </div>
     </div>

@@ -1,4 +1,4 @@
-# Calevate edge rate-limit zones — the config half of DEPLOYMENT §5.4.
+# WHYB Voice edge rate-limit zones — the config half of DEPLOYMENT §5.4.
 #
 # THIS FILE AND THAT TABLE ARE COMPARED BY A GUARDRAIL. `scripts/check_docs_drift.py`
 # parses `limit_req_zone` directives out of any file named `rate-zones.conf.template`
@@ -11,7 +11,7 @@
 # nginx.conf auto-includes `/etc/nginx/conf.d/*.conf` there; `/etc/nginx/snippets/` (the
 # path DEPLOYMENT §5 inherited from the raghava playbook) is auto-included by nothing and
 # would need an explicit `include` nobody would remember to add. `vps-deploy.sh` installs
-# it as `/etc/nginx/conf.d/calevate-rate-zones.conf`.
+# it as `/etc/nginx/conf.d/whyb-rate-zones.conf`.
 #
 # `.template` for consistency with the site config beside it: both are rendered by the
 # same `envsubst` step in the deploy script. This one currently substitutes nothing —
@@ -22,7 +22,7 @@
 # Behind Cloudflare, `$remote_addr` is a Cloudflare edge address — a handful of them, so
 # every tenant in the world would share one bucket and the limits would fire on honest
 # traffic while doing nothing to an attacker. `real_ip_header CF-Connecting-IP` (see
-# `snippets/calevate-origin.conf`) rewrites it to the true client before this module sees it.
+# `snippets/whyb-origin.conf`) rewrites it to the true client before this module sees it.
 # `$binary_remote_addr` rather than `$remote_addr`: 4 bytes instead of a string, which is
 # what makes 10m hold ~160k distinct addresses.
 #
@@ -84,7 +84,7 @@ limit_req_zone $binary_remote_addr zone=health:5m rate=60r/m;
 # operator loading one console screen produced:
 #
 #   [warn] limiting requests, excess: 30.206 by zone "default", client: <redacted>,
-#     server: app.calevate.tech, request: "GET /_next/static/chunks/9926-....js"
+#     server: app.whybvoice.com, request: "GET /_next/static/chunks/9926-....js"
 #   [warn] limiting requests, excess: 30.380 by zone "default", ...
 #     request: "GET /c/<slug>/messaging-consent?_rsc=..."
 #

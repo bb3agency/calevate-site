@@ -34,8 +34,8 @@ from apps.api.engine import reset_engine_cache
 from apps.api.engine.fake import FakeEngine
 from apps.workers.pipeline import ingest_engine_event, run_post_call_pipeline
 from apps.workers.retention import ANONYMIZED_PHONE, REDACTED_MARK, execute_deletion_request
-from calevate_shared.engine import ExecutionSnapshot
-from calevate_shared.events import TranscriptTurn
+from whyb_shared.engine import ExecutionSnapshot
+from whyb_shared.events import TranscriptTurn
 from sqlalchemy import text
 from tests.campaigns_test import _ready_campaign
 

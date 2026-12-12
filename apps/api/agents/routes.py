@@ -47,9 +47,9 @@ from datetime import datetime
 from typing import Annotated, cast, get_args
 from uuid import UUID
 
-from calevate_shared.engine import LlmTier
-from calevate_shared.extraction import OutcomeTag
-from calevate_shared.lead_fields import with_core
+from whyb_shared.engine import LlmTier
+from whyb_shared.extraction import OutcomeTag
+from whyb_shared.lead_fields import with_core
 from fastapi import APIRouter, Depends, Query, Request
 from fastapi import status as http_status
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -1416,7 +1416,7 @@ class CallerScreenOut(BaseModel):
     #: Did the voice platform get the change? False on an agent that is not live yet.
     engine_synced: bool
     #: The call settings switching on moved to the "Give callers time" values because they
-    #: were still Calevate's default (`max_call_duration_s` when the longest call was
+    #: were still WHYB Voice's default (`max_call_duration_s` when the longest call was
     #: raised); empty when nothing moved.
     give_callers_time_settings: list[str] = Field(default_factory=list)
 

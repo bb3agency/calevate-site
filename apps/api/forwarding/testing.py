@@ -1,5 +1,5 @@
 """The forwarding verification call (D-746): does a call to the client's published number
-arrive at its Calevate number, with whose number, and do two at once both get through?
+arrive at its WHYB Voice number, with whose number, and do two at once both get through?
 
 WHAT IT IS, AND WHY IT IS NOT A CAMPAIGN CALL. A business asks us, from its own account, to
 ring the number it has just told us is its own, so it can see its forward work. Nothing is
@@ -46,7 +46,7 @@ from decimal import Decimal
 from typing import Final, Literal
 from uuid import UUID
 
-from calevate_shared.calling_window import DEFAULT_WINDOW, ist_wall_clock, within_window
+from whyb_shared.calling_window import DEFAULT_WINDOW, ist_wall_clock, within_window
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -269,11 +269,11 @@ async def start_test(
     rings; a leg the platform refuses leaves the test `failed` with the code."""
     now = datetime.now(UTC)
     line = await read_line(session, line_id)
-    if line.calevate_number_e164 is None:
+    if line.whyb_number_e164 is None:
         raise _refuse(
-            "forwarding_needs_calevate_number",
-            "This number does not point at a Calevate number any more.",
-            "Choose your Calevate number for it, then test again.",
+            "forwarding_needs_whyb_number",
+            "This number does not point at a WHYB Voice number any more.",
+            "Choose your WHYB Voice number for it, then test again.",
         )
     await _gate(session, tenant_id=tenant_id, now=now)
     second = get_settings().forwarding_test_second_number

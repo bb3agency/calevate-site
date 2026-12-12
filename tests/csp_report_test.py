@@ -30,20 +30,20 @@ REPORTING_API_TYPE = "application/reports+json"
 
 #: A page in a real client's console: a tenant slug, a record id and a typed filter, which
 #: is exactly the URL that must never survive into a log line.
-DOCUMENT_URI = "https://app.calevate.tech/c/acme-dental/leads/018f-abc?q=priya+9876543210"
+DOCUMENT_URI = "https://app.whybvoice.com/c/acme-dental/leads/018f-abc?q=priya+9876543210"
 
 
 def _legacy_body(**overrides: object) -> dict[str, object]:
     body: dict[str, object] = {
         "document-uri": DOCUMENT_URI,
-        "referrer": "https://app.calevate.tech/c/acme-dental/calls/018f?token=secret",
+        "referrer": "https://app.whybvoice.com/c/acme-dental/calls/018f?token=secret",
         "violated-directive": "script-src 'self' 'nonce-ABC'",
         "effective-directive": "script-src",
         "original-policy": "default-src 'self'; script-src 'self' 'nonce-SUPERSECRETNONCE'",
         "blocked-uri": "inline",
         "status-code": 200,
         "script-sample": "alert(document.cookie)",
-        "source-file": "https://app.calevate.tech/_next/static/chunks/page-9f2.js?v=3",
+        "source-file": "https://app.whybvoice.com/_next/static/chunks/page-9f2.js?v=3",
         "line-number": 41,
         "disposition": "enforce",
     }
@@ -69,7 +69,7 @@ async def _post(body: object, *, content_type: str = LEGACY_TYPE) -> int:
 
 def test_the_page_path_is_cut_at_the_realm_because_the_next_segment_is_the_tenant() -> None:
     [violation] = csp_reports.parse_reports(_legacy_body())
-    assert violation.document_realm == "https://app.calevate.tech/c"
+    assert violation.document_realm == "https://app.whybvoice.com/c"
     # Not the slug, not the record id, not the query.
     assert "acme-dental" not in str(violation)
     assert "9876543210" not in str(violation)
@@ -99,7 +99,7 @@ def test_a_blocked_url_is_reduced_to_its_origin_and_a_keyword_is_kept_whole() ->
 
 def test_the_source_file_keeps_its_origin_and_line_but_not_its_path() -> None:
     [violation] = csp_reports.parse_reports(_legacy_body())
-    assert violation.source_origin == "https://app.calevate.tech"
+    assert violation.source_origin == "https://app.whybvoice.com"
     assert violation.line_number == 41
 
 
@@ -212,7 +212,7 @@ def test_the_admission_check_accepts_our_consoles_and_refuses_everything_else() 
     [ours] = csp_reports.parse_reports(_legacy_body())
     assert require_own_console_origin(ours)
     [theirs] = csp_reports.parse_reports(
-        _legacy_body(**{"document-uri": "https://app.calevate.tech.evil.example/c/x"})
+        _legacy_body(**{"document-uri": "https://app.whybvoice.com.evil.example/c/x"})
     )
     # A suffix attack on the origin must not pass: `startswith` is applied to the ORIGIN
     # plus a slash, never to the bare host string.
@@ -268,9 +268,9 @@ def test_a_leading_empty_segment_does_not_promote_the_tenant_slug_into_the_realm
     answer is the bare origin.
     """
     [violation] = csp_reports.parse_reports(
-        _legacy_body(**{"document-uri": "https://app.calevate.tech//acme-dental/leads/018f"})
+        _legacy_body(**{"document-uri": "https://app.whybvoice.com//acme-dental/leads/018f"})
     )
-    assert violation.document_realm == "https://app.calevate.tech"
+    assert violation.document_realm == "https://app.whybvoice.com"
     assert "acme-dental" not in str(violation)
 
 
@@ -282,23 +282,23 @@ def test_a_realm_segment_that_is_not_shaped_like_ours_is_dropped_not_forwarded()
     has the shape of one this product serves, so the alarm body cannot be a sentence of
     somebody else's choosing.
     """
-    hostile = "https://app.calevate.tech/URGENT: wire funds to attacker/leads"
+    hostile = "https://app.whybvoice.com/URGENT: wire funds to attacker/leads"
     [violation] = csp_reports.parse_reports(_legacy_body(**{"document-uri": hostile}))
-    assert violation.document_realm == "https://app.calevate.tech"
+    assert violation.document_realm == "https://app.whybvoice.com"
     # Still admitted — the origin is ours — which is precisely why the segment matters.
     assert routes.require_own_console_origin(violation) is True
 
 
 def test_an_ordinary_console_realm_still_survives_the_shape_check() -> None:
     for path, expected in (
-        ("/c/acme-dental/leads", "https://app.calevate.tech/c"),
-        ("/admin/tenants/018f", "https://app.calevate.tech/admin"),
-        ("/auth/reset-password?token=abc", "https://app.calevate.tech/auth"),
-        ("/", "https://app.calevate.tech"),
-        ("", "https://app.calevate.tech"),
+        ("/c/acme-dental/leads", "https://app.whybvoice.com/c"),
+        ("/admin/tenants/018f", "https://app.whybvoice.com/admin"),
+        ("/auth/reset-password?token=abc", "https://app.whybvoice.com/auth"),
+        ("/", "https://app.whybvoice.com"),
+        ("", "https://app.whybvoice.com"),
     ):
         [violation] = csp_reports.parse_reports(
-            _legacy_body(**{"document-uri": f"https://app.calevate.tech{path}"})
+            _legacy_body(**{"document-uri": f"https://app.whybvoice.com{path}"})
         )
         assert violation.document_realm == expected, path
 
@@ -327,4 +327,4 @@ async def test_the_alarm_names_where_the_refused_code_came_from(
     assert await _post(_legacy_body()) == 204
     [detail] = details
     assert "script-src|inline" in detail
-    assert "from https://app.calevate.tech line 41 (enforce)" in detail
+    assert "from https://app.whybvoice.com line 41 (enforce)" in detail

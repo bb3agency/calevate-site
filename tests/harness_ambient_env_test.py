@@ -153,7 +153,7 @@ def test_every_engine_in_the_literal_has_an_entry_in_the_derived_list() -> None:
     from typing import get_args
 
     from apps.api.engine import all_credential_env_keys
-    from calevate_shared.config import EngineName
+    from whyb_shared.config import EngineName
 
     all_credential_env_keys()  # raises AssertionError if an engine has no entry
     assert len(get_args(EngineName)) >= 2, "the Literal shrank — re-read the mapping"

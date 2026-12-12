@@ -6,7 +6,7 @@
 # ALLOW-LIST DISCIPLINE FOR SECRETS. `.env*` is excluded here as well as in .gitignore
 # because the two files answer different questions: .gitignore keeps a secret out of the
 # repo, .dockerignore keeps one that is sitting in the working directory on the VPS out
-# of an image layer. The deploy runs in `/var/www/calevate`, where the real `.env` lives
+# of an image layer. The deploy runs in `/var/www/whyb`, where the real `.env` lives
 # (DEPLOYMENT §6 tier 1) — so this line is not theoretical.
 .env
 .env.*

@@ -1,5 +1,5 @@
 /**
- * One rule for "an Indian mobile" in the browser, the same as `calevate_shared.indian_mobile`
+ * One rule for "an Indian mobile" in the browser, the same as `whyb_shared.indian_mobile`
  * on the server: ten digits opening 6, 7, 8 or 9 behind +91.
  */
 import { describe, expect, it } from "vitest";

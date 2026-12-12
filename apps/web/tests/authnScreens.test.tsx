@@ -43,13 +43,13 @@ import { noContent, problem, stubApi, type Routes } from "./harness";
 /** A signed-out realm: the restore refuses, so a guest page renders its form. */
 const SIGNED_OUT: Routes = {
   "GET /v1/auth/admin/session": problem(401, {
-    type: "urn:calevate:auth/unauthorized",
+    type: "urn:whyb:auth/unauthorized",
     title: "Unauthorized",
     detail: "Your session is not valid. Sign in again.",
     kind: "auth",
   }),
   "GET /v1/auth/client/session": problem(401, {
-    type: "urn:calevate:auth/unauthorized",
+    type: "urn:whyb:auth/unauthorized",
     title: "Unauthorized",
     detail: "Your session is not valid. Sign in again.",
     kind: "auth",
@@ -90,7 +90,7 @@ describe("§5.7 defect 2 — the sign-in screen is not a user-enumeration oracle
    */
   const refusal = (detail: string, title: string, remediation: string) =>
     problem(401, {
-      type: "urn:calevate:auth/invalid_credentials",
+      type: "urn:whyb:auth/invalid_credentials",
       title,
       detail,
       remediation,
@@ -266,7 +266,7 @@ describe("§5.7 defect 5 — the password does not survive the code step", () =>
     await renderPage(<AdminSignInPage />, {
       ...OTP_ROUTES,
       "POST /v1/auth/admin/login/otp": problem(401, {
-        type: `urn:calevate:auth/${AUTHN_CODES.invalidSecondFactor}`,
+        type: `urn:whyb:auth/${AUTHN_CODES.invalidSecondFactor}`,
         title: "Unauthorized",
         detail: "That code is not right.",
         kind: "auth",
@@ -601,7 +601,7 @@ describe("the set-password forms carry the hasher's real bounds", () => {
    * wire and not on the screen.
    */
   const BLOCKED = problem(422, {
-    type: "urn:calevate:auth/password_unacceptable",
+    type: "urn:whyb:auth/password_unacceptable",
     title: "Choose a different password",
     detail:
       "That password cannot be used. It is a straight run of keys along the keyboard.",
@@ -695,7 +695,7 @@ describe("the set-password forms carry the hasher's real bounds", () => {
  */
 function problemFor(code: string): ApiProblem {
   return new ApiProblem(401, {
-    type: `urn:calevate:auth/${code}`,
+    type: `urn:whyb:auth/${code}`,
     kind: "auth",
     title: "no",
     detail: "no",
@@ -721,7 +721,7 @@ describe("a reset link, end to end on each realm", () => {
   ];
 
   const SPENT = problem(422, {
-    type: "urn:calevate:auth/invalid_reset_token",
+    type: "urn:whyb:auth/invalid_reset_token",
     title: "That link is no longer usable",
     detail: "This link has already been used or has expired.",
     kind: "business_rule",
@@ -770,7 +770,7 @@ describe("a reset link, end to end on each realm", () => {
  */
 describe("an invitation link that was already used", () => {
   const SPENT = problem(422, {
-    type: "urn:calevate:auth/invitation_invalid",
+    type: "urn:whyb:auth/invitation_invalid",
     title: "That invitation is no longer usable",
     detail: "This invitation has been used or has expired.",
     kind: "business_rule",
@@ -805,7 +805,7 @@ describe("an operator setup link for an account that already has a password", ()
     await renderPage(<AdminBootstrapPage />, {
       ...SIGNED_OUT,
       "POST /v1/auth/admin/bootstrap/confirm": problem(409, {
-        type: "urn:calevate:auth/already_bootstrapped",
+        type: "urn:whyb:auth/already_bootstrapped",
         title: "This deployment already has an administrator",
         detail: "An operator account with a password already exists.",
         kind: "conflict",

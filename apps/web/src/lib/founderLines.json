@@ -1,5 +1,5 @@
 {
-  "about": "Founder-owned sample lines in Indian languages that the website shows (audit of 5 Nov 2026, founder rule 2: never hand-written in code). Moved here unchanged from the marketing components; each is an illustration of a call, never a fact. needs_native_review until the founder approves them. language.endonym.* is each language's own name in its own script, the reference names the server holds in calevate_shared/languages.py; a language's mark on the screens is its first letter.",
+  "about": "Founder-owned sample lines in Indian languages that the website shows (audit of 5 Nov 2026, founder rule 2: never hand-written in code). Moved here unchanged from the marketing components; each is an illustration of a call, never a fact. needs_native_review until the founder approves them. language.endonym.* is each language's own name in its own script, the reference names the server holds in whyb_shared/languages.py; a language's mark on the screens is its first letter.",
   "review": "needs_native_review",
   "reviewed_by": null,
   "lines": {

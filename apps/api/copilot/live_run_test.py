@@ -33,7 +33,7 @@ SENTINEL = "Checking the zebra-quartz campaigns"
 def azure_only(monkeypatch: pytest.MonkeyPatch) -> None:
     """`loop_test.azure_only`: the top rung of the ladder and no standby."""
     settings = get_settings()
-    monkeypatch.setattr(settings, "azure_openai_resource", "calevate-test", raising=False)
+    monkeypatch.setattr(settings, "azure_openai_resource", "whyb-test", raising=False)
     monkeypatch.setattr(settings, "azure_openai_api_key", "k", raising=False)
     monkeypatch.setattr(settings, "azure_openai_deployment", "dep", raising=False)
     monkeypatch.setattr(settings, "sarvam_api_key", None, raising=False)

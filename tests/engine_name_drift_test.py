@@ -1,6 +1,6 @@
 """One definition of the engine set, and a scanner that fails when a second appears.
 
-THE DEFECT THIS FILE EXISTS FOR (D-103). `calevate_shared.config.EngineName` grew
+THE DEFECT THIS FILE EXISTS FOR (D-103). `whyb_shared.config.EngineName` grew
 `cartesia` when D-93 landed the adapter. `apps/voice-runtime/engine_intake.py` had its
 own `EngineName = Literal["bolna", "fake"]`, and it did not. Two copies of one union in
 two deployables, disagreeing, with nothing in the tree able to notice: `check_wiring`
@@ -14,11 +14,11 @@ copy, and that the next one fails a test instead of shipping.
 
 TWO QUESTIONS, TWO HOMES, AND THEY ARE NOT THE SAME QUESTION
 ------------------------------------------------------------
-* **Which names may `ENGINE=` be?** `calevate_shared.config.EngineName`, with
+* **Which names may `ENGINE=` be?** `whyb_shared.config.EngineName`, with
   `SELECTABLE_ENGINES` as the importable value. A `Literal` because pydantic validates
   the setting against it and mypy checks comparisons against it.
 * **Which names does this codebase have an authenticity story for?**
-  `calevate_shared.engine.WEBHOOK_AUTH_BY_ENGINE`, whose keys are the shipped adapters.
+  `whyb_shared.engine.WEBHOOK_AUTH_BY_ENGINE`, whose keys are the shipped adapters.
   This is the set the voice-runtime receiver answers for.
 
 The second is a superset of the first, and the gap between them is exactly one entry:
@@ -45,8 +45,8 @@ import re
 from pathlib import Path
 from typing import Any
 
-from calevate_shared.config import SELECTABLE_ENGINES
-from calevate_shared.engine import WEBHOOK_AUTH_BY_ENGINE
+from whyb_shared.config import SELECTABLE_ENGINES
+from whyb_shared.engine import WEBHOOK_AUTH_BY_ENGINE
 from sqlalchemy import text
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -59,10 +59,10 @@ ALL_ENGINE_NAMES: frozenset[str] = SELECTABLE_ENGINES | frozenset(WEBHOOK_AUTH_B
 #: The two files allowed to spell these names in a collection, and what each one answers.
 #: Everything else must IMPORT one of them.
 CANONICAL_HOMES: dict[str, str] = {
-    "packages/shared/src/calevate_shared/config.py": (
+    "packages/shared/src/whyb_shared/config.py": (
         "`EngineName` / `SELECTABLE_ENGINES` — which names `ENGINE=` may be"
     ),
-    "packages/shared/src/calevate_shared/engine.py": (
+    "packages/shared/src/whyb_shared/engine.py": (
         "`WEBHOOK_AUTH_BY_ENGINE` — which names have an authenticity story"
     ),
 }
@@ -92,13 +92,13 @@ KNOWN_OPEN_COPIES: dict[str, str] = {
     # Who HOLDS a phone number: every real engine, and a client's own Plivo connection. A
     # request body is validated against it, so it has to be a Literal, which nothing can be
     # derived into; `test_every_real_engine_can_hold_numbers` keeps it to the same names.
-    "packages/shared/src/calevate_shared/carrier.py": "the number holders' Literal (D-1097)",
+    "packages/shared/src/whyb_shared/carrier.py": "the number holders' Literal (D-1097)",
 }
 
 
 def test_every_real_engine_can_hold_numbers() -> None:
-    from calevate_shared.carrier import ENGINE_NUMBER_PROVIDER
-    from calevate_shared.config import SELECTABLE_ENGINES
+    from whyb_shared.carrier import ENGINE_NUMBER_PROVIDER
+    from whyb_shared.config import SELECTABLE_ENGINES
 
     assert set(ENGINE_NUMBER_PROVIDER) == SELECTABLE_ENGINES - {"fake"}
 
@@ -178,7 +178,7 @@ def test_no_module_outside_the_two_homes_spells_the_engine_set() -> None:
         + "\n".join(f"  - {path}: {names}" for path, names in sorted(unexpected.items()))
         + "\n\nThere are exactly two homes for this set:\n"
         + "\n".join(f"  - {home}: {why}" for home, why in sorted(CANONICAL_HOMES.items()))
-        + "\nImport `calevate_shared.config.SELECTABLE_ENGINES` or the keys of "
+        + "\nImport `whyb_shared.config.SELECTABLE_ENGINES` or the keys of "
         "`WEBHOOK_AUTH_BY_ENGINE`; a second spelling drifts the first time either grows."
     )
 

@@ -266,7 +266,7 @@ const ORDER_INTENT = {
   amount_inr: "2500.10",
   amount_paise: 250010,
   currency: "INR",
-  notes: { calevate_tenant_id: "o1" },
+  notes: { whyb_tenant_id: "o1" },
   key_id: "rzp_test_publishable",
   provider_order_id: "order_TESTONLY0001",
   provider_order_pending: false,
@@ -583,7 +583,7 @@ describe("the top-up panel", () => {
           receipt: "clv_pack_max",
           amount_inr: "50000.00",
           amount_paise: 5000000,
-          notes: { calevate_tenant_id: "o1", calevate_pack_id: "max" },
+          notes: { whyb_tenant_id: "o1", whyb_pack_id: "max" },
           pack_id: "max",
         },
       }),
@@ -1140,7 +1140,7 @@ describe("the payment window", () => {
       routes({
         [INTENT]: ORDER_INTENT,
         [CALLBACK]: problem(401, {
-          type: "urn:calevate:auth/payment_signature_invalid",
+          type: "urn:whyb:auth/payment_signature_invalid",
           title: "Payment could not be verified",
           detail: "We could not confirm this payment was genuine.",
           remediation:

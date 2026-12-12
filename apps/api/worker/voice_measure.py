@@ -24,9 +24,9 @@ from functools import cache
 from pathlib import Path
 from typing import Any, Final
 
-from calevate_shared.call_script import compile_call_script
-from calevate_shared.engine import PLATFORM_CALL_VARIABLES, TODAY_VARIABLE, today_value
-from calevate_shared.voice_session import MeasureRequest, VoiceSession
+from whyb_shared.call_script import compile_call_script
+from whyb_shared.engine import PLATFORM_CALL_VARIABLES, TODAY_VARIABLE, today_value
+from whyb_shared.voice_session import MeasureRequest, VoiceSession
 
 from apps.api.agents.call_handling import platform_turn_detection
 from apps.api.agents.default_agent import read_default_agent

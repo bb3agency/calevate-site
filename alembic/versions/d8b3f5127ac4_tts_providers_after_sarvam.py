@@ -6,7 +6,7 @@ sub-processor; this migration touches neither. What it touches is one CHECK cons
 `platform_voice_catalog.provider`, which enumerated the TTS providers as
 `('sarvam', 'cartesia')` and was wrong in BOTH directions the moment the leg moved:
 
-* it still admitted `sarvam`, a provider `calevate_shared.model_lifecycle.TtsProvider` no
+* it still admitted `sarvam`, a provider `whyb_shared.model_lifecycle.TtsProvider` no
   longer has and `agents/voices.Voice.provider` can no longer hold; and
 * it refused `gnani`, which `TtsProvider` has carried since D-618 and which now serves the
   VALUE rung (`agents/voices.VOICE_TIER_OF_PROVIDER`). Without this, no Gnani voice can be

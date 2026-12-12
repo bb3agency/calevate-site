@@ -31,7 +31,7 @@ from apps.api.main import app
 from apps.api.tenancy.signup_routes import SignupIn
 from apps.workers import business_type as worker
 from apps.workers.script_assist import JsonAnswer
-from calevate_shared.verticals import templates as vertical_templates
+from whyb_shared.verticals import templates as vertical_templates
 from httpx import ASGITransport, AsyncClient
 from pydantic import ValidationError
 from sqlalchemy import text

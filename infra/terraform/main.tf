@@ -26,7 +26,7 @@ locals {
   min_recording_expiry_days = length(local.recording_expiry_days) > 0 ? min(local.recording_expiry_days...) : null
 }
 
-resource "aws_s3_bucket_lifecycle_configuration" "calevate" {
+resource "aws_s3_bucket_lifecycle_configuration" "whyb" {
   bucket = var.object_store_bucket
 
   lifecycle {

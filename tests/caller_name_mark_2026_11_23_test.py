@@ -6,8 +6,8 @@ from __future__ import annotations
 
 import pytest
 from apps.api.agents.live_apply import platform_prompt_revision
-from calevate_shared import engine
-from calevate_shared.engine import (
+from whyb_shared import engine
+from whyb_shared.engine import (
     CALLER_NAME_MARK,
     AgentConfig,
     compose_engine_prompt,
@@ -52,8 +52,8 @@ def test_the_publish_read_back_looks_for_the_script_as_it_was_sent() -> None:
     """The read-back asks whether the engine holds `fenced_script(...)`; with the mark applied
     on the way out only, every script greeting by name and title failed it ("script did
     not read back as sent", 23 Nov 2026)."""
-    from calevate_shared.engine import fenced_script
-    from calevate_shared.invisible_text import plain_joins
+    from whyb_shared.engine import fenced_script
+    from whyb_shared.invisible_text import plain_joins
 
     cfg = _cfg("Step 1: say నమస్కారం {{lead_name}} గారు, then why.")
     assert plain_joins(fenced_script(cfg.system_prompt)) in plain_joins(compose_engine_prompt(cfg))

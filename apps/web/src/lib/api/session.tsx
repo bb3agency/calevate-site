@@ -3,7 +3,7 @@
 /**
  * WHICH session a client-realm page speaks with — decided once, in one place.
  *
- * Two different principals legitimately arrive at `app.calevate.tech/c/<slug>`:
+ * Two different principals legitimately arrive at `app.whybvoice.com/c/<slug>`:
  *
  *  1. the client's own user, who holds a CLIENT-realm session, and
  *  2. an operator following "View as client" out of the admin console (D-22), who holds
@@ -50,7 +50,7 @@
  *
  * `viewAsSession` presenting an admin-realm credential is only useful if the ADMIN
  * realm's session is the one this document has restored — and it must be, because the
- * operator arriving here from admin.calevate.tech has an admin session and no
+ * operator arriving here from admin.whybvoice.com has an admin session and no
  * client-realm session at all. So the same marker, read in the same place, chooses the
  * provider and the session together. Splitting that decision across two files is how they
  * would eventually disagree, and a page whose restored realm and presented credential
@@ -86,7 +86,7 @@ export const VIEW_AS_ADMIN = "admin";
  * "View as client" linked to a RELATIVE `/c/<slug>?view=admin`. That is correct in
  * development, where both realms are one origin on `localhost:3000`, and it 404s in
  * production — because the two realms are two hostnames and `admin.` REFUSES `/c/` on
- * purpose. `infra/nginx/calevate.conf.template` returns 404 there so an operator
+ * purpose. `infra/nginx/whyb.conf.template` returns 404 there so an operator
  * hostname cannot serve a client dashboard, which is the isolation D-177 and P7.3 are
  * about. The link was asking the operator console for a page it is designed never to
  * serve, and an operator opening view-as got the not-found screen.

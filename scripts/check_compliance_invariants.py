@@ -398,7 +398,7 @@ def gate_registry() -> GateRegistry:
     from apps.api.engine.capabilities import require_call_compliance_floor
     from apps.api.engine.forwarding_probe import PlacesForwardingTests
     from apps.workers.whatsapp import Destination, get_whatsapp_transport
-    from calevate_shared.engine import (
+    from whyb_shared.engine import (
         TRUTHFUL_ANSWER_DIRECTIVE,
         TRUTHFUL_ANSWER_MARKER,
         AgentConfig,
@@ -1157,7 +1157,7 @@ def truthful_answer_unfalsifiable(roots: Iterable[Path] | None = None) -> list[s
             if isinstance(node, ast.Assign):
                 targets = {t.id for t in node.targets if isinstance(t, ast.Name)}
                 rebound = sorted(targets & registry.truthful_names)
-                if rebound and not path.endswith("calevate_shared/engine.py"):
+                if rebound and not path.endswith("whyb_shared/engine.py"):
                     failures.append(
                         f"{path} rebinds {rebound[0]}. The rule a client cannot remove is "
                         "a constant in the portability contract; a second binding is a "
@@ -1562,7 +1562,7 @@ def check_schema() -> list[str]:
 # --- gate -----------------------------------------------------------------------
 
 
-#: The names D-674's rule lives under. A rebinding outside `calevate_shared/engine.py` or a
+#: The names D-674's rule lives under. A rebinding outside `whyb_shared/engine.py` or a
 #: keyword of the same name is a second answer to "what does the rule say", which is how a
 #: per-tenant "soften the confidentiality wording" switch would start.
 _CONFIDENTIALITY_NAMES: frozenset[str] = frozenset(
@@ -1578,7 +1578,7 @@ def confidentiality_rule_unwithdrawable(roots: Iterable[Path] | None = None) -> 
     a per-agent variant, and nothing outside its home rebinds it or passes it as a keyword.
     Whether the ENGINE holds it is a runtime fact, scored by `agents/verification.judge`.
     """
-    from calevate_shared.engine import (
+    from whyb_shared.engine import (
         CLIENT_SCRIPT_CLOSE,
         CONFIDENTIALITY_MARKER,
         CONFIDENTIALITY_RULE,
@@ -1633,7 +1633,7 @@ def confidentiality_rule_unwithdrawable(roots: Iterable[Path] | None = None) -> 
             if isinstance(node, ast.Assign):
                 targets = {t.id for t in node.targets if isinstance(t, ast.Name)}
                 rebound = sorted(targets & _CONFIDENTIALITY_NAMES)
-                if rebound and not path.endswith("calevate_shared/engine.py"):
+                if rebound and not path.endswith("whyb_shared/engine.py"):
                     failures.append(
                         f"{path} rebinds {rebound[0]}; a second binding is a second rule, "
                         "and only one of them reaches the model"

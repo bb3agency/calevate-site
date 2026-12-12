@@ -54,7 +54,7 @@ from apps.workers.engine_reconciliation import (
     SWEEP_MINUTES,
     sweep_engine_drift,
 )
-from calevate_shared.engine import (
+from whyb_shared.engine import (
     TRUTHFUL_ANSWER_MARKER,
     AgentSnapshot,
     EngineAgentRef,

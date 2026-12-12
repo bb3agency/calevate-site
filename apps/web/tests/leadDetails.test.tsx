@@ -595,7 +595,7 @@ describe("suggested changes to what a job notes (D-889, D-1029)", () => {
         if (failed) return suggestions();
         failed = true;
         return problem(503, {
-          type: "https://calevate.tech/problems/unavailable",
+          type: "https://whybvoice.com/problems/unavailable",
           title: "Not available",
           status: 503,
           kind: "transient",
@@ -641,7 +641,7 @@ describe("suggested changes to what a job notes (D-889, D-1029)", () => {
       [`POST ${BASE}/0123456789abcdef/accept`]: () => {
         accepted = true;
         return problem(422, {
-          type: "https://calevate.tech/problems/engine_unavailable",
+          type: "https://whybvoice.com/problems/engine_unavailable",
           title: "Saved, but not on its calls yet",
           status: 422,
           kind: "business_rule",

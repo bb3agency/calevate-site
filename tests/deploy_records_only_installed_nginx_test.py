@@ -7,7 +7,7 @@ DEPLOYMENT §9.5a keeps the whole first pass in — rendered the config, PRINTED
 
 On the first host that ever used it, that record was two commits ahead of the disk for
 three attempts running: `.deploy-state` said the apex vhost was live and
-`/etc/nginx/conf.d/calevate-site.conf` had never heard of `calevate.tech`. A deploy
+`/etc/nginx/conf.d/whyb-site.conf` had never heard of `whybvoice.com`. A deploy
 record that can be wrong is worse than no record at all, because the next operator reads
 it instead of reading the disk — which is exactly what happened.
 

@@ -54,7 +54,7 @@ async def _audit_actions(tenant_id: uuid.UUID) -> list[str]:
 async def _endpoint(http: httpx.AsyncClient, slug: str, token: str) -> str:
     created = await http.post(
         "/v1/integrations/endpoints",
-        json={"url": "https://crm.example.com/hooks/calevate", "events": ["lead.created"]},
+        json={"url": "https://crm.example.com/hooks/whyb", "events": ["lead.created"]},
         headers=_headers(slug, token, "create_endpoint"),
     )
     assert created.status_code == 201, created.text
@@ -83,7 +83,7 @@ async def test_an_endpoint_edit_changes_events_and_opt_ins_and_is_audited() -> N
     body = edited.json()
     assert sorted(body["events"]) == ["call.completed", "lead.created"]
     assert body["include_transcript"] is True
-    assert body["url"] == "https://crm.example.com/hooks/calevate"
+    assert body["url"] == "https://crm.example.com/hooks/whyb"
     assert "integration_endpoint.updated" in await _audit_actions(tenant_id)
 
 

@@ -12,7 +12,7 @@ import { lookup } from "@/lib/lookup";
  * the screen already holds, including call and transcript languages no agent speaks.
  *
  * English names keyed by the base language code, matching the server's
- * (`calevate_shared.languages`, `english_name`, without the region).
+ * (`whyb_shared.languages`, `english_name`, without the region).
  */
 const BASE_NAMES: Readonly<Record<string, string>> = {
   te: "Telugu",

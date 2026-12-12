@@ -86,7 +86,7 @@ def _refuse_bad_kind(kind: str) -> None:
     if kind not in INTEGRATION_KINDS:
         raise ProblemError.business_rule(
             "integration_kind_unknown",
-            f"{kind!r} is not an integration Calevate can hold a credential for.",
+            f"{kind!r} is not an integration WHYB Voice can hold a credential for.",
             remediation=f"Use one of: {', '.join(INTEGRATION_KINDS)}.",
         )
 

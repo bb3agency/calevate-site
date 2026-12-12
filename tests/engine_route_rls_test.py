@@ -11,7 +11,7 @@ that a client's own session should see a neighbour's row, which is what
 
 Until migration `b8e2d47f0c19` the write policy on both was
 `tenant_id = <guc> OR <guc> IS NULL`, so a session with NO `app.tenant_id` could INSERT,
-UPDATE or DELETE a row naming any tenant at all — measured as `calevate_app`
+UPDATE or DELETE a row naming any tenant at all — measured as `whyb_app`
 (NOSUPERUSER NOBYPASSRLS) on a migrated database, 10 Sep 2026: an untenanted
 `INSERT INTO engine_agent_routes ... VALUES (<arbitrary tenant>, ...)` returned
 `INSERT 0 1`. That is the table that decides WHICH AGENT AN INBOUND NUMBER REACHES, so the
@@ -158,7 +158,7 @@ async def test_a_neighbours_session_reads_none_of_another_tenants_routes(
 
     Both `*_global_read` policies were `FOR SELECT USING (true)`. Permissive policies are
     OR'd per command, so that arm applied to EVERY session and not only to the untenanted
-    one it was granted for: measured as `calevate_app` on 14 Sep 2026, tenant B's session
+    one it was granted for: measured as `whyb_app` on 14 Sep 2026, tenant B's session
     counted 1 of tenant A's rows on each table. Nothing in either exemption's reasoning
     asks for that — every question it names (an inbound webhook carrying only a vendor id,
     the drift batch read, the KB orphan sweep) is one a tenant session cannot ask at all —

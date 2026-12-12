@@ -43,7 +43,7 @@ def _client() -> AsyncClient:
     peer = f"2001:db8:{uuid.uuid4().hex[:4]}:{uuid.uuid4().hex[:4]}::1"
     return AsyncClient(
         transport=ASGITransport(app=app, client=(peer, 12345)),
-        base_url="https://api.calevate.tech",
+        base_url="https://api.whybvoice.com",
     )
 
 
@@ -51,8 +51,8 @@ def _client() -> AsyncClient:
 async def accounts() -> AsyncIterator[dict[str, tuple[uuid.UUID, str]]]:
     """One live subject per realm, each with `OLD_PASSWORD`."""
     admin_id, user_id = uuid.uuid4(), uuid.uuid4()
-    admin_email = f"reset-e2e-{admin_id.hex[:10]}@calevate-test.example"
-    user_email = f"reset-e2e-{user_id.hex[:10]}@calevate-test.example"
+    admin_email = f"reset-e2e-{admin_id.hex[:10]}@whyb-test.example"
+    user_email = f"reset-e2e-{user_id.hex[:10]}@whyb-test.example"
     async with untenanted_session() as session:
         await session.execute(
             text(
@@ -158,7 +158,7 @@ async def test_a_reset_from_request_to_sign_in(
             if realm == "admin"
             else console_links.CLIENT_RESET_PASSWORD_PATH
         )
-        assert link.netloc == ("admin.calevate.tech" if realm == "admin" else "app.calevate.tech")
+        assert link.netloc == ("admin.whybvoice.com" if realm == "admin" else "app.whybvoice.com")
         assert link.path == expected_path
         assert (
             console_links.password_reset_link(realm, secret)

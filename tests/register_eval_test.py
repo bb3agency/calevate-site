@@ -15,15 +15,15 @@ from typing import Any
 
 import pytest
 from apps.workers.chat import ChatMessage, ChatOutcome, TokenUsage
-from calevate_shared import engine
-from calevate_shared.engine import (
+from whyb_shared import engine
+from whyb_shared.engine import (
     CONFIDENTIALITY_RULE,
     TRUTHFUL_ANSWER_MARKER,
     compose_engine_prompt,
     truthful_answer_directive,
     without_this_call,
 )
-from calevate_shared.spoken_style import candidate_prompt_examples, style_for
+from whyb_shared.spoken_style import candidate_prompt_examples, style_for
 from scripts import register_eval as harness
 
 FIXTURE = harness.load_fixture()

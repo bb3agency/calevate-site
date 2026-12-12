@@ -61,7 +61,7 @@ const directives = (p: string): string[] =>
     .filter(Boolean);
 
 function policyFor(pathname: string): string | null {
-  const response = middleware(new NextRequest(new URL(`https://app.calevate.tech${pathname}`)));
+  const response = middleware(new NextRequest(new URL(`https://app.whybvoice.com${pathname}`)));
   return response.headers.get(REFERRER_POLICY_HEADER_NAME);
 }
 
@@ -112,7 +112,7 @@ describe("the middleware's Referrer-Policy", () => {
 
   it("still sets the CSP on a token-bearing route", () => {
     // The header is ADDED to that response, not swapped for the one already there.
-    const response = middleware(new NextRequest(new URL(`https://app.calevate.tech${CLIENT_RESET_PATH}`)));
+    const response = middleware(new NextRequest(new URL(`https://app.whybvoice.com${CLIENT_RESET_PATH}`)));
     expect(response.headers.get("Content-Security-Policy")).toContain("frame-ancestors 'self'");
   });
 });
@@ -122,13 +122,13 @@ describe("the access log", () => {
 
   it("logs a redacted referer, never $http_referer itself", () => {
     const format = logFormat.filter((line) => line.startsWith("log_format") || line.startsWith("'"));
-    expect(format.join(" ")).toContain("$calevate_logged_referer");
+    expect(format.join(" ")).toContain("$whyb_logged_referer");
     expect(format.join(" ")).not.toContain("$http_referer");
   });
 
   it("maps the referer through the same token redaction as the request uri", () => {
     const maps = logFormat.join("\n");
-    expect(maps).toContain("map $http_referer $calevate_logged_referer");
+    expect(maps).toContain("map $http_referer $whyb_logged_referer");
     // Both maps must key on the parameter name, so adding a second secret-bearing
     // parameter is one change in one file.
     expect(maps.match(/token=/g)?.length ?? 0).toBeGreaterThanOrEqual(4);
@@ -137,18 +137,18 @@ describe("the access log", () => {
 
 describe("the edge Referrer-Policy", () => {
   it("defers to the app's value instead of appending after it", () => {
-    const header = directives("snippets/calevate-headers.conf").find((line) =>
+    const header = directives("snippets/whyb-headers.conf").find((line) =>
       line.startsWith("add_header Referrer-Policy"),
     );
     expect(header).toBeDefined();
     // A literal here would be appended AFTER the app's header and would win.
-    expect(header).toContain("$calevate_referrer_policy");
+    expect(header).toContain("$whyb_referrer_policy");
     expect(header).not.toContain("strict-origin-when-cross-origin");
   });
 
   it("keeps the default for everything the app does not answer for", () => {
-    const template = directives("calevate.conf.template").join("\n");
-    expect(template).toContain("map $upstream_http_referrer_policy $calevate_referrer_policy");
+    const template = directives("whyb.conf.template").join("\n");
+    expect(template).toContain("map $upstream_http_referrer_policy $whyb_referrer_policy");
     // The default arm is the console-wide policy; the `~.` arm (upstream answered) is
     // empty, and nginx adds no header for an empty value.
     expect(template).toMatch(/default\s+"strict-origin-when-cross-origin";/);

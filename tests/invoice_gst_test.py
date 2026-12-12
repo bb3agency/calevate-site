@@ -8,7 +8,7 @@ a second COMPUTATION, so the test that matters most in this file is the anti-for
 the client's document and ops's document must be identical field for field. A bill that
 disagrees with itself is worse than a bill nobody can see.
 
-**AL2 — it was not a valid Indian tax invoice.** It printed the word "Calevate" and
+**AL2 — it was not a valid Indian tax invoice.** It printed the word "WHYB Voice" and
 charged a flat 18% with no supplier GSTIN, no recipient GSTIN, no HSN/SAC, no place of
 supply and no registered address, so a B2B client could not claim input credit against
 it. The identity VALUES are a founder decision that has not been taken, so the code is
@@ -75,7 +75,7 @@ def gst_registered(monkeypatch: pytest.MonkeyPatch) -> Any:
     """
 
     def _configure(gstin: str = SUPPLIER_GSTIN, sac: str = "998315") -> None:
-        monkeypatch.setenv("GST_SUPPLIER_LEGAL_NAME", "Calevate")
+        monkeypatch.setenv("GST_SUPPLIER_LEGAL_NAME", "WHYB Voice")
         monkeypatch.setenv("GST_SUPPLIER_ADDRESS", "Plot 42, Madhapur, Hyderabad 500081")
         monkeypatch.setenv("GST_SUPPLIER_GSTIN", gstin)
         monkeypatch.setenv("GST_SUPPLY_SAC", sac)
@@ -409,7 +409,7 @@ async def test_a_partial_identity_is_still_a_refusal(gst_registered: Any) -> Non
     assert body["supplier"]["gstin"] is None
     # The three that WERE configured still print — the refusal is about the document's
     # claim, not about hiding what we know.
-    assert body["supplier"]["legal_name"] == "Calevate"
+    assert body["supplier"]["legal_name"] == "WHYB Voice"
     assert body["supplier"]["sac"] == "998315"
 
 
@@ -424,7 +424,7 @@ async def test_with_the_identity_configured_it_is_a_tax_invoice(gst_registered: 
 
     assert body["document_type"] == "tax_invoice"
     assert "document_blockers" not in body
-    assert body["supplier"]["legal_name"] == "Calevate"
+    assert body["supplier"]["legal_name"] == "WHYB Voice"
     assert body["supplier"]["address"] == "Plot 42, Madhapur, Hyderabad 500081"
     assert body["supplier"]["gstin"] == SUPPLIER_GSTIN
     assert body["supplier"]["state_name"] == "Telangana"
@@ -731,7 +731,7 @@ def _settings_with(*, gstin: str, sac: str) -> Any:
     """
 
     class _Stub:
-        gst_supplier_legal_name = "Calevate"
+        gst_supplier_legal_name = "WHYB Voice"
         gst_supplier_address = "Plot 42, Madhapur, Hyderabad 500081"
         gst_supplier_gstin = gstin
         gst_supply_sac = sac

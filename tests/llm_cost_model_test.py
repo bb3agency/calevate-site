@@ -62,7 +62,7 @@ from apps.api.billing.rates import (
     llm_reference_inr_per_ktok,
 )
 from apps.api.core.settings import get_settings
-from calevate_shared.engine import (
+from whyb_shared.engine import (
     AZURE_OPENAI_DEFAULT_MODEL,
     AZURE_OPENAI_MODELS,
     GOOGLE_DIRECT_MODELS,
@@ -542,7 +542,7 @@ def test_a_non_positive_attested_price_is_refused() -> None:
     good = {
         "model": "gpt-5.4-mini",
         "read_on": date(2026, 8, 23),
-        "attested_by": "ops@calevate.tech",
+        "attested_by": "ops@whybvoice.com",
         "source": "openai console invoice 2026-08",
     }
     with pytest.raises(ValueError, match="non-positive price"):
@@ -569,4 +569,4 @@ def test_an_attestation_with_no_reader_or_no_source_is_refused() -> None:
     with pytest.raises(ValueError, match="no reader or no source"):
         LlmPriceAttestation(attested_by="   ", source="an invoice", **priced)
     with pytest.raises(ValueError, match="no reader or no source"):
-        LlmPriceAttestation(attested_by="ops@calevate.tech", source="", **priced)
+        LlmPriceAttestation(attested_by="ops@whybvoice.com", source="", **priced)

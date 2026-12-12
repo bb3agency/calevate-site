@@ -13,8 +13,8 @@ ring, all of these are ordinary events:
   number row is deleted outright — `campaigns.number_id` is `ON DELETE SET NULL`, so the
   campaign keeps running with no number at all;
 - the client's Principal Entity registration is suspended, or their TM authorisation of
-  Calevate is withdrawn (`record_dlt_registration`);
-- **Calevate's own telemarketer registration lapses** — one row, every tenant at once,
+  WHYB Voice is withdrawn (`record_dlt_registration`);
+- **WHYB Voice's own telemarketer registration lapses** — one row, every tenant at once,
   and SEC-COMP §3 is explicit that dialling then "is not a client with a paperwork gap,
   it is US dialling as an unregistered telemarketer";
 - a campaign that was already `running` when the provenance columns landed answers
@@ -70,7 +70,7 @@ from apps.api.engine import get_engine, reset_engine_cache
 from apps.api.engine.fake import FakeEngine
 from apps.workers import campaign_dispatch
 from apps.workers.campaign_dispatch import ACTIVE_STATUSES, dispatch_campaign_tick
-from calevate_shared.engine import CallContext
+from whyb_shared.engine import CallContext
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 from tests.conftest import (
@@ -1165,11 +1165,11 @@ async def test_every_blocked_dial_records_the_rule_the_runbook_sends_operators_t
         return [
             str(record.rule)
             for record in caplog.records
-            if record.name == "calevate.metric"
+            if record.name == "whyb.metric"
             and getattr(record, "metric", None) == "compliance_blocks"
         ]
 
-    with caplog.at_level(logging.INFO, logger="calevate.metric"):
+    with caplog.at_level(logging.INFO, logger="whyb.metric"):
         # Tick one: two dialable, one suppressed. The dials are the positive control.
         first = await _tick_one_campaign(tenant_id, campaign_id)
         assert first == {"dialled": 2, "blocked": 1, "exhausted": 0}, first
@@ -1245,7 +1245,7 @@ async def test_the_halt_still_stops_the_dial_when_redis_is_unreachable(
     async def _durable() -> loadshed.PlatformStatus:
         return loadshed.PlatformStatus(mode="normal", outbound_halted=halted)
 
-    monkeypatch.setattr(loadshed, "_REDIS_KEY", f"calevate:test:{uuid.uuid4().hex}")
+    monkeypatch.setattr(loadshed, "_REDIS_KEY", f"whyb:test:{uuid.uuid4().hex}")
     monkeypatch.setattr(loadshed, "_memo", None)
     monkeypatch.setattr(loadshed, "_read_durable", _durable)
     monkeypatch.setattr(loadshed, "get_redis", _DeadRedis)

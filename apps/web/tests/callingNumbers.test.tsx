@@ -10,7 +10,7 @@ import { renderClientPage } from "./harness";
 
 /**
  * The calling numbers card (D-941, amended 30 Oct 2026): the client confirms its numbers
- * and authorises Calevate to register them. What it shows before and after the
+ * and authorises WHYB Voice to register them. What it shows before and after the
  * enforcement date, what it sends (no date, no reference), and who may press it.
  * `POST` is `org:manage`.
  */
@@ -84,7 +84,7 @@ describe("the calling numbers card", () => {
     expect(document.querySelector('input[type="date"]')).toBeNull();
     expect(document.querySelector('input[type="text"]')).toBeNull();
     expect(screen.getByText(WE_REGISTER)).toBeTruthy();
-    expect(WE_REGISTER).toBe("Calevate registers them with the telephone company for you.");
+    expect(WE_REGISTER).toBe("WHYB Voice registers them with the telephone company for you.");
 
     const boxes = screen.getAllByRole("checkbox");
     // Two rented numbers, ticked, and the authorisation, not ticked.

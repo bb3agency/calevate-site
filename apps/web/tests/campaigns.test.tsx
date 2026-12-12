@@ -185,7 +185,7 @@ describe("the consent declaration on a draft", () => {
 });
 
 describe("the kind of call on Edit", () => {
-  it("offers Service only while Calevate's telemarketer registration is not live, and never Transactional", async () => {
+  it("offers Service only while WHYB Voice's telemarketer registration is not live, and never Transactional", async () => {
     await renderClientPage(
       <EditCampaignPage params={Promise.resolve({ slug: "acme", campaignId: CAMPAIGN_ID })} />,
       newRoutes({ [`/v1/campaigns/${CAMPAIGN_ID}`]: progressFixture({ classification: "service" }) }),

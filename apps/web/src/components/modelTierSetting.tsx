@@ -25,7 +25,7 @@ import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
  * It is laid out like the Voice section: a summary row saying what runs now and where that
  * comes from, the options as cards, and a save bar that appears only once the choice differs
  * from what is saved. Following the level above is the first card ("Organisation default" on
- * an agent, "Calevate's default" on the account) and sends `null`; a tier card pins that tier.
+ * an agent, "WHYB Voice's default" on the account) and sends `null`; a tier card pins that tier.
  *
  * Every figure is the server's (`client_surcharge_inr_per_minute`, hard rule 7). A tier, never
  * a model or the company behind it (D-679).
@@ -53,9 +53,9 @@ const COPY: Record<
   organisation: {
     row: "Model your agents use",
     legend: "Model for all your agents",
-    follow: "Calevate's default",
+    follow: "WHYB Voice's default",
     follows: (label) =>
-      `${label} now. Follows Calevate's default when it changes.`,
+      `${label} now. Follows WHYB Voice's default when it changes.`,
     note: "Applies from the next call.",
   },
 };
@@ -95,7 +95,7 @@ type ModelTierSettingProps = {
 
 export function ModelTierSetting(props: ModelTierSettingProps) {
   // On a voice platform that runs its own models the model is included in the per-minute
-  // price and chosen by Calevate (D-750): no picker that would change nothing.
+  // price and chosen by WHYB Voice (D-750): no picker that would change nothing.
   if (props.catalogue.tier_choosable === false) {
     return <IncludedModel note={props.catalogue.tier_note} />;
   }
@@ -218,7 +218,7 @@ function IncludedModel({ note }: { note: string | null | undefined }) {
       </p>
       <InfoTip label="the language model">
         <p>
-          Calevate picks it, and it is part of each minute&apos;s price. Nothing to
+          WHYB Voice picks it, and it is part of each minute&apos;s price. Nothing to
           choose, nothing extra to pay.
         </p>
       </InfoTip>

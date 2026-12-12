@@ -47,10 +47,10 @@ import { LEGAL_DOCUMENTS } from "@/lib/legal";
  */
 export const metadata: Metadata = publicPageMetadata({
   path: "/resources",
-  title: "Resources — Calevate",
+  title: "Resources — WHYB Voice",
   description:
     "Where to start on this site, the published legal documents, and a plain-language " +
-    "glossary of the words Calevate uses.",
+    "glossary of the words WHYB Voice uses.",
 });
 
 /** The reading order that actually helps somebody deciding. */
@@ -70,7 +70,7 @@ const READING: readonly { href: string; title: string; body: string }[] = [
       "you receive, and which of the four have a suite of test calls behind them today.",
   },
   {
-    href: "/why-calevate",
+    href: "/why-whyb-voice",
     title: "Why this rather than hiring",
     body:
       "The five things a salary cannot buy, why this does not replace your sales team, and " +
@@ -343,7 +343,7 @@ export default function ResourcesPage() {
           id="documents"
           eyebrow="The documents"
           title="Everything we publish, in full"
-          lede="Which of these applies to you depends on whether you buy Calevate, work for a business that does, or received a call from one — each page says so at the top."
+          lede="Which of these applies to you depends on whether you buy WHYB Voice, work for a business that does, or received a call from one — each page says so at the top."
         >
           <ul className={`${HOME.contentGap} grid gap-3 sm:grid-cols-2 lg:grid-cols-4`}>
             {LEGAL_DOCUMENTS.map((doc) => (

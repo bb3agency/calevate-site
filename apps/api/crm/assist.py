@@ -95,9 +95,9 @@ from decimal import Decimal
 from typing import Final, Protocol
 from uuid import UUID
 
-from calevate_shared.engine import SARVAM_DEFAULT_LLM
-from calevate_shared.extraction import ExtractionSchemaSpec
-from calevate_shared.lead_fields import with_core
+from whyb_shared.engine import SARVAM_DEFAULT_LLM
+from whyb_shared.extraction import ExtractionSchemaSpec
+from whyb_shared.lead_fields import with_core
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 

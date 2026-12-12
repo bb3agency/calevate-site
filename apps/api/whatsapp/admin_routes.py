@@ -1,5 +1,5 @@
 """The operator's view of clients' WhatsApp (D-784): Meta's weekly onboarding count against
-the limit, whether Calevate's Meta app is configured, and each client's accounts, templates
+the limit, whether WHYB Voice's Meta app is configured, and each client's accounts, templates
 and webhook health.
 
 The directory is an `admin_session()`; each client is then read under its OWN tenant session

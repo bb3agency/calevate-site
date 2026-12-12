@@ -1,4 +1,4 @@
-# What stops Calevate serving US clients — and what it costs to operate from India (7 Sep 2026)
+# What stops WHYB Voice serving US clients — and what it costs to operate from India (7 Sep 2026)
 
 **Status:** research memo, not a decision. Nothing in code or in
 `docs/legal/LEGAL-OPS-PLAYBOOK.md` changes because of this file. It records the answer to
@@ -19,7 +19,7 @@ before any of it becomes a contract or a filing.
 ## 1. The binding constraint is a decision, not a law
 
 - `docs/legal/LEGAL-OPS-PLAYBOOK.md` §0 (REPO) freezes scope: **India-only B2B, no foreign
-  clients**, founder is a **sole proprietor** trading as "Calevate" (no company), AP + TS
+  clients**, founder is a **sole proprietor** trading as "WHYB Voice" (no company), AP + TS
   only, no GST registration at launch, Udyam MSME, Model B numbers (each client buys and
   KYCs their own carrier number), founder = DLT Telemarketer, each client = a
   Principal Entity. It closes with: if any of that changes — a foreign client among them —

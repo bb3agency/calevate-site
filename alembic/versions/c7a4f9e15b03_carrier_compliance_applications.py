@@ -9,7 +9,7 @@ WHAT THIS IS FOR
 `docs/evidence/orchestrator-commercial-and-carrier-2026-09-13.md` §5.2: the carrier
 distinguishes a **Direct Brand** (one compliance application, for the brand's own calls)
 from a **Reseller** (*a separate approved compliance application for each customer*).
-Calevate sells agents to other businesses, so Calevate is a reseller — and every tenant
+WHYB Voice sells agents to other businesses, so WHYB Voice is a reseller — and every tenant
 therefore needs its own carrier compliance application, ACCEPTED, before a number can be
 rented for them or assigned to them. That evidence document states plainly that this
 "means the tenant lifecycle gains a gating, human-signature-bearing KYC stage between
@@ -82,7 +82,7 @@ THE CHECKS, AND THE QUESTION EACH ANSWERS
 * `ck_..._rejected_names_its_reason` — `kyc_records`' rule, for its reason: "rejected, no
   reason recorded" is the ticket nobody can close.
 * `ck_..._decided_names_its_operator` — an acceptance or a rejection is a fact a person at
-  Calevate relayed from the carrier. A decision nobody signed is not evidence.
+  WHYB Voice relayed from the carrier. A decision nobody signed is not evidence.
 
 RLS
 ---

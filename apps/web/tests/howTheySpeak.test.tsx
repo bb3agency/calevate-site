@@ -240,7 +240,7 @@ describe("Company training", () => {
       "/v1/me": OWNER,
       [PATH]: training({ overview: "We build flats.", training: "Address people as sir or madam.", version: 3 }),
       [`PUT ${PATH}/training`]: problem(409, {
-        type: "https://calevate.tech/problems/company_training_changed",
+        type: "https://whybvoice.com/problems/company_training_changed",
         title: "Changed elsewhere",
         status: 409,
         kind: "conflict",

@@ -35,7 +35,7 @@ from apps.workers.script_assist import JsonAnswer, ScriptBrief, UnusableAnswerEr
 from apps.workers.script_context import ScriptContext
 from apps.workers.script_writer import OutcomesAsk, WriteRequest, write_script
 from apps.workers.step_writer import StepAsk, parsed_step, step_request
-from calevate_shared.call_script import (
+from whyb_shared.call_script import (
     CALL_BACK,
     END_OF_CALL,
     CallScript,
@@ -43,7 +43,7 @@ from calevate_shared.call_script import (
     StageBranch,
     StepExamples,
 )
-from calevate_shared.opening_notices import SaidNotices
+from whyb_shared.opening_notices import SaidNotices
 
 LANG = "en-IN"
 CAP = AssistCapability(available=True)
@@ -438,7 +438,7 @@ def test_the_holder_writer_maps_each_ask_to_one_mode() -> None:
 
 def test_one_lint_context_carries_the_holders_language_details_and_direction() -> None:
     from apps.api.agents.script_builder import JobDetails
-    from calevate_shared.call_script import CollectField
+    from whyb_shared.call_script import CollectField
 
     context = _context(
         details=JobDetails(asked=(CollectField(label="Crop"),), judged=("Mood",)),
@@ -481,7 +481,7 @@ def test_the_step_answer_schema_names_every_call_language() -> None:
 
 
 def test_a_long_instruction_is_cut_to_fit_the_step_detail_with_its_examples_pointer() -> None:
-    from calevate_shared.call_script import STAGE_DETAIL_MAX
+    from whyb_shared.call_script import STAGE_DETAIL_MAX
 
     words = step_writer.StepWords(
         instruction=("Guide them gently through the whole thing. " * 20)[:STAGE_DETAIL_MAX],

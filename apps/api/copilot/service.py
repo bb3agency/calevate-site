@@ -37,14 +37,14 @@ from typing import Any, Final, Literal
 from uuid import UUID
 
 import httpx
-from calevate_shared.engine import (
+from whyb_shared.engine import (
     SARVAM_DEFAULT_LLM,
     azure_openai_base_url,
     google_native_base_url,
     google_openai_compat_base_url,
     keeps_default_temperature,
 )
-from calevate_shared.spoken_guard import (
+from whyb_shared.spoken_guard import (
     english_problem,
     has_indic_letters,
     textbook_note,
@@ -195,7 +195,7 @@ STREAM_IDLE_S: Final = 15.0
 #:
 #: ⚠ **THE GEMINI TRAP IS THE REASON THE NUMBER MATTERS MORE ON THAT LEG, AND IT IS WHY THIS
 #: CEILING IS NOT LOWERED.** `engine.THINKING_TOKENS_SHARE_THE_REPLY_BUDGET` (VERIFIED, four
-#: sources, `calevate_shared/engine.py`) records that a 2.5 flash / flash-lite model's
+#: sources, `whyb_shared/engine.py`) records that a 2.5 flash / flash-lite model's
 #: THINKING tokens draw on the same output budget, so a ceiling small enough to be spent on
 #: thinking returns a candidate with NO content. 4,096 is sized to the largest legitimate
 #: ANSWER and is many times the prompt's "a couple of sentences", and the state is not silent

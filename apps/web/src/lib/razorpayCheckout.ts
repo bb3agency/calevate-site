@@ -50,7 +50,7 @@
  *
  * ## The Content-Security-Policy already covers this
  *
- * `infra/nginx/snippets/calevate-headers.conf` sets no CSP — a decision recorded there,
+ * `infra/nginx/snippets/whyb-headers.conf` sets no CSP — a decision recorded there,
  * because a nonce-based policy belongs in the tier that mints the nonce — but the APP tier
  * does serve one (`lib/security/csp.ts`, emitted per request by `middleware.ts`) and it
  * already names this origin twice.
@@ -133,7 +133,7 @@ declare global {
 export function checkoutUnavailableProblem(): ApiProblem {
   return new ApiProblem(0, {
     kind: "transient",
-    type: "urn:calevate:browser/checkout_unavailable",
+    type: "urn:whyb:browser/checkout_unavailable",
     title: "We could not open the payment window",
     detail:
       "The secure payment window did not load in this browser, so nothing has been charged.",
@@ -162,7 +162,7 @@ export function checkoutUnavailableProblem(): ApiProblem {
 export function paymentFailedProblem(): ApiProblem {
   return new ApiProblem(0, {
     kind: "transient",
-    type: "urn:calevate:browser/payment_failed",
+    type: "urn:whyb:browser/payment_failed",
     title: "The payment did not go through",
     detail: "The payment was not completed, so no credit has been added to your account.",
     remediation:
@@ -279,7 +279,7 @@ export async function openRazorpayCheckout(request: CheckoutRequest): Promise<vo
     amount: request.amountPaise,
     currency: request.currency,
     order_id: request.orderId,
-    name: "Calevate",
+    name: "WHYB Voice",
     // The receipt is the reference the client already sees on screen and the one our
     // support and the provider's dashboard both key on, so it is worth having in front of
     // them while they pay.

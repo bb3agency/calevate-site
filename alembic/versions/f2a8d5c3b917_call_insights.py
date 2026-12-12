@@ -5,7 +5,7 @@ Revises: e4b7c2a9d610
 Create Date: 2026-10-30 10:30:00.000000
 
 `calls.insights`: what the call came to as the voice platform read it once after the call
-(`calevate_shared.events.CallInsights`, dumped): how it ended, the objections and issues the
+(`whyb_shared.events.CallInsights`, dumped): how it ended, the objections and issues the
 customer named, why a no was a no, and the next step. The objection, issue and next-step
 texts are the customer's words and are stored redacted. NULL when the platform did not read
 the call. A CHECK keeps it an object holding an `outcome`.

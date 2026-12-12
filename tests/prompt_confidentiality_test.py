@@ -9,8 +9,8 @@ from apps.api.agents.publishing import _drift_detail
 from apps.api.agents.verification import judge
 from apps.api.db.base import uuid7
 from apps.api.engine.fake import FakeEngine
-from calevate_shared.call_script import CallScript, compile_call_script
-from calevate_shared.engine import (
+from whyb_shared.call_script import CallScript, compile_call_script
+from whyb_shared.engine import (
     CLIENT_SCRIPT_CLOSE,
     CONFIDENTIALITY_MARKER,
     CONFIDENTIALITY_RULE,

@@ -62,7 +62,7 @@ async def _forget_throttle(*subject_ids: uuid.UUID) -> None:
 async def live_user() -> AsyncIterator[tuple[uuid.UUID, str]]:
     """One real, active `users` row with a real password."""
     user_id = uuid.uuid4()
-    email = f"enum-{user_id.hex[:12]}@calevate-test.example"
+    email = f"enum-{user_id.hex[:12]}@whyb-test.example"
     async with untenanted_session() as session:
         await session.execute(
             text(
@@ -226,7 +226,7 @@ async def test_login_answers_identically_for_unknown_and_for_wrong_password(
     paths really do reach it rather than assuming they do.
     """
     _, email = live_user
-    unknown = f"nobody-{uuid.uuid4().hex[:12]}@calevate-test.example"
+    unknown = f"nobody-{uuid.uuid4().hex[:12]}@whyb-test.example"
 
     with pytest.raises(ProblemError) as wrong_password:
         await service.sign_in(realm=REALM, email=email, password="definitely-not-the-one", ip=None)
@@ -251,7 +251,7 @@ async def test_the_reset_request_is_silent_about_whether_the_address_exists(
 ) -> None:
     """Both return `None`. There is no branch a caller can observe."""
     _, email = live_user
-    unknown = f"nobody-{uuid.uuid4().hex[:12]}@calevate-test.example"
+    unknown = f"nobody-{uuid.uuid4().hex[:12]}@whyb-test.example"
     assert await service.request_password_reset(realm=REALM, email=email, ip=None) is None
     assert await service.request_password_reset(realm=REALM, email=unknown, ip=None) is None
     await _forget_throttle(pseudo_subject(REALM, unknown))
@@ -268,7 +268,7 @@ async def test_a_reset_request_takes_as_long_for_an_unknown_address_as_for_a_rea
     defect is a multiple, not a percentage."""
     _, email = live_user
     real_id = await _resolve(email)
-    unknown = f"nobody-{uuid.uuid4().hex[:12]}@calevate-test.example"
+    unknown = f"nobody-{uuid.uuid4().hex[:12]}@whyb-test.example"
     ghost = pseudo_subject(REALM, unknown)
 
     async def _timed(address: str, budget_subject: uuid.UUID) -> float:
@@ -312,7 +312,7 @@ async def test_an_unknown_address_costs_the_same_wall_clock_time_as_a_wrong_pass
     each attempt — otherwise the curve, not the hash, would dominate.
     """
     _, email = live_user
-    unknown = f"nobody-{uuid.uuid4().hex[:12]}@calevate-test.example"
+    unknown = f"nobody-{uuid.uuid4().hex[:12]}@whyb-test.example"
     ghost = pseudo_subject(REALM, unknown)
     known_id = (await service.find_subject_for_session(REALM, (await _resolve(email)))) is not None
     assert known_id, "the fixture's user must resolve"
@@ -389,7 +389,7 @@ async def test_an_unknown_address_is_throttled_exactly_like_a_known_one(
     `throttle.pseudo_subject` derives a stable id for an unknown address, through the code
     key so the Redis keyspace is not a plaintext list of attempted addresses.
     """
-    unknown = f"nobody-{uuid.uuid4().hex[:12]}@calevate-test.example"
+    unknown = f"nobody-{uuid.uuid4().hex[:12]}@whyb-test.example"
     ghost = pseudo_subject(REALM, unknown)
     await _forget_throttle(ghost)
     # The BACKOFF is not what this test is about — `test_the_backoff_curve_is_gentle_then
@@ -437,7 +437,7 @@ async def test_every_refused_sign_in_answers_no_sooner_than_the_floor(
     real account's wrong password pays was still visible. Both refusals now wait out
     `SIGN_IN_FAILURE_FLOOR_S`, so the slower path's extra milliseconds sit under it."""
     _, email = live_user
-    unknown = f"nobody-{uuid.uuid4().hex[:12]}@calevate-test.example"
+    unknown = f"nobody-{uuid.uuid4().hex[:12]}@whyb-test.example"
     real_id = await _resolve(email)
     ghost = pseudo_subject(REALM, unknown)
     for address, subject in ((email, real_id), (unknown, ghost)):

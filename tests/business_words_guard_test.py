@@ -14,7 +14,7 @@ comments are not read):
 * **Indian-language letters.** Telugu, Hindi and every other Indian script fail in a `.py`
   string except in the files in `INDIC_ALLOWED`: detectors whose lists are matched and never
   spoken, reference names, and files another fix lane owns that still hold some. Spoken
-  lines live in the founder's data files (`calevate_shared/spoken_lines.json`,
+  lines live in the founder's data files (`whyb_shared/spoken_lines.json`,
   `spoken_style.json`). Punctuation such as the danda is not a letter and is not counted.
 
 Each allowance is a file, the exact number of strings it holds and why. A count that grows
@@ -48,7 +48,7 @@ TRADE_WORDS = re.compile(
     re.IGNORECASE,
 )
 
-#: The business types whose own rows may hold their words (`calevate_shared/verticals.json`).
+#: The business types whose own rows may hold their words (`whyb_shared/verticals.json`).
 BUSINESS_TYPES = frozenset(
     {
         "retail",
@@ -104,7 +104,7 @@ INDIC_ALLOWED: dict[str, tuple[int, str]] = {
         117,
         "retired lines kept only to find and remove them on live agents (D-962)",
     ),
-    "packages/shared/src/calevate_shared/call_script.py": (
+    "packages/shared/src/whyb_shared/call_script.py": (
         1,
         "the retired default don't-know line, kept only to recognise it (D-965)",
     ),
@@ -206,7 +206,7 @@ def test_no_hand_written_indian_language_text_in_code() -> None:
     found = _over(INDIC_ALLOWED, 1)
     assert found == [], (
         "Telugu, Hindi or other Indian-language text in code. Spoken lines are the founder's "
-        "(calevate_shared/spoken_lines.json or spoken_style.json); a detector's list goes in "
+        "(whyb_shared/spoken_lines.json or spoken_style.json); a detector's list goes in "
         "INDIC_ALLOWED with its count and reason:\n" + "\n".join(found)
     )
 
@@ -225,7 +225,7 @@ def test_every_allowance_is_exact() -> None:
 
 
 def test_the_moved_lines_are_in_the_founders_data_file() -> None:
-    from calevate_shared import call_words, spoken_lines
+    from whyb_shared import call_words, spoken_lines
 
     for key in ("handover", "still_there", "disclosure.ai"):
         assert key in spoken_lines.entry_keys()

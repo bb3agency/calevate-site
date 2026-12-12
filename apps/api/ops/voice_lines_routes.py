@@ -21,11 +21,11 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Annotated, Literal
 
-from calevate_shared import spoken_lines, voice_lines
-from calevate_shared.config import OWN_KEY_ENGINES
-from calevate_shared.languages import Language, built_languages
-from calevate_shared.spoken_lines import AgentLineKey
-from calevate_shared.voice_lines import ENGLISH, LineKey, LineSource
+from whyb_shared import spoken_lines, voice_lines
+from whyb_shared.config import OWN_KEY_ENGINES
+from whyb_shared.languages import Language, built_languages
+from whyb_shared.spoken_lines import AgentLineKey
+from whyb_shared.voice_lines import ENGLISH, LineKey, LineSource
 from fastapi import APIRouter, BackgroundTasks, Depends, Header, Path, Request
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.ext.asyncio import AsyncSession

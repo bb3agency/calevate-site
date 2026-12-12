@@ -32,7 +32,7 @@ from datetime import datetime
 from typing import Annotated, Any, Final, Literal
 from uuid import UUID
 
-from calevate_shared.indian_mobile import INDIAN_MOBILE_E164_PATTERN, is_indian_mobile_e164
+from whyb_shared.indian_mobile import INDIAN_MOBILE_E164_PATTERN, is_indian_mobile_e164
 from fastapi import APIRouter, Depends, Header, Query, Request, Response
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field
 from sqlalchemy import text
@@ -1009,7 +1009,7 @@ async def put_incident_status(
         # read "ongoing" beside every component reading operational (`healer/status.py`).
         raise ProblemError.business_rule(
             "status_component_required",
-            "A problem shown on the status page says which part of Calevate it affects.",
+            "A problem shown on the status page says which part of WHYB Voice it affects.",
             remediation="Pick the part it affects: phone calls, numbers, dashboard or assistant.",
         )
     await incidents.set_public(

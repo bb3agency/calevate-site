@@ -102,7 +102,7 @@ export const GRIEVANCE: LegalDocument = {
     "Who to contact with a complaint, what we commit to, by when, and where to escalate " +
     "if we do not deliver.",
   appliesTo:
-    "Anyone with a complaint about Calevate: a client, a person who works for a client, " +
+    "Anyone with a complaint about WHYB Voice: a client, a person who works for a client, " +
     "or a member of the public who received a call.",
   sections: [
     {
@@ -154,7 +154,7 @@ export const GRIEVANCE: LegalDocument = {
             "By telephone: {{CONTACT_PHONE}}. We do not operate a postal complaints " +
             "channel — the mailboxes above and that number are how a complaint reaches " +
             "us, and we would rather say so than offer a channel we do not service. " +
-            "Calevate is operated by {{LEGAL_ENTITY_NAME}} (Udyam registration number " +
+            "WHYB Voice is operated by {{LEGAL_ENTITY_NAME}} (Udyam registration number " +
             "{{ENTITY_REGISTRATION_NUMBER}}), principal place of business " +
             "{{REGISTERED_ADDRESS}}; that tells you which business and which " +
             "jurisdiction you are dealing with, and is not a place to send anything to.",
@@ -167,9 +167,9 @@ export const GRIEVANCE: LegalDocument = {
             "Worth knowing before you plan your next move. The usual escalation when a " +
             "grievance officer does not answer is to write to someone more senior. " +
             "There is no such tier here: the person named above is the last word " +
-            "inside Calevate, not a first level of it. " +
+            "inside WHYB Voice, not a first level of it. " +
             "If we do not put your complaint right, the next step is not further up this " +
-            "page; it is section 5, and section 5 is outside Calevate altogether.",
+            "page; it is section 5, and section 5 is outside WHYB Voice altogether.",
         },
       ],
     },
@@ -237,7 +237,7 @@ export const GRIEVANCE: LegalDocument = {
             "The E-Commerce Rules limits above are printed with an \"if\", and the " +
             "honest reason is that nobody has done the analysis. Those Rules bind an " +
             "\"e-commerce entity\" and were written for platforms through which " +
-            "consumers buy goods and services. Calevate sells a subscription to " +
+            "consumers buy goods and services. WHYB Voice sells a subscription to " +
             "businesses over the internet; whether that makes it an e-commerce entity " +
             "for the purpose of those Rules is a real question and not one we are going " +
             "to answer in our own favour, in either direction, in a document about how " +
@@ -311,7 +311,7 @@ export const GRIEVANCE: LegalDocument = {
         {
           kind: "para",
           text:
-            "Calevate supplies the technology; the business you were dealing with decides " +
+            "WHYB Voice supplies the technology; the business you were dealing with decides " +
             "who is called and what is recorded. In the language of the law they are the " +
             "Data Fiduciary and we are their Data Processor, which means your rights are " +
             "exercised against them and we cannot erase their records on your instruction " +

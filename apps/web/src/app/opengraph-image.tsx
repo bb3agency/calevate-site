@@ -95,7 +95,7 @@ export default async function OpengraphImage() {
               display: "flex",
             }}
           />
-          <div style={{ fontSize: 40, fontWeight: 600, color: BRAND_STRONG }}>Calevate</div>
+          <div style={{ fontSize: 40, fontWeight: 600, color: BRAND_STRONG }}>WHYB Voice</div>
         </div>
 
         <div style={{ display: "flex", flexDirection: "column", gap: 28 }}>

@@ -7,8 +7,8 @@ from __future__ import annotations
 
 import pytest
 from apps.api.agents.live_apply import platform_prompt_revision
-from calevate_shared import call_script, engine
-from calevate_shared.call_script import (
+from whyb_shared import call_script, engine
+from whyb_shared.call_script import (
     OUTCOMES_LEAD,
     PROCEDURE_LEAD,
     SCENARIO_LEAD,
@@ -19,14 +19,14 @@ from calevate_shared.call_script import (
     StepOutcome,
     compile_call_script,
 )
-from calevate_shared.engine import (
+from whyb_shared.engine import (
     CONFIDENTIALITY_RULE,
     VOICE_STYLE_GUIDANCE,
     AgentConfig,
     compose_engine_prompt,
     truthful_answer_directive,
 )
-from calevate_shared.spoken_guard import has_indic_letters
+from whyb_shared.spoken_guard import has_indic_letters
 
 #: One clause per fault, as every agent's prompt says it.
 SPEAKING_RULES = (

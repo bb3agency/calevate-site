@@ -139,7 +139,7 @@ describe("a refused signup", () => {
   it("renders the refusal and NOT a success state", async () => {
     await submit({
       [SIGNUP]: problem(503, {
-        type: "https://calevate.tech/problems/internal",
+        type: "https://whybvoice.com/problems/internal",
         title: "Service unavailable",
         detail: "We could not set up your business just now.",
         retryable: true,
@@ -162,7 +162,7 @@ describe("a refused signup", () => {
   it("shows the kill switch as a closed door, not as a fault, and offers no form", async () => {
     await submit({
       [SIGNUP]: problem(403, {
-        type: "https://calevate.tech/problems/signup_disabled",
+        type: "https://whybvoice.com/problems/signup_disabled",
         title: "Signup disabled",
         detail: "Self-serve signup is not enabled on this deployment.",
         remediation: "Ask us to set your business up.",
@@ -196,7 +196,7 @@ describe("a refused signup", () => {
      */
     await submit({
       [SIGNUP]: problem(422, {
-        type: "https://calevate.tech/problems/email_not_verified",
+        type: "https://whybvoice.com/problems/email_not_verified",
         title: "Confirm your email address first",
         detail: "Your email address has not been confirmed yet.",
         remediation:
@@ -227,7 +227,7 @@ describe("a refused signup", () => {
   it("offers a retry for load-shedding, because that closure clears by itself", async () => {
     await submit({
       [SIGNUP]: problem(503, {
-        type: "https://calevate.tech/problems/signup_load_shed",
+        type: "https://whybvoice.com/problems/signup_load_shed",
         title: "Not now",
         detail: "New accounts are paused.",
       }),
@@ -245,7 +245,7 @@ describe("field-level refusals", () => {
   it("puts the server's message on the field it is about, and announces it there", async () => {
     await submit({
       [SIGNUP]: problem(422, {
-        type: "https://calevate.tech/problems/validation_error",
+        type: "https://whybvoice.com/problems/validation_error",
         title: "Invalid",
         detail: "Check your answers.",
         fields: [
@@ -278,7 +278,7 @@ describe("field-level refusals", () => {
   it("never drops a message about a field this form does not render", async () => {
     await submit({
       [SIGNUP]: problem(422, {
-        type: "https://calevate.tech/problems/validation_error",
+        type: "https://whybvoice.com/problems/validation_error",
         title: "Invalid",
         detail: "Check your answers.",
         fields: [
@@ -536,7 +536,7 @@ describe("the agreements and the pledge (D-855: two ticks, asked once)", () => {
   it("reads the texts again and asks again when they changed while the form was open", async () => {
     const calls = await submit({
       [SIGNUP]: problem(422, {
-        type: "https://calevate.tech/problems/legal_version_not_current",
+        type: "https://whybvoice.com/problems/legal_version_not_current",
         title: "Out of date",
         detail: "The version of this document on your screen is out of date.",
       }),

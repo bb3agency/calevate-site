@@ -28,7 +28,7 @@ export function ForwardingCard({ tenantId }: { tenantId: string }) {
   return (
     <Section
       title="Existing number"
-      description="The number the client already publishes, forwarded to their Calevate number."
+      description="The number the client already publishes, forwarded to their WHYB Voice number."
       info="The client sets the forward on their own phone. The test call rings it from our side and records which number arrived and whether two calls at once got through."
     >
       {forwarding.isLoading ? (
@@ -53,8 +53,8 @@ export function ForwardingCard({ tenantId }: { tenantId: string }) {
                       : LINE_KIND_LABEL[line.line_kind]}
                   </Fact>
                   <Fact label="Forwards to">
-                    {line.calevate_number_e164 ? (
-                      <span className="font-mono tabular-nums">{formatPhone(line.calevate_number_e164)}</span>
+                    {line.whyb_number_e164 ? (
+                      <span className="font-mono tabular-nums">{formatPhone(line.whyb_number_e164)}</span>
                     ) : (
                       "None"
                     )}

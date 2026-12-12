@@ -482,7 +482,7 @@ function StatusNotice({ incident }: { incident: HealerIncident }) {
             feedback.run({ incidentId: incident.id, title: trimmed, component })
           }
         >
-          <p>The public reads this at calevate.tech/status. Name no client and no supplier.</p>
+          <p>The public reads this at whybvoice.com/status. Name no client and no supplier.</p>
           <label className="mt-3 block">
             <span className={FIELD_LABEL}>What the public reads</span>
             <input
@@ -545,7 +545,7 @@ function StatusPost() {
         }}
       >
         <p className="text-body text-ink-muted">
-          The public reads this at calevate.tech/status. Name no client and no supplier.
+          The public reads this at whybvoice.com/status. Name no client and no supplier.
         </p>
         <label className="block">
           <span className={FIELD_LABEL}>What the public reads</span>

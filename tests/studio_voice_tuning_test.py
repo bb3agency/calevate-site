@@ -22,8 +22,8 @@ from apps.api.core.settings import get_settings
 from apps.api.db.session import tenant_session
 from apps.api.engine.bolna import BolnaEngine, _AgentVoice, _spoken
 from apps.api.engine.vendor_http import EngineRejectedError, vendor_audio_request
-from calevate_shared.engine import AgentConfig, ByokVoiceTuning
-from calevate_shared.engine_scope import vendor_id
+from whyb_shared.engine import AgentConfig, ByokVoiceTuning
+from whyb_shared.engine_scope import vendor_id
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
@@ -46,7 +46,7 @@ TUNED = ByokVoiceTuning(
 def bolna_keys(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     for name in ("sarvam_voice_api_key", "gemini_api_key", "cartesia_api_key"):
         monkeypatch.setattr(get_settings(), name, f"{name}-value")
-    monkeypatch.setattr(get_settings(), "engine_actions_base_url", "https://api.calevate.example")
+    monkeypatch.setattr(get_settings(), "engine_actions_base_url", "https://api.whyb.example")
     yield
 
 
@@ -56,7 +56,7 @@ def _bolna_studio(tuning: ByokVoiceTuning | None) -> AgentConfig:
         engine_byok_voice_id="cv-female",
         engine_own_voice_key=True,
         engine_byok_voice_tuning=tuning,
-        webhook_url="https://hooks.calevate.example/hooks/v1/engine/bolna",
+        webhook_url="https://hooks.whyb.example/hooks/v1/engine/bolna",
     )
 
 

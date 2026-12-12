@@ -26,7 +26,7 @@ from datetime import timedelta
 from decimal import Decimal
 from typing import Final
 
-from calevate_shared.config import Settings
+from whyb_shared.config import Settings
 
 from apps.api.agents.models import CALL_CAP_MAX_S
 from apps.api.core.errors import ProblemError
@@ -106,7 +106,7 @@ def outbound_line_pool(settings: Settings | None = None) -> int:
 
 #: The hold-off key, one per engine, shared by every dialling process so a refusal is honoured
 #: by all of them, not only the one that was refused.
-ENGINE_BACKOFF_KEY_PREFIX: Final = "calevate:engine:dial_backoff"
+ENGINE_BACKOFF_KEY_PREFIX: Final = "whyb:engine:dial_backoff"
 
 #: The hold-off after a throttled dial that named no wait. A floor as well, because a call
 #: ceiling frees only when a call ends and a shorter wait would just collect another 429.

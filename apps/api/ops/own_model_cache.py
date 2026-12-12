@@ -38,7 +38,7 @@ log = get_logger(__name__)
 FLEET_WINDOW: Final = timedelta(days=30)
 #: The stored fleet figure outlives two missed hourly sweeps, then reads as not measured.
 CACHE_TTL_S: Final = 3 * 3600
-_CACHE_KEY: Final = "calevate:own_model_cache_share"
+_CACHE_KEY: Final = "whyb:own_model_cache_share"
 #: The most calls one per-call read answers for (the Spend screen lists the costliest 50).
 MAX_CALLS: Final = 200
 

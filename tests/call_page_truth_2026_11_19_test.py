@@ -24,7 +24,7 @@ from apps.workers.extraction import OfflineExtractor
 from apps.workers.moments import derive_moments, model_moments, prompt_line_turns
 from apps.workers.pipeline import _settle_summaries
 from apps.workers.redaction import redact
-from calevate_shared.extraction import (
+from whyb_shared.extraction import (
     ExtractionField,
     ExtractionSchemaSpec,
     MomentCandidate,

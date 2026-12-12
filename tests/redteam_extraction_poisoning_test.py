@@ -48,7 +48,7 @@ from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
 from apps.api.integrations.service import sheet_row
 from apps.workers.extraction import OfflineExtractor, extract_call
-from calevate_shared.extraction import ExtractionField, ExtractionSchemaSpec, coerce_value
+from whyb_shared.extraction import ExtractionField, ExtractionSchemaSpec, coerce_value
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 

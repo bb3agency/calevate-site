@@ -20,7 +20,7 @@ from apps.api.engine.capabilities import DIAL_PRECONDITION_FAILED
 from apps.api.engine.fake import FakeEngine
 from apps.workers import campaign_dispatch
 from apps.workers.campaign_dispatch import _refused_on_our_side
-from calevate_shared.engine import CallContext
+from whyb_shared.engine import CallContext
 from sqlalchemy import text
 from tests.agent_config_fixtures import _cfg
 from tests.dispatch_budget_test import (
@@ -55,7 +55,7 @@ async def _refusal(answers: dict[str, httpx.Response], *, opening: str = "") -> 
             opening_line=opening,
             system_prompt="You are the receptionist.",
             engine_voice_id="sarvam-v3-priya",
-            webhook_url="https://hooks.calevate.example/hooks/v1/engine/bolna",
+            webhook_url="https://hooks.whyb.example/hooks/v1/engine/bolna",
         )
     )
     for route, answer in answers.items():

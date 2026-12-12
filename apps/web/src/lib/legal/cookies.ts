@@ -28,7 +28,7 @@ import type { LegalDocument } from "./types";
  *
  * Re-verified 26 August 2026 by grepping the whole of `apps/web/src` for browser storage
  * rather than by re-reading this file. `src/lib/authn/signedOutNotice.ts` writes ONE
- * `sessionStorage` key (`calevate.authn.had-session.<realm>`), and the sign-in pages
+ * `sessionStorage` key (`whyb.authn.had-session.<realm>`), and the sign-in pages
  * (`app/(auth)/auth/sign-in`, `.../auth/admin/sign-in`) read and clear it. This notice
  * said "no local storage or session storage on the public pages" and stopped there — true
  * of the home page and these legal pages, and a reader who counts the sign-in page as
@@ -41,7 +41,7 @@ import type { LegalDocument } from "./types";
  * `src/app/page.tsx:423` mounts `components/authn/marketingAccountNav`, which calls
  * `useRealmSession(clientAuthn, "guest")`; a restore that answers `ok` runs
  * `rememberSession(authn.realm)` (`src/lib/authn/useRealmSession.ts:125`) and that writes
- * `calevate.authn.had-session.client`. So a visitor who ALREADY HOLDS a live client
+ * `whyb.authn.had-session.client`. So a visitor who ALREADY HOLDS a live client
  * session has that one key written by the home page, on the client realm only. The
  * legal pages remain genuinely clean — nothing under `src/app/legal/` mounts a session
  * hook — and a visitor with no session gets nothing anywhere. §1 said "there is exactly
@@ -76,7 +76,7 @@ export const COOKIE_NOTICE: LegalDocument = {
   summary:
     "What is stored in your browser, when, and why there is no cookie banner on this " +
     "site.",
-  appliesTo: "Anyone using calevate.tech or app.calevate.tech.",
+  appliesTo: "Anyone using whybvoice.com or app.whybvoice.com.",
   sections: [
     {
       id: "public",
@@ -130,7 +130,7 @@ export const COOKIE_NOTICE: LegalDocument = {
         {
           kind: "para",
           text:
-            "Signing in to app.calevate.tech or admin.calevate.tech sets cookies. All of " +
+            "Signing in to app.whybvoice.com or admin.whybvoice.com sets cookies. All of " +
             "them are strictly necessary: they are what keeps you signed in, and without " +
             "them the dashboard cannot work at all. Under every framework we are aware of, " +
             "strictly necessary cookies do not require consent — so there is still no " +
@@ -142,8 +142,8 @@ export const COOKIE_NOTICE: LegalDocument = {
           columns: ["Cookie", "Set by", "What it does", "How long it lasts"],
           rows: [
             [
-              "__Host-calevate_client_session",
-              "Calevate. There is no third-party sign-in provider and no vendor cookie.",
+              "__Host-whyb_client_session",
+              "WHYB Voice. There is no third-party sign-in provider and no vendor cookie.",
               "The client dashboard's session. It carries a random secret that identifies " +
                 "your session row on our server and nothing else — no name, no email, no " +
                 "account identifier. It is HttpOnly, so no script on the page can read " +
@@ -157,8 +157,8 @@ export const COOKIE_NOTICE: LegalDocument = {
                 "the cookie stops working whether or not your browser still has it.",
             ],
             [
-              "__Host-calevate_admin_session",
-              "Calevate.",
+              "__Host-whyb_admin_session",
+              "WHYB Voice.",
               "Exactly the same cookie for the operator console, under a different name. " +
                 "The two are separate cookies backed by separate session logic, so being " +
                 "signed in to one grants nothing in the other.",
@@ -204,7 +204,7 @@ export const COOKIE_NOTICE: LegalDocument = {
           items: [
             {
               term:
-                "calevate.authn.had-session.client and calevate.authn.had-session.admin — " +
+                "whyb.authn.had-session.client and whyb.authn.had-session.admin — " +
                 "session storage, not cookies",
               detail:
                 "A single mark saying that a session existed in this browser tab. It " +
@@ -277,7 +277,7 @@ export const COOKIE_NOTICE: LegalDocument = {
           kind: "para",
           text:
             "Your browser lets you block or delete cookies and site storage for any " +
-            "site. Blocking them for calevate.tech has no effect on these legal pages, " +
+            "site. Blocking them for whybvoice.com has no effect on these legal pages, " +
             "because they set none, and none on the home page beyond the mark in " +
             "section 3 — which you only ever had if you were signed in. Blocking them " +
             "for the dashboard " +

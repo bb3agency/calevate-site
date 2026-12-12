@@ -42,8 +42,8 @@ from apps.workers import engine_switch as walk
 from apps.workers import moved_engine_agents as jobs
 from apps.workers import pipeline
 from arq import Retry
-from calevate_shared.call_script import CallScript
-from calevate_shared.engine import AgentConfig, EngineAgentRef, ProvisionedNumber
+from whyb_shared.call_script import CallScript
+from whyb_shared.engine import AgentConfig, EngineAgentRef, ProvisionedNumber
 from sqlalchemy import text
 from tests.agent_lifecycle_test import _move, _tenant, _write_script
 

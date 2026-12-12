@@ -14,7 +14,7 @@ wanted state, from our rows (`wanted_attachment`):
 OPERATIONS §2 gate 26), never from the vendor's price. One recorded before a rate was attested
 is priced from its next renewal (`price_recorded_number`), never back-charged.
 
-The numbers Calevate's own test calls ring from (`platform_lines`) are never a client's.
+The numbers WHYB Voice's own test calls ring from (`platform_lines`) are never a client's.
 
 Ids and counts in every log line; never a phone number (hard rule 6).
 """
@@ -132,15 +132,15 @@ async def live_tenants() -> list[UUID]:
         return [UUID(str(t)) for t in (await directory.execute(text(_DIRECTORY))).scalars()]
 
 
-# --- the numbers Calevate's own test calls ring from ------------------------------------
+# --- the numbers WHYB Voice's own test calls ring from ------------------------------------
 
 
-#: The console settings that name a number Calevate's own test calls ring from.
+#: The console settings that name a number WHYB Voice's own test calls ring from.
 PLATFORM_LINE_KEYS: Final = ("trial_caller_number", "forwarding_test_second_number")
 
 
 async def platform_lines(session: AsyncSession) -> frozenset[str]:
-    """The digits of every number Calevate's own test calls ring from: the shared free-trial
+    """The digits of every number WHYB Voice's own test calls ring from: the shared free-trial
     number (D-697) and the forwarding test's second number (D-746). Each is lent per test
     call, so none may ever be a client's number.
 

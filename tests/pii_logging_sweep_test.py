@@ -368,7 +368,7 @@ async def test_a_database_error_logs_its_constraint_and_not_its_parameters(
     call site in its place.
     """
     tenant_id = uuid.uuid4()
-    log = logging.getLogger("calevate.test.dberror")
+    log = logging.getLogger("whyb.test.dberror")
     async with tenant_session(tenant_id) as session:
         try:
             await session.execute(
@@ -414,7 +414,7 @@ def test_an_interpolated_log_message_is_redacted_like_everything_else(
     exactly why this needs a test — the rule is currently kept by everyone remembering
     it, and the formatter is where it stops depending on memory.
     """
-    logging.getLogger("calevate.test.msg").warning(
+    logging.getLogger("whyb.test.msg").warning(
         "delivering to %s for %s", f"+91{SPOKEN_PHONE}", SPOKEN_NAME
     )
 
@@ -438,7 +438,7 @@ def test_an_extra_that_is_not_a_string_cannot_log_its_own_repr(logs: _Capture) -
         text: str
 
     spoken = SAMPLE_TURNS[3][1]
-    log = logging.getLogger("calevate.test.types")
+    log = logging.getLogger("whyb.test.types")
     log.info("model", extra={"turn": Turn(speaker="caller", text=spoken)})
     log.info("tuple", extra={"turns": (spoken, spoken)})
     log.info("bytes", extra={"blob": spoken.encode()})
@@ -451,7 +451,7 @@ def test_an_extra_that_is_not_a_string_cannot_log_its_own_repr(logs: _Capture) -
 def test_the_leak_detector_bites(logs: _Capture) -> None:
     """The control on the control. Every assertion above is an ABSENCE, and an absence
     proves nothing unless the search would have found the thing if it were there."""
-    logging.getLogger("calevate.test.control").info("planted", extra={"note": SPOKEN_NAME})
+    logging.getLogger("whyb.test.control").info("planted", extra={"note": SPOKEN_NAME})
 
     with pytest.raises(AssertionError, match="caller data reached the log stream"):
         _assert_no_caller_data(logs, context="control")

@@ -44,7 +44,7 @@ from apps.workers.script_writer import (
     PHONES_LEFT_RULE,
     owner_parts_left,
 )
-from calevate_shared.call_script import MAX_PROCEDURE_STEPS, MAX_STAGE_BRANCHES, STAGE_TITLE_MAX
+from whyb_shared.call_script import MAX_PROCEDURE_STEPS, MAX_STAGE_BRANCHES, STAGE_TITLE_MAX
 
 KEPT = layout.KEPT
 SECTIONS = owner_sections(KEPT)

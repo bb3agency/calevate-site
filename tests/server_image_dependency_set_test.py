@@ -21,8 +21,8 @@ from typing import Any, Final
 
 REPO = Path(__file__).resolve().parents[1]
 
-ROOT_PROJECT = "calevate"
-SERVER_MEMBERS = frozenset({"calevate-api", "calevate-voice-runtime", "calevate-workers"})
+ROOT_PROJECT = "whyb"
+SERVER_MEMBERS = frozenset({"whyb-api", "whyb-voice-runtime", "whyb-workers"})
 Lock = Mapping[str, Mapping[str, Any]]
 
 
@@ -66,7 +66,7 @@ def _lock() -> Lock:
 
 def test_the_image_set_reaches_every_member_the_image_runs_and_sentry() -> None:
     image = _server_image_set(_lock())
-    missing = (SERVER_MEMBERS | {"calevate-shared", "sentry-sdk"}) - image
+    missing = (SERVER_MEMBERS | {"whyb-shared", "sentry-sdk"}) - image
     assert missing == set(), (
         f"the root's dependency closure no longer reaches {sorted(missing)}, so the root "
         "Dockerfile's `uv sync --no-dev --group errors` would ship an image missing them "

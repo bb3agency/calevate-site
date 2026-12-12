@@ -55,7 +55,7 @@ def _repairs() -> list[str]:
     """The statements that touch DATA, with the RLS bracket and the lock timeout dropped.
 
     The bracket is `ALTER TABLE`, which the test's own role may not issue — and does not
-    need to: the suite's session is `calevate_app` under a tenant context, so it sees its
+    need to: the suite's session is `whyb_app` under a tenant context, so it sees its
     own rows through the policy rather than around it. What is under test is whether the
     SQL repairs and is idempotent, not whether `ALTER TABLE` works.
     """
@@ -71,7 +71,7 @@ async def _owner_tx() -> AsyncIterator[AsyncConnection]:
     """A transaction as the OWNER role, ALWAYS rolled back.
 
     `conftest`'s `platform_list_rates` fixture established the owner-connection shape and it
-    is followed rather than re-invented: the suite's ordinary session is `calevate_app`,
+    is followed rather than re-invented: the suite's ordinary session is `whyb_app`,
     which is NOSUPERUSER NOBYPASSRLS and — correctly — cannot see another tenant's rows,
     issue `ALTER TABLE`, or lift a policy. A repair migration does all three, so a test
     driven through the app role would exercise a different statement than the one that

@@ -12,7 +12,7 @@ from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import asdict, dataclass, field
 from typing import Any, Final
 
-from calevate_shared.voice_session import TurnTiming
+from whyb_shared.voice_session import TurnTiming
 
 
 @dataclass(frozen=True, slots=True)

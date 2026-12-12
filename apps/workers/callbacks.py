@@ -15,7 +15,7 @@ from __future__ import annotations
 from datetime import datetime
 from uuid import UUID
 
-from calevate_shared.calling_window import ist_wall_clock
+from whyb_shared.calling_window import ist_wall_clock
 
 from apps.api.agents.dial_through import dial_through, hold_for_dial
 from apps.api.agents.service import DialUnconfirmedError, dispatch_call

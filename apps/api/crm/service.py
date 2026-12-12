@@ -19,10 +19,10 @@ from datetime import UTC, datetime, timedelta
 from typing import Any, Final, Literal, NamedTuple, get_args
 from uuid import UUID
 
-from calevate_shared.calling_window import CALLING_HOURS_RULE, IST
-from calevate_shared.cut_off import likely_cut_off_rows
-from calevate_shared.events import CallStatus
-from calevate_shared.extraction import (
+from whyb_shared.calling_window import CALLING_HOURS_RULE, IST
+from whyb_shared.cut_off import likely_cut_off_rows
+from whyb_shared.events import CallStatus
+from whyb_shared.extraction import (
     MOMENT_KINDS,
     ExtractionField,
     OutcomeTag,
@@ -33,7 +33,7 @@ from calevate_shared.extraction import (
     next_step_owner,
     owner_step,
 )
-from calevate_shared.lead_fields import core_fields, with_core
+from whyb_shared.lead_fields import core_fields, with_core
 from pydantic import ValidationError
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -1249,7 +1249,7 @@ async def lead_columns(
     campaigns and lines note, narrowed by `agent_id` to the jobs in that agent's voice.
     Archived jobs count too: archiving keeps a campaign's leads, so it keeps their columns.
 
-    The core every lead carries comes first (`calevate_shared.lead_fields`); its `name` is
+    The core every lead carries comes first (`whyb_shared.lead_fields`); its `name` is
     the fixed Name column, which `crm/columns.available` keeps in its own place."""
     if campaign_id:
         own = (await session.execute(text(_CAMPAIGN_FIELDS_SQL), {"cid": campaign_id})).scalar()

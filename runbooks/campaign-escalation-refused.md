@@ -69,7 +69,7 @@ un-followed-up until they do.**
 | `no_provider_configured` | `whatsapp_enabled` is on but `WHATSAPP_PROVIDER` is unset, outside `local` | Either finish the BSP decision and set the provider, or turn `WHATSAPP_ENABLED` off — a channel that is on and cannot send is the worst of the three states |
 | `provider_not_implemented:<name>` | `WHATSAPP_PROVIDER` names something with no adapter behind it | The name in the reason is OUR config, not vendor text. There is exactly one implemented value (`console`, and only when `APP_ENV=local`). Setting `WHATSAPP_PROVIDER=gupshup` today fails loudly **on purpose** |
 | `dev_sink_refused_outside_local` | `WHATSAPP_PROVIDER=console` on staging or prod | Config error, and the dangerous kind: the console sink reports DELIVERED forever. Clear the setting |
-| `template_*` | The provider rejected the template | No BSP adapter exists yet, so nothing in the tree can currently produce this. When one lands, this is the branch that means the approved template drifted from `TEMPLATE_MISSED_CALL` (`calevate_missed_call_follow_up_v1`) |
+| `template_*` | The provider rejected the template | No BSP adapter exists yet, so nothing in the tree can currently produce this. When one lands, this is the branch that means the approved template drifted from `TEMPLATE_MISSED_CALL` (`whyb_missed_call_follow_up_v1`) |
 
 `exhausted after N` is the other pageable outcome
 (`alert("WORKER_DELIVERY", "campaign_escalation_exhausted")`): the transport was reached,

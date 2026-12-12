@@ -5,8 +5,8 @@ away rather than outstanding, and the argument is only honest if the layer it le
 airtight — so this file is the measurement of that layer, not of the token.
 
 THE HOLE. `enforce_same_origin` used to return early on `Sec-Fetch-Site: same-site` without
-consulting the `Origin` allowlist. `admin.calevate.tech`, `app.calevate.tech` and the API
-share one registrable domain, so a page on ANY `*.calevate.tech` host — a compromised
+consulting the `Origin` allowlist. `admin.whybvoice.com`, `app.whybvoice.com` and the API
+share one registrable domain, so a page on ANY `*.whybvoice.com` host — a compromised
 marketing subdomain, a dangling CNAME — issues requests the browser labels `same-site`, with
 the session cookie attached, and that early return waved them through. `SameSite=Strict`
 does not help (it is not cross-site) and `__Host-` does not help (that prefix stops a sibling
@@ -14,7 +14,7 @@ SETTING the cookie, not the browser sending it). OWASP's CSRF cheat sheet names 
 registrable domain" as the FIRST condition for `SameSite` + origin verification being
 sufficient, and it is the one this deployment cannot meet.
 
-Every test below that names a `*.calevate.tech` origin is that hole, driven from the
+Every test below that names a `*.whybvoice.com` origin is that hole, driven from the
 attacker's side.
 
 SHARED DATABASE DISCIPLINE: nothing here writes a row.
@@ -42,7 +42,7 @@ from starlette.requests import Request
 API_ORIGIN = "http://api"
 
 #: The attacker in the story: a host under our own registrable domain that is not a console.
-SIBLING_ORIGIN = "https://blog.calevate.tech"
+SIBLING_ORIGIN = "https://blog.whybvoice.com"
 
 
 def _request(headers: dict[str, str], *, path: str = "/v1/auth/client/login") -> Request:
@@ -110,10 +110,10 @@ def test_each_console_origin_is_allowed(origin: str) -> None:
 def test_the_marketing_apex_is_allowed_and_www_deliberately_is_not() -> None:
     """THE OMISSION THAT BROKE SIGN-IN, PASSWORD RESET AND THE MARKETING HEADER AT ONCE.
 
-    `https://calevate.tech` was not in the list, and the list is read twice — here as the
+    `https://whybvoice.com` was not in the list, and the list is read twice — here as the
     CSRF `Origin` allowlist and by `install_middleware` as the CORS one. The browser
     refused every response for want of `Access-Control-Allow-Origin`, so a correct
-    password produced "We could not reach Calevate": a blocked `fetch` never completes,
+    password produced "We could not reach WHYB Voice": a blocked `fetch` never completes,
     and `lib/authn/transport.ts` reports that as `authn_unreachable`.
 
     The apex is not optional. The marketing page asks `GET /v1/auth/client/session` on
@@ -127,15 +127,15 @@ def test_the_marketing_apex_is_allowed_and_www_deliberately_is_not() -> None:
     case that cannot occur. If somebody ever makes `www` serve rather than redirect, this
     is the line that should stop them and make them think about it.
     """
-    assert "https://calevate.tech" in DEFAULT_CORS_ORIGINS
+    assert "https://whybvoice.com" in DEFAULT_CORS_ORIGINS
     enforce_same_origin(
-        _request({"sec-fetch-site": "same-site", "origin": "https://calevate.tech"})
+        _request({"sec-fetch-site": "same-site", "origin": "https://whybvoice.com"})
     )
 
-    assert "https://www.calevate.tech" not in DEFAULT_CORS_ORIGINS
+    assert "https://www.whybvoice.com" not in DEFAULT_CORS_ORIGINS
     with pytest.raises(ProblemError) as caught:
         enforce_same_origin(
-            _request({"sec-fetch-site": "same-site", "origin": "https://www.calevate.tech"})
+            _request({"sec-fetch-site": "same-site", "origin": "https://www.whybvoice.com"})
         )
     assert caught.value.code == "cross_site_request"
 

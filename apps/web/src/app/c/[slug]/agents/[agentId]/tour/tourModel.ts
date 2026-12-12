@@ -148,7 +148,7 @@ export function placeCard(
 
 /** Per person, per browser: there is no server-side store of a person's UI preferences. */
 export function seenKey(userId: string): string {
-  return `calevate:agent-tour-seen:${userId}`;
+  return `whyb:agent-tour-seen:${userId}`;
 }
 
 export function readSeen(userId: string): boolean {

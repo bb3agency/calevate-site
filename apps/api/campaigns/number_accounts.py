@@ -15,9 +15,9 @@ from decimal import Decimal
 from typing import Final, cast
 from uuid import UUID
 
-from calevate_shared.carrier import ENGINE_NUMBER_PROVIDER, engine_holding
-from calevate_shared.config import EngineName
-from calevate_shared.engine import ProvisionedNumber
+from whyb_shared.carrier import ENGINE_NUMBER_PROVIDER, engine_holding
+from whyb_shared.config import EngineName
+from whyb_shared.engine import ProvisionedNumber
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -186,7 +186,7 @@ async def record_held_number(
     if await is_platform_line(session, e164):
         raise ProblemError.conflict(
             "engine_number_is_platform_line",
-            "Calevate's own test calls ring from this number, so it cannot be given to a client.",
+            "WHYB Voice's own test calls ring from this number, so it cannot be given to a client.",
             remediation="Pick another number, or set a different test number first.",
         )
     listed = await engine_named(cast("EngineName", engine)).list_engine_numbers()

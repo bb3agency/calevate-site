@@ -379,7 +379,7 @@ export function stubApi(routes: Routes): ApiCall[] {
         if (scoped === "GET /v1/compliance/remembered-callers") {
           return jsonResponse({ memory_on: false, callers: [], more: false, limit: 200 });
         }
-        // THE BUSINESS TYPES (`calevate_shared/verticals.json`), answered as shipped: every
+        // THE BUSINESS TYPES (`whyb_shared/verticals.json`), answered as shipped: every
         // business-type picker and label reads them. A test about the list names the route.
         if (scoped === `GET ${BUSINESS_TYPES_PATH}`) return jsonResponse(BUSINESS_TYPES_FIXTURE);
         // THE SIGNUP TICKS' TEXTS, answered as the server shapes them: the signup form reads

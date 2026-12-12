@@ -40,7 +40,7 @@ because the regulatory half is the part that is not recoverable if wrong.
   What it allows instead is a RESTORE on an attested ground — the person never asked, or
   has since asked to be called (`dnc.restore_optout`) — which is not seeking consent.
 * **WHOSE OBLIGATION.** The **Principal Entity — our client — is responsible for
-  compliance regardless of whether a third-party telemarketer is used**; Calevate is the
+  compliance regardless of whether a third-party telemarketer is used**; WHYB Voice is the
   registered Telemarketer, performs the delivery and scrubbing functions, and must be
   traceable through them (SEC-COMP §3's role model, unchanged by the 2025 amendment,
   which tightened PE/TM traceability and cut the permitted chain of intermediaries). So
@@ -156,7 +156,7 @@ from dataclasses import dataclass
 from typing import Final, Protocol
 from uuid import UUID
 
-from calevate_shared import call_words
+from whyb_shared import call_words
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -308,7 +308,7 @@ _PATTERNS: tuple[tuple[str, str, str], ...] = (
 )
 
 
-#: Every other language's patterns are the founder's (`calevate_shared/call_words.json`, entry
+#: Every other language's patterns are the founder's (`whyb_shared/call_words.json`, entry
 #: `optout.patterns`, G5-2): romanised Telugu and Hindi, the smaller native-script lists
 #: (written from the language rather than from observed STT output, additive, to grow
 #: from the first native-script transcripts), and code-mixed "call చేయకండి", which Indian

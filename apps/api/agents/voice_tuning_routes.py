@@ -30,7 +30,7 @@ from decimal import Decimal
 from typing import Annotated, Any
 from uuid import UUID
 
-from calevate_shared.engine import ByokVoiceTuning
+from whyb_shared.engine import ByokVoiceTuning
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import Response
 from pydantic import BaseModel, ConfigDict, Field
@@ -293,7 +293,7 @@ async def _speaking_engine(audience: Audience) -> HostsVoices:
             audience,
             code="voices_not_hosted",
             title="This voice platform does not host its own voices",
-            detail="Voices on this deployment come from Calevate's own catalogue.",
+            detail="Voices on this deployment come from WHYB Voice's own catalogue.",
             fix="Manage voices from the Voices panel instead.",
         )
     if not await studio_key_ready(engine):

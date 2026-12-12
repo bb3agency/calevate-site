@@ -39,7 +39,7 @@ from apps.api.ops.model_price_routes import tts_attest_confirmation
 from apps.api.ops.secret_routes import secret_confirmation
 from apps.workers.settings import BulkWorkerSettings, WorkerSettings
 from arq import create_pool
-from calevate_shared.call_script import CallScript
+from whyb_shared.call_script import CallScript
 from sqlalchemy import text
 from tests.conftest import (
     accept_agreements,

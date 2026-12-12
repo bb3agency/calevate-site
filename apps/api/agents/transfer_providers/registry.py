@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from typing import Final
 
-from calevate_shared.engine import VoiceEngine
+from whyb_shared.engine import VoiceEngine
 
 #: Our hand-over action was asked on a call whose telephony leg the engine holds.
 NOT_OUR_CARRIER_LEG: Final = "not_our_carrier_leg"

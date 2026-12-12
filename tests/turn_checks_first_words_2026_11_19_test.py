@@ -11,8 +11,8 @@ from apps.api.agents import turn_checks
 from apps.api.agents.call_mistakes import mistakes_in
 from apps.api.agents.script_checks import mistake_findings
 from apps.api.agents.script_lint import LintContext
-from calevate_shared import call_words
-from calevate_shared.call_script import (
+from whyb_shared import call_words
+from whyb_shared.call_script import (
     PRONOUNCE_LEAD,
     CallScript,
     ConversationStage,

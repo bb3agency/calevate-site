@@ -53,8 +53,8 @@ from apps.api.integrations import service as integrations
 from apps.workers import campaign_dispatch, pipeline, storage
 from apps.workers.storage import StorageUnavailableError
 from arq import Retry
-from calevate_shared.engine import CostBreakdown, ExecutionSnapshot, HandoffLeg
-from calevate_shared.events import TranscriptTurn
+from whyb_shared.engine import CostBreakdown, ExecutionSnapshot, HandoffLeg
+from whyb_shared.events import TranscriptTurn
 from httpx import ASGITransport, AsyncClient
 from main import app as voice_app  # apps/voice-runtime is on the pytest path (D-18)
 from sqlalchemy import text

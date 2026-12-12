@@ -24,8 +24,8 @@ import pytest
 from apps.api.crm.step_progress import StepProgress, StepReading
 from apps.workers import step_truth
 from apps.workers.moments import field_backed, model_moments, prompt_line_turns, said_on
-from calevate_shared.call_script import SCRIPT_SCHEMA_VERSION, CallScript, ConversationStage
-from calevate_shared.extraction import (
+from whyb_shared.call_script import SCRIPT_SCHEMA_VERSION, CallScript, ConversationStage
+from whyb_shared.extraction import (
     PHONE_NEEDS_REVIEW,
     ExtractionField,
     ExtractionOutput,

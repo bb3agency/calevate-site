@@ -20,7 +20,7 @@ from __future__ import annotations
 from dataclasses import replace
 from typing import Final
 
-from calevate_shared.call_script import (
+from whyb_shared.call_script import (
     END_OF_CALL,
     MAX_SCRIPT_STAGES,
     MAX_STAGE_BRANCHES,

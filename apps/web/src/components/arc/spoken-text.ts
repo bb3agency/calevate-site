@@ -4,7 +4,7 @@
  *
  * Everything a script editor accepts is read by the agent and turned into speech, and
  * markdown, list markers, HTML and emoji are read aloud literally or produce silence
- * (`calevate_shared/engine.py`: "No markdown, emoji, brackets, dashes, slashes, ellipses,
+ * (`whyb_shared/engine.py`: "No markdown, emoji, brackets, dashes, slashes, ellipses,
  * lists, links"). The engine's prompt already forbids the MODEL from producing them; this
  * stops the CLIENT's own text from carrying them in. It is deliberately narrower than the
  * model rule: a client's instruction may contain a dash or a slash ("call back Mon/Tue"),
@@ -80,7 +80,7 @@ export function usesName(text: string): boolean {
 
 /**
  * A line said word for word, filled the way a call we place fills it
- * (`calevate_shared.call_script.fill_spoken_line`; both read `tests/fixtures/
+ * (`whyb_shared.call_script.fill_spoken_line`; both read `tests/fixtures/
  * spoken_name_cases.json`): a name with no value goes with its title, any other field with
  * no value goes alone, and the breaks left behind are tidied.
  */

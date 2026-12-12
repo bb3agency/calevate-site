@@ -6,7 +6,7 @@ Create Date: 2026-08-14
 
 `workers/whatsapp.notify_hot_lead_whatsapp` has refused every hot-lead alert since it
 shipped, and `resolve_destination` says why in as many words: there is nowhere to record
-that the client's owner agreed to receive WhatsApp from the Calevate WABA, so
+that the client's owner agreed to receive WhatsApp from the WHYB Voice WABA, so
 `opt_in_at` is hardcoded `None` and the gate returns `recipient_not_opted_in` forever.
 FLOWS §6 promises the owner a WhatsApp+email alert within two minutes of a hot lead;
 only the email half has ever been deliverable. This migration is the other half.
@@ -100,7 +100,7 @@ that they did are different acts with different evidence:
                         `recorded_by_user_id = user_id`, which makes "an operator
                         quietly writing a self-serve row on someone's behalf"
                         unrepresentable rather than merely discouraged.
-    operator_recorded   a Calevate operator recording that the owner agreed during
+    operator_recorded   a WHYB Voice operator recording that the owner agreed during
                         onboarding. Requires an admin id AND an `evidence` reference to
                         the document the agreement is in — the same shape
                         `kyc_records.ck_..._verified_names_its_evidence` uses for the
@@ -154,7 +154,7 @@ THE TABLE
 
 Tenant-scoped, so it ships WITH its FORCEd `tenant_isolation` policy in this same
 migration (hard rule 1) and with the cross-tenant zero-rows test in
-`tests/whatsapp_optin_test.py`. Append-only, so it carries the `calevate_forbid_mutation`
+`tests/whatsapp_optin_test.py`. Append-only, so it carries the `whyb_forbid_mutation`
 trigger migration 05bba2f3c19c created (hard rule 4) and is added to
 `APPEND_ONLY_TABLES`.
 
@@ -320,7 +320,7 @@ def upgrade() -> None:
     # "were we allowed to send that alert in March?" is asked in April.
     op.execute(
         f"CREATE TRIGGER {TABLE}_append_only BEFORE UPDATE OR DELETE ON {TABLE} "
-        "FOR EACH ROW EXECUTE FUNCTION calevate_forbid_mutation()"
+        "FOR EACH ROW EXECUTE FUNCTION whyb_forbid_mutation()"
     )
 
 

@@ -1,6 +1,6 @@
 # Runbook — planned maintenance windows
 
-**When to read this**: you are about to take Calevate down on purpose, or a window you
+**When to read this**: you are about to take WHYB Voice down on purpose, or a window you
 scheduled has done something you did not expect.
 
 Design and decisions: D-544 in `docs/ROADMAP.md` §6. Code: `apps/api/ops/maintenance.py`

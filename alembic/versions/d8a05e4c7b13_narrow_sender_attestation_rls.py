@@ -43,7 +43,7 @@ def upgrade() -> None:
     op.execute(
         f"CREATE TRIGGER {TRUNCATE_TRIGGER} "
         f"BEFORE TRUNCATE ON {TABLE} "
-        f"FOR EACH STATEMENT EXECUTE FUNCTION calevate_forbid_truncate()"
+        f"FOR EACH STATEMENT EXECUTE FUNCTION whyb_forbid_truncate()"
     )
     op.execute(f"ALTER TABLE {TABLE} ENABLE ALWAYS TRIGGER {TRUNCATE_TRIGGER}")
     op.execute(f"ALTER TABLE {TABLE} ENABLE ALWAYS TRIGGER {MUTATION_TRIGGER}")

@@ -46,7 +46,7 @@ from apps.api.core.errors import ProblemError
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.legal.readiness import a2p_readiness_row, readiness_rows
 from apps.api.main import app
-from calevate_shared.config import Settings
+from whyb_shared.config import Settings
 from httpx import ASGITransport, AsyncClient
 from pydantic import ValidationError
 from sqlalchemy import text
@@ -122,7 +122,7 @@ async def _declare(
 
 _V2_TEXT = (
     "On behalf of this business I confirm that our agents place automated calls only from "
-    "the numbers listed, and I authorise Calevate to declare these numbers to the telephone "
+    "the numbers listed, and I authorise WHYB Voice to declare these numbers to the telephone "
     "company on our behalf. We will add any new number here before it places an automated "
     "call."
 )

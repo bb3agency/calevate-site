@@ -6,7 +6,7 @@ Create Date: 2026-10-10 09:00:00.000000
 
 1. `auth_identities`: a person's Google account, keyed on Google's `sub` (never the email,
    which Google says can change), under the same deny-by-default `app.auth` policy as
-   `auth_credentials`. One Google account opens one Calevate account.
+   `auth_credentials`. One Google account opens one WHYB Voice account.
 2. `auth_otp_challenges.purpose` gains `signup`: the code that proves a mailbox before a
    self-serve account exists. It is keyed on a pseudo-subject derived from the address,
    which is why the column has no foreign key.

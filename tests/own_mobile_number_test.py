@@ -49,7 +49,7 @@ def _client(cookies: dict[str, str] | None = None) -> AsyncClient:
     peer = f"2001:db8:{uuid.uuid4().hex[:4]}:{uuid.uuid4().hex[:4]}::1"
     return AsyncClient(
         transport=ASGITransport(app=app, client=(peer, 12345)),
-        base_url="https://api.calevate.tech",
+        base_url="https://api.whybvoice.com",
         cookies=cookies,
     )
 

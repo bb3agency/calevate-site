@@ -63,7 +63,7 @@ import { useIdleTimeout } from "@/lib/authn/useIdleTimeout";
 export const ADMIN_IDLE_LOGOUT_MS = 5 * 60 * 1000;
 
 /** Where the operator's last activity in any tab is shared; see `useIdleTimeout`. */
-export const ADMIN_IDLE_ACTIVITY_KEY = "calevate.admin.idle.last-activity";
+export const ADMIN_IDLE_ACTIVITY_KEY = "whyb.admin.idle.last-activity";
 
 /** "30 minutes", "12 hours", "1 hour": an idle bound in words, from the server's seconds. */
 export function idleDurationLabel(idleTimeoutSeconds: number): string {
@@ -93,7 +93,7 @@ export function AdminIdleTimeoutModal({ session }: { session: AuthnSession | nul
    * WHY THIS HOLDS THE ERROR AND NOT A BOOLEAN.
    *
    * It was `failed: boolean`, and the panel rendered one sentence for it: "the request
-   * did not reach Calevate. Check your connection and try again." That sentence is a
+   * did not reach WHYB Voice. Check your connection and try again." That sentence is a
    * CLAIM ABOUT THE NETWORK, and it was printed for every rejection the extension can
    * produce — including the one that matters most, a 401 saying the session is already
    * gone. An operator whose session had expired (a slept laptop is the ordinary way: the
@@ -231,8 +231,8 @@ export function AdminIdleTimeoutModal({ session }: { session: AuthnSession | nul
                   diagnose is the same defect one layer down. */}
               <p className="mt-1">
                 {isUnreachable(failure)
-                  ? "The request did not reach Calevate. Check your connection."
-                  : "Calevate refused it. If it fails again, sign in again."}
+                  ? "The request did not reach WHYB Voice. Check your connection."
+                  : "WHYB Voice refused it. If it fails again, sign in again."}
               </p>
             </NoticeBox>
           )}

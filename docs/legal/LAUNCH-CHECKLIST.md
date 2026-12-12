@@ -1,7 +1,7 @@
-# Calevate — Founder Launch Checklist (external action ↔ what the code already does)
+# WHYB Voice — Founder Launch Checklist (external action ↔ what the code already does)
 
 **What this is.** A single ordered list of the things a *person* must do — register, appoint,
-sign, decide — to take Calevate from "nothing in production" to a lawful first client, with
+sign, decide — to take WHYB Voice from "nothing in production" to a lawful first client, with
 each action tied to the code or config that is **already built and waiting for it**. It is a
 bridge, not a new plan:
 
@@ -32,7 +32,7 @@ enforcement.
 
 | # | Founder action | Cost / time | Code already waiting | Status |
 |---|---|---|---|---|
-| A1 | Fix the trade name the documents contract under | 0 / 1 h | `LEGAL_ENTITY_NAME` = "Calevate", the enterprise name on the Udyam certificate; every `/legal/*` page renders it. The documents identify the supplier by name, registration number and principal place of business and state no legal form — see D-505 | ☑ done 2 Sep 2026 |
+| A1 | Fix the trade name the documents contract under | 0 / 1 h | `LEGAL_ENTITY_NAME` = "WHYB Voice", the enterprise name on the Udyam certificate; every `/legal/*` page renders it. The documents identify the supplier by name, registration number and principal place of business and state no legal form — see D-505 | ☑ done 2 Sep 2026 |
 | A2 | **Udyam (MSME)** registration under the founder's PAN | ₹0 / 15 min–1 day | Nothing to wire — it is the proof the *next* steps consume (bank, DLT, gateway). `ENTITY_REGISTRATION_NUMBER`, `REGISTERED_ADDRESS` and `CONTACT_PHONE` in `placeholders.ts` are read off the certificate — ⚠ `REGISTERED_ADDRESS` takes only its CITY, STATE and COUNTRY fields since 4 Sep 2026 (D-532); the street lines are the founder's home and are not published | ☑ registered 25 Aug 2026 |
 | A3 | Proprietorship **current account** in the trade name (savings only for a single test charge) | min balance / 2–4 days | Settlement account for Razorpay; not modelled in code | ☐ |
 | A4 | **Appoint a Grievance Officer** (may be the founder) and a data-protection contact | 0 / same day | `GRIEVANCE_OFFICER_NAME/DESIGNATION/EMAIL` + `DATA_PROTECTION_CONTACT_NAME/EMAIL` tokens; `/legal/grievance` and `/legal/privacy §14` publish them; gates **DP-8, DP-9, S-2** built | ☑ appointed 2 Sep 2026 — ⚠ published as a first name only; a surname is a materially stronger compliance artefact under rule 5(9) SPDI 2011 and rule 4(6) E-Commerce Rules 2020 |
@@ -48,7 +48,7 @@ GST tax invoice without a GSTIN and issues a **proforma / bill of supply** inste
 
 ---
 
-## Phase B — Before the first **inbound** live call (no DLT, no GST, no Calevate carrier account)
+## Phase B — Before the first **inbound** live call (no DLT, no GST, no WHYB Voice carrier account)
 
 Inbound reception is the lawful launch shape that needs the *least* paper (playbook §10.1,
 §16-B). The code path is built; it waits on the client's number.

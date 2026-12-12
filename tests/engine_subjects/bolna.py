@@ -110,7 +110,7 @@ class BolnaDouble:
             {
                 "id": "a3f1c2d4-5e6b-4c7d-8e9f-0a1b2c3d4e5f",
                 "status": "accepted",
-                "company_name": "Calevate",
+                "company_name": "WHYB Voice",
                 "gst_number": "36AAAAA0000A1Z5",
             }
         ]
@@ -139,7 +139,7 @@ class BolnaDouble:
         return config["api_tools"] or {"tools": [], "tools_params": {}}
 
     def placed(self, agent: str) -> dict[str, Any]:
-        return next(v for v in self.versions[agent] if v["version_name"] == "calevate-placed")
+        return next(v for v in self.versions[agent] if v["version_name"] == "whyb-placed")
 
     # --- the routes -------------------------------------------------------------------
 

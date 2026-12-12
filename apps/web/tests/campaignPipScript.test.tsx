@@ -121,7 +121,7 @@ describe("Pip writing a campaign's script", () => {
   it("points a used-up allowance to the AI allowance page", async () => {
     await render({
       [`POST ${base}/script/proposal`]: problem(402, {
-        type: "https://calevate.tech/problems/ai_quota_exceeded",
+        type: "https://whybvoice.com/problems/ai_quota_exceeded",
         title: "AI allowance used up",
         status: 402,
       }),
@@ -159,7 +159,7 @@ describe("Pip writing a campaign's script", () => {
     const rendered = await render({
       [`${base}/workspace`]: workspaceFixture({ source_ids: [SOURCE_ID], proposal: ready() }),
       [`PUT ${base}/script`]: problem(503, {
-        type: "https://calevate.tech/problems/engine_unavailable",
+        type: "https://whybvoice.com/problems/engine_unavailable",
         title: "Saved, but not on its calls yet",
         status: 503,
         detail: "The calling platform did not answer.",
@@ -197,7 +197,7 @@ describe("Pip writing a campaign's script", () => {
     const rendered = await render({
       [`${base}/workspace`]: workspaceFixture({ source_ids: [SOURCE_ID], script: SCRIPT }),
       [`POST ${base}/script/proposal`]: problem(409, {
-        type: "https://calevate.tech/problems/campaign_script_busy",
+        type: "https://whybvoice.com/problems/campaign_script_busy",
         title: "Pip is already writing",
         status: 409,
         detail: "Pip is still writing this campaign's script.",

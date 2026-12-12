@@ -15,7 +15,7 @@ import re
 from collections.abc import Sequence
 from typing import Final
 
-from calevate_shared.call_script import (
+from whyb_shared.call_script import (
     CALL_BACK,
     END_OF_CALL,
     MAX_PRONUNCIATIONS,
@@ -33,10 +33,10 @@ from calevate_shared.call_script import (
     stage_steps,
     without_fixed_ending,
 )
-from calevate_shared.call_words import LivePattern, say
-from calevate_shared.device_paths import named_platforms
-from calevate_shared.extraction import whole_call_detail
-from calevate_shared.spoken_guard import empty_title, without_empty_title
+from whyb_shared.call_words import LivePattern, say
+from whyb_shared.device_paths import named_platforms
+from whyb_shared.extraction import whole_call_detail
+from whyb_shared.spoken_guard import empty_title, without_empty_title
 
 from apps.api.agents.script_lint import (
     CapabilityManifest,

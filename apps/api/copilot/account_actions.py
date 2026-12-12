@@ -252,7 +252,7 @@ class _LineChoices(BaseModel):
     carrier: Literal["airtel", "jio", "vi", "bsnl", "other"]
     mode: Literal["conditional", "all_calls"]
     ring_seconds: int = Field(ge=0, le=30)
-    calevate_number_id: UUID | None
+    whyb_number_id: UUID | None
 
 
 class _LineAddArgs(_LineChoices):
@@ -273,9 +273,9 @@ def _line_args(parsed: _LineChoices) -> dict[str, Any]:
         "carrier": parsed.carrier,
         "mode": parsed.mode,
         "ring_seconds": parsed.ring_seconds,
-        "calevate_number_id": None
-        if parsed.calevate_number_id is None
-        else str(parsed.calevate_number_id),
+        "whyb_number_id": None
+        if parsed.whyb_number_id is None
+        else str(parsed.whyb_number_id),
     }
 
 
@@ -288,7 +288,7 @@ async def _plan_line_add(session: AsyncSession, actor: ToolActor, args: Mapping[
         title="Add the number your callers already know",
         summary=(
             f"Track {_masked(number)} ({parsed.carrier}, {parsed.line_kind}): "
-            f"{_forward_words(parsed.mode, parsed.ring_seconds)} to your Calevate number. "
+            f"{_forward_words(parsed.mode, parsed.ring_seconds)} to your WHYB Voice number. "
             "Confirming also says this number belongs to your business."
         ),
         current=None,
@@ -316,7 +316,7 @@ async def _execute_line_add(
         carrier=parsed.carrier,
         mode=parsed.mode,
         ring_seconds=parsed.ring_seconds,
-        calevate_number_id=parsed.calevate_number_id,
+        whyb_number_id=parsed.whyb_number_id,
         attest=True,
     )
     return Executed(
@@ -338,7 +338,7 @@ FORWARDING_LINE_ADD: Final = ActionTool(
     where="on the Phone numbers screen",
     schema=action_schema(
         "forwarding_line_add",
-        "Propose tracking the business's existing number, forwarded to its Calevate number."
+        "Propose tracking the business's existing number, forwarded to its WHYB Voice number."
         + PROPOSES_ONLY,
         {
             "number": {
@@ -349,7 +349,7 @@ FORWARDING_LINE_ADD: Final = ActionTool(
             "carrier": {"type": "string", "enum": _CARRIERS},
             "mode": {"type": "string", "enum": _MODES},
             "ring_seconds": {"type": "integer", "description": "5-30 for conditional, 0 for all."},
-            "calevate_number_id": {
+            "whyb_number_id": {
                 "anyOf": [{"type": "string"}, {"type": "null"}],
                 "description": "From `numbers_list`; null for the only one.",
             },
@@ -403,7 +403,7 @@ async def _execute_line_change(
         carrier=parsed.carrier,
         mode=parsed.mode,
         ring_seconds=parsed.ring_seconds,
-        calevate_number_id=parsed.calevate_number_id,
+        whyb_number_id=parsed.whyb_number_id,
     )
     return Executed(
         applied=True,
@@ -424,9 +424,9 @@ async def _capture_line(
         "carrier": line.carrier,
         "mode": line.mode,
         "ring_seconds": line.ring_seconds,
-        "calevate_number_id": None
-        if line.calevate_number_id is None
-        else str(line.calevate_number_id),
+        "whyb_number_id": None
+        if line.whyb_number_id is None
+        else str(line.whyb_number_id),
     }
 
 
@@ -437,7 +437,7 @@ async def _invert_line(session: AsyncSession, actor: ToolActor, record: UndoReco
     row = (
         await session.execute(
             text(
-                "SELECT line_kind, carrier, mode, ring_seconds, calevate_number_id "
+                "SELECT line_kind, carrier, mode, ring_seconds, whyb_number_id "
                 "FROM forwarded_lines WHERE id = :id FOR UPDATE"
             ),
             {"id": line_id},
@@ -452,7 +452,7 @@ async def _invert_line(session: AsyncSession, actor: ToolActor, record: UndoReco
         "carrier": str(row[1]),
         "mode": str(row[2]),
         "ring_seconds": int(row[3]),
-        "calevate_number_id": None if row[4] is None else str(row[4]),
+        "whyb_number_id": None if row[4] is None else str(row[4]),
     }
     if now != dict(record.result_state):
         raise UndoRefusedError(
@@ -468,7 +468,7 @@ async def _invert_line(session: AsyncSession, actor: ToolActor, record: UndoReco
         carrier=str(prior["carrier"]),
         mode=str(prior["mode"]),
         ring_seconds=int(prior["ring_seconds"]),
-        calevate_number_id=_uuid_or_none(prior["calevate_number_id"]),
+        whyb_number_id=_uuid_or_none(prior["whyb_number_id"]),
     )
     return "The number's forwarding is back to what it was."
 
@@ -491,7 +491,7 @@ FORWARDING_LINE_CHANGE: Final = ActionTool(
             "carrier": {"type": "string", "enum": _CARRIERS},
             "mode": {"type": "string", "enum": _MODES},
             "ring_seconds": {"type": "integer"},
-            "calevate_number_id": {"anyOf": [{"type": "string"}, {"type": "null"}]},
+            "whyb_number_id": {"anyOf": [{"type": "string"}, {"type": "null"}]},
         },
     ),
     plan=_plan_line_change,
@@ -518,7 +518,7 @@ async def _plan_line_remove(
         title="Stop tracking an existing number",
         summary=(
             f"Forget {_masked(line.e164)}. Switch the forward off on the phone too, or its "
-            "calls keep coming to your Calevate number."
+            "calls keep coming to your WHYB Voice number."
         ),
         current=_masked(line.e164),
         proposed="Removed",
@@ -1841,7 +1841,7 @@ async def _plan_endpoint_create(
         object_id="",
         title="Send events to your system",
         summary=(
-            f"Send {_what_it_carries(parsed)} to {_host(url)}. Lead details leave Calevate "
+            f"Send {_what_it_carries(parsed)} to {_host(url)}. Lead details leave WHYB Voice "
             "for that address. Its signing secret is shown once, on the confirmation."
         ),
         current=None,
@@ -2445,7 +2445,7 @@ async def _plan_alert(session: AsyncSession, actor: ToolActor, args: Mapping[str
 
     def words(line: Decimal | None) -> str:
         if line is None:
-            return f"below {_inr(platform_low_balance_line())} (Calevate's)"
+            return f"below {_inr(platform_low_balance_line())} (WHYB Voice's)"
         return "off" if line == 0 else f"below {_inr(line)}"
 
     return Plan(
@@ -2519,7 +2519,7 @@ LOW_BALANCE_ALERT_SET: Final = ActionTool(
     schema=action_schema(
         "low_balance_alert_set",
         "Set the balance below which the person is warned credit is low (rupees as digits; "
-        '"0" turns it off; null returns to Calevate\'s).' + DOES_IT,
+        '"0" turns it off; null returns to WHYB Voice\'s).' + DOES_IT,
         {"threshold_inr": {"anyOf": [{"type": "string"}, {"type": "null"}]}},
     ),
     plan=_plan_alert,

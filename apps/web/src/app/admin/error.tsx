@@ -28,7 +28,7 @@ export default function AdminError({
   reset: () => void;
 }) {
   useEffect(() => {
-    console.error("[calevate] uncaught render error in the admin realm", {
+    console.error("[whyb] uncaught render error in the admin realm", {
       digest: error.digest,
       name: error.name,
       message: error.message,

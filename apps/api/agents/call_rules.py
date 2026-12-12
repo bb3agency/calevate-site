@@ -21,16 +21,16 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Final
 
-from calevate_shared.call_script import CallScript
-from calevate_shared.call_words import LivePattern, say
-from calevate_shared.opening_notices import (
+from whyb_shared.call_script import CallScript
+from whyb_shared.call_words import LivePattern, say
+from whyb_shared.opening_notices import (
     WOVEN_AI_CHARS,
     WOVEN_RECORDING_CHARS,
     opening_max_chars,
     says_ai,
     says_recorded,
 )
-from calevate_shared.spoken_guard import (
+from whyb_shared.spoken_guard import (
     HONORIFICS_PER_LINE,
     brackets_problem,
     honorific_count,
@@ -204,7 +204,7 @@ class CallRule:
     #: What a practice caller's expected outcome must allow, or "" when it changes nothing.
     expect: str
     #: Words the composed in-call prompt carries for the same rule
-    #: (`calevate_shared.engine.compose_engine_prompt`).
+    #: (`whyb_shared.engine.compose_engine_prompt`).
     prompt_marker: str
 
 

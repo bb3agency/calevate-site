@@ -1,7 +1,7 @@
 """The certless-default_server fix must not eat the ACME challenge that issues its neighbour.
 
 DEPLOYMENT §9.5a breaks a genuine deadlock: `certbot certonly --webroot` needs nginx to be
-serving `/.well-known/acme-challenge/`, that location lives in `calevate.conf`, and every
+serving `/.well-known/acme-challenge/`, that location lives in `whyb.conf`, and every
 TLS block in that file references `${TLS_LIVE_DIR}/fullchain.pem` — a file certbot has not
 written yet. So `nginx -t` fails on the config that would let certbot obtain the
 certificate. The documented escape is to load `000-default.conf` ALONE (its certificate is

@@ -38,7 +38,7 @@ export default function GlobalError({
   reset: () => void;
 }) {
   useEffect(() => {
-    console.error("[calevate] uncaught error in the root layout", {
+    console.error("[whyb] uncaught error in the root layout", {
       digest: error.digest,
       name: error.name,
       message: error.message,
@@ -59,10 +59,10 @@ export default function GlobalError({
         {/* This document replaces the root layout and with it the layout's `metadata`, and
             an error boundary cannot export its own; React hoists this `<title>` instead
             (nextjs.org/docs/app/api-reference/file-conventions/error, "Global Error"). */}
-        <title>Something went wrong — Calevate</title>
+        <title>Something went wrong — WHYB Voice</title>
         <div className="flex min-h-dvh flex-col justify-center">
           <FailureScreen
-            heading="Calevate could not finish loading."
+            heading="WHYB Voice could not finish loading."
             error={error}
             reset={reset}
             exits={[{ href: "/", label: "Go to the homepage" }]}

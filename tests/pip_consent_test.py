@@ -24,7 +24,7 @@ from apps.api.db.session import credential_session, tenant_session, untenanted_s
 from apps.api.main import app
 from apps.workers import chat, copilot_jobs
 from apps.workers.extraction import SARVAM_PROVIDER, AssistCapability
-from calevate_shared.engine import AZURE_OPENAI_DEFAULT_MODEL
+from whyb_shared.engine import AZURE_OPENAI_DEFAULT_MODEL
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from tests.api_security_test import _make_tenant
@@ -66,7 +66,7 @@ def _the_platform_brake_is_not_this_suites_business(monkeypatch: pytest.MonkeyPa
 def azure_leg(monkeypatch: pytest.MonkeyPatch) -> None:
     """Azure as the only tool-capable leg, so the fake `chat.stream` is what answers."""
     settings = get_settings()
-    monkeypatch.setattr(settings, "azure_openai_resource", "calevate-test", raising=False)
+    monkeypatch.setattr(settings, "azure_openai_resource", "whyb-test", raising=False)
     monkeypatch.setattr(settings, "azure_openai_api_key", "k", raising=False)
     monkeypatch.setattr(settings, "azure_openai_deployment", "dep", raising=False)
     monkeypatch.setattr(settings, "sarvam_api_key", None, raising=False)

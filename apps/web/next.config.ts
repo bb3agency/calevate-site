@@ -9,10 +9,10 @@ import packageJson from "./package.json";
  * from and when. Inlined into the bundle as `NEXT_PUBLIC_APP_*` and served live by
  * `/version.json`, so a page can tell that the server now runs a newer build than the one it
  * loaded. The commit is read from git at build time (the deploy builds inside the checkout);
- * `CALEVATE_BUILD_COMMIT` overrides it where there is no git.
+ * `WHYB_BUILD_COMMIT` overrides it where there is no git.
  */
 function buildCommit(): string {
-  if (process.env.CALEVATE_BUILD_COMMIT) return process.env.CALEVATE_BUILD_COMMIT.slice(0, 12);
+  if (process.env.WHYB_BUILD_COMMIT) return process.env.WHYB_BUILD_COMMIT.slice(0, 12);
   try {
     return execSync("git rev-parse --short=9 HEAD", { stdio: ["ignore", "pipe", "ignore"] }).toString().trim();
   } catch {
@@ -32,7 +32,7 @@ const APP_VERSION: string = packageJson.version;
  *
  *   - `NEXT_PUBLIC_API_BASE_URL` empty → the reader's `?? "http://localhost:8000"` does
  *     NOT fire (`??` falls back on undefined, not on ""), so every browser at
- *     app.calevate.tech calls a relative path that 404s against the Next server;
+ *     app.whybvoice.com calls a relative path that 404s against the Next server;
  * THE SECOND ENTRY USED TO BE THE TWO CLERK PUBLISHABLE KEYS, and D-177 deleted them:
  * authentication configures NOTHING in the browser now, because the credential is a cookie
  * the server sets. That removes the circularity this file was mostly written about — you
@@ -55,9 +55,9 @@ const APP_VERSION: string = packageJson.version;
  * mistake `Settings.app_env` used to make (D-49: a deployment that does not say which
  * environment it is in was treated as `local`, where the API accepts a dev token whose
  * subject the caller picks). So the deploy STATES it: `scripts/vps-deploy.sh` exports
- * `CALEVATE_DEPLOY_BUILD=1` and nothing else does.
+ * `WHYB_DEPLOY_BUILD=1` and nothing else does.
  */
-const DEPLOY_BUILD = process.env.CALEVATE_DEPLOY_BUILD === "1";
+const DEPLOY_BUILD = process.env.WHYB_DEPLOY_BUILD === "1";
 
 /** Every key whose empty value ships a broken screen, with what breaks. */
 const REQUIRED_IN_A_DEPLOY_BUILD: Record<string, string> = {
@@ -97,7 +97,7 @@ if (DEPLOY_BUILD) {
     .map(([name, consequence]) => `  ${name} — ${consequence}`);
   if (missing.length > 0) {
     throw new Error(
-      "This is a deploy build (CALEVATE_DEPLOY_BUILD=1) and the browser tier is not " +
+      "This is a deploy build (WHYB_DEPLOY_BUILD=1) and the browser tier is not " +
         "configured. Next inlines NEXT_PUBLIC_* at BUILD time from apps/web/.env.local, " +
         "so these would ship as empty strings and the build would still succeed:\n" +
         missing.join("\n") +
@@ -112,10 +112,10 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   // A deploy builds into `.next-build` beside the live `.next` and swaps the two once the
   // build is complete (`scripts/vps-deploy.sh deploy_web`); the server always runs `.next`.
-  distDir: process.env.CALEVATE_DIST_DIR || ".next",
+  distDir: process.env.WHYB_DIST_DIR || ".next",
   // Lint and type checks belong to CI's frontend job; a deploy build skips them because on
   // the live host they took 95 of 270 seconds and change nothing that ships.
-  ...(process.env.CALEVATE_SKIP_BUILD_CHECKS === "1"
+  ...(process.env.WHYB_SKIP_BUILD_CHECKS === "1"
     ? { typescript: { ignoreBuildErrors: true }, eslint: { ignoreDuringBuilds: true } }
     : {}),
   env: {

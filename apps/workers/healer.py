@@ -29,7 +29,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any, Final
 from uuid import UUID
 
-from calevate_shared.config import SELECTABLE_ENGINES
+from whyb_shared.config import SELECTABLE_ENGINES
 from sqlalchemy import text
 
 from apps.api.agents.engine_settings import check_agent_settings
@@ -625,7 +625,7 @@ async def _detect_engine_outage(engine: str, broken: set[UUID], tally: Counter[s
 STEP_FAILURES_BEFORE_ALARM: Final = 3
 #: Redis counter of a step's consecutive failures; expires so a count from a long-past
 #: run of failures cannot carry into a new one.
-_STEP_FAILURES_KEY: Final = "calevate:healer:step-failures:{step}"
+_STEP_FAILURES_KEY: Final = "whyb:healer:step-failures:{step}"
 _STEP_FAILURES_TTL_S: Final = 3600
 
 
@@ -1541,7 +1541,7 @@ async def _founder_destination() -> Any:
 #: Taken before the founder's WhatsApp is sent. The `notify` row is what stops a resend, and it
 #: can only be written after the send; if that write fails, this claim is what keeps the next
 #: tick from paging the founder again every minute. It outlives the alarm's page window.
-_PAGE_CLAIM_KEY: Final = "calevate:healer:founder-paged:{alert_id}"
+_PAGE_CLAIM_KEY: Final = "whyb:healer:founder-paged:{alert_id}"
 _PAGE_CLAIM_TTL_S: Final = int(PAGE_FRESHNESS.total_seconds()) + 3600
 
 

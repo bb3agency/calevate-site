@@ -28,7 +28,7 @@ function enumOf(property: { anyOf?: { enum?: string[] }[]; enum?: string[] }): s
 const OUTCOME_TAGS = enumOf(CALL_SUMMARY.outcome_tag);
 const LEAD_MOVES = enumOf(CALL_SUMMARY.business_outcome_lead_status);
 
-const EVENTS = readFileSync(join(process.cwd(), "..", "..", "packages", "shared", "src", "calevate_shared", "events.py"), "utf8");
+const EVENTS = readFileSync(join(process.cwd(), "..", "..", "packages", "shared", "src", "whyb_shared", "events.py"), "utf8");
 const CALL_STATUSES = [...EVENTS.slice(EVENTS.indexOf("CallStatus = Literal[")).split("]")[0].matchAll(/"([a-z_]+)"/g)].map(
   (m) => m[1],
 );

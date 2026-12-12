@@ -4,7 +4,7 @@ import type { LegalDocument } from "./types";
  * The Acceptable Use Policy, and the telecom half is the document.
  *
  * A generic AUP — no spam, no malware, no illegal content — would be true and useless
- * here. The obligations that will actually get a Calevate client disconnected are Indian
+ * here. The obligations that will actually get a WHYB Voice client disconnected are Indian
  * telecom obligations that attach to THEM as the registered Principal Entity, and half of
  * them are enforced by gates in this product that refuse a campaign.
  *
@@ -40,10 +40,10 @@ export const ACCEPTABLE_USE: LegalDocument = {
   title: "Acceptable Use Policy",
   shortTitle: "Acceptable Use",
   summary:
-    "What you must have in place before Calevate places a call for you, and what you " +
+    "What you must have in place before WHYB Voice places a call for you, and what you " +
     "may not use it for.",
   appliesTo:
-    "Every Calevate client and everyone they give access to. It forms part of the Terms " +
+    "Every WHYB Voice client and everyone they give access to. It forms part of the Terms " +
     "of Service.",
   sections: [
     {
@@ -53,7 +53,7 @@ export const ACCEPTABLE_USE: LegalDocument = {
         {
           kind: "para",
           text:
-            "This policy applies to everything you do with Calevate. Breaching it is a " +
+            "This policy applies to everything you do with WHYB Voice. Breaching it is a " +
             "breach of the Terms of Service, and clause 5 of this policy sets out what " +
             "we do about it.",
         },
@@ -62,7 +62,7 @@ export const ACCEPTABLE_USE: LegalDocument = {
           tone: "warning",
           title: "Outbound calls are for people who expect them",
           text:
-            "Calevate is not a registered telemarketer and does not register you as a " +
+            "WHYB Voice is not a registered telemarketer and does not register you as a " +
             "Principal Entity. Outbound calling is offered only on the basis of the " +
             "no-cold-calls pledge in section 2.1: your agents call people who already deal " +
             "with you or asked to be called, from a number held in your business's name. " +
@@ -75,7 +75,7 @@ export const ACCEPTABLE_USE: LegalDocument = {
         {
           kind: "para",
           text:
-            "Calevate is an India-only service. It is for businesses established in " +
+            "WHYB Voice is an India-only service. It is for businesses established in " +
             "India, calling recipients in India. We do not offer outbound calling to " +
             "numbers outside India, and the product refuses to dial a destination that is " +
             "not an Indian (+91) number — a non-Indian destination is not a setting you " +
@@ -116,7 +116,7 @@ export const ACCEPTABLE_USE: LegalDocument = {
                 "Principal Entity or a Telemarketer. They reach the two of us through " +
                 "the 2018 regulations above and through the terms of the connection you " +
                 "hold in your own name, which is also why the identity checks in section " +
-                "2.8 attach to a telecom connection rather than to your Calevate account.",
+                "2.8 attach to a telecom connection rather than to your WHYB Voice account.",
             },
             {
               kind: "para",
@@ -293,7 +293,7 @@ export const ACCEPTABLE_USE: LegalDocument = {
                 "purchased lists, it hides them behind whichever option sounds nearest. " +
                 "If your list was bought, scraped, harvested from a directory, or obtained " +
                 "from a third party without the people on it agreeing to be contacted by " +
-                "you, do not upload it to Calevate.",
+                "you, do not upload it to WHYB Voice.",
             },
             {
               kind: "para",
@@ -422,9 +422,9 @@ export const ACCEPTABLE_USE: LegalDocument = {
             {
               kind: "para",
               text:
-                "Your agent's outbound calls are automated calls made by Calevate's AI " +
-                "voice agent through Calevate's licensed telephony partners, from " +
-                "numbers rented in your business's name. For every call Calevate keeps " +
+                "Your agent's outbound calls are automated calls made by WHYB Voice's AI " +
+                "voice agent through WHYB Voice's licensed telephony partners, from " +
+                "numbers rented in your business's name. For every call WHYB Voice keeps " +
                 "your verified business details, the number the call came from, what " +
                 "the call was for, the person's consent and do-not-call records, and the " +
                 "call record, and may share these with a telecom provider or regulator " +
@@ -490,7 +490,7 @@ export const ACCEPTABLE_USE: LegalDocument = {
     },
     {
       id: "content",
-      heading: "3. What you may not use Calevate for",
+      heading: "3. What you may not use WHYB Voice for",
       blocks: [
         {
           kind: "list",
@@ -520,7 +520,7 @@ export const ACCEPTABLE_USE: LegalDocument = {
               "business, and a call placed for somebody else's business under yours is " +
               "a breach of the telecom rules as well as of this policy.",
             "Placing calls to numbers outside India, or using the service for a business " +
-              "not established in India. Calevate is India-only (section 1); the product " +
+              "not established in India. WHYB Voice is India-only (section 1); the product " +
               "refuses a non-Indian destination number.",
           ],
         },

@@ -33,7 +33,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 import pytest
-from calevate_shared.config import Settings
+from whyb_shared.config import Settings
 from pydantic import ValidationError
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -44,11 +44,11 @@ ENV_EXAMPLE = REPO_ROOT / ".env.example"
 #: empty string is a legitimate value for those — only ABSENCE is the condition here.
 _PLACEHOLDER: dict[str, str] = {
     "APP_ENV": "local",
-    "DATABASE_URL": "postgresql+psycopg://calevate_app:x@localhost:5433/calevate",
-    "ALEMBIC_DATABASE_URL": "postgresql+psycopg://calevate:x@localhost:5433/calevate",
+    "DATABASE_URL": "postgresql+psycopg://whyb_app:x@localhost:5433/whyb",
+    "ALEMBIC_DATABASE_URL": "postgresql+psycopg://whyb:x@localhost:5433/whyb",
     "REDIS_URL": "redis://localhost:6380/5",
     "OBJECT_STORE_ENDPOINT": "http://localhost:9000",
-    "OBJECT_STORE_BUCKET": "calevate-dev",
+    "OBJECT_STORE_BUCKET": "whyb-dev",
 }
 
 #: The subset whose ABSENCE `Settings` itself refuses. Derived from the model rather
@@ -126,7 +126,7 @@ def test_copying_the_template_gives_a_process_that_boots(tmp_path: Path) -> None
     assert settings.app_env == "local"
     # Read back two values that come from DIFFERENT sources, so the assertion covers the
     # layering and not just construction: one supplied above, one code default.
-    assert settings.object_store_bucket == "calevate-dev"
+    assert settings.object_store_bucket == "whyb-dev"
     assert settings.engine == "fake"
 
 

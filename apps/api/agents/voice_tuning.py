@@ -50,9 +50,9 @@ from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from typing import Final, Literal
 from uuid import UUID
 
-from calevate_shared.config import EngineName
-from calevate_shared.engine import ByokVoiceTuning
-from calevate_shared.spoken_style import opening_in
+from whyb_shared.config import EngineName
+from whyb_shared.engine import ByokVoiceTuning
+from whyb_shared.spoken_style import opening_in
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -114,7 +114,7 @@ DEFAULT_STUDIO_MODEL: Final = STUDIO_VOICE_DEFAULT_MODEL
 CLIENT_PREVIEWS_PER_DAY: Final = 20
 #: The counter outlives its IST day by an hour, so no key is immortal and none expires early.
 _PREVIEW_COUNTER_TTL_S: Final = 25 * 3600
-_PREVIEW_COUNTER_PREFIX: Final = "calevate:voice-preview"
+_PREVIEW_COUNTER_PREFIX: Final = "whyb:voice-preview"
 #: The engine caps a spoken preview line (the adapter refuses longer).
 PREVIEW_TEXT_MAX_CHARS: Final = 200
 #: The fields the old model refuses.

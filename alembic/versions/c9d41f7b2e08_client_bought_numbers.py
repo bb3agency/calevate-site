@@ -42,11 +42,11 @@ def _make_immutable(table: str) -> None:
     """
     op.execute(
         f"CREATE TRIGGER {table}_append_only BEFORE UPDATE OR DELETE ON {table} "
-        "FOR EACH ROW EXECUTE FUNCTION calevate_forbid_mutation()"
+        "FOR EACH ROW EXECUTE FUNCTION whyb_forbid_mutation()"
     )
     op.execute(
         f"CREATE TRIGGER {table}_forbid_truncate BEFORE TRUNCATE ON {table} "
-        "FOR EACH STATEMENT EXECUTE FUNCTION calevate_forbid_truncate()"
+        "FOR EACH STATEMENT EXECUTE FUNCTION whyb_forbid_truncate()"
     )
     op.execute(f"ALTER TABLE {table} ENABLE ALWAYS TRIGGER {table}_append_only")
     op.execute(f"ALTER TABLE {table} ENABLE ALWAYS TRIGGER {table}_forbid_truncate")
@@ -79,7 +79,7 @@ def upgrade() -> None:
     # BRACKETED IN `NO FORCE`, because without it the statement matches ZERO rows and
     # reports success: the owner is subject to `tenant_isolation`, which is fail-closed on
     # an unset `app.tenant_id`, and a migration has no tenant. `d3b71c9a5e08` argues why
-    # the bracket is safe — it lifts RLS for the OWNER only, `calevate_app` is NOSUPERUSER
+    # the bracket is safe — it lifts RLS for the OWNER only, `whyb_app` is NOSUPERUSER
     # NOBYPASSRLS and keeps every policy, and DDL is transactional so FORCE is back before
     # commit.
     op.execute("ALTER TABLE phone_numbers NO FORCE ROW LEVEL SECURITY")

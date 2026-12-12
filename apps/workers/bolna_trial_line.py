@@ -1,4 +1,4 @@
-"""The agent that answers Calevate's test numbers on Bolna, kept as the console says (D-1097).
+"""The agent that answers WHYB Voice's test numbers on Bolna, kept as the console says (D-1097).
 
 * `converge_bolna_trial_line`: a save of the switch or of a test number. Enqueued through the
   outbox by `ops/config_service` in the transaction that stored it.
@@ -13,7 +13,7 @@ from __future__ import annotations
 from typing import Any, Final
 
 from arq import Retry
-from calevate_shared.backoff import ladder_delay_s
+from whyb_shared.backoff import ladder_delay_s
 
 from apps.api.campaigns.platform_line_answer import LineAnswer, converge_platform_line_answer
 from apps.api.core.alerting import alert, resolve_alert
@@ -37,10 +37,10 @@ def _alarm(code: str) -> None:
         "CORE_LOGIC",
         "bolna_trial_line_failed",
         detail=(
-            f"Calevate's test numbers on Bolna could not be set as the console says ({code}). "
+            f"WHYB Voice's test numbers on Bolna could not be set as the console says ({code}). "
             "With Answer callers who ring our test numbers back on, a caller ringing one back "
             "may hear nothing; with it off, our agent may still be answering them at our cost. "
-            "Check the numbers and the agent named Calevate test number in Bolna's console. "
+            "Check the numbers and the agent named WHYB Voice test number in Bolna's console. "
             "The hourly check tries again."
         ),
         episode=_EPISODE,

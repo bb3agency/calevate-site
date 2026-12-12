@@ -13,7 +13,7 @@ Create Date: 2026-12-11 12:00:00.000000
 
 REVERSIBILITY. `downgrade()` drops the column and the table. The sub-accounts already made stay at
 the phone company, with whatever was filed or bought in them; their ids are printed nowhere, so
-read them from the phone company's console (named `calevate-<tenant id>`) before downgrading.
+read them from the phone company's console (named `whyb-<tenant id>`) before downgrading.
 """
 
 from __future__ import annotations

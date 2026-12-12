@@ -134,7 +134,7 @@ const ENGINE_CATALOGUE: EngineCatalogue = {
 const NO_ENGINE_CATALOGUE: EngineCatalogue = {
   available: false,
   studio_available: false,
-  note: "Voices on this account come from Calevate's own catalogue.",
+  note: "Voices on this account come from WHYB Voice's own catalogue.",
   voices: [],
   models: [],
 };

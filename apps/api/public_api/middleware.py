@@ -1,6 +1,6 @@
 """What every `/api/v1/` answer carries on the way out (D-1047).
 
-- `Calevate-Version`: the version the answer was written in (W2.13).
+- `Whyb-Version`: the version the answer was written in (W2.13).
 - `RateLimit-Policy` / `RateLimit`: the key's own per-minute bucket and, on a call, the
   account's daily API call budget (W2.3).
 - `Idempotent-Replayed: true` when an idempotent write was answered from its record.

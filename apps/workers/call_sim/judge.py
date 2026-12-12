@@ -26,7 +26,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Final
 
-from calevate_shared.engine import azure_openai_base_url
+from whyb_shared.engine import azure_openai_base_url
 
 from apps.workers.call_sim.scorecard import Recording
 from apps.workers.call_sim.simulate import TIMEOUT_S, Ask, Spend, google_ask

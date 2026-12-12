@@ -5,7 +5,7 @@ Revises: d7c2f4a91b83
 Create Date: 2026-09-15 00:00:00.000000
 
 `docs/PIPECAT-MIGRATION.md` §8 adopts Supermemory (box 3) as the document store behind
-`calevate_shared.retrieval.RetrievalProvider`. The adapter could SEARCH it; nothing wrote to
+`whyb_shared.retrieval.RetrievalProvider`. The adapter could SEARCH it; nothing wrote to
 it. This table is what makes the write half convergent instead of hopeful:
 `apps/api/retrieval/supermemory_index.py` sends the DIFFERENCE between the live corpus and
 these rows, so a publish that failed on the vendor, a withdrawal that failed, and a document

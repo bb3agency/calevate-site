@@ -114,7 +114,7 @@ export function AccountRow({
       <SettingRow
         label={label}
         value={<span className="text-ink-muted">{optional ? "None" : "Not connected"}</span>}
-        hint={oauth && !available ? "Not available on your account yet. Ask your Calevate team." : undefined}
+        hint={oauth && !available ? "Not available on your account yet. Ask your WHYB Voice team." : undefined}
         action={connectButton}
       />
     );

@@ -7,13 +7,13 @@ our search tool.
 from __future__ import annotations
 
 from apps.api.agents.starters import starter_for
-from calevate_shared.call_script import (
+from whyb_shared.call_script import (
     CallScript,
     CollectField,
     compile_call_script,
     splice_quick_facts,
 )
-from calevate_shared.engine import CALL_INSTRUCTIONS, AgentConfig, compose_engine_prompt
+from whyb_shared.engine import CALL_INSTRUCTIONS, AgentConfig, compose_engine_prompt
 
 COLLECT = [
     CollectField(label="Name", required=True),

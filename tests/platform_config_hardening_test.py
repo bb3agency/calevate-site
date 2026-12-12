@@ -40,7 +40,7 @@ from apps.api.db.session import untenanted_session
 from apps.api.main import app
 from apps.api.ops import config_service as cs
 from apps.api.ops.config_routes import require_if_match
-from calevate_shared.config import Settings
+from whyb_shared.config import Settings
 from httpx import ASGITransport, AsyncClient
 from pydantic import ValidationError
 from sqlalchemy import text
@@ -890,7 +890,7 @@ def test_a_type_valid_but_catastrophic_value_is_refused_by_the_field_itself() ->
         ("smtp_port", 0),
         ("smtp_port", 70_000),
         ("db_pool_size", 500),
-        ("webhook_base_url", "hooks.calevate.tech"),  # no scheme: the engine calls nothing
+        ("webhook_base_url", "hooks.whybvoice.com"),  # no scheme: the engine calls nothing
         ("gst_supplier_address", "x" * 1001),  # a novel in a column every process re-reads
         ("alerts_email", "x" * 400),
     ):
@@ -908,8 +908,8 @@ def test_a_type_valid_but_catastrophic_value_is_refused_by_the_field_itself() ->
     # And the neighbouring good values still pass, so the bound is a bound and not a ban.
     assert pc.validate_value("usd_inr_rate", "91.50") == "91.50"
     assert pc.validate_value("smtp_port", 587) == 587
-    assert pc.validate_value("webhook_base_url", "https://hooks.calevate.tech") == (
-        "https://hooks.calevate.tech"
+    assert pc.validate_value("webhook_base_url", "https://hooks.whybvoice.com") == (
+        "https://hooks.whybvoice.com"
     )
 
 
@@ -1060,7 +1060,7 @@ def test_a_sigterm_mid_request_drains_it_instead_of_aborting_it(tmp_path) -> Non
     WAIT for open connections) never ran, and the lifespan's own `finally` never ran, so
     Redis was not closed and pending spans were dropped.
 
-    `hooks.calevate.tech` is voice-runtime, the only service with live calls on it, and the
+    `hooks.whybvoice.com` is voice-runtime, the only service with live calls on it, and the
     rented engine's webhooks were at-most-once with no retry (D-31): every deploy dropped
     whatever was in flight, and `stop_grace_period: 30s` in compose.prod.yml had nothing to
     give its 30 seconds to.

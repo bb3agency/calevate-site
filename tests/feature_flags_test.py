@@ -439,7 +439,7 @@ async def test_the_write_needs_admin_tenants_and_the_read_does_not() -> None:
 
     declared = {
         (route.path, frozenset(route.methods or ())): (route.openapi_extra or {}).get(
-            "x-calevate-permission"
+            "x-whyb-permission"
         )
         for route in iter_api_routes(app)
         if route.path.startswith("/v1/admin/tenants/{tenant_id}/feature-flags")
@@ -806,14 +806,14 @@ async def test_the_read_names_who_set_it_and_why() -> None:
 #: The modules that ARE the compliance controls, plus the one that renders the sentences
 #: hard rule 5 says no config row may withdraw. A package name covers everything under it.
 #:
-#: `calevate_shared.engine` is here for `compose_engine_prompt`: hard rule 5 requires the
+#: `whyb_shared.engine` is here for `compose_engine_prompt`: hard rule 5 requires the
 #: truthful-AI and recording answers to be appended to every prompt server-side, and "no
 #: column, config row or client-authored script can withdraw it" is the same sentence this
 #: limit makes about flags.
 _COMPLIANCE_SURFACES: tuple[str, ...] = (
     "apps/api/compliance",
     "apps/api/campaigns",
-    "packages/shared/src/calevate_shared/engine.py",
+    "packages/shared/src/whyb_shared/engine.py",
 )
 
 

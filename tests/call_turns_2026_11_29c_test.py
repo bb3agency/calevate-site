@@ -7,14 +7,14 @@ a phrase.
 
 from __future__ import annotations
 
-from calevate_shared.config import Settings
-from calevate_shared.engine import (
+from whyb_shared.config import Settings
+from whyb_shared.engine import (
     CALL_INSTRUCTIONS,
     SCREEN_CALL_INSTRUCTIONS,
     SCREEN_STEP_REMINDER,
     TURN_START_REMINDER,
 )
-from calevate_shared.spoken_style import writer_guidance
+from whyb_shared.spoken_style import writer_guidance
 
 
 def test_every_call_reads_the_reply_start_and_polite_word_rules_last() -> None:

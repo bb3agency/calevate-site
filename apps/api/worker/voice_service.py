@@ -26,17 +26,17 @@ from decimal import ROUND_HALF_UP, Decimal
 from typing import Final, Literal
 from uuid import UUID
 
-from calevate_shared.engine import (
+from whyb_shared.engine import (
     CALLER_HIDDEN_VARIABLE,
     EARLIER_CALLS_VARIABLE,
     CallContext,
     HandoffSpec,
 )
-from calevate_shared.engine_scope import engine_of_handle
-from calevate_shared.events import CallStatus
-from calevate_shared.extraction import ascii_digits
-from calevate_shared.plivo_signature import signed_by
-from calevate_shared.voice_session import (
+from whyb_shared.engine_scope import engine_of_handle
+from whyb_shared.events import CallStatus
+from whyb_shared.extraction import ascii_digits
+from whyb_shared.plivo_signature import signed_by
+from whyb_shared.voice_session import (
     CallReport,
     CallSpend,
     CameBack,
@@ -316,7 +316,7 @@ async def _claim(request: OpenSession) -> CallClaim:
 async def _may_ask_the_phone_company() -> bool:
     """Anybody can open the loop's address and name a call. Each one asked about is one or two
     requests out of the limit our dials share, so strangers get a fixed share of it."""
-    key = f"calevate:voice:unsigned:{int(datetime.now(UTC).timestamp()) // 60}"
+    key = f"whyb:voice:unsigned:{int(datetime.now(UTC).timestamp()) // 60}"
     try:
         asked = int(await get_redis().incr(key))
         if asked == 1:
@@ -1160,7 +1160,7 @@ _ASKING_POLL_S: Final = 0.1
 
 
 def _asking_key(call_id: UUID) -> str:
-    return f"calevate:voice:hand_over_asking:{call_id}"
+    return f"whyb:voice:hand_over_asking:{call_id}"
 
 
 async def _mark_asking(call_id: UUID) -> None:

@@ -38,7 +38,7 @@ from apps.api.engine.fake import FakeEngine
 from apps.api.ops import engine_switch
 from apps.api.ops.config_service import set_value
 from apps.workers.chat import ChatOutcome, ToolCall
-from calevate_shared.engine import AgentConfig, ModelConfig
+from whyb_shared.engine import AgentConfig, ModelConfig
 from sqlalchemy import text
 from tests.agent_lifecycle_test import _tenant
 from tests.hosted_voice_fakes import CatalogueRows
@@ -503,7 +503,7 @@ async def test_a_loop_on_pipecat_cloud_is_ready_without_its_private_key(
     monkeypatch.setattr(cfg, "voice_worker_runs_on", "pipecat_cloud")
     monkeypatch.setattr(cfg, "voice_worker_stream_url", "wss://ap-south.api.pipecat.daily.co")
     monkeypatch.setattr(cfg, "voice_worker_api_token", "t" * 40)
-    monkeypatch.setattr(cfg, "voice_worker_service_host", "loop.calevate")
+    monkeypatch.setattr(cfg, "voice_worker_service_host", "loop.whyb")
     monkeypatch.setattr(cfg, "pipecat_cloud_private_key", None)
     async with untenanted_session() as session:
         ready = await engine_switch.readiness(session, "pipecat")

@@ -130,7 +130,7 @@ export function clientNavigation(slug: string): NavGroup[] {
         // One person, one call, now or at a time (founder, 5 Nov 2026): the one-person
         // counterpart of Campaigns. "Make a call" over "Dialer", a campaign word in this trade.
         { href: `/c/${slug}/make-a-call`, label: "Make a call", icon: PhoneForwarded },
-        // Calevate's numbers and the client's existing one forwarded to them, as two
+        // WHYB Voice's numbers and the client's existing one forwarded to them, as two
         // sections of one screen. The path keeps its old segment so existing links land.
         { href: `/c/${slug}/phone-number`, label: "Phone numbers", icon: Phone },
       ],
@@ -205,7 +205,7 @@ export function clientNavigation(slug: string): NavGroup[] {
         // them. It reads on `wallet:read`, which staff hold, so a staff member still sees why
         // dialling stopped; the owner's figures are refused per tab inside the screen.
         { href: `/c/${slug}/billing`, label: "Credits & billing", icon: Wallet },
-        // What Calevate absorbs until a ceiling, as against what the client is billed for.
+        // What WHYB Voice absorbs until a ceiling, as against what the client is billed for.
         { href: `/c/${slug}/ai-assist`, label: "AI help", icon: Sparkles },
       ],
     },

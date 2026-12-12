@@ -119,7 +119,7 @@ export function Closing({ devSlug }: { devSlug?: string }) {
             <p className="mt-3 text-base text-pretty text-ink-muted sm:text-lg">
               {SIGNUP_OPEN
                 ? "Set up your first agent. Nothing calls anyone until you say so."
-                : "Calevate does not open accounts online. Every business is set up by hand with you."}
+                : "WHYB Voice does not open accounts online. Every business is set up by hand with you."}
             </p>
             <Link
               href="/signup"
