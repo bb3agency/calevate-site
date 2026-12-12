@@ -150,7 +150,7 @@ export function SidebarSignOut({ authn, signInPath, isCollapsed }: SidebarSignOu
           </button>
         }
       >
-        WHYB Voice was unreachable. Other devices may stay signed in.
+        We could not be reached. Other devices may stay signed in.
       </NoticeBox>
     )}
     </div>

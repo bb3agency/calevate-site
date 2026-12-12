@@ -32,7 +32,7 @@ import { noFill, type CopilotFact } from "@/lib/copilot/types";
 export const CALLING_NUMBERS_ANCHOR = "calling-numbers";
 
 /** The one line under the button: who registers the numbers. No provider is named (D-679). */
-export const WE_REGISTER = "WHYB Voice registers them with the telephone company for you.";
+export const WE_REGISTER = "We register them with the telephone company for you.";
 
 /**
  * Calling numbers (D-941, amended 30 Oct 2026): the client confirms the numbers its agents

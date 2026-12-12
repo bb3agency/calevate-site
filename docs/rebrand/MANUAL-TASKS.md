@@ -98,7 +98,8 @@ deploy, the checks and the way back. Claude reads each output before the next bl
 - [ ] **D1. Pause the automatic deploy before the rename is pushed** (runbook step 0). Without this
       the server would try the new release by itself within two minutes.
 - [ ] **D2. Run the runbook**, steps 1 to 11.
-- [ ] **D3. Our admin console**: the webhook base address, the email senders, the reply-to address,
+- [ ] **D3. Our admin console.** First, if an operator signs in with an `@calevate.tech` address,
+      change it to one that will still receive mail: the sign-in codes go there. Then the webhook base address, the email senders, the reply-to address,
       and the Google, Zoho and HubSpot redirect addresses.
 - [ ] **D4. Callbacks held by others**, changed to the new address:
       - Razorpay webhook: `https://api.whybvoice.com/hooks/v1/razorpay`

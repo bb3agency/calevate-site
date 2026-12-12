@@ -84,7 +84,7 @@ describe("the calling numbers card", () => {
     expect(document.querySelector('input[type="date"]')).toBeNull();
     expect(document.querySelector('input[type="text"]')).toBeNull();
     expect(screen.getByText(WE_REGISTER)).toBeTruthy();
-    expect(WE_REGISTER).toBe("WHYB Voice registers them with the telephone company for you.");
+    expect(WE_REGISTER).toBe("We register them with the telephone company for you.");
 
     const boxes = screen.getAllByRole("checkbox");
     // Two rented numbers, ticked, and the authorisation, not ticked.
