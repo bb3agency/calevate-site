@@ -22,7 +22,7 @@ domain, legal revisions, one database migration, placeholder logo, docs. What st
 purpose: the labels marked NEVER in §2C, the bucket names, the wording old consents name, decision
 rows before D-1127, and the dated records. To bring in newer work, merge its branch
 here, list what still says the old name (`git grep -il calevate`), and run
-`scripts/rebrand_apply.py` on just the files that should not. The three `scripts/rebrand_*.py` are
+`scripts/rebrand_apply.py` on just the files that should not. The two `scripts/rebrand_*` are
 deleted once this has merged. Left: the
 host (`runbooks/whyb-cutover.md`) and Umesh's list.
 
