@@ -156,6 +156,33 @@ async def test_a_signup_seals_the_token_registers_the_number_and_shows_the_pin_o
     assert queued == 1
 
 
+async def test_a_number_found_after_the_signup_is_on_the_connection_too(
+    meta_app: None, fake_graph: dict[str, list[Any]], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Meta's window may name no number. The one we then find must be on the credential: that
+    is where a WhatsApp action and a team alert read the number they send from."""
+
+    async def first(*, waba_id: str, token: str) -> str:
+        return "555000222"
+
+    monkeypatch.setattr(graph, "first_phone_number_id", first)
+    tenant_id, _ = await _client()
+    outcome = await _connect(
+        tenant_id, uuid.uuid4(), _waba(), event="FINISH_ONLY_WABA", phone_number_id=None
+    )
+    assert outcome.status == "connected"
+    async with tenant_session(tenant_id) as session:
+        stored = (
+            await session.execute(
+                text(
+                    "SELECT non_secret->>'phone_number_id', non_secret->>'connected_via' "
+                    "FROM integration_credentials"
+                )
+            )
+        ).one()
+    assert tuple(stored) == ("555000222", "embedded_signup")
+
+
 async def test_a_business_app_number_is_not_registered_again(
     meta_app: None, fake_graph: dict[str, list[Any]]
 ) -> None:

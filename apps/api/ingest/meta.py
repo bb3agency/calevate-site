@@ -136,6 +136,7 @@ import hashlib
 import hmac
 import re
 from dataclasses import asdict, dataclass, field
+from datetime import UTC, datetime
 from enum import StrEnum
 from typing import Any, Final, Protocol, runtime_checkable
 from uuid import UUID
@@ -477,6 +478,16 @@ class LeadNotification:
         and no client should have to map it to keep it.
         """
         return {k: v for k, v in asdict(self).items() if v}
+
+    def submitted_at(self) -> datetime | None:
+        """When the person filled the form: `created_time`, epoch seconds. None when the
+        notification did not carry one we can read."""
+        if not self.created_time.isdigit():
+            return None
+        try:
+            return datetime.fromtimestamp(int(self.created_time), UTC)
+        except (OverflowError, OSError, ValueError):
+            return None
 
 
 def _as_id(value: Any) -> str:

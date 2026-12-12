@@ -33,6 +33,7 @@ credential still needs it.
 from __future__ import annotations
 
 import json
+from collections.abc import Collection
 from dataclasses import dataclass
 from typing import Any
 from uuid import UUID
@@ -317,6 +318,18 @@ async def resolve_credential(
     )
 
 
+async def any_of_kinds(session: AsyncSession, kinds: Collection[str]) -> bool:
+    """Does this account hold a connection of any of these kinds?"""
+    return bool(
+        (
+            await session.execute(
+                text("SELECT EXISTS (SELECT 1 FROM integration_credentials WHERE kind = ANY(:k))"),
+                {"k": list(kinds)},
+            )
+        ).scalar()
+    )
+
+
 async def credential_kind(session: AsyncSession, *, credential_id: UUID) -> str | None:
     """The kind of a credential this tenant holds, or None. Read by tool validation so an
     action cannot point at a credential of the wrong vendor."""
@@ -331,6 +344,7 @@ __all__ = [
     "CredentialRecord",
     "CredentialUnusableError",
     "ResolvedCredential",
+    "any_of_kinds",
     "create_credential",
     "credential_context",
     "credential_kind",

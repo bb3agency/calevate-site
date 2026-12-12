@@ -21,6 +21,7 @@ from uuid import UUID
 
 from arq import Retry
 from calevate_shared.backoff import ladder_delay_s
+from calevate_shared.calling_window import IST
 from sqlalchemy import text
 
 from apps.api.announcements import service as announcements
@@ -90,7 +91,7 @@ def destination_words(kind: str, url: str | None) -> str:
 def compose(*, business: str, destination: str, since: datetime | None) -> tuple[str, str]:
     """(subject, body). What stopped, that nothing is lost, and the one button."""
     subject = f"We paused sending to {destination}"
-    started = f" since {since.astimezone(UTC).strftime('%d %b %Y')}" if since is not None else ""
+    started = f" since {since.astimezone(IST).strftime('%d %b %Y')}" if since is not None else ""
     body = "\n".join(
         [
             f"Every delivery from {business} to {destination} has failed{started}, so we "

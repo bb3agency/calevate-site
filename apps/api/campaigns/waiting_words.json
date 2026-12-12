@@ -12,6 +12,7 @@
     "contact_left_out": "Switched off before this call.",
     "big_red_switch": "Calling is paused for everyone for now.",
     "carrier_lines_busy": "All lines were busy.",
+    "engine_rejected": "The phone system would not start this call, so nobody was rung.",
     "call_lines_busy": "Your account had as many calls on as it can have at once.",
     "engine_rate_limited": "The phone system asked us to slow down.",
     "engine_number_daily_limit": "The number this campaign calls from has made its calls for today.",

@@ -257,6 +257,12 @@ def test_the_notice_names_the_host_never_the_address() -> None:
     subject, body = webhooks_breaker.compose(business="Ravi Motors", destination=words, since=None)
     assert "crm.example" in subject and "SECRET" not in subject + body
     assert "Resume" in body
+    # 01:00 on the 2nd in India is still the 1st in UTC.
+    since = datetime(2026, 12, 1, 19, 30, tzinfo=UTC)
+    _subject, dated = webhooks_breaker.compose(
+        business="Ravi Motors", destination=words, since=since
+    )
+    assert "02 Dec 2026" in dated
     assert webhooks_breaker.destination_words("google_sheets", None) == "your Google Sheet"
 
 
