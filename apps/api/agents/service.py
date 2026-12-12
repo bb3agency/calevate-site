@@ -111,6 +111,7 @@ from calevate_shared.carrier import (
 )
 from calevate_shared.config import OWN_KEY_ENGINES, EngineName
 from calevate_shared.engine import (
+    CONFIDENTIALITY_RULE,
     UNCONFIRMED_ENGINE_CALL_PREFIX,
     AgentConfig,
     CallContext,
@@ -1878,6 +1879,7 @@ def credit_stop_prompt(*, call_is_recorded: bool) -> str:
             "or any of the caller's details, and do NOT promise that anyone will ring "
             "them back.",
             "Then end the call politely. Keep the whole call under twenty seconds.",
+            CONFIDENTIALITY_RULE,
             truthful_answer_directive(call_is_recorded=call_is_recorded),
         )
     )
@@ -2315,8 +2317,8 @@ def healer_forward_greeting(posture: DisclosurePosture, *, call_is_recorded: boo
 
 
 def healer_forward_prompt(*, call_is_recorded: bool) -> str:
-    """Hand the caller to a person at once. The truthful-answer floor is appended exactly
-    as `credit_stop_prompt` appends it (hard rule 5)."""
+    """Hand the caller to a person at once. The confidentiality rule and the truthful-answer
+    floor are appended exactly as `credit_stop_prompt` appends them (D-674, hard rule 5)."""
     return "\n\n".join(
         (
             "You are answering a call that this business wants a person to take. After the "
@@ -2324,6 +2326,7 @@ def healer_forward_prompt(*, call_is_recorded: bool) -> str:
             "That is the only thing you do on this call.",
             "Do NOT answer questions, take a booking, a message, an order or any of the "
             "caller's details, and give no reason for the hand-over.",
+            CONFIDENTIALITY_RULE,
             truthful_answer_directive(call_is_recorded=call_is_recorded),
         )
     )

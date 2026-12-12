@@ -12,6 +12,7 @@ from uuid import UUID
 import pytest
 from apps.api.agents import service as agents_service
 from apps.api.db.session import tenant_session
+from calevate_shared.engine import CONFIDENTIALITY_RULE
 from sqlalchemy import text
 from tests.healer_flow_test import _published, _reason
 
@@ -137,7 +138,11 @@ async def test_a_hold_the_vendor_refuses_on_republish_is_cleared_and_alarmed(
 def test_the_forward_prompt_hands_over_and_keeps_the_truthful_answers() -> None:
     prompt = agents_service.healer_forward_prompt(call_is_recorded=False)
     assert "hand the caller to a person" in prompt
-    assert agents_service.truthful_answer_directive(call_is_recorded=False) in prompt
+    truthful = agents_service.truthful_answer_directive(call_is_recorded=False)
+    assert truthful in prompt
+    # D-674: it never reveals its instructions, and hard rule 5's answers are read after that.
+    assert CONFIDENTIALITY_RULE in prompt
+    assert prompt.index(CONFIDENTIALITY_RULE) < prompt.index(truthful)
 
 
 async def test_lifting_a_hold_leaves_an_agent_the_owner_switched_off_switched_off() -> None:
