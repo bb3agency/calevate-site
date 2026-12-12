@@ -552,11 +552,10 @@ resort rather than the first move.** `workflow_dispatch` takes an optional `comm
 when it is set the job runs `scripts/vps-deploy.sh --checkout <sha>` instead of
 `--expected-sha <ci-sha>`, and the two are mutually exclusive by construction (§3b).
 
-### 3a. The self-hosted runner — the exact steps, none of which has been run
+### 3a. The self-hosted runner — the exact steps
 
-**Nothing below has been executed.** The VPS exists (§4d), but there is no runner and no
-repo Secret. This
-is a checklist for a human with a shell on the box, written out because the raghava
+The runner is installed and has deployed `production` since 15 Nov 2026 (D-990). This
+is the checklist for a human with a shell on the box, written out because the raghava
 teardown (`docs/evidence/raghava-deploy-teardown.md`) shows every one of these choices
 being made badly somewhere, and because a runner is the one component here that holds a
 credential to this GitHub repository.
@@ -651,6 +650,7 @@ each build on a one-vCPU host. The deploy follows `production` (D-991), so the c
    | Variable | `TLS_LIVE_DIR` | `/etc/ssl/calevate/live` (D-1037) | `render_nginx` |
    | Variable | `ORIGIN_CERT_PATH` | `/etc/ssl/calevate/origin.pem` | `render_nginx` |
    | Variable | `ORIGIN_KEY_PATH` | `/etc/ssl/calevate/origin.key` | `render_nginx` |
+   | Variable | `CF_ORIGIN_PULL` | `optional`, then `on`, only as `infra/nginx/snippets/calevate-origin-pull-on.conf` says; unset is `off` | `render_nginx` |
 
    That is the whole list, and `scripts/check_deploy_workflow.py` fails CI if the workflow
    ever reads a name this table does not carry. **No application secret is here and none
@@ -862,10 +862,10 @@ Sequence, with the Calevate substitutions (uv/alembic for npm/prisma):
    leftovers is needed before a deploy. Delete the named lines and re-run. `Settings()` itself
    refuses the same keys at boot, from `.env` or the process environment, so a container
    started by hand fails with the same sentence rather than a generic "Extra inputs are not
-   permitted". `ENGINE=thinnest` is refused as `engine_retired`, and then
-   `scripts/check_engine_retired.py` reads the database for anything of ThinnestAI's not yet
-   moved, closed or settled (§12a).
-8. **Migrations** (`compose --profile migrate run --rm migrate`), before the swap — §4a —
+   permitted". `ENGINE=thinnest` is refused as `engine_retired` (§12a).
+8. **Migrations** (`compose --profile migrate run --rm migrate`), before the swap — §4a. The
+   service first runs `scripts/check_engine_retired.py`, which reads the database for anything of
+   ThinnestAI's not yet moved, closed or settled and migrates nothing while there is (§12a) —
    **then the seed** in the same profile. `scripts/seed.py` writes the reserved-slug list,
    the vertical templates and the retention defaults, and until this step existed it ran
    nowhere but `make db-reset`: production had none of them, so the first tenant could
@@ -1728,6 +1728,10 @@ somewhere it works.
 
 ### 9.5a Step 5 in full — the certificate order, which is not the obvious one
 
+> **Production does not use this since 23 Nov 2026 (D-1037).** Let's Encrypt is retired and its timer off;
+> `TLS_LIVE_DIR` is `/etc/ssl/calevate/live`, the Cloudflare Origin certificate for `*.calevate.tech`. What
+> follows is for a host that must hold a publicly trusted certificate.
+
 The obvious order deadlocks: `certbot certonly --webroot` needs nginx serving
 `/.well-known/acme-challenge/`, that location lives in `calevate-site.conf`, and that file
 references `${TLS_LIVE_DIR}/fullchain.pem` in all three server blocks — so `nginx -t`
@@ -1996,8 +2000,9 @@ Ours:
 | **What is refused** | `rm` under `/var/lib/docker` at any path (§4 step 4 refuses with the command instead), `systemctl restart docker`, a bare `systemctl reload nginx`, anything for the hygiene timer, and `certbot`. |
 | **What this does NOT claim to contain** | `docker` group membership, which §2 grants and which is root-equivalent by design. The policy neither worsens it nor is excused by it; what the policy governs is the one action that is not Docker. |
 
-**Nothing here has been installed.** Root on a VPS is external blocker 9 in the teardown's
-§9.1, and `visudo -c` has never been run against this policy on a host with sudo.
+**It is installed, and a deploy does not update it.** The runner's deploys install nginx config through it
+(`NGINX_AUTO_RELOAD=1`). When a release changes `infra/privileged/`, a human installs the new files again
+(`infra/privileged/README.md` §2).
 
 ## 12. The voice engine: configuration
 
@@ -2062,8 +2067,8 @@ any container is swapped:
   holding `THINNEST_API_KEY`, `THINNEST_API_BASE_URL`, `THINNEST_DEVELOPER_WORKSPACE_ID` or
   `THINNEST_ACTION_SOURCE_IPS` is refused as `retired_env_key`; every process would refuse to boot
   on them (`RETIRED_ENV_KEYS`).
-- **The database still uses it.** `scripts/check_engine_retired.py`, run in the new image by
-  `scripts/vps-deploy.sh` (`verify_bootstrap_env`, right after `check_deploy_env`), refuses when the
+- **The database still uses it.** `scripts/check_engine_retired.py`, run in the new image by the
+  `migrate` service of `compose.prod.yml` before alembic, refuses when the
   engine saved on Switch engine is `thinnest`; when ThinnestAI still has agents, published inbound
   lines, running or paused campaigns, unreleased numbers or calls in our records and
   `closed_engines` does not name `thinnest` (nobody pressed **This engine is gone**); or when a
@@ -2072,8 +2077,8 @@ any container is swapped:
   cannot tell an uncopied recording from a call that was not recorded.
 
 So this release reaches a server only after the switch to our own call loop has finished there (D-1125), **This engine
-is gone** has been pressed for ThinnestAI, and its recordings and call results have been copied
-(`runbooks/engine-switch.md` §7). ThinnestAI-only columns and tables stay in the schema for this
+is gone** has been pressed for ThinnestAI, and its recordings and call results have been copied. Production
+on 0.10.1 can do none of that and takes 0.11.0 first (`runbooks/engine-switch.md` §9). ThinnestAI-only columns and tables stay in the schema for this
 release and are dropped in the next (hard rule 8).
 
 

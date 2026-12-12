@@ -38,17 +38,11 @@ sudo -u calevate env ROOT_DOMAIN=calevate.tech scripts/voice-loop-check.sh
 ```
 
 **1. The name.** Add `voice` in Cloudflare as a proxied record with the same target as `api`. With
-"Full (strict)" the certificate on the server must hold it. Where certbot issued it, name every host
-again, with the new one at the end:
+"Full (strict)" the certificate on the server must hold it. The Cloudflare Origin certificate nginx
+serves is for `*.calevate.tech` (D-1037), so it does already; this prints `does match certificate`:
 
 ```
-sudo certbot certonly --webroot -w /var/www/certbot --cert-name calevate.tech --expand -d calevate.tech -d www.calevate.tech -d admin.calevate.tech -d app.calevate.tech -d api.calevate.tech -d hooks.calevate.tech -d voice.calevate.tech --deploy-hook "systemctl reload nginx"
-```
-
-A Cloudflare origin certificate for `*.calevate.tech` holds it already. Either way:
-
-```
-sudo openssl x509 -checkhost voice.calevate.tech -noout -in "$TLS_LIVE_DIR/fullchain.pem"
+sudo openssl x509 -checkhost voice.calevate.tech -noout -in /etc/ssl/calevate/live/fullchain.pem
 ```
 
 **2. The settings.** The token is one you make (`openssl rand -hex 32`) and save in our console as
@@ -66,7 +60,7 @@ command prints the `sudo install` lines for the new file: run them and then the 
 
 ```
 sudo -u calevate scripts/vps-deploy.sh --no-pull voice-worker
-sudo -u calevate scripts/vps-deploy.sh --no-pull nginx
+sudo -u calevate env ROOT_DOMAIN=calevate.tech TLS_LIVE_DIR=/etc/ssl/calevate/live ORIGIN_CERT_PATH=/etc/ssl/calevate/origin.pem ORIGIN_KEY_PATH=/etc/ssl/calevate/origin.key scripts/vps-deploy.sh --no-pull nginx
 curl -fsS https://voice.calevate.tech/healthz
 ```
 

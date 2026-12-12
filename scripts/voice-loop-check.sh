@@ -168,7 +168,7 @@ fi
 if [[ -f "$VHOST" ]]; then
   ok "nginx has the loop's site"
 else
-  missing "nginx does not have the loop's site ($VHOST)" "$DEPLOY nginx"
+  missing "nginx does not have the loop's site ($VHOST)" "$RUNBOOK, step 3 (the nginx line, with its settings)"
 fi
 
 if [[ -z "$NEXT" && -n "$domain" ]]; then

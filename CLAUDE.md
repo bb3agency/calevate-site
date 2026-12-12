@@ -123,7 +123,8 @@ apps/workers        ARQ workers — post-call pipeline, embeddings, campaigns, r
 packages/shared     Pydantic models, VoiceEngine protocol, normalized events
 infra/              nginx templates, backup units + wal-g config, object-lifecycle policy,
                     and Terraform whose ONLY resource is that S3 lifecycle configuration.
-                    No host, no network, no DNS, and NOTHING here has ever been applied.
+                    No host, no network, no DNS, and the Terraform has never been applied.
+                    The nginx templates are live; `vps-deploy.sh` installs them.
 .github/workflows/  CI
 docs/               BRD, TRD, DATA-MODEL, SECURITY-COMPLIANCE, FLOWS, OPERATIONS, ROADMAP
 runbooks/           Incident procedures

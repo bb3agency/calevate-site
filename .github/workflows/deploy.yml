@@ -204,6 +204,9 @@ jobs:
       TLS_LIVE_DIR: ${{ vars.TLS_LIVE_DIR }}
       ORIGIN_CERT_PATH: ${{ vars.ORIGIN_CERT_PATH }}
       ORIGIN_KEY_PATH: ${{ vars.ORIGIN_KEY_PATH }}
+      # Cloudflare Authenticated Origin Pulls (D-734): `optional` or `on` once switched on, unset
+      # is `off`. Without it here a deploy that ships an nginx change would switch it off again.
+      CF_ORIGIN_PULL: ${{ vars.CF_ORIGIN_PULL }}
 
     steps:
       - name: Verify required configuration
