@@ -232,6 +232,9 @@ class _DeadSession:
     async def execute(self, *args: object, **kwargs: object) -> object:
         raise OperationalError("SELECT 1", {}, Exception("connection reset"))
 
+    def begin_nested(self) -> object:
+        raise OperationalError("SAVEPOINT", {}, Exception("connection reset"))
+
 
 async def test_a_failing_snapshot_degrades_instead_of_taking_the_answer_down() -> None:
     """PROPERTY 3, end to end. Both halves are read through the same dead session, both
