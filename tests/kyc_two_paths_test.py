@@ -94,6 +94,8 @@ PINNED_PLEDGE_HASHES = {
     1: "868220698e23736c2e867cec8c186f0afa19f298d076aa64fd7e64a68820f1a6",
     # D-762: the disclosure of how automated calls are placed and what is recorded.
     2: "c12b456cb24706580df90fc7efd862c37719ffb3dba60b778861065e24e4423b",
+    # D-1127: the product's new name.
+    3: "8fa1317442a417c83a1eb016596d011fbda1fd15646f5c60fa802b7d9312c293",
 }
 
 

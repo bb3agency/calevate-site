@@ -130,7 +130,7 @@ _V2_TEXT = (
 
 def test_the_attestation_is_version_2_the_authorisation_and_its_hash_is_pinned() -> None:
     """The client authorises us to declare; it no longer swears it declared them itself."""
-    assert DECLARATION_VERSION == 2
+    assert DECLARATION_VERSION == 3
     assert autodialer.DECLARATION_TEXT == _V2_TEXT
     assert hashlib.sha256(_V2_TEXT.encode("utf-8")).hexdigest() == DECLARATION_TEXT_SHA256
     assert "on the date shown" not in autodialer.DECLARATION_TEXT

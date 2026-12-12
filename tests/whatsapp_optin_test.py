@@ -1074,7 +1074,7 @@ def test_the_notice_names_no_stage_a_business_may_not_have() -> None:
     """v2 (5 Nov 2026): "such as a hot lead" named a stage many businesses do not have."""
     from apps.api.compliance import whatsapp_optin
 
-    assert whatsapp_optin.ALERT_NOTICE_VERSION == "whatsapp-alerts-v2"
+    assert whatsapp_optin.ALERT_NOTICE_VERSION == "whatsapp-alerts-v3"
     assert "hot" not in whatsapp_optin.ALERT_NOTICE_TEXT.lower()
 
 
