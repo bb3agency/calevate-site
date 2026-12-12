@@ -51,6 +51,7 @@ from apps.api.copilot.write_tools_test import (
 from apps.api.core.settings import get_settings
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session, untenanted_session
+from apps.api.ops.outbox_view import STALLED_AFTER
 from apps.api.tenancy import call_line_requests, call_lines
 from apps.workers import chat
 
@@ -382,8 +383,9 @@ async def _platform(
         await session.execute(
             text(
                 "DELETE FROM outbox_messages WHERE status = 'pending' "
-                "AND created_at < now() - interval '1 hour'"
-            )
+                "AND created_at < now() - CAST(:stalled AS interval)"
+            ),
+            {"stalled": STALLED_AFTER},
         )
         if waiting:
             await session.execute(
