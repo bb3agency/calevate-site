@@ -85,7 +85,8 @@ The new web address is `whybvoice.com` (founder, 12 Dec 2026), with the same hos
 
 - [ ] **D1. Back up** the database and confirm the backup is readable.
 - [ ] **D2. Deploy** the release that answers on both domains.
-- [ ] **D3. Our admin console**: the webhook base address, the email senders, the reply-to address,
+- [ ] **D3. Our admin console**: the webhook base address, the mail sender and reply-to address
+      (both `support@whybvoice.com`; leave the four per-purpose senders empty),
       and the Google, Zoho and HubSpot redirect addresses.
 - [ ] **D4. Callbacks held by others**, changed to the new address:
       - Razorpay webhook: `https://api.whybvoice.com/hooks/v1/razorpay`
