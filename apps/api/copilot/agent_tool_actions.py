@@ -4,7 +4,7 @@ its in-call actions (the Actions tab) and its lead details (the Lead details scr
 * `agent_action_set`, `agent_action_switch`, `agent_action_remove` — `actions/agent_tools`,
   the functions the Actions tab's Save, switches and Remove call, which re-sync a live
   agent's actions in the same request. Connecting an account (a key, an OAuth sign-in) stays
-  on the Connections screen: Pip only points an action at a connection already made.
+  on the Integrations screen: Pip only points an action at a connection already made.
 * `lead_fields_keep_draft`, `lead_fields_reset` — `agents/lead_fields_writes`, the Lead
   details screen's Keep and Start-again buttons.
 * `lead_suggestion_answer` — `agents/field_suggestions.accept` / `.dismiss`.
@@ -312,7 +312,7 @@ AGENT_ACTION_SET: Final = ActionTool(
         "Propose adding (`action_id` null) or changing one of an agent's in-call actions "
         "(send a WhatsApp, book a slot, call a web address...). Null fields keep what the "
         "action has. A wrong shape is refused naming the setting to fix. Connecting an "
-        "account is done on the Connections screen; send the person there. Actions run "
+        "account is done on the Integrations screen; send the person there. Actions run "
         "during the call only: something to do after a call (a thank-you WhatsApp) is a "
         "Follow-up started when a call ends (`follow_up_draft`), and sending call results to "
         "a sheet, a CRM or the person's own system is set up on Integrations." + PROPOSES_ONLY,

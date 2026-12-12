@@ -546,8 +546,9 @@ async def ask_copilot(
             spends.append(unhanded)
         # An answer that was only a proposal card has no words of its own; its card's title
         # and summary stand in, so a reloaded conversation shows what Pip did instead of a
-        # question with no reply (which reads as the question having been sent twice).
-        answered = "".join(answer_parts) or proposal_line
+        # question with no reply (which reads as the question having been sent twice). A run
+        # stopped or cut off after a change and before a word keeps that change's receipt.
+        answered = "".join(answer_parts) or proposal_line or " ".join(acted_said)
         if not spends and not answered:
             # NOTHING WAS PAID FOR AND NOTHING WAS SAID. A selector refusal raises before
             # the first request, and a disconnect during the first token has produced

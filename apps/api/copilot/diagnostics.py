@@ -36,7 +36,6 @@ from __future__ import annotations
 import logging
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass, field
-from datetime import datetime
 from typing import Any, Final, Literal
 from uuid import UUID
 
@@ -53,8 +52,6 @@ Family = Literal["agent", "call", "campaign", "delivery", "knowledge"]
 
 #: How far back the delivery and call checks look. The attention queue's window.
 RECENT_DAYS: Final = 14
-#: How old the oldest unsent outbox message may be before the admin twin calls it stuck.
-OUTBOX_STUCK_MINUTES: Final = 5
 #: The most evidence ids one check carries.
 MAX_EVIDENCE: Final = 5
 
@@ -1305,16 +1302,20 @@ def with_platform(diagnosis: Diagnosis, platform: Sequence[Check]) -> Diagnosis:
 async def platform_checks(session: AsyncSession, tenant_id: UUID) -> list[Check]:
     """Operator-only checks: the calling platform's health and the outbox. `session` is the
     admin session."""
+    from apps.api.core.settings import get_settings
+    from apps.api.ops.outbox_view import read_outbox_backlog
 
     async def vendor() -> Check:
+        # The engine in use only: the other one failing says nothing about this client's calls.
         label = "The calling platform is answering"
         row = (
             await session.execute(
                 text(
                     "SELECT coalesce(sum(server_errors + unreachable), 0), max(bucket_start) "
                     "FROM platform_engine_health "
-                    "WHERE bucket_start > now() - interval '15 minutes'"
-                )
+                    "WHERE engine = :engine AND bucket_start > now() - interval '15 minutes'"
+                ),
+                {"engine": get_settings().engine},
             )
         ).first()
         errors = int(row[0]) if row is not None else 0
@@ -1329,24 +1330,15 @@ async def platform_checks(session: AsyncSession, tenant_id: UUID) -> list[Check]
 
     async def outbox() -> Check:
         label = "Background work is moving"
-        row = (
-            await session.execute(
-                text(
-                    "SELECT count(*), min(created_at) FROM outbox_messages WHERE status = 'pending'"
-                )
+        stuck = (await read_outbox_backlog(session)).stuck
+        if stuck:
+            return problem(
+                "outbox",
+                label,
+                f"{stuck} message(s) have waited longer than every retry takes.",
+                "outbox_messages",
             )
-        ).first()
-        waiting = int(row[0]) if row is not None else 0
-        if waiting and row is not None and isinstance(row[1], datetime):
-            minutes = int((datetime.now(row[1].tzinfo) - row[1]).total_seconds() // 60)
-            if minutes >= OUTBOX_STUCK_MINUTES:
-                return problem(
-                    "outbox",
-                    label,
-                    f"{waiting} message(s) waiting, oldest {minutes} min.",
-                    "outbox_messages",
-                )
-        return ok("outbox", label, f"{waiting} waiting.", "outbox_messages")
+        return ok("outbox", label, "Nothing is stuck.", "outbox_messages")
 
     return await _run(
         session,

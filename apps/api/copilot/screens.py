@@ -349,7 +349,7 @@ CLIENT_SCREENS: Final[tuple[Screen, ...]] = (
         route="/c/{slug}/do-not-call",
         name="Do not call",
         group=RULES,
-        summary="Numbers that must never be called again, and how to add one.",
+        summary="Numbers never called again, adding one, and complaints about calls.",
         aliases=("dnc", "dnd", "blocklist", "opt out", "blacklist", "stop calling"),
     ),
     Screen(

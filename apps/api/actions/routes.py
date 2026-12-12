@@ -510,7 +510,7 @@ async def complete_oauth(
             code="zoho_accounts_server_unknown",
             title="Zoho sent you back from an address we don't recognise",
             detail="The connection was not completed.",
-            remediation="Start the connection again from the Connections screen.",
+            remediation="Start the connection again from the Integrations screen.",
         )
     req = oauth.exchange_request(kind, code=payload.code, accounts_server=accounts)
     label = oauth.label(kind)

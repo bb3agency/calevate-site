@@ -14,13 +14,19 @@ import asyncio
 import json
 import uuid
 from collections.abc import AsyncIterator
+from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID
 
 import pytest
 from apps.api.billing import ai_quota
 from apps.api.copilot import admin_routes, run_control, service, transcript
-from apps.api.copilot.schemas import CopilotThoughtEvent
+from apps.api.copilot.schemas import (
+    CopilotActionEvent,
+    CopilotFillItem,
+    CopilotProposalEvent,
+    CopilotThoughtEvent,
+)
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.main import app
 from httpx import ASGITransport, AsyncClient
@@ -126,7 +132,42 @@ async def test_a_colleagues_stop_does_nothing_and_the_owners_ends_the_stream(
     assert SENTINEL not in caplog.text
 
 
-async def test_an_operator_stops_their_own_admin_run(monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_a_run_stopped_after_a_change_keeps_its_receipt_as_the_answer(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The change stands after Stop, so a reloaded conversation must not show the question
+    as never answered."""
+    tenant_id, slug, token = await _make_tenant()
+    user_id = UUID(token.rsplit(":", 1)[1])
+    await _live_run("client", user_id)
+
+    async def _run(payload: Any, **kwargs: Any) -> AsyncIterator[service.CopilotEvent]:
+        yield service.CopilotEvent(
+            action=CopilotActionEvent(
+                tool="agent_rename",
+                title="Rename",
+                detail="The agent is now called Asha.",
+                object_type="agent",
+                object_id=str(uuid.uuid4()),
+                applied=True,
+                reversal="Undo it.",
+                where="on the Agents screen",
+            )
+        )
+        raise service.RunStoppedError
+
+    monkeypatch.setattr(service, "_run_guarded", _run)
+    headers = {"Authorization": f"Bearer {token}", "X-Org-Slug": slug}
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://api") as http:
+        frames = await _frames(http, "/v1/copilot/ask", BODY, headers)
+    assert [name for name, _ in frames] == ["run", "action", "stopped"]
+    turns = await _stored(transcript.CLIENT, user_id, tenant_id)
+    assert [content for _id, role, content in turns if role == "assistant"] == [
+        "The agent is now called Asha."
+    ]
+
+
+async def _operator() -> tuple[UUID, dict[str, str]]:
     admin_id = uuid.uuid4()
     async with untenanted_session() as session:
         await session.execute(
@@ -137,10 +178,58 @@ async def test_an_operator_stops_their_own_admin_run(monkeypatch: pytest.MonkeyP
             {"id": admin_id},
         )
     await _live_run("admin", admin_id)
-    headers = {"Authorization": f"Bearer dev:admin:{admin_id}"}
+    return admin_id, {"Authorization": f"Bearer dev:admin:{admin_id}"}
 
-    async def _gate(_session: Any) -> None:
-        return None
+
+async def _gate(_session: Any) -> None:
+    return None
+
+
+ADMIN_SCREEN = {"route": "/admin/tenants", "title": "Accounts", "realm": "admin"}
+
+
+@pytest.mark.parametrize("kind", ["proposal", "fill"])
+async def test_an_admin_answer_without_words_is_kept_as_what_it_did(
+    monkeypatch: pytest.MonkeyPatch, kind: str
+) -> None:
+    """Every admin action is a card, and a card ends the run: stored empty, the operator's
+    reloaded conversation showed the question with no reply."""
+    admin_id, headers = await _operator()
+
+    async def _run(payload: Any, **kwargs: Any) -> AsyncIterator[service.CopilotEvent]:
+        if kind == "fill":
+            yield service.CopilotEvent(fill=(CopilotFillItem(field_id="reason", value="drill"),))
+            return
+        yield service.CopilotEvent(
+            proposal=CopilotProposalEvent(
+                token="t",
+                tool="platform_halt_outbound",
+                title="Stop all outbound calling",
+                summary="Halt it.",
+                object_type="platform_state",
+                object_id="1",
+                current=None,
+                proposed="Halted",
+                cost=None,
+                reversal="Release it.",
+                expires_at=datetime.now(UTC),
+            )
+        )
+
+    monkeypatch.setattr(admin_routes, "require_platform_ai", _gate)
+    monkeypatch.setattr(service, "_run_guarded", _run)
+    field = {"id": "reason", "label": "Reason", "type": "text", "value": "", "writable": True}
+    body = {**BODY, "screen": ADMIN_SCREEN, "fields": [field]}
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://api") as http:
+        frames = await _frames(http, "/v1/admin/copilot/ask", body, headers)
+    said = "I changed Reason." if kind == "fill" else "Stop all outbound calling. Halt it."
+    assert ("text" in [name for name, _ in frames]) is (kind == "fill")
+    turns = await _stored(transcript.ADMIN, admin_id, None)
+    assert [content for _id, role, content in turns if role == "assistant"] == [said]
+
+
+async def test_an_operator_stops_their_own_admin_run(monkeypatch: pytest.MonkeyPatch) -> None:
+    _admin_id, headers = await _operator()
 
     async def _stop(control: run_control.RunControl) -> None:
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://api") as h:
@@ -151,7 +240,7 @@ async def test_an_operator_stops_their_own_admin_run(monkeypatch: pytest.MonkeyP
 
     monkeypatch.setattr(admin_routes, "require_platform_ai", _gate)
     monkeypatch.setattr(service, "_run_guarded", _stopping_run(_stop))
-    body = {**BODY, "screen": {"route": "/admin/tenants", "title": "Accounts", "realm": "admin"}}
+    body = {**BODY, "screen": ADMIN_SCREEN}
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://api") as http:
         frames = await _frames(http, "/v1/admin/copilot/ask", body, headers)
 

@@ -108,7 +108,7 @@ INTROS: Final[dict[Area, tuple[str, str]]] = {
     ),
     "agents": ("Look up voice agents.", "Create, change, publish and pause voice agents."),
     "knowledge": ("Look up what the agents know.", "Change what the agents know."),
-    "numbers": ("Look up phone numbers.", "Buy, release and assign numbers; forwarded lines."),
+    "numbers": ("Look up phone numbers.", "Release and assign numbers; forwarded lines."),
     "team": ("Look up the team.", "Change the team."),
     "settings": ("Look up account settings.", "Change business details and settings."),
     "integrations": ("Look up lead sources and connections.", "Change lead sources, connections."),

@@ -487,7 +487,7 @@ async def _assert_credential_fits(
             raise ProblemError.business_rule(
                 "action_credential_required",
                 "This action needs a connected account.",
-                remediation="Connect the account on the Connections screen, then choose it here.",
+                remediation="Connect the account on the Integrations screen, then choose it here.",
             )
     elif (
         expected is None or await credential_kind(session, credential_id=credential_id) != expected

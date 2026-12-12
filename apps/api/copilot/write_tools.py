@@ -2240,7 +2240,7 @@ async def approve(
         plan = await replan_staged(session, actor, tool, row.pending_args)
     except WriteRefusedError as refused:
         await action_log.decide_approval(
-            session, action_id=action_id, status="refused", by=actor.user_id, reason=refused.reason
+            session, action_id=action_id, status="refused", by=actor.user_id, reason=refused.plain
         )
         return CopilotConfirmOut(
             tool=tool.name,
