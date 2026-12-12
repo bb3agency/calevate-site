@@ -54,7 +54,13 @@ async def test_the_rename_goes_both_ways_and_carries_the_rows() -> None:
     )
     account, template = uuid.uuid4(), uuid.uuid4()
     with rls_bound_owner() as (connection, bind_rls):
-        connection.execute(text("SET LOCAL session_replication_role = replica"))
+        connection.execute(
+            text(
+                "INSERT INTO whatsapp_accounts (id, tenant_id, waba_id, onboarding) "
+                "VALUES (:acc, :tid, :waba, 'new')"
+            ),
+            {"acc": account, "tid": tenant["id"], "waba": str(account.int % 10**15)},
+        )
         connection.execute(
             text(
                 "INSERT INTO whatsapp_templates (id, tenant_id, account_id, name, language, "
@@ -63,7 +69,6 @@ async def test_the_rename_goes_both_ways_and_carries_the_rows() -> None:
             ),
             {"id": template, "tid": tenant["id"], "acc": account},
         )
-        connection.execute(text("SET LOCAL session_replication_role = origin"))
         bind_rls()
 
         for step, prefix, gone in (

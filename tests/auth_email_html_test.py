@@ -241,7 +241,7 @@ def test_client_facing_auth_mail_names_no_vendor(kind: str) -> None:
 def test_an_invitation_never_prints_a_name_that_reads_as_a_link(name: str) -> None:
     """FAILS IF: somebody can put their own link into an invitation we sign."""
     for names in ({"business": name, "inviter": "Asha"}, {"business": "Acme", "inviter": name}):
-        message = render("invite_password", "client", "tok", **names)
+        message = email_render.render("invite_password", "client", "tok", **names)
         assert name not in message.text + message.html + message.subject
 
 
