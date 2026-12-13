@@ -61,7 +61,8 @@ export function MetaRecovery({
           <p>
             Leads that arrived before the Page access token was in place. Meta stops
             resending after about a day and a half. Each gets the same checks as a live
-            lead, including whether you may call them.
+            lead, including whether you may call them. One sent too long ago is saved and not
+            called.
           </p>
         </InfoTip>
       </p>

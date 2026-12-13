@@ -4,6 +4,9 @@ Everything here is a step only a person can take: in Plivo's console, in our adm
 writing to Plivo. The code does the rest (`carriers.md`, Plivo). Tick each one off as it is done.
 Figures were read in our Plivo console on 11 Dec 2026 (India-region organisation, free trial).
 
+**(0.12.0)** marks what the release before it does not have. The switch is made on 0.11.0
+(`engine-switch.md` section 9), so leave those until 0.12.0 is on the server; the switch needs none of them.
+
 ## 1. The Plivo account
 
 - [ ] **Business KYC, not individual.** Phone Numbers > Start KYC > Verify as a business. Individual
@@ -12,8 +15,8 @@ Figures were read in our Plivo console on 11 Dec 2026 (India-region organisation
 - [ ] **Upgrade to Professional** before the trial ends (Billing > Plans & pricing).
 - [ ] **Add credit.** Billing > Overview > Add credit. Indian accounts never top up by themselves:
       when the balance reaches nothing, every call stops.
-- [ ] **Plivo's own balance emails.** Alerts > Balance alerts > Add threshold (up to three). This is
-      a second line behind our own balance alarm.
+- [ ] **Plivo's own balance emails.** Alerts > Balance alerts > Add threshold (up to three). Do it
+      before the switch: until 0.12.0, whose own balance alarm they then back up, nothing else tells us.
 - [ ] **Recordings private.** Organization settings > Voice settings > switch on
       **Enable basic auth for recording URLs** > Save settings. We never ask Plivo to record, but any
       recording it holds is otherwise public to anyone with its link.
@@ -28,15 +31,15 @@ Figures were read in our Plivo console on 11 Dec 2026 (India-region organisation
 - [ ] **Prices** (per-minute rates panel and cost attestations):
   - the line minute, `carrier`: **₹0.376 a minute**, 30-second steps;
   - number rent, `carrier_number_month`: **₹200 a month**.
-- [ ] **Currency of Plivo's price list for our account**: **INR** (Platform configuration).
-- [ ] **Plivo calls started per second**: **2** (Organization settings > Account limits shows the plan's
+- [ ] (0.12.0) **Currency of Plivo's price list for our account**: **INR** (Platform configuration).
+- [ ] (0.12.0) **Plivo calls started per second**: **2** (Organization settings > Account limits shows the plan's
       figure; change ours if Plivo raises it).
 - [ ] **Simultaneous calls on our call loop**: **50**, the account's limit on Professional with
       business KYC (5 if the account is still on individual KYC).
-- [ ] **Plivo applications we accept**: after the first `plivo_application_unknown` alarm, add the ids
+- [ ] (0.12.0) **Plivo applications we accept**: after the first `plivo_application_unknown` alarm, add the ids
       of any application on the account that we knowingly keep (for example Bolna's).
 
-## 3. Complaints about calls (UCC)
+## 3. Complaints about calls (UCC) (0.12.0)
 
 - [ ] Admin console > **Call complaints** > **Show the callback address** > copy it into Plivo's
       console under Phone Numbers > UCC as the callback URL. Set it again after any rotation of the
@@ -48,7 +51,7 @@ Figures were read in our Plivo console on 11 Dec 2026 (India-region organisation
       main account, then choose it in Platform configuration > Free trials > Shared trial number.
       Until then, trial test calls cannot ring.
 
-## 5. Before turning on the landline check
+## 5. Before turning on the landline check (0.12.0)
 
 - [ ] Look up one Indian number in Plivo's console Lookup. Only if it answers with a line type,
       switch on **Check which campaign numbers are landlines**. It costs USD 0.004 a number.

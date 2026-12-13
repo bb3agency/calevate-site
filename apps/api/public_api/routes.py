@@ -520,8 +520,10 @@ async def place_call(
             ip=client_request_ip(request),
             audit_extra={"via_api_key": str(call.key.id)},
         )
-    except Exception:
-        if spent is not None:
+    except Exception as refused:
+        # A dial we could not confirm may have rung them, so it stays counted.
+        unconfirmed = isinstance(refused, ProblemError) and refused.code == "dial_unconfirmed"
+        if spent is not None and not unconfirmed:
             await refund_daily_call(spent)
         raise
     facts = request_facts_var.get() or {}
@@ -634,6 +636,10 @@ async def get_lead(
     )
 
 
+#: `blocked_rule` of a lead whose call may have been placed but could not be confirmed.
+CALL_UNCONFIRMED_RULE: Final = "call_unconfirmed"
+
+
 @router.post(
     "/leads",
     response_model=s.PublicCreateLeadOut,
@@ -681,7 +687,11 @@ async def create_lead(
         status="accepted",
         lead_id=result["lead_id"],
         calling=bool(result["dispatched"]),
-        blocked_rule=result.get("blocked"),
+        # `dispatched` None: the call may have gone out and we could not confirm it. Answered
+        # as a bare `calling: false` it reads as "nobody was rung", and the sender rings too.
+        blocked_rule=(
+            CALL_UNCONFIRMED_RULE if result["dispatched"] is None else result.get("blocked")
+        ),
     )
 
 

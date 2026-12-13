@@ -85,6 +85,43 @@ recordings and call results are copied; the deploy refuses until then.
   oldest.
 - **Ops, Pipecat Cloud** shows the loop's ready instances, its restarts and the image running.
   The Pipecat Cloud image is built and its program loaded on every change to the call loop.
+- **Do not call, sooner.** A number added to the do-not-call list while its dial is still being
+  sent is hung up as soon as the phone company names the call, and a call-back to it that found
+  every line busy is called off. Other call-backs held back by busy lines now say so.
+- **Numbers and rent.** A number left in one client's sub-account is never given to another client.
+  An old number given up before its month was collected no longer counts as paid for that month.
+- **Switching engines.** "This engine is gone" reads the saved list, so two presses close together
+  no longer undo each other. The admin prompt screen notices a changed voice, so every agent shows
+  "changed since publish" once, until it is next published. The deploy check asks production for
+  the call-event key even when `.env` names no engine.
+- **Instructions stay private on every call.** The out-of-credit message and the hand-over to a
+  person now carry the same rule as every other agent script.
+- **Smaller fixes.** An agent's actions saved twice at once are all kept, a longer wait asked for by
+  the phone company is never cut short, and proof for a complaint can always be sent, by email when
+  WhatsApp is not set up.
+- **Old form leads are kept, not rung.** A Facebook or Instagram lead that reaches us more than 30
+  minutes after the form was filled is saved and not called.
+- **Calls that never went out are told as that.** A Follow-up keeps its step instead of sending "we
+  tried to reach you", "Call back now" works again at once, the CRM is not told of a missed call,
+  and a campaign's list says why the person waits.
+- **Nothing twice, nothing cut off.** A WhatsApp message is not sent again after a restart midway,
+  and disconnecting one Google connection leaves the account's other one working.
+- **Voicemail is nobody's answer.** A mailbox's greeting no longer fills in a lead or counts the
+  person as reached, and the person is tried again sooner.
+- **Privacy.** Phone numbers read aloud in Telugu or Hindi letters are hidden in transcripts. A
+  person erased during a call has that call's words erased too once it is filed, and a recording
+  that arrives late is put on its call, or deleted for an erased person.
+- **Automatic payments end with the person who approved them.** When they leave the team, or the
+  account closes, nothing more is charged and the approval is withdrawn at the bank.
+- **Closed and paying accounts.** A closed account is not sold numbers, papers or a trial, and
+  leaves the waiting lists. A gift trial never schedules a paying client's data for erasure.
+- **Identity checks.** A certificate cannot change while it is being approved, and a company is
+  never verified as a sole proprietor.
+- **Pip answers as the screens are.** It names the sidebar's own screens, says how this account gets a
+  number or more calls at once, knows of complaints and landlines, and its activity log gives a
+  refusal in the owner's words.
+- **Deploying.** The check that nothing is left on ThinnestAI runs with the migrations, and
+  `runbooks/engine-switch.md` section 9 gives the order: 0.11.0 first, then this release.
 
 ## 0.11.0 — 09-Dec-2026
 

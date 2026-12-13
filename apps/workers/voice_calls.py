@@ -13,6 +13,7 @@ jobs settle everything else:
   (`voice_service.keep_so_far`).
 * `prune_voice_calls`: the sealed half of a call is cleared three days after it settled, and the
   row a month after. By then the client's own call, transcript and recording are the record.
+  Audio that reached our store after its call was settled is put on the call first.
 
 A settled call is handed to the pipeline every engine's calls go through.
 """
@@ -42,7 +43,7 @@ from apps.api.engine.voice_records import CallFacts, CallRow
 from apps.api.reliability.engine_intake_keys import open_delivery
 from apps.api.reliability.service import mark_inbox_failed, mark_inbox_processed
 from apps.api.reliability.untaken_callers import why_untaken
-from apps.api.worker.voice_service import answering, queue_ingest, record_inbound_call
+from apps.api.worker.voice_service import answering, ended_as, queue_ingest, record_inbound_call
 from apps.workers import carrier_charges
 from apps.workers.storage import object_exists, recording_key
 
@@ -154,7 +155,7 @@ async def _close_whole(
     await _close(
         session,
         row,
-        status="completed",
+        status=ended_as(row.report()),
         cause=row.cause if row.reported_at is not None else "report_lost",
         seconds=length or 0,
         ended_at=row.carrier_over_at,
@@ -519,7 +520,8 @@ async def _settle_silent(row: CallRow, now: datetime) -> str:
         await _close(
             session,
             held,
-            status="completed",
+            # What the loop had said so far may already name a mailbox.
+            status=ended_as(held.report()),
             cause="report_lost",
             seconds=seconds,
             ended_at=ended,
@@ -539,12 +541,42 @@ async def prune_voice_calls(ctx: dict[str, Any]) -> str:
         now - CONTENT_KEPT,
         "UPDATE voice_calls SET dial_sealed = NULL, report_sealed = NULL, updated_at = now() "
         "WHERE id = ANY(:ids)",
+        link_audio=True,
     )
     gone = await _clear("expired", now - ROW_KEPT, "DELETE FROM voice_calls WHERE id = ANY(:ids)")
     return f"cleared={cleared} deleted={gone}"
 
 
-async def _clear(wanted: records.Wanted, before: datetime, statement: str) -> int:
+#: An erased call's audio is left to the hold its erasure scheduled.
+_UNLINKED_SQL: Final = (
+    "SELECT c.id FROM calls c JOIN voice_calls v ON v.id = c.id "
+    "WHERE c.id = ANY(:ids) AND c.recording_url IS NULL AND v.opened_at IS NOT NULL "
+    "AND c.erased_subject_ref IS NULL "
+    "AND NOT EXISTS (SELECT 1 FROM recording_erasure_holds h WHERE h.call_id = c.id)"
+)
+
+
+async def _link_late_audio(session: AsyncSession, *, tenant_id: UUID, ids: list[UUID]) -> None:
+    """Name, on its call, audio that arrived after the call was settled without it: a loop we had
+    given up on can still finish its upload. Unnamed, the client never hears it and no retention
+    clock reaches it. Run long after the upload link has ended, so nothing arrives after this. A
+    store that does not answer raises, and the job is retried with these calls still to clear."""
+    for (call_id,) in (await session.execute(text(_UNLINKED_SQL), {"ids": ids})).all():
+        key = recording_key(tenant_id, call_id)
+        if await object_exists(key):
+            await session.execute(
+                text(
+                    "UPDATE calls SET recording_url = :key, updated_at = now() "
+                    "WHERE id = :id AND recording_url IS NULL AND erased_subject_ref IS NULL"
+                ),
+                {"key": key, "id": call_id},
+            )
+            log.warning("voice_recording_linked_late", extra={"call_id": str(call_id)})
+
+
+async def _clear(
+    wanted: records.Wanted, before: datetime, statement: str, *, link_audio: bool = False
+) -> int:
     done = 0
     while True:
         batch = await records.scan_calls(wanted, since=before, cap=PRUNE_CAP)
@@ -553,6 +585,8 @@ async def _clear(wanted: records.Wanted, before: datetime, statement: str) -> in
             by_tenant.setdefault(tenant_id, []).append(call_id)
         for tenant_id, ids in by_tenant.items():
             async with tenant_session(tenant_id) as session:
+                if link_audio:
+                    await _link_late_audio(session, tenant_id=tenant_id, ids=ids)
                 done += rowcount_of(await session.execute(text(statement), {"ids": ids})) or 0
         if len(batch) < PRUNE_CAP:
             return done

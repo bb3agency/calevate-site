@@ -64,7 +64,7 @@ from apps.api.callbacks.models import STATUSES
 from apps.api.campaigns.business_window import effective_hours_sql
 from apps.api.compliance.audit import write_audit
 from apps.api.db.result import rowcount_of
-from apps.api.engine.vendor_http import ENGINE_UNREACHABLE_CODE
+from apps.api.engine.vendor_http import ENGINE_UNREACHABLE_CODE, LINES_BUSY_CODE
 from apps.workers.redaction import redact
 
 #: How long past the promised time we keep trying before giving up and SAYING SO, for a
@@ -114,6 +114,8 @@ DIAL_LOST_REASON: Final = "The phone system was not answering, so nobody was run
 #: And on one the phone system took and then would not place.
 DIAL_REFUSED_RULE: Final = "engine_rejected"
 DIAL_REFUSED_REASON: Final = "This call could not be started, so nobody was rung; trying again."
+#: And on one held back, or dropped unrung, because every line was in use.
+LINES_BUSY_REASON: Final = "All our phone lines were busy; we will try again shortly."
 
 #: How much of the caller's stated reason we keep. It is model-written text about what a
 #: person said, arriving on an unsigned endpoint, and it is spoken back into the callback
@@ -622,7 +624,8 @@ async def settle_dialled(
                     "  last_refusal_reason = :reason, updated_at = now() "
                     "FROM calls c "
                     "WHERE c.id = s.last_call_id AND s.status = 'dialing' "
-                    "  AND c.status = 'failed' AND c.not_placed_reason IN ('dial_lost', 'refused') "
+                    "  AND c.status = 'failed' "
+                    "  AND c.not_placed_reason IN ('dial_lost', 'refused', 'lines_full') "
                     "  AND EXISTS (SELECT 1 FROM dnc_list d WHERE d.phone_e164 = s.phone_e164 "
                     "    AND (d.tenant_id = s.tenant_id OR d.tenant_id IS NULL)) "
                     "RETURNING s.id"
@@ -639,7 +642,8 @@ async def settle_dialled(
     # the promise goes back to `scheduled` with its attempt refunded, inside its own grace.
     # So does one a platform that takes every dial first refused afterwards for our account
     # (`refused`: no balance there, a number it does not hold), as `defer` does for a refusal
-    # at the dial itself.
+    # at the dial itself, and one the carrier dropped unrung because every line was in use
+    # (`lines_full`), which is due again at once and says so in the busy-lines words.
     retried = await session.execute(
         text(
             "UPDATE scheduled_callbacks s SET status = 'scheduled', "
@@ -647,9 +651,10 @@ async def settle_dialled(
             "  next_attempt_at = CASE c.not_placed_reason WHEN 'refused' "
             "    THEN CAST(:next_try AS timestamptz) ELSE now() END, "
             "  last_refusal_rule = CASE c.not_placed_reason WHEN 'refused' "
-            "    THEN :refused_rule ELSE :rule END, "
+            "    THEN :refused_rule WHEN 'lines_full' THEN :busy_rule ELSE :rule END, "
             "  last_refusal_reason = CASE c.not_placed_reason WHEN 'refused' "
-            "    THEN :refused_reason ELSE :reason END, updated_at = now() "
+            "    THEN :refused_reason WHEN 'lines_full' THEN :busy_reason ELSE :reason END, "
+            "  updated_at = now() "
             "FROM calls c "
             "WHERE c.id = s.last_call_id AND s.status = 'dialing' "
             "  AND c.status = 'failed' "
@@ -660,6 +665,8 @@ async def settle_dialled(
             "reason": DIAL_LOST_REASON,
             "refused_rule": DIAL_REFUSED_RULE,
             "refused_reason": DIAL_REFUSED_REASON,
+            "busy_rule": LINES_BUSY_CODE,
+            "busy_reason": LINES_BUSY_REASON,
             "next_try": moment + RETRY_AFTER,
         },
     )
@@ -1199,6 +1206,7 @@ __all__ = [
     "CAMPAIGN_STOPPED_RULE",
     "CLIENT_SCHEDULE_PREFIX",
     "GRACE",
+    "LINES_BUSY_REASON",
     "LIVE_STATUSES",
     "MAX_NOTE",
     "REPLACED_BY_CALLER_REASON",

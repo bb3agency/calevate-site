@@ -555,11 +555,10 @@ resort rather than the first move.** `workflow_dispatch` takes an optional `comm
 when it is set the job runs `scripts/vps-deploy.sh --checkout <sha>` instead of
 `--expected-sha <ci-sha>`, and the two are mutually exclusive by construction (§3b).
 
-### 3a. The self-hosted runner — the exact steps, none of which has been run
+### 3a. The self-hosted runner — the exact steps
 
-**Nothing below has been executed.** The VPS exists (§4d), but there is no runner and no
-repo Secret. This
-is a checklist for a human with a shell on the box, written out because the raghava
+The runner is installed and has deployed `production` since 15 Nov 2026 (D-990). This
+is the checklist for a human with a shell on the box, written out because the raghava
 teardown (`docs/evidence/raghava-deploy-teardown.md`) shows every one of these choices
 being made badly somewhere, and because a runner is the one component here that holds a
 credential to this GitHub repository.
@@ -654,6 +653,7 @@ each build on a one-vCPU host. The deploy follows `production` (D-991), so the c
    | Variable | `TLS_LIVE_DIR` | `/etc/ssl/whyb/live` (D-1037) | `render_nginx` |
    | Variable | `ORIGIN_CERT_PATH` | `/etc/ssl/whyb/origin.pem` | `render_nginx` |
    | Variable | `ORIGIN_KEY_PATH` | `/etc/ssl/whyb/origin.key` | `render_nginx` |
+   | Variable | `CF_ORIGIN_PULL` | `optional`, then `on`, only as `infra/nginx/snippets/whyb-origin-pull-on.conf` says; unset is `off` | `render_nginx` |
 
    That is the whole list, and `scripts/check_deploy_workflow.py` fails CI if the workflow
    ever reads a name this table does not carry. **No application secret is here and none
@@ -865,10 +865,10 @@ Sequence, with the WHYB Voice substitutions (uv/alembic for npm/prisma):
    leftovers is needed before a deploy. Delete the named lines and re-run. `Settings()` itself
    refuses the same keys at boot, from `.env` or the process environment, so a container
    started by hand fails with the same sentence rather than a generic "Extra inputs are not
-   permitted". `ENGINE=thinnest` is refused as `engine_retired`, and then
-   `scripts/check_engine_retired.py` reads the database for anything of ThinnestAI's not yet
-   moved, closed or settled (§12a).
-8. **Migrations** (`compose --profile migrate run --rm migrate`), before the swap — §4a —
+   permitted". `ENGINE=thinnest` is refused as `engine_retired` (§12a).
+8. **Migrations** (`compose --profile migrate run --rm migrate`), before the swap — §4a. The
+   service first runs `scripts/check_engine_retired.py`, which reads the database for anything of
+   ThinnestAI's not yet moved, closed or settled and migrates nothing while there is (§12a) —
    **then the seed** in the same profile. `scripts/seed.py` writes the reserved-slug list,
    the vertical templates and the retention defaults, and until this step existed it ran
    nowhere but `make db-reset`: production had none of them, so the first tenant could
@@ -1731,6 +1731,10 @@ somewhere it works.
 
 ### 9.5a Step 5 in full — the certificate order, which is not the obvious one
 
+> **Production does not use this since 23 Nov 2026 (D-1037).** Let's Encrypt is retired and its timer off;
+> `TLS_LIVE_DIR` is `/etc/ssl/whyb/live`, the Cloudflare Origin certificate for `*.whybvoice.com`. What
+> follows is for a host that must hold a publicly trusted certificate.
+
 The obvious order deadlocks: `certbot certonly --webroot` needs nginx serving
 `/.well-known/acme-challenge/`, that location lives in `whyb-site.conf`, and that file
 references `${TLS_LIVE_DIR}/fullchain.pem` in all three server blocks — so `nginx -t`
@@ -1999,8 +2003,9 @@ Ours:
 | **What is refused** | `rm` under `/var/lib/docker` at any path (§4 step 4 refuses with the command instead), `systemctl restart docker`, a bare `systemctl reload nginx`, anything for the hygiene timer, and `certbot`. |
 | **What this does NOT claim to contain** | `docker` group membership, which §2 grants and which is root-equivalent by design. The policy neither worsens it nor is excused by it; what the policy governs is the one action that is not Docker. |
 
-**Nothing here has been installed.** Root on a VPS is external blocker 9 in the teardown's
-§9.1, and `visudo -c` has never been run against this policy on a host with sudo.
+**It is installed, and a deploy does not update it.** The runner's deploys install nginx config through it
+(`NGINX_AUTO_RELOAD=1`). When a release changes `infra/privileged/`, a human installs the new files again
+(`infra/privileged/README.md` §2).
 
 ## 12. The voice engine: configuration
 
@@ -2027,7 +2032,7 @@ facts cite `bolna-findings/snapshots/2026-12-02/` (VERIFIED-VENDOR-DOCS).
 | `BOLNA_TELEPHONY_PROVIDER` | api, workers | ops console, default `plivo` | The carrier Bolna runs our agents' audio on: `plivo`, `exotel` or `trunk`. With Plivo, the same account's `PLIVO_AUTH_ID` / `PLIVO_AUTH_TOKEN` end a connected call and forward a held line (`apps/api/engine/bolna_line.py`). |
 | `BOLNA_MAX_CONCURRENT_CALLS` / `PIPECAT_MAX_CONCURRENT_CALLS` | api, workers | ops console, default 10 each | Simultaneous calls on the engine, inbound and outbound together. `INBOUND_RESERVE_RATIO` of it is kept for callers; every dial counts our live outbound calls under one lock and is refused with `carrier_lines_busy` when the pool is full, and a vendor `429` holds off every dial for its `Retry-After`. |
 | `BOLNA_LOW_WALLET_USD` | workers | ops console, default 10 | Dollars left in our Bolna wallet under which an operator is told, read hourly; 0 never tells. |
-| `ENGINE_INTAKE_KEK` | api, workers, **voice-runtime** | **generate it on your own machine**: base64 of 32 random bytes (`python -c "import base64,os; print(base64.b64encode(os.urandom(32)).decode())"`), the SAME value in the VPS `.env` for all three; back it up with `PLATFORM_KEK` | seals the verified delivery bodies voice-runtime queues for the worker (`apps/api/reliability/engine_intake_keys.py`). `ENV_ONLY`: voice-runtime needs it and never opens the credential store, so unlike `PLATFORM_KEK` it is **not** blanked for voice-runtime in `compose.prod.yml`. A delivery sealed under a lost key cannot be opened. Under `ENGINE=bolna` or `pipecat` outside `local` an unset value is refused by the deploy preflight (`engine_intake_kek_missing`); a value that is not 32 base64 bytes, or is the development key this repository publishes, is refused in every non-local environment (`engine_intake_kek_unusable`). |
+| `ENGINE_INTAKE_KEK` | api, workers, **voice-runtime** | **generate it on your own machine**: base64 of 32 random bytes (`python -c "import base64,os; print(base64.b64encode(os.urandom(32)).decode())"`), the SAME value in the VPS `.env` for all three; back it up with `PLATFORM_KEK` | seals the verified delivery bodies voice-runtime queues for the worker (`apps/api/reliability/engine_intake_keys.py`). `ENV_ONLY`: voice-runtime needs it and never opens the credential store, so unlike `PLATFORM_KEK` it is **not** blanked for voice-runtime in `compose.prod.yml`. A delivery sealed under a lost key cannot be opened. Under `ENGINE=bolna` or `pipecat` outside `local`, and in `prod` with no `ENGINE` line (the console then holds the engine, never the test double there), an unset value is refused by the deploy preflight (`engine_intake_kek_missing`); a value that is not 32 base64 bytes, or is the development key this repository publishes, is refused in every non-local environment (`engine_intake_kek_unusable`). |
 | `ENGINE_INTAKE_KEK_RETIRED` | api, workers, voice-runtime | the VPS `.env`, only during a rotation | the previous intake key, used only to open what it sealed. Equal to `ENGINE_INTAKE_KEK` is refused (`retired_key_equals_active`). |
 | `WEBHOOK_BASE_URL` | api, voice-runtime | ops console (needs republish) | Bolna sends each call's result to `<WEBHOOK_BASE_URL>/hooks/v1/engine/bolna`; our own loop's carrier callbacks reach voice-runtime's carrier routes on the same host. Not a public `https://` origin is refused by the deploy preflight (`webhook_base_url_not_public`). |
 | `ENGINE_ACTIONS_BASE_URL` | api | ops console (needs republish), no default | The API's public `https://` origin (e.g. `https://api.whybvoice.com`). Each agent's in-call actions (opt-out, call-back, call-back cancel, hand-over, and the search of the business's knowledge) call `<ENGINE_ACTIONS_BASE_URL>/v1/worker/engine-actions/<engine>/<tool>`, and Bolna's caller lookups `/v1/worker/engine-lookups/bolna`. Publish refuses with `engine_actions_url_not_public` while it is unset or not public, and the drift sweep raises `engine_actions_unreachable` (`apps/workers/engine_reconciliation.py`). Not `WEBHOOK_BASE_URL`, which is voice-runtime's host. |
@@ -2065,8 +2070,8 @@ any container is swapped:
   holding `THINNEST_API_KEY`, `THINNEST_API_BASE_URL`, `THINNEST_DEVELOPER_WORKSPACE_ID` or
   `THINNEST_ACTION_SOURCE_IPS` is refused as `retired_env_key`; every process would refuse to boot
   on them (`RETIRED_ENV_KEYS`).
-- **The database still uses it.** `scripts/check_engine_retired.py`, run in the new image by
-  `scripts/vps-deploy.sh` (`verify_bootstrap_env`, right after `check_deploy_env`), refuses when the
+- **The database still uses it.** `scripts/check_engine_retired.py`, run in the new image by the
+  `migrate` service of `compose.prod.yml` before alembic, refuses when the
   engine saved on Switch engine is `thinnest`; when ThinnestAI still has agents, published inbound
   lines, running or paused campaigns, unreleased numbers or calls in our records and
   `closed_engines` does not name `thinnest` (nobody pressed **This engine is gone**); or when a
@@ -2075,8 +2080,8 @@ any container is swapped:
   cannot tell an uncopied recording from a call that was not recorded.
 
 So this release reaches a server only after the switch to our own call loop has finished there (D-1125), **This engine
-is gone** has been pressed for ThinnestAI, and its recordings and call results have been copied
-(`runbooks/engine-switch.md` §7). ThinnestAI-only columns and tables stay in the schema for this
+is gone** has been pressed for ThinnestAI, and its recordings and call results have been copied. Production
+on 0.10.1 can do none of that and takes 0.11.0 first (`runbooks/engine-switch.md` §9). ThinnestAI-only columns and tables stay in the schema for this
 release and are dropped in the next (hard rule 8).
 
 

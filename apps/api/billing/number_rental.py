@@ -504,23 +504,20 @@ async def covered_by_old_number(
     """Does the rent of the number this one was given for already cover the period (D-1117)?
 
     A client moved to another platform holds both numbers while its callers move over, and pays
-    one rent for the pair: the old number's, until it is given up, and to the end of the month it
-    last paid for. Old numbers nobody can reach any more are charged to nobody
-    (`workers/number_rental.renew_number_rentals`), so they cover only what was paid for them
-    while somebody could."""
+    one rent for the pair: the old number's while it renews, and after that only the months that
+    were actually collected for it.
+
+    A month is not assumed paid because the old number was held through it: a number given up
+    on its renewal day before that day's renewal ran, and one nobody can reach any more (charged
+    to nobody, `workers/number_rental.renew_number_rentals`), each leave the month they stopped
+    in unpaid."""
     row = (await session.execute(text(_REPLACED_SQL), {"nid": number_id})).first()
     if row is None or not row[2]:
         return False
     recorded_at, released_at, _priced, provider, old_id, tenant_id = row
     anchor = ist_date(recorded_at)
-    if number_holder_in_reach(provider):
-        if released_at is None:
-            return True
-        last = rental_period_start(anchor, ist_date(released_at))
-        months = (last.year - anchor.year) * 12 + last.month - anchor.month
-        return period_start < add_months(anchor, months + 1)
-    # Out of reach, released or not: its renewals since were skipped, so only a period that was
-    # actually collected covers, not merely the period it was given up in.
+    if released_at is None and number_holder_in_reach(provider):
+        return True
     if period_start < anchor:
         return False
     paid_for = rental_ref(

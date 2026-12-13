@@ -1,88 +1,28 @@
 "use client";
 
 /**
- * THE MODEL PICKER — one list of choices with what each ADDS to the bill against it, used
- * by both screens that can change a model.
+ * THE MODEL PICKER: the client's tiers as option cards, with what each ADDS to the bill against
+ * it. `modelTierSetting` draws it for an agent and for the whole account. It names a tier, never
+ * a model or the company behind it (D-679).
  *
- * The organisation default (`/c/[slug]/settings/models`) and the per-agent override
- * (`/c/[slug]/agents/[agentId]`) ask the same question of the same catalogue and differ
- * only in what the first option MEANS — "use WHYB Voice's default" on one, "use my
- * organisation's default" on the other. Two pickers would have been two places for the
- * price to stop being shown, and the price is the entire reason this control exists.
+ * The price is on the row because changing model changes what every call costs. It is the plan's
+ * own `llm_model_surcharge` (D-455), never what the model costs WHYB Voice, which would show an
+ * account our margin on it. A surcharge of zero reads "No extra charge", and the comparison with
+ * the tier in force is exact or absent (`lib/llmRates.ts`), never a float (hard rule 7).
  *
- * ## Why the price is on the row and not in a help link
+ * A row the server would refuse is shown and disabled with its reason (`ModelChoice.unavailable`).
  *
- * `client_surcharge_inr_per_minute` is what choosing that model ADDS to this account's
- * bill for every minute it runs (D-455) — the plan's own `llm_model_surcharge`, and `0`
- * on the model their rate is struck at. A client changing model is changing what every
- * call costs them, and a picker that hides that is a trap: the choice looks like a
- * quality setting and behaves like a price list. So each row carries the surcharge as the
- * server's own digits, plus how it compares with what is in force — the comparison
- * because a column of rupee figures is a table a reader has to do arithmetic on, and the
- * arithmetic is where they get it wrong.
+ * Radio inputs rather than a `<select>`, which cannot hold prices: arrow keys move between them,
+ * the group is named by its `<legend>`, and each option's accessible name includes its price.
  *
- * **THE FIGURE HERE IS THE CLIENT'S, NOT OURS, AND THAT IS A CORRECTION.** This control
- * used to render `platform_cost_inr_per_minute` — what the language leg costs WHYB VOICE at
- * list price — under the words "what every call costs them". It was wrong twice over
- * (`apps/api/billing/rates.py::llm_cost_inr_per_minute` states both halves): it printed a
- * number nobody is charged, and it published our supplier cost, and therefore our margin,
- * to the account it is a margin on. That figure now stays on the admin console, labelled
- * as ours; this control shows what the client will actually pay.
- *
- * A surcharge of zero — every plan until a founder sets one — reads "no extra charge",
- * not "₹0.00", because the honest client-facing sentence is that the choice costs them
- * nothing rather than that it costs them a rupee amount of nothing.
- *
- * The comparison is EXACT (`lib/llmRates.ts`) and refuses rather than rounds: no figure
- * on this control is ever produced by parsing a decimal into a float (hard rule 7).
- *
- * ## A row the server would refuse is never offered
- *
- * `ModelChoice.unavailable` carries the reason a model cannot be chosen here, and such a
- * row renders SHOWN AND DISABLED with that reason beside it. It is a property of the
- * control rather than of each screen on purpose: the admin console already got this right
- * by hand while both client screens mapped the catalogue straight into selectable rows,
- * so a client could pick a model with no Azure deployment behind it, see its price, and
- * be answered with `llm_model_not_deployed`. One control, one rendering, and the client
- * screens cannot be the pair that forgets.
- *
- * ## The markup, and why it is a radio group rather than a `<select>`
- *
- * A `<select>` can hold model names and cannot hold prices — the option text would have to
- * become "gpt-4.1-mini — +₹1.50/min, ₹1.50 more a minute", which is a sentence no screen
- * reader user wants read at them to compare two. Real `<input type="radio">`s inside their
- * labels, visually hidden rather than replaced: arrow keys move between them, the group
- * announces itself from its `<legend>`, each option's accessible name is the whole row
- * INCLUDING its price, and what is painted is drawn from the input's own `checked` state so
- * the two cannot disagree. The card is the kit's `console/choiceCard`, the one option card
- * the console uses, so this is not a second visual idiom.
- *
- * ## Following a default is a row, not a box
- *
- * The screens put a row with `value: null` first: "Organisation default" on an agent,
- * "WHYB Voice's default" on the account. Choosing it follows that level, including after it
- * changes; choosing a tier below it pins that tier, even when it is the same tier today. It
- * replaced a "Keep X even if the default changes" checkbox under one row and a separate
- * reset button, which made the one choice a reader has to understand into three controls.
- *
- * ## Grouped by provider, so three vendors read as three vendors (D-456)
- *
- * The catalogue is no longer one vendor's models: a client chooses between Azure OpenAI,
- * OpenAI and Google Gemini. The rows that belong to a provider gather under that provider's
- * name — a labelled sub-group (`role="group"` + `aria-labelledby`) inside the one radio
- * group, so a screen reader announces the vendor on entering it and the provider need not
- * be crammed into every row's accessible name. The inherit row and any retired model belong
- * to no provider and render first, ungrouped. It is ONE radio group throughout: the choice
- * is one model among all of them, so arrow keys cross the group boundaries and only the
- * grouping — the reading of the same choice — changes. Providers appear in the order the
- * server sent them, presented on equal footing: no vendor is the header act.
+ * Following a default is a row with `value: null`: it follows the level above, including after
+ * that changes, while a tier below it pins that tier.
  */
 
 import { CheckCircle2 } from "lucide-react";
 
 import { CHOICE_CARD, CHOICE_OFF, CHOICE_ON } from "@/components/console/choiceCard";
 import { formatINR } from "@/components/ui";
-import { providerLabel } from "@/lib/api/llmModels";
 import { compareRates, rateDifference } from "@/lib/llmRates";
 
 /** One row of the picker. */
@@ -96,23 +36,8 @@ export interface ModelChoice {
    */
   value: string | null;
   label: string;
-  /**
-   * The second line — the model-specific note, or what inheriting resolves to. NO LONGER
-   * the provider: that is the group heading now (see `provider`), so a model row that has
-   * nothing else to say carries an empty string and the line is not painted at all. The
-   * inherit row and a retired model still fill it, because for them it is the only place
-   * that says what the row means.
-   */
+  /** The second line: what the tier is, or what following the level above resolves to. */
   detail: string;
-  /**
-   * THE PROVIDER THIS MODEL RUNS ON, as the server's own key (`azure_openai`, `openai`,
-   * `google`), or absent for the rows that belong to no provider — the inherit row, and a
-   * retired model the catalogue can no longer place. Rows carrying one are GROUPED under a
-   * `providerLabel` heading and presented on equal footing (D-456); rows without one render
-   * first, ungrouped. Passed as the raw key rather than the label so grouping is stable and
-   * the one spelling of each provider's name lives in `providerLabel`.
-   */
-  provider?: string | null;
   /**
    * WHAT CHOOSING THIS ROW ADDS TO THE CLIENT'S BILL, per minute, as the server's digits.
    *
@@ -121,9 +46,7 @@ export interface ModelChoice {
    * different thing and renders as `—`: a model withdrawn from the catalogue, or a build
    * whose API does not carry the field.
    *
-   * NOT our cost to run the model. That figure exists (`platform_cost_inr_per_minute`)
-   * and belongs on the operator's console; see the module docstring for why it may not
-   * appear on a client's screen.
+   * Not our cost to run the model, which belongs on the operator's console.
    */
   surcharge: string | null;
   /** A short badge: "WHYB Voice's default", "your organisation default". */
@@ -137,24 +60,8 @@ export interface ModelChoice {
    */
   baseline?: boolean;
   /**
-   * WHY THIS ROW CANNOT BE PICKED, or `null`/absent when it can — the server's own
-   * sentence, printed beside a row that is SHOWN AND DISABLED rather than hidden.
-   *
-   * `is_available: false` means the platform cannot put that model on the wire, so
-   * `PUT`/`PATCH` refuse it with `llm_model_not_deployed`: a selection we accepted but could
-   * not address would quote the client one model's price for calls another model answered. A
-   * picker that offered such a row would hand the person a 422 for a decision the screen had
-   * already shown them the price of.
-   *
-   * THE SENTENCE IS AUDIENCE-APPROPRIATE AND THE SERVER CHOOSES IT BY REALM. This control is
-   * realm-agnostic — it prints whatever the caller passes. The client screens feed it the
-   * server's CLIENT reason ("ask your WHYB Voice team to enable it"); the admin console feeds
-   * the OPERATOR ground (a key, a deployment, a price). Same rendering either way, because
-   * the fork lives in the API (`agents/llm_models.py::unofferable_reason`, keyed on the
-   * realm's `audience`) — not here and not duplicated per screen.
-   *
-   * Shown-and-disabled rather than filtered out: a missing row tells a reader nothing, and a
-   * row that says why tells them the one thing they can act on.
+   * Why this row cannot be picked, in the server's words for a client, or `null`/absent when it
+   * can. Shown and disabled rather than left out, because a missing row tells a reader nothing.
    */
   unavailable?: string | null;
 }
@@ -209,7 +116,6 @@ export function ModelPicker({
   baselineSurcharge,
   disabled,
   onChange,
-  audience = "operator",
 }: {
   /** Scopes the radio group, so an agent screen and a settings screen never share one. */
   name: string;
@@ -226,11 +132,6 @@ export function ModelPicker({
   baselineSurcharge: string | null;
   disabled?: boolean;
   onChange: (next: string | null) => void;
-  /**
-   * Who reads the rows. `"client"` shows an unavailable row's reason as a plain sentence
-   * and no price, since it cannot be bought. `"operator"` keeps both.
-   */
-  audience?: "client" | "operator";
 }) {
   const row = (choice: ModelChoice) => {
     const checked = choice.value === value;
@@ -240,7 +141,6 @@ export function ModelPicker({
     // `!= null` covers both `null` and an absent property, and nothing else: an
     // empty string would be a reason the server sent and is not a state to swallow.
     const unavailable = choice.unavailable != null;
-    const priced = !(unavailable && audience === "client");
     return (
       <label
         key={choice.value ?? "__inherit__"}
@@ -286,15 +186,13 @@ export function ModelPicker({
             )}
             {unavailable && (
               <span className="mt-0.5 block pl-6 text-xs text-ink-muted">
-                {audience === "operator"
-                  ? `Cannot be chosen: ${choice.unavailable}`
-                  : asSentence(choice.unavailable ?? "")}
+                {asSentence(choice.unavailable ?? "")}
               </span>
             )}
           </span>
           {/* WHAT THIS ROW ADDS TO THEIR BILL, as the server's own digits. A row that cannot
               be chosen carries its reason, not a price for something the client cannot buy. */}
-          {priced && (
+          {!unavailable && (
             <span className="shrink-0 pl-6 text-left sm:pl-0 sm:text-right">
               <span className="block text-sm font-semibold tabular-nums text-ink">
                 {surchargeLabel(choice.surcharge)}
@@ -311,38 +209,11 @@ export function ModelPicker({
     );
   };
 
-  // Rows with no provider — the inherit row, and a retired model the catalogue can no
-  // longer place — render first and ungrouped. The rest gather under their provider's name,
-  // keyed by the server's raw provider value and in first-appearance order, so the server's
-  // ordering and the special rows' position ahead of the catalogue both survive grouping.
-  const ungrouped = choices.filter((choice) => choice.provider == null);
-  const groups: { key: string; label: string; rows: ModelChoice[] }[] = [];
-  for (const choice of choices) {
-    if (choice.provider == null) continue;
-    const group = groups.find((candidate) => candidate.key === choice.provider);
-    if (group) group.rows.push(choice);
-    else groups.push({ key: choice.provider, label: providerLabel(choice.provider), rows: [choice] });
-  }
-
   return (
     <fieldset>
       <legend className="text-body font-medium text-ink">{legend}</legend>
       {hint && <p className="mt-0.5 text-meta text-ink-muted">{hint}</p>}
-      {ungrouped.length > 0 && <div className="mt-3 space-y-2">{ungrouped.map(row)}</div>}
-      {groups.map((group, index) => {
-        // Index rather than the provider key in the id: the key is the server's raw value
-        // and an id built from it would carry whatever punctuation the server chose. The
-        // heading LABELS the sub-group so a screen reader names the vendor on entering it.
-        const headingId = `${name}-provider-${index}`;
-        return (
-          <div key={group.key} role="group" aria-labelledby={headingId} className="mt-4">
-            <p id={headingId} className="text-meta font-semibold text-ink-muted">
-              {group.label}
-            </p>
-            <div className="mt-2 space-y-2">{group.rows.map(row)}</div>
-          </div>
-        );
-      })}
+      <div className="mt-3 space-y-2">{choices.map(row)}</div>
     </fieldset>
   );
 }

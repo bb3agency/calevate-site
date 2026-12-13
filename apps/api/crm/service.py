@@ -694,12 +694,21 @@ NOT_PLACED_WORDS: Final[dict[str, str]] = {
         "agent, so it was not made."
     ),
     "unstated": "This call was waiting to be placed and could not be made.",
-    "lines_full": (
-        "Not placed: all your call lines were busy. The campaign tries again when a line is free."
-    ),
+    "lines_full": "Not placed: all your call lines were busy, so nobody was rung.",
     "dial_lost": "This call did not go through, so nobody was rung.",
     "refused": "This call could not be started, so nobody was rung.",
 }
+
+
+#: Added to the busy-lines sentence on a campaign's own call, which is dialled again.
+LINES_FULL_CAMPAIGN_WORDS: Final = " The campaign tries again when a line is free."
+
+
+def _not_placed_words(reason: str | None, *, campaign: bool) -> str | None:
+    words = NOT_PLACED_WORDS.get(reason or "")
+    if words is not None and reason == "lines_full" and campaign:
+        return words + LINES_FULL_CAMPAIGN_WORDS
+    return words
 
 
 def _timeline_out(value: object) -> list[TurnTimingOut] | None:
@@ -773,7 +782,8 @@ async def get_call(
                 "cb.source_execution_id, cb.next_attempt_at, "
                 "c.next_step_by, c.goal_reason, c.goal_reached, "
                 "(SELECT g.goal FROM campaigns g WHERE g.id = c.campaign_id), "
-                f"{_LIST_NAME_COLUMN}, c.tenant_id, {_HOLDER_COLUMNS}, {_LIST_COLUMNS_COLUMN} "
+                f"{_LIST_NAME_COLUMN}, c.tenant_id, {_HOLDER_COLUMNS}, {_LIST_COLUMNS_COLUMN}, "
+                "c.campaign_id IS NOT NULL "
                 f"FROM calls c JOIN agents a ON a.id = c.agent_id {_CALLBACK_JOIN} "
                 f"{_HOLDER_JOIN} "
                 "WHERE c.id = :cid"
@@ -904,7 +914,7 @@ async def get_call(
         business_outcome=row[36],
         business_outcome_label=row[37],
         business_outcome_lead_status=outcome_lead_move(row[40], row[36]),
-        not_placed_reason=NOT_PLACED_WORDS.get(row[38]),
+        not_placed_reason=_not_placed_words(row[38], campaign=bool(row[-1])),
         follow_up_state=row[39],
         summary_local=row[23] if raw else redacted_summary(row[23]),
         summary_language=row[24],

@@ -45,7 +45,7 @@ from tests.conftest import (
 )
 
 
-async def _org(plan_tier: str = "prepaid") -> tuple[uuid.UUID, uuid.UUID]:
+async def _org(plan_tier: str = "prepaid", *, paid: bool = True) -> tuple[uuid.UUID, uuid.UUID]:
     created = await create_org_with_receptionist(
         name="Trial Clinic",
         slug=f"trial-{uuid.uuid4().hex[:8]}",
@@ -57,7 +57,8 @@ async def _org(plan_tier: str = "prepaid") -> tuple[uuid.UUID, uuid.UUID]:
     tenant_id = uuid.UUID(str(created["id"]))
     await accept_agreements(tenant_id)
     # A client already paying (D-697): its trial is the D-536 billing gift this file tests.
-    await mark_paid_for_tests(tenant_id)
+    if paid:
+        await mark_paid_for_tests(tenant_id)
     async with tenant_session(tenant_id) as session:
         await session.execute(
             text("UPDATE organizations SET plan_tier = :t WHERE id = :i"),
@@ -322,7 +323,7 @@ async def test_a_non_converting_client_gets_the_agreed_grace_from_the_real_end()
     """The grace is a term of THIS arrangement, frozen at start so a platform default that
     moves later cannot move the erasure date of a client already inside their window — and
     re-applied from the REAL end, so stopping a trial early does not shorten the grace."""
-    tenant_id, _ = await _org()
+    tenant_id, _ = await _org(paid=False)
     stopped_at = datetime.now(UTC)
     async with tenant_session(tenant_id) as session:
         await start_trial(
@@ -345,7 +346,7 @@ async def test_a_non_converting_client_gets_the_agreed_grace_from_the_real_end()
 
 
 async def test_the_platform_default_grace_applies_when_none_is_named() -> None:
-    tenant_id, _ = await _org()
+    tenant_id, _ = await _org(paid=False)
     at = datetime.now(UTC)
     async with tenant_session(tenant_id) as session:
         await start_trial(session, tenant_id=tenant_id, days=7, actor_user_id=None, at=at)

@@ -88,6 +88,17 @@ def test_the_deploy_renders_the_switch_and_defaults_it_off() -> None:
     assert "off|optional|on)" in DEPLOY
 
 
+def test_the_deploy_workflow_hands_the_render_the_switch() -> None:
+    """The render defaults the switch off and the workflow installs it on the live edge, so a
+    workflow that did not pass it would turn origin pulls off on the next nginx change."""
+    workflow = (ROOT / ".github" / "workflows" / "deploy.yml").read_text("utf-8")
+    subst = re.search(r"local subst='([^']+)'", DEPLOY)
+    assert subst is not None
+    for name in re.findall(r"\$\{(\w+)\}", subst.group(1)):
+        if name != "ACME_WEBROOT":  # a path with one value everywhere
+            assert f"{name}: ${{{{ vars.{name} }}}}" in workflow
+
+
 def test_a_proxied_response_carries_one_hsts_header_the_edges() -> None:
     proxy = _uncommented((SNIPPETS / "whyb-proxy.conf").read_text("utf-8"))
     headers = _uncommented((SNIPPETS / "whyb-headers.conf").read_text("utf-8"))

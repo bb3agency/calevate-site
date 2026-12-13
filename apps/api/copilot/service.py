@@ -2087,8 +2087,10 @@ async def _log_refusal(
     limits: RunLimits,
 ) -> None:
     """Every refused action attempt lands in the activity log, without its arguments
-    (D-694: "never hide irreversibility; attempts are logged even when refused"). Never
-    raises — `action_log.record_refusal` swallows its own failure."""
+    (D-694: "never hide irreversibility; attempts are logged even when refused"). `reason`
+    is the owner's sentence (`WriteRefusedError.plain`, `_ToolProblem.plain`), because the
+    log shows it to them. Never raises — `action_log.record_refusal` swallows its own
+    failure."""
     if principal is None:
         return
     if realm == "admin":
@@ -2910,7 +2912,7 @@ async def _run_tool_loop(
                     extra={"turn": turn_index, "tool": call.name},
                 )
                 await _log_refusal(
-                    realm, principal, tool_context, call.name, "confirm", refused.reason, limits
+                    realm, principal, tool_context, call.name, "confirm", refused.plain, limits
                 )
                 yield CopilotEvent(
                     step=_step_end(
@@ -2937,7 +2939,7 @@ async def _run_tool_loop(
                     },
                 )
                 await _log_refusal(
-                    realm, principal, tool_context, call.name, "confirm", problem.title, limits
+                    realm, principal, tool_context, call.name, "confirm", handled.plain, limits
                 )
                 yield CopilotEvent(
                     step=_step_end(
@@ -3036,7 +3038,7 @@ async def _run_tool_loop(
                 guard_refused = True
                 log.info("copilot_action_refused", extra={"turn": turn_index, "tool": call.name})
                 await _log_refusal(
-                    realm, principal, tool_context, call.name, "immediate", refused.reason, limits
+                    realm, principal, tool_context, call.name, "immediate", refused.plain, limits
                 )
                 yield CopilotEvent(
                     step=_step_end(
@@ -3077,7 +3079,7 @@ async def _run_tool_loop(
                     )
                 )
                 await _log_refusal(
-                    realm, principal, tool_context, call.name, "immediate", problem.title, limits
+                    realm, principal, tool_context, call.name, "immediate", handled.plain, limits
                 )
                 messages = _with_tool_result(messages, outcome, call, handled.result)
                 continue

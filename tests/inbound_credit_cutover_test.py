@@ -47,7 +47,11 @@ from apps.workers.inbound_cutover import apply_inbound_credit_state
 from sqlalchemy import text
 from tests.conftest import accept_agreements, create_org_with_receptionist
 from tests.spend_caps_test import _snapshot
-from whyb_shared.engine import TRUTHFUL_ANSWER_DIRECTIVE, truthful_answer_directive
+from whyb_shared.engine import (
+    CONFIDENTIALITY_RULE,
+    TRUTHFUL_ANSWER_DIRECTIVE,
+    truthful_answer_directive,
+)
 
 #: What the engine charges us for the minute the pipeline meters below. Nothing like the
 #: client's own rate, so an assertion about the wallet cannot pass by coincidence.
@@ -209,7 +213,11 @@ def test_the_silenced_agent_still_carries_the_hard_rule_5_floor() -> None:
     assert greeting.startswith("Idi AI assistant."), "the AI disclosure was dropped"
     assert "This call is being recorded." in greeting, "the recording notice was dropped"
     assert greeting.endswith(agents_service.CREDIT_STOP_MESSAGE)
-    assert TRUTHFUL_ANSWER_DIRECTIVE in agents_service.credit_stop_prompt(call_is_recorded=True)
+    prompt = agents_service.credit_stop_prompt(call_is_recorded=True)
+    assert TRUTHFUL_ANSWER_DIRECTIVE in prompt
+    # D-674: the prompt names what it must not say, so it must not be read out either.
+    assert CONFIDENTIALITY_RULE in prompt
+    assert prompt.index(CONFIDENTIALITY_RULE) < prompt.index(TRUTHFUL_ANSWER_DIRECTIVE)
 
 
 def test_a_silenced_agent_without_a_recorder_neither_announces_nor_claims_one() -> None:

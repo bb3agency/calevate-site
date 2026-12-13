@@ -3,10 +3,10 @@
 The complete list of root privilege the deploy account holds on the VPS, the scripts that
 privilege points at, and the argument for the shape.
 
-> **Nothing here has been installed on a host.** The production VPS exists (DEPLOYMENT §4d)
-> and its deploy account `whyb` holds no sudo at all, so nginx config is installed by a
-> sudo-capable login by hand. `visudo -c` has not been run against the policy in an
-> environment with sudo. Read §5 before believing any of it works.
+> **Installed on the production VPS since 15 Nov 2026 (D-990)**: the deploy account `whyb`
+> holds these grants and no other, and the runner's deploys take the database backup and install
+> nginx config through them. A deploy does not update the installed copies: after a release that
+> changes a file here, install it again (§2). Read §5 for what is still to be proved.
 
 ---
 

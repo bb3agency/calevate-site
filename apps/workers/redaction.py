@@ -11,8 +11,8 @@ Design points that matter more than the regexes:
   the false positives that would otherwise redact appointment reference numbers and
   prices out of every Telugu transcript.
 - **Spoken-out digits are the hard case.** Indian callers routinely say numbers as
-  words, code-mixed ("nine eight seven six", "tommidi enimidi"). A pure regex cannot
-  see those, so `spoken_digit_runs` normalizes English AND Telugu digit words before
+  words, code-mixed ("nine eight seven six", "tommidi enimidi"), in Latin or their own
+  letters. A pure regex cannot see those, so `spoken_digit_runs` reads digit words before
   matching. SEC-COMP §4 also allows an LLM-assisted pass; this deterministic layer runs
   first and always, so the LLM is an addition, never the only defence.
 - **Redaction is lossy on purpose.** We keep the last 2 digits of a phone so staff can
@@ -25,6 +25,7 @@ run inside any worker step without a budget.
 from __future__ import annotations
 
 import re
+import unicodedata
 from dataclasses import dataclass, field
 from typing import Final
 
@@ -93,7 +94,9 @@ _EMAIL_RE = re.compile(r"\b[\w.+-]+@[\w-]+\.[\w.-]+\b")
 # UPI ids look like `name@bank` but must not swallow emails; checked after email.
 _UPI_RE = re.compile(r"\b[\w.-]{2,}@(?:ok\w+|paytm|ybl|axl|upi|apl|ibl)\b", re.IGNORECASE)
 
-# Digit words we may hear, English + Telugu (transliterated, as Saaras returns them).
+# Digit words in Latin letters: English, and Telugu and Hindi as a transliterating recogniser
+# writes them. Our own call loop asks for each language's own letters (`voice_worker/providers`,
+# `mode="transcribe"`); those words are data (`_OWN_LETTER_DIGITS`).
 _DIGIT_WORDS: dict[str, str] = {
     "zero": "0", "one": "1", "two": "2", "three": "3", "four": "4",
     "five": "5", "six": "6", "seven": "7", "eight": "8", "nine": "9",
@@ -216,33 +219,65 @@ def is_valid_luhn(digits: str) -> bool:
 # --- Spoken digits ------------------------------------------------------------
 
 
-def spoken_digit_runs(text: str) -> list[tuple[int, int, str]]:
-    """Find runs of >= 6 consecutive digit WORDS. Returns (start, end, digits).
+#: One spoken word. `\w` alone splits an Indian-language word at its vowel signs, which are
+#: marks and not letters, so the Indic blocks (Devanagari to Sinhala, less the danda) are named,
+#: with the invisible joiners some recognisers leave inside a word.
+_SPOKEN_WORD_RE = re.compile(r"[\w'\u0900-\u0963\u0966-\u0dff\u200c\u200d]+")
+_JOINERS = str.maketrans("", "", "\u200c\u200d")
 
-    Six is the threshold because shorter runs are ordinary speech ("rendu three
-    o'clock"), while a phone number or an OTP read aloud is always longer.
-    """
-    runs: list[tuple[int, int, str]] = []
-    current: list[tuple[int, int, str]] = []
-    for match in re.finditer(r"[\w']+", text):
-        word = match.group(0).lower()
-        mapped = _DIGIT_WORDS.get(word)
-        if mapped is not None:
-            current.append((match.start(), match.end(), mapped))
-            continue
-        if len(current) >= _SPOKEN_RUN_MIN:
-            runs.append((current[0][0], current[-1][1], "".join(d for _, _, d in current)))
-        current = []
-    if len(current) >= _SPOKEN_RUN_MIN:
-        runs.append((current[0][0], current[-1][1], "".join(d for _, _, d in current)))
-    return runs
 
+def _word(word: str) -> str:
+    """A word as the digit tables are keyed, whichever way its letters were composed."""
+    return unicodedata.normalize("NFC", word.translate(_JOINERS)).lower()
+
+
+#: The digit words in Telugu and Hindi letters: the founder's table (`call_words.json`).
+_OWN_LETTER_DIGITS: Final = Live(
+    lambda: {_word(word): str(digit) for word, digit in table("redaction._DIGIT_WORDS").items()}
+)
 
 #: How a repeated digit is read aloud ("double nine"), each word with its count: the
 #: founder's table (`call_words.json`).
 _REPEATS: Final = Live(
-    lambda: {word: int(count) for word, count in table("redaction._REPEATS").items()}
+    lambda: {_word(word): int(count) for word, count in table("redaction._REPEATS").items()}
 )
+
+
+def _digit_of(word: str) -> str | None:
+    return _DIGIT_WORDS.get(word) or _OWN_LETTER_DIGITS().get(word)
+
+
+def spoken_digit_runs(text: str) -> list[tuple[int, int, str]]:
+    """Find runs of digit WORDS that say six digits or more. Returns (start, end, digits).
+
+    Six is the threshold because shorter runs are ordinary speech ("rendu three
+    o'clock"), while a phone number or an OTP read aloud is always longer. "double nine" is
+    two nines inside a run, not the end of one.
+    """
+    repeats = _REPEATS()
+    runs: list[tuple[int, int, str]] = []
+    said: list[tuple[int, int, str]] = []
+    repeat, repeat_at = 1, 0
+
+    def close() -> None:
+        digits = "".join(digit for _, _, digit in said)
+        if len(digits) >= _SPOKEN_RUN_MIN:
+            runs.append((said[0][0], said[-1][1], digits))
+        said.clear()
+
+    for match in _SPOKEN_WORD_RE.finditer(text):
+        word = _word(match.group(0))
+        digit = _digit_of(word)
+        if digit is not None:
+            said.append((repeat_at if repeat > 1 else match.start(), match.end(), digit * repeat))
+            repeat = 1
+        elif word in repeats:
+            repeat, repeat_at = repeats[word], match.start()
+        else:
+            close()
+            repeat = 1
+    close()
+    return runs
 
 
 def said_digits(text: str, *, shortest: int = 3) -> list[str]:
@@ -250,7 +285,7 @@ def said_digits(text: str, *, shortest: int = 3) -> list[str]:
     time, in the order said; runs shorter than `shortest` are dropped.
 
     For checking a number against what was said, not for redaction: `spoken_digit_runs`
-    needs six words before it masks anything, so a number read in two halves ("nine eight
+    needs six digits before it masks anything, so a number read in two halves ("nine eight
     seven six five ... four three two one zero") is two runs here and none there. The
     short-run floor keeps a stray "do" or "ek" in ordinary speech from joining a number.
     """
@@ -258,9 +293,9 @@ def said_digits(text: str, *, shortest: int = 3) -> list[str]:
     runs: list[str] = []
     current: list[str] = []
     repeat = 1
-    for token in re.findall(r"[^\W_]+", text):
-        word = token.lower()
-        digits = ascii_digits(token) if token.isdecimal() else _DIGIT_WORDS.get(word)
+    for token in _SPOKEN_WORD_RE.findall(text):
+        word = _word(token)
+        digits = ascii_digits(token) if token.isdecimal() else _digit_of(word)
         if digits is not None:
             current.append(digits * repeat)
             repeat = 1

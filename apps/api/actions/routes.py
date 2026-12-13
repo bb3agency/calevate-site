@@ -290,6 +290,15 @@ async def delete_credential(
         summary={"agents_resynced": len(agents)},
     )
     await _resync(session, agents)
+    if (
+        resolved is not None
+        and resolved.kind in oauth.GOOGLE_KINDS
+        and await creds.any_of_kinds(session, oauth.GOOGLE_KINDS)
+    ):
+        # Google revokes the person's whole grant to our app, every scope "simultaneously"
+        # (developers.google.com/identity/protocols/oauth2/web-server, read 13 Dec 2026), so
+        # revoking here would also cut off the account's other Google connection.
+        return
     await _revoke_at_vendor(resolved)
 
 
@@ -501,7 +510,7 @@ async def complete_oauth(
             code="zoho_accounts_server_unknown",
             title="Zoho sent you back from an address we don't recognise",
             detail="The connection was not completed.",
-            remediation="Start the connection again from the Connections screen.",
+            remediation="Start the connection again from the Integrations screen.",
         )
     req = oauth.exchange_request(kind, code=payload.code, accounts_server=accounts)
     label = oauth.label(kind)

@@ -23,7 +23,7 @@ KEEP_PATHS = re.compile(
     r"^(docs/evidence/|docs/vendor/|docs/research/|docs/rebrand/|docs/REBRAND-MAP\.md|"
     r"docs/BUILD-LOG\.md|docs/ux-audit/|docs/legal/comet-|docs/legal/phone-number-research|"
     r"own-loop-findings/|bolna-findings/|CHANGELOG\.md|incident_report\.md|"
-    r"scripts/rebrand_|uv\.lock|apps/voice-worker/uv\.lock|pnpm-lock\.yaml)"
+    r"runbooks/call-loop-progress\.md|scripts/rebrand_|uv\.lock|apps/voice-worker/uv\.lock|pnpm-lock\.yaml)"
 )
 
 #: Inputs to a key or a hash already stored (every password, invite, session and remembered

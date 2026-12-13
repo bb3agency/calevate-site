@@ -8,6 +8,10 @@ carrier, the founder's choice (10 Dec 2026, D-1125). Bolna stays built and teste
 switching to it is one button (step 7). Nothing has run on a real account yet: the loop, both
 carriers and every provider have been proved only against doubles (`voice-worker.md`).
 
+**Two releases.** Steps 1 to 6 are done on **0.11.0**, which the server does not have yet, and 0.12.0 comes
+after them. `engine-switch.md` section 9 has the order of the two deploys and why. Until 0.12.0 there are no
+Plivo sub-accounts: papers and numbers are filed on the main account, and work there after it too.
+
 **Start steps 1 and 2 today.** They wait for other companies, and nobody here can say for how long.
 
 | | Step | Waits for |
@@ -40,11 +44,12 @@ carriers and every provider have been proved only against doubles (`voice-worker
   (`own-loop-findings/2026-12-02/plivo/voice-agents_audio-streaming_concepts_audio-streaming-guide.md`).
   Whether the account needs anything else switched on is not established: the first call in step 4
   shows it.
-- **Where the loop runs.** Not decided yet. Either:
+- **Where the loop runs.** Either:
   - **our own server**: `voice-worker.md`, "Start it on our own server". Today's server takes 10 calls
     at once beside everything else on it; a CPU of its own takes 20 (`VOICE_MAX_CALLS`); or
   - **Pipecat Cloud** in Mumbai (`ap-south`): `voice-worker.md`, "Start it on Pipecat Cloud". It needs
-    our account there, and the deploy script cannot deploy it.
+    our account there, the deploy script cannot deploy it, and its console page comes with 0.12.0. So the
+    switch is made with the loop on our own server, and it can move afterwards.
 
   Either way the audio must end in India: Plivo refuses a call whose sound ends elsewhere (hang-up cause
   2070 on the Voice API, `carriers.md`). This says what is still missing on our own server, at any point:
@@ -68,7 +73,8 @@ New numbers shows no client waiting for us.
   privacy 29, DPA 19, sub-processors 26, terms 20, whose sign-off record is
   `docs/legal/DRAFT-engine-switch.md` (gate E-6).
 
-Done when the founder has signed them off. They ship with the release that removes the retired engine.
+Done when the founder has signed them off. They ship with 0.12.0, so steps 5 and 6 and that deploy belong
+close together.
 
 ## 3. Keys and prices
 
@@ -126,7 +132,7 @@ Done when E-1 to E-3 have passed on our own loop.
 
 Aim for **a quiet morning before 24 December**, so a week is left for what turns up.
 
-1. Publish the legal text (step 2).
+1. Tell every client of the new companies behind its calls, as DPA clause 5 promises (step 2).
 2. **New numbers**: every client has its number and has confirmed it ("It answers after the switch"). One
    that has not keeps its old number, which works until 31 December and not a day longer.
 3. `engine-switch.md`, sections 4 and 5: start the switch to our own call loop, watch the agents move,
@@ -142,10 +148,10 @@ Done when no agent is left on ThinnestAI and two recordings have been heard from
 ## 6. Close ThinnestAI
 
 `engine-switch.md`, sections 7 and 9: copy the recordings and call results of ThinnestAI's calls, then
-press **This engine is gone** for it. The release that takes ThinnestAI out of the code (D-1124) deploys
-only after both. Copy what you want to keep of its invoices first, and ask about the wallet's balance.
+press **This engine is gone** for it, edit `.env` and deploy 0.12.0, which takes ThinnestAI out of the code
+(D-1124) and refuses to deploy before both. Copy what you want to keep of its invoices first, and ask about the wallet's balance.
 
-Done when `uv run python -m scripts.check_engine_retired` passes on the server.
+Done when 0.12.0 is on the server and a call in and a call out have worked on it.
 
 ## 7. The backup engine
 

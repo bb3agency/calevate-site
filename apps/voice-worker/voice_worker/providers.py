@@ -415,7 +415,9 @@ class SarvamVoice(_SharedTls, _Accounted, SarvamTTSService):
         stand_in: bool = False,
         **kwargs: Any,
     ) -> None:
-        super().__init__(**({"name": STAND_IN_VOICE} if stand_in else {}), **kwargs)
+        if stand_in:
+            kwargs["name"] = STAND_IN_VOICE
+        super().__init__(**kwargs)
         self._ledger = ledger
         self._stand_in = stand_in
         self._languages, self._spoken_in, self._sounding = languages, {}, set()

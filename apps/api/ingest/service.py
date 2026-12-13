@@ -421,6 +421,19 @@ def submission_instant(mapped: dict[str, Any], payload: dict[str, Any]) -> datet
     return parsed if parsed.tzinfo is not None else None
 
 
+def without_nul(value: Any) -> Any:
+    """`value` with every NUL character taken out, however deep. Postgres stores none in text
+    or jsonb, so one pasted into a form failed the delivery on every retry until the sender
+    switched the push off."""
+    if isinstance(value, str):
+        return value.replace("\x00", "")
+    if isinstance(value, dict):
+        return {without_nul(k): without_nul(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [without_nul(v) for v in value]
+    return value
+
+
 def submission_is_stale(submitted: datetime | None, *, received_at: float) -> bool:
     """Has the transactional window closed on this delivery?
 
@@ -597,6 +610,7 @@ async def ingest_lead(
     require_form_consent: bool = False,
     provenance: dict[str, Any] | None = None,
     agent_allowed: Callable[[UUID], None] | None = None,
+    submitted_at: datetime | None = None,
 ) -> dict[str, Any]:
     """The whole flow, one transaction: lead row always, dial only if lawful.
 
@@ -619,7 +633,11 @@ async def ingest_lead(
     drops unmapped keys because an unmapped key is unknown data from an external party,
     and this is not that: it is what we know, and no client should have to map it to
     keep it. Ids only; nothing here may carry an answer.
+
+    `submitted_at` is when the person submitted, for a source that says so outside the
+    answers (Meta's notification). A `submitted_at` answer wins over it.
     """
+    payload = without_nul(payload)
     mapped = apply_mapping(config.mapping, payload) if config.mapping else dict(payload)
 
     raw_phone = str(mapped.get("phone") or mapped.get("phone_number") or "")
@@ -755,6 +773,7 @@ async def ingest_lead(
 
     # 2. Consent provenance (FLOWS §4): if the config names a consent field, the
     # payload must affirm it. We keep the lead and refuse the CALL.
+    submitted = submission_instant(mapped, payload) or submitted_at
     consent_field = config.mapping.get("consent_field")
     if not (isinstance(consent_field, str) and consent_field) and require_form_consent:
         # The source asserts nothing about permission and the caller has told us that
@@ -796,6 +815,7 @@ async def ingest_lead(
             consent_field=consent_field,
             source=config.source,
             consent_basis=config.consent_basis,
+            given_at=submitted,
         )
 
     # 2a. The pushed senders' own grounds (D-942, `ingest/portals.py`): a CRM's do-not-call
@@ -813,7 +833,6 @@ async def ingest_lead(
     # that a person who declined is recorded as having declined rather than as a late
     # delivery, and BEFORE the compliance gate because a call we will not place should
     # not consume a DNC lookup.
-    submitted = submission_instant(mapped, payload)
     if submission_is_stale(submitted, received_at=received_at):
         await _timeline(
             session, config.tenant_id, resolved_lead, "blocked", {"rule": STALE_SUBMISSION_RULE}
@@ -1158,6 +1177,7 @@ async def _record_dial_consent_granted(
     consent_field: str,
     source: str,
     consent_basis: str = "inquiry",
+    given_at: datetime | None = None,
 ) -> None:
     """The affirmative twin of the refusal below, and the ledger's only `callback` grant.
 
@@ -1174,7 +1194,8 @@ async def _record_dial_consent_granted(
     the person answered; a client asked to produce the opt-in has the two facts they need
     to go and find it.
 
-    IT EXPIRES `INQUIRY_CONSENT_WINDOW_DAYS` AFTER CAPTURE, because a form submission is a
+    IT EXPIRES `INQUIRY_CONSENT_WINDOW_DAYS` AFTER THE SUBMISSION (`given_at`, else now, and
+    never a time still to come), because a form submission is a
     written, digital inquiry and the amended TCCCPR permits calls on one for that long.
     The expiry is set on the ROW rather than imposed by the gate, so `check_dispatch`'s
     `consent_expired` refuses every later dial path (callback, campaign, recall, "call
@@ -1198,14 +1219,17 @@ async def _record_dial_consent_granted(
         text(
             "INSERT INTO consent_ledger (id, tenant_id, phone_e164, purpose, status, "
             "consent_source, captured_at, expires_at, evidence, created_at) VALUES (:id, "
-            ":tid, :phone, 'callback', 'granted', 'web_form_optin', now(), "
-            "now() + make_interval(months => :window_months, days => :window_days), "
+            ":tid, :phone, 'callback', 'granted', 'web_form_optin', "
+            "least(now(), CAST(:given AS timestamptz)), "
+            "least(now(), CAST(:given AS timestamptz)) "
+            "+ make_interval(months => :window_months, days => :window_days), "
             "CAST(:evidence AS jsonb), now())"
         ),
         {
             "id": uuid7(),
             "tid": tenant_id,
             "phone": phone_e164,
+            "given": given_at,
             "window_months": months,
             "window_days": days,
             "evidence": json.dumps(
@@ -1850,4 +1874,5 @@ __all__ = [
     "source_callers",
     "validate_mapping",
     "verify_ingest_secret",
+    "without_nul",
 ]

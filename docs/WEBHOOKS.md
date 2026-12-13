@@ -55,7 +55,7 @@ events lane (W2.4) beside the event rows it owns.
 | `call.recording_ready` | Our copy of a completed call's recording has been stored, usually a few minutes after the hangup and often AFTER `call.completed` (whose `recording_url` is therefore usually absent). Sent only to an endpoint that also opted into `include_recording_url` (§1.7), once per call per endpoint. Not available for a Google Sheet: the link it carries expires within minutes. | Live |
 | `lead.updated`       | A lead's status, name or owner actually changes: an edit in the dashboard (one event per lead per edit, and nothing at all for a re-save that moved no field), or a call that moves the lead's status up (contacted, interested, hot). In the same transaction as the change. | Live |
 | `campaign.completed` | An outbound campaign has nothing left to dial and reaches its terminal `completed` status — in the same transaction as that status write. A campaign that REPEATS does not fire this at the end of each run: it is not finished, it is waiting for its next occurrence. | Live |
-| `call.not_connected` | We could not reach the person. Either an outbound call ended unanswered, busy, at voicemail or failed (`reason` is that status), once per call; or the dial rules would not ring a campaign contact: `reason: "refused"` when the contact is finished with for good (do-not-call, no consent, erased), `reason: "deferred"` with `opens_at` when the contact waits until a stated time (the per-person daily cap, the campaign's recent-call skip). A refusal that clears within minutes (outside calling hours, a spend cap, a pause) is not sent. Never for a test call. | Live |
+| `call.not_connected` | We could not reach the person. Either an outbound call ended unanswered, busy, at voicemail or failed (`reason` is that status), once per call; or the dial rules would not ring a campaign contact: `reason: "refused"` when the contact is finished with for good (do-not-call, no consent, erased), `reason: "deferred"` with `opens_at` when the contact waits until a stated time (the per-person daily cap, the campaign's recent-call skip). A refusal that clears within minutes (outside calling hours, a spend cap, a pause) is not sent, and neither is a dial that was never placed (every line in use, our account refused). Never for a test call. | Live |
 | `call.inbound_missed` | A call to one of your numbers never connected (no answer, busy, voicemail, failed). Once per call. `call_back` names the Follow-up that will ring the caller back when one is switched on for that line, else `null`. Never for a test call. | Live |
 | `campaign.status_changed` | A campaign started, paused, resumed, was stopped, completed, or finished one run of a repeating schedule — in the same transaction as the status write. A paused campaign says why: `owner`, `spend_cap`, `out_of_credit`, `complaint_spike`, `maintenance` or `protection` (our safeguard after a run of broken calls). | Live |
 | `lead.consent_changed` | A consent record was written for a number: a call-back, marketing or messaging permission granted, declined or withdrawn (a form opt-in, a portal enquiry, a caller saying "stop calling"). Consent to RECORD a call is not sent: it is written on most calls and says nothing about contacting the person again. | Live |
@@ -576,6 +576,11 @@ lands the lead. After that window, `POST /v1/lead-sources/{webhook_id}/meta/redr
 path a live delivery takes, compliance gate included. It answers counts:
 `candidates`, `accepted`, `duplicate`, `refused`, `deferred` — where `deferred` means we
 could not reach Meta just now and those leads are still waiting, so press it again.
+
+A lead is called only within thirty minutes of the person sending the form, measured from
+Meta's `created_time` (for a recovered lead, from when Meta first told us). One that reaches
+us later is saved and not called, with the rule `outside_transactional_window`, and the
+consent on file counts from when they gave it.
 
 ### 2.7 IndiaMART, property portals and LeadSquared (push addresses)
 

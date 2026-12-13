@@ -125,7 +125,8 @@ class HeldTenant:
 # candidate set, never a second copy of a rule — the blockers below still decide.
 _DIRECTORY = (
     "SELECT id, name, slug, plan_tier, created_at FROM organizations "
-    "WHERE deleted_at IS NULL AND plan_tier = ANY(:tiers) "
+    # A closed account dials nothing whatever its check says, so nobody has to act on it.
+    "WHERE deleted_at IS NULL AND status <> 'churned' AND plan_tier = ANY(:tiers) "
     "ORDER BY created_at"
 )
 

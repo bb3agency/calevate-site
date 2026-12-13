@@ -25,6 +25,7 @@ from apps.api.reliability.service import (
     claim_idempotency,
     complete_idempotency,
     fail_idempotency,
+    mark_idempotency_in_doubt,
     scope_key,
 )
 
@@ -60,6 +61,10 @@ async def send_lead_whatsapp(
         )
     if claim.state == "replay" and claim.response_payload:
         return swipe.WhatsAppSendOut.model_validate(claim.response_payload)
+    # Committed before the message can leave: WhatsApp has no idempotency key, so a process that
+    # dies mid-send must not have its key taken again and the person messaged twice.
+    async with tenant_session(tenant_id) as doubt_session:
+        await mark_idempotency_in_doubt(doubt_session, claim=claim)
     try:
         out, template, message_id = await swipe.send_whatsapp_follow_up(
             session, tenant_id=tenant_id, lead_id=lead_id, payload=payload

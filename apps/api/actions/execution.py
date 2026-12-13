@@ -37,7 +37,7 @@ from datetime import UTC, date, datetime, timedelta
 from datetime import time as clock
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from typing import Any, Final
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlsplit, urlunsplit
 from uuid import UUID
 
 import httpx
@@ -249,6 +249,15 @@ async def send_prepared(request: PreparedRequest, *, client: httpx.AsyncClient) 
     """`_send` for a caller outside this module (the leads screen's WhatsApp follow-up,
     `crm/swipe.py`), so there is one way a prepared vendor request reaches the wire."""
     return await _send(request, client=client)
+
+
+def _with_query(url: str, query: dict[str, str]) -> str:
+    """`url` with `query` added to whatever query string the client already put in it."""
+    if not query:
+        return url
+    parts = urlsplit(url)
+    joined = "&".join(q for q in (parts.query, urlencode(query)) if q)
+    return urlunsplit(parts._replace(query=joined))
 
 
 def _json(response: httpx.Response) -> Any:
@@ -504,7 +513,7 @@ async def _run_custom_api(
     if config.method == "POST":
         body = {f.key: values.get(f.param) for f in config.body if values.get(f.param) is not None}
         headers.setdefault("Content-Type", "application/json")
-    url = config.url + (("?" + urlencode(query)) if query else "")
+    url = _with_query(config.url, query)
     response = await _send(
         PreparedRequest(method=config.method, url=url, headers=headers, json_body=body),
         client=client,
@@ -1341,7 +1350,7 @@ async def _run_caller_lookup(
             if cred is None:
                 return _refused("no_credential")
             headers[config.auth_header] = f"{config.auth_scheme}{cred.secret}"
-        url = f"{config.url}?{urlencode({config.phone_query_key: call.caller_e164})}"
+        url = _with_query(config.url or "", {config.phone_query_key: call.caller_e164})
         response = await _send(
             PreparedRequest(method="GET", url=url, headers=headers), client=client
         )

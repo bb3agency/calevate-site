@@ -38,27 +38,24 @@ sudo -u whyb env ROOT_DOMAIN=whybvoice.com scripts/voice-loop-check.sh
 ```
 
 **1. The name.** Add `voice` in Cloudflare as a proxied record with the same target as `api`. With
-"Full (strict)" the certificate on the server must hold it. Where certbot issued it, name every host
-again, with the new one at the end:
+"Full (strict)" the certificate on the server must hold it. The Cloudflare Origin certificate nginx
+serves is for `*.whybvoice.com` (D-1037), so it does already; this prints `does match certificate`:
 
 ```
-sudo certbot certonly --webroot -w /var/www/certbot --cert-name whybvoice.com --expand -d whybvoice.com -d www.whybvoice.com -d admin.whybvoice.com -d app.whybvoice.com -d api.whybvoice.com -d hooks.whybvoice.com -d voice.whybvoice.com --deploy-hook "systemctl reload nginx"
+sudo openssl x509 -checkhost voice.whybvoice.com -noout -in /etc/ssl/whyb/live/fullchain.pem
 ```
 
-A Cloudflare origin certificate for `*.whybvoice.com` holds it already. Either way:
+**2. The settings.** The loop and our API share one secret, `voice_worker_api_token`. The server makes it
+and shows it once, so that only one side has to be pasted:
 
 ```
-sudo openssl x509 -checkhost voice.whybvoice.com -noout -in "$TLS_LIVE_DIR/fullchain.pem"
+cd /var/www/whyb && T=$(openssl rand -hex 32) && printf 'WORKER_API_BASE_URL=https://api.whybvoice.com\nWORKER_API_TOKEN=%s\n' "$T" | sudo -u whyb sh -c 'umask 077; cat > .env.voice' && printf '\n%s\n\n' "$T" && read -rp 'Saved it in the console? Press Enter: ' _; unset T; clear; sleep 15; sudo -u whyb scripts/voice-loop-check.sh
 ```
 
-**2. The settings.** The token is one you make (`openssl rand -hex 32`) and save in our console as
-`voice_worker_api_token`, under Credentials and keys. This asks for it, so the value is not left in the
-shell's history:
-
-```
-cd /var/www/whyb
-read -rsp 'VOICE_WORKER_API_TOKEN: ' T; echo; printf 'WORKER_API_BASE_URL=https://api.whybvoice.com\nWORKER_API_TOKEN=%s\n' "$T" | sudo -u whyb sh -c 'umask 077; cat > .env.voice'; unset T
-```
+While it waits, copy the line of 64 characters (Ctrl+Shift+C: Ctrl+C would stop it) into the console's
+Ops, Switch engine, Set up, the secret's own row, and save; do not press **Make one**. Then press Enter.
+`our API takes the loop's secret` says both sides match. With a loop already running, deploy
+`voice-worker` again after it, between calls.
 
 **3. The loop, then its vhost.** From GitHub, where the deploy may install nginx files by itself:
 Actions, Deploy, Run workflow, components `voice-worker nginx`. Or on the server, where the second
@@ -66,7 +63,7 @@ command prints the `sudo install` lines for the new file: run them and then the 
 
 ```
 sudo -u whyb scripts/vps-deploy.sh --no-pull voice-worker
-sudo -u whyb scripts/vps-deploy.sh --no-pull nginx
+sudo -u whyb env ROOT_DOMAIN=whybvoice.com TLS_LIVE_DIR=/etc/ssl/whyb/live ORIGIN_CERT_PATH=/etc/ssl/whyb/origin.pem ORIGIN_KEY_PATH=/etc/ssl/whyb/origin.key scripts/vps-deploy.sh --no-pull nginx
 curl -fsS https://voice.whybvoice.com/healthz
 ```
 

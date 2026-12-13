@@ -539,7 +539,7 @@ _NOT_CONNECTED: Final = (
 )
 _NO_TEMPLATE: Final = (
     "whatsapp_no_approved_template",
-    "None of your WhatsApp messages is approved yet. Add one on the WhatsApp screen and wait "
+    "None of your WhatsApp messages is approved yet. Add one on the Integrations screen and wait "
     "for approval.",
 )
 

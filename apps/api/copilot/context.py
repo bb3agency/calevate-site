@@ -393,9 +393,11 @@ async def read_account_standing(session: AsyncSession, *, tenant_id: UUID) -> Li
 async def read_live_state(session: AsyncSession, *, tenant_id: UUID) -> LiveState:
     """Compose the snapshot on an already-open, RLS-scoped session. NEVER RAISES.
 
-    Both halves are guarded separately so that one failing does not take the other with
+    Each part is guarded separately so that one failing does not take the others with
     it: a `readiness_rows` that trips on an unreachable platform-status store still leaves
-    the counts, and a `statement_timeout` on the counts still leaves the blockers.
+    the counts, and a `statement_timeout` on the counts still leaves the blockers. Each
+    reads under its own SAVEPOINT, because Postgres refuses every later statement of a
+    transaction in which one has failed.
 
     THE LOG LINE CARRIES THE TENANT ID AND THE EXCEPTION CLASS AND NOTHING ELSE (hard rule
     6). `warning` rather than `exception` on purpose: this is a degradation the person
@@ -404,7 +406,8 @@ async def read_live_state(session: AsyncSession, *, tenant_id: UUID) -> LiveStat
     """
     counts: LiveCounts | None = None
     try:
-        counts = await _read_counts(session)
+        async with session.begin_nested():
+            counts = await _read_counts(session)
     except (SQLAlchemyError, OSError) as failure:
         log.warning(
             "copilot_live_counts_unavailable",
@@ -413,9 +416,9 @@ async def read_live_state(session: AsyncSession, *, tenant_id: UUID) -> LiveStat
 
     blockers: tuple[str, ...] | None = None
     try:
-        rows = await readiness_rows(
-            session, tenant_id=tenant_id, platform=await get_platform_status()
-        )
+        platform = await get_platform_status()
+        async with session.begin_nested():
+            rows = await readiness_rows(session, tenant_id=tenant_id, platform=platform)
         blockers = tuple(row.rule for row in rows)
     except (SQLAlchemyError, OSError) as failure:
         log.warning(
@@ -423,11 +426,10 @@ async def read_live_state(session: AsyncSession, *, tenant_id: UUID) -> LiveStat
             extra={"tenant_id": str(tenant_id), "error": type(failure).__name__},
         )
 
-    # LAST, because a failed statement aborts the transaction it ran in: read first, it
-    # would take the two halves above down with it.
     account: LiveAccount | None = None
     try:
-        account = await read_account_standing(session, tenant_id=tenant_id)
+        async with session.begin_nested():
+            account = await read_account_standing(session, tenant_id=tenant_id)
     except (SQLAlchemyError, OSError) as failure:
         log.warning(
             "copilot_live_account_unavailable",

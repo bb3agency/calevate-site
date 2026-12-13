@@ -269,6 +269,12 @@ their OUTBOUND calling pauses; inbound is untouched; the client's screens say wh
   client is emailed (`auto_recharge_disabled`, attention).
 - A mandate the client pauses or cancels in their UPI app arrives as `token.paused` /
   `token.cancelled` and switches auto-recharge off.
+- The sweep withdraws an approval nobody on the account can withdraw any more: a closed
+  account's, and one whose approver left the team (removed, deactivated or erased). Nothing is
+  charged from that moment, and the owner of an open account is emailed to approve a method
+  again. `auto_recharge_mandate_not_withdrawn` in the log means Razorpay refused; it is tried
+  again every five minutes, and can be cancelled in Razorpay's dashboard meanwhile. Reopening a
+  closed account does not bring the approval back.
 
 ### B7. Settlements
 

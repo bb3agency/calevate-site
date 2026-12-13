@@ -528,6 +528,13 @@ async def trial_cost_breakdown(
     )
 
 
+async def _already_paid(session: AsyncSession, tenant_id: UUID) -> bool:
+    # Imported late: `first_payment` imports this module.
+    from apps.api.billing.first_payment import has_paid
+
+    return await has_paid(session, tenant_id=tenant_id)
+
+
 async def lock_tenant_trial(session: AsyncSession, tenant_id: UUID) -> None:
     """Serialize every trial write for this tenant for the rest of the transaction.
 
@@ -618,7 +625,10 @@ async def start_trial(
     # platform default that moved would move the erasure date of a client already inside
     # their window, which is a data-protection promise changing after it was made. Written
     # provisionally against the SCHEDULED end; `end_trial` re-applies the same span from the
-    # real end instant, and clears it outright if the client converts.
+    # real end instant, and clears it outright if the client converts. An account that has
+    # already paid is given its trial as a gift, not a test: its data is never due for erasure
+    # because the gift ran out.
+    paid = await _already_paid(session, tenant_id)
     row = (
         await session.execute(
             text(
@@ -636,7 +646,7 @@ async def start_trial(
                 "days": days,
                 "start": now,
                 "end": ends_at,
-                "erase_after": ends_at + timedelta(days=erasure_grace_days),
+                "erase_after": None if paid else ends_at + timedelta(days=erasure_grace_days),
                 "by": actor_user_id,
                 "minutes": free_minutes,
                 "origin": origin,
@@ -820,7 +830,8 @@ async def end_trial(
         if trial.erase_after is not None
         else timedelta(days=DEFAULT_ERASURE_GRACE_DAYS)
     )
-    erase_after = None if outcome == TRIAL_CONVERTED else now + grace
+    keeps_data = outcome == TRIAL_CONVERTED or await _already_paid(session, tenant_id)
+    erase_after = None if keeps_data else now + grace
 
     await session.execute(
         text(

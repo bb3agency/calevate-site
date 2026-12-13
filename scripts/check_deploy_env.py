@@ -730,9 +730,12 @@ def voice_engine(env: Mapping[str, str]) -> list[Finding]:
     """The voice engine's env-only key (D-678, D-1097): the intake key every engine that
     carries real calls needs.
 
-    The engine is console-managed and this gate cannot read the console, so it can only act
-    on an `ENGINE` the environment itself declares. Bolna's key, the carriers' and our call
-    loop's are saved in the console, so `/healthz/ready` answers for them.
+    The engine is console-managed and this gate cannot read the console. In production that
+    does not matter: the test double never runs there (`engine_not_chosen`), so whatever engine
+    the console holds carries real calls, and an `.env` with no `ENGINE` line needs the key as
+    much as one naming Bolna. Elsewhere only an `ENGINE` the environment declares is judged.
+    Bolna's key, the carriers' and our call loop's are saved in the console, so
+    `/healthz/ready` answers for them.
     """
     findings: list[Finding] = []
     intake = _present(env, INTAKE_KEK_KEY)
@@ -750,16 +753,17 @@ def voice_engine(env: Mapping[str, str]) -> list[Finding]:
                 )
             )
     engine = _present(env, "ENGINE")
-    if _stated_env(env) == "local" or engine not in CALLING_ENGINES:
+    calls = engine in CALLING_ENGINES or (not engine and _stated_env(env) == "prod")
+    if _stated_env(env) == "local" or not calls:
         return findings
     if not intake:
         findings.append(
             Finding(
                 "engine_intake_kek_missing",
                 (INTAKE_KEK_KEY,),
-                f"is not set while ENGINE={engine}. voice-runtime proves every call event with "
-                "it, so without it every one is refused. Set the SAME base64 32-byte value for "
-                "api, workers and voice-runtime.",
+                f"is not set {f'while ENGINE={engine}' if engine else 'in production'}. "
+                "voice-runtime proves every call event with it, so without it every one is "
+                "refused. Set the SAME base64 32-byte value for api, workers and voice-runtime.",
             )
         )
     callback = _present(env, CALLBACK_BASE_KEY)

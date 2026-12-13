@@ -80,6 +80,7 @@ from apps.api.core.logging import get_logger
 from apps.api.crm.performance import IST_ZONE
 from apps.api.engine import acting_on, engine_named, number_holder_in_reach
 from apps.api.engine.plivo_hygiene import label_number
+from apps.api.tenancy.lifecycle import assert_account_open
 
 log = get_logger(__name__)
 
@@ -150,6 +151,7 @@ async def buy_number(
     under the 2025 TCCCPR amendments.
     """
     assert_number_supply_authorized()
+    await assert_account_open(session, tenant_id=tenant_id)
     await refuse_trial_numbers(session, tenant_id=tenant_id)
     if monthly_rental_usd is None or monthly_rental_usd <= 0:
         raise ProblemError.business_rule(

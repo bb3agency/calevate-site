@@ -106,7 +106,7 @@ ADMIN_SCREENS: Final[tuple[AdminScreen, ...]] = (
         "/admin/ops",
         "Operations",
         "Platform",
-        "Platform switches, including the outbound halt.",
+        "Platform switches: the outbound halt, Pipecat Cloud.",
         "ops:manage",
     ),
     AdminScreen(

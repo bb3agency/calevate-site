@@ -263,6 +263,36 @@ async def test_a_recovered_lead_that_may_be_called_is_dialled_like_any_other(
     assert await _call_count(tenant_id) == 1
 
 
+async def test_a_lead_recovered_days_later_is_kept_and_not_rung(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Attaching the token weeks later must not ring everyone whose form is weeks old."""
+    tenant_id, _, webhook_id = await _tenant_with_meta_source(
+        mapping={
+            "phone": "phone_number",
+            "name": "full_name",
+            "consent_field": CONSENT_QUESTION,
+        }
+    )
+    _wire(monkeypatch, None, reason=meta.NO_TOKEN_REASON)
+    await _deliver(webhook_id, "900000001000032")
+    async with untenanted_session() as session:
+        await session.execute(
+            text(
+                "UPDATE webhook_inbox_events SET created_at = now() - interval '9 days' "
+                "WHERE provider = :p"
+            ),
+            {"p": meta.inbox_provider(webhook_id)},
+        )
+    _wire(monkeypatch, _retriever(phone="9876511032", name="Long Ago", consent="yes"))
+
+    result = await _redrive(tenant_id, webhook_id)
+
+    assert result.accepted == 1
+    assert len(await _leads(tenant_id)) == 1
+    assert await _call_count(tenant_id) == 0
+
+
 # --------------------------------------------------------- what is NOT a candidate
 
 

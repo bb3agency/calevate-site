@@ -1268,7 +1268,10 @@ async def _dialling_contact(
     return uuid.UUID(str(contact_id))
 
 
-async def test_an_unanswered_dial_is_put_on_the_ladder_once_its_wait_has_passed() -> None:
+@pytest.mark.parametrize("ended", ["no_answer", "busy", "voicemail"])
+async def test_an_unanswered_dial_is_put_on_the_ladder_once_its_wait_has_passed(
+    ended: str,
+) -> None:
     """A dial nobody answered never reaches the post-call pipeline, so this pass settles
     its contact minutes after the hang-up rather than seventy minutes later — and leaves
     one whose wait has not passed for a pipeline that may still claim it."""
@@ -1283,11 +1286,11 @@ async def test_an_unanswered_dial_is_put_on_the_ladder_once_its_wait_has_passed(
         agent_id,
         campaign_id,
         old,
-        call_status="no_answer",
+        call_status=ended,
         ended_ago=timedelta(minutes=5),
     )
     waiting = await _dialling_contact(
-        tenant_id, agent_id, campaign_id, fresh, call_status="no_answer", ended_ago=timedelta(0)
+        tenant_id, agent_id, campaign_id, fresh, call_status=ended, ended_ago=timedelta(0)
     )
 
     async with tenant_session(tenant_id) as session:

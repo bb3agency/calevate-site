@@ -888,6 +888,34 @@ describe("complaints about the business's calls", () => {
     expect(screen.getAllByRole("link", { name: "Send proof" })).toHaveLength(1);
   });
 
+  it("offers proof by email when nobody answers WhatsApp", async () => {
+    await renderClientPage(<DoNotCallPage />, {
+      ...POLICY,
+      "/v1/me": ME,
+      [LIST_PATH]: [],
+      [COMPLAINTS_PATH]: [complaint],
+      "/v1/help/contact": { available: false, phone: null, hours: null },
+    });
+    const send = await screen.findByRole("link", { name: "Send proof" });
+    const href = send.getAttribute("href") ?? "";
+    expect(href.startsWith("mailto:")).toBe(true);
+    expect(href).toContain("@");
+    expect(decodeURIComponent(href)).toContain(complaint.id);
+    expect(href).not.toContain(complaint.to_number.slice(3));
+  });
+
+  it("still offers proof by email when the contact read fails", async () => {
+    await renderClientPage(<DoNotCallPage />, {
+      ...POLICY,
+      "/v1/me": ME,
+      [LIST_PATH]: [],
+      [COMPLAINTS_PATH]: [complaint],
+      "/v1/help/contact": problem(503, { title: "Service unavailable" }),
+    });
+    const send = await screen.findByRole("link", { name: "Send proof" });
+    expect(send.getAttribute("href")?.startsWith("mailto:")).toBe(true);
+  });
+
   it("says nothing when there is no complaint", async () => {
     await renderList([]);
     expect(screen.queryByText("Complaints about your calls")).toBeNull();

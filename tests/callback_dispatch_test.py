@@ -370,6 +370,66 @@ async def test_a_dialled_callback_is_settled_by_the_call_it_became() -> None:
     assert settled["settled_at"] is not None
 
 
+async def _dialled_then_dropped_for_full_lines(
+    tenant_id: uuid.UUID, agent_id: uuid.UUID
+) -> uuid.UUID:
+    """A call-back dialled, whose call the carrier then dropped unrung for want of a line."""
+    callback_id = await _book(tenant_id, agent_id)
+    await dispatch_due_callbacks(tenant_id, slots=5)
+    row = await _row(tenant_id, callback_id)
+    assert row["status"] == "dialing"
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text(
+                "UPDATE calls SET status = 'failed', not_placed_reason = 'lines_full' "
+                "WHERE id = :cid"
+            ),
+            {"cid": row["last_call_id"]},
+        )
+        await session.commit()
+    return callback_id
+
+
+async def test_a_call_back_the_carrier_dropped_for_full_lines_waits_for_a_line_in_those_words() -> (
+    None
+):
+    """Nobody was rung and nothing about the phone system was down: every line was in use.
+    The promise waits for a line, attempt given back, and the client reads that, not that
+    the phone system was not answering."""
+    from apps.api.engine.dial_lines import LINES_BUSY_RULE
+    from apps.workers.callbacks import LINES_BUSY_REASON
+
+    tenant_id, agent_id = await _dialable_tenant()
+    callback_id = await _dialled_then_dropped_for_full_lines(tenant_id, agent_id)
+    async with tenant_session(tenant_id) as session:
+        await callbacks.settle_dialled(session)
+        await session.commit()
+
+    row = await _row(tenant_id, callback_id)
+    assert row["status"] == "scheduled"
+    assert row["attempts"] == 0
+    assert row["last_refusal_rule"] == LINES_BUSY_RULE
+    assert row["last_refusal_reason"] == LINES_BUSY_REASON
+
+
+async def test_a_call_back_dropped_for_full_lines_to_a_suppressed_number_is_called_off() -> None:
+    """The suppression left the `dialing` promise alone; once its dial proves unrung it ends
+    in the suppression's words, as one whose dial was lost or refused does, rather than
+    going back on the schedule for a person who asked not to be called."""
+    from apps.api.compliance.models import CALLBACK_SUPPRESSED_REASON
+
+    tenant_id, agent_id = await _dialable_tenant()
+    callback_id = await _dialled_then_dropped_for_full_lines(tenant_id, agent_id)
+    async with tenant_session(tenant_id) as session:
+        await dnc.add_numbers(session, tenant_id=tenant_id, raw_numbers=[CALLER], source="manual")
+        await callbacks.settle_dialled(session)
+        await session.commit()
+
+    row = await _row(tenant_id, callback_id)
+    assert row["status"] == "cancelled"
+    assert row["last_refusal_reason"] == CALLBACK_SUPPRESSED_REASON
+
+
 async def test_a_refusal_that_waiting_can_lift_is_deferred_and_not_settled(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

@@ -107,6 +107,7 @@ from apps.api.agents.service import (
 )
 from apps.api.agents.where_it_works import engine_of_holder
 from apps.api.billing.plans import NOW_SQL, plan_in_effect_sql
+from apps.api.callbacks.service import DIAL_REFUSED_RULE
 from apps.api.campaigns.brief import campaign_call_reason
 from apps.api.campaigns.business_window import effective_hours_sql
 from apps.api.campaigns.call_timing import spread_retry_at
@@ -1633,13 +1634,11 @@ async def resolve_campaign_contact(
     the overwhelmingly common case, so it costs one indexed lookup and stops.
     """
     if not_placed == "refused":
-        return await settle_recalled_contact(session, call_id=call_id, person_refused=False)
+        return await settle_recalled_contact(session, call_id=call_id, rule=DIAL_REFUSED_RULE)
     if not_placed == "lines_full":
         # Dropped by the carrier before it rang because every line was in use: dialled again as
         # soon as one frees, attempt given back, as a dial refused for it at the request is.
-        return await settle_recalled_contact(
-            session, call_id=call_id, person_refused=False, line_wait=True
-        )
+        return await settle_recalled_contact(session, call_id=call_id, rule=LINES_BUSY_CODE)
     row = (
         await session.execute(
             text(
@@ -1815,8 +1814,22 @@ class PriorTry(NamedTuple):
     call_id: UUID | None
 
 
+#: The contact's last try that rang, or NULLs: what its pointer goes back to when the dial
+#: `:call` rang nobody. The claim overwrote the pointer and nothing else keeps it. A dial the
+#: engine never placed, or one a recall stopped, is no try, and neither is a call-back, which
+#: rings the same number but never moves the pointer.
+_PRIOR_TRY_SQL: Final = (
+    "(SELECT p.id, p.created_at FROM calls p WHERE cc.attempts > 1 "
+    "AND p.campaign_id = cc.campaign_id AND p.to_e164 = cc.phone_e164 AND p.id <> :call "
+    "AND p.not_placed_reason IS NULL "
+    "AND NOT (p.status = 'failed' AND p.recall_requested_at IS NOT NULL) "
+    "AND NOT EXISTS (SELECT 1 FROM scheduled_callbacks s WHERE s.last_call_id = p.id) "
+    "ORDER BY p.created_at DESC, p.id DESC LIMIT 1)"
+)
+
+
 async def settle_recalled_contact(
-    session: AsyncSession, *, call_id: UUID, person_refused: bool, line_wait: bool = False
+    session: AsyncSession, *, call_id: UUID, rule: str | None
 ) -> str | None:
     """Settle the contact of a dial the platform confirmed it stopped before ringing.
 
@@ -1828,27 +1841,32 @@ async def settle_recalled_contact(
     which for a DNC recall is a message to a person who has just asked us to stop.
 
     The settlement is `_refuse_contact`'s, because a recall is the same refusal arriving
-    after the dial left: a suppression or consent withdrawal (`dnc_recall`) is about the
-    person and ends `dnc_blocked`; the big red switch (`dial_recall`) is about us, so the
-    attempt is refunded and the contact is dialled again once the halt is lifted and its
-    thirty minutes have passed. Both ladder writers key on `status = 'dialing'`, so a
-    contact settled here is invisible to them; that is also the CAS against an erasure or
-    a pipeline that settled it first. Returns the status written, or None.
+    after the dial left. `rule` None is a stop about the person (a suppression, a consent
+    withdrawal, `dnc_recall`) and ends `dnc_blocked`. Any other rule is about us (the big red
+    switch, busy lines, our account refused): the attempt is refunded, the pointer goes back
+    to the last try that rang, and the people list says why the person waits and until when,
+    exactly as for a refusal at the dial itself. Both ladder writers key on
+    `status = 'dialing'`, so a contact settled here is invisible to them; that is also the
+    CAS against an erasure or a pipeline that settled it first. Returns the status written,
+    or None.
     """
-    settle = (
-        _SETTLE_PERSON_REFUSED
-        if person_refused
-        else _SETTLE_LINE_WAIT
-        if line_wait
-        else _SETTLE_REFUNDED
-    )
+    params: dict[str, Any] = {"call": call_id}
+    if rule is None:
+        settle = _SETTLE_PERSON_REFUSED
+    else:
+        wait = _SETTLE_LINE_WAIT if rule in _LINE_LIMIT_RULES else _SETTLE_REFUNDED
+        settle = (
+            f"{wait}, waiting_rule = :rule, waiting_reason = :reason, "
+            f"(last_call_id, last_attempt_at) = {_PRIOR_TRY_SQL}"
+        )
+        params |= {"rule": rule, "reason": waiting_reason(rule)}
     row = (
         await session.execute(
             text(
-                f"UPDATE campaign_contacts SET {settle}, updated_at = now() "
+                f"UPDATE campaign_contacts cc SET {settle}, updated_at = now() "
                 f"WHERE last_call_id = :call AND {_STILL_CLAIMED} RETURNING status"
             ),
-            {"call": call_id},
+            params,
         )
     ).first()
     return None if row is None else str(row[0])
@@ -2398,13 +2416,14 @@ UNANSWERED_SETTLE_AFTER = timedelta(minutes=2)
 #: settling it on the ladder first would ring back a person who was spoken to.
 FAILED_SETTLE_AFTER = timedelta(minutes=20)
 
-#: Contacts dialling a call that ended unanswered.
+#: Contacts dialling a call that reached nobody. A mailbox counts: the pipeline puts its contact
+#: on the same ladder, and one whose pipeline failed would otherwise wait `STUCK_DIALING_AFTER`.
 _UNANSWERED_DIALS_SQL = text(
     "SELECT cc.id, cc.attempts FROM campaign_contacts cc "
     "JOIN calls c ON c.id = cc.last_call_id "
     "WHERE cc.campaign_id = :cid AND cc.status = 'dialing' "
     "AND ("
-    "  (c.status IN ('busy', 'no_answer') "
+    "  (c.status IN ('busy', 'no_answer', 'voicemail') "
     "   AND c.updated_at < now() - make_interval(secs => :unanswered)) "
     "  OR (c.status = 'failed' AND c.updated_at < now() - make_interval(secs => :failed))"
     ") "

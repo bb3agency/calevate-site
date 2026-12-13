@@ -57,6 +57,9 @@ async def create_carrier_account(ctx: dict[str, Any], payload: dict[str, Any]) -
         if exc.code == "carrier_account_on_trial":
             # Paid since, then a trial began again: nothing is owed until it pays.
             return "on_trial"
+        if exc.code == "account_closed":
+            # Closed before this ran. Reopened, its first filing makes the sub-account.
+            return "account_closed"
         return _retry_or_alarm(ctx, tenant_id, exc)
     except Exception as exc:
         return _retry_or_alarm(ctx, tenant_id, exc)

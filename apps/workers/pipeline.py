@@ -1855,14 +1855,19 @@ async def _run_post_call_stages(
         )
         set_span_attributes(stage, recording_notice_filed=filed)
 
+    # A mailbox's greeting is nobody's answer. Read as the person's, "I can't take your call,
+    # please call back later" filled the lead's details and moved it to Interested.
+    heard = snapshot
+    if snapshot.status == "voicemail":
+        heard, transcript_text = snapshot.model_copy(update={"transcript": []}), ""
     business_outcomes = await _agent_business_outcomes(tenant_id, agent_id)
     # STEP 3a — where the call got to against its script's steps, before the extraction
     # that must agree with it.
-    facts = await _step_facts(tenant_id, call_id, snapshot, spec, business_outcomes)
+    facts = await _step_facts(tenant_id, call_id, heard, spec, business_outcomes)
     extraction = await _extract_stage(
         tenant_id,
         call_id,
-        snapshot,
+        heard,
         spec=spec,
         agent_id=agent_id,
         transcript_text=transcript_text,
@@ -1923,7 +1928,7 @@ async def _run_post_call_stages(
     # did not expect) costs those two lists for this call and an alarm, never the call's
     # lead or its `usage_events` (hard rule 7). A database error still raises for the retry
     # ladder; every stage before this one is idempotent, so the re-run finds them done.
-    await _owner_insights_stage(tenant_id, agent_id, call_id, snapshot, direction=direction)
+    await _owner_insights_stage(tenant_id, agent_id, call_id, heard, direction=direction)
 
     # STEP 6 — tell everyone who hears about hot leads (the owner and the team addresses),
     # through the OUTBOX so a crash cannot lose it, once per person per channel per call.
@@ -3615,10 +3620,13 @@ async def _record_reading(
     # has a summary to read behind the toggle.
     if english or local:
         state = "ready"
-    elif turns or (model_failed and not snapshot.engine_summary) or talked(snapshot):
+    elif snapshot.status != "voicemail" and (
+        turns or (model_failed and not snapshot.engine_summary) or talked(snapshot)
+    ):
         # `empty` is read as "nothing was said". Turns with no summary from any source are
         # a summary we could not write, and an answered call with talk time and no turns
-        # was not a silence: its transcript never reached us (D-848).
+        # was not a silence: its transcript never reached us (D-848). A mailbox is not read,
+        # so it owes none.
         state = "failed"
     else:
         state = "empty"
@@ -4929,13 +4937,9 @@ async def _engine_minute_cost(
             "engine_minute_rate_unattested",
             detail=(
                 f"engine={snapshot.engine} rate_key={priced.rate_key}: "
-                + (
-                    "no attested per-minute price"
-                    if priced.inr_per_min is None
-                    else "no attested wallet top-up fee"
-                )
-                + ", so this call's minutes were metered with no cost. Attest it in the ops "
-                "engine-minute panel; the margin on this call reads better than it is."
+                "no attested per-minute price, so this call's minutes were metered with no "
+                "cost. Attest it in the ops engine-minute panel; the margin on this call reads "
+                "better than it is."
             ),
             call_id=str(call_id),
             tenant_id=str(tenant_id),
@@ -6473,6 +6477,12 @@ async def _pipeline_settled(engine_name: str, snapshot: ExecutionSnapshot) -> Re
     (a model round trip, billed) alongside one that is about to finish. Past it, the
     pipeline is late by the SLO's own definition and the poller is what repairs it.
 
+    A CALL THAT REACHED NOBODY (`busy`, `no_answer`, `voicemail`, `failed`) owes no
+    conversation, so it is asked the two things its pipeline always leaves: the outcome on
+    its row, and its campaign contact off `dialing`. Read as "no completed call row", every
+    unanswered dial was re-driven whole on each tick of the listing window and counted as a
+    lost webhook.
+
     Costs one extra statement per completed execution and no extra round trip: every
     EXISTS probe rides the same SELECT as the call row.
     """
@@ -6526,10 +6536,13 @@ async def _pipeline_settled(engine_name: str, snapshot: ExecutionSnapshot) -> Re
                     "  EXISTS (SELECT 1 FROM outbound_webhooks w WHERE "
                     f"    {subscribed_endpoint_sql('w')}) AND c.forwarding_test_id IS NULL "
                     "    AS crm_fanout_owed, "
-                    f"  {EXTRACTION_OWED_SQL} AS extraction_owed "
+                    f"  {EXTRACTION_OWED_SQL} AS extraction_owed, "
+                    "  c.status, (c.outcome_tag IS NOT NULL AND NOT EXISTS ("
+                    "    SELECT 1 FROM campaign_contacts cc WHERE cc.last_call_id = c.id "
+                    "    AND cc.status = 'dialing')) AS unreached_settled "
                     "FROM calls c "
                     "WHERE c.engine_call_id = :ecid AND c.tenant_id = :tid "
-                    "AND c.status = 'completed' LIMIT 1"
+                    "AND c.status = ANY(:terminal) LIMIT 1"
                 ),
                 {
                     "ecid": snapshot.engine_call_id,
@@ -6538,12 +6551,13 @@ async def _pipeline_settled(engine_name: str, snapshot: ExecutionSnapshot) -> Re
                     # even be given different kinds.
                     "event": "call.completed",
                     "kinds": list(integrations.DELIVERABLE_KINDS),
+                    "terminal": sorted(TERMINAL_STATUSES),
                 },
             )
         ).first()
-    if row is None:
-        # No completed call row at all: the original question, and still the common case
-        # — a webhook that never arrived.
+    if row is None or (snapshot.status == "completed" and row[7] != "completed"):
+        # No ended call row at all, or one that does not know it was answered: the original
+        # question, and still the common case — a webhook that never arrived.
         return "missing_call"
     (
         ended_at,
@@ -6553,6 +6567,8 @@ async def _pipeline_settled(engine_name: str, snapshot: ExecutionSnapshot) -> Re
         has_crm_fanout,
         crm_fanout_owed,
         extraction_owed,
+        status,
+        unreached_settled,
     ) = row
     present = {
         "transcript": bool(has_transcript),
@@ -6567,6 +6583,8 @@ async def _pipeline_settled(engine_name: str, snapshot: ExecutionSnapshot) -> Re
     # avoid.
     finished_at = ended_at or snapshot.ended_at
     late = finished_at is not None and datetime.now(UTC) - finished_at >= PIPELINE_STALL_AFTER
+    if status != "completed":
+        return "unfinished_pipeline" if late and not unreached_settled else "settled"
 
     expected = _expected_artifacts(
         snapshot, extraction_owed=bool(extraction_owed), crm_fanout_owed=bool(crm_fanout_owed)

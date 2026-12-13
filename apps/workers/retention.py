@@ -130,6 +130,7 @@ from apps.api.retrieval.caller_erasure import (
     unreachable_generations,
 )
 from apps.api.retrieval.supermemory_index import purge_tenant_index
+from apps.api.worker.voice_service import RECORDING_LINK_S
 from apps.workers import storage
 from apps.workers.fleet_walk import WalkBudget, resumed_walk
 
@@ -1991,8 +1992,12 @@ WHERE c.id = ANY(:ids) AND k.object_key IS NOT NULL
 #: Calls of our own loop whose audio no pointer names (D-1097). The loop puts it at the call's
 #: fixed key before it reports, so one still being settled, or whose report was lost, may have
 #: audio `calls.recording_url` does not say. One already scheduled is not asked about again.
+#: The second column: may the audio still arrive? Until the call is settled, and for as long as
+#: the upload link handed out when it opened is good.
 _UNPOINTED_RECORDINGS_SQL = f"""
-SELECT c.id, v.settled_at IS NULL, {_CLOCK} + make_interval(days => :floor) AS lawful_at
+SELECT c.id,
+       v.settled_at IS NULL OR v.opened_at > now() - make_interval(secs => :link),
+       {_CLOCK} + make_interval(days => :floor) AS lawful_at
 FROM calls c JOIN voice_calls v ON v.id = c.id
 WHERE c.id = ANY(:ids) AND c.recording_url IS NULL AND v.opened_at IS NOT NULL
   AND NOT EXISTS (SELECT 1 FROM recording_erasure_holds h WHERE h.call_id = c.id)
@@ -2072,13 +2077,14 @@ async def _erase_recordings(
         )
     ).all()
     unpointed = await session.execute(
-        text(_UNPOINTED_RECORDINGS_SQL), {"ids": call_ids, "floor": RECORDING_FLOOR_DAYS}
+        text(_UNPOINTED_RECORDINGS_SQL),
+        {"ids": call_ids, "floor": RECORDING_FLOOR_DAYS, "link": RECORDING_LINK_S},
     )
     found = [(row[0], row[1], row[2]) for row in rows]
-    for call_id, unsettled, lawful_at in unpointed.all():
+    for call_id, may_arrive, lawful_at in unpointed.all():
         key = storage.recording_key(tenant_id, UUID(str(call_id)))
-        # An unsettled call's audio may land after this, so its destruction is scheduled unseen.
-        if unsettled or await storage.object_exists(key):
+        # Audio that may land after this has its destruction scheduled unseen.
+        if may_arrive or await storage.object_exists(key):
             found.append((call_id, key, lawful_at))
     if not found:
         return 0, 0, None
@@ -2567,9 +2573,14 @@ async def _erase_owner_alerts(
 #: Our own loop's record of a call (D-1097): who was on it, what the dial carried and the
 #: loop's report, transcript included. The row stays as the call's times and cause until its
 #: own clock (`workers/voice_calls`); the sealed halves are the person's.
+#:
+#: A call not settled yet keeps them. Its transcript is still to come, and the number in its
+#: facts is how `deletion.refile_erasure_for_late_records` knows whose it is and files the
+#: erasure that clears these too. The live call also needs them to be put through or hung up.
 _VOICE_CALL_ERASE_SQL = """
 UPDATE voice_calls SET dial_sealed = NULL, report_sealed = NULL, updated_at = now()
-WHERE id = ANY(:ids) AND (dial_sealed IS NOT NULL OR report_sealed IS NOT NULL)
+WHERE id = ANY(:ids) AND settled_at IS NOT NULL
+  AND (dial_sealed IS NOT NULL OR report_sealed IS NOT NULL)
 """
 
 

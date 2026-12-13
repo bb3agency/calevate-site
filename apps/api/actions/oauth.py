@@ -341,7 +341,7 @@ def state_refused(kind: OAuthKind) -> ProblemError:
             f"The connection request did not come from a {label} connection you started in "
             "this account, or it has expired."
         ),
-        remediation="Start the connection again from the Connections screen.",
+        remediation="Start the connection again from the Integrations screen.",
     )
 
 

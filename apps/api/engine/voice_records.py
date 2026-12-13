@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import json
 import uuid
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any, Final, Literal, cast
@@ -165,6 +165,7 @@ _SET_TOOLS_SQL: Final = (
     "UPDATE pipecat_agents SET tools = CAST(:value AS jsonb), "
     "updated_at = clock_timestamp() WHERE engine_agent_ref = :ref"
 )
+_LOCK_TOOLS_SQL: Final = "SELECT tools FROM pipecat_agents WHERE engine_agent_ref = :ref FOR UPDATE"
 
 
 async def set_override(
@@ -180,8 +181,22 @@ async def set_override(
     await _update_agent(ref, _SET_OVERRIDE_SQL, value)
 
 
-async def set_tools(ref: EngineAgentRef, tools: Sequence[dict[str, Any]]) -> None:
-    await _update_agent(ref, _SET_TOOLS_SQL, list(tools))
+async def change_tools[T](
+    ref: EngineAgentRef, change: Callable[[list[dict[str, Any]]], tuple[list[dict[str, Any]], T]]
+) -> T:
+    """Rewrite the agent's tools as `change` makes them of the ones held, and return what it
+    returned. The row is locked for the read: a publish and the hourly repair converge one agent
+    together, and two writes of a list each read before the other wrote would drop a tool."""
+    tenant_id = tenant_of_pipecat_ref(ref)
+    if tenant_id is None:
+        raise absent()
+    async with joined_tenant_session(tenant_id) as session:
+        held = (await session.execute(text(_LOCK_TOOLS_SQL), {"ref": ref})).first()
+        if held is None:
+            raise absent()
+        tools, answer = change([dict(row) for row in held[0]])
+        await session.execute(text(_SET_TOOLS_SQL), {"value": json.dumps(tools), "ref": ref})
+    return answer
 
 
 async def _update_agent(ref: EngineAgentRef, statement: str, value: Any) -> None:
@@ -608,6 +623,7 @@ __all__ = [
     "absent",
     "agent_ref",
     "call_ref",
+    "change_tools",
     "dump_config",
     "find_call",
     "forget_agent",
@@ -627,6 +643,5 @@ __all__ = [
     "seal_facts",
     "seal_report",
     "set_override",
-    "set_tools",
     "take_back",
 ]

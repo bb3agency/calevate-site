@@ -684,6 +684,9 @@ sync_checkout() {
        roll forward to a fix:  scripts/vps-deploy.sh --checkout <sha> --all
        resume automatic CD:    git -C $ROOT checkout production
      Automatic deploys stay stuck here until one of those is run, by design."
+    # This shell goes on reading the copy of this file it started with (git replaces the file, it
+    # does not rewrite it), so the step the new commit adds to this script first runs on the deploy
+    # after. A check a release needs on its own deploy belongs in the new image or compose file.
     git -C "$ROOT" pull --ff-only
   else
     log "--no-pull: deploying the tree as it stands"
@@ -993,11 +996,6 @@ verify_bootstrap_env() {
   # installed on the host. One question split by WHEN it can be answered, not two
   # implementations of one check.
   compose run --rm --no-deps --entrypoint python api -m scripts.check_deploy_env
-  # This release has no adapter for the engine D-1124 retired. `check_deploy_env` refuses it in
-  # `.env` (`engine_retired`); this reads the database, before migrations, for what that gate
-  # cannot see: the engine saved on Switch engine, and anything of the retired engine's not yet
-  # moved, closed or settled.
-  compose run --rm --no-deps --entrypoint python api -m scripts.check_engine_retired
 }
 
 # --- 6. migrations ------------------------------------------------------------------
@@ -1129,6 +1127,9 @@ run_migrations() {
     return 0
   fi
 
+  # The service first asks the database whether the engine D-1124 retired still holds anything
+  # (`scripts.check_engine_retired`) and migrates nothing while it does. compose.prod.yml says why
+  # it is asked there.
   compose --profile migrate run --rm --no-deps migrate
 
   # THEN SEED. `scripts/seed.py` was invoked nowhere in production — only by `make

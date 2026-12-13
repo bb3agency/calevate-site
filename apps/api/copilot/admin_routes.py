@@ -410,6 +410,8 @@ async def ask_admin_copilot(
     paid = service.PaidTurns()
     filled: tuple[str, ...] = ()
     proposed: str | None = None
+    #: The proposal card as one line, for the transcript when the answer had no text.
+    proposal_line = ""
     acted: list[str] = []
     answer_parts: list[str] = []
 
@@ -436,6 +438,11 @@ async def ask_admin_copilot(
     #: disconnect — the three exits that used to skip the ledger entirely.
     completed = False
 
+    def _answered() -> str:
+        """What the operator was shown, in words: an answer that was only a proposal card
+        has none of its own, and stored empty its question read as never answered."""
+        return "".join(answer_parts) or proposal_line
+
     async def _store_answer(session: AsyncSession, operator_id: UUID) -> None:
         """The answer, under the id the asking window minted (D-782), and how it went (D-937:
         tool names, ids and timings, never text)."""
@@ -461,7 +468,7 @@ async def ask_admin_copilot(
             run_started_at=run_started_at,
             screen_route=payload.screen.route,
             role="assistant",
-            spoken="".join(answer_parts),
+            spoken=_answered(),
         )
 
     async def _record() -> None:
@@ -480,7 +487,7 @@ async def ask_admin_copilot(
             # transcript keeps it (the client route's rule): its question is already stored
             # (D-782), and the operator's other windows would otherwise show a question with
             # no answer. The meter, the audit row and the memory still need a spend.
-            if "".join(answer_parts):
+            if _answered():
                 async with untenanted_session() as answer_session:
                     await _store_answer(answer_session, principal.user_id)
             return
@@ -568,7 +575,7 @@ async def ask_admin_copilot(
                 viewing_tenant_id=tenant_id,
                 screen_route=payload.screen.route,
                 question=payload.question,
-                answer="".join(answer_parts),
+                answer=_answered(),
                 meta={
                     "realm": "admin",
                     "provider": last.capability.provider,
@@ -667,6 +674,7 @@ async def ask_admin_copilot(
                 yield ServerSentEvent(event="fill", data=CopilotFillEvent(items=list(event.fill)))
             if event.proposal is not None:
                 proposed = event.proposal.tool
+                proposal_line = f"{event.proposal.title}. {event.proposal.summary}".strip()
                 yield ServerSentEvent(event="proposal", data=event.proposal)
             if event.step is not None:
                 # FORWARDED, AND THIS ROUTE USED TO DROP IT. `service.run_copilot` emits a
@@ -704,6 +712,15 @@ async def ask_admin_copilot(
                 yield ServerSentEvent(event="draft", data=event.draft)
             if event.spend is not None:
                 spends.append(event.spend)
+        # An answer that only filled fields still says so in words, as on the client route.
+        if not _answered().strip():
+            labels = {field.id: field.label for field in payload.fields}
+            said = service.silent_answer_line(
+                fields=[labels.get(field_id, field_id) for field_id in filled], actions=()
+            )
+            if said:
+                answer_parts.append(said)
+                yield ServerSentEvent(event="text", data=CopilotTextEvent(delta=said))
         completed = True
     except service.RunStoppedError:
         # Stop, as on the client route: metered, kept, drafts cancelled, `stopped` last.

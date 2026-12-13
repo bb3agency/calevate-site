@@ -331,13 +331,26 @@ async def place_call_back(
     assert principal.tenant_id is not None
     tenant_id = principal.tenant_id
     plan = await service.plan_callback(session, call_id)
+    # A call back that was accepted and then never placed (every line in use, our account
+    # refused) rang nobody, so the press after it is a new attempt. Under the same key it would
+    # be answered "queued" from the record of the one that never went out.
+    unrung = (
+        await session.execute(
+            text(
+                "SELECT count(*) FROM calls WHERE callback_of_call_id = :cid "
+                "AND not_placed_reason IS NOT NULL"
+            ),
+            {"cid": call_id},
+        )
+    ).scalar_one()
+    key = f"{call_id}:{unrung}" if unrung else str(call_id)
     async with tenant_session(tenant_id) as claim_session:
         claim = await claim_idempotency(
             claim_session,
             scope=scope_key(tenant_id=tenant_id, user_id=None),
             route=CALL_BACK_ROUTE,
             method="POST",
-            key=str(call_id),
+            key=key,
             request_hash=body_hash({"call_id": str(call_id)}),
         )
     if claim.state == "replay" and claim.response_payload:

@@ -667,7 +667,7 @@ async def inbound_stopped(session: AsyncSession, *, limit: int = DEFAULT_LIMIT) 
 ACTION_BROKEN_DETAIL = (
     "The agent could not use this action on a call because the account it needs is not "
     "connected or no longer accepts the connection. Callers are told it cannot be done "
-    "right now. Reconnect the account on the Connections screen, then test the action."
+    "right now. Reconnect the account on the Integrations screen, then test the action."
 )
 #: Outcomes of a run that mean the connection is the problem
 #: (`actions/in_call.CONNECTION_BROKEN`, spelled here to keep crm off the actions package).
@@ -871,8 +871,9 @@ async def failed_calls(session: AsyncSession, *, limit: int = DEFAULT_LIMIT) -> 
                 "FROM calls c LEFT JOIN leads l ON l.id = c.lead_id AND l.deleted_at IS NULL "
                 "WHERE c.status = 'failed' AND c.forwarding_test_id IS NULL "
                 # A dial refused because every line was in use never rang anybody; it is
-                # retried within a minute, so it is not a failed call to report.
-                "  AND c.not_placed_reason IS DISTINCT FROM 'lines_full' "
+                # retried within a minute, so it is not a failed call to report. One a person
+                # placed by hand is not retried, so they are told.
+                "  AND (c.not_placed_reason IS DISTINCT FROM 'lines_full' OR c.placed_by_person) "
                 "  AND c.created_at > now() - make_interval(days => :window) "
                 "ORDER BY c.created_at DESC, c.id LIMIT :limit"
             ),

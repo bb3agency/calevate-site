@@ -296,6 +296,17 @@ async def run_setup_steps(
                 text("UPDATE whatsapp_accounts SET phone_number_id = :p WHERE id = :id"),
                 {"id": account_id, "p": phone_number_id},
             )
+            # The connection carries it too: a WhatsApp action or a team alert sends from the
+            # credential's number and never reads this table.
+            await session.execute(
+                text(
+                    "UPDATE integration_credentials SET updated_at = now(), "
+                    "non_secret = coalesce(non_secret, '{}'::jsonb) "
+                    "|| jsonb_build_object('phone_number_id', CAST(:p AS text)) "
+                    "WHERE id = (SELECT credential_id FROM whatsapp_accounts WHERE id = :id)"
+                ),
+                {"id": account_id, "p": phone_number_id},
+            )
         if onboarding == "business_app" or registered:
             outcome.steps["registered"] = True
         else:

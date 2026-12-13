@@ -3,7 +3,8 @@
 This release has no adapter for it (D-1124): a handle it issued resolves to no engine
 (`whyb_shared.engine_scope.is_retired_handle`) and is left alone in our records. That is
 safe only once nothing of ours still runs there, so the deploy stops, before migrations and
-before any container is swapped, while the database says otherwise:
+before any container is swapped (the `migrate` service of `compose.prod.yml` runs it first),
+while the database says otherwise:
 
 * the engine saved on Switch engine is `thinnest` (it wins over `.env`, D-1121): every new call
   would be refused;
@@ -40,6 +41,8 @@ from sqlalchemy import text
 from whyb_shared.engine_scope import UNNAMED_HANDLE_PATTERN
 
 RETIRED: Final = "thinnest"
+#: False on a database no migration has reached: a first deploy, with nothing to have left.
+_MIGRATED: Final = text("SELECT to_regclass('public.platform_settings') IS NOT NULL")
 _DIRECTORY: Final = text("SELECT id FROM organizations ORDER BY id")
 _SAVED: Final = text(
     "SELECT key, value FROM platform_settings WHERE key IN ('engine', 'closed_engines')"
@@ -88,6 +91,11 @@ def _text(value: object) -> str:
             return value
         return loaded if isinstance(loaded, str) else value
     return value if isinstance(value, str) else ""
+
+
+async def is_migrated() -> bool:
+    async with untenanted_session() as session:
+        return bool((await session.execute(_MIGRATED)).scalar_one())
 
 
 async def saved_settings() -> dict[str, str]:
@@ -143,6 +151,9 @@ def refusals(saved: dict[str, str], left: Left) -> list[str]:
 
 
 async def main_async() -> int:
+    if not await is_migrated():
+        print("check_engine_retired: OK (an empty database)")
+        return 0
     saved = await saved_settings()
     left = await what_is_left() if counts_records(saved, get_settings().engine) else Left()
     found = refusals(saved, left)

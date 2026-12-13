@@ -245,3 +245,24 @@ async def test_a_dial_refused_for_the_engine_ceiling_holds_off_the_next_one(
 
     assert held.value.code == "engine_rate_limited"
     assert engine.asked == 1
+
+
+async def test_a_refusal_that_read_before_a_longer_one_wrote_never_shortens_the_hold_off(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Two dials refused at once each read the hold-off before either wrote it. The one asking
+    for the default wait must not cut short the one that asked for the vendor's longer wait."""
+    monkeypatch.setattr(dial_lines, "engine_concurrency_cap", lambda *_a: 5)
+    key = dial_lines._backoff_key()
+    await get_redis().delete(key)
+
+    async def read_before_the_other_wrote(_key: str) -> float:
+        return 0.0
+
+    monkeypatch.setattr(dial_lines, "_remaining_s", read_before_the_other_wrote)
+    try:
+        await dial_lines.start_dial_backoff(dial_lines.ENGINE_BACKOFF_MAX_S)
+        await dial_lines.start_dial_backoff(None)
+        assert await get_redis().pttl(key) > dial_lines.ENGINE_BACKOFF_DEFAULT_S * 1000
+    finally:
+        await get_redis().delete(key)

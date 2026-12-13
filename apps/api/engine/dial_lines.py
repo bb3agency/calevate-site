@@ -150,8 +150,13 @@ async def start_dial_backoff(retry_after_s: float | None) -> float:
     engine = acting_engine_name()
     seconds = min(max(retry_after_s or 0.0, ENGINE_BACKOFF_DEFAULT_S), ENGINE_BACKOFF_MAX_S)
     try:
-        if await _remaining_s(key) < seconds:
-            await get_redis().set(key, "1", px=int(seconds * 1000))
+        # One transaction rather than read-then-set: two dials refused at once would each read
+        # the hold-off before either wrote it, and the shorter wait written last would cut the
+        # longer one short. NX makes it when absent; GT only ever lengthens it.
+        async with get_redis().pipeline(transaction=True) as pipe:
+            pipe.set(key, "1", px=int(seconds * 1000), nx=True)
+            pipe.pexpire(key, int(seconds * 1000), gt=True)
+            await pipe.execute()
     except Exception:
         log.warning("engine_dial_backoff_unavailable", extra={"engine": engine})
         return 0.0

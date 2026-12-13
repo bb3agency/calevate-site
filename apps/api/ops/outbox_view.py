@@ -62,6 +62,8 @@ def dead_letter_cause(last_error: str | None) -> DeadLetterCause | None:
 class OutboxBacklog:
     #: Pending messages older than `STALLED_AFTER`.
     stalled: int
+    #: The `stalled` ones nothing is holding on purpose: the queue is not draining them.
+    stuck: int
     #: The oldest pending message's creation time, or None when nothing is pending.
     oldest_pending_at: datetime | None
     #: Pending, queued by a migration this release does not contain: waits for a deploy.
@@ -82,14 +84,19 @@ async def _bulk_jobs_held() -> list[str]:
 
 async def read_outbox_backlog(session: AsyncSession) -> OutboxBacklog:
     revisions = sorted(await image_revisions())
+    for_release = (
+        "(min_revision IS NOT NULL AND NOT (min_revision = ANY(CAST(:revisions AS text[]))))"
+    )
+    for_bulk = "(job = ANY(CAST(:bulk AS text[])))"
     row = (
         await session.execute(
             text(
                 "SELECT count(*) FILTER (WHERE created_at < now() - :stalled), "
                 "min(created_at), "
-                "count(*) FILTER (WHERE min_revision IS NOT NULL "
-                "  AND NOT (min_revision = ANY(CAST(:revisions AS text[])))), "
-                "count(*) FILTER (WHERE job = ANY(CAST(:bulk AS text[]))) "
+                f"count(*) FILTER (WHERE {for_release}), "
+                f"count(*) FILTER (WHERE {for_bulk}), "
+                "count(*) FILTER (WHERE created_at < now() - :stalled "
+                f"  AND NOT {for_release} AND NOT {for_bulk}) "
                 "FROM outbox_messages WHERE status = 'pending'"
             ),
             {"stalled": STALLED_AFTER, "revisions": revisions, "bulk": await _bulk_jobs_held()},
@@ -97,6 +104,7 @@ async def read_outbox_backlog(session: AsyncSession) -> OutboxBacklog:
     ).one()
     return OutboxBacklog(
         stalled=int(row[0]),
+        stuck=int(row[4]),
         oldest_pending_at=row[1],
         held_for_release=int(row[2]),
         held_for_bulk_worker=int(row[3]),

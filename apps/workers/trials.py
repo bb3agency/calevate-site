@@ -51,6 +51,7 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from apps.api.billing.first_payment import has_paid
 from apps.api.billing.trials import (
     EXPIRY_REASON,
     MINUTES_USED_REASON,
@@ -180,6 +181,8 @@ async def _file_erasure_if_due(tenant_id: UUID, *, now: datetime) -> str | None:
             or trial.erasure_filed_at is not None
             or trial.status == TRIAL_ACTIVE
             or now < trial.erase_after
+            # A trial given before paid accounts were stamped with no date still carries one.
+            or await has_paid(scoped, tenant_id=tenant_id)
         ):
             return None
         status = (

@@ -78,6 +78,7 @@ from apps.api.core.schemas import Strict
 from apps.api.core.stepup import StepUpGate
 from apps.api.db.session import tenant_session
 from apps.api.reliability.service import enqueue_outbox_once, require_idempotency_key
+from apps.api.tenancy.lifecycle import assert_account_open
 
 log = get_logger(__name__)
 
@@ -295,6 +296,7 @@ async def open_trial(
     at = datetime.now(UTC)
     async with tenant_session(tenant_id) as scoped:
         await _assert_tenant_exists(tenant_id, scoped)
+        await assert_account_open(scoped, tenant_id=tenant_id)
         # The operator's terms REPLACE a running trial rather than being refused or
         # stacked beside it (founder, 22 Oct 2026, D-853), in one transaction.
         replaced = await replace_open_trial(scoped, tenant_id=tenant_id, at=at)

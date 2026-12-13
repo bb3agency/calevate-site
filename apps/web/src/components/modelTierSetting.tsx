@@ -191,7 +191,6 @@ function TierChoice({
                 tier: tierOption(catalogue.available, next)?.tier ?? null,
               })
             }
-            audience="client"
           />
           {(changed || saving) && (
             <SaveBar

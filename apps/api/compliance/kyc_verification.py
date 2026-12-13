@@ -303,7 +303,8 @@ async def apply_outcome(
     )
 
     await lock_kyc(session, tenant_id=request.tenant_id)
-    if (await read_kyc(session, tenant_id=request.tenant_id)).is_verified:
+    record = await read_kyc(session, tenant_id=request.tenant_id)
+    if record.is_verified:
         # ALREADY VERIFIED, BY WHATEVER ROUTE — so this outcome may not touch the record.
         # `record_kyc` takes `status` from EXCLUDED outright and re-stamps `verified_at`,
         # which on the signatory branch below means a company's completed run would move a
@@ -321,7 +322,11 @@ async def apply_outcome(
         )
         return "applied"
 
-    branch = entity_branch(request.entity_type)
+    # The entity type ON FILE, not the run's: the details stay editable until the run ends, so
+    # an owner who opened a run as a proprietorship and then corrected the record to a company
+    # would otherwise be verified outright on one person's identity.
+    entity_type = record.entity_type or request.entity_type
+    branch = entity_branch(entity_type)
     # A SOLE PROPRIETOR **IS** THE ENTITY, so verifying the person verifies the
     # subscriber. Every other entity type verifies the authorised SIGNATORY, which is
     # necessary and not sufficient: the business still has to be checked against its
@@ -333,7 +338,7 @@ async def apply_outcome(
         session,
         tenant_id=request.tenant_id,
         status=status,
-        entity_type=request.entity_type,
+        entity_type=entity_type,
         verification_source="aggregator",
         verification_provider=provider,
         verification_reference=outcome.provider_ref,

@@ -245,7 +245,8 @@ class PublicCreateLeadOut(Strict):
     lead_id: UUID | None = None
     #: True when the lead is being called now.
     calling: bool = False
-    #: The rule that held the call, when one did.
+    #: The rule that held the call, when one did. `call_unconfirmed`: the call may have gone
+    #: out and we could not confirm it, so do not ring the person yourself.
     blocked_rule: str | None = None
 
 

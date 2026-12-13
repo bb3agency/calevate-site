@@ -1621,7 +1621,7 @@ describe("Wave A lane A3: hear it, one agreements tick, questions by tap", () =>
     fireEvent.pointerDown(sell);
     fireEvent.click(sell);
     const next = await screen.findByRole("heading", { name: "What should every caller know?" });
-    expect(document.activeElement).toBe(next);
+    await waitFor(() => expect(document.activeElement).toBe(next));
     fireEvent.click(screen.getByRole("button", { name: "Back" }));
     expect(await screen.findByRole("heading", { name: "Do you sell or rent?" })).toBeTruthy();
     expect((screen.getByRole("radio", { name: "Sell" }) as HTMLInputElement).checked).toBe(true);

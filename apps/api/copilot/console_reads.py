@@ -85,6 +85,7 @@ from apps.api.crm.stage_labels import stage_labels
 from apps.api.ingest.service import SourceCaller, list_lead_sources, source_callers
 from apps.api.quality.service import list_reports
 from apps.api.teach import questions as teach_questions
+from apps.api.tenancy.call_lines import CallLines
 from apps.api.tenancy.core_labels import core_labels
 
 #: How many transcript turns `call_detail` hands the model, and how much of each. A call
@@ -511,13 +512,29 @@ async def _numbers_list(
             + f" [number_id {dumped.get('id')}]"
             + (f" [agent_id {dumped['agent_id']}]" if dumped.get("agent_id") else "")
         )
+    moving = await _new_number(session, context.tenant_id)
+    next_step = "" if moving else await _getting_a_number(session, context.tenant_id)
     body = _listing(
-        lines,
-        shown_of="numbers",
-        nothing=_nothing("phone numbers", next_step="One is bought on the Phone numbers screen."),
+        lines, shown_of="numbers", nothing=_nothing("phone numbers", next_step=next_step)
     )
-    body += await _new_number(session, context.tenant_id)
-    return body + await _forwarding_and_lines(session, context.tenant_id)
+    return body + moving + await _forwarding_and_lines(session, context.tenant_id)
+
+
+async def _getting_a_number(session: AsyncSession, tenant_id: UUID) -> str:
+    """How an account with no number gets one, as the Phone numbers screen offers it: credit
+    first on a free trial, bought there where numbers are sold, and otherwise asked for."""
+    from apps.api.campaigns.engine_number_purchase import clients_buy_numbers
+    from apps.api.compliance.trial_access import trial_blocker
+
+    blocked = await trial_blocker(session, tenant_id=tenant_id, locked="numbers")
+    if blocked is not None:
+        return blocked[1]
+    if clients_buy_numbers():
+        return "One is bought on the Phone numbers screen."
+    return (
+        "The owner presses Ask for a number on the Phone numbers screen; WHYB Voice gets it in "
+        "the business's name and shows each step there."
+    )
 
 
 #: The "Your new number" task as the Phone numbers screen words each step.
@@ -563,7 +580,7 @@ async def _new_number(session: AsyncSession, tenant_id: UUID) -> str:
 async def _forwarding_and_lines(session: AsyncSession, tenant_id: UUID) -> str:
     """The Phone numbers screen's other two reads: the business's existing numbers
     forwarded to WHYB Voice (`forwarding.service.list_lines`) and the calls it may have at
-    once (`tenancy.call_lines`), which only WHYB Voice changes."""
+    once (`tenancy.call_lines`)."""
     from apps.api.forwarding.service import list_lines
     from apps.api.healer.protection import fallback_phone
     from apps.api.tenancy.call_lines import calls_in_progress, read_call_lines
@@ -588,8 +605,8 @@ async def _forwarding_and_lines(session: AsyncSession, tenant_id: UUID) -> str:
     state = await read_call_lines(session, tenant_id=tenant_id)
     busy = await calls_in_progress(session, tenant_id=tenant_id)
     out.append(
-        f"Calls at once: {state.lines} ({busy} in progress). Only WHYB Voice changes this; "
-        "the person asks support for more."
+        f"Calls at once: {state.lines} ({busy} in progress). "
+        + await _more_lines(session, tenant_id, state)
     )
     backup = await fallback_phone(session)
     out.append(
@@ -598,6 +615,28 @@ async def _forwarding_and_lines(session: AsyncSession, tenant_id: UUID) -> str:
         else "No backup phone is set for when the agent cannot take calls."
     )
     return "\n" + "\n".join(out)
+
+
+async def _more_lines(session: AsyncSession, tenant_id: UUID, state: CallLines) -> str:
+    """How the account gets more calls at once, as the Calls at once tile offers it: a trial
+    has one, the owner adds up to the self-serve limit, and past that WHYB Voice is asked."""
+    from apps.api.tenancy.call_line_requests import open_request_for, wanted_phrase
+    from apps.api.tenancy.call_lines import SELF_SERVE_LINES_MAX, SELF_SERVE_REFUSALS
+
+    if state.on_trial:
+        return SELF_SERVE_REFUSALS["on_trial"]
+    asked = await open_request_for(session, tenant_id=tenant_id)
+    if asked is not None:
+        return f"They have asked for {wanted_phrase(asked)}; WHYB Voice has not answered yet."
+    adds = (
+        f"The owner adds a line, up to {SELF_SERVE_LINES_MAX} at once, with the button there; "
+        if state.lines < SELF_SERVE_LINES_MAX
+        else ""
+    )
+    return (
+        f"To have more, use Calls at once on the Phone numbers screen. {adds}"
+        f"more than {SELF_SERVE_LINES_MAX} is asked for there."
+    )
 
 
 # --- billing_overview ------------------------------------------------------------------
@@ -748,6 +787,7 @@ async def _verification_status(
         "The assistant cannot upload documents or accept anything for them."
     )
     lines.extend(await _rights_desk_lines(session))
+    lines.extend(await _complaint_lines(session, context.role))
     return _clean("\n".join(lines))
 
 
@@ -840,7 +880,7 @@ async def _integrations_status(
     )
     lines.append(
         "A new source's address and secret, and a new endpoint's secret, are shown once to "
-        "the person who confirms; Meta Lead Ads is set up on the Lead sources screen. "
+        "the person who confirms; Meta Lead Ads is set up on the Leads & hours screen. "
         "IndiaMART, 99acres, MagicBricks, Housing.com and LeadSquared get one address with "
         "the secret in it: pasted into IndiaMART's Lead Manager or a LeadSquared webhook, "
         "or sent to the portal's account manager. LeadSquared as a destination for leads "
@@ -962,6 +1002,7 @@ async def _campaign_detail(
             f"{stage_name('won', stages)}: {found['hot_leads']}); opt-outs {found['opt_outs']}."
         )
         lines.extend(await _campaign_callers(session, campaign_id, stages))
+    lines.extend(await _campaign_landlines(session, context.tenant_id, campaign_id))
     if progress["status"] in ("draft", "scheduled"):
         blockers = await campaigns_service.launch_blockers(
             session, tenant_id=context.tenant_id, campaign_id=campaign_id
@@ -972,6 +1013,27 @@ async def _campaign_detail(
             else "Cannot launch yet: " + "; ".join(b.reason for b in blockers)
         )
     return _clean("\n".join(lines)) + f"\n[campaign_id {campaign_id}]"
+
+
+async def _campaign_landlines(
+    session: AsyncSession, tenant_id: UUID, campaign_id: UUID
+) -> list[str]:
+    """The landlines the phone company named on this campaign's list, and the button that
+    leaves them out. Nothing while the check is switched off."""
+    from apps.api.campaigns.line_types import campaign_landlines
+    from apps.api.core.settings import get_settings
+
+    if not get_settings().plivo_lookup_on:
+        return []
+    found, _checked, _total = await campaign_landlines(
+        session, tenant_id=tenant_id, campaign_id=campaign_id
+    )
+    if not found:
+        return []
+    return [
+        f"{len(found)} of the people to call are on landlines. The person can leave them out "
+        "with one button under Leave these people out on the campaign's page."
+    ]
 
 
 async def _campaign_reach(
@@ -1242,6 +1304,28 @@ async def _rights_desk_lines(session: AsyncSession) -> list[str]:
     return lines
 
 
+async def _complaint_lines(session: AsyncSession, role: str | None) -> list[str]:
+    """The Do not call screen's complaints, for `verification_status`, beside the rights desk
+    and for its reason. Never a number. The screen's own permission, so a role the screen
+    refuses reads nothing here."""
+    from apps.api.compliance.carrier_complaints import own_complaints
+
+    if role is None or not role_has(role, "leads:read"):
+        return []
+    found = await own_complaints(session)
+    if not found:
+        return []
+    owed = [c for c in found if c.status in ("open", "rejected")]
+    if not owed:
+        return [f"Complaints about calls: {len(found)}, none waiting for proof."]
+    return [
+        f"Complaints about calls: {len(found)}, {len(owed)} waiting for proof that the person "
+        f"agreed to be called, the first due by {ist_date(owed[0].proof_due_at)} IST. Those "
+        "people are already on the do-not-call list. Send proof opens from the Do not call "
+        "screen; without it the account's calls can be stopped. The assistant cannot send it."
+    ]
+
+
 # --- the registry ----------------------------------------------------------------------
 
 
@@ -1329,9 +1413,9 @@ CONSOLE_READ_TOOLS: Final[tuple[ReadTool, ...]] = (
     ReadTool(
         name="numbers_list",
         description=(
-            "This account's phone numbers (masked) with their agent and price, whether one "
-            "can be bought, what to do next about a new number, existing numbers forwarded here, "
-            "calls at once and the backup phone."
+            "This account's phone numbers (masked) with their agent and price, how to get "
+            "one, what to do next about a new number, existing numbers forwarded here, calls at "
+            "once and the backup phone."
         ),
         parameters=_object({}),
         permission="org:read",

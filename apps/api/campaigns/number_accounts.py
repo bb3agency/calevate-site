@@ -24,6 +24,7 @@ from whyb_shared.engine import ProvisionedNumber
 from apps.api.agents import service as agents_service
 from apps.api.agents.where_it_works import engine_of_holder
 from apps.api.billing.number_rental import RentalOutcome, collect_number_rental, ist_date
+from apps.api.campaigns.carrier_accounts import read_carrier_account
 from apps.api.campaigns.engine_numbers import is_platform_line, platform_lines
 from apps.api.campaigns.number_pricing import attested_price_inr
 from apps.api.campaigns.provisioning import PURCHASABLE_SERIES, number_provisioning_capability
@@ -32,6 +33,7 @@ from apps.api.core.logging import get_logger
 from apps.api.core.settings import get_settings
 from apps.api.db.session import number_is_held, tenant_session, untenanted_session
 from apps.api.engine import acting_on, engine_named, engines_holding_credentials
+from apps.api.engine.carrier_refusals import NUMBER_TIED_TO_ACCOUNT, account_refusal
 from apps.api.engine.hosted_platform import (
     engine_platform_label,
     incoming_calls_blocked,
@@ -159,6 +161,29 @@ class HeldNumberRecorded:
     price: ClientPrice | None
 
 
+async def _in_another_clients_account(
+    session: AsyncSession,
+    *,
+    tenant_id: UUID,
+    engine: EngineName,
+    account_ref: str,
+    moved_in: bool,
+) -> bool:
+    """Would this client be given a number that stays in another client's sub-account (D-1126)?
+    A number taken back with `keep` stays in the sub-account it was in, under that client's
+    papers. Calls on it are placed acting as the sub-account holding it
+    (`carriers.line_of_number`), so left there they would go out under the other business's
+    application. It may be given when it is already in this client's own sub-account, or when
+    `put_in_own_name` will move it into the one this client's accepted papers were filed for
+    (the phone company refuses that move for a number still tied to the other's papers)."""
+    own = await read_carrier_account(session, tenant_id=tenant_id)
+    if own is not None and own.status == "active" and own.vendor_ref == account_ref:
+        return False
+    from apps.api.campaigns.new_number_papers import account_for
+
+    return not (moved_in and await account_for(session, tenant_id=tenant_id, engine=engine))
+
+
 async def record_held_number(
     session: AsyncSession,
     *,
@@ -201,6 +226,14 @@ async def record_held_number(
         # Recording it would be refused too, but only after the client that has it had seen its
         # number put under this one's documents at the phone company.
         raise agents_service.number_taken()
+    if held.account_ref is not None and await _in_another_clients_account(
+        session,
+        tenant_id=tenant_id,
+        engine=cast("EngineName", engine),
+        account_ref=held.account_ref,
+        moved_in=not under_own_application,
+    ):
+        raise account_refusal(NUMBER_TIED_TO_ACCOUNT)
     if not under_own_application:
         await new_number_papers.put_in_own_name(
             session, tenant_id=tenant_id, engine=cast("EngineName", engine), e164=e164

@@ -60,7 +60,7 @@ _CALL_SQL: Final = (
     "CASE WHEN c.caller_id_hidden THEN l.phone_e164 ELSE c.from_e164 END, "
     "c.to_e164, c.lead_id, c.campaign_id, c.inbound_line_id, "
     "(c.trial_call OR c.paid_test_call OR c.forwarding_test_id IS NOT NULL), "
-    "c.ended_at, c.created_at "
+    "c.ended_at, c.created_at, c.not_placed_reason "
     "FROM calls c LEFT JOIN leads l ON l.id = c.lead_id WHERE c.id = :cid"
 )
 
@@ -73,14 +73,16 @@ async def emit_call_ended_unreached(
     session: AsyncSession, *, tenant_id: UUID, call_id: UUID, lead_id: UUID | None
 ) -> int:
     """`call.not_connected` (outbound) or `call.inbound_missed` (inbound) for a call whose
-    final status reached nobody; nothing for any other call. Called by the post-call
-    pipeline in its step-8 transaction; a re-run sends nothing new
+    final status reached nobody; nothing for any other call, and nothing for a dial that was
+    never placed (`calls.not_placed_reason`): nobody was rung, what dialled them tries again,
+    and that is a refusal about us, not news downstream (`emit_dial_refused`). Called by
+    the post-call pipeline in its step-8 transaction; a re-run sends nothing new
     (`service.ONCE_PER_CALL_EVENTS`)."""
     row = (await session.execute(text(_CALL_SQL), {"cid": call_id})).first()
-    if row is None or row[1] not in NOT_REACHED_STATUSES or row[7]:
+    if row is None or row[1] not in NOT_REACHED_STATUSES or row[7] or row[10]:
         return 0
     direction, status, from_e164, to_e164, stored_lead, campaign_id, line_id, _test, ended, made = (
-        row
+        row[:10]
     )
     lead = lead_id or stored_lead
     occurred_at = _iso(ended or made)

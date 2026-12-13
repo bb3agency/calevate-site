@@ -30,6 +30,7 @@ from __future__ import annotations
 import hashlib
 import hmac
 import json
+import time
 import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -41,6 +42,7 @@ from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.engine import reset_engine_cache
 from apps.api.ingest import meta
 from apps.api.ingest.recorded import RecordedLeadRetriever
+from apps.api.ingest.service import STALE_SUBMISSION_RULE
 from apps.api.main import app
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
@@ -187,7 +189,9 @@ async def _tenant_with_meta_source(
     return tenant_id, agent_id, webhook_id
 
 
-def _notification(*, leadgen_id: str, page_id: str = "153125381133") -> dict[str, Any]:
+def _notification(
+    *, leadgen_id: str, page_id: str = "153125381133", created_time: int | None = None
+) -> dict[str, Any]:
     """One `leadgen` change, in the shape Meta publishes.
 
     Note the ids are JSON NUMBERS, exactly as Meta's own sample renders them — the
@@ -208,7 +212,7 @@ def _notification(*, leadgen_id: str, page_id: str = "153125381133") -> dict[str
                             "form_id": 12312312312,
                             "adgroup_id": 12312312313,
                             "ad_id": 12312312314,
-                            "created_time": 1440120384,
+                            "created_time": created_time or int(time.time()) - 5,
                         },
                     }
                 ],
@@ -839,6 +843,46 @@ async def test_a_form_that_asked_permission_gets_the_instant_callback(
     async with tenant_session(tenant_id) as session:
         calls = (await session.execute(text("SELECT direction, to_e164 FROM calls"))).all()
     assert calls == [("outbound", "+919876504042")]
+
+
+async def test_a_notification_that_comes_hours_late_keeps_the_lead_and_rings_nobody(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Meta redelivers for hours: the form's yes supports a call for thirty minutes, and the
+    consent on file counts from when the person gave it, not from the late delivery."""
+    tenant_id, _, webhook_id = await _tenant_with_meta_source(
+        mapping={
+            "phone": "phone_number",
+            "name": "full_name",
+            "consent_field": CONSENT_QUESTION,
+        }
+    )
+    _wire(monkeypatch, _retriever(phone="9876504043", name="Late", consent="yes"))
+    filled = int(time.time()) - 3 * 3600
+    raw, headers = _signed(_notification(leadgen_id="900000000000042", created_time=filled))
+    async with _client() as http:
+        response = await http.post(
+            f"/hooks/v1/ingest/meta/{webhook_id}", content=raw, headers=headers
+        )
+    assert response.json()["accepted"] == 1
+    async with tenant_session(tenant_id) as session:
+        calls = (await session.execute(text("SELECT count(*) FROM calls"))).scalar_one()
+        captured = (
+            await session.execute(
+                text("SELECT extract(epoch FROM captured_at)::bigint FROM consent_ledger")
+            )
+        ).scalar_one()
+        note = (
+            await session.execute(text("SELECT payload FROM lead_events WHERE type = 'note'"))
+        ).scalar_one()
+    assert calls == 0
+    assert captured == filled
+    assert note["rule"] == STALE_SUBMISSION_RULE
+
+
+@pytest.mark.parametrize("raw", ["", "soon", "9" * 30])
+def test_a_created_time_we_cannot_read_is_no_time(raw: str) -> None:
+    assert meta.LeadNotification(leadgen_id="1", created_time=raw).submitted_at() is None
 
 
 async def test_a_form_that_asked_and_was_told_no_saves_the_lead_and_stops(

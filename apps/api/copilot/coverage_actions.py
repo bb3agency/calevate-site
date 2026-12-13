@@ -2,7 +2,7 @@
 
 Each calls the service function its own button's route calls, under the same permission:
 
-* `account_model_tier_set` — AI models screen, `PUT /v1/organization/llm-defaults`.
+* `account_model_tier_set` — AI model screen, `PUT /v1/organization/llm-defaults`.
 * `agent_team_alert_set` — whether an agent may message the team during a call,
   `PUT /v1/agents/{id}/team-alert`; `job_team_alert_set` — which calls of a campaign or line
   tell the owner and the team after they end, `PUT /v1/campaigns/{id}/team-alert` and
@@ -120,8 +120,8 @@ async def _plan_tier(session: AsyncSession, actor: ToolActor, args: Mapping[str,
         ),
         current=_tier_words(current),
         proposed=proposed,
-        cost="The per-minute price follows the tier; the AI models screen shows each one.",
-        reversal="Choose another tier at any time on the AI models screen.",
+        cost="The per-minute price follows the tier; the AI model screen shows each one.",
+        reversal="Choose another tier at any time on the AI model screen.",
         args={"tier": parsed.tier},
     )
 
@@ -153,7 +153,7 @@ ACCOUNT_MODEL_TIER_SET: Final = ActionTool(
     permission="org:manage",
     object_type="organization",
     audit_action="organization.llm_default_set",
-    where="on the AI models screen",
+    where="on the AI model screen",
     schema=action_schema(
         "account_model_tier_set",
         "The AI model tier every agent without its own uses; one agent: agent_settings_set."
@@ -782,7 +782,7 @@ _SWITCH_WORDS: Final[dict[str, tuple[str, str, str, str]]] = {
     ),
     "daily_summary": (
         "Daily summary for the owner",
-        "on the Notification settings screen",
+        "on the Alerts screen",
         "Each evening the day's calls, leads, spend and waiting call-backs go to the owner.",
         "No daily summary is sent.",
     ),

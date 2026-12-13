@@ -18,8 +18,10 @@ import pytest
 from apps.api.agents.trial_calls import trial_calling_ready
 from apps.api.campaigns import new_number_papers, number_accounts
 from apps.api.campaigns.number_pricing import AttestedNumberPrice
+from apps.api.core.errors import ProblemError
 from apps.api.core.settings import get_settings
 from apps.api.db.session import admin_session, tenant_session
+from apps.api.engine.carrier_refusals import NUMBER_TIED_TO_ACCOUNT
 from apps.api.engine.hosted_platform import settings_not_followed
 from apps.api.main import app
 from httpx import ASGITransport, AsyncClient
@@ -290,3 +292,101 @@ async def test_every_setting_a_call_ignores_is_named(monkeypatch: pytest.MonkeyP
     assert "background_sound" in settings_not_followed("bolna")
     # Our own loop follows every one of them (D-1118).
     assert settings_not_followed("pipecat") == frozenset()
+
+
+# --- a number in a client's own sub-account at the phone company (D-1126) -------------------------
+
+_THEIRS = "SA1111111111111111"
+_OWN = "SA2222222222222222"
+
+
+def _hold_in(
+    monkeypatch: pytest.MonkeyPatch, engine: NamedEngine, e164: str, account_ref: str
+) -> None:
+    async def listed() -> Sequence[ProvisionedNumber]:
+        return [
+            ProvisionedNumber(
+                e164=e164,
+                provider="plivo",
+                engine_number_ref=f"{engine.name}:{e164[1:]}",
+                engine_owned=True,
+                monthly_rental_usd=Decimal("5"),
+                account_ref=account_ref,
+            )
+        ]
+
+    monkeypatch.setattr(engine, "list_engine_numbers", listed)
+
+
+async def _record(account: Account, e164: str, *, under_own_application: bool = False) -> Any:
+    async with tenant_session(account.tenant_id) as session:
+        return await number_accounts.record_held_number(
+            session,
+            tenant_id=account.tenant_id,
+            provider="pipecat",
+            e164=e164,
+            series="standard",
+            direction="both",
+            agent_id=None,
+            purpose=None,
+            under_own_application=under_own_application,
+        )
+
+
+@pytest.fixture
+def papers(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
+    """The sub-account this client's accepted papers were filed for, and every number put in
+    its own name."""
+    state: dict[str, Any] = {"accepted_for": None, "moved": []}
+
+    async def account_for(*_args: Any, **_kw: Any) -> str | None:
+        return state["accepted_for"]
+
+    async def put_in_own_name(*_args: Any, e164: str, **_kw: Any) -> None:
+        state["moved"].append(e164)
+
+    monkeypatch.setattr(new_number_papers, "account_for", account_for)
+    monkeypatch.setattr(new_number_papers, "put_in_own_name", put_in_own_name)
+    return state
+
+
+async def test_a_number_kept_in_another_clients_sub_account_is_given_only_once_it_can_move(
+    account: Account,
+    engines: dict[str, NamedEngine],
+    papers: dict[str, Any],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Taken back from one client with `keep`, a number stays in that client's sub-account under
+    its papers. Given as it is, this client's calls on it would be placed as the other business.
+    It is given once this client's own accepted papers will move it into its own account."""
+    number = _e164()
+    _hold_in(monkeypatch, engines["pipecat"], number, _THEIRS)
+    with pytest.raises(ProblemError) as refused:
+        await _record(account, number)
+    assert refused.value.code == NUMBER_TIED_TO_ACCOUNT
+    # Bought under its own papers is never moved, so it must already be in its own account.
+    papers["accepted_for"] = _OWN
+    with pytest.raises(ProblemError):
+        await _record(account, number, under_own_application=True)
+    assert papers["moved"] == []
+    await _record(account, number)
+    assert papers["moved"] == [number]
+
+
+async def test_a_number_already_in_this_clients_own_sub_account_is_given(
+    account: Account,
+    engines: dict[str, NamedEngine],
+    papers: dict[str, Any],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async with tenant_session(account.tenant_id) as session:
+        await session.execute(
+            text(
+                "INSERT INTO carrier_accounts (id, tenant_id, carrier, name, vendor_ref, status, "
+                "checked_at) VALUES (:id, :tid, 'plivo', 'whyb-own', :ref, 'active', now())"
+            ),
+            {"id": uuid.uuid4(), "tid": account.tenant_id, "ref": _OWN},
+        )
+    number = _e164()
+    _hold_in(monkeypatch, engines["pipecat"], number, _OWN)
+    assert (await _record(account, number, under_own_application=True)).number_id

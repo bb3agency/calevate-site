@@ -257,7 +257,7 @@ jobs:
 
       - name: "Guardrail: the deploy's retired-engine preflight still runs (D-1124)"
         if: ${{ !cancelled() }}
-        # `scripts/vps-deploy.sh` runs it against production's database before migrations.
+        # `compose.prod.yml`'s `migrate` service runs it against production's database first.
         # On the test double it counts nothing, so this step proves the entry point imports
         # and exits 0; the refusals are `tests/engine_retired_preflight_test.py`.
         run: uv run python -m scripts.check_engine_retired

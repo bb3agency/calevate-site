@@ -94,6 +94,8 @@ build or built and cannot read a usable environment.
   memory: builds are serial precisely because parallel ones OOM a 4GB host
   (DEPLOYMENT §10), and an OOM kills the runner rather than the build, so a build that
   "just stops" with no error is the signature. `free -m`, confirm 2GB swap exists.
+- **`engine_retired` or `retired_env_key`**: `.env` still names ThinnestAI. `engine-switch.md` section 9,
+  step 6.
 - **`validate_bootstrap_env` failure**: the message names the variable. Fix `.env` on the
   host from the secrets manager and re-run. This step exists so that a missing `APP_ENV`
   is a refusal here rather than a container that boots into `local` mode and accepts a
@@ -107,6 +109,10 @@ build or built and cannot read a usable environment.
 > failure and the deploy carried on past it. It means the database is at a revision this
 > commit has no script for, i.e. you are rolling back, and the schema was deliberately left
 > where it is (§4). Nothing below applies to that case.
+
+**`[engine_retired] …` above the banner is not a failed migration.** The step asks first whether ThinnestAI
+still holds anything (`scripts/check_engine_retired.py`), and nothing was migrated. Do what the sentence
+says on the release that is running (`engine-switch.md` section 9), then run the deploy again.
 
 What is true at this moment:
 
@@ -388,8 +394,11 @@ grep ^ENGINE= /var/www/whyb/.env
 sudo -u whyb nano /var/www/whyb/.env      # ENGINE=bolna or pipecat
 ```
 
-Never go back before 0.10.0. That release knows only the engine D-1124 retired. Every agent is on Bolna or our own loop, so every agent and every number would
-stop being answered. Go back no further than 0.10.1.
+From 0.12.0 go back to 0.11.0 (`7045cf5ce`) and no further: before it there is no list of engines that are
+gone, and before 0.10.0 no engine our agents are on. 0.11.0 does not know the new names of fourteen
+call settings (the pause before an answer, the silence waits, the reply length and others, renamed by
+`d4e8b1c6a2f9`), so while it runs each is at its default; the saved values are there when you
+come forward again.
 
 ## 5. Failed at `deploy web` or the nginx steps
 
