@@ -60,7 +60,8 @@ The new web address is `whybvoice.com` (founder, 12 Dec 2026), with the same hos
       Access policy as the old zone.
 - [ ] **B2. Server**: put the new origin certificate and key in place. Claude gives the commands.
 - [ ] **B2a. Phone traffic past Cloudflare's checks**, on the new zone: the rule **Machine traffic -
-      never challenge** must name `hooks.`, `api.` and `voice.whybvoice.com`, as the old zone's does.
+      never challenge** must cover the same hosts as the old
+      zone's rule, `voice.` included.
 - [ ] **B3. One mailbox: `support@whybvoice.com`.** It is the sender, the reply address and the
       contact on every legal page (support, grievance, security, data protection). It replaces
       `calevate.voice@gmail.com`.
