@@ -19,6 +19,8 @@ Step 1 checks them. Anything that differs is settled there, before the first cha
 - [ ] The Udyam certificate shows WHYB Voice, its values are in
       `apps/web/src/lib/legal/placeholders.ts`, and `ENTITY_REGISTRATION_CONFIRMED` is `true`.
       The web build refuses otherwise.
+- [ ] No client number is on the healer's hold (Ops shows no forwarded agents): a held number rings
+      out through an address on the old domain.
 - [ ] **The automatic deploy is paused BEFORE the rename is pushed to `production`:**
 
 ```sh
@@ -210,11 +212,23 @@ sudo ss -tlnp | grep -v 127.0.0.1
 sudo -u postgres psql -d whyb -c "SELECT version_num FROM alembic_version" -c "SELECT count(*) FROM pg_proc WHERE proname LIKE 'calevate%'"
 ```
 
-The count must be 0. Then `MANUAL-TASKS.md` D3 to D7: the console settings, the callbacks and a
-test of sign-in, email and a call.
+The count must be 0. Then `MANUAL-TASKS.md` D3: the console settings. **No client can be called
+until the two below are done**, because Plivo still sends every call to the old address.
+
+1. Admin console: `webhook base address` is `https://hooks.whybvoice.com` and, in Ops > Switch
+   engine > Set up, "Address of our call loop" is `wss://voice.whybvoice.com`. Press **Check now**.
+2. Tell Plivo the new address, for our account and every client's:
+
+```sh
+sudo -iu whyb bash -lc 'cd /var/www/whyb && docker compose -p whyb -f compose.prod.yml exec -T workers python -m scripts.refresh_plivo_addresses'
+```
+
+Wanted: a count of one for our account plus one for each client that has a number. Then one real
+call in and one out, and the rest of D4 to D6.
 
 **Going back** means the old names everywhere, because the old release knows nothing else, and it
-loses no data: with the new containers and pm2 stopped, undo the one migration while the new image is
+loses no data. If Plivo was already given the new address, first put both console addresses back to
+`calevate.tech` and run the Plivo command above again, while the new release is still up. Then with the new containers and pm2 stopped, undo the one migration while the new image is
 still here, then reverse steps 4 and 5, put the files back from `/root/pre-whyb`, and deploy the
 commit in `/root/pre-whyb/live-sha`.
 

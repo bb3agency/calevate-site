@@ -42,7 +42,7 @@ On every engine:
   Gemini tokens and Cartesia characters are metered apart.
 - **One Plivo sub-account per paying client (D-1126, founder 11 Dec 2026)**, Plivo's documented
   reseller path. The sub-account holds only telephony: the client's numbers, its KYC (compliance)
-  application, its own `whyb-calls` answering application and its call records, all made and
+  application, its own `calevate-calls` answering application and its call records, all made and
   bought with OUR main credentials. Everything else (agents, prompts, knowledge, contacts, DNC,
   calls, recordings, keys, voices) lives in our database under RLS and runs on our own loop. There
   is one balance: Plivo charges every sub-account's calls to the main account. A client becomes

@@ -139,7 +139,7 @@ class BolnaDouble:
         return config["api_tools"] or {"tools": [], "tools_params": {}}
 
     def placed(self, agent: str) -> dict[str, Any]:
-        return next(v for v in self.versions[agent] if v["version_name"] == "whyb-placed")
+        return next(v for v in self.versions[agent] if v["version_name"] == "calevate-placed")
 
     # --- the routes -------------------------------------------------------------------
 

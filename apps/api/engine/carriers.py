@@ -530,7 +530,8 @@ class PlivoCarrier:
 
     _BASE: Final = "https://api.plivo.com"
     #: The one voice application our numbers point at; made on first use, found by name.
-    _APPLICATION: Final = "whyb-calls"
+    #: It keeps the earlier product name, so the one our numbers point at is found (D-1127).
+    _APPLICATION: Final = "calevate-calls"
 
     #: The client sub-account this instance acts as (`acting_as`); None for our main account.
     subaccount: str | None = None
@@ -890,7 +891,7 @@ class PlivoCarrier:
                 return rows
 
     async def answer_here(self, e164: E164, ref: str, *, on: bool) -> None:
-        """Point the number at the `whyb-calls` application of the account holding it: a
+        """Point the number at the `calevate-calls` application of the account holding it: a
         sub-account's application links only that sub-account's numbers."""
         number = _digits(e164)
         app_id = None

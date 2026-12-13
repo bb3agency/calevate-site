@@ -83,7 +83,7 @@ TROUBLE = voice_lines.shipped("trouble")[voice_lines.ENGLISH]
 
 async def test_the_application_is_made_with_a_fallback_and_an_old_one_is_repaired() -> None:
     sent: list[httpx.Request] = []
-    old = {"app_name": "whyb-calls", "app_id": "77", "answer_url": "https://old"}
+    old = {"app_name": "calevate-calls", "app_id": "77", "answer_url": "https://old"}
     rows: list[dict[str, Any]] = [old]
 
     def answer(request: httpx.Request) -> httpx.Response:
@@ -111,7 +111,7 @@ async def test_the_application_is_made_with_a_fallback_and_an_old_one_is_repaire
     sent.clear()
     assert await plivo._application() == "78"
     made = json.loads(sent[-1].content)
-    assert made["app_name"] == "whyb-calls" and "answer-fallback" in made["fallback_answer_url"]
+    assert made["app_name"] == "calevate-calls" and "answer-fallback" in made["fallback_answer_url"]
 
 
 async def test_a_caller_whose_business_gave_a_phone_is_put_through_by_the_fallback(
@@ -264,7 +264,7 @@ def queued(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, dict[str, Any], s
 async def test_plivos_word_on_an_application_queues_its_reading(
     hooks: httpx.AsyncClient, queued: list[tuple[str, dict[str, Any], str | None]]
 ) -> None:
-    marker = f"whyb-{uuid.uuid4()}-1"
+    marker = f"calevate-{uuid.uuid4()}-1"
     told = await hooks.post(_at("plivo/papers", application=marker), data={"status": "accepted"})
     assert told.status_code == 200
     bare = await hooks.post(_at("plivo/papers"), content=b"{}")

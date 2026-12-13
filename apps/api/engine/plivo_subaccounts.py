@@ -34,7 +34,9 @@ Request = Callable[..., Awaitable[dict[str, Any]]]
 
 #: What a client's sub-account is named at Plivo: our own id for the business and nothing about
 #: it, so the vendor holds no personal data beyond what the papers themselves carry.
-NAME_PREFIX: Final = "whyb-"
+#: The earlier product name stays: a sub-account we made but could not record is found again by
+#: this name (D-1127).
+NAME_PREFIX: Final = "calevate-"
 #: "Results per page. Maximum 20." on every list we page here.
 _PAGE: Final = 20
 #: A Plivo Auth ID: main accounts start `MA`, sub-accounts `SA` (the page's examples).

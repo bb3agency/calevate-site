@@ -36,6 +36,8 @@ KEEP = re.compile(
     r"|Agency[\\/]+calevate"
     r"|claude/calevate[a-z0-9-]*"
     r"|calevate-(?:call-recordings|db-backups|pip-uploads)"
+    # Names our code finds its own things by at Plivo and Bolna.
+    r"|calevate-(?:calls|hold|placed|<(?:tenant|client) id>|\{tenant)"
     r"|outpero-vs-calevate-[0-9-]*"
     r"|(?:docs/research/[^`\n]*?/)Calevate[^`\n/]*"
     r"|project calevate-prod"

@@ -92,7 +92,7 @@ class PlivoAccount:
             }
             return httpx.Response(200, json={"meta": {"total_count": 1}, "objects": [row]})
         if path == "/Application/":
-            made = {"app_id": "77", "app_name": "whyb-calls"}
+            made = {"app_id": "77", "app_name": "calevate-calls"}
             return httpx.Response(200, json=made if request.method == "POST" else {"objects": []})
         if path == "/Number/" and request.method == "GET":
             rows = list(self.numbers.values())

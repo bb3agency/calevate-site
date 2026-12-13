@@ -71,12 +71,13 @@ FILING_WITHIN: Final = timedelta(minutes=2)
 
 def _marker(tenant_id: UUID, attempt: int) -> str:
     """What an application is filed under, so one of ours is found again by it. Our own id, and
-    nothing about the business."""
-    return f"whyb-{tenant_id}-{attempt}"
+    nothing about the business. It keeps the earlier product name: Plivo holds it for good, and
+    an application not found by it would be filed a second time (D-1127)."""
+    return f"calevate-{tenant_id}-{attempt}"
 
 
 _MARKER: Final = re.compile(
-    r"^whyb-([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})-\d+$"
+    r"^calevate-([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})-\d+$"
 )
 
 

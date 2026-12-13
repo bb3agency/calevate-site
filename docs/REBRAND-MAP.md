@@ -27,10 +27,13 @@ deleted once this has merged. Left: the
 host (`runbooks/whyb-cutover.md`) and Umesh's list.
 
 **Order of releases:** 0.12.0 ships first, then the release that drops the retired engine's tables
-(branch `w2/drop`, migration `b09d73b61bbc`; never the older `thin/drop`), then the rename, branched from whatever is pushed by then. Set up Plivo
-applications, client sub-accounts and the Pipecat Cloud agent and secret set
-(`calevate-voice-worker`, `calevate-voice-worker-secrets`) only after the rename: our code finds
-them by name.
+(branch `w2/drop`, migration `b09d73b61bbc`; never the older `thin/drop`), then the rename, branched from whatever is pushed by then. 
+The call loop is being set up on the live server before the rename (13 Dec 2026), so the names our
+code finds its own things by at Plivo and Bolna stay `calevate-`: the `calevate-calls` and
+`calevate-hold-` applications, the sub-accounts, the marker on number papers and Bolna's
+`calevate-placed` version. Only their web address changes, with
+`scripts/refresh_plivo_addresses.py`. Pipecat Cloud is not set up; make its agent and secret set
+(`whyb-voice-worker`, `whyb-voice-worker-secrets`) after the rename.
 
 **The logo:** the Calevate artwork has the word drawn into it, so it is retired. Until the new
 image arrives, `wordmark.png`, `lockup.png` and both full logos are replaced by a placeholder of

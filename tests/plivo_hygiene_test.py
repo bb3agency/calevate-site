@@ -26,6 +26,7 @@ from apps.api.tenancy import closure
 from apps.workers import number_holds as hold_jobs
 from apps.workers import plivo_hygiene as sweep
 from arq import Retry
+from scripts import refresh_plivo_addresses
 from sqlalchemy import text
 from tests.conftest import create_org_with_receptionist
 from tests.own_loop_fakes import LOOP_SETTINGS
@@ -278,7 +279,7 @@ async def test_a_hold_application_is_deleted_only_when_its_number_has_left_it(
     assert set(plivo.apps) == {held_app}
     # Not a name our hold makes, or one that changed since it was listed.
     assert not await plivo_hygiene.delete_stray_hold(
-        plivo_hygiene.AccountApplication("1", "whyb-hold-abc")
+        plivo_hygiene.AccountApplication("1", "calevate-hold-abc")
     )
     assert not await plivo_hygiene.delete_stray_hold(
         plivo_hygiene.AccountApplication("2", hold_name(f"+{held}"))
@@ -587,3 +588,32 @@ async def test_papers_plivo_will_not_delete_alarm_and_stay_as_they_were(
     assert raised == ["number_papers_withdrawal_failed"] and tally["papers_failed"] == 1
     assert (await _papers_row(tenant)).status == "accepted"
     assert await _audited(tenant) == 0
+
+
+async def test_a_changed_address_reaches_every_calls_application_of_ours(
+    plivo: PlivoAccount, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    main = plivo.app(plivo_hygiene.OUR_APPLICATION)
+    client = plivo.app(plivo_hygiene.OUR_APPLICATION, sub=SA1)
+    other = plivo.app("somebody-elses")
+    plivo.number(_digits(), app_id=client, sub=SA1)
+    monkeypatch.setattr(get_settings(), "webhook_base_url", "https://hooks.new.test")
+
+    assert await refresh_plivo_addresses.run() == (
+        "Plivo applications answering on our current address: 2"
+    )
+
+    for app_id in (main, client):
+        app = plivo.apps[app_id]
+        for key in ("answer_url", "hangup_url", "fallback_answer_url"):
+            assert app[key].startswith("https://hooks.new.test/")
+    assert plivo.apps[other]["answer_url"] == "https://x.test/"
+    assert len(plivo.apps) == 3
+
+
+async def test_without_plivo_keys_there_is_no_address_to_change(
+    plivo: PlivoAccount, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(PlivoCarrier, "ready", lambda self: False)
+    assert "nothing to change" in await refresh_plivo_addresses.run()
+    assert plivo.sent == []

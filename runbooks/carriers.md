@@ -113,10 +113,10 @@ The steps only a person can take are gathered in `plivo-founder-checklist.md`.
       an operator's conversion, or a super admin's convert-to-paid; a goodwill grant does not count),
       and again before the client's first filing if that failed (`carrier_account_not_created`). A free
       trial never gets one: its test calls ring from our own shared number on the main account.
-    - Its name at Plivo is `whyb-<client id>`, nothing about the business. Its token is never kept
+    - Its name at Plivo is `calevate-<client id>`, nothing about the business. Its token is never kept
       here. Operators see its id and state on the client's **New numbers** page; the client sees nothing
       about it.
-    - Each sub-account gets its own `whyb-calls` application, made and repaired like ours (step 5): a
+    - Each sub-account gets its own `calevate-calls` application, made and repaired like ours (step 5): a
       sub-account's numbers can answer only through its own applications.
     - Once a number is in a client's sub-account under that client's papers it can never move to another
       client or back to the main account; giving it to someone else means releasing it and renting
@@ -226,18 +226,18 @@ the phone line alone) makes of the same calls at our 30-second step.
    number of a client on our loop it sets Plivo's **Alias** to our own id for that number (the number's
    id in our console, never a name or a person's number; a number bought from our console is labelled
    at once). To find whose number it is, look that id up in our console. It also:
-   - points a number whose agent answers back at `whyb-calls` if something moved it, and pages
+   - points a number whose agent answers back at `calevate-calls` if something moved it, and pages
      `plivo_number_reattached`. A number that answers nothing (agent off, held, outbound only) is left
      pointing nowhere; one of those pointing at an application we did not make raises
      `plivo_number_foreign_application`;
-   - deletes a `whyb-hold-<digits>` application its number no longer points at (the healer's
-     forwarding left behind), and a second `whyb-calls` no number uses;
+   - deletes a `calevate-hold-<digits>` application its number no longer points at (the healer's
+     forwarding left behind), and a second `calevate-calls` no number uses;
    - raises `plivo_application_unknown`, with the ids, for every other application. It never deletes
      one. Once you know what an application is for (Bolna connected to this account makes its own),
      add its id to **Plivo applications we accept** (`plivo_known_applications`, comma separated).
 
    Each client's own Plivo sub-account is checked per account: a number there is right on
-   that sub-account's `whyb-calls`, is only reported otherwise (never re-pointed or relabelled
+   that sub-account's `calevate-calls`, is only reported otherwise (never re-pointed or relabelled
    by the check), and a sub-account's applications are never deleted.
 
    Rent paid for a number nothing here knows about, and our numbers Plivo no longer lists, are the

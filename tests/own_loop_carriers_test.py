@@ -236,7 +236,7 @@ async def test_exotel_says_how_a_call_went_and_its_bare_times_are_nobodys_instan
 
 async def test_plivo_numbers_are_listed_whole_and_pointed_at_one_application() -> None:
     sent: list[httpx.Request] = []
-    made = {"app_name": "whyb-calls", "app_id": "77", "answer_url": "https://old"}
+    made = {"app_name": "calevate-calls", "app_id": "77", "answer_url": "https://old"}
 
     def answer(request: httpx.Request) -> httpx.Response:
         if request.url.path.endswith("/Number/"):

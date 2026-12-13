@@ -178,7 +178,7 @@ _RECORDING_HOSTS: Final = frozenset(
 )
 
 #: The saved version every call we place runs on, and the variable its welcome message is.
-PLACED_VERSION: Final = "whyb-placed"
+PLACED_VERSION: Final = "calevate-placed"
 FIRST_WORDS_VARIABLE: Final = "first_words"
 
 #: Bolna's execution statuses (`api-reference/errors.md`, "Execution status enum").

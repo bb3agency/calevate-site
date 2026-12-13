@@ -146,6 +146,17 @@ async def our_application_id() -> str | None:
     return str(found["app_id"]) if found else None
 
 
+async def refresh_our_addresses() -> int:
+    """Write the addresses we answer on now into every calls application of ours, on the main
+    account and each sub-account, and say how many there are. For the day our own address
+    changes: otherwise each is put right only when a number is next pointed at it, and until
+    then its callers are sent to the old one."""
+    ours = {a.subaccount for a in await account_applications() if a.name == OUR_APPLICATION}
+    for owner in ours:
+        await plivo()._application(owner)
+    return len(ours)
+
+
 async def set_alias(digits: str, alias: str) -> None:
     await plivo().request(
         "POST",
@@ -222,6 +233,7 @@ __all__ = [
     "number_alias",
     "our_application_id",
     "plivo",
+    "refresh_our_addresses",
     "set_alias",
     "withdraw_papers",
 ]

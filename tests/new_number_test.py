@@ -592,8 +592,8 @@ async def test_plivos_word_that_an_application_changed_reads_that_client_at_once
 
 async def test_only_an_alias_of_ours_names_a_client() -> None:
     tenant = uuid.uuid4()
-    assert new_number_papers.marked_tenant(f"whyb-{tenant}-3") == tenant
-    for other in ("", f"whyb-{tenant}", f"other-{tenant}-1", "whyb-nope-1"):
+    assert new_number_papers.marked_tenant(f"calevate-{tenant}-3") == tenant
+    for other in ("", f"calevate-{tenant}", f"other-{tenant}-1", "calevate-nope-1"):
         assert new_number_papers.marked_tenant(other) is None
 
 

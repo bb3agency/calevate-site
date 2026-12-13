@@ -109,7 +109,7 @@ async def test_it_is_made_once_switched_on_named_by_our_id_and_its_token_is_neve
     assert made == {
         "auth_id": first,
         "auth_token": "a-sub-account-token",
-        "name": f"whyb-{tenant_id}",
+        "name": f"calevate-{tenant_id}",
         "enabled": True,
     }
     async with tenant_session(tenant_id) as session:
@@ -130,7 +130,7 @@ async def test_one_made_before_a_crash_is_found_by_name_and_one_switched_off_is_
     tenant_id = await _org()
     for n in range(25):  # More than one page of the list.
         plivo.make_subaccount(f"someone-else-{n}")
-    lost = plivo.make_subaccount(f"whyb-{tenant_id}", enabled=False)
+    lost = plivo.make_subaccount(f"calevate-{tenant_id}", enabled=False)
     with alert_scope() as raised:
         assert await ensure_carrier_account(tenant_id) == lost
     assert len(plivo.subaccounts) == 26 and plivo.subaccounts[lost]["enabled"] is True
@@ -227,7 +227,7 @@ async def test_a_number_is_bought_into_it_answering_through_its_own_application(
     )
     held = plivo.numbers[plivo.sold]
     app = plivo.voice_apps[held["application"].rstrip("/").rsplit("/", 1)[1]]
-    assert (held["subaccount"], app["subaccount"], app["app_name"]) == (sub, sub, "whyb-calls")
+    assert (held["subaccount"], app["subaccount"], app["app_name"]) == (sub, sub, "calevate-calls")
     assert bought.account_ref == sub
     # The main account's own application is a different one, and both are found again.
     main = await carrier._application()

@@ -59,6 +59,8 @@ The new web address is `whybvoice.com` (founder, 12 Dec 2026), with the same hos
       SSL Full (strict), a new origin certificate, and the same 5 custom rules, rate-limit rule and
       Access policy as the old zone.
 - [ ] **B2. Server**: put the new origin certificate and key in place. Claude gives the commands.
+- [ ] **B2a. Phone traffic past Cloudflare's checks**, on the new zone: the rule **Machine traffic -
+      never challenge** must name `hooks.`, `api.` and `voice.whybvoice.com`, as the old zone's does.
 - [ ] **B3. One mailbox: `support@whybvoice.com`.** It is the sender, the reply address and the
       contact on every legal page (support, grievance, security, data protection). It replaces
       `calevate.voice@gmail.com`.
@@ -82,6 +84,9 @@ The new web address is `whybvoice.com` (founder, 12 Dec 2026), with the same hos
 
 - [ ] **C1. Plivo**: do the business KYC in the NEW enterprise's name. It is still to be done
       (`runbooks/plivo-founder-checklist.md` §1), so waiting for A4 avoids doing it twice.
+      **The limit on waiting: ThinnestAI switches off on 31 Dec 2026**, and nobody's agent can answer
+      on Plivo until this KYC is approved (`runbooks/call-loop-progress.md`). If A4 is not done by
+      16 Dec, send the KYC with today's certificate and ask Plivo to change the name afterwards.
 - [ ] **C2. Bank**: current account in the new enterprise name.
 - [ ] **C3. Razorpay**: business name, KYC, settlement account, checkout name and logo. Ask
       Razorpay support whether a new enterprise needs a new account before changing anything.
@@ -104,6 +109,8 @@ deploy, the checks and the way back. Claude reads each output before the next bl
       change it to one that will still receive mail: the sign-in codes go there. Then set the
       webhook base address, the mail sender and the reply-to address (both `support@whybvoice.com`;
       leave the four per-purpose senders empty), and the Google, Zoho and HubSpot redirect addresses.
+      In Ops > Switch engine > Set up, "Address of our call loop" becomes `wss://voice.whybvoice.com`.
+      Then the Plivo command in runbook step 11: without it no call reaches us.
 - [ ] **D4. Callbacks held by others**, changed to the new address:
       - Razorpay webhook: `https://api.whybvoice.com/hooks/v1/razorpay`
       - Meta WhatsApp webhook: `https://api.whybvoice.com/hooks/v1/meta/whatsapp`

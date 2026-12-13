@@ -549,7 +549,7 @@ carrier_accounts(id, tenant_id → organizations RESTRICT, carrier ENUM[plivo], 
   -- D-1126, migration f3a8c1d6b742. The client's own sub-account at the phone company, made at its
   -- first credited payment (never for a trial): its numbers, compliance application and answering
   -- application live there. `vendor_ref` is the sub-account's Auth ID; its token is never stored
-  -- (we act with our main credentials). `name` is `whyb-<tenant id>`, nothing about the
+  -- (we act with our main credentials). `name` is `calevate-<tenant id>`, nothing about the
   -- business. FORCEd §1 RLS. `number_applications.carrier_account_ref` names the sub-account an
   -- application was filed for; NULL is the main account (filed before D-1126).
 new_number_tasks(id, tenant_id → organizations RESTRICT UNIQUE, engine NULL ENUM[bolna,pipecat],
