@@ -7,6 +7,18 @@ number's document into a chat; type secrets into the console or the server yours
 The new web address is `whybvoice.com` (founder, 12 Dec 2026), with the same hosts as today:
 `app.` `admin.` `api.` `hooks.` `status.` `voice.` `www.` and the bare domain.
 
+## Do these first: they have dates
+
+Written 13 Dec 2026. Claude's reminders are set for 14, 16 and 23 Dec at 10:00.
+
+| By | Step | Why |
+|---|---|---|
+| 14 Dec | A4: open the Udyam **Update** page and see whether the business name can be changed. Cancel nothing | Everything else that carries the name waits for this |
+| 14 Dec | A1 and A2: search the name, then buy `whybvoice.com` | The name is not ours until it is bought |
+| 16 Dec | C1: send Plivo's business KYC. With the new certificate if you have it; if not, with today's. **Umesh has not yet agreed to the second** | Plivo decides how long it takes, and no agent can answer on Plivo without it |
+| 23 Dec | Ask Plivo where the KYC stands, if it is not approved | Eight days left |
+| 31 Dec | Every agent moved to Plivo (`runbooks/call-loop-progress.md`) | ThinnestAI switches off; an agent still on it answers nobody |
+
 ## A. Before anything is renamed
 
 - [ ] **A1. Trademark search** for `WHYB` and `WHYB VOICE` at ipindia.gov.in, classes 9
