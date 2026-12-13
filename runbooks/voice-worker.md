@@ -45,14 +45,17 @@ serves is for `*.calevate.tech` (D-1037), so it does already; this prints `does 
 sudo openssl x509 -checkhost voice.calevate.tech -noout -in /etc/ssl/calevate/live/fullchain.pem
 ```
 
-**2. The settings.** The token is one you make (`openssl rand -hex 32`) and save in our console as
-`voice_worker_api_token`, under Credentials and keys. This asks for it, so the value is not left in the
-shell's history:
+**2. The settings.** The loop and our API share one secret, `voice_worker_api_token`. The server makes it
+and shows it once, so that only one side has to be pasted:
 
 ```
-cd /var/www/calevate
-read -rsp 'VOICE_WORKER_API_TOKEN: ' T; echo; printf 'WORKER_API_BASE_URL=https://api.calevate.tech\nWORKER_API_TOKEN=%s\n' "$T" | sudo -u calevate sh -c 'umask 077; cat > .env.voice'; unset T
+cd /var/www/calevate && T=$(openssl rand -hex 32) && printf 'WORKER_API_BASE_URL=https://api.calevate.tech\nWORKER_API_TOKEN=%s\n' "$T" | sudo -u calevate sh -c 'umask 077; cat > .env.voice' && printf '\n%s\n\n' "$T" && read -rp 'Saved it in the console? Press Enter: ' _; unset T; clear; sleep 15; sudo -u calevate scripts/voice-loop-check.sh
 ```
+
+While it waits, copy the line of 64 characters (Ctrl+Shift+C: Ctrl+C would stop it) into the console's
+Ops, Switch engine, Set up, the secret's own row, and save; do not press **Make one**. Then press Enter.
+`our API takes the loop's secret` says both sides match. With a loop already running, deploy
+`voice-worker` again after it, between calls.
 
 **3. The loop, then its vhost.** From GitHub, where the deploy may install nginx files by itself:
 Actions, Deploy, Run workflow, components `voice-worker nginx`. Or on the server, where the second

@@ -1,0 +1,71 @@
+# Moving to our own call loop: where we are
+
+Started 13 Dec 2026 on release 0.11.0. Tick each step as it is done and delete this file once every
+agent has moved. The full runbooks are `voice-worker.md` (the loop), `plivo-founder-checklist.md`
+(Plivo) and `engine-switch.md` section 9 (the whole order).
+
+**The date that matters: ThinnestAI switches off on 31 Dec 2026.** An agent still on it then answers
+nobody. Plivo's business KYC takes the longest and is out of our hands, so send it first.
+
+## Done
+
+- [x] **0.11.0 is live** (13 Dec, commit `7045cf5ce`). Calls still go through ThinnestAI.
+- [x] **The server has room**: 33 GB of disk and about 2 GB of memory free.
+- [x] **The shared secret** is in the console and in `.env.voice` on the server, and our API accepts it.
+
+## Left, in this order
+
+Commands run on the server, logged in as `d_user`. Each is safe to run again.
+
+- [ ] **1. Plivo.** Business KYC, then upgrade, add credit and set the balance emails
+      (`plivo-founder-checklist.md`, section 1). Nothing below has to wait for it until step 6.
+
+- [ ] **2. The address, in Cloudflare.** DNS, Records, Add record: same type and content as the `api`
+      record, name `voice`, **Proxied**. Change no other record.
+
+- [ ] **3. Let phone traffic past Cloudflare's checks.** Security rules, the rule
+      **Machine traffic - never challenge**: add `or (http.host eq "voice.calevate.tech")` to its
+      expression. A phone company cannot answer a browser challenge, so without this a call could be
+      cut off before it starts.
+
+- [ ] **4. Start the loop.** It builds for some minutes.
+
+      ```
+      cd /var/www/calevate && sudo -u calevate scripts/vps-deploy.sh --no-pull voice-worker
+      ```
+
+- [ ] **5. Open its address.** The first run stops and prints `sudo install` lines for the new nginx file. Run the
+      lines it prints, then this same command again.
+
+      ```
+      cd /var/www/calevate && sudo -u calevate env ROOT_DOMAIN=calevate.tech TLS_LIVE_DIR=/etc/ssl/calevate/live ORIGIN_CERT_PATH=/etc/ssl/calevate/origin.pem ORIGIN_KEY_PATH=/etc/ssl/calevate/origin.key scripts/vps-deploy.sh --no-pull nginx
+      ```
+
+      Then check everything. The last line must say `Nothing is missing.`
+
+      ```
+      cd /var/www/calevate && sudo -u calevate scripts/voice-loop-check.sh
+      ```
+
+- [ ] **6. The admin console.** Ops, Switch engine, **Set up** beside Our own call loop: set "Address of
+      our call loop" to `wss://voice.calevate.tech`, fill in the keys and prices it lists (the Plivo ones
+      are in `plivo-founder-checklist.md`, section 2), then press **Check now**.
+
+- [ ] **7. Numbers.** Admin, New numbers: file the papers for our own number and each client's.
+
+- [ ] **8. One test agent.** On the Set up page, **Try it with one agent**, using an agent of ours. One
+      real call in and one real call out: answered, heard, in good Telugu, and the recording, summary
+      and charge on the call's page. Then **Move back**.
+
+- [ ] **9. Switch everyone**, then the rest of `engine-switch.md` section 9.
+
+**Not yet:** do not press **This engine is gone** and do not edit the server's `.env` until section 9
+says so. Both come after every agent has moved and ThinnestAI's last recordings are copied.
+
+## If something is in doubt
+
+The check in step 5 changes nothing, never prints the secret, and names what is missing. Ignore its
+"Next:" line for nginx on 0.11.0: it leaves out the settings, so use the command in step 5.
+
+Never send the secret to anybody. If it is seen, make a new one with the command in `voice-worker.md`,
+step 2. Before any call uses the loop that costs nothing.
