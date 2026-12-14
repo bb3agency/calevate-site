@@ -236,7 +236,11 @@ async def record_held_number(
         raise account_refusal(NUMBER_TIED_TO_ACCOUNT)
     if not under_own_application:
         await new_number_papers.put_in_own_name(
-            session, tenant_id=tenant_id, engine=cast("EngineName", engine), e164=e164
+            session,
+            tenant_id=tenant_id,
+            engine=cast("EngineName", engine),
+            e164=e164,
+            handle=held.engine_number_ref,
         )
     # Every number in our account bills us unless the platform says somebody else rents it.
     ours = held.engine_owned is not False
