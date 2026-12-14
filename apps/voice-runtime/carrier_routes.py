@@ -13,9 +13,9 @@ Two kinds of request, and the rule for each:
   through to their business's phone) records it only after the document has been sent.
 * **A callback** (`hangup`, `status`, `hand-over-result`, `phone-result`): what became of a
   call. It goes through the inbox every engine's deliveries go through, its body sealed, and a
-  worker reads it (`workers/voice_calls`). The warm hand-over's room events (`warm-room`, `warm-person`) are
-  answered at once: who joined is kept in Redis, and what needs the phone company is queued
-  (`workers/warm_hand_over`).
+  worker reads it (`workers/voice_calls`). The warm hand-over's room events (`warm-room`,
+  `warm-person`) are answered at once: who joined is kept in Redis, and what needs the phone
+  company is queued (`workers/warm_hand_over`).
 
 AUTHENTICITY. The addresses are ones we wrote, and each carries `callback_key`, which only we
 and the phone company hold, derived from the intake key. Plivo also signs every request under its
