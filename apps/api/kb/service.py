@@ -991,8 +991,7 @@ def upload_reaches_agents(*, source_kind: str, read_state: str | None) -> bool:
 #: a link, whose read copy is reached through our search instead (D-868). A PDF needs no
 #: clause: its chunks exist only once its words were read.
 _COMPILED_SOURCE: Final = (
-    "NOT EXISTS (SELECT 1 FROM kb_uploads ku WHERE ku.source_kind = 'url' "
-    "AND ku.source_id = s.id)"
+    "NOT EXISTS (SELECT 1 FROM kb_uploads ku WHERE ku.source_kind = 'url' AND ku.source_id = s.id)"
 )
 
 
