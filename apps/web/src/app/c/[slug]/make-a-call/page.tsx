@@ -2,6 +2,7 @@
 
 import { useSearchParams } from "next/navigation";
 
+import { Panel } from "@/components/console/panel";
 import { RestrictionNote, Skeleton } from "@/components/ui";
 import { useMe } from "@/lib/api/hooks";
 import { useClientRealm } from "@/lib/api/session";
@@ -20,11 +21,17 @@ export default function MakeCallPage() {
   const refused = me.data !== undefined && !me.data.permissions.includes("leads:dispatch");
   if (refused) {
     return (
-      <RestrictionNote reason="Only an account owner can place calls. Ask them to make this call." />
+      <Panel>
+        <RestrictionNote reason="Only an account owner can place calls. Ask them to make this call." />
+      </Panel>
     );
   }
   if (me.data === undefined && me.error == null) {
-    return <Skeleton rows={4} label="Loading the call form" />;
+    return (
+      <Panel>
+        <Skeleton rows={4} label="Loading the call form" />
+      </Panel>
+    );
   }
   return (
     <MakeCallScreen

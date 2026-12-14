@@ -7,7 +7,8 @@ import { CalendarClock, PhoneForwarded, PhoneOutgoing, Wallet } from "lucide-rea
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { Field } from "@/components/arc/field";
 import { useCallbackWhen } from "@/components/calls/followUpActions";
-import { PageHeader } from "@/components/console/pageHeader";
+import { PageTop } from "@/components/console/pageTop";
+import { InOrder, PageColumns, PageStack, Panel } from "@/components/console/panel";
 import { TEXT_ACTION } from "@/components/console/section";
 import { SegmentedControl } from "@/components/interior/segmented-control";
 import { PaperworkButton } from "@/components/paperwork/PaperworkButton";
@@ -43,7 +44,7 @@ import { useClientRealm } from "@/lib/api/session";
 
 import { fixDestination } from "../campaigns/blockerCopy";
 import { CallStatusCard } from "./CallStatusCard";
-import { RecentOneCalls } from "./RecentOneCalls";
+import { RecentOneCalls, useBookedPanel } from "./RecentOneCalls";
 import { windowWords } from "../campaigns/callingWindow";
 
 /**
@@ -121,11 +122,11 @@ export function MakeCallScreen({
     const base: OneCallInput = fromCall
       ? { call_id: callId }
       : {
-          ...(fromLead ? { lead_id: leadId } : { phone: phone.trim(), name: name.trim() || null }),
-          agent_id: agent?.id ?? null,
-          reason: reason.trim(),
-          details: details.trim() || null,
-        };
+        ...(fromLead ? { lead_id: leadId } : { phone: phone.trim(), name: name.trim() || null }),
+        agent_id: agent?.id ?? null,
+        reason: reason.trim(),
+        details: details.trim() || null,
+      };
     return at ? { ...base, at } : base;
   };
 
@@ -171,208 +172,218 @@ export function MakeCallScreen({
   const cantCallBack = fromCall && mode === "now" && eligibility.data && !eligibility.data.eligible;
   const noDialer = !fromCall && agents.data !== undefined && dialers.length === 0;
   const busy = make.isPending;
+  const booked = useBookedPanel();
+  const recent = <RecentOneCalls />;
   const placed = result?.status === "queued" && result.call_id ? result.call_id : null;
 
   return (
-    <div className="space-y-6">
-      <PageHeader description="Have an agent call one person, now or at a time you pick." />
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,34rem)_minmax(0,1fr)] lg:items-start">
-        {placed ? (
-          // The call just placed takes the form's place: one thing to watch, where the
-          // press was, and the way to the next call under it.
-          <CallStatusCard callId={placed} followUpNumber={result?.follow_up_number} onAnother={startOver} />
-        ) : (
-        <section aria-labelledby="make-call-form" className="rounded-lg border border-line bg-surface p-4 sm:p-6">
-          <h2 id="make-call-form" className="sr-only">
-            Call details
-          </h2>
-          {result?.status === "scheduled" ? (
-            <Booked result={result} onAnother={startOver} />
+    <PageStack>
+      <PageTop summary="Have an agent call one person, now or at a time you pick." />
+      {/* With calls booked, they stand beside the form and the history goes under it; with none, the
+          history takes that place. On a phone: the form, what is booked, the history. */}
+      <PageColumns
+        mixed
+        side={booked ? <InOrder place={2}>{booked}</InOrder> : <InOrder place={3}>{recent}</InOrder>}
+      >
+        <InOrder place={1}>
+          {placed ? (
+            // The call just placed takes the form's place: one thing to watch, where the
+            // press was, and the way to the next call under it.
+            <CallStatusCard callId={placed} followUpNumber={result?.follow_up_number} onAnother={startOver} />
           ) : (
-            <form noValidate onSubmit={submit} className="space-y-5">
-              <Who
-                fromCall={fromCall}
-                fromLead={fromLead}
-                lead={lead}
-                call={call}
-                onChange={() => {
-                  setByNumber(true);
-                  make.reset();
-                  setResult(null);
-                }}
-                numberFields={
-                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-                    <Field
-                      label="Phone number"
-                      hint="10-digit mobile, or start with +"
-                      error={phoneError ?? serverFieldError("phone")}
-                    >
-                      {(control) => (
-                        <div className="relative">
-                          {/* A number typed with its own "+" names its country; "+91" beside
+            <section aria-labelledby="make-call-form">
+              <Panel>
+                <h2 id="make-call-form" className="sr-only">
+                  Call details
+                </h2>
+                {result?.status === "scheduled" ? (
+                  <Booked result={result} onAnother={startOver} />
+                ) : (
+                  <form noValidate onSubmit={submit} className="space-y-5">
+                    <Who
+                      fromCall={fromCall}
+                      fromLead={fromLead}
+                      lead={lead}
+                      call={call}
+                      onChange={() => {
+                        setByNumber(true);
+                        make.reset();
+                        setResult(null);
+                      }}
+                      numberFields={
+                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+                          <Field
+                            label="Phone number"
+                            hint="10-digit mobile, or start with +"
+                            error={phoneError ?? serverFieldError("phone")}
+                          >
+                            {(control) => (
+                              <div className="relative">
+                                {/* A number typed with its own "+" names its country; "+91" beside
                               it would read as "+91 +44…". */}
-                          {ownCountry ? null : (
-                            <span
-                              aria-hidden
-                              className="pointer-events-none absolute inset-y-0 left-3 mt-1 flex items-center text-sm text-ink-muted"
-                            >
-                              +91
-                            </span>
-                          )}
-                          <input
-                            {...control}
-                            type="tel"
-                            inputMode="tel"
-                            autoComplete="tel-national"
-                            value={phone}
-                            maxLength={20}
-                            onChange={(event) => setPhone(event.target.value)}
-                            className={`${FIELD} ${ownCountry ? "" : "pl-11"} tabular-nums`}
-                          />
+                                {ownCountry ? null : (
+                                  <span
+                                    aria-hidden
+                                    className="pointer-events-none absolute inset-y-0 left-3 mt-1 flex items-center text-sm text-ink-muted"
+                                  >
+                                    +91
+                                  </span>
+                                )}
+                                <input
+                                  {...control}
+                                  type="tel"
+                                  inputMode="tel"
+                                  autoComplete="tel-national"
+                                  value={phone}
+                                  maxLength={20}
+                                  onChange={(event) => setPhone(event.target.value)}
+                                  className={`${FIELD} ${ownCountry ? "" : "pl-11"} tabular-nums`}
+                                />
+                              </div>
+                            )}
+                          </Field>
+                          <Field label="Name (optional)" hint="Your agent greets them by it.">
+                            {(control) => (
+                              <input
+                                {...control}
+                                value={name}
+                                maxLength={NAME_MAX}
+                                autoComplete="off"
+                                onChange={(event) => setName(event.target.value)}
+                                className={FIELD}
+                              />
+                            )}
+                          </Field>
                         </div>
-                      )}
-                    </Field>
-                    <Field label="Name (optional)" hint="Your agent greets them by it.">
-                      {(control) => (
-                        <input
-                          {...control}
-                          value={name}
-                          maxLength={NAME_MAX}
-                          autoComplete="off"
-                          onChange={(event) => setName(event.target.value)}
-                          className={FIELD}
-                        />
-                      )}
-                    </Field>
-                  </div>
-                }
-              />
+                      }
+                    />
 
-              {fromCall ? null : agents.isLoading ? (
-                <Skeleton rows={1} label="Loading your agents" />
-              ) : agents.error != null ? (
-                <ProblemNotice error={agents.error} onRetry={() => void agents.refetch()} />
-              ) : noDialer ? (
-                <NoticeBox tone="warn">
-                  No agent can place calls yet.{" "}
-                  <Link href={href(`/c/${session.orgSlug}/agents`)} className={TEXT_ACTION}>
-                    Set one up
-                  </Link>
-                </NoticeBox>
-              ) : (
-                <Field label="Agent" hint={dialers.length === 1 ? "Your agent that places calls." : undefined}>
-                  {(control) => (
-                    <select
-                      {...control}
-                      value={agent?.id ?? ""}
-                      onChange={(event) => setChosenAgent(event.target.value)}
-                      className={FIELD}
-                    >
-                      {dialers.map((a) => (
-                        <option key={a.id} value={a.id}>
-                          {a.name}
-                        </option>
-                      ))}
-                    </select>
-                  )}
-                </Field>
-              )}
-
-              {fromCall ? (
-                <p className="text-body text-ink-muted">Your agent picks up where the last call stopped.</p>
-              ) : (
-                <>
-                  <Field
-                    label="Why are you calling?"
-                    hint={example ? `Your agent tells them. For example: ${example}` : "Your agent tells them. One line."}
-                    error={reasonError ?? serverFieldError("reason")}
-                  >
-                    {(control) => (
-                      <input
-                        {...control}
-                        value={reason}
-                        maxLength={REASON_MAX}
-                        onChange={(event) => setReason(event.target.value)}
-                        className={FIELD}
-                      />
+                    {fromCall ? null : agents.isLoading ? (
+                      <Skeleton rows={1} label="Loading your agents" />
+                    ) : agents.error != null ? (
+                      <ProblemNotice error={agents.error} onRetry={() => void agents.refetch()} />
+                    ) : noDialer ? (
+                      <NoticeBox tone="warn">
+                        No agent can place calls yet.{" "}
+                        <Link href={href(`/c/${session.orgSlug}/agents`)} className={TEXT_ACTION}>
+                          Set one up
+                        </Link>
+                      </NoticeBox>
+                    ) : (
+                      <Field label="Agent" hint={dialers.length === 1 ? "Your agent that places calls." : undefined}>
+                        {(control) => (
+                          <select
+                            {...control}
+                            value={agent?.id ?? ""}
+                            onChange={(event) => setChosenAgent(event.target.value)}
+                            className={FIELD}
+                          >
+                            {dialers.map((a) => (
+                              <option key={a.id} value={a.id}>
+                                {a.name}
+                              </option>
+                            ))}
+                          </select>
+                        )}
+                      </Field>
                     )}
-                  </Field>
-                  <Field label="Anything else your agent should know? (optional)">
-                    {(control) => (
-                      <textarea
-                        {...control}
-                        value={details}
-                        rows={2}
-                        maxLength={DETAILS_MAX}
-                        onChange={(event) => setDetails(event.target.value)}
-                        className={FIELD}
-                      />
+
+                    {fromCall ? (
+                      <p className="text-body text-ink-muted">Your agent picks up where the last call stopped.</p>
+                    ) : (
+                      <>
+                        <Field
+                          label="Why are you calling?"
+                          hint={example ? `Your agent tells them. For example: ${example}` : "Your agent tells them. One line."}
+                          error={reasonError ?? serverFieldError("reason")}
+                        >
+                          {(control) => (
+                            <input
+                              {...control}
+                              value={reason}
+                              maxLength={REASON_MAX}
+                              onChange={(event) => setReason(event.target.value)}
+                              className={FIELD}
+                            />
+                          )}
+                        </Field>
+                        <Field label="Anything else your agent should know? (optional)">
+                          {(control) => (
+                            <textarea
+                              {...control}
+                              value={details}
+                              rows={2}
+                              maxLength={DETAILS_MAX}
+                              onChange={(event) => setDetails(event.target.value)}
+                              className={FIELD}
+                            />
+                          )}
+                        </Field>
+                      </>
                     )}
-                  </Field>
-                </>
-              )}
 
-              <div className="space-y-3">
-                <SegmentedControl
-                  label="When to call"
-                  options={WHEN_OPTIONS}
-                  value={mode}
-                  onValueChange={(value) => setMode(value === "later" ? "later" : "now")}
-                />
-                {mode === "later" ? (
-                  <>
-                    {when.fields}
-                    <span className={FIELD_HINT}>{windowWords()} India time, within 30 days.</span>
-                  </>
-                ) : null}
-              </div>
+                    <div className="space-y-3">
+                      <SegmentedControl
+                        label="When to call"
+                        options={WHEN_OPTIONS}
+                        value={mode}
+                        onValueChange={(value) => setMode(value === "later" ? "later" : "now")}
+                      />
+                      {mode === "later" ? (
+                        <>
+                          {when.fields}
+                          <span className={FIELD_HINT}>{windowWords()} India time, within 30 days.</span>
+                        </>
+                      ) : null}
+                    </div>
 
-              {cantCallBack && eligibility.data?.reason ? (
-                <NoticeBox tone="warn" role="status">
-                  {eligibility.data.reason}
-                </NoticeBox>
-              ) : null}
+                    {cantCallBack && eligibility.data?.reason ? (
+                      <NoticeBox tone="warn" role="status">
+                        {eligibility.data.reason}
+                      </NoticeBox>
+                    ) : null}
 
-              {result?.status === "blocked" ? (
-                <Refusal
-                  result={result}
-                  onRetry={() => make.variables && send(make.variables)}
-                  agentId={fromCall ? (call.data?.agent_id ?? null) : (agent?.id ?? null)}
-                  busy={busy}
-                  onBookAt={(at) => {
-                    const body = input(at);
-                    if (body) send(body);
-                  }}
-                />
-              ) : null}
-              <ProblemNotice error={make.error} shownAtField={["phone", "reason"]} />
+                    {result?.status === "blocked" ? (
+                      <Refusal
+                        result={result}
+                        onRetry={() => make.variables && send(make.variables)}
+                        agentId={fromCall ? (call.data?.agent_id ?? null) : (agent?.id ?? null)}
+                        busy={busy}
+                        onBookAt={(at) => {
+                          const body = input(at);
+                          if (body) send(body);
+                        }}
+                      />
+                    ) : null}
+                    <ProblemNotice error={make.error} shownAtField={["phone", "reason"]} />
 
-              <div className="flex flex-col gap-2 border-t border-line pt-4 sm:flex-row sm:items-center sm:justify-between">
-                <p className="text-meta text-ink-muted">Do-not-call, calling hours and credit are checked first.</p>
-                <ActionButton
-                  type="submit"
-                  status={result?.status === "blocked" ? "idle" : feedback.status}
-                  pendingLabel={mode === "now" ? "Calling…" : "Booking…"}
-                  successLabel={mode === "now" ? "Calling" : "Booked"}
-                  disabled={busy || noDialer || Boolean(cantCallBack)}
-                  className="justify-center max-sm:w-full"
-                >
-                  {mode === "now" ? (
-                    <PhoneOutgoing aria-hidden className="h-4 w-4" />
-                  ) : (
-                    <CalendarClock aria-hidden className="h-4 w-4" />
-                  )}
-                  {mode === "now" ? "Call now" : "Book the call"}
-                </ActionButton>
-              </div>
-            </form>
+                    <div className="flex flex-col gap-3 border-t border-line pt-4 sm:flex-row sm:items-center sm:justify-between">
+                      <p className="text-meta text-ink-muted">Do-not-call, calling hours and credit are checked first.</p>
+                      <ActionButton
+                        type="submit"
+                        status={result?.status === "blocked" ? "idle" : feedback.status}
+                        pendingLabel={mode === "now" ? "Calling…" : "Booking…"}
+                        successLabel={mode === "now" ? "Calling" : "Booked"}
+                        disabled={busy || noDialer || Boolean(cantCallBack)}
+                        className="justify-center max-sm:w-full"
+                      >
+                        {mode === "now" ? (
+                          <PhoneOutgoing aria-hidden className="h-4 w-4" />
+                        ) : (
+                          <CalendarClock aria-hidden className="h-4 w-4" />
+                        )}
+                        {mode === "now" ? "Call now" : "Book the call"}
+                      </ActionButton>
+                    </div>
+                  </form>
+                )}
+              </Panel>
+            </section>
           )}
-        </section>
-        )}
-
-        <RecentOneCalls />
-      </div>
-    </div>
+        </InOrder>
+        {booked ? <InOrder place={3}>{recent}</InOrder> : null}
+      </PageColumns>
+    </PageStack>
   );
 }
 
@@ -409,10 +420,10 @@ function Who({
     ? { name: call.data?.lead_name ?? null, phone: call.data?.caller_e164 ?? null }
     : { name: lead.data?.name ?? null, phone: lead.data?.phone_e164 ?? null };
   return (
-    <div className="flex items-start justify-between gap-3 rounded-md border border-line px-3 py-2.5">
+    <div className="flex items-start justify-between gap-3 rounded-md bg-surface-muted px-4 py-3">
       <div className="min-w-0">
         <p className="text-meta text-ink-muted">{fromCall ? "Calling back" : "Calling"}</p>
-        <p className="break-words text-body font-medium text-ink">{who.name?.trim() || formatPhone(who.phone)}</p>
+        <p className="break-words text-body font-semibold text-ink">{who.name?.trim() || formatPhone(who.phone)}</p>
         {who.name?.trim() && who.phone ? (
           <MonoValue className="text-meta tabular-nums text-ink-muted">{formatPhone(who.phone)}</MonoValue>
         ) : null}

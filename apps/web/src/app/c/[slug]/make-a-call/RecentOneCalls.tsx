@@ -1,93 +1,101 @@
 "use client";
 
 import Link from "next/link";
-import { ChevronRight } from "lucide-react";
+import type { ReactNode } from "react";
 
-import { TEXT_ACTION } from "@/components/console/section";
+import { ActionRow, ActionRows } from "@/components/console/actionRow";
+import { AgentMark } from "@/components/console/agentMark";
+import { LIVE_STATUS, LiveDot } from "@/components/console/liveCalls";
+import { Panel } from "@/components/console/panel";
+import { ResultChip } from "@/components/console/resultChip";
+import { Section, TEXT_ACTION } from "@/components/console/section";
 import { MonoValue, ProblemNotice, Skeleton, formatIST, formatPhone } from "@/components/ui";
-import { callOutcome, callTitle } from "@/lib/callReview";
+import { callTitle } from "@/lib/callReview";
 import { useBookedOneCalls, useRecentOneCalls } from "@/lib/api/oneCall";
 import { useClientRealm } from "@/lib/api/session";
+import { callResult } from "@/lib/resultTone";
+
+/** The calls booked for later that have not rung, or null when there are none to show. */
+export function useBookedPanel(): ReactNode {
+  const { session, href } = useClientRealm();
+  const booked = useBookedOneCalls(session);
+  return booked.data && booked.data.length > 0 ? (
+    <section aria-label="Booked for later">
+      <Section
+        panel
+        title="Booked for later"
+        action={
+          <Link href={href(`/c/${session.orgSlug}/callbacks`)} className={TEXT_ACTION}>
+            Move or cancel
+          </Link>
+        }
+      >
+        <ul className="divide-y divide-line">
+          {booked.data.map((row) => (
+            <li key={row.id} className="flex items-start justify-between gap-3 py-3 first:pt-0 last:pb-0">
+              <div className="min-w-0">
+                <MonoValue className="block text-body tabular-nums text-ink">{formatPhone(row.phone_e164)}</MonoValue>
+                {row.note ? <p className="text-meta text-ink-muted [overflow-wrap:anywhere]">{row.note}</p> : null}
+              </div>
+              <ResultChip family="callback" className="shrink-0 tabular-nums">
+                {formatIST(row.requested_at)}
+              </ResultChip>
+            </li>
+          ))}
+        </ul>
+      </Section>
+    </section>
+  ) : booked.error != null ? (
+    <Panel>
+      <ProblemNotice what="Your booked calls did not load." error={booked.error} onRetry={() => void booked.refetch()} />
+    </Panel>
+  ) : null;
+}
 
 /**
- * Under the form: the calls booked for later that have not rung, then the one-off calls
- * people placed, newest first. Loading, failure and empty are three different states, and
- * "none yet" is said only from rows the server sent.
+ * The one-off calls people placed, newest first. Loading, failure and empty are three different
+ * states, and "none yet" is said only from rows the server sent.
  */
 export function RecentOneCalls() {
   const { session, href } = useClientRealm();
-  const booked = useBookedOneCalls(session);
   const recent = useRecentOneCalls(session);
 
   return (
-    <div className="space-y-6">
-      {booked.data && booked.data.length > 0 ? (
-        <section aria-labelledby="booked-calls" className="space-y-2">
-          <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <h2 id="booked-calls" className="text-body font-semibold text-ink">
-              Booked for later
-            </h2>
-            <Link href={href(`/c/${session.orgSlug}/callbacks`)} className={TEXT_ACTION}>
-              Move or cancel
-            </Link>
-          </div>
-          <ul className="divide-y divide-line rounded-lg border border-line bg-surface">
-            {booked.data.map((row) => (
-              <li key={row.id} className="flex items-start justify-between gap-3 px-4 py-3">
-                <div className="min-w-0">
-                  <MonoValue className="block text-body tabular-nums text-ink">{formatPhone(row.phone_e164)}</MonoValue>
-                  {row.note ? <p className="break-words text-meta text-ink-muted">{row.note}</p> : null}
-                </div>
-                <span className="shrink-0 text-right text-meta font-medium tabular-nums text-ink">
-                  {formatIST(row.requested_at)}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      ) : booked.error != null ? (
-        <ProblemNotice error={booked.error} onRetry={() => void booked.refetch()} />
-      ) : null}
-
-      <section aria-labelledby="recent-calls" className="space-y-2">
-        <h2 id="recent-calls" className="text-body font-semibold text-ink">
-          Recent calls you made
-        </h2>
+    <section aria-label="Recent calls you made">
+      <Section panel title="Recent calls you made">
         {recent.isLoading ? (
           <Skeleton rows={3} label="Loading recent calls" />
         ) : recent.error != null ? (
-          <ProblemNotice error={recent.error} onRetry={() => void recent.refetch()} />
+          <ProblemNotice what="Your recent calls did not load." error={recent.error} onRetry={() => void recent.refetch()} />
         ) : !recent.data || recent.data.length === 0 ? (
-          <p className="rounded-lg border border-dashed border-line px-4 py-6 text-center text-body text-ink-muted">
-            No calls made from here yet. They show here as they happen.
-          </p>
+          <p className="text-body text-ink-muted">No calls made from here yet. They show here as they happen.</p>
         ) : (
-          <ul className="divide-y divide-line rounded-lg border border-line bg-surface">
+          <ActionRows>
             {recent.data.map((call) => {
-              const outcome = callOutcome(call);
+              const outcome = callResult(call);
               return (
-                <li key={call.id}>
-                  <Link
-                    href={href(`/c/${session.orgSlug}/calls/${call.id}`)}
-                    className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-ink/[0.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand touch:min-h-11"
-                  >
-                    <span className="min-w-0">
-                      <span className="block break-words text-body font-medium text-ink">{callTitle(call)}</span>
-                      <span className="block text-meta text-ink-muted">
-                        {[call.agent_name, formatIST(call.started_at ?? call.created_at)].filter(Boolean).join(" · ")}
+                <ActionRow
+                  key={call.id}
+                  to={href(`/c/${session.orgSlug}/calls/${call.id}`)}
+                  lead={<AgentMark id={call.agent_id} name={call.agent_name} size="lg" />}
+                  title={callTitle(call)}
+                  status={
+                    call.status === LIVE_STATUS ? (
+                      <span className="inline-flex items-center gap-1.5 text-meta text-brand-strong">
+                        <LiveDot />
+                        {outcome.words}
                       </span>
-                    </span>
-                    <span className="flex shrink-0 items-center gap-1 text-meta font-medium text-ink">
-                      {outcome.words}
-                      <ChevronRight aria-hidden className="h-4 w-4 text-ink-faint" />
-                    </span>
-                  </Link>
-                </li>
+                    ) : (
+                      <ResultChip family={outcome.family}>{outcome.words}</ResultChip>
+                    )
+                  }
+                  detail={[call.agent_name, formatIST(call.started_at ?? call.created_at)].filter(Boolean).join(" · ")}
+                />
               );
             })}
-          </ul>
+          </ActionRows>
         )}
-      </section>
-    </div>
+      </Section>
+    </section>
   );
 }
