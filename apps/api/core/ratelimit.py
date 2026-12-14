@@ -384,6 +384,7 @@ RULES: tuple[Rule, ...] = (
     # 20 MB spooled to disk and stored per request is not a `client_api` rate.
     Rule("/v1/kb/uploads", "upload", _m("POST")),
     Rule("/v1/compliance/kyc/documents", "upload", _m("POST")),
+    Rule("/v1/campaigns/contacts/from-excel", "upload", _m("POST")),
     # The other LLM and engine round trips a client starts with one click. Each is gated on
     # the AI allowance, which bounds the money but not the rate: at `client_api` (240/min)
     # one session could queue a model call every quarter second.
@@ -462,6 +463,7 @@ RULES: tuple[Rule, ...] = (
     # stronger claim on a weight and was the one without it.
     Rule("/v1/admin/copilot/ask", "costly", _m("POST")),
     Rule("/v1/admin/copilot/uploads", "upload", _m("POST")),
+    Rule("/v1/admin/call-complaints/*/proof", "upload", _m("POST")),
     Rule("/v1/admin/tenants/*/invitations", "costly", _m("POST")),
     # Model calls on the platform's own key, one click each.
     Rule("/v1/admin/tenants/*/business-copy/refresh", "costly", _m("POST")),

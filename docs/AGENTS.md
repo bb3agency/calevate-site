@@ -87,12 +87,13 @@ client-facing no-training promise is narrowed to OUR conduct. VENDOR-PUBLISHED, 
 founder 27 Aug 2026 and relayed; `sarvam.ai` is egress-blocked from this container.
 
 Our code: admin console, client dashboards, schema-driven extraction + mini-CRM, knowledge
-bases (`kb_chunks` + pgvector in our own Postgres for the dashboard copilot and CRM, D-502;
-in-call retrieval is the engine's own KB), metering/billing, TRAI/DLT/DPDP compliance, and
-the engine adapter. Stack: FastAPI + Python 3.12, Next.js 15 + TypeScript, Postgres 16 (RLS;
+bases (`kb_chunks` + pgvector in our own Postgres for the dashboard copilot, the CRM and, through
+`search_knowledge`, the calls on either engine; D-502, D-1097), metering/billing, TRAI/DLT/DPDP compliance, and
+the call loop and the engine adapters. Stack: FastAPI + Python 3.12, Next.js 15 + TypeScript, Postgres 16 (RLS;
 pgvector — an extension, not a deployable), Redis + ARQ, first-party auth (two realms —
-reaffirmed D-37). Hosting is a general-purpose Hetzner-class VPS (D-25); `infra/` is
-templates nobody has applied.
+reaffirmed D-37). Hosting is a general-purpose VPS, Hostinger India (D-25, D-180), set up
+by hand; `vps-deploy.sh` installs the nginx templates in `infra/`, and the Terraform there has never
+been applied.
 
 ## Setup & commands
 
@@ -135,8 +136,8 @@ make web-check                # frontend: typecheck + lint + vitest + browser ax
   API client via `pnpm -C apps/web gen:api` (never hand-write fetchers).
 - `apps/api` — modular monolith; modules own their tables; no cross-module SQL.
 - `apps/voice-runtime` — latency-critical: the engine's webhooks and the phone carriers'
-  callbacks, none of them signed, so each is checked by the secret in the address we gave and
-  read back before it is believed; ack <500ms, defer to workers; deployed independently. In-call
+  callbacks. Each is checked by the secret in the address we gave and read back before it is
+  believed; Plivo alone also signs, and its signature is checked too; ack <500ms, defer to workers; deployed independently. In-call
   actions and caller lookups land
   on the api at `/v1/worker/engine-actions/**` and `/v1/worker/engine-lookups/**`.
 - `apps/workers` — ARQ jobs; idempotent, keyed by call_id; **3 attempts total** (i.e. 2
@@ -290,8 +291,8 @@ yours. CLAUDE.md hard rule 10 carries the full argument.
 ## PR conventions
 
 Small vertical slices aligned to `docs/ROADMAP.md` milestones. PR description links the
-doc section it implements. Auth/billing/compliance code requires the review checklist in
-`runbooks/review-checklist.md`. Terraform changes include `plan` output.
+doc section it implements. Auth/billing/compliance code is reviewed before it merges,
+against the hard rules of `CLAUDE.md`. Terraform changes include `plan` output.
 
 ## Domain terms
 

@@ -1,7 +1,8 @@
 """The edge's TLS vhosts: origin pulls, one HSTS header, and the apex redirects.
 
-D-734: every TLS vhost includes the origin-pull snippet through one switch, which defaults
-OFF so a deploy cannot require a client certificate before Cloudflare sends one.
+D-734: every TLS vhost includes the origin-pull snippet through one switch, which starts
+OFF so a deploy cannot require a client certificate before Cloudflare sends one, and then
+stays as it was installed.
 D-734: a proxied response carries exactly one `Strict-Transport-Security`, the edge's.
 D-732: signup, invitation acceptance and the OAuth callbacks are sent from the apex to
 `app.`, which is the only origin the API credentials for them.
@@ -9,7 +10,9 @@ D-732: signup, invitation acceptance and the OAuth callbacks are sent from the a
 
 from __future__ import annotations
 
+import os
 import re
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -81,16 +84,35 @@ def test_each_switch_state_has_a_snippet_saying_what_it_does(
         assert "ssl_client_certificate /etc/nginx/certs/calevate-origin-pull-ca.pem;" in body
 
 
-def test_the_deploy_renders_the_switch_and_defaults_it_off() -> None:
-    assert ': "${CF_ORIGIN_PULL:=off}"' in DEPLOY
+def test_the_deploy_renders_the_switch() -> None:
     subst = re.search(r"local subst='([^']+)'", DEPLOY)
     assert subst is not None and "${CF_ORIGIN_PULL}" in subst.group(1)
     assert "off|optional|on)" in DEPLOY
 
 
+@pytest.mark.parametrize("installed", [None, "off", "optional", "on"])
+def test_a_deploy_that_is_not_told_the_switch_keeps_the_installed_one(
+    installed: str | None, tmp_path: Path
+) -> None:
+    """The hand commands of the runbooks and the auto-deploy timer do not name it."""
+    if installed is not None:
+        rendered = SITE.replace("${CF_ORIGIN_PULL}", installed)
+        (tmp_path / "calevate-site.conf").write_text(rendered, encoding="utf-8", newline="\n")
+    read = re.search(r"^installed_origin_pull\(\) \{.*?^\}", DEPLOY, re.S | re.M)
+    assert read is not None
+    assert ': "${CF_ORIGIN_PULL:=$(installed_origin_pull)}"' in DEPLOY
+    answer = subprocess.run(
+        ["bash", "-euo", "pipefail", "-c", f"{read.group(0)}\ninstalled_origin_pull"],
+        env={"PATH": os.environ["PATH"], "NGINX_CONF_DIR": str(tmp_path)},
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert answer.stdout == (installed or "off")
+
+
 def test_the_deploy_workflow_hands_the_render_the_switch() -> None:
-    """The render defaults the switch off and the workflow installs it on the live edge, so a
-    workflow that did not pass it would turn origin pulls off on the next nginx change."""
+    """An operator changes the switch as a repository variable, so the workflow passes it."""
     workflow = (ROOT / ".github" / "workflows" / "deploy.yml").read_text("utf-8")
     subst = re.search(r"local subst='([^']+)'", DEPLOY)
     assert subst is not None

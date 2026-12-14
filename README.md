@@ -11,15 +11,16 @@ The operating manual for coding agents is [CLAUDE.md](CLAUDE.md) (and
 ```
 apps/web            Next.js 15 (App Router) + TS — admin.calevate.tech + app.calevate.tech
 apps/api            FastAPI modular monolith
-apps/voice-runtime  FastAPI — Bolna's call events and the carriers' callbacks. LATENCY-CRITICAL.
+apps/voice-runtime  FastAPI — the carriers' callbacks and Bolna's call events. LATENCY-CRITICAL.
 apps/voice-worker   Our own call loop (`ENGINE=pipecat`), on Plivo or Exotel.
 apps/workers        ARQ workers — post-call pipeline, recordings,
                     embeddings, campaigns, number rental
 packages/shared     Pydantic models, VoiceEngine protocol, normalized events
 infra/              nginx templates, backup units + wal-g config, object-lifecycle
                     policy, and Terraform whose only resource is that S3 lifecycle
-                    config. No host, no network, no DNS; nothing applied (the host is a
-                    Hostinger India VPS, D-180, set up by hand per DEPLOYMENT.md)
+                    config, never applied. The host is a Hostinger India VPS (D-180),
+                    set up by hand per DEPLOYMENT.md; `scripts/vps-deploy.sh` installs
+                    the nginx templates
 .github/workflows/  CI (listed under infra/ here until D-102's sweep; it never lived there)
 ```
 
@@ -38,12 +39,14 @@ cp .env.example .env
 make check                    # ruff + mypy + pytest + web typecheck
 ```
 
-Run the four services:
+Run the services (`make dev` starts them from one shell; our own call loop is a project apart,
+`runbooks/voice-worker.md`):
 
 ```bash
 uv run uvicorn apps.api.main:app --reload --port 8000
 uv run python -m uvicorn main:app --reload --port 8100 --app-dir apps/voice-runtime
 uv run arq apps.workers.settings.WorkerSettings
+uv run arq apps.workers.settings.BulkWorkerSettings   # document reads, test runs, AI copy (D-929)
 pnpm --filter web dev
 ```
 

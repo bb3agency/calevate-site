@@ -335,9 +335,8 @@ Client realm (`/c/<slug>/…`)
   more than is true today. Word, Excel, CSV, text and photos are read and used by every
   agent; a PDF or a link is read into a copy the owner and Pip can open and search, and its row
   says whether the agents use it (`reaches_agents`, `kb.service.upload_reaches_agents`): a PDF
-  reaches them once its words are read (D-868). A file is never refused for a symbol the rendering font lacks: arrows are
-  spelled out (`->`, `<-`, `<->`) and other uncovered symbols left out; only letters of a
-  script the font lacks are still refused (D-925, `kb/pdf_render._drawable`),
+  reaches them once its words are read (D-868). A file is never refused for its symbols or its script: the words are kept as they were read and
+  nothing is drawn from them,
   **`/usage`** (usage panel + the §2b client cap editor) ·
   **`/ai-assist`** ("AI help" — what the console's dashboard AI has used this month
   against the allowance the plan includes, and the ONE place in either realm where a
