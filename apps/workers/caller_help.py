@@ -4,12 +4,12 @@ Queued through the outbox by `agents/caller_help.queue_pass`, on the D-889 pass 
 (`agents/agent_pass`). One pass:
 
 1. **Claim** the agent's `caller_help_state` from `queued` to `running`.
-2. **Read** what the agent does: its latest saved script (with each section's small steps,
-   D-908), its campaigns' names, purposes and goals, and the business's own details and
-   analysis. Redacted before anything leaves (D-127 G-1/G-2); asked of our Gemini only, the
-   lead-detail suggestions' rule, so an owner's script never reaches the Sarvam standby whose
-   terms permit training on inputs.
-3. **Nothing to judge?** An agent with no script and no campaign brief is stored as
+2. **Read** what the agent does: the scripts of its open campaigns and inbound lines and its
+   own latest saved one (with each section's small steps, D-908), what each job is for, and
+   the business's own details and analysis. Redacted before anything leaves (D-127
+   G-1/G-2); asked of our Gemini only, the lead-detail suggestions' rule, so an owner's
+   script never reaches the Sarvam standby whose terms permit training on inputs.
+3. **Nothing to judge?** An agent with no script anywhere and no job brief is stored as
    suggesting neither, at no cost: the founder's rule is that the judgement comes from what
    the agent does, and the business alone does not say that.
 4. **Unchanged?** Inputs hashing as the last finished pass spend nothing.
@@ -46,6 +46,7 @@ from apps.api.core.logging import get_logger
 from apps.api.crm import assist as crm_assist
 from apps.api.db.session import tenant_session
 from apps.api.tenancy import business_copy
+from apps.workers.agent_jobs import BOTH_WAYS, DIRECTION_WORDS, agent_jobs
 from apps.workers.field_suggestions import script_text
 from apps.workers.lead_fields_draft import business_context
 from apps.workers.redaction import redact
@@ -55,21 +56,20 @@ log = get_logger(__name__)
 
 JOB_NAME: Final = JOB
 #: Part of the inputs hash, so a changed question re-judges every agent at its next trigger.
-PROMPT_VERSION: Final = 2
+PROMPT_VERSION: Final = 3
 TIMEOUT_S: Final = 30.0
 MAX_TOKENS: Final = 400
 SCRIPT_CHARS: Final = 6000
 BUSINESS_CHARS: Final = 1500
-CAMPAIGNS: Final = 5
 
 SYSTEM_PROMPT: Final = (
     f"You look at ONE phone agent of {BUSINESS_FRAME} and answer two questions about "
-    "the people it talks to, from what the agent's script and campaigns say it does on the "
-    "call.\n"
+    "the people it talks to, from what the agent's scripts, campaigns and inbound lines say it "
+    "does on the call.\n"
     "screen_guide: during the call, does the agent walk the person through something on "
     "their own phone or computer, such as installing or opening an app, signing up or "
     "logging in, filling an online form, finding a page or a button, or paying online? Yes "
-    "only when the script or a campaign says the agent does that ON the call. That the "
+    "only when a script, campaign or line says the agent does that ON the call. That the "
     "business has an app or website is not enough; sending a link to open later is not "
     "enough.\n"
     "give_time: during the call, does the agent ask the person to do something that keeps "
@@ -104,7 +104,7 @@ _ANSWER_SCHEMA: Final = {
 class Inputs:
     #: The redacted text the model reads.
     description: str
-    #: Whether the agent itself says anything: a script or a campaign brief.
+    #: Whether the agent itself says anything: a script, or a job's brief or script.
     has_agent_words: bool
 
     def digest(self) -> str:
@@ -148,32 +148,20 @@ async def gather(tenant_id: UUID, agent_id: UUID) -> Inputs:
                 {"aid": agent_id},
             )
         ).first()
-        campaigns = (
-            await session.execute(
-                text(
-                    "SELECT name, purpose, goal FROM campaigns WHERE agent_id = :aid "
-                    "ORDER BY created_at DESC LIMIT :n"
-                ),
-                {"aid": agent_id, "n": CAMPAIGNS},
-            )
-        ).all()
+        jobs = await agent_jobs(session, agent_id)
         copy = await business_copy.read_state(session)
     name, direction, script, body = agent if agent is not None else ("", "", None, None)
     said = agent_script_text(script) or _clip(body, SCRIPT_CHARS)
-    briefs = [
-        f"Campaign '{c[0]}': why it calls: {c[1] or 'not given'}; a good call ends with: "
-        f"{c[2] or 'not given'}"
-        for c in campaigns
-        if c[1] or c[2]
-    ]
-    job = {"inbound": "answers calls", "outbound": "places calls"}.get(
-        str(direction), "answers and places calls"
-    )
-    parts = [f"The agent: '{name}', which {job}."]
+    briefs = [brief for job in jobs if (brief := job.brief())]
+    scripts = [(job, words) for job in jobs if (words := agent_script_text(job.script))]
+    parts = [f"The agent: '{name}', which {DIRECTION_WORDS.get(str(direction), BOTH_WAYS)}."]
     if said:
         parts.append("Its script:\n" + said[:SCRIPT_CHARS])
     if briefs:
-        parts.append("Its campaigns:\n" + "\n".join(briefs))
+        parts.append("Its campaigns and inbound lines:\n" + "\n".join(briefs))
+    for job, words in scripts:
+        # An equal share each, so one long script does not push the others out.
+        parts.append(f"Its script on '{job.name}':\n" + words[: SCRIPT_CHARS // len(scripts)])
     parts.append("The business:\n" + description[:BUSINESS_CHARS])
     guide = copy.copy.screen_guide if copy is not None and copy.copy is not None else None
     if guide is not None:
@@ -185,7 +173,7 @@ async def gather(tenant_id: UUID, agent_id: UUID) -> Inputs:
         )
     return Inputs(
         description=redact("\n\n".join(parts)).text,
-        has_agent_words=bool(said or briefs),
+        has_agent_words=bool(said or briefs or scripts),
     )
 
 
