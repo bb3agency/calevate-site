@@ -19,6 +19,8 @@ import { AGENT_LANGUAGES, LANGUAGE_NAMES, baseOf, languageLabel } from "@/lib/la
 import { lookup } from "@/lib/lookup";
 import {
   MAX_PAIRS,
+  MAX_SENTENCES,
+  MAX_SENTENCE_CHARS,
   MAX_VOICES_PER_PROVIDER,
   downloadRoundCsv,
   pairCount,
@@ -226,7 +228,16 @@ function NewRoundForm({
   const lines = sentenceLines(sentences);
   const pairs = pairCount(cartesia.length, sarvam.length, lines.length);
   const tooMany = pairs > MAX_PAIRS;
+  // Code points, which is what the server counts.
+  const tooLong = lines.filter((line) => [...line].length > MAX_SENTENCE_CHARS).length;
+  const sentenceProblem =
+    lines.length > MAX_SENTENCES
+      ? `Keep to ${MAX_SENTENCES} sentences: there are ${lines.length}.`
+      : tooLong > 0
+        ? `${tooLong} ${tooLong === 1 ? "sentence is" : "sentences are"} over ${MAX_SENTENCE_CHARS} characters.`
+        : null;
   const canStart =
+    sentenceProblem === null &&
     cartesia.length > 0 && sarvam.length > 0 && lines.length > 0 && !tooMany;
 
   return (
@@ -274,8 +285,8 @@ function NewRoundForm({
           <label className="block">
             <span className={FIELD_LABEL}>Sentences, one per line</span>
             <span className={FIELD_HINT}>
-              From our spoken style for {languageLabel(language)}. Up to 20, each at
-              most 200 characters.
+              From our spoken style for {languageLabel(language)}. Up to {MAX_SENTENCES}, each at
+              most {MAX_SENTENCE_CHARS} characters.
             </span>
             <textarea
               className={`${FIELD} min-h-48 resize-y`}
@@ -298,7 +309,7 @@ function NewRoundForm({
             waitingFor={
               canStart || tooMany
                 ? null
-                : "Choose a voice on each side and at least one sentence."
+                : (sentenceProblem ?? "Choose a voice on each side and at least one sentence.")
             }
             disabled={tooMany}
           >

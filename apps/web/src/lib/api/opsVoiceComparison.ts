@@ -54,6 +54,8 @@ export const trialPath = (id: string) =>
 /** The server's limits (`ops/voice_comparison.py`), restated for the form's own hints. */
 export const MAX_VOICES_PER_PROVIDER = 3;
 export const MAX_PAIRS = 120;
+export const MAX_SENTENCES = 20;
+export const MAX_SENTENCE_CHARS = 200;
 
 export const voiceComparisonKeys = {
   all: ["admin", "ops", "voice-comparison"] as const,

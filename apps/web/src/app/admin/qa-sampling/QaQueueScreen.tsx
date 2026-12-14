@@ -136,7 +136,7 @@ export function QaQueueScreen() {
         }
       />
 
-      <WorkBand data={data} filters={filters} search={search} />
+      <WorkBand data={data} failed={queue.error !== null} filters={filters} search={search} />
 
       <Filters data={data} filters={filters} update={update} />
 
@@ -201,10 +201,13 @@ function useQueueFilters(): [QueueFilters, (change: Partial<QueueFilters>) => vo
 /** The headline and the one action the screen exists for. */
 function WorkBand({
   data,
+  failed,
   filters,
   search,
 }: {
   data: QaQueuePage | undefined;
+  /** The last read failed: with nothing held, the headline must not go on "checking". */
+  failed: boolean;
   filters: QueueFilters;
   search: string;
 }) {
@@ -225,7 +228,9 @@ function WorkBand({
       <div className="min-w-0">
         <p className="text-heading text-ink">
           {waitingHere === undefined
-            ? "Checking the queue…"
+            ? failed
+              ? "The queue could not be read"
+              : "Checking the queue…"
             : waitingHere === 0
               ? "Nothing waiting for review"
               : `${calls(waitingHere)} waiting for review`}
@@ -352,7 +357,7 @@ function Empty({
     return (
       <EmptyState
         message="No calls match these filters"
-        hint={data.waiting_total > 0 ? `${calls(data.waiting_total)} are waiting across every client.` : undefined}
+        hint={data.waiting_total > 0 ? `${calls(data.waiting_total)} ${data.waiting_total === 1 ? "is" : "are"} waiting across every client.` : undefined}
         action={
           <button type="button" onClick={onClear} className={TEXT_ACTION}>
             Clear the filters
