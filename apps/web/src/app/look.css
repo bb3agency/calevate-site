@@ -203,7 +203,7 @@
 }
 
 /* A sideways scroller on a white sheet covers its edge shadow in white, on the canvas in the canvas. */
-:root:has([data-look="whyb"]) :is([data-slot="panel"], [data-slot="card"], [data-slot="table"], [role="dialog"]) {
+:root:has([data-look="whyb"]) :is([data-slot="panel"], [data-slot="card"], [data-slot="disclosure"], [data-slot="table"], [role="dialog"]) {
   --scroll-ground: var(--surface);
 }
 
