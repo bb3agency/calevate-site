@@ -6,6 +6,7 @@ import { useState } from "react";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { ConfirmDialog } from "@/components/confirmDialog";
 import { EmptyState } from "@/components/console/emptyState";
+import { Panel, PanelSections } from "@/components/console/panel";
 import { Section, TEXT_ACTION, TEXT_ACTION_DANGER } from "@/components/console/section";
 import { SettingRow, SettingRows } from "@/components/console/settingRow";
 import { StatusPill } from "@/components/console/statusPill";
@@ -65,9 +66,12 @@ export function ExistingNumberSection({ fromCalevateHref }: { fromCalevateHref: 
   const data = forwarding.data;
 
   return (
-    <div className="space-y-3">
-      <RestrictionNote reason={write.reason} />
+    <>
+      <Panel className="empty:hidden">
+        <RestrictionNote reason={write.reason} />
+      </Panel>
       <Section
+        panel
         title="Your existing number"
         description="Keep the number callers know. Its calls reach your agent."
         action={
@@ -81,7 +85,7 @@ export function ExistingNumberSection({ fromCalevateHref }: { fromCalevateHref: 
         {forwarding.isLoading ? (
           <Skeleton rows={4} label="Loading your numbers" />
         ) : forwarding.error || !data ? (
-          <ProblemNotice error={forwarding.error ?? new Error("Your numbers did not load.")} onRetry={() => void forwarding.refetch()} />
+          <ProblemNotice what="Your numbers did not load." error={forwarding.error ?? new Error("Your numbers did not load.")} onRetry={() => void forwarding.refetch()} />
         ) : data.lines.length === 0 ? (
           <EmptyState
             align="start"
@@ -100,7 +104,7 @@ export function ExistingNumberSection({ fromCalevateHref }: { fromCalevateHref: 
             }
           />
         ) : (
-          <div className="divide-y divide-line">
+          <PanelSections>
             {data.lines.map((line) => (
               <LineSettings
                 key={line.id}
@@ -110,10 +114,10 @@ export function ExistingNumberSection({ fromCalevateHref }: { fromCalevateHref: 
                 testingAvailable={data.testing_available}
               />
             ))}
-          </div>
+          </PanelSections>
         )}
       </Section>
-    </div>
+    </>
   );
 }
 
@@ -122,16 +126,17 @@ export function ExistingNumberSection({ fromCalevateHref }: { fromCalevateHref: 
 export function CallsAtOnce({ session }: { session: Session }) {
   const lines = useMyCallLines(session);
   return (
-    <Section title="Calls at once">
+    <Section panel title="Calls at once">
       {lines.isLoading ? (
         <Skeleton rows={1} label="Loading calls at once" />
       ) : lines.error || !lines.data ? (
         <ProblemNotice
+          what="Calls at once did not load."
           error={lines.error ?? new Error("This did not load.")}
           onRetry={() => void lines.refetch()}
         />
       ) : (
-        <SettingRows className="border-y border-line">
+        <SettingRows className="-my-3">
           <SettingRow
             label={callsAtOnce(lines.data.call_lines)}
             hint={<AskForMoreLines session={session} />}
@@ -176,7 +181,7 @@ function LineSettings({
   const target = line.calevate_number_e164;
 
   return (
-    <div className="space-y-6 py-6 first:pt-0">
+    <div className="space-y-4">
       {line.quiet_since && (
         <NoticeBox
           tone="warn"
@@ -336,13 +341,14 @@ export function SaveNumber({ session }: { session: Session }) {
   const offer = offerNoun(capabilitiesOf(useBusinessCopy(session).data));
   return (
     <Section
+      panel
       title="Ask callers to save your number"
       info="Sent once to each caller on WhatsApp, only to callers who agreed to messages and are not on your do-not-call list, in their language. It names your business and the number your agent calls from. We pay for it."
     >
       {state.isLoading ? (
         <Skeleton rows={1} label="Loading the setting" />
       ) : state.error || !state.data ? (
-        <ProblemNotice error={state.error ?? new Error("This setting did not load.")} onRetry={() => void state.refetch()} />
+        <ProblemNotice what="This setting did not load." error={state.error ?? new Error("This setting did not load.")} onRetry={() => void state.refetch()} />
       ) : (
         <div className="space-y-2">
           <ToggleSwitch

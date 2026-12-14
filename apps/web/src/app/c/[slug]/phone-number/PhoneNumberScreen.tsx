@@ -4,12 +4,15 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 
 import { SegmentedControl, type SegmentedOption } from "@/components/interior/segmented-control";
-import { PageHeader } from "@/components/console/pageHeader";
+import { AgentMark } from "@/components/console/agentMark";
+import { PageTop } from "@/components/console/pageTop";
+import { PageColumns, PageStack, Panel, PanelSections } from "@/components/console/panel";
 import { Section } from "@/components/console/section";
-import { NoticeBox, ProblemNotice, SECONDARY_BUTTON_SM, Skeleton, formatPhone } from "@/components/ui";
+import { NoticeBox, ProblemNotice, SECONDARY_BUTTON_SM, Skeleton, formatCount, formatCountOf, formatPhone } from "@/components/ui";
 import { resolvePlaceholders } from "@/lib/legal/placeholders";
 import { useAgents, type Agent } from "@/lib/api/agents";
 import { useCampaignNumbers, type CampaignNumber } from "@/lib/api/campaigns";
+import { callsAtOnce, useMyCallLines } from "@/lib/api/callLines";
 import { useNewNumber } from "@/lib/api/newNumbers";
 import { useOwnNumbersStatus } from "@/lib/api/ownNumbers";
 import { useClientRealm } from "@/lib/api/session";
@@ -43,8 +46,15 @@ export function PhoneNumberScreen() {
     href(`/c/${session.orgSlug}/phone-number${to === FROM_CALEVATE_SECTION ? "" : `?section=${to}`}`);
 
   return (
-    <div className="max-w-4xl space-y-6 pb-12">
-      <PageHeader description="The numbers your agents answer and call from." />
+    <PageStack>
+      <PageTop
+        summary={
+          <>
+            The numbers your agents answer and call from.
+            {section === FROM_CALEVATE_SECTION ? <NumbersSentence /> : null}
+          </>
+        }
+      />
       <SegmentedControl
         label="Which numbers"
         options={SECTIONS}
@@ -57,7 +67,28 @@ export function PhoneNumberScreen() {
       ) : (
         <CalevateNumbers />
       )}
-    </div>
+    </PageStack>
+  );
+}
+
+/** How many numbers, how many are ready or stopped, and how many calls at once: from the same
+ *  reads the panels below print, so nothing more is asked of the server. */
+function NumbersSentence() {
+  const { session } = useClientRealm();
+  const rows = useCampaignNumbers(session).data;
+  const agents = useAgents(session).data;
+  const lines = useMyCallLines(session).data;
+  if (!rows || rows.length === 0 || !agents) return null;
+  const ready = rows.filter(
+    (number) => numberState(number, agents.find((agent) => agent.id === number.agent_id), false).tone === "ok",
+  ).length;
+  const stopped = rows.filter((number) => number.held).length;
+  return (
+    <>
+      {" "}
+      <b>{formatCountOf(rows.length, "number")}</b>, {formatCount(ready)} ready
+      {stopped > 0 ? <>, {formatCount(stopped)} stopped</> : null}.{lines ? <> {callsAtOnce(lines.call_lines)}.</> : null}
+    </>
   );
 }
 
@@ -85,41 +116,78 @@ function CalevateNumbers() {
   const old = newNumber.data?.old_numbers ?? [];
   const left = newNumber.data?.step === "not_started" && old.length > 0;
   const getNumber = moving ? null : own.isLoading || newNumber.isLoading ? (
-    <Skeleton rows={3} label="Loading how to get a number" />
+    <Panel>
+      <Skeleton rows={3} label="Loading how to get a number" />
+    </Panel>
   ) : own.error || !own.data ? (
-    <ProblemNotice error={own.error ?? new Error("Your number options did not load.")} onRetry={() => void own.refetch()} />
+    <Panel>
+      <ProblemNotice
+        what="Your number options did not load."
+        error={own.error ?? new Error("Your number options did not load.")}
+        onRetry={() => void own.refetch()}
+      />
+    </Panel>
   ) : ownNumbers ? (
     <OwnNumbersJourney status={own.data} />
   ) : own.data.trial !== null ? (
-    <TrialLockNotice lock="numbers" />
+    <Panel className="empty:hidden">
+      <TrialLockNotice lock="numbers" />
+    </Panel>
   ) : (
-    none || left ? <AskForANumber /> : <AskForAnother />
+    <Panel>{none || left ? <AskForANumber /> : <AskForAnother />}</Panel>
   );
 
   return (
-    <div className="space-y-6">
+    <PageColumns
+      side={
+        <>
+          <CallsAtOnce session={session} />
+          <SaveNumber session={session} />
+          <SpamLabels />
+        </>
+      }
+    >
       {newNumber.error && (
-        <ProblemNotice error={newNumber.error} onRetry={() => void newNumber.refetch()} />
+        <Panel>
+          <ProblemNotice
+            what="Where your new number stands did not load."
+            error={newNumber.error}
+            onRetry={() => void newNumber.refetch()}
+          />
+        </Panel>
       )}
       {moving && newNumber.data && <NewNumberTask task={newNumber.data} />}
       {/* With no number yet, getting one IS the job, so it comes first. */}
       {none && getNumber}
 
-      {numbers.error && <ProblemNotice error={numbers.error} onRetry={() => numbers.refetch()} />}
+      {numbers.error && (
+        <Panel>
+          <ProblemNotice what="Your numbers did not load." error={numbers.error} onRetry={() => numbers.refetch()} />
+        </Panel>
+      )}
       {numbers.isLoading || !rows ? (
-        !numbers.error && <Skeleton rows={3} />
+        !numbers.error && (
+          <Panel>
+            <Skeleton rows={3} />
+          </Panel>
+        )
       ) : none ? null : agents.isLoading ? (
-        <Skeleton rows={3} label="Loading your agents" />
+        <Panel>
+          <Skeleton rows={3} label="Loading your agents" />
+        </Panel>
       ) : agents.data === undefined ? (
         // Each card's state is read off its agent, so without the agents it would claim
         // "No agent yet" for a number that has one.
-        <ProblemNotice
-          error={agents.error ?? new Error("Your agents did not load.")}
-          onRetry={() => void agents.refetch()}
-        />
+        <Panel>
+          <ProblemNotice
+            what="Your agents did not load."
+            error={agents.error ?? new Error("Your agents did not load.")}
+            onRetry={() => void agents.refetch()}
+          />
+        </Panel>
       ) : (
-        <Section title="Your numbers">
-          <div>
+        <Section panel title="Your numbers">
+          <PanelSections>
             {rows.map((number) => (
               <NumberCard
                 key={number.id}
@@ -130,15 +198,12 @@ function CalevateNumbers() {
                 releasable={ownNumbers && number.releasable === true}
               />
             ))}
-          </div>
+          </PanelSections>
         </Section>
       )}
 
       {!none && getNumber}
-      <CallsAtOnce session={session} />
-      <SaveNumber session={session} />
-      <SpamLabels />
-    </div>
+    </PageColumns>
   );
 }
 
@@ -164,6 +229,31 @@ const SECTIONS: SegmentedOption[] = [
   { value: EXISTING_SECTION, label: "Your existing number" },
 ];
 
+/** A number's state in a word. `old`: calls no longer run where it is, so it waits for the new
+ *  number and not for us. */
+function numberState(
+  number: CampaignNumber,
+  agent: Agent | undefined,
+  old: boolean,
+): { text: string; tone: "ok" | "warn" | "stop" | "neutral" } {
+  if (number.held) return { text: "Calls stopped", tone: "stop" };
+  if (!number.supplied_by_us && number.dlt_status !== "registered") return { text: "Registration in progress", tone: "neutral" };
+  if (agent === undefined || agent.status === "archived") return { text: "No agent yet", tone: "neutral" };
+  // Only a switched-on agent answers or calls (`engine_numbers.wanted_attachment` needs
+  // `live`). An answering number is Ready only once the platform routes it (`answerable`);
+  // until then it is still being set up, which is ours to finish, not the owner's.
+  if (agent.status !== "live") return { text: `${agent.name} is off`, tone: "neutral" };
+  if (agent.direction !== "outbound" && number.supplied_by_us && !number.answerable)
+    return { text: old ? "Old number" : "Setting up", tone: "neutral" };
+  if (receivesOnlyOf(number)) return { text: "Receives calls only", tone: "warn" };
+  return { text: "Ready", tone: "ok" };
+}
+
+/** It was got to call out from and no longer can (`places_calls`, the launch gate's own rule). */
+function receivesOnlyOf(number: CampaignNumber): boolean {
+  return !number.held && !number.places_calls && number.direction !== "inbound";
+}
+
 /** One number: the number, one word for its state, what happens on it, and its agent. */
 function NumberCard({
   number,
@@ -184,24 +274,8 @@ function NumberCard({
 }) {
   const { session, href } = useClientRealm();
   const answers = agent !== undefined && agent.direction !== "outbound";
-  // It was got to call out from and no longer can (`places_calls`, the launch gate's own rule).
-  const receivesOnly = !number.held && !number.places_calls && number.direction !== "inbound";
-  // Only a switched-on agent answers or calls (`engine_numbers.wanted_attachment` needs
-  // `live`). An answering number is Ready only once the platform routes it (`answerable`);
-  // until then it is still being set up, which is ours to finish, not the owner's.
-  const status = number.held
-    ? { text: "Calls stopped", tone: "stop" as const }
-    : !number.supplied_by_us && number.dlt_status !== "registered"
-      ? { text: "Registration in progress", tone: "neutral" as const }
-      : agent === undefined
-        ? { text: "No agent yet", tone: "neutral" as const }
-        : agent.status !== "live"
-          ? { text: `${agent.name} is off`, tone: "neutral" as const }
-          : answers && number.supplied_by_us && !number.answerable
-            ? { text: old ? "Old number" : "Setting up", tone: "neutral" as const }
-            : receivesOnly
-              ? { text: "Receives calls only", tone: "warn" as const }
-              : { text: "Ready", tone: "ok" as const };
+  const receivesOnly = receivesOnlyOf(number);
+  const status = numberState(number, agent, old);
   // A number on an Inbound line answers with the line (`NumberAssignment` says which), so
   // naming its agent here would describe the agent-centred model the line replaced.
   const doing = number.inbound_line_id
@@ -216,24 +290,27 @@ function NumberCard({
             : `${agent.name} calls out from this number.`
           : `${agent.name} answers calls to this number and calls out from it.`;
   return (
-    <div className="space-y-3 border-b border-line py-5 last:border-b-0">
+    <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         {/* The client's OWN number, not a called party's (hard rule 6 is about those). */}
-        <p className="font-mono text-heading tabular-nums text-ink">{formatPhone(number.e164)}</p>
+        <p className="font-mono text-[19px] leading-7 font-semibold tabular-nums text-ink">{formatPhone(number.e164)}</p>
         <StatusPill tone={status.tone}>{status.text}</StatusPill>
       </div>
       {(doing !== null || (agent !== undefined && agent.status !== "live")) && (
-        <p className="text-body text-ink-muted">
-          {doing}
-          {agent !== undefined && agent.status !== "live" && (
-            <>
-              {doing !== null && " "}
-              <Link href={href(`/c/${session.orgSlug}/agents/${agent.id}`)} className="underline">
-                Switch {agent.name} on
-              </Link>
-            </>
-          )}
-        </p>
+        <div className="flex items-start gap-2 text-body text-ink-muted">
+          {agent !== undefined && <AgentMark id={agent.id} name={agent.name} />}
+          <p className="min-w-0 [overflow-wrap:anywhere]">
+            {doing}
+            {agent !== undefined && agent.status !== "live" && (
+              <>
+                {doing !== null && " "}
+                <Link href={href(`/c/${session.orgSlug}/agents/${agent.id}`)} className="underline">
+                  Switch {agent.name} on
+                </Link>
+              </>
+            )}
+          </p>
+        </div>
       )}
       {receivesOnly && !anotherCalls && (
         <p className="text-body text-ink-muted">To call out again, get a new number below.</p>

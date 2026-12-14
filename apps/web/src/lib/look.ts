@@ -25,6 +25,7 @@ const CONVERTED: readonly LookRoute[] = [
   { path: "/c/*/agents", exact: true },
   { path: "/c/*/agents/*", exact: true },
   { path: "/c/*/ai-assist" },
+  { path: "/c/*/assistant" },
   { path: "/c/*/knowledge" },
   { path: "/c/*/attention" },
   { path: "/c/*/callbacks" },

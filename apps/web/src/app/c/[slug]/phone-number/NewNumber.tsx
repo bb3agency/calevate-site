@@ -56,7 +56,7 @@ export function NewNumberTask({ task }: { task: NewNumber }) {
   if (task.step === "not_started" || task.step === "done") return null;
   const place = task.step === "waiting" ? (task.e164 ? 3 : 2) : PLACE[task.step];
   return (
-    <Section title="Your new number">
+    <Section panel title="Your new number">
       <div className="space-y-4">
         <p className="text-meta tabular-nums text-ink-muted">Step {place} of 4</p>
         <Body task={task} />
@@ -250,7 +250,7 @@ function Callers({ task }: { task: NewNumber }) {
       )}
       {still.length > 0 && forwarding.isLoading && <Skeleton rows={1} label="Loading your existing number" />}
       {still.length > 0 && newId && (
-        <ul className="divide-y divide-line border-y border-line">
+        <ul className="divide-y divide-line">
           {still.map((line) => {
             const own = forwarding.data?.lines.find((one) => one.id === line.id);
             return own ? <Forwarded key={line.id} line={own} newId={newId} canMove={write.allowed} /> : null;

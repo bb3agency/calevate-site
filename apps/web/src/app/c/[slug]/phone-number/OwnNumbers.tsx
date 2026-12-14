@@ -30,7 +30,6 @@ import {
   MonoValue,
   NoticeBox,
   PRIMARY_BUTTON,
-  PRIMARY_BUTTON_SM,
   ProblemNotice,
   RestrictionNote,
   SECONDARY_BUTTON_SM,
@@ -150,7 +149,7 @@ function StepRow({
 }) {
   const badge = state === "later" ? null : STEP_BADGE[state];
   return (
-    <li className="py-4">
+    <li className="py-4 first:pt-0 last:pb-0">
       <div className="flex flex-wrap items-center gap-2">
         <h3 className={`text-body font-semibold ${state === "later" ? "text-ink-muted" : "text-ink"}`}>
           {index}. {title}
@@ -159,7 +158,7 @@ function StepRow({
           <StatusPill tone={badge.tone}>{badge.text}</StatusPill>
         )}
       </div>
-      <div className="mt-2 space-y-2 text-body text-ink-muted">{children}</div>
+      <div className="mt-1 space-y-2 text-body text-ink-muted">{children}</div>
     </li>
   );
 }
@@ -209,13 +208,14 @@ function CreditFirst({ status, stage }: { status: OwnNumbersStatus; stage: "tria
 
   return (
     <Section
+      panel
       title={
         stage === "trial"
           ? "Your own phone number comes after the trial"
           : "Add credit to get your own phone number"
       }
     >
-      <div className="space-y-4 p-4">
+      <div className="space-y-4">
         <p className="text-body text-ink">{lead}</p>
         <Link
           href={href(`/c/${session.orgSlug}/billing?tab=credits`)}
@@ -226,7 +226,7 @@ function CreditFirst({ status, stage }: { status: OwnNumbersStatus; stage: "tria
 
         <div className="border-t border-line pt-4">
           <h3 className="text-body font-semibold text-ink">After you add credit</h3>
-          <ol>
+          <ol className="mt-3 divide-y divide-line">
             <StepRow index={1} title="Verify your business" state={kycDone ? "done" : "later"}>
               {!kycDone && (
                 <p>
@@ -276,9 +276,9 @@ function Journey({ status }: { status: OwnNumbersStatus }) {
     status.step === "business_details" && (detailsStatus === "rejected" || detailsStatus === "needs_gst");
 
   return (
-    <Section title="Get a phone number in your business's name">
-      <div className="space-y-4 p-4">
-        <ol className="space-y-3">
+    <Section panel title="Get a phone number in your business's name">
+      <div className="space-y-4">
+        <ol className="divide-y divide-line">
           <StepRow
             index={1}
             title="Verify your business"
@@ -400,7 +400,7 @@ function BuyOwnNumber({ canBuy }: { canBuy: boolean }) {
   const direction: OwnNumberDirection = chosenAgent?.direction === "outbound" ? "outbound" : "both";
 
   return (
-    <section aria-labelledby="buy-own-number" className="space-y-3">
+    <section aria-labelledby="buy-own-number" className="space-y-3 border-t border-line pt-4">
       <h3 id="buy-own-number" className="text-body font-semibold text-ink">
         Choose a number
       </h3>
@@ -488,11 +488,11 @@ function BuyOwnNumber({ canBuy }: { canBuy: boolean }) {
           </p>
         ) : (
           <>
-            <ul className="border-y border-line">
+            <ul className="divide-y divide-line">
               {numbers.map((offer) => (
                 <li
                   key={offer.number}
-                  className="flex flex-wrap items-center justify-between gap-3 border-b border-line py-3 last:border-b-0"
+                  className="flex flex-wrap items-center justify-between gap-3 py-3"
                 >
                   <div>
                     <MonoValue className="text-ink">{formatPhone(offer.e164)}</MonoValue>
@@ -500,11 +500,11 @@ function BuyOwnNumber({ canBuy }: { canBuy: boolean }) {
                   </div>
                   <div className="flex flex-wrap items-center gap-3">
                     {offer.inr_per_month !== null && (
-                      <span className="text-body font-medium text-ink">{formatPayableINR(offer.inr_per_month)} a month</span>
+                      <span className="text-body font-semibold tabular-nums text-ink">{formatPayableINR(offer.inr_per_month)} a month</span>
                     )}
                     <button
                       type="button"
-                      className={PRIMARY_BUTTON_SM}
+                      className={SECONDARY_BUTTON_SM}
                       disabled={!canBuy}
                       aria-label={`Buy ${formatPhone(offer.e164)}`}
                       onClick={() => open(offer)}
@@ -653,7 +653,7 @@ export function ReleaseOwnNumber({ numberId, e164 }: { numberId: string; e164: s
     );
   }
   return (
-    <div className="border-t border-line pt-4">
+    <div>
       <button
         type="button"
         className={SECONDARY_BUTTON_SM}
