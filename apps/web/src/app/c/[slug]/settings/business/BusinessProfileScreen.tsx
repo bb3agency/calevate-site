@@ -73,7 +73,8 @@ export function BusinessProfileScreen() {
   const go = (mode: string) =>
     router.replace(mode === STEPS_MODE ? setupHref(href) : href("/settings/business"), { scroll: false });
   // The same read both ways make, from the cache.
-  const answers = useBusinessProfile(session).data?.setup.steps;
+  const read = useBusinessProfile(session);
+  const answers = read.data?.setup.steps;
   return (
     <PageStack>
       <PageTop
@@ -87,7 +88,7 @@ export function BusinessProfileScreen() {
             </>
           ) : undefined
         }
-        summaryPending={!answers}
+        summaryPending={read.isPending}
         actions={
           <SegmentedControl
             label="How to answer"
