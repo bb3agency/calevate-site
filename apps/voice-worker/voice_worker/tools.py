@@ -152,6 +152,9 @@ class CallTools:
         self._conductor.after_goodbye_hang_up()
         if self._conductor.spoke_this_turn:
             await params.result_callback({"status": "ending"}, properties=_QUIETLY)
+        elif not self._conductor.may_ask_goodbye():
+            await params.result_callback({"status": "ending"}, properties=_QUIETLY)
+            await self._conductor.finish("agent_finished")
         else:
             await params.result_callback(
                 {"status": "ending", "say": "Say a short goodbye now. The line closes after it."}

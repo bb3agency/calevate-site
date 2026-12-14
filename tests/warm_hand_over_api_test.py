@@ -10,6 +10,7 @@ import pytest
 from apps.api.agents.handoff import whisper_words
 from apps.api.core.settings import get_settings
 from apps.api.engine import plivo_mpc
+from apps.api.engine.vendor_http import EngineRejectedError
 from calevate_shared import spoken_lines
 from calevate_shared.voice_session import SESSIONS_PATH
 from tests.own_call_loop_test import STAFF, Place, _somebody_on_duty, make_place, rings
@@ -95,6 +96,37 @@ async def test_a_loop_that_sends_no_reason_is_still_put_through(
     [asked] = warm_asked
     template = spoken_lines.lines("whisper")["en-IN"]
     assert asked["whisper"] == template.format(about="", key="1")
+
+
+async def test_a_caller_moved_by_a_request_nobody_answered_still_has_the_person_rung(
+    place: Place, loop: httpx.AsyncClient, carrier: FakeCarrier, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """They are in the room already. Told "connecting" with nobody rung, they would wait there in
+    silence with nothing to end it."""
+    monkeypatch.setattr(get_settings(), "warm_hand_over_tenant_ids", str(place.tenant))
+    rung: list[dict[str, Any]] = []
+
+    async def unanswered(*args: Any, **kwargs: Any) -> None:
+        raise EngineRejectedError(status=502)
+
+    async def ring(line: Any, carrier_call_id: str, **asked: Any) -> None:
+        rung.append({"carrier_call_id": carrier_call_id, **asked})
+
+    monkeypatch.setattr(plivo_mpc, "put_through", unanswered)
+    monkeypatch.setattr(plivo_mpc, "ring_person", ring)
+    carrier.off_stream = True
+    await _somebody_on_duty(place)
+    opened = await rings(loop, place.e164)
+    handle = opened["engine_call_id"]
+    assert (await loop.post(f"{SESSIONS_PATH}/{handle}/hand-over")).status_code == 200
+    [asked] = rung
+    assert asked["carrier_call_id"] == opened["_carrier_call_id"]
+    assert (asked["ref"], asked["to"], asked["caller_id"], asked["number"]) == (
+        handle,
+        STAFF,
+        place.e164,
+        1,
+    )
 
 
 def test_the_whisper_names_the_caller_and_keeps_what_they_said_out_of_it() -> None:
