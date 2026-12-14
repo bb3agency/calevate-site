@@ -267,7 +267,7 @@ function DataTable({ title, table, visible }: { title: string; table: ChartTable
       {body}
     </ScrollRegion>
   ) : (
-    <div className="sr-only">{body}</div>
+    <div data-chart-table="hidden" className="sr-only">{body}</div>
   );
 }
 

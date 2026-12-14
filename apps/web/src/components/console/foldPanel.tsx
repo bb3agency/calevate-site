@@ -58,7 +58,7 @@ export function FoldPanels({ header, children }: { header?: ReactNode; children:
   };
   return (
     <FoldCommand.Provider value={command}>
-      <div className="space-y-3">
+      <div className="flex min-w-0 flex-col gap-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0">{header}</div>
           <div className="flex items-center gap-2">
@@ -137,7 +137,7 @@ export function FoldPanel({
       <Panel as="section">
         {/* The button holds only the name; its ::after covers the row, so a press anywhere on it
             folds, while a link in the hint and the ⓘ stay their own controls above it. */}
-        <div className="relative flex items-center gap-3">
+        <div className="relative flex items-center gap-3 touch:-my-2.5">
           <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-3 gap-y-0.5">
             <h2 className="min-w-0">
               <button
@@ -171,7 +171,7 @@ export function FoldPanel({
           {aside ? <span className="shrink-0 text-meta tabular-nums text-ink-muted">{aside}</span> : null}
         </div>
         {/* Hidden, not unmounted, so a half-filled form survives a fold. */}
-        <div id={bodyId} hidden={!open} className="mt-4">
+        <div id={bodyId} hidden={!open} className="mt-3">
           {children}
         </div>
       </Panel>

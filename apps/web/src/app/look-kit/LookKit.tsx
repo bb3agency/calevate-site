@@ -12,12 +12,12 @@ import { EmptyState } from "@/components/console/emptyState";
 import { FoldPanel, FoldPanels } from "@/components/console/foldPanel";
 import { Metric, MetricRow } from "@/components/console/metric";
 import { PageTop } from "@/components/console/pageTop";
-import { PageColumns } from "@/components/console/panel";
+import { PageColumns, PageStack, PanelSections } from "@/components/console/panel";
 import { ResultChip } from "@/components/console/resultChip";
 import { Section, TEXT_ACTION } from "@/components/console/section";
 import { StatusPill } from "@/components/console/statusPill";
 import { LookMarker } from "@/components/lookMarker";
-import { FIELD, FIELD_LABEL, FilterChip, NoticeBox, PRIMARY_BUTTON, SECONDARY_BUTTON, SECONDARY_BUTTON_SM } from "@/components/ui";
+import { Card, Disclosure, FIELD, FIELD_LABEL, FilterChip, NoticeBox, PRIMARY_BUTTON, SECONDARY_BUTTON, SECONDARY_BUTTON_SM } from "@/components/ui";
 import { RESULT_FILL } from "@/lib/resultTone";
 
 // Made-up people and calls. Nine agents, so the outline marks show as well as the solid ones.
@@ -63,6 +63,7 @@ export function LookKit() {
               </>
             }
           />
+          <PageStack>
           <PageColumns
             side={
               <>
@@ -127,7 +128,6 @@ export function LookKit() {
             </Section>
           </PageColumns>
 
-          <div className="mt-5 space-y-5">
             <NoticeBox tone="warn" title="Two agents have no phone number" action={<button type="button" className={TEXT_ACTION}>Choose a number</button>}>
               Callers cannot reach them yet.
             </NoticeBox>
@@ -185,12 +185,38 @@ export function LookKit() {
             <Section panel title="Call-backs">
               <EmptyState message="No call-backs booked." />
             </Section>
-          </div>
+            <Section panel title="Several blocks, one panel">
+              <PanelSections>
+                <Section panel headingLevel={3} title="Opening hours" description="When your agent may promise a visit.">
+                  <p className="text-body text-ink">Mon to Sat, 9 am to 6 pm</p>
+                </Section>
+                <Section panel headingLevel={3} title="Holidays" action={<button type="button" className={TEXT_ACTION}>Add</button>}>
+                  <p className="text-body text-ink">None this month</p>
+                </Section>
+              </PanelSections>
+            </Section>
+            <Card title="An older card">
+              <p className="text-body text-ink">It measures as a panel does.</p>
+            </Card>
+            <Disclosure title="A panel of its own that opens" subtitle="Closed until asked">
+              <p className="text-body text-ink">Its words.</p>
+            </Disclosure>
+          </PageStack>
         </div>
       </main>
       <Drawer open={drawer} onClose={() => setDrawer(false)} title="A drawer wears the page's look">
         <p className="text-body text-ink-muted">It is drawn outside the page.</p>
         <ResultChip family="won" className="mt-3">Goal reached</ResultChip>
+        <DataTable
+          className="mt-4"
+          label="A table in a drawer"
+          rows={CALLS.slice(0, 3)}
+          getRowId={(call) => call.id}
+          columns={[
+            { id: "who", header: "Caller", width: "grow", cell: (call) => call.who },
+            { id: "at", header: "Time", width: "fit", align: "right", cell: (call) => call.at },
+          ]}
+        />
       </Drawer>
     </AgentRoster>
   );

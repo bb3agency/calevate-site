@@ -77,6 +77,17 @@
   --agent-7: #856300;
   --agent-8: #7a2e5d;
 
+  /*
+   * SPACING, decided once. A panel keeps `--panel-x` at its sides and `--panel-y` above and below;
+   * panels stand `--panel-gap` apart, in a column or side by side. Everything that can sit in a panel
+   * (a table, a list, a figure row, an empty state) starts on its heading's edge.
+   */
+  --panel-x: 1rem;
+  --panel-y: 1rem;
+  --panel-gap: 1.25rem;
+  --cell-x: 0.75rem;
+  --figure-min: 8rem;
+
   --card-radius: 12px;
   --radius-md: 8px;
   --button-weight: 600;
@@ -95,6 +106,14 @@
   /* No ruled paper: an empty list is a plain white panel. */
   --ledger-rule: transparent;
   --ledger-margin: transparent;
+}
+
+@media (min-width: 40rem) {
+  :root:has([data-look="whyb"]) {
+    --panel-x: 1.25rem;
+    --panel-y: 1.125rem;
+    --figure-min: 9.5rem;
+  }
 }
 
 /*
@@ -151,18 +170,22 @@
 }
 
 /*
- * ONE TABLE LOOK (`DataTable` and `TABLE_FRAME`). On the canvas a table brings its own panel; inside
- * one it stretches to the panel's edges, so its first column lines up with the heading while the row's
- * hover ground still has room around the words.
+ * ONE TABLE LOOK (`DataTable`). On the canvas a table is its own panel. Inside a panel, a card or a
+ * dialog it reaches `--cell-x` past the padding on both sides, so its words stand on the heading's
+ * edge while a row's hover ground still has room around them.
  */
-:root:has([data-look="whyb"]) [data-slot="table"]:not([data-slot="panel"] *, [role="dialog"] *) {
+:root:has([data-look="whyb"]) [data-slot="table"]:not(:is([data-slot="panel"], [data-slot="card"], [role="dialog"]) *) {
   border: 1px solid var(--line);
   border-radius: var(--card-radius);
   background-color: var(--surface);
-  padding: 0.375rem 0.5rem;
+  padding: 0.375rem calc(var(--panel-x) - var(--cell-x));
 }
-:root:has([data-look="whyb"]) [data-slot="panel"] [data-slot="table"] {
-  margin-inline: -0.75rem;
+:root:has([data-look="whyb"]) :is([data-slot="panel"], [data-slot="card-body"], [role="dialog"]) [data-slot="table"] {
+  margin-inline: calc(-1 * var(--cell-x));
+}
+/* A table that ends a `Section panel`: its last row already brings room of its own. */
+:root:has([data-look="whyb"]) [data-slot="panel"] > section > div:last-child > [data-slot="table"]:last-child {
+  margin-bottom: -0.5rem;
 }
 :root:has([data-look="whyb"]) [data-slot="table"] tbody tr:last-child {
   border-bottom: 0;
@@ -183,17 +206,46 @@
   border-bottom: 0;
   padding-bottom: 0;
 }
+/* As many figures to a line as fit whole, whatever the panel's width: fixed columns split a rupee
+   figure over two lines in the narrower of two columns. */
+:root:has([data-look="whyb"]) [data-slot="panel"] [data-slot="metric-row"] {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--figure-min)), 1fr));
+}
+
+/* A block's heading inside a panel stands one step under the panel's own. */
+:root:has([data-look="whyb"]) [data-slot="panel"] h3.text-heading {
+  font-size: var(--type-body);
+  line-height: 1.375rem;
+}
 
 /* An empty state inside a panel: the panel is already the frame. */
 :root:has([data-look="whyb"]) [data-slot="panel"] [data-empty="first-use"] {
   border: 0;
-  padding-block: 1.25rem;
+  padding: 0.5rem 0;
 }
 
-/* `Card`: the title sits over its content with space, not a rule. */
+/* A chart's hidden table is its last child, so the space above it would hang under the chart. */
+:root:has([data-look="whyb"]) [data-slot="panel"] figure > :has(+ [data-chart-table="hidden"]) {
+  margin-block-end: 0;
+}
+
+/* `Card` and `Disclosure` measure as a panel does. A card's title sits over its content with
+   space, not a rule. A card given its own `bodyClassName` keeps it. */
 :root:has([data-look="whyb"]) [data-slot="card"] > [data-slot="card-header"] {
   border-bottom: 0;
-  padding-bottom: 0;
+  padding: var(--panel-y) var(--panel-x) 0;
+}
+:root:has([data-look="whyb"]) [data-slot="card"] > [data-slot="card-body"] {
+  padding: var(--panel-y) var(--panel-x);
+}
+:root:has([data-look="whyb"]) [data-slot="card-header"] + [data-slot="card-body"] {
+  padding-top: 0.75rem;
+}
+:root:has([data-look="whyb"]) [data-slot="disclosure"] > :is(summary, div) {
+  padding-inline: var(--panel-x);
+}
+:root:has([data-look="whyb"]) [data-slot="panel"] [data-slot="disclosure"] {
+  border-radius: 8px;
 }
 
 /* What is chosen wears the selected row's green, like the menu. */

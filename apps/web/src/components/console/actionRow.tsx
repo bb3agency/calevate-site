@@ -32,7 +32,7 @@ export function ActionRow({
   className?: string;
 }) {
   return (
-    <li className={`flex flex-wrap items-center gap-x-3 gap-y-2 py-3 first:pt-1 last:pb-1 ${className}`}>
+    <li className={`flex flex-wrap items-center gap-x-3 gap-y-2 py-3 first:pt-0 last:pb-0 ${className}`}>
       {lead ? <span className="flex shrink-0 items-center">{lead}</span> : null}
       <div className="min-w-0 flex-1 basis-36">
         <div className="text-body font-semibold text-ink [overflow-wrap:anywhere]">{title}</div>

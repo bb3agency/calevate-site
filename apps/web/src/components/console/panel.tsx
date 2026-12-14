@@ -36,11 +36,30 @@ export function Panel({
     <InPanel.Provider value={true}>
       <Tag
         data-slot="panel"
-        className={`rounded-card border border-line bg-surface px-4 py-4 sm:px-5 sm:py-[18px] ${className}`}
+        className={`rounded-card border border-line bg-surface px-(--panel-x) py-(--panel-y) ${className}`}
       >
         {children}
       </Tag>
     </InPanel.Provider>
+  );
+}
+
+/**
+ * The blocks of a page, one under another, `--panel-gap` apart. A page is `PageTop`, then one of
+ * these; it also leaves the room at the foot of the page. A filter row belongs in one child with the
+ * list it filters (`space-y-3`), or the gap reads as two subjects.
+ */
+export function PageStack({ children, className = "" }: { children: ReactNode; className?: string }) {
+  return <div className={`flex min-w-0 flex-col gap-(--panel-gap,1.25rem) pb-12 ${className}`}>{children}</div>;
+}
+
+/**
+ * Several headed blocks in ONE panel: a hairline between them with the same room above and below.
+ * This is the answer to a section inside a section; a second box is not.
+ */
+export function PanelSections({ children, className = "" }: { children: ReactNode; className?: string }) {
+  return (
+    <div className={`divide-y divide-line *:py-(--panel-y,1.125rem) *:first:pt-0 *:last:pb-0 ${className}`}>{children}</div>
   );
 }
 
@@ -65,18 +84,18 @@ export function PageColumns({
   className?: string;
 }) {
   const main = (
-    <div key="main" className={`min-w-0 space-y-5 ${sideFirst ? "@4xl:col-start-1 @4xl:row-start-1" : ""}`}>
+    <div key="main" className={`flex min-w-0 flex-col gap-(--panel-gap,1.25rem) ${sideFirst ? "@4xl:col-start-1 @4xl:row-start-1" : ""}`}>
       {children}
     </div>
   );
   const aside = (
-    <div key="side" className={`min-w-0 space-y-5 ${sideFirst ? "@4xl:col-start-2 @4xl:row-start-1" : ""}`}>
+    <div key="side" className={`flex min-w-0 flex-col gap-(--panel-gap,1.25rem) ${sideFirst ? "@4xl:col-start-2 @4xl:row-start-1" : ""}`}>
       {side}
     </div>
   );
   return (
     <div className={`@container ${className}`}>
-      <div className="grid grid-cols-1 items-start gap-5 @4xl:grid-cols-[minmax(0,1fr)_23.25rem]">
+      <div className="grid grid-cols-1 items-start gap-(--panel-gap,1.25rem) @4xl:grid-cols-[minmax(0,1fr)_23.25rem]">
         {sideFirst ? [aside, main] : [main, aside]}
       </div>
     </div>

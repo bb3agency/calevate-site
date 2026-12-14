@@ -70,7 +70,9 @@ export function Section({
             </InfoTip>
           ) : null}
         </div>
-        {action ? <div className="flex shrink-0 items-center gap-3">{action}</div> : null}
+        {/* In a panel a button must not make one heading row taller than its neighbour's: it takes
+            no more height than the heading's own line. */}
+        {action ? <div className={`flex shrink-0 items-center gap-3 ${panel ? "-my-1.5 touch:-my-2.5" : ""}`}>{action}</div> : null}
       </div>
       {description ? (
         <p className="mt-1 hidden max-w-prose text-body text-ink-muted [text-wrap:pretty] sm:block">{description}</p>

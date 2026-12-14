@@ -102,6 +102,7 @@ export function Card({
       {/* A compact card's header supplies the top padding; without one the body needs its
           own, or the first line sits on the border. */}
       <div
+        data-slot={bodyClassName === undefined ? "card-body" : undefined}
         className={
           bodyClassName ?? (compact ? (title || action ? "px-4 pb-4" : "p-4") : "p-4 sm:p-6")
         }
@@ -392,6 +393,7 @@ export function Disclosure({
       name={name}
       open={details.initial}
       onToggle={onToggle ? (event) => onToggle(event.currentTarget.open) : undefined}
+      data-slot={inline ? undefined : "disclosure"}
       className={clsx(
         "group",
         inline
