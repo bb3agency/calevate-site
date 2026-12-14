@@ -269,6 +269,8 @@ from apps.workers.forwarding import (
 )
 from apps.workers.fx_pull import PULL_MINUTES, pull_fx_rate
 from apps.workers.gap_topics import name_gap_topics
+from apps.workers.handover_shifts import PUSH_MINUTES as HANDOVER_PUSH_MINUTES
+from apps.workers.handover_shifts import push_handover_shifts
 from apps.workers.healer import SCORE_MINUTES, healer_sweep, run_healer, score_agent_health
 from apps.workers.inbound_cutover import apply_inbound_credit_state
 from apps.workers.interrupted_work import SWEEP_MINUTES as INTERRUPTED_SWEEP_MINUTES
@@ -1888,6 +1890,19 @@ CRON_JOBS = [
         traced_job(healer_sweep(sweep_engine_drift)),
         walk=bounded("one claimed batch of drift candidates, capped per tick"),
         minute=set(SWEEP_MINUTES),
+        max_tries=WORKER_MAX_TRIES,
+    ),
+    # WHO TAKES A HANDED-OVER CALL, pushed when a shift begins or ends to a platform that holds
+    # the number itself. Opening hours are written to the minute and almost always on a multiple
+    # of five, so it runs just after each; the sweep above is what is left if it fails.
+    _cron(
+        traced_job(push_handover_shifts),
+        walk=every_tick(
+            "nothing while no platform in reach holds the number; else one tenant_session per "
+            "account with an agent there, and a save per agent whose shift just changed"
+        ),
+        minute=set(HANDOVER_PUSH_MINUTES),
+        second={5},
         max_tries=WORKER_MAX_TRIES,
     ),
     # OWNER-ID FILES PAST THEIR 30-DAY HOLD (D-692). A person's ID image held after its
