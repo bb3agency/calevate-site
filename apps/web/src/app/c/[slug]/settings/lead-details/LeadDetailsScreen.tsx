@@ -140,6 +140,10 @@ export function LeadDetailsScreen() {
             data={outcomes.data}
             canWrite={write.allowed}
             save={saveOutcomes}
+            reload={async () => {
+              const read = await outcomes.refetch({ throwOnError: true });
+              return read.data ?? outcomes.data;
+            }}
             draft={draftOutcomes}
             examples={eg}
           />

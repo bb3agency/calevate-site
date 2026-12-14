@@ -2324,7 +2324,7 @@ export interface paths {
          *
          *     If the caller goes quiet: `nudge_after_seconds` (10-180, or 0 for never) is when the agent asks whether they are still there, `nudge_count` (1-5) how many times, `nudge_phrase` (up to 120 characters, "" for the standard question: Calevate's own line in the agent's language for an agent of one language that has one, otherwise the voice platform's in the caller's language) what it says, and `end_after_silence_seconds` (5-180) when it hangs up. `filler_lines` (up to 8 of 60 characters, [] for the standard ones) are said while the agent looks something up. `ambience` is a background sound (`off`, `office`, `office-quiet`) at `ambience_volume_pct` (5-100).
          *
-         *     `opening_waits_for_caller` holds the agent's first words until the person who picked up speaks, or `opening_wait_ms` of silence; it is the agent's own (true or false, never inherited), on by default for an agent that places calls. `opening_wait_ms` (500-10000 in steps of 100) inherits like the settings below; it may be set only while `bounds.opening_wait_available`, and an effective null is four seconds (`opening_wait_unavailable` otherwise).
+         *     `opening_waits_for_caller` holds the agent's first words until the person who picked up speaks, or `opening_wait_ms` of silence; it is the agent's own (true or false, never inherited), on by default, and only a call the agent places waits. `opening_wait_ms` (500-10000 in steps of 100) inherits like the settings below; it may be set only while `bounds.opening_wait_available`, and an effective null is four seconds (`opening_wait_unavailable` otherwise).
          *
          *     `reask_after_ms` is how long the agent waits, after a question it asked has had no answer, before asking it again: 1500-10000 in steps of 100, or 0 for never. `thinking_delay_ms` (200-5000) is how long a slow reply waits before the agent says a filler line.
          *
@@ -2344,7 +2344,7 @@ export interface paths {
          *
          *     If the caller goes quiet: `nudge_after_seconds` (10-180, or 0 for never) is when the agent asks whether they are still there, `nudge_count` (1-5) how many times, `nudge_phrase` (up to 120 characters, "" for the standard question: Calevate's own line in the agent's language for an agent of one language that has one, otherwise the voice platform's in the caller's language) what it says, and `end_after_silence_seconds` (5-180) when it hangs up. `filler_lines` (up to 8 of 60 characters, [] for the standard ones) are said while the agent looks something up. `ambience` is a background sound (`off`, `office`, `office-quiet`) at `ambience_volume_pct` (5-100).
          *
-         *     `opening_waits_for_caller` holds the agent's first words until the person who picked up speaks, or `opening_wait_ms` of silence; it is the agent's own (true or false, never inherited), on by default for an agent that places calls. `opening_wait_ms` (500-10000 in steps of 100) inherits like the settings below; it may be set only while `bounds.opening_wait_available`, and an effective null is four seconds (`opening_wait_unavailable` otherwise).
+         *     `opening_waits_for_caller` holds the agent's first words until the person who picked up speaks, or `opening_wait_ms` of silence; it is the agent's own (true or false, never inherited), on by default, and only a call the agent places waits. `opening_wait_ms` (500-10000 in steps of 100) inherits like the settings below; it may be set only while `bounds.opening_wait_available`, and an effective null is four seconds (`opening_wait_unavailable` otherwise).
          *
          *     `reask_after_ms` is how long the agent waits, after a question it asked has had no answer, before asking it again: 1500-10000 in steps of 100, or 0 for never. `thinking_delay_ms` (200-5000) is how long a slow reply waits before the agent says a filler line.
          *
@@ -4548,7 +4548,7 @@ export interface paths {
          *
          *     If the caller goes quiet: `nudge_after_seconds` (10-180, or 0 for never) is when the agent asks whether they are still there, `nudge_count` (1-5) how many times, `nudge_phrase` (up to 120 characters, "" for the standard question: Calevate's own line in the agent's language for an agent of one language that has one, otherwise the voice platform's in the caller's language) what it says, and `end_after_silence_seconds` (5-180) when it hangs up. `filler_lines` (up to 8 of 60 characters, [] for the standard ones) are said while the agent looks something up. `ambience` is a background sound (`off`, `office`, `office-quiet`) at `ambience_volume_pct` (5-100).
          *
-         *     `opening_waits_for_caller` holds the agent's first words until the person who picked up speaks, or `opening_wait_ms` of silence; it is the agent's own (true or false, never inherited), on by default for an agent that places calls. `opening_wait_ms` (500-10000 in steps of 100) inherits like the settings below; it may be set only while `bounds.opening_wait_available`, and an effective null is four seconds (`opening_wait_unavailable` otherwise).
+         *     `opening_waits_for_caller` holds the agent's first words until the person who picked up speaks, or `opening_wait_ms` of silence; it is the agent's own (true or false, never inherited), on by default, and only a call the agent places waits. `opening_wait_ms` (500-10000 in steps of 100) inherits like the settings below; it may be set only while `bounds.opening_wait_available`, and an effective null is four seconds (`opening_wait_unavailable` otherwise).
          *
          *     `reask_after_ms` is how long the agent waits, after a question it asked has had no answer, before asking it again: 1500-10000 in steps of 100, or 0 for never. `thinking_delay_ms` (200-5000) is how long a slow reply waits before the agent says a filler line.
          *
@@ -4568,7 +4568,7 @@ export interface paths {
          *
          *     If the caller goes quiet: `nudge_after_seconds` (10-180, or 0 for never) is when the agent asks whether they are still there, `nudge_count` (1-5) how many times, `nudge_phrase` (up to 120 characters, "" for the standard question: Calevate's own line in the agent's language for an agent of one language that has one, otherwise the voice platform's in the caller's language) what it says, and `end_after_silence_seconds` (5-180) when it hangs up. `filler_lines` (up to 8 of 60 characters, [] for the standard ones) are said while the agent looks something up. `ambience` is a background sound (`off`, `office`, `office-quiet`) at `ambience_volume_pct` (5-100).
          *
-         *     `opening_waits_for_caller` holds the agent's first words until the person who picked up speaks, or `opening_wait_ms` of silence; it is the agent's own (true or false, never inherited), on by default for an agent that places calls. `opening_wait_ms` (500-10000 in steps of 100) inherits like the settings below; it may be set only while `bounds.opening_wait_available`, and an effective null is four seconds (`opening_wait_unavailable` otherwise).
+         *     `opening_waits_for_caller` holds the agent's first words until the person who picked up speaks, or `opening_wait_ms` of silence; it is the agent's own (true or false, never inherited), on by default, and only a call the agent places waits. `opening_wait_ms` (500-10000 in steps of 100) inherits like the settings below; it may be set only while `bounds.opening_wait_available`, and an effective null is four seconds (`opening_wait_unavailable` otherwise).
          *
          *     `reask_after_ms` is how long the agent waits, after a question it asked has had no answer, before asking it again: 1500-10000 in steps of 100, or 0 for never. `thinking_delay_ms` (200-5000) is how long a slow reply waits before the agent says a filler line.
          *
@@ -4649,7 +4649,7 @@ export interface paths {
         get?: never;
         /**
          * Replace one agent's call outcomes
-         * @description Calls already read keep the outcome and name they were given; the next call is read against this list. A saved list is never replaced by the AI draft.
+         * @description Calls already read keep the outcome and name they were given; the next call is read against this list. A saved list is never replaced by the AI draft. Refused (409) when the list changed since `expected_digest` was read.
          */
         put: operations["put_call_outcomes_v1_agents__agent_id__call_outcomes_put"];
         post?: never;
@@ -5209,7 +5209,7 @@ export interface paths {
         put?: never;
         /**
          * Teach this agent how to sound on every call
-         * @description Every call the agent makes follows its active notes, from the next time each of its agents, campaigns and lines is put live. At most 20; the same words in the same language return the note already held.
+         * @description Every call the agent makes follows its active notes, its campaigns' and lines' among them, from the next call. At most 20; the same words in the same language return the note already held.
          */
         post: operations["add_voice_note_v1_agents__agent_id__voice_notes_post"];
         delete?: never;
@@ -21295,6 +21295,8 @@ export interface components {
         };
         /** CallOutcomesAgentOut */
         CallOutcomesAgentOut: {
+            /** Digest */
+            digest: string;
             /** Direction */
             direction: string;
             /** Draft */
@@ -21315,6 +21317,8 @@ export interface components {
         };
         /** CallOutcomesIn */
         CallOutcomesIn: {
+            /** Expected Digest */
+            expected_digest?: string | null;
             /** Outcomes */
             outcomes: components["schemas"]["CallOutcomeIn"][];
         };
@@ -40281,7 +40285,7 @@ export interface components {
          *     that there is not one yet.
          *
          *     The same fields the admin spend board publishes, built from the same two objects
-         *     (`rates.SpeakingRateBasis`, `rates.clear_cost_floor_at`) — a second SERIALIZATION of one
+         *     (`rates.SpeakingRateBasis`, `rates.engine_clear_floor`) — a second SERIALIZATION of one
          *     arithmetic, never a second arithmetic.
          */
         SpeakingRateOut: {

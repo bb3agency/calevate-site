@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { StatusSelect } from "@/app/c/[slug]/leads/StatusSelect";
 import { LeadDetailsScreen } from "@/app/c/[slug]/settings/lead-details/LeadDetailsScreen";
 import { DRAFT_REQUEST } from "@/components/leadFields/LeadDetailsView";
-import { followServer, toWire, type OutcomeRow } from "@/components/leadFields/CallOutcomesView";
+import { followServer, ontoLatest, toWire, type OutcomeRow } from "@/components/leadFields/CallOutcomesView";
 import type { CallOutcomes } from "@/lib/api/callOutcomes";
 import type { LeadFields, LeadFieldsJob } from "@/lib/api/leadFields";
 import { businessTypeLabel } from "@/lib/businessTypes";
@@ -91,6 +91,7 @@ const STARTING_AGENT: CallOutcomes["agents"][number] = {
   status: "live",
   starting: true,
   draft: "queued",
+  digest: "o1",
   outcomes: [
     { key: "wants_to_buy", label: "Wants to buy or book", meaning: "The caller wants to buy.", counts_when: "", not_when: "", lead_status: "interested" },
     { key: "not_interested", label: "Not interested", meaning: "", counts_when: "", not_when: "", lead_status: "contacted" },
@@ -353,6 +354,7 @@ describe("how calls end (D-836)", () => {
     const owned = { ...STARTING_AGENT, starting: false, draft: "done" as const };
     const stored = {
       ...owned,
+      digest: "o2",
       outcomes: [...owned.outcomes, { key: "asked_price", label: "Asked price only", meaning: "", counts_when: "", not_when: "", lead_status: "contacted" as const }],
     };
     let saves = 0;
@@ -381,9 +383,69 @@ describe("how calls end (D-836)", () => {
         const last = calls.filter((c) => c.path === "/v1/agents/a1/call-outcomes").at(-1);
         const sent = JSON.parse(last?.body ?? "{}") as { outcomes: { key: string | null; label: string }[] };
         expect(sent.outcomes.at(-1)).toMatchObject({ key: "asked_price", label: "Asked the price" });
+        expect(JSON.parse(last?.body ?? "{}").expected_digest).toBe("o2");
       },
       { timeout: 4000 },
     );
+  });
+
+  it("stops at a list somebody else changed, then saves what was typed onto the latest", async () => {
+    const owned = { ...STARTING_AGENT, starting: false, draft: "done" as const };
+    const [buy, not] = owned.outcomes;
+    const theirs = {
+      ...owned,
+      digest: "o2",
+      outcomes: [{ ...buy, meaning: "Their meaning." }, { ...not, key: "asked_price", label: "Asked price" }],
+    };
+    let elsewhere = false;
+    const { calls } = await renderClientPage(<LeadDetailsScreen />, {
+      "/v1/me": OWNER,
+      "/v1/lead-fields": leadFields(),
+      "/v1/call-outcomes": () => callOutcomes({ agents: [elsewhere ? theirs : owned] }),
+      "PUT /v1/agents/a1/call-outcomes": () => {
+        if (elsewhere) return theirs;
+        elsewhere = true;
+        return problem(409, {
+          type: "https://calevate.tech/problems/call_outcomes_changed_elsewhere",
+          title: "Conflict",
+          status: 409,
+          detail: "Someone else changed how this agent's calls end while you were editing.",
+        });
+      },
+    });
+    const puts = () => calls.filter((c) => c.method === "PUT").map((c) => JSON.parse(c.body ?? "{}"));
+    const name = async (value: string) => {
+      fireEvent.change((await screen.findAllByRole("textbox", { name: "Outcome name" }))[0], { target: { value } });
+    };
+    await screen.findByRole("heading", { name: "How calls end" });
+    await name("Wants an order");
+    await screen.findByText(/Someone else changed how/, undefined, { timeout: 4000 });
+    // Typing on is held too: every save from the old list would be refused the same way.
+    await name("Wants to order");
+    await new Promise((resolve) => setTimeout(resolve, 1600));
+    expect(puts()).toHaveLength(1);
+    expect(puts()[0].expected_digest).toBe("o1");
+
+    fireEvent.click(screen.getByRole("button", { name: "Load the latest" }));
+    await waitFor(() => expect(puts()).toHaveLength(2), { timeout: 4000 });
+    expect(puts()[1].expected_digest).toBe("o2");
+    expect(puts()[1].outcomes.map((o: { key: string; label: string; meaning: string }) => [o.key, o.label, o.meaning])).toEqual([
+      ["wants_to_buy", "Wants to order", "Their meaning."],
+      ["asked_price", "Asked price", ""],
+    ]);
+    expect(screen.queryByText(/Someone else changed how/)).toBeNull();
+  }, 15_000);
+
+  it("puts each side's change onto one list, whichever of them added, deleted or moved", () => {
+    const row = (key: string | null, label: string, meaning = ""): OutcomeRow => ({ uid: `${key}-${label}`, key, label, meaning, counts_when: "", not_when: "", lead_status: "contacted" });
+    const names = (rows: OutcomeRow[]) => rows.map((r) => [r.key, r.label]);
+    const base = [row("a", "A"), row("b", "B"), row("c", "C"), row("d", "D")];
+    // Here: A renamed, B deleted, C renamed, one added. There: B changed, C and D deleted, one added.
+    const mine = [row("a", "A1"), row("c", "C1"), row("d", "D"), row(null, "New")];
+    const latest = [row("a", "A"), row("b", "B", "theirs"), row("e", "E")];
+    expect(names(ontoLatest(base, mine, latest))).toEqual([["a", "A1"], ["b", "B"], ["e", "E"], [null, "C1"], [null, "New"]]);
+    // Moved here, with nothing moved there: the order here stands. Deleted here, untouched there: gone.
+    expect(names(ontoLatest(base, [base[2], base[0], base[3]], base))).toEqual([["c", "C"], ["a", "A"], ["d", "D"]]);
   });
 
   it("refuses two outcomes with one name before asking the server", async () => {
