@@ -69,6 +69,7 @@ def test_an_older_script_shape_is_outlined_from_its_steps() -> None:
     outline = script_outline({"goal": None, "steps": [{"instruction": "Greet them"}, "stray", {}]})
     assert (outline.goal, outline.steps) == ("", ("Greet them",))
     assert script_outline("not a script").steps == ()
+    assert script_outline({"goal": "Help callers"}).goal == "Help callers"
 
 
 async def test_a_calls_reading_knows_the_script_its_job_spoke() -> None:
