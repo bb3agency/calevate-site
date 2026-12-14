@@ -240,7 +240,8 @@ export function ModelPriceForCalls({
 }) {
   const query = useModelPrices();
   const [open, setOpen] = useState(false);
-  if (query.error !== null) {
+  // Once read, a later failed read keeps the form: it may be open and half typed.
+  if (query.error !== null && !query.data) {
     return <ProblemNotice error={query.error} onRetry={() => void query.refetch()} />;
   }
   if (!query.data) return <Skeleton rows={2} label="Reading the price" />;
