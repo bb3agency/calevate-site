@@ -40,6 +40,8 @@ export function PlatformFeePanel({ tenantId }: { tenantId: string }) {
   const fee = useAdminPlatformFee(adminSession(), tenantId);
   return (
     <Section
+      panel
+      headingLevel={3}
       title="Monthly platform fee"
       info="Switched on or off, with its amount, for every client at once in the ops console (Billing, Prices). It is paid separately from calling credit; unpaid past its grace period, the client's outgoing calls pause and incoming calls carry on."
     >
@@ -56,7 +58,13 @@ export function PlatformFeePanel({ tenantId }: { tenantId: string }) {
 
 function FeeDetail({ tenantId, fee }: { tenantId: string; fee: AdminPlatformFee }) {
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
+      {fee.outbound_paused && (
+        <NoticeBox tone="stop" title="Outgoing calls are paused for an unpaid fee">
+          Incoming calls are unaffected. Recording the payment, or waiving the fee, lifts the
+          pause at the next dial.
+        </NoticeBox>
+      )}
       <p className="text-body text-ink-muted">
         {fee.enabled && fee.amount_inr
           ? `On for the platform: ${formatINRExact(fee.amount_inr)} a month, ${fee.grace_days} days to pay.`
@@ -65,25 +73,20 @@ function FeeDetail({ tenantId, fee }: { tenantId: string; fee: AdminPlatformFee 
             : "Switched off for the platform. No client is raised a fee."}
         {fee.exemption === "trial" && " This client is on a free trial, so it is not charged."}
       </p>
+      <WaiverForm tenantId={tenantId} fee={fee} />
+      {fee.charges.length > 0 && (
+        <ul className="divide-y divide-line border-t border-line">
+          {fee.charges.map((charge) => (
+            <ChargeRow key={charge.id} tenantId={tenantId} charge={charge} />
+          ))}
+        </ul>
+      )}
+      {/* History, so it stands last: it changes nothing about what is owed today. */}
       {fee.moved_to_credits_at && (
         <NoticeBox tone="neutral" title="Moved from an invoiced retainer to credits">
           On {formatIST(fee.moved_to_credits_at)}. Invoices issued before then stay
           on record and are honoured; no new retainer invoice is raised.
         </NoticeBox>
-      )}
-      {fee.outbound_paused && (
-        <NoticeBox tone="stop" title="Outgoing calls are paused for an unpaid fee">
-          Incoming calls are unaffected. Recording the payment, or waiving the fee, lifts the
-          pause at the next dial.
-        </NoticeBox>
-      )}
-      <WaiverForm tenantId={tenantId} fee={fee} />
-      {fee.charges.length > 0 && (
-        <ul className="divide-y divide-line border-y border-line">
-          {fee.charges.map((charge) => (
-            <ChargeRow key={charge.id} tenantId={tenantId} charge={charge} />
-          ))}
-        </ul>
       )}
     </div>
   );
@@ -105,6 +108,7 @@ function WaiverForm({ tenantId, fee }: { tenantId: string; fee: AdminPlatformFee
         <RestrictionNote reason={write.reason} />
         <ActionButton
           type="button"
+          variant="secondary"
           status={waiverFeedback.status}
           disabled={!write.allowed}
           onClick={() => waiver.mutate(null)}
@@ -142,7 +146,7 @@ function WaiverForm({ tenantId, fee }: { tenantId: string; fee: AdminPlatformFee
         </div>
         <span className={FIELD_HINT}>Required.</span>
       </div>
-      <ActionButton type="submit" status={waiverFeedback.status} disabled={tooShort || !write.allowed}>
+      <ActionButton type="submit" variant="secondary" status={waiverFeedback.status} disabled={tooShort || !write.allowed}>
         Waive the platform fee
       </ActionButton>
       {waiver.error != null && <ProblemNotice error={waiver.error} />}
@@ -160,9 +164,9 @@ function ChargeRow({ tenantId, charge }: { tenantId: string; charge: PlatformFee
   const inputId = `fee-ref-${charge.id}`;
 
   return (
-    <li className="space-y-2 py-3">
+    <li className="space-y-2 py-3 last:pb-0">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="font-medium">
+        <span className="font-semibold text-ink">
           {feeMonth(charge.period)} · <span className="tabular-nums">{formatINRExact(charge.amount_inr)}</span>
         </span>
         <StatusPill tone={copy.tone}>
@@ -183,7 +187,7 @@ function ChargeRow({ tenantId, charge }: { tenantId: string; charge: PlatformFee
             record.mutate({ chargeId: charge.id, reference: reference.trim() });
           }}
         >
-          <div>
+          <div className="min-w-0 flex-1 basis-40">
             <label htmlFor={inputId} className={FIELD_LABEL}>
               Bank transfer reference
             </label>
@@ -198,6 +202,7 @@ function ChargeRow({ tenantId, charge }: { tenantId: string; charge: PlatformFee
           </div>
           <ActionButton
             type="submit"
+            variant="secondary"
             status={recordFeedback.status}
             disabled={reference.trim().length < 3 || !write.allowed}
           >
