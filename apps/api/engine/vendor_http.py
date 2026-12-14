@@ -412,6 +412,13 @@ class EngineRateLimitedError(ProblemError):
             failure_stage="CORE_LOGIC",
         )
         self.retry_after_s = retry_after_s
+        #: The refusal was a client's own sub-account's, so it holds that client's dials only.
+        self.one_client = False
+
+
+class DialsQueuedError(EngineRateLimitedError):
+    """Too many of our own dials at once: this one waits its turn. Nobody refused it, so it holds
+    no other dial, unlike a vendor's throttle."""
 
 
 def _error_envelope(response: httpx.Response) -> dict[str, Any] | None:
@@ -993,6 +1000,7 @@ __all__ = [
     "THROTTLE_MAX_SLEEP_S",
     "THROTTLE_STATUS",
     "VENDOR_RESPONSE_MAX_BYTES",
+    "DialsQueuedError",
     "EngineRateLimitedError",
     "EngineRejectedError",
     "RefusalReader",

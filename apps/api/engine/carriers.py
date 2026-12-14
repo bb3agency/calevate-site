@@ -51,7 +51,12 @@ from apps.api.engine.carrier_refusals import plivo_dial_refusal, plivo_papers_re
 from apps.api.engine.dial_pace import take_dial_slot
 from apps.api.engine.number_papers import PLIVO_NUMBER_TYPE, application_not_accepted
 from apps.api.engine.plivo_subaccounts import PlivoSubaccounts, subaccount_of
-from apps.api.engine.vendor_http import REQUEST_TIMEOUT_S, EngineRejectedError, vendor_request
+from apps.api.engine.vendor_http import (
+    REQUEST_TIMEOUT_S,
+    EngineRateLimitedError,
+    EngineRejectedError,
+    vendor_request,
+)
 from apps.api.reliability.call_claims import (
     callback_address,
     hand_over_address,
@@ -230,8 +235,25 @@ _PLIVO_CAUSES: Final[dict[str, CallStatus]] = {
 _PLIVO_LINES_FULL_CAUSES: Final = frozenset(
     {"canceled (simultaneous dial limit reached)", "concurrency limit breached"}
 )
+#: Causes of a dial Plivo took and then never placed because of our account there: no balance,
+#: India switched off for it, or a caller ID it will not present (1010, 2030, 3030, 3140 on the
+#: same hang-up causes page). Every dial meets the same refusal until an operator acts, so none
+#: spends a campaign person's attempt. A cause about the number rung stays out: handed back, that
+#: person would be dialled for ever.
+_PLIVO_ACCOUNT_CAUSES: Final = frozenset(
+    {
+        "canceled (out of credits)",
+        "destination country barred",
+        "unknown caller id",
+        "dno caller id",
+    }
+)
 #: `HangupCauseCode` for those, read when the name is not sent.
 _PLIVO_CAUSE_CODES: Final[dict[str, str]] = {
+    "1010": "Canceled (Out Of Credits)",
+    "2030": "Destination Country Barred",
+    "3030": "Unknown Caller ID",
+    "3140": "DNO Caller ID",
     "1020": "Canceled (Simultaneous dial limit reached)",
     "5030": "Concurrency Limit Breached",
 }
@@ -240,6 +262,11 @@ _PLIVO_CAUSE_CODES: Final[dict[str, str]] = {
 def lines_were_full(carrier: CarrierName | str | None, cause: str | None) -> bool:
     """Did the carrier drop this call before it rang because the account's lines were full?"""
     return carrier == "plivo" and (cause or "").strip().lower() in _PLIVO_LINES_FULL_CAUSES
+
+
+def refused_for_our_account(carrier: CarrierName | str | None, cause: str | None) -> bool:
+    """Did the carrier take this dial and then not place it, because of our account there?"""
+    return carrier == "plivo" and (cause or "").strip().lower() in _PLIVO_ACCOUNT_CAUSES
 
 
 def _plivo_unanswered(cause: str, stated: CallStatus) -> CallStatus:
@@ -1043,14 +1070,18 @@ class _SubaccountScope(PlivoCarrier):
 
     async def request(self, method: str, path: str, *, route: str, **kwargs: Any) -> Any:
         assert self.subaccount is not None
-        return await vendor_request(
-            self._http.for_auth(self._BASE, (self.subaccount, self._token)),
-            method,
-            f"/v1/Account/{self.subaccount}{path}",
-            engine="pipecat",
-            route=f"plivo:sub:{route}",
-            **kwargs,
-        )
+        try:
+            return await vendor_request(
+                self._http.for_auth(self._BASE, (self.subaccount, self._token)),
+                method,
+                f"/v1/Account/{self.subaccount}{path}",
+                engine="pipecat",
+                route=f"plivo:sub:{route}",
+                **kwargs,
+            )
+        except EngineRateLimitedError as exc:
+            exc.one_client = True
+            raise
 
     async def acting_as(self, subaccount: str) -> PlivoCarrier:
         raise TypeError("a sub-account acts for no other")
@@ -1357,5 +1388,6 @@ __all__ = [
     "read_event",
     "read_plivo_account",
     "read_plivo_charge",
+    "refused_for_our_account",
     "stranded_carrier",
 ]

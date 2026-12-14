@@ -246,6 +246,7 @@ async def test_the_dispatched_callback_is_linked_to_the_call_it_follows() -> Non
     """Without the link the chain bound is unenforceable, so this is the test that
     keeps the bound honest."""
     from apps.api.agents.service import dispatch_call
+    from apps.api.crm.lead_dial import _PersonPlacedCall
 
     tenant_id, agent_id = await _tenant()
     call_id, lead_id = await _finished_call(tenant_id, agent_id)
@@ -260,8 +261,8 @@ async def test_the_dispatched_callback_is_linked_to_the_call_it_follows() -> Non
             phone_e164=plan.phone_e164,
             lead_name=plan.lead_name,
             context_note=plan.context_note,
+            on_reserved=_PersonPlacedCall(follows=call_id),
         )
-        await service.link_callback(session, handle=handle, parent_call_id=call_id)
         parent = (
             await session.execute(
                 text("SELECT callback_of_call_id FROM calls WHERE engine_call_id = :h"),

@@ -37,8 +37,17 @@ from apps.api.core.settings import get_settings
 from apps.api.db.base import uuid7
 from apps.api.db.result import rowcount_of
 from apps.api.db.session import dialled_number_session, tenant_session, untenanted_session
+from apps.api.engine import plivo_calls
 from apps.api.engine import voice_records as records
-from apps.api.engine.carriers import CarrierEvent, carrier, line_of_number, read_event
+from apps.api.engine.carriers import (
+    CarrierEvent,
+    PlivoCarrier,
+    carrier,
+    line_of_number,
+    read_event,
+    refused_for_our_account,
+)
+from apps.api.engine.vendor_http import EngineRejectedError
 from apps.api.engine.voice_records import CallFacts, CallRow
 from apps.api.integrations import service as integrations
 from apps.api.reliability.engine_intake_keys import open_delivery
@@ -294,6 +303,19 @@ def _alarm_unanswered(row: CallRow) -> None:
     )
 
 
+def _alarm_refused(row: CallRow, cause: str) -> None:
+    """A dial the phone company took and then would not place for our account. No client is named:
+    every client calling from that account meets it."""
+    alert(
+        "CORE_LOGIC",
+        "engine_dial_setup_refused",
+        detail=f"Plivo took a dial and did not place it: {cause}. Nobody was rung, and every dial "
+        "meets the same refusal until our account there, its balance or the calling number is "
+        "fixed (runbook: carriers, Plivo).",
+        episode=f"{row.carrier}:{cause.strip().lower()}",
+    )
+
+
 async def _close_unopened(session: AsyncSession, row: CallRow, event: CarrierEvent) -> None:
     """A call the loop never took: nobody picked up, or somebody did and was refused, or met
     silence. A refusal left its reason in `cause`, and only silence is an outage."""
@@ -301,6 +323,8 @@ async def _close_unopened(session: AsyncSession, row: CallRow, event: CarrierEve
     refused = row.cause
     if connected and not refused:
         _alarm_unanswered(row)
+    if row.direction == "outbound" and refused_for_our_account(row.carrier, event.cause):
+        _alarm_refused(row, event.cause)
     await _close(
         session,
         row,
@@ -467,6 +491,40 @@ async def sweep_voice_calls(ctx: dict[str, Any]) -> str:
     return f"closed={closed} unreached={unreached}"
 
 
+async def _look_for(row: CallRow, now: datetime) -> CarrierEvent | str:
+    """What became of a dial that was never heard of: the phone company's call for it, when its
+    answer to the dial was lost and its own lists hold one, or why the dial is given up.
+    `NEVER_PLACED` is proof nobody was rung, so it spends none of the person's tries."""
+    given_up = "never_heard_of"
+    line = carrier(row.carrier)
+    if (
+        row.direction != "outbound"
+        or row.carrier_call_id is not None
+        or not isinstance(line, PlivoCarrier)
+    ):
+        return given_up
+    facts = row.facts()
+    try:
+        # Strict: a dial searched for on the wrong account would read as never placed. An account
+        # that does not answer raises, and the next sweep asks again.
+        account = cast("PlivoCarrier", await line_of_number(line, facts.ours, strict=True))
+        found = await plivo_calls.find_dial(
+            account, ours=facts.ours, person=facts.person, dialled_at=row.created_at, now=now
+        )
+    except plivo_calls.DialNotRuledOutError:
+        return given_up
+    except EngineRejectedError as exc:
+        if exc.object_absent:
+            return given_up
+        raise
+    if found is None:
+        return records.NEVER_PLACED
+    stated = await account.call(found.call_id) if found.over else None
+    return stated or CarrierEvent(
+        carrier="plivo", carrier_call_id=found.call_id, status="ringing", terminal=False
+    )
+
+
 async def _settle_silent(row: CallRow, now: datetime) -> str:
     # A call on a client's number is its own sub-account's (D-1126), read and ended as that.
     line = await line_of_number(carrier(row.carrier), row.facts().ours)
@@ -496,8 +554,12 @@ async def _settle_silent(row: CallRow, now: datetime) -> str:
         if stated is not None:
             await apply_event(row.tenant_id, row.id, stated)
             return "closed"
+        found = await _look_for(row, now)
+        if isinstance(found, CarrierEvent):
+            await apply_event(row.tenant_id, row.id, found)
+            return "closed" if found.terminal else "open"
         async with tenant_session(row.tenant_id) as session:
-            await _close(session, row, status="failed", cause=row.cause or "never_heard_of")
+            await _close(session, row, status="failed", cause=row.cause or found)
         return "closed"
     # Asked before the lock: a store that does not answer leaves the call for the next sweep.
     uploaded = row.recorded or await object_exists(recording_key(row.tenant_id, row.id))

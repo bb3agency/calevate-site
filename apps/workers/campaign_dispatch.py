@@ -107,6 +107,7 @@ from apps.api.agents.service import (
 )
 from apps.api.agents.where_it_works import engine_of_holder
 from apps.api.billing.plans import NOW_SQL, plan_in_effect_sql
+from apps.api.callbacks import service as callbacks_service
 from apps.api.callbacks.service import DIAL_REFUSED_RULE
 from apps.api.campaigns.brief import campaign_call_reason
 from apps.api.campaigns.business_window import effective_hours_sql
@@ -174,7 +175,12 @@ from apps.api.engine.outage import ENGINE_DOWN_CODES, dial_hold_refusal, hold_is
 
 # OUR normalized engine error, not a vendor payload shape — hard rule 2 bounds what
 # may cross this line and an HTTP status is on the safe side of it.
-from apps.api.engine.vendor_http import LINES_BUSY_CODE, EngineRejectedError
+from apps.api.engine.vendor_http import (
+    ENGINE_UNREACHABLE_CODE,
+    LINES_BUSY_CODE,
+    DialsQueuedError,
+    EngineRejectedError,
+)
 from apps.api.integrations import events as integration_events
 from apps.api.integrations import service as integrations
 from apps.api.notifications import campaign_finished
@@ -518,6 +524,7 @@ async def _run_tick() -> str:
     """The tick's actual work, under the lease. Split out so the lease has one owner."""
     platform = await get_platform_status()
     if platform.outbound_halted:
+        await _settle_unplaced_under_halt()
         return "halted_by_big_red_switch"
     # THE MAINTENANCE DRAIN (D-544). Returning here rather than letting the per-contact
     # gate refuse each one is not merely cheaper — it is the difference between a drain
@@ -784,6 +791,42 @@ async def _dispatch_fleet(pool: int, failures: list[_TenantFailure]) -> str:
     )
 
 
+#: The account's campaigns with somebody still marked as being called, whatever their state.
+_CAMPAIGNS_DIALING_SQL = text(
+    "SELECT DISTINCT campaign_id FROM campaign_contacts WHERE status = 'dialing'"
+)
+
+
+async def _settle_unplaced_under_halt() -> None:
+    """While calling is halted the tick dials nobody, and the people it had marked as being
+    called when nothing was placed would read "calling" until the switch is lifted: a claim no
+    dial was made for, a dial refused or lost. Each is put back to wait, its try handed back, and
+    a finished call-back ends. Nothing that spends a try is settled here: the last one sends the
+    missed-call message, which the halt refuses for good."""
+    failures: list[_TenantFailure] = []
+    try:
+        tenants = await _tenants_with_work()
+    except Exception as exc:
+        # The halt itself holds whatever this finds; it is tried again on the next tick.
+        log.warning("dispatch_halt_settle_failed", extra={"error": type(exc).__name__})
+        return
+    for work in tenants:
+        try:
+            if work.has_running_campaign or work.has_stopped_dialing:
+                async with tenant_session(work.tenant_id) as session:
+                    campaigns = (await session.execute(_CAMPAIGNS_DIALING_SQL)).scalars().all()
+                for campaign_id in campaigns:
+                    await _resolve_unconfirmed_dials(work.tenant_id, UUID(str(campaign_id)))
+                    async with tenant_session(work.tenant_id) as session:
+                        await _give_back_undialled(session, UUID(str(campaign_id)))
+            if work.has_due_callback:
+                async with tenant_session(work.tenant_id) as session:
+                    await callbacks_service.settle_dialled(session, askable=askable_handles())
+        except Exception as exc:
+            _tenant_failed(failures, work.tenant_id, "halt_settle", exc)
+    _report_tenant_failures(failures)
+
+
 class _Settling(NamedTuple):
     """A running campaign outside its calling hours: visited to settle, never to dial."""
 
@@ -1001,6 +1044,10 @@ def _on_the_campaigns_engine(dispatch: _Slice) -> _Slice:
         async with tenant_session(tenant_id) as session:
             engine = await engine_of_holder(session, campaign_id=campaign_id)
         with on_engine(engine):
+            # Probes a hold that is due a probe. The tick probes only the selected engine's, and
+            # a held campaign claims nobody, so on the engine being left nothing else would ask
+            # and its campaigns would wait out `outage.HOLD_MAX_S` on an engine that answers.
+            await dial_hold_refusal()
             return await dispatch(tenant_id, campaign_id, slots, policy)
 
     return on_it
@@ -1401,11 +1448,16 @@ async def _dispatch_for_campaign(
                     if rule in _HOLD_RULES:
                         # `dispatch_call` has started (or met) the hold for this dial's
                         # origin; its length is how long this contact and the rest wait.
-                        wait = await campaign_dial_backoff_s(
-                            session,
-                            agent_id=UUID(str(agent_id)),
-                            number_id=number_id,
-                            via=via,
+                        # A dial that waits its turn behind others of ours started none.
+                        wait = (
+                            exc.retry_after_s
+                            if isinstance(exc, DialsQueuedError)
+                            else await campaign_dial_backoff_s(
+                                session,
+                                agent_id=UUID(str(agent_id)),
+                                number_id=number_id,
+                                via=via,
+                            )
                         )
                         held = (rule, wait or ENGINE_BACKOFF_DEFAULT_S)
                     await _refuse_contact(
@@ -1481,6 +1533,20 @@ async def _campaign_dial(
         return None, rule
 
 
+async def _anyone_left(session: AsyncSession, campaign_id: UUID) -> bool:
+    return bool(
+        (
+            await session.execute(
+                text(
+                    "SELECT EXISTS (SELECT 1 FROM campaign_contacts WHERE campaign_id = :cid "
+                    "AND (status = 'dialing' OR (status = 'pending' AND included)))"
+                ),
+                {"cid": campaign_id},
+            )
+        ).scalar()
+    )
+
+
 async def _settle_finished_campaign(
     session: AsyncSession, *, tenant_id: UUID, campaign_id: UUID
 ) -> bool:
@@ -1500,16 +1566,15 @@ async def _settle_finished_campaign(
     paused or cancelled between the tick's read and this statement settles nothing and
     returns False.
     """
-    remaining = (
-        await session.execute(
-            text(
-                "SELECT count(*) FROM campaign_contacts WHERE campaign_id = :cid "
-                "AND (status = 'dialing' OR (status = 'pending' AND included))"
-            ),
-            {"cid": campaign_id},
-        )
-    ).scalar()
-    if remaining:
+    if await _anyone_left(session, campaign_id):
+        return False
+    # Asked again with the campaign held: an upload reads the status `FOR SHARE`
+    # (`campaigns.service.add_contacts`) and may commit people between the count above and the
+    # write below, who would then sit on a finished campaign and never be called.
+    await session.execute(
+        text("SELECT 1 FROM campaigns WHERE id = :cid FOR UPDATE"), {"cid": campaign_id}
+    )
+    if await _anyone_left(session, campaign_id):
         return False
     settled = await complete_or_rearm(session, campaign_id=campaign_id)
     if settled is not None:
@@ -1639,6 +1704,9 @@ async def resolve_campaign_contact(
         # Dropped by the carrier before it rang because every line was in use: dialled again as
         # soon as one frees, attempt given back, as a dial refused for it at the request is.
         return await settle_recalled_contact(session, call_id=call_id, rule=LINES_BUSY_CODE)
+    if not_placed == "dial_lost":
+        # The phone company's answer was lost and it holds no such call: nobody was rung.
+        return await settle_recalled_contact(session, call_id=call_id, rule=ENGINE_UNREACHABLE_CODE)
     row = (
         await session.execute(
             text(
@@ -1814,13 +1882,14 @@ class PriorTry(NamedTuple):
     call_id: UUID | None
 
 
-#: The contact's last try that rang, or NULLs: what its pointer goes back to when the dial
-#: `:call` rang nobody. The claim overwrote the pointer and nothing else keeps it. A dial the
+#: The contact's last try that rang, or NULLs: what its pointer goes back to when the dial it
+#: points at rang nobody. The claim overwrote the pointer and nothing else keeps it. A dial the
 #: engine never placed, or one a recall stopped, is no try, and neither is a call-back, which
 #: rings the same number but never moves the pointer.
 _PRIOR_TRY_SQL: Final = (
     "(SELECT p.id, p.created_at FROM calls p WHERE cc.attempts > 1 "
-    "AND p.campaign_id = cc.campaign_id AND p.to_e164 = cc.phone_e164 AND p.id <> :call "
+    "AND p.campaign_id = cc.campaign_id AND p.to_e164 = cc.phone_e164 "
+    "AND p.id <> cc.last_call_id "
     "AND p.not_placed_reason IS NULL "
     "AND NOT (p.status = 'failed' AND p.recall_requested_at IS NOT NULL) "
     "AND NOT EXISTS (SELECT 1 FROM scheduled_callbacks s WHERE s.last_call_id = p.id) "
@@ -2065,10 +2134,13 @@ _CLOSE_LOST_CAMPAIGN_DIAL_SQL = text(
 )
 
 #: Nobody was rung, so the claim's attempt is handed back and the contact is due at once;
-#: the ordinary claim then re-reads the hours, DNC, the gate and the big red switch.
+#: the ordinary claim then re-reads the hours, DNC, the gate and the big red switch. Its last try
+#: goes back to the one that rang (`_PRIOR_TRY_SQL`), or the person reads as called when they were
+#: not.
 _RETRY_LOST_DIAL_SQL = text(
-    "UPDATE campaign_contacts SET status = 'pending', attempts = greatest(attempts - 1, 0), "
-    "next_attempt_at = now(), updated_at = now() "
+    "UPDATE campaign_contacts cc SET status = 'pending', attempts = greatest(attempts - 1, 0), "
+    "next_attempt_at = now(), updated_at = now(), "
+    f"(last_call_id, last_attempt_at) = {_PRIOR_TRY_SQL} "
     f"WHERE id = :id AND last_call_id = :call AND {_STILL_CLAIMED}"
 )
 
@@ -2170,8 +2242,7 @@ _CLAIM_ABANDONED_AFTER: Final = timedelta(seconds=TICK_LEASE_TTL_S)
 
 #: Contacts a tick claimed and then died before dialling (a deploy, the job timeout, an error
 #: on the contact before them). The link to its call is committed before any phone can ring
-#: (`_link_contact_to_call`), so a claim with no call made since it rang nobody; so did one
-#: whose call the platform refused, when the tick died before writing that on the contact.
+#: (`_link_contact_to_call`), so a claim with no call made since it rang nobody.
 #: The claim is undone: without this the ladder below spent one of the person's tries, or
 #: their last, with a "we tried to reach you" message, on a call nobody made.
 _GIVE_BACK_UNDIALLED_SQL = text(
@@ -2181,18 +2252,34 @@ _GIVE_BACK_UNDIALLED_SQL = text(
     "WHERE cc.campaign_id = :cid AND cc.status = 'dialing' "
     "AND cc.last_attempt_at < now() - make_interval(secs => :abandoned) "
     "AND NOT EXISTS (SELECT 1 FROM calls c WHERE c.id = cc.last_call_id "
-    "  AND c.created_at >= cc.last_attempt_at AND NOT (c.status = 'failed' "
-    "    AND COALESCE(c.not_placed_reason, '') IN ('lines_full', 'refused')))"
+    "  AND c.created_at >= cc.last_attempt_at)"
 )
+
+#: The same death one step later: the platform refused the call, and the tick was gone before
+#: writing that on the contact. Nobody was rung either.
+_REFUSED_UNSETTLED_SQL = text(
+    "SELECT c.id, c.not_placed_reason FROM campaign_contacts cc "
+    "JOIN calls c ON c.id = cc.last_call_id "
+    "WHERE cc.campaign_id = :cid AND cc.status = 'dialing' "
+    "AND cc.last_attempt_at < now() - make_interval(secs => :abandoned) "
+    "AND c.created_at >= cc.last_attempt_at AND c.status = 'failed' "
+    "AND c.not_placed_reason IN ('lines_full', 'refused', 'dial_lost')"
+)
+_UNSETTLED_RULES: Final = {
+    "lines_full": LINES_BUSY_CODE,
+    "refused": DIAL_REFUSED_RULE,
+    "dial_lost": ENGINE_UNREACHABLE_CODE,
+}
 
 
 async def _give_back_undialled(session: AsyncSession, campaign_id: UUID) -> int:
-    given = rowcount_of(
-        await session.execute(
-            _GIVE_BACK_UNDIALLED_SQL,
-            {"cid": campaign_id, "abandoned": _CLAIM_ABANDONED_AFTER.total_seconds()},
+    params = {"cid": campaign_id, "abandoned": _CLAIM_ABANDONED_AFTER.total_seconds()}
+    given = rowcount_of(await session.execute(_GIVE_BACK_UNDIALLED_SQL, params))
+    for call_id, reason in (await session.execute(_REFUSED_UNSETTLED_SQL, params)).all():
+        settled = await settle_recalled_contact(
+            session, call_id=UUID(str(call_id)), rule=_UNSETTLED_RULES[str(reason)]
         )
-    )
+        given += settled is not None
     if given:
         log.warning(
             "campaign_contacts_undialled_given_back",

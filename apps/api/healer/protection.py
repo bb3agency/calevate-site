@@ -226,9 +226,12 @@ async def restore_agent(
         await session.execute(
             text(
                 # An archived campaign stays put (F-10), as at a maintenance window's end:
-                # only Restore, then Resume, wakes it.
+                # only Restore, then Resume, wakes it. Nor does one whose agent was archived.
                 "UPDATE campaigns SET status = CASE WHEN status = 'paused' "
-                "AND archived_at IS NULL THEN 'running' "
+                "AND archived_at IS NULL "
+                "AND EXISTS (SELECT 1 FROM agents a WHERE a.id = campaigns.agent_id "
+                "  AND a.status <> 'archived' AND a.deleted_at IS NULL) "
+                "THEN 'running' "
                 "ELSE status END, paused_by_heal_id = NULL, updated_at = now() "
                 "WHERE paused_by_heal_id = :iid AND agent_id = :aid RETURNING status, id"
             ),

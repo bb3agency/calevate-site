@@ -67,6 +67,7 @@ from apps.api.agents.service import (
     caller_lines,
     number_stayed_behind,
     outbound_number_provider,
+    presented_caller_ids,
 )
 from apps.api.agents.where_it_works import engine_of_holder
 from apps.api.billing.dispute_hold import DISPUTE_HOLD_REASON, dispute_hold_active
@@ -126,7 +127,7 @@ from apps.api.db.ownership import assert_visible
 from apps.api.db.result import rowcount_of
 from apps.api.db.session import session_tenant, tenant_session
 from apps.api.db.transition import transition_status
-from apps.api.engine import on_engine
+from apps.api.engine import acting_engine_name, on_engine
 from apps.api.engine.dial_lines import outbound_line_pool
 from apps.api.ingest.lead_policy import business_holidays, load_plan
 from apps.api.ingest.service import normalize_phone
@@ -771,6 +772,25 @@ async def _unconfirmed_number(
 _asked_where_it_calls = _where_it_calls_from(_unconfirmed_number)
 
 
+@_where_it_calls_from
+async def _stopped_by_the_phone_company(
+    session: AsyncSession, *, tenant_id: UUID, campaign_id: UUID
+) -> LaunchBlocker | None:
+    """The phone company stopped this business's calls after complaints
+    (`engine/carrier_refusals`): every dial from its numbers is refused before it is made."""
+    # Imported here, as the engine registry does: the adapter is only wanted when it is in use.
+    from apps.api.engine import pipecat
+
+    if acting_engine_name() != pipecat.PipecatEngine.name:
+        return None
+    facts = await _campaign_facts(session, campaign_id)
+    numbers = await presented_caller_ids(
+        session, agent_id=facts.agent_id, number_id=facts.number_id
+    )
+    held = await pipecat.caller_id_held(tenant_id, numbers[0]) if numbers else None
+    return None if held is None else LaunchBlocker(held.code, str(held.detail))
+
+
 async def not_calling_reasons(
     session: AsyncSession, *, tenant_id: UUID, campaign_id: UUID, agent_status: str
 ) -> list[LaunchBlocker]:
@@ -780,7 +800,7 @@ async def not_calling_reasons(
     anyone, and `check_dispatch` per contact, whose agent and account halves refuse every
     contact alike. This asks exactly those (the platform halt, the account's lifecycle and
     dial blockers, the agent, `dispatch_blockers` and whether the number it rings from is
-    confirmed) and nothing per person rung, so the screen
+    confirmed and not stopped by the phone company) and nothing per person rung, so the screen
     says "Not calling: <reason>" for precisely the cases where nobody will be rung. DNC and
     the calling hour are per contact and per minute and are not reasons a whole campaign
     stops; the hour is reported separately as waiting for calling hours.
@@ -804,6 +824,10 @@ async def not_calling_reasons(
             session, tenant_id=tenant_id, campaign_id=campaign_id
         )
         found.extend([unconfirmed] if unconfirmed is not None else [])
+        stopped_there = await _stopped_by_the_phone_company(
+            session, tenant_id=tenant_id, campaign_id=campaign_id
+        )
+        found.extend([stopped_there] if stopped_there is not None else [])
     # The agreements are asked by both halves; one line per rule.
     unique: dict[str, LaunchBlocker] = {}
     for blocker in found:
@@ -2046,8 +2070,12 @@ async def resume_campaigns_after_maintenance(
         await session.execute(
             text(
                 "UPDATE campaigns SET "
-                # An archived campaign stays put (F-10): only Restore, then Resume, wakes it.
+                # An archived campaign stays put (F-10): only Restore, then Resume, wakes it. So
+                # does one whose agent was archived meanwhile: running, it would call nobody
+                # for ever (`assert_agent_still_assignable`).
                 "status = CASE WHEN status = 'paused' AND archived_at IS NULL "
+                "AND EXISTS (SELECT 1 FROM agents a WHERE a.id = campaigns.agent_id "
+                "  AND a.status <> 'archived' AND a.deleted_at IS NULL) "
                 "  THEN 'running' ELSE status END, "
                 "paused_by_maintenance_id = NULL, updated_at = now() "
                 "WHERE paused_by_maintenance_id = :wid "

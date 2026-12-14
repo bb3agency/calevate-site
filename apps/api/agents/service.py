@@ -284,6 +284,7 @@ from apps.api.engine.outage import (
 from apps.api.engine.publish_view import publish_digest
 from apps.api.engine.vendor_http import (
     LINES_BUSY_CODE,
+    DialsQueuedError,
     EngineRateLimitedError,
     EngineRejectedError,
     request_never_sent,
@@ -2418,13 +2419,18 @@ async def lift_healer_silence(session: AsyncSession, *, tenant_id: UUID, agent_i
                 "UPDATE agents SET inbound_silenced_at = CASE WHEN CAST(:next AS text) IS NULL "
                 "THEN NULL ELSE inbound_silenced_at END, inbound_silence_reason = "
                 "CAST(:next AS text), updated_at = now() WHERE id = :aid "
-                "AND inbound_silence_reason = :healer AND deleted_at IS NULL RETURNING id"
+                "AND inbound_silence_reason = :healer AND deleted_at IS NULL RETURNING status"
             ),
             {"aid": agent_id, "next": next_reason, "healer": INBOUND_SILENCE_HEALER},
         )
     ).first()
     if moved is None:
         return False
+    if moved[0] == "archived":
+        # Archived while held: it answers nothing, and an archived agent is refused a publish,
+        # which would fail this for ever and leave the incident open. Bringing it back
+        # publishes it (`lifecycle.restore_agent`).
+        return True
     # take_calls=False: a live agent is republished live, and one the owner switched off
     # while it was held stays off rather than coming back on the phone.
     await publish_agent(session, tenant_id=tenant_id, agent_id=agent_id, take_calls=False)
@@ -5692,7 +5698,7 @@ async def campaign_dial_backoff_s(
             return 0.0
         if await hold_is_on():
             return PROBE_INTERVAL_S
-        return await dial_backoff_remaining_s()
+        return await dial_backoff_remaining_s(await session_tenant(session))
 
 
 async def _assert_dialling_tenant_owns_the_session(
@@ -6420,7 +6426,7 @@ async def dispatch_call(
     )
 
     engine_capped = engine_concurrency_cap() is not None
-    if engine_capped and (held := await dial_backoff_refusal()) is not None:
+    if engine_capped and (held := await dial_backoff_refusal(tenant_id)) is not None:
         raise held
     if (engine_down := await dial_hold_refusal()) is not None:
         raise engine_down
@@ -6597,8 +6603,15 @@ async def dispatch_call(
         # cancellation survivable — the contact stays `dialing` pointing at an
         # unconfirmed call, and `_reap_stuck_dialing` settles it without a second ring.
         code = exc.code if isinstance(exc, ProblemError) else type(exc).__name__
-        if engine_capped and isinstance(exc, EngineRateLimitedError):
-            await start_dial_backoff(exc.retry_after_s)
+        if (
+            engine_capped
+            and isinstance(exc, EngineRateLimitedError)
+            # Our own queue is not a refusal of the carrier's: the next dial has its own turn.
+            and not isinstance(exc, DialsQueuedError)
+        ):
+            await start_dial_backoff(
+                exc.retry_after_s, tenant_id=tenant_id if exc.one_client else None
+            )
         if counts_as_engine_down(exc):
             await note_dial_failure()
         if dial_was_not_placed(exc):

@@ -1093,7 +1093,7 @@ async def test_a_trial_dial_on_a_capped_engine_holds_an_engine_line_and_no_accou
     async def _account_line(_session: Any, **_: Any) -> None:
         held.append("account")
 
-    async def _clear() -> None:
+    async def _clear(_tenant_id: uuid.UUID) -> None:
         return None
 
     monkeypatch.setattr(agents_service, "engine_concurrency_cap", lambda: 5)

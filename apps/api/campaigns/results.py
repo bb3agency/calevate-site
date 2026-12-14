@@ -367,7 +367,10 @@ async def summary(
     calls = (
         await session.execute(
             text(
-                "SELECT count(*), count(*) FILTER (WHERE status = 'completed'), "
+                # A dial that rang nobody is no call: one waiting out busy lines writes a row a
+                # minute.
+                "SELECT count(*) FILTER (WHERE not_placed_reason IS NULL), "
+                "  count(*) FILTER (WHERE status = 'completed'), "
                 "  round(avg(duration_s) FILTER (WHERE status = 'completed')), "
                 "  coalesce(sum(duration_s) FILTER (WHERE status = 'completed'), 0) "
                 "FROM calls WHERE campaign_id = :cid"

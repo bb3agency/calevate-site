@@ -872,8 +872,11 @@ async def failed_calls(session: AsyncSession, *, limit: int = DEFAULT_LIMIT) -> 
                 "WHERE c.status = 'failed' AND c.forwarding_test_id IS NULL "
                 # A dial refused because every line was in use never rang anybody; it is
                 # retried within a minute, so it is not a failed call to report. One a person
-                # placed by hand is not retried, so they are told.
+                # placed by hand is not retried, so they are told. A campaign's dial refused for
+                # our account is retried the same way, every half hour while that lasts.
                 "  AND (c.not_placed_reason IS DISTINCT FROM 'lines_full' OR c.placed_by_person) "
+                "  AND (c.not_placed_reason IS DISTINCT FROM 'refused' OR c.campaign_id IS NULL "
+                "       OR c.placed_by_person) "
                 "  AND c.created_at > now() - make_interval(days => :window) "
                 "ORDER BY c.created_at DESC, c.id LIMIT :limit"
             ),
