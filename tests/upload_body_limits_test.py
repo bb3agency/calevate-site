@@ -63,7 +63,7 @@ def test_the_proof_of_a_call_complaint_may_be_as_large_as_the_route_takes() -> N
     assert body_limit_for("POST", "/v1/admin/call-complaints/a/b/proof") == MAX_BODY_BYTES
 
 
-@pytest.mark.parametrize("path", [p for p, limit in BOUNDED_UPLOADS if limit > 4 * 1024 * 1024])
+@pytest.mark.parametrize("path", [p for p, limit in BOUNDED_UPLOADS if limit >= 4 * 1024 * 1024])
 def test_a_large_upload_is_rated_as_an_upload(path: str) -> None:
     assert profile_for(path, "POST").name == "upload"
 
