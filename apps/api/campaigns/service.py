@@ -54,7 +54,6 @@ from calevate_shared.calling_window import IST
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from apps.api.agents import caller_help
 from apps.api.agents.lifecycle import assert_assignable, hold_agent_for_campaign_start
 from apps.api.agents.service import (
     NEEDS_A_NUMBER_RULES,
@@ -1153,9 +1152,6 @@ async def create_campaign(
             "days": days,
         },
     )
-    if purpose or goal:
-        # Why a campaign calls is part of what its agent does (`agents/caller_help`).
-        await caller_help.queue_pass(session, tenant_id=tenant_id, agent_id=agent_id)
     from apps.api.agents.field_suggestions import queue_job
 
     await queue_job(session, "campaign", campaign_id)

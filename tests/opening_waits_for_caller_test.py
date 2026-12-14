@@ -14,7 +14,6 @@ from types import ModuleType
 
 import pytest
 from apps.api.agents import lifecycle, prompts
-from apps.api.agents.call_handling import opening_waits_default
 from apps.api.agents.service import _load_agent, _to_config
 from apps.api.db.session import tenant_session, untenanted_session
 from sqlalchemy import text
@@ -47,15 +46,10 @@ def _revision() -> ModuleType:
 # --- the default ----------------------------------------------------------------------
 
 
-def test_every_agent_that_places_calls_waits_by_default() -> None:
-    # A "both" agent's placed call opened over the person's "Hello" and greeted twice on the
-    # founder's Rytu Khata call of 2 Nov 2026 (D-958).
-    assert opening_waits_default("outbound") is True
-    assert opening_waits_default("both") is True
-    assert opening_waits_default("inbound") is False
-
-
-async def test_a_new_agent_takes_the_default_of_its_direction() -> None:
+async def test_a_new_agent_waits_for_hello_whatever_it_was_made_to_do() -> None:
+    """A placed call opened over the person's "Hello" and greeted twice on the founder's Rytu
+    Khata call of 2 Nov 2026 (D-958). An agent made to answer places calls too: the first run
+    makes one before it asks what the agent should do first, and any agent can run a campaign."""
     tenant_id, _agent_id, _headers = await _tenant()
     async with tenant_session(tenant_id) as session:
         made = {
@@ -77,7 +71,7 @@ async def test_a_new_agent_takes_the_default_of_its_direction() -> None:
             ).scalar_one()
             for direction, agent_id in made.items()
         }
-    assert held == {"outbound": True, "inbound": False, "both": True}
+    assert held == {"outbound": True, "inbound": True, "both": True}
 
 
 async def test_the_backfill_switches_on_only_agents_that_only_place_calls() -> None:
@@ -103,6 +97,11 @@ async def test_the_backfill_switches_on_only_agents_that_only_place_calls() -> N
         )
         both = await lifecycle.create_agent(
             session, tenant_id=tenant_a, name="Both", direction="both", language_primary="te-IN"
+        )
+        # As an answering agent was made before the default covered it.
+        await session.execute(
+            text("UPDATE agents SET opening_waits_for_caller = false WHERE id = :id"),
+            {"id": inbound},
         )
         await session.execute(text(_revision()._BACKFILL))
 
@@ -217,7 +216,11 @@ async def test_the_owner_sets_it_it_is_audited_and_reaches_the_live_agent() -> N
     async with _client() as client:
         before = await client.get(path, headers=headers)
         assert before.status_code == 200, before.text
-        assert before.json()["opening_waits_for_caller"] is False
+        assert before.json()["opening_waits_for_caller"] is True
+        set_off = await client.patch(
+            path, headers=headers, json={"opening_waits_for_caller": False}
+        )
+        assert set_off.json()["opening_waits_for_caller"] is False
         set_on = await client.patch(path, headers=headers, json={"opening_waits_for_caller": True})
         assert set_on.status_code == 200, set_on.text
         assert set_on.json()["opening_waits_for_caller"] is True
@@ -241,7 +244,7 @@ async def test_the_owner_sets_it_it_is_audited_and_reaches_the_live_agent() -> N
             )
         ).all()
     # One row per save, the refused null included in none.
-    assert [tuple(row) for row in audited] == [("user", str(agent_id))] * 2
+    assert [tuple(row) for row in audited] == [("user", str(agent_id))] * 3
 
 
 async def test_staff_may_read_but_not_change_it() -> None:
@@ -262,7 +265,7 @@ async def test_one_client_cannot_move_anothers() -> None:
         write = await client.patch(
             f"/v1/agents/{agent_a}/call-handling",
             headers=headers_b,
-            json={"opening_waits_for_caller": True},
+            json={"opening_waits_for_caller": False},
         )
     assert write.status_code == 404, write.text
     async with tenant_session(tenant_a) as session:
@@ -271,7 +274,7 @@ async def test_one_client_cannot_move_anothers() -> None:
                 text("SELECT opening_waits_for_caller FROM agents WHERE id = :id"), {"id": agent_a}
             )
         ).scalar_one()
-    assert held is False
+    assert held is True
 
 
 async def test_a_view_as_session_changes_it_as_the_operator_like_its_siblings() -> None:

@@ -256,6 +256,12 @@ function CoreFields({
   );
 }
 
+/** New campaigns and lines start with what the owner kept of the draft, whatever the type. */
+export function keptDraft(data: Pick<LeadFields, "draft">): boolean {
+  const { draft } = data;
+  return draft?.status === "done" && draft.reviewed && draft.fields.length > 0;
+}
+
 function Origin({ data, your }: { data: LeadFields; your: string }) {
   if (data.draft?.status === "done" && !data.draft.reviewed) {
     return (
@@ -265,7 +271,7 @@ function Origin({ data, your }: { data: LeadFields; your: string }) {
       </>
     );
   }
-  if (data.draft?.status === "done" && data.draft.reviewed && data.draft.fields.length > 0) {
+  if (data.draft && keptDraft(data)) {
     const when = data.draft.completed_at ? ` on ${formatISTStamp(data.draft.completed_at)}` : "";
     return (
       <>
@@ -610,7 +616,7 @@ function JobList({
 }) {
   const copy = LIST_COPY[kind];
   const offered = data.starting_fields.length
-    ? { label: data.has_standard_set ? `Standard ${data.business_type_label.toLowerCase()} details` : "The starting details", fields: data.starting_fields }
+    ? { label: data.has_standard_set && !keptDraft(data) ? `Standard ${data.business_type_label.toLowerCase()} details` : "The starting details", fields: data.starting_fields }
     : null;
   return (
     <Section title={copy.title} description={copy.hint}>

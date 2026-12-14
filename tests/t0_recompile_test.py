@@ -29,9 +29,11 @@ from typing import Any
 
 import pytest
 from apps.api.agents import t0
+from apps.api.agents.lifecycle import create_agent, first_body_from_facts
 from apps.api.db.session import tenant_session
 from apps.api.engine import get_engine
 from apps.api.kb import service as kb_service
+from apps.api.teach.pinned import add_pinned, recompile_agent
 from apps.api.tenancy.profile_service import ProfilePatch, save_profile
 from sqlalchemy import text
 from tests.business_profile_test import PROFILE
@@ -83,6 +85,67 @@ async def _engine_prompt(tenant_id: uuid.UUID, agent_id: uuid.UUID) -> str | Non
     agents = get_engine()._agents  # type: ignore[attr-defined]
     config = agents.get(str(ref))
     return None if config is None else str(config.system_prompt)
+
+
+async def _pinned_after(tenant_id: uuid.UUID, answer: str) -> None:
+    """A pinned fact whose own recompile has been and gone."""
+    async with tenant_session(tenant_id) as session:
+        await add_pinned(
+            session,
+            tenant_id=tenant_id,
+            question="Do you deliver?",
+            answer=answer,
+            origin="quick_fact",
+            created_by=None,
+        )
+
+
+async def test_an_agent_made_after_facts_were_pinned_starts_with_them() -> None:
+    """Pinned facts reach an agent when they change, so an agent made later was never given
+    them, and neither was any line or campaign of its, which take theirs from it."""
+    tenant_id, _agent_id = await _tenant_with_published_agent()
+    await _pinned_after(tenant_id, "Yes, within five kilometres.")
+    async with tenant_session(tenant_id) as session:
+        made = await create_agent(
+            session,
+            tenant_id=tenant_id,
+            name="Priya",
+            direction="inbound",
+            language_primary="te-IN",
+        )
+        await first_body_from_facts(session, tenant_id=tenant_id, agent_id=made, created_by=None)
+    versions = await _versions(tenant_id, made)
+    assert len(versions) == 1
+    assert "Yes, within five kilometres." in versions[0]["body"]
+
+
+async def test_an_agent_with_nothing_to_say_is_given_nothing_until_a_fact_is_pinned() -> None:
+    tenant_id, _agent_id = await _tenant_with_published_agent()
+    async with tenant_session(tenant_id) as session:
+        made = await create_agent(
+            session,
+            tenant_id=tenant_id,
+            name="Priya",
+            direction="inbound",
+            language_primary="te-IN",
+        )
+        assert await recompile_agent(session, tenant_id=tenant_id, agent_id=made) is None
+    await _pinned_after(tenant_id, "Yes, within five kilometres.")
+    async with tenant_session(tenant_id) as session:
+        assert await recompile_agent(session, tenant_id=tenant_id, agent_id=made) == 1
+    assert "Yes, within five kilometres." in (await _versions(tenant_id, made))[0]["body"]
+
+
+async def test_the_sweep_gives_an_agent_the_pinned_facts_it_never_got_and_then_rests() -> None:
+    tenant_id, agent_id = await _tenant_with_published_agent()
+    await _pinned_after(tenant_id, "Yes, within five kilometres.")
+    for minted in (True, False):
+        async with tenant_session(tenant_id) as session:
+            assert (
+                await kb_service.catch_up_agent(session, tenant_id=tenant_id, agent_id=agent_id)
+                is minted
+            )
+    assert "Yes, within five kilometres." in str(await _engine_prompt(tenant_id, agent_id))
 
 
 async def _record_intake(tenant_id: uuid.UUID, agent_id: uuid.UUID) -> None:

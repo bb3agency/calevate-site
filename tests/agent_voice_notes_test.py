@@ -7,9 +7,10 @@ from __future__ import annotations
 import pytest
 from apps.api.agents import voice_notes
 from apps.api.core.errors import ProblemError
-from apps.api.db.session import tenant_session
+from apps.api.db.session import tenant_session, untenanted_session
 from sqlalchemy import text
 from tests.agent_config_fixtures import _cfg
+from tests.call_handling_test import _runs
 from tests.lead_columns_test import _tenant
 
 
@@ -36,7 +37,9 @@ async def test_notes_are_kept_once_retired_not_deleted_and_private_to_the_client
         )
         assert again.id == first.id and first.note == "Say it slower"
         assert await voice_notes.load(session, agent_id=t.agent_id) == (("te-IN", "Say it slower"),)
-        assert await voice_notes.retire_note(session, agent_id=t.agent_id, note_id=first.id)
+        assert await voice_notes.retire_note(
+            session, tenant_id=t.tenant_id, agent_id=t.agent_id, note_id=first.id
+        )
         assert await voice_notes.load(session, agent_id=t.agent_id) == ()
         kept = (await session.execute(text("SELECT count(*) FROM agent_voice_notes"))).scalar()
         assert kept == 1
@@ -45,6 +48,55 @@ async def test_notes_are_kept_once_retired_not_deleted_and_private_to_the_client
     async with tenant_session(other.tenant_id) as session:
         rows = (await session.execute(text("SELECT count(*) FROM agent_voice_notes"))).scalar()
     assert rows == 0
+
+
+async def test_a_note_taught_or_retired_reaches_a_live_agents_next_call() -> None:
+    """It waited for the owner to put something else live, which an agent whose lines and
+    campaigns hold the scripts gives them nothing to do for."""
+    t = await _tenant()
+    queued = [("agent", t.agent_id, ["voice_note"])]
+    async with tenant_session(t.tenant_id) as session:
+        await session.execute(
+            text("UPDATE agents SET status = 'draft' WHERE id = :a"), {"a": t.agent_id}
+        )
+        await voice_notes.add_note(
+            session,
+            tenant_id=t.tenant_id,
+            agent_id=t.agent_id,
+            language="",
+            note="Warmer",
+            source="",
+            created_by=None,
+        )
+    assert await _runs(t.tenant_id) == [], "its first publish carries the note"
+    async with tenant_session(t.tenant_id) as session:
+        await session.execute(
+            text("UPDATE agents SET status = 'live' WHERE id = :a"), {"a": t.agent_id}
+        )
+        note = await voice_notes.add_note(
+            session,
+            tenant_id=t.tenant_id,
+            agent_id=t.agent_id,
+            language="",
+            note="Slower",
+            source="",
+            created_by=None,
+        )
+    assert await _runs(t.tenant_id) == queued
+    async with untenanted_session() as session:
+        await session.execute(
+            text("UPDATE live_apply_runs SET status = 'superseded' WHERE tenant_id = :t"),
+            {"t": t.tenant_id},
+        )
+    for found in (True, False):
+        async with tenant_session(t.tenant_id) as session:
+            assert (
+                await voice_notes.retire_note(
+                    session, tenant_id=t.tenant_id, agent_id=t.agent_id, note_id=note.id
+                )
+                is found
+            )
+        assert await _runs(t.tenant_id) == queued
 
 
 async def test_an_unknown_language_and_a_full_set_are_refused() -> None:

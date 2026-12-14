@@ -121,17 +121,12 @@ SettingSource = Literal["agent", "organization", "platform"]
 AGENT_ONLY_FIELDS: Final[tuple[str, ...]] = ("opening_waits_for_caller",)
 
 
-def opening_waits_default(direction: str) -> bool:
-    """A new agent's `opening_waits_for_caller` (D-871, D-958): on for every agent that
-    places calls, because the person who picks up speaks first and an opening played over
-    their "Hello" is greeted twice; off for one that only answers, because a caller ringing a
-    business expects it to speak first.
-
-    A "both" agent waits on the calls it answers too: the switch is the agent's, not the
-    call's. A caller ringing it hears the opening after their own "Hello" or the console's
-    short silence (`call_opening_wait_ms`); a greeting said twice on every placed call is the
-    worse fault."""
-    return direction in ("outbound", "both")
+#: A new agent's `opening_waits_for_caller` (D-871, D-958): the person who picks up speaks
+#: first, and an opening played over their "Hello" is greeted twice. Whatever the agent's
+#: direction, because a campaign and a line's call-backs place calls with an agent made to
+#: answer them. A call that comes in never waits (`engine/voice_sessions._manners`), so the
+#: caller who rang is still greeted at once.
+OPENING_WAITS_DEFAULT: Final = True
 
 
 @dataclass(frozen=True, slots=True)
@@ -958,6 +953,7 @@ __all__ = [
     "AMBIENCE_DEFAULT",
     "AMBIENCE_VOLUME_DEFAULT_PCT",
     "END_CALL_ON_FINISH_DEFAULT",
+    "OPENING_WAITS_DEFAULT",
     "ORG_SETTING_COLUMNS",
     "ORG_SETTING_FIELDS",
     "PLATFORM_SETTINGS",
@@ -976,7 +972,6 @@ __all__ = [
     "as_mapping",
     "normalise_filler_lines",
     "opening_wait_available",
-    "opening_waits_default",
     "platform_settings",
     "platform_turn_detection",
     "platform_turn_silence_ms",

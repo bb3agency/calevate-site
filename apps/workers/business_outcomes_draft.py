@@ -64,6 +64,7 @@ from apps.api.core.logging import get_logger
 from apps.api.crm import assist as crm_assist
 from apps.api.db.session import tenant_session
 from apps.api.tenancy.business_copy import Capabilities, capabilities_for
+from apps.workers.agent_jobs import BOTH_WAYS, DIRECTION_WORDS, agent_jobs, script_outline
 from apps.workers.lead_fields_draft import business_context
 from apps.workers.pipeline import load_moments_brief
 from apps.workers.redaction import redact
@@ -290,17 +291,27 @@ def _salvaged(raw: dict[str, Any]) -> list[BusinessOutcome] | None:
 
 
 async def agent_context(tenant_id: UUID, agent_id: UUID, *, name: str, direction: str) -> str:
-    """The business's own description plus what this agent is for, redacted."""
+    """The business's own description plus what this agent is for, on its campaigns and lines
+    as well as in any script of its own, redacted."""
     description, _vertical = await business_context(tenant_id)
     brief = await load_moments_brief(tenant_id, agent_id)
-    job = "answers the business's calls" if direction == "inbound" else "calls leads"
-    lines = [f"This agent: '{name}', which {job}."]
+    async with tenant_session(tenant_id) as session:
+        jobs = await agent_jobs(session, agent_id)
+    lines = [f"This agent: '{name}', which {DIRECTION_WORDS.get(direction, BOTH_WAYS)}."]
     if brief.business_line:
         lines.append(f"What the business is, in its script: {brief.business_line}")
     if brief.agent_goal:
         lines.append(f"What the agent is for: {brief.agent_goal}")
     if brief.script_steps:
         lines.append("The agent's steps: " + "; ".join(brief.script_steps))
+    for job in jobs:
+        if told := job.brief():
+            lines.append(told)
+        outline = script_outline(job.script)
+        if outline.goal:
+            lines.append(f"What '{job.name}' is for, in its script: {outline.goal}")
+        if outline.steps:
+            lines.append(f"The steps of '{job.name}': " + "; ".join(outline.steps))
     agent_part = redact("\n".join(" ".join(line.split()) for line in lines)).text
     return f"{description}\n{agent_part}"[:MAX_CONTEXT_CHARS]
 

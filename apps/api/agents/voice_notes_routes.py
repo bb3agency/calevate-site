@@ -91,8 +91,8 @@ async def list_voice_notes(agent_id: UUID, session: Session, _: Reader) -> Voice
     openapi_extra=permission_meta("agents:write"),
     summary="Teach this agent how to sound on every call",
     description=(
-        "Every call the agent makes follows its active notes, from the next time each of its "
-        f"agents, campaigns and lines is put live. At most {voice_notes.MAX_ACTIVE_NOTES}; "
+        "Every call the agent makes follows its active notes, its campaigns' and lines' among "
+        f"them, from the next call. At most {voice_notes.MAX_ACTIVE_NOTES}; "
         "the same words in the same language return the note already held."
     ),
 )
@@ -132,7 +132,9 @@ async def retire_voice_note(
     agent_id: UUID, note_id: UUID, session: Session, request: Request, principal: Writer
 ) -> None:
     assert principal.tenant_id is not None
-    if not await voice_notes.retire_note(session, agent_id=agent_id, note_id=note_id):
+    if not await voice_notes.retire_note(
+        session, tenant_id=principal.tenant_id, agent_id=agent_id, note_id=note_id
+    ):
         raise ProblemError.not_found("Note")
     await write_audit(
         session,

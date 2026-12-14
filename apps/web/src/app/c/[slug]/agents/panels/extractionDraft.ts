@@ -10,6 +10,7 @@
  */
 
 import type { AgentExtractionField } from "@/lib/api/agents";
+import type { CoreLabelsIn } from "@/lib/api/leadFields";
 
 /**
  * The five field types the server's `ExtractionField.type` union admits, in the owner's
@@ -29,8 +30,8 @@ export type FieldType = AgentExtractionField["type"];
 /**
  * A `key` the server accepts: a lowercase letter, then up to 39 more of `[a-z0-9_]`
  * (`crm/columns.py` and the schema validator). We derive one from the label for a NEW
- * variable and validate it before the button lights, but reserved-key and duplicate-key
- * refusals are the SERVER's to make — it owns the fixed-column list — and arrive as a 422
+ * variable and validate it before the button lights, but reserved-key refusals are the
+ * SERVER's to make — it owns the fixed-column list — and arrive as a 422
  * the ProblemNotice renders field by field.
  */
 const KEY_RE = /^[a-z][a-z0-9_]{0,39}$/;
@@ -45,10 +46,14 @@ export function slugifyKey(label: string): string {
     .replace(/_+$/, "");
 }
 
-/** Comma- OR newline-separated, trimmed, blanks dropped — the two ways a person types a list. */
+/**
+ * One choice per line, or a single line separated by commas, trimmed, blanks dropped. A comma
+ * on a list of lines is part of the choice ("₹50,000 to 1 lakh"): splitting there too broke a
+ * stored choice in two the next time its list was saved.
+ */
 export function parseEnumValues(text: string): string[] {
   return text
-    .split(/[\n,]/)
+    .split(text.includes("\n") ? "\n" : ",")
     .map((value) => value.trim())
     .filter(Boolean);
 }
@@ -81,6 +86,12 @@ export function newUid(): string {
   return `draft-${draftCounter}`;
 }
 
+/** Stored choices as the editor's lines; one choice alone still ends its line, so it reads
+ *  back whole when it holds a comma. */
+function choiceLines(values: string[]): string {
+  return values.length === 1 && values[0].includes(",") ? `${values[0]}\n` : values.join("\n");
+}
+
 export function toDraft(field: AgentExtractionField): DraftRow {
   return {
     uid: newUid(),
@@ -90,7 +101,7 @@ export function toDraft(field: AgentExtractionField): DraftRow {
     required: field.required,
     // `reason` defaults to "" on the wire but an older build may omit it entirely.
     reason: field.reason ?? "",
-    enumText: (field.enum_values ?? []).join("\n"),
+    enumText: choiceLines(field.enum_values ?? []),
     isNew: false,
     keyTouched: true,
   };
@@ -130,10 +141,42 @@ function nameHash(text: string): string {
   return (hash >>> 0).toString(36);
 }
 
+/** The keys of the details every lead carries. The server drops a field sent under one. */
+const CORE_KEYS: Readonly<Record<keyof CoreLabelsIn["labels"], true>> = {
+  name: true,
+  need: true,
+  preferred_time: true,
+  other_number: true,
+  language: true,
+  notes: true,
+};
+
+/**
+ * Each row's key on the wire. A new row whose name gives a key already in use gets the next
+ * free one ("budget_2"): the key is never shown, so a name that met the stored key of a
+ * renamed detail, or of one every lead carries, was refused or dropped with no reason the
+ * owner could see.
+ */
+function wireKeys(rows: DraftRow[]): string[] {
+  const taken = new Set([...Object.keys(CORE_KEYS), ...rows.filter((row) => !row.isNew).map((row) => row.key)]);
+  return rows.map((row) => {
+    const base = effectiveKey(row);
+    if (!row.isNew || base === "") return base;
+    let key = base;
+    for (let n = 2; taken.has(key); n += 1) {
+      const suffix = `_${n}`;
+      key = base.slice(0, 40 - suffix.length) + suffix;
+    }
+    taken.add(key);
+    return key;
+  });
+}
+
 /** Draft rows → the wire list a PUT carries. `enum_values` is null for every non-enum type. */
 export function toWireFields(rows: DraftRow[]): AgentExtractionField[] {
-  return rows.map((row) => ({
-    key: effectiveKey(row),
+  const keys = wireKeys(rows);
+  return rows.map((row, index) => ({
+    key: keys[index],
     label: row.label.trim(),
     type: row.type,
     required: row.required,
@@ -157,8 +200,8 @@ export function canonical(fields: AgentExtractionField[]): string {
 }
 
 /**
- * The first thing wrong the owner can fix without a round trip. Reserved and duplicate
- * keys are left to the server (it owns the fixed-column list), but a malformed id or an
+ * The first thing wrong the owner can fix without a round trip. Reserved keys are left to
+ * the server (it owns the fixed-column list), but a new detail under a name already listed, a malformed id or an
  * enum with no options is a save that could only 422, so the button stays dead and says
  * why. Returns the client-side reason, or null when the list is send-able.
  *
@@ -172,6 +215,11 @@ export function clientValidationError(rows: DraftRow[]): string | null {
   if (rows.some((row) => row.isNew && !KEY_RE.test(effectiveKey(row)))) {
     return "Give every detail a name.";
   }
+  const names = rows.map((row) => row.label.trim().toLowerCase());
+  const repeated = rows.find(
+    (row, index) => row.isNew && names.some((name, other) => other !== index && name === names[index]),
+  );
+  if (repeated) return `“${repeated.label.trim()}” is on the list twice.`;
   if (rows.some((row) => row.type === "enum" && parseEnumValues(row.enumText).length === 0)) {
     return "A “one of a set list” variable needs at least one option.";
   }

@@ -4214,6 +4214,34 @@ def _line_agent_row(agent: AgentRow, script: CallScript, body: str) -> AgentRow:
     return cast(AgentRow, line_agent)
 
 
+async def _line_script_row(
+    session: AsyncSession, *, line_id: UUID, agent: AgentRow, script: CallScript
+) -> tuple[AgentRow, CallScript]:
+    """The agent's row speaking `script` as the line's, and the script as it is compiled."""
+    from apps.api.agents.script_builder import asking_only_noted, line_collect_fields
+
+    collect = await line_collect_fields(session, line_id)
+    script = asking_only_noted(script, collect)
+    body = compile_call_script(script, collect=collect, languages=_call_languages(agent))
+    return _line_agent_row(agent, script, body), script
+
+
+async def line_speaker(session: AsyncSession, *, line_id: UUID, agent: AgentRow) -> AgentRow:
+    """Who speaks a call placed through an inbound line: the agent with the line's script, whose
+    placed-call opening it opens with (D-1019 D2). The agent itself for a line with none."""
+    script = (
+        await session.execute(
+            text("SELECT script FROM inbound_lines WHERE id = :lid"), {"lid": line_id}
+        )
+    ).scalar_one_or_none()
+    if not script:
+        return agent
+    row, _script = await _line_script_row(
+        session, line_id=line_id, agent=agent, script=CallScript.model_validate(script)
+    )
+    return row
+
+
 async def line_config(
     session: AsyncSession,
     *,
@@ -4230,7 +4258,6 @@ async def line_config(
     `script` stands in for the saved one, for a script measured before it is stored."""
     from apps.api.actions import service as actions_service
     from apps.api.agents.give_callers_time import holder_row
-    from apps.api.agents.script_builder import asking_only_noted, line_collect_fields
 
     line = (
         await session.execute(
@@ -4255,14 +4282,12 @@ async def line_config(
     engine = get_engine()
     if script is None:
         script = CallScript.model_validate(line.script)
-    collect = await line_collect_fields(session, line_id)
-    script = asking_only_noted(script, collect)
-    body = compile_call_script(script, collect=collect, languages=_call_languages(agent))
+    speaker, script = await _line_script_row(session, line_id=line_id, agent=agent, script=script)
     handoff, _duty = await handoff_module.spec_for(session, dict(agent))
     off = set(line.actions_off or ())
     tools = await actions_service.declare(session, agent_id=agent_id, direction="inbound")
     row = holder_row(
-        dict(_line_agent_row(agent, script, body)),
+        dict(speaker),
         owner_choice=line.give_callers_time,
         script=script,
     )
@@ -6312,12 +6337,15 @@ async def dispatch_call(
         raise ValueError("a call rings through one holder: campaign, line_test, line or copy")
 
     agent = await _load_agent(session, tenant_id, agent_id)
-    # Who speaks this call: the campaign's own row when it rings a campaign, else the agent.
+    # Who speaks this call: the campaign's or the line's own row when it rings one, else the
+    # agent.
     speaker = (
         await campaign_agent_row(
             session, tenant_id=tenant_id, campaign_id=campaign.campaign_id, agent=agent
         )
         if campaign is not None
+        else await line_speaker(session, line_id=line.line_id, agent=agent)
+        if line is not None
         else agent
     )
     ref = (

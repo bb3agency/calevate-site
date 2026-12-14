@@ -19,6 +19,7 @@ from apps.api.agents.owner_words import (
     stated_facts,
     stated_rules,
 )
+from apps.api.agents.service import campaign_agent_row
 from apps.api.db.session import tenant_session
 from apps.api.first_run.questions import (
     ONE_THING,
@@ -31,6 +32,7 @@ from apps.api.first_run.questions import (
 from apps.api.tenancy.business_profile import Profile
 from apps.workers import script_heal, script_writer
 from apps.workers.opening_line import WrittenOpening
+from apps.workers.pinned_facts import recompile_pinned_facts
 from apps.workers.script_assist import JsonAnswer, ScriptBrief
 from apps.workers.script_writer import WriteRequest, keeps_language, outline_task_problems
 from calevate_shared.call_script import CallScript, ConversationStage
@@ -329,6 +331,18 @@ async def test_call_people_lands_the_owners_hours_facts_and_rules() -> None:
         "Calls between: 9am and 6pm",
     ]
     assert "Based in: We are based in Hyderabad, Telangana." in pinned
+
+    # And its calls carry them. The agent has no script of its own, and a campaign takes the
+    # facts it says from its agent.
+    await recompile_pinned_facts({}, {"tenant_id": str(tenant_id)})
+    async with tenant_session(tenant_id) as session:
+        speaks = await campaign_agent_row(
+            session,
+            tenant_id=tenant_id,
+            campaign_id=campaign_id,
+            script=CallScript(opening_line="Namaste, Anjali here."),
+        )
+    assert "Based in: We are based in Hyderabad, Telangana." in str(speaks["prompt"])
 
 
 async def test_a_brief_that_states_a_fact_is_not_asked_the_one_thing() -> None:

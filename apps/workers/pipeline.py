@@ -227,6 +227,7 @@ from apps.workers.after_call_callbacks import (
     callback_number,
     number_to_ring,
 )
+from apps.workers.agent_jobs import script_outline
 from apps.workers.caller_evidence import brief_texts, without_borrowed
 from apps.workers.caller_name import self_names, without_self_names
 from apps.workers.engine_delivery import (
@@ -2199,7 +2200,7 @@ async def _extract_stage(
                 extractor = extractor.without_reasoning()
             # Key moments ride in the SAME request (founder, 11 Oct 2026): no second model
             # call, only the extra output tokens, metered below with the rest.
-            brief = await load_moments_brief(tenant_id, agent_id)
+            brief = await load_moments_brief(tenant_id, agent_id, call_id=call_id)
             extraction = await extract_call(
                 spec,
                 transcript_text,
@@ -2263,7 +2264,7 @@ async def _extract_stage(
     if extraction is not None:
         # Before the moments and the persist, so a rejected name is neither a "Name
         # captured" marker on the call nor a lead's name (`caller_name`).
-        agent_names, business_names = await _agent_self_names(tenant_id, agent_id)
+        agent_names, business_names = await _agent_self_names(tenant_id, call_id)
         cleaned, dropped = without_self_names(
             extraction.data,
             agent_names=agent_names,
@@ -2471,26 +2472,19 @@ async def _agent_name(tenant_id: UUID, agent_id: UUID) -> str | None:
 
 
 async def _agent_self_names(
-    tenant_id: UUID, agent_id: UUID
+    tenant_id: UUID, call_id: UUID
 ) -> tuple[frozenset[str], frozenset[str]]:
-    """The agent's and the business's own names, folded (`caller_name.self_names`), read
-    from the agent's applied script so a taught Telugu spelling is matched too."""
-    async with tenant_session(tenant_id) as session:
-        row = (
-            await session.execute(
-                text(
-                    "SELECT a.name, o.name, pv.body FROM agents a "
-                    "LEFT JOIN organizations o ON o.id = a.tenant_id "
-                    "LEFT JOIN prompt_versions pv "
-                    "ON pv.id = COALESCE(a.live_prompt_id, a.system_prompt_id) "
-                    "WHERE a.id = :aid"
-                ),
-                {"aid": agent_id},
-            )
-        ).first()
-    if row is None:
-        return frozenset(), frozenset()
-    return self_names(agent_name=row[0], business_name=row[1], script_body=row[2])
+    """The agent's and the business's own names, folded (`caller_name.self_names`), read with
+    every script the call may have spoken so a taught Telugu spelling is matched too."""
+    agent, business, bodies = await _spoken_scripts(tenant_id, call_id)
+    read = [
+        self_names(agent_name=agent, business_name=business, script_body=body)
+        for body in (None, *bodies)
+    ]
+    return (
+        frozenset[str]().union(*(agents for agents, _ in read)),
+        frozenset[str]().union(*(businesses for _, businesses in read)),
+    )
 
 
 async def _known_caller_names(tenant_id: UUID, call_id: UUID) -> tuple[str, ...]:
@@ -2966,60 +2960,40 @@ async def _meter_extraction(
         )
 
 
-#: The most script steps the moments brief names, and how long each may be. The brief is
-#: context for what matters in a call, not the script, so it is kept short (tokens are ours).
-_BRIEF_MAX_STEPS: Final = 10
-_BRIEF_STEP_CHARS: Final = 80
-
-
-def _brief_text(value: Any, limit: int) -> str:
-    if not isinstance(value, str):
-        return ""
-    line = " ".join(value.split())
-    return line if len(line) <= limit else line[: limit - 1].rsplit(" ", 1)[0] + "…"
-
-
-async def load_moments_brief(tenant_id: UUID, agent_id: UUID) -> MomentsBrief:
+async def load_moments_brief(
+    tenant_id: UUID, agent_id: UUID, *, call_id: UUID | None = None
+) -> MomentsBrief:
     """What the key-moments half of the extraction prompt knows about the business.
 
     The business type is the account's CONFIRMED one (`vertical_template`) or nothing: an
-    unconfirmed account is never assumed to be any type (D-722). The goal and steps come
-    from the script the agent is RUNNING (`live_prompt_id`, else the latest saved), read
-    defensively from its stored JSON so an older script shape costs the brief a line, never
-    the extraction. The moment kinds the business cannot have come from its capability
-    profile (`withheld_moment_kinds`), so a free app's call is never read for a purchase.
+    unconfirmed account is never assumed to be any type (D-722). The goal and steps come from
+    the script the call spoke: its campaign's (or the campaign it tested), else its line's
+    (D-1019), else the agent's own (`live_prompt_id`, else the latest saved). The moment
+    kinds the business cannot have come from its capability profile
+    (`withheld_moment_kinds`), so a free app's call is never read for a purchase.
     """
     async with tenant_session(tenant_id) as session:
         caps = await capabilities_for(session, tenant_id)
         row = (
             await session.execute(
                 text(
-                    "SELECT o.vertical_template, pv.structured_script "
+                    "SELECT o.vertical_template, COALESCE("
+                    "(SELECT g.script FROM campaigns g WHERE g.id = c.campaign_id "
+                    "  OR (c.campaign_id IS NULL AND c.id = ANY (g.test_call_ids)) LIMIT 1), "
+                    "(SELECT l.script FROM inbound_lines l WHERE l.id = c.inbound_line_id), "
+                    "pv.structured_script) "
                     "FROM agents a JOIN organizations o ON o.id = a.tenant_id "
+                    "LEFT JOIN calls c ON c.id = CAST(:cid AS uuid) AND c.tenant_id = a.tenant_id "
                     "LEFT JOIN prompt_versions pv "
                     "  ON pv.id = COALESCE(a.live_prompt_id, a.system_prompt_id) "
                     "WHERE a.id = :aid AND a.tenant_id = :tid"
                 ),
-                {"aid": agent_id, "tid": tenant_id},
+                {"aid": agent_id, "tid": tenant_id, "cid": call_id},
             )
         ).first()
     if row is None:
         return MomentsBrief()
-    vertical, script = row[0], row[1] if isinstance(row[1], dict) else {}
-    stages = script.get("stages")
-    steps = script.get("steps")
-    names: list[str] = []
-    if isinstance(stages, list) and stages:
-        names = [
-            _brief_text(s.get("name"), _BRIEF_STEP_CHARS) for s in stages if isinstance(s, dict)
-        ]
-    elif isinstance(steps, list):
-        names = [
-            _brief_text(s.get("instruction"), _BRIEF_STEP_CHARS)
-            for s in steps
-            if isinstance(s, dict)
-        ]
-    goal = _brief_text(script.get("goal"), 300) or _brief_text(script.get("outbound_purpose"), 300)
+    vertical, outline = row[0], script_outline(row[1])
     withheld = withheld_moment_kinds(
         takes_bookings=caps.takes_bookings.applies,
         takes_orders=caps.takes_orders.applies,
@@ -3030,9 +3004,9 @@ async def load_moments_brief(tenant_id: UUID, agent_id: UUID) -> MomentsBrief:
     return MomentsBrief(
         withheld_kinds=sorted(withheld),
         business_type=business_type_label(vertical) if vertical else "",
-        business_line=_brief_text(script.get("business_line"), 200),
-        agent_goal=goal,
-        script_steps=[name for name in names if name][:_BRIEF_MAX_STEPS],
+        business_line=outline.business_line,
+        agent_goal=outline.goal,
+        script_steps=list(outline.steps),
     )
 
 
@@ -4239,18 +4213,35 @@ async def _record_recording_notice(
         )
 
 
-#: The scripts whose opening a call may have spoken: its agent's live body, and the script of
-#: the inbound line or campaign (its own dial or its Test call) that placed it (D-1003).
-_WOVEN_SOURCES_SQL: Final = (
+#: The scripts a call may have spoken: its agent's live body, and the script of the inbound
+#: line or campaign (its own dial or its Test call) that placed it (D-1003).
+_SPOKEN_SCRIPTS_SQL: Final = (
     "SELECT (SELECT pv.body FROM prompt_versions pv "
     "  WHERE pv.id = COALESCE(a.live_prompt_id, a.system_prompt_id)), "
-    "(SELECT o.name FROM organizations o WHERE o.id = c.tenant_id), "
+    "(SELECT o.name FROM organizations o WHERE o.id = c.tenant_id), a.name, "
     "(SELECT l.script FROM inbound_lines l WHERE l.id = c.inbound_line_id), "
     "(SELECT g.script FROM campaigns g WHERE g.id = c.campaign_id "
     "  OR (c.campaign_id IS NULL AND c.id = ANY (g.test_call_ids)) LIMIT 1) "
     "FROM calls c JOIN agents a ON a.id = c.agent_id "
     "WHERE c.id = :cid AND c.tenant_id = :tid"
 )
+
+
+async def _spoken_scripts(tenant_id: UUID, call_id: UUID) -> tuple[str, str, list[str]]:
+    """The call's agent's name, its business's name, and each script it may have spoken,
+    compiled as the engine is given it."""
+    async with tenant_session(tenant_id) as session:
+        row = (
+            await session.execute(text(_SPOKEN_SCRIPTS_SQL), {"cid": call_id, "tid": tenant_id})
+        ).first()
+    if row is None:
+        return "", "", []
+    agent_body, business, agent, *holder_scripts = row
+    bodies = [str(agent_body)] if agent_body else []
+    for raw in holder_scripts:
+        if raw:
+            bodies.append(compile_call_script(CallScript.model_validate(raw)))
+    return str(agent or ""), str(business or ""), bodies
 
 
 async def _woven_notices(tenant_id: UUID, call_id: UUID) -> tuple[SaidNotices, ...]:
@@ -4262,19 +4253,9 @@ async def _woven_notices(tenant_id: UUID, call_id: UUID) -> tuple[SaidNotices, .
     stored sentence alone read every such call as "disclosure not played". Accepting a
     script's woven words is safe because the writer returns only words that say the notice,
     never a word match ("not recorded" holds the word and says none)."""
-    async with tenant_session(tenant_id) as session:
-        row = (
-            await session.execute(text(_WOVEN_SOURCES_SQL), {"cid": call_id, "tid": tenant_id})
-        ).first()
-    if row is None:
-        return ()
-    agent_body, business, *holder_scripts = row
-    bodies = [str(agent_body)] if agent_body else []
-    for raw in holder_scripts:
-        if raw:
-            bodies.append(compile_call_script(CallScript.model_validate(raw)))
+    _agent, business, bodies = await _spoken_scripts(tenant_id, call_id)
     found = (
-        said_notices(body, business=str(business or ""), placed=placed)
+        said_notices(body, business=business, placed=placed)
         for body in bodies
         for placed in (False, True)
     )
