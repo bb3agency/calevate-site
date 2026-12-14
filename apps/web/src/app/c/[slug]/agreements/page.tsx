@@ -1,5 +1,6 @@
 "use client";
 
+import { Panel } from "@/components/console/panel";
 import { ProblemNotice, Skeleton } from "@/components/ui";
 import { useAgreementsReadiness } from "@/lib/api/agreements";
 import { useClientSession } from "@/lib/api/session";
@@ -56,7 +57,13 @@ export default function AgreementsPage() {
   // Above the §52 branches: a hook, and the early returns below would make it conditional.
   useAgreementsCopilot(readiness);
 
-  if (readiness.isLoading) return <Skeleton rows={8} />;
+  if (readiness.isLoading) {
+    return (
+      <Panel>
+        <Skeleton rows={8} />
+      </Panel>
+    );
+  }
 
   // A refusal we received, or an answer that never arrived — one branch, because to the
   // reader they are the same sentence and it is not "you are ready". `isLoading` is false
@@ -64,15 +71,17 @@ export default function AgreementsPage() {
   // `fetchStatus: "paused"`), which is how a client on a train gets a blank page.
   if (readiness.error || !readiness.data) {
     return (
-      <ProblemNotice
-        error={
-          readiness.error ??
-          new Error(
-            "Your agreements did not load, so we cannot say where this account stands.",
-          )
-        }
-        onRetry={() => void readiness.refetch()}
-      />
+      <Panel>
+        <ProblemNotice
+          error={
+            readiness.error ??
+            new Error(
+              "Your agreements did not load, so we cannot say where this account stands.",
+            )
+          }
+          onRetry={() => void readiness.refetch()}
+        />
+      </Panel>
     );
   }
 

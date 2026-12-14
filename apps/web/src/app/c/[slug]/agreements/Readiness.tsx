@@ -5,10 +5,11 @@ import type { ReactNode } from "react";
 import { ArrowRight } from "lucide-react";
 
 import { InfoTip } from "@/components/console/infoTip";
-import { PageHeader } from "@/components/console/pageHeader";
+import { PageTop } from "@/components/console/pageTop";
+import { InOrder, PageColumns, PageStack } from "@/components/console/panel";
 import { Section, TEXT_ACTION } from "@/components/console/section";
 import { StatusPill } from "@/components/console/statusPill";
-import { NoticeBox, PRIMARY_BUTTON, type NoticeTone } from "@/components/ui";
+import { NoticeBox, PRIMARY_BUTTON, SECONDARY_BUTTON, type NoticeTone } from "@/components/ui";
 import { needsAction, type LegalReadiness, type ReadinessBlocker } from "@/lib/api/agreements";
 import { useClientRealm } from "@/lib/api/session";
 
@@ -48,11 +49,10 @@ type NextAction = { href: string; label: string; internal: boolean };
 /**
  * The whole screen, over an answer that has already arrived.
  *
- * Top: a status chip and the server's verdict, then a short "Before calls can start" list,
- * one row per blocker with whose move it is and the server's reason behind its ⓘ. Under
- * the list sits ONE primary button, the first thing the owner can do; a second, different
- * action is a quiet link beside it, so the rows carry no controls and stay one line on a
- * phone. The agreements row is always listed because this screen is where they are
+ * Top: a status chip, the server's verdict and the first thing the owner can do. Beside the
+ * agreements, a short "Before calls can start" list: one row per blocker with whose move it is
+ * and the server's reason behind its ⓘ. A second, different action is a quiet link under it,
+ * so the rows carry no controls and stay one line on a phone. The agreements row is always listed because this screen is where they are
  * cleared; its "done" is the ABSENCE of its blocker in the same response, so nothing here
  * re-derives the gate's verdict.
  *
@@ -98,82 +98,97 @@ export function Readiness({ readiness }: { readiness: LegalReadiness }) {
   const [primary, secondary] = actions;
 
   return (
-    <div className="max-w-2xl space-y-10 pb-12">
-      <div className="space-y-4">
-        <PageHeader
-          status={
-            <StatusPill tone={readiness.may_operate ? "ok" : "stop"}>
-              {readiness.may_operate ? COPY.ready : COPY.blocked}
-            </StatusPill>
-          }
-          description={readiness.verdict}
-        />
+    <PageStack>
+      <PageTop
+        status={
+          <StatusPill tone={readiness.may_operate ? "ok" : "stop"}>
+            {readiness.may_operate ? COPY.ready : COPY.blocked}
+          </StatusPill>
+        }
+        summary={readiness.verdict}
+        // A jump on this page stays quiet: the filled button it leads to is the act.
+        actions={
+          primary ? (
+            <ActionLink action={primary} className={primary.internal ? SECONDARY_BUTTON : PRIMARY_BUTTON} />
+          ) : undefined
+        }
+      />
 
-        <div className="rounded-card border border-line bg-surface px-4 pb-4 pt-1 sm:px-5">
-          <h2 className="pt-3 text-meta font-semibold text-ink-muted">{COPY.todoHeading}</h2>
-          <ul className="divide-y divide-line">
-            {agreements ? (
-              <BlockerRow row={agreements} />
-            ) : (
-              <StatusRow label={COPY.agreementsDone} status={COPY.done} tone="ok" />
+      <PageColumns
+        mixed
+        side={
+          <>
+            <InOrder place={1}>
+              <Section panel title={COPY.todoHeading}>
+                <ul className="divide-y divide-line">
+                  {agreements ? (
+                    <BlockerRow row={agreements} />
+                  ) : (
+                    <StatusRow label={COPY.agreementsDone} status={COPY.done} tone="ok" />
+                  )}
+                  {others.map((row) => (
+                    <BlockerRow key={row.rule} row={row} />
+                  ))}
+                  {readiness.upcoming.map((row) => (
+                    <BlockerRow key={`upcoming-${row.rule}`} row={row} upcoming />
+                  ))}
+                </ul>
+
+                {secondary && (
+                  <div className="border-t border-line pt-2">
+                    <ActionLink action={secondary} className={TEXT_ACTION} />
+                  </div>
+                )}
+
+                <div className="mt-3 space-y-1 border-t border-line pt-3 text-meta text-ink-muted empty:hidden">
+                  {!readiness.may_operate && <p>{COPY.inboundFine}</p>}
+                  {others.length === 0 && (
+                    <p className="flex flex-wrap items-center gap-x-1">
+                      {COPY.nothingElse}
+                      <WhyTip about="campaign checks" label="More" className="-my-2.5">
+                        <p>{COPY.nothingElseWhy}</p>
+                      </WhyTip>
+                    </p>
+                  )}
+                </div>
+              </Section>
+            </InOrder>
+            {readable.length > 0 && (
+              <InOrder place={3}>
+                <Section panel title={COPY.alsoTitle} description={COPY.alsoNote}>
+                  <DocumentRows docs={readable} />
+                </Section>
+              </InOrder>
             )}
-            {others.map((row) => (
-              <BlockerRow key={row.rule} row={row} />
-            ))}
-            {readiness.upcoming.map((row) => (
-              <BlockerRow key={`upcoming-${row.rule}`} row={row} upcoming />
-            ))}
-          </ul>
-
-          {primary && (
-            <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-line pt-4">
-              <ActionLink action={primary} className={`${PRIMARY_BUTTON} justify-center max-sm:w-full`} />
-              {secondary && <ActionLink action={secondary} className={TEXT_ACTION} />}
-            </div>
-          )}
-
-          <div className={`space-y-1 text-meta text-ink-muted ${primary ? "mt-3" : "mt-2 border-t border-line pt-3"}`}>
-            {!readiness.may_operate && <p>{COPY.inboundFine}</p>}
-            {others.length === 0 && (
-              <p className="flex flex-wrap items-center gap-x-1">
-                {COPY.nothingElse}
-                <WhyTip about="campaign checks" label="More">
-                  <p>{COPY.nothingElseWhy}</p>
-                </WhyTip>
-              </p>
-            )}
+          </>
+        }
+      >
+        <InOrder place={2}>
+          {/* The jump target of "Review and accept". */}
+          <div id="accept" className="scroll-mt-4">
+            <Section
+              panel
+              title={COPY.sectionTitle}
+              description={
+                !outstanding
+                  ? COPY.sectionReadAgain
+                  : readiness.can_accept
+                    ? COPY.sectionAccept
+                    : COPY.sectionOwner
+              }
+            >
+              {readiness.provisional_notice && (
+                <NoticeBox tone="warn" title={COPY.drafts} className="mb-4">
+                  {readiness.provisional_notice}
+                </NoticeBox>
+              )}
+              <DocumentRows docs={blocking} />
+              <AcceptPanel readiness={readiness} />
+            </Section>
           </div>
-        </div>
-      </div>
-
-      {/* The jump target of "Review and accept". */}
-      <div id="accept" className="scroll-mt-4">
-        <Section
-          title={COPY.sectionTitle}
-          description={
-            !outstanding
-              ? COPY.sectionReadAgain
-              : readiness.can_accept
-                ? COPY.sectionAccept
-                : COPY.sectionOwner
-          }
-        >
-          {readiness.provisional_notice && (
-            <NoticeBox tone="warn" title={COPY.drafts} className="mb-4">
-              {readiness.provisional_notice}
-            </NoticeBox>
-          )}
-          <DocumentRows docs={blocking} />
-          <AcceptPanel readiness={readiness} />
-        </Section>
-      </div>
-
-      {readable.length > 0 && (
-        <Section title={COPY.alsoTitle} description={COPY.alsoNote}>
-          <DocumentRows docs={readable} />
-        </Section>
-      )}
-    </div>
+        </InOrder>
+      </PageColumns>
+    </PageStack>
   );
 }
 
@@ -214,7 +229,7 @@ function StatusRow({
   info?: ReactNode;
 }) {
   return (
-    <li className="flex min-h-12 items-center justify-between gap-3 py-1">
+    <li className="flex min-h-11 items-center justify-between gap-3 py-1">
       <span className="flex min-w-0 items-center gap-0.5">
         <span className="min-w-0 text-body font-medium text-ink [overflow-wrap:anywhere]">{label}</span>
         {info && (

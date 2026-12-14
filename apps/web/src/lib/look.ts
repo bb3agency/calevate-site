@@ -46,6 +46,7 @@ const CONVERTED: readonly LookRoute[] = [
   { path: "/c/*/caller-notice" },
   { path: "/c/*/do-not-call" },
   { path: "/c/*/data-rights" },
+  { path: "/c/*/agreements" },
 ];
 
 /** Never converted (founder, 14 Dec 2026: campaigns stay exactly as they are). Wins over any entry above. */
