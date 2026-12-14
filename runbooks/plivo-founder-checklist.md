@@ -34,8 +34,9 @@ Figures were read in our Plivo console on 11 Dec 2026 (India-region organisation
 - [ ] (0.12.0) **Currency of Plivo's price list for our account**: **INR** (Platform configuration).
 - [ ] (0.12.0) **Plivo calls started per second**: **2** (Organization settings > Account limits shows the plan's
       figure; change ours if Plivo raises it).
-- [ ] **Simultaneous calls on our call loop**: **50**, the account's limit on Professional with
-      business KYC (5 if the account is still on individual KYC).
+- [ ] **Simultaneous calls on our call loop**: the smaller of what Plivo allows (50 on Professional with
+      business KYC, 5 on individual KYC) and what the loop takes, which **Check now** shows ("0 of 10
+      calls in use"). On today's server that is **10**, which is already set.
 - [ ] (0.12.0) **Plivo applications we accept**: after the first `plivo_application_unknown` alarm, add the ids
       of any application on the account that we knowingly keep (for example Bolna's).
 
