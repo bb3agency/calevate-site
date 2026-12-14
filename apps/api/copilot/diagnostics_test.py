@@ -469,6 +469,7 @@ async def test_only_a_problem_with_the_line_explains_a_missed_call() -> None:
                 tenant_id=tenant_id,
                 agent_id=agent_id,
             )
+            await incidents.close_by_person(session, incident_id)
         async with tenant_session(tenant_id) as session:
             await session.execute(
                 text(

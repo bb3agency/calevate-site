@@ -823,6 +823,9 @@ async def test_the_client_list_shows_every_kind_of_incident_the_healer_writes() 
                 agent_id=agent_id,
                 kind=kind,
             )
+        # Closed, so it does not wait in the healer's shared batch for another test's tick.
+        async with untenanted_session() as session:
+            await incidents.close_by_person(session, incident_id)
     headers = {"Authorization": f"Bearer {await _owner(tenant_id)}", "X-Org-Slug": slug}
     async with _client() as client:
         listed = await client.get("/v1/healer/incidents", headers=headers)

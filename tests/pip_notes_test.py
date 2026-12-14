@@ -425,6 +425,7 @@ async def test_a_line_note_says_what_the_line_protection_screen_says() -> None:
             tenant_id=tenant_id,
             agent_id=agent_id,
         )
+        await incidents.close_by_person(session, incident_id)
     async with tenant_session(tenant_id) as session:
         await protection.client_incident(
             session,
