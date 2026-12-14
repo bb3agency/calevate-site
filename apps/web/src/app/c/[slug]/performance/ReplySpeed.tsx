@@ -68,6 +68,7 @@ export function ReplySpeed({ session }: { session: Session }) {
 
   return (
     <Section
+      panel
       title="How fast your agent answered"
       description="Last 4 weeks, not the dates above"
       info={

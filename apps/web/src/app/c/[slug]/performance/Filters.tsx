@@ -1,6 +1,7 @@
 "use client";
 
-import { FIELD } from "@/components/ui";
+import { TEXT_ACTION } from "@/components/console/section";
+import { FIELD, SECONDARY_BUTTON_SM } from "@/components/ui";
 import { useAgents } from "@/lib/api/agents";
 import { useCampaigns } from "@/lib/api/campaigns";
 import type { Session } from "@/lib/api/client";
@@ -46,7 +47,7 @@ export const FILTER_COPY = {
 } as const;
 
 /**
- * Agent, campaign or line, and which way: one row of native selects, the call log's own
+ * Agent, campaign or line, and which way, inside the page's one filter row: native selects, the call log's own
  * pattern (`calls/CallsScreen.tsx`), so the two screens filter alike. Every analytics read
  * on the page takes the same three.
  */
@@ -67,13 +68,13 @@ export function PerformanceFilters({
   const lineChoices = lines.isSuccess ? lines.data : [];
 
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      <label className="block min-w-0 max-w-full">
+    <>
+      <label className="block min-w-0 max-w-full max-sm:flex-1 max-sm:basis-36">
         <span className="sr-only">{FILTER_COPY.agent}</span>
         <select
           value={value.agentId ?? ""}
           onChange={(e) => onChange({ ...value, agentId: e.target.value || undefined })}
-          className={`${FIELD} mt-0 w-auto max-w-full`}
+          className={`${FIELD} mt-0 sm:w-auto max-w-full`}
         >
           <option value="">{FILTER_COPY.anyAgent}</option>
           {(agents.isSuccess ? agents.data : []).map((agent) => (
@@ -83,12 +84,13 @@ export function PerformanceFilters({
           ))}
         </select>
       </label>
-      <label className="block min-w-0 max-w-full">
+      {/* A row of its own on a phone, under the two short ones: beside them its first choice was cut. */}
+      <label className="block min-w-0 max-w-full max-sm:order-1 max-sm:basis-full">
         <span className="sr-only">{FILTER_COPY.source}</span>
         <select
           value={sourceValue(value)}
           onChange={(e) => onChange({ ...value, ...sourceOf(e.target.value) })}
-          className={`${FIELD} mt-0 w-auto max-w-full`}
+          className={`${FIELD} mt-0 sm:w-auto max-w-full`}
         >
           <option value="">{FILTER_COPY.anySource}</option>
           {lineChoices.length > 0 ? (
@@ -111,14 +113,14 @@ export function PerformanceFilters({
           ) : null}
         </select>
       </label>
-      <label className="block">
+      <label className="block min-w-0 max-sm:flex-1 max-sm:basis-36">
         <span className="sr-only">{FILTER_COPY.direction}</span>
         <select
           value={value.direction ?? ""}
           onChange={(e) =>
             onChange({ ...value, direction: DIRECTIONS.find((d) => d.value === e.target.value)?.value })
           }
-          className={`${FIELD} mt-0 w-auto`}
+          className={`${FIELD} mt-0 sm:w-auto`}
         >
           <option value="">{FILTER_COPY.bothWays}</option>
           {DIRECTIONS.map((d) => (
@@ -132,12 +134,23 @@ export function PerformanceFilters({
         <button
           type="button"
           onClick={() => onChange({})}
-          className="text-meta font-medium text-ink underline underline-offset-2 hover:text-ink-muted"
+          className={`${TEXT_ACTION} mx-0! max-sm:order-3`}
         >
           {FILTER_COPY.clear}
         </button>
       ) : null}
-      {unread ? <p className="w-full text-meta text-ink-muted">{FILTER_COPY.unread}</p> : null}
-    </div>
+      {unread ? (
+        <p className="order-4 flex w-full flex-wrap items-center gap-x-3 gap-y-1 text-meta text-ink-muted">
+          {FILTER_COPY.unread}
+          <button
+            type="button"
+            className={SECONDARY_BUTTON_SM}
+            onClick={() => [agents, campaigns, lines].forEach((list) => list.isError && void list.refetch())}
+          >
+            Try again
+          </button>
+        </p>
+      ) : null}
+    </>
   );
 }

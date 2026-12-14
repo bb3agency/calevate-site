@@ -195,6 +195,13 @@
   border-bottom: 0;
 }
 
+/* On a phone the first cell is its card's title; Nilo has no 500, so it looked like its values. */
+@media (max-width: 39.9375rem) {
+  :root:has([data-look="whyb"]) [data-slot="table"] .max-sm\:font-medium {
+    font-weight: 600;
+  }
+}
+
 /* A sideways scroller on a white sheet covers its edge shadow in white, on the canvas in the canvas. */
 :root:has([data-look="whyb"]) :is([data-slot="panel"], [data-slot="card"], [data-slot="table"], [role="dialog"]) {
   --scroll-ground: var(--surface);
@@ -229,7 +236,7 @@
 }
 
 /* The panel's own heading, where the outline above it makes it an h3 (a tab's name is the h2). */
-:root:has([data-look="whyb"]) [data-slot="panel"] > section > div:first-child h3.text-heading {
+:root:has([data-look="whyb"]) :is([data-slot="panel"] > section > div:first-child, [data-slot="panel"] > details > summary) h3.text-heading {
   font-size: var(--text-heading);
   line-height: var(--text-heading--line-height);
 }
@@ -254,6 +261,11 @@
 }
 :root:has([data-look="whyb"]) [data-slot="progress"][data-spent] > div > span {
   background-color: var(--chart-danger);
+}
+
+/* A chart with nothing to draw says so in its panel, without a dashed box inside the box. */
+:root:has([data-look="whyb"]) [data-slot="panel"] figure > .border-dashed {
+  border-width: 0;
 }
 
 /* A chart's hidden table is its last child, so the space above it would hang under the chart. */

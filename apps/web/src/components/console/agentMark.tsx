@@ -97,6 +97,16 @@ export function AgentMark({
   );
 }
 
+/** An agent's own colour as a CSS value, for a mark that is drawn (a chart's row). Undefined while unknown. */
+export function useAgentColour(): (id: string | null | undefined) => string | undefined {
+  const roster = useContext(RosterContext);
+  return (id) => {
+    if (!id || roster === "loading") return undefined;
+    const slot = roster?.slots.get(id) ?? preferredAgentSlot(id);
+    return `var(--agent-${(slot % AGENT_COLOURS) + 1})`;
+  };
+}
+
 /** The mark and the name, for a table cell or a list line. */
 export function AgentName({
   id,

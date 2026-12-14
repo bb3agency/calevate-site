@@ -110,7 +110,7 @@ export function Outcomes({ outcomes, period }: { outcomes: Record<string, number
 const DRAWN_PER_ROW = 1500;
 
 /** The durations read as ridgeline rows: one point per call at its bin's middle. */
-export function durationRows(data: Durations): RidgeSeries[] {
+export function durationRows(data: Durations, colourOf: (agentId: string) => string | undefined): RidgeSeries[] {
   const half = data.bin_s / 2;
   return data.groups.map((group) => {
     const scale = group.calls > DRAWN_PER_ROW ? DRAWN_PER_ROW / group.calls : 1;
@@ -122,7 +122,8 @@ export function durationRows(data: Durations): RidgeSeries[] {
     });
     // An outcome arrives as its key; the words are the call log's.
     const label = data.group_by === "outcome" ? endingLabel(group.key) : group.label;
-    return { label, values, median: group.median_s, p90: group.p90_s, count: group.calls };
+    const color = data.group_by === "agent" ? colourOf(group.key) : undefined;
+    return { label, values, median: group.median_s, p90: group.p90_s, count: group.calls, color };
   });
 }
 

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 
 import { formatDateRange, formatMonth } from "@/components/arc/ist-dates";
+import { AgentName } from "@/components/console/agentMark";
 import { DataTable, type DataColumn } from "@/components/console/dataTable";
 import { EmptyState } from "@/components/console/emptyState";
 import { Section } from "@/components/console/section";
@@ -84,6 +85,7 @@ export function PeriodTable({ range }: { range: AnalyticsRange }) {
 
   return (
     <Section
+      panel
       title={COPY.periodTitle}
       description={COPY.periodNote}
       action={
@@ -220,9 +222,11 @@ export function CallGroupsTable({ range }: { range: AnalyticsRange }) {
       header: by === "caller" ? "Person" : by === "outcome" ? "Outcome" : "Agent",
       cell: (group) =>
         by === "caller" ? (
-          <Link href={href(personHref(slug, group))} className="font-medium underline-offset-2 hover:underline [overflow-wrap:anywhere] after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:rounded-md focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-brand">
+          <Link href={href(personHref(slug, group))} className="font-semibold underline-offset-2 hover:underline [overflow-wrap:anywhere] after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:rounded-md focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-brand">
             {groupName(group, by)}
           </Link>
+        ) : by === "agent" && group.label ? (
+          <AgentName id={group.key} name={group.label} />
         ) : (
           <span className="[overflow-wrap:anywhere]">{groupName(group, by)}</span>
         ),
@@ -243,6 +247,7 @@ export function CallGroupsTable({ range }: { range: AnalyticsRange }) {
 
   return (
     <Section
+      panel
       title={COPY.groupsTitle}
       description={range.testCalls === false ? COPY.groupsNote : undefined}
       action={
@@ -269,18 +274,11 @@ export function CallGroupsTable({ range }: { range: AnalyticsRange }) {
           <Skeleton rows={4} label={COPY.groupsLoading} />
         ) : (
           <>
-            <p className="text-meta text-ink-muted" aria-live="polite">
-              {headline}
-            </p>
-            {data.groups.length === 0 ? (
-              <EmptyState
-                message={
-                  data.calls === 0 ? COPY.groupsNone : COPY.groupsNoRepeat
-                }
-              />
-            ) : (
-              <>
-              {by !== "caller" ? (
+            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+              <p className="text-meta text-ink-muted" aria-live="polite">
+                {headline}
+              </p>
+              {by !== "caller" && data.groups.length > 0 ? (
                 <button
                   type="button"
                   className={SECONDARY_BUTTON_SM}
@@ -290,6 +288,14 @@ export function CallGroupsTable({ range }: { range: AnalyticsRange }) {
                   {COPY.download}
                 </button>
               ) : null}
+            </div>
+            {data.groups.length === 0 ? (
+              <EmptyState
+                message={
+                  data.calls === 0 ? COPY.groupsNone : COPY.groupsNoRepeat
+                }
+              />
+            ) : (
               <DataTable
                 rows={data.groups}
                 columns={columns}
@@ -301,7 +307,6 @@ export function CallGroupsTable({ range }: { range: AnalyticsRange }) {
                     : undefined
                 }
               />
-              </>
             )}
           </>
         )}

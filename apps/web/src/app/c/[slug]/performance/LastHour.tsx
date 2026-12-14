@@ -1,5 +1,7 @@
 "use client";
 
+import { LiveDot } from "@/components/console/liveCalls";
+import { Panel } from "@/components/console/panel";
 import { Sparkline } from "@/components/arc/sparkline";
 import { formatCount } from "@/components/ui";
 import { useLastHour, type AnalyticsRange } from "@/lib/api/analytics";
@@ -21,15 +23,20 @@ export function LastHour({ session, range }: { session: Session; range: Analytic
   const data = hour.data;
   if (!data || data.live_now === 0) return null;
   return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-card border border-line px-4 py-3" aria-live="polite">
-      <p className="text-sm font-semibold text-ink">{LAST_HOUR_COPY.live(data.live_now)}</p>
-      <p className="text-meta text-ink-muted">{LAST_HOUR_COPY.hour(data.calls)}</p>
-      <Sparkline
-        values={data.slots.map((slot) => slot.calls)}
-        label={LAST_HOUR_COPY.line}
-        tone="neutral"
-        className="h-7 w-32"
-      />
-    </div>
+    <Panel>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1" aria-live="polite">
+        <p className="flex items-center gap-2 text-body font-semibold text-ink">
+          <LiveDot />
+          {LAST_HOUR_COPY.live(data.live_now)}
+        </p>
+        <p className="text-meta text-ink-muted">{LAST_HOUR_COPY.hour(data.calls)}</p>
+        <Sparkline
+          values={data.slots.map((slot) => slot.calls)}
+          label={LAST_HOUR_COPY.line}
+          tone="neutral"
+          className="h-7 w-32"
+        />
+      </div>
+    </Panel>
   );
 }
