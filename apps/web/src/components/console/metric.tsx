@@ -117,10 +117,10 @@ export function MetricRow({
 }) {
   const cls = `grid grid-cols-2 gap-x-6 gap-y-6 border-b border-line pb-8 md:grid-cols-4 ${className}`;
   return label ? (
-    <section aria-label={label} className={cls}>
+    <section data-slot="metric-row" aria-label={label} className={cls}>
       {children}
     </section>
   ) : (
-    <div className={cls}>{children}</div>
+    <div data-slot="metric-row" className={cls}>{children}</div>
   );
 }

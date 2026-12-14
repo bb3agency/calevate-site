@@ -90,6 +90,7 @@
   --elevation-3: 0 2px 4px rgb(16 32 26 / 0.06), 0 12px 32px -6px rgb(16 32 26 / 0.16),
     0 24px 64px -12px rgb(16 32 26 / 0.14);
   --edge-shadow: rgb(16 32 26 / 0.12);
+  --scroll-ground: var(--page);
 
   /* No ruled paper: an empty list is a plain white panel. */
   --ledger-rule: transparent;
@@ -167,9 +168,20 @@
   border-bottom: 0;
 }
 
+/* A sideways scroller on a white sheet covers its edge shadow in white, on the canvas in the canvas. */
+:root:has([data-look="whyb"]) :is([data-slot="panel"], [data-slot="card"], [data-slot="table"], [role="dialog"]) {
+  --scroll-ground: var(--surface);
+}
+
 /* A list's own outer hairlines are the panel's job once it sits in one. */
 :root:has([data-look="whyb"]) [data-slot="panel"] .divide-y.border-y {
   border-block-width: 0;
+}
+
+/* A row of figures closes its panel; on the bare page it needs its own rule under it. */
+:root:has([data-look="whyb"]) [data-slot="panel"] [data-slot="metric-row"] {
+  border-bottom: 0;
+  padding-bottom: 0;
 }
 
 /* An empty state inside a panel: the panel is already the frame. */

@@ -24,6 +24,9 @@ const CONVERTED: readonly LookRoute[] = [];
 /** Never converted (founder, 14 Dec 2026: campaigns stay exactly as they are). Wins over any entry above. */
 const LEFT_ALONE: readonly LookRoute[] = [{ path: "/c/*/campaigns" }, { path: "/admin/tenants/*/campaigns" }];
 
+/** The kit on one page (`app/look-kit`), which answers 404 outside development. */
+const DEVELOPMENT_ONLY: readonly LookRoute[] = process.env.NODE_ENV === "development" ? [{ path: "/look-kit" }] : [];
+
 const segments = (path: string) => path.split("/").filter(Boolean);
 
 // Segment by segment, never `includes("/campaigns")`: `/jobs/campaigns` is a public page, and an
@@ -42,7 +45,7 @@ export function lookIn(routes: readonly LookRoute[], pathname: string | null | u
 }
 
 export function lookFor(pathname: string | null | undefined): Look | undefined {
-  return lookIn(CONVERTED, pathname);
+  return lookIn([...CONVERTED, ...DEVELOPMENT_ONLY], pathname);
 }
 
 export function useLook(): Look | undefined {

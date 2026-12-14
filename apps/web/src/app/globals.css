@@ -75,6 +75,8 @@
   --ledger-margin: var(--accent-stamp-line);
   /* The edge shadow of a sideways scroller (`scroll-shadow-x`). */
   --edge-shadow: rgb(64 46 20 / 0.12);
+  /* What such a scroller sits on: its covers must be that colour or they show as bands. */
+  --scroll-ground: var(--surface);
 
   /*
    * THREE INK LEVELS, ALL OF WHICH CARRY SMALL TEXT, so all three are held to WCAG 1.4.3
@@ -981,8 +983,8 @@
  */
 @utility scroll-shadow-x {
   background:
-    linear-gradient(to right, var(--surface) 30%, transparent) left center / 2.5rem 100% no-repeat local,
-    linear-gradient(to left, var(--surface) 30%, transparent) right center / 2.5rem 100% no-repeat local,
+    linear-gradient(to right, var(--scroll-ground) 30%, transparent) left center / 2.5rem 100% no-repeat local,
+    linear-gradient(to left, var(--scroll-ground) 30%, transparent) right center / 2.5rem 100% no-repeat local,
     radial-gradient(farthest-side at 0 50%, var(--edge-shadow), transparent) left center / 0.75rem 100%
       no-repeat scroll,
     radial-gradient(farthest-side at 100% 50%, var(--edge-shadow), transparent) right center / 0.75rem

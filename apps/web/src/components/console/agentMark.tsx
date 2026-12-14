@@ -112,7 +112,8 @@ export function AgentName({
   return (
     <span className={`inline-flex min-w-0 max-w-full items-center gap-2 align-middle ${className}`}>
       <AgentMark id={id} name={name} size={size} />
-      <span className="min-w-0 [overflow-wrap:anywhere]">{name}</span>
+      {/* `break-words`, not `anywhere`: a table column must never shrink a name to a letter a line. */}
+      <span className="min-w-0 break-words">{name}</span>
     </span>
   );
 }
