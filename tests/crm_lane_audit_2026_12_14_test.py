@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import csv
 import io
+import json
 import uuid
 from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
@@ -14,7 +15,7 @@ from uuid import UUID
 import httpx
 import pytest
 from apps.api.actions import credentials as creds
-from apps.api.actions import in_call, oauth
+from apps.api.actions import execution, in_call, oauth, payment_links
 from apps.api.actions import routes as action_routes
 from apps.api.actions import service as actions_service
 from apps.api.actions.execution import CallFacts, ExecutionResult, may_have_acted
@@ -29,6 +30,7 @@ from apps.api.crm.lens import CallFilters
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
 from apps.api.ingest import lead_policy
+from apps.api.integrations import egress_guard
 from apps.api.integrations import service as integrations_service
 from apps.api.main import app
 from apps.api.whatsapp import routes as whatsapp_routes
@@ -426,6 +428,63 @@ async def _payment_tool(
         },
     )
     return tool.id
+
+
+async def test_two_payment_links_asked_for_in_one_second_are_two_links(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Razorpay refuses a `reference_id` it has seen, so the second caller got no link."""
+    tenant_id, agent_id = await _tenant_and_agent()
+    async with tenant_session(tenant_id) as session:
+        message = await creds.create_credential(
+            session, tenant_id=tenant_id, kind="aisensy", label="w", secret="key-w"
+        )
+        razorpay = await creds.create_credential(
+            session,
+            tenant_id=tenant_id,
+            kind="razorpay",
+            label="r",
+            secret="key-r",
+            non_secret={"key_id": "rzp_test_1"},
+        )
+        tool_id = await _payment_tool(session, tenant_id, agent_id, message.id, razorpay.id)
+
+    async def _allowed(_s: Any, **_kw: Any) -> None:
+        return None
+
+    async def _sent(_s: Any, **_kw: Any) -> ExecutionResult:
+        return ExecutionResult(ok=True, payload={}, status="sent")
+
+    async def _public(host: str, port: int) -> tuple[str, ...]:
+        return ("142.250.183.10",)
+
+    monkeypatch.setattr(execution, "_messaging_gate", _allowed)
+    monkeypatch.setattr(execution, "_send_template", _sent)
+    monkeypatch.setattr(egress_guard, "resolve_addresses", _public)
+    monkeypatch.setattr("time.time", lambda: 1_797_000_000.0)
+    references: list[str] = []
+
+    def _razorpay(request: httpx.Request) -> httpx.Response:
+        references.append(json.loads(request.content)["reference_id"])
+        return httpx.Response(200, json={"short_url": "https://rzp.io/i/abc"})
+
+    async with (
+        tenant_session(tenant_id) as session,
+        httpx.AsyncClient(transport=httpx.MockTransport(_razorpay)) as client,
+    ):
+        tool = await actions_service.get_tool(session, tool_id=tool_id)
+        assert tool is not None
+        for _ in range(2):
+            made = await execution._run_payment_link(
+                session,
+                tool=tool,
+                values={},
+                client=client,
+                call=CallFacts(call_ref=f"c_{uuid.uuid4()}", caller_e164="+919876512345"),
+            )
+            assert made.ok, made
+    assert len(set(references)) == 2
+    assert all(len(reference) <= payment_links.REFERENCE_MAX for reference in references)
 
 
 async def test_an_account_connected_again_mends_the_actions_that_lost_it() -> None:

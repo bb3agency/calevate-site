@@ -56,7 +56,7 @@ import asyncio
 import hmac
 import json
 import secrets
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Annotated, Any, Final, cast
 from uuid import UUID
 
@@ -325,6 +325,10 @@ async def resolve_live_call(
         raise _live_call_slow() from None
     if call is None or call.agent_ref != engine_agent_ref or not call.live:
         return None
+    if call.direction == "inbound" and call.phone and normalize_phone(call.phone) is None:
+        # A withheld caller the platform names with a word ("anonymous") or a short code: still
+        # a call, with no number to act on.
+        return replace(call, phone=None)
     return call
 
 
@@ -350,19 +354,19 @@ async def _tool_call(session: AsyncSession, row: Any) -> ToolCall:
     )
 
 
-def _caller(live: LiveCall) -> CallerIdentityIn:
-    """Who the platform says is on the line. A withheld number, or one that is no phone number,
-    does not stop the call being known: the tool then acts without a number or says it cannot."""
-    stated = (live.phone or "").strip()
-    phone = normalize_phone(stated) if stated else None
-    if phone is not None:
-        return CallerIdentityIn(state="known", e164=phone)
-    return CallerIdentityIn(state="unparsed_by_client" if stated else "withheld_by_carrier")
+def _who_is_on(live: LiveCall | None) -> str | None:
+    """The other party's number as we may use it. None on a call that came in with no number
+    shown, which is still a call: the tools say what cannot be done for such a caller. Raises
+    `_CallNotMatchedError` when there is no live call, or one we placed that names nobody."""
+    phone = normalize_phone(live.phone) if live is not None and live.phone else None
+    if live is None or (phone is None and (live.phone or live.direction != "inbound")):
+        raise _CallNotMatchedError
+    return phone
 
 
 def call_locator(route: ActionRoute, live: LiveCall, phone_e164: str | None) -> CallLocator:
     """The `worker/in_call_tools.CallLocator` for a live vendor call, run in the tool's own
-    session. `phone_e164` is None for a caller whose number was withheld."""
+    session."""
 
     async def locate(session: AsyncSession) -> ToolCall:
         row = (
@@ -572,11 +576,14 @@ async def engine_action(
     except ProblemError as exc:
         log.warning("engine_action_live_calls_unreadable", extra={**ids, "reason": exc.code})
         return _answer("unavailable", UNAVAILABLE_SAY)
-    if live is None:
+    try:
+        phone = _who_is_on(live)
+    except _CallNotMatchedError:
         log.info("engine_action_caller_not_matched", extra=ids)
         return _answer("caller_not_matched", NOT_MATCHED_SAY)
-    caller = _caller(live)
-    locate = call_locator(route, live, caller.e164)
+    assert live is not None
+    locate = call_locator(route, live, phone)
+    caller = CallerIdentityIn(state="known" if phone else "withheld_by_carrier", e164=phone)
     language = _clip(args.get("language"), 8)
 
     async def _run() -> dict[str, Any]:
@@ -671,10 +678,12 @@ async def client_action(
     except ProblemError as exc:
         log.warning("engine_action_live_calls_unreadable", extra={**ids, "reason": exc.code})
         return _answer("unavailable", UNAVAILABLE_SAY)
-    if live is None:
+    try:
+        phone = _who_is_on(live)
+    except _CallNotMatchedError:
         log.info("engine_action_caller_not_matched", extra=ids)
         return _answer("caller_not_matched", NOT_MATCHED_SAY)
-    phone = _caller(live).e164
+    assert live is not None
     try:
         # The call row a background write reads the caller back from (an inbound call has
         # none until its results arrive), and the proof the call is this agent's.

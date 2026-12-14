@@ -103,11 +103,20 @@ async def _send_email(summary: DailySummary, recipients: list[str]) -> int:
     transport = get_transport(EmailPurpose.NOTIFICATIONS)
     delivered = 0
     for address in recipients:
-        delivered += bool(
-            await asyncio.to_thread(
-                transport.send, to=address, subject=email.subject, body=email.text, html=email.html
+        try:
+            delivered += bool(
+                await asyncio.to_thread(
+                    transport.send,
+                    to=address,
+                    subject=email.subject,
+                    body=email.text,
+                    html=email.html,
+                )
             )
-        )
+        except Exception as exc:
+            # An address the transport cannot even write costs that address its summary, not
+            # the others theirs; raised, it would also leave the day claimed and unsent.
+            log.error("owner_digest_email_failed", extra={"error": type(exc).__name__})
     return delivered
 
 

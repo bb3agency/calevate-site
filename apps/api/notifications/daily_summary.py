@@ -42,6 +42,7 @@ from apps.api.crm.lead_definition import (
     goal_reached_words,
     stage_name,
 )
+from apps.api.crm.lens import CALL_AT, CALL_STATUS_GROUPS
 from apps.api.crm.performance import CONNECTED_SQL
 from apps.api.crm.stage_labels import stage_labels
 from apps.api.tenancy.caller_words import CallerWords, caller_words_for
@@ -120,10 +121,12 @@ def _bounds(day: date) -> dict[str, datetime]:
     return {"start": start, "end": start + timedelta(days=1)}
 
 
+#: Missed is the call log's own group, so a caller still on the line when the evening summary
+#: goes out is not one, and a call is filed under the day the log files it under.
 _CALLS_SQL: Final = text(
     f"SELECT count(*) FILTER (WHERE {CONNECTED_SQL}), "
-    f"count(*) FILTER (WHERE direction = 'inbound' AND NOT {CONNECTED_SQL}) "
-    "FROM calls WHERE started_at >= :start AND started_at < :end "
+    "count(*) FILTER (WHERE c.direction = 'inbound' AND c.status = ANY(:missed)) "
+    f"FROM calls c WHERE {CALL_AT} >= :start AND {CALL_AT} < :end "
     "AND NOT (trial_call OR paid_test_call) AND forwarding_test_id IS NULL"
 )
 #: People who became a lead that day (`crm/lead_definition`) and how many of them reached a
@@ -154,7 +157,9 @@ async def build_summary(
     if org is None:
         raise ProblemError.not_found("Business")
     binds = _bounds(day)
-    answered, missed = (await session.execute(_CALLS_SQL, binds)).one()
+    answered, missed = (
+        await session.execute(_CALLS_SQL, {**binds, "missed": list(CALL_STATUS_GROUPS["missed"])})
+    ).one()
     leads, hot = (await session.execute(_LEADS_SQL, {**binds, "goal": list(GOAL_BAND)})).one()
     top = (await session.execute(_TOP_HOT_SQL, {**binds, "n": TOP_HOT_LEADS})).all()
     goals = await goal_outcome_labels(session, [row[2] for row in top])

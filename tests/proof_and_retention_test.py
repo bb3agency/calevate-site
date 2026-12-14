@@ -228,14 +228,18 @@ async def _call(
     outcome: str | None = None,
     direction: str = "inbound",
     trial: bool = False,
+    not_placed: str | None = None,
+    connected: bool = True,
 ) -> None:
     await session.execute(
         text(
             "INSERT INTO calls (id, tenant_id, agent_id, engine_call_id, direction, status, "
             "started_at, duration_s, summary_language, engine_quality, business_outcome, "
-            "business_outcome_label, trial_call, created_at, updated_at) VALUES (:id, :tid, "
-            ":aid, :ecid, :dir, :status, :at, :dur, :lang, CAST(:q AS jsonb), :outcome, "
-            ":outcome, :trial, :at, now())"
+            "business_outcome_label, trial_call, not_placed_reason, created_at, updated_at) "
+            "VALUES (:id, :tid, "
+            ":aid, :ecid, :dir, :status, CASE WHEN :connected THEN CAST(:at AS timestamptz) END, "
+            ":dur, :lang, CAST(:q AS jsonb), :outcome, "
+            ":outcome, :trial, :not_placed, :at, now())"
         ),
         {
             "id": uuid7(),
@@ -250,6 +254,8 @@ async def _call(
             "q": json.dumps(quality) if quality is not None else None,
             "outcome": outcome,
             "trial": trial,
+            "not_placed": not_placed,
+            "connected": connected,
         },
     )
 
@@ -303,6 +309,17 @@ async def test_the_client_sees_its_own_weekly_reply_speed_without_test_calls() -
         await _call(session, tenant_id, agent_id, at=at, quality=q)
         await _call(session, tenant_id, agent_id, at=at, language="hi-IN", quality=q)
         await _call(session, tenant_id, agent_id, at=at, quality=q, trial=True)
+        # Our account was refused: nobody was rung, so nobody failed to answer.
+        await _call(
+            session,
+            tenant_id,
+            agent_id,
+            at=at,
+            status="failed",
+            duration_s=None,
+            direction="outbound",
+            not_placed="refused",
+        )
     async with _client() as client:
         response = await client.get(
             "/v1/analytics/reply-speed?weeks=2", headers={"Authorization": f"Bearer {token}"}
@@ -312,6 +329,7 @@ async def test_the_client_sees_its_own_weekly_reply_speed_without_test_calls() -
     current = [w for w in body["weeks"] if w["week_start"] == proof.week_start(today).isoformat()]
     total = next(w for w in current if w["language"] == "all")
     assert total["calls"] == 2
+    assert total["answered_share"] == 1.0
     assert total["reply_typical_ms"] == 1200.0
     assert {w["language"] for w in current} == {"all", "te-IN", "hi-IN"}
     assert body["current_week_partial"] is (today.weekday() != 6)
@@ -664,6 +682,53 @@ async def test_one_summary_per_ist_day_with_masked_numbers(monkeypatch: pytest.M
     for mail in sent.mails:
         assert "Sita Rao ([phone ••21])" in mail["body"]
         assert "9876543221" not in mail["body"] and "9876543221" not in (mail["html"] or "")
+
+
+async def test_the_summary_counts_missed_calls_as_the_call_log_does() -> None:
+    """A caller on the line while the evening summary is written is not a missed one, and one
+    the network never connected has no start time and is."""
+    tenant_id, _slug, _token = await _make_tenant()
+    today = _today_ist()
+    at = _ist(today, 0, 2)
+    async with tenant_session(tenant_id) as session:
+        agent_id = await _agent(session)
+        await _call(session, tenant_id, agent_id, at=at)
+        await _call(session, tenant_id, agent_id, at=at, status="in_progress", duration_s=None)
+        await _call(
+            session, tenant_id, agent_id, at=at, status="no_answer", duration_s=0, connected=False
+        )
+        summary = await daily_summary.build_summary(session, tenant_id=tenant_id, day=today)
+    assert (summary.answered, summary.missed) == (1, 1)
+
+
+async def test_an_address_the_mailer_chokes_on_loses_nobody_the_summary(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    tenant_id, _slug, _token = await _make_tenant()
+    today = _today_ist()
+    bad = f"{tenant_id.hex[:8]}@example.com"
+    async with tenant_session(tenant_id) as session:
+        agent_id = await _agent(session)
+        await session.execute(
+            text("UPDATE organizations SET owner_digest_enabled = true, billing_email = :e"),
+            {"e": bad},
+        )
+        await _call(session, tenant_id, agent_id, at=_ist(today, 0, 2))
+
+    class _Chokes(_Sent):
+        every = True
+
+        def send(self, **kwargs: Any) -> bool:
+            if self.every or kwargs["to"] == bad:
+                raise ValueError("unwritable header")
+            return super().send(**kwargs)
+
+    sent = _Chokes()
+    monkeypatch.setattr(owner_digest, "get_transport", lambda _purpose: sent)
+    assert await owner_digest.send_one(tenant_id, day=today) == "undelivered"
+    sent.every = False
+    assert await owner_digest.send_one(tenant_id, day=today) == "sent", "the day was let go"
+    assert len(sent.mails) == 1
 
 
 async def test_a_quiet_day_sends_nothing(monkeypatch: pytest.MonkeyPatch) -> None:

@@ -39,7 +39,7 @@ from uuid import UUID
 
 import httpx
 from arq import Retry
-from calevate_shared.backoff import jittered_delay_s
+from calevate_shared.backoff import jittered_delay_s, ladder_delay_s
 from calevate_shared.config import setting_default
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -80,6 +80,10 @@ REPAIR_ASK: Final = (
     "That paragraph does not keep to the facts. Write it again, keeping every rule, and fix "
     "these:\n"
 )
+
+#: Seconds before each retry of a run that left an account without its week: the next Monday
+#: writes the next week, so what this run does not write is never written.
+RETRY_BACKOFF_S: Final = (300.0, 900.0)
 
 #: The walk's name for its resume cursor.
 WALK: Final = "weekly_summary"
@@ -245,12 +249,18 @@ async def write_weekly_summaries(ctx: dict[str, Any]) -> str:
             failed += 1
             continue
         tally[result] = tally.get(result, 0) + 1
-    if failed or clock.exhausted:
+    unanswered = tally.get("provider_failed", 0)
+    if failed or unanswered or clock.exhausted:
+        attempt = job_try(ctx)
+        if attempt < WORKER_MAX_TRIES:
+            # An account already written is found by its row and pays for nothing again.
+            raise Retry(defer=ladder_delay_s(RETRY_BACKOFF_S, attempt))
         alert(
             "WORKER_TERMINAL",
             "weekly_summary_sweep_incomplete",
             detail=(
-                f"{failed} of {len(tenants)} account(s) failed the weekly summary run"
+                f"{failed} of {len(tenants)} account(s) failed the weekly summary run and "
+                f"{unanswered} got no answer from the model after {attempt} tries"
                 + ("; the run ran out of time before the rest" if clock.exhausted else "")
             ),
         )
