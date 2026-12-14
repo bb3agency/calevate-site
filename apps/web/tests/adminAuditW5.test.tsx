@@ -126,7 +126,8 @@ describe("admin wire codes shown as the console's own words", () => {
       "/v1/agents": [agentRow({ language_primary: "en-IN" })],
       [`/v1/admin/organizations/${TENANT}/llm-defaults`]: noReply(),
     });
-    expect(await screen.findByText(/Answers calls · English/)).toBeTruthy();
+    expect(await screen.findByText("Answers calls")).toBeTruthy();
+    expect(screen.getByText(/^English/)).toBeTruthy();
     expect(screen.queryByText(/en-IN/)).toBeNull();
   });
 });

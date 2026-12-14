@@ -66,11 +66,13 @@ export function EngineRetirementPanel({
 
   return (
     <Section
+      panel
+      headingLevel={3}
       title="Move agents onto their lines and campaigns"
       description="Agents published before lines existed can still take calls through a set-up of their own."
       info="A check changes nothing. Moving keeps the same numbers, and callers hear no gap."
     >
-      <div className="space-y-4 pt-2">
+      <div className="space-y-4">
         <RestrictionNote reason={write.reason} />
         <div className="flex flex-wrap gap-2">
           <ActionButton
@@ -131,9 +133,9 @@ function Outcomes({ run, nameOf }: { run: RetirementRun; nameOf: (agentId: strin
       {run.agents.map((agent) => {
         const outcome = OUTCOME[agent.outcome];
         return (
-          <li key={agent.agent_id} className="space-y-1 py-3 sm:px-2">
+          <li key={agent.agent_id} className="space-y-1 py-3 first:pt-0 last:pb-0">
             <p className="flex flex-wrap items-center gap-2">
-              <span className="text-body font-medium text-ink [overflow-wrap:anywhere]">
+              <span className="text-body font-semibold text-ink [overflow-wrap:anywhere]">
                 {nameOf(agent.agent_id)}
               </span>
               <StatusPill tone={outcome.tone}>{run.dry_run ? outcome.planned : outcome.done}</StatusPill>
