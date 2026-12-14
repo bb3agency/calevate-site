@@ -516,7 +516,7 @@ describe("what the invite flow shows", () => {
     // assertion above is the one that matters here and is untouched.
     expect(document.body.textContent).toContain("priya@clinic.example");
     expect(document.body.textContent).toContain(
-      "Send again below",
+      "Check spam, or Send again.",
     );
   });
 
