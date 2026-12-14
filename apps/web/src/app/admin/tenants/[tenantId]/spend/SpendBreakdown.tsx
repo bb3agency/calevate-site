@@ -4,6 +4,7 @@ import { useState } from "react";
 
 import { Section } from "@/components/console/section";
 import { formatCount, formatINRExact, formatIST } from "@/components/ui";
+import { AgentName } from "@/components/console/agentMark";
 import { DataTable, type DataColumn } from "@/components/console/dataTable";
 import { EmptyState } from "@/components/console/emptyState";
 import { SegmentedControl } from "@/components/interior/segmented-control";
@@ -23,7 +24,7 @@ type View = "agents" | "calls" | "units";
 export function Breakdown({ data, tenantId }: { data: TenantSpend; tenantId: string }) {
   const [view, setView] = useState<View>("agents");
   return (
-    <Section title="Where it went">
+    <Section panel headingLevel={3} title="Where it went">
       <div className="pb-3">
         <SegmentedControl
           label="Break down by"
@@ -42,7 +43,7 @@ export function Breakdown({ data, tenantId }: { data: TenantSpend; tenantId: str
         {view === "calls" && (
           <>
             {data.top_calls_truncated && (
-              <p className="px-4 pb-2 text-meta text-ink-muted">
+              <p className="pb-2 text-meta text-ink-muted">
                 The {formatCount(data.top_calls.length)} that cost us most, of{" "}
                 {formatCount(data.calls)}.
               </p>
@@ -87,7 +88,13 @@ function AgentsTable({ rows }: { rows: AgentSpend[] }) {
     {
       id: "agent",
       header: "Agent",
-      cell: (agent) => agent.agent_name ?? (agent.agent_id ? "Unnamed agent" : "Not attributed to an agent"),
+      width: "grow",
+      cell: (agent) =>
+        agent.agent_id ? (
+          <AgentName id={agent.agent_id} name={agent.agent_name ?? "Unnamed agent"} />
+        ) : (
+          agent.agent_name ?? "Not attributed to an agent"
+        ),
     },
     { id: "calls", header: "Calls", align: "right", hideBelow: "sm", cell: (agent) => <span className={num}>{formatCount(agent.calls)}</span> },
     { id: "minutes", header: "Minutes", align: "right", hideBelow: "md", cell: (agent) => <span className={`${num} text-ink-muted`}>{agent.minutes}</span> },
@@ -142,7 +149,7 @@ function CallsTable({ rows, tenantId }: { rows: CallSpend[]; tenantId: string })
   if (rows.length === 0) return <EmptyState message="No calls this month" />;
   const columns: DataColumn<CallSpend>[] = [
     { id: "when", header: "When", cell: (call) => <span className="whitespace-nowrap">{formatIST(call.started_at)}</span> },
-    { id: "agent", header: "Agent", hideBelow: "md", cell: (call) => <span className="text-ink-muted">{call.agent_name ?? "—"}</span> },
+    { id: "agent", header: "Agent", hideBelow: "md", cell: (call) => (call.agent_name ? <AgentName id={call.agent_id} name={call.agent_name} /> : <span className="text-ink-muted">—</span>) },
     { id: "direction", header: "Direction", hideBelow: "lg", cell: (call) => <span className="text-ink-muted">{call.direction ?? "—"}</span> },
     { id: "minutes", header: "Minutes", align: "right", hideBelow: "sm", cell: (call) => <span className={`${num} text-ink-muted`}>{call.minutes}</span> },
     // OUR COST IS NEVER HIDDEN: it is what this list is ranked by (`_by_cost`). With it
