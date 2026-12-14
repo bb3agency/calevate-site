@@ -15,6 +15,7 @@ import { ChevronDown, ChevronUp, PenLine, Plus, Trash2 } from "lucide-react";
 import type { UseMutationResult } from "@tanstack/react-query";
 
 import { ActionButton } from "@/components/arc/feedback";
+import { AgentMark } from "@/components/console/agentMark";
 import { Section } from "@/components/console/section";
 import { SavedTick } from "@/components/console/savedTick";
 import { useFormValidation } from "@/components/formValidation";
@@ -223,6 +224,7 @@ export function CallOutcomesView({
   const agent = data.agents.find((each) => each.id === selected) ?? data.agents[0];
   return (
     <Section
+      panel
       title="How calls end"
       description="How each agent sorts your calls."
       info="Missed, Hung up early, Call-back booked, Transferred and Needs you come from what happened on the call. Your own outcomes move the lead to the stage you pick, never to won or lost."
@@ -234,7 +236,13 @@ export function CallOutcomesView({
           {data.agents.length > 1 && (
             <div role="group" aria-label="Agent" className="flex flex-wrap gap-2">
               {data.agents.map((each) => (
-                <FilterChip key={each.id} label={each.name} active={each.id === agent.id} onClick={() => setSelected(each.id)} />
+                <FilterChip
+                  key={each.id}
+                  label={each.name}
+                  mark={<AgentMark id={each.id} name={each.name} />}
+                  active={each.id === agent.id}
+                  onClick={() => setSelected(each.id)}
+                />
               ))}
             </div>
           )}
@@ -379,7 +387,7 @@ function OutcomesEditor({
         send(wire);
       })}
     >
-      <p className="max-w-prose text-xs text-ink-muted [text-wrap:pretty]">{originLine(agent)}</p>
+      <p className="max-w-prose text-meta text-ink-muted [text-wrap:pretty]">{originLine(agent)}</p>
       {canWrite && canAskForDraft(agent) && (
         <div className="space-y-2">
           <ActionButton
@@ -528,14 +536,14 @@ function OutcomesEditor({
           >
             Load the latest
           </ActionButton>
-          <span className="text-xs text-ink-muted">What you typed is kept.</span>
+          <span className="text-meta text-ink-muted">What you typed is kept.</span>
         </div>
       )}
       {loadError != null && <ProblemNotice error={loadError} />}
 
       <div className="flex flex-wrap items-center gap-3 border-t border-line pt-4" role="status" aria-live="polite">
         <SavedTick at={save.isSuccess && !dirty ? save.submittedAt : 0} />
-        <span className="text-xs text-ink-muted">
+        <span className="text-meta text-ink-muted">
           {conflict
             ? "Not saved yet. Load the latest first."
             : problem

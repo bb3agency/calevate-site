@@ -62,7 +62,7 @@ export function ApplyToJobs({
     });
   const all = jobs.every((job) => picked.has(`${job.kind}:${job.id}`));
   return (
-    <fieldset className="space-y-2" disabled={disabled}>
+    <fieldset className="min-w-0 space-y-2" disabled={disabled}>
       <legend className="text-sm font-medium text-ink">{legend}</legend>
       <div className="flex justify-end">
         <button
@@ -88,7 +88,7 @@ export function ApplyToJobs({
                   onChange={(event) => toggle(key, event.target.checked)}
                 />
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-medium text-ink">{job.name}</span>
+                  <span className="block text-sm font-medium text-ink [overflow-wrap:anywhere]">{job.name}</span>
                   <span className="block text-xs text-ink-muted">
                     {job.kind === "campaign" ? "Campaign" : "Inbound line"}
                     {job.untouched ? "" : " · has its own list"}
