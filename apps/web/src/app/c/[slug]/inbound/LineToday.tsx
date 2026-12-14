@@ -41,7 +41,7 @@ function logPath(slug: string, lineId: string, day: string, status: "completed" 
 const COUNT_LINK =
   "relative z-raised rounded-sm font-semibold underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand";
 
-/** "Today: 4 answered · 2 want a call back · 1 missed", each part a link. */
+/** In spans, because it is also the sentence at the top of the line's page. "Today: 4 answered · 2 want a call back · 1 missed", each part a link. */
 export function TodayCounts({
   slug,
   lineId,
@@ -56,10 +56,10 @@ export function TodayCounts({
   failed?: boolean;
 }) {
   const { href } = useClientRealm();
-  if (failed) return <p className="text-meta text-ink-muted">Today&apos;s calls did not load.</p>;
-  if (!today || !day) return <p className="h-5 w-48 animate-pulse rounded bg-ink/[0.05]" aria-hidden />;
+  if (failed) return <span className="block text-meta text-ink-muted">Today&apos;s calls did not load.</span>;
+  if (!today || !day) return <span className="block h-5 w-48 animate-pulse rounded bg-ink/[0.05]" aria-hidden />;
   if (today.answered + today.missed === 0) {
-    return <p className="text-meta text-ink-muted">No calls yet today.</p>;
+    return <span className="block text-meta text-ink-muted">No calls yet today.</span>;
   }
   const parts = [
     { key: "answered", n: today.answered, words: "answered", ink: "text-ink", to: logPath(slug, lineId, day, "completed") },
@@ -67,7 +67,7 @@ export function TodayCounts({
     { key: "missed", n: today.missed, words: "missed", ink: "text-danger", to: logPath(slug, lineId, day, "missed") },
   ];
   return (
-    <p className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-meta text-ink-muted">
+    <span className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-meta text-ink-muted">
       <span>Today:</span>
       {parts.map((part, i) => (
         <span key={part.key} className="inline-flex items-baseline gap-2">
@@ -83,7 +83,7 @@ export function TodayCounts({
           {i < parts.length - 1 && <span aria-hidden>·</span>}
         </span>
       ))}
-    </p>
+    </span>
   );
 }
 

@@ -31,8 +31,7 @@ const CONVERTED: readonly LookRoute[] = [
   { path: "/c/*/callbacks" },
   { path: "/c/*/calls", exact: true },
   { path: "/c/*/follow-ups" },
-  { path: "/c/*/inbound", exact: true },
-  { path: "/c/*/inbound/*/callers" },
+  { path: "/c/*/inbound" },
   { path: "/c/*/make-a-call" },
   { path: "/c/*/leads" },
   { path: "/c/*/lead-sources" },
@@ -62,6 +61,9 @@ const CONVERTED: readonly LookRoute[] = [
   { path: "/admin/tenants/*/agents", exact: true },
   { path: "/admin/tenants/*/activity" },
   { path: "/admin/tenants/*/readiness" },
+  { path: "/admin", exact: true },
+  { path: "/admin/new" },
+  { path: "/admin/view-as" },
 ];
 
 /** Never converted (founder, 14 Dec 2026: campaigns stay exactly as they are). Wins over any entry above. */

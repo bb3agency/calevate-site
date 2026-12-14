@@ -22,7 +22,9 @@ import { ActionButton, problemToast, useActionFeedback } from "@/components/arc/
 import { ExpandableText } from "@/components/arc/expandable-text";
 import { InlineEdit } from "@/components/arc/inline-edit";
 import { ConfirmDialog } from "@/components/confirmDialog";
-import { PageHeader } from "@/components/console/pageHeader";
+import { PageTop } from "@/components/console/pageTop";
+import { PageStack, Panel } from "@/components/console/panel";
+import { ResultChip } from "@/components/console/resultChip";
 import { TEXT_ACTION, TEXT_ACTION_SM } from "@/components/console/section";
 import { StatusPill } from "@/components/console/statusPill";
 import { DiagnoseCards } from "@/components/improve/DiagnoseCards";
@@ -74,6 +76,7 @@ import { EMPTY_SCRIPT, type CallScript } from "@/lib/api/script";
 import { isScriptChangedElsewhere, useScriptVersions } from "@/lib/api/scriptVersions";
 import { useClientRealm } from "@/lib/api/session";
 import { endingLabel } from "@/lib/callReview";
+import { callResult } from "@/lib/resultTone";
 
 import { LeftOutNotice, lineWarningsOf } from "../agents/[agentId]/script/PipProposal";
 import type { PartKey } from "../agents/[agentId]/script/scriptDiff";
@@ -103,7 +106,7 @@ import { MAIN_TASK_MAX_CHARS } from "@/lib/textLimits";
 import { useVerticalExamples } from "@/lib/useVerticalExamples";
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 import { NOT_ACTIVATED_CODE } from "@/lib/api/numberProvisioning";
-import { ApiProblem } from "@/lib/api/client";
+import { ApiProblem, type CallSummary } from "@/lib/api/client";
 
 // Drawn only while Pip's draft waits or the script is being edited: their own chunks.
 const ProposalReview = dynamic(
@@ -165,32 +168,41 @@ export function InboundLineScreen({ slug, lineId }: { slug: string; lineId: stri
 
   if (line.isLoading) {
     return (
-      <div className="max-w-5xl space-y-5 pb-12">
-        <PageHeader back={back} title="Inbound line" />
-        <Skeleton rows={4} label="Loading the line" />
-      </div>
+      <PageStack>
+        <PageTop back={back} title="Inbound line" summaryPending />
+        <Panel>
+          <Skeleton rows={4} label="Loading the line" />
+        </Panel>
+      </PageStack>
     );
   }
   if (!line.data) {
     return (
-      <div className="max-w-5xl space-y-5 pb-12">
-        <PageHeader back={back} title="Inbound line" />
-        <ProblemNotice error={line.error ?? new Error("This line did not load.")} onRetry={() => line.refetch()} />
-      </div>
+      <PageStack>
+        <PageTop back={back} title="Inbound line" />
+        <Panel>
+          <ProblemNotice
+            what="This line did not load."
+            error={line.error ?? new Error("This line did not load.")}
+            onRetry={() => line.refetch()}
+          />
+        </Panel>
+      </PageStack>
     );
   }
   const data = line.data;
   const props: Props = { line: data, canWrite: write.allowed, refusal };
 
   return (
-    <div className="max-w-5xl space-y-6 pb-12">
-      <PageHeader
+    <PageStack>
+      <PageTop
         back={back}
-        title={
+        title={data.name}
+        titleControl={
           <InlineEdit
             value={data.name}
             label="Line name"
-            textClassName="text-xl font-semibold tracking-tight"
+            textClassName="text-title sm:text-page"
             maxLength={NAME_MAX}
             wrap
             disabled={!write.allowed}
@@ -201,58 +213,66 @@ export function InboundLineScreen({ slug, lineId }: { slug: string; lineId: stri
           />
         }
         status={<LineStatusPill line={data} />}
+        summary={<LineTodaySentence slug={slug} lineId={data.id} />}
         actions={
-          lineState(data) === "not_live" || awaitsPutLive ? (
-            <ActionButton
-              status={publishFeedback.status}
-              pendingLabel="Putting it live…"
-              successLabel="Live"
-              disabled={!write.allowed}
-              title={refusal}
-              onClick={() => publishFeedback.run(undefined)}
-            >
-              Put it live
-            </ActionButton>
-          ) : undefined
+          <>
+            <LineCallBack slug={slug} lineId={data.id} />
+            {lineState(data) === "not_live" || awaitsPutLive ? (
+              <ActionButton
+                status={publishFeedback.status}
+                pendingLabel="Putting it live…"
+                successLabel="Live"
+                disabled={!write.allowed}
+                title={refusal}
+                onClick={() => publishFeedback.run(undefined)}
+              >
+                Put it live
+              </ActionButton>
+            ) : null}
+          </>
         }
       />
-      <LineTodayBar slug={slug} lineId={data.id} />
-      <RestrictionNote reason={write.reason} />
-      {isScriptNeedsFix(publish.error) && (
-        <ScriptNeedsFix holder={{ kind: "line", id: data.id }} canWrite={write.allowed} refusal={refusal} />
-      )}
+      <Panel className="space-y-3 empty:hidden">
+        <RestrictionNote reason={write.reason} />
+        {isScriptNeedsFix(publish.error) && (
+          <ScriptNeedsFix holder={{ kind: "line", id: data.id }} canWrite={write.allowed} refusal={refusal} />
+        )}
+      </Panel>
 
-      <FoldGroup className="space-y-8">
-        <VoiceSection {...props} />
-        <MainTaskSection {...props} />
-        <SourcesSection {...props} />
-        <ScriptSection {...props} />
-        <JobNotes
-          kind="line"
-          jobId={data.id}
-          canWrite={write.allowed}
-          refusal={refusal}
-          takeEffect={lineNotesTakeEffect}
-        />
-        <JobAlerts kind="line" jobId={data.id} />
-        <ActionsSection {...props} slug={slug} />
-        <OutsideHoursSection slug={slug} lineId={data.id} />
-        <NumbersSection
-          {...props}
-          putLive={() => publishFeedback.run(undefined)}
-          puttingLive={publish.isPending}
-        />
-        <TestCallSection line={data} slug={slug} canWrite={canTest.allowed} refusal={canTest.reason ?? undefined} />
-        <CallsSection line={data} slug={slug} />
-        <FoldSection id="line-improve" title="Improve" tone="results" hint="Where its calls lose people, and the fixes.">
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-            <DiagnoseCards slug={slug} holder={{ kind: "inbound_line", id: data.id }} canWrite={write.allowed} refusal={refusal} />
-            <GiveCallersTimeCard slug={slug} holder={{ kind: "inbound_line", id: data.id }} canWrite={write.allowed} refusal={refusal} />
-          </div>
-        </FoldSection>
-        <ArchiveSection {...props} slug={slug} />
-      </FoldGroup>
-    </div>
+      {/* The same folds as a campaign's page, with its colours, order and memory. */}
+      <div className="[--scroll-ground:var(--surface)]">
+        <FoldGroup className="space-y-3 pt-2">
+          <VoiceSection {...props} />
+          <MainTaskSection {...props} />
+          <SourcesSection {...props} />
+          <ScriptSection {...props} />
+          <JobNotes
+            kind="line"
+            jobId={data.id}
+            canWrite={write.allowed}
+            refusal={refusal}
+            takeEffect={lineNotesTakeEffect}
+          />
+          <JobAlerts kind="line" jobId={data.id} />
+          <ActionsSection {...props} slug={slug} />
+          <OutsideHoursSection slug={slug} lineId={data.id} />
+          <NumbersSection
+            {...props}
+            putLive={() => publishFeedback.run(undefined)}
+            puttingLive={publish.isPending}
+          />
+          <TestCallSection line={data} slug={slug} canWrite={canTest.allowed} refusal={canTest.reason ?? undefined} />
+          <CallsSection line={data} slug={slug} />
+          <FoldSection id="line-improve" title="Improve" tone="results" hint="Where its calls lose people, and the fixes.">
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+              <DiagnoseCards slug={slug} holder={{ kind: "inbound_line", id: data.id }} canWrite={write.allowed} refusal={refusal} />
+              <GiveCallersTimeCard slug={slug} holder={{ kind: "inbound_line", id: data.id }} canWrite={write.allowed} refusal={refusal} />
+            </div>
+          </FoldSection>
+          <ArchiveSection {...props} slug={slug} />
+        </FoldGroup>
+      </div>
+    </PageStack>
   );
 }
 
@@ -709,17 +729,26 @@ function ActionsSection({ line, canWrite, refusal, slug }: Props & { slug: strin
   );
 }
 
-/** Today's calls and the one button for whoever is still waiting, above the set-up folds. */
-function LineTodayBar({ slug, lineId }: { slug: string; lineId: string }) {
+/** Today's calls, as the sentence under the line's name. */
+function LineTodaySentence({ slug, lineId }: { slug: string; lineId: string }) {
   const { session } = useClientRealm();
   const today = useInboundToday(session);
-  const counts = todayOf(today.data, lineId);
   return (
-    <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
-      <TodayCounts slug={slug} lineId={lineId} day={today.data?.day} today={counts} failed={today.isError} />
-      <CallBackButton slug={slug} lineId={lineId} waiting={counts?.waiting ?? 0} />
-    </div>
+    <TodayCounts
+      slug={slug}
+      lineId={lineId}
+      day={today.data?.day}
+      today={todayOf(today.data, lineId)}
+      failed={today.isError}
+    />
   );
+}
+
+/** The one button for whoever is still waiting. */
+function LineCallBack({ slug, lineId }: { slug: string; lineId: string }) {
+  const { session } = useClientRealm();
+  const today = useInboundToday(session);
+  return <CallBackButton slug={slug} lineId={lineId} waiting={todayOf(today.data, lineId)?.waiting ?? 0} />;
 }
 
 function OutsideHoursSection({ slug, lineId }: { slug: string; lineId: string }) {
@@ -1021,27 +1050,32 @@ function CallsSection({ line, slug }: { line: InboundLine; slug: string }) {
         <p className="text-body text-ink-muted">No calls yet.</p>
       ) : (
         <>
-        <ul aria-label="Calls this line took" className="max-w-3xl divide-y divide-line border-y border-line">
-          {calls.data.map((call) => (
-            <li key={call.id} className="relative flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-3">
-              <Link
-                href={href(`/c/${slug}/calls/${call.id}`)}
-                className="text-body font-medium text-ink after:absolute after:inset-0 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
-              >
-                {call.started_at ? formatIST(call.started_at) : "Not started"}
-              </Link>
-              <span className="text-meta tabular-nums text-ink-muted">
-                {endingLabel(call.outcome_tag ?? call.status)} · {formatDuration(call.duration_s)}
-              </span>
-            </li>
-          ))}
-        </ul>
-        {/* This list stops at the latest 50; the call log holds every one (D-1006). */}
-        <p className="mt-3">
-          <Link href={href(`/c/${slug}/calls?inbound_line_id=${encodeURIComponent(line.id)}`)} className={TEXT_ACTION}>
-            All its calls
-          </Link>
-        </p>
+          <ul aria-label="Calls this line took" className="divide-y divide-line">
+            {calls.data.map((call) => (
+              <li key={call.id} className="relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 py-3 first:pt-0 sm:grid-cols-[14rem_minmax(0,1fr)_auto]">
+                <Link
+                  href={href(`/c/${slug}/calls/${call.id}`)}
+                  className="text-body font-semibold text-ink after:absolute after:inset-0 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+                >
+                  {call.started_at ? formatIST(call.started_at) : "Not started"}
+                </Link>
+                <span className="text-meta tabular-nums text-ink-muted sm:order-last">{formatDuration(call.duration_s)}</span>
+                {/* Coloured by what the server sends here: the tag and the status, not the business's
+                  own outcome, which this list does not carry. */}
+                <span className="justify-self-start max-sm:col-span-2">
+                  <ResultChip family={callResult({ ...call, outcome_tag: call.outcome_tag as CallSummary["outcome_tag"] }).family}>
+                    {endingLabel(call.outcome_tag ?? call.status)}
+                  </ResultChip>
+                </span>
+              </li>
+            ))}
+          </ul>
+          {/* This list stops at the latest 50; the call log holds every one (D-1006). */}
+          <p className="mt-3">
+            <Link href={href(`/c/${slug}/calls?inbound_line_id=${encodeURIComponent(line.id)}`)} className={TEXT_ACTION}>
+              All its calls
+            </Link>
+          </p>
         </>
       )}
     </FoldSection>
