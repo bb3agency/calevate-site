@@ -232,6 +232,9 @@ function CreditChip({ slug }: { slug: string }) {
   // moment credit is being spent is when it is news. Same query as the live pill.
   const live = useCalls(session, { status: LIVE_STATUS, limit: LIVE_PAGE });
   const billing = useWriteAccess(session, "billing:read", "see what calls cost").allowed;
+  // `BAR_STATUS` is itself `inline-flex`, which beats a plain `hidden`: on a phone the chip stood
+  // on top of Find. Campaigns keep the bar they have.
+  const fromSm = useLook() ? "max-sm:hidden" : "hidden sm:inline-flex";
   if (!wallet.data) return null;
   if (trialView(wallet.data) !== null) return null;
   const state = walletState(wallet.data);
@@ -241,7 +244,7 @@ function CreditChip({ slug }: { slug: string }) {
     const minutes = minutesLeftPhrase(wallet.data);
     if (!billing || !minutes || live.data.length === 0) return null;
     return (
-      <Link href={href(`/c/${slug}/billing?tab=credits`)} className={`${BAR_STATUS} hidden text-ink sm:inline-flex`}>
+      <Link href={href(`/c/${slug}/billing?tab=credits`)} className={`${BAR_STATUS} ${fromSm} text-ink`}>
         {minutes}
       </Link>
     );
@@ -250,7 +253,7 @@ function CreditChip({ slug }: { slug: string }) {
   return (
     <Link
       href={href(`/c/${slug}/billing?tab=credits`)}
-      className={`${BAR_STATUS} hidden text-ink sm:inline-flex`}
+      className={`${BAR_STATUS} ${fromSm} text-ink`}
     >
       <span aria-hidden className={`h-2 w-2 shrink-0 rounded-full ${NOTICE_DOT[state === "stopped" ? "stop" : "warn"]}`} />
       {text}

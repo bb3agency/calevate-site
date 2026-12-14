@@ -949,10 +949,20 @@ export const REFERENCE_KINDS: ReadonlySet<string> = new Set(["dependency", "tran
 export function ProblemNotice({
   error,
   onRetry,
+  what,
+  note,
   shownAtField = [],
 }: {
   error: unknown;
   onRetry?: () => void;
+  /**
+   * The screen's own name for what did not load ("Your quality reports could not be loaded"),
+   * above the server's sentence, so one failed read is one notice with one button. With it,
+   * `onRetry` is always offered: a read is safe to repeat whatever the server said of the last one.
+   */
+  what?: string;
+  /** What the failure does not mean ("This does not mean there are none."). */
+  note?: string;
   /** Field names whose message the screen draws beside its control, so it is not said twice. */
   shownAtField?: readonly string[];
 }) {
@@ -979,7 +989,7 @@ export function ProblemNotice({
   // and they are the most retryable failures there are, so the button must not depend
   // on it: without this, a client on a train watches a screen with no way forward
   // except reloading the page.
-  const canRetry = Boolean(onRetry) && (problem === null || problem.retryable);
+  const canRetry = Boolean(onRetry) && (what !== undefined || problem === null || problem.retryable);
   // See the docstring: a reference is for a failure only WE can look into. A 4xx that
   // told the person what it needs is not one, and the id beside it only competes with the
   // instruction.
@@ -994,8 +1004,10 @@ export function ProblemNotice({
       : null;
   return (
     <div role="alert" data-notice="stop" className={clsx(NOTICE_BASE, NOTICE_BAR.stop)}>
-      {headline && <p className="break-words font-semibold text-ink">{headline}</p>}
-      <p className={headline ? "break-words text-ink-muted" : "break-words font-semibold text-ink"}>
+      {what && <p className="break-words font-semibold text-ink">{what}</p>}
+      {note && <p className="break-words text-ink-muted">{note}</p>}
+      {headline && <p className={what ? "break-words text-ink-muted" : "break-words font-semibold text-ink"}>{headline}</p>}
+      <p className={headline || what ? "break-words text-ink-muted" : "break-words font-semibold text-ink"}>
         {title}
       </p>
       {problem?.remediation && (

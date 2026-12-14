@@ -4,6 +4,13 @@ import { InfoTip } from "./infoTip";
 import { Panel } from "./panel";
 
 /**
+ * In a panel a button takes no more height than the heading's own line, so two panels side by side
+ * keep their headings level. Not a bordered one on a phone: there it may wrap under the heading,
+ * and pulled up it would touch it.
+ */
+const PANEL_ACTION = "sm:[&>:is(a,button)]:-my-1.5 touch:[&>:is(a,button):not(.border)]:-my-2.5";
+
+/**
  * A HEADED BLOCK OF A SCREEN, WITH NO BOX AROUND IT.
  *
  * UX-DOCTRINE §1 already says a block that is prose, facts or one homogeneous list is a
@@ -70,9 +77,7 @@ export function Section({
             </InfoTip>
           ) : null}
         </div>
-        {/* In a panel a button must not make one heading row taller than its neighbour's: it takes
-            no more height than the heading's own line. */}
-        {action ? <div className={`flex shrink-0 items-center gap-3 ${panel ? "-my-1.5 touch:-my-2.5" : ""}`}>{action}</div> : null}
+        {action ? <div className={`flex shrink-0 items-center gap-3 ${panel ? PANEL_ACTION : ""}`}>{action}</div> : null}
       </div>
       {description ? (
         <p className="mt-1 hidden max-w-prose text-body text-ink-muted [text-wrap:pretty] sm:block">{description}</p>

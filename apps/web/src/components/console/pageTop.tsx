@@ -70,7 +70,7 @@ export function PageTopFrame({
         <header data-slot="page-top" className={GRID}>
           <div className="min-w-0 flex-1 basis-72">
             <div ref={setBack} className="empty:hidden" />
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
               <Heading className={TITLE}>{own ?? title}</Heading>
               <div ref={setStatus} className="flex flex-wrap items-center gap-2 empty:hidden" />
             </div>
@@ -143,7 +143,7 @@ export function PageTop(props: PageTopProps) {
     <header data-slot="page-top" className={GRID}>
       <div className="min-w-0 flex-1 basis-72">
         {back ? <div>{back}</div> : null}
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
           <h1 className={TITLE}>{props.title}</h1>
           {props.status ? <div className="flex flex-wrap items-center gap-2">{props.status}</div> : null}
         </div>

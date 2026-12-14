@@ -137,9 +137,9 @@ export function FoldPanel({
       <Panel as="section">
         {/* The button holds only the name; its ::after covers the row, so a press anywhere on it
             folds, while a link in the hint and the ⓘ stay their own controls above it. */}
-        <div className="relative flex items-center gap-3 touch:-my-2.5">
+        <div className="relative flex items-center gap-3">
           <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-3 gap-y-0.5">
-            <h2 className="min-w-0">
+            <h2 className="min-w-0 touch:-my-2.5">
               <button
                 type="button"
                 aria-expanded={open}
@@ -148,13 +148,15 @@ export function FoldPanel({
                   keepInView(event.currentTarget);
                   setOpen(!open);
                 }}
-                className="flex min-w-0 items-center gap-2 text-left text-heading text-ink after:absolute after:-inset-1.5 after:rounded-md after:content-[''] focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-brand touch:min-h-11"
+                className="flex min-w-0 flex-row-reverse items-center justify-end gap-2 text-left text-heading text-ink after:absolute after:-inset-1.5 after:rounded-md after:content-[''] focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-brand touch:min-h-11"
               >
+                {/* The name comes first and the row is reversed: a flex row takes its baseline from
+                    its first item, and from the arrow the hint beside it hung 4px low. */}
+                <span className="min-w-0 [overflow-wrap:anywhere]">{title}</span>
                 <ChevronDown
                   aria-hidden
                   className={`size-4 shrink-0 text-ink-muted motion-safe:transition-transform ${open ? "" : "-rotate-90"}`}
                 />
-                <span className="min-w-0 [overflow-wrap:anywhere]">{title}</span>
               </button>
             </h2>
             {hint ? (

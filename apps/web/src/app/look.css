@@ -185,8 +185,10 @@
 :root:has([data-look="whyb"]) :is([data-slot="panel"], [data-slot="card-body"], [role="dialog"]) [data-slot="table"] {
   margin-inline: calc(-1 * var(--cell-x));
 }
-/* A table that ends a `Section panel`: its last row already brings room of its own. */
-:root:has([data-look="whyb"]) [data-slot="panel"] > section > div:last-child > [data-slot="table"]:last-child {
+/* A table that ends a `Section panel`, alone or under a line of words: its last row already brings
+   room of its own. */
+:root:has([data-look="whyb"]) [data-slot="panel"] > section > div:last-child > [data-slot="table"]:last-child,
+:root:has([data-look="whyb"]) [data-slot="panel"] > section > div:last-child > div:last-child > [data-slot="table"]:last-child {
   margin-bottom: -0.5rem;
 }
 :root:has([data-look="whyb"]) [data-slot="table"] tbody tr:last-child {
@@ -269,4 +271,12 @@
   width: 11px;
   height: 11px;
   border-radius: 3px;
+}
+
+/* A finger's 44px target, in 24px of the line it sits in: the extra hangs out at the sides as
+   `InfoTip` already lets it hang out above and below. */
+@media (pointer: coarse) {
+  :root:has([data-look="whyb"]) [data-slot="info-tip"] {
+    margin-inline: -0.625rem;
+  }
 }

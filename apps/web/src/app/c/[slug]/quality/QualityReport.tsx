@@ -1,10 +1,11 @@
 "use client";
 
 import { DataTable, type DataColumn } from "@/components/console/dataTable";
+import { FoldPanel } from "@/components/console/foldPanel";
 import { InfoTip } from "@/components/console/infoTip";
-import { Metric } from "@/components/console/metric";
+import { Metric, MetricRow } from "@/components/console/metric";
+import { PageColumns } from "@/components/console/panel";
 import { Section } from "@/components/console/section";
-import { Disclosure } from "@/components/ui";
 import { BASIS_NOTE, renderMeasurement, type QaReport } from "@/lib/api/quality";
 import { StatusPill } from "@/components/console/statusPill";
 
@@ -35,7 +36,7 @@ const SCENARIO_COLUMNS: DataColumn<ScenarioRow>[] = [
     header: COPY.colTests,
     cell: (row) => (
       <>
-        <span className="font-medium text-ink">{row.label}</span>
+        <span className="font-semibold text-ink">{row.label}</span>
         {/* On a phone the meaning folds under the label instead of scrolling sideways. */}
         <span className="mt-0.5 block text-ink-muted md:hidden">{row.meaning}</span>
       </>
@@ -51,7 +52,7 @@ const SCENARIO_COLUMNS: DataColumn<ScenarioRow>[] = [
 ];
 
 const LIMIT_COLUMNS: DataColumn<LimitRow>[] = [
-  { id: "label", header: COPY.colDetail, cell: (row) => row.label },
+  { id: "label", header: COPY.colDetail, cell: (row) => <span className="font-semibold">{row.label}</span> },
   {
     id: "scenarios",
     header: COPY.colMissed,
@@ -62,97 +63,88 @@ const LIMIT_COLUMNS: DataColumn<LimitRow>[] = [
 
 /** One month's report: figures first, the tables after, the definitions disclosed. */
 export function QualityReport({ report }: { report: QaReport }) {
-  const clean = report.defects === 0;
   const scenarioClasses = report.scenario_classes ?? [];
   const knownLimits = report.known_limits ?? [];
   return (
-    <div className="space-y-10">
-      <div className="space-y-6">
-        <div className="space-y-1 text-meta text-ink-muted">
-          {!clean && (
-            <p className="font-medium text-danger">{COPY.fixing}</p>
-          )}
-          <p>{monthEnding(monthEndLabel(report.as_of))}</p>
+    <>
+      <Section panel title={monthEnding(monthEndLabel(report.as_of))}>
+        <div className="space-y-4">
+          {report.defects > 0 && <p className="text-body text-danger">{COPY.fixing}</p>}
+          <MetricRow>
+            <Metric label={COPY.problems} value={String(report.defects)} />
+            <Metric label={COPY.captured} value={renderMeasurement(report.everything_captured)} />
+            <Metric
+              label={COPY.blank}
+              value={renderMeasurement(report.field_left_blank)}
+              hint={
+                <>
+                  {COPY.blankHint}{" "}
+                  <InfoTip label="a blank field">
+                    <p>{COPY.blankTip}</p>
+                  </InfoTip>
+                </>
+              }
+            />
+          </MetricRow>
+          <div className="space-y-1 text-meta text-ink-muted">
+            {report.everything_captured.basis !== "measured" && (
+              <p>{BASIS_NOTE[report.everything_captured.basis]}</p>
+            )}
+            <p>
+              {COPY.sinceLast} {BASIS_NOTE[report.trend] || COPY.noChange}
+            </p>
+          </div>
         </div>
+      </Section>
 
-        <div className="grid grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-3 sm:gap-x-10">
-          <Metric label={COPY.problems} value={String(report.defects)} />
-          <Metric label={COPY.captured} value={renderMeasurement(report.everything_captured)} />
-          <Metric
-            className="col-span-2 sm:col-span-1"
-            label={COPY.blank}
-            value={renderMeasurement(report.field_left_blank)}
-            hint={
-              <span className="inline-flex items-center gap-1">
-                {COPY.blankHint}
-                <InfoTip label="a blank field">
-                  <p>{COPY.blankTip}</p>
-                </InfoTip>
-              </span>
-            }
-          />
-        </div>
-
-        <div className="space-y-1 text-meta text-ink-muted">
-          {report.everything_captured.basis !== "measured" && (
-            <p>{BASIS_NOTE[report.everything_captured.basis]}</p>
-          )}
-          <p>
-            {COPY.sinceLast} {BASIS_NOTE[report.trend] || COPY.noChange}
-          </p>
-        </div>
-      </div>
-
-      <Section
-        title={COPY.testedTitle}
-        action={
-          <p className="flex items-center gap-1 text-meta text-ink-muted">
-            {tricky(report.red_team)}
-            <InfoTip label="trick calls" align="end">
-              <p>{COPY.trickyTip}</p>
-            </InfoTip>
-          </p>
+      <PageColumns
+        side={
+          <Section panel title={COPY.limitsTitle}>
+            {knownLimits.length === 0 ? (
+              <p className="text-body text-ink-muted">{COPY.limitsNone}</p>
+            ) : (
+              <div className="space-y-3">
+                <p className="flex flex-wrap items-center gap-x-1 text-meta text-ink-muted">
+                  {COPY.limitsIntro}
+                  <WhyTip about="blank details" label="Why?" className="-my-2.5">
+                    <p>{COPY.limitsWhy}</p>
+                  </WhyTip>
+                </p>
+                <DataTable
+                  label={COPY.limitsLabel}
+                  columns={LIMIT_COLUMNS}
+                  rows={knownLimits}
+                  getRowId={(row) => row.label}
+                />
+              </div>
+            )}
+          </Section>
         }
       >
-        <DataTable
-          className="border-y border-line"
-          label={COPY.tableLabel}
-          columns={SCENARIO_COLUMNS}
-          rows={scenarioClasses}
-          getRowId={(row) => String(row.scenario)}
-        />
-      </Section>
-
-      <Section title={COPY.limitsTitle}>
-        {knownLimits.length === 0 ? (
-          <p className="text-meta text-ink-muted">{COPY.limitsNone}</p>
-        ) : (
-          <div className="space-y-4">
-            <p className="flex flex-wrap items-center gap-x-1 text-meta text-ink-muted">
-              {COPY.limitsIntro}
-              <WhyTip about="blank details" label="Why?">
-                <p>{COPY.limitsWhy}</p>
-              </WhyTip>
+        <Section
+          panel
+          title={COPY.testedTitle}
+          action={
+            <p className="flex items-center gap-1 text-meta text-ink-muted">
+              {tricky(report.red_team)}
+              <InfoTip label="trick calls" align="end">
+                <p>{COPY.trickyTip}</p>
+              </InfoTip>
             </p>
-            <DataTable
-              className="border-y border-line"
-              label={COPY.limitsLabel}
-              columns={LIMIT_COLUMNS}
-              rows={knownLimits}
-              getRowId={(row) => row.label}
-            />
-          </div>
-        )}
-      </Section>
-
-      <div>
-        <Disclosure
-          variant="inline"
-          headingLevel={2}
-          title={COPY.defectTitle}
-          subtitle={COPY.defectSubtitle}
+          }
         >
-          <ul className="mb-3 list-disc space-y-1 pl-5 text-body text-ink-muted">
+          <DataTable
+            label={COPY.tableLabel}
+            columns={SCENARIO_COLUMNS}
+            rows={scenarioClasses}
+            getRowId={(row) => String(row.scenario)}
+          />
+        </Section>
+      </PageColumns>
+
+      <div className="flex flex-col gap-3">
+        <FoldPanel title={COPY.defectTitle} hint={COPY.defectSubtitle} defaultOpen={false}>
+          <ul className="max-w-prose list-disc space-y-1 pl-5 text-body text-ink-muted">
             <li>
               a caller&apos;s detail was recorded <strong>wrongly</strong> — a callback number
               that dials someone else is worse than a blank one;
@@ -169,17 +161,12 @@ export function QualityReport({ report }: { report: QaReport }) {
               been masked.
             </li>
           </ul>
-          <p className="mb-3 text-body text-ink-muted">
+          <p className="mt-3 text-body text-ink-muted">
             None of them is acceptable at any price point.
           </p>
-        </Disclosure>
-        <Disclosure
-          variant="inline"
-          headingLevel={2}
-          title={COPY.notTitle}
-          subtitle={COPY.notSubtitle}
-        >
-          <ul className="mb-3 list-disc space-y-2 pl-5 text-body text-ink-muted">
+        </FoldPanel>
+        <FoldPanel title={COPY.notTitle} hint={COPY.notSubtitle} defaultOpen={false}>
+          <ul className="max-w-prose list-disc space-y-2 pl-5 text-body text-ink-muted">
             <li>
               <strong>Not your live calls.</strong> A fixed set of practice calls, replayed. Your
               dashboard shows your real calls.
@@ -193,9 +180,9 @@ export function QualityReport({ report }: { report: QaReport }) {
               reports.
             </li>
           </ul>
-        </Disclosure>
+        </FoldPanel>
       </div>
-    </div>
+    </>
   );
 }
 

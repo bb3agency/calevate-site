@@ -30,6 +30,8 @@ change by themselves. You do the layout. See every piece at `/look-kit` (develop
 | Sections inside a panel | `PanelSections`, with `headingLevel={3}` inside. A panel in a panel draws no second box |
 | A rounded box written by hand, `Card` | `Section panel` |
 | A table | `DataTable`: in a panel, or alone on the canvas, where it frames itself. Do not wrap it in a padded or bordered `div` |
+| A failed read | One `ProblemNotice` in a `Panel`, with `what` (the screen's own name for what did not load) and `note` (what that does not mean). Not a second notice under it |
+| A loading outline | `Skeleton` in a `Panel` |
 | A list of things with a button each | `ActionRows` + `ActionRow` |
 | How a call or lead came out | `ResultChip` with `lib/resultTone` (`callResult`, `stageResult`, `callbackFamily`, `insightFamily`, `owedFamily`). Always with its word. Never pick a colour from a label |
 | The state of an agent, number, line | `StatusPill`, unchanged: it becomes a chip |
@@ -57,6 +59,7 @@ so it shows as regular: say `font-semibold` or nothing).
   the padding by itself so that they do.
 - So inside a panel: no `px-*`, `p-*` or outer `border-y` on a wrapper, no margin on the last child. Between the items of one block
   use `space-y-3` (related) or `space-y-4`. A filter row sits with its list in one `space-y-3` block.
+- Text beside a panel's title (`Section action`) wraps under it on a phone by itself; so does a `FoldPanel` hint.
 - A wrapper between `PageStack` and its panels breaks the 20px gap unless it is itself a `flex flex-col gap-(--panel-gap)`.
 
 ## Prove it

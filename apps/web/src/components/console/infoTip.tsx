@@ -40,6 +40,7 @@ export function InfoTip({
         // its line, so an ⓘ at the end of a sentence does not open a gap above it.
         <button
           type="button"
+          data-slot="info-tip"
           aria-label={`About ${label}`}
           className={`press inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full align-middle text-ink-faint hover:bg-ink/[0.06] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand data-[state=open]:bg-ink/[0.06] data-[state=open]:text-ink touch:-my-2.5 touch:h-11 touch:w-11 ${className}`}
         >
