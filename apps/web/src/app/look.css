@@ -1,0 +1,206 @@
+/*
+ * THE WHYB LOOK (D-1129): its colours, sizes and the few rules that differ from the khata look.
+ *
+ * A SEPARATE FILE, and every rule is scoped to `:root:has([data-look="whyb"])`
+ * (`components/lookMarker.tsx`). `globals.css` `:root` keeps the khata values, which campaigns,
+ * the website, printed documents and emails still read. `tests/lookScope.test.ts` refuses a rule
+ * here that could reach an unmarked page.
+ *
+ * Ratios are WCAG 2.x. White / canvas / well are `--surface` / `--app` / `--surface-muted`;
+ * `tests/lookTokens.test.ts` recomputes every pair.
+ */
+:root:has([data-look="whyb"]) {
+  /* Cool canvas, white menu and panels. `--page` is the ground under the content. */
+  --app: #f3f7f4;
+  --page: #f3f7f4;
+  --surface: #ffffff;
+  --surface-muted: #eaf1ec;
+  --line: #dfe8e2;
+
+  /* Ink 16.9 / 15.6 / 14.7, muted 7.2 / 6.7 / 6.3, faint 5.4 / 5.0 / 4.7. */
+  --text: #10201a;
+  --text-muted: #4a5b53;
+  --text-faint: #5d6e66;
+
+  /* The main button and the selected row are the brand's deep green: 7.7 under white. */
+  --action: #00603b;
+  --action-hover: #004a2d;
+  --on-action: #ffffff;
+  --brand: #17904f;
+  --brand-strong: #00603b;
+  --brand-deep: #004a2d;
+  --brand-bright: #1fae63;
+  --brand-soft: #def5e7;
+
+  /* "The step you are on" and "new". Violet, because vermilion would read as refused here. */
+  --accent-stamp: #5b38b8;
+  --accent-stamp-soft: #ece5ff;
+  --accent-stamp-line: #cfc0f7;
+
+  --warn: #8a5300;
+  --warn-soft: #fff0cf;
+  --warn-line: #f2d795;
+  --danger: #b3261e;
+  --danger-soft: #ffe3e0;
+  --danger-line: #f6bfb9;
+  --success: #0b6b3f;
+  --success-soft: #def5e7;
+  --success-line: #b5e3c8;
+  --info: #1f4fb0;
+  --info-soft: #e1ecff;
+  --info-line: #bcd2fb;
+  --chip-neutral: #eef2ef;
+
+  /* Bars and dots beside words, so not held to 4.5:1. */
+  --chart-warn: #f0a92e;
+  --chart-danger: #d64a3e;
+  --chart-neutral: #c9d5cd;
+  --series-1: #17904f;
+  --series-2: #3b74e0;
+  --series-3: #d4601c;
+  --series-4: #1b8a99;
+  --series-5: #a87a12;
+  --series-6: #6b46d6;
+  --result-won: #1fae63;
+  --result-interested: #3b74e0;
+  --result-callback: #f0a92e;
+  --result-lost: #d64a3e;
+  --result-other: #c9d5cd;
+
+  /* One per agent (`lib/agentColour.ts`). A white letter on each is 4.7:1 or better. */
+  --agent-1: #14804a;
+  --agent-2: #6b46d6;
+  --agent-3: #c2500f;
+  --agent-4: #1d4a8c;
+  --agent-5: #c02a78;
+  --agent-6: #0b7c8c;
+  --agent-7: #856300;
+  --agent-8: #7a2e5d;
+
+  --card-radius: 12px;
+  --radius-md: 8px;
+  --button-weight: 600;
+  --type-body: 0.9375rem;
+  --type-meta: 0.84375rem;
+  --text-sm: 0.9375rem;
+
+  /* Resting things have no shadow; what floats is lifted on a green-black, not sepia. */
+  --elevation-1: 0 0 #0000;
+  --elevation-2: 0 1px 2px rgb(16 32 26 / 0.06), 0 4px 12px -2px rgb(16 32 26 / 0.09);
+  --elevation-3: 0 2px 4px rgb(16 32 26 / 0.06), 0 12px 32px -6px rgb(16 32 26 / 0.16),
+    0 24px 64px -12px rgb(16 32 26 / 0.14);
+  --edge-shadow: rgb(16 32 26 / 0.12);
+
+  /* No ruled paper: an empty list is a plain white panel. */
+  --ledger-rule: transparent;
+  --ledger-margin: transparent;
+}
+
+/*
+ * THE CHIP: `ResultChip`, and a `StatusPill` under this look. 7px corners, so it reads as a label;
+ * a full capsule is a button's shape in this console.
+ */
+@utility chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3125rem;
+  border-radius: 7px;
+  padding: 0.125rem 0.5rem;
+  font-size: 0.8125rem;
+  line-height: 1.25rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* A state is a soft chip here and a dot with a word in the khata look (D-771). The dot goes only
+   when it is the tone's own: one the caller chose (a draft's hollow ring) still says something. */
+:root:has([data-look="whyb"]) [data-pill] {
+  border-radius: 7px;
+  padding: 0.125rem 0.5rem;
+  font-size: 0.8125rem;
+  line-height: 1.25rem;
+  font-weight: 600;
+  background-color: var(--chip-neutral);
+  color: var(--text-muted);
+}
+:root:has([data-look="whyb"]) [data-pill][data-tone="ok"] {
+  background-color: var(--success-soft);
+  color: var(--success);
+}
+:root:has([data-look="whyb"]) [data-pill][data-tone="info"] {
+  background-color: var(--info-soft);
+  color: var(--info);
+}
+:root:has([data-look="whyb"]) [data-pill][data-tone="warn"] {
+  background-color: var(--warn-soft);
+  color: var(--warn);
+}
+:root:has([data-look="whyb"]) [data-pill][data-tone="stop"] {
+  background-color: var(--danger-soft);
+  color: var(--danger);
+}
+:root:has([data-look="whyb"]) [data-pill-dot="tone"] {
+  display: none;
+}
+
+/* A notice stays a tone rule and words, never a tinted card. Its white ground goes, because on
+   the canvas that was a white strip with no edge. */
+:root:has([data-look="whyb"]) [data-notice] {
+  background-color: transparent;
+}
+
+/*
+ * ONE TABLE LOOK (`DataTable` and `TABLE_FRAME`). On the canvas a table brings its own panel; inside
+ * one it stretches to the panel's edges, so its first column lines up with the heading while the row's
+ * hover ground still has room around the words.
+ */
+:root:has([data-look="whyb"]) [data-slot="table"]:not([data-slot="panel"] *, [role="dialog"] *) {
+  border: 1px solid var(--line);
+  border-radius: var(--card-radius);
+  background-color: var(--surface);
+  padding: 0.375rem 0.5rem;
+}
+:root:has([data-look="whyb"]) [data-slot="panel"] [data-slot="table"] {
+  margin-inline: -0.75rem;
+}
+:root:has([data-look="whyb"]) [data-slot="table"] tbody tr:last-child {
+  border-bottom: 0;
+}
+
+/* A list's own outer hairlines are the panel's job once it sits in one. */
+:root:has([data-look="whyb"]) [data-slot="panel"] .divide-y.border-y {
+  border-block-width: 0;
+}
+
+/* An empty state inside a panel: the panel is already the frame. */
+:root:has([data-look="whyb"]) [data-slot="panel"] [data-empty="first-use"] {
+  border: 0;
+  padding-block: 1.25rem;
+}
+
+/* `Card`: the title sits over its content with space, not a rule. */
+:root:has([data-look="whyb"]) [data-slot="card"] > [data-slot="card-header"] {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+
+/* What is chosen wears the selected row's green, like the menu. */
+:root:has([data-look="whyb"]) [data-slot="filter-chip"][aria-pressed="true"],
+:root:has([data-look="whyb"]) [data-slot="settings-link"][aria-current="true"] {
+  border-color: transparent;
+  background-color: var(--brand-soft);
+  color: var(--brand-strong);
+  font-weight: 600;
+}
+
+/* The page top draws the title at once, so a loading outline must not draw it a second time. */
+:root:has([data-look="whyb"]) [data-loading-title] {
+  display: none;
+}
+
+/* A legend mark for bars is a square of the bar's colour; a line keeps its stroke. */
+:root:has([data-look="whyb"]) [data-legend="block"] {
+  width: 11px;
+  height: 11px;
+  border-radius: 3px;
+}

@@ -1,0 +1,50 @@
+"use client";
+
+import { usePathname } from "next/navigation";
+
+/**
+ * WHICH LOOK A ROUTE WEARS (D-1129). The WHYB look is opt-in per route, so screens convert one
+ * at a time; a route that is not listed renders exactly as it did before.
+ *
+ * The answer is a function of the path alone. `LookMarker` puts it in the document and
+ * `look.css` reads it from there; components whose MARKUP differs call `useLook`.
+ */
+export type Look = "whyb";
+
+export type LookRoute = {
+  /** `/c/<any>/calls` is written with a `*` for the slug: one `*` stands for one path segment. Covers the pages under it too. */
+  path: string;
+  /** This page only, not the pages under it. */
+  exact?: boolean;
+};
+
+/** Screens converted so far. Add a line here when a screen is finished (HOW-TO-CONVERT.md). */
+const CONVERTED: readonly LookRoute[] = [];
+
+/** Never converted (founder, 14 Dec 2026: campaigns stay exactly as they are). Wins over any entry above. */
+const LEFT_ALONE: readonly LookRoute[] = [{ path: "/c/*/campaigns" }, { path: "/admin/tenants/*/campaigns" }];
+
+const segments = (path: string) => path.split("/").filter(Boolean);
+
+// Segment by segment, never `includes("/campaigns")`: `/jobs/campaigns` is a public page, and an
+// account may be called "campaigns".
+function covers(route: LookRoute, path: string[]): boolean {
+  const want = segments(route.path);
+  if (route.exact ? want.length !== path.length : want.length > path.length) return false;
+  return want.every((part, i) => part === "*" || part === path[i]);
+}
+
+/** Exported for tests: the rule, against any list. */
+export function lookIn(routes: readonly LookRoute[], pathname: string | null | undefined): Look | undefined {
+  const path = segments(pathname ?? "");
+  if (LEFT_ALONE.some((route) => covers(route, path))) return undefined;
+  return routes.some((route) => covers(route, path)) ? "whyb" : undefined;
+}
+
+export function lookFor(pathname: string | null | undefined): Look | undefined {
+  return lookIn(CONVERTED, pathname);
+}
+
+export function useLook(): Look | undefined {
+  return lookFor(usePathname());
+}

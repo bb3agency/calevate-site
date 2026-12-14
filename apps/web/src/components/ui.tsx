@@ -67,6 +67,7 @@ export function Card({
   const compact = density === "compact";
   return (
     <section
+      data-slot="card"
       className={clsx(
         "rounded-card border border-line bg-surface",
         className,
@@ -76,6 +77,7 @@ export function Card({
           pair does not fit on one line — unwrapped, the action was what got squeezed. */}
       {(title || action) && (
         <header
+          data-slot="card-header"
           className={
             compact
               ? "flex flex-wrap items-center justify-between gap-2 px-4 pb-2 pt-3.5"
@@ -1231,10 +1233,10 @@ export const PRIMARY_BUTTON_LG =
 export const PRIMARY_BUTTON_SM =
   "inline-flex items-center justify-center gap-1.5 rounded-md bg-action px-3 py-1.5 text-xs font-semibold text-on-action [&:not(:disabled)]:hover:bg-action-hover disabled:cursor-not-allowed disabled:bg-ink/[0.08] disabled:text-ink-faint touch:min-h-11 touch:min-w-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 press";
 export const SECONDARY_BUTTON_SM =
-  "inline-flex items-center justify-center gap-1.5 rounded-md border border-line bg-surface px-3 py-1.5 text-xs font-medium text-ink [&:not(:disabled)]:hover:bg-ink/[0.05] disabled:cursor-not-allowed disabled:border-line disabled:bg-ink/[0.04] disabled:text-ink-faint dark:[&:not(:disabled)]:hover:bg-white/5 touch:min-h-11 touch:min-w-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 press";
+  "inline-flex items-center justify-center gap-1.5 rounded-md border border-line bg-surface px-3 py-1.5 text-xs font-(--button-weight) text-ink [&:not(:disabled)]:hover:bg-ink/[0.05] disabled:cursor-not-allowed disabled:border-line disabled:bg-ink/[0.04] disabled:text-ink-faint dark:[&:not(:disabled)]:hover:bg-white/5 touch:min-h-11 touch:min-w-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 press";
 // Both sizes label in ink: a muted label reads as disabled beside a primary button (D-771).
 export const SECONDARY_BUTTON =
-  "inline-flex items-center justify-center gap-2 rounded-md border border-line bg-surface px-3 py-1.5 text-sm font-medium text-ink [&:not(:disabled)]:hover:bg-ink/[0.05] disabled:cursor-not-allowed disabled:border-line disabled:bg-ink/[0.04] disabled:text-ink-faint dark:[&:not(:disabled)]:hover:bg-white/5 touch:min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 press";
+  "inline-flex items-center justify-center gap-2 rounded-md border border-line bg-surface px-3 py-1.5 text-sm font-(--button-weight) text-ink [&:not(:disabled)]:hover:bg-ink/[0.05] disabled:cursor-not-allowed disabled:border-line disabled:bg-ink/[0.04] disabled:text-ink-faint dark:[&:not(:disabled)]:hover:bg-white/5 touch:min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 press";
 /**
  * The button that does something a person cannot undo.
  *
@@ -1437,7 +1439,7 @@ export { MAIN_CONTENT_ID };
 export const SHELL_RAIL_CLASS = "mx-auto w-full max-w-(--shell-rail)";
 
 /** The shells' `<main>`: the one scroll container and its gutters. */
-export const SHELL_MAIN_CLASS = "relative flex-1 overflow-y-auto break-words bg-surface px-4 py-4 lg:px-8 lg:py-8";
+export const SHELL_MAIN_CLASS = "relative flex-1 overflow-y-auto break-words bg-(--page) px-4 py-4 lg:px-8 lg:py-8";
 
 /**
  * "Skip to main content" — WCAG 2.4.1 Bypass Blocks, Level A.
@@ -1558,6 +1560,7 @@ export function FilterChip({
       type="button"
       onClick={onClick}
       aria-pressed={active}
+      data-slot="filter-chip"
       className={clsx(
         "press rounded-full px-3 py-1.5 text-xs touch:min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2",
         active

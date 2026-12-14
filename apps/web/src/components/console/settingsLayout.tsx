@@ -254,6 +254,7 @@ export function SettingsLayout({
                       href={section.href ?? hrefFor(section.id)}
                       scroll={false}
                       aria-current={on ? "true" : undefined}
+                      data-slot="settings-link"
                       aria-describedby={section.detail && !row ? `${param}-${section.id}-detail` : undefined}
                       onClick={(event) => {
                         if (on || section.href) return;

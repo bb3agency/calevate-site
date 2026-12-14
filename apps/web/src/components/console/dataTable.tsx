@@ -413,7 +413,7 @@ export function DataTable<T>({
   const span = columns.length + (selection ? 1 : 0);
 
   return (
-    <div className={className}>
+    <div data-slot="table" className={className}>
       <div ref={top} aria-hidden className="h-0" />
       {/* The console's one "new above" control (`NewItemsPill`, also the assistant's
           activity log), in a zero-height sticky strip so it floats over the rows while the

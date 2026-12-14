@@ -1,4 +1,6 @@
 @import "tailwindcss";
+/* The WHYB look, only where a route opts in (`lib/look.ts`). */
+@import "./look.css";
 
 /*
  * THE DESIGN TOKENS. Every screen reads these; no screen hardcodes a hex.
@@ -62,12 +64,17 @@
      sheet content sits on; `surface-muted` a read-only well. All three are warm: a cold
      slate hairline on cream reads as a printing error. */
   --app: #f9f3e4;
+  /* The ground under a console page's content: the sheet itself here, the canvas in `look.css`. */
+  --page: var(--surface);
   --surface: #fffcf4;
   --surface-muted: #f4ecd9;
   --line: #e6dbc2;
   /* The faint ruling of `.ledger-surface`: ink at low strength, so it reads as printed
      paper and never competes with a real divider. */
   --ledger-rule: color-mix(in oklab, var(--text) 8%, transparent);
+  --ledger-margin: var(--accent-stamp-line);
+  /* The edge shadow of a sideways scroller (`scroll-shadow-x`). */
+  --edge-shadow: rgb(64 46 20 / 0.12);
 
   /*
    * THREE INK LEVELS, ALL OF WHICH CARRY SMALL TEXT, so all three are held to WCAG 1.4.3
@@ -120,6 +127,22 @@
   --series-4: #18788c;
   --series-5: #a87a12;
   --series-6: #7d3f78;
+  /* What came of a call or a lead, as a bar's fill (`lib/resultTone.ts`). */
+  --result-won: var(--brand);
+  --result-interested: var(--series-2);
+  --result-callback: var(--chart-warn);
+  --result-lost: var(--chart-danger);
+  --result-other: var(--chart-neutral);
+  --chip-neutral: var(--surface-muted);
+
+  /*
+   * SIZES THE WHYB LOOK CHANGES. Tailwind compiles a literal in `@theme inline` into the
+   * utility, where a scope cannot reach it, so these go through a variable.
+   */
+  --card-radius: 14px;
+  --button-weight: 500;
+  --type-body: 0.875rem;
+  --type-meta: 0.8125rem;
 
   /*
    * MOTION. One set of curves and durations for every transition in the app.
@@ -272,6 +295,15 @@
   --color-series-4: var(--series-4);
   --color-series-5: var(--series-5);
   --color-series-6: var(--series-6);
+  --color-chip-neutral: var(--chip-neutral);
+  --color-agent-1: var(--agent-1);
+  --color-agent-2: var(--agent-2);
+  --color-agent-3: var(--agent-3);
+  --color-agent-4: var(--agent-4);
+  --color-agent-5: var(--agent-5);
+  --color-agent-6: var(--agent-6);
+  --color-agent-7: var(--agent-7);
+  --color-agent-8: var(--agent-8);
 
   --font-sans: var(--font-nilo);
   /* JetBrains Mono first (bundled, glyph-disambiguated — see app/layout.tsx), then the
@@ -279,7 +311,7 @@
   --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
 
   /* The card radius, once. The design uses 14px, which is not a Tailwind step. */
-  --radius-card: 14px;
+  --radius-card: var(--card-radius);
 
   /*
    * TYPE ROLES (docs/design/REDESIGN-2.md, "Design Read and system"). Five sizes carry the
@@ -287,6 +319,11 @@
    * `text-meta`, `text-figure`) instead of a pixel value. Weight and tracking travel with
    * the role so a heading cannot be set at body weight by accident.
    */
+  /* A converted page's own title (`PageTop`), from `sm` up; `title` on a phone. */
+  --text-page: 1.6875rem;
+  --text-page--line-height: 2rem;
+  --text-page--font-weight: 600;
+  --text-page--letter-spacing: -0.02em;
   --text-title: 1.375rem;
   --text-title--line-height: 1.75rem;
   --text-title--font-weight: 600;
@@ -294,9 +331,9 @@
   --text-heading: 1.0625rem;
   --text-heading--line-height: 1.5rem;
   --text-heading--font-weight: 600;
-  --text-body: 0.875rem;
+  --text-body: var(--type-body);
   --text-body--line-height: 1.375rem;
-  --text-meta: 0.8125rem;
+  --text-meta: var(--type-meta);
   --text-meta--line-height: 1.25rem;
   --text-figure: 1.625rem;
   --text-figure--line-height: 2rem;
@@ -401,8 +438,8 @@
     linear-gradient(
       to right,
       transparent 2.25rem,
-      var(--accent-stamp-line) 2.25rem,
-      var(--accent-stamp-line) calc(2.25rem + 1px),
+      var(--ledger-margin) 2.25rem,
+      var(--ledger-margin) calc(2.25rem + 1px),
       transparent calc(2.25rem + 1px)
     ),
     repeating-linear-gradient(
@@ -946,9 +983,9 @@
   background:
     linear-gradient(to right, var(--surface) 30%, transparent) left center / 2.5rem 100% no-repeat local,
     linear-gradient(to left, var(--surface) 30%, transparent) right center / 2.5rem 100% no-repeat local,
-    radial-gradient(farthest-side at 0 50%, rgb(64 46 20 / 0.12), transparent) left center / 0.75rem 100%
+    radial-gradient(farthest-side at 0 50%, var(--edge-shadow), transparent) left center / 0.75rem 100%
       no-repeat scroll,
-    radial-gradient(farthest-side at 100% 50%, rgb(64 46 20 / 0.12), transparent) right center / 0.75rem
+    radial-gradient(farthest-side at 100% 50%, var(--edge-shadow), transparent) right center / 0.75rem
       100% no-repeat scroll;
 }
 

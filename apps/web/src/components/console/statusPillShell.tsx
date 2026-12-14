@@ -27,7 +27,7 @@ export function StatusPillShell({
 }) {
   const flashing = useChangeFlash(state);
   return (
-    <span data-tone={tone} className={`${className} ${flashing ? "rounded-[4px] value-flash" : ""}`}>
+    <span data-pill data-tone={tone} className={`${className} ${flashing ? "rounded-[4px] value-flash" : ""}`}>
       {children}
     </span>
   );

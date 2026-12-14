@@ -44,6 +44,9 @@ const WORD_TONES: Record<NoticeTone, string> = {
  * Colour is never the only signal: the word is the state, and the dot is a mark beside it,
  * like `NOTICE_BAR`, so the dot is not held to a text contrast ratio.
  *
+ * Under the WHYB look (D-1129) it is a soft chip instead; `look.css` does that from `data-pill`,
+ * so this markup, which campaigns and the website draw too, stays as it is.
+ *
  * Use it for a STATE. A tag that is not a state ("Test call", "Google Sheet") is plain
  * `text-meta text-ink-muted` text. Show a state only when it says something.
  */
@@ -72,7 +75,7 @@ export function StatusPill({
       state={`${tone}\u0000${word}`}
       className={`inline-flex items-center font-medium ${size === "mini" ? "gap-1 text-[11px] leading-4" : "gap-1.5 text-meta"} ${wrap ? "min-w-0 max-w-full [overflow-wrap:anywhere]" : "shrink-0 whitespace-nowrap"} ${WORD_TONES[tone]} ${className}`}
     >
-      <span aria-hidden className={`size-1.5 shrink-0 rounded-full ${dot ?? NOTICE_DOT[tone]}`} />
+      <span aria-hidden data-pill-dot={dot ? "own" : "tone"} className={`size-1.5 shrink-0 rounded-full ${dot ?? NOTICE_DOT[tone]}`} />
       {children}
     </StatusPillShell>
   );

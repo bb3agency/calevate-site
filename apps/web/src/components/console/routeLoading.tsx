@@ -16,8 +16,9 @@ export type RouteLoadingShape = "page" | "list" | "detail" | "steps";
 
 const BAR = "animate-pulse rounded bg-ink/[0.06] motion-reduce:animate-none dark:bg-white/10";
 
-function Bar({ className }: { className: string }) {
-  return <div className={`${BAR} ${className}`} />;
+/** `title` marks a bar standing for the page's own name, which a converted page's top already shows. */
+function Bar({ className, title }: { className: string; title?: boolean }) {
+  return <div data-loading-title={title ? "" : undefined} className={`${BAR} ${className}`} />;
 }
 
 export function RouteLoading({ shape = "page", label }: { shape?: RouteLoadingShape; label: string }) {
@@ -101,7 +102,7 @@ function StepsShape() {
 function PageShape() {
   return (
     <div className="space-y-4">
-      <Bar className="h-7 w-48 max-w-full" />
+      <Bar title className="h-7 w-48 max-w-full" />
       {[0, 1, 2, 3].map((row) => (
         <Bar key={row} className="h-8" />
       ))}
