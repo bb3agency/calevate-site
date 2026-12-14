@@ -3,7 +3,9 @@
 import { use, useState } from "react";
 import { Lock } from "lucide-react";
 
-import { PageHeader } from "@/components/console/pageHeader";
+import { PageTop } from "@/components/console/pageTop";
+import { PageColumns, PageStack, Panel } from "@/components/console/panel";
+import { Section } from "@/components/console/section";
 import { SettingRow, SettingRows } from "@/components/console/settingRow";
 import { TypedConfirmation, confirmationMatches } from "@/components/typedConfirmation";
 import {
@@ -122,28 +124,40 @@ export default function TenantProfilePage({
     apply: noFill,
   });
 
-  if (profile.isLoading) return <Skeleton rows={5} />;
+  if (profile.isLoading)
+    return (
+      <Panel>
+        <Skeleton rows={5} />
+      </Panel>
+    );
   // §52: a form pre-filled from a read that failed is a form that saves a guess over a
   // real value. A refusal, never a blank field that looks like an empty one.
   if (profile.error)
-    return <ProblemNotice error={profile.error} onRetry={() => profile.refetch()} />;
-  if (!profile.data) return <EmptyState message="Client not found" />;
+    return (
+      <Panel>
+        <ProblemNotice error={profile.error} onRetry={() => profile.refetch()} />
+      </Panel>
+    );
+  if (!profile.data)
+    return (
+      <Panel>
+        <EmptyState message="Client not found" />
+      </Panel>
+    );
 
   return (
-    <div className="max-w-3xl space-y-10">
-      <PageHeader
-        title="Business details"
-        description="The client's own record."
-      />
+    <PageStack>
+      <PageTop summary="The client's own record." />
 
+      <PageColumns side={<BusinessProfileSummary tenantId={tenantId} slug={profile.data.slug} />}>
       <EditForm
         key={`${profile.data.name}|${profile.data.billing_email ?? ""}|${profile.data.vertical_template ?? ""}`}
         profile={profile.data}
         edit={edit}
         write={write}
       />
-      <BusinessProfileSummary tenantId={tenantId} slug={profile.data.slug} />
-    </div>
+      </PageColumns>
+    </PageStack>
   );
 }
 
@@ -214,7 +228,8 @@ function EditForm({
             : null;
 
   return (
-    <div>
+    <Section panel headingLevel={3} title="The client's record">
+      <div className="space-y-4">
       <form
         className="space-y-4"
         noValidate
@@ -238,7 +253,7 @@ function EditForm({
       >
         <RestrictionNote reason={write.reason} />
 
-        <SettingRows className="-my-1">
+        <SettingRows className="-mt-3.5 border-b border-line">
           <SettingRow
             label={EDIT_FIELD_COPY.name.label}
             htmlFor="tenant-name"
@@ -371,7 +386,7 @@ function EditForm({
                delivers, so notices already queued now go to the new address. That is kept
                on purpose — the alternative mails a client's closure notice to the dead
                mailbox an operator just replaced — but it must never happen silently. */
-            <p className="mt-1 text-meta font-medium">
+            <p className="mt-1 text-meta font-semibold">
               {edit.data.pending_notices_retargeted} notice
               {edit.data.pending_notices_retargeted === 1 ? " was" : "s were"} already queued
               for this account and had not been sent. {edit.data.pending_notices_retargeted === 1 ? "It" : "They"}{" "}
@@ -380,6 +395,7 @@ function EditForm({
           )}
         </NoticeBox>
       )}
-    </div>
+      </div>
+    </Section>
   );
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import { InfoTip } from "@/components/console/infoTip";
+import { StatusPill } from "@/components/console/statusPill";
 import { Section, TEXT_ACTION } from "@/components/console/section";
 import { Fact, ProblemNotice, Skeleton } from "@/components/ui";
 import { useAdminBusinessProfile } from "@/lib/api/businessProfile";
@@ -15,14 +16,14 @@ export function BusinessProfileSummary({ tenantId, slug }: { tenantId: string; s
   const profile = useAdminBusinessProfile(tenantId);
   if (profile.isPending) {
     return (
-      <Section title="Business profile">
+      <Section panel headingLevel={3} title="Business profile">
         <Skeleton rows={3} />
       </Section>
     );
   }
   if (profile.isError) {
     return (
-      <Section title="Business profile">
+      <Section panel headingLevel={3} title="Business profile">
         <ProblemNotice error={profile.error} onRetry={() => void profile.refetch()} />
       </Section>
     );
@@ -31,6 +32,8 @@ export function BusinessProfileSummary({ tenantId, slug }: { tenantId: string; s
   const done = data.setup.steps.filter((step) => step.state !== "todo").length;
   return (
     <Section
+      panel
+      headingLevel={3}
       title="Business profile"
       action={
         slug ? (
@@ -40,10 +43,14 @@ export function BusinessProfileSummary({ tenantId, slug }: { tenantId: string; s
         ) : undefined
       }
     >
-      <dl className="grid grid-cols-2 gap-x-4 gap-y-3 border-y border-line py-4 sm:grid-cols-3">
+      <dl className="grid grid-cols-[repeat(auto-fit,minmax(8.5rem,1fr))] gap-x-4 gap-y-4">
         <Fact label="Setup">{`${done} of ${data.setup.steps.length} steps answered or skipped`}</Fact>
         <Fact label="Ready for calls">
-          {data.blockers.length === 0 ? "Yes" : data.blockers.map((b) => b.message).join(" ")}
+          {data.blockers.length === 0 ? (
+            <StatusPill tone="ok">Yes</StatusPill>
+          ) : (
+            <span className="text-warn">{data.blockers.map((b) => b.message).join(" ")}</span>
+          )}
         </Fact>
         <Fact label="Opening hours">{`${data.hours.length} of 7 days answered`}</Fact>
         <Fact label="Addresses">{String(data.branches.length)}</Fact>

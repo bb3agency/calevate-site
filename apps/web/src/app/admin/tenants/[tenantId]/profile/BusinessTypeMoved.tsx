@@ -44,7 +44,7 @@ export function BusinessTypeMoved({
       <p className="mt-2">
         Its campaigns and lines keep the lists they have. This business type has no standard set,
         so change them by hand on{" "}
-        <Link href={leadDetails} className="font-medium text-brand-strong hover:underline">
+        <Link href={leadDetails} className="font-semibold text-brand-strong hover:underline">
           Lead details
         </Link>
         .
