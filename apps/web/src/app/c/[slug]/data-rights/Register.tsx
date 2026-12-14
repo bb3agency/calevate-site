@@ -1,9 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { CheckCircle2, Clock, Download, ShieldAlert } from "lucide-react";
+import { Download } from "lucide-react";
 
-import { InfoTip } from "@/components/console/infoTip";
+import { Section } from "@/components/console/section";
+import { StatusPill } from "@/components/console/statusPill";
 import {
   MonoValue,
   NoticeBox,
@@ -66,17 +67,12 @@ export function Register({ session }: { session: Session }) {
     );
 
   return (
-    <section aria-labelledby="erasure-register-heading" className="space-y-2">
-      <div className="flex items-center gap-1.5">
-        <h2 id="erasure-register-heading" className="text-heading text-ink">
-          {COPY.registerHeading}
-        </h2>
-        <InfoTip label="the erasure register">
-          <p>{COPY.registerTip}</p>
-        </InfoTip>
-      </div>
-      <p className="text-meta text-ink-muted">{COPY.registerSub}</p>
-
+    <Section
+      panel
+      title={COPY.registerHeading}
+      info={<p>{COPY.registerTip}</p>}
+      action={<span className="text-meta text-ink-muted">{COPY.registerSub}</span>}
+    >
       {requests.isPending && <Skeleton rows={3} />}
 
       {requests.isError && (
@@ -85,14 +81,12 @@ export function Register({ session }: { session: Session }) {
 
       {requests.isSuccess &&
         (requests.data.length === 0 ? (
-          <p className="rounded-card border border-line bg-surface px-4 py-8 text-center text-body text-ink-muted">
-            {COPY.registerEmpty}
-          </p>
+          <p className="text-body text-ink-muted">{COPY.registerEmpty}</p>
         ) : (
           <>
-            <ul className="divide-y divide-line border-y border-line bg-surface">
+            <ul className="divide-y divide-line">
               {requests.data.map((request) => (
-                <li key={request.request_id}>
+                <li key={request.request_id} className="py-3 first:pt-0 last:pb-0">
                   <RegisterRow
                     session={session}
                     request={request}
@@ -105,14 +99,14 @@ export function Register({ session }: { session: Session }) {
             {requests.data.length === DELETION_REQUEST_LIST_LIMIT && (
               // A count about our query, presented as one about the client's obligations,
               // is the defect the leads table already fixed once. Say which this is.
-              <p className="text-xs text-ink-faint">
+              <p className="mt-3 border-t border-line pt-3 text-meta text-ink-muted">
                 Showing the {formatCount(DELETION_REQUEST_LIST_LIMIT)} most recent
                 requests. There may be older ones.
               </p>
             )}
           </>
         ))}
-    </section>
+    </Section>
   );
 }
 
@@ -132,20 +126,13 @@ function RegisterRow({
   const panelId = `erasure-${request.request_id}`;
 
   return (
-    <div className="px-4 py-3.5">
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div className="min-w-0">
-          <p className="flex items-center gap-2 text-body font-semibold text-ink">
-            {missingProof ? (
-              <ShieldAlert aria-hidden className="h-4 w-4 text-warn" />
-            ) : done ? (
-              <CheckCircle2 aria-hidden className="h-4 w-4 text-brand-strong" />
-            ) : (
-              <Clock aria-hidden className="h-4 w-4 text-warn" />
-            )}
+    <div>
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+          <StatusPill wrap tone={missingProof ? "warn" : done ? "ok" : "info"}>
             {missingProof ? COPY.statusNoProof : done ? COPY.statusDone : COPY.statusWaiting}
-          </p>
-          <p className="mt-1 text-xs text-ink-muted">
+          </StatusPill>
+          <p className="text-meta text-ink-muted">
             {filedLine(formatIST(request.requested_at), done ? formatIST(request.completed_at) : null)}
           </p>
         </div>
@@ -166,10 +153,10 @@ function RegisterRow({
               they can quote to us, and the subject hash that tells one row from another
               without naming anybody. Inside the opened row, so the closed list stays one
               status line per request. */}
-          <dl className="mb-3 space-y-1 text-xs">
+          <dl className="mb-3 space-y-1 text-meta">
             <div className="flex flex-wrap items-center gap-x-2">
               <dt className="text-ink-muted">{COPY.requestId}</dt>
-              <dd className="min-w-0 break-all text-ink-faint">
+              <dd className="min-w-0 break-all text-ink-muted">
                 <MonoValue>{request.request_id}</MonoValue>
               </dd>
             </div>
@@ -180,7 +167,7 @@ function RegisterRow({
                   <p>{COPY.numberCodeWhy}</p>
                 </WhyTip>
               </dt>
-              <dd className="min-w-0 break-all text-ink-faint">
+              <dd className="min-w-0 break-all text-ink-muted">
                 <MonoValue>{request.subject_ref}</MonoValue>
               </dd>
             </div>
@@ -254,10 +241,10 @@ function RequestDetail({ request }: { request: DeletionRequest }) {
           `<details>/<summary>` here — a second disclosure mechanism (§7) hiding the one
           list a client must read before telling a data principal their data is gone.
           `Certificate` below already refuses the same shortcut in as many words. */}
-      <h3 className="mt-3 text-xs font-semibold text-ink">
+      <h3 className="mt-3 text-meta font-semibold text-ink">
         {COPY.limitsHeading} ({formatCount(request.limitations.length)})
       </h3>
-      <ul className="mt-2 list-inside list-disc space-y-1.5 text-xs text-ink-muted">
+      <ul className="mt-2 list-inside list-disc space-y-1.5 text-meta text-ink-muted">
         {request.limitations.map((limitation) => (
           <li key={limitation}>{limitation}</li>
         ))}
@@ -290,11 +277,11 @@ function Certificate({ proof, requestId }: { proof: ErasureProof; requestId: str
           {COPY.saveCertificate}
         </button>
       </div>
-      <p className="mt-1 text-xs text-ink-faint">
+      <p className="mt-1 text-meta text-ink-muted">
         Executed {formatIST(proof.executed_at)} · notice version {proof.limitations_version}
       </p>
 
-      <dl className="mt-3 grid grid-cols-1 gap-2 text-xs sm:grid-cols-2">
+      <dl className="mt-3 grid grid-cols-1 gap-2 text-meta sm:grid-cols-2">
         <Fact label="Calls covered" value={formatCount(proof.scope.calls.length)} />
         <Fact label="CRM records covered" value={formatCount(proof.scope.leads.length)} />
         <Fact
@@ -321,7 +308,7 @@ function Certificate({ proof, requestId }: { proof: ErasureProof; requestId: str
           means the erasure predates our recording that fact at all. When there is a
           schedule the DATE is the actionable half — a client answering a data principal
           needs to be able to say when, not merely that. */}
-      <p className="mt-2 text-xs text-ink-muted">
+      <p className="mt-2 text-meta text-ink-muted">
         {proof.scope.recordings_within_trai_floor === null
           ? "This erasure ran before we started counting recordings inside the retention floor, so that figure is not on this certificate."
           : `${formatCount(proof.scope.recordings_within_trai_floor)} of these calls still had audio inside the mandatory retention period.`}
@@ -329,22 +316,22 @@ function Certificate({ proof, requestId }: { proof: ErasureProof; requestId: str
           ` That audio is not kept: the last of it is destroyed on ${formatIST(proof.scope.recording_hold_until)}.`}
       </p>
 
-      <h4 className="mt-3 text-xs font-semibold text-ink">{COPY.erased}</h4>
-      <ul className="mt-1 list-inside list-disc space-y-1 text-xs text-ink-muted">
+      <h4 className="mt-3 text-meta font-semibold text-ink">{COPY.erased}</h4>
+      <ul className="mt-1 list-inside list-disc space-y-1 text-meta text-ink-muted">
         {proof.erased.map((line) => (
           <li key={line}>{line}</li>
         ))}
       </ul>
 
-      <h4 className="mt-3 text-xs font-semibold text-ink">{COPY.notErased}</h4>
-      <ul className="mt-1 divide-y divide-line border-y border-line text-xs">
+      <h4 className="mt-3 text-meta font-semibold text-ink">{COPY.notErased}</h4>
+      <ul className="mt-1 divide-y divide-line border-y border-line text-meta">
         {proof.not_erased.map((limitation) => (
           <li key={limitation.what} className="py-2">
             <p className="font-medium text-ink">{limitation.what}</p>
             <p className="mt-0.5 text-ink-muted">{limitation.why}</p>
-            <p className="mt-0.5 text-ink-faint">{limitation.authority}</p>
+            <p className="mt-0.5 text-ink-muted">{limitation.authority}</p>
             {limitation.count !== null && (
-              <p className="mt-0.5 text-ink-faint">
+              <p className="mt-0.5 text-ink-muted">
                 {formatCount(limitation.count)} affected.
               </p>
             )}
@@ -352,7 +339,7 @@ function Certificate({ proof, requestId }: { proof: ErasureProof; requestId: str
         ))}
       </ul>
 
-      <p className="mt-3 text-xs text-ink-muted">
+      <p className="mt-3 text-meta text-ink-muted">
         {COPY.vendorCopies}: {engineDeletionCopy(proof.engine_deletion)}.
       </p>
     </div>

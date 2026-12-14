@@ -55,11 +55,12 @@ export function RememberedCallers({ session }: { session: Session }) {
 
   return (
     <Section
+      panel
       title={REMEMBER_COPY.title}
       description={
         <span className="inline-flex flex-wrap items-center gap-x-1">
           {REMEMBER_COPY.description}
-          <WhyTip about="what your agents remember" label="How?">
+          <WhyTip about="what your agents remember" label="How?" className="-my-2.5 -ml-1.5">
             <p>{REMEMBER_COPY.why}</p>
           </WhyTip>
         </span>
@@ -74,13 +75,13 @@ export function RememberedCallers({ session }: { session: Session }) {
       ) : (
         <>
           {list.data.memory_on ? null : <p className="mb-2 text-body text-ink-muted">{REMEMBER_COPY.off}</p>}
-          <ul className="divide-y divide-line border-y border-line">
+          <ul className="divide-y divide-line">
             {list.data.callers.map((caller) => {
               const outcome = outcomeLabel(caller.last_outcome);
               return (
-                <li key={`${caller.call_id}`} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2.5">
+                <li key={`${caller.call_id}`} className="flex items-center gap-x-3 py-3 first:pt-0 last:pb-0">
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate font-medium text-ink">{callerName(caller)}</span>
+                    <span className="block font-semibold text-ink [overflow-wrap:anywhere]">{callerName(caller)}</span>
                     <span className="block text-meta text-ink-muted">
                       {caller.agent_name} · {formatCountOf(caller.calls, "call")} · last {formatISTDate(caller.last_call_at)}
                       {outcome ? ` · ${outcome}` : ""}

@@ -3,13 +3,12 @@
 import { useState } from "react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
-import { Drawer } from "@/components/console/drawer";
+import { Section } from "@/components/console/section";
 import { StatusPill } from "@/components/console/statusPill";
 import {
   FIELD,
   FIELD_HINT,
   FIELD_LABEL,
-  PRIMARY_BUTTON,
   ProblemNotice,
   SECONDARY_BUTTON_SM,
   Skeleton,
@@ -105,35 +104,20 @@ export function RightsDesk({
   const waitsOn = (request: RightsRequest) =>
     erasing !== null && request.kind === "erasure" && request.status === "open" && erasing.has(request.subject_ref);
   const desk = useRightsDesk(session, { waitsOn });
-  const [logging, setLogging] = useState(false);
-  // Held here, not in the form: the drawer closes on success and unmounts the form, and
-  // "Logged" is said after it has gone.
-  const log = useLogRightsRequest(session);
-  useActionFeedback(log, { errorDisplay: "inline", successToast: "Logged" });
 
   return (
-    <section aria-labelledby="rights-desk-heading" className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id="rights-desk-heading" className="text-heading text-ink">
+    <Section
+      panel
+      title={
+        <>
           {COPY.heading}{" "}
-          <WhyTip about="the 90-day clock" label="Why?">
+          <WhyTip about="the 90-day clock" label="Why?" className="-my-2.5 align-middle">
             <p>{COPY.why}</p>
+            <p>{COPY.codeWhy}</p>
           </WhyTip>
-        </h2>
-        <button
-          type="button"
-          className={PRIMARY_BUTTON}
-          onClick={() => {
-            if (!log.isPending) log.reset();
-            setLogging(true);
-          }}
-          disabled={!canWrite}
-          title={writeReason ?? undefined}
-        >
-          {COPY.log}
-        </button>
-      </div>
-
+        </>
+      }
+    >
       {desk.error ? (
         <ProblemNotice error={desk.error} onRetry={() => void desk.refetch()} />
       ) : !desk.data ? (
@@ -141,31 +125,22 @@ export function RightsDesk({
       ) : desk.data.items.length === 0 ? (
         <p className="text-body text-ink-muted">{COPY.empty}</p>
       ) : (
-        <>
-          <p className="text-meta text-ink-muted">
-            {COPY.counts(desk.data.open, desk.data.due_soon, desk.data.overdue)}
-          </p>
-          <ul className="divide-y divide-line rounded-card border border-line bg-surface">
-            {desk.data.items.map((request) => (
-              <DeskRow
-                key={request.id}
-                session={session}
-                request={request}
-                canWrite={canWrite}
-                writeReason={writeReason}
-                onExport={onExport}
-                erasing={waitsOn(request)}
-                onErase={onErase}
-              />
-            ))}
-          </ul>
-        </>
+        <ul className="divide-y divide-line">
+          {desk.data.items.map((request) => (
+            <DeskRow
+              key={request.id}
+              session={session}
+              request={request}
+              canWrite={canWrite}
+              writeReason={writeReason}
+              onExport={onExport}
+              erasing={waitsOn(request)}
+              onErase={onErase}
+            />
+          ))}
+        </ul>
       )}
-
-      <Drawer open={logging} onClose={() => setLogging(false)} title={COPY.log} width="md">
-        <LogForm log={log} onDone={() => setLogging(false)} />
-      </Drawer>
-    </section>
+    </Section>
   );
 }
 
@@ -202,18 +177,20 @@ function DeskRow({
   const pressed = (outcome: Outcome) => close.isPending && close.variables?.body.outcome === outcome;
 
   return (
-    <li className="space-y-2 px-4 py-3">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <span className="font-medium text-ink">{wordsFor(KINDS, request.kind)}</span>
-        <span className="text-meta text-ink-muted">
-          {COPY.asked(wordsFor(CHANNELS, request.channel), formatISTDate(request.received_at) ?? "—")}
-        </span>
+    <li className="space-y-2.5 py-4 first:pt-0 last:pb-0">
+      <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
+        <div className="min-w-0">
+          <span className="block text-body font-semibold text-ink">{wordsFor(KINDS, request.kind)}</span>
+          <p className="flex flex-wrap gap-x-3 text-meta text-ink-muted">
+            <span>
+              {COPY.asked(wordsFor(CHANNELS, request.channel), formatISTDate(request.received_at) ?? "—")}
+            </span>
+            <span title={COPY.codeWhy}>{COPY.code(request.subject_ref.slice(0, 8))}</span>
+          </p>
+        </div>
         <StatusPill tone={clockTone(request)}>
           {isOpen ? daysLeftLine(request.days_left ?? 0) : COPY.closed(request.status)}
         </StatusPill>
-        <span className="text-meta text-ink-faint" title={COPY.codeWhy}>
-          {COPY.code(request.subject_ref.slice(0, 8))}
-        </span>
       </div>
       {isOpen && erasing && <p className="text-meta text-ink-muted">{COPY.erasing}</p>}
       {isOpen && !erasing && (
@@ -256,7 +233,7 @@ function DeskRow({
   );
 }
 
-function LogForm({
+export function LogForm({
   log,
   onDone,
 }: {
