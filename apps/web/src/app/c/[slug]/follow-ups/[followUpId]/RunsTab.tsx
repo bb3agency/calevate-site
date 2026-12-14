@@ -7,9 +7,9 @@ import { useActionFeedback } from "@/components/arc/feedback";
 import { ConfirmDialog } from "@/components/confirmDialog";
 import { DataTable, type DataColumn } from "@/components/console/dataTable";
 import { EmptyState } from "@/components/console/emptyState";
-import { STATE_DOT, StatusPill } from "@/components/console/statusPill";
+import { ResultChip } from "@/components/console/resultChip";
 import { LoadMore } from "@/components/interior/load-more";
-import { ProblemNotice, SECONDARY_BUTTON_SM, Skeleton, formatIST, type NoticeTone } from "@/components/ui";
+import { ProblemNotice, SECONDARY_BUTTON_SM, Skeleton, formatIST } from "@/components/ui";
 import {
   useFollowUpRuns,
   useStopFollowUpRun,
@@ -17,16 +17,8 @@ import {
   type FollowUpRunOut,
 } from "@/lib/api/followUps";
 import { useClientRealm } from "@/lib/api/session";
-import { lookup } from "@/lib/lookup";
 
 import { resultWords, runStatusWords } from "../followUpCopy";
-
-const RUN_TONES: Record<string, NoticeTone> = {
-  running: "ok",
-  waiting: "neutral",
-  done: "neutral",
-  stopped: "warn",
-};
 
 /**
  * The leads going through this Follow-up, newest first, a page at a time. A lead still in
@@ -59,7 +51,7 @@ export function RunsTab({ followUp, canStop }: { followUp: FollowUpOut; canStop:
         run.lead_id ? (
           <Link
             href={href(`/c/${slug}/leads/${run.lead_id}`)}
-            className="font-medium text-ink underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+            className="font-semibold text-ink underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
           >
             {leadName(run)}
           </Link>
@@ -102,13 +94,11 @@ export function RunsTab({ followUp, canStop }: { followUp: FollowUpOut; canStop:
       header: "Status",
       flash: (run) => run.status,
       cell: (run) => (
-        <StatusPill
-          tone={run.goal_reached ? "ok" : (lookup(RUN_TONES, run.status) ?? "neutral")}
-          // A reached goal is the success green; a lead waiting for its next step, the waiting blue.
-          dot={run.goal_reached ? STATE_DOT.done : run.status === "waiting" ? STATE_DOT.waiting : undefined}
-        >
+        // Only a reached goal has a colour. A stopped one may be good news (they replied), so
+        // "Last result" says why and the label stays grey.
+        <ResultChip family={run.goal_reached ? "won" : "other"}>
           {run.goal_reached ? "Reached goal" : runStatusWords(run.status)}
-        </StatusPill>
+        </ResultChip>
       ),
     },
     ...(canStop
@@ -138,14 +128,14 @@ export function RunsTab({ followUp, canStop }: { followUp: FollowUpOut; canStop:
   ];
 
   if (runs.isLoading) return <Skeleton rows={4} label="Loading the leads in this Follow-up" />;
-  if (!rows) return <ProblemNotice error={runs.error} onRetry={() => void runs.refetch()} />;
+  if (!rows) return <ProblemNotice what="The leads in this Follow-up did not load." error={runs.error} onRetry={() => void runs.refetch()} />;
 
   return (
     <div className="space-y-3">
       {rows.length === 0 ? (
         <EmptyState message="No leads in it yet." align="start" />
       ) : (
-        <div className="border-y border-line">
+        <div>
           <DataTable
             label="Leads in this Follow-up"
             rows={rows}
@@ -163,7 +153,6 @@ export function RunsTab({ followUp, canStop }: { followUp: FollowUpOut; canStop:
                 if (result.isError) throw result.error;
                 return result.hasNextPage;
               }}
-              className="py-1"
             />
           )}
         </div>
