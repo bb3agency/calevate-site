@@ -329,7 +329,7 @@ export function MeetYourAgent({ slug }: { slug: string }) {
             {body}
           </section>
         ) : (
-          <div className="grid grid-cols-1 items-start gap-(--panel-gap) lg:grid-cols-[minmax(0,1fr)_minmax(17rem,20rem)] xl:grid-cols-[minmax(0,1fr)_23.25rem]">
+          <div className="grid grid-cols-1 items-start gap-(--panel-gap) lg:grid-cols-[minmax(0,1fr)_17rem] xl:grid-cols-[minmax(0,1fr)_23.25rem]">
             <div className="min-w-0 lg:hidden">{card(true)}</div>
             <section className="min-w-0" aria-label="This step">
               {body}

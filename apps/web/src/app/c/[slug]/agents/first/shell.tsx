@@ -115,7 +115,7 @@ export function StepScreen({
           <div className="mt-5 space-y-5 empty:hidden">{children}</div>
         {primary || aside ? (
           <div className="fixed inset-x-0 bottom-0 z-sticky border-t border-line bg-surface px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] lg:static lg:mt-5 lg:bg-transparent lg:px-0 lg:pt-4 lg:pb-0">
-            <div className="mx-auto flex max-w-xl flex-col gap-1.5 lg:mx-0 lg:max-w-none lg:flex-row lg:items-center lg:gap-4">
+            <div className="mx-auto flex max-w-xl flex-col gap-1.5 lg:mx-0 lg:max-w-none lg:flex-row lg:flex-wrap lg:items-center lg:gap-x-4">
               {primary ? (
                 <ActionButton
                   type={asForm ? "submit" : "button"}
