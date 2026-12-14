@@ -1206,7 +1206,10 @@ async def lost_on_exotel(world: World) -> None:
         with_agent = line["with_agent_s"]
         must(abs(call["duration_s"] - with_agent) <= 5, f"{call['duration_s']} s, {with_agent}")
         world.ok(f"their own phone took the caller; {call['duration_s']} of {line['seconds']} s")
-        await check_money(world, shop, call)
+        # Both phones after our loop: what was left of the caller's line, and the business's own.
+        ours = half_minutes(round(with_agent))
+        alone = half_minutes(round(line["seconds"])) - ours + half_minutes(45)
+        await check_money(world, shop, call, line=alone)
 
         back = somebody()
         sorry = "I am sorry, the line broke. Shall we call you?"
