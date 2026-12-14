@@ -51,7 +51,7 @@ export function IstDateTimeField({
     <fieldset className={className} aria-describedby={errorId}>
       <legend className={FIELD_LABEL}>{label} (IST)</legend>
       {hint ? <p className={`${FIELD_HINT} mt-0.5`}>{hint}</p> : null}
-      <div className="flex flex-wrap items-end gap-3">
+      <div className="mt-2 flex flex-wrap items-end gap-3">
         <DatePicker
           label="Day"
           value={day || null}
@@ -60,7 +60,7 @@ export function IstDateTimeField({
           clearLabel={`Clear ${label.toLowerCase()}`}
           disabled={disabled}
           onChange={(next) => onChange(next ? `${next}T${time || defaultTime}` : "")}
-          className="min-w-0 flex-1 basis-48"
+          className="min-w-0 basis-48"
         />
         <div className="w-32 shrink-0">
           <label htmlFor={timeId} className={FIELD_LABEL}>

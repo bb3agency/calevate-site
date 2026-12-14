@@ -71,9 +71,9 @@ export function ScrubForm({
   const confirmed = confirmationMatches(confirmation, draft.scrubRef.trim(), "exact");
 
   return (
-    <Section title={`Record a scrub of “${campaign.name}”`}>
+    <Section panel title={`Record a scrub of “${campaign.name}”`}>
       <form
-        className="max-w-xl space-y-4"
+        className="space-y-4"
         noValidate
         onSubmit={(e) => {
           e.preventDefault();
@@ -81,16 +81,17 @@ export function ScrubForm({
           record.mutate({ draft, instant });
         }}
       >
-        <p className="text-body text-ink-muted">
+        <p className="max-w-prose text-body text-ink-muted">
           Files the provider&apos;s verdict, suppresses the numbers they blocked, and opens
           this campaign&apos;s launch gate until midnight IST. It does not run a scrub.{" "}
-          <span className="font-medium text-ink">
+          <span className="font-semibold text-ink">
             The record cannot be edited or removed afterwards.
           </span>
         </p>
 
         <RestrictionNote reason={write.reason} />
 
+        <div className="grid gap-x-4 gap-y-4 sm:grid-cols-2">
         <div>
           <label htmlFor="scrub-provider" className={FIELD_LABEL}>
             Access provider
@@ -134,6 +135,7 @@ export function ScrubForm({
             reference twice files nothing new.
           </span>
         </div>
+        </div>
 
         <IstDateTimeField
           label="When the provider ran it"
@@ -160,7 +162,7 @@ export function ScrubForm({
             {/* The most expensive paste on the screen: a portal hands back the blocked list
                 AND the survivors, and pasting the survivors suppresses everyone the scrub
                 cleared. By the time the counts come back it is done. */}
-            <span className="font-medium text-ink">
+            <span className="font-semibold text-ink">
               Paste the BLOCKED list — the numbers to take out of this campaign, not the ones
               that survived.
             </span>{" "}

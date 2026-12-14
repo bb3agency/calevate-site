@@ -15,7 +15,8 @@ import {
 import { useActionFeedback } from "@/components/arc/feedback";
 import { EmptyState } from "@/components/console/emptyState";
 import { InfoTip } from "@/components/console/infoTip";
-import { PageHeader } from "@/components/console/pageHeader";
+import { PageTop } from "@/components/console/pageTop";
+import { PageColumns, PageStack, Panel } from "@/components/console/panel";
 import { useAdminAccess } from "@/app/admin/access";
 import { Term } from "@/lib/glossary";
 import { useTenant } from "@/lib/api/admin";
@@ -60,10 +61,10 @@ export function ScrubScreen({ tenantId }: { tenantId: string }) {
   const selected = scrubbable.find((campaign) => campaign.id === campaignId) ?? null;
 
   return (
-    <div className="max-w-3xl space-y-10">
-      <PageHeader
+    <PageStack>
+      <PageTop
         title="National DND scrub"
-        description={
+        summary={
           <>
             Record a provider&apos;s <Term id="dnd" /> scrub of one promotional campaign. It
             opens that campaign&apos;s launch gate until midnight IST.{" "}
@@ -87,14 +88,19 @@ export function ScrubScreen({ tenantId }: { tenantId: string }) {
       />
 
       {campaigns.error && (
-        <ProblemNotice error={campaigns.error} onRetry={() => campaigns.refetch()} />
+        <Panel>
+          <ProblemNotice error={campaigns.error} onRetry={() => campaigns.refetch()} />
+        </Panel>
       )}
 
       {campaigns.isLoading ? (
-        <Skeleton rows={4} />
+        <Panel>
+          <Skeleton rows={4} />
+        </Panel>
       ) : !campaigns.data ? (
         /* Withheld, not empty: "no campaign needs a scrub" is also a real state, and an
            operator who reads it over a failed read believes there is nothing to unblock. */
+        <Panel>
         <NoticeBox
           tone="warn"
           title="Cannot list this client's campaigns"
@@ -104,11 +110,13 @@ export function ScrubScreen({ tenantId }: { tenantId: string }) {
             above; the picker comes back with it.
           </p>
         </NoticeBox>
+        </Panel>
       ) : scrubbable.length === 0 ? (
+        <Panel>
         <EmptyState
           message={
             <>
-              <span className="block font-medium text-ink">No campaign here needs a scrub</span>
+              <span className="block font-semibold text-ink">No campaign here needs a scrub</span>
               <span className="mt-1 block">
                 {campaigns.data.length === 0
                   ? "This client has not built a campaign yet. A promotional one will appear here the moment they do."
@@ -117,9 +125,10 @@ export function ScrubScreen({ tenantId }: { tenantId: string }) {
             </>
           }
         />
+        </Panel>
       ) : (
         <>
-          <div className="max-w-xl">
+          <Panel>
             <label htmlFor="scrub-campaign" className={FIELD_LABEL}>
               Promotional campaign
             </label>
@@ -141,7 +150,7 @@ export function ScrubScreen({ tenantId }: { tenantId: string }) {
             <span id="scrub-campaign-hint" className={FIELD_HINT}>
               A scrub is recorded against ONE campaign&apos;s list — the list the provider saw.
             </span>
-          </div>
+          </Panel>
           {/* Keyed by campaign: switching campaigns must not carry a half-typed reference
               or a previous result into another campaign's record. */}
           {selected && (
@@ -149,7 +158,7 @@ export function ScrubScreen({ tenantId }: { tenantId: string }) {
           )}
         </>
       )}
-    </div>
+    </PageStack>
   );
 }
 
@@ -169,8 +178,10 @@ function ScrubForCampaign({
   const write = useAdminAccess("admin:tenants", "record a national DND scrub");
   const blocker = scrubBlocker(check.data);
 
-  return (
-    <div className="space-y-4">
+  // The gate comes first on a phone too: it says whether a scrub is needed at all.
+  const gate = (
+    <>
+      <Panel className="space-y-3">
       {check.error && <ProblemNotice error={check.error} onRetry={() => check.refetch()} />}
       {check.isLoading ? (
         <Skeleton rows={2} />
@@ -212,10 +223,23 @@ function ScrubForCampaign({
         </NoticeBox>
       )}
 
+      </Panel>
+    </>
+  );
+  return (
+    <PageColumns side={gate} sideFirst>
       <ScrubForm campaign={campaign} record={record} status={recordFeedback.status} write={write} />
       {/* Below the form, where the operator's eye is when the write lands. */}
-      {record.error != null && <ProblemNotice error={record.error} />}
-      {record.data && <ScrubResult result={record.data} />}
-    </div>
+      {record.error != null && (
+        <Panel>
+          <ProblemNotice error={record.error} />
+        </Panel>
+      )}
+      {record.data && (
+        <Panel>
+          <ScrubResult result={record.data} />
+        </Panel>
+      )}
+    </PageColumns>
   );
 }
