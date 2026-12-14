@@ -708,7 +708,7 @@ async def _late_rows(tenant_id: UUID, call_id: UUID) -> list[tuple[Any, ...]]:
         rows = await session.execute(
             text(
                 "SELECT meta->>'unit', qty, unit_cost_paid FROM usage_events WHERE call_id = :c "
-                "AND unit_type = 'other' AND meta->>'kind' = 'late_usage' ORDER BY 1"
+                "AND unit_type = 'other' AND meta->>'kind' = 'late_report' ORDER BY 1"
             ),
             {"c": call_id},
         )
@@ -765,9 +765,9 @@ async def test_what_a_late_report_adds_is_our_cost_once_and_never_the_clients(
     had = so_far or (0, 0, 0, 0)
     assert await _late_rows(tenant_id, call_id) == [
         ("kchars", Decimal(300 - had[3]) / 1000, Decimal("3.25")),
-        ("kchars", Decimal(1000 - had[2]) / 1000, Decimal("4.2")),
         ("llm_ktok_in", Decimal(12000 - had[0]) / 1000, Decimal("0.02")),
         ("llm_ktok_out", Decimal(500 - had[1]) / 1000, Decimal("0.1")),
+        ("tts_kchars", Decimal(1000 - had[2]) / 1000, Decimal("4.2")),
     ]
     assert await _debits(tenant_id) == charged
     async with tenant_session(tenant_id) as session:

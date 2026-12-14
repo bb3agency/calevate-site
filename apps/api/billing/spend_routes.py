@@ -141,9 +141,11 @@ _TTS_ATTRIBUTED_SQL = (
     "SELECT COALESCE(SUM(qty * unit_cost_paid), 0), COALESCE(SUM(qty), 0), "
     "count(*) FILTER (WHERE unit_cost_paid IS NULL) "
     "FROM usage_events WHERE tenant_id = :tid AND (unit_type = 'tts_kchars' "
-    # What the plan's voice said standing in for another one, drawn from the same allotment.
-    "OR (unit_type = 'other' AND meta->>'backup_component' = 'voice' "
-    "AND meta->>'backup_provider' = :plan_voice)) "
+    # From the same allotment: what the plan's voice said standing in for another one, and what a
+    # late report added to either (`workers/pipeline._meter_what_came_late`).
+    "OR (unit_type = 'other' AND (meta->>'unit' = 'tts_kchars' "
+    "OR (meta->>'backup_component' = 'voice' AND meta->>'backup_provider' = :plan_voice) "
+    "OR starts_with(meta->>'paid_for', 'voice:' || CAST(:plan_voice AS text) || ':')))) "
     "AND occurred_at >= :start AND occurred_at < :next"
 )
 

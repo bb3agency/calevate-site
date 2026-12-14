@@ -659,6 +659,10 @@ async def _tenant_with_cartesia_call(
                 "m": json.dumps(
                     {"engine": "fake"}
                     if backup is None
+                    else {"kind": "late_report", "unit": "kchars", "paid_for": backup}
+                    if backup.startswith("voice:")
+                    else {"kind": "late_report", "unit": backup, "paid_for": "call"}
+                    if backup == "tts_kchars"
                     else {"backup_component": "voice", "backup_provider": backup}
                 ),
             },
@@ -737,11 +741,15 @@ async def test_what_the_plans_voice_said_as_a_backup_is_drawn_from_the_same_allo
     await _tenant_with_cartesia_call(chars=29_000, rate="3.4496", at=moment)
     await _tenant_with_cartesia_call(chars=1_000, rate="3.4496", at=moment, backup="cartesia")
     await _tenant_with_cartesia_call(chars=9_000, rate="3.4496", at=moment, backup="sarvam")
+    for late in ("tts_kchars", "voice:cartesia:sonic-3.6"):
+        await _tenant_with_cartesia_call(chars=500, rate="3.4496", at=moment, backup=late)
+    late = "voice:sarvam:bulbul:v3"
+    await _tenant_with_cartesia_call(chars=700, rate="3.4496", at=moment, backup=late)
     await _attest(actor, month=month, plan_inr="4312.00", effective_from=datetime.now(UTC))
 
     rows = (await _board(token, month))["tts_plan"]
     assert isinstance(rows, list)
-    assert (rows[0]["chars"], rows[0]["attributed_inr"]) == ("30000", "103.49")
+    assert (rows[0]["chars"], rows[0]["attributed_inr"]) == ("31000", "106.94")
 
 
 async def test_an_unpriced_metered_row_withholds_the_difference_on_the_live_board() -> None:
