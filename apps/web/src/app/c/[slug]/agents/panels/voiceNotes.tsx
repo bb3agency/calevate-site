@@ -3,8 +3,8 @@
 /**
  * WHAT THE AGENT HAS BEEN TAUGHT ABOUT HOW IT SOUNDS (founder, 17 Nov 2026): the notes its
  * owner wrote after hearing lines in its voice, from any campaign's Call flow or here. Every
- * call it makes follows them, from the next time each of its campaigns and lines is put live
- * (and the agent itself once its script is put live). A note is retired, never deleted.
+ * call it makes follows them, its campaigns' and lines' among them, from the next one. A note is
+ * retired, never deleted.
  */
 
 import { Plus, X } from "lucide-react";
@@ -43,8 +43,8 @@ export function AgentVoiceNotes({ agentId, canWrite = true }: { agentId: string;
         How it should sound
       </h3>
       <p className="mt-0.5 text-meta text-ink-muted">
-        What you taught this agent after hearing it, here or in a campaign&apos;s call steps. Every call it makes follows
-        these, from the next time each campaign, line or the agent is put live.
+        What you taught this agent after hearing it, here or in a campaign&apos;s call steps. It follows these from
+        the next call.
       </p>
       {notes.isLoading && <Skeleton rows={2} label="Loading what it was taught" />}
       {notes.error != null && <ProblemNotice error={notes.error} onRetry={() => notes.refetch()} />}
