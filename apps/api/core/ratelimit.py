@@ -462,6 +462,7 @@ RULES: tuple[Rule, ...] = (
     # stronger claim on a weight and was the one without it.
     Rule("/v1/admin/copilot/ask", "costly", _m("POST")),
     Rule("/v1/admin/copilot/uploads", "upload", _m("POST")),
+    Rule("/v1/admin/call-complaints/*/proof", "upload", _m("POST")),
     Rule("/v1/admin/tenants/*/invitations", "costly", _m("POST")),
     # Model calls on the platform's own key, one click each.
     Rule("/v1/admin/tenants/*/business-copy/refresh", "costly", _m("POST")),

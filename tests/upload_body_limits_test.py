@@ -12,6 +12,7 @@ import pytest
 from apps.api.compliance.kyc_documents import KYC_MAX_DOCUMENT_BYTES
 from apps.api.core.middleware import MAX_BODY_BYTES, ROUTE_BODY_LIMITS, body_limit_for
 from apps.api.core.ratelimit import profile_for
+from apps.api.engine.carrier_complaints import PROOF_MAX_BYTES
 from apps.api.kb.uploads import MAX_UPLOAD_BYTES
 from apps.api.main import app
 from apps.api.teach.teaching import MAX_VOICE_BYTES
@@ -48,19 +49,18 @@ def test_a_dispute_contest_may_carry_every_evidence_file_it_accepts() -> None:
     )
 
 
-def test_a_complaint_proof_may_be_as_large_as_the_screen_says() -> None:
-    from apps.api.engine.carrier_complaints import PROOF_MAX_BYTES
-
-    wall = body_limit_for("POST", "/v1/admin/call-complaints/01a1e3c3-7ca6-7030/proof")
-    assert PROOF_MAX_BYTES <= wall <= PROOF_MAX_BYTES + 128 * 1024
-    assert body_limit_for("POST", "/v1/admin/call-complaints/a/b/proof") == MAX_BODY_BYTES
-
-
 def test_a_campaign_file_may_be_as_large_as_a_knowledge_file() -> None:
     wall = body_limit_for("POST", "/v1/campaigns/01a1e3c3-7ca6-7030/sources/upload")
     assert MAX_UPLOAD_BYTES <= wall <= MAX_UPLOAD_BYTES + 128 * 1024
     assert profile_for("/v1/campaigns/{campaign_id}/sources/upload", "POST").name == "upload"
     assert body_limit_for("POST", "/v1/campaigns/a/b/sources/upload") == MAX_BODY_BYTES
+
+
+def test_the_proof_of_a_call_complaint_may_be_as_large_as_the_route_takes() -> None:
+    wall = body_limit_for("POST", "/v1/admin/call-complaints/01a1e3c3-7ca6-7030/proof")
+    assert PROOF_MAX_BYTES <= wall <= PROOF_MAX_BYTES + 128 * 1024
+    assert profile_for("/v1/admin/call-complaints/{complaint_id}/proof", "POST").name == "upload"
+    assert body_limit_for("POST", "/v1/admin/call-complaints/a/b/proof") == MAX_BODY_BYTES
 
 
 @pytest.mark.parametrize("path", [p for p, limit in BOUNDED_UPLOADS if limit > 4 * 1024 * 1024])

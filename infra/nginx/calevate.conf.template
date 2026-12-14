@@ -734,7 +734,7 @@ server {
             proxy_pass http://calevate_api;
             include /etc/nginx/snippets/calevate-proxy.conf;
         }
-        # The proof for a call complaint: one file of 10 MiB plus multipart room.
+        # The proof a call complaint is answered with: one file of 10 MiB.
         location ~ ^/v1/admin/call-complaints/[^/]+/proof$ {
             limit_req zone=admin_api burst=120 nodelay;
             client_max_body_size 10304k;
