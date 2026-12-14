@@ -299,7 +299,7 @@ const BOLNA: NumberAccount = {
   answering_blocked: null,
   rent_currency: "USD",
 };
-const HELD_PATH = `${NUMBER_ACCOUNTS_PATH}/bolna/held`;
+const HELD_PATH = `${NUMBER_ACCOUNTS_PATH}/bolna/held?tenant_id=${TENANT}`;
 const HELD = { e164: "+918045678901", series: "standard", provider: "plivo", monthly_rental_usd: "5.00" };
 
 describe("a number from our own account", () => {
@@ -325,6 +325,24 @@ describe("a number from our own account", () => {
       ]),
     );
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it("moves a number the client already has on another engine", async () => {
+    const calls: unknown[] = [];
+    await render({
+      ...healthy([]),
+      [NUMBER_ACCOUNTS_PATH]: [BOLNA],
+      [HELD_PATH]: [{ ...HELD, moves: true }],
+      [RECORD_PATH]: (call: { body: string | null }) => {
+        calls.push(JSON.parse(call.body ?? "null"));
+        return { id: NUMBER, e164: HELD.e164, series: "standard", dlt_status: "pending", answered_by_line: "Front desk" };
+      },
+    });
+    await openDrawer();
+    fireEvent.click(await screen.findByRole("radio", { name: /80456 78901/ }));
+    expect(screen.getByText(/Attach Clinic has it now\. Giving it here moves it/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Move it here" }));
+    await waitFor(() => expect(calls).toHaveLength(1));
   });
 
   it("buys a new one only after the price is confirmed", async () => {
@@ -384,7 +402,7 @@ describe("a number from our own account", () => {
       [NUMBER_ACCOUNTS_PATH]: [
         { ...BOLNA, engine: "pipecat", label: "our own call loop", rent_currency } satisfies NumberAccount,
       ],
-      [`${NUMBER_ACCOUNTS_PATH}/pipecat/held`]: [{ ...HELD, monthly_rental_usd: "200" }],
+      [`${NUMBER_ACCOUNTS_PATH}/pipecat/held?tenant_id=${TENANT}`]: [{ ...HELD, monthly_rental_usd: "200" }],
     });
     await openDrawer();
     expect(await screen.findByText(said)).toBeTruthy();
@@ -403,7 +421,7 @@ describe("a number from our own account", () => {
           answering_blocked: "Incoming calls need one answering flow made by hand in Exotel.",
         } satisfies NumberAccount,
       ],
-      [`${NUMBER_ACCOUNTS_PATH}/pipecat/held`]: [],
+      [`${NUMBER_ACCOUNTS_PATH}/pipecat/held?tenant_id=${TENANT}`]: [],
     });
     await openDrawer();
     expect(await screen.findByText(/starts ringing when you switch/)).toBeTruthy();

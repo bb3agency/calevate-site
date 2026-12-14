@@ -14,16 +14,18 @@ const ME: AdminMe = {
   realm: "admin",
   role: "operator",
   permissions: ["admin:tenants"],
-  impersonating: false,
-} as AdminMe;
+};
 const NAMES: Record<string, string> = { a1: "Reception", a2: "Sales", a3: "Renewals", a4: "Support" };
 
 function agent(over: Partial<AgentRetirement>): AgentRetirement {
   return { agent_id: "a1", outcome: "adopted_line", holder_id: null, reason: null, experiments_concluded: [], ...over };
 }
 
-/** Answers a check with `planned` and a run with `done` (a problem, or the agents). */
-function show(planned: AgentRetirement[], done: unknown = planned) {
+/** Answers a check with `planned` and a run with `done`: the agents, or a refusal. */
+function show(
+  planned: AgentRetirement[],
+  done: { agents: AgentRetirement[] } | { refused: unknown } = { agents: planned },
+) {
   const answer = (dry: boolean, agents: AgentRetirement[]) => ({ tenant_id: TENANT, dry_run: dry, agents });
   return renderAdminPage(
     <EngineRetirementPanel tenantId={TENANT} nameOf={(id) => NAMES[id] ?? "A removed agent"} />,
@@ -32,9 +34,9 @@ function show(planned: AgentRetirement[], done: unknown = planned) {
       [`POST ${PATH}`]: (call: { body?: string | null }) =>
         (JSON.parse(call.body ?? "{}") as { dry_run: boolean }).dry_run
           ? answer(true, planned)
-          : Array.isArray(done)
-            ? answer(false, done as AgentRetirement[])
-            : done,
+          : "refused" in done
+            ? done.refused
+            : answer(false, done.agents),
     },
   );
 }
@@ -89,7 +91,7 @@ describe("moving a client's agents onto their lines and campaigns", () => {
   it("keeps the refusal in the dialog, and lets it go with the dialog", async () => {
     show(
       [agent({ outcome: "adopted_campaign" })],
-      problem(422, { title: "Agents still get a calling setup of their own when they are published." }),
+      { refused: problem(422, { title: "Agents still get a calling setup of their own when they are published." }) },
     );
     await check();
     fireEvent.click(await screen.findByRole("button", { name: "Move them" }));

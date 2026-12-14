@@ -179,7 +179,7 @@ function RecordDialog({
   return (
     <ModalDialog
       title="They agreed to calls"
-      description={<p>Record what they said and where. It is your proof if anyone asks.</p>}
+      description={<p>What they said, and where. Keep it as your proof.</p>}
       onClose={onClose}
       actions={
         <>
