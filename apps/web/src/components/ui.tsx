@@ -366,6 +366,7 @@ export function Disclosure({
         name={name}
         open={details.initial}
         onToggle={onToggle ? (event) => onToggle(event.currentTarget.open) : undefined}
+        data-slot="disclosure-row"
         className={clsx("group", className)}
       >
         <summary className="flex cursor-pointer list-none items-start gap-3 rounded-card px-4 py-3.5 touch:min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand sm:px-5 [&::-webkit-details-marker]:hidden">

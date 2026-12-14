@@ -292,6 +292,18 @@
   border-radius: 8px;
 }
 
+/* One folded row that is a panel by itself: the panel's padding is the row's. */
+:root:has([data-look="whyb"]) [data-slot="panel"] > [data-slot="disclosure-row"]:only-child > summary {
+  padding: 0;
+}
+:root:has([data-look="whyb"]) [data-slot="panel"] > [data-slot="disclosure-row"]:only-child > summary h3 {
+  font-size: var(--text-heading);
+  line-height: var(--text-heading--line-height);
+}
+:root:has([data-look="whyb"]) [data-slot="panel"] > [data-slot="disclosure-row"]:only-child > div {
+  padding: 0.75rem 0 0;
+}
+
 /* What is chosen wears the selected row's green, like the menu. */
 :root:has([data-look="whyb"]) [data-slot="filter-chip"][aria-pressed="true"],
 :root:has([data-look="whyb"]) [data-slot="settings-link"][aria-current="true"] {
