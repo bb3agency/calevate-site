@@ -19,6 +19,7 @@ import { FIELD, ScrollRegion, formatCount, formatINR } from "@/components/ui";
 import {
   holderImproveHref,
   holderOf,
+  holderVersionsHref,
   type AccountImprove,
   type Difference,
   type HolderRow,
@@ -194,6 +195,7 @@ function UseWhatWorks({
                   label={`Use what works: ${DIFFERENCE_WORDS[d.kind].toLowerCase()}`}
                   canWrite={write.allowed}
                   refusal={write.reason ?? undefined}
+                  reviewHref={href(holderVersionsHref(slug, holderOf(target)))}
                 />
               </div>
             ) : target.kind === "campaign" ? (

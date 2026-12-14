@@ -192,6 +192,21 @@ describe("Compare your campaigns", () => {
     await waitFor(() => expect(calls.some((c) => c.path === "/v1/inbound-lines/line-1/proposal")).toBe(true));
     expect(screen.queryByRole("link", { name: /Change the calling hours/ })).toBeNull();
   });
+
+  it("links to the page the draft is reviewed on, which is not this one", async () => {
+    await render(<CompareCard slug="acme" />, account({ compare: FULL_ACCOUNT_IMPROVE.compare }), {
+      "POST /v1/inbound-lines/line-1/proposal": {},
+      "POST /v1/campaigns/camp-other/script/proposal": {},
+    });
+    const use = (await screen.findByRole("button", { name: "Use what works: opening line" })) as HTMLButtonElement;
+    await waitFor(() => expect(use.disabled).toBe(false));
+    fireEvent.click(use);
+    const review = async () => (await screen.findByRole("link", { name: "Review it in Script" })).getAttribute("href");
+    expect(await review()).toBe("/c/acme/campaigns/camp-other?tab=script");
+    fireEvent.change(screen.getByLabelText("Use what works on"), { target: { value: "line-1" } });
+    fireEvent.click(screen.getByRole("button", { name: "Use what works: opening line" }));
+    expect(await review()).toBe("/c/acme/inbound/line-1#line-script");
+  });
 });
 
 describe("Mistakes across campaigns", () => {

@@ -6,12 +6,14 @@
  * owner to keep or discard; nothing reaches a call before that.
  */
 
+import Link from "next/link";
+
 import { ActionButton, problemToast, useActionFeedback } from "@/components/arc/feedback";
 import { TEXT_ACTION_SM } from "@/components/console/section";
 import { useAskPipToRewrite, type Holder } from "@/lib/api/improve";
 import { useClientRealm } from "@/lib/api/session";
 
-/** The line page's Script section, where a line's draft is reviewed. */
+/** The Script section of the line's own page, where its draft is reviewed. */
 const LINE_SCRIPT_ANCHOR = "#line-script";
 
 export function AskPipFix({
@@ -20,12 +22,15 @@ export function AskPipFix({
   label,
   canWrite,
   refusal,
+  reviewHref,
 }: {
   holder: Holder;
   instruction: string;
   label: string;
   canWrite: boolean;
   refusal?: string;
+  /** The script's page, from a page that is not the holder's own (the account's Improve). */
+  reviewHref?: string;
 }) {
   const { session } = useClientRealm();
   const ask = useAskPipToRewrite(session, holder);
@@ -46,7 +51,11 @@ export function AskPipFix({
       {ask.isSuccess && (
         <p role="status" className="mt-2 text-meta text-ink">
           Pip is writing it.{" "}
-          {holder.kind === "inbound_line" ? (
+          {reviewHref ? (
+            <Link href={reviewHref} className={TEXT_ACTION_SM}>
+              Review it in Script
+            </Link>
+          ) : holder.kind === "inbound_line" ? (
             <a href={LINE_SCRIPT_ANCHOR} className={TEXT_ACTION_SM}>
               Review it in Script
             </a>
