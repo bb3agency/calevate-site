@@ -209,7 +209,7 @@ describe("the landing page's claims", () => {
       /soc\s?2|iso[\s-]?27001|hipaa|pci[\s-]?dss|certified|accredited/i,
     );
     /*
-     * The first-extraction pass is with an Indian COMPANY (Sarvam), which is a claim about
+     * The caller is heard, and the transcript first read, by an Indian COMPANY (Sarvam), which is a claim about
      * the VENDOR only: its published privacy policy permits it to process personal data
      * outside India (VENDOR-PUBLISHED, read by the founder at `www.sarvam.ai/privacy-policy`
      * on 27 Aug 2026 and relayed). The substring is pinned because deleting the sentence
@@ -217,22 +217,22 @@ describe("the landing page's claims", () => {
      * page qualifies it immediately.
      */
     expect(text).toContain(
-      "The first reading of each transcript after the call is done by an Indian " +
-        "COMPANY on every call",
+      "An Indian COMPANY turns what your caller says into text, speaks for the agent on our " +
+        "cheaper voice, and does the first reading of each transcript after the call",
+    );
+    expect(text).toContain(
+      "permits it to process personal data outside India, including on United States cloud",
     );
     /*
-     * The voice is a separate disclosure: since D-687 (8 Oct 2026) the cheaper voice is
-     * the hosted voice platform's own and the dearer one is a different vendor whose
-     * location is NOT VERIFIED. A page silent on the voice reads as covering it.
+     * The voice is a separate disclosure: the cheaper one is the same company that hears the
+     * caller, and the dearer one is a different vendor whose location is NOT VERIFIED. A page
+     * silent on the voice reads as covering it.
      */
     expect(text).toContain(
       "the VOICE your caller hears is a different vendor again",
     );
-    /*
-     * The hosted voice platform's own India statement is reported, never adopted: its
-     * language-model step may be processed abroad by its own policy.
-     */
-    expect(text).toContain("we report what it tells us rather than promise it");
+    // The backup platform is in the United States, and says so here as on the sub-processor page.
+    expect(text).toContain("A hosted voice platform in the United States is kept ready as a backup");
     // Pip runs on a paid AI service (D-788): the page says it does not train and may
     // process abroad, and names no provider.
     expect(text).toContain("does not train on what it is sent and may process or");
@@ -279,9 +279,8 @@ describe("the landing page's claims", () => {
      *
      * A card about the AI, sitting in a section headed "Your customers' data", reads to
      * a prospect as "the call is handled in India" unless it says otherwise — and the
-     * hosted voice platform that carries the call (D-678) states India storage while its
-     * own policy lets the language-model step leave India, which nobody here has
-     * verified. Every ban above stops the
+     * model that answers every caller runs on an API with no region we can request, so the
+     * words of every call leave India. Every ban above stops the
      * page SAYING something false; none of them stops it implying it by omission, which
      * is the shape a competitor teardown found on the other side of this market
      * (`docs/evidence/outpero-teardown-aug2026.md` §9b: they admit offshore processing
@@ -289,7 +288,7 @@ describe("the landing page's claims", () => {
      * merely permitted.
      */
     expect(text).toContain(
-      "The platform the call runs on has not been established to run it in India",
+      "assume the sound and the words of a call leave India while it lasts",
     );
   });
 
