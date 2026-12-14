@@ -6321,8 +6321,8 @@ async def dispatch_call(
     if not isinstance(ref, str) or not ref:
         raise ProblemError.business_rule(
             "agent_not_published",
-            "This agent has not been published to the voice platform yet.",
-            remediation="Publish the agent from the admin console first.",
+            "This agent is not set up to make calls yet.",
+            remediation="Switch the agent on, then call again.",
         )
 
     # THE HEADER THIS CALL PRESENTS, resolved before anything is written or dialled
