@@ -7,8 +7,8 @@ import { KeyRound, UserPlus } from "lucide-react";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { Drawer } from "@/components/console/drawer";
 import { EmptyState } from "@/components/console/emptyState";
-import { PageHeader } from "@/components/console/pageHeader";
-import { HAIRLINE_LIST } from "@/components/admin/kit";
+import { PageTop } from "@/components/console/pageTop";
+import { PageColumns, PageStack } from "@/components/console/panel";
 import { Section } from "@/components/console/section";
 import {
   FIELD,
@@ -19,6 +19,7 @@ import {
   ProblemNotice,
   RestrictionNote,
   Skeleton,
+  formatCount,
   formatISTStamp,
 } from "@/components/ui";
 import { useAdminAccess } from "@/app/admin/access";
@@ -130,6 +131,9 @@ export function PeopleScreen({ tenantId }: { tenantId: string }) {
   });
 
   const owners = members.data?.filter((row) => row.role === "owner").length ?? 0;
+  // Somebody deactivated still holds a membership but is refused at sign-in.
+  const canSignIn = members.data?.filter((row) => !row.deactivated).length;
+  const waiting = invitations.data?.length;
   const inviteAction = (
     <button
       type="button"
@@ -143,22 +147,36 @@ export function PeopleScreen({ tenantId }: { tenantId: string }) {
   );
 
   return (
-    <div className="max-w-4xl space-y-10">
-      <PageHeader
-        title="People"
-        description="Who can sign in to this account, and the invitations still waiting."
+    <PageStack>
+      <PageTop
+        summary={
+          <>
+            {canSignIn !== undefined && waiting !== undefined ? (
+              <>
+                <b>{formatCount(canSignIn)}</b> can sign in, <b>{formatCount(waiting)}</b>{" "}
+                {waiting === 1 ? "invitation" : "invitations"} waiting.{" "}
+              </>
+            ) : null}
+            Who can sign in to this account, and the invitations still waiting.
+          </>
+        }
         actions={inviteAction}
       />
 
       <RestrictionNote reason={write.reason} />
 
+      {/* The owner's WhatsApp consent is a fact about a person on this account, recorded
+          here when it was given off-screen (onboarding call, signed form). */}
+      <PageColumns side={<WhatsAppAlertsPanel tenantId={tenantId} />}>
       <Section
+        panel
+        headingLevel={3}
         title="Members"
         info={
           <>
             {Object.values(ROLE_COPY).map((copy) => (
               <p key={copy.label}>
-                <span className="font-medium text-ink">{copy.label}</span> — {copy.can}
+                <span className="font-semibold text-ink">{copy.label}</span> — {copy.can}
               </p>
             ))}
             <p>
@@ -192,7 +210,7 @@ export function PeopleScreen({ tenantId }: { tenantId: string }) {
             }
           />
         ) : (
-          <ul aria-label="Members" className={HAIRLINE_LIST}>
+          <ul aria-label="Members" className="divide-y divide-line">
             {members.data.map((member) => (
               <MemberRow
                 key={member.user_id}
@@ -207,6 +225,8 @@ export function PeopleScreen({ tenantId }: { tenantId: string }) {
       </Section>
 
       <Section
+        panel
+        headingLevel={3}
         title="Waiting to sign up"
         info="A link sits in somebody's inbox until they redeem it. Re-sending cuts a fresh link and kills the previous one in the same movement, so it is safe to press twice. The link itself is emailed and never shown here."
       >
@@ -227,7 +247,7 @@ export function PeopleScreen({ tenantId }: { tenantId: string }) {
         ) : invitations.data.length === 0 ? (
           <EmptyState message="Nobody is holding a key to this account: no invitation is outstanding." />
         ) : (
-          <ul aria-label="Waiting to sign up" className={HAIRLINE_LIST}>
+          <ul aria-label="Waiting to sign up" className="divide-y divide-line">
             {invitations.data.map((invite) => (
               <InviteRow key={invite.id} tenantId={tenantId} invite={invite} write={inviteWrite} />
             ))}
@@ -235,9 +255,7 @@ export function PeopleScreen({ tenantId }: { tenantId: string }) {
         )}
       </Section>
 
-      {/* The owner's WhatsApp consent is a fact about a person on this account, recorded
-          here when it was given off-screen (onboarding call, signed form). */}
-      <WhatsAppAlertsPanel tenantId={tenantId} />
+      </PageColumns>
 
       <Drawer
         open={inviting}
@@ -247,7 +265,7 @@ export function PeopleScreen({ tenantId }: { tenantId: string }) {
       >
         <InviteForm tenantId={tenantId} write={inviteWrite} />
       </Drawer>
-    </div>
+    </PageStack>
   );
 }
 
