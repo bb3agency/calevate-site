@@ -324,9 +324,9 @@ class Organization(PKMixin, TimestampMixin, Base):
         Boolean, nullable=False, server_default=false()
     )
     owner_digest_sent_on: Mapped[date | None] = mapped_column(Date)
-    #: When it goes (D-1048): `evening` at 20:58 IST with the day so far, or `morning` at
-    #: 08:00 IST with the day before. The claim above keys on the day summarised, so moving
-    #: between the two never sends one day twice.
+    #: When it goes (D-1048): `evening` at 20:58 IST with everything since the evening before, or
+    #: `morning` at 08:00 IST with the day before. The stamp above is also where the next summary
+    #: starts (`daily_summary.window_for`); `write_slot` moves it when the slot changes.
     owner_digest_slot: Mapped[str] = mapped_column(Text, nullable=False, server_default="evening")
     #: THE ACCOUNT'S OUTBOUND IS SERVICE/TRANSACTIONAL, AND THE GATE ENFORCES IT (D-624).
     #:

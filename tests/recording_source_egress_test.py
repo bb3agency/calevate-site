@@ -278,3 +278,101 @@ def test_the_object_store_client_ends_a_stalled_call_inside_the_upload_deadline(
     assert one <= storage.RECORDING_UPLOAD_DEADLINE_S, one
     budget = float(worker_settings.WorkerSettings.job_timeout)
     assert worst <= budget - storage.RECORDING_FETCH_DEADLINE_S, worst
+
+
+# --- a long recording is passed on in parts ------------------------------------------------
+
+
+def _dripped(parts: list[bytes]) -> httpx.Response:
+    async def _body() -> AsyncIterator[bytes]:
+        for part in parts:
+            yield part
+
+    return httpx.Response(200, content=_body())
+
+
+async def test_a_long_recording_is_stored_whole_and_never_held_whole(
+    transport,  # type: ignore[no-untyped-def]
+    monkeypatch: pytest.MonkeyPatch,
+    s3,  # type: ignore[no-untyped-def]
+) -> None:
+    """An hour of audio is 115 MB; several calls ending together held it for each of them."""
+    monkeypatch.setattr(storage, "RECORDING_PART_BYTES", 1000)
+    audio = [b"RIFF" + bytes([n]) * 396 for n in range(7)]
+    sent: list[int] = []
+    put = s3.upload_part
+
+    def _part(**kwargs: object) -> dict[str, object]:
+        sent.append(len(kwargs["Body"]))  # type: ignore[arg-type]
+        return put(**kwargs)  # type: ignore[no-any-return]
+
+    monkeypatch.setattr(s3, "upload_part", _part)
+    transport(_dripped(audio))
+    key = await copy_recording(source_url=PUBLIC, tenant_id=TENANT, call_id=CALL)
+    assert s3.objects[key] == b"".join(audio)
+    assert sent == [1200, 1200, 400], "each part goes as it fills, and the rest at the end"
+    assert s3.uploads == {}
+
+
+async def test_a_recording_that_fills_its_last_part_exactly_is_completed(
+    transport,  # type: ignore[no-untyped-def]
+    monkeypatch: pytest.MonkeyPatch,
+    s3,  # type: ignore[no-untyped-def]
+) -> None:
+    monkeypatch.setattr(storage, "RECORDING_PART_BYTES", 400)
+    transport(_dripped([b"a" * 400, b"b" * 400]))
+    key = await copy_recording(source_url=PUBLIC, tenant_id=TENANT, call_id=CALL)
+    assert s3.objects[key] == b"a" * 400 + b"b" * 400
+
+
+async def test_a_recording_cut_off_half_way_leaves_no_object_and_no_parts(
+    transport,  # type: ignore[no-untyped-def]
+    monkeypatch: pytest.MonkeyPatch,
+    s3,  # type: ignore[no-untyped-def]
+) -> None:
+    async def _breaks() -> AsyncIterator[bytes]:
+        yield b"RIFF" * 100
+        raise httpx.ReadError("the line broke")
+
+    monkeypatch.setattr(storage, "RECORDING_PART_BYTES", 400)
+    call_id = uuid.uuid4()
+    transport(httpx.Response(200, content=_breaks()))
+    with pytest.raises(StorageUnavailableError, match="fetch failed"):
+        await copy_recording(source_url=PUBLIC, tenant_id=TENANT, call_id=call_id)
+    assert s3.uploads == {} and storage.recording_key(TENANT, call_id) not in s3.objects
+
+
+async def test_a_store_that_cannot_even_abandon_the_parts_still_answers_why(
+    transport,  # type: ignore[no-untyped-def]
+    monkeypatch: pytest.MonkeyPatch,
+    s3,  # type: ignore[no-untyped-def]
+) -> None:
+    def _down(**_: object) -> dict[str, object]:
+        s3.fail = True
+        s3._check()
+        return {}
+
+    monkeypatch.setattr(storage, "RECORDING_PART_BYTES", 4)
+    monkeypatch.setattr(s3, "upload_part", _down)
+    transport(httpx.Response(200, content=b"RIFF"))
+    with pytest.raises(StorageUnavailableError, match="upload failed"):
+        await copy_recording(source_url=PUBLIC, tenant_id=TENANT, call_id=CALL)
+
+
+async def test_sending_a_part_does_not_spend_the_fetch_deadline(
+    transport,  # type: ignore[no-untyped-def]
+    monkeypatch: pytest.MonkeyPatch,
+    s3,  # type: ignore[no-untyped-def]
+) -> None:
+    monkeypatch.setattr(storage, "RECORDING_PART_BYTES", 4)
+    monkeypatch.setattr(storage, "RECORDING_FETCH_DEADLINE_S", 0.3)
+    put = s3.upload_part
+
+    def _slow(**kwargs: object) -> dict[str, object]:
+        time.sleep(0.2)
+        return put(**kwargs)  # type: ignore[no-any-return]
+
+    monkeypatch.setattr(s3, "upload_part", _slow)
+    transport(_dripped([b"RIFF", b"abcd", b"efgh"]))
+    key = await copy_recording(source_url=PUBLIC, tenant_id=TENANT, call_id=CALL)
+    assert s3.objects[key] == b"RIFFabcdefgh"

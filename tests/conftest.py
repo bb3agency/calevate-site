@@ -991,6 +991,8 @@ class FakeS3:
 
     def __init__(self) -> None:
         self.objects: dict[str, bytes] = {}
+        #: Multipart uploads begun and not finished: each key's parts by number.
+        self.uploads: dict[str, dict[int, bytes]] = {}
         #: When this store says each object was written. A REAL store reports
         #: `LastModified` on every listed object and `storage.objects_under` carries it.
         #: Keys planted directly into `objects` get NO entry here, so "age unknown" is a
@@ -1008,6 +1010,35 @@ class FakeS3:
         self._check()
         self.objects[Key] = Body
         self.written_at[Key] = datetime.now(UTC)
+        return {}
+
+    def create_multipart_upload(self, *, Bucket: str, Key: str, **_: Any) -> dict[str, Any]:
+        self._check()
+        self.uploads[Key] = {}
+        return {"UploadId": f"upload-{Key}"}
+
+    def upload_part(
+        self, *, Bucket: str, Key: str, UploadId: str, PartNumber: int, Body: bytes
+    ) -> dict[str, Any]:
+        self._check()
+        self.uploads[Key][PartNumber] = Body
+        return {"ETag": f"etag-{PartNumber}"}
+
+    def complete_multipart_upload(
+        self, *, Bucket: str, Key: str, UploadId: str, MultipartUpload: dict[str, Any]
+    ) -> dict[str, Any]:
+        self._check()
+        sent = self.uploads.pop(Key)
+        assert [(p["PartNumber"], p["ETag"]) for p in MultipartUpload["Parts"]] == [
+            (number, f"etag-{number}") for number in sorted(sent)
+        ]
+        return self.put_object(
+            Bucket=Bucket, Key=Key, Body=b"".join(sent[number] for number in sorted(sent))
+        )
+
+    def abort_multipart_upload(self, *, Bucket: str, Key: str, UploadId: str) -> dict[str, Any]:
+        self._check()
+        self.uploads.pop(Key, None)
         return {}
 
     def get_object(self, *, Bucket: str, Key: str) -> dict[str, Any]:

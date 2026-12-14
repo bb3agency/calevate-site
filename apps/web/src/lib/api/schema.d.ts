@@ -14342,7 +14342,7 @@ export interface paths {
         get: operations["get_daily_summary_v1_notifications_daily_summary_get"];
         /**
          * Turn the owner's daily summary on or off
-         * @description Off for every account until its owner turns it on. Once a day, in the evening (the day so far) or the morning (the day before), IST, it sends calls, leads, spend and waiting call-backs by email, and by WhatsApp where the owner opted in to WhatsApp alerts.
+         * @description Off for every account until its owner turns it on. Once a day, in the evening (since the evening before) or the morning (the day before), IST, it sends calls, leads, spend and waiting call-backs by email, and by WhatsApp where the owner opted in to WhatsApp alerts.
          */
         put: operations["set_daily_summary_v1_notifications_daily_summary_put"];
         post?: never;

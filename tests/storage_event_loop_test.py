@@ -34,6 +34,7 @@ import ast
 import asyncio
 import contextlib
 import time
+from collections.abc import AsyncGenerator
 from pathlib import Path
 from typing import Any
 from uuid import UUID
@@ -173,10 +174,10 @@ async def test_a_recording_upload_does_not_freeze_the_loop(
     """`copy_recording`'s fetch was already async and its UPLOAD was not, so the cheap
     half yielded and the expensive half — a whole recording — did not."""
 
-    async def _fake_fetch(source_url: str, **_auth: object) -> bytes:
-        return b"RIFF-audio"
+    async def _arriving(source_url: str, **_auth: object) -> AsyncGenerator[bytes, None]:
+        yield b"RIFF-audio"
 
-    monkeypatch.setattr(storage, "_fetch_recording", _fake_fetch)
+    monkeypatch.setattr(storage, "_recording_chunks", _arriving)
     ticks = await _ticks_during(
         storage.copy_recording(
             source_url="https://vendor.example/rec.wav",
@@ -206,7 +207,8 @@ def _to_thread_bodies(tree: ast.Module) -> set[int]:
         for node in ast.walk(tree)
         if isinstance(node, ast.Call)
         and (
-            (isinstance(node.func, ast.Attribute) and node.func.attr == "to_thread")
+            # `_RecordingUpload._send` is `_in_thread` with the fetch's clock stopped.
+            (isinstance(node.func, ast.Attribute) and node.func.attr in ("to_thread", "_send"))
             # `_in_thread` is `to_thread` under a whole-call deadline.
             or (isinstance(node.func, ast.Name) and node.func.id == "_in_thread")
         )

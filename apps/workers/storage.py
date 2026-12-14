@@ -29,7 +29,8 @@ import json
 import math
 import os
 import threading
-from collections.abc import AsyncIterator, Callable, Iterable, Mapping, Sequence
+from collections.abc import AsyncGenerator, AsyncIterator, Callable, Iterable, Mapping, Sequence
+from contextlib import aclosing
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any, Literal
@@ -103,6 +104,9 @@ RECORDING_RETRY_DEFER_S = 30.0
 #: deferring it. This frees the job; `STORE_CONNECT_TIMEOUT_S` and `STORE_READ_TIMEOUT_S`
 #: end the thread it leaves behind.
 RECORDING_UPLOAD_DEADLINE_S = 60.0
+#: How much of a recording is held while it is copied. A multipart upload's parts must be at
+#: least 5 MiB, all but the last (S3 and R2 alike).
+RECORDING_PART_BYTES = 8 * 1024 * 1024
 STORE_CONNECT_TIMEOUT_S = 10.0
 STORE_READ_TIMEOUT_S = 30.0
 #: botocore counts these as retries after the first attempt.
@@ -462,14 +466,15 @@ def _apply_source_rules(response: httpx.Response, rules: RecordingFetchRules) ->
             raise StorageUnavailableError(f"recording served as {media_type or 'nothing'}")
 
 
-async def _fetch_recording(
+async def _recording_chunks(
     source_url: str,
     *,
     auth_headers: Mapping[str, str] | None = None,
     auth_hosts: frozenset[str] = frozenset(),
     rules: RecordingFetchRules | None = None,
-) -> bytes:
-    """The audio at `source_url`, vetting every hop and refusing an oversized body.
+) -> AsyncGenerator[bytes, None]:
+    """The audio at `source_url` as it arrives, vetting every hop and refusing an oversized
+    body.
 
     Split out of `copy_recording` so the deadline can wrap the WHOLE fetch — hops
     included — rather than each hop separately, which is a bound a redirect chain walks
@@ -515,7 +520,6 @@ async def _fetch_recording(
                     raise StorageUnavailableError(
                         f"recording declares {declared} bytes, over the {MAX_RECORDING_BYTES} cap"
                     )
-                chunks: list[bytes] = []
                 total = 0
                 async for chunk in response.aiter_bytes():
                     total += len(chunk)
@@ -523,9 +527,113 @@ async def _fetch_recording(
                         raise StorageUnavailableError(
                             f"recording exceeded the {MAX_RECORDING_BYTES} byte cap"
                         )
-                    chunks.append(chunk)
-                return b"".join(chunks)
+                    yield chunk
+                return
     raise StorageUnavailableError(f"recording fetch exceeded {RECORDING_REDIRECT_LIMIT} redirects")
+
+
+async def _fetch_recording(url: str) -> bytes:
+    """A short piece of audio, whole. A call's recording is never held whole: it is passed on
+    in parts (`copy_recording`)."""
+    async with aclosing(_recording_chunks(url)) as arriving:
+        return b"".join([chunk async for chunk in arriving])
+
+
+class _RecordingUpload:
+    """Puts a recording in the store as it arrives, holding at most one part of it.
+
+    An hour of audio is 115 MB, and several calls ending together would hold it for each of them
+    in a worker of 1.5 GB whose `/tmp` is memory too. One that fits a single part is one plain
+    PUT; a longer one is a multipart upload, which no reader sees until it is complete.
+
+    Uploading does not eat the fetch's deadline: the clock of `fetching` stops while a part is
+    sent, and what all parts may take together is `RECORDING_UPLOAD_DEADLINE_S`."""
+
+    def __init__(self, key: str, fetching: asyncio.Timeout) -> None:
+        self._where = {"Bucket": get_settings().object_store_bucket, "Key": key}
+        self._fetching = fetching
+        self._left_s = RECORDING_UPLOAD_DEADLINE_S
+        self._held = bytearray()
+        self._upload_id = ""
+        self._parts: list[dict[str, Any]] = []
+        self.size = 0
+
+    async def _send[T](self, work: Callable[[], T]) -> T:
+        loop = asyncio.get_running_loop()
+        began, due = loop.time(), self._fetching.when()
+        self._fetching.reschedule(None)
+        try:
+            return await _in_thread(work, deadline_s=self._left_s)
+        finally:
+            spent = loop.time() - began
+            self._left_s -= spent
+            if due is not None:
+                self._fetching.reschedule(due + spent)
+
+    def _how(self) -> dict[str, str]:
+        # SSE at rest (TRD §2). The bucket also enforces it; belt and braces.
+        return {
+            "ContentType": sniff_audio_content_type(bytes(self._held[:16])),
+            "ServerSideEncryption": "AES256",
+        }
+
+    async def add(self, chunk: bytes) -> None:
+        self._held += chunk
+        self.size += len(chunk)
+        if len(self._held) >= RECORDING_PART_BYTES:
+            await self._put_part()
+
+    async def _put_part(self) -> None:
+        if not self._upload_id:
+            how = self._how()
+
+            def _begin() -> str:
+                return str(_client().create_multipart_upload(**self._where, **how)["UploadId"])
+
+            self._upload_id = await self._send(_begin)
+        body, self._held = bytes(self._held), bytearray()
+        number = len(self._parts) + 1
+
+        def _put() -> str:
+            sent = _client().upload_part(
+                **self._where, UploadId=self._upload_id, PartNumber=number, Body=body
+            )
+            return str(sent["ETag"])
+
+        self._parts.append({"PartNumber": number, "ETag": await self._send(_put)})
+
+    async def finish(self) -> None:
+        if not self._upload_id:
+            body, how = bytes(self._held), self._how()
+
+            def _put() -> None:
+                _client().put_object(**self._where, Body=body, **how)
+
+            await self._send(_put)
+            return
+        if self._held:
+            await self._put_part()
+
+        def _complete() -> None:
+            _client().complete_multipart_upload(
+                **self._where, UploadId=self._upload_id, MultipartUpload={"Parts": self._parts}
+            )
+
+        await self._send(_complete)
+
+    async def abandon(self) -> None:
+        """Let go of the parts already sent. Best effort: the bucket drops an unfinished upload
+        by itself after a week (`infra/README.md`), and nothing can read one meanwhile."""
+        if not self._upload_id:
+            return
+
+        def _abort() -> None:
+            _client().abort_multipart_upload(**self._where, UploadId=self._upload_id)
+
+        try:
+            await _in_thread(_abort, deadline_s=STORE_CONNECT_TIMEOUT_S)
+        except (BotoCoreError, ClientError) as exc:
+            log.warning("recording_upload_not_abandoned", extra={"error": type(exc).__name__})
 
 
 async def copy_recording(
@@ -584,21 +692,35 @@ async def copy_recording(
     its hosts, its audio type, its "not ready" answer as a deferred retry, and
     `RecordingUnavailableError` for "no recording" and "deleted", which no retry fixes.
     """
-    settings = get_settings()
     key = (
         recording_key(tenant_id, call_id)
         if leg == "call"
         else transfer_recording_key(tenant_id, call_id)
     )
+    upload: _RecordingUpload | None = None
+    stored = False
     try:
-        # ONE deadline over the whole thing — hops, lookups and bytes. See
+        # ONE deadline over the whole fetch — hops, lookups and bytes. See
         # `RECORDING_FETCH_DEADLINE_S`: httpx's timeout is per operation, so without this
         # a sender that never stops sending, and never pauses long enough to trip a read
         # timeout, holds the job until arq cancels the entire pipeline.
-        async with asyncio.timeout(RECORDING_FETCH_DEADLINE_S):
-            audio = await _fetch_recording(
-                source_url, auth_headers=auth_headers, auth_hosts=auth_hosts, rules=rules
-            )
+        async with asyncio.timeout(RECORDING_FETCH_DEADLINE_S) as fetching:
+            upload = _RecordingUpload(key, fetching)
+            async with aclosing(
+                _recording_chunks(
+                    source_url, auth_headers=auth_headers, auth_hosts=auth_hosts, rules=rules
+                )
+            ) as arriving:
+                async for chunk in arriving:
+                    await upload.add(chunk)
+            if upload.size < MIN_RECORDING_BYTES:
+                # Raised as a storage failure so it takes the same retry ladder: a carrier
+                # still writing the file answers better a minute later.
+                raise StorageUnavailableError("recording body is empty")
+            # A thread the deadline leaves running can only finish the same write to the same
+            # key (a pure function of tenant and call), so the retry that follows is safe.
+            await upload.finish()
+        stored = True
     except TimeoutError as exc:
         raise StorageUnavailableError(
             f"recording fetch exceeded {RECORDING_FETCH_DEADLINE_S:.0f}s"
@@ -611,38 +733,19 @@ async def copy_recording(
         raise StorageUnavailableError(f"recording source refused: {exc.code}") from exc
     except httpx.HTTPError as exc:
         raise StorageUnavailableError(f"recording fetch failed: {type(exc).__name__}") from exc
-    if len(audio) < MIN_RECORDING_BYTES:
-        # Raised as a storage failure so it takes the same retry ladder: a carrier still
-        # writing the file answers better a minute later.
-        raise StorageUnavailableError("recording body is empty")
-
-    def _put() -> None:
-        _client().put_object(
-            Bucket=settings.object_store_bucket,
-            Key=key,
-            Body=audio,
-            ContentType=sniff_audio_content_type(audio[:16]),
-            # SSE at rest (TRD §2). The bucket also enforces it; belt and braces.
-            ServerSideEncryption="AES256",
-        )
-
-    try:
-        # OFF THE EVENT LOOP. The fetch above is async and the upload was not, so the
-        # cheap half of this function yielded and the expensive half — a whole recording,
-        # over the network — stalled every other job in the worker for its duration.
-        # A thread the deadline leaves running can only finish the same PUT to the same
-        # key (a pure function of tenant and call), so the retry that follows is safe.
-        await _in_thread(_put, deadline_s=RECORDING_UPLOAD_DEADLINE_S)
     except StoreDeadlineError as exc:
         raise StorageUnavailableError(
             f"recording upload exceeded {RECORDING_UPLOAD_DEADLINE_S:.0f}s"
         ) from exc
     except (BotoCoreError, ClientError) as exc:
         raise StorageUnavailableError(f"recording upload failed: {type(exc).__name__}") from exc
+    finally:
+        if upload is not None and not stored:
+            await upload.abandon()
     # Key only — never the URL, and never the phone number in the log line. `leg` is ours
     # and names which of a call's two recordings this was, so an operator reading the log
     # of an escalated call can tell one fetch from the other.
-    log.info("recording_stored", extra={"call_id": str(call_id), "bytes": len(audio), "leg": leg})
+    log.info("recording_stored", extra={"call_id": str(call_id), "bytes": upload.size, "leg": leg})
     return key
 
 

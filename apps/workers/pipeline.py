@@ -5367,7 +5367,14 @@ async def _meter(tenant_id: UUID, call_id: UUID, snapshot: ExecutionSnapshot) ->
             )
         ).first()
         if already:
-            return 0
+            return await _meter_what_came_late(
+                session,
+                tenant_id=tenant_id,
+                call_id=call_id,
+                snapshot=snapshot,
+                own_model=minute_cost.own_model if minute_cost is not None else None,
+                voice=voice,
+            )
 
         duration_s = _billable_seconds(snapshot, tenant_id=tenant_id, call_id=call_id)
         transferred = _transferred_line(snapshot, duration_s)
@@ -5960,6 +5967,136 @@ async def _meter(tenant_id: UUID, call_id: UUID, snapshot: ExecutionSnapshot) ->
                 ),
             )
     return len(rows)
+
+
+#: `meta.kind` of a row adding what a report that came after its call was metered says was used
+#: beyond what was recorded then. `unit_type` is `other` with its unit named here, as for a
+#: backup: the call's own unit rows are one per call by a unique index.
+LATE_REPORT_META_KIND: Final = "late_report"
+
+#: What our cost rows of one call already hold, by who was paid and the unit: the call's own
+#: model and voice, each backup, and what earlier late reports added to either.
+_RECORDED_USE_SQL: Final = (
+    "SELECT CASE WHEN meta->>'kind' = :late THEN meta->>'paid_for' "
+    "WHEN meta->>'kind' = :backup THEN concat_ws(':', meta->>'backup_component', "
+    "meta->>'backup_provider', meta->>'backup_model') ELSE 'call' END, "
+    "CASE WHEN unit_type = 'other' THEN meta->>'unit' ELSE unit_type END, sum(qty) "
+    "FROM usage_events WHERE call_id = :cid AND tenant_id = :tid "
+    "AND (unit_type <> 'other' OR meta->>'kind' IN (:late, :backup)) GROUP BY 1, 2"
+)
+
+#: Tokens in one unit of each of the call's own model rows.
+_TOKENS_IN_UNIT: Final[Mapping[str, Decimal]] = {
+    "llm_ktok_in": _THOUSAND,
+    "llm_ktok_out": _THOUSAND,
+    LLM_CACHED_UNIT_TYPE: CACHED_TOKENS_PER_UNIT,
+}
+
+
+async def _meter_what_came_late(
+    session: AsyncSession,
+    *,
+    tenant_id: UUID,
+    call_id: UUID,
+    snapshot: ExecutionSnapshot,
+    own_model: str | None,
+    voice: VoiceTier,
+) -> int:
+    """Our cost for what a call used that nobody had reported when it was metered: a call closed
+    without its loop's last word is metered from the last account of it we held, and the report
+    may still come (`voice_service.record_report`, `_late_part`).
+
+    Compensating rows of the difference, so running it again finds no difference and writes
+    nothing; the caller holds the call's lock. The client's charge, minutes and caps are by the
+    call's length, which was known then, and do not move."""
+    recorded = {
+        (str(who), str(unit)): Decimal(qty)
+        for who, unit, qty in (
+            await session.execute(
+                text(_RECORDED_USE_SQL),
+                {
+                    "cid": call_id,
+                    "tid": tenant_id,
+                    "late": LATE_REPORT_META_KIND,
+                    "backup": BACKUP_USAGE_META_KIND,
+                },
+            )
+        ).all()
+    }
+    at = snapshot.ended_at or datetime.now(UTC)
+    owed: list[tuple[str, str, Decimal, Decimal | None]] = []
+
+    def owe(who: str, rows: Sequence[tuple[str, Decimal, Decimal | None]]) -> None:
+        for unit, qty, price in rows:
+            more = qty.quantize(_QTY_Q, rounding=ROUNDING) - recorded.get((who, unit), Decimal(0))
+            if more > 0:
+                owed.append((who, unit, more, price))
+
+    if own_model is not None:
+        rows = _own_model_rows(own_model, snapshot.llm_usage, tenant_id=tenant_id, call_id=call_id)
+        before = sum(
+            (recorded.get(("call", unit), Decimal(0)) * n for unit, n in _TOKENS_IN_UNIT.items()),
+            Decimal(0),
+        )
+        # An account of fewer tokens than we hold is an older one, not a correction.
+        if sum((qty * _TOKENS_IN_UNIT[unit] for unit, qty, _ in rows), Decimal(0)) > before:
+            owe("call", rows)
+    if snapshot.tts_characters is not None:
+        owe(
+            "call",
+            await _tts_cost_rows(
+                session,
+                tenant_id=tenant_id,
+                call_id=call_id,
+                voice=voice,
+                characters=snapshot.tts_characters,
+                engine_tts_inr=None,
+                at=at,
+            ),
+        )
+    for used in snapshot.backup_usage:
+        owe(
+            f"{used.component}:{used.provider}:{used.model}",
+            await _backup_rows(session, used, tenant_id=tenant_id, call_id=call_id, at=at),
+        )
+    for who, unit, qty, price in owed:
+        await session.execute(
+            text(
+                "INSERT INTO usage_events (id, tenant_id, call_id, unit_type, qty, "
+                "unit_cost_paid, occurred_at, meta, created_at) VALUES (:id, :tid, :cid, "
+                "'other', :qty, :cost, :at, CAST(:meta AS jsonb), now())"
+            ),
+            {
+                "id": uuid7(),
+                "tid": tenant_id,
+                "cid": call_id,
+                "qty": qty,
+                "cost": price,
+                "at": at,
+                "meta": _json(
+                    {
+                        "kind": LATE_REPORT_META_KIND,
+                        "paid_for": who,
+                        "unit": unit,
+                        "engine": snapshot.engine,
+                        "own_model": own_model if who == "call" else None,
+                    }
+                ),
+            },
+        )
+        spoken = unit == "tts_kchars" or (unit == "kchars" and f":{PLAN_BILLED_VOICE}:" in who)
+        if spoken:
+            await bump_cartesia_volume(
+                session,
+                month=ist_billing_month(at),
+                characters=qty * CHARS_PER_KCHAR,
+                call_minutes=Decimal(0),
+            )
+    if owed:
+        log.info(
+            "late_report_metered", extra={"call_id": str(call_id), "units": [o[1] for o in owed]}
+        )
+    return len(owed)
 
 
 @dataclass(frozen=True, slots=True)
