@@ -1,5 +1,7 @@
 "use client";
 
+import { Panel } from "@/components/console/panel";
+import { Section } from "@/components/console/section";
 import { StatusPill } from "@/components/console/statusPill";
 import { type NoticeTone, ProblemNotice, SECONDARY_BUTTON_SM, formatISTDate } from "@/components/ui";
 import { AWAITING_PROOF, useOwnComplaints } from "@/lib/api/callComplaints";
@@ -40,29 +42,37 @@ export function Complaints({ session }: { session: Session }) {
   const owed = (complaints.data ?? []).some((c) => AWAITING_PROOF.has(c.status));
   const support = useSupportContact(session, owed);
   if (complaints.error != null) {
-    return <ProblemNotice error={complaints.error} onRetry={() => void complaints.refetch()} />;
+    return (
+      <Panel>
+        <ProblemNotice error={complaints.error} onRetry={() => void complaints.refetch()} />
+      </Panel>
+    );
   }
   if (!complaints.data || complaints.data.length === 0) return null;
   const phone = support.data?.available ? support.data.phone : null;
 
   return (
-    <section aria-label="Complaints about your calls" className="border-t border-line pt-4">
-      <h2 className="flex flex-wrap items-center gap-x-1 text-body font-medium text-ink">
-        Complaints about your calls
-        <WhyTip about="call complaints" label="Why?">
-          <p>
-            Someone told their phone company they did not agree to your call. We stopped calling
-            them. Send proof they agreed by the date shown, or your calls can be stopped.
-          </p>
-        </WhyTip>
-      </h2>
-      <ul aria-label="Complaints" className="mt-2 divide-y divide-line">
+    <Section
+      panel
+      title={
+        <>
+          Complaints about your calls{" "}
+          <WhyTip about="call complaints" label="Why?" className="-my-2.5 align-middle">
+            <p>
+              Someone told their phone company they did not agree to your call. We stopped calling
+              them. Send proof they agreed by the date shown, or your calls can be stopped.
+            </p>
+          </WhyTip>
+        </>
+      }
+    >
+      <ul aria-label="Complaints" className="divide-y divide-line">
         {complaints.data.map((c) => {
           const status = lookup(STATUS, c.status) ?? { label: c.status, tone: "neutral" as const };
           const due = formatISTDate(c.proof_due_at);
           return (
-            <li key={c.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3">
-              <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <li key={c.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 py-3 first:pt-0 last:pb-0">
+              <div className="flex min-w-0 flex-1 basis-48 flex-wrap items-center gap-x-2 gap-y-1">
                 <span className="font-mono text-body text-ink">{c.to_number}</span>
                 <StatusPill tone={status.tone}>{status.label}</StatusPill>
                 {AWAITING_PROOF.has(c.status) && due && (
@@ -83,6 +93,6 @@ export function Complaints({ session }: { session: Session }) {
           );
         })}
       </ul>
-    </section>
+    </Section>
   );
 }

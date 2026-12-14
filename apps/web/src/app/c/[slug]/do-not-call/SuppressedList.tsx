@@ -8,6 +8,7 @@ import { ConfirmDialog } from "@/components/confirmDialog";
 import { DataTable, type DataColumn } from "@/components/console/dataTable";
 import { EmptySketch } from "@/components/console/emptySketch";
 import { EmptyState } from "@/components/console/emptyState";
+import { Section } from "@/components/console/section";
 import {
   MonoValue,
   ProblemNotice,
@@ -120,7 +121,7 @@ export function SuppressedList({
           {entry.scope === "global" && (
             // Shown, never removable: it is not this account's entry, and hiding it would
             // leave a client wondering why a number they can't find is never dialled.
-            <span className="text-meta text-ink-muted">{COPY.platformWide}</span>
+            <span className="text-meta font-normal text-ink-muted">{COPY.platformWide}</span>
           )}
         </span>
       ),
@@ -162,21 +163,21 @@ export function SuppressedList({
 
   return (
     <>
-      <div className="space-y-2">
-        <div className="flex items-baseline justify-between gap-3">
-          <h2 id="dnc-list-heading" className="text-heading text-ink">
-            {COPY.listHeading}
-          </h2>
-          {/* No count until the server has sent one: "0 entries" while the first request is
-              in flight is a statement about the client's compliance posture. */}
-          {rows && (
-            <span className="text-meta text-ink-faint">
+      {/* No count until the server has sent one: "0 entries" while the first request is in
+          flight is a statement about the client's compliance posture. */}
+      <Section
+        panel
+        title={COPY.listHeading}
+        action={
+          rows && (
+            <span className="text-meta text-ink-muted">
               {truncated
                 ? showingLatest(formatCount(DNC_LIST_LIMIT))
                 : entriesLabel(rows.length, formatCount(rows.length))}
             </span>
-          )}
-        </div>
+          )
+        }
+      >
         {/* While the dialog is open the refusal belongs INSIDE it, where the decision is
             being made. */}
         {remove.error != null && unsuppressing == null && <ProblemNotice error={remove.error} />}
@@ -189,24 +190,21 @@ export function SuppressedList({
         {entries.isLoading ? (
           <Skeleton rows={5} />
         ) : !rows ? null : rows.length ? (
-          <div className="rounded-card border border-line bg-surface">
-            <DataTable
-              rows={rows}
-              columns={columns}
-              getRowId={(entry) => entry.id}
-              label="Suppressed numbers"
-              partialNote={truncated ? "Sorted within the 500 most recently added." : undefined}
-            />
-          </div>
+          <DataTable
+            rows={rows}
+            columns={columns}
+            getRowId={(entry) => entry.id}
+            label="Suppressed numbers"
+            partialNote={truncated ? `Sorted within the ${formatCount(DNC_LIST_LIMIT)} most recently added.` : undefined}
+          />
         ) : (
-          <div className="rounded-card border border-line bg-surface">
-            <EmptyState illustration={<EmptySketch kind="leads" />}
-              message={COPY.emptyTitle}
-              action={<p className="max-w-md text-meta text-ink-faint">{COPY.emptyHint}</p>}
-            />
-          </div>
+          <EmptyState
+            illustration={<EmptySketch kind="leads" />}
+            message={COPY.emptyTitle}
+            action={<p className="max-w-md text-meta text-ink-muted">{COPY.emptyHint}</p>}
+          />
         )}
-      </div>
+      </Section>
 
       {/* The consequence, not a restatement of the command (NN/g, *Preventing User
           Errors*, read 25 Aug 2026). Closes only on success: a failed removal leaves the

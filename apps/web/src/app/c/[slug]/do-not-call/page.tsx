@@ -2,9 +2,10 @@
 
 import { useState } from "react";
 
-import { PageHeader } from "@/components/console/pageHeader";
-import { RestrictionNote } from "@/components/ui";
-import { parsePastedNumbers, type DncSource } from "@/lib/api/dnc";
+import { PageTop } from "@/components/console/pageTop";
+import { InOrder, PageColumns, PageStack } from "@/components/console/panel";
+import { RestrictionNote, formatCount } from "@/components/ui";
+import { DNC_LIST_LIMIT, parsePastedNumbers, useDncList, type DncSource } from "@/lib/api/dnc";
 import { useWriteAccess } from "@/lib/api/hooks";
 import { useClientSession } from "@/lib/api/session";
 
@@ -13,7 +14,7 @@ import { ConsentPosture } from "./ConsentPosture";
 import { useDncCopilot } from "./copilot";
 import { NumberField } from "./NumberField";
 import { SuppressedList } from "./SuppressedList";
-import { DNC_COPY as COPY, DNC_KEPT as KEPT } from "./copy";
+import { DNC_COPY as COPY, DNC_KEPT as KEPT, entriesLabel } from "./copy";
 
 /**
  * Do not call (SEC-COMP §3, hard rule 5): the suppression list the dispatch gate reads on
@@ -32,43 +33,67 @@ export default function DoNotCallPage() {
   const [paste, setPaste] = useState("");
   const [source, setSource] = useState<DncSource>("manual");
   const parsed = parsePastedNumbers(paste);
+  // The list's own read, from the cache. At its ceiling the rows are not a total, so no number is said.
+  const listed = useDncList(session).data?.length;
   useDncCopilot({ session, paste, parsed, source, setSource, write });
 
   return (
-    <div className="max-w-4xl space-y-6 pb-12">
+    <PageStack>
       {/* The live-check line is the compliance notice (it binds a running campaign too),
           so it stays on screen in its own words under the one-line job. */}
-      <PageHeader
-        description={
+      <PageTop
+        summary={
           <>
-            <span className="block font-medium text-ink">{COPY.description}</span>
-            <span className="block text-meta">{KEPT.liveCheck}</span>
+            <span className="block">
+              {COPY.description}
+              {listed && listed < DNC_LIST_LIMIT ? (
+                <>
+                  {" "}
+                  <b>{entriesLabel(listed, formatCount(listed))}</b> {COPY.onListNow}
+                </>
+              ) : null}
+            </span>
+            <span className="block">{KEPT.liveCheck}</span>
           </>
         }
       />
 
       <RestrictionNote reason={write.reason} />
 
-      {/* A complaint has a deadline, so it comes before everything else; it shows only when one exists. */}
-      <Complaints session={session} />
-
-      {/* Checking comes first: "did we stop calling this person?" is the question people
-          arrive with, and the one thing everyone with access may do. */}
-      <NumberField
-        session={session}
-        value={paste}
-        onChange={setPaste}
-        parsed={parsed}
-        source={source}
-        onSourceChange={setSource}
-        canAdd={write.allowed}
-      />
-
-      {/* Above the list: the list names people we must not ring; this says whether anyone
-          with no record at all may be rung. */}
-      <ConsentPosture session={session} />
-
-      <SuppressedList session={session} canSuppress={write.allowed} />
-    </div>
+      <PageColumns
+        mixed
+        side={
+          <>
+            {/* A complaint has a deadline, so it comes before everything else; it shows only
+                when one exists. */}
+            <InOrder place={1}>
+              <Complaints session={session} />
+            </InOrder>
+            {/* The list names people we must not ring; this says whether anyone with no record
+                at all may be rung. */}
+            <InOrder place={3}>
+              <ConsentPosture session={session} />
+            </InOrder>
+          </>
+        }
+      >
+        {/* Checking comes first: "did we stop calling this person?" is the question people
+            arrive with, and the one thing everyone with access may do. */}
+        <InOrder place={2}>
+          <NumberField
+            session={session}
+            value={paste}
+            onChange={setPaste}
+            parsed={parsed}
+            source={source}
+            onSourceChange={setSource}
+            canAdd={write.allowed}
+          />
+        </InOrder>
+        <InOrder place={4}>
+          <SuppressedList session={session} canSuppress={write.allowed} />
+        </InOrder>
+      </PageColumns>
+    </PageStack>
   );
 }

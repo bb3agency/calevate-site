@@ -30,6 +30,8 @@ const CONVERTED: readonly LookRoute[] = [
   { path: "/c/*/inbound", exact: true },
   { path: "/c/*/inbound/*/callers" },
   { path: "/c/*/make-a-call" },
+  { path: "/c/*/agents/first" },
+  { path: "/c/*/go-live" },
   { path: "/c/*/help" },
   { path: "/c/*/improve" },
   { path: "/c/*/performance" },
@@ -42,6 +44,8 @@ const CONVERTED: readonly LookRoute[] = [
   { path: "/c/*/integrations/developers" },
   { path: "/c/*/messaging-consent" },
   { path: "/c/*/caller-notice" },
+  { path: "/c/*/do-not-call" },
+  { path: "/c/*/data-rights" },
 ];
 
 /** Never converted (founder, 14 Dec 2026: campaigns stay exactly as they are). Wins over any entry above. */
