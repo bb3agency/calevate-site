@@ -13,6 +13,7 @@ import {
   type CallMistake,
 } from "@/lib/api/callMistakes";
 import type { components } from "@/lib/api/schema";
+import { useLook } from "@/lib/look";
 
 type FixScript = components["schemas"]["CallFixScriptOut"];
 
@@ -40,13 +41,14 @@ export function CallMistakesCard({
 }) {
   const [all, setAll] = useState(false);
   const listId = useId();
+  const look = useLook();
   const visible = all ? mistakes : mistakes.slice(0, Math.max(1, shown));
   const more = mistakes.length > visible.length || all;
   const ours = mistakes.some((m) => isAgentSpeech(m.fix));
 
   return (
-    <Section title="What went wrong on this call">
-      <ul id={listId} className="mt-1 divide-y divide-line" aria-label="What went wrong on this call">
+    <Section title="What went wrong on this call" panel={Boolean(look)}>
+      <ul id={listId} className={`${look ? "" : "mt-1"} divide-y divide-line`} aria-label="What went wrong on this call">
         {visible.map((mistake) => {
           const fix = callMistakeFix(mistake.fix);
           return (
@@ -81,7 +83,7 @@ export function CallMistakesCard({
           );
         })}
       </ul>
-      <div className="mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+      <div className={`mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 ${look && !ours && !more ? "hidden" : ""}`}>
         {ours ? <p className="text-meta text-ink-muted">{AGENT_SPEECH_LINE}</p> : <span />}
         {more ? (
           <button

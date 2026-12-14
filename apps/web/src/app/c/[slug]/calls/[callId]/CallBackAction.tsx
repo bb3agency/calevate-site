@@ -35,6 +35,7 @@ export function CallBackAction({
   leadLabel,
   bookedShown = false,
   verdictSaysDone = false,
+  buttonAbove = false,
 }: {
   /** Where the reason it cannot be called back is cleared, when a screen clears it. */
   fix?: { href: string; label: string };
@@ -48,6 +49,8 @@ export function CallBackAction({
   bookedShown?: boolean;
   /** The verdict above already says nothing is left for the owner. */
   verdictSaysDone?: boolean;
+  /** The button itself stands at the top of the page (`CallBackButton`); here is what it does. */
+  buttonAbove?: boolean;
 }) {
   const lead = leadHref ? (
     <Link href={leadHref} className={`${TEXT_ACTION} max-w-full`}>
@@ -104,20 +107,23 @@ export function CallBackAction({
     );
   }
 
+  if (buttonAbove) {
+    return (
+      <div className="space-y-2">
+        {write.allowed ? (
+          <p className="text-meta text-ink-muted">Your agent picks up where this call stopped.</p>
+        ) : (
+          <RestrictionNote reason={write.reason} />
+        )}
+        {lead}
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
-        {write.allowed ? (
-          <Link href={callHref} className={PRIMARY_BUTTON}>
-            <PhoneForwarded aria-hidden className="h-4 w-4" />
-            Call back now
-          </Link>
-        ) : (
-          <button type="button" disabled title={write.reason ?? undefined} className={PRIMARY_BUTTON}>
-            <PhoneForwarded aria-hidden className="h-4 w-4" />
-            Call back now
-          </button>
-        )}
+        <CallBackButton callHref={callHref} write={write} />
         {lead}
       </div>
       {write.allowed ? (
@@ -126,5 +132,20 @@ export function CallBackAction({
         <RestrictionNote reason={write.reason} />
       )}
     </div>
+  );
+}
+
+/** The one filled button: Make a call, with this call filled in; held, with its reason, for a role that may not. */
+export function CallBackButton({ callHref, write }: { callHref: string; write: ReturnType<typeof useWriteAccess> }) {
+  return write.allowed ? (
+    <Link href={callHref} className={PRIMARY_BUTTON}>
+      <PhoneForwarded aria-hidden className="h-4 w-4" />
+      Call back now
+    </Link>
+  ) : (
+    <button type="button" disabled title={write.reason ?? undefined} className={PRIMARY_BUTTON}>
+      <PhoneForwarded aria-hidden className="h-4 w-4" />
+      Call back now
+    </button>
   );
 }

@@ -4,6 +4,7 @@ import { Section } from "@/components/console/section";
 import { ProblemNotice, Skeleton, formatIST } from "@/components/ui";
 import type { Session } from "@/lib/api/client";
 import { useCallNotes } from "@/lib/api/leadNotes";
+import { useLook } from "@/lib/look";
 
 import { NoteComposer } from "../../leads/LeadNotes";
 
@@ -22,16 +23,17 @@ export function CallNotesCard({
   leadId: string | null | undefined;
 }) {
   const notes = useCallNotes(session, leadId ? callId : "");
+  const panel = Boolean(useLook());
   if (!leadId) return null;
   const items = notes.data?.items ?? [];
   return (
-    <Section title="Team notes">
+    <Section title="Team notes" panel={panel}>
       <div className="space-y-3">
         {notes.error ? <ProblemNotice error={notes.error} onRetry={() => void notes.refetch()} /> : null}
         {notes.isLoading ? (
           <Skeleton rows={2} label="Loading the notes" />
         ) : items.length > 0 ? (
-          <ul className="space-y-3 border-y border-line py-3">
+          <ul className={`space-y-3 ${panel ? "" : "border-y border-line py-3"}`}>
             {items.map((note) => (
               <li key={note.id} className="space-y-0.5">
                 <p className="whitespace-pre-line text-body text-ink [overflow-wrap:anywhere]">{note.body}</p>

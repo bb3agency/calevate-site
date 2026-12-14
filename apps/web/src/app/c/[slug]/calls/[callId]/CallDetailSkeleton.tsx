@@ -1,11 +1,33 @@
+import { Panel } from "@/components/console/panel";
+
 /**
  * The call screen while it loads, drawn in the page's own shape — the name, the verdict
  * and its action, the player and a few transcript rows — so nothing jumps when the call
  * arrives. One announcement for the whole screen; the bars are hidden from the
  * accessibility tree, as `Skeleton`'s are.
  */
-export function CallDetailSkeleton() {
+export function CallDetailSkeleton({ panels = false }: { /** On a converted page, whose top draws the name. */ panels?: boolean }) {
   const bar = "animate-pulse rounded bg-ink/[0.06] motion-reduce:animate-none";
+  if (panels) {
+    const lines = ["w-40", "w-full", "w-5/6", "w-full", "w-2/3"];
+    return (
+      <div role="status" aria-live="polite">
+        <span className="sr-only">Loading this call</span>
+        <div
+          aria-hidden
+          className="grid grid-cols-1 items-start gap-(--panel-gap) page-lg:grid-cols-[minmax(0,1fr)_340px] page-xl:grid-cols-[minmax(0,1fr)_380px]"
+        >
+          {[0, 1].map((panel) => (
+            <Panel key={panel} className="space-y-4">
+              {lines.map((width, i) => (
+                <div key={i} className={`${bar} h-5 ${width}`} />
+              ))}
+            </Panel>
+          ))}
+        </div>
+      </div>
+    );
+  }
   return (
     <div role="status" aria-live="polite" className="space-y-8 pb-12">
       <span className="sr-only">Loading this call</span>

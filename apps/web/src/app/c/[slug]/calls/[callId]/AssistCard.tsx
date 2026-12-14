@@ -5,6 +5,7 @@ import { Disclosure, RestrictionNote } from "@/components/ui";
 import type { Session } from "@/lib/api/client";
 import { useActAccess } from "@/lib/api/hooks";
 import { ASSISTANT_NAME } from "@/lib/copilot/assistantName";
+import { useLook } from "@/lib/look";
 
 /** What Pip is asked, in the words the owner sees in its ask box. */
 export const SECOND_READING_REQUEST = "Summarise this call again from its transcript.";
@@ -23,10 +24,11 @@ export const SECOND_READING_REQUEST = "Summarise this call again from its transc
  */
 export function AssistCard({ session }: { session: Session }) {
   const write = useActAccess(session, "org:manage", "billing.ai_assist", "use AI help on this call");
+  const look = useLook();
   return (
     // Behind a disclosure (UX-DOCTRINE §3): rarely used, and it spends the allowance.
-    <Disclosure variant="inline" title="A second reading of this call" className="border-t border-line">
-      <div className="space-y-3 pb-3">
+    <Disclosure variant="inline" title="A second reading of this call" className={look ? "-my-2" : "border-t border-line"}>
+      <div className={look ? "space-y-3" : "space-y-3 pb-3"}>
         <p className="text-meta text-ink-muted">
           A fresh summary, numbers hidden. Uses AI allowance.
         </p>

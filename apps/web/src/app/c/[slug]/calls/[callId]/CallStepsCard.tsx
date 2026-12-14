@@ -4,6 +4,7 @@ import { Section, TEXT_ACTION_SM } from "@/components/console/section";
 import { StatusPill } from "@/components/console/statusPill";
 import type { NoticeTone } from "@/components/ui";
 import type { components } from "@/lib/api/schema";
+import { useLook } from "@/lib/look";
 
 import { jumpToTurn } from "./CallMistakesCard";
 
@@ -31,13 +32,14 @@ export function CallStepsCard({
   steps: readonly CallStep[];
   turnsOnScreen: ReadonlySet<number>;
 }) {
+  const look = useLook();
   return (
-    <Section title={STEPS_TITLE}>
-      <ol className="mt-1 divide-y divide-line" aria-label={STEPS_TITLE}>
+    <Section title={STEPS_TITLE} panel={Boolean(look)}>
+      <ol className={`${look ? "" : "mt-1"} divide-y divide-line`} aria-label={STEPS_TITLE}>
         {steps.map((step) => {
           const shown = STEP_STATE[step.state];
           return (
-            <li key={step.step} className="flex flex-wrap items-center gap-x-3 py-2 first:pt-0">
+            <li key={step.step} className={`flex flex-wrap items-center gap-x-3 py-2 first:pt-0${look ? " last:pb-0" : ""}`}>
               <span className="min-w-0 flex-1 text-body text-ink [overflow-wrap:anywhere]">
                 <span className="text-ink-muted">{step.step}.</span> {step.name}
               </span>

@@ -29,7 +29,7 @@ const CONVERTED: readonly LookRoute[] = [
   { path: "/c/*/knowledge" },
   { path: "/c/*/attention" },
   { path: "/c/*/callbacks" },
-  { path: "/c/*/calls", exact: true },
+  { path: "/c/*/calls" },
   { path: "/c/*/follow-ups" },
   { path: "/c/*/inbound" },
   { path: "/c/*/make-a-call" },
@@ -66,6 +66,12 @@ const CONVERTED: readonly LookRoute[] = [
   { path: "/admin/view-as" },
   { path: "/admin/tenants/*", exact: true },
   { path: "/admin/tenants/*/members" },
+  { path: "/admin/tenants/*/dnd-scrub" },
+  { path: "/admin/tenants/*/profile" },
+  { path: "/admin/tenants/*/feature-flags" },
+  { path: "/admin/tenants/*/lifecycle" },
+  { path: "/admin/tenants/*/closure" },
+  { path: "/admin/tenants/*/invoice" },
 ];
 
 /** Never converted (founder, 14 Dec 2026: campaigns stay exactly as they are). Wins over any entry above. */

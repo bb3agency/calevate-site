@@ -2,6 +2,7 @@
 
 import { Section } from "@/components/console/section";
 import { ScrollRegion, formatDecimal } from "@/components/ui";
+import { useLook } from "@/lib/look";
 import type { CallDetail } from "@/lib/api/client";
 
 /**
@@ -200,6 +201,7 @@ export function CallQualityCard({
   detail: Pick<CallDetail, "quality" | "signals"> & Partial<Pick<CallDetail, "timeline">>;
   operator?: boolean;
 }) {
+  const look = useLook();
   const rows = detail.quality
     ? (operator ? operatorFigures : clientFigures)(detail.quality).filter(
         (r): r is { label: string; value: string } => r.value !== null,
@@ -214,7 +216,7 @@ export function CallQualityCard({
     return null;
   }
   return (
-    <Section title={QUALITY_TITLE}>
+    <Section title={QUALITY_TITLE} panel={Boolean(look)}>
       {problems.length > 0 && (
         <ul aria-label="Problems on this call" className="mb-3 space-y-1 text-body text-ink">
           {problems.map((p) => (

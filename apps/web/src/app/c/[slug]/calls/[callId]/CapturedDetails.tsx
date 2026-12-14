@@ -3,6 +3,7 @@
 import { Section } from "@/components/console/section";
 import type { CallDetail } from "@/lib/api/client";
 import { UNLISTED_NOTE, capturedValue, expectedButUnsaid, unlistedWords } from "@/lib/leadLabels";
+import { useLook } from "@/lib/look";
 import { lookup } from "@/lib/lookup";
 
 /**
@@ -16,6 +17,7 @@ import { lookup } from "@/lib/lookup";
  * the value.
  */
 export function CapturedDetails({ detail }: { detail: CallDetail }) {
+  const panel = Boolean(useLook());
   // Read defensively: during a deploy the web can be newer than the API (L3-06).
   const fields = detail.captured ?? [];
   const unclearFields = detail.unclear_fields ?? [];
@@ -27,7 +29,7 @@ export function CapturedDetails({ detail }: { detail: CallDetail }) {
   if (!fields.length || (detail.status !== "completed" && !given.length)) return null;
   if (detail.summary_state === "pending" && !given.length) {
     return (
-      <Section title="What they told you">
+      <Section title="What they told you" panel={panel}>
         <p className="text-body text-ink-muted">These are filled in once the call has been read.</p>
       </Section>
     );
@@ -37,14 +39,14 @@ export function CapturedDetails({ detail }: { detail: CallDetail }) {
   const unclear = new Set(unclearFields.map((field) => field.key));
   const unmentioned = fields.filter((field) => expectedButUnsaid(field, said(field)) && !unclear.has(field.key));
   return (
-    <Section title="What they told you">
+    <Section title="What they told you" panel={panel}>
       {given.length === 0 ? (
         <p className="text-body text-ink-muted">The caller did not give any details on this call.</p>
       ) : (
         // dt/dd are direct children of one wrapper div each: a <dl> accepts a div that groups
         // a dt/dd pair and nothing deeper (axe definition-list / dlitem).
         // Two up, small label over value: a phone shows twice as many details per screen.
-        <dl className="grid grid-cols-2 gap-x-4 gap-y-4 border-y border-line py-3">
+        <dl className={`grid grid-cols-2 gap-x-4 gap-y-4 ${panel ? "" : "border-y border-line py-3"}`}>
           {given.map((field) => {
             const review = detail.extraction_needs_review?.[field.key];
             const from = lookup(SOURCE_WORDS, field.source);
@@ -56,7 +58,7 @@ export function CapturedDetails({ detail }: { detail: CallDetail }) {
                     <span className="block text-meta text-ink-faint">No longer asked</span>
                   )}
                 </dt>
-                <dd className="min-w-0 break-words text-body font-medium text-ink">
+                <dd className={`min-w-0 break-words text-body ${panel ? "font-semibold" : "font-medium"} text-ink`}>
                   {said(field)}
                   {unlistedWords(field) && (
                     <span className="block text-meta font-normal text-ink-faint">{UNLISTED_NOTE}</span>
