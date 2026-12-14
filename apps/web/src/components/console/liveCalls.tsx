@@ -94,7 +94,7 @@ export function LiveCallsPill({ slug, compact = false }: { slug: string; compact
         <span className="text-ink-muted max-sm:sr-only">Live: </span>
         <span className="tabular-nums">{label}</span>
         <span className="max-sm:sr-only"> {noun}</span>
-        {money ? <span className={`text-ink-muted ${compact ? "max-2xl:hidden" : "max-md:hidden"}`}> · {money}</span> : null}
+        {money ? <span className={`text-ink-muted ${compact ? "max-[1400px]:hidden" : "max-md:hidden"}`}> · {money}</span> : null}
       </span>
     </Link>
   );

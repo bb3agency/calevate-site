@@ -47,6 +47,7 @@ import { useEffect, type ReactNode } from "react";
 import Link from "next/link";
 import { PhoneOff } from "lucide-react";
 
+import { useUnderPageTop } from "@/components/console/pageTop";
 import { DisconnectedCall } from "@/components/illustration/disconnectedCall";
 import { MonoValue, NoticeBox, PRIMARY_BUTTON, SECONDARY_BUTTON } from "@/components/ui";
 import { recoverFromMissingChunk } from "@/components/UpdateWatcher";
@@ -142,12 +143,13 @@ export function FailureScreen({
   useEffect(() => {
     recoverFromMissingChunk(error);
   }, [error]);
+  const Heading = useUnderPageTop() ? "h2" : "h1";
   return (
     <Frame>
       <NoticeBox
         tone="stop"
         className="text-left"
-        title={<h1 className="text-base font-semibold">{heading}</h1>}
+        title={<Heading className="text-base font-semibold">{heading}</Heading>}
       >
         <p className="mt-1">{detail}</p>
         {remediation && <p className="mt-2">{remediation}</p>}

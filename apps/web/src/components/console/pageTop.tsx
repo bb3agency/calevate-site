@@ -91,6 +91,11 @@ export function PageTopFrame({
   );
 }
 
+/** True where a shell already prints the page's `h1`, so a screen drawn in the page's place says its own as an `h2`. */
+export function useUnderPageTop(): boolean {
+  return useContext(FrameContext)?.on === true;
+}
+
 export type PageTopProps = {
   /** A record's own name ("Asha", "+91 98765 43210"). Omit it and the menu's word for the screen stands. */
   title?: string;
