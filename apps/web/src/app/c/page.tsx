@@ -33,7 +33,10 @@ import { useQuery } from "@tanstack/react-query";
 import { Providers } from "@/app/providers";
 import { AuthPageFrame } from "@/components/authPage";
 import { AuthProblemNotice } from "@/components/authn/fields";
-import { Card, ProblemNotice, SECONDARY_BUTTON, Skeleton } from "@/components/ui";
+import { Panel } from "@/components/console/panel";
+import { StatusPill } from "@/components/console/statusPill";
+import { LookMarker } from "@/components/lookMarker";
+import { Avatar, ProblemNotice, SECONDARY_BUTTON, Skeleton } from "@/components/ui";
 import { useUnscopedMe } from "@/lib/api/hooks";
 import { ApiProblem, apiRequest } from "@/lib/api/client";
 import { FIRST_RUN_PATH, type FirstRun } from "@/lib/api/firstRun";
@@ -47,6 +50,7 @@ import { wordsFor } from "@/lib/plainWords";
 export default function ClientConsoleJunction() {
   return (
     <Providers>
+      <LookMarker />
       <ClientSessionProvider>
         <AuthPageFrame realmLabel="Client console">
           <ClientSessionGate>
@@ -115,9 +119,9 @@ function Resolve() {
 
   if (me.error != null && !noWorkspace) {
     return (
-      <Card>
+      <Panel>
         <div className="space-y-3">
-          <h1 className="text-xl font-semibold tracking-tight text-ink">
+          <h1 className="text-title text-ink">
             We could not open your console
           </h1>
           <AuthProblemNotice error={me.error} />
@@ -125,13 +129,17 @@ function Resolve() {
             Sign in again
           </a>
         </div>
-      </Card>
+      </Panel>
     );
   }
 
   // Both the in-flight read AND the moment after it lands, while `replace` is in flight —
   // BUILD-LOG §52: loading is a skeleton, and a blank screen is not a loading state.
-  return <Skeleton rows={3} label="Opening your console…" />;
+  return (
+    <Panel>
+      <Skeleton rows={3} label="Opening your console…" />
+    </Panel>
+  );
 }
 
 const ROLE_WORDS: Record<string, string> = { owner: "Owner", staff: "Team member" };
@@ -139,33 +147,40 @@ const ROLE_WORDS: Record<string, string> = { owner: "Owner", staff: "Team member
 /** More than one account: the person picks. Oldest membership first, as `/v1/me` would. */
 function ChooseAccount() {
   const accounts = useQuery({ queryKey: MY_ACCOUNTS_KEY, queryFn: listMyAccounts, retry: false });
-  if (accounts.isPending) return <Skeleton rows={3} label="Finding your accounts…" />;
+  if (accounts.isPending) {
+    return (
+      <Panel>
+        <Skeleton rows={3} label="Finding your accounts…" />
+      </Panel>
+    );
+  }
   if (accounts.isError) {
     return (
-      <Card>
+      <Panel>
         <div className="space-y-3">
-          <h1 className="text-xl font-semibold tracking-tight text-ink">Choose an account</h1>
+          <h1 className="text-title text-ink">Choose an account</h1>
           <ProblemNotice error={accounts.error} onRetry={() => void accounts.refetch()} />
         </div>
-      </Card>
+      </Panel>
     );
   }
   return (
-    <Card>
+    <Panel>
       <div className="space-y-3">
-        <h1 className="text-xl font-semibold tracking-tight text-ink">Choose an account</h1>
-        <p className="text-sm text-ink-muted">Your login opens more than one.</p>
-        <ul className="divide-y divide-line rounded-md border border-line">
+        <h1 className="text-title text-ink">Choose an account</h1>
+        <p className="text-body text-ink-muted">Your login opens more than one.</p>
+        <ul className="-mx-3 divide-y divide-line">
           {accounts.data.accounts.map((account) => (
             <li key={account.slug}>
               <a
                 href={`/c/${account.slug}`}
-                className="flex items-center justify-between gap-3 px-4 py-3 text-ink hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-action"
+                className="flex items-center justify-between gap-3 rounded-md px-3 py-3 text-ink hover:bg-ink/[0.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-action"
               >
-                <span className="min-w-0 font-medium [overflow-wrap:anywhere]">{account.name}</span>
-                <span className="shrink-0 text-meta text-ink-muted">
-                  {wordsFor(ROLE_WORDS, account.role)}
+                <span className="flex min-w-0 items-center gap-3">
+                  <Avatar name={account.name} />
+                  <span className="min-w-0 text-body font-semibold [overflow-wrap:anywhere]">{account.name}</span>
                 </span>
+                <StatusPill>{wordsFor(ROLE_WORDS, account.role)}</StatusPill>
               </a>
             </li>
           ))}
@@ -174,6 +189,6 @@ function ChooseAccount() {
           <p className="text-meta text-ink-muted">Only the first 50 are shown.</p>
         ) : null}
       </div>
-    </Card>
+    </Panel>
   );
 }
