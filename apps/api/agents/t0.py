@@ -258,8 +258,9 @@ async def recompile_t0(
 
     None means "nothing changed": the compiled block is byte-identical to the one the
     agent's active version already carries, and it carries the business's pinned facts, so no
-    version is minted and a live agent is not disturbed. Re-publishing the same source — a double-clicked button, a retry,
-    FLOWS §7's rollback onto the version already live — is therefore free.
+    version is minted and a live agent is not disturbed. Re-publishing the same source — a
+    double-clicked button, a retry, FLOWS §7's rollback onto the version already live — is
+    therefore free.
 
     The previous block is read from the BODY first and from `compiled_t0_context` only
     as a fallback: the body is what the engine was actually sent, and a version written
