@@ -1,5 +1,5 @@
-"""An agent's own lead-details list (`extraction_schemas`): read-only since D-1029, and the
-extraction rules every "What it notes" list is held to.
+"""The extraction rules every "What it notes" list is held to, and the versioned write of an
+agent's own lead-details list (`extraction_schemas`).
 
 D-1028 (founder, 22 Nov 2026): what a call notes belongs to its job. A campaign or an inbound
 line keeps its own list (`campaigns/notes.py`); a new one starts from the business's starting
@@ -9,7 +9,6 @@ and operator PUTs: nothing a person edits writes it any more. What stays here:
 * `_validate_fields`, the rules a list must meet to be saved (unique keys, choices for a
   choice detail, no reserved key, the size ceilings below), which `campaigns/notes.save_notes`
   applies to every job's list;
-* the GET, a read of an agent's list for API clients that still ask;
 * `write_schema`, the versioned write the platform's own seeding still uses for a new agent
   (`starters`) and for a reworded template field (`refresh_field_reason`).
 
@@ -22,30 +21,17 @@ leads extracted under an older version render by it; a changed list also queues
 from __future__ import annotations
 
 import json
-from typing import Annotated
 from uuid import UUID
 
 from calevate_shared.extraction import ExtractionField, ExtractionSchemaSpec
-from calevate_shared.lead_fields import OUTPUT_KEYS, business_only, core_fields
-from fastapi import APIRouter, Depends
-from pydantic import BaseModel, ConfigDict
+from calevate_shared.lead_fields import OUTPUT_KEYS, business_only
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.agents.field_suggestions import queue_collect_rebuild
-from apps.api.core.auth import requires
-from apps.api.core.context import Principal
-from apps.api.core.deps import db
 from apps.api.core.errors import ProblemError
-from apps.api.core.rbac import permission_meta
 from apps.api.crm.columns import FIXED_KEYS
 from apps.api.db.base import uuid7
-from apps.api.tenancy.core_labels import core_labels
-
-router = APIRouter(tags=["agents"])
-
-Session = Annotated[AsyncSession, Depends(db)]
-
 
 #: THE CEILINGS THIS SURFACE HAD NONE OF, and the reason they are needed NOW rather than
 #: when the list was hand-written. D-460 turned this from an operator-only surface into one
@@ -70,25 +56,6 @@ MAX_LABEL_LEN = 80
 MAX_REASON_LEN = 500
 MAX_ENUM_VALUES = 50
 MAX_ENUM_VALUE_LEN = 80
-
-
-class ExtractionSchemaOut(BaseModel):
-    """The stored list after the write, and the version it became.
-
-    `changed` is here for the same reason `llm-defaults` carries it: a PUT is idempotent, so
-    re-sending the list already on file is a request somebody made and a change nobody made,
-    and the screen (and an auditor) needs to tell "saved, new version" from "nothing moved".
-    """
-
-    model_config = ConfigDict(extra="forbid")
-
-    #: This agent's own (business) fields, in order. The fixed core is NOT among them.
-    fields: list[ExtractionField]
-    #: The details every agent captures whatever the business (`calevate_shared.
-    #: lead_fields`). Read-only: a field sent under one of these keys is ignored.
-    core_fields: list[ExtractionField]
-    version: int
-    changed: bool
 
 
 def _validate_fields(fields: list[ExtractionField]) -> None:
@@ -186,13 +153,11 @@ _AGENT_FOR_UPDATE = (
 )
 
 
-async def _read_current(
-    session: AsyncSession, schema_id: UUID | None
-) -> tuple[int, list[dict[str, object]]]:
-    """The version and fields currently on the agent, or `(0, [])` when it has no schema yet
+async def _read_current(session: AsyncSession, schema_id: UUID | None) -> list[dict[str, object]]:
+    """The fields currently on the agent, or `[]` when it has no schema yet
     (an agent created without one — the passthrough case)."""
     if schema_id is None:
-        return 0, []
+        return []
     # `.one()`, not `.first()` with a None guard: `agents.extraction_schema_id` is a FK
     # (RESTRICT on delete) and nothing in this tree deletes an `extraction_schemas` row, so a
     # non-null id ALWAYS resolves. A defensive `if row is None` here would be a branch no
@@ -200,11 +165,11 @@ async def _read_current(
     # impossible miss surfaces loudly rather than as a silently empty schema.
     row = (
         await session.execute(
-            text("SELECT version, fields FROM extraction_schemas WHERE id = :sid"),
+            text("SELECT fields FROM extraction_schemas WHERE id = :sid"),
             {"sid": schema_id},
         )
     ).one()
-    return int(row[0]), list(row[1] or [])
+    return list(row[0] or [])
 
 
 async def _write_schema(
@@ -212,9 +177,9 @@ async def _write_schema(
     *,
     agent_id: UUID,
     fields: list[ExtractionField],
-) -> ExtractionSchemaOut:
+) -> bool:
     """Insert a new schema version and point the agent at it — or do nothing if the list is
-    unchanged. The caller has already validated `fields`.
+    unchanged. True when a version was written. The caller has already validated `fields`.
 
     NO ROW TO LOCK IS A 404, not a silent success: under RLS an agent that is not this
     session's tenant's is indistinguishable from one that does not exist, and answering 200
@@ -228,18 +193,13 @@ async def _write_schema(
 
     # Only business fields are stored; the core is composed in on read.
     fields = business_only(fields)
-    current_version, current_fields = await _read_current(session, current_schema_id)
+    current_fields = await _read_current(session, current_schema_id)
     desired = [f.model_dump() for f in fields]
     if desired == current_fields:
         # Re-asserting the list already on file touches nothing and spends no version.
-        return ExtractionSchemaOut(
-            fields=fields,
-            core_fields=core_fields(await core_labels(session)),
-            version=current_version,
-            changed=False,
-        )
+        return False
 
-    # `MAX(version)+1` over the agent's own rows, not `current_version + 1`: it is the value
+    # `MAX(version)+1` over the agent's own rows, not the current version + 1: it is the value
     # the UNIQUE(agent_id, version) constraint will accept even if a prior version row was
     # ever left behind, and the `FOR UPDATE` above serialises concurrent savers onto it.
     next_version = int(
@@ -273,52 +233,7 @@ async def _write_schema(
         {"sid": schema_id, "aid": str(agent_id)},
     )
     await queue_collect_rebuild(session, tenant_id=tenant_id, agent_id=agent_id)
-    return ExtractionSchemaOut(
-        fields=fields,
-        core_fields=core_fields(await core_labels(session)),
-        version=next_version,
-        changed=True,
-    )
-
-
-_DESCRIPTION = (
-    "The agent's own list of details, kept read-only until it is dropped (D-1028, D-1029): no "
-    "call reads it and no new campaign or line copies it. What a call notes is its campaign's "
-    "or line's list (`/v1/campaigns/{id}/notes`, `/v1/inbound-lines/{id}/notes`), and a new "
-    "one starts from the business's starting set (`/v1/lead-fields`)."
-)
-
-
-@router.get(
-    "/v1/agents/{agent_id}/extraction-schema",
-    response_model=ExtractionSchemaOut,
-    openapi_extra=permission_meta("org:read"),
-    summary="The agent's own list of lead details, read-only",
-    description=_DESCRIPTION,
-)
-async def get_extraction_schema(
-    agent_id: UUID,
-    session: Session,
-    _: Annotated[Principal, Depends(requires("org:read"))],
-) -> ExtractionSchemaOut:
-    """A read of the current list, for the editor to load. `changed` is always False on a
-    read. RLS scopes the agent to the caller's tenant; a wrong id is 404, not a neighbour's
-    schema."""
-    agent = (
-        await session.execute(
-            text("SELECT extraction_schema_id FROM agents WHERE id = :aid AND deleted_at IS NULL"),
-            {"aid": str(agent_id)},
-        )
-    ).first()
-    if agent is None:
-        raise ProblemError.not_found("Agent")
-    version, current = await _read_current(session, agent[0])
-    return ExtractionSchemaOut(
-        fields=business_only(current),
-        core_fields=core_fields(await core_labels(session)),
-        version=version,
-        changed=False,
-    )
+    return True
 
 
 #: The rules and the write under public names: every job's list is held to `validate_fields`

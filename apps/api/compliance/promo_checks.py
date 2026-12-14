@@ -89,10 +89,6 @@ async def agent_check(session: AsyncSession, agent_id: UUID) -> AgentPromoCheck:
     )
 
 
-def wording_report(parts: list[ScriptPart]) -> PromoReport:
-    return lint(parts)
-
-
 @dataclass(frozen=True, slots=True)
 class CampaignPurposeCheck:
     campaign_id: UUID
@@ -177,5 +173,4 @@ __all__ = [
     "campaign_check",
     "campaign_script_report",
     "script_promotional_blocker",
-    "wording_report",
 ]

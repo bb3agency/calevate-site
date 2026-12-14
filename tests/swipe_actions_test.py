@@ -162,17 +162,26 @@ async def test_a_lead_status_undo_refuses_when_the_lead_moved_since() -> None:
 async def test_call_back_later_is_gated_idempotent_and_moves_rather_than_piles_up() -> None:
     tenant_id, headers, lead_id, phone = await _tenant()
     outbound = await _outbound_agent(tenant_id)
-    url = f"/v1/leads/{lead_id}/callbacks"
-    body = {"at": _tomorrow_ist(16), "note": "Price for the 2BHK"}
+    url = "/v1/one-calls"
+    body = {
+        "lead_id": str(lead_id),
+        "agent_id": str(outbound),
+        "reason": "Price for the 2BHK",
+        "at": _tomorrow_ist(16),
+    }
     async with _client() as http:
         no_key = await http.post(url, headers=headers, json=body)
         night = await http.post(
-            url, headers=headers | {"Idempotency-Key": "k0"}, json={"at": _tomorrow_ist(22)}
+            url,
+            headers=headers | {"Idempotency-Key": "k0"},
+            json=body | {"at": _tomorrow_ist(22)},
         )
         first = await http.post(url, headers=headers | {"Idempotency-Key": "k1"}, json=body)
         replay = await http.post(url, headers=headers | {"Idempotency-Key": "k1"}, json=body)
         moved = await http.post(
-            url, headers=headers | {"Idempotency-Key": "k2"}, json={"at": _tomorrow_ist(17)}
+            url,
+            headers=headers | {"Idempotency-Key": "k2"},
+            json=body | {"at": _tomorrow_ist(17)},
         )
 
     assert no_key.status_code == 400
@@ -194,7 +203,6 @@ async def test_call_back_later_is_gated_idempotent_and_moves_rather_than_piles_u
             )
         ).all()
     assert len(rows) == 1
-    # The lead's own agent only answers calls, so the account's outbound agent rings back.
     assert rows[0].agent_id == outbound
     assert rows[0].source_execution_id.startswith("client-schedule:")
     assert (rows[0].requested_at + _IST).hour == 17
@@ -409,15 +417,18 @@ async def _grant_whatsapp_consent(tenant_id: uuid.UUID, phone: str) -> None:
 # --- 5. moving and calling off call-backs ------------------------------------------------
 
 
-async def _booked(headers: dict[str, str], lead_id: uuid.UUID, hour: int) -> str:
-    async with _client() as http:
-        booked = await http.post(
-            f"/v1/leads/{lead_id}/callbacks",
-            headers=headers | {"Idempotency-Key": f"b-{uuid.uuid4()}"},
-            json={"at": _tomorrow_ist(hour)},
+async def _booked(tenant_id: uuid.UUID, lead_id: uuid.UUID, hour: int) -> str:
+    """No agent named: the lead's own only answers calls, so the account's outbound one rings."""
+    async with tenant_session(tenant_id) as session:
+        booked = await swipe.schedule_lead_callback(
+            session,
+            tenant_id=tenant_id,
+            lead_id=lead_id,
+            at=datetime.fromisoformat(_tomorrow_ist(hour)),
+            note=None,
         )
-    assert booked.json()["status"] == "scheduled", booked.text
-    return str(booked.json()["callback_id"])
+    assert booked.status == "scheduled"
+    return str(booked.callback_id)
 
 
 async def test_two_bookings_of_one_lead_at_once_make_one_call_back() -> None:
@@ -428,19 +439,9 @@ async def test_two_bookings_of_one_lead_at_once_make_one_call_back() -> None:
     tenant_id, _headers, lead_id, _phone = await _tenant()
     await _outbound_agent(tenant_id)
 
-    async def _book(hour: int) -> str:
-        async with tenant_session(tenant_id) as session:
-            out = await swipe.schedule_lead_callback(
-                session,
-                tenant_id=tenant_id,
-                lead_id=lead_id,
-                at=datetime.fromisoformat(_tomorrow_ist(hour)),
-                note=None,
-            )
-        assert out.status == "scheduled"
-        return str(out.callback_id)
-
-    first, second = await asyncio.gather(_book(16), _book(17))
+    first, second = await asyncio.gather(
+        _booked(tenant_id, lead_id, 16), _booked(tenant_id, lead_id, 17)
+    )
     assert first == second
     async with tenant_session(tenant_id) as session:
         waiting = (
@@ -459,7 +460,7 @@ async def test_a_waiting_call_back_is_moved_inside_the_window_and_not_once_it_en
     tenant_id, headers, lead_id, _phone = await _tenant()
     await _outbound_agent(tenant_id)
     _other, other_headers, _l, _p = await _tenant()
-    callback_id = await _booked(headers, lead_id, 16)
+    callback_id = await _booked(tenant_id, lead_id, 16)
     url = f"/v1/callbacks/{callback_id}"
     async with _client() as http:
         night = await http.patch(url, headers=headers, json={"at": _tomorrow_ist(22)})
@@ -486,7 +487,7 @@ async def test_a_moved_call_back_drops_the_last_refusal_it_was_waiting_on() -> N
     not report it either."""
     tenant_id, headers, lead_id, _phone = await _tenant()
     await _outbound_agent(tenant_id)
-    callback_id = await _booked(headers, lead_id, 16)
+    callback_id = await _booked(tenant_id, lead_id, 16)
 
     async def _defer() -> None:
         async with tenant_session(tenant_id) as session:
@@ -520,7 +521,7 @@ async def test_a_moved_call_back_drops_the_last_refusal_it_was_waiting_on() -> N
     assert moved.json()["explanation"] == "Waiting for the time they asked for."
 
     await _defer()
-    again = await _booked(headers, lead_id, 17)
+    again = await _booked(tenant_id, lead_id, 17)
     assert again == callback_id
     assert await _refusal() == (None, None)
 
@@ -551,7 +552,7 @@ async def test_a_moved_call_back_drops_the_last_refusal_it_was_waiting_on() -> N
 async def test_many_call_backs_are_moved_or_called_off_each_on_its_own() -> None:
     tenant_id, headers, lead_id, phone = await _tenant()
     await _outbound_agent(tenant_id)
-    first = await _booked(headers, lead_id, 16)
+    first = await _booked(tenant_id, lead_id, 16)
     other_lead = uuid7()
     async with tenant_session(tenant_id) as session:
         await session.execute(
@@ -562,7 +563,7 @@ async def test_many_call_backs_are_moved_or_called_off_each_on_its_own() -> None
             ),
             {"id": other_lead, "p": f"+9196{uuid.uuid4().int % 100000000:08d}", "l": lead_id},
         )
-    second = await _booked(headers, other_lead, 17)
+    second = await _booked(tenant_id, other_lead, 17)
     async with _client() as http:
         no_time = await http.post(
             "/v1/callbacks/bulk", headers=headers, json={"action": "move", "callback_ids": [first]}

@@ -440,7 +440,7 @@ async def refresh_field_reason(
         change["enum_values"] = new_enum_values
     updated = [f.model_copy(update=change) if _matches(f) else f for f in fields]
     validate_fields(updated)
-    return (await write_schema(session, agent_id=agent_id, fields=updated)).changed
+    return await write_schema(session, agent_id=agent_id, fields=updated)
 
 
 #: The worker that names the core details for one business (`workers/core_labels`).

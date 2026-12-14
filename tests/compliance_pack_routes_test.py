@@ -188,23 +188,6 @@ async def test_only_an_erasure_carries_an_erasure_certificate() -> None:
 # --- the promo check and the call purpose ----------------------------------------------
 
 
-async def test_any_wording_is_checked_over_http() -> None:
-    tenant_id, _agent = await _tenant("d943-promo-http")
-    headers = await _org_headers(tenant_id)
-    async with _client() as http:
-        response = await http.post(
-            "/v1/compliance/promo-check",
-            headers=headers,
-            json={"parts": [{"where": "Opening", "wording": _OFFER, "kind": "opening"}]},
-        )
-    assert response.status_code == 200, response.text
-    body = response.json()
-    assert body["verdict"] == "promotional"
-    assert body["blocks_launch"] is True
-    assert {f["where"] for f in body["findings"]} == {"Opening"}
-    assert all(f["why"] for f in body["findings"])
-
-
 async def test_an_agents_check_reads_the_draft_being_edited() -> None:
     tenant_id, agent_id = await _tenant("d943-promo-draft")
     headers = await _org_headers(tenant_id)

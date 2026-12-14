@@ -1710,6 +1710,8 @@ consent_ledger(id, tenant_id, call_id, phone_e164,
 number_holders(id, tenant_id → organizations ON DELETE RESTRICT UNIQUE,
   holder_type ENUM[individual,business], holder_name TEXT, holder_email TEXT,
   recorded_by → users ON DELETE RESTRICT, created_at)
+  -- RETIRED: nothing writes or reads it; clients buy in their own business name with their
+  -- own papers (D-1097). Its rows are kept until a later migration drops it.
   -- WHOSE CONNECTION A BOUGHT NUMBER IS (migration c9d41f7b2e08). The registered owner is
   -- the CLIENT, not Calevate, and that is what separates connecting a number for a business
   -- from reselling numbers in our own name (LEGAL-OPS-PLAYBOOK stop-list, items 1 and 10).

@@ -157,6 +157,8 @@ _D1124_REASON = (
 )
 
 UNWIRED_BASELINE: dict[str, str] = {
+    # A superseded column, kept one release after its last writer (hard rule 8).
+    "Campaign.script_live_version": "a campaign's script is its own engine agent's (D-1003)",
     # D-1124: one reason, one entry per column.
     "AgentHotFacts.budget_chars": _D1124_REASON,
     "AgentHotFacts.used_chars": _D1124_REASON,

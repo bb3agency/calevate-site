@@ -872,7 +872,7 @@ Tests: `apps/api/copilot/call_actions_test.py`, `tests/swipe_actions_test.py`,
 | `campaign_archive` | confirm, `campaign.archived` | `campaigns.archive.archive_campaign` (`POST .../archive`); a running campaign is paused first, a scheduled one unscheduled |
 | `campaign_restore` | confirm, `campaign.restored` | `campaigns.archive.restore_campaign` (`POST .../restore`); back as archive left it, never running |
 | `campaign_contacts_add` | confirm, `campaign.contacts_added` | `service.add_contacts` (`POST .../contacts`), at most 100 rows from a list the person pasted or attached |
-| `campaign_contacts_remove` | confirm, `campaign.contacts_removed` | `controls.remove_contacts` (`POST .../contacts/remove`); `who` (names or numbers) is resolved to contact ids on the card, so confirming removes exactly the people it listed |
+| `campaign_contacts_remove` | confirm, `campaign.contacts_removed` | `controls.remove_contacts`; `who` (names or numbers) is resolved to contact ids on the card, so confirming removes exactly the people it listed |
 
 All are `leads:dispatch`, the campaign buttons' permission, and area `campaigns`. None runs
 the launch gate, exactly as the buttons do not: a repeat runs the gate each time it fires and

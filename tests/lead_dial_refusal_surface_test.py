@@ -90,8 +90,8 @@ async def test_a_refused_click_to_dial_is_counted_under_its_own_rule(
 
     async with _client() as http:
         response = await http.post(
-            f"/v1/leads/{lead_id}/call",
-            json={"agent_id": str(agent_id)},
+            "/v1/one-calls",
+            json={"lead_id": str(lead_id), "agent_id": str(agent_id), "reason": "A follow-up"},
             headers={**headers, "Idempotency-Key": f"press-{lead_id}"},
         )
 
@@ -111,8 +111,8 @@ async def test_a_dial_that_goes_through_counts_nothing(
 
     async with _client() as http:
         response = await http.post(
-            f"/v1/leads/{lead_id}/call",
-            json={"agent_id": str(agent_id)},
+            "/v1/one-calls",
+            json={"lead_id": str(lead_id), "agent_id": str(agent_id), "reason": "A follow-up"},
             headers={**headers, "Idempotency-Key": f"press-{lead_id}"},
         )
 

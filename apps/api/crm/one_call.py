@@ -284,7 +284,7 @@ async def _call_later(
     audit_extra: dict[str, Any] | None,
 ) -> OneCallOut:
     """Book the call for its time: one claim, then the booking and its audit row in the
-    request's transaction, as `POST /v1/leads/{id}/callbacks` does."""
+    request's transaction."""
     assert request.at is not None
     swipe.check_schedule_time(request.at, now=datetime.now(UTC))
     claim = await _claim(

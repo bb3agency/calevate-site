@@ -664,7 +664,7 @@ Compliance API (client realm)
   settings), `DELETE /v1/campaigns/{id}` (a draft; kept as stopped when anything names it),
   `POST …/stop`, `POST …/duplicate` (`with_unreached`), `POST …/contacts/from-leads` (ticked ids, or the
   leads lens with the count the person confirmed, D-893 F2),
-  `POST …/contacts/remove` and `POST …/complaint-review` are `leads:dispatch` and audited;
+  and `POST …/complaint-review` are `leads:dispatch` and audited;
   `GET /v1/campaigns/page`, `GET …/{id}/contacts`,
   `GET …/{id}/results` (credit spent null without `billing:read`) and `GET …/{id}/opt-outs`
   are `leads:read`. `POST …/resume` is refused while an automatic pause's cause holds

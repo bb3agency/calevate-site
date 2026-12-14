@@ -2,10 +2,9 @@
 which existing routes the other actions use and why.
 
 Permissions follow the siblings: marking a call is `leads:write` (the call list's own edit,
-the same holder as a lead's status); scheduling a call and sending a message are
-`leads:dispatch`, the permission that governs causing a call to be placed, with an
-`Idempotency-Key` REQUIRED because each rings a phone or delivers a message that cannot be
-taken back. Every change is audited.
+the same holder as a lead's status); sending a message is `leads:dispatch`, the permission
+that governs contacting someone, with an `Idempotency-Key` REQUIRED because a message
+cannot be taken back. Every change is audited.
 """
 
 from __future__ import annotations
@@ -23,15 +22,8 @@ from apps.api.core.deps import db
 from apps.api.core.rbac import permission_meta
 from apps.api.crm import swipe
 from apps.api.crm.lead_message import WHATSAPP_ROUTE, send_lead_whatsapp
-from apps.api.db.session import tenant_session
 from apps.api.reliability.service import (
-    IdempotencyClaim,
-    body_hash,
-    claim_idempotency,
-    complete_idempotency,
-    fail_idempotency,
     require_idempotency_key,
-    scope_key,
 )
 
 router = APIRouter(prefix="/v1", tags=["crm"])
@@ -41,8 +33,6 @@ Writer = Annotated[Principal, Depends(requires("leads:write"))]
 Dispatcher = Annotated[Principal, Depends(requires("leads:dispatch"))]
 Reader = Annotated[Principal, Depends(requires("leads:read"))]
 
-SCHEDULE_ROUTE = "/v1/leads/{lead_id}/callbacks"
-
 
 def _require_key(request: Request, what: str) -> str:
     return require_idempotency_key(
@@ -50,29 +40,6 @@ def _require_key(request: Request, what: str) -> str:
         title=f"{what} needs an Idempotency-Key header",
         detail="A repeat of the same attempt is answered rather than done twice.",
     )
-
-
-async def _claim(
-    principal: Principal, *, route: str, key: str, request_hash: str
-) -> IdempotencyClaim:
-    """The attempt's claim, committed on its own before the work starts, so a concurrent
-    repeat of the same key is answered from it. The work and its audit row then share the
-    request's session, one transaction."""
-    assert principal.tenant_id is not None
-    async with tenant_session(principal.tenant_id) as claim_session:
-        return await claim_idempotency(
-            claim_session,
-            scope=scope_key(tenant_id=principal.tenant_id, user_id=principal.user_id),
-            route=route,
-            method="POST",
-            key=key,
-            request_hash=request_hash,
-        )
-
-
-async def _release(tenant_id: UUID, claim: IdempotencyClaim) -> None:
-    async with tenant_session(tenant_id) as fail_session:
-        await fail_idempotency(fail_session, claim=claim)
 
 
 @router.put(
@@ -106,67 +73,6 @@ async def put_call_follow_up(
             ip=client_request_ip(request),
             summary={"state": out.state, "previous": out.previous_state},
         )
-    return out
-
-
-@router.post(
-    "/leads/{lead_id}/callbacks",
-    response_model=swipe.ScheduleCallbackOut,
-    openapi_extra=permission_meta("leads:dispatch"),
-    summary="Call this lead back at a chosen time, 09:00-21:00 IST — gated, idempotent",
-)
-async def schedule_callback(
-    lead_id: UUID,
-    payload: swipe.ScheduleCallbackIn,
-    session: Session,
-    principal: Dispatcher,
-    request: Request,
-) -> swipe.ScheduleCallbackOut:
-    assert principal.tenant_id is not None
-    tenant_id = principal.tenant_id
-    key = _require_key(request, "Scheduling a call")
-    claim = await _claim(
-        principal,
-        route=SCHEDULE_ROUTE,
-        key=key,
-        request_hash=body_hash({"lead_id": str(lead_id), **payload.model_dump(mode="json")}),
-    )
-    if claim.state == "replay" and claim.response_payload:
-        return swipe.ScheduleCallbackOut.model_validate(claim.response_payload)
-    try:
-        out = await swipe.schedule_lead_callback(
-            session,
-            tenant_id=tenant_id,
-            lead_id=lead_id,
-            at=payload.at,
-            note=payload.note,
-            agent_id=payload.agent_id,
-        )
-        if out.status == "scheduled":
-            await write_audit(
-                session,
-                action="lead.callback_scheduled",
-                actor=principal,
-                tenant_id=tenant_id,
-                object_type="lead",
-                object_id=str(lead_id),
-                ip=client_request_ip(request),
-                summary={
-                    "callback_id": str(out.callback_id),
-                    "at": payload.at.isoformat(),
-                    "rescheduled": out.rescheduled,
-                    "has_note": bool(payload.note),
-                },
-            )
-        await complete_idempotency(
-            session,
-            claim=claim,
-            response_status=200,
-            response_payload=out.model_dump(mode="json"),
-        )
-    except Exception:
-        await _release(tenant_id, claim)
-        raise
     return out
 
 
@@ -214,4 +120,4 @@ async def send_whatsapp(
     )
 
 
-__all__ = ["SCHEDULE_ROUTE", "WHATSAPP_ROUTE", "router"]
+__all__ = ["WHATSAPP_ROUTE", "router"]

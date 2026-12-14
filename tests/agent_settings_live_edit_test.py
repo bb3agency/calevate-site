@@ -323,12 +323,11 @@ async def test_every_client_route_holding_agents_write_is_declared() -> None:
 
     client_doors = {
         "/v1/agents/{agent_id}/call-cap",
-        # D-719's improvement loop: a client saves, runs and deletes tests of its own agent
+        # D-719's improvement loop: a client saves and deletes tests of its own agent
         # and chats with it to try a change. They act on the agent the way its voice does,
         # so they take the same authority, and none of them changes what callers hear.
         "/v1/agents/{agent_id}/test-cases",
         "/v1/agents/{agent_id}/test-cases/{case_id}",
-        "/v1/agents/{agent_id}/test-cases/run",
         "/v1/calls/{call_id}/test-case",
         # D-822: discarding the test Pip prepared from a call, the save above's undo.
         "/v1/calls/{call_id}/test-case-draft/pending",

@@ -27,7 +27,6 @@ from apps.api.db.session import tenant_session
 from apps.api.engine import get_engine
 from apps.api.engine.test_chat import TestChatTurn as ChatTurn
 from apps.api.teach import try_chat
-from apps.workers import agent_test_cases as case_worker
 from sqlalchemy import text
 from tests.kb_workflow_test import _tenant_with_published_agent
 from tests.trial_call_placement_test import Line, _account, line  # noqa: F401
@@ -358,47 +357,6 @@ async def test_a_draft_with_no_engine_agent_is_not_testable_and_a_ready_one_is(
         )
         unready = await tc.readiness(session, agent_id)
     assert not unready.available and unready.reason and "Get it ready" in unready.reason
-
-
-async def test_saved_tests_of_an_agent_with_no_engine_agent_run_on_the_business_copy(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    tenant_id, agent_id = await _tenant_with_published_agent()
-    await _drop_own_ref(tenant_id, agent_id)
-    async with tenant_session(tenant_id) as session:
-        await session.execute(
-            text(
-                "INSERT INTO agent_test_cases (id, tenant_id, agent_id, title, caller_lines, "
-                "expected, status) VALUES (:i, :t, :a, 'Hours', '[\"When do you open?\"]'::jsonb, "
-                "'Says nine', 'queued')"
-            ),
-            {"i": uuid.uuid4(), "t": tenant_id, "a": agent_id},
-        )
-    talked_to: list[str] = []
-
-    class _Chat:
-        async def test_chat(self, ref: str, message: str, **_k: Any) -> ChatTurn:
-            talked_to.append(ref)
-            return _turn()
-
-    async def _no_pause() -> None:
-        return None
-
-    monkeypatch.setattr(case_worker, "chat_engine", lambda _engine=None: _Chat())
-    monkeypatch.setattr(case_worker, "_pause", _no_pause)
-    monkeypatch.setattr(
-        case_worker, "hosted_agent_limits", lambda _e: SimpleNamespace(knowledge_tool=None)
-    )
-    payload = {"tenant_id": str(tenant_id), "agent_id": str(agent_id)}
-    assert await case_worker.run_agent_test_cases({}, payload) == "done"
-    async with tenant_session(tenant_id) as session:
-        copy = (
-            await session.execute(
-                text("SELECT engine_agent_ref, business_only FROM agent_test_copies")
-            )
-        ).one()
-    assert copy.business_only
-    assert talked_to == [copy.engine_agent_ref]
 
 
 async def test_a_copy_under_a_live_call_is_tested_as_it_is(

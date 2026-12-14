@@ -1452,14 +1452,6 @@ class LeadTimelineOut(Strict):
     offset: int
 
 
-class CallLeadIn(Strict):
-    """D-21: an owner may dispatch a single AI call from the Leads table, with an
-    optional per-call note rendered into the agent's prompt."""
-
-    agent_id: UUID
-    context_note: str | None = Field(default=None, max_length=500)
-
-
 class CallLeadOut(Strict):
     status: Literal["queued", "blocked"]
     call_handle: str | None = None
@@ -1920,7 +1912,6 @@ __all__ = [
     "AttentionKind",
     "AttentionOut",
     "CallDetailOut",
-    "CallLeadIn",
     "CallLeadOut",
     "CallNotesOut",
     "CallSavedViewIn",

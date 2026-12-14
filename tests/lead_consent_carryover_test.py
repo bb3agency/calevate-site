@@ -148,8 +148,8 @@ async def test_the_manual_dial_button_now_refuses_a_consent_blocked_lead(
 
     async with _client() as http:
         response = await http.post(
-            f"/v1/leads/{lead_id}/call",
-            json={"agent_id": str(agent_id)},
+            "/v1/one-calls",
+            json={"lead_id": str(lead_id), "agent_id": str(agent_id), "reason": "A follow-up"},
             headers={
                 "Authorization": f"Bearer {token}",
                 "X-Org-Slug": slug,

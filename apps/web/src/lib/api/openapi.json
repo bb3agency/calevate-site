@@ -11290,97 +11290,6 @@
         "title": "CallInstructionOut",
         "type": "object"
       },
-      "CallLeadIn": {
-        "additionalProperties": false,
-        "description": "D-21: an owner may dispatch a single AI call from the Leads table, with an\noptional per-call note rendered into the agent's prompt.",
-        "properties": {
-          "agent_id": {
-            "format": "uuid",
-            "title": "Agent Id",
-            "type": "string"
-          },
-          "context_note": {
-            "anyOf": [
-              {
-                "maxLength": 500,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Context Note"
-          }
-        },
-        "required": [
-          "agent_id"
-        ],
-        "title": "CallLeadIn",
-        "type": "object"
-      },
-      "CallLeadOut": {
-        "additionalProperties": false,
-        "properties": {
-          "blocked_reason": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Blocked Reason"
-          },
-          "blocked_rule": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Blocked Rule"
-          },
-          "call_handle": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Call Handle"
-          },
-          "call_id": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Call Id"
-          },
-          "status": {
-            "enum": [
-              "queued",
-              "blocked"
-            ],
-            "title": "Status",
-            "type": "string"
-          }
-        },
-        "required": [
-          "status"
-        ],
-        "title": "CallLeadOut",
-        "type": "object"
-      },
       "CallLineRequestAdminOut": {
         "additionalProperties": false,
         "description": "The client's open request, as the operator raising its lines reads it.",
@@ -29790,42 +29699,6 @@
         "title": "ExtractionField",
         "type": "object"
       },
-      "ExtractionSchemaOut": {
-        "additionalProperties": false,
-        "description": "The stored list after the write, and the version it became.\n\n`changed` is here for the same reason `llm-defaults` carries it: a PUT is idempotent, so\nre-sending the list already on file is a request somebody made and a change nobody made,\nand the screen (and an auditor) needs to tell \"saved, new version\" from \"nothing moved\".",
-        "properties": {
-          "changed": {
-            "title": "Changed",
-            "type": "boolean"
-          },
-          "core_fields": {
-            "items": {
-              "$ref": "#/components/schemas/ExtractionField"
-            },
-            "title": "Core Fields",
-            "type": "array"
-          },
-          "fields": {
-            "items": {
-              "$ref": "#/components/schemas/ExtractionField"
-            },
-            "title": "Fields",
-            "type": "array"
-          },
-          "version": {
-            "title": "Version",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "fields",
-          "core_fields",
-          "version",
-          "changed"
-        ],
-        "title": "ExtractionSchemaOut",
-        "type": "object"
-      },
       "FactIn": {
         "additionalProperties": false,
         "properties": {
@@ -35157,58 +35030,6 @@
         "title": "HolderMistakeOut",
         "type": "object"
       },
-      "HolderOut": {
-        "additionalProperties": false,
-        "description": "The recorded holder, or `recorded: false` before there is one.",
-        "properties": {
-          "holder_email": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Holder Email"
-          },
-          "holder_name": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Holder Name"
-          },
-          "holder_type": {
-            "anyOf": [
-              {
-                "enum": [
-                  "individual",
-                  "business"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Holder Type"
-          },
-          "recorded": {
-            "title": "Recorded",
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "recorded"
-        ],
-        "title": "HolderOut",
-        "type": "object"
-      },
       "HolderPromptOut": {
         "additionalProperties": false,
         "properties": {
@@ -39839,6 +39660,70 @@
           "unchanged"
         ],
         "title": "LeadBulkOut",
+        "type": "object"
+      },
+      "LeadCallPermissionOut": {
+        "additionalProperties": false,
+        "description": "What the dial gate reads about this person, for their lead's page. Never the number.",
+        "properties": {
+          "captured_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Captured At"
+          },
+          "do_not_call": {
+            "title": "Do Not Call",
+            "type": "boolean"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          },
+          "permission_needed": {
+            "title": "Permission Needed",
+            "type": "boolean"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "granted",
+                  "declined",
+                  "withdrawn"
+                ],
+                "type": "string"
+              },
+              {
+                "const": "none",
+                "type": "string"
+              }
+            ],
+            "title": "Status"
+          }
+        },
+        "required": [
+          "status",
+          "captured_at",
+          "expires_at",
+          "do_not_call",
+          "permission_needed"
+        ],
+        "title": "LeadCallPermissionOut",
         "type": "object"
       },
       "LeadCallingIn": {
@@ -53282,25 +53167,6 @@
         "title": "ProgressOut",
         "type": "object"
       },
-      "PromoCheckIn": {
-        "additionalProperties": false,
-        "properties": {
-          "parts": {
-            "items": {
-              "$ref": "#/components/schemas/WordingIn"
-            },
-            "maxItems": 60,
-            "minItems": 1,
-            "title": "Parts",
-            "type": "array"
-          }
-        },
-        "required": [
-          "parts"
-        ],
-        "title": "PromoCheckIn",
-        "type": "object"
-      },
       "PromoReportOut": {
         "additionalProperties": false,
         "properties": {
@@ -59078,40 +58944,6 @@
         "title": "RememberedCallersOut",
         "type": "object"
       },
-      "RemoveContactsIn": {
-        "additionalProperties": false,
-        "properties": {
-          "contact_ids": {
-            "items": {
-              "format": "uuid",
-              "type": "string"
-            },
-            "maxItems": 1000,
-            "minItems": 1,
-            "title": "Contact Ids",
-            "type": "array"
-          }
-        },
-        "required": [
-          "contact_ids"
-        ],
-        "title": "RemoveContactsIn",
-        "type": "object"
-      },
-      "RemoveContactsOut": {
-        "additionalProperties": false,
-        "properties": {
-          "removed": {
-            "title": "Removed",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "removed"
-        ],
-        "title": "RemoveContactsOut",
-        "type": "object"
-      },
       "RenameIn": {
         "additionalProperties": false,
         "properties": {
@@ -61420,114 +61252,6 @@
           }
         },
         "title": "ScenarioQaText",
-        "type": "object"
-      },
-      "ScheduleCallbackIn": {
-        "additionalProperties": false,
-        "properties": {
-          "agent_id": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Agent Id"
-          },
-          "at": {
-            "format": "date-time",
-            "title": "At",
-            "type": "string"
-          },
-          "note": {
-            "anyOf": [
-              {
-                "maxLength": 200,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Note"
-          }
-        },
-        "required": [
-          "at"
-        ],
-        "title": "ScheduleCallbackIn",
-        "type": "object"
-      },
-      "ScheduleCallbackOut": {
-        "additionalProperties": false,
-        "properties": {
-          "blocked_reason": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Blocked Reason"
-          },
-          "blocked_rule": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Blocked Rule"
-          },
-          "callback_id": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Callback Id"
-          },
-          "requested_at": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Requested At"
-          },
-          "rescheduled": {
-            "default": false,
-            "title": "Rescheduled",
-            "type": "boolean"
-          },
-          "status": {
-            "enum": [
-              "scheduled",
-              "blocked"
-            ],
-            "title": "Status",
-            "type": "string"
-          }
-        },
-        "required": [
-          "status"
-        ],
-        "title": "ScheduleCallbackOut",
         "type": "object"
       },
       "ScheduleCancelledOut": {
@@ -70435,10 +70159,6 @@
             ],
             "title": "Source Call Id"
           },
-          "status": {
-            "title": "Status",
-            "type": "string"
-          },
           "title": {
             "title": "Title",
             "type": "string"
@@ -70452,7 +70172,6 @@
           "short_title",
           "caller_lines",
           "expected",
-          "status",
           "last_result",
           "last_error",
           "last_run_at",
@@ -79608,38 +79327,6 @@
         "title": "WindowOut",
         "type": "object"
       },
-      "WordingIn": {
-        "additionalProperties": false,
-        "properties": {
-          "kind": {
-            "default": "instruction",
-            "enum": [
-              "opening",
-              "instruction",
-              "answer",
-              "template"
-            ],
-            "title": "Kind",
-            "type": "string"
-          },
-          "where": {
-            "default": "Your wording",
-            "maxLength": 120,
-            "title": "Where",
-            "type": "string"
-          },
-          "wording": {
-            "maxLength": 20000,
-            "title": "Wording",
-            "type": "string"
-          }
-        },
-        "required": [
-          "wording"
-        ],
-        "title": "WordingIn",
-        "type": "object"
-      },
       "WorkIn": {
         "additionalProperties": false,
         "description": "\"What first?\": `answer_calls` drafts an inbound line, `call_leads` a campaign.",
@@ -79829,17 +79516,6 @@
             "title": "Script Digest",
             "type": "string"
           },
-          "script_live_version": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Script Live Version"
-          },
           "source_ids": {
             "items": {
               "format": "uuid",
@@ -79869,7 +79545,6 @@
           "status",
           "main_task",
           "script",
-          "script_live_version",
           "proposal",
           "source_ids",
           "script_digest"
@@ -94458,47 +94133,6 @@
         "x-calevate-permission": "agents:read"
       }
     },
-    "/v1/agents/{agent_id}/extraction-schema": {
-      "get": {
-        "description": "The agent's own list of details, kept read-only until it is dropped (D-1028, D-1029): no call reads it and no new campaign or line copies it. What a call notes is its campaign's or line's list (`/v1/campaigns/{id}/notes`, `/v1/inbound-lines/{id}/notes`), and a new one starts from the business's starting set (`/v1/lead-fields`).",
-        "operationId": "get_extraction_schema_v1_agents__agent_id__extraction_schema_get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "agent_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Agent Id",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ExtractionSchemaOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {}
-            },
-            "description": "RFC-9457 problem+json"
-          }
-        },
-        "summary": "The agent's own list of lead details, read-only",
-        "tags": [
-          "agents"
-        ],
-        "x-calevate-permission": "org:read"
-      }
-    },
     "/v1/agents/{agent_id}/first-words": {
       "get": {
         "description": "The first words of the agent's inbound line or campaign (send one of `line_id`, `campaign_id`), composed as its calls compose them: the opening with the notices it carries, whole. Speaks nothing and counts nothing, so a screen offers the play button only where a press can play. A Clear voice answers `playable: false` with `first_words_needs_studio_voice`; a work with no script yet, `first_words_not_written`.",
@@ -95524,47 +95158,6 @@
           }
         },
         "summary": "Save a test written by hand",
-        "tags": [
-          "teach"
-        ],
-        "x-calevate-permission": "agents:write"
-      }
-    },
-    "/v1/agents/{agent_id}/test-cases/run": {
-      "post": {
-        "description": "Runs in the background, a few seconds per caller line. Poll `GET /v1/agents/{agent_id}/test-cases` while any test is `queued` or `running`.",
-        "operationId": "run_test_cases_v1_agents__agent_id__test_cases_run_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "agent_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Agent Id",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/TestCasesOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {}
-            },
-            "description": "RFC-9457 problem+json"
-          }
-        },
-        "summary": "Run every saved test against the live agent",
         "tags": [
           "teach"
         ],
@@ -103004,56 +102597,6 @@
         "x-calevate-permission": "leads:dispatch"
       }
     },
-    "/v1/campaigns/{campaign_id}/contacts/remove": {
-      "post": {
-        "operationId": "remove_campaign_contacts_v1_campaigns__campaign_id__contacts_remove_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "campaign_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Campaign Id",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/RemoveContactsIn"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RemoveContactsOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {}
-            },
-            "description": "RFC-9457 problem+json"
-          }
-        },
-        "summary": "Take people never tried off a campaign that has not stopped",
-        "tags": [
-          "campaigns"
-        ],
-        "x-calevate-permission": "leads:dispatch"
-      }
-    },
     "/v1/campaigns/{campaign_id}/cost-estimate": {
       "get": {
         "operationId": "cost_estimate_v1_campaigns__campaign_id__cost_estimate_get",
@@ -106516,6 +106059,47 @@
         "x-calevate-permission": "leads:dispatch"
       }
     },
+    "/v1/compliance/call-consent/leads/{lead_id}": {
+      "get": {
+        "description": "By the lead and not the number, so no phone number is in an address.",
+        "operationId": "lead_call_permission_v1_compliance_call_consent_leads__lead_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "lead_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Lead Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeadCallPermissionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Whether this lead said they may be called, and what stops a call to them",
+        "tags": [
+          "compliance"
+        ],
+        "x-calevate-permission": "leads:read"
+      }
+    },
     "/v1/compliance/call-consent/policy": {
       "get": {
         "operationId": "get_outbound_consent_policy_v1_compliance_call_consent_policy_get",
@@ -107247,44 +106831,6 @@
           "compliance"
         ],
         "x-calevate-permission": "org:manage"
-      }
-    },
-    "/v1/compliance/promo-check": {
-      "post": {
-        "operationId": "promo_check_v1_compliance_promo_check_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/PromoCheckIn"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PromoReportOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {}
-            },
-            "description": "RFC-9457 problem+json"
-          }
-        },
-        "summary": "Check wording for offers and selling before a call says it",
-        "tags": [
-          "compliance"
-        ],
-        "x-calevate-permission": "agents:read"
       }
     },
     "/v1/compliance/promo-check/agents/{agent_id}": {
@@ -118238,106 +117784,6 @@
         "x-calevate-permission": "leads:write"
       }
     },
-    "/v1/leads/{lead_id}/call": {
-      "post": {
-        "operationId": "call_lead_v1_leads__lead_id__call_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "lead_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Lead Id",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CallLeadIn"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CallLeadOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {}
-            },
-            "description": "RFC-9457 problem+json"
-          }
-        },
-        "summary": "Dispatch one AI call to this lead (D-21) \u2014 compliance-gated, idempotent",
-        "tags": [
-          "crm"
-        ],
-        "x-calevate-permission": "leads:dispatch"
-      }
-    },
-    "/v1/leads/{lead_id}/callbacks": {
-      "post": {
-        "operationId": "schedule_callback_v1_leads__lead_id__callbacks_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "lead_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Lead Id",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ScheduleCallbackIn"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ScheduleCallbackOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {}
-            },
-            "description": "RFC-9457 problem+json"
-          }
-        },
-        "summary": "Call this lead back at a chosen time, 09:00-21:00 IST \u2014 gated, idempotent",
-        "tags": [
-          "crm"
-        ],
-        "x-calevate-permission": "leads:dispatch"
-      }
-    },
     "/v1/leads/{lead_id}/captured": {
       "get": {
         "description": "The core every lead carries first (`calevate_shared.lead_fields`), then the\nbusiness fields of the version the lead was captured under, then any value from an\nearlier version \u2014 so a business moved to new fields still reads its old answers.",
@@ -119547,34 +118993,6 @@
         "x-calevate-permission": "leads:write"
       }
     },
-    "/v1/numbers/holder": {
-      "get": {
-        "operationId": "get_holder_v1_numbers_holder_get",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HolderOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {}
-            },
-            "description": "RFC-9457 problem+json"
-          }
-        },
-        "summary": "Who this account's numbers are registered to, when it was recorded",
-        "tags": [
-          "campaigns"
-        ],
-        "x-calevate-permission": "org:read"
-      }
-    },
     "/v1/numbers/own/available": {
       "get": {
         "operationId": "own_numbers_available_v1_numbers_own_available_get",
@@ -119860,7 +119278,7 @@
     },
     "/v1/one-calls": {
       "post": {
-        "description": "Reaches the person by number, lead or earlier call, then dials through\n`crm/lead_dial` or books through the call-back path (`crm/one_call.py`). The key is\nrequired for `POST /v1/leads/{id}/call`'s reason: the attempt rings a real phone.",
+        "description": "Reaches the person by number, lead or earlier call, then dials through\n`crm/lead_dial` or books through the call-back path (`crm/one_call.py`). The key is\nrequired rather than honoured when present: an optional one dedupes only the callers\nthat remember to send it, and a repeat rings a real phone.",
         "operationId": "make_one_call_v1_one_calls_post",
         "requestBody": {
           "content": {

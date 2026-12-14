@@ -112,15 +112,6 @@ async def put_campaign_live(
         )
         if ref is None:
             return None
-        # The agent's script version a campaign put live (before D-1003) no longer
-        # describes anything: the agent's own script is untouched.
-        await session.execute(
-            text(
-                "UPDATE campaigns SET script_live_version = NULL "
-                "WHERE id = :cid AND script_live_version IS NOT NULL"
-            ),
-            {"cid": campaign_id},
-        )
     return ref
 
 

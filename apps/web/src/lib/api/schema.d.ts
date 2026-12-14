@@ -4835,26 +4835,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/agents/{agent_id}/extraction-schema": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * The agent's own list of lead details, read-only
-         * @description The agent's own list of details, kept read-only until it is dropped (D-1028, D-1029): no call reads it and no new campaign or line copies it. What a call notes is its campaign's or line's list (`/v1/campaigns/{id}/notes`, `/v1/inbound-lines/{id}/notes`), and a new one starts from the business's starting set (`/v1/lead-fields`).
-         */
-        get: operations["get_extraction_schema_v1_agents__agent_id__extraction_schema_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/v1/agents/{agent_id}/first-words": {
         parameters: {
             query?: never;
@@ -5177,26 +5157,6 @@ export interface paths {
         put?: never;
         /** Save a test written by hand */
         post: operations["create_test_case_v1_agents__agent_id__test_cases_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/agents/{agent_id}/test-cases/run": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Run every saved test against the live agent
-         * @description Runs in the background, a few seconds per caller line. Poll `GET /v1/agents/{agent_id}/test-cases` while any test is `queued` or `running`.
-         */
-        post: operations["run_test_cases_v1_agents__agent_id__test_cases_run_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -7947,23 +7907,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/campaigns/{campaign_id}/contacts/remove": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Take people never tried off a campaign that has not stopped */
-        post: operations["remove_campaign_contacts_v1_campaigns__campaign_id__contacts_remove_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/v1/campaigns/{campaign_id}/cost-estimate": {
         parameters: {
             query?: never;
@@ -9315,6 +9258,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/compliance/call-consent/leads/{lead_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Whether this lead said they may be called, and what stops a call to them
+         * @description By the lead and not the number, so no phone number is in an address.
+         */
+        get: operations["lead_call_permission_v1_compliance_call_consent_leads__lead_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/compliance/call-consent/policy": {
         parameters: {
             query?: never;
@@ -9685,23 +9648,6 @@ export interface paths {
          * @description Records who accepted which version, when and from which address. Outbound calling needs a current acceptance; a new version needs accepting again.
          */
         post: operations["accept_outbound_pledge_v1_compliance_outbound_pledge_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/compliance/promo-check": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Check wording for offers and selling before a call says it */
-        post: operations["promo_check_v1_compliance_promo_check_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -13886,40 +13832,6 @@ export interface paths {
         patch: operations["patch_lead_v1_leads__lead_id__patch"];
         trace?: never;
     };
-    "/v1/leads/{lead_id}/call": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Dispatch one AI call to this lead (D-21) — compliance-gated, idempotent */
-        post: operations["call_lead_v1_leads__lead_id__call_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/leads/{lead_id}/callbacks": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Call this lead back at a chosen time, 09:00-21:00 IST — gated, idempotent */
-        post: operations["schedule_callback_v1_leads__lead_id__callbacks_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/v1/leads/{lead_id}/captured": {
         parameters: {
             query?: never;
@@ -14448,23 +14360,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/numbers/holder": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Who this account's numbers are registered to, when it was recorded */
-        get: operations["get_holder_v1_numbers_holder_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/v1/numbers/own/available": {
         parameters: {
             query?: never;
@@ -14589,7 +14484,8 @@ export interface paths {
          * Make a call: one AI call to one person now or at a time — gated, idempotent
          * @description Reaches the person by number, lead or earlier call, then dials through
          *     `crm/lead_dial` or books through the call-back path (`crm/one_call.py`). The key is
-         *     required for `POST /v1/leads/{id}/call`'s reason: the attempt rings a real phone.
+         *     required rather than honoured when present: an optional one dedupes only the callers
+         *     that remember to send it, and a repeat rings a real phone.
          */
         post: operations["make_one_call_v1_one_calls_post"];
         delete?: never;
@@ -21149,36 +21045,6 @@ export interface components {
             section?: string | null;
             /** Text */
             text: string;
-        };
-        /**
-         * CallLeadIn
-         * @description D-21: an owner may dispatch a single AI call from the Leads table, with an
-         *     optional per-call note rendered into the agent's prompt.
-         */
-        CallLeadIn: {
-            /**
-             * Agent Id
-             * Format: uuid
-             */
-            agent_id: string;
-            /** Context Note */
-            context_note?: string | null;
-        };
-        /** CallLeadOut */
-        CallLeadOut: {
-            /** Blocked Reason */
-            blocked_reason?: string | null;
-            /** Blocked Rule */
-            blocked_rule?: string | null;
-            /** Call Handle */
-            call_handle?: string | null;
-            /** Call Id */
-            call_id?: string | null;
-            /**
-             * Status
-             * @enum {string}
-             */
-            status: "queued" | "blocked";
         };
         /**
          * CallLineRequestAdminOut
@@ -28004,24 +27870,6 @@ export interface components {
              */
             type: "text" | "number" | "bool" | "enum" | "date";
         };
-        /**
-         * ExtractionSchemaOut
-         * @description The stored list after the write, and the version it became.
-         *
-         *     `changed` is here for the same reason `llm-defaults` carries it: a PUT is idempotent, so
-         *     re-sending the list already on file is a request somebody made and a change nobody made,
-         *     and the screen (and an auditor) needs to tell "saved, new version" from "nothing moved".
-         */
-        ExtractionSchemaOut: {
-            /** Changed */
-            changed: boolean;
-            /** Core Fields */
-            core_fields: components["schemas"]["ExtractionField"][];
-            /** Fields */
-            fields: components["schemas"]["ExtractionField"][];
-            /** Version */
-            version: number;
-        };
         /** FactIn */
         FactIn: {
             /**
@@ -29890,20 +29738,6 @@ export interface components {
              */
             status: "repaired" | "repairing" | "told";
         };
-        /**
-         * HolderOut
-         * @description The recorded holder, or `recorded: false` before there is one.
-         */
-        HolderOut: {
-            /** Holder Email */
-            holder_email?: string | null;
-            /** Holder Name */
-            holder_name?: string | null;
-            /** Holder Type */
-            holder_type?: ("individual" | "business") | null;
-            /** Recorded */
-            recorded: boolean;
-        };
         /** HolderPromptOut */
         HolderPromptOut: {
             /**
@@ -31558,6 +31392,22 @@ export interface components {
             scope: "ids" | "filter";
             /** Unchanged */
             unchanged: number;
+        };
+        /**
+         * LeadCallPermissionOut
+         * @description What the dial gate reads about this person, for their lead's page. Never the number.
+         */
+        LeadCallPermissionOut: {
+            /** Captured At */
+            captured_at: string | null;
+            /** Do Not Call */
+            do_not_call: boolean;
+            /** Expires At */
+            expires_at: string | null;
+            /** Permission Needed */
+            permission_needed: boolean;
+            /** Status */
+            status: ("granted" | "declined" | "withdrawn") | "none";
         };
         /**
          * LeadCallingIn
@@ -36168,11 +36018,6 @@ export interface components {
             /** Waiting For Calling Hours */
             waiting_for_calling_hours: boolean;
         };
-        /** PromoCheckIn */
-        PromoCheckIn: {
-            /** Parts */
-            parts: components["schemas"]["WordingIn"][];
-        };
         /** PromoReportOut */
         PromoReportOut: {
             /** Blocks Launch */
@@ -38399,16 +38244,6 @@ export interface components {
             /** More */
             more: boolean;
         };
-        /** RemoveContactsIn */
-        RemoveContactsIn: {
-            /** Contact Ids */
-            contact_ids: string[];
-        };
-        /** RemoveContactsOut */
-        RemoveContactsOut: {
-            /** Removed */
-            removed: number;
-        };
         /** RenameIn */
         RenameIn: {
             /** Name */
@@ -39270,39 +39105,6 @@ export interface components {
              * @default
              */
             question: string;
-        };
-        /** ScheduleCallbackIn */
-        ScheduleCallbackIn: {
-            /** Agent Id */
-            agent_id?: string | null;
-            /**
-             * At
-             * Format: date-time
-             */
-            at: string;
-            /** Note */
-            note?: string | null;
-        };
-        /** ScheduleCallbackOut */
-        ScheduleCallbackOut: {
-            /** Blocked Reason */
-            blocked_reason?: string | null;
-            /** Blocked Rule */
-            blocked_rule?: string | null;
-            /** Callback Id */
-            callback_id?: string | null;
-            /** Requested At */
-            requested_at?: string | null;
-            /**
-             * Rescheduled
-             * @default false
-             */
-            rescheduled: boolean;
-            /**
-             * Status
-             * @enum {string}
-             */
-            status: "scheduled" | "blocked";
         };
         /**
          * ScheduleCancelledOut
@@ -42706,8 +42508,6 @@ export interface components {
             short_title: string;
             /** Source Call Id */
             source_call_id: string | null;
-            /** Status */
-            status: string;
             /** Title */
             title: string;
         };
@@ -46034,22 +45834,6 @@ export interface components {
             /** Start */
             start: string;
         };
-        /** WordingIn */
-        WordingIn: {
-            /**
-             * Kind
-             * @default instruction
-             * @enum {string}
-             */
-            kind: "opening" | "instruction" | "answer" | "template";
-            /**
-             * Where
-             * @default Your wording
-             */
-            where: string;
-            /** Wording */
-            wording: string;
-        };
         /**
          * WorkIn
          * @description "What first?": `answer_calls` drafts an inbound line, `call_leads` a campaign.
@@ -46122,8 +45906,6 @@ export interface components {
             script_details?: string[];
             /** Script Digest */
             script_digest: string;
-            /** Script Live Version */
-            script_live_version: number | null;
             /** Source Ids */
             source_ids: string[];
             /** Status */
@@ -55226,37 +55008,6 @@ export interface operations {
             };
         };
     };
-    get_extraction_schema_v1_agents__agent_id__extraction_schema_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                agent_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ExtractionSchemaOut"];
-                };
-            };
-            /** @description RFC-9457 problem+json */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": unknown;
-                };
-            };
-        };
-    };
     read_first_words_v1_agents__agent_id__first_words_get: {
         parameters: {
             query?: {
@@ -55964,37 +55715,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TestCaseOut"];
-                };
-            };
-            /** @description RFC-9457 problem+json */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": unknown;
-                };
-            };
-        };
-    };
-    run_test_cases_v1_agents__agent_id__test_cases_run_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                agent_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TestCasesOut"];
                 };
             };
             /** @description RFC-9457 problem+json */
@@ -61010,41 +60730,6 @@ export interface operations {
             };
         };
     };
-    remove_campaign_contacts_v1_campaigns__campaign_id__contacts_remove_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                campaign_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["RemoveContactsIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RemoveContactsOut"];
-                };
-            };
-            /** @description RFC-9457 problem+json */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": unknown;
-                };
-            };
-        };
-    };
     cost_estimate_v1_campaigns__campaign_id__cost_estimate_get: {
         parameters: {
             query?: never;
@@ -63603,6 +63288,37 @@ export interface operations {
             };
         };
     };
+    lead_call_permission_v1_compliance_call_consent_leads__lead_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                lead_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeadCallPermissionOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
     get_outbound_consent_policy_v1_compliance_call_consent_policy_get: {
         parameters: {
             query?: never;
@@ -64220,39 +63936,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OutboundPledgeOut"];
-                };
-            };
-            /** @description RFC-9457 problem+json */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": unknown;
-                };
-            };
-        };
-    };
-    promo_check_v1_compliance_promo_check_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PromoCheckIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PromoReportOut"];
                 };
             };
             /** @description RFC-9457 problem+json */
@@ -72273,76 +71956,6 @@ export interface operations {
             };
         };
     };
-    call_lead_v1_leads__lead_id__call_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                lead_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CallLeadIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CallLeadOut"];
-                };
-            };
-            /** @description RFC-9457 problem+json */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": unknown;
-                };
-            };
-        };
-    };
-    schedule_callback_v1_leads__lead_id__callbacks_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                lead_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ScheduleCallbackIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ScheduleCallbackOut"];
-                };
-            };
-            /** @description RFC-9457 problem+json */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": unknown;
-                };
-            };
-        };
-    };
     get_lead_captured_v1_leads__lead_id__captured_get: {
         parameters: {
             query?: never;
@@ -73278,35 +72891,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SeenOut"];
-                };
-            };
-            /** @description RFC-9457 problem+json */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": unknown;
-                };
-            };
-        };
-    };
-    get_holder_v1_numbers_holder_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HolderOut"];
                 };
             };
             /** @description RFC-9457 problem+json */

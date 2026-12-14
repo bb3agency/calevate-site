@@ -1,4 +1,4 @@
-"""The extraction rules every "What it notes" list is held to, and the agent's read-only list.
+"""The extraction rules every "What it notes" list is held to.
 
 D-460 gave a client owner the power to write the list of details a call notes; D-1028 moved
 that list onto each campaign and inbound line, and D-1029 removed the agent-level writes. The
@@ -12,8 +12,6 @@ applies to every job's list, so they are pinned here through a line's notes rout
    prompt on every call the job takes, so the cost is not the row. `MAX_*` is imported rather
    than retyped so the tests move with the constants.
 3. **The optional `reason` is optional.** A detail with no reason saves.
-4. **The agent's own list is a read.** Its GET still answers (a bare agent reads version 0)
-   and a stranger's id is 404.
 """
 
 from __future__ import annotations
@@ -31,7 +29,6 @@ from apps.api.agents.extraction_routes import (
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.inbound import lines
 from apps.api.main import app
-from calevate_shared.lead_fields import CORE_LEAD_FIELDS
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from tests.conftest import create_org_with_receptionist
@@ -166,34 +163,3 @@ async def test_too_many_choices_on_one_detail_are_refused() -> None:
     )
     assert response.status_code == 422
     assert response.json()["type"].endswith("/extraction_field_choices_invalid")
-
-
-async def test_an_agent_with_no_schema_reads_empty() -> None:
-    from apps.api.agents import lifecycle
-
-    tenant_id, _seeded, token = await _tenant()
-    async with tenant_session(tenant_id) as session:
-        bare_agent = await lifecycle.create_agent(
-            session,
-            tenant_id=tenant_id,
-            name="Bare",
-            direction="inbound",
-            language_primary="te-IN",
-        )
-    async with _client() as http:
-        got = await http.get(f"/v1/agents/{bare_agent}/extraction-schema", headers=_bearer(token))
-        assert got.status_code == 200
-        body = got.json()
-        assert {k: body[k] for k in ("fields", "version", "changed")} == {
-            "fields": [],
-            "version": 0,
-            "changed": False,
-        }
-        assert [f["key"] for f in body["core_fields"]] == [f.key for f in CORE_LEAD_FIELDS]
-
-
-async def test_get_on_an_unknown_agent_is_404() -> None:
-    _tid, _agent, token = await _tenant()
-    async with _client() as http:
-        r = await http.get(f"/v1/agents/{uuid.uuid4()}/extraction-schema", headers=_bearer(token))
-    assert r.status_code == 404
