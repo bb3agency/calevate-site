@@ -26,7 +26,7 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
+from decimal import Decimal, InvalidOperation
 from typing import Any, Final, Literal, Protocol, get_args
 from urllib.parse import quote
 
@@ -44,7 +44,6 @@ from calevate_shared.voice_session import CarrierName
 from redis.exceptions import RedisError
 
 from apps.api.core.errors import ProblemError
-from apps.api.core.fx import usd_inr_rate_now
 from apps.api.core.logging import get_logger
 from apps.api.core.redis import get_redis
 from apps.api.core.settings import get_settings
@@ -139,22 +138,15 @@ def _seconds(value: object) -> int | None:
     return int(text) if text.isdigit() else None
 
 
-_USD_Q: Final = Decimal("0.0001")
-
-
 def _usd(value: object) -> Decimal | None:
-    """Plivo's `monthly_rental_rate` in dollars; None when the row states none. Its page says
-    "Monthly rental fee in USD" (`plivo/numbers_phone-numbers.md`), while an India account is
-    priced in rupees on its console. An operator who has read that says so in
-    `Settings.plivo_price_list_currency`, and the figure is then converted: read as dollars, a
-    rent of 200 rupees would be shown as 200 dollars."""
+    """Plivo's `monthly_rental_rate` as it states it, "Monthly rental fee in USD"
+    (`plivo/numbers_phone-numbers.md`); None when the row states none. An India account's is in
+    rupees whatever the field is called (`campaigns/number_accounts.rent_currency`), so it is
+    shown and never metered."""
     try:
-        stated = None if value is None else Decimal(str(value))
+        return None if value is None else Decimal(str(value))
     except InvalidOperation:
         return None
-    if stated is None or get_settings().plivo_price_list_currency != "INR":
-        return stated
-    return (stated / usd_inr_rate_now().rate).quantize(_USD_Q, rounding=ROUND_HALF_UP)
 
 
 def _amount(value: object) -> Decimal | None:

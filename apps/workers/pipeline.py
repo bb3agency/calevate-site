@@ -5162,6 +5162,159 @@ async def _call_row_began(
     return value if isinstance(value, datetime) else None
 
 
+#: Was the agent of an incoming call stopped when the call began: out of credit, held by the healer
+#: (`agents.inbound_silenced_at`), or the platform in a maintenance window, which puts its message
+#: on every answering agent as the drain begins and takes it off once the window has ended.
+_AGENT_WAS_STOPPED_SQL: Final = (
+    "SELECT EXISTS (SELECT 1 FROM calls c JOIN agents a ON a.id = c.agent_id "
+    "AND a.tenant_id = c.tenant_id WHERE c.id = :cid AND c.tenant_id = :tid "
+    "AND a.inbound_silenced_at <= :at) "
+    "OR EXISTS (SELECT 1 FROM platform_maintenance_windows w WHERE w.draining_since <= :at "
+    "AND (w.ended_at IS NULL OR w.ended_at > :at))"
+)
+
+
+async def _agent_was_stopped(
+    session: AsyncSession, *, tenant_id: UUID, call_id: UUID, at: datetime
+) -> bool:
+    found = await session.execute(
+        text(_AGENT_WAS_STOPPED_SQL), {"tid": tenant_id, "cid": call_id, "at": at}
+    )
+    return bool(found.scalar())
+
+
+#: `usage_events.meta.kind` of what a call turned out to have used after it was metered.
+LATE_USAGE_META_KIND: Final = "late_usage"
+
+#: What has been metered of a call so far, and the row of its minute, whose facts (the trial, the
+#: voice, the month) a later row of the same call repeats. A row's counts are the call's whole
+#: counts as they stood when it was written, so the highest is how far the ledger has got.
+_METERED_SO_FAR_SQL: Final = text(
+    "SELECT max((meta->>'llm_input_tokens')::bigint), max((meta->>'llm_output_tokens')::bigint), "
+    "max((meta->>'llm_cached_input_tokens')::bigint), max((meta->>'tts_characters')::bigint), "
+    "sum(qty) FILTER (WHERE unit_type = 'tts_kchars'), "
+    "(SELECT jsonb_object_agg(s.leg, s.qty) FROM (SELECT (b.meta->>'backup') || ':' || "
+    "(b.meta->>'unit') AS leg, sum(b.qty) AS qty FROM usage_events b WHERE b.tenant_id = :tid "
+    "AND b.call_id = :cid AND b.meta ? 'backup' GROUP BY 1) s) "
+    "FROM usage_events WHERE tenant_id = :tid AND call_id = :cid"
+)
+_MINUTE_ROW_SQL: Final = text(
+    "SELECT meta, occurred_at FROM usage_events WHERE tenant_id = :tid AND call_id = :cid "
+    "AND unit_type = 'platform_min' LIMIT 1"
+)
+
+
+async def _meter_late_usage(
+    session: AsyncSession,
+    snapshot: ExecutionSnapshot,
+    *,
+    minute_cost: MinuteCost | None,
+    tenant_id: UUID,
+    call_id: UUID,
+) -> int:
+    """What a metered call used beyond what its rows hold: our cost only.
+
+    A call the sweep settled without our loop's last word is metered on what the loop had said so
+    far, or on nothing, and its whole report can come later. The ledger is append-only (hard rule
+    4), so the difference is a row of its own, `other` like every correction, at the same attested
+    prices and in the call's own month. The caller holds the call's lock and each row carries the
+    counts it brought the call up to, so a report that arrives twice adds nothing. The client is
+    billed by the call's length, which no later report changes."""
+    if minute_cost is None:
+        return 0
+    binds = {"tid": tenant_id, "cid": call_id}
+    minute = (await session.execute(_MINUTE_ROW_SQL, binds)).first()
+    if minute is None:
+        return 0
+    held, at = dict(minute[0]), minute[1]
+    so_far = (await session.execute(_METERED_SO_FAR_SQL, binds)).one()
+    legs: list[tuple[str, Decimal, Decimal | None, dict[str, Any]]] = []
+    usage = snapshot.llm_usage
+    if minute_cost.own_model is not None and usage is not None:
+        more = CallLlmUsage(
+            input_tokens=max((usage.input_tokens or 0) - int(so_far[0] or 0), 0),
+            output_tokens=max((usage.output_tokens or 0) - int(so_far[1] or 0), 0),
+            cached_input_tokens=max((usage.cached_input_tokens or 0) - int(so_far[2] or 0), 0),
+        )
+        # A model's input row at no tokens is kept for the sampler on a call's own rows only.
+        legs += [
+            (unit, qty, price, {})
+            for unit, qty, price in _own_model_rows(
+                minute_cost.own_model, more, tenant_id=tenant_id, call_id=call_id
+            )
+            if qty > 0
+        ]
+    metered_chars = so_far[3]
+    if metered_chars is None:
+        # Metered on the transcript (`spoken_characters`), or on no words at all.
+        metered_chars = int(Decimal(str(so_far[4] or 0)) * _CHARS_PER_KCHAR)
+    chars = max((snapshot.tts_characters or 0) - int(metered_chars), 0)
+    if chars and held.get("voice_tier") == PLAN_BILLED_VOICE_TIER:
+        spoken = await _tts_cost_rows(
+            session,
+            tenant_id=tenant_id,
+            call_id=call_id,
+            voice=PLAN_BILLED_VOICE_TIER,
+            characters=chars,
+            engine_tts_inr=None,
+            at=at,
+        )
+        if spoken:
+            # Out of the plan's allotment (`spend_routes._TTS_ATTRIBUTED_SQL` reads the name).
+            plan = {"backup_component": "voice", "backup_provider": PLAN_BILLED_VOICE}
+            legs += [("kchars", qty, price, plan) for _unit, qty, price in spoken]
+            await bump_cartesia_volume(
+                session,
+                month=ist_billing_month(at),
+                characters=Decimal(chars),
+                call_minutes=Decimal(0),
+            )
+    stood_in = so_far[5] or {}
+    for position, used in enumerate(snapshot.backup_usage):
+        named: dict[str, Any] = {
+            "backup": position,
+            "backup_component": used.component,
+            "backup_provider": used.provider,
+            "backup_model": used.model,
+        }
+        for unit, qty, price in await _backup_rows(
+            session, used, tenant_id=tenant_id, call_id=call_id, at=at
+        ):
+            beyond = qty - Decimal(str(stood_in.get(f"{position}:{unit}", 0)))
+            if beyond > 0:
+                legs.append((unit, beyond, price, named))
+    counts = {
+        "llm_input_tokens": usage.input_tokens if usage else None,
+        "llm_output_tokens": usage.output_tokens if usage else None,
+        "llm_cached_input_tokens": usage.cached_input_tokens if usage else None,
+        TTS_CHARACTERS_META_KEY: snapshot.tts_characters,
+    }
+    for unit, qty, price, named in legs:
+        await session.execute(
+            text(
+                "INSERT INTO usage_events (id, tenant_id, call_id, unit_type, qty, "
+                "unit_cost_paid, occurred_at, meta, created_at) VALUES (:id, :tid, :cid, "
+                "'other', :qty, :cost, :at, CAST(:meta AS jsonb), now())"
+            ),
+            {
+                **binds,
+                "id": uuid7(),
+                "qty": qty,
+                "cost": price,
+                "at": at,
+                "meta": _json(
+                    {**held, **counts, **named, "kind": LATE_USAGE_META_KIND, "unit": unit}
+                ),
+            },
+        )
+    if legs:
+        log.info(
+            "late_usage_metered",
+            extra={"call_id": str(call_id), "tenant_id": str(tenant_id), "rows": len(legs)},
+        )
+    return len(legs)
+
+
 async def _meter(tenant_id: UUID, call_id: UUID, snapshot: ExecutionSnapshot) -> int:
     """Write the cost ledger. Append-only (hard rule 4), so the guard against a
     double-run is a pre-check, not an upsert: a compensating entry is the only fix
@@ -5271,9 +5424,7 @@ async def _meter(tenant_id: UUID, call_id: UUID, snapshot: ExecutionSnapshot) ->
                 # row whose two halves describe different configurations.
                 text(
                     "SELECT a.tts_voice, a.llm_model, o.default_llm_model, "
-                    # When this call's agent was stopped, if it is: an incoming call since then
-                    # met the stopped words, on an engine that does not say so itself.
-                    "CASE WHEN c.direction = 'inbound' THEN a.inbound_silenced_at END "
+                    "c.direction = 'inbound' "
                     "FROM calls c "
                     "LEFT JOIN agents a ON a.id = c.agent_id AND a.tenant_id = c.tenant_id "
                     "LEFT JOIN organizations o ON o.id = c.tenant_id "
@@ -5287,8 +5438,8 @@ async def _meter(tenant_id: UUID, call_id: UUID, snapshot: ExecutionSnapshot) ->
         # produce, so it is spelled as one absent triple rather than as a `None` guard
         # repeated at each use — three guards is three chances for one of them to answer
         # differently about the same row.
-        voice_id, agent_model, organization_model, silenced_at = (
-            config_row if config_row is not None else (None, None, None, None)
+        voice_id, agent_model, organization_model, inbound = (
+            config_row if config_row is not None else (None, None, None, False)
         )
         # THE RUNG A CALL IS METERED ON. There is one voice quality now (the single-tier
         # voice decision), so every call bills at the plan's BASE overage rate — a single
@@ -5369,7 +5520,9 @@ async def _meter(tenant_id: UUID, call_id: UUID, snapshot: ExecutionSnapshot) ->
             )
         ).first()
         if already:
-            return 0
+            return await _meter_late_usage(
+                session, snapshot, minute_cost=minute_cost, tenant_id=tenant_id, call_id=call_id
+            )
 
         duration_s = _billable_seconds(snapshot, tenant_id=tenant_id, call_id=call_id)
         transferred = _transferred_line(snapshot, duration_s)
@@ -5398,9 +5551,11 @@ async def _meter(tenant_id: UUID, call_id: UUID, snapshot: ExecutionSnapshot) ->
         # A caller told that the call cannot be taken was not served by the client's agent. Our
         # cost is metered as on any call; the client's minutes are none, so nothing is charged,
         # and an account out of credit is not driven further into debt by callers it turns away.
-        turned_away = snapshot.turned_away or (
-            silenced_at is not None and silenced_at <= call_started_at
-        )
+        turned_away = snapshot.turned_away
+        if turned_away is None:
+            turned_away = bool(inbound) and await _agent_was_stopped(
+                session, tenant_id=tenant_id, call_id=call_id, at=call_started_at
+            )
         client_s = Decimal(0) if turned_away else duration_s
         turns, agent_chars = await _agent_transcript(session, tenant_id=tenant_id, call_id=call_id)
         spoken_chars, spoken_source = spoken_characters(snapshot.tts_characters, agent_chars)

@@ -72,8 +72,13 @@ class NumberAccount:
 
 def rent_currency(engine: str | None) -> RentCurrency | None:
     """The currency a number's rent is stated in by the account that holds it. Plivo's answer
-    names none and its India accounts pay in rupees, so there it is what an operator recorded."""
-    return get_settings().plivo_price_list_currency if engine == "pipecat" else "USD"
+    names none, and an account that rents Indian numbers must be in rupees ("Account currency:
+    Must be INR", `own-loop-findings/2026-12-02/plivo/voice-agents_audio-streaming_concepts_
+    audio-streaming-guide.md`, India Numbers), so it is rupees unless an operator recorded
+    otherwise."""
+    if engine == "pipecat":
+        return get_settings().plivo_price_list_currency or "INR"
+    return "USD"
 
 
 def _buying_blocked(engine: EngineName) -> str | None:
