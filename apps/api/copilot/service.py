@@ -518,6 +518,18 @@ _REPEAT_RESULT: Final = (
     "for something different."
 )
 
+#: What the model is told about the other calls of a turn that did one act. Every call of a
+#: turn is answered: a model told nothing about one believes it ran, and Gemini's native
+#: endpoint refuses the next request when a `functionCall` has no `functionResponse`.
+_OTHER_CALL_NOT_RUN: Final = (
+    "Not run: one change or screen at a time. Call it again now if the person still needs it."
+)
+_NOT_RUN: Final = "Not run:"
+
+#: Said beside a proposal when the same turn asked for other changes too: the answer ends at
+#: the card, so nothing else would tell the person the rest was not proposed.
+MORE_CHANGES_LINE: Final = "Confirm this one first, then ask me for the rest."
+
 #: The person's line for a lookup stopped at `READ_TOOL_BUDGET_S` (the model is told more).
 READ_TIMED_OUT_PLAIN: Final = "That took too long to look up."
 
@@ -1850,18 +1862,30 @@ def _with_tool_result(
 
     `result` is authored by us and names ids and shapes only: it becomes prompt text, and a
     refusal that quoted a value would put that value in front of the provider (hard rule 6).
+
+    The turn's other calls are replayed and answered too, in the order the model made them
+    (`_OTHER_CALL_NOT_RUN`).
     """
+    made = list(outcome.tool_calls)
+    at = made.index(call.wire or call)
     return [
         *messages,
         _with_native_parts(
             {
                 "role": "assistant",
                 "content": outcome.content or None,
-                "tool_calls": [chat.replayed_tool_call(call)],
+                "tool_calls": [chat.replayed_tool_call(other) for other in made],
             },
             outcome,
         ),
-        {"role": "tool", "tool_call_id": call.id, "content": result},
+        *(
+            {
+                "role": "tool",
+                "tool_call_id": other.id,
+                "content": result if index == at else _OTHER_CALL_NOT_RUN,
+            }
+            for index, other in enumerate(made)
+        ),
     ]
 
 
@@ -1960,14 +1984,21 @@ def clear_old_read_results(
 
 
 def visible_lookups(messages: Sequence[chat.ChatMessage]) -> set[tuple[str, str]]:
-    """The (tool, arguments) calls of the exchanges whose results are still sent in full."""
+    """The (tool, arguments) calls of the exchanges whose results are still sent in full. A
+    call that was answered "not run" has no result to read, so it may be made again."""
     cutoff = _exchange_start(messages)
-    return {
-        (str(call["function"]["name"]), str(call["function"]["arguments"]))
-        for message in messages[cutoff:]
-        if message.get("role") == "assistant" and message.get("tool_calls")
-        for call in message["tool_calls"]
-    }
+    seen: set[tuple[str, str]] = set()
+    for index, message in enumerate(messages[cutoff:], start=cutoff):
+        if message.get("role") != "assistant":
+            continue
+        calls = message.get("tool_calls") or []
+        answers = messages[index + 1 : index + 1 + len(calls)]
+        seen |= {
+            (str(call["function"]["name"]), str(call["function"]["arguments"]))
+            for call, answer in zip(calls, answers, strict=False)
+            if not str(answer.get("content") or "").startswith(_NOT_RUN)
+        }
+    return seen
 
 
 def _preview(value: str) -> str:
@@ -2960,6 +2991,8 @@ async def _run_tool_loop(
                     proposed=True,
                 )
             )
+            if any((c.name, c.arguments) != (call.name, call.arguments) for c in write_calls):
+                yield CopilotEvent(text=MORE_CHANGES_LINE)
             yield CopilotEvent(proposal=proposal)
             yield CopilotEvent(
                 spend=CopilotSpend(usage=_sum_usage(turns), capability=capability, model=model)

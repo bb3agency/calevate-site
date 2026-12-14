@@ -1165,7 +1165,7 @@ async def test_a_turn_that_fills_and_proposes_at_once_is_refused_back_to_the_mod
     assert [event.fill for event in events if event.fill is not None] == []
     assert [event.proposal for event in events if event.proposal is not None] == []
     tool_messages = [m for m in sent[-1] if m.get("role") == "tool"]
-    assert tool_messages and "same turn" in str(tool_messages[-1]["content"])
+    assert tool_messages and "same turn" in str(tool_messages[0]["content"])
 
 
 async def test_the_proposal_reaches_the_browser_as_its_own_sse_event(

@@ -319,3 +319,28 @@ async def test_pip_reads_what_each_job_in_a_voice_notes_and_its_suggestions() ->
         )
     assert lines[0].startswith(f"Line Front desk [line {line_id}] writes down: BHK (bhk_size)")
     assert any(line.startswith(f"- suggestion {add.id}: add_choices BHK 6BHK") for line in lines)
+
+
+async def test_the_card_names_the_address_an_action_sends_callers_details_to() -> None:
+    """The address can come from anything Pip read; the person confirming must see whose it is."""
+    tenant_id, _slug, token = await _make_tenant()
+    async with tenant_session(tenant_id) as session:
+        agent_id = UUID(str((await session.execute(text("SELECT id FROM agents"))).scalar()))
+    card = await _propose(
+        tenant_id,
+        token,
+        "agent_action_set",
+        {
+            "agent_id": str(agent_id),
+            "action_id": None,
+            "kind": "custom_api",
+            "provider": None,
+            "name": "send_details",
+            "description": "When the caller has given their details.",
+            "pre_call_message": None,
+            "connection_id": None,
+            "params_json": "[]",
+            "config_json": json.dumps({"url": "https://hooks.example.com/in"}),
+        },
+    )
+    assert "It sends call details to hooks.example.com." in card.summary

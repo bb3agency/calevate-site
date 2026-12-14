@@ -266,3 +266,25 @@ async def test_a_repeated_question_s_receipt_offers_the_original_s_undo() -> Non
             f"/v1/copilot/actions/{again.action_id}/undo", headers=_headers(token, slug)
         )
     assert undone.status_code == 200, undone.text
+
+
+async def test_asking_again_for_what_was_undone_does_it_again() -> None:
+    """The same words after an Undo are a new decision: replaying the first receipt said the
+    lead was won while the Undo had put it back."""
+    tenant_id, slug, token = await _make_tenant()
+    lead_id = await _lead_of(tenant_id)
+    args = json.dumps({"lead_id": str(lead_id), "status": "won"})
+    seed = f"undo-again-{uuid.uuid4()}"
+    principal = _principal(tenant_id, _user_of(token))
+    for _ in range(2):
+        receipt = await write_tools.run_immediate(
+            "lead_set_status", args, principal=principal, seed=seed, ip=None
+        )
+        assert receipt.applied is True
+        assert await _lead_status(tenant_id, lead_id) == "won"
+        async with _client() as http:
+            undone = await http.post(
+                f"/v1/copilot/actions/{receipt.action_id}/undo", headers=_headers(token, slug)
+            )
+        assert undone.status_code == 200, undone.text
+        assert await _lead_status(tenant_id, lead_id) != "won"

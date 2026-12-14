@@ -330,15 +330,39 @@ def is_identity_question(question: str) -> bool:
     return bool(_IDENTITY_QUESTIONS.search(_normalize(question)))
 
 
+#: Somebody else asking it: an owner writing what an agent answers when a caller asks "are you
+#: a robot", which is a script request and not a question to Pip.
+_SOMEBODY_ELSE_ASKS: Final = re.compile(
+    r"\b(?:ask|asks|asked|asking|say|says|said|saying|caller|callers|customer|customers|"
+    r"agent|agents|people|script)\b"
+)
+_QUOTED: Final = re.compile(r"[\"“”«»][^\"“”«»]*[\"“”«»]")
+
+
+def _put_to_the_assistant(question: str) -> bool:
+    """Is the identity question the person's own, rather than one they report or quote?"""
+    normalized = _QUOTED.sub(" ", _normalize(question))
+    return any(
+        _SOMEBODY_ELSE_ASKS.search(
+            _SENTENCE_END.split(normalized[: match.start()])[-1],
+        )
+        is None
+        for match in _IDENTITY_QUESTIONS.finditer(normalized)
+    )
+
+
 def identity_answer(question: str) -> str | None:
     """CONTROL 1. The canonical sentence for an identity question, or `None` to let the
     model answer.
+
+    Only for a question put to the assistant itself: "when a caller asks are you a robot, say
+    yes" is work to do, and goes to the model behind the strict egress guard.
 
     Deterministic and free: no round trip, no tokens, no `usage_events` row, and no
     argument. A model that has been talked into a persona by nine turns of history never
     sees this question at all.
     """
-    return CANONICAL_IDENTITY_ANSWER if is_identity_question(question) else None
+    return CANONICAL_IDENTITY_ANSWER if _put_to_the_assistant(question) else None
 
 
 #: The broader signal: the person's question was ABOUT the assistant's model, so there is

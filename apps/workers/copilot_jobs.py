@@ -138,7 +138,10 @@ async def run_copilot_job(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
                 answer.append(event.text)
             if event.step is not None and event.step.status != "running":
                 entries.append(
-                    jobs.progress_entry("step", f"{event.step.tool}: {event.step.detail or ''}")
+                    jobs.progress_entry(
+                        "step",
+                        ": ".join(part for part in (event.step.label, event.step.detail) if part),
+                    )
                 )
             if event.action is not None:
                 happened.append(event.action.detail)

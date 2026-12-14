@@ -380,3 +380,33 @@ async def test_a_task_that_wrote_no_answer_says_what_happened(
         row = await jobs.read_job(session, job_id=job.id, user_id=_user_of(token))
     assert row is not None
     assert row.result == ("Ravi is now Hot." if acted else "The task finished. It changed nothing.")
+
+
+async def test_a_tasks_steps_are_written_in_the_persons_words(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The task list shows each stored step as it is, so it must not be the lookup's code name."""
+    from collections.abc import AsyncIterator
+
+    from tests.conftest import turn_pip_on_for_tests
+
+    from apps.workers import chat, copilot_jobs
+
+    tenant_id, _slug, token = await _make_tenant()
+    await turn_pip_on_for_tests(tenant_id)
+    job = await _job(tenant_id, token)
+    call = chat.ToolCall(id="c", name="calls_recent", arguments="{}")
+
+    async def looked(*_args: object, **_kwargs: object) -> AsyncIterator[service.CopilotEvent]:
+        yield service.CopilotEvent(
+            step=service._step_end(call, status="done", detail="4 calls.", started_at=None)
+        )
+        yield service.CopilotEvent(text="Done.")
+
+    monkeypatch.setattr(service, "run_copilot", looked)
+    await copilot_jobs.run_copilot_job({}, {"job_id": str(job.id), "tenant_id": str(tenant_id)})
+    async with tenant_session(tenant_id) as session:
+        row = await jobs.read_job(session, job_id=job.id, user_id=_user_of(token))
+    assert row is not None
+    (entry,) = row.progress
+    assert "calls_recent" not in entry["text"] and entry["text"].endswith(": 4 calls.")

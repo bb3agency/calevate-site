@@ -652,3 +652,37 @@ async def test_a_calling_platform_that_fails_leaves_every_setting_as_it_was(
         await _confirm(tenant_id, _user_of(token), proposal.token)
     assert asked == 1
     assert await _cap(tenant_id, agent_id) == before
+
+
+async def test_an_agent_live_already_is_sent_to_the_phone_system_again(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The checklist's "Put it live again" asks Pip for exactly this, and activating a live
+    agent changes nothing: the line it was meant to repair stayed as it was."""
+    from apps.api.copilot import agent_actions
+
+    tenant_id, _slug, token = await _make_tenant()
+    sent: list[UUID] = []
+
+    async def publish(_session: Any, *, tenant_id: UUID, agent_id: UUID) -> str:
+        sent.append(agent_id)
+        return "ref"
+
+    monkeypatch.setattr(agent_actions, "publish_agent", publish)
+    async with tenant_session(tenant_id) as session:
+        agent_id = UUID(str((await session.execute(text("SELECT id FROM agents"))).scalar()))
+        await session.execute(text("UPDATE agents SET status = 'live'"))
+    actor = write_tools.actor_for(_principal(tenant_id, _user_of(token)))
+    args = json.dumps({"agent_id": str(agent_id)})
+    card = await write_tools.plan_write("agent_publish", args, actor=actor)
+    assert card.title == "Put this agent live again" and sent == []
+    done = await _confirm(tenant_id, _user_of(token), card.token)
+    assert done.applied is True and sent == [agent_id]
+
+    card = await write_tools.plan_write("agent_publish", args, actor=actor)
+    async with tenant_session(tenant_id) as session:
+        await session.execute(text("UPDATE agents SET status = 'paused'"))
+    with pytest.raises(ProblemError) as refused:
+        await _confirm(tenant_id, _user_of(token), card.token)
+    assert refused.value.detail == "That agent was switched off since this was shown."
+    assert sent == [agent_id]
