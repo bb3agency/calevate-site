@@ -14,6 +14,7 @@ import { lookup } from "@/lib/lookup";
 
 import { HAIRLINE_LIST, StatusPill, sentenceCase } from "@/components/admin/kit";
 import { AGENT_STATUS_TONE } from "../statePill";
+import { EngineRetirementPanel } from "./EngineRetirementPanel";
 
 const DIRECTION: Record<string, string> = {
   inbound: "Answers calls",
@@ -44,7 +45,7 @@ export function AgentsScreen({ tenantId }: { tenantId: string }) {
   };
 
   return (
-    <div className="max-w-4xl space-y-6">
+    <div className="max-w-4xl space-y-10">
       <PageHeader title="Agents" description="Open an agent to change its script, voice or limits." />
       {agents.error ? (
         <ProblemNotice error={agents.error} onRetry={() => agents.refetch()} />
@@ -87,6 +88,13 @@ export function AgentsScreen({ tenantId }: { tenantId: string }) {
             </li>
           ))}
         </ul>
+      )}
+      {agents.data !== undefined && (
+        <EngineRetirementPanel
+          tenantId={tenantId}
+          // A removed agent can still hold one, and is on no roster.
+          nameOf={(id) => agents.data.find((agent) => agent.id === id)?.name ?? "A removed agent"}
+        />
       )}
     </div>
   );
