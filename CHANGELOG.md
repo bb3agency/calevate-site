@@ -11,7 +11,7 @@ Calevate is now WHYB Voice, "We Help Your Business" (D-1127).
   pages and WhatsApp messages, at whybvoice.com. One contact address: support@whybvoice.com.
 - **Every email in one clean design**: logo, one heading, a few short lines, one button, and why
   you got it. Billing and alert mail says so in the sender name.
-- **A placeholder logo** of the same shape stands in until the new artwork arrives.
+- **The new logo**, two chat bubbles with voice bars, on the site, emails, link previews, browser tabs and phone icons.
 - **Everyone signs in again once**, and the account owner accepts the updated agreements and the
   no-cold-calls pledge before outgoing calls resume, because both name the new company.
 - **References** start with WHV (invoices) and whv (receipts).

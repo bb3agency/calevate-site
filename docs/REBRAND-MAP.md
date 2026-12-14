@@ -18,7 +18,7 @@ Because only test accounts exist, no dual-read period or dual-sent header is nee
 §2C marked NEVER still stay.
 
 **STATUS, 12 Dec 2026: the repository half is done on branch `whyb/rename`** (§2A to §2D): names,
-domain, legal revisions, one database migration, placeholder logo, docs. What stays `calevate` on
+domain, legal revisions, one database migration, the new logo, docs. What stays `calevate` on
 purpose: the labels marked NEVER in §2C, the bucket names, the wording old consents name, decision
 rows before D-1127, and the dated records. To bring in newer work, merge its branch
 here, list what still says the old name (`git grep -il calevate`), and run
@@ -35,9 +35,11 @@ code finds its own things by at Plivo and Bolna stay `calevate-`: the `calevate-
 `scripts/refresh_plivo_addresses.py`. Pipecat Cloud is not set up; make its agent and secret set
 (`whyb-voice-worker`, `whyb-voice-worker-secrets`) after the rename.
 
-**The logo:** the Calevate artwork has the word drawn into it, so it is retired. Until the new
-image arrives, `wordmark.png`, `lockup.png` and both full logos are replaced by a placeholder of
-the same size and shape (720 × 240 and about 2172 × 724). The symbol-only files carry no name.
+**The logo:** the Calevate artwork has the word drawn into it, so it is retired. The
+founder chose the new one on 14 Dec 2026: two chat bubbles, the front one with voice bars. The
+masters are the five `whyb-*.png` in `apps/web/public/brand`, the SVG originals are in
+`docs/design/whyb-logo/`, and `scripts/generate_brand_assets.py` cuts every other image from the
+masters: site, browser tab, home screen, installed app and alerts.
 
 **Umesh's own steps are in one list: `docs/rebrand/MANUAL-TASKS.md`.** It replaces §3 as the list
 to work from.

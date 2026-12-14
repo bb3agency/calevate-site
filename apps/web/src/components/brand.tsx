@@ -3,16 +3,14 @@
    dependency this lockfile does not carry, and adding one for a logo is a supply-chain
    decision (hard rule 9) with a compile on the VPS attached. What the rule is protecting
    against is an oversized image and a layout shift; `scripts/generate_brand_assets.py`
-   answers the first (412 KB master -> 21 KB asset) and the stated width/height on every
+   answers the first (print-sized master -> 4 KB asset) and the stated width/height on every
    element below answers the second. This is the whole file's subject, so one directive
    here beats three identical ones inline. */
 /**
  * The WHYB Voice logo, in three forms — and ONE definition of each.
  *
- * THE WORDMARK AND LOCKUP ARE PLACEHOLDERS (D-1127): the mark with the name set in Nilo, on
- * the canvases the previous artwork used, so the founder's artwork drops in with no layout
- * change. Replace the two `whyb-full-logo-*` masters and run
- * `scripts/generate_brand_assets.py`.
+ * To change the artwork, replace the masters (`whyb-*.png` in `public/brand`) and run
+ * `scripts/generate_brand_assets.py`. The SVG originals are in `docs/design/whyb-logo/`.
  *
  * Five screens carried a placeholder before this: a lucide glyph inside a green chip on
  * both console sidebars, another on the marketing header and footer, and the bare word
@@ -33,30 +31,21 @@
  * native dependency for a logo is a supply-chain decision (hard rule 9) with a compile on
  * the VPS attached to it, and the thing it would buy — right-sized variants — is bought
  * instead by `scripts/generate_brand_assets.py`, which is run by hand and whose output is
- * committed. The masters are 1024x1024 and 2172x724/2171x724 (412 KB for the square mark
- * alone);
- * what ships here is 21 KB. `width`/`height` are stated on every one of them, so the
+ * committed. The masters are 1024x1024 and 2172x724; the mark that ships
+ * here is 4 KB. `width`/`height` are stated on every one of them, so the
  * layout never shifts as they load.
  *
  * ## The canvases are not tight, and the sizes below account for it
  *
  * Measured from the masters, and re-measured whenever the artwork changes:
  *
- *   - wordmark master (without tagline), 2171x724: ink rows 162..561 — 400px, 55% of the
- *     height — and cols 88..2094.
- *   - lockup master (with tagline), 2172x724: the same.
- *   - square mark, unchanged: ink 996x830 centred in 1024x1024.
+ *   - wordmark and lockup masters, 2172x724: ink rows 176..547 (372px, 51% of the height)
+ *     and cols 88..2083.
+ *   - square mark, 1024x1024: ink 984x835, centred.
  *
- * So a wordmark asked to be 40px tall draws about 22px of ink, and the square mark in a
- * 36px box draws 36x30. The numbers passed by callers are canvas sizes; the comments
+ * So a wordmark asked to be 40px tall draws about 21px of ink, and the square mark in a
+ * 36px box draws 35x29. The numbers passed by callers are canvas sizes; the comments
  * beside them say what ink that yields.
- *
- * The two lockups are not the same canvas. The without-tagline master is
- * 2171 wide against the with-tagline's 2172 — one pixel, 0.05%, invisible — but it means
- * `wordmark.png` and `lockup.png` are both emitted at exactly 720x240 from canvases whose
- * ratios differ in the fourth decimal. That is deliberate: a shared output size keeps the
- * two interchangeable at a call site, and the alternative (a 719-wide wordmark) would put
- * a half-pixel seam on every sidebar to correct a distortion no one can see.
  *
  * ## The size is stated ONCE
  *
@@ -77,7 +66,7 @@ export function BrandIcon({
   size = 36,
   className = "",
 }: {
-  /** Canvas px. The ink is 97% of this wide and 81% of it tall, centred. */
+  /** Canvas px. The ink is 96% of this wide and 82% of it tall, centred. */
   size?: number;
   className?: string;
 }) {
@@ -101,7 +90,7 @@ export function BrandWordmark({
   height = 40,
   className = "",
 }: {
-  /** Canvas px. 3:1, so the width is 3x this and the ink is ~55% of it tall. */
+  /** Canvas px. 3:1, so the width is 3x this and the ink is ~51% of it tall. */
   height?: number;
   className?: string;
 }) {
@@ -130,7 +119,7 @@ export function BrandWordmark({
  * `<picture>` RATHER THAN TWO `<img>` WITH `hidden`/`block`. The two-element version is
  * the obvious spelling and it downloads both files: a `display:none` image is still
  * fetched. `<source media>` is the one mechanism that makes the browser evaluate the
- * query BEFORE choosing what to request, so a phone fetches 21 KB and nothing else.
+ * query BEFORE choosing what to request, so a phone fetches 4 KB and nothing else.
  *
  * `width`/`height` describe the SQUARE, which is what `<img>` falls back to and what a
  * phone loads; the wordmark's own ratio is carried by `w-auto` beside a stated height, so

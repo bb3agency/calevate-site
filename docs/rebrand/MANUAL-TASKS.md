@@ -9,13 +9,14 @@ The new web address is `whybvoice.com` (founder, 12 Dec 2026), with the same hos
 
 ## Do these first: they have dates
 
-Written 13 Dec 2026. Claude's reminders are set for 14, 16 and 23 Dec at 10:00.
+Updated 14 Dec 2026. Claude's reminders are set for 16 and 23 Dec at 10:00.
 
 | By | Step | Why |
 |---|---|---|
-| 14 Dec | A4: open the Udyam **Update** page and see whether the business name can be changed. Cancel nothing | Everything else that carries the name waits for this |
-| 14 Dec | A1 and A2: search the name, then buy `whybvoice.com` | The name is not ours until it is bought |
-| 16 Dec | C1: send Plivo's business KYC. With the new certificate if you have it; if not, with today's. **Umesh has not yet agreed to the second** | Plivo decides how long it takes, and no agent can answer on Plivo without it |
+| now | A4: wait for the Udyam portal to confirm the cancellation, then register as WHYB Voice | Plivo's KYC needs the new certificate |
+| now | A1 and A2: search the name, then buy `whybvoice.com` | The name is not ours until it is bought |
+| the day the new certificate arrives | C1: send Plivo's business KYC with it | No agent can answer on Plivo without it |
+| 16 Dec | If the portal still has not confirmed, phone the Udyam helpline (A4) | Fifteen days left |
 | 23 Dec | Ask Plivo where the KYC stands, if it is not approved | Eight days left |
 | 31 Dec | Every agent moved to Plivo (`runbooks/call-loop-progress.md`) | ThinnestAI switches off; an agent still on it answers nobody |
 
@@ -36,29 +37,23 @@ Written 13 Dec 2026. Claude's reminders are set for 14, 16 and 23 Dec at 10:00.
 
 - [ ] **A3. Keep `calevate.tech` renewed** for at least 12 months after the switch. Old emails,
       bookmarks and registered callbacks point at it.
-- [ ] **A4. Udyam: UPDATE the existing registration, do not file a second one.** The portal's home
-      page (udyamregistration.gov.in, read 12 Dec 2026) says "No enterprise shall file more than one
-      Udyam Registration". A proprietorship registers on the proprietor's own PAN, and that PAN already
-      holds `UDYAM-AP-04-0146106`.
-      1. Open udyamregistration.gov.in > Update/Cancel Udyam Registration.
-      2. See whether the enterprise name can be edited. NOT KNOWN: no official page read says it can.
-      3. If it can: change it to `WHYB Voice` and download the new certificate.
-      4. If it cannot: cancel nothing. Ask the Udyam helpdesk or a CA first.
-      5. Tell Claude the name, number, date, type, NIC code and city as printed. The website refuses to
+- [ ] **A4. Udyam: a new registration as WHYB Voice.** On 14 Dec 2026 Umesh submitted the
+      cancellation of `UDYAM-AP-04-0146106`. The portal accepted the request; it has NOT yet confirmed
+      that the cancellation is complete.
+      1. Wait for the portal's message that it is cancelled. Do not file before it: the portal says
+         "No enterprise shall file more than one Udyam Registration", and the new one uses the same PAN.
+      2. File the new registration with the enterprise name `WHYB Voice`, and download the certificate.
+         NOT KNOWN: whether the same PAN is accepted straight after a cancellation, and how long the
+         cancellation takes. Ask the Udyam helpline, +91 8308809334, Monday to Friday, 10:00 to 18:00.
+      3. Tell Claude the name, number, date, type, NIC code and city as printed. The website refuses to
          build for the live server until this is done, because the legal pages name the enterprise.
          Claude then enters the details and sets the pages' "In force from" date, which still says
          2 September 2026, to launch day.
 - [ ] **A5. Social handles and the Google Business profile** in the new name, if wanted.
-- [ ] **A6. Artwork**, transparent PNG. Until it arrives a placeholder of the same shape is shown.
-
-      | File | Size (px) |
-      |---|---|
-      | Logo, symbol + name | 2172 x 724 (3:1); we cut the 720 x 240 copy |
-      | Logo, symbol + name + tagline | 2172 x 724 (3:1); we cut the 720 x 240 copy |
-      | Symbol only, if it changes | 1024 x 1024; we cut the favicon, home-screen and alert icons |
-
-      Claude replaces `apps/web/public/brand/whyb-full-logo-*.png` and runs
-      `scripts/generate_brand_assets.py`.
+- [x] **A6. Artwork.** Chosen 14 Dec 2026 and in place everywhere the code shows a logo. For the
+      accounts below (Google, Meta, Razorpay, Zoho, HubSpot, social), upload
+      `whyb-app-icon-square.png` from `D:\Agency\calevate\whyb-logo` where they want a square, and
+      `whyb-full-logo-without-tagline.png` where they want a wide one.
 
 ## B. Set up beside the old name (nothing a client sees changes yet)
 
@@ -96,10 +91,10 @@ Written 13 Dec 2026. Claude's reminders are set for 14, 16 and 23 Dec at 10:00.
 ## C. Accounts that carry the business name
 
 - [ ] **C1. Plivo**: do the business KYC in the NEW enterprise's name. It is still to be done
-      (`runbooks/plivo-founder-checklist.md` §1), so waiting for A4 avoids doing it twice.
+      (`runbooks/plivo-founder-checklist.md` §1). **Use only the new WHYB Voice certificate** (A4).
+      Never send the Calevate one: it is being cancelled.
       **The limit on waiting: ThinnestAI switches off on 31 Dec 2026**, and nobody's agent can answer
-      on Plivo until this KYC is approved (`runbooks/call-loop-progress.md`). If A4 is not done by
-      16 Dec, send the KYC with today's certificate and ask Plivo to change the name afterwards.
+      on Plivo until this KYC is approved (`runbooks/call-loop-progress.md`).
 - [ ] **C2. Bank**: current account in the new enterprise name.
 - [ ] **C3. Razorpay**: business name, KYC, settlement account, checkout name and logo. Ask
       Razorpay support whether a new enterprise needs a new account before changing anything.

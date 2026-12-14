@@ -53,7 +53,7 @@ describe("the brand assets exist as files, at the size that ships", () => {
   });
 
   it("ships derivatives rather than the masters, which are print-sized", () => {
-    // The square master is 412 KB. Referencing it directly would put that on every
+    // The masters are print-sized. Referencing one directly would put that on every
     // console page for a 36px mark, on a 1 vCPU box. The generator exists for this.
     for (const [file] of ASSETS) {
       const size = readFileSync(join(PUBLIC, file)).length;

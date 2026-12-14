@@ -55,18 +55,18 @@ export const contentType = "image/png";
 /** The card's own words. Deliberately the site's name and nothing a page could contradict. */
 const HEADLINE = "AI phone agents for Indian businesses";
 
-/** From `globals.css` `:root` — `--brand-strong`, `--brand-bright`, `--surface`, `--text`. */
+/** From `globals.css` `:root` — `--brand-strong`, `--surface`, `--text`. */
 const BRAND_STRONG = "#0f6b3d";
-const BRAND_BRIGHT = "#22c55e";
 const SURFACE = "#ffffff";
 const INK = "#171a1c";
 const INK_MUTED = "#475569";
 
 export default async function OpengraphImage() {
   const fonts = join(process.cwd(), "src", "fonts");
-  const [semibold, regular] = await Promise.all([
+  const [semibold, regular, mark] = await Promise.all([
     readFile(join(fonts, "Nilo-SemiBold.otf")),
     readFile(join(fonts, "Nilo-Regular.otf")),
+    readFile(join(process.cwd(), "public", "brand", "icon.png")),
   ]);
 
   return new ImageResponse(
@@ -86,15 +86,8 @@ export default async function OpengraphImage() {
         }}
       >
         <div style={{ display: "flex", alignItems: "center", gap: 18 }}>
-          <div
-            style={{
-              width: 24,
-              height: 24,
-              borderRadius: 12,
-              background: BRAND_BRIGHT,
-              display: "flex",
-            }}
-          />
+          {/* eslint-disable-next-line @next/next/no-img-element -- drawn into a PNG by satori */}
+          <img src={`data:image/png;base64,${mark.toString("base64")}`} alt="" width={64} height={64} />
           <div style={{ fontSize: 40, fontWeight: 600, color: BRAND_STRONG }}>WHYB Voice</div>
         </div>
 

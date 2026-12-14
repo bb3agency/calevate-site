@@ -28,7 +28,7 @@ import { SITE_NAME } from "./metadata";
  *  - `telephone`, `email` — `PLACEHOLDERS.CONTACT_PHONE` / `SUPPORT_EMAIL`, both already
  *    published to the internet on `/legal/grievance` and `/legal/refunds`.
  *  - `logo`               — `public/brand/whyb-full-logo-without-tagline.png`, a file
- *    that exists in this tree (2171x724).
+ *    that exists in this tree (2172x724).
  *
  * ## AND EVERY FIELD DELIBERATELY LEFT OUT, with why
  *
