@@ -38,6 +38,7 @@ change by themselves. You do the layout. See every piece at `/look-kit` (develop
 | The state of an agent, number, line | `StatusPill`, unchanged: it becomes a chip |
 | An agent's name in a row, list or title | `AgentName`, or `AgentMark` beside the name. In admin, wrap the screen in `AgentRoster` only if it already reads that client's agents |
 | A chart | Straight into a `Panel` with `heading={2}`: the chart prints its own heading, "Show as table" on that row and the legend under it. Not `hideTitle` inside a `Section panel` |
+| A chart row or line per agent | `useAgentColour()` (`console/agentMark`): the colour of that agent's mark |
 | Bars by result | `BarChart` series `color: RESULT_FILL.won`; `maxBarWidth={80}` for a week |
 | Long pages that fold | `FoldPanels` + `FoldPanel` (remembers open and closed under the same key as the old fold) |
 | Markup that must differ | `useLook()` in a client component |
