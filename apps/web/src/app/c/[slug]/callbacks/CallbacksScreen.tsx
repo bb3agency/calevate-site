@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { CalendarClock, CircleAlert, Clock, PhoneOff, ShieldCheck } from "lucide-react";
+import { CalendarClock, CircleAlert, Clock, Pause, PhoneOff, ShieldCheck } from "lucide-react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { SelectionBar } from "@/components/arc/filter-toolbar";
@@ -12,7 +12,11 @@ import { EmptyState } from "@/components/console/emptyState";
 import { EmptySketch } from "@/components/console/emptySketch";
 import { TEXT_ACTION, TEXT_ACTION_SM } from "@/components/console/section";
 import { HowItWorks } from "@/components/console/howItWorks";
-import { PageHeader } from "@/components/console/pageHeader";
+import { LiveDot } from "@/components/console/liveCalls";
+import { PageTop } from "@/components/console/pageTop";
+import { PageStack, Panel } from "@/components/console/panel";
+import { AgentName } from "@/components/console/agentMark";
+import { ResultChip } from "@/components/console/resultChip";
 import { SegmentedControl } from "@/components/interior/segmented-control";
 import {
   MonoValue,
@@ -34,15 +38,15 @@ import {
   type CallbacksBulkResult,
   type ScheduledCallback,
 } from "@/lib/api/callbacks";
+import { useAgents } from "@/lib/api/agents";
 import { useWriteAccess } from "@/lib/api/hooks";
 import { useClientRealm } from "@/lib/api/session";
 import { useCopilotSurface } from "@/lib/copilot/registry";
 import { asText } from "@/lib/copilot/types";
 import { lookup } from "@/lib/lookup";
-import { STATE_DOT, StatusPill } from "@/components/console/statusPill";
-import type { NoticeTone } from "@/components/ui";
-import { windowWords } from "../campaigns/callingWindow";
 import { wordsFor } from "@/lib/plainWords";
+import { callbackFamily } from "@/lib/resultTone";
+import { windowWords } from "../campaigns/callingWindow";
 
 /**
  * THE CALL-BACKS PROMISED TO CALLERS AND LEADS (D-514, D-893).
@@ -76,21 +80,11 @@ const HEADINGS: Record<string, string> = {
   failed: "Could not be placed",
 };
 
-const TONE: Record<string, NoticeTone> = {
-  scheduled: "neutral",
-  dialing: "ok",
-  completed: "neutral",
-  refused: "stop",
-  missed: "warn",
-  failed: "warn",
-};
-
 /** How far ahead "soon" reaches: within the hour, the owner can still act before it rings. */
 const SOON_MINUTES = 60;
 
 /**
- * When a waiting call-back rings, said only when it matters: within the hour ("In 25 min",
- * the waiting blue) or past its time ("Overdue", the warning tone, the call log's word for a
+ * When a waiting call-back rings, said only when it matters: within the hour ("In 25 min") or past its time ("Overdue", the warning tone, the call log's word for a
  * late call back). Anything later says nothing beyond the time beside it.
  */
 export function dueSoon(
@@ -127,7 +121,7 @@ function DueMark({ row, now }: { row: ScheduledCallback; now: Date }) {
   const Icon = due.overdue ? CircleAlert : Clock;
   return (
     <span
-      className={`inline-flex items-center gap-1 whitespace-nowrap text-meta font-medium ${due.overdue ? "text-warn" : "text-info"}`}
+      className={`inline-flex items-center gap-1 whitespace-nowrap text-meta font-semibold ${due.overdue ? "text-warn" : "text-ink-muted"}`}
     >
       <Icon aria-hidden className="h-3.5 w-3.5 shrink-0" />
       {due.words}
@@ -135,10 +129,10 @@ function DueMark({ row, now }: { row: ScheduledCallback; now: Date }) {
   );
 }
 
-/** Peer views of one list (D-655): the live promises, or every one. */
 /** The checks every call-back passes before it rings: a compliance control, always shown. */
 const CHECKS = ["Do-not-call list", "Calling hours", "Your credit"];
 
+/** Peer views of one list (D-655): the live promises, or every one. */
 const VIEWS = [
   { value: "open", label: "Upcoming" },
   { value: "all", label: "All" },
@@ -146,6 +140,22 @@ const VIEWS = [
 
 /** What is being moved: one row from its own button, or the ticked ones. */
 type Moving = { ids: string[]; one: ScheduledCallback | null };
+
+/** Where a call-back stands. One being placed is a call on the line, not a result, so it is live. */
+function Status({ row }: { row: ScheduledCallback }) {
+  if (row.status === "dialing")
+    return (
+      <span className="inline-flex items-center gap-1.5 whitespace-nowrap font-semibold text-brand-strong">
+        <LiveDot />
+        {HEADINGS.dialing}
+      </span>
+    );
+  return (
+    <ResultChip family={callbackFamily(row.status)} icon={row.held ? <Pause aria-hidden className="size-3 shrink-0" /> : undefined}>
+      {row.held ? "On hold" : wordsFor(HEADINGS, row.status)}
+    </ResultChip>
+  );
+}
 
 function plural(n: number, one: string, many: string): string {
   return `${formatCount(n)} ${n === 1 ? one : many}`;
@@ -157,6 +167,8 @@ export function CallbacksScreen() {
   const [view, setView] = useState("all");
   const openOnly = view === "open";
   const callbacks = useCallbacks(session, openOnly);
+  // The list the menu already holds: a row carries only its agent's id.
+  const agents = useAgents(session).data;
   const now = useNow(DUE_TICK_MS);
   const cancel = useCancelCallback(session);
   const move = useMoveCallback(session);
@@ -265,14 +277,14 @@ export function CallbacksScreen() {
           </p>
           {/* Who it is for, and the call it placed (its latest attempt), when there are. */}
           {row.lead_id || row.last_call_id ? (
-            <p className="mt-0.5 flex flex-wrap gap-x-3 text-meta">
+            <p className="-mx-2 mt-0.5 flex flex-wrap gap-x-1 text-meta sm:flex-nowrap">
               {row.lead_id ? (
-                <Link href={href(`/c/${session.orgSlug}/leads/${row.lead_id}`)} className={TEXT_ACTION_SM}>
+                <Link href={href(`/c/${session.orgSlug}/leads/${row.lead_id}`)} className={`${TEXT_ACTION_SM} whitespace-nowrap`}>
                   Open lead
                 </Link>
               ) : null}
               {row.last_call_id ? (
-                <Link href={href(`/c/${session.orgSlug}/calls/${row.last_call_id}`)} className={TEXT_ACTION_SM}>
+                <Link href={href(`/c/${session.orgSlug}/calls/${row.last_call_id}`)} className={`${TEXT_ACTION_SM} whitespace-nowrap`}>
                   Open call
                 </Link>
               ) : null}
@@ -294,19 +306,22 @@ export function CallbacksScreen() {
       ),
     },
     {
+      id: "agent",
+      header: "Agent",
+      cell: (row) => {
+        const agent = agents?.find((each) => each.id === row.agent_id);
+        return agent ? <AgentName id={agent.id} name={agent.name} className="sm:min-w-24" /> : null;
+      },
+    },
+    {
       id: "status",
       header: "Status",
       card: "block",
+      width: "grow",
       flash: (row) => row.status,
       cell: (row) => (
-        <div className="max-w-md space-y-1">
-          <StatusPill
-            tone={row.held ? "warn" : (lookup(TONE, row.status) ?? "neutral")}
-            dot={!row.held && row.status === "scheduled" ? STATE_DOT.waiting : undefined}
-            wrap
-          >
-            {row.held ? "On hold" : wordsFor(HEADINGS, row.status)}
-          </StatusPill>
+        <div className="max-w-prose space-y-1">
+          <Status row={row} />
           {row.explanation && <p className="text-meta text-ink-muted">{row.explanation}</p>}
           {/* Not "They said": the note is the agent's summary, a team member's note, or ours
               ("A new enquiry who did not answer the last try"), never the caller's words. */}
@@ -316,7 +331,7 @@ export function CallbacksScreen() {
               Booked by the Follow-up{" "}
               <Link
                 href={href(`/c/${session.orgSlug}/follow-ups/${row.follow_up.id}`)}
-                className={`${TEXT_ACTION_SM} min-w-0 break-words`}
+                className="rounded-sm font-semibold text-brand-strong underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
               >
                 {row.follow_up.name}
               </Link>
@@ -330,11 +345,12 @@ export function CallbacksScreen() {
       header: "Action",
       align: "right",
       card: "block",
+      width: "fit",
       cell: (row) =>
         // `dialing` is not stoppable: that phone may be ringing as this renders.
         row.status === "scheduled" && write.allowed ? (
           // Two equal buttons, side by side and full width on a phone (44px targets).
-          <div className="grid grid-cols-2 gap-2 max-sm:pt-1 sm:flex sm:justify-end">
+          <div className="grid grid-cols-2 gap-2 max-sm:pt-1 sm:ml-auto sm:flex sm:w-max">
             <ActionButton
               variant="secondary-sm"
               // Not while this call-back is being cancelled: there may be nothing left to move.
@@ -367,25 +383,46 @@ export function CallbacksScreen() {
     },
   ];
 
+  const waiting = (rows ?? []).filter((row) => row.status === "scheduled");
+  const overdue = waiting.filter((row) => dueSoon(row, now)?.overdue).length;
+  // The read stops at its page size, so a full page is "at least this many".
+  const atLeast = rows && rows.length >= CALLBACK_LIST_LIMIT ? "+" : "";
+
   return (
-    <div className="max-w-4xl space-y-6 pb-12">
+    <PageStack>
+      <PageTop
+        summary={
+          <>
+            Calls your agents promised to make.
+            {waiting.length > 0 ? (
+              <>
+                {" "}
+                <b>
+                  {plural(waiting.length, "call-back", "call-backs").replace(" ", `${atLeast} `)}
+                </b>{" "}
+                still to come{overdue > 0 ? <>, {formatCount(overdue)} overdue</> : null}.
+              </>
+            ) : null}
+          </>
+        }
+      />
       {/* The checks every call-back passes qualify a compliance control, so they stay on the
-          page as chips under the title; the rest is behind How it works. */}
-      <div>
-        <PageHeader description="Calls your agents promised to make." />
-        <ul aria-label="Checked before each call-back" className="mt-2 flex flex-wrap items-center gap-1.5 text-meta text-ink-muted">
+          page; the rest is behind How it works. */}
+      <div className="-mt-2 flex flex-wrap items-start justify-between gap-x-8 gap-y-1">
+        <ul aria-label="Checked before each call-back" className="flex min-h-10 flex-wrap items-center gap-1.5 text-meta text-ink-muted">
           <li className="inline-flex items-center gap-1">
             <ShieldCheck aria-hidden className="h-3.5 w-3.5 text-brand-strong" />
             Checked first:
           </li>
           {CHECKS.map((check) => (
-            <li key={check} className="rounded-md bg-surface-muted px-2 py-0.5 text-ink">
+            <li key={check} className="rounded-md border border-line bg-surface px-2 py-0.5 text-ink">
               {check}
             </li>
           ))}
         </ul>
         <HowItWorks
           headingLevel={3}
+          className="w-full sm:w-72"
           items={[
             "It rings at the time the caller asked for.",
             "Calls a Follow-up books show here too.",
@@ -397,32 +434,29 @@ export function CallbacksScreen() {
         />
       </div>
 
-      <RestrictionNote reason={write.reason} />
+      <Panel className="space-y-3 empty:hidden">
+        <RestrictionNote reason={write.reason} />
+        {bulkResult && <BulkResult result={bulkResult} onDismiss={() => setBulkResult(null)} />}
+      </Panel>
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <SegmentedControl label="Which call-backs" options={VIEWS} value={view} onValueChange={setView} />
-        {rows && (
-          <p className="text-meta text-ink-muted">
-            {/* The read stops at its page size, so a full page is "at least this many". */}
-            <span className="font-semibold tabular-nums text-ink">
-              {formatCount(rows.length)}
-              {rows.length >= CALLBACK_LIST_LIMIT ? "+" : ""}
-            </span>{" "}
-            {openOnly ? "still to come" : rows.length === 1 ? "call-back" : "call-backs"}
-          </p>
+      <Panel className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <SegmentedControl label="Which call-backs" options={VIEWS} value={view} onValueChange={setView} />
+          {rows && (
+            <p className="text-meta text-ink-muted">
+              <span className="font-semibold tabular-nums text-ink">
+                {formatCount(rows.length)}
+                {atLeast}
+              </span>{" "}
+              {openOnly ? "still to come" : rows.length === 1 ? "call-back" : "call-backs"}
+            </p>
+          )}
+        </div>
+        {callbacks.error && (
+          <ProblemNotice what="Your call-backs did not load." error={callbacks.error} onRetry={() => callbacks.refetch()} />
         )}
-      </div>
-
-      {bulkResult && <BulkResult result={bulkResult} onDismiss={() => setBulkResult(null)} />}
-
-      {callbacks.error && (
-        <ProblemNotice error={callbacks.error} onRetry={() => callbacks.refetch()} />
-      )}
-      <div className="border-y border-line">
         {callbacks.isLoading ? (
-          <div className="py-4">
-            <Skeleton rows={5} label="Loading your call-backs" />
-          </div>
+          <Skeleton rows={5} label="Loading your call-backs" />
         ) : !rows ? null : rows.length ? (
           <DataTable
             label={openOnly ? "Call-backs still to come" : "Every call-back"}
@@ -459,7 +493,7 @@ export function CallbacksScreen() {
             }
           />
         )}
-      </div>
+      </Panel>
 
       <SelectionBar count={ticked.length} noun="call-back" onClear={() => setSelected(new Set())}>
         <button
@@ -570,7 +604,7 @@ export function CallbacksScreen() {
           }}
         />
       )}
-    </div>
+    </PageStack>
   );
 }
 
