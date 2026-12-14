@@ -387,7 +387,7 @@ async def _answer(request: OpenSession, claim: CallClaim) -> tuple[UUID, UUID]:
         agent = await _held_agent(answerer.ref, session)
         no_credit = await credits_exhausted(session, tenant_id=tenant_id)
     call_id = uuid7()
-    values = await _caller_values(answerer, person, records.call_ref(tenant_id, call_id))
+    values = await _caller_values(answerer, person, request.carrier_call_id)
     hidden = CALLER_HIDDEN_VARIABLE in values
     earlier = values.pop(EARLIER_CALLS_VARIABLE, "")
     facts = CallFacts(
@@ -513,9 +513,12 @@ async def _held_agent(ref: str, session: AsyncSession) -> HeldAgent:
         raise _RefusedError("not_published") from None
 
 
-async def _caller_values(answerer: _Answerer, person: str, call_ref: str) -> dict[str, str]:
+async def _caller_values(answerer: _Answerer, person: str, carrier_call_id: str) -> dict[str, str]:
     """Who is calling, from the client's own records (`worker/engine_lookups` for the engines
-    that ask over HTTP). Never the reason a call is not answered."""
+    that ask over HTTP). Never the reason a call is not answered.
+
+    A forwarding test counts its arrivals by the phone company's id: our loop may ask for one
+    call twice, and each asking mints an id of its own until the first is recorded."""
     if not person:
         return {}
 
@@ -525,7 +528,7 @@ async def _caller_values(answerer: _Answerer, person: str, call_ref: str) -> dic
                 session,
                 tenant_id=answerer.tenant_id,
                 caller_e164=person,
-                engine_call_id=call_ref,
+                engine_call_id=carrier_call_id,
             )
             if verdict.test_id is None and not verdict.caller_hidden:
                 return await caller_variables(

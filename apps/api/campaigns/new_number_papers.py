@@ -50,6 +50,7 @@ from apps.api.engine.number_papers import (
     number_papers,
     papers_account,
 )
+from apps.api.engine.number_shapes import renting_carrier
 from apps.api.tenancy.lifecycle import assert_account_open
 
 log = get_logger(__name__)
@@ -506,17 +507,29 @@ async def _link_held(
         return
     on = _engine_of(account)
     held = (
-        await session.scalars(
-            text("SELECT e164 FROM phone_numbers WHERE provider = :on AND released_at IS NULL"),
-            {"on": on},
+        await session.execute(
+            text(
+                "SELECT e164, engine_number_ref FROM phone_numbers WHERE released_at IS NULL "
+                "AND (provider = :on OR engine_number_ref LIKE :carried)"
+            ),
+            {"on": on, "carried": f"bolna:{account}:%"},
         )
     ).all()
-    desk = number_papers(account) if held else None
+    here = [str(e164) for e164, handle in held if _held_by(account, handle)]
+    desk = number_papers(account) if here else None
     if desk is None:
         return
     with acting_on(on):
-        for e164 in held:
-            await desk.link(str(e164), state.ref, account_ref=account_ref)
+        for e164 in here:
+            await desk.link(e164, state.ref, account_ref=account_ref)
+
+
+def _held_by(account: PapersAccount, handle: str | None) -> bool:
+    """Is this number on the account the application was filed with? A number stays on the carrier
+    that rents it whichever platform answers it and whatever the carrier setting says now, and one
+    carrier cannot put another's number under an application."""
+    carrier = renting_carrier(handle)
+    return carrier is None or carrier == account
 
 
 async def refresh_unaccepted(tenant_id: UUID, *, engine: EngineName) -> None:
@@ -564,11 +577,14 @@ async def account_for(session: AsyncSession, *, tenant_id: UUID, engine: EngineN
 
 
 async def put_in_own_name(
-    session: AsyncSession, *, tenant_id: UUID, engine: EngineName, e164: str
+    session: AsyncSession, *, tenant_id: UUID, engine: EngineName, e164: str, handle: str | None
 ) -> None:
     """Put a number our account already holds under this client's accepted application. Nothing
-    while it has none: the operator's list says the number is not in its name."""
+    while it has none, or for a number another carrier holds: the operator's list says the number
+    is not in its name."""
     account = papers_account(engine)
+    if not _held_by(account, handle):
+        return
     application = await read_application(session, tenant_id=tenant_id, account=account)
     if application is None or application.status != "accepted" or application.ref is None:
         return

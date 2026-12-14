@@ -229,6 +229,8 @@ ALARM_SEVERITY: dict[str, Severity] = {
     # burst of them on old references is a signing-secret question.
     "kyc_webhook_expired_run": "attention",
     "engine_number_not_linked": "attention",
+    # The old engine has let the number go and the new one has not taken it.
+    "number_not_moved": "page",
     "engine_number_purchase_unusable": "attention",
     "engine_publish_not_applied": "attention",
     "number_provisioning_not_configured": "attention",

@@ -76,6 +76,19 @@ async def test_a_call_over_or_not_from_a_platform_line_asks_nothing(
     assert asked == []
 
 
+@pytest.mark.parametrize(("rented", "can_end"), [(False, True), (True, False)])
+async def test_a_call_from_a_clients_number_on_our_own_account_can_be_ended(
+    monkeypatch: pytest.MonkeyPatch, rented: bool, can_end: bool
+) -> None:
+    """Such a number is recorded under the voice platform, so its carrier is the platform's to
+    say, as for the trial number."""
+    _plivo_ready(monkeypatch)
+    asked = _bolna_holds(monkeypatch, rented=rented)
+    items = await call_items([(*_row()[:6], "bolna", TRIAL)])
+    assert [item.can_end for item in items] == [can_end]
+    assert len(asked) == 1
+
+
 async def test_the_listing_names_a_call_rung_from_the_trial_number(platform_line: Any) -> None:
     created = await create_org_with_receptionist(
         name="Trial Line Clinic",
@@ -87,9 +100,18 @@ async def test_the_listing_names_a_call_rung_from_the_trial_number(platform_line
     )
     tenant_id, agent_id = uuid.UUID(str(created["id"])), uuid.UUID(str(created["agent_id"]))
     await platform_line("trial_caller_number", TRIAL)
+    brought = f"+9180{uuid.uuid4().int % 10**8:08d}"
     async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text(
+                "INSERT INTO phone_numbers (id, tenant_id, e164, series, provider, direction, "
+                "engine_number_ref, engine_owned, created_at, updated_at) VALUES (:id, :t, :e, "
+                "'standard', 'bolna', 'both', :r, false, now(), now())"
+            ),
+            {"id": uuid.uuid4(), "t": tenant_id, "e": brought, "r": f"bolna:{uuid.uuid4()}"},
+        )
         ids = []
-        for caller in (TRIAL, "+919000099887"):
+        for caller in (TRIAL, "+919000099887", brought):
             call_id = uuid.uuid4()
             ids.append(call_id)
             await session.execute(
@@ -108,4 +130,5 @@ async def test_the_listing_names_a_call_rung_from_the_trial_number(platform_line
             )
         ).all()
     lines = {row[0]: row[2] for row in rows}
-    assert lines == {ids[0]: TRIAL, ids[1]: None}
+    assert lines == {ids[0]: TRIAL, ids[1]: None, ids[2]: brought}
+    assert {row[0]: row[1] for row in rows} == {ids[0]: None, ids[1]: None, ids[2]: "bolna"}

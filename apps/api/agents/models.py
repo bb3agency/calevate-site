@@ -1470,8 +1470,9 @@ class PhoneNumber(PKMixin, TimestampMixin, Base):
     #: the VENDOR charges Calevate: a price and a cost are different facts and the ledger
     #: needs both. NUMERIC, never float (hard rule 7).
     client_inr_per_month: Mapped[Decimal | None] = mapped_column(Numeric(12, 2))
-    # D-537, migration `d1e58c7a94f2`. Did WE buy this number from the voice engine, or is
-    # it the client's own connection on their own carrier account? The one column that
+    # D-537, migration `d1e58c7a94f2`. Do WE rent this number, from the voice engine or on a
+    # carrier account of ours (`engine/number_shapes.renting_carrier` tells which), or is it
+    # the client's own connection on their own carrier account? The one column that
     # separates the two commercial models, and the one every release path reads: releasing
     # at the vendor stops a monthly charge for the first and does nothing for the second.
     engine_owned: Mapped[bool] = mapped_column(

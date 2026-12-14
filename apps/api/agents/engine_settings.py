@@ -19,6 +19,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING, Final, Protocol, runtime_checkable
 from uuid import UUID
 
@@ -137,12 +138,19 @@ class ReconcilesAgentSettings(Protocol):
         ...
 
 
+#: How long after a shift begins or ends the platform may still hold the person before it: the
+#: push at the change (`workers/handover_shifts.py`) and the half-hourly check behind it.
+SHIFT_SETTLES_WITHIN: Final = timedelta(hours=1)
+
+
 @dataclass(frozen=True, slots=True)
 class SettingsCheck:
     #: Our labels (`agents/engine_settings.AGENT_SETTING_LABELS`) that differed.
     drifted: tuple[str, ...]
     #: Every drifted setting was written back.
     repaired: bool
+    #: The hand-over differed and a shift began or ended just before, so nobody moved it.
+    shift: bool = False
 
 
 async def _arm_config(
@@ -187,7 +195,7 @@ async def check_agent_settings(
     (`reconciliation.route_holder`), or the agent or the vendor could not be read
     (not evidence of drift; the next tick asks again)."""
     from apps.api.agents.business_only import business_row
-    from apps.api.agents.handoff import spec_for
+    from apps.api.agents.handoff import roster, shift_changed, spec_for
     from apps.api.agents.reconciliation import route_holder
     from apps.api.agents.service import _load_agent, _to_config, campaign_config, line_config
     from apps.api.healer.protection import healer_holds_line
@@ -254,6 +262,16 @@ async def check_agent_settings(
         return None
     if not drifted:
         return SettingsCheck(drifted=(), repaired=False)
+    shift = False
+    if "hand_over" in drifted:
+        async with tenant_session(tenant_id) as session:
+            shift = shift_changed(
+                await roster(session, agent_id=agent_id),
+                enabled=bool(row["handoff_enabled"]),
+                agent_hours=row["business_hours"],
+                at=datetime.now(UTC),
+                within=SHIFT_SETTLES_WITHIN,
+            )
     try:
         await settings.repair_settings(engine_agent_ref, config, drifted)
     except ProblemError as exc:
@@ -261,8 +279,8 @@ async def check_agent_settings(
             "engine_settings_repair_failed",
             extra={"agent_id": str(agent_id), "reason": exc.code},
         )
-        return SettingsCheck(drifted=tuple(drifted), repaired=False)
-    return SettingsCheck(drifted=tuple(drifted), repaired=True)
+        return SettingsCheck(drifted=tuple(drifted), repaired=False, shift=shift)
+    return SettingsCheck(drifted=tuple(drifted), repaired=True, shift=shift)
 
 
 __all__ = [

@@ -498,6 +498,11 @@ phone_numbers(id, tenant_id, agent_id, e164 UNIQUE WHERE released_at IS NULL, se
   -- leg) from a connection the CLIENT holds on their own carrier account (Model B, still
   -- half the product). Releasing at the vendor stops a monthly charge for the first and
   -- does nothing for the second, and before this column they were the same row.
+  -- A number our own Plivo account (or a client's sub-account of it) rents is ours whichever
+  -- engine answers it. On Bolna its `engine_number_ref` names the carrier, `bolna:plivo:<id>`:
+  -- it costs us the carrier's rent, and a release gives it up at Plivo as well as at Bolna
+  -- (`engine/number_shapes.py`). Moving it between engines changes `provider` and the handle of
+  -- the same row, so the client pays one rent.
   -- THE TWO PRICES ARE THE VENDOR'S OWN QUOTE IN THE VENDOR'S OWN CURRENCY, and hard rule 7
   -- is honoured by both halves: NUMERIC never float, and the RUPEE lives in
   -- `usage_events.unit_cost_paid`, struck each month at that month's rate. Storing a rupee

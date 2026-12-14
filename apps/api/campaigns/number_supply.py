@@ -80,6 +80,8 @@ from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.crm.performance import IST_ZONE
 from apps.api.engine import acting_on, engine_named, number_holder_in_reach
+from apps.api.engine.carriers import carrier, give_back_to_carrier
+from apps.api.engine.number_shapes import renting_carrier
 from apps.api.engine.plivo_hygiene import label_number
 from apps.api.tenancy.lifecycle import assert_account_open
 
@@ -370,6 +372,11 @@ async def release_number(
                 await holder.release_number(spec)
     else:
         log.warning("number_released_in_record_only", extra={"number_id": str(number_id)})
+        renter = renting_carrier(engine_number_ref)
+        if not keep and renter is not None and carrier(renter).ready():
+            # The platform that answered it is out of reach; our own carrier account, which rents
+            # it, is not.
+            await give_back_to_carrier(str(e164), engine_number_ref)
     await session.execute(
         text(
             "UPDATE phone_numbers SET released_at = now(), agent_id = NULL, "

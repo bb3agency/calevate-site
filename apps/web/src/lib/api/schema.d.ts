@@ -1615,7 +1615,7 @@ export interface paths {
         };
         /**
          * Numbers that account holds and no client has
-         * @description Read live from the platform. Leaves out every number recorded for a client and the ones Calevate's own test calls ring from.
+         * @description Read live from the platform. Leaves out every number recorded for a client and the ones Calevate's own test calls ring from. With `tenant_id`, that client's numbers on our own carrier account that another platform answers are listed too, marked `moves`.
          */
         get: operations["read_held_numbers_v1_admin_numbers_accounts__engine__held_get"];
         put?: never;
@@ -3772,7 +3772,7 @@ export interface paths {
         put?: never;
         /**
          * Record a calling number for the client — the series is the compliance-bearing field
-         * @description Records a telephone number held for this client, so the campaign launch gate can match its series against a campaign's classification. The client opens no operator account and issues no credentials. `dlt_status` starts `pending` and is a separate, deliberate step. A number held in an engine's account must be one that account holds and no other client has, and a rented one is priced from the attested monthly rate with its first month collected.
+         * @description Records a telephone number held for this client, so the campaign launch gate can match its series against a campaign's classification. The client opens no operator account and issues no credentials. `dlt_status` starts `pending` and is a separate, deliberate step. A number held in an engine's account must be one that account holds and no other client has, and a rented one is priced from the attested monthly rate with its first month collected. One this client already has on our own carrier account, answered by another platform, is moved to this one instead: same record, line, price and renewal day. Refused with `number_agent_elsewhere` while its agent does not work there.
          */
         post: operations["provision_number_v1_admin_tenants__tenant_id__numbers_post"];
         delete?: never;
@@ -29646,6 +29646,11 @@ export interface components {
             e164: string;
             /** Monthly Rental Usd */
             monthly_rental_usd: string | null;
+            /**
+             * Moves
+             * @default false
+             */
+            moves: boolean;
             /** Provider */
             provider: string | null;
             /**
@@ -48967,6 +48972,8 @@ export interface operations {
         parameters: {
             query?: {
                 limit?: number;
+                /** @description The client a number is wanted for. */
+                tenant_id?: string | null;
             };
             header?: never;
             path: {

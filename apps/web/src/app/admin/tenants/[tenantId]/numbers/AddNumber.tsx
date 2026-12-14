@@ -248,7 +248,7 @@ function HeldNumbers({
   onDone: () => void;
   onBuy: () => void;
 }) {
-  const held = useHeldNumbers(account.engine);
+  const held = useHeldNumbers(account.engine, tenantId);
   const give = useProvisionNumber(tenantId);
   // The drawer closes on success, so what happened is said in a toast.
   const feedback = useActionFeedback(give, {
@@ -283,7 +283,11 @@ function HeldNumbers({
         options={held.data.map((number) => ({
           value: number.e164,
           label: <span className="tabular-nums">{formatPhone(number.e164)}</span>,
-          hint: [number.series === "standard" ? null : `${number.series} series`, rent(number.monthly_rental_usd, account)]
+          hint: [
+            number.moves ? `${clientName} has it now. Giving it here moves it` : null,
+            number.series === "standard" ? null : `${number.series} series`,
+            rent(number.monthly_rental_usd, account),
+          ]
             .filter(Boolean)
             .join(" · "),
         }))}
@@ -305,7 +309,7 @@ function HeldNumbers({
           )
         }
       >
-        Give it to {clientName}
+        {picked?.moves ? "Move it here" : `Give it to ${clientName}`}
       </ActionButton>
       {account.buying_blocked && (
         <p className="text-meta text-ink-muted">Need another? {account.buying_blocked}</p>

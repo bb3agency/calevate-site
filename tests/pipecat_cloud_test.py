@@ -292,6 +292,13 @@ async def test_their_refusal_and_their_throttle_are_ours(hosted: Cloud) -> None:
     with pytest.raises(EngineRejectedError) as absent:
         await PipecatCloud(get_settings()).get_service(AGENT)
     assert absent.value.object_absent
+    for code in ("PCC-1002", "PCC-AGENT-AT-CAPACITY"):
+        hosted.answers[f"GET /v1/agents/{AGENT}"] = httpx.Response(
+            400, json={"error": "No.", "code": code}
+        )
+        with pytest.raises(EngineRejectedError) as named:
+            await PipecatCloud(get_settings()).get_service(AGENT)
+        assert named.value.vendor_code == code
     tries = iter([httpx.Response(429, json={"error": "Rate limit exceeded.", "code": "429"})])
 
     def throttled_once(_: httpx.Request) -> httpx.Response:

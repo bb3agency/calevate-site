@@ -72,6 +72,7 @@ from uuid import UUID
 from arq import Retry
 from calevate_shared.backoff import ladder_delay_s
 from calevate_shared.carrier import ENGINE_NUMBER_PROVIDER
+from calevate_shared.engine_scope import engine_of_handle
 from sqlalchemy import text
 
 from apps.api.agents.models import number_on_hold_sql
@@ -102,6 +103,7 @@ from apps.api.engine import (
     sweeps_every_engine,
 )
 from apps.api.engine.carriers import stranded_carrier
+from apps.api.engine.number_shapes import digits, listed_handle, renting_carrier
 from apps.workers.fleet_walk import WalkBudget, resumed_walk
 
 log = get_logger(__name__)
@@ -147,6 +149,19 @@ async def _bought_numbers() -> list[tuple[UUID, UUID, str | None, Decimal | None
     return estate
 
 
+async def _recorded_digits() -> set[str]:
+    """The digits of every number a client has now, bought through the platform or brought to it:
+    one brought (`engine_owned` false) is in the platform's own list too, and is nobody's leak."""
+    recorded: set[str] = set()
+    for tenant_id in await _directory():
+        async with tenant_session(tenant_id) as scoped:
+            rows = await scoped.scalars(
+                text("SELECT e164 FROM phone_numbers WHERE released_at IS NULL")
+            )
+            recorded.update(digits(str(e164)) for e164 in rows)
+    return recorded
+
+
 async def _directory() -> list[UUID]:
     async with admin_session() as directory:
         return [UUID(str(t)) for t in (await directory.execute(text(_ALL_TENANTS))).scalars()]
@@ -155,10 +170,17 @@ async def _directory() -> list[UUID]:
 async def _tenant_bought(
     tenant_id: UUID,
 ) -> list[tuple[UUID, str | None, Decimal | None, str | None]]:
-    """One tenant's share of the billable estate, read under its own policy."""
+    """One tenant's share of the billable estate, read under its own policy: each number under who
+    RENTS it to us, which for one on our own carrier account is our own loop's provider whichever
+    platform answers it, so its cost is the carrier's rent."""
     async with tenant_session(tenant_id) as scoped:
         return [
-            (UUID(str(row[0])), row[1], row[2], row[3])
+            (
+                UUID(str(row[0])),
+                ENGINE_NUMBER_PROVIDER["pipecat"] if renting_carrier(row[3]) else row[1],
+                row[2],
+                row[3],
+            )
             for row in (await scoped.execute(text(_LIVE_BOUGHT))).all()
         ]
 
@@ -308,13 +330,26 @@ async def reconcile_engine_numbers(ctx: dict[str, Any]) -> str:
         test_lines = {n.engine_number_ref for n in listed if await is_platform_line(glob, n.e164)}
     # Only the numbers the engine being asked holds: another's are not missing from its list.
     here = ENGINE_NUMBER_PROVIDER.get(acting_engine_name())
-    rows = [row for row in await _bought_numbers() if here is None or row[2] == here]
-    ours = {str(row[4]) for row in rows if row[4]}
+    acting = acting_engine_name()
+    rows = [
+        row
+        for row in await _bought_numbers()
+        if here is None
+        or (engine_of_handle(row[4], selected=acting) == acting if row[4] else row[2] == here)
+    ]
+    ours = {listed_handle(str(row[4])) for row in rows if row[4]}
     for number_id, tenant_id, *_rest in rows:
         # One given to a client before a monthly price was set is charged from its next renewal.
         async with tenant_session(tenant_id) as scoped:
             await price_recorded_number(scoped, number_id=number_id)
-    unknown_to_us = {ref for ref in held if ref and ref not in ours and ref not in test_lines}
+    recorded = await _recorded_digits()
+    unknown_to_us = {
+        n.engine_number_ref
+        for n in listed
+        if n.engine_number_ref
+        and digits(n.e164) not in recorded
+        and n.engine_number_ref not in test_lines
+    }
     missing_at_vendor = ours - {ref for ref in held if ref}
     # A carrier of our own loop whose keys were removed is not listed at all, so its numbers are
     # not missing at the vendor: they are out of our reach, and say so in their own words.

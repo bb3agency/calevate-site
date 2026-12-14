@@ -50,6 +50,7 @@ from apps.api.core.settings import get_settings
 from apps.api.engine.carrier_refusals import plivo_dial_refusal, plivo_papers_refusal
 from apps.api.engine.dial_pace import take_dial_slot
 from apps.api.engine.number_papers import PLIVO_NUMBER_TYPE, application_not_accepted
+from apps.api.engine.number_shapes import renting_carrier
 from apps.api.engine.plivo_subaccounts import PlivoSubaccounts, subaccount_of
 from apps.api.engine.vendor_http import (
     REQUEST_TIMEOUT_S,
@@ -1344,6 +1345,36 @@ def number_at(handle: str | None) -> tuple[CarrierName, str] | None:
     return head, rest
 
 
+@dataclass(frozen=True, slots=True)
+class OurNumber:
+    """A number our own Plivo account rents."""
+
+    #: The client sub-account it is in (D-1126); None on the main account.
+    account_ref: str | None
+
+
+async def on_our_plivo(e164: E164) -> OurNumber | None:
+    """The number as our Plivo account, or a client's sub-account of it, holds it; None when
+    neither does, or no Plivo account of ours is set up. Raises when Plivo cannot say."""
+    line = carrier("plivo")
+    if not isinstance(line, PlivoCarrier) or not line.ready():
+        return None
+    try:
+        _application, owner = await line.number_record(e164)
+    except EngineRejectedError as exc:
+        if exc.object_absent:
+            return None
+        raise
+    return OurNumber(account_ref=owner)
+
+
+async def give_back_to_carrier(e164: E164, handle: str | None) -> None:
+    """End our rent of a number another engine answers (`number_shapes.renting_carrier`). Taking
+    it off that engine ends nothing at the phone company."""
+    if renting_carrier(handle) == "plivo":
+        await carrier("plivo").release(e164, _digits(e164))
+
+
 def carriers_holding_numbers() -> list[Carrier]:
     """The carrier new numbers are bought on, then every other whose keys we hold. The first is
     always asked, so its missing keys are said rather than read as a carrier holding nothing;
@@ -1375,6 +1406,7 @@ __all__ = [
     "CarrierCharge",
     "CarrierEvent",
     "ExotelCarrier",
+    "OurNumber",
     "PlivoCarrier",
     "account_note",
     "callback_address",
@@ -1385,6 +1417,7 @@ __all__ = [
     "lines_were_full",
     "number_at",
     "number_handle",
+    "on_our_plivo",
     "plus",
     "read_account",
     "read_event",
