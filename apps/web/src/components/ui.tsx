@@ -330,9 +330,12 @@ export function Disclosure({
   name,
   showLabel = "Show",
   hideLabel = "Hide",
+  narrow = false,
 }: {
   title: string;
   subtitle?: ReactNode;
+  /** It stands in a page's side column: the status goes under the title at every width. */
+  narrow?: boolean;
   /**
    * A short state beside the affordance ("Off", "Below ₹500"), shown open or closed and at
    * every width — unlike `subtitle`, which a phone hides while the panel is closed. For a
@@ -446,10 +449,12 @@ export function Disclosure({
               title, a status and the affordance on one line squeezed the title to a word a
               line. Only one of the two is displayed, so a screen reader hears it once. */}
           {status !== undefined && status !== null && (
-            <span className="block text-meta tabular-nums text-ink-muted sm:hidden">{status}</span>
+            <span className={clsx("block text-meta tabular-nums text-ink-muted", narrow ? "mt-1.5" : "sm:hidden")}>
+              {status}
+            </span>
           )}
         </span>
-        {status !== undefined && status !== null && (
+        {status !== undefined && status !== null && !narrow && (
           <span className="shrink-0 text-meta tabular-nums text-ink-muted max-sm:hidden">{status}</span>
         )}
         {/* The affordance, in words as well as a chevron: an icon alone is what GOV.UK's

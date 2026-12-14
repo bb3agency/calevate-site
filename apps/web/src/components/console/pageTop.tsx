@@ -154,8 +154,10 @@ export function PageTop(props: PageTopProps) {
       </>
     );
   }
+  // A div, not a header: outside a shell nothing says it is inside `main`, and a second banner is
+  // a landmark error.
   return (
-    <header data-slot="page-top" className={GRID}>
+    <div data-slot="page-top" className={GRID}>
       <div className="min-w-0 flex-1 basis-72">
         {back ? <div>{back}</div> : null}
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
@@ -170,7 +172,7 @@ export function PageTop(props: PageTopProps) {
         {summary}
       </div>
       {props.actions ? <div className={ACTIONS}>{props.actions}</div> : null}
-    </header>
+    </div>
   );
 }
 
