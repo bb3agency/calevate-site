@@ -126,6 +126,7 @@ const OUTCOMES: CallOutcomes = {
       direction: "outbound",
       status: "live",
       starting: false,
+      digest: "o1",
       draft: "done",
       outcomes: [
         { key: "booked_visit", label: "Booked a visit", meaning: "", counts_when: "", not_when: "", lead_status: "hot" },

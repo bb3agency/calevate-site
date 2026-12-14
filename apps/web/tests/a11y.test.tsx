@@ -4179,6 +4179,7 @@ const CLIENT_SCREENS: Screen[] = [
             status: "live",
             starting: false,
             draft: "done",
+            digest: "o1",
             outcomes: [
               {
                 key: "wants_to_buy",
