@@ -300,6 +300,9 @@ export function assertScreenRendered(container: Element, screen: string): void {
  * router, which is the failure mode a hand-written sweep always has.
  */
 export const UNSWEPT_SCREENS: Record<string, string> = {
+  // CLOSED BY: deleting the page once every screen is converted.
+  "look-kit/page.tsx":
+    "a development-only sample of the WHYB kit (D-1129) that answers 404 in a build; the pieces are swept on the screens that use them",
   ...Object.fromEntries(
     ["credits", "usage", "spend", "invoice"].map((retired) => [
       `c/[slug]/${retired}/page.tsx`,

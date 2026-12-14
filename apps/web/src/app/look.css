@@ -164,8 +164,10 @@
 }
 
 /* A notice stays a tone rule and words, never a tinted card. Its white ground goes, because on
-   the canvas that was a white strip with no edge. */
-:root:has([data-look="whyb"]) [data-notice] {
+   the canvas that was a white strip with no edge. The second selector is the notices written by
+   hand from `NOTICE_BASE` and `NOTICE_BAR`. */
+:root:has([data-look="whyb"]) [data-notice],
+:root:has([data-look="whyb"]) .border-l-2.bg-surface {
   background-color: transparent;
 }
 
