@@ -4,6 +4,7 @@ import type { ComponentType, ReactNode } from "react";
 import { PhoneIncoming, PhoneOutgoing, PhoneOff } from "lucide-react";
 
 import { Accordion, type AccordionItem } from "@/components/arc/accordion";
+import { Section } from "@/components/console/section";
 import { MonoValue, SECONDARY_BUTTON_SM, formatIST } from "@/components/ui";
 import { documentKindLabel, entityTypeLabel, type KycRecord } from "@/lib/api/kyc";
 import { Term } from "@/lib/glossary";
@@ -53,12 +54,9 @@ export function AboutVerification({ record, outgoingOpen }: { record: KycRecord 
     },
   );
   return (
-    <section aria-labelledby="about-verification" className="space-y-2">
-      <h2 id="about-verification" className="text-heading text-ink">
-        About verification
-      </h2>
+    <Section panel title="About verification">
       <Accordion items={items} exclusive={false} headingLevel={3} />
-    </section>
+    </Section>
   );
 }
 

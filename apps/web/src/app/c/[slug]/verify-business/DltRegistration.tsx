@@ -1,5 +1,6 @@
 "use client";
 
+import { Section } from "@/components/console/section";
 import { StatusPill } from "@/components/console/statusPill";
 import { Disclosure, MonoValue, formatIST } from "@/components/ui";
 import { peStatusCopy, tmLinkCopy, type PeRegistration } from "@/lib/api/dltRegistration";
@@ -28,33 +29,39 @@ export function DltDetails({ registration }: { registration: PeRegistration }) {
     ? "Your business is registered on DLT."
     : "Your DLT registration is not active yet.";
   return (
-    <section aria-labelledby="dlt-heading" className="space-y-3">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <h2 id="dlt-heading" className="text-heading text-ink">
-          Campaign registration (<Term id="dlt" />)
-        </h2>
-        <StatusPill tone="neutral">Not needed to make calls</StatusPill>
-      </div>
-      <p className="text-body font-semibold text-ink">{verdict}</p>
-      {/* Kept for the record, and outgoing calls do not depend on it (D-692), so the detail
-          is one tap away rather than a screen of statuses nobody acts on. */}
-      <Disclosure variant="inline" headingLevel={3} title="Details" showLabel="Open" hideLabel="Close">
-        <div className="space-y-3 pt-2">
-          <p className="text-body text-ink-muted">
-            {registration.is_active
-              ? "Kept on record. Outgoing calls do not depend on it."
-              : "Not needed for outgoing calls, which depend on your verified business and the no-cold-calls pledge. Kept here for the record."}
-          </p>
-          <DltStatuses registration={registration} />
-          <DltOnFile registration={registration} />
-          {/* `term="registrar"` attaches the glossary's explanation to a word already in the
-              sentence, without adding copy. */}
-          <p className="text-xs text-ink-faint">
-            We record this against the <Term id="dlt" term="registrar" /> on your behalf and
-            cannot change what it says. There is no control here that sets your own status.
-          </p>
+    <section aria-labelledby="dlt-heading">
+      <Section
+        panel
+        title={
+          <span id="dlt-heading">
+            Campaign registration (<Term id="dlt" />)
+          </span>
+        }
+      >
+        <div className="space-y-2">
+          <StatusPill tone="neutral">Not needed to make calls</StatusPill>
+          <p className="text-body font-semibold text-ink">{verdict}</p>
+          {/* Kept for the record, and outgoing calls do not depend on it (D-692), so the detail
+              is one tap away rather than a screen of statuses nobody acts on. */}
+          <Disclosure variant="inline" headingLevel={3} title="Details" showLabel="Open" hideLabel="Close">
+            <div className="space-y-3 pt-2">
+              <p className="text-body text-ink-muted">
+                {registration.is_active
+                  ? "Kept on record. Outgoing calls do not depend on it."
+                  : "Not needed for outgoing calls, which depend on your verified business and the no-cold-calls pledge. Kept here for the record."}
+              </p>
+              <DltStatuses registration={registration} />
+              <DltOnFile registration={registration} />
+              {/* `term="registrar"` attaches the glossary's explanation to a word already in the
+                  sentence, without adding copy. */}
+              <p className="text-meta text-ink-muted">
+                We record this against the <Term id="dlt" term="registrar" /> on your behalf and
+                cannot change what it says. There is no control here that sets your own status.
+              </p>
+            </div>
+          </Disclosure>
         </div>
-      </Disclosure>
+      </Section>
     </section>
   );
 }

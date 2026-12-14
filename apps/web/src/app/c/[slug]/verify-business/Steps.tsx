@@ -5,6 +5,7 @@ import { Check, Clock3 } from "lucide-react";
 
 import { ActionButton, useActionFeedback, useAsyncAction } from "@/components/arc/feedback";
 import { RadioGroup } from "@/components/arc/radio-group";
+import { Section } from "@/components/console/section";
 import { StatusPill } from "@/components/console/statusPill";
 import { FileDrop, FileSummary } from "@/components/fileDrop";
 import { FieldMessage } from "@/components/formValidation";
@@ -155,68 +156,70 @@ export function VerificationSteps({
   const byId = Object.fromEntries(statuses.map((status) => [status.id, status])) as Record<StepId, StepStatus>;
 
   return (
-    <section aria-labelledby="verify-steps" className="space-y-4">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <h2 id="verify-steps" className="text-heading text-ink">
-          Steps to open outgoing calls
-        </h2>
+    <Section
+      panel
+      title="Steps to open outgoing calls"
+      action={
         <span className="text-meta tabular-nums text-ink-muted">
           {done === statuses.length ? "All done" : `${done} of ${statuses.length} done`}
         </span>
-      </div>
-      <StepStrip statuses={statuses} nextId={nextId} />
-      {!locked && <RestrictionNote reason={access.write.reason ?? access.upload.reason} />}
-      <ol className="space-y-0">
-        <Step
-          status={byId.details}
-          next={nextId === "details"}
-          needed="Legal name, business type, and GSTIN if any."
-        >
-          {locked ? (
-            <SavedDetails record={record} />
-          ) : detailsSaved(record) ? (
-            // Saved and still changeable until the review starts: the answer first, the form
-            // one tap away, so a finished step does not cost a phone a screen of fields.
-            <div className="space-y-2">
+      }
+    >
+      <div className="space-y-4">
+        <StepStrip statuses={statuses} nextId={nextId} />
+        {!locked && <RestrictionNote reason={access.write.reason ?? access.upload.reason} />}
+        <ol className="space-y-0">
+          <Step
+            status={byId.details}
+            next={nextId === "details"}
+            needed="Legal name, business type, and GSTIN if any."
+          >
+            {locked ? (
               <SavedDetails record={record} />
-              <Disclosure variant="inline" headingLevel={4} title="Change the details" showLabel="Open" hideLabel="Close">
-                <div className="pt-2">
-                  <DetailsForm session={session} record={record} access={access.write} />
-                </div>
-              </Disclosure>
-            </div>
-          ) : (
-            <DetailsForm session={session} record={record} access={access.write} />
-          )}
-        </Step>
-        <Step
-          status={byId.certificate}
-          next={nextId === "certificate"}
-          needed="GST, Incorporation or Udyam certificate."
-        >
-          <BusinessDocument session={session} record={record} access={access.upload} />
-        </Step>
-        <Step
-          status={byId.owner}
-          next={nextId === "owner"}
-          needed="The owner's PAN card, or DigiLocker."
-        >
-          <OwnerStep session={session} record={record} access={access} />
-        </Step>
-        <Step
-          status={byId.pledge}
-          next={nextId === "pledge"}
-          needed="Read it and accept for your business."
-          last
-        >
-          {pledge ? (
-            <PledgeBody session={session} pledge={pledge} access={access.pledge} />
-          ) : (
-            <ProblemNotice error={pledgeError ?? new Error("The pledge did not load.")} onRetry={onPledgeRetry} />
-          )}
-        </Step>
-      </ol>
-    </section>
+            ) : detailsSaved(record) ? (
+              // Saved and still changeable until the review starts: the answer first, the form
+              // one tap away, so a finished step does not cost a phone a screen of fields.
+              <div className="space-y-2">
+                <SavedDetails record={record} />
+                <Disclosure variant="inline" headingLevel={4} title="Change the details" showLabel="Open" hideLabel="Close">
+                  <div className="pt-2">
+                    <DetailsForm session={session} record={record} access={access.write} />
+                  </div>
+                </Disclosure>
+              </div>
+            ) : (
+              <DetailsForm session={session} record={record} access={access.write} />
+            )}
+          </Step>
+          <Step
+            status={byId.certificate}
+            next={nextId === "certificate"}
+            needed="GST, Incorporation or Udyam certificate."
+          >
+            <BusinessDocument session={session} record={record} access={access.upload} />
+          </Step>
+          <Step
+            status={byId.owner}
+            next={nextId === "owner"}
+            needed="The owner's PAN card, or DigiLocker."
+          >
+            <OwnerStep session={session} record={record} access={access} />
+          </Step>
+          <Step
+            status={byId.pledge}
+            next={nextId === "pledge"}
+            needed="Read it and accept for your business."
+            last
+          >
+            {pledge ? (
+              <PledgeBody session={session} pledge={pledge} access={access.pledge} />
+            ) : (
+              <ProblemNotice error={pledgeError ?? new Error("The pledge did not load.")} onRetry={onPledgeRetry} />
+            )}
+          </Step>
+        </ol>
+      </div>
+    </Section>
   );
 }
 
@@ -270,14 +273,14 @@ function Step({
   const headingId = useId();
   const quiet = status.state === "done" || status.state === "locked";
   return (
-    <li id={`step-${status.id}`} aria-labelledby={headingId} className="relative flex scroll-mt-24 gap-3 sm:gap-4">
+    <li id={`step-${status.id}`} aria-labelledby={headingId} className="relative flex scroll-mt-5 gap-3 sm:gap-4">
       <div className="flex flex-col items-center">
         <Marker status={status} next={next} />
         {!last && <span aria-hidden className="mt-1 w-px flex-1 bg-line" />}
       </div>
       <div className={`min-w-0 flex-1 ${last ? "" : "pb-8"}`}>
         <div className="flex min-h-7 flex-wrap items-center gap-x-3 gap-y-1">
-          <h3 id={headingId} className={`text-[15px] font-semibold ${quiet ? "text-ink-muted" : "text-ink"}`}>
+          <h3 id={headingId} className={`text-body font-semibold ${quiet ? "text-ink-muted" : "text-ink"}`}>
             <span className="sr-only">Step {status.number}: </span>
             {status.title}
           </h3>
@@ -309,7 +312,7 @@ function Marker({ status, next }: { status: StepStatus; next: boolean }) {
   return (
     <span
       aria-hidden
-      className={`${base} ${next ? "bg-brand-soft text-brand-strong ring-2 ring-brand" : "border-[1.5px] border-ink/25 text-ink-muted"}`}
+      className={`${base} ${next ? "bg-action text-on-action" : "border-[1.5px] border-ink/25 text-ink-muted"}`}
     >
       {status.number}
     </span>
@@ -325,7 +328,7 @@ function SavedDetails({ record }: { record: KycRecord }) {
   ].filter((row) => row.value);
   if (rows.length === 0) return <p className="text-body text-ink">Checked by our team.</p>;
   return (
-    <dl className="grid max-w-md grid-cols-2 gap-x-4 gap-y-3">
+    <dl className="grid max-w-md grid-cols-[repeat(auto-fit,minmax(9.5rem,1fr))] gap-x-4 gap-y-3">
       {rows.map((row) => (
         <Fact key={row.label} label={row.label}>
           {row.value}

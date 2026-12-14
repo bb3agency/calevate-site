@@ -3,9 +3,10 @@
 import Link from "next/link";
 import { useId, useState } from "react";
 
+import { Panel } from "@/components/console/panel";
+import { Section } from "@/components/console/section";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import {
-  Card,
   FIELD_HINT,
   FIELD_LABEL,
   NoticeBox,
@@ -52,24 +53,31 @@ export function CallingNumbers({ pageFacts }: { pageFacts: CopilotFact[] }) {
     ? { allowed: false, reason: "Only your business can confirm its calling numbers.", unknown: false }
     : write;
 
-  if (declaration.isLoading) return <Skeleton rows={3} />;
+  if (declaration.isLoading)
+    return (
+      <Panel>
+        <Skeleton rows={3} />
+      </Panel>
+    );
   if (declaration.error || !declaration.data) {
     return (
-      <div id={CALLING_NUMBERS_ANCHOR} className="scroll-mt-24">
-        <ProblemNotice
-          error={declaration.error ?? new Error("Your calling numbers did not load.")}
-          onRetry={() => void declaration.refetch()}
-        />
+      <div id={CALLING_NUMBERS_ANCHOR} className="scroll-mt-5">
+        <Panel>
+          <ProblemNotice
+            error={declaration.error ?? new Error("Your calling numbers did not load.")}
+            onRetry={() => void declaration.refetch()}
+          />
+        </Panel>
       </div>
     );
   }
   const data = declaration.data;
   if (!data.applies && !data.recorded) return null;
   return (
-    <div id={CALLING_NUMBERS_ANCHOR} className="scroll-mt-24">
-      <Card title="Calling numbers">
+    <div id={CALLING_NUMBERS_ANCHOR} className="scroll-mt-5">
+      <Section panel title="Calling numbers">
         <DeclarationBody session={session} data={data} access={access} pageFacts={pageFacts} />
-      </Card>
+      </Section>
     </div>
   );
 }
