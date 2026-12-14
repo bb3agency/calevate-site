@@ -12,8 +12,9 @@ from uuid import UUID
 import pytest
 from apps.api.compliance.deletion import request_erasure
 from apps.api.db.base import uuid7
-from apps.api.db.session import tenant_session
+from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.engine import get_engine
+from apps.api.reliability.service import claim_inbox_event
 from apps.workers import (
     call_language,
     call_translation,
@@ -287,3 +288,19 @@ async def test_an_ingest_is_tried_again_when_its_inbox_row_cannot_be_marked(
             attempt=1,
             execution_id="exec-1",
         )
+
+
+async def test_a_failed_job_frees_its_event_to_be_claimed_again() -> None:
+    key = f"aftercall-{uuid7()}"
+
+    async def _claim() -> Any:
+        async with untenanted_session() as session:
+            return await claim_inbox_event(
+                session, provider="fake", event_key=key, payload_hash="same"
+            )
+
+    first = await _claim()
+    await job_failure.note_inbox_failed(None, OSError())
+    assert (await _claim()).state == "duplicate", "a job with no inbox row frees nothing"
+    await job_failure.note_inbox_failed(first.row_id, OSError())
+    assert (await _claim()).state == "claimed"
