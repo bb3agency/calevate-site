@@ -54,7 +54,7 @@ export function PipecatCloudPanel({ access }: { access: OpsAccess }) {
         </p>
       ) : !overview.data.connected ? (
         <p className="text-body text-ink-muted">
-          Save Pipecat Cloud&apos;s private key in Secrets to read the loop here.
+          Save Pipecat Cloud&apos;s private key in Credentials and keys to read the loop here.
         </p>
       ) : (
         <Hosted data={overview.data} />

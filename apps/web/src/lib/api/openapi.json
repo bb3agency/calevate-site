@@ -46201,6 +46201,21 @@
           "label": {
             "title": "Label",
             "type": "string"
+          },
+          "rent_currency": {
+            "anyOf": [
+              {
+                "enum": [
+                  "INR",
+                  "USD"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rent Currency"
           }
         },
         "required": [
@@ -69758,6 +69773,21 @@
           "released": {
             "title": "Released",
             "type": "boolean"
+          },
+          "rent_currency": {
+            "anyOf": [
+              {
+                "enum": [
+                  "INR",
+                  "USD"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rent Currency"
           },
           "series": {
             "title": "Series",

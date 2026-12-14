@@ -111,7 +111,7 @@ Needs our account there (gates P-1..P-6 in `docs/OPERATIONS.md`).
 calls on it reach the most, and an inbound caller then gets the business's backup line. A deploy from
 `pcc-deploy.toml` sets both back to its `[scaling]`.
 
-**Rotating the loop's secret.** Saving a new `voice_worker_api_token` in Secrets writes it into the
+**Rotating the loop's secret.** Saving a new `voice_worker_api_token` in Credentials and keys writes it into the
 set and redeploys the loop (`push_pipecat_cloud_secrets`; alarm `pipecat_cloud_secret_not_synced`
 if it gives up). Our API takes only the current secret, so a call on the loop during the rotation
 cannot report its end: rotate between calls.

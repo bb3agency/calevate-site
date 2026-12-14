@@ -147,6 +147,8 @@ class NumberAccountOut(BaseModel):
     buying_blocked: str | None
     #: Why an incoming call would reach nobody yet; null: it would be answered.
     answering_blocked: str | None
+    #: The currency its rents are in, whatever their field is called; null: not known.
+    rent_currency: number_accounts.RentCurrency | None = None
 
 
 class HeldNumberOut(BaseModel):
@@ -262,6 +264,8 @@ class TenantNumberCostOut(BaseModel):
     #: exactly when `agent_id` is.
     agent_name: str | None
     monthly_rental_usd: str | None
+    #: The currency that rent is in, whatever its field is called; null: not known.
+    rent_currency: number_accounts.RentCurrency | None = None
     released: bool
     #: Who holds it, as an operator knows them; null for a client's own connection.
     held_by: str | None = None
@@ -298,6 +302,7 @@ async def read_number_accounts(_: NumberOperator) -> list[NumberAccountOut]:
             in_use=account.in_use,
             buying_blocked=account.buying_blocked,
             answering_blocked=account.answering_blocked,
+            rent_currency=account.rent_currency,
         )
         for account in number_accounts.number_accounts()
     ]
@@ -781,6 +786,7 @@ async def tenant_numbers(
             agent_id=row[7],
             agent_name=row[8],
             monthly_rental_usd=str(row[9]) if row[9] is not None else None,
+            rent_currency=number_accounts.rent_currency(engine_holding(row[4])),
             released=row[10],
             held_by=_holder_label(row[4]),
             usable_now=_usable_now(row[4]),

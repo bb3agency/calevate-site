@@ -550,10 +550,12 @@ async def _bolna_keys() -> SetupProbeOut:
     if absent or another:
         said.append(
             "Calls there use Bolna's own and it bills them. Ours are put back within the hour, "
-            "or at once when the key is saved again in Keys and secrets."
+            "or at once when the key is saved again in Credentials and keys."
         )
     if unsaved := by_state.get("unsaved"):
-        said.append(f"Nothing is saved here for {_named(unsaved)}: save it in Keys and secrets.")
+        said.append(
+            f"Nothing is saved here for {_named(unsaved)}: save it in Credentials and keys."
+        )
     ok = len(ours or ()) == len(_BOLNA_KEY_COMPANIES)
     return SetupProbeOut(label=label, ok=ok, said=" ".join(said))
 

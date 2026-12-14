@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from decimal import Decimal
-from typing import Final, cast
+from typing import Final, Literal, cast
 from uuid import UUID
 
 from calevate_shared.carrier import ENGINE_NUMBER_PROVIDER, engine_holding
@@ -45,8 +45,12 @@ from apps.api.ops.trial_number import recorded_number_digits
 log = get_logger(__name__)
 
 NOT_AUTHORIZED: Final = (
-    "New numbers can be bought here once our written permission to supply them is recorded."
+    "Buying here needs our written permission to supply numbers: save its reference in Platform "
+    "configuration, Credentials and keys, Number Resale Authorization. Or rent the number in the "
+    "carrier's own console, and it shows here."
 )
+#: Not the client's price, which is always rupees.
+RentCurrency = Literal["INR", "USD"]
 NOT_SOLD: Final = "This platform sells no numbers."
 
 
@@ -62,6 +66,14 @@ class NumberAccount:
     buying_blocked: str | None
     #: Why an incoming call would reach nobody yet; None: it would be answered.
     answering_blocked: str | None
+    #: What its rents are stated in; None: the carrier named no currency and nobody has said.
+    rent_currency: RentCurrency | None
+
+
+def rent_currency(engine: str | None) -> RentCurrency | None:
+    """The currency a number's rent is stated in by the account that holds it. Plivo's answer
+    names none and its India accounts pay in rupees, so there it is what an operator recorded."""
+    return get_settings().plivo_price_list_currency if engine == "pipecat" else "USD"
 
 
 def _buying_blocked(engine: EngineName) -> str | None:
@@ -85,6 +97,7 @@ def number_accounts() -> list[NumberAccount]:
             in_use=engine.name == selected,
             buying_blocked=_buying_blocked(cast("EngineName", engine.name)),
             answering_blocked=incoming_calls_blocked(engine.name),
+            rent_currency=rent_currency(engine.name),
         )
         for engine in engines_holding_credentials()
         if engine.name in ENGINE_NUMBER_PROVIDER
@@ -308,4 +321,5 @@ __all__ = [
     "price_from_today",
     "put_on_first_line",
     "record_held_number",
+    "rent_currency",
 ]
