@@ -22,6 +22,7 @@
 import { CheckCircle2 } from "lucide-react";
 
 import { CHOICE_CARD, CHOICE_OFF, CHOICE_ON } from "@/components/console/choiceCard";
+import { StatusPill } from "@/components/console/statusPill";
 import { formatINR } from "@/components/ui";
 import { compareRates, rateDifference } from "@/lib/llmRates";
 
@@ -197,11 +198,13 @@ export function ModelPicker({
               <span className="block text-sm font-semibold tabular-nums text-ink">
                 {surchargeLabel(choice.surcharge)}
               </span>
-              {(choice.baseline || comparison !== null) && (
-                <span className="mt-0.5 block text-xs text-ink-muted">
-                  {choice.baseline ? "the model running now" : comparison}
-                </span>
-              )}
+              {choice.baseline ? (
+                <StatusPill tone="ok" className="mt-1">
+                  the model running now
+                </StatusPill>
+              ) : comparison !== null ? (
+                <span className="mt-0.5 block text-xs text-ink-muted">{comparison}</span>
+              ) : null}
             </span>
           )}
         </span>

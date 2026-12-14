@@ -155,11 +155,11 @@ function TierChoice({
 
   return (
     <div className="space-y-6">
-      <SettingRows className="border-y border-line">
+      <SettingRows className="border-y border-line [[data-slot=panel]_&]:*:py-0">
         <SettingRow
           label={copy.row}
           hint={source}
-          value={inForceLabel}
+          value={<span className="font-semibold">{inForceLabel}</span>}
           action={<SavedTick at={savedAt} />}
         />
       </SettingRows>

@@ -1,12 +1,15 @@
 "use client";
 
-import { ProblemNotice, Skeleton } from "@/components/ui";
+import { ProblemNotice, Skeleton, formatINR } from "@/components/ui";
 import { InfoTip } from "@/components/console/infoTip";
-import { PageHeader } from "@/components/console/pageHeader";
+import { PageTop } from "@/components/console/pageTop";
+import { PageStack, Panel } from "@/components/console/panel";
 import { useOrganizationLlmDefaults } from "@/lib/api/llmModels";
 import { useClientSession } from "@/lib/api/session";
 import { useCopilotSurface } from "@/lib/copilot/registry";
 import { noFill } from "@/lib/copilot/types";
+
+import { compareRates } from "@/lib/llmRates";
 
 import { OrganizationDefault } from "./OrganizationDefault";
 
@@ -108,13 +111,19 @@ export function ModelsScreen({ slug }: { slug: string }) {
   });
 
   return (
-    <div className="max-w-2xl space-y-5 pb-12">
+    <PageStack>
       {/* The ⓘ sits in the line it explains: as a header action it wrapped to a row of its
           own on a phone, a lone icon under the sentence. */}
-      <PageHeader
-        description={
+      <PageTop
+        summary={
           <>
             The AI all your agents use.{" "}
+            {state.data && state.data.tier_choosable !== false ? (
+              <>
+                Now <b>{state.data.effective_tier_label}</b>
+                {priceInWords(state.data.in_force_surcharge_inr_per_minute)}.{" "}
+              </>
+            ) : null}
             {/* Negative margin: the 44px touch target must not stretch the line it sits in. */}
             <InfoTip label="AI model" align="end" className="touch:-my-2.5">
               <p>
@@ -127,17 +136,27 @@ export function ModelsScreen({ slug }: { slug: string }) {
         }
       />
       {state.error != null && (
-        <ProblemNotice error={state.error} onRetry={() => void state.refetch()} />
+        <Panel>
+          <ProblemNotice error={state.error} onRetry={() => void state.refetch()} />
+        </Panel>
       )}
 
       {/* Loading is a skeleton and failure is the refusal above — neither is a model name.
           Naming a model over a read that failed is the one wrong answer here: it tells an
           owner what they are paying for a call, and it would be a guess. */}
       {state.isLoading ? (
-        <Skeleton rows={5} label="Loading your AI model settings" />
+        <Panel>
+          <Skeleton rows={5} label="Loading your AI model settings" />
+        </Panel>
       ) : !state.data ? null : (
         <OrganizationDefault defaults={state.data} slug={slug} />
       )}
-    </div>
+    </PageStack>
   );
+}
+
+/** What the tier in force adds, after its name. Nothing when the server sent no figure. */
+function priceInWords(surcharge: string | null): string {
+  if (surcharge === null) return "";
+  return compareRates(surcharge, "0") === "same" ? ", no extra charge" : `, +${formatINR(surcharge)} a minute`;
 }
