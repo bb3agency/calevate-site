@@ -35,6 +35,7 @@ from typing import Any
 from uuid import UUID
 
 import pytest
+from apps.api.actions.credentials import create_credential
 from apps.api.admin import service as admin_service
 from apps.api.admin.closure_routes import close_account_confirmation
 from apps.api.admin.routes import (
@@ -50,8 +51,10 @@ from apps.api.db.session import admin_session, tenant_session, untenanted_sessio
 from apps.api.main import app
 from apps.api.tenancy import closure
 from apps.api.tenancy.lifecycle import assert_account_open
+from apps.workers import account_closure
 from apps.workers.account_closure import NOTICE_JOB, sweep_due_erasures
-from apps.workers.retention import execute_tenant_erasure
+from apps.workers.fleet_walk import WalkCursor
+from apps.workers.retention import clear_erased_account, execute_tenant_erasure
 from apps.workers.trials import _file_erasure_if_due
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
@@ -560,6 +563,105 @@ async def test_the_sweep_files_exactly_one_erasure_once_the_date_has_passed() ->
     assert len(rows) == 1
     # The operator's own words reach the certificate rather than the word "scheduled".
     assert str(rows[0][0]) == "Client asked us to stop"
+
+
+async def _leave_open(tenant_id: UUID) -> None:
+    """A lead source still on, a saved sign-in, and a lead the source brought in."""
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text(
+                "INSERT INTO inbound_webhooks (id, tenant_id, source, secret_ref) "
+                "VALUES (:id, :t, 'website_form', 'a-shared-secret')"
+            ),
+            {"id": uuid.uuid4(), "t": tenant_id},
+        )
+        await create_credential(
+            session, tenant_id=tenant_id, kind="razorpay", label="Payments", secret="rzp"
+        )
+        await session.execute(
+            text(
+                "INSERT INTO leads (id, tenant_id, agent_id, phone_e164, name, source, status, "
+                "data) SELECT :id, :t, id, :p, 'Ravi', 'website_form', 'new', '{}' "
+                "FROM agents LIMIT 1"
+            ),
+            {"id": uuid.uuid4(), "t": tenant_id, "p": f"+9198{uuid.uuid4().int % 10**8:08d}"},
+        )
+
+
+async def _still_open(tenant_id: UUID) -> tuple[int, int, int]:
+    async with tenant_session(tenant_id) as session:
+        row = (
+            await session.execute(
+                text(
+                    "SELECT (SELECT count(*) FROM inbound_webhooks WHERE active), "
+                    "(SELECT count(*) FROM integration_credentials), "
+                    "(SELECT count(*) FROM leads WHERE name IS NOT NULL)"
+                )
+            )
+        ).one()
+    return int(row[0]), int(row[1]), int(row[2])
+
+
+async def _erased_tenant() -> UUID:
+    tenant_id = await _tenant()
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text(
+                "UPDATE organizations SET status = 'churned', closed_at = now(), "
+                "deleted_at = now() WHERE id = :t"
+            ),
+            {"t": tenant_id},
+        )
+    return tenant_id
+
+
+async def _next_tick_starts_at(tenant_id: UUID) -> None:
+    """One tick covers a page of erased accounts, and other tests leave their own."""
+    await WalkCursor(account_closure.ERASED_WALK).reached_key(str(UUID(int=tenant_id.int - 1)))
+
+
+@pytest.mark.asyncio
+async def test_the_sweep_ends_what_an_already_erased_account_still_has_open() -> None:
+    """An account erased before the erasure closed its sources goes on receiving people's
+    names and numbers. An open account's are its own."""
+    erased, open_account = await _erased_tenant(), await _tenant()
+    for tenant_id in (erased, open_account):
+        await _leave_open(tenant_id)
+    await _next_tick_starts_at(erased)
+
+    await sweep_due_erasures({})
+
+    assert await _still_open(erased) == (0, 0, 0)
+    assert await _still_open(open_account) == (1, 1, 1)
+    async with tenant_session(erased) as session:
+        again = await clear_erased_account(session, tenant_id=erased)
+    assert again == {"lead_sources": 0, "connections": 0, "leads": 0}
+
+
+@pytest.mark.asyncio
+async def test_one_erased_account_that_fails_does_not_hold_up_the_next(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    broken = await _erased_tenant()
+    fine = await _erased_tenant()
+    await _leave_open(broken)
+    await _leave_open(fine)
+    await _next_tick_starts_at(broken)
+    alerts: list[str] = []
+
+    async def clear(session: Any, *, tenant_id: UUID) -> dict[str, int]:
+        if tenant_id == broken:
+            raise RuntimeError("locked")
+        return await clear_erased_account(session, tenant_id=tenant_id)
+
+    monkeypatch.setattr(account_closure, "clear_erased_account", clear)
+    monkeypatch.setattr(account_closure, "alert", lambda _kind, name, **_: alerts.append(name))
+    totals = json.loads(await sweep_due_erasures({}))
+
+    assert totals["erased_failed"] == 1
+    assert "erased_accounts_still_open" in alerts
+    assert await _still_open(fine) == (0, 0, 0)
+    assert await _still_open(broken) == (1, 1, 1)
 
 
 @pytest.mark.asyncio

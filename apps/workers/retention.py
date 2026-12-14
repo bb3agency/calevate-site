@@ -3781,6 +3781,32 @@ async def _erase_tenant_leads(session: AsyncSession, *, tenant_id: UUID) -> tupl
         leads_erased += len(lead_ids)
 
 
+async def _end_intake_and_connections(session: AsyncSession) -> tuple[int, int]:
+    """Switch off this account's lead sources and delete its sign-ins to other services.
+    Returns (sources, connections). Both statements are scoped by RLS."""
+    sources = await session.execute(
+        text("UPDATE inbound_webhooks SET active = false, updated_at = now() WHERE active")
+    )
+    connections = await session.execute(text("DELETE FROM integration_credentials"))
+    return int(rowcount_of(sources) or 0), int(rowcount_of(connections) or 0)
+
+
+async def clear_erased_account(session: AsyncSession, *, tenant_id: UUID) -> dict[str, int]:
+    """End what an already erased account still has open. Call it only for one whose
+    `deleted_at` is set, on its own tenant session.
+
+    `execute_tenant_erasure` does this for every account it erases; an account erased by a
+    release that did not has sources still taking people's details in. Those leads arrived
+    after the certificate, so they are anonymized here too. Nothing to do costs two
+    statements: the leads are read only when a source was found open.
+    """
+    sources, connections = await _end_intake_and_connections(session)
+    leads = 0
+    if sources:
+        leads, _ = await _erase_tenant_leads(session, tenant_id=tenant_id)
+    return {"lead_sources": sources, "connections": connections, "leads": leads}
+
+
 #: Does this account hold anything under the knowledge-upload prefix? Scoped by RLS like
 #: every other read here — the question is about THIS tenant, and `LIMIT 1` because the
 #: answer is only ever "is it worth a list call". The first run's spoken brief is stored
@@ -4169,12 +4195,9 @@ async def execute_tenant_erasure(ctx: dict[str, Any], payload: dict[str, Any]) -
         # account whose certificate says it holds none. Off, the address answers as one that
         # never existed. And the client's own sign-ins to other services (its sheet, its
         # calendar, its payment account), which are credentials for nothing from here.
-        sources = await session.execute(
-            text("UPDATE inbound_webhooks SET active = false, updated_at = now() WHERE active")
-        )
-        counts["lead_sources_closed"] = int(rowcount_of(sources) or 0)
-        connections = await session.execute(text("DELETE FROM integration_credentials"))
-        counts["connections_deleted"] = int(rowcount_of(connections) or 0)
+        sources, connections = await _end_intake_and_connections(session)
+        counts["lead_sources_closed"] = sources
+        counts["connections_deleted"] = connections
         # BEFORE the mark, in the same transaction: see `_WITHDRAW_ROUTES_SQL`. An
         # erased account must stop acquiring caller records, and this is the half of
         # that which is ours to perform.
