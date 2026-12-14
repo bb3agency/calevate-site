@@ -259,7 +259,7 @@ export function RestatementForm({
               <span className="font-semibold">This one cannot be undone either.</span> If
               you type the DIFFERENCE instead of the total, or overshoot, the ledger keeps
               the entry — the repair is to take the excess back with “Correct a wrong
-              entry” above, which is bounded by what this entry put in.
+              entry” under Fix or adjust, which is bounded by what this entry put in.
             </p>
             <p className="mt-1 text-meta text-ink-muted">
               The confirmation carries the exact total, so it cannot be reused for a different

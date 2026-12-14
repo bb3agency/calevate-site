@@ -297,6 +297,7 @@ const BOLNA: NumberAccount = {
   in_use: true,
   buying_blocked: null,
   answering_blocked: null,
+  rent_currency: "USD",
 };
 const HELD_PATH = `${NUMBER_ACCOUNTS_PATH}/bolna/held`;
 const HELD = { e164: "+918045678901", series: "standard", provider: "plivo", monthly_rental_usd: "5.00" };
@@ -372,6 +373,22 @@ describe("a number from our own account", () => {
         },
       ]),
     );
+  });
+
+  it.each([
+    ["INR", "Costs us ₹200 a month"],
+    [null, "Costs us 200 (currency not known) a month"],
+  ] as const)("names the rent in the account's own currency (%s)", async (rent_currency, said) => {
+    await render({
+      ...healthy([number({ provider: "pipecat", engine_owned: true, monthly_rental_usd: "200", rent_currency })]),
+      [NUMBER_ACCOUNTS_PATH]: [
+        { ...BOLNA, engine: "pipecat", label: "our own call loop", rent_currency } satisfies NumberAccount,
+      ],
+      [`${NUMBER_ACCOUNTS_PATH}/pipecat/held`]: [{ ...HELD, monthly_rental_usd: "200" }],
+    });
+    await openDrawer();
+    expect(await screen.findByText(said)).toBeTruthy();
+    expect(screen.queryByText(/\$200/)).toBeNull();
   });
 
   it("says where a number is bought, and what stops it ringing, instead of a dead control", async () => {

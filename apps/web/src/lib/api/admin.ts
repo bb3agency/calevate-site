@@ -269,7 +269,7 @@ interface CachedGrant {
  */
 const grantCache = new Map<string, CachedGrant>();
 
-/** Drop every cached grant. For tests, and for a sign-out that changes who "we" are. */
+/** Drop every cached grant: for tests, and when another operator signs in (below). */
 export function clearImpersonationGrants(): void {
   grantCache.clear();
   try {
@@ -279,6 +279,19 @@ export function clearImpersonationGrants(): void {
     }
   } catch {
     // Storage unavailable: there is nothing kept to drop.
+  }
+}
+
+const GRANT_OWNER_KEY = "calevate:view-as-grants-of";
+
+/** Keep this tab's grants only if they are this operator's. */
+export function keepViewAsGrantsOf(operatorId: string): void {
+  try {
+    if (sessionStorage.getItem(GRANT_OWNER_KEY) === operatorId) return;
+    clearImpersonationGrants();
+    sessionStorage.setItem(GRANT_OWNER_KEY, operatorId);
+  } catch {
+    // Storage unavailable: nothing outlives the page, so no other operator's grant is here.
   }
 }
 

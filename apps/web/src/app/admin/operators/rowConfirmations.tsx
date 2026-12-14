@@ -168,14 +168,14 @@ export function RoleChangePanel({
           <p>
             They gain everything you can do: the vendor API keys, the platform configuration,
             the incident switches, and this screen — so they will be able to add and remove
-            admins, including you. Their live sessions end, so the change is in force on their
+            admins, including you, and to give credit without a payment. Their live sessions end, so the change is in force on their
             next request.
           </p>
         ) : (
           <p>
-            They keep onboarding and support across every client and lose the four
-            platform-wide authorities: the vendor API keys, the platform configuration, the
-            incident switches and this screen. Their live sessions end, so the change is in
+            They keep onboarding and support across every client and lose what only a
+            super admin may do: the vendor API keys, the platform configuration, the incident
+            switches, giving credit without a payment, and this screen. Their live sessions end, so the change is in
             force on their next request.
           </p>
         )

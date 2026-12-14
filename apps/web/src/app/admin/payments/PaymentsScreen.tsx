@@ -49,6 +49,8 @@ import { resetIfSettled } from "@/app/admin/resetIfSettled";
 const EVIDENCE_ACCEPT = "application/pdf,image/jpeg,image/png";
 const EVIDENCE_MAX_BYTES = 5 * 1024 * 1024;
 const EVIDENCE_MAX_FILES = 5;
+/** `payment_admin_routes.contest`'s own bound on the summary. */
+const SUMMARY_MAX = 1000;
 
 /** The public API host Razorpay posts to; the path comes from the status read. */
 const WEBHOOK_HOST = "https://api.calevate.tech";
@@ -383,7 +385,12 @@ function DisputeRow({ dispute, canAct }: { dispute: Dispute; canAct: boolean }) 
         <div id={formId} className="mt-4 max-w-xl space-y-4">
           <label className="block">
             <span className={FIELD_LABEL}>Summary for the bank</span>
-            <textarea className={FIELD} value={summary} onChange={(e) => setSummary(e.target.value)} />
+            <textarea
+              className={FIELD}
+              value={summary}
+              maxLength={SUMMARY_MAX}
+              onChange={(e) => setSummary(e.target.value)}
+            />
           </label>
           <label className="block">
             <span className={FIELD_LABEL}>Evidence type</span>

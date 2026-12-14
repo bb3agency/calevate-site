@@ -17,6 +17,7 @@ import { DataTable, type DataColumn } from "@/components/console/dataTable";
 import { Drawer } from "@/components/console/drawer";
 import { PageHeader } from "@/components/console/pageHeader";
 import { useAdminAccess } from "@/app/admin/access";
+import { resetIfSettled } from "@/app/admin/resetIfSettled";
 import { adminSession, useTenant } from "@/lib/api/admin";
 import {
   termsStateCopy,
@@ -67,7 +68,11 @@ export function CommercialsScreen({ tenantId }: { tenantId: string }) {
         description="This client's platform fee, ceilings and model surcharge. Credits are prepaid at list price; every change is a new dated agreement."
         actions={
           terms.data ? (
-            <button type="button" className={PRIMARY_BUTTON} onClick={() => setOpen(true)}>
+            <button type="button" className={PRIMARY_BUTTON} onClick={() => {
+                // The last agreement's receipt is not about the one about to be typed.
+                resetIfSettled(save);
+                setOpen(true);
+              }}>
               Agree new terms
             </button>
           ) : undefined

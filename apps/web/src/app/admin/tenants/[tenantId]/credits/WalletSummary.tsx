@@ -72,7 +72,7 @@ export function WalletSummary({
           infoLabel="the low-balance line"
         >
           At zero or below, outgoing calls are refused and the agents stop answering incoming
-          ones. Record the payment below and both start again.
+          ones. Record the payment and both start again.
         </NoticeBox>
       )}
     </section>

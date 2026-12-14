@@ -219,6 +219,31 @@ async def test_a_number_on_an_engine_not_in_use_waits_on_the_line_without_being_
     )
 
 
+@pytest.mark.parametrize("stated", ["INR", None])
+async def test_a_rent_is_named_in_the_currency_of_the_account_that_charges_it(
+    account: Account,
+    engines: dict[str, NamedEngine],
+    monkeypatch: pytest.MonkeyPatch,
+    stated: str | None,
+) -> None:
+    monkeypatch.setattr(get_settings(), "plivo_price_list_currency", stated)
+    headers = await _headers()
+    number = _e164()
+    _hold(monkeypatch, engines["pipecat"], number)
+    async with _http() as http:
+        accounts = (await http.get("/v1/admin/numbers/accounts", headers=headers)).json()
+        assert {a["engine"]: a["rent_currency"] for a in accounts} == {
+            "bolna": "USD",
+            "pipecat": stated,
+        }
+    await _give(account, "pipecat", number, headers)
+    async with _http() as http:
+        rows = (
+            await http.get(f"/v1/admin/numbers/tenants/{account.tenant_id}", headers=headers)
+        ).json()
+    assert [r["rent_currency"] for r in rows if r["e164"] == number] == [stated]
+
+
 async def test_buying_is_refused_until_permitted_and_then_records_the_rent(
     account: Account, engines: dict[str, NamedEngine], monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -231,7 +256,8 @@ async def test_buying_is_refused_until_permitted_and_then_records_the_rent(
     monkeypatch.setattr(engines["pipecat"], "search_numbers", searched)
     async with _http() as http:
         accounts = (await http.get("/v1/admin/numbers/accounts", headers=headers)).json()
-        assert all(a["buying_blocked"] for a in accounts)
+        # It names where the permission is recorded, and the way that needs none.
+        assert all("Number Resale Authorization" in a["buying_blocked"] for a in accounts)
         refused = await http.get("/v1/admin/numbers/available?engine=pipecat", headers=headers)
         assert refused.json()["type"].endswith("number_resale_not_authorized")
 
@@ -297,7 +323,8 @@ async def test_every_setting_a_call_ignores_is_named(monkeypatch: pytest.MonkeyP
 # --- a number in a client's own sub-account at the phone company (D-1126) -------------------------
 
 _THEIRS = "SA1111111111111111"
-_OWN = "SA2222222222222222"
+#: Its own each run: the account table holds one row for a sub-account, across every client.
+_OWN = f"SA{uuid.uuid4().hex[:16].upper()}"
 
 
 def _hold_in(

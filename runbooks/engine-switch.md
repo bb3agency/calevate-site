@@ -142,7 +142,9 @@ In this order. A push to `production` deploys at once, so each push is the found
    and after the switch ThinnestAI is only somewhere to go back to until step 5.
 4. **Wait for ThinnestAI's last calls to settle and their recordings to be copied** into our own store,
    and clear every missing-copy alarm: step 5 stops asking ThinnestAI for them.
-5. **Press This engine is gone for ThinnestAI** (section 7).
+5. **Press This engine is gone for ThinnestAI** (section 7). If its page has no such button, its last
+   agents and numbers are already closed and there is nothing to press. The next deploy still wants it
+   said: Platform configuration, **Engines that are gone**, type `thinnest`, save.
 6. **Then edit the server's `.env`**: set `ENGINE=pipecat`, and delete `THINNEST_API_KEY`,
    `THINNEST_API_BASE_URL`, `THINNEST_DEVELOPER_WORKSPACE_ID` and `THINNEST_ACTION_SOURCE_IPS`. The new
    release refuses to boot with any of the four. The running containers read `.env` only when a deploy

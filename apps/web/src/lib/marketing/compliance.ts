@@ -76,19 +76,18 @@ export const COMPLIANCE_INVARIANTS: readonly {
  *
  * This text renders on the public homepage and on /security, so it is a representation
  * under the Consumer Protection Act 2019, the same class as a price, and names no provider
- * (D-679). The first bullet was read from the hosted platform in use before Bolna (D-678)
- * and has NOT been re-verified against Bolna (D-1124): it is the founder's to re-read and
- * re-word, together with the sub-processor register.
+ * (D-679). Each sentence is one the sub-processor page makes about the same company
+ * (`lib/legal/subprocessors.ts`, revision 26): change that page first, then this.
  *
- * - The hosted voice platform hears, answers, speaks and records. Its policy says India
- *   storage with the language-model step possibly abroad (VENDOR-PUBLISHED, read 6 Oct
- *   2026), and its email says India (VENDOR-STATED), so it is reported, never promised.
- *   No city: D-680 removed cities from public text.
- * - The first extraction pass is still Sarvam, an Indian COMPANY whose own privacy policy
- *   permits processing outside India (VENDOR-PUBLISHED, read by the founder 27 Aug 2026).
- *   The text may say the company is Indian and may NOT let a reader take that for
- *   residency.
- * - The dearer voice is a separate vendor (Cartesia, location NOT VERIFIED).
+ * - Our own program runs the call (D-1125). It may run on our server or on a cloud service,
+ *   which is undecided, so this says only whose program it is.
+ * - An Indian COMPANY hears, speaks the cheaper voice and does the first extraction. Its own
+ *   privacy policy permits processing outside India (VENDOR-PUBLISHED, read by the founder
+ *   27 Aug 2026). The text may say the company is Indian and may NOT let a reader take that
+ *   for residency.
+ * - The model that answers is on an API that names no region we can request.
+ * - The dearer voice is a separate vendor (location NOT VERIFIED).
+ * - The backup platform processes our calls in the United States.
  * - The dashboard assistant's model is pinned to Azure OpenAI `eastus2` (D-449): checked by
  *   a person, not proved by a build.
  *
@@ -100,17 +99,18 @@ export const COMPLIANCE_INVARIANTS: readonly {
  * endpoint built by hand.
  */
 export const WHERE_IT_RUNS =
-  "Every call runs on a hosted voice platform that hears your caller, answers and " +
-  "speaks. It publishes that it keeps data with a cloud provider in India, but says its " +
-  "language-model step may be processed outside India, and we report what it tells us " +
-  "rather than promise it. The platform the call runs on has not been established to " +
-  "run it in India, and the sub-processor page says which part is where before you " +
-  "sign. The first reading of each transcript after the call is done by an Indian " +
-  "COMPANY on every call — which since 27 August 2026 we no longer let you read as " +
-  "processing that stays in the country: that company’s own published privacy policy " +
-  "permits it to process personal data outside India, including on United States cloud " +
-  "infrastructure. On our dearer voice, the VOICE your caller hears is a different vendor " +
-  "again, which has not been established to process in India. The language model behind " +
+  "Every call is run by our own program, on services we hold accounts with. An Indian " +
+  "COMPANY turns what your caller says into text, speaks for the agent on our cheaper " +
+  "voice, and does the first reading of each transcript after the call — which since 27 " +
+  "August 2026 we no longer let you read as processing that stays in the country: that " +
+  "company’s own published privacy policy permits it to process personal data outside " +
+  "India, including on United States cloud infrastructure. The language model that answers " +
+  "your caller comes from a provider that lets us choose no region, so assume the sound " +
+  "and the words of a call leave India while it lasts. On our dearer voice, the VOICE your " +
+  "caller hears is a different vendor again, which has not been established to process in " +
+  "India. A hosted voice platform in the United States is kept ready as a backup, and runs " +
+  "calls only while we have switched them to it. The sub-processor page says which part is " +
+  "where before you sign. The language model behind " +
   "your dashboard assistant, Pip, is not Indian either: it runs on a large cloud " +
   "provider’s paid AI service, which does not train on what it is sent and may process or " +
   "briefly hold it in any country where that provider has facilities. The sub-processor " +

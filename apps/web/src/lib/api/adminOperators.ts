@@ -296,7 +296,7 @@ export function useEndOperatorStaySignedIn() {
  * somebody choosing between them is deciding whether this person can replace a vendor
  * key and add further administrators without being told so anywhere else.
  *
- * The `cannot` line mirrors `core/rbac.SUPERADMIN_ONLY_PERMISSIONS` — the four
+ * The `cannot` line mirrors `core/rbac.SUPERADMIN_ONLY_PERMISSIONS` — the five
  * permissions `ROLE_PERMISSIONS["operator"]` omits, which since the founder's correction
  * to D-457 are the WHOLE difference between the tiers. If that set changes, this copy is
  * the other half of the change, and `tests/adminOperators.test.tsx` reads the role table
@@ -319,7 +319,7 @@ export const ROLE_COPY: Record<
     label: "Admin",
     can: "Onboarding and support across every client: agents, calls, leads, knowledge bases, client settings, campaign dispatch, view-as — and, inside a view-as session, the unredacted transcript, the recording and the contact export, each of which writes an audit row naming them.",
     cannot:
-      "Cannot see or change the vendor API keys, cannot change platform configuration, cannot use the incident switches, and cannot add or remove admins.",
+      "Cannot see or change the vendor API keys, cannot change platform configuration, cannot use the incident switches, cannot give credit or mark an account paid without a payment, and cannot add or remove admins.",
   },
 };
 

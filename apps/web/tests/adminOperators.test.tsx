@@ -20,6 +20,7 @@ import {
   selfAdministrationBlock,
   tierChangeTarget,
   type Operator,
+  ROLE_COPY,
 } from "@/lib/api/adminOperators";
 import { HOLDS_PATH } from "@/lib/api/holds";
 import { OPEN_CALL_LINE_REQUESTS_PATH } from "@/lib/api/callLines";
@@ -559,6 +560,7 @@ describe("the typed confirmation on a consequential act", () => {
 
     await screen.findByText("Sri J");
     await openAddAdmin();
+    expect((screen.getByLabelText("Name of the admin to add") as HTMLInputElement).maxLength).toBe(120);
     type(/Email address of the admin to add/, "new@calevate.tech");
     type(
       /Why you are adding this admin/,
@@ -967,18 +969,19 @@ describe("the confirmation strings this console sends", () => {
    * decides it.
    *
    * `ROLE_COPY.operator.cannot` is the sentence somebody reads while choosing which tier
-   * to hand a colleague, and it names four authorities: the vendor API keys, the platform
-   * configuration, the incident switches and this screen. Those are exactly the four
-   * permissions `ROLE_PERMISSIONS["operator"]` omits, and `core/rbac.py` says the
+   * to hand a colleague, and it names five authorities: the vendor API keys, the platform
+   * configuration, the incident switches, credit without a payment and this screen. Those
+   * are exactly the permissions `ROLE_PERMISSIONS["operator"]` omits, and `core/rbac.py` says the
    * editorial decision to widen the tier is "one line in one dict" — so one line is all
    * it would take to make this copy false, on the screen whose whole job is to describe
    * the tiers accurately.
    *
    * The scan is over the NORMAL tier's own frozenset, not the whole file: `superadmin`
-   * holds all four by derivation and every one of them appears in the `Permission` type
+   * holds them all by derivation and every one of them appears in the `Permission` type
    * a few lines up.
    */
   it("describe a narrow tier that the role table still describes the same way", () => {
+    expect(ROLE_COPY.operator?.cannot).toContain("cannot give credit or mark an account paid without a payment");
     expect(
       rbacStart,
       "core/rbac.py no longer spells the normal tier this way",
@@ -990,6 +993,7 @@ describe("the confirmation strings this console sends", () => {
       "platform:config",
       "ops:manage",
       "admin:operators",
+      "billing:comp",
     ]) {
       expect(
         normalTier,

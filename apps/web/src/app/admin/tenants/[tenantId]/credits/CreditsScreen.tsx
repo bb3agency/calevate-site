@@ -13,6 +13,7 @@ import { Chooser, ChooserItem } from "@/components/console/chooser";
 import { Drawer } from "@/components/console/drawer";
 import { PageHeader } from "@/components/console/pageHeader";
 import { useAdminAccess } from "@/app/admin/access";
+import { resetIfSettled } from "@/app/admin/resetIfSettled";
 import { adminSession, useTenant } from "@/lib/api/admin";
 import {
   useCredits,
@@ -76,6 +77,13 @@ export function CreditsScreen({ tenantId }: { tenantId: string }) {
     "sell one of this client's lots at another pack's rates",
   );
   const [act, setAct] = useState<Act | null>(null);
+  /** Opens a write. What the last one answered belongs to it, and would sit above an empty form. */
+  const open = (next: Act) => {
+    resetIfSettled(save);
+    resetIfSettled(correct);
+    resetIfSettled(restate);
+    setAct(next);
+  };
 
   const state = ledgerState(ledger, act !== null);
 
@@ -136,14 +144,14 @@ export function CreditsScreen({ tenantId }: { tenantId: string }) {
                 <button
                   type="button"
                   className={SECONDARY_BUTTON}
-                  onClick={() => setAct({ kind: "choose" })}
+                  onClick={() => open({ kind: "choose" })}
                 >
                   Fix or adjust
                 </button>
                 <button
                   type="button"
                   className={PRIMARY_BUTTON}
-                  onClick={() => setAct({ kind: "record" })}
+                  onClick={() => open({ kind: "record" })}
                 >
                   Record a payment
                 </button>
@@ -152,7 +160,7 @@ export function CreditsScreen({ tenantId }: { tenantId: string }) {
           />
           <PaidStatusPanel tenantId={tenantId} clientName={clientName} />
           <TrialPanel tenantId={tenantId} clientName={clientName} />
-          <WalletHistory wallet={state.wallet} onAct={setAct} />
+          <WalletHistory wallet={state.wallet} onAct={open} />
 
           <Drawer
             open={act !== null}
@@ -167,7 +175,7 @@ export function CreditsScreen({ tenantId }: { tenantId: string }) {
                 wallet={state.wallet}
                 tenantId={tenantId}
                 clientName={clientName}
-                onAct={setAct}
+                onAct={open}
                 mutations={{ save, correct, restate }}
                 statuses={{
                   save: saveFeedback.status,

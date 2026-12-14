@@ -203,6 +203,42 @@ async def test_audiences_dismissal_and_the_composer_lifecycle() -> None:
         ).scalar() == 1
 
 
+async def test_current_and_past_are_two_lists_that_share_no_announcement() -> None:
+    headers = await _operator()
+    later = (datetime.now(UTC) + timedelta(days=2)).isoformat()
+    ids: dict[str, str] = {}
+    async with _client() as client:
+        for name, extra in (("open", {}), ("bounded", {"ends_at": later}), ("ended", {})):
+            made = await client.post(
+                BASE, json={"message": f"{name} {uuid.uuid4()}", **extra}, headers=headers
+            )
+            assert made.status_code == 201, made.text
+            ids[name] = made.json()["id"]
+        assert (await client.post(f"{BASE}/{ids['ended']}/end", headers=headers)).status_code == 200
+        # One that ran its course, which no one ended by hand.
+        async with untenanted_session() as session:
+            ids["finished"] = str(uuid.uuid4())
+            await session.execute(
+                text(
+                    "INSERT INTO platform_announcements (id, message, tone, audience, "
+                    "starts_at, ends_at, created_at, updated_at) VALUES (:id, 'finished', "
+                    "'info', 'all', now() - interval '2 hours', now() - interval '1 hour', "
+                    "now(), now())"
+                ),
+                {"id": ids["finished"]},
+            )
+        current = (await client.get(BASE, params={"limit": 100}, headers=headers)).json()
+        past = (
+            await client.get(BASE, params={"past": "true", "limit": 100}, headers=headers)
+        ).json()
+    now_showing = {row["id"] for row in current["items"]}
+    over = {row["id"] for row in past["items"]}
+    assert {ids["open"], ids["bounded"]} <= now_showing
+    assert {ids["ended"], ids["finished"]} <= over
+    assert not now_showing & over
+    assert {row["state"] for row in past["items"]} <= {"ended", "finished"}
+
+
 async def test_a_patch_cannot_blank_the_start() -> None:
     """`starts_at` is not one of the fields a PATCH may clear: a null is refused as a
     validation problem, never written into the NOT NULL column."""

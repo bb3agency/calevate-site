@@ -27,6 +27,16 @@ import { amendmentOf, draftOf, hasChanges, type WindowDraft } from "./windowDraf
 /** The drain bound the API accepts, in minutes. */
 const DRAIN_MIN = 1;
 const DRAIN_MAX = 240;
+/** What the API accepts as the words clients read. */
+const REASON_MIN = 10;
+const REASON_MAX = 500;
+
+/** Why the API would refuse these words, or null. */
+function reasonProblem(reason: string): string | null {
+  return reason.trim().length < REASON_MIN
+    ? `Write at least ${REASON_MIN} characters for what clients are told.`
+    : null;
+}
 
 /** The draft keeps the drain as text (what `windowDraft` compares); the field works in numbers. */
 function DrainField({ value, onChange, hint }: { value: string; onChange: (next: string) => void; hint: string }) {
@@ -67,6 +77,7 @@ export function AmendWindowDrawer({
   const set = (patch: Partial<WindowDraft>) => setDraft((held) => ({ ...held, ...patch }));
   const amendment = amendmentOf(current, draft);
   const dirty = hasChanges(amendment);
+  const problem = reasonProblem(draft.reason);
   const movable = current.state === "scheduled";
   useUnsavedGuard(dirty);
   // Closed from an effect, after the feedback hook has raised its toast, rather than from
@@ -90,6 +101,7 @@ export function AmendWindowDrawer({
           <ActionButton
             status={amendFeedback.status}
             disabled={!dirty}
+            waitingFor={dirty ? problem : null}
             pendingLabel="Saving…"
             onClick={() => amendFeedback.run({ windowId: current.id, ...amendment })}
           >
@@ -104,6 +116,7 @@ export function AmendWindowDrawer({
           <textarea
             value={draft.reason}
             rows={3}
+            maxLength={REASON_MAX}
             onChange={(event) => set({ reason: event.target.value })}
             className={FIELD}
           />
@@ -172,7 +185,7 @@ export function ScheduleWindowDrawer({
   const [drain, setDrain] = useState(DEFAULT_DRAIN);
   const start = istInputToInstant(startsAt);
   const finish = istInputToInstant(endsAt);
-  const ready = start !== null && finish !== null && reason.trim().length >= 10;
+  const ready = start !== null && finish !== null && reasonProblem(reason) === null;
   const dirty = startsAt !== "" || endsAt !== "" || reason !== "" || drain !== DEFAULT_DRAIN;
   useUnsavedGuard(dirty);
 
@@ -233,6 +246,7 @@ export function ScheduleWindowDrawer({
           <textarea
             value={reason}
             rows={3}
+            maxLength={REASON_MAX}
             placeholder="We are upgrading the telephony stack. Nothing is deleted."
             onChange={(event) => setReason(event.target.value)}
             className={FIELD}

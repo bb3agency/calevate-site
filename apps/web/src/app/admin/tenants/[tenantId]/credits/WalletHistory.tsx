@@ -41,7 +41,7 @@ import { NoPackLadder } from "./OverrideForm";
  * line per transfer, with its restate and refund actions. The lots are not history (they
  * are what the balance is made of now) and have their own section below.
  */
-type Filter = "all" | "payments" | "usage" | "adjustment" | "refund";
+type Filter = "all" | "payments" | "usage" | "adjustment" | "refund" | "grant";
 
 const FILTERS: { value: Filter; label: string }[] = [
   { value: "all", label: "All" },
@@ -49,6 +49,7 @@ const FILTERS: { value: Filter; label: string }[] = [
   { value: "usage", label: CREDIT_REASON_LABEL.usage },
   { value: "adjustment", label: "Adjustments" },
   { value: "refund", label: CREDIT_REASON_LABEL.refund },
+  { value: "grant", label: "Given" },
 ];
 
 export function WalletHistory({

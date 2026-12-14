@@ -939,7 +939,7 @@ async def test_check_now_says_which_of_our_keys_bolna_holds_by_company_only(
     assert told.said.startswith(
         "It holds none for Cartesia. It holds somebody else's for Google. Calls there use"
     )
-    assert told.said.endswith("Nothing is saved here for Sarvam: save it in Keys and secrets.")
+    assert told.said.endswith("Nothing is saved here for Sarvam: save it in Credentials and keys.")
     assert "zz" not in told.said and "value" not in told.said
 
     async def unreachable() -> dict[str, str]:

@@ -101,18 +101,18 @@ async def get_admin(session: AsyncSession, announcement_id: UUID) -> Announcemen
 
 
 async def list_admin(
-    session: AsyncSession, *, include_past: bool, limit: int
+    session: AsyncSession, *, past: bool, limit: int
 ) -> tuple[list[AnnouncementAdminOut], int]:
-    """Newest first. Without `include_past`, only what is scheduled or showing."""
+    """Newest first: what is scheduled or showing, or with `past` what has ended or finished."""
     rows = (
         await session.execute(
             text(
                 f"SELECT {_ADMIN_COLUMNS}, count(*) OVER () AS matching {_ADMIN_FROM} "
-                "WHERE CAST(:past AS boolean) OR (p.ended_at IS NULL "
-                "AND (p.ends_at IS NULL OR p.ends_at > now())) "
+                "WHERE CAST(:past AS boolean) = (p.ended_at IS NOT NULL "
+                "OR COALESCE(p.ends_at <= now(), false)) "
                 "ORDER BY p.starts_at DESC, p.id DESC LIMIT :limit"
             ),
-            {"past": include_past, "limit": limit},
+            {"past": past, "limit": limit},
         )
     ).all()
     now = datetime.now(UTC)

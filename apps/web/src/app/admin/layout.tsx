@@ -45,6 +45,7 @@ import { AdminIdleTimeoutModal } from "@/components/authn/adminIdleTimeoutModal"
 import { SidebarSignOut } from "@/components/authn/sidebarSignOut";
 import { StepUpPrompt } from "@/components/authn/stepUpPrompt";
 import { AdminLiveUpdates } from "@/components/admin/adminLiveUpdates";
+import { ViewAsGrantsOwner } from "@/components/admin/viewAsGrantsOwner";
 import { adminAuthn, ADMIN_SIGN_IN_PATH } from "@/lib/authn/adminAuthn";
 import {
   AdminSessionGate,
@@ -676,6 +677,7 @@ export default function AdminLayout({
       {/* `landmark`: the gate replaces the entire shell, so it owns the document's
           `main` and its heading while it is on screen. See `SessionGate`. */}
       <AdminSessionGate landmark>
+        <ViewAsGrantsOwner />
         <Providers>
           <AdminIdleWarning />
           {/* Mounted OUTSIDE `AdminMfaGate` and above every screen, because the refusal it

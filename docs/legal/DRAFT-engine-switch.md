@@ -10,9 +10,13 @@
 | Sub-processors | 26 | yes | readable, not accepted; DPA clause 5 notice applies |
 | Terms of Service | 20 | no | none (a definition and a description, as revisions 11 and 16) |
 
+The home page and `/security` carry one paragraph on where a call runs (`WHERE_IT_RUNS` in
+`apps/web/src/lib/marketing/compliance.ts`). It said every call runs on a hosted platform that keeps
+data in India; it now says what the sub-processor page says, and is part of the same sign-off.
+
 The revisions ship with the release that removes ThinnestAI, which deploys only after calls have
 moved to our own program (deploy precondition 1). **The founder signs this text off before that
-release ships.** Reading order for the sign-off: sub-processors §2 (the table) and §3.4, §3.7;
+release ships.** Reading order for the sign-off: the `/security` paragraph; sub-processors §2 (the table) and §3.4, §3.7;
 privacy §6, §8 "The call itself", §9, §12; DPA clauses 2, 5 and 8.
 
 ## Who is behind each public category now

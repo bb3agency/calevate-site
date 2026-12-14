@@ -125,13 +125,14 @@ export function EndTrialForm({
           <p className="mt-1 text-ink-muted">
             Their usage figures restart from zero, as on the 1st. Nothing is deleted. With
             an empty wallet, outgoing calls and answering stop from the next call, so record
-            any payment above first.
+            any payment first.
           </p>
           <p className="mt-1 text-ink-muted">
             <span className="font-semibold">Converted</span> keeps this client&apos;s
             leads, calls and transcripts for good.{" "}
             <span className="font-semibold">Stopped</span> schedules a tenant erasure for
-            the end of the grace period agreed when the trial was opened.
+            the end of the grace period agreed when the trial was opened, unless this client
+            has already paid.
           </p>
         </div>
       </div>
@@ -145,7 +146,9 @@ export function EndTrialForm({
           <p className="mt-1">
             {end.data.erase_after
               ? `They did not convert, so their data becomes erasable on ${formatIST(end.data.erase_after)}.`
-              : "They bought, so their leads, calls and transcripts are kept."}
+              : end.data.status === "converted"
+                ? "They bought, so their leads, calls and transcripts are kept."
+                : "They have paid before, so their leads, calls and transcripts are kept."}
           </p>
         </NoticeBox>
       )}

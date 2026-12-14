@@ -276,6 +276,21 @@ describe("the operator's screen", () => {
   });
 });
 
+describe("what the API would refuse is said before the press", () => {
+  it("holds a change whose words are too short, and says so", async () => {
+    const view = renderAdminPage(<MaintenancePage />, {
+      "/v1/ops/maintenance": { current: DRAINING, history: [], notice_lead_hours: 24 },
+    });
+    await openChangeWindow();
+    const words = screen.getByLabelText(/What clients are told/) as HTMLTextAreaElement;
+    expect(words.maxLength).toBe(500);
+    fireEvent.change(words, { target: { value: "Upgrade" } });
+    expect(await screen.findByText(/Write at least 10 characters/)).toBeTruthy();
+    fireEvent.click(screen.getByText("Save changes"));
+    expect(view.calls.some((call) => call.method === "PATCH")).toBe(false);
+  });
+});
+
 describe("moving an announced window", () => {
   it("offers the start on a scheduled window and warns that clients hear about it", async () => {
     // THE FOUNDER'S REVERSAL, ON THE SCREEN. The first version froze the start of an
