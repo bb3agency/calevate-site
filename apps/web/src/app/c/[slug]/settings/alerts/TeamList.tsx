@@ -14,6 +14,7 @@ import { useId, useState } from "react";
 
 import { ActionButton, useActionFeedback, type FeedbackStatus } from "@/components/arc/feedback";
 import { TEXT_ACTION } from "@/components/console/section";
+import { StatusPill } from "@/components/console/statusPill";
 import { FIELD, FIELD_HINT, FIELD_LABEL, ProblemNotice, SECONDARY_BUTTON_SM, Skeleton } from "@/components/ui";
 import { useClientRealm, useClientSession } from "@/lib/api/session";
 import {
@@ -67,7 +68,7 @@ export function TeamList({ canWrite, reason }: { canWrite: boolean; reason: stri
       {data.contacts.map((contact) => (
         <ContactRow key={contact.id} contact={contact} canWrite={canWrite} reason={reason} />
       ))}
-      <li className="py-4">
+      <li className="pt-4">
         {adding && room ? (
           <AddContact
             add={add}
@@ -119,13 +120,18 @@ function ContactRow({ contact, canWrite, reason }: { contact: TeamContact; canWr
   const unplugged = contact.channel === "whatsapp" && !contact.whatsapp_account_id;
   return (
     <li className="space-y-2 py-4">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
+      <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-body font-medium text-ink [overflow-wrap:anywhere]">{contact.address}</p>
-          <p className={`text-meta ${contact.verified && !unplugged ? "text-ink-muted" : "text-warn"}`}>
-            {contact.channel === "whatsapp" ? "WhatsApp" : "Email"}
-            {" · "}
-            {!contact.verified ? "Waiting for the code" : unplugged ? "Its WhatsApp was disconnected" : "Gets the alerts you chose"}
+          <p className="text-body font-semibold text-ink [overflow-wrap:anywhere]">{contact.address}</p>
+          <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-meta text-ink-muted">
+            <span>{contact.channel === "whatsapp" ? "WhatsApp" : "Email"}</span>
+            {!contact.verified ? (
+              <StatusPill tone="warn">Waiting for the code</StatusPill>
+            ) : unplugged ? (
+              <StatusPill tone="stop">Its WhatsApp was disconnected</StatusPill>
+            ) : (
+              <StatusPill tone="ok">Gets the alerts you chose</StatusPill>
+            )}
           </p>
         </div>
         <ActionButton
@@ -169,7 +175,7 @@ function ContactRow({ contact, canWrite, reason }: { contact: TeamContact; canWr
               disabled={!canWrite}
             />
           </div>
-          <ActionButton type="submit" variant="primary-sm" status={verifyFeedback.status} successLabel="Confirmed" disabled={!canWrite} title={reason ?? undefined}>
+          <ActionButton type="submit" variant="secondary-sm" status={verifyFeedback.status} successLabel="Confirmed" disabled={!canWrite} title={reason ?? undefined}>
             Confirm
           </ActionButton>
           <ActionButton
@@ -255,7 +261,7 @@ function AddContact({
       ) : (
         <p className={`${FIELD_HINT} flex flex-wrap items-center gap-x-3`}>
           <span>WhatsApp needs your own account.</span>
-          <Link href={href(`/c/${session.orgSlug}/integrations`)} className={TEXT_ACTION}>
+          <Link href={`${href(`/c/${session.orgSlug}/integrations`)}#whatsapp`} className={TEXT_ACTION}>
             Connect WhatsApp
           </Link>
         </p>

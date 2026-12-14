@@ -26,6 +26,7 @@ const CONVERTED: readonly LookRoute[] = [
   { path: "/c/*/ai-assist" },
   { path: "/c/*/attention" },
   { path: "/c/*/callbacks" },
+  { path: "/c/*/calls", exact: true },
   { path: "/c/*/follow-ups", exact: true },
   { path: "/c/*/inbound", exact: true },
   { path: "/c/*/inbound/*/callers" },
@@ -47,6 +48,7 @@ const CONVERTED: readonly LookRoute[] = [
   { path: "/c/*/do-not-call" },
   { path: "/c/*/data-rights" },
   { path: "/c/*/agreements" },
+  { path: "/c/*/settings/alerts" },
 ];
 
 /** Never converted (founder, 14 Dec 2026: campaigns stay exactly as they are). Wins over any entry above. */

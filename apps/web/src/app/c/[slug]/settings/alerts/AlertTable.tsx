@@ -42,6 +42,7 @@ export function AlertTable() {
   const prefs = useAlertPreferences(session);
   return (
     <Section
+      panel
       title="What you hear about"
       description="Choose where each alert reaches you."
       info={
@@ -99,8 +100,8 @@ function AlertForm({ prefs }: { prefs: AlertPreferences }) {
         });
       }}
     >
-      <div role="table" aria-label="Where each alert reaches you" className="border-y border-line">
-        <div role="row" className="hidden grid-cols-[1fr_repeat(5,4.5rem)] gap-2 py-2 sm:grid">
+      <div role="table" aria-label="Where each alert reaches you">
+        <div role="row" className="hidden grid-cols-[1fr_repeat(5,4.5rem)] gap-2 pb-2 sm:grid">
           <span role="columnheader" className="text-meta text-ink-muted">
             What happened
           </span>
@@ -116,7 +117,7 @@ function AlertForm({ prefs }: { prefs: AlertPreferences }) {
             role="row"
             className="grid grid-cols-3 items-center gap-2 border-t border-line py-3 sm:grid-cols-[1fr_repeat(5,4.5rem)]"
           >
-            <span role="rowheader" className="col-span-3 flex items-center gap-1 text-body text-ink sm:col-span-1">
+            <span role="rowheader" className="col-span-3 flex items-center gap-1 text-body font-semibold text-ink sm:col-span-1">
               {label(row)}
               {row.always && row.why ? (
                 <InfoTip label={`${label(row)}, always on`}>
@@ -140,7 +141,7 @@ function AlertForm({ prefs }: { prefs: AlertPreferences }) {
       </div>
       {!account ? <p className="text-meta text-ink-muted">Email, WhatsApp and the limits below are set by the owner.</p> : null}
 
-      <div className="space-y-3">
+      <div className="space-y-4 border-t border-line pt-4">
         <ToggleSwitch
           label="Quiet hours"
           hint="Email, WhatsApp and phone alerts wait, then come as one."
@@ -172,7 +173,7 @@ function AlertForm({ prefs }: { prefs: AlertPreferences }) {
       </div>
 
       {save.error ? <ProblemNotice error={save.error} /> : null}
-      <ActionButton type="submit" variant="primary-sm" status={feedback.status} successLabel="Saved">
+      <ActionButton type="submit" status={feedback.status} successLabel="Saved">
         Save alerts
       </ActionButton>
 
@@ -202,7 +203,7 @@ function Cell({
 }) {
   if (state === "none") {
     return (
-      <span role="cell" className="text-center text-meta text-ink-faint">
+      <span role="cell" className="text-meta text-ink-faint sm:text-center">
         <span aria-hidden>–</span>
         <span className="sr-only">{`${channel}: not sent here`}</span>
       </span>
@@ -210,13 +211,13 @@ function Cell({
   }
   if (state === "always") {
     return (
-      <span role="cell" className="text-center text-meta text-ink-muted">
+      <span role="cell" className="text-meta text-ink-muted sm:text-center">
         <span className="sm:sr-only">{channel}: </span>Always
       </span>
     );
   }
   return (
-    <span role="cell" className="flex justify-center">
+    <span role="cell" className="flex sm:justify-center">
       <label className="flex cursor-pointer items-center gap-1.5 touch:min-h-11">
         <input
           type="checkbox"

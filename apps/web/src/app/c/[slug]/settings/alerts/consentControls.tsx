@@ -35,7 +35,7 @@ export function GrantControl({
       <blockquote className="border-l-2 border-brand pl-4 text-body text-ink">{notice}</blockquote>
       {/* The accessible name stays "I agree…" through the write, so a screen reader never
           loses the control while it shows pending, then recorded or failed. */}
-      <ActionButton type="button" status={status} successLabel="Recorded" disabled={!allowed} onClick={onGrant}>
+      <ActionButton type="button" variant="secondary" status={status} successLabel="Recorded" disabled={!allowed} onClick={onGrant}>
         <BellRing aria-hidden className="h-4 w-4" />
         I agree, send me WhatsApp alerts
       </ActionButton>
@@ -96,7 +96,7 @@ export function WithdrawControl({
         <BellOff aria-hidden className="h-4 w-4" />
         Stop sending me WhatsApp alerts
       </ActionButton>
-      <p className="text-meta text-ink-faint">
+      <p className="text-meta text-ink-muted">
         Email alerts continue. Turn back on any time.
       </p>
       {!allowed && reason && (

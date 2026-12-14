@@ -3,7 +3,7 @@
 import { useState } from "react";
 
 import { Section } from "@/components/console/section";
-import { DISCLOSURE_LIST, Disclosure, ProblemNotice, Skeleton } from "@/components/ui";
+import { Disclosure, ProblemNotice, Skeleton } from "@/components/ui";
 import { useCampaigns } from "@/lib/api/campaigns";
 import { useInboundLines } from "@/lib/api/inboundLines";
 import { useClientSession } from "@/lib/api/session";
@@ -31,6 +31,7 @@ export function JobAlertsList() {
 
   return (
     <Section
+      panel
       title="Alerts on answers"
       description="Hear about calls where a detail has the answer you pick."
       info={<p>Set per campaign or line, from the details it notes. The same choice is on its own page.</p>}
@@ -48,7 +49,9 @@ export function JobAlertsList() {
       ) : jobs.length === 0 ? (
         <p className="text-body text-ink-muted">No campaigns or lines yet.</p>
       ) : (
-        <div className={DISCLOSURE_LIST}>
+        // A row's own sides are the panel's, so the list reaches the panel's edges and its names
+        // still begin under the heading.
+        <div className="-mx-(--panel-x) -mb-(--panel-y) divide-y divide-line border-t border-line">
           {jobs.map((job) => (
             <JobRow key={`${job.kind}:${job.id}`} kind={job.kind} id={job.id} name={job.name} />
           ))}
