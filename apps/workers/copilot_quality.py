@@ -7,9 +7,10 @@ enough votes or attempts, `ops/copilot_quality.MIN_VOTES` / `MIN_ATTEMPTS`) rais
 two conditions with their own onset and clear. The detail names the area and the figures;
 the examples are on the page (`/admin/ops/pip-quality`), never in the alarm.
 
-It also prunes the admin Pip's outcome rows past `ADMIN_KEEP` days: that table belongs to
-no tenant, so no retention policy names it (the client rows expire on the tenant's own
-`copilot_memory` clock, `workers/retention.py`).
+It also prunes what the admin Pip keeps: its outcome rows past `ADMIN_KEEP`, and its notes
+and activity rows past `ADMIN_NOTES_KEEP`. Those tables belong to no tenant, so no retention
+policy names them (the client rows expire on the tenant's own `copilot_memory` clock,
+`workers/retention.py`).
 """
 
 from __future__ import annotations
@@ -19,6 +20,7 @@ from typing import Any, Final
 
 from sqlalchemy import text
 
+from apps.api.compliance.retention_defaults import DEFAULT_RETENTION_POLICIES
 from apps.api.core.alerting import alert
 from apps.api.core.logging import get_logger
 from apps.api.db.result import rowcount_of
@@ -43,8 +45,20 @@ ALARM_MINUTE: Final = frozenset({41})
 #: How long the admin Pip's outcome rows are kept: past the page's 30-day window.
 ADMIN_KEEP: Final = timedelta(days=90)
 
-_PRUNE_ADMIN_SQL: Final = text(
-    "DELETE FROM admin_copilot_answer_outcomes WHERE created_at < :cutoff"
+#: How long the admin Pip's notes and activity rows are kept: the period every client starts
+#: with for the same records (`retention_defaults`, `copilot_memory`).
+ADMIN_NOTES_KEEP: Final = timedelta(
+    days=next(
+        int(str(policy["ttl_days"]))
+        for policy in DEFAULT_RETENTION_POLICIES
+        if policy["data_category"] == "copilot_memory"
+    )
+)
+
+_PRUNE_ADMIN_SQL: Final = (
+    (text("DELETE FROM admin_copilot_answer_outcomes WHERE created_at < :cutoff"), ADMIN_KEEP),
+    (text("DELETE FROM admin_copilot_memories WHERE created_at < :cutoff"), ADMIN_NOTES_KEEP),
+    (text("DELETE FROM admin_copilot_actions WHERE created_at < :cutoff"), ADMIN_NOTES_KEEP),
 )
 
 REALMS: Final[tuple[QualityRealm, ...]] = ("client", "admin")
@@ -92,10 +106,19 @@ async def alarm_copilot_quality(ctx: dict[str, Any]) -> str:
                 ),
                 episode=f"{realm}:{area.area}",
             )
+    pruned = 0
     async with untenanted_session() as session:
-        pruned = rowcount_of(await session.execute(_PRUNE_ADMIN_SQL, {"cutoff": now - ADMIN_KEEP}))
-    log.info("copilot_quality_check", extra={"areas_low": raised, "admin_pruned": pruned or 0})
-    return f"areas_low={raised} admin_pruned={pruned or 0}"
+        for statement, keep in _PRUNE_ADMIN_SQL:
+            pruned += rowcount_of(await session.execute(statement, {"cutoff": now - keep}))
+    log.info("copilot_quality_check", extra={"areas_low": raised, "admin_pruned": pruned})
+    return f"areas_low={raised} admin_pruned={pruned}"
 
 
-__all__ = ["ADMIN_KEEP", "ALARM_MINUTE", "ALARM_WINDOW", "REALMS", "alarm_copilot_quality"]
+__all__ = [
+    "ADMIN_KEEP",
+    "ADMIN_NOTES_KEEP",
+    "ALARM_MINUTE",
+    "ALARM_WINDOW",
+    "REALMS",
+    "alarm_copilot_quality",
+]

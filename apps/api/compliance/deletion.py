@@ -458,12 +458,12 @@ ERASURE_LIMITATIONS: tuple[str, ...] = (
     "call like any other. They are not kept indefinitely: they expire on this business's "
     "own retention clock and every one of them is destroyed if the account is closed.",
     "Anything a person at the client TYPED into Calevate's assistant about this caller "
-    "is erased where it names their number, but not where it names them by NAME. The "
-    "assistant stores what was typed with phone numbers already replaced by placeholders, "
-    'and this erasure is keyed on a number — so a question such as "what did this '
-    "caller want?\" asked using the person's name is not something a number can find. "
-    "Nothing here is used to contact anyone, and the assistant's own working notes expire "
-    "on their own schedule whether or not an erasure is requested.",
+    "is erased where it names their number, but not where it names them by NAME. This "
+    'erasure is keyed on a number, so a question such as "what did this caller '
+    "want?\" asked using the person's name is not something a number can find. A file "
+    "attached to the assistant is not searched; it is deleted once the person who attached "
+    "it is signed out everywhere. Nothing here is used to contact anyone, and what the "
+    "assistant keeps expires on its own schedule whether or not an erasure is requested.",
     "Call rows survive with their personal fields cleared rather than being deleted, so "
     "the minutes that were billed stay countable.",
     "The conversation itself runs on a third-party voice platform. Calevate's own record "
@@ -663,20 +663,21 @@ ERASURE_EXCEPTIONS: tuple[ErasureLimitation, ...] = (
         keyword="assistant",
         outcome="not_reachable_by_number",
         why=(
-            "Calevate's assistant keeps what was typed to it with phone numbers already "
-            "replaced by placeholders, so this erasure — which finds records BY the "
-            "number — removes every place the number appears. It cannot find a sentence "
-            "that named the person instead, because no number appears in it to match. "
-            "None of it is used to contact anyone, and it is deleted on its own schedule "
-            "whether or not an erasure is asked for."
+            "This erasure finds records BY the number, and removes every place in the "
+            "assistant's conversations, notes and activity where the number appears. It "
+            "cannot find a sentence that named the person instead, because no number "
+            "appears in it to match. A file somebody attached to the assistant is not "
+            "searched; it is deleted once the person who attached it is signed out "
+            "everywhere. None of it is used to contact anyone, and it is deleted on its own "
+            "schedule whether or not an erasure is asked for."
         ),
         # D-484 recorded this same limit for the assistant's distilled notes; D-540 kept
         # the raw conversation as well, so ONE entry covers both rather than two entries
         # describing the same gap in a document a data principal reads.
         authority=(
-            "Calevate redacts phone numbers before anything reaches the assistant, so "
-            "the number is not stored there to be found; what remains is ordinary text "
-            "somebody wrote, and it expires on the same clock as the calls it discusses."
+            "Calevate's erasure identifies a person by the number the request is made for, "
+            "and what is left here is ordinary text with no number in it. It expires on this "
+            "business's own retention periods."
         ),
     ),
     ErasureLimitation(

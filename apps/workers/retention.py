@@ -446,6 +446,8 @@ _EMPTY_TOTALS: Mapping[str, int] = {
     "copilot_memories": 0,
     # Pip's answer outcomes and thumbs (D-937), on the same `copilot_memory` clock.
     "copilot_outcomes": 0,
+    # Pip's activity log, background tasks, routine runs and plans, on the same clock.
+    "copilot_work": 0,
     # Copilot CONVERSATION turns (migration c7e0b2a94f13, D-540) deleted on the tenant's
     # own `transcript` clock — the founder's decision, "the same clock as call
     # transcripts", so it shares a category rather than getting one. Counted apart from
@@ -793,6 +795,21 @@ SELECT r.data_category, r.ttl_days, r.action,
       OR EXISTS (
       SELECT 1 FROM copilot_answer_outcomes qo
       WHERE qo.created_at < now() - make_interval(days => r.ttl_days))
+      -- What Pip did (`_COPILOT_WORK_SQL`), each predicate as its statement has it.
+      OR EXISTS (
+      SELECT 1 FROM copilot_actions wa
+      WHERE wa.created_at < now() - make_interval(days => r.ttl_days))
+      OR EXISTS (
+      SELECT 1 FROM copilot_routine_runs wr
+      WHERE wr.created_at < now() - make_interval(days => r.ttl_days))
+      OR EXISTS (
+      SELECT 1 FROM copilot_jobs wj
+      WHERE wj.created_at < now() - make_interval(days => r.ttl_days)
+        AND wj.status NOT IN ('queued', 'running'))
+      OR EXISTS (
+      SELECT 1 FROM copilot_plans wp
+      WHERE wp.created_at < now() - make_interval(days => r.ttl_days)
+        AND wp.status NOT IN ('approved', 'running'))
     -- What an AGENT remembers about a CALLER between calls (D-507). `occurred_at` is the
     -- clock, not `created_at` and not `updated_at`: it is when the caller said the thing,
     -- which is what the notice they were given is about. Dating from `updated_at` would
@@ -1266,6 +1283,42 @@ WHERE id IN (
   ORDER BY created_at LIMIT :batch)
 """
 
+# What Pip did for this account (D-694, D-893): its activity log, background tasks, routine
+# runs and finished plans, on the same clock. Each holds sentences about the account's
+# callers with the numbers redacted and the names left in, which no erasure by number can
+# find, so a clock is the only thing that ends them short of closing the account.
+#
+# A task or plan still under way is left for the sweep after it finishes.
+_COPILOT_WORK_SQL: Final = {
+    "copilot_actions": """
+DELETE FROM copilot_actions
+WHERE id IN (
+  SELECT id FROM copilot_actions WHERE created_at < :cutoff
+  ORDER BY created_at LIMIT :batch)
+""",
+    "copilot_routine_runs": """
+DELETE FROM copilot_routine_runs
+WHERE id IN (
+  SELECT id FROM copilot_routine_runs WHERE created_at < :cutoff
+  ORDER BY created_at LIMIT :batch)
+""",
+    "copilot_jobs": """
+DELETE FROM copilot_jobs
+WHERE id IN (
+  SELECT id FROM copilot_jobs
+  WHERE created_at < :cutoff AND status NOT IN ('queued', 'running')
+  ORDER BY created_at LIMIT :batch)
+""",
+    "copilot_plans": """
+DELETE FROM copilot_plans
+WHERE id IN (
+  SELECT id FROM copilot_plans
+  WHERE created_at < :cutoff AND status NOT IN ('approved', 'running')
+  ORDER BY created_at LIMIT :batch)
+""",
+}
+
+
 # COPILOT CONVERSATION TURNS (migration c7e0b2a94f13) on the tenant's own `transcript`
 # clock — the founder's decision that a console conversation is kept no longer than a call
 # transcript, so it reuses that category rather than adding a seventh.
@@ -1690,6 +1743,10 @@ async def _apply_one(
             session, _COPILOT_OUTCOME_SQL, {"cutoff": cutoff}
         )
         counts["deferred"] += int(deferred)
+        for statement in _COPILOT_WORK_SQL.values():
+            swept, deferred = await _sweep_in_batches(session, statement, {"cutoff": cutoff})
+            counts["copilot_work"] += swept
+            counts["deferred"] += int(deferred)
         return counts
 
     if category == "kb":
@@ -2590,15 +2647,52 @@ async def _erase_voice_calls(session: AsyncSession, *, call_ids: Sequence[UUID])
         await session.execute(text(_VOICE_CALL_ERASE_SQL), {"ids": list(call_ids)})
 
 
-#: Pip's activity log names the lead or call it acted on in `object_id`, and its sentence,
-#: arguments and Undo states can carry that person's name ("Change this lead's name to
-#: ..."). Redaction on write removes digits, not names, so the ids are the predicate. A
-#: waiting approval is expired with its arguments, so it can no longer run, and the Undo
+#: Pip's activity rows about this person. A row names the lead or call it acted on in
+#: `object_id`, and an act on something else names them inside: a call-back is filed under the
+#: call-back's id with the lead in its arguments, a list of leads under nothing at all, a
+#: number somebody typed under the list it went on. So the ids and the digits are looked for in
+#: everything the row holds. The names those rows carry are what makes them this person's:
+#: redaction on write removes digits, not names.
+_COPILOT_ACTION_SUBJECT_MATCH = """
+(
+  EXISTS (
+    SELECT 1 FROM unnest(CAST(:ids AS text[])) AS person(id)
+    WHERE strpos(concat_ws(' ', a.object_id, a.args_redacted::text, a.prior_state::text,
+                           a.result_state::text, a.pending_args::text), person.id) > 0)
+  OR (CAST(:digits AS text) <> '' AND strpos(regexp_replace(
+        concat_ws(' ', a.summary, a.refusal_reason, a.args_redacted::text, a.prior_state::text,
+                  a.result_state::text, a.pending_args::text), '[^0-9]', '', 'g'),
+      CAST(:digits AS text)) > 0)
+)
+"""
+#: The background tasks that acted on this person, or whose words hold their number. The
+#: result says what was done and to whom; a task still running is stopped, so it cannot write
+#: one after the certificate. First, while the activity rows still name the person.
+_COPILOT_JOB_ERASE_SQL = f"""
+UPDATE copilot_jobs SET
+    goal = :mark,
+    result = CASE WHEN result IS NULL THEN NULL ELSE :mark END,
+    progress = '[]'::jsonb,
+    finished_at = CASE WHEN status IN ('queued', 'running') THEN now() ELSE finished_at END,
+    status = CASE WHEN status IN ('queued', 'running') THEN 'cancelled' ELSE status END,
+    updated_at = now()
+WHERE id IN (
+  SELECT j.id FROM copilot_jobs j
+  WHERE j.goal <> :mark
+    AND (EXISTS (SELECT 1 FROM copilot_actions a
+                 WHERE a.job_id = j.id AND {_COPILOT_ACTION_SUBJECT_MATCH})
+         OR (CAST(:digits AS text) <> '' AND strpos(regexp_replace(
+               concat_ws(' ', j.goal, j.result, j.progress::text), '[^0-9]', '', 'g'),
+             CAST(:digits AS text)) > 0))
+  LIMIT :batch)
+"""
+#: A waiting approval is expired with its arguments, so it can no longer run, and the Undo
 #: states go so an Undo cannot write an erased name back.
-_COPILOT_ACTION_ERASE_SQL = """
+_COPILOT_ACTION_ERASE_SQL = f"""
 UPDATE copilot_actions SET
     summary = CASE WHEN summary IS NULL THEN NULL ELSE :mark END,
-    args_redacted = CASE WHEN args_redacted IS NULL THEN NULL ELSE '{}'::jsonb END,
+    refusal_reason = CASE WHEN refusal_reason IS NULL THEN NULL ELSE :mark END,
+    args_redacted = CASE WHEN args_redacted IS NULL THEN NULL ELSE '{{}}'::jsonb END,
     prior_state = NULL,
     result_state = NULL,
     pending_args = NULL,
@@ -2606,28 +2700,40 @@ UPDATE copilot_actions SET
     decided_at = CASE WHEN status = 'pending_approval' THEN now() ELSE decided_at END,
     status = CASE WHEN status = 'pending_approval' THEN 'expired' ELSE status END,
     updated_at = now()
-WHERE ((object_type = 'lead' AND object_id = ANY(:leads))
-       OR (object_type = 'call' AND object_id = ANY(:calls)))
-  AND (summary IS DISTINCT FROM :mark OR prior_state IS NOT NULL OR result_state IS NOT NULL
-       OR pending_args IS NOT NULL OR args_redacted <> '{}'::jsonb)
+WHERE id IN (
+  SELECT a.id FROM copilot_actions a
+  WHERE {_COPILOT_ACTION_SUBJECT_MATCH}
+    AND (a.summary <> :mark OR a.refusal_reason <> :mark OR a.args_redacted <> '{{}}'::jsonb
+         OR a.prior_state IS NOT NULL OR a.result_state IS NOT NULL
+         OR a.pending_args IS NOT NULL)
+  LIMIT :batch)
+"""
+#: A plan for a set of people holds the change in words somebody typed (a call-back's note).
+#: Its targets are lead ids, which the erased lead no longer names; they go with the plan.
+_COPILOT_PLAN_ERASE_SQL = """
+DELETE FROM copilot_plans WHERE id IN (
+  SELECT id FROM copilot_plans
+  WHERE strpos(regexp_replace(concat_ws(' ', title, why, lens_text, args::text),
+                              '[^0-9]', '', 'g'), :digits) > 0
+  LIMIT :batch)
 """
 
 
 async def _erase_copilot_actions(
-    session: AsyncSession, *, lead_ids: Sequence[UUID], call_ids: Sequence[UUID]
-) -> int:
-    """Empty Pip's activity rows about these leads and calls. Returns the row count."""
-    if not lead_ids and not call_ids:
-        return 0
-    result = await session.execute(
-        text(_COPILOT_ACTION_ERASE_SQL),
-        {
-            "mark": REDACTED_MARK,
-            "leads": [str(lead) for lead in lead_ids],
-            "calls": [str(call) for call in call_ids],
-        },
-    )
-    return int(rowcount_of(result) or 0)
+    session: AsyncSession, *, phone: str, lead_ids: Sequence[UUID], call_ids: Sequence[UUID]
+) -> None:
+    """Empty Pip's activity rows and tasks about this person, and drop plans naming their
+    number."""
+    digits = "".join(character for character in phone if character.isdigit())[-10:]
+    params = {
+        "mark": REDACTED_MARK,
+        "ids": [str(found) for found in (*lead_ids, *call_ids)],
+        "digits": digits,
+    }
+    await _delete_in_batches(session, _COPILOT_JOB_ERASE_SQL, params)
+    await _delete_in_batches(session, _COPILOT_ACTION_ERASE_SQL, params)
+    if digits:
+        await _delete_in_batches(session, _COPILOT_PLAN_ERASE_SQL, {"digits": digits})
 
 
 async def _erase_handoff_briefs(session: AsyncSession, *, call_ids: Sequence[UUID]) -> int:
@@ -3082,10 +3188,9 @@ async def execute_deletion_request(ctx: dict[str, Any], payload: dict[str, Any])
                 {"ids": list(leads)},
             )
 
-        # What Pip did about this person's leads and calls, by their ids (the log holds a
-        # name where a number was redacted away).
+        # What Pip did about this person: its activity log, background tasks and plans.
         await _erase_copilot_actions(
-            session, lead_ids=[*{*leads, *linked_leads}], call_ids=list(calls)
+            session, phone=phone, lead_ids=[*{*leads, *linked_leads}], call_ids=list(calls)
         )
         # What the team wrote about this person (W7.2): free prose that may name them.
         # By call as well as by lead, for a note filed under one of these calls.
@@ -3916,6 +4021,25 @@ async def execute_tenant_erasure(ctx: dict[str, Any], payload: dict[str, Any]) -
         # typed, so it destroys every row rather than matching any.
         turns = await session.execute(text("DELETE FROM copilot_conversation_turns"))
         counts["copilot_turns_erased"] = int(rowcount_of(turns) or 0)
+        # What our own operators' console assistant holds from looking at this account: its
+        # answers can name the account's callers, and the Undo states hold its settings. The
+        # activity row stays as the record of what an operator did.
+        await session.execute(
+            text("DELETE FROM admin_copilot_conversation_turns WHERE viewing_tenant_id = :tid"),
+            {"tid": tenant_id},
+        )
+        await session.execute(
+            text("DELETE FROM admin_copilot_memories WHERE viewing_tenant_id = :tid"),
+            {"tid": tenant_id},
+        )
+        await session.execute(
+            text(
+                "UPDATE admin_copilot_actions SET summary = CASE WHEN summary IS NULL THEN NULL "
+                "ELSE :mark END, args_redacted = NULL, prior_state = NULL, result_state = NULL, "
+                "undoable_until = NULL, updated_at = now() WHERE viewing_tenant_id = :tid"
+            ),
+            {"tid": tenant_id, "mark": REDACTED_MARK},
+        )
         # AND THE FILES PEOPLE ATTACHED TO PIP (D-781), the objects before the rows, by the
         # account's whole prefix so an object whose row never landed goes too. A deployment
         # with no uploads bucket can hold none; one that once had rows and lost its bucket
