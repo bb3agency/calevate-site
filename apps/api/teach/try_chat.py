@@ -30,6 +30,7 @@ from datetime import date, time
 from typing import Any, Final, Literal
 from uuid import UUID
 
+from calevate_shared.voice_session import HAND_OVER
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -191,7 +192,7 @@ _ACTION_WORDS: Final[dict[str, str]] = {
     ACTION_NAMES[OPT_OUT]: "Would stop calling this person",
     ACTION_NAMES[CALLBACK_CANCEL]: "Would cancel their call-back",
     ACTION_NAMES[HANDOFF]: "Would pass the call to your team",
-    "escalate_to_human": "Would pass the call to your team",
+    HAND_OVER: "Would pass the call to your team",
 }
 #: A tool that ends the conversation, recognised by the words such a name would hold.
 _ENDS_CALL: Final = re.compile(r"hang|end_?call|end_?conversation", re.IGNORECASE)

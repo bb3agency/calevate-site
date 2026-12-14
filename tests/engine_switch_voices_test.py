@@ -450,6 +450,11 @@ async def test_an_agent_on_our_own_keys_answers_from_its_own_prompt_and_runs_no_
         asked.append(list(messages))
         return next(answers)
 
+    class _NoActions:
+        async def list_actions(self, _ref: str) -> list[Any]:
+            return []
+
+    monkeypatch.setattr(own_stack_chat, "in_call_client", lambda _engine: _NoActions())
     monkeypatch.setattr(own_stack_chat, "complete", complete)
     monkeypatch.setattr(get_settings(), "gemini_api_key", "test-key")
     chat = own_stack_chat.chat_engine(engine)

@@ -18,6 +18,7 @@ from uuid import UUID
 
 from calevate_shared.engine import ActionToolParam, ActionToolSpec
 from calevate_shared.lead_fields import CORE_KEYS
+from calevate_shared.voice_session import LINE_TOOLS
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -72,6 +73,8 @@ RESERVED_ACTION_NAMES: frozenset[str] = frozenset(
         # Tell my team (D-904, `team_alerts/service.TEAM_ACTION_NAME`).
         "tell_the_team",
     }
+    # What the call engine itself lets an agent do on the line.
+    | LINE_TOOLS
 )
 #: Compared with underscores removed, so a near-twin of a reserved name is refused too.
 _RESERVED_SQUASHED: frozenset[str] = frozenset(n.replace("_", "") for n in RESERVED_ACTION_NAMES)
