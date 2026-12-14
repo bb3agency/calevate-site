@@ -5,7 +5,9 @@ import { use, useState } from "react";
 
 import { EmptyState } from "@/components/console/emptyState";
 import { InfoTip } from "@/components/console/infoTip";
-import { PageHeader } from "@/components/console/pageHeader";
+import { PageTop } from "@/components/console/pageTop";
+import { PageStack, Panel } from "@/components/console/panel";
+import { Section } from "@/components/console/section";
 import {
   FIELD,
   FIELD_HINT,
@@ -151,19 +153,19 @@ export default function FeatureFlagsPage({
   if (!tenant) return null;
 
   return (
-    <div className="max-w-3xl space-y-10">
-      <PageHeader
-        title="Feature flags"
-        description="Betas and debug views, for this client only. A change applies on their next request."
+    <PageStack>
+      <PageTop
+        summary="Betas and debug views, for this client only. A change applies on their next request."
       />
 
       {/* VISIBLE AND VERBATIM: the person most likely to look for such a switch is the
           person on a support call being asked for one. The two other "what these are not"
           notes are explanation, so they sit behind the ⓘ. */}
+      <Panel>
       <NoticeBox tone="neutral">
         <div className="flex items-start gap-1 text-meta">
-          <p>
-            <span className="font-medium">Never a compliance control.</span> Nothing here
+          <p className="max-w-prose">
+            <span className="font-semibold">Never a compliance control.</span> Nothing here
             can switch off the{" "}
             <Term id="dnc" audience="operator" />, calling hours, the
             disclosure line, the campaign review or{" "}
@@ -187,15 +189,23 @@ export default function FeatureFlagsPage({
           </InfoTip>
         </div>
       </NoticeBox>
+      </Panel>
 
-      {flags.error && <ProblemNotice error={flags.error} onRetry={() => flags.refetch()} />}
+      {flags.error && (
+        <Panel>
+          <ProblemNotice error={flags.error} onRetry={() => flags.refetch()} />
+        </Panel>
+      )}
 
       {flags.isLoading ? (
-        <Skeleton rows={4} />
+        <Panel>
+          <Skeleton rows={4} />
+        </Panel>
       ) : !flags.data ? (
         /* The controls are WITHHELD rather than merely disabled: a write here replaces
            whatever is on file, so acting while the current state is unreadable can
            silently reverse a colleague's change — and nothing downstream would refuse it. */
+        <Panel>
         <NoticeBox
           tone="warn"
           title="Cannot change a flag while the current state is unreadable"
@@ -206,10 +216,13 @@ export default function FeatureFlagsPage({
             happen. Retry the read above; the controls come back with it.
           </p>
         </NoticeBox>
+        </Panel>
       ) : flags.data.items.length === 0 ? (
-        <EmptyState message="This build has no feature flags, so there is nothing to configure here." />
+        <Panel>
+          <EmptyState message="This build has no feature flags, so there is nothing to configure here." />
+        </Panel>
       ) : (
-        <ul aria-label="Feature flags" className="divide-y divide-line border-y border-line">
+        <ul aria-label="Feature flags" className="flex flex-col gap-(--panel-gap,1.25rem)">
           {flags.data.items.map((flag) => (
             <FlagRow
               // Remounted only when the STORED position changes — an equal refetch keeps
@@ -224,7 +237,7 @@ export default function FeatureFlagsPage({
           ))}
         </ul>
       )}
-    </div>
+    </PageStack>
   );
 }
 
@@ -260,17 +273,27 @@ function FlagRow({
   const reasonId = `${flag.flag}-reason`;
 
   return (
-    <li className="space-y-3 px-4 py-4 sm:px-5">
-      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
-        <div className="min-w-0 flex-1 basis-64">
-          <h3 className="flex flex-wrap items-center gap-2">
-            <MonoValue className="text-body font-semibold text-ink">{flag.flag}</MonoValue>
-            {!flag.declared && <StatusPill>Left over from an older release</StatusPill>}
-            {flag.declared && flag.consumed_by === null && (
-              <StatusPill tone="warn">Nothing reads this flag yet</StatusPill>
-            )}
-          </h3>
-          <p className="mt-1 text-body text-ink-muted">
+    <li>
+    <Section
+      panel
+      headingLevel={3}
+      title={
+        <span className="flex flex-wrap items-center gap-2">
+          <MonoValue className="text-body font-semibold text-ink">{flag.flag}</MonoValue>
+          {/* The answer itself, so a list of flags can be read without opening any of them. */}
+          <StatusPill tone={flag.enabled ? "ok" : "neutral"}>{flag.enabled ? "On" : "Off"}</StatusPill>
+          {!flag.declared && <StatusPill>Left over from an older release</StatusPill>}
+          {flag.declared && flag.consumed_by === null && (
+            <StatusPill tone="warn">Nothing reads this flag yet</StatusPill>
+          )}
+        </span>
+      }
+    >
+      <div className="@container">
+      <div className="grid gap-x-10 gap-y-5 @3xl:grid-cols-2">
+      <div className="space-y-4">
+        <div className="-mt-1.5">
+          <p className="max-w-prose text-body text-ink-muted">
             {flag.description ??
               "This build no longer declares this flag, so nothing describes it and nothing reads it."}
           </p>
@@ -287,12 +310,11 @@ function FlagRow({
             </p>
           )}
         </div>
-      </div>
 
       <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-meta sm:grid-cols-3">
         <div>
           <dt className="text-ink-muted">Platform default</dt>
-          <dd className="mt-0.5 font-medium text-ink">
+          <dd className="mt-0.5 font-semibold text-ink">
             {flag.platform_default === null
               ? "— (not declared)"
               : flag.platform_default
@@ -302,13 +324,13 @@ function FlagRow({
         </div>
         <div>
           <dt className="text-ink-muted">This client&apos;s override</dt>
-          <dd className="mt-0.5 font-medium text-ink">
+          <dd className="mt-0.5 font-semibold text-ink">
             {flag.override === null ? "None — follows the default" : flag.override ? "On" : "Off"}
           </dd>
         </div>
         <div>
           <dt className="text-ink-muted">In effect</dt>
-          <dd className="mt-0.5 font-medium text-ink">
+          <dd className="mt-0.5 font-semibold text-ink">
             {flag.enabled ? "On" : "Off"}
             <span className="ml-1 font-normal text-ink-muted">
               ({flag.source === "tenant_override" ? "from the override" : "from the default"})
@@ -327,9 +349,10 @@ function FlagRow({
           </div>
         )}
       </dl>
+      </div>
 
       <form
-        className="space-y-3"
+        className="space-y-4"
         // No rule the browser can refuse here (only `maxLength`), and every refusal is
         // already written in our words beside the control.
         noValidate
@@ -379,6 +402,8 @@ function FlagRow({
               write's pending, saved or failed face. */}
           <ActionButton
             type="submit"
+            // Filled only once there is something to save, so a page of flags is not a page of main buttons.
+            variant={dirty ? "primary" : "secondary"}
             status={set.variables?.flag === flag.flag ? setStatus : "idle"}
             successLabel="Saved"
             disabled={blocked !== null || !write.allowed}
@@ -397,7 +422,7 @@ function FlagRow({
             {dirty && projected.enabled !== null && (
               <>
                 {" "}
-                Afterwards: <span className="font-medium text-ink">{projected.enabled ? "on" : "off"}</span>,{" "}
+                Afterwards: <span className="font-semibold text-ink">{projected.enabled ? "on" : "off"}</span>,{" "}
                 {projected.source === "tenant_override"
                   ? "from this client's own override."
                   : "from the platform default."}
@@ -411,6 +436,8 @@ function FlagRow({
         </div>
         {blocked && <p className="text-meta text-warn">{blocked}</p>}
       </form>
+      </div>
+      <div className="space-y-3 not-empty:mt-4">
 
       {set.error != null && result === null && set.variables?.flag === flag.flag && (
         <ProblemNotice error={set.error} />
@@ -430,6 +457,9 @@ function FlagRow({
             )}
         </SavedNote>
       )}
+      </div>
+      </div>
+    </Section>
     </li>
   );
 }
