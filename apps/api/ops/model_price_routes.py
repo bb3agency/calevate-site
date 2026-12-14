@@ -104,7 +104,7 @@ router = APIRouter(prefix="/v1/ops/model-prices", tags=["ops"])
 #: screen's contract in each. But the WRITE is not a model price and must not be addressed
 #: as one: `POST /v1/ops/model-prices/tts/cartesia` reads as a model called `tts`, and the
 #: console posts to `/v1/ops/tts-prices/{provider}`
-#: (`apps/web/src/app/admin/ops/ttsPricing.ts:OPS_TTS_PRICES_PATH`). Two routers, one
+#: (`apps/web/src/lib/api/opsTtsPricing.ts`). Two routers, one
 #: module, both mounted in `apps/api/main.py`.
 tts_router = APIRouter(prefix="/v1/ops/tts-prices", tags=["ops"])
 
@@ -332,7 +332,7 @@ class TtsPriceOut(BaseModel):
     console renders as "needs a price" and is not a zero.
 
     The field names are the console's own seam
-    (`apps/web/src/app/admin/ops/ttsPricing.ts::asTtsPrice`), which validates every one of
+    (`apps/web/src/lib/api/opsTtsPricing.ts`), which validates every one of
     them and renders a stated absence rather than a default: a `price_billable` this
     response failed to send would otherwise read as "sellable" on a tier whose every minute
     meters as free.

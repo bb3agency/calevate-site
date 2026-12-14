@@ -38,7 +38,7 @@ Commands run on the server, logged in as `d_user`. Each is safe to run again.
       lines it prints, then this same command again.
 
       ```
-      cd /var/www/calevate && sudo -u calevate env ROOT_DOMAIN=calevate.tech TLS_LIVE_DIR=/etc/ssl/calevate/live ORIGIN_CERT_PATH=/etc/ssl/calevate/origin.pem ORIGIN_KEY_PATH=/etc/ssl/calevate/origin.key scripts/vps-deploy.sh --no-pull nginx
+      cd /var/www/calevate && sudo -u calevate env ROOT_DOMAIN=calevate.tech TLS_LIVE_DIR=/etc/ssl/calevate/live ORIGIN_CERT_PATH=/etc/ssl/calevate/origin.pem ORIGIN_KEY_PATH=/etc/ssl/calevate/origin.key CF_ORIGIN_PULL=$(grep -om1 'origin-pull-[a-z]*' /etc/nginx/conf.d/calevate-site.conf | cut -d- -f3) scripts/vps-deploy.sh --no-pull nginx
       ```
 
       Then check everything. The last line must say `Nothing is missing.`

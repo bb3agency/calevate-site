@@ -1510,11 +1510,6 @@ BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
         by="one round; `trials` is at most `ops/voice_comparison.MAX_TRIALS` (120) pairs, "
         "refused at creation and read with that LIMIT."
     ),
-    "GET /v1/ops/voices/own-model": BoundedByConstruction(
-        by="`missing` is at most the four readiness steps in `OwnModelReadiness.missing`; "
-        "`offerable_models` is a subset of the Google models `calevate_shared.engine."
-        "GoogleDirectModel` declares."
-    ),
     "GET /v1/billing/topups/packs": BoundedByConstruction(
         by="`packs` is one row per member of `billing.credit_packs.PACK_CATALOGUE`, a static "
         "tuple whose size is a pricing decision, never a caller's row count."

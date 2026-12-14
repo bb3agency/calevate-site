@@ -2087,6 +2087,38 @@ copilot_notes(id, tenant_id FK organizations RESTRICT, kind IN (hot_lead_waiting
   -- tenant erasure deletes every row.
 ```
 
+## 9g. Tables described beside their model
+
+These have no section here. Each one's columns, constraints and reason are in its model's docstring,
+and `apps/api/db/registry.py` says whether it is tenant-scoped, global or append-only.
+
+| Model file under `apps/api/` | Tables |
+|---|---|
+| `actions/models.py` | `action_invocations`, `action_tools`, `integration_credentials` |
+| `agents/models.py` | `agent_engine_retirements`, `agent_test_labels`, `agent_test_runs`, `agent_voice_moves`, `agent_voice_notes`, `call_mistakes`, `call_variant_assignments`, `company_training_materials`, `company_trainings`, `handoff_attempts`, `inbound_line_sources`, `live_apply_runs`, `platform_mistake_fixes`, `prompt_experiment_variants`, `prompt_experiments` |
+| `api_keys/models.py` | `api_keys` |
+| `authn/models.py` | `auth_identities` |
+| `billing/models.py` | `monthly_fee_charges`, `monthly_fee_payments`, `platform_ai_spend`, `platform_ai_usage`, `platform_list_rate_cancellations`, `platform_list_rates`, `platform_speaking_rate`, `platform_tts_volume` |
+| `billing/payment_models.py` | `auto_recharge_charges`, `auto_recharge_settings`, `payment_disputes`, `razorpay_object_routes` |
+| `campaigns/models.py` | `campaign_materials`, `campaign_sources`, `script_versions`, `weekly_summaries` |
+| `compliance/carrier_complaint_models.py` | `carrier_complaints` |
+| `compliance/models.py` | `data_rights_requests`, `processor_erasure_tasks`, `recording_erasure_holds`, `retention_worklist`, `whatsapp_alert_optin_ledger` |
+| `copilot/models.py` | `admin_copilot_actions`, `admin_copilot_answer_outcomes`, `admin_copilot_conversation_turns`, `admin_copilot_memories`, `admin_copilot_uploads`, `copilot_actions`, `copilot_answer_outcomes`, `copilot_conversation_turns`, `copilot_jobs`, `copilot_memories`, `copilot_uploads` |
+| `copilot/pin_models.py` | `admin_dashboard_pins`, `dashboard_pins` |
+| `copilot/routine_models.py` | `copilot_routine_runs`, `copilot_routines` |
+| `crm/models.py` | `call_engine_signals`, `lead_notes` |
+| `flags/models.py` | `tenant_feature_flags` |
+| `forwarding/models.py` | `forwarded_lines`, `forwarding_test_legs`, `forwarding_tests`, `save_number_messages` |
+| `insights/models.py` | `knowledge_gap_occurrences`, `knowledge_gaps` |
+| `integrations/models.py` | `integration_event_cursors`, `integration_events` |
+| `legal/models.py` | `legal_acceptances` |
+| `ops/models.py` | `call_word_revisions`, `engine_switch_runs`, `fx_rate_observations`, `platform_alerts`, `platform_config_version`, `platform_engine_health`, `platform_engine_minute_prices`, `platform_engine_model_bands`, `platform_engine_state`, `platform_inr_llm_prices`, `platform_maintenance_windows`, `platform_secrets`, `platform_settings`, `platform_tts_plan_fees`, `platform_voice_comparison_rounds`, `platform_voice_comparison_trials`, `spoken_style_publications`, `spoken_style_revisions` |
+| `public_api/models.py` | `api_requests` |
+| `quality/models.py` | `qa_call_samples`, `qa_reports` |
+| `teach/models.py` | `agent_rule_proposals`, `call_test_case_drafts`, `kb_facts`, `kb_teachings` |
+| `tenancy/models.py` | `call_line_requests` |
+| `whatsapp/models.py` | `whatsapp_accounts`, `whatsapp_templates` |
+
 ## 10. Migration & Integrity Rules
 
 - Alembic; every migration reversible; RLS policies live in migrations (not ad-hoc).

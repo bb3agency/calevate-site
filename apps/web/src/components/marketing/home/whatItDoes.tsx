@@ -31,7 +31,7 @@ import { MockStage } from "./mockups/stage";
  *  4. appointments and callbacks — the `calendar` action kind
  *     (`apps/api/actions/models.py:53`, `apps/api/actions/calendar.py`, gated by
  *     `calendar_configured()` — hence "once your Google account is connected"), and the
- *     in-call callback tool (`apps/voice-runtime/tool_routes.py:268` →
+ *     in-call callback tool (`apps/api/worker/engine_actions.py` →
  *     `apps/api/callbacks/service.py`), which needs nothing connected;
  *  5. delivery — the signed outbound webhook (`X-Calevate-Signature` over
  *     `{timestamp}.{body}`, `apps/api/integrations/service.py:176`), the Sheets leg

@@ -120,17 +120,12 @@ def test_the_knowledge_tool_is_named_and_searched_before_i_dont_know() -> None:
 
 @pytest.mark.parametrize("engine", ["bolna", "pipecat"])
 def test_each_live_engine_names_its_knowledge_tool_in_the_prompt(engine: str) -> None:
-    """The tool `agents/service._to_config` takes from the engine's limits is named, with or
-    without quick facts in the script, so the agent searches before it says it does not know."""
+    """The tool `agents/service._to_config` takes from the engine's limits is named, so the
+    agent searches before it says it does not know."""
     tool = hosted_agent_limits(engine).knowledge_tool
     assert tool == "search_knowledge"
-    for inline in (False, True):
-        facts = dict(
-            engine_prompt_layers(
-                _cfg(compile_call_script(V2), knowledge_tool=tool, facts_inline=inline)
-            )
-        )["business_facts"]
-        assert f"Search with the {tool} tool" in facts, inline
+    facts = dict(engine_prompt_layers(_cfg(compile_call_script(V2), knowledge_tool=tool)))
+    assert f"Search with the {tool} tool" in facts["business_facts"]
 
 
 def test_offer_a_call_back_is_said_once_and_never_on_a_trial() -> None:

@@ -10,8 +10,9 @@ THE FLOW
    read 9 Oct 2026). The ₹1 authorisation payment is credited like any top-up.
 2. `token.confirmed` makes the mandate usable; `token.rejected`, `token.cancelled` and
    `token.paused` switch auto-recharge off with a message to the client.
-3. A sweep (`apps/workers/auto_recharge.py`, every five minutes) finds a wallet below its
-   threshold and starts ONE recharge: it tells the client first (an email, through the
+3. A sweep (`sweep_auto_recharge` in `apps/workers/razorpay_jobs.py`, every five minutes)
+   finds a wallet below its threshold and starts ONE recharge: it tells the client first (an
+   email, through the
    outbox), then creates a charge order and the recurring payment. We send no
    `notification` object, so Razorpay sends the regulatory pre-debit notification itself
    and debits 25 hours (UPI) or 36 hours 5 minutes (cards) after it is delivered, retrying

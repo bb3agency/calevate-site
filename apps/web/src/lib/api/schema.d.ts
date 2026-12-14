@@ -679,40 +679,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/actions/calendar/callback": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Complete Google Calendar OAuth — stores the refresh token as a credential */
-        post: operations["calendar_callback_v1_actions_calendar_callback_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/actions/calendar/connect": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Begin Google Calendar OAuth — returns the consent URL */
-        get: operations["calendar_connect_v1_actions_calendar_connect_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/v1/admin/announcements": {
         parameters: {
             query?: never;
@@ -16858,23 +16824,6 @@ export interface paths {
         patch: operations["set_hosted_voice_tags_v1_ops_voices_hosted_tags_patch"];
         trace?: never;
     };
-    "/v1/ops/voices/own-model": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Whether agents can answer on our own model */
-        get: operations["own_model_status_v1_ops_voices_own_model_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/v1/ops/voices/own-model/cache-shares": {
         parameters: {
             query?: never;
@@ -20634,23 +20583,6 @@ export interface components {
             provider?: string | null;
             /** Purpose */
             purpose?: string | null;
-        };
-        /** CalendarCallbackIn */
-        CalendarCallbackIn: {
-            /** Code */
-            code: string;
-            /**
-             * Label
-             * @default Google Calendar
-             */
-            label: string;
-            /** State */
-            state: string;
-        };
-        /** CalendarConnectOut */
-        CalendarConnectOut: {
-            /** Authorize Url */
-            authorize_url: string;
         };
         /** CalevateNumberOut */
         CalevateNumberOut: {
@@ -34757,48 +34689,6 @@ export interface components {
             /** Tries */
             tries: number;
         };
-        /** OwnModelOut */
-        OwnModelOut: {
-            /** Data Use Attested */
-            data_use_attested: boolean;
-            /** Default Fix */
-            default_fix: ("key" | "price" | "deployment" | "default") | null;
-            /** Default Model */
-            default_model: string;
-            /** Default Offerable */
-            default_offerable: boolean;
-            /** Default Reason */
-            default_reason: string | null;
-            /** Explanation */
-            explanation: string;
-            /** Fleet Cache Calls */
-            fleet_cache_calls: number;
-            /** Fleet Cache Measured At */
-            fleet_cache_measured_at: string | null;
-            /** Fleet Cache Share */
-            fleet_cache_share: string | null;
-            /** Floor Model Inr Per Min */
-            floor_model_inr_per_min: string | null;
-            /** Floor Prompt Basis */
-            floor_prompt_basis: string;
-            /**
-             * Floor Prompt Source
-             * @enum {string}
-             */
-            floor_prompt_source: "measured" | "published" | "ceiling";
-            /** Floor Prompt Tokens */
-            floor_prompt_tokens: number;
-            /** Google Key Configured */
-            google_key_configured: boolean;
-            /** Missing */
-            missing: string[];
-            /** Note */
-            note: string;
-            /** Offerable Models */
-            offerable_models: string[];
-            /** Ready */
-            ready: boolean;
-        };
         /** OwnNumberIn */
         OwnNumberIn: {
             /** Number */
@@ -39054,6 +38944,8 @@ export interface components {
         RotateCredentialIn: {
             /** Expected Version */
             expected_version: number;
+            /** Key Id */
+            key_id?: string | null;
             /** Secret */
             secret: string;
         };
@@ -44207,7 +44099,7 @@ export interface components {
          *     console renders as "needs a price" and is not a zero.
          *
          *     The field names are the console's own seam
-         *     (`apps/web/src/app/admin/ops/ttsPricing.ts::asTtsPrice`), which validates every one of
+         *     (`apps/web/src/lib/api/opsTtsPricing.ts`), which validates every one of
          *     them and renders a stated absence rather than a default: a `price_billable` this
          *     response failed to send would otherwise read as "sellable" on a tier whose every minute
          *     meters as free.
@@ -47662,68 +47554,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WebhookAck"];
-                };
-            };
-            /** @description RFC-9457 problem+json */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": unknown;
-                };
-            };
-        };
-    };
-    calendar_callback_v1_actions_calendar_callback_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CalendarCallbackIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CredentialOut"];
-                };
-            };
-            /** @description RFC-9457 problem+json */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": unknown;
-                };
-            };
-        };
-    };
-    calendar_connect_v1_actions_calendar_connect_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CalendarConnectOut"];
                 };
             };
             /** @description RFC-9457 problem+json */
@@ -77838,35 +77668,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HostedVoiceWriteOut"];
-                };
-            };
-            /** @description RFC-9457 problem+json */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": unknown;
-                };
-            };
-        };
-    };
-    own_model_status_v1_ops_voices_own_model_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["OwnModelOut"];
                 };
             };
             /** @description RFC-9457 problem+json */

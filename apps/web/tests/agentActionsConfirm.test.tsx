@@ -112,6 +112,33 @@ describe("removing a saved credential", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 
+  it("puts a new key in the old one's place, with the version it read", async () => {
+    const { calls } = await renderClientPage(
+      <ConnectedAccounts session={SESSION} canWrite />,
+      {
+        "/v1/integrations/credentials": [CREDENTIAL],
+        ...WHATSAPP_OFF_ROUTES,
+        "/v1/integrations/connections/status": {
+          google_calendar: false,
+          zoho_crm: false,
+          hubspot: false,
+          sheets_share_with: null,
+        },
+        "POST /v1/integrations/credentials/cred-1/rotate": { ...CREDENTIAL, version: 2 },
+      },
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Replace Clinic WhatsApp" }));
+    fireEvent.change(screen.getByLabelText("New key"), { target: { value: "new-secret" } });
+    fireEvent.click(screen.getByRole("button", { name: "Replace" }));
+    await waitFor(() => expect(screen.queryByLabelText("New key")).toBeNull());
+    const sent = calls.find((c) => c.path.endsWith("/cred-1/rotate"));
+    expect(JSON.parse(sent?.body ?? "null")).toEqual({
+      secret: "new-secret",
+      expected_version: 1,
+      key_id: null,
+    });
+  });
+
   it("sends nothing when the person backs out", async () => {
     const { calls } = await renderClientPage(
       <ConnectedAccounts session={SESSION} canWrite />,

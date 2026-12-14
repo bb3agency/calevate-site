@@ -63,9 +63,12 @@ command prints the `sudo install` lines for the new file: run them and then the 
 
 ```
 sudo -u calevate scripts/vps-deploy.sh --no-pull voice-worker
-sudo -u calevate env ROOT_DOMAIN=calevate.tech TLS_LIVE_DIR=/etc/ssl/calevate/live ORIGIN_CERT_PATH=/etc/ssl/calevate/origin.pem ORIGIN_KEY_PATH=/etc/ssl/calevate/origin.key scripts/vps-deploy.sh --no-pull nginx
+sudo -u calevate env ROOT_DOMAIN=calevate.tech TLS_LIVE_DIR=/etc/ssl/calevate/live ORIGIN_CERT_PATH=/etc/ssl/calevate/origin.pem ORIGIN_KEY_PATH=/etc/ssl/calevate/origin.key CF_ORIGIN_PULL=$(grep -om1 'origin-pull-[a-z]*' /etc/nginx/conf.d/calevate-site.conf | cut -d- -f3) scripts/vps-deploy.sh --no-pull nginx
 curl -fsS https://voice.calevate.tech/healthz
 ```
+
+`CF_ORIGIN_PULL` keeps Cloudflare's origin pulls as they are installed: 0.11.0 and earlier turn them off
+when it is left out.
 
 `healthz` answers `{"status": "ok", "api": "ok"}`. How many calls are on is told only to whoever sends the
 loop's own secret, which `scripts/voice-loop-check.sh` does.

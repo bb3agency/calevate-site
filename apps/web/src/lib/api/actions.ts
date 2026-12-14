@@ -26,7 +26,6 @@ export type ActionParam = Schemas["ParamIn"];
 export type IntegrationCredential = Schemas["CredentialOut"];
 export type NewCredential = Schemas["CreateCredentialIn"];
 export type TestResult = Schemas["TestActionOut"];
-export type CalendarConnect = Schemas["CalendarConnectOut"];
 export type ConnectOut = Schemas["ConnectOut"];
 export type ConnectionsStatus = Schemas["ConnectionsStatusOut"];
 export type CredentialTest = Schemas["CredentialTestOut"];
@@ -88,6 +87,25 @@ export function useCreateCredential(session: Session) {
       const confirmAction = accountAction(session, "create_credential");
       return withAccountCode(confirmAction, "Saving a key for your agent to use.", () =>
         apiRequest<IntegrationCredential>(session, CREDS_PATH, {
+          method: "POST",
+          body,
+          confirmAction,
+        }),
+      );
+    },
+    onSuccess: () =>
+      void client.invalidateQueries({ queryKey: actionKeys.credentials(session.orgSlug) }),
+  });
+}
+
+/** Put a new key in place of a saved one. Every action that uses it carries on with the new one. */
+export function useReplaceCredential(session: Session) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, ...body }: Schemas["RotateCredentialIn"] & { id: string }) => {
+      const confirmAction = `rotate_credential:${id}`;
+      return withAccountCode(confirmAction, "Replacing a key your agent uses.", () =>
+        apiRequest<IntegrationCredential>(session, `${CREDS_PATH}/${encodeURIComponent(id)}/rotate`, {
           method: "POST",
           body,
           confirmAction,

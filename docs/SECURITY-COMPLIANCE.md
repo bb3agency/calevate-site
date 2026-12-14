@@ -114,8 +114,8 @@ feature. Nothing here is optional; items marked [GATE] block launch of the relev
 
    **Why both are toggles at all, and who carries the risk.** The client is the Principal
    Entity; the calls go out under their identity and their DLT templates, and the
-   disclosure posture is their exposure. So the switch is theirs: `PATCH
-   /v1/agents/{agent_id}/disclosure` requires `org:manage`, which no admin-realm session
+   disclosure posture is their exposure. So the switch is theirs, one pair for the
+   whole account (D-1021): `PATCH /v1/organization/call-notices` requires `org:manage`, which no admin-realm session
    holds against a client tenant as itself. ⚠ **A VIEW-AS SESSION NOW DOES HOLD IT
    (D-587, which supersedes D-22's read-only rule)** — an operator asked to switch a
    notice off while the client is on the phone can do it — and what makes that acceptable

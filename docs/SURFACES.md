@@ -170,7 +170,7 @@ first-campaign hold that also did was removed by D-783). Read the two questions 
   and `campaigns.service.launch_blockers` previews the same names, while a managed
   tenant's identity was verified out of band when we contracted with them and is already
   gated by `pe_registration_*`. **Asking us for a number** —
-  `POST /v1/numbers/purchase` (`org:manage`) — is gated for **every** tier, because the
+  `POST /v1/numbers/own/purchase` (`org:manage`) — is gated for **every** tier, because the
   DoT business-connection obligation attaches to the connection and a control keyed on
   an admin-settable column is a control one support ticket from being switched off.
   Inbound is untouched (D-38): the gate is outbound-only and inbound never enters it.

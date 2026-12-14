@@ -353,6 +353,8 @@ from apps.workers.opening_notices import (
 )
 from apps.workers.outbound_webhooks import deliver_outbound_webhook, retry_outbound_deliveries
 from apps.workers.outbox_consumer import consume_outbox_once
+from apps.workers.own_model_prompt import MEASURE_MINUTE as PROMPT_MEASURE_MINUTE
+from apps.workers.own_model_prompt import measure_own_model_prompts
 from apps.workers.owner_digest import MORNING_HOUR as OWNER_DIGEST_MORNING_HOUR
 from apps.workers.owner_digest import MORNING_MINUTE as OWNER_DIGEST_MORNING_MINUTE
 from apps.workers.owner_digest import SEND_HOUR as OWNER_DIGEST_HOUR
@@ -1512,6 +1514,13 @@ CRON_JOBS = [
         ),
         minute={51},
         second={25},
+        max_tries=WORKER_MAX_TRIES,
+    ),
+    _cron(
+        traced_job(measure_own_model_prompts),
+        walk=fleet_wide("one tenant_session per organization, one prompt per live agent"),
+        minute={PROMPT_MEASURE_MINUTE},
+        second={20},
         max_tries=WORKER_MAX_TRIES,
     ),
     # D-1097. Our keys in Bolna's account, verified and put back; nothing without a Bolna key.

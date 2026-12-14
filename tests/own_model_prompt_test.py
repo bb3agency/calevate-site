@@ -25,6 +25,7 @@ from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
 from apps.api.engine import reset_engine_cache
 from apps.api.engine.fake import FakeEngine
+from apps.workers.own_model_prompt import measure_own_model_prompts
 from calevate_shared.engine import compose_engine_prompt
 from sqlalchemy import text
 from tests.conftest import accept_agreements, create_org_with_receptionist
@@ -184,6 +185,38 @@ async def test_a_refreshed_basis_is_what_the_routes_read(monkeypatch: pytest.Mon
     monkeypatch.setattr(get_settings(), "engine", "bolna")
     assert omp.tokens_of(await omp.floor_prompt_basis()) == 6_150
     await get_redis().delete("calevate:own_model_prompt_basis")
+    assert await omp.current_prompt_basis() == omp.assumed_basis()
+
+
+@pytest.mark.parametrize("engine", ["pipecat", "bolna"])
+async def test_the_hourly_job_keeps_the_basis_on_an_engine_of_our_keys(
+    engine: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Nothing else writes it, so without the job every floor is struck at the assumed size."""
+    stored = omp.PromptBasis(6_150, "published", 3, 2, NOW)
+    composed_for: list[str] = []
+
+    async def computed(chosen: Any) -> omp.PromptBasis:
+        composed_for.append(chosen.name)
+        return stored
+
+    monkeypatch.setattr(omp, "compute_prompt_basis", computed)
+    monkeypatch.setattr(get_settings(), "engine", engine)
+    reset_engine_cache()
+    await get_redis().delete("calevate:own_model_prompt_basis")
+    try:
+        assert await measure_own_model_prompts({}) == "prompt=published"
+        assert composed_for == [engine]
+        assert await omp.floor_prompt_basis() == stored
+    finally:
+        await get_redis().delete("calevate:own_model_prompt_basis")
+        monkeypatch.undo()
+        reset_engine_cache()
+
+
+async def test_the_hourly_job_measures_nothing_where_the_keys_are_not_ours() -> None:
+    await get_redis().delete("calevate:own_model_prompt_basis")
+    assert await measure_own_model_prompts({}) == "not_on_our_keys"
     assert await omp.current_prompt_basis() == omp.assumed_basis()
 
 

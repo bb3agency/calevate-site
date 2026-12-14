@@ -181,17 +181,6 @@ function Slider({
   );
 }
 
-function PreviewRefusal({ error }: { error: Error }) {
-  if (codeOf(error) === "voice_speed_not_for_this_voice") {
-    return (
-      <NoticeBox tone="warn" role="status">
-        This voice&apos;s speed is fixed. Set speed to Normal.
-      </NoticeBox>
-    );
-  }
-  return <ProblemNotice error={error} />;
-}
-
 export function ClientVoiceTuning({
   agentId,
   voiceId,
@@ -398,7 +387,7 @@ export function ClientVoiceTuning({
           All {options.previews_per_day} samples used today. Saving still works.
         </NoticeBox>
       ) : (
-        preview.error && <PreviewRefusal error={preview.error} />
+        preview.error && <ProblemNotice error={preview.error} />
       )}
       {save.error && <ProblemNotice error={save.error} />}
     </section>

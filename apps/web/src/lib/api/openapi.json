@@ -9409,50 +9409,6 @@
         "title": "BuyNumberIn",
         "type": "object"
       },
-      "CalendarCallbackIn": {
-        "additionalProperties": false,
-        "properties": {
-          "code": {
-            "maxLength": 2048,
-            "minLength": 1,
-            "title": "Code",
-            "type": "string"
-          },
-          "label": {
-            "default": "Google Calendar",
-            "maxLength": 200,
-            "minLength": 1,
-            "title": "Label",
-            "type": "string"
-          },
-          "state": {
-            "maxLength": 2048,
-            "minLength": 1,
-            "title": "State",
-            "type": "string"
-          }
-        },
-        "required": [
-          "code",
-          "state"
-        ],
-        "title": "CalendarCallbackIn",
-        "type": "object"
-      },
-      "CalendarConnectOut": {
-        "additionalProperties": false,
-        "properties": {
-          "authorize_url": {
-            "title": "Authorize Url",
-            "type": "string"
-          }
-        },
-        "required": [
-          "authorize_url"
-        ],
-        "title": "CalendarConnectOut",
-        "type": "object"
-      },
       "CalevateNumberOut": {
         "additionalProperties": false,
         "properties": {
@@ -48422,158 +48378,6 @@
         "title": "OwedCallerOut",
         "type": "object"
       },
-      "OwnModelOut": {
-        "additionalProperties": false,
-        "properties": {
-          "data_use_attested": {
-            "title": "Data Use Attested",
-            "type": "boolean"
-          },
-          "default_fix": {
-            "anyOf": [
-              {
-                "enum": [
-                  "key",
-                  "price",
-                  "deployment",
-                  "default"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Default Fix"
-          },
-          "default_model": {
-            "title": "Default Model",
-            "type": "string"
-          },
-          "default_offerable": {
-            "title": "Default Offerable",
-            "type": "boolean"
-          },
-          "default_reason": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Default Reason"
-          },
-          "explanation": {
-            "title": "Explanation",
-            "type": "string"
-          },
-          "fleet_cache_calls": {
-            "title": "Fleet Cache Calls",
-            "type": "integer"
-          },
-          "fleet_cache_measured_at": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Fleet Cache Measured At"
-          },
-          "fleet_cache_share": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Fleet Cache Share"
-          },
-          "floor_model_inr_per_min": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Floor Model Inr Per Min"
-          },
-          "floor_prompt_basis": {
-            "title": "Floor Prompt Basis",
-            "type": "string"
-          },
-          "floor_prompt_source": {
-            "enum": [
-              "measured",
-              "published",
-              "ceiling"
-            ],
-            "title": "Floor Prompt Source",
-            "type": "string"
-          },
-          "floor_prompt_tokens": {
-            "title": "Floor Prompt Tokens",
-            "type": "integer"
-          },
-          "google_key_configured": {
-            "title": "Google Key Configured",
-            "type": "boolean"
-          },
-          "missing": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Missing",
-            "type": "array"
-          },
-          "note": {
-            "title": "Note",
-            "type": "string"
-          },
-          "offerable_models": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Offerable Models",
-            "type": "array"
-          },
-          "ready": {
-            "title": "Ready",
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "ready",
-          "default_model",
-          "google_key_configured",
-          "default_offerable",
-          "default_reason",
-          "default_fix",
-          "data_use_attested",
-          "offerable_models",
-          "missing",
-          "floor_prompt_tokens",
-          "floor_prompt_source",
-          "floor_prompt_basis",
-          "floor_model_inr_per_min",
-          "fleet_cache_share",
-          "fleet_cache_calls",
-          "fleet_cache_measured_at",
-          "explanation",
-          "note"
-        ],
-        "title": "OwnModelOut",
-        "type": "object"
-      },
       "OwnNumberIn": {
         "additionalProperties": false,
         "properties": {
@@ -60810,6 +60614,18 @@
             "minimum": 1.0,
             "title": "Expected Version",
             "type": "integer"
+          },
+          "key_id": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Key Id"
           },
           "secret": {
             "maxLength": 8192,
@@ -74164,7 +73980,7 @@
       },
       "TtsPriceOut": {
         "additionalProperties": false,
-        "description": "One VOICE provider's price, as the same panel renders it (D-547).\n\nMONEY IS A STRING END TO END and NO FIELD CARRIES A DEFAULT \u2014 `ModelPriceOut`'s two\nrules, for its two reasons. `null` where nobody has attested, which is a real state the\nconsole renders as \"needs a price\" and is not a zero.\n\nThe field names are the console's own seam\n(`apps/web/src/app/admin/ops/ttsPricing.ts::asTtsPrice`), which validates every one of\nthem and renders a stated absence rather than a default: a `price_billable` this\nresponse failed to send would otherwise read as \"sellable\" on a tier whose every minute\nmeters as free.",
+        "description": "One VOICE provider's price, as the same panel renders it (D-547).\n\nMONEY IS A STRING END TO END and NO FIELD CARRIES A DEFAULT \u2014 `ModelPriceOut`'s two\nrules, for its two reasons. `null` where nobody has attested, which is a real state the\nconsole renders as \"needs a price\" and is not a zero.\n\nThe field names are the console's own seam\n(`apps/web/src/lib/api/opsTtsPricing.ts`), which validates every one of\nthem and renders a stated absence rather than a default: a `price_billable` this\nresponse failed to send would otherwise read as \"sellable\" on a tier whose every minute\nmeters as free.",
         "properties": {
           "attested_at": {
             "anyOf": [
@@ -82479,72 +82295,6 @@
         "tags": [
           "billing-webhooks"
         ]
-      }
-    },
-    "/v1/actions/calendar/callback": {
-      "post": {
-        "operationId": "calendar_callback_v1_actions_calendar_callback_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CalendarCallbackIn"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CredentialOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {}
-            },
-            "description": "RFC-9457 problem+json"
-          }
-        },
-        "summary": "Complete Google Calendar OAuth \u2014 stores the refresh token as a credential",
-        "tags": [
-          "actions"
-        ],
-        "x-calevate-permission": "org:manage"
-      }
-    },
-    "/v1/actions/calendar/connect": {
-      "get": {
-        "operationId": "calendar_connect_v1_actions_calendar_connect_get",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CalendarConnectOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {}
-            },
-            "description": "RFC-9457 problem+json"
-          }
-        },
-        "summary": "Begin Google Calendar OAuth \u2014 returns the consent URL",
-        "tags": [
-          "actions"
-        ],
-        "x-calevate-permission": "org:manage"
       }
     },
     "/v1/admin/announcements": {
@@ -126270,34 +126020,6 @@
           }
         },
         "summary": "Tag one hosted voice's tone and gender (audited)",
-        "tags": [
-          "ops"
-        ],
-        "x-calevate-permission": "ops:manage"
-      }
-    },
-    "/v1/ops/voices/own-model": {
-      "get": {
-        "operationId": "own_model_status_v1_ops_voices_own_model_get",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/OwnModelOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {}
-            },
-            "description": "RFC-9457 problem+json"
-          }
-        },
-        "summary": "Whether agents can answer on our own model",
         "tags": [
           "ops"
         ],
