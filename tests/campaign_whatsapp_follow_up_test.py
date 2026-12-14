@@ -391,6 +391,18 @@ async def test_a_turned_down_message_is_written_again_into_the_same_follow_up(
     assert first is not None
     async with tenant_session(t.tenant_id) as session:
         await session.execute(text("UPDATE whatsapp_templates SET status = 'rejected'"))
+        # The owner had put a message of their own there, with a blank they filled.
+        row = await service.get(session, first.id)
+        step = cw.message_step(row.steps)
+        assert step is not None
+        blank = d.TemplateValue(source="lead_name")
+        await service.edit(
+            session,
+            first.id,
+            name=None,
+            step_edits=[service.StepEdit(step_id=step.id, values=[blank])],
+            settings=None,
+        )
 
     assert await _set_up_and_write(t, campaign_id, monkeypatch, GROUNDED) == "made"
 
@@ -398,6 +410,12 @@ async def test_a_turned_down_message_is_written_again_into_the_same_follow_up(
     assert second is not None
     assert second.id == first.id
     assert second.message_status == "pending"
+    await _approve(t)
+    async with tenant_session(t.tenant_id) as session:
+        on = await cw.switch(
+            session, tenant_id=t.tenant_id, campaign_id=campaign_id, on=True, user_id=None
+        )
+    assert on.made is not None and on.made.status == "live"
 
 
 async def test_another_account_sees_none_of_it(monkeypatch: pytest.MonkeyPatch) -> None:
