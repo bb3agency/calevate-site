@@ -281,6 +281,7 @@ async def test_an_ingest_is_tried_again_when_its_inbox_row_cannot_be_marked(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr(job_failure, "untenanted_session", _database_down)
+    monkeypatch.setattr(pipeline, "untenanted_session", _database_down)
     with pytest.raises(Retry):
         await pipeline._abandon_ingest(
             inbox_row_id=uuid7(),
