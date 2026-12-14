@@ -233,6 +233,9 @@ export function useLeadsLens(
   };
   const clearFilters = () => {
     for (const clear of Object.values(clearFilter)) clear();
+    // The view goes with its filters: left chosen it named rows that are not shown, "Update"
+    // would have saved it empty, and choosing it again changed nothing.
+    setActiveViewId(undefined);
   };
 
   /**
@@ -367,7 +370,6 @@ export function useLeadsLens(
     campaignId,
     setCampaignId,
     activeViewId,
-    setActiveViewId,
     offset,
     setOffset,
   };

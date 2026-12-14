@@ -235,6 +235,19 @@ describe("'Clear the filters' clears the filters — all of them", () => {
     // And the screen agrees with the request it just made.
     expect(await screen.findByText("Nobody here yet")).toBeTruthy();
   });
+
+  it("puts down the saved view those filters came from, so it can be chosen again", async () => {
+    const view = { id: "view-1", name: "Hot people", filters: { status: "hot" }, columns: null, stale_filter_keys: [], stale_column_keys: [], created_at: "2026-08-10T06:00:00Z", updated_at: "2026-08-10T06:00:00Z" };
+    await renderClientPage(<LeadsPage />, routes({ "/v1/leads/views": { items: [view] } }));
+    await screen.findByRole("option", { name: "Hot people", hidden: true });
+    const picker = screen.getByLabelText("Saved view") as HTMLSelectElement;
+    await act(async () => {
+      fireEvent.change(picker, { target: { value: "view-1" } });
+    });
+    expect(picker.value).toBe("view-1");
+    fireEvent.click(await screen.findByRole("button", { name: "Clear the filters" }));
+    await waitFor(() => expect(picker.value).toBe(""));
+  });
 });
 
 describe("the two counts say what they are counts OF", () => {
