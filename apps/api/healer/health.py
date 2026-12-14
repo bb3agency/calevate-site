@@ -22,7 +22,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any, Final
 from uuid import UUID
@@ -133,20 +133,25 @@ def window_start(at: datetime) -> datetime:
     return at.replace(minute=at.minute - at.minute % 15, second=0, microsecond=0)
 
 
-#: (D-987) An answered call that never became a conversation, from the call's own quality
-#: block (`calevate_shared.events.CallQuality`): at least `:silent_s` long with no turn at
-#: all, or with no quality block at all (the platform's voice connection never reported).
-#: A quality block can land after the call's first row (`call.analysed` follows
-#: `call.completed`), so a missing one counts only on a row untouched since `:settled_before`.
-#: Counted as a failure the caller heard, beside the platform's own `call.problem`, which
-#: is capped per agent and may never arrive (webhooks.md "Problems on a live call").
+#: (D-987) An answered call that never became a conversation: at least `:silent_s` long, and
+#: either its quality block counts no turn at all, or its transcript holds the caller's words
+#: and none of the agent's.
+#:
+#: The evidence has to be there. A missing quality block is not silence: our own loop has
+#: nothing to time when a caller hears the opening and says nothing, and Bolna's records may
+#: carry no timings (its own example, `executions/get_execution.md`, has none). Reading either
+#: as silence moves a healthy agent off its voice. A voice that failed outright reaches us as
+#: the call's own `problem`, counted beside this one.
 def silent_call_sql(alias: str) -> str:
     """The silent-call test for the `calls` row named `alias`."""
     return (
         f"({alias}.status = 'completed' AND coalesce({alias}.duration_s, 0) >= :silent_s"
         f" AND NOT coalesce({alias}.forwarded_to_phone, false)"
-        f" AND (({alias}.engine_quality IS NULL AND {alias}.updated_at < :settled_before)"
-        f" OR ({alias}.engine_quality ->> 'turns')::int = 0))"
+        f" AND (coalesce(({alias}.engine_quality ->> 'turns')::int = 0, false)"
+        " OR (EXISTS (SELECT 1 FROM transcript_turns st"
+        f" WHERE st.call_id = {alias}.id AND st.speaker = 'caller')"
+        " AND NOT EXISTS (SELECT 1 FROM transcript_turns st"
+        f" WHERE st.call_id = {alias}.id AND st.speaker = 'agent'))))"
     )
 
 
@@ -164,15 +169,21 @@ HEARD_SQL: Final = (
     "(EXISTS (SELECT 1 FROM call_engine_signals s WHERE s.engine_call_id = c.engine_call_id"
     " AND s.kind = ANY(CAST(:heard AS text[]))) OR " + SILENT_CALL_SQL + ")"
 )
+#: The agent was heard: its turns were counted or its words are on the transcript. What a
+#: voice is called working from, so a call that says nothing either way proves neither.
+SPOKE_SQL: Final = (
+    "(coalesce((c.engine_quality ->> 'turns')::int, 0) > 0"
+    " OR EXISTS (SELECT 1 FROM transcript_turns t"
+    " WHERE t.call_id = c.id AND t.speaker = 'agent'))"
+)
 
 
-def call_check_params(now: datetime) -> dict[str, Any]:
+def call_check_params() -> dict[str, Any]:
     """The bound values `SILENT_CALL_SQL`, `DEAD_AIR_SQL` and `HEARD_SQL` read, from the
     console's settings."""
     settings = get_settings()
     return {
         "silent_s": settings.healer_silent_call_seconds,
-        "settled_before": now - WINDOW,
         "dead_s": settings.healer_dead_air_seconds,
         "dead_n": settings.healer_dead_air_count,
         "heard": sorted(CALLER_HEARD_FAILURE),
@@ -247,7 +258,7 @@ async def count_between(
             _COUNTS,
             {
                 **params,
-                **call_check_params(datetime.now(UTC)),
+                **call_check_params(),
                 "short": SHORT_CALL_S,
                 "slow": SLOW_REPLY_MS,
                 "aid": agent_id,
@@ -411,6 +422,7 @@ __all__ = [
     "HEARD_SQL",
     "MIN_WINDOW_CALLS",
     "SILENT_CALL_SQL",
+    "SPOKE_SQL",
     "SUSTAINED_WINDOWS",
     "WINDOW",
     "Verdict",

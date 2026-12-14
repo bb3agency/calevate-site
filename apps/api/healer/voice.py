@@ -62,7 +62,7 @@ from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.engine import get_engine
 from apps.api.engine.catalogue import HostsVoices
 from apps.api.engine.hosted_platform import engine_platform_label
-from apps.api.healer.health import HEARD_SQL, call_check_params
+from apps.api.healer.health import HEARD_SQL, SPOKE_SQL, call_check_params
 
 log = get_logger(__name__)
 
@@ -94,8 +94,16 @@ _RECORD_WINDOW = (
     "INSERT INTO agent_voice_history (id, tenant_id, agent_id, engine_voice_id, "
     "first_good_at, last_good_at, last_failed_at, created_at, updated_at) "
     "SELECT gen_random_uuid(), :tid, c.agent_id, c.voice_settings ->> '" + ENGINE_VOICE + "', "
-    "min(coalesce(c.started_at, c.created_at)) FILTER (WHERE NOT " + HEARD_SQL + "), "
-    "max(coalesce(c.started_at, c.created_at)) FILTER (WHERE NOT " + HEARD_SQL + "), "
+    "min(coalesce(c.started_at, c.created_at)) FILTER (WHERE "
+    + SPOKE_SQL
+    + " AND NOT "
+    + HEARD_SQL
+    + "), "
+    "max(coalesce(c.started_at, c.created_at)) FILTER (WHERE "
+    + SPOKE_SQL
+    + " AND NOT "
+    + HEARD_SQL
+    + "), "
     "max(coalesce(c.started_at, c.created_at)) FILTER (WHERE " + HEARD_SQL + "), now(), now() "
     "FROM calls c WHERE c.created_at >= :start AND c.created_at < :end "
     "AND c.status = 'completed' AND c.agent_id IS NOT NULL "
@@ -115,7 +123,7 @@ async def record_window(
     """Fold one span of this tenant's finished calls into the record of working voices."""
     result = await session.execute(
         text(_RECORD_WINDOW),
-        {"tid": tenant_id, "start": start, "end": end, **call_check_params(datetime.now(UTC))},
+        {"tid": tenant_id, "start": start, "end": end, **call_check_params()},
     )
     return int(getattr(result, "rowcount", 0) or 0)
 

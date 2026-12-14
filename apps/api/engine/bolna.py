@@ -1029,8 +1029,7 @@ def parse_quality(
     the transcriber's entries also hold what was recognised, which is never read here.
 
     `answered` stands in for the turns where a record carries no per-turn timings, as Bolna's
-    own example does not (`executions/get_execution.md`): a talked call with no figures at all
-    reads as one the caller heard nothing on (`healer/health.silent_call_sql`)."""
+    own example does not (`executions/get_execution.md`)."""
     backups = [
         _int(_mapping(row.get("usage")).get("turns")) or 0
         for row in _rows(_mapping(usage), "fallback_usage")

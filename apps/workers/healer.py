@@ -322,7 +322,7 @@ async def _score_tenant(
         tally["proposals_expired"] += await proposals.expire_stale(session)
         verdicts = [await health.verdict_for(session, agent_id=a, now=now) for a in sorted(agents)]
         silent = await healer_watch.silent_agents(
-            session, start=latest - health.WINDOW, end=latest + health.WINDOW, now=now
+            session, start=latest - health.WINDOW, end=latest + health.WINDOW
         )
         ring_backs = await healer_watch.repeat_callers(session)
         in_domain = await healer_watch.failing_agents(

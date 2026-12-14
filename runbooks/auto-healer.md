@@ -87,7 +87,8 @@ fix is on `/admin/ops/call-mistakes` under "Script fixes". Pause it with the kil
 
 Opened on the FIRST failure a caller heard on an agent: a finished call showing its voice
 failed (`agent_voice_failed`, `apps/workers/engine_signals.py`), or a silent answered call the scorer finds in the call's
-own figures (`agent_silent_call`: no turn at all, or no voice report). The playbook:
+own figures (`agent_silent_call`: no turn at all, or only the caller's words on the transcript; a call
+with no figures is not counted). The playbook:
 
 1. Studio agent (our Cartesia key): speaks one short probe line on our key (the first words
    of the agent's own greeting, at most `healer_voice_probe_max_chars`) and reads
