@@ -130,7 +130,12 @@ async def client_incident(
     agent_id: UUID | None,
     kind: ClientIncidentKind,
 ) -> UUID:
-    """The client's row for this incident (one per incident, tenant and agent)."""
+    """The client's row for this incident (one per incident, tenant and agent).
+
+    A row the line was already given back on is opened again: the line broke a second time
+    under the same incident, so the owner is told again and its screens show it held. It opens
+    from when the line was given back, so the calls missed since then are the ones counted.
+    """
     row = (
         await session.execute(
             text(
@@ -139,7 +144,26 @@ async def client_incident(
                 ":aid, :kind, 'none', 'open', now(), now(), now()) ON CONFLICT (incident_id, "
                 "tenant_id, agent_id) DO UPDATE SET kind = CASE WHEN heal_client_incidents.kind "
                 "= 'agent_unwell' THEN EXCLUDED.kind ELSE heal_client_incidents.kind END, "
-                "updated_at = now() RETURNING id"
+                "opened_at = CASE WHEN heal_client_incidents.state = 'resolved' "
+                "THEN COALESCE(heal_client_incidents.resolved_at, now()) "
+                "ELSE heal_client_incidents.opened_at END, "
+                "protection = CASE WHEN heal_client_incidents.state = 'resolved' "
+                "THEN 'none' ELSE heal_client_incidents.protection END, "
+                "protected_at = CASE WHEN heal_client_incidents.state = 'resolved' "
+                "THEN NULL ELSE heal_client_incidents.protected_at END, "
+                "campaigns_paused = CASE WHEN heal_client_incidents.state = 'resolved' "
+                "THEN 0 ELSE heal_client_incidents.campaigns_paused END, "
+                "requeued = CASE WHEN heal_client_incidents.state = 'resolved' "
+                "THEN 0 ELSE heal_client_incidents.requeued END, "
+                "missed_calls = CASE WHEN heal_client_incidents.state = 'resolved' "
+                "THEN 0 ELSE heal_client_incidents.missed_calls END, "
+                "notified_at = CASE WHEN heal_client_incidents.state = 'resolved' "
+                "THEN NULL ELSE heal_client_incidents.notified_at END, "
+                "notified_by = CASE WHEN heal_client_incidents.state = 'resolved' "
+                "THEN NULL ELSE heal_client_incidents.notified_by END, "
+                "restored_notified_at = CASE WHEN heal_client_incidents.state = 'resolved' "
+                "THEN NULL ELSE heal_client_incidents.restored_notified_at END, "
+                "resolved_at = NULL, state = 'open', updated_at = now() RETURNING id"
             ),
             {"id": uuid7(), "tid": tenant_id, "iid": incident_id, "aid": agent_id, "kind": kind},
         )

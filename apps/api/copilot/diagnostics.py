@@ -198,7 +198,7 @@ async def platform_outbound(session: AsyncSession) -> Check:
         return problem(
             "maintenance",
             label,
-            f"Calevate is under maintenance until {ist_stamp(window.ends_at)} IST.",
+            f"Calevate is under maintenance until {ist_stamp(window.ends_at)}.",
             f"maintenance_window {window.id}",
         )
     return ok("platform", label, "No platform pause or maintenance.", "platform_state")
@@ -319,7 +319,7 @@ async def agent_matches_engine(
     ).first()
     if verdict is None or verdict[1] is None:
         return unknown("drift", label, "Not checked yet.", f"agent_id {agent_id}")
-    stamp = f"checked {ist_stamp(verdict[1])} IST"
+    stamp = f"checked {ist_stamp(verdict[1])}"
     if verdict[0] in DRIFT_STATES_OUT_OF_SYNC:
         name = _named(row)
         return problem(
@@ -340,7 +340,10 @@ async def healer_open(session: AsyncSession, agent_id: UUID) -> Check:
     row = (
         await session.execute(
             text(
+                # A fix to a script that still answers is no reason for a missed call.
                 "SELECT id, opened_at FROM heal_client_incidents WHERE agent_id = :aid "
+                "AND kind IN ('agent_unwell', 'line_protected', 'platform_outage', "
+                "'voice_switched') "
                 "AND state = 'open' ORDER BY opened_at DESC LIMIT 1"
             ),
             {"aid": agent_id},
@@ -351,9 +354,9 @@ async def healer_open(session: AsyncSession, agent_id: UUID) -> Check:
     return problem(
         "healer",
         label,
-        f"We are fixing a problem with this agent's calls, open since {ist_stamp(row[1])} IST.",
+        f"We are fixing a problem with this agent's calls, open since {ist_stamp(row[1])}.",
         f"incident {row[0]}",
-        fix=screen_fix("See what happened", "Needs attention"),
+        fix=screen_fix("See what happened", "Line protection"),
     )
 
 
@@ -406,7 +409,7 @@ async def diagnose_agent(session: AsyncSession, tenant_id: UUID, agent_id: UUID)
                 label,
                 f"We took {name} off its line because its calls kept failing.",
                 evidence,
-                fix=screen_fix("See what happened", "Needs attention"),
+                fix=screen_fix("See what happened", "Line protection"),
             )
         if reason == INBOUND_SILENCE_CREDITS:
             return problem(
@@ -486,7 +489,7 @@ async def diagnose_agent(session: AsyncSession, tenant_id: UUID, agent_id: UUID)
                 *evidence,
                 fix=screen_fix("Open call logs", "Call logs"),
             )
-        return ok("recent", label, f"Last call {ist_stamp(rows[0][2])} IST.", *evidence)
+        return ok("recent", label, f"Last call {ist_stamp(rows[0][2])}.", *evidence)
 
     checks = await _run(
         session,
@@ -668,6 +671,14 @@ async def diagnose_campaign(session: AsyncSession, tenant_id: UUID, campaign_id:
         label = "The campaign is running"
         if status == "running":
             return ok("state", label, "It is running.", evidence)
+        if progress["archived_at"] is not None:
+            return problem(
+                "state",
+                label,
+                f"{name} is archived, so it calls nobody.",
+                evidence,
+                fix=ask_fix("Restore it", f"Restore the campaign {name}"),
+            )
         if status == "paused":
             why = progress["pause_reason"]
             return problem(
@@ -689,7 +700,7 @@ async def diagnose_campaign(session: AsyncSession, tenant_id: UUID, campaign_id:
             return problem(
                 "state",
                 label,
-                f"{name} starts {ist_stamp(progress['scheduled_start_at'])} IST.",
+                f"{name} starts {ist_stamp(progress['scheduled_start_at'])}.",
                 evidence,
             )
         return problem("state", label, f"{name} has finished.", evidence)
@@ -830,7 +841,16 @@ async def diagnose_delivery(
                 label,
                 f"The connection to {where} is switched off.",
                 *[f"endpoint_id {e.id}" for e in endpoints],
-                fix=ask_fix("Switch it on", f"Switch the connection to {where} on"),
+                fix=screen_fix("Connect it again", "Integrations"),
+            )
+        if all(e.paused_at is not None for e in live):
+            return problem(
+                "connected",
+                label,
+                f"Sending to {where} is paused because every send failed for days. What it "
+                "missed is kept.",
+                *[f"endpoint_id {e.id}" for e in live],
+                fix=screen_fix("Resume it", "Integrations"),
             )
         if channel == "sheet" and not [
             c for c in await list_credentials(session) if c.kind == "google_sheets"
@@ -913,7 +933,7 @@ async def diagnose_delivery(
                 f"call_id {call_id}",
             )
         if sent[1] is not None:
-            return ok("this_call", label, f"Sent {ist_stamp(sent[1])} IST.", f"call_id {call_id}")
+            return ok("this_call", label, f"Sent {ist_stamp(sent[1])}.", f"call_id {call_id}")
         if sent[0] in ("queued", "ringing", "in_progress"):
             return unknown("this_call", label, "The call has not finished.", f"call_id {call_id}")
         return problem(

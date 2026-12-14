@@ -188,16 +188,15 @@ function SingleProposalCard({
    * standard answer to it is the same one browsers use for their own consequential
    * prompts: ignore input for long enough that it has to be deliberate.
    *
-   * ONLY THE CONSEQUENTIAL TOOLS. `lead_set_status` is an ordinary edit that Undo reaches;
-   * spending 400ms on every suggestion would be a tax on the common case for a risk it
-   * does not carry — the same reasoning `CONSEQUENTIAL` already makes about the button's
-   * colour, read from the same table so the two can never disagree.
+   * EVERY CARD, not only the rose ones: whatever is offered here waits for a person because
+   * it calls someone, costs money or cannot be taken back (the server runs the rest at once
+   * with an Undo), and starting a campaign wears the ordinary button.
    *
    * DISMISS IS NOT GATED, and deliberately: the harm here is confirming by accident, and
    * a delay on the way OUT would leave somebody holding a card they had already decided
    * against.
    */
-  const [armed, setArmed] = useState(!consequential);
+  const [armed, setArmed] = useState(false);
   useEffect(() => {
     if (armed) return;
     const timer = setTimeout(() => setArmed(true), CONFIRM_ARM_MS);
@@ -443,8 +442,8 @@ function PreparedDownload({
  * brand green — "an operator's eye should refuse to find it there". Adding a number to the
  * do-not-call list pulls back dials the vendor is already holding (D-428(b)) and pausing a
  * campaign stops live dialling; neither of those recalls can be un-made by removing the
- * row afterwards. Moving a lead's status is an ordinary edit and is styled as one — making
- * every proposal rose would spend the signal on the one that does not need it.
+ * row afterwards. Making every proposal rose would spend the signal on the ones that do not
+ * need it.
  *
  * Read through `lookup` because the key is a wire string (UX-DOCTRINE §10). A tool this
  * console has not learned about falls back to the ORDINARY styling rather than the alarming
@@ -452,9 +451,17 @@ function PreparedDownload({
  * the destructive ones are the ones we know by name.
  */
 const CONSEQUENTIAL: Record<string, boolean> = {
-  lead_set_status: false,
   dnc_add: true,
   campaign_pause: true,
+  campaign_stop: true,
+  campaign_delete: true,
+  agent_deactivate: true,
+  agent_delete: true,
+  number_release: true,
+  team_member_remove: true,
+  connection_disconnect: true,
+  platform_halt_outbound: true,
+  admin_number_release: true,
   // D-940: these start or stop calls and messages to leads.
   follow_up_publish: true,
   follow_up_resume: true,
@@ -495,7 +502,7 @@ function StepList({ label, text }: { label: string; text: string }) {
 }
 
 /**
- * How long a CONSEQUENTIAL Confirm stays inert after the card appears.
+ * How long a Confirm stays inert after the card appears.
  *
  * 400ms, which is the span the interaction literature puts an unintended click inside: it
  * is longer than the ~250ms it takes to notice something new has appeared and stop a hand

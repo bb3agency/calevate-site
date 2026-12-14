@@ -434,6 +434,42 @@ async def test_the_resume_sweep_requeues_a_stalled_plan() -> None:
     assert await _queued_runs(tenant_id, plan.id) == 2
 
 
+async def test_one_plan_that_cannot_be_resumed_does_not_hold_up_the_rest(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The oldest stalled plan comes first on every tick. FAILS IF: an error on it ends the
+    sweep, which would keep every other stalled plan waiting for good."""
+    tenant_id, _slug, token = await _make_tenant()
+    user_id = _user_of(token)
+    ids = await _leads(tenant_id, 2)
+    stuck, next_ = [
+        await _approved(
+            tenant_id, user_id, {"lead_ids": [str(i)], "action": "status", "status": "hot"}
+        )
+        for i in ids
+    ]
+    async with tenant_session(tenant_id) as session:
+        for plan, hours in ((stuck, 400), (next_, 399)):
+            await session.execute(
+                text(
+                    "UPDATE copilot_plans SET updated_at = now() - make_interval(hours => :h) "
+                    "WHERE id = :i"
+                ),
+                {"i": plan.id, "h": hours},
+            )
+    read = plans.read_plan
+
+    async def locked(session: Any, plan_id: UUID, **kwargs: Any) -> Any:
+        if plan_id == stuck.id:
+            raise TimeoutError
+        return await read(session, plan_id, **kwargs)
+
+    monkeypatch.setattr(plans, "read_plan", locked)
+    assert "failed=1" in await worker.resume_copilot_plans({})
+    assert await _queued_runs(tenant_id, stuck.id) == 1
+    assert await _queued_runs(tenant_id, next_.id) == 2
+
+
 # --- the other set actions ------------------------------------------------------------------
 
 

@@ -45,6 +45,7 @@ from apps.api.copilot.schemas import CopilotConsentOut
 from apps.api.core.errors import ProblemError
 from apps.api.db.base import uuid7
 from apps.api.legal.catalogue import LegalDocumentSpec, Revision, reacceptance_required
+from apps.api.tenancy.members import account_is_open
 
 #: The disclosure's history. Not in `catalogue.DOCUMENTS`: it is not a published legal
 #: page, it is the in-panel summary that links to them.
@@ -136,13 +137,16 @@ async def account_content_may_reach_models(session: AsyncSession, *, tenant_id: 
     automatic path asks this one question (the knowledge gloss and embedding sweeps, the
     post-call jobs, the healer's script repairs, the memory distiller) and skips the
     account when the answer is no, leaving its work pending for the first run after the
-    owner turns Pip on. A search embedding asks it too, because its question vector is
+    owner turns Pip on. A closed account is skipped the same way: its content waits out the
+    grace period and is sent nowhere. A search embedding asks it too, because its question vector is
     the same provider. The answer is the same whoever is asking, the admin console
     included: its Pip has no consent of its own, but the data is still the client's.
 
     `session` must be scoped to `tenant_id` (RLS on `copilot_consents`).
     """
-    return (await read_consent(session, tenant_id=tenant_id)).unmasked
+    return (await read_consent(session, tenant_id=tenant_id)).unmasked and await account_is_open(
+        session, tenant_id
+    )
 
 
 def consent_required() -> ProblemError:

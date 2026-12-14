@@ -255,30 +255,45 @@ async def resume_copilot_plans(ctx: dict[str, Any]) -> str:
             error=type(failure).__name__,
         )
         raise
+    failed = 0
     for plan_id, tenant_id in stalled:
-        async with tenant_session(tenant_id) as session:
-            plan = await plans.read_plan(session, plan_id)
-            spent = plan is not None and (
-                plan.approved_at is None or plan.approved_at + plans.PLAN_TTL <= datetime.now(UTC)
-            )
-            if spent:
-                # It has failed every retry for a day: the rest is told, not tried for ever.
-                await plans.claim_run(session, plan_id)
-                await plans.skip_rest(session, plan_id, reason="It could not be finished.")
-                await plans.finish(session, plan_id, note="Ask again for what is left.")
-                continue
-            await session.execute(
-                text("UPDATE copilot_plans SET updated_at = now() WHERE id = :id"),
-                {"id": plan_id},
-            )
-            await enqueue_outbox(
-                session,
-                job=JOB_NAME,
-                payload={"tenant_id": str(tenant_id), "plan_id": str(plan_id)},
+        # One plan whose row is locked or will not read must not keep every plan after it
+        # waiting; it is the oldest, so it would be first again on the next tick.
+        try:
+            await _resume(tenant_id, plan_id)
+        except Exception as failure:
+            failed += 1
+            log.warning(
+                "copilot_plan_resume_failed",
+                extra={"plan_id": str(plan_id), "error": type(failure).__name__},
             )
     if stalled:
-        log.warning("copilot_plans_resumed", extra={"count": len(stalled)})
-    return f"resumed={len(stalled)}"
+        log.warning("copilot_plans_resumed", extra={"count": len(stalled) - failed})
+    return f"resumed={len(stalled) - failed} failed={failed}"
+
+
+async def _resume(tenant_id: UUID, plan_id: UUID) -> None:
+    """Queue one stalled plan again, or close one that has been failing for a day."""
+    async with tenant_session(tenant_id) as session:
+        plan = await plans.read_plan(session, plan_id)
+        spent = plan is not None and (
+            plan.approved_at is None or plan.approved_at + plans.PLAN_TTL <= datetime.now(UTC)
+        )
+        if spent:
+            # It has failed every retry for a day: the rest is told, not tried for ever.
+            await plans.claim_run(session, plan_id)
+            await plans.skip_rest(session, plan_id, reason="It could not be finished.")
+            await plans.finish(session, plan_id, note="Ask again for what is left.")
+            return
+        await session.execute(
+            text("UPDATE copilot_plans SET updated_at = now() WHERE id = :id"),
+            {"id": plan_id},
+        )
+        await enqueue_outbox(
+            session,
+            job=JOB_NAME,
+            payload={"tenant_id": str(tenant_id), "plan_id": str(plan_id)},
+        )
 
 
 __all__ = [

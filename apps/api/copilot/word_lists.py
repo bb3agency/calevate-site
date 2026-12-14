@@ -9,6 +9,8 @@ saying what its words are for.
   must not contain them (`identity.names_a_vendor`).
 - `planning_markers.json` — words that send a question to the planning model
   (`model_tiers.route_tier`).
+- `reported_question_words.json` — words that show somebody else is asking what the assistant
+  is (`identity.identity_answer`).
 """
 
 from __future__ import annotations
@@ -43,4 +45,11 @@ def planning_markers() -> tuple[str, ...]:
     return _strings(listed, "planning_markers.json")
 
 
-__all__ = ["planning_markers", "provider_spellings"]
+@cache
+def reported_question_words() -> tuple[str, ...]:
+    """The words before an identity question that make it somebody else's, as listed."""
+    listed = _load("reported_question_words.json").get("words")
+    return _strings(listed, "reported_question_words.json")
+
+
+__all__ = ["planning_markers", "provider_spellings", "reported_question_words"]

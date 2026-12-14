@@ -58,7 +58,7 @@ OBJECTIVE_GROUPS: Final = ("fleet", "studio", "clear")
 
 
 async def silent_agents(
-    session: AsyncSession, *, start: datetime, end: datetime, now: datetime
+    session: AsyncSession, *, start: datetime, end: datetime
 ) -> list[tuple[UUID, datetime]]:
     """Agents of this tenant with a silent answered call in the span, and the latest one."""
     rows = (
@@ -68,7 +68,7 @@ async def silent_agents(
                 "WHERE c.created_at >= :start AND c.created_at < :end AND NOT c.trial_call "
                 "AND c.agent_id IS NOT NULL AND " + SILENT_CALL_SQL + " GROUP BY c.agent_id"
             ),
-            {**call_check_params(now), "start": start, "end": end},
+            {**call_check_params(), "start": start, "end": end},
         )
     ).all()
     return [(UUID(str(r[0])), r[1]) for r in rows]
@@ -107,7 +107,7 @@ async def repeat_callers(session: AsyncSession) -> dict[UUID, RingBacks]:
                 + " OR coalesce(a.ended_before_agent, false)) GROUP BY b.agent_id"
             ),
             {
-                **call_check_params(datetime.now(IST)),
+                **call_check_params(),
                 "within": settings.healer_repeat_call_minutes,
                 "window": settings.healer_repeat_call_window_minutes,
                 "short": SHORT_CALL_S,
@@ -131,7 +131,7 @@ async def failing_agents(session: AsyncSession, *, minutes: int) -> dict[UUID, s
                 "WHERE c.created_at > now() - make_interval(mins => :m) AND " + HEARD_SQL + " "
                 "GROUP BY c.agent_id"
             ),
-            {**call_check_params(datetime.now(IST)), "m": minutes},
+            {**call_check_params(), "m": minutes},
         )
     ).all()
     return {UUID(str(r[0])): voices.failure_domain(r[1]) for r in rows}
@@ -181,7 +181,7 @@ async def objective_counts(session: AsyncSession) -> ObjectiveCounts:
                 "make_interval(mins => :m) AND NOT c.trial_call AND c.status IN ('completed', "
                 "'failed')"
             ),
-            {**call_check_params(datetime.now(IST)), "m": longest},
+            {**call_check_params(), "m": longest},
         )
     ).all()
     found = ObjectiveCounts()

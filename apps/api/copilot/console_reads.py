@@ -184,7 +184,7 @@ async def _agent_detail(
         f"Agent {agent.name}: {agent.direction}, {agent.status}, "
         + ("published to the phone system" if agent.published else "not published yet")
         + f", speaks {agent.language_primary}, {agent.inbound_number_count} number(s).",
-        f"Voice: {agent.engine_voice_id or 'the platform default'}. "
+        f"Voice: {await _voice_name(session, agent.engine_voice_id)}. "
         f"Model tier: {agent.llm_tier_label}.",
         # The roster carries the ACCOUNT's two switches (D-1021): one pair for every call.
         "Opening notices (set for the whole account, `account_switch_set`): AI notice "
@@ -213,6 +213,16 @@ async def _agent_detail(
     if context.role in ADMIN_ROLES:
         lines.append(await _voice_tuning_line(session, agent_id))
     return _clean("\n".join(lines)) + f"\n[agent_id {agent_id}]"
+
+
+async def _voice_name(session: AsyncSession, voice_id: str | None) -> str:
+    """The voice's name on the Voices screen; its id would mean nothing to the person."""
+    from apps.api.copilot.console_actions import voice_labels
+
+    if voice_id is None:
+        return "the platform default"
+    name = (await voice_labels(session, [voice_id])).get(voice_id)
+    return f"{name} [voice_id {voice_id}]" if name else "chosen, but its name is not on file"
 
 
 async def _voice_tuning_line(session: AsyncSession, agent_id: UUID) -> str:
@@ -848,7 +858,14 @@ async def _integrations_status(
     lines.extend(
         _clean(
             f"- {e.kind} to {urlsplit(str(e.url)).hostname if e.url else 'a sheet'} · "
-            + ("on" if e.active else "off")
+            + (
+                "off"
+                if not e.active
+                else "on"
+                if e.paused_at is None
+                else "PAUSED after days of failed sends; what it missed is kept, and the person "
+                "presses Resume on the Integrations screen"
+            )
             + " · "
             + ", ".join(e.events)
         )

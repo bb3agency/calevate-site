@@ -86,7 +86,7 @@ async def test_a_closed_account_s_queued_job_makes_no_model_call(
 
     monkeypatch.setattr(service, "run_copilot", _no_model)
     outcome = await run_copilot_job({}, {"job_id": str(job.id), "tenant_id": str(tenant_id)})
-    assert outcome == "member_gone"
+    assert outcome == "copilot_job_member_gone"
     async with tenant_session(tenant_id) as session:
         assert await jobs.job_status(session, job_id=job.id) == "failed"
 

@@ -2303,18 +2303,16 @@ describe("the confirmation door", () => {
     expect(dismiss.hasAttribute("disabled")).toBe(false);
   });
 
-  it("does NOT delay an ORDINARY suggestion, which Undo reaches", async () => {
-    // `lead_set_status` is an everyday edit. Spending 400ms on it would be a tax on the
-    // common case for a risk it does not carry — the same split `CONSEQUENTIAL` already
-    // makes about the button's colour, read from the same table.
+  it("opens late on a card that is not styled as destructive: launching dials people", async () => {
     stubCopilot({
-      chunks: proposalChunks({ ...PROPOSAL, tool: "lead_set_status" }),
+      chunks: proposalChunks({ ...PROPOSAL, tool: "campaign_launch" }),
     });
     renderPanel();
-    await ask("mark that lead as hot");
+    await ask("start the kondapur campaign");
 
     const button = await screen.findByRole("button", { name: /^Confirm — / });
-    expect(button.hasAttribute("disabled")).toBe(false);
+    expect(button.hasAttribute("disabled")).toBe(true);
+    await waitFor(() => expect(button.hasAttribute("disabled")).toBe(false));
   });
 });
 

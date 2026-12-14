@@ -1750,7 +1750,7 @@ async def _agent_settings(session: AsyncSession, agent_id: UUID) -> dict[str, An
     }
 
 
-async def _voice_labels(session: AsyncSession, ids: Sequence[str]) -> dict[str, str]:
+async def voice_labels(session: AsyncSession, ids: Sequence[str]) -> dict[str, str]:
     """The display name of each catalogue voice id, from the platform catalogue (the name the
     Voices screen shows). An id with no row is left out, and the card says "another voice"
     rather than the id: a catalogue id is our own key and means nothing to the owner."""
@@ -1768,7 +1768,7 @@ def _describe_edit(
     parsed: _AgentEditArgs, current: dict[str, Any], voices: Mapping[str, str]
 ) -> tuple[list[str], list[str]]:
     """What changes, as `(was, becomes)` phrases — only for the fields the request names.
-    `voices` names catalogue voices (`_voice_labels`)."""
+    `voices` names catalogue voices (`voice_labels`)."""
     was: list[str] = []
     becomes: list[str] = []
     if parsed.language_primary is not None:
@@ -1840,7 +1840,7 @@ async def _plan_agent_edit_common(
             update={"opening_line": parsed.outbound_opening_line, "outbound_opening_line": None}
         )
     name, _status = await _agent_name_status(session, parsed.agent_id)
-    voices = await _voice_labels(
+    voices = await voice_labels(
         session, [v.strip() for v in (current["voice_id"], parsed.voice_id) if v is not None]
     )
     was, becomes = _describe_edit(parsed, current, voices)
@@ -3324,4 +3324,4 @@ CONSOLE_ACTIONS: Final[tuple[ActionTool, ...]] = (
     BUSINESS_PROFILE_SET,
 )
 
-__all__ = ["CONSOLE_ACTIONS"]
+__all__ = ["CONSOLE_ACTIONS", "voice_labels"]

@@ -322,7 +322,7 @@ async def _score_tenant(
         tally["proposals_expired"] += await proposals.expire_stale(session)
         verdicts = [await health.verdict_for(session, agent_id=a, now=now) for a in sorted(agents)]
         silent = await healer_watch.silent_agents(
-            session, start=latest - health.WINDOW, end=latest + health.WINDOW, now=now
+            session, start=latest - health.WINDOW, end=latest + health.WINDOW
         )
         ring_backs = await healer_watch.repeat_callers(session)
         in_domain = await healer_watch.failing_agents(
@@ -1680,7 +1680,8 @@ async def _notify_tenant(tenant_id: UUID, failures: Counter[str] | None = None) 
                 text(
                     "SELECT ci.id, ci.kind, ci.protection, ci.state, ci.campaigns_paused, "
                     "ci.missed_calls, ci.requeued, ci.must_act, ci.notified_at, ci.notified_by, "
-                    "a.name, o.slug, i.last_outcome, ci.opened_at, ci.resolved_at "
+                    "a.name, o.slug, i.last_outcome, COALESCE(ci.protected_at, ci.opened_at), "
+                    "ci.resolved_at "
                     "FROM heal_client_incidents ci "
                     "JOIN organizations o ON o.id = ci.tenant_id "
                     "JOIN heal_incidents i ON i.id = ci.incident_id "

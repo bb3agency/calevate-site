@@ -142,6 +142,164 @@ async def test_a_memory_past_its_policy_is_swept_and_a_fresh_one_is_not() -> Non
     assert old_fact not in surviving
 
 
+async def _work(tenant_id: uuid.UUID, user_id: uuid.UUID, *, age_days: int, status: str) -> None:
+    """One row of each thing Pip keeps about what it did, `age_days` old. `status` is the
+    task's and the plan's."""
+    when = datetime.now(UTC) - timedelta(days=age_days)
+    job_id, routine_id = uuid7(), uuid7()
+    base = {"t": tenant_id, "u": user_id, "at": when, "s": status}
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text(
+                "INSERT INTO copilot_jobs (id, tenant_id, user_id, status, goal, screen_route, "
+                "created_at, updated_at) VALUES (:i, :t, :u, :s, 'tidy Lakshmi', '/leads', :at, "
+                ":at)"
+            ),
+            {**base, "i": job_id},
+        )
+        await session.execute(
+            text(
+                "INSERT INTO copilot_actions (id, tenant_id, actor_user_id, job_id, tool, tier, "
+                "status, source, object_type, summary, created_at, updated_at) VALUES (:i, :t, "
+                ":u, :j, 'lead_rename', 'immediate', 'done', 'job', 'lead', 'Renamed Lakshmi', "
+                ":at, :at)"
+            ),
+            {**base, "i": uuid7(), "j": job_id},
+        )
+        await session.execute(
+            text(
+                "INSERT INTO copilot_plans (id, tenant_id, user_id, origin, tool, target_type, "
+                "args, title, why, lens_text, target_count, excluded_count, exclusions, "
+                "estimate_note, plan_hash, status, approved_at, expires_at, created_at, "
+                "updated_at) VALUES (:i, :t, :u, 'pip', 'x', 'lead', '{}'::jsonb, 'c', 'w', 'l', "
+                "1, 0, '{}'::jsonb, '', 'h', :s, :at, :at, :at, :at)"
+            ),
+            {**base, "i": uuid7()},
+        )
+        await session.execute(
+            text(
+                "INSERT INTO copilot_routines (id, tenant_id, user_id, name, instruction, days, "
+                "at_minute, enabled, created_at, updated_at) VALUES (:i, :t, :u, 'r', 'tidy', 1, "
+                "60, false, :at, :at)"
+            ),
+            {**base, "i": routine_id},
+        )
+        await session.execute(
+            text(
+                "INSERT INTO copilot_routine_runs (id, tenant_id, routine_id, slot_at, trigger, "
+                "status, reason, created_at, updated_at) VALUES (:i, :t, :r, :at, 'schedule', "
+                "'skipped', 'late', :at, :at)"
+            ),
+            {**base, "i": uuid7(), "r": routine_id},
+        )
+
+
+async def _work_left(tenant_id: uuid.UUID) -> dict[str, int]:
+    tables = ("jobs", "actions", "plans", "routine_runs", "routines")
+    async with tenant_session(tenant_id) as session:
+        return {
+            table: int(
+                (await session.execute(text(f"SELECT count(*) FROM copilot_{table}"))).scalar_one()
+            )
+            for table in tables
+        }
+
+
+async def test_what_pip_did_is_swept_on_the_same_clock_and_unfinished_work_is_not() -> None:
+    """The activity log, tasks, routine runs and plans hold callers' names, which no erasure
+    by number can find. FAILS IF: they have no clock, or a task still running is taken away.
+    A routine is a standing instruction, so it stays until its owner deletes it."""
+    tenant_id, user_id = await _tenant_with_user()
+    await _work(tenant_id, user_id, age_days=185, status="done")
+    assert (await retention.sweep_tenant(tenant_id))["copilot_work"] == 4
+    assert await _work_left(tenant_id) == {
+        "jobs": 0,
+        "actions": 0,
+        "plans": 0,
+        "routine_runs": 0,
+        "routines": 1,
+    }
+
+    await _work(tenant_id, user_id, age_days=185, status="running")
+    await _work(tenant_id, user_id, age_days=1, status="done")
+    assert (await retention.sweep_tenant(tenant_id))["copilot_work"] == 2
+    left = await _work_left(tenant_id)
+    assert (left["jobs"], left["plans"], left["actions"], left["routine_runs"]) == (2, 2, 1, 1)
+
+
+async def _operator_notes(viewing: uuid.UUID | None, *, age_days: int = 0) -> uuid.UUID:
+    """What the console's assistant keeps after an operator asked it about an account."""
+    operator = uuid.uuid4()
+    when = datetime.now(UTC) - timedelta(days=age_days)
+    params = {"a": operator, "v": viewing, "at": when}
+    async with untenanted_session() as session:
+        await session.execute(
+            text(
+                "INSERT INTO admin_users (id, name, role, created_at, updated_at) VALUES (:a, "
+                "'Ops', 'superadmin', now(), now())"
+            ),
+            {"a": operator},
+        )
+        await session.execute(
+            text(
+                "INSERT INTO admin_copilot_memories (id, admin_user_id, viewing_tenant_id, kind, "
+                "content, created_at, updated_at) VALUES (:i, :a, :v, 'episodic', "
+                "'Lakshmi asked for a refund', :at, :at)"
+            ),
+            {**params, "i": uuid7()},
+        )
+        await session.execute(
+            text(
+                "INSERT INTO admin_copilot_conversation_turns (id, admin_user_id, "
+                "viewing_tenant_id, run_started_at, role, content, screen_route, created_at, "
+                "updated_at) VALUES (:i, :a, :v, :at, 'assistant', 'Lakshmi asked', '/t', :at, "
+                ":at)"
+            ),
+            {**params, "i": uuid7()},
+        )
+        await session.execute(
+            text(
+                "INSERT INTO admin_copilot_actions (id, admin_user_id, viewing_tenant_id, tool, "
+                "tier, status, source, object_type, summary, prior_state, created_at, updated_at) "
+                "VALUES (:i, :a, :v, 'x', 'confirm', 'done', 'interactive', 'organization', "
+                "'Changed Lakshmi', '{\"name\": \"Lakshmi\"}'::jsonb, :at, :at)"
+            ),
+            {**params, "i": uuid7()},
+        )
+    return operator
+
+
+async def _operator_left(operator: uuid.UUID) -> dict[str, list[str]]:
+    async with untenanted_session() as session:
+        return {
+            table: [
+                str(row[0])
+                for row in (
+                    await session.execute(
+                        text(
+                            f"SELECT to_jsonb(x)::text FROM admin_copilot_{table} x "
+                            "WHERE admin_user_id = :a"
+                        ),
+                        {"a": operator},
+                    )
+                ).all()
+            ]
+            for table in ("memories", "conversation_turns", "actions")
+        }
+
+
+async def test_the_consoles_own_notes_and_activity_expire() -> None:
+    from apps.workers.copilot_quality import ADMIN_NOTES_KEEP, alarm_copilot_quality
+
+    old = await _operator_notes(None, age_days=ADMIN_NOTES_KEEP.days + 1)
+    fresh = await _operator_notes(None)
+    await alarm_copilot_quality({})
+    left = await _operator_left(old)
+    assert left["memories"] == [] and left["actions"] == []
+    kept = await _operator_left(fresh)
+    assert len(kept["memories"]) == len(kept["actions"]) == 1
+
+
 async def test_the_nightly_sweep_reaches_a_tenant_that_only_has_memories() -> None:
     """The D-368 hole, closed for this table. A tenant whose agent was never published has
     no `engine_agent_routes` row, so without the worklist trigger its memories would never
@@ -166,6 +324,8 @@ async def test_tenant_erasure_destroys_every_memory_and_says_so() -> None:
     await _write(tenant_id, user_id, "Asked: what did the enquiry from Lakshmi say")
     await _write(tenant_id, user_id, "The clinic is closed on Sunday.", kind=memory.KIND_SEMANTIC)
     assert await _count(tenant_id) == 2
+    await _work(tenant_id, user_id, age_days=0, status="done")
+    looked_here, looked_elsewhere = await _operator_notes(tenant_id), await _operator_notes(None)
 
     request_id = uuid7()
     async with tenant_session(tenant_id) as session:
@@ -186,6 +346,13 @@ async def test_tenant_erasure_destroys_every_memory_and_says_so() -> None:
     assert result != "not_found"
 
     assert await _count(tenant_id) == 0, "a memory row surviving an erasure is a DPDP defect"
+    assert set((await _work_left(tenant_id)).values()) == {0}
+    # What our operators' assistant kept from looking at this account goes with it; that an
+    # operator acted on it stays, without the account's values.
+    here = await _operator_left(looked_here)
+    assert here["memories"] == [] and here["conversation_turns"] == []
+    assert len(here["actions"]) == 1 and "Lakshmi" not in here["actions"][0]
+    assert all(len(rows) == 1 for rows in (await _operator_left(looked_elsewhere)).values())
 
     async with tenant_session(tenant_id) as session:
         proof = (

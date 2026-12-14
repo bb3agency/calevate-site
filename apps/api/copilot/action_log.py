@@ -378,6 +378,16 @@ _MARK_UNDONE_ADMIN = (
 )
 
 
+async def was_undone(session: AsyncSession, *, action_id: UUID) -> bool:
+    """Whether this client action was taken back by its Undo."""
+    status = (
+        await session.execute(
+            text("SELECT status FROM copilot_actions WHERE id = :id"), {"id": action_id}
+        )
+    ).scalar()
+    return status == "undone"
+
+
 async def mark_undone(
     session: AsyncSession, *, realm: ActionRealm, action_id: UUID, by: UUID
 ) -> bool:
@@ -545,4 +555,5 @@ __all__ = [
     "same_pending",
     "settle_plan_approvals",
     "undoable_until",
+    "was_undone",
 ]

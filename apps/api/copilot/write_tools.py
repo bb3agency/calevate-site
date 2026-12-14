@@ -166,6 +166,7 @@ from apps.api.db.session import tenant_session
 from apps.api.kb import proposals as kb_proposals
 from apps.api.kb.curation import goes_live_without_review
 from apps.api.reliability.service import (
+    IdempotencyClaim,
     claim_idempotency,
     complete_idempotency,
     fail_idempotency,
@@ -1318,6 +1319,34 @@ def conversation_seed(question: str, history: Sequence[str]) -> str:
     return digest.hexdigest()
 
 
+async def _claim_action(
+    session: AsyncSession, tool: WriteTool, *, actor: ToolActor, key: str
+) -> IdempotencyClaim:
+    """Claim one immediate action, or find the answer it was already given.
+
+    An action the person has since UNDONE is claimed again under a key of its own: asking for
+    it once more is a decision, not the retry the first claim guards against, and replaying
+    the old receipt would tell them it was done while the undo stands.
+    """
+    while True:
+        claim = await claim_idempotency(
+            session,
+            scope=scope_key(tenant_id=actor.tenant_id, user_id=actor.user_id),
+            route=_ACTION_ROUTE.format(tool=tool.name),
+            method=_ACTION_METHOD,
+            key=key,
+            # The key is already the body's digest, so the "same key, different body" 409
+            # cannot happen here.
+            request_hash=key,
+        )
+        done_as = (claim.response_payload or {}).get("action_id")
+        if claim.state != "replay" or not done_as:
+            return claim
+        if not await action_log.was_undone(session, action_id=UUID(str(done_as))):
+            return claim
+        key = hashlib.sha256(f"{key}:{done_as}".encode()).hexdigest()
+
+
 def _action_key(seed: str, tool: WriteTool, args: Mapping[str, Any]) -> str:
     """`(conversation, tool, arguments)` as one hex key.
 
@@ -1445,18 +1474,8 @@ async def run_immediate(
         # planner's read can itself be a duplicate check that the first attempt's own row
         # would fail, so planning ahead of the claim makes the replay path unreachable.
         # It also means a replay costs one indexed read rather than a plan.
-        key = _action_key(seed, tool, parsed_arguments)
-        claim = await claim_idempotency(
-            session,
-            scope=scope_key(tenant_id=actor.tenant_id, user_id=actor.user_id),
-            route=_ACTION_ROUTE.format(tool=tool.name),
-            method=_ACTION_METHOD,
-            key=key,
-            # THE KEY IS ALREADY THE BODY'S DIGEST, so the "same key, different body" 409
-            # `claim_idempotency` raises is unreachable from here by construction. Passing
-            # the same value is the honest spelling of that rather than an unrelated
-            # constant that would look like a second fact.
-            request_hash=key,
+        claim = await _claim_action(
+            session, tool, actor=actor, key=_action_key(seed, tool, parsed_arguments)
         )
         if claim.state == "replay":
             # EVERYTHING THE RECEIPT NEEDS IS IN THE STORED PAYLOAD, which is why the

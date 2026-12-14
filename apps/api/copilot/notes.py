@@ -60,6 +60,7 @@ from apps.api.core.settings import get_settings
 from apps.api.crm import attention
 from apps.api.crm.service import dashboard
 from apps.api.db.base import uuid7
+from apps.api.healer.notices import line_notice
 from apps.api.tenancy import business_profile as bp
 from apps.api.tenancy.caller_words import CallerWords, caller_words_for
 from apps.api.tenancy.models import PROFILE_STEPS
@@ -558,20 +559,34 @@ async def _linked(session: AsyncSession, *, role: str | None, now: datetime) -> 
     incident = (
         await session.execute(
             text(
-                "SELECT opened_at FROM heal_client_incidents WHERE state = 'open' "
-                "ORDER BY opened_at DESC LIMIT 1"
+                "SELECT ci.opened_at, ci.kind, ci.protection, ci.campaigns_paused, a.name "
+                "FROM heal_client_incidents ci LEFT JOIN agents a ON a.id = ci.agent_id "
+                "WHERE ci.state = 'open' ORDER BY (ci.protection <> 'none') DESC, "
+                "ci.opened_at DESC LIMIT 1"
             )
         )
     ).first()
     line_button = _open("Line protection", "See what we did", role)
     if incident is not None and line_button is not None:
+        # The Line protection screen's own heading for it: an open row is not always a broken
+        # line (a script fix waits for the owner; an agent is on a backup voice).
+        notice = line_notice(
+            kind=str(incident[1]),
+            protection=str(incident[2]),
+            agent_name=incident[4],
+            campaigns_paused=int(incident[3]),
+            fallback_phone=None,
+            state="open",
+            missed_calls=0,
+            requeued=0,
+        )
         out.append(
             NoteView(
                 id="linked:line_problem",
                 kind="line_problem",
                 source="linked",
                 tone="warning",
-                line="One of your lines had a problem. We are on it.",
+                line=f"{notice.headline}.",
                 button=line_button,
                 created_at=incident[0],
                 unread=False,
