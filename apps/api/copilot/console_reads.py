@@ -1074,16 +1074,21 @@ async def _campaign_reach(
     ]
     missed = await campaign_results.unanswered_calls(session, campaign_id=campaign_id)
     why = [f"{owner_labels.call_status(k)} {v}" for k, v in missed["by_status"].items()]
-    why += [
-        f"not placed {v} ({owner_labels.not_placed(k) or owner_labels.words_of(k)})"
-        for k, v in missed["not_placed"].items()
-    ]
     not_answered = found["calls"] - found["connected_calls"]
     lines.append(
         f"Calls placed: {found['calls']} in all (retries and call-backs included); "
         f"answered {found['connected_calls']}, reaching {found['people_answered']} people; "
         f"not answered {not_answered}" + (f": {', '.join(why)}." if why else ".")
     )
+    held_back = [
+        f"{owner_labels.not_placed(k) or owner_labels.words_of(k)} {v}"
+        for k, v in missed["not_placed"].items()
+    ]
+    if held_back:
+        lines.append(
+            f"Besides those, not placed, so nobody was rung: {sum(missed['not_placed'].values())} "
+            f"({', '.join(held_back)})."
+        )
     if found["pickup_rate"] is not None:
         lines.append(
             f"Picked up by {round(found['pickup_rate'] * 100)}% of the {found['tried']} people "

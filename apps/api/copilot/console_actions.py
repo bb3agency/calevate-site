@@ -2227,7 +2227,10 @@ async def _plan_notes_set(session: AsyncSession, actor: ToolActor, args: Mapping
         # A save drops a field under a core key, so the card would promise what is not kept.
         raise WriteRefusedError(
             f"every call already writes down {', '.join(core)}; leave it out, or give a "
-            "different detail its own `key` and `label`"
+            "different detail its own `key` and `label`",
+            plain=(
+                f"Every call already writes down {', '.join(core)}, so there is nothing to add."
+            ),
         )
     validate_fields(fields)
     held = await read_notes(session, parsed.job, parsed.job_id)

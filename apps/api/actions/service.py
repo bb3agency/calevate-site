@@ -914,7 +914,7 @@ _RECONNECT_TOOLS: Final = (
     "RETURNING t.agent_id"
 )
 #: A payment link names its WhatsApp account inside its config, which no foreign key clears.
-_RECONNECT_PAYMENT_MESSAGES: Final = (
+_RECONNECT_PAYMENT_LINKS: Final = (
     "UPDATE action_tools t SET config = jsonb_set(t.config, '{message,credential_id}', "
     "to_jsonb(CAST(:cid_text AS text))), updated_at = now() "
     "WHERE t.kind = 'payment_link' AND t.config -> 'message' ->> 'provider' = :kind "
@@ -956,7 +956,7 @@ async def reconnect_lost(session: AsyncSession, *, kind: str, credential_id: UUI
             },
         )
         agents |= {UUID(str(r[0])) for r in rows}
-    rows = await session.execute(text(_RECONNECT_PAYMENT_MESSAGES), params)
+    rows = await session.execute(text(_RECONNECT_PAYMENT_LINKS), params)
     agents |= {UUID(str(r[0])) for r in rows}
     sheets = (
         rowcount_of(await session.execute(text(_RECONNECT_SHEETS), params))
