@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Iterator
 from dataclasses import replace
 from typing import Any
@@ -249,3 +250,15 @@ async def test_the_api_tells_the_loop_whether_its_secret_is_ours(token: str, sta
         ) as client:
             answer = await client.get(SESSIONS_PATH, headers={"Authorization": f"Bearer {token}"})
     assert answer.status_code == status
+
+
+async def test_dials_that_go_out_together_ask_the_loop_once(asked: list[Any]) -> None:
+    """The loop's address takes one question a second with a few to spare. Refused by it, a dial
+    reads the loop as down: ringing callers get a busy line and every dial is held."""
+    asked[:] = [_facts(), *(httpx.Response(429) for _ in range(9))]
+    await get_redis().delete(loop_reading.KEY)
+    cfg = get_settings()
+    readings = await asyncio.gather(*(loop_health.loop_reading(cfg) for _ in range(8)))
+    assert {reading.standing for reading in readings} == {"takes_calls"}
+    assert len(asked) == 9
+    assert (await loop_health.loop_reading(cfg)).standing == "takes_calls" and len(asked) == 9

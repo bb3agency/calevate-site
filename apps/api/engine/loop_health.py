@@ -16,6 +16,7 @@ One reading, for the ops console's Check now, for the watch that raises an alarm
 
 from __future__ import annotations
 
+import asyncio
 import time
 from dataclasses import dataclass
 from typing import Final, Literal
@@ -135,14 +136,23 @@ async def take_reading(cfg: Settings) -> LoopReading:
     return reading
 
 
+#: The question being asked of the loop now, for every dial of this process.
+_asking: asyncio.Task[LoopReading] | None = None
+
+
 async def loop_reading(cfg: Settings) -> LoopReading:
     """What a dial goes by. One answer serves them all for a few seconds: the public address takes
     one question a second from one caller (`infra/nginx/voice.conf.template`, zone `health`), and a
-    campaign dials faster."""
+    campaign dials faster. Dials that find no young answer at the same moment wait for one question
+    between them: asked apart, the address refuses some, which reads as a loop that is down."""
+    global _asking
     kept = await kept_reading()
     if kept is not None and kept.younger_than(DIAL_READING_S):
         return kept
-    return await take_reading(cfg)
+    here = asyncio.get_running_loop()
+    if _asking is None or _asking.done() or _asking.get_loop() is not here:
+        _asking = here.create_task(take_reading(cfg))
+    return await asyncio.shield(_asking)
 
 
 __all__ = [
