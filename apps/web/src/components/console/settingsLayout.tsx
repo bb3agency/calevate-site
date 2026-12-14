@@ -127,6 +127,7 @@ export function SettingsLayout({
   menu = "column",
   aliases,
   header,
+  tabsAside,
   className = "",
 }: {
   /** Names the section menu: "Agent settings". */
@@ -144,6 +145,8 @@ export function SettingsLayout({
   aliases?: Readonly<Record<string, string>>;
   /** Drawn above the menu, where `useSectionLink` works. */
   header?: ReactNode;
+  /** `menu="tabs"`: a few quiet links at the far end of the tabs' row, above it where there is no room. */
+  tabsAside?: ReactNode;
   className?: string;
 }) {
   const pathname = usePathname();
@@ -225,6 +228,7 @@ export function SettingsLayout({
           sections={inPlace}
           active={active}
           className={className}
+          aside={tabsAside}
           onPick={(id) => linkTo(id).go()}
         >
           <UnsavedRegistry.Provider value={registry}>{renderSection(active)}</UnsavedRegistry.Provider>
@@ -276,7 +280,9 @@ export function SettingsLayout({
                       }`}
                     >
                       <span className="min-w-0">
-                        <span className={`block ${row ? "whitespace-nowrap" : "break-words"}`}>{section.label}</span>
+                        <span className={`block ${row ? "whitespace-nowrap" : "break-words"}`}>
+                          {section.label}
+                        </span>
                         {section.detail && !row && (
                           // Described, not named: the link's name stays the section's name.
                           <span
@@ -337,6 +343,7 @@ function TabbedSections({
   active,
   onPick,
   className,
+  aside,
   children,
 }: {
   label: string;
@@ -344,6 +351,7 @@ function TabbedSections({
   active: string;
   onPick: (id: string) => void;
   className: string;
+  aside?: ReactNode;
   children: ReactNode;
 }) {
   const items = useMemo(() => sections.map((s) => ({ value: s.id, label: s.label })), [sections]);
@@ -360,7 +368,8 @@ function TabbedSections({
       const box = region.getBoundingClientRect();
       const at = tab.getBoundingClientRect();
       if (at.left < box.left) region.scrollLeft -= box.left - at.left + 16;
-      else if (at.right > box.left + region.clientWidth) region.scrollLeft += at.right - (box.left + region.clientWidth) + 16;
+      else if (at.right > box.left + region.clientWidth)
+        region.scrollLeft += at.right - (box.left + region.clientWidth) + 16;
     };
     bring();
     // Measured again whenever the row changes width (the web font arriving, a badge
@@ -373,36 +382,50 @@ function TabbedSections({
 
   const current = sections.find((s) => s.id === active);
   return (
-    <div className={className}>
-      <ScrollRegion
-        label={label}
-        className="-mx-4 border-b border-line px-4 [scrollbar-width:none] sm:mx-0 sm:px-0 [&::-webkit-scrollbar]:hidden"
-      >
-        <div ref={listRef} {...tabs.tabListProps} aria-label={label} className="flex w-max gap-1 pr-4 sm:gap-2 sm:pr-0">
-          {sections.map((section, index) => {
-            const selected = section.id === active;
-            return (
-              <button
-                key={section.id}
-                {...tabs.getTabProps({ value: section.id, label: section.label }, index)}
-                className={`-mb-px flex h-11 shrink-0 items-center justify-center gap-1.5 border-b-2 px-0.5 touch:min-w-11 text-body outline-none transition-colors duration-(--duration-fast) focus-visible:rounded-sm focus-visible:ring-2 focus-visible:ring-brand ${
-                  selected
-                    ? "border-brand-strong font-semibold text-brand-strong"
-                    : "border-transparent text-ink-muted hover:text-ink"
-                }`}
-              >
-                <span className={`rounded-md px-2.5 py-1 ${selected ? "bg-brand-soft" : ""}`}>{section.label}</span>
-                {section.badge !== undefined && (
-                  <span className="rounded-full bg-warn/15 px-1.5 text-[12px] font-medium tabular-nums text-ink">
-                    {section.badge}
+    <div className={`@container ${className}`}>
+      <div className="flex flex-col @5xl:flex-row @5xl:items-end @5xl:justify-between @5xl:gap-6 @5xl:border-b @5xl:border-line">
+        {aside ? <div className="mb-1 @5xl:order-last @5xl:mb-1.5 @5xl:shrink-0">{aside}</div> : null}
+        <ScrollRegion
+          label={label}
+          className="-mx-4 min-w-0 border-b border-line px-4 [scrollbar-width:none] sm:mx-0 sm:px-0 @5xl:border-b-0 [&::-webkit-scrollbar]:hidden"
+        >
+          <div
+            ref={listRef}
+            {...tabs.tabListProps}
+            aria-label={label}
+            className="flex w-max gap-1 pr-4 sm:gap-2 sm:pr-0"
+          >
+            {sections.map((section, index) => {
+              const selected = section.id === active;
+              return (
+                <button
+                  key={section.id}
+                  {...tabs.getTabProps({ value: section.id, label: section.label }, index)}
+                  className={`-mb-px flex h-11 shrink-0 items-center justify-center gap-1.5 border-b-2 px-0.5 touch:min-w-11 text-body outline-none transition-colors duration-(--duration-fast) focus-visible:rounded-sm focus-visible:ring-2 focus-visible:ring-brand ${
+                    selected
+                      ? "border-brand-strong font-semibold text-brand-strong"
+                      : "border-transparent text-ink-muted hover:text-ink"
+                  }`}
+                >
+                  <span className={`rounded-md px-2.5 py-1 ${selected ? "bg-brand-soft" : ""}`}>
+                    {section.label}
                   </span>
-                )}
-              </button>
-            );
-          })}
-        </div>
-      </ScrollRegion>
-      <div key={active} {...tabs.getPanelProps(active)} className="min-w-0 pt-6 outline-none focus-visible:ring-2 focus-visible:ring-brand">
+                  {section.badge !== undefined && (
+                    <span className="rounded-full bg-warn/15 px-1.5 text-[12px] font-medium tabular-nums text-ink">
+                      {section.badge}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        </ScrollRegion>
+      </div>
+      <div
+        key={active}
+        {...tabs.getPanelProps(active)}
+        className="min-w-0 pt-5 outline-none focus-visible:ring-2 focus-visible:ring-brand"
+      >
         {/* The panel is named by its tab; this heading puts it in the heading outline. */}
         <h2 className="sr-only">{current?.label}</h2>
         {children}

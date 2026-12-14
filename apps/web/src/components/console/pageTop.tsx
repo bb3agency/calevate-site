@@ -14,7 +14,7 @@ import { createPortal } from "react-dom";
 import { ArrowLeft } from "lucide-react";
 
 /** The places in the shell's page top that a screen fills. */
-type Slots = { back: HTMLElement | null; status: HTMLElement | null; summary: HTMLElement | null; actions: HTMLElement | null };
+type Slots = { back: HTMLElement | null; mark: HTMLElement | null; status: HTMLElement | null; summary: HTMLElement | null; actions: HTMLElement | null };
 type Frame = { on: boolean; slots: Slots; setTitle: (title: string | null) => void };
 
 const FrameContext = createContext<Frame | null>(null);
@@ -58,12 +58,13 @@ export function PageTopFrame({
   const Heading = level === 2 ? "h2" : "h1";
   const [own, setOwn] = useState<string | null>(null);
   const [back, setBack] = useState<HTMLElement | null>(null);
+  const [mark, setMark] = useState<HTMLElement | null>(null);
   const [status, setStatus] = useState<HTMLElement | null>(null);
   const [summary, setSummary] = useState<HTMLElement | null>(null);
   const [actions, setActions] = useState<HTMLElement | null>(null);
   const frame = useMemo<Frame>(
-    () => ({ on, slots: { back, status, summary, actions }, setTitle: setOwn }),
-    [on, back, status, summary, actions],
+    () => ({ on, slots: { back, mark, status, summary, actions }, setTitle: setOwn }),
+    [on, back, mark, status, summary, actions],
   );
   return (
     <FrameContext.Provider value={frame}>
@@ -72,6 +73,7 @@ export function PageTopFrame({
           <div className="min-w-0 flex-1 basis-72">
             <div ref={setBack} className="empty:hidden" />
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+              <div ref={setMark} className="flex empty:hidden" />
               <Heading className={TITLE}>{own ?? title}</Heading>
               <div ref={setStatus} className="flex flex-wrap items-center gap-2 empty:hidden" />
             </div>
@@ -88,6 +90,8 @@ export function PageTopFrame({
 export type PageTopProps = {
   /** A record's own name ("Asha", "+91 98765 43210"). Omit it and the menu's word for the screen stands. */
   title?: string;
+  /** An agent's own mark before its name (`AgentMark size="xl"`). Nothing else. */
+  mark?: ReactNode;
   /** ONE sentence saying what matters now, with the figures in `<b>`. Only what the screen has read. */
   summary?: ReactNode;
   /** The sentence is on its way: hold its line, so the page does not jump when it lands. */
@@ -134,6 +138,7 @@ export function PageTop(props: PageTopProps) {
     return (
       <>
         {back && slots.back ? createPortal(back, slots.back) : null}
+        {props.mark && slots.mark ? createPortal(props.mark, slots.mark) : null}
         {props.status && slots.status ? createPortal(props.status, slots.status) : null}
         {summary && slots.summary ? createPortal(summary, slots.summary) : null}
         {props.actions && slots.actions ? createPortal(props.actions, slots.actions) : null}
@@ -145,6 +150,7 @@ export function PageTop(props: PageTopProps) {
       <div className="min-w-0 flex-1 basis-72">
         {back ? <div>{back}</div> : null}
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+          {props.mark ? <div className="flex">{props.mark}</div> : null}
           {props.title ? <h1 className={TITLE}>{props.title}</h1> : null}
           {props.status ? <div className="flex flex-wrap items-center gap-2">{props.status}</div> : null}
         </div>
