@@ -62,7 +62,7 @@ from apps.api.engine.pipecat_actions import PipecatActions
 from apps.api.engine.vendor_http import EngineRejectedError
 from apps.api.kb import service as kb_service
 from apps.api.main import app
-from apps.api.reliability import call_claims, loop_reading
+from apps.api.reliability import call_claims, loop_reading, untaken_callers
 from apps.api.reliability.call_claims import (
     came_back_claim,
     forward_claim,
@@ -1079,6 +1079,43 @@ async def test_a_phones_leg_told_first_unanswered_or_never(
     assert await _phone_of(never) == (50, 44) and await ingests(handle) == 2
 
 
+async def test_a_rung_phone_is_still_costed_when_the_note_of_it_is_lost(
+    place: Place, hooks: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Redis does not answer, or not in time: the caller is put through all the same, the call is
+    settled without waiting, and the phone's leg is added when it is told of."""
+    await _loop_is("down")
+    await _give_a_phone(place)
+
+    class NoRedis:
+        async def set(self, *_a: object, **_kw: object) -> None:
+            raise ConnectionError("away")
+
+        async def get(self, *_a: object) -> None:
+            raise ConnectionError("away")
+
+    async def too_slow(_call: str) -> None:
+        raise TimeoutError
+
+    call = f"in-{uuid.uuid4()}"
+    with monkeypatch.context() as away:
+        away.setattr(carrier_routes, "note_phone_rung", too_slow)
+        said = await hooks.post(_asks("plivo/answer"), data=_comes_in(place, call))
+    assert "<Dial" in said.text
+    with monkeypatch.context() as away:
+        away.setattr(untaken_callers, "get_redis", NoRedis)
+        await untaken_callers.note_phone_rung(call)
+        over = {**_rang(place, call), "Duration": "60"}
+        assert await callback(None, over) == "closed"
+    handle = records.call_ref(*(await records.find_call(call) or pytest.fail("no call")))
+    leg = {"DialALegUUID": call, "DialAction": "hangup", "DialBLegDuration": "50"}
+    assert await callback(None, leg, kind="phone") == "phone:heard"
+    assert await _phone_of(call) == (60, 50) and await ingests(handle) == 2
+    # Nothing is written back to a call whose facts have been cleared or erased.
+    await set_call(handle, "dial_sealed = NULL")
+    assert await callback(None, leg, kind="phone") == "unknown"
+
+
 async def test_no_phone_is_rung_for_a_number_whose_agent_is_off(
     place: Place, hooks: httpx.AsyncClient
 ) -> None:
@@ -1417,6 +1454,11 @@ async def test_a_lost_caller_on_their_business_phone_settles_once_both_legs_are_
     snapshot = await PipecatEngine().get_execution(handle)
     assert snapshot.duration_s == 42 and await _phone_of(call) == (300, 250)
     assert await ingests(handle) == 1
+    # The caller's own leg told only after the call was settled: what it adds is asked for.
+    await set_call(handle, "carrier_s = NULL")
+    over = {"CallUUID": call, **_ENDED, "Duration": "310"}
+    assert await callback(handle, over) == "already_settled"
+    assert await _phone_of(call) == (310, 250) and await ingests(handle) == 2
 
 
 async def test_exotel_rings_the_business_and_gives_the_caller_back_if_it_does_not_answer(
