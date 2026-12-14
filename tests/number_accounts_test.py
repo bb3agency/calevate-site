@@ -238,10 +238,10 @@ async def test_a_rent_is_named_in_the_currency_of_the_account_that_charges_it(
         }
     await _give(account, "pipecat", number, headers)
     async with _http() as http:
-        (row,) = (
+        rows = (
             await http.get(f"/v1/admin/numbers/tenants/{account.tenant_id}", headers=headers)
         ).json()
-    assert row["rent_currency"] == stated
+    assert [r["rent_currency"] for r in rows if r["e164"] == number] == [stated]
 
 
 async def test_buying_is_refused_until_permitted_and_then_records_the_rent(
