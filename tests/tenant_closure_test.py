@@ -42,6 +42,7 @@ from apps.api.admin.routes import (
     readdress_invitation_confirmation,
 )
 from apps.api.billing.plans import IST
+from apps.api.billing.trials import end_trial, start_trial
 from apps.api.compliance import tenant_erasure
 from apps.api.compliance.service import account_stopped_blocker
 from apps.api.core.errors import ProblemError
@@ -51,6 +52,7 @@ from apps.api.tenancy import closure
 from apps.api.tenancy.lifecycle import assert_account_open
 from apps.workers.account_closure import NOTICE_JOB, sweep_due_erasures
 from apps.workers.retention import execute_tenant_erasure
+from apps.workers.trials import _file_erasure_if_due
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
@@ -580,6 +582,89 @@ async def test_a_restore_makes_the_sweep_a_no_op_even_after_the_date() -> None:
             )
         ).scalar()
     assert filed == 0
+
+
+async def _open_requests(tenant_id: UUID) -> list[UUID]:
+    async with tenant_session(tenant_id) as session:
+        rows = await session.execute(
+            text("SELECT id FROM tenant_erasure_requests WHERE tenant_id = :t"), {"t": tenant_id}
+        )
+        return [UUID(str(row[0])) for row in rows]
+
+
+@pytest.mark.asyncio
+async def test_reopening_takes_back_an_erasure_already_filed() -> None:
+    """Left behind, the request is read as "this account is being erased": its numbers are not
+    answered, its transcripts are not kept, and the job queued for it runs."""
+    token, tenant_id = await _admin(), await _tenant()
+    await _close(token, tenant_id, confirm=close_account_confirmation(tenant_id), grace_days=0)
+    await sweep_due_erasures({})
+    (request_id,) = await _open_requests(tenant_id)
+
+    async with _client() as http:
+        reopened = await http.delete(
+            BASE.format(tenant_id=tenant_id), headers={"Authorization": f"Bearer {token}"}
+        )
+    assert reopened.status_code == 200, reopened.text
+    assert await _open_requests(tenant_id) == []
+    payload = {"tenant_id": str(tenant_id), "request_id": str(request_id)}
+    assert await execute_tenant_erasure({}, payload) == "not_found"
+
+
+@pytest.mark.asyncio
+async def test_the_erasure_job_erases_nothing_of_an_account_found_open() -> None:
+    """Files in the object store do not come back with a rollback, so the job asks first."""
+    token, tenant_id = await _admin(), await _tenant()
+    await _close(token, tenant_id, confirm=close_account_confirmation(tenant_id), grace_days=0)
+    await sweep_due_erasures({})
+    (request_id,) = await _open_requests(tenant_id)
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text(
+                "UPDATE organizations SET status = 'active', closed_at = NULL, "
+                "erase_after = NULL, closure_reason = NULL, closed_by = NULL WHERE id = :t"
+            ),
+            {"t": tenant_id},
+        )
+
+    payload = {"tenant_id": str(tenant_id), "request_id": str(request_id)}
+    assert await execute_tenant_erasure({}, payload) == "account_open"
+    assert await _open_requests(tenant_id) == []
+    async with tenant_session(tenant_id) as session:
+        status, erased = (
+            await session.execute(
+                text("SELECT status, deleted_at FROM organizations WHERE id = :t"),
+                {"t": tenant_id},
+            )
+        ).one()
+    assert (status, erased) == ("active", None)
+
+
+@pytest.mark.asyncio
+async def test_a_trial_accounts_data_waits_for_the_date_its_closing_gave() -> None:
+    """The closure's email names the day nothing is deleted before, and an undo until then. A
+    trial whose own grace has already run out does not bring that forward."""
+    token, tenant_id = await _admin(), await _tenant()
+    now = datetime.now(UTC)
+    async with tenant_session(tenant_id) as session:
+        await start_trial(
+            session,
+            tenant_id=tenant_id,
+            days=7,
+            actor_user_id=None,
+            at=now - timedelta(days=60),
+        )
+        await end_trial(
+            session,
+            tenant_id=tenant_id,
+            outcome="expired",
+            reason="Over.",
+            at=now - timedelta(days=53),
+        )
+    assert await _file_erasure_if_due(tenant_id, now=now) == "blocked"
+    await _close(token, tenant_id, confirm=close_account_confirmation(tenant_id))
+    assert await _file_erasure_if_due(tenant_id, now=now) is None
+    assert await _open_requests(tenant_id) == []
 
 
 @pytest.mark.asyncio
