@@ -92,14 +92,14 @@ export function WhatsAppSection({
 
   if (overview.isPending) {
     return (
-      <Section title="WhatsApp from your own number" headingLevel={2}>
+      <Section panel title="WhatsApp from your own number">
         <Skeleton rows={3} />
       </Section>
     );
   }
   if (overview.isError) {
     return (
-      <Section title="WhatsApp from your own number" headingLevel={2}>
+      <Section panel title="WhatsApp from your own number">
         <ProblemNotice error={overview.error} onRetry={() => void overview.refetch()} />
       </Section>
     );
@@ -110,8 +110,8 @@ export function WhatsAppSection({
 
   return (
     <Section
+      panel
       title="WhatsApp from your own number"
-      headingLevel={2}
       description="Send confirmations and payment links during calls."
     >
       <div className="space-y-8">
@@ -421,7 +421,7 @@ function ConnectedAccount({
         <div className="flex min-w-0 items-start gap-4">
           <IconTile service="whatsapp" />
           <div className="min-w-0">
-            <p className="text-body font-medium text-ink [overflow-wrap:anywhere]">
+            <p className="text-body font-semibold text-ink [overflow-wrap:anywhere]">
               {account.verified_name ?? "Your WhatsApp"}
             </p>
             <p className="text-meta text-ink-muted">

@@ -32,6 +32,7 @@ const CONVERTED: readonly LookRoute[] = [
   { path: "/c/*/inbound", exact: true },
   { path: "/c/*/inbound/*/callers" },
   { path: "/c/*/make-a-call" },
+  { path: "/c/*/leads", exact: true },
   { path: "/c/*/agents/first" },
   { path: "/c/*/go-live" },
   { path: "/c/*/help" },
@@ -43,7 +44,6 @@ const CONVERTED: readonly LookRoute[] = [
   { path: "/c/*/settings/models" },
   { path: "/c/*/settings/line-protection" },
   { path: "/c/*/settings/team" },
-  { path: "/c/*/integrations/developers" },
   { path: "/c/*/messaging-consent" },
   { path: "/c/*/caller-notice" },
   { path: "/c/*/do-not-call" },
@@ -51,6 +51,8 @@ const CONVERTED: readonly LookRoute[] = [
   { path: "/c/*/agreements" },
   { path: "/c/*/settings/alerts" },
   { path: "/c/*/settings/business" },
+  { path: "/c/*/integrations" },
+  { path: "/c/*/verify-business" },
 ];
 
 /** Never converted (founder, 14 Dec 2026: campaigns stay exactly as they are). Wins over any entry above. */

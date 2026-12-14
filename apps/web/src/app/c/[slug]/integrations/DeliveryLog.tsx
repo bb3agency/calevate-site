@@ -7,6 +7,8 @@ import { Section } from "@/components/console/section";
 import {
   FIELD,
   FIELD_LABEL,
+  NOTICE_BAR,
+  NOTICE_BASE,
   ProblemNotice,
   RestrictionNote,
   SECONDARY_BUTTON_SM,
@@ -166,20 +168,19 @@ export function DeliveryLog({
   const controls = useLogControls(canResend);
   const shown = controls.filtered ? controls.narrowed : deliveries;
   return (
-    <Section title="Recent deliveries" description="What we sent to your destinations, and whether it arrived.">
+    <Section panel title="Recent deliveries" description="What we sent to your destinations, and whether it arrived.">
       {controls.paused.map((endpoint) => (
         <div
           key={endpoint.id}
           role="status"
-          className="mb-3 flex flex-wrap items-center gap-2 rounded-md border border-line bg-surface-muted p-3 text-body"
+          className={`mb-4 flex flex-wrap items-center gap-x-4 gap-y-2 space-y-0! ${NOTICE_BASE} ${NOTICE_BAR.warn}`}
         >
-          <span className="text-ink">
+          <span className="min-w-0 flex-1 basis-60 text-ink">
             Paused: {destinationName(endpoint)} failed for three days.
             <span className="block text-meta text-ink-muted">Nothing is lost. Fix it, then resume.</span>
           </span>
           <ActionButton
             variant="secondary-sm"
-            className="ml-auto"
             status={controls.resume.variables === endpoint.id ? controls.resumeFeedback.status : "idle"}
             retryable={controls.resumeFeedback.retryable}
             pendingLabel="Resuming…"
@@ -198,7 +199,7 @@ export function DeliveryLog({
         </p>
       )}
 
-      <div className="mb-3 flex flex-wrap items-end gap-2">
+      <div className="mb-4 flex flex-wrap items-end gap-3">
         {/* The destinations card above refuses a failed read with its retry; here the
             filter only steps aside, so the refusal is said once. */}
         {controls.endpointsRead === "ready" ? (
@@ -307,7 +308,7 @@ export function DeliveryLog({
               phone left the result and its resend button off the right edge. */}
           <table className={`w-full text-body sm:min-w-[500px] ${CARD.table}`}>
           <thead className={CARD.head}>
-            <tr className="text-left text-xs text-ink-faint">
+            <tr className="border-b border-line text-left text-meta text-ink-muted">
               <th className="pb-2 font-semibold">Event</th>
               <th className="pb-2 font-semibold">Result</th>
               <th className="pb-2 font-semibold">Tries</th>
@@ -319,20 +320,20 @@ export function DeliveryLog({
           </thead>
           <tbody className={`divide-y divide-line ${CARD.body}`}>
             {shown.data.map((delivery) => (
-              <tr key={delivery.id} className={`${CARD.row} max-sm:px-0`}>
-                <td className={`py-2 ${CARD.title}`}>
+              <tr key={delivery.id} className={`${CARD.row} max-sm:px-0!`}>
+                <td className={`py-3 ${CARD.title}`}>
                   <span className="text-meta text-ink">
                     {delivery.event_type ? (eventLabel(delivery.event_type) ?? plainWords(delivery.event_type.replace(/\./g, " "))) : "—"}
                   </span>
-                  {delivery.is_test && <span className="ml-2 text-xs text-ink-muted">Test</span>}
+                  {delivery.is_test && <span className="ml-2 text-meta text-ink-muted">Test</span>}
                 </td>
-                <td data-label="Result" className={`py-2 ${CARD.field}`}>
-                  <span className="max-sm:flex max-sm:flex-col max-sm:items-end">
+                <td data-label="Result" className={`py-3 ${CARD.field}`}>
+                  <span className="flex flex-wrap items-center gap-x-3 gap-y-1 max-sm:flex-col max-sm:items-end">
                   <StatusPill tone={lookup(STATUS_TONE, delivery.status) ?? "neutral"}>
                     {delivery.status ? wordsFor(STATUS_WORDS, delivery.status) : "—"}
                   </StatusPill>
                   {delivery.next_attempt_at && (
-                    <span className="mt-1 block text-xs text-ink-muted">
+                    <span className="text-meta text-ink-muted">
                       next try {formatIST(delivery.next_attempt_at)}
                     </span>
                   )}
@@ -345,21 +346,20 @@ export function DeliveryLog({
                       // One resend at a time; the row being sent spins, the others hold.
                       disabled={resend.isPending && resend.variables !== delivery.id}
                       aria-label={`Send this ${eventLabel(delivery.event_type ?? "") ?? "delivery"} again`}
-                      className="mt-1"
                     >
                       Send again
                     </ActionButton>
                   )}
                   </span>
                 </td>
-                <td data-label="Tries" className={`py-2 tabular-nums text-ink-muted ${CARD.field}`}>
+                <td data-label="Tries" className={`py-3 tabular-nums text-ink-muted ${CARD.field}`}>
                   {delivery.attempts}
                 </td>
-                <td data-label="When" className={`py-2 text-right text-xs text-ink-faint ${CARD.field}`}>
+                <td data-label="When" className={`py-3 text-right text-meta text-ink-muted ${CARD.field}`}>
                   {formatIST(delivery.last_at)}
                 </td>
                 {mayReadPayload && (
-                  <td data-label="Sent" className={`py-2 text-right ${CARD.field}`}>
+                  <td data-label="Sent" className={`py-3 text-right ${CARD.field}`}>
                     {delivery.payload_stored ? (
                       <ActionButton
                         variant="secondary-sm"
@@ -376,7 +376,7 @@ export function DeliveryLog({
                       // events that name no customer never had one. "—" with the
                       // reason on hover says which kind of nothing this is.
                       <span
-                        className="text-xs text-ink-faint"
+                        className="text-meta text-ink-muted"
                         title="No copy kept: too old, erased, or no customer in it."
                       >
                         —
@@ -396,6 +396,10 @@ export function DeliveryLog({
           hint="Every delivery shows here, even refused ones."
         />
       )}
+      {/* The dash's reason in words: it was only in a hover title, which a phone cannot show. */}
+      {mayReadPayload && shown.data?.some((delivery) => !delivery.payload_stored) ? (
+        <p className="mt-3 text-meta text-ink-muted">— No copy kept: too old, erased, or no customer in it.</p>
+      ) : null}
 
       {/* What we sent, for the one delivery someone opened.
           §52: loading is a skeleton, failure is a refusal in the client's own words
@@ -426,11 +430,11 @@ export function DeliveryLog({
             </div>
           ) : payload.data ? (
             <>
-              <p className="mt-1 text-xs text-ink-faint">
+              <p className="mt-1 text-meta text-ink-muted">
                 Exactly what it received. Holds customer details.
               </p>
               {payload.data.truncated && (
-                <p className="mt-2 text-xs text-warn">
+                <p className="mt-2 text-meta text-warn">
                   Only the first part of this body is kept. The full body was{" "}
                   {formatCount(payload.data.original_bytes)} bytes.
                 </p>

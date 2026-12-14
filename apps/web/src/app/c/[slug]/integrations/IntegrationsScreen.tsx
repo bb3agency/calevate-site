@@ -6,13 +6,15 @@ import { useState } from "react";
 import { useActionFeedback } from "@/components/arc/feedback";
 import { ConfirmDialog } from "@/components/confirmDialog";
 import { Drawer } from "@/components/console/drawer";
-import { PageHeader } from "@/components/console/pageHeader";
+import { PageTop } from "@/components/console/pageTop";
+import { PageStack } from "@/components/console/panel";
 import { Section } from "@/components/console/section";
 import {
   PRIMARY_BUTTON,
   ProblemNotice,
   RestrictionNote,
-  SECONDARY_BUTTON_SM,
+  formatCount,
+  formatCountOf,
   formatIST,
 } from "@/components/ui";
 import { useActAccess, useWriteAccess } from "@/lib/api/hooks";
@@ -27,6 +29,7 @@ import {
   type Endpoint,
   type SecretRotation,
 } from "@/lib/api/integrations";
+import { useCredentials } from "@/lib/api/actions";
 import { useClientRealm } from "@/lib/api/session";
 
 import { CopyRow } from "../lead-sources/IssuedSecretNotice";
@@ -49,6 +52,10 @@ import { useIntegrationsCopilot } from "./copilot";
  * **The signing secret appears once**, in the drawer's success step, and is never
  * re-fetchable: a settings page that re-displays a shared secret turns every screenshot
  * into a key disclosure. The list shows a fingerprint so two endpoints can be told apart.
+ *
+ * The order is: accounts agents use with the keys beside them, where results go, WhatsApp, and
+ * what was sent. Destinations stand full width: their columns and three buttons do not fit a
+ * side column.
  *
  * No `<h1>`: the shell prints "Integrations".
  */
@@ -101,57 +108,93 @@ export function IntegrationsScreen() {
     payload.mutate(deliveryId);
   };
 
+  // The list's own read, from the cache; each half of the sentence is said once it lands.
+  const accounts = useCredentials(session).data?.length;
+  const live = endpoints.data?.filter((endpoint) => endpoint.active);
+  const paused = live?.filter((endpoint) => endpoint.paused_at).length ?? 0;
+
   return (
-    <div className="max-w-4xl space-y-10 pb-12">
-      <PageHeader description="Accounts your agents use, and where leads go." />
-      <RestrictionNote reason={write.reason} />
-
-      {connect.reason !== write.reason && <RestrictionNote reason={connect.reason} />}
-      <ConnectedAccounts session={session} canWrite={write.allowed} canConnect={connect.allowed} />
-
-      <Section
-        title="Send results to"
-        description="Leads and call results, to a sheet or your CRM."
-        info={<p>Each destination gets them as they happen, signed so your system knows they came from us.</p>}
-        action={
+    <PageStack>
+      <PageTop
+        summary={
+          <>
+            Accounts your agents use, and where leads go.
+            {accounts !== undefined ? (
+              <>
+                {" "}
+                <b>{accounts === 0 ? "No account" : formatCountOf(accounts, "account")}</b> connected.
+              </>
+            ) : null}
+            {live ? (
+              live.length === 0 ? (
+                " Results go nowhere yet."
+              ) : (
+                <>
+                  {" "}
+                  Results go to <b>{formatCountOf(live.length, "place")}</b>
+                  {paused > 0 ? (
+                    <>
+                      , <b>{formatCount(paused)}</b> paused
+                    </>
+                  ) : null}
+                  .
+                </>
+              )
+            ) : null}
+          </>
+        }
+        actions={
           <button
             type="button"
             onClick={() => setAdding(true)}
             // Both forms are built from the options read: no answer, no forms.
             disabled={!write.allowed || !options.data}
             title={write.reason ?? undefined}
-            className={SECONDARY_BUTTON_SM}
+            className={PRIMARY_BUTTON}
           >
             Add destination
           </button>
         }
-      >
-        {/* §52: the forms are withheld until the options read answers, and a failed (or
-            paused) read is a refusal here rather than four plausible checkboxes. */}
-        {!options.isLoading && (options.error || !options.data) && (
-          <ProblemNotice
-            error={options.error ?? new Error("We could not load the list of events you can subscribe to.")}
-            onRetry={() => void options.refetch()}
+      />
+      <RestrictionNote reason={write.reason} />
+
+      {connect.reason !== write.reason && <RestrictionNote reason={connect.reason} />}
+      <ConnectedAccounts session={session} canWrite={write.allowed} canConnect={connect.allowed}>
+        <Section
+          panel
+          title="Send results to"
+          description="Leads and call results, to a sheet or your CRM."
+          info={<p>Each destination gets them as they happen, signed so your system knows they came from us.</p>}
+        >
+          {/* §52: the forms are withheld until the options read answers, and a failed (or
+              paused) read is a refusal here rather than four plausible checkboxes. */}
+          {!options.isLoading && (options.error || !options.data) && (
+            <ProblemNotice
+              error={options.error ?? new Error("We could not load the list of events you can subscribe to.")}
+              onRetry={() => void options.refetch()}
+            />
+          )}
+          {deactivate.error && !stopping && <ProblemNotice error={deactivate.error} />}
+          <EndpointList
+            endpoints={endpoints}
+            write={write}
+            busy={deactivate.isPending || rotate.isPending}
+            onStop={setStopping}
+            onRotate={setRotating}
+            onEdit={setEditing}
+            onAdd={write.allowed && options.data ? () => setAdding(true) : undefined}
           />
-        )}
-        {deactivate.error && !stopping && <ProblemNotice error={deactivate.error} />}
-        <EndpointList
-          endpoints={endpoints}
-          write={write}
-          busy={deactivate.isPending || rotate.isPending}
-          onStop={setStopping}
-          onRotate={setRotating}
-          onEdit={setEditing}
-          onAdd={write.allowed && options.data ? () => setAdding(true) : undefined}
-        />
-        <p className="mt-3 text-meta text-ink-muted">Another CRM? Use Zapier, Make or Pabbly.</p>
-        <p className="mt-1 text-meta text-ink-muted">
-          Your own system?{" "}
-          <Link href={href(`/c/${session.orgSlug}/integrations/developers`)} className="underline">
-            API keys
-          </Link>
-        </p>
-      </Section>
+          <div className="mt-4 flex flex-wrap gap-x-6 gap-y-1 border-t border-line pt-3 text-meta text-ink-muted">
+            <p>Another CRM? Use Zapier, Make or Pabbly.</p>
+            <p>
+              Your own system?{" "}
+              <Link href={href(`/c/${session.orgSlug}/integrations/developers`)} className="underline">
+                API keys
+              </Link>
+            </p>
+          </div>
+        </Section>
+      </ConnectedAccounts>
 
       <DeliveryLog
         deliveries={deliveries}
@@ -270,6 +313,6 @@ export function IntegrationsScreen() {
           </p>
         </ConfirmDialog>
       )}
-    </div>
+    </PageStack>
   );
 }
