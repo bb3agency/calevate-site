@@ -63,31 +63,30 @@ export function DirectionPicker({
   disabled?: boolean;
 }) {
   return (
-    <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-3">
-      {DIRECTIONS.map((option) => {
-        const checked = option.value === value;
-        return (
-          <label
-            key={option.value}
-            className={`${CHOICE_CARD} ${checked ? CHOICE_ON : CHOICE_OFF}`}
-          >
-            <input
-              type="radio"
-              name={name}
-              className="sr-only"
-              checked={checked}
-              disabled={disabled}
-              onChange={() => onChange(option.value)}
-            />
-            {checked && (
-              <CheckCircle2 aria-hidden className="absolute right-2 top-2 h-4 w-4 text-brand-strong" />
-            )}
-            <option.Icon aria-hidden className="block h-4 w-4 text-ink-muted" />
-            <span className="mt-2 block pr-6 text-sm font-semibold text-ink">{option.label}</span>
-            <span className="mt-0.5 block text-xs text-ink-muted">{option.hint}</span>
-          </label>
-        );
-      })}
+    <div className="@container mt-2">
+      <div className="grid grid-cols-1 gap-2 @lg:grid-cols-3">
+        {DIRECTIONS.map((option) => {
+          const checked = option.value === value;
+          return (
+            <label key={option.value} className={`${CHOICE_CARD} ${checked ? CHOICE_ON : CHOICE_OFF}`}>
+              <input
+                type="radio"
+                name={name}
+                className="sr-only"
+                checked={checked}
+                disabled={disabled}
+                onChange={() => onChange(option.value)}
+              />
+              {checked && (
+                <CheckCircle2 aria-hidden className="absolute right-2 top-2 h-4 w-4 text-brand-strong" />
+              )}
+              <option.Icon aria-hidden className="block h-4 w-4 text-ink-muted" />
+              <span className="mt-2 block pr-6 text-sm font-semibold text-ink">{option.label}</span>
+              <span className="mt-0.5 block text-xs text-ink-muted">{option.hint}</span>
+            </label>
+          );
+        })}
+      </div>
     </div>
   );
 }

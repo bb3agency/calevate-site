@@ -1,5 +1,7 @@
 "use client";
 
+import { Panel } from "@/components/console/panel";
+import { Section } from "@/components/console/section";
 import type { Agent } from "@/lib/api/agents";
 
 import { AgentIdentity } from "../../AgentIdentity";
@@ -12,13 +14,12 @@ import { AgentModel } from "../../AgentModel";
 export function DeletedAgentBody({ agent, slug }: { agent: Agent; slug: string }) {
   return (
     <>
-      <section aria-labelledby="deleted-identity-heading">
-        <h3 id="deleted-identity-heading" className="mb-2 text-heading text-ink">
-          What it is
-        </h3>
+      <Section panel headingLevel={3} title="What it is">
         <AgentIdentity agent={agent} />
-      </section>
-      <AgentModel agent={agent} slug={slug} />
+      </Section>
+      <Panel>
+        <AgentModel agent={agent} slug={slug} />
+      </Panel>
     </>
   );
 }

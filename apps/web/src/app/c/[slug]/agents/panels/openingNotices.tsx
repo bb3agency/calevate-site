@@ -15,6 +15,7 @@
 
 import Link from "next/link";
 
+import { Section } from "@/components/console/section";
 import { SECONDARY_BUTTON_SM } from "@/components/ui";
 import type { Agent } from "@/lib/api/agents";
 import { useClientRealm } from "@/lib/api/session";
@@ -25,21 +26,23 @@ export function OpeningNotices({ agent }: { agent: Agent }) {
   const onOff = (on: boolean) => (on ? "on" : "off");
   const promise = splitPromise(agent.truthful_answer_rule).lead;
   return (
-    <section aria-labelledby="opening-notices-heading" className="max-w-3xl">
-      <h3 id="opening-notices-heading" className="text-heading text-ink">
-        What it says at the start of every call
-      </h3>
-      {promise && <p className="mt-1 text-body text-ink">{promise}</p>}
-      <p className="mt-1 text-meta text-ink-muted">
-        Says it is an AI: {onOff(agent.ai_disclosure_enabled)}. Says the call is recorded:{" "}
-        {onOff(agent.recording_notice_enabled)}. Set once for all your calls.
-      </p>
-      <Link
-        href={href(`/c/${session.orgSlug}/settings/call-notices`)}
-        className={`mt-2 inline-flex ${SECONDARY_BUTTON_SM}`}
-      >
-        Change for all calls
-      </Link>
-    </section>
+    <Section
+      panel
+      headingLevel={3}
+      title="What it says at the start of every call"
+      action={
+        <Link href={href(`/c/${session.orgSlug}/settings/call-notices`)} className={SECONDARY_BUTTON_SM}>
+          Change for all calls
+        </Link>
+      }
+    >
+      <div className="max-w-prose space-y-1">
+        {promise && <p className="text-body text-ink">{promise}</p>}
+        <p className="text-meta text-ink-muted">
+          Says it is an AI: {onOff(agent.ai_disclosure_enabled)}. Says the call is recorded:{" "}
+          {onOff(agent.recording_notice_enabled)}. Set once for all your calls.
+        </p>
+      </div>
+    </Section>
   );
 }

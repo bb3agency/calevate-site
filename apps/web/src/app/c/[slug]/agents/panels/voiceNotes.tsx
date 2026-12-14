@@ -13,6 +13,7 @@ import { languageLabel } from "@/lib/languageNames";
 import { useState } from "react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
+import { Section } from "@/components/console/section";
 import { FIELD, ProblemNotice, Skeleton, formatIST } from "@/components/ui";
 import { useClientSession } from "@/lib/api/session";
 import { useRetireVoiceNote, useTeachVoiceNote, useVoiceNotes } from "@/lib/api/voiceNotes";
@@ -40,11 +41,8 @@ export function AgentVoiceNotes({ agentId, canWrite = true }: { agentId: string;
   };
 
   return (
-    <section aria-labelledby={`voice-notes-${agentId}`} className="rounded-card border border-series-4/30 bg-series-4/5 p-4">
-      <h3 id={`voice-notes-${agentId}`} className="text-body font-semibold text-ink">
-        How it should sound
-      </h3>
-      <p className="mt-0.5 text-meta text-ink-muted">
+    <Section panel headingLevel={3} title="How it should sound">
+      <p className="-mt-2 text-meta text-ink-muted">
         What you taught this agent after hearing it, here or in a campaign&apos;s call steps. It follows these from
         the next call.
       </p>
@@ -52,12 +50,12 @@ export function AgentVoiceNotes({ agentId, canWrite = true }: { agentId: string;
       {notes.error != null && <ProblemNotice error={notes.error} onRetry={() => notes.refetch()} />}
       {notes.data && items.length === 0 && <p className="mt-3 text-meta text-ink-muted">Nothing taught yet.</p>}
       {items.length > 0 && (
-        <ul className="mt-3 divide-y divide-line rounded-card border border-line bg-surface">
+        <ul className="mt-2 divide-y divide-line">
           {items.map((n) => (
-            <li key={n.id} className="flex items-start gap-3 px-3 py-2">
+            <li key={n.id} className="flex items-start gap-3 py-2.5">
               <div className="min-w-0 flex-1">
                 <p className="text-body text-ink">{n.note}</p>
-                <p className="text-[11px] text-ink-faint">
+                <p className="text-meta text-ink-muted">
                   {languageOf(n.language)}
                   {n.source ? ` · ${n.source}` : ""} · {formatIST(n.created_at)}
                 </p>
@@ -65,7 +63,7 @@ export function AgentVoiceNotes({ agentId, canWrite = true }: { agentId: string;
               {canWrite && (
                 <ActionButton
                   variant="text"
-                  className="rounded p-1 text-ink-muted hover:bg-ink/[0.06] hover:text-ink"
+                  className="-mr-2 justify-end! rounded p-1 text-ink-muted hover:bg-ink/[0.06] hover:text-ink"
                   aria-label={`Stop following "${n.note}"`}
                   title="Stop following this (it is kept, not deleted)"
                   status={retire.isPending && retire.variables === n.id ? "pending" : "idle"}
@@ -110,6 +108,6 @@ export function AgentVoiceNotes({ agentId, canWrite = true }: { agentId: string;
       )}
       {full && <p className="mt-1 text-meta text-ink-muted">It keeps {notes.data?.limit} notes. Retire one to add another.</p>}
       {teach.error != null && <ProblemNotice error={teach.error} />}
-    </section>
+    </Section>
   );
 }

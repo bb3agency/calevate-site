@@ -48,6 +48,8 @@ import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { EmptySketch } from "@/components/console/emptySketch";
 import { EmptyState } from "@/components/console/emptyState";
 import { HowItWorks } from "@/components/console/howItWorks";
+import { Panel } from "@/components/console/panel";
+import { Section } from "@/components/console/section";
 import {
   FIELD,
   FIELD_LABEL,
@@ -135,11 +137,18 @@ export function Handover({ agent }: { agent: Agent }) {
 
   useUnsavedGuard(dirty);
 
-  if (handoff.isLoading || profile.isLoading) return <Skeleton rows={4} />;
-  if (handoff.error)
-    return <ProblemNotice error={handoff.error} onRetry={() => void handoff.refetch()} />;
-  if (profile.error)
-    return <ProblemNotice error={profile.error} onRetry={() => void profile.refetch()} />;
+  const unread = handoff.error ? handoff : profile.error ? profile : null;
+  if (handoff.isLoading || profile.isLoading || unread) {
+    return (
+      <Panel>
+        {unread ? (
+          <ProblemNotice error={unread.error} onRetry={() => void unread.refetch()} />
+        ) : (
+          <Skeleton rows={4} />
+        )}
+      </Panel>
+    );
+  }
   if (!handoff.data || !profile.data) return null;
 
   const data = handoff.data;
@@ -186,17 +195,15 @@ export function Handover({ agent }: { agent: Agent }) {
   // The list is kept, and is back with the first line that can.
   if (data.unavailable_reason === "platform_cannot_transfer" && data.recent.length === 0) {
     return (
-      <section>
-        <h3 className="text-heading text-ink">Transfer to a person</h3>
-        <p className="mt-1 text-body text-ink-muted">{data.remediation}</p>
-      </section>
+      <Section panel headingLevel={3} title="Transfer to a person">
+        <p className="text-body text-ink-muted">{data.remediation}</p>
+      </Section>
     );
   }
 
   return (
-    <section>
-      <h3 className="text-heading text-ink">Transfer to a person</h3>
-      <p className="mt-1 text-sm text-ink-muted">
+    <Section panel headingLevel={3} title="Transfer to a person">
+      <p className="-mt-1 divide-y divide-line text-body text-ink-muted">
         Choose who takes the call, from your{" "}
         <Link href={contactsHref} className="font-medium text-brand-strong hover:underline">
           business profile
@@ -337,12 +344,12 @@ export function Handover({ agent }: { agent: Agent }) {
       {data.recent.length > 0 && (
         <div className="mt-5">
           <h4 className="text-body font-semibold text-ink">Recent handovers</h4>
-          <ul className="mt-2 space-y-2 text-sm">
+          <ul className="mt-1 divide-y divide-line text-body">
             {data.recent.map((attempt) => (
-              <li key={attempt.id} className="border-b border-line py-2 last:border-b-0">
+              <li key={attempt.id} className="py-2.5 last:pb-0">
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
-                  <span className="font-medium">{attempt.member ?? "Someone since removed"}</span>
-                  <span className="text-xs text-ink-faint">{formatIST(attempt.started_at)}</span>
+                  <span className="font-semibold">{attempt.member ?? "Someone since removed"}</span>
+                  <span className="text-meta text-ink-muted">{formatIST(attempt.started_at)}</span>
                 </div>
                 <p className="mt-1 text-ink-muted">{attempt.explanation}</p>
                 {attempt.second_recording_at_platform && (
@@ -355,7 +362,7 @@ export function Handover({ agent }: { agent: Agent }) {
           </ul>
         </div>
       )}
-    </section>
+    </Section>
   );
 }
 

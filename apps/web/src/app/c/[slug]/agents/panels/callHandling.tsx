@@ -121,9 +121,11 @@ export function AgentCallHandlingRows({
     save.isPending && row !== which ? "Waiting for your other change to save." : null;
 
   return (
-    <div className="space-y-2">
-      <RestrictionNote reason={write.allowed ? null : write.reason} />
-      <SettingRows className="border-y border-line">
+    <div>
+      <div className="py-3 empty:hidden">
+        <RestrictionNote reason={write.allowed ? null : write.reason} />
+      </div>
+      <SettingRows>
         <GiveCallersTimeRow
           preset={data.give_callers_time}
           canChange={write.allowed}

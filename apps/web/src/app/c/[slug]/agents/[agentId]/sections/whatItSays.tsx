@@ -26,6 +26,7 @@ import { RotateCw } from "lucide-react";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { ProblemNotice, SECONDARY_BUTTON_SM, Skeleton, formatINR } from "@/components/ui";
 import { Checklist, type ChecklistItem } from "@/components/console/checklist";
+import { PageColumns, PageStack, Panel } from "@/components/console/panel";
 import { PaperworkButton } from "@/components/paperwork/PaperworkButton";
 import { TEXT_ACTION } from "@/components/console/section";
 import { movesFor } from "@/lib/agentState";
@@ -58,7 +59,16 @@ function useIsPhone(): boolean {
   return useMediaQuery(PHONE);
 }
 
-export function WhatItSays({ agent, slug }: { agent: Agent; slug: string }) {
+export function WhatItSays({
+  agent,
+  slug,
+  onPutLive,
+}: {
+  agent: Agent;
+  slug: string;
+  /** Opens the header's Put it live dialog. */
+  onPutLive: () => void;
+}) {
   const session = useClientSession();
   const pending = usePendingChanges(session, agent.id);
   // Switching on is a publish, and publish refuses an account with unaccepted agreements
@@ -114,24 +124,41 @@ export function WhatItSays({ agent, slug }: { agent: Agent; slug: string }) {
   });
 
   return (
-    <div className="space-y-10">
+    <PageStack>
       {pending.error && (
-        <ProblemNotice error={pending.error} onRetry={() => void pending.refetch()} />
+        <Panel>
+          <ProblemNotice error={pending.error} onRetry={() => void pending.refetch()} />
+        </Panel>
       )}
-      {pending.data && <PendingBanner state={pending.data} />}
-      <OpeningNotices agent={agent} />
-      <AgentJobsList agent={agent} slug={slug} />
-      <SetupChecklist
-        agent={agent}
-        slug={slug}
-        pending={pending}
-        agreements={agreements}
-        wallet={wallet}
-        onTrial={onTrial}
-      />
-      <AgentReadinessPanel agentId={agent.id} slug={slug} />
-      <CallerHelpSuggestion agent={agent} />
-    </div>
+      {pending.data?.has_pending && (
+        <Panel>
+          <PendingBanner state={pending.data} onPutLive={onPutLive} />
+        </Panel>
+      )}
+      <PageColumns
+        side={
+          <>
+            <Panel className="space-y-3 empty:hidden">
+              <SetupChecklist
+                agent={agent}
+                slug={slug}
+                pending={pending}
+                agreements={agreements}
+                wallet={wallet}
+                onTrial={onTrial}
+              />
+            </Panel>
+            <AgentReadinessPanel agentId={agent.id} slug={slug} />
+            <Panel className="empty:hidden">
+              <CallerHelpSuggestion agent={agent} />
+            </Panel>
+          </>
+        }
+      >
+        <OpeningNotices agent={agent} />
+        <AgentJobsList agent={agent} slug={slug} />
+      </PageColumns>
+    </PageStack>
   );
 }
 
@@ -314,6 +341,8 @@ function SetupChecklist({
       ? "prepare"
       : "activate"
     : null;
+  // Filled only when it is the next step and nothing waits above it: one filled button a page.
+  const next = !pending.data?.has_pending && !items.some((item) => item.state === "todo");
   items.push({
     id: "live",
     label: onTrial ? "Switch it on for test calls" : "Switch it on",
@@ -322,7 +351,7 @@ function SetupChecklist({
       ? {
           action: (
             <ActionButton
-              variant="primary-sm"
+              variant={next ? "primary-sm" : "secondary-sm"}
               status={move.variables === switchOn ? moveFeedback.status : "idle"}
               pendingLabel={MOVE_COPY[switchOn].busy}
               successLabel="Done"
@@ -340,7 +369,7 @@ function SetupChecklist({
 
   const allDone = items.every((item) => item.state === "done");
   return (
-    <div className="space-y-3">
+    <>
       {/* One next step, drawn as the primary button (critique-visual-hierarchy: one
           entry point), so an owner never has to choose where to start. */}
       <Checklist
@@ -356,6 +385,6 @@ function SetupChecklist({
         nextLabel="Do this next"
       />
       <LifecycleError error={move.error} />
-    </div>
+    </>
   );
 }

@@ -110,7 +110,7 @@ export function BackgroundSound({ agentId }: { agentId: string }) {
   return (
     <div className="space-y-2">
       <RestrictionNote reason={write.allowed ? null : write.reason} />
-      <SettingRows className="border-y border-line">
+      <SettingRows className="-my-2">
         <AgentVoiceRows
           idPrefix={`agent-${agentId}`}
           rows={["sound"]}

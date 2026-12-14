@@ -13,6 +13,7 @@
 
 import { HowItWorks } from "@/components/console/howItWorks";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
+import { Section } from "@/components/console/section";
 import { NoticeBox, ProblemNotice, ToggleSwitch } from "@/components/ui";
 import { useSetCallerScreen, type Agent } from "@/lib/api/agents";
 import {
@@ -36,9 +37,8 @@ export function CallerScreen({ agent }: { agent: Agent }) {
   const write = useWriteAccess(session, "org:manage", "change how this agent guides callers");
   const suggested = suggestedFor(agent.name, useCallerHelp(session, agent.id).data?.screen_guide);
   return (
-    <section>
-      <h3 className="text-heading text-ink">Caller follows along on a screen</h3>
-      <p className="mt-1 text-body text-ink-muted">
+    <Section panel headingLevel={3} title="Caller follows along on a screen">
+      <p className="-mt-2 text-body text-ink-muted">
         {suggested ?? "For callers using your app or website."}
       </p>
       {setScreen.error != null && <ProblemNotice error={setScreen.error} />}
@@ -64,7 +64,7 @@ export function CallerScreen({ agent }: { agent: Agent }) {
           ]}
         />
       </div>
-    </section>
+    </Section>
   );
 }
 
@@ -120,7 +120,7 @@ export function CallerHelpSuggestion({ agent }: { agent: Agent }) {
       action={
         <div className="flex flex-wrap items-center gap-3">
           <ActionButton
-            variant="primary-sm"
+            variant="secondary-sm"
             status={turnOnFeedback.status}
             disabled={notNow.isPending}
             onClick={() => turnOnFeedback.run({ screenGuide: screen, giveTime: time })}

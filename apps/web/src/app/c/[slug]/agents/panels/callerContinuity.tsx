@@ -39,6 +39,7 @@ import { ShieldCheck } from "lucide-react";
 import { useState } from "react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
+import { Section } from "@/components/console/section";
 import { NoticeBox, ProblemNotice, RestrictionNote, ToggleSwitch } from "@/components/ui";
 import { HowItWorks } from "@/components/console/howItWorks";
 import { useSetCallerMemory, type Agent } from "@/lib/api/agents";
@@ -96,19 +97,17 @@ export function CallerContinuity({ agent }: { agent: Agent }) {
   // chose is kept, and works again where calls can.
   if (!agent.caller_memory_available) {
     return (
-      <section>
-        <h3 className="text-heading text-ink">Remembering callers</h3>
-        <p className="mt-1 text-body text-ink-muted">
+      <Section panel headingLevel={3} title="Remembering callers">
+        <p className="-mt-2 text-body text-ink-muted">
           Not available right now. Call-backs still work.
         </p>
-      </section>
+      </Section>
     );
   }
 
   return (
-    <section>
-      <h3 className="text-heading text-ink">Remembering callers</h3>
-      <p className="mt-1 text-body text-ink-muted">Knows returning callers. Books their call-backs.</p>
+    <Section panel headingLevel={3} title="Remembering callers">
+      <p className="-mt-2 text-body text-ink-muted">Knows returning callers. Books their call-backs.</p>
 
       {setCallerMemory.error && !needsAttestation && (
         <ProblemNotice error={setCallerMemory.error} />
@@ -213,6 +212,6 @@ export function CallerContinuity({ agent }: { agent: Agent }) {
           </ActionButton>
         </div>
       )}
-    </section>
+    </Section>
   );
 }

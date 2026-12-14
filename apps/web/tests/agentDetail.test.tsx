@@ -433,7 +433,7 @@ describe("which script callers are actually hearing", () => {
     // Founder decision (10 Oct 2026): owners see "live" and "waiting", never version numbers.
     expect(container.textContent).toContain("Callers hear the old version until then.");
     // The next step is a button to the Script tab, not a sentence pointing at the header.
-    expect(screen.getByRole("link", { name: "Review and put live" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Review and put live" })).toBeTruthy();
     expect(screen.queryByText("Live version")).toBeNull();
     expect(screen.queryByText("Waiting to be applied")).toBeNull();
 

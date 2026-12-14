@@ -18,7 +18,8 @@
 import Link from "next/link";
 
 import { useActionFeedback, type ActionFeedback } from "@/components/arc/feedback";
-import { Section, TEXT_ACTION } from "@/components/console/section";
+import { PageColumns, PageStack } from "@/components/console/panel";
+import { Section } from "@/components/console/section";
 import { NoticeBox, SECONDARY_BUTTON_SM } from "@/components/ui";
 import { movesFor } from "@/lib/agentState";
 import { useAgentLifecycle, type Agent, type LifecycleMove } from "@/lib/api/agents";
@@ -61,60 +62,68 @@ export function SettingsTab({
       realm="client"
       facts={[{ key: "agent_id", label: "Agent id", value: agent.id }]}
     >
-      <div className="space-y-12">
-        <div id={CALL_HANDLING_ANCHOR} className="scroll-mt-24">
-          {/* Each section: a title and one short line. The fuller reason, where one is
-              worth having, is behind the ⓘ (critique-information-density). */}
-          <Section
-            headingLevel={3}
-            title="How it handles calls"
-            description="Call length, pauses, handing over, memory."
-          >
-            <CallHandlingSection agent={agent} />
-          </Section>
-        </div>
+      <PageStack>
+        <PageColumns
+          side={
+            <>
+              <div id={TEAM_ALERTS_ANCHOR} className="scroll-mt-24">
+                <Section
+                  panel
+                  headingLevel={3}
+                  title={`Alerts from ${agent.name}`}
+                  description={`When ${agent.name} tells you and your team about a call.`}
+                  info={
+                    <p>
+                      Who hears is set once, on Settings, Alerts. Which calls alert afterwards is set on each campaign
+                      and Inbound line.
+                    </p>
+                  }
+                >
+                  <TeamAlertsPanel agent={agent} />
+                </Section>
+              </div>
 
-        <div id={TEAM_ALERTS_ANCHOR} className="scroll-mt-24">
-          <Section
-            headingLevel={3}
-            title={`Alerts from ${agent.name}`}
-            description={`When ${agent.name} tells you and your team about a call.`}
-            info={<p>Who hears is set once, on Settings, Alerts. Which calls alert afterwards is set on each campaign and Inbound line.</p>}
-          >
-            <TeamAlertsPanel agent={agent} />
-          </Section>
-        </div>
+              <Section panel headingLevel={3} title="Model">
+                <AgentModel agent={agent} slug={slug} />
+              </Section>
 
-        <Section headingLevel={3} title="Model">
-          <AgentModel agent={agent} slug={slug} />
-        </Section>
+              <div id={WHAT_IT_IS_ANCHOR} className="scroll-mt-24">
+                <Section
+                  panel
+                  headingLevel={3}
+                  title="What it is"
+                  description="Name, call direction, what it is for and language."
+                  info={<p>Changing which way its calls go can stop it answering your numbers.</p>}
+                >
+                  <AgentIdentity agent={agent} />
+                </Section>
+              </div>
 
-        <div id={WHAT_IT_IS_ANCHOR} className="scroll-mt-24">
-          <Section
-            headingLevel={3}
-            title="What it is"
-            description="Name, call direction, what it is for and language."
-            info={<p>Changing which way its calls go can stop it answering your numbers.</p>}
-          >
-            <AgentIdentity agent={agent} />
-          </Section>
-        </div>
+              <Section
+                panel
+                headingLevel={3}
+                title="Leads and calling hours"
+                description="Set once for your whole business."
+              >
+                <Link href={href(`/c/${slug}/lead-sources`)} className={SECONDARY_BUTTON_SM}>
+                  Open leads and hours
+                </Link>
+              </Section>
 
-        <Section
-          headingLevel={3}
-          title="Leads and calling hours"
-          description="Set once for your whole business."
-          action={
-            <Link href={href(`/c/${slug}/lead-sources`)} className={TEXT_ACTION}>
-              Open leads and hours
-            </Link>
+              <Section panel headingLevel={3} title="Delete this agent">
+                {canDelete ? (
+                  <AgentLifecycle agent={agent} only={["archive"]} />
+                ) : (
+                  <SwitchOffFirst agent={agent} move={switchOff} moveFeedback={switchOffFeedback} />
+                )}
+              </Section>
+            </>
           }
-        />
-
-        <Section headingLevel={3} title="Delete this agent">
-          {canDelete ? <AgentLifecycle agent={agent} only={["archive"]} /> : <SwitchOffFirst agent={agent} move={switchOff} moveFeedback={switchOffFeedback} />}
-        </Section>
-      </div>
+        >
+          {/* Four panels: the rows, then who takes a call, memory and the caller's screen. */}
+          <CallHandlingSection agent={agent} anchor={CALL_HANDLING_ANCHOR} />
+        </PageColumns>
+      </PageStack>
     </CopilotSurfaceScope>
   );
 }

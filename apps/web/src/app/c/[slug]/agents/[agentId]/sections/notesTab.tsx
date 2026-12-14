@@ -12,6 +12,7 @@
 
 import Link from "next/link";
 
+import { PageColumns, PageStack } from "@/components/console/panel";
 import { Section, TEXT_ACTION } from "@/components/console/section";
 import { ProblemNotice, Skeleton } from "@/components/ui";
 import { useAgentJobs, type AgentJob } from "@/lib/api/agentJobs";
@@ -43,23 +44,29 @@ export function NotesTab({ agent, slug }: { agent: Agent; slug: string }) {
         },
       ]}
     >
-      <div className="space-y-12">
-        <Section
-          headingLevel={3}
-          title="What each job writes down"
-          description="Each campaign and Inbound line keeps its own list."
-          action={
-            <Link href={href(LEAD_DETAILS(slug))} className={TEXT_ACTION}>
-              Change in Lead details
-            </Link>
+      <PageStack>
+        <PageColumns
+          side={
+            <Section panel headingLevel={3} title="How its calls can end">
+              <Outcomes agent={agent} />
+            </Section>
           }
         >
-          <JobsNotes agent={agent} slug={slug} />
-        </Section>
-        <Section headingLevel={3} title="How its calls can end">
-          <Outcomes agent={agent} />
-        </Section>
-      </div>
+          <Section
+            panel
+            headingLevel={3}
+            title="What each job writes down"
+            description="Each campaign and Inbound line keeps its own list."
+            action={
+              <Link href={href(LEAD_DETAILS(slug))} className={TEXT_ACTION}>
+                Change in Lead details
+              </Link>
+            }
+          >
+            <JobsNotes agent={agent} slug={slug} />
+          </Section>
+        </PageColumns>
+      </PageStack>
     </CopilotSurfaceScope>
   );
 }
@@ -73,9 +80,9 @@ function JobsNotes({ agent, slug }: { agent: Agent; slug: string }) {
     return <p className="text-body text-ink-muted">No job yet. A call notes only its basics.</p>;
   }
   return (
-    <ul aria-label="What each job writes down" className="divide-y divide-line border-y border-line">
+    <ul aria-label="What each job writes down" className="divide-y divide-line">
       {jobs.data.jobs.map((job) => (
-        <li key={`${job.kind}:${job.id}`} className="py-4">
+        <li key={`${job.kind}:${job.id}`} className="py-3.5 first:pt-0 last:pb-0">
           <JobNotesRow job={job} slug={slug} />
         </li>
       ))}
@@ -91,7 +98,7 @@ function JobNotesRow({ job, slug }: { job: AgentJob; slug: string }) {
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <p className="min-w-0 text-body font-medium text-ink [overflow-wrap:anywhere]">{job.name}</p>
+        <p className="min-w-0 text-body font-semibold text-ink [overflow-wrap:anywhere]">{job.name}</p>
         <Link href={href(page)} className={TEXT_ACTION}>
           {job.kind === "inbound_line" ? "Open line" : "Open campaign"}
         </Link>
@@ -134,11 +141,11 @@ function Outcomes({ agent }: { agent: Agent }) {
     return <p className="text-body text-ink-muted">Only the outcomes every business shares.</p>;
   }
   return (
-    <ul aria-label="How its calls can end" className="divide-y divide-line border-y border-line">
+    <ul aria-label="How its calls can end" className="divide-y divide-line">
       {own.map((outcome) => (
-        <li key={outcome.key} className="flex flex-col gap-1 py-3 sm:flex-row sm:items-baseline sm:gap-6">
-          <p className="text-body font-medium text-ink sm:w-48 sm:shrink-0">{outcome.label}</p>
-          <p className="min-w-0 flex-1 text-body text-ink-muted">{outcome.meaning}</p>
+        <li key={outcome.key} className="space-y-0.5 py-3 first:pt-0 last:pb-0">
+          <p className="text-body font-semibold text-ink">{outcome.label}</p>
+          <p className="text-body text-ink-muted">{outcome.meaning}</p>
           <p className="text-meta text-ink-muted">{leadMoveWords(stageLabel)[outcome.lead_status]}</p>
         </li>
       ))}

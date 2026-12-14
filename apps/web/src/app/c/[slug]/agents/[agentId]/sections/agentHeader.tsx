@@ -18,9 +18,9 @@
  * - **Put it live** is the one filled button, and only while a version of the script is
  *   waiting to go live (one the admin console staged; `script/PutLive.tsx`).
  * - A deleted agent has one move: **Bring it back**.
- * - **Show me around** (`tour`, live agents only) sits under the header line rather than
- *   among the actions, so it never competes with them (D-855).
- * - **Calls (n)** sits on the same line: a text link to the call logs filtered to this
+ * - **Show me around** (`tour`, live agents only) sits with `AgentLinks` at the end of the
+ *   tabs' row rather than among the actions, so it never competes with them (D-855).
+ * - **Calls (n)** sits beside it: a text link to the call logs filtered to this
  *   agent, deleted agents included, because the history is why an archive is kept. The
  *   count is `calls_total` from `GET /v1/agents/stats`; while that read is missing the link
  *   says "Calls" with no number rather than a guessed one.
@@ -30,14 +30,22 @@
  */
 
 import Link from "next/link";
-import { useState, type ReactNode } from "react";
+import { Fragment, useState, type ReactNode } from "react";
 import { ListOrdered, MessageSquareText, PhoneCall } from "lucide-react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
-import { formatCount, formatINR, ProblemNotice, RestrictionNote, SECONDARY_BUTTON, ToggleSwitch } from "@/components/ui";
+import {
+  formatCount,
+  formatINR,
+  ProblemNotice,
+  RestrictionNote,
+  SECONDARY_BUTTON,
+  ToggleSwitch,
+} from "@/components/ui";
 import { ConfirmDialog } from "@/components/confirmDialog";
 import { InfoTip } from "@/components/console/infoTip";
-import { PageHeader } from "@/components/console/pageHeader";
+import { AgentMark } from "@/components/console/agentMark";
+import { PageTop } from "@/components/console/pageTop";
 import { useSectionLink } from "@/components/console/settingsLayout";
 import { RowMenu, type RowMenuItem } from "@/components/arc/menu";
 import { STATUS_COPY, isDeleted, movesFor } from "@/lib/agentState";
@@ -61,15 +69,17 @@ import { TRY_IT_ANCHOR } from "../tour/tourModel";
 const HEADER_LINK =
   "press inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-body font-medium text-brand-strong hover:bg-ink/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11 dark:hover:bg-white/5";
 
+export type PuttingLive = { asking: boolean; setAsking: (asking: boolean) => void };
+
 export function AgentHeader({
   agent,
   slug,
-  tour,
+  puttingLive,
 }: {
   agent: Agent;
   slug: string;
-  /** The page tour's trigger, which also holds the tour. */
-  tour?: ReactNode;
+  /** Whether the Put it live dialog is open; "Review and put live" on the first tab opens it too. */
+  puttingLive: PuttingLive;
 }) {
   const { href } = useClientRealm();
   const session = useClientSession();
@@ -95,12 +105,6 @@ export function AgentHeader({
   const billing = useWriteAccess(session, "billing:read", "see what this agent spent");
   const spend = useSpend(session, undefined, { enabled: billing.allowed });
   const deleted = isDeleted(agent);
-  const stats = useAgentStats(session);
-  // The stats cover every agent, archived ones too, so a missing row is an agent with no calls.
-  const callCount = stats.isSuccess
-    ? (stats.data.find((row) => row.agent_id === agent.id)?.calls_total ?? 0)
-    : null;
-
   const moves = movesFor(agent.status);
   const trial = useTrialPanel(session, !deleted && agent.status !== "live");
   const onTrial = trial.data?.on_trial === true;
@@ -128,7 +132,12 @@ export function AgentHeader({
           : []),
         settings
           ? { id: "delete", label: "Delete…", tone: "danger" as const, onSelect: settings.go }
-          : { id: "delete", label: "Delete…", tone: "danger" as const, href: href(`${base}?section=settings`) },
+          : {
+              id: "delete",
+              label: "Delete…",
+              tone: "danger" as const,
+              href: href(`${base}?section=settings`),
+            },
       ];
 
   const status = lookup(STATUS_COPY, agent.status);
@@ -148,16 +157,16 @@ export function AgentHeader({
   // Three short facts, each on its own wrap unit, so a phone breaks between facts rather
   // than mid-sentence (responsive-layout-patterns).
   const detail = (
-    <span className="flex flex-wrap gap-x-3 gap-y-0.5">
+    <>
       {[stateLine, tierLine, spendLine]
         .filter((part): part is string => Boolean(part))
         .map((part, index) => (
-          <span key={part} className={index === 0 ? undefined : "whitespace-nowrap"}>
-            {index > 0 && <span aria-hidden className="mr-3 text-ink-faint">·</span>}
-            {part}
-          </span>
+          <Fragment key={part}>
+            {index > 0 && <span aria-hidden> · </span>}
+            <span className={index === 0 ? undefined : "whitespace-nowrap"}>{part}</span>
+          </Fragment>
         ))}
-    </span>
+    </>
   );
 
   const restoreButton = deleted && moves.includes("restore") && (
@@ -175,19 +184,19 @@ export function AgentHeader({
   );
 
   return (
-    <div className="space-y-3">
-      <PageHeader
+    <>
+      <PageTop
         back={{ href: href(`/c/${slug}/agents`), label: "All agents" }}
+        mark={<AgentMark id={agent.id} name={agent.name} size="lg" />}
         title={agent.name}
         status={<LiveBadge agent={agent} />}
-        description={detail}
+        summary={detail}
         actions={
           // On a phone: the switch and the ⋯ menu share the first row, the buttons fill the
           // second at full width (mobile-native: 44px targets, no orphaned menu). From `sm`
           // the pair dissolves into one row and the menu goes last.
           <div className="flex w-full flex-wrap items-center justify-end gap-2 sm:w-auto">
             {restoreButton}
-            {deleted && items.length > 0 && <RowMenu label={agent.name} items={items} />}
             {!deleted && (
               <>
                 <div className="flex w-full items-center justify-between gap-2 sm:contents">
@@ -227,35 +236,19 @@ export function AgentHeader({
                   canWrite={write.allowed}
                   reason={write.reason}
                   voiceLine={tierLine}
+                  {...puttingLive}
                 />
               </>
             )}
           </div>
         }
       />
-      {/* The state is said once, in the header line above; this row adds where its calls
-          are and, on a trial, the place a test call is made from. */}
-      {/* `-ml-3` puts the first link's text on the title's left edge despite its padding. */}
-      <div className="-ml-3 flex flex-wrap items-center gap-x-2 gap-y-1">
-        <Link
-          href={href(`/c/${slug}/calls?agent_id=${encodeURIComponent(agent.id)}`)}
-          className={HEADER_LINK}
-        >
-          <ListOrdered aria-hidden className="h-4 w-4" />
-          {callCount === null ? "Calls" : `Calls (${formatCount(callCount)})`}
-        </Link>
-        {!deleted && tour}
-        {onTrial && agent.published && agent.status === "paused" && (
-          <Link href={href(`/c/${slug}`)} className={HEADER_LINK}>
-            <PhoneCall aria-hidden className="h-4 w-4" />
-            Make a test call
-          </Link>
-        )}
-      </div>
-      <RestrictionNote reason={write.reason} />
+      <div className="mb-5 space-y-3 empty:hidden">
+        <RestrictionNote reason={write.reason} />
 
-      <LifecycleError error={move.error} />
-      {undo.error && !confirmingUndo && <ProblemNotice error={undo.error} />}
+        <LifecycleError error={move.error} />
+        {undo.error && !confirmingUndo && <ProblemNotice error={undo.error} />}
+      </div>
       {confirmingUndo && (
         <ConfirmDialog
           title="Undo the changes waiting to go live?"
@@ -268,13 +261,52 @@ export function AgentHeader({
             setConfirmingUndo(false);
             undo.reset();
           }}
-          onConfirm={() =>
-            undo.mutate(undefined, { onSuccess: () => setConfirmingUndo(false) })
-          }
+          onConfirm={() => undo.mutate(undefined, { onSuccess: () => setConfirmingUndo(false) })}
         >
           <p>The waiting changes are thrown away.</p>
           <p>Callers keep hearing what they hear now.</p>
         </ConfirmDialog>
+      )}
+    </>
+  );
+}
+
+/** At the end of the tabs' row: where its calls are, the tour and, on a trial, the place a test
+ *  call is made from. */
+export function AgentLinks({
+  agent,
+  slug,
+  tour,
+}: {
+  agent: Agent;
+  slug: string;
+  /** The page tour's trigger, which also holds the tour. */
+  tour?: ReactNode;
+}) {
+  const { href } = useClientRealm();
+  const session = useClientSession();
+  const deleted = isDeleted(agent);
+  const stats = useAgentStats(session);
+  // The stats cover every agent, archived ones too, so a missing row is an agent with no calls.
+  const callCount = stats.isSuccess
+    ? (stats.data.find((row) => row.agent_id === agent.id)?.calls_total ?? 0)
+    : null;
+
+  const trial = useTrialPanel(session, !deleted && agent.status !== "live");
+  const onTrial = trial.data?.on_trial === true;
+  return (
+    // The padding hangs out at both ends, so the words stand on the page's edges.
+    <div className="-mx-3 flex flex-wrap items-center gap-x-1 gap-y-1">
+      <Link href={href(`/c/${slug}/calls?agent_id=${encodeURIComponent(agent.id)}`)} className={HEADER_LINK}>
+        <ListOrdered aria-hidden className="h-4 w-4" />
+        {callCount === null ? "Calls" : `Calls (${formatCount(callCount)})`}
+      </Link>
+      {!deleted && tour}
+      {onTrial && agent.published && agent.status === "paused" && (
+        <Link href={href(`/c/${slug}`)} className={HEADER_LINK}>
+          <PhoneCall aria-hidden className="h-4 w-4" />
+          Make a test call
+        </Link>
       )}
     </div>
   );
@@ -310,7 +342,7 @@ function OnOffSwitch({
   return (
     <span className="flex items-center gap-1">
       <ToggleSwitch
-        className="touch:min-h-11 flex items-center px-1"
+        className="touch:min-h-11 flex items-center sm:px-1"
         label={busy ? MOVE_COPY[next ?? "activate"].busy : "Taking calls"}
         checked={on}
         disabled={!canWrite || next === null || move.isPending}
@@ -333,16 +365,17 @@ function PutLiveButton({
   canWrite,
   reason,
   voiceLine,
+  asking,
+  setAsking,
 }: {
   agent: Agent;
   canWrite: boolean;
   reason: string | null;
   voiceLine: string | null;
-}) {
+} & PuttingLive) {
   const session = useClientSession();
   const script = useScript(session, agent.id);
   const putLive = usePutLive(session, agent.id);
-  const [asking, setAsking] = useState(false);
   const [done, setDone] = useState<string | null>(null);
   if (!script.data) return null;
   const out = script.data;
