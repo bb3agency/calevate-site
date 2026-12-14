@@ -278,6 +278,20 @@ describe("the commercials screen", () => {
     expect(JSON.parse(post?.body ?? "{}").hard_cap_spend_inr).toBe("10000.00");
   });
 
+  it("opens for another agreement without the last one's receipt", async () => {
+    await renderWithTerms({
+      [`POST ${TERMS_PATH}`]: { plan_id: "p", changed: true, superseded_plan_id: null, state: "set" },
+    });
+    fireEvent.change(await screen.findByLabelText(/Spend ceiling/), { target: { value: "10000.00" } });
+    fireEvent.click(screen.getByRole("button", { name: /Record new terms/ }));
+    await screen.findByText(/Recorded as a new dated agreement/);
+
+    fireEvent.click(screen.getAllByRole("button", { name: "Close" })[0]!);
+    fireEvent.click(await screen.findByRole("button", { name: "Agree new terms" }));
+    await screen.findByLabelText(/Spend ceiling/);
+    expect(screen.queryByText(/Recorded as a new dated agreement/)).toBeNull();
+  });
+
   it("warns before a raise and sends the confirmation bound to THIS tenant", async () => {
     const { calls } = await renderWithTerms({
       [`POST ${TERMS_PATH}`]: {

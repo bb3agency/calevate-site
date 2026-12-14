@@ -412,7 +412,7 @@ function CorrectionOutcome({
           <p>
             At zero or below, the compliance gate refuses every outbound call and their
             agents have stopped answering incoming ones. If the credit was theirs, record the
-            payment above and both start again straight away.
+            payment and both start again straight away.
           </p>
         </NoticeBox>
       )}

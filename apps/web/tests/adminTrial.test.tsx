@@ -325,6 +325,22 @@ describe("the trial control on the credits screen", () => {
     expect(await daysField()).toBeTruthy();
   });
 
+  it("does not say a paying client bought when we stopped their trial", async () => {
+    await render({
+      [TRIAL_PATH]: trial({ started_by: null }),
+      [`POST ${TRIAL_PATH}/end`]: started({ status: "stopped", active: false, erase_after: null }),
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "End trial" }));
+    fireEvent.change(await screen.findByLabelText("How it ended"), { target: { value: "stopped" } });
+    fireEvent.change(screen.getByLabelText("Why this trial is ending (required)"), {
+      target: { value: "given by mistake" },
+    });
+    const form = screen.getByLabelText("How it ended").closest("form")!;
+    fireEvent.submit(form);
+    expect(await screen.findByText(/They have paid before, so their leads/)).toBeTruthy();
+    expect(screen.queryByText(/They bought, so/)).toBeNull();
+  });
+
   it("withholds the control when the trial read failed, rather than saying they never had one", async () => {
     await render({
       [TRIAL_PATH]: problem(500, { title: "Server error" }),

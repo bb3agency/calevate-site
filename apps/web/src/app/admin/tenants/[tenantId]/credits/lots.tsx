@@ -30,7 +30,7 @@ export function LotReceipt({ lot, lead }: { lot: CreditLot | null; lead: string 
   if (lot === null) return null;
   return (
     <p className="mt-2 text-meta">
-      {lead} <span className="font-mono">{lot.lot_id}</span> — {formatINRExact(lot.credits_total)} at
+      {lead} <span className="font-mono">{lot.lot_id}</span> — {formatINRExact(lot.credits_total)} at{" "}
       {lot.clear_label} {formatRupeeRateExact(lot.clear_inr_per_min)}/min and {lot.studio_label}{" "}
       {formatRupeeRateExact(lot.studio_inr_per_min)}/min. Those rates are frozen on it: a later change to the rate
       card does not move them.
