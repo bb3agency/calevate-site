@@ -134,7 +134,7 @@ function DeskColumn({
       }}
       onDragLeave={() => setOver(false)}
       onDrop={onDrop}
-      className={`flex min-w-0 flex-col rounded-card border p-2 ${over ? "border-action bg-brand-soft/50" : "border-transparent bg-ink/[0.035]"}`}
+      className={`flex min-w-0 flex-col rounded-card border p-2 ${over ? "border-action bg-ink/[0.06]" : "border-transparent bg-ink/[0.035]"}`}
     >
       <header className="flex items-center justify-between gap-2 px-1 pb-2 pt-1">
         <h3 id={headingId} className="min-w-0">
