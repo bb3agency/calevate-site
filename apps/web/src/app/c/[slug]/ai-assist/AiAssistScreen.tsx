@@ -1,18 +1,13 @@
 "use client";
 
 import { InfoTip } from "@/components/console/infoTip";
-import { Metric } from "@/components/console/metric";
-import { PageHeader } from "@/components/console/pageHeader";
+import { Metric, MetricRow } from "@/components/console/metric";
+import { PageTop } from "@/components/console/pageTop";
+import { PageColumns, PageStack, Panel, PanelSections } from "@/components/console/panel";
 import { Section } from "@/components/console/section";
 import { ProgressBar } from "@/components/interior/progress-bar";
-import {
-  ProblemNotice,
-  RestrictionNote,
-  Skeleton,
-  formatCount,
-  formatINR,
-} from "@/components/ui";
-import { useAiQuota } from "@/lib/api/aiQuota";
+import { ProblemNotice, RestrictionNote, Skeleton, formatCount, formatINR } from "@/components/ui";
+import { useAiQuota, type AiQuota } from "@/lib/api/aiQuota";
 import { useMe } from "@/lib/api/hooks";
 import { useClientSession } from "@/lib/api/session";
 import { formatBillingMonth } from "@/lib/billingMonth";
@@ -111,13 +106,37 @@ export function AiAssistScreen() {
             { key: "month", label: "Billing month (IST)", value: quota.data.month },
             { key: "plan_tier", label: "Plan", value: quota.data.plan_tier },
             { key: "quota_state", label: "State of the allowance", value: quota.data.state },
-            { key: "requests_used", label: "AI requests used this month", value: String(quota.data.requests_used) },
-            { key: "requests_included", label: "AI requests included", value: String(quota.data.requests_included) },
-            { key: "requests_remaining", label: "AI requests remaining", value: String(quota.data.requests_remaining) },
+            {
+              key: "requests_used",
+              label: "AI requests used this month",
+              value: String(quota.data.requests_used),
+            },
+            {
+              key: "requests_included",
+              label: "AI requests included",
+              value: String(quota.data.requests_included),
+            },
+            {
+              key: "requests_remaining",
+              label: "AI requests remaining",
+              value: String(quota.data.requests_remaining),
+            },
             { key: "used_inr", label: "Spent on AI help this month (INR)", value: quota.data.used_inr },
-            { key: "kb_used_inr", label: "Of that, spent preparing what you added for your agents (INR)", value: quota.data.kb_used_inr },
-            { key: "kb_requests_used", label: "Files and facts prepared for your agents this month", value: String(quota.data.kb_requests_used) },
-            { key: "balance_inr", label: "Allowance left, signed — negative means overdrawn (INR)", value: quota.data.balance_inr },
+            {
+              key: "kb_used_inr",
+              label: "Of that, spent preparing what you added for your agents (INR)",
+              value: quota.data.kb_used_inr,
+            },
+            {
+              key: "kb_requests_used",
+              label: "Files and facts prepared for your agents this month",
+              value: String(quota.data.kb_requests_used),
+            },
+            {
+              key: "balance_inr",
+              label: "Allowance left, signed — negative means overdrawn (INR)",
+              value: quota.data.balance_inr,
+            },
             { key: "allowance_inr", label: "Allowance for AI help (INR)", value: quota.data.allowance_inr },
             { key: "remaining_inr", label: "Allowance left", value: formatINR(quota.data.remaining_inr) },
             {
@@ -141,130 +160,147 @@ export function AiAssistScreen() {
   const refused = me.data !== undefined && !me.data.permissions.includes("billing:read");
   if (refused) {
     return (
-      <RestrictionNote reason={COPY.refused} />
+      <Panel>
+        <RestrictionNote reason={COPY.refused} />
+      </Panel>
     );
   }
 
   const data = quota.data;
 
   return (
-    <div className="space-y-6 pb-12">
-      <PageHeader
-        description={
-          data
-            ? formatBillingMonth(data.month)
-            : COPY.loadingDescription
+    <>
+      <PageTop
+        summaryPending={!data && !quota.error}
+        summary={
+          data ? (
+            <>
+              {formatBillingMonth(data.month)}: <b>{formatINR(data.remaining_inr)}</b> left
+              {" · "}
+              {data.requests_remaining > 0 ? aboutMore(formatCount(data.requests_remaining)) : COPY.noneLeft}
+            </>
+          ) : undefined
         }
       />
+      <PageStack>
+        {quota.error && (
+          <Panel>
+            <ProblemNotice error={quota.error} onRetry={() => void quota.refetch()} />
+          </Panel>
+        )}
 
-      {quota.error && <ProblemNotice error={quota.error} onRetry={() => void quota.refetch()} />}
+        {/* A skeleton is not a number and a failure is not a zero. */}
+        {!data ? (
+          quota.error ? null : (
+            <Panel>
+              <Skeleton rows={5} label={COPY.loading} />
+            </Panel>
+          )
+        ) : (
+          <>
+            <Panel className="space-y-3 empty:hidden">
+            <StateNotice quota={data} session={session} />
+          </Panel>
 
-      {/* A skeleton is not a number and a failure is not a zero. */}
-      {!data ? (
-        quota.error ? null : <Skeleton rows={5} label={COPY.loading} />
-      ) : (
-        <>
-          <StateNotice quota={data} session={session} />
-
-          {/* THE METER. Rupees lead because every figure on this screen shares that unit. The
+            {/* THE METER. Rupees lead because every figure on this screen shares that unit. The
               bar's length is the server's two estimate counts (included minus remaining, over
               included), on the same reference price as "about N more uses", never a division
               of rupee strings. The raw request count beside those estimates read as a sum that
               did not add up (39 used + 1,019 more is not 1,041). */}
-          <section className="space-y-3 border-b border-line pb-6">
-            <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
-              <div>
-                <p className="flex items-center gap-1 text-meta font-medium text-ink-muted">
-                  {COPY.used}
-                  <InfoTip label="AI help">
-                    <p>{COPY.usedTip}</p>
-                  </InfoTip>
-                </p>
-                <p className="mt-1 flex flex-wrap items-baseline gap-x-2">
-                  <span className="text-figure tabular-nums text-ink">
-                    {formatINR(data.used_inr)}
-                  </span>
-                  <span className="text-body text-ink-muted">
-                    {usedOf(formatINR(data.allowance_inr))}
-                  </span>
-                </p>
-              </div>
-              <p className="text-body text-ink-muted sm:text-right">
-                <span className="font-semibold tabular-nums text-ink">
-                  {formatINR(data.remaining_inr)}
-                </span>{" "}
-                left
-                {" · "}
-                {data.requests_remaining > 0 ? aboutMore(formatCount(data.requests_remaining)) : COPY.noneLeft}
-              </p>
-            </div>
-            {data.requests_included > 0 ? (
-              <ProgressBar
-                value={Math.max(0, data.requests_included - data.requests_remaining)}
-                max={data.requests_included}
-                label={COPY.meterLabel}
-                completeLabel={COPY.meterDone}
-                /* The figures above already say it in words; the bar's own label row stays
+            <PageColumns side={<Billed data={data} />}>
+              <Panel>
+                <PanelSections>
+                  <div className="space-y-3">
+                    <div>
+                      <h2 className="flex items-center gap-1 text-heading text-ink">
+                        {COPY.used}
+                        <InfoTip label="AI help">
+                          <p>{COPY.usedTip}</p>
+                        </InfoTip>
+                      </h2>
+                      <p className="mt-2 flex flex-wrap items-baseline gap-x-2">
+                        <span className="text-figure tabular-nums text-ink">{formatINR(data.used_inr)}</span>
+                        <span className="text-body text-ink-muted">
+                          {usedOf(formatINR(data.allowance_inr))}
+                        </span>
+                      </p>
+                    </div>
+                    {data.requests_included > 0 ? (
+                      <ProgressBar
+                        value={Math.max(0, data.requests_included - data.requests_remaining)}
+                        max={data.requests_included}
+                        label={COPY.meterLabel}
+                        completeLabel={COPY.meterDone}
+                      spent={data.requests_remaining <= 0}
+                        /* The figures above already say it in words; the bar's own label row stays
                    for assistive technology (it names the progressbar) but not on screen. */
-                className="[&>div:first-child]:sr-only"
-              />
-            ) : (
-              <p className="text-body text-ink-muted">{COPY.notIncluded}</p>
-            )}
-          </section>
+                        className="[&>div:first-child]:sr-only"
+                      />
+                    ) : (
+                      <p className="text-body text-ink-muted">{COPY.notIncluded}</p>
+                    )}
+                  </div>
+                  <MetricRow>
+                    <Metric
+                      label={COPY.prepLabel}
+                      value={formatINR(data.kb_used_inr)}
+                      hint={
+                        data.kb_requests_used > 0
+                          ? prepJobs(data.kb_requests_used, formatCount(data.kb_requests_used))
+                          : COPY.prepNone
+                      }
+                    />
+                    <Metric
+                      label={COPY.extraLabel}
+                      value={
+                        data.extra_purchased_inr === null
+                          ? COPY.extraNone
+                          : formatINR(data.extra_purchased_inr)
+                      }
+                      hint={data.extra_purchased_inr === null ? COPY.extraNoneHint : COPY.extraHint}
+                    />
+                  </MetricRow>
+                </PanelSections>
+              </Panel>
+            </PageColumns>
+          </>
+        )}
+      </PageStack>
+    </>
+  );
+}
 
-          <div className="grid grid-cols-2 gap-x-6 gap-y-5">
-            <Metric
-              label={COPY.prepLabel}
-              value={formatINR(data.kb_used_inr)}
-              hint={
-                data.kb_requests_used > 0
-                  ? prepJobs(data.kb_requests_used, formatCount(data.kb_requests_used))
-                  : COPY.prepNone
-              }
-            />
-            <Metric
-              label={COPY.extraLabel}
-              value={data.extra_purchased_inr === null ? COPY.extraNone : formatINR(data.extra_purchased_inr)}
-              hint={data.extra_purchased_inr === null ? COPY.extraNoneHint : COPY.extraHint}
-            />
-          </div>
-
-          <Section title={COPY.billedTitle}>
-            <dl className="space-y-2 text-body">
-              <Row label={COPY.rowIncluded} value={formatINR(data.included_inr)} />
-              {data.extra_purchased_inr !== null && (
-                <Row label={COPY.rowExtra} value={formatINR(data.extra_purchased_inr)} />
-              )}
-              <Row label={COPY.rowUsed} value={formatINR(data.used_inr)} />
-              {/* "of which" (D-608): the knowledge line is a COMPONENT of the amount used,
+/** The month as a bill: what is included, added, used and left. */
+function Billed({ data }: { data: AiQuota }) {
+  return (
+    <Section panel title={COPY.billedTitle}>
+      <dl className="space-y-2 text-body">
+        <Row label={COPY.rowIncluded} value={formatINR(data.included_inr)} />
+        {data.extra_purchased_inr !== null && (
+          <Row label={COPY.rowExtra} value={formatINR(data.extra_purchased_inr)} />
+        )}
+        <Row label={COPY.rowUsed} value={formatINR(data.used_inr)} />
+        {/* "of which" (D-608): the knowledge line is a COMPONENT of the amount used,
                   so it must never read as a second charge. */}
-              <Row
-                label={COPY.rowPrep}
-                value={formatINR(data.kb_used_inr)}
-                muted
-              />
-              <Row label={COPY.rowLeft} value={formatINR(data.remaining_inr)} emphasis />
-            </dl>
-            <p className="mt-3 text-meta text-ink-muted">{COPY.neverAffected}</p>
-            {/* THE OVERDRAFT, IN WORDS, ONLY WHEN IT IS REAL (D-608). Uploading is not
+        <Row label={COPY.rowPrep} value={formatINR(data.kb_used_inr)} muted />
+        <Row label={COPY.rowLeft} value={formatINR(data.remaining_inr)} emphasis />
+      </dl>
+      <p className="mt-3 text-meta text-ink-muted">{COPY.neverAffected}</p>
+      {/* THE OVERDRAFT, IN WORDS, ONLY WHEN IT IS REAL (D-608). Uploading is not
                 blocked at the ceiling, so the balance can go negative and `remaining_inr`
                 clamps at zero; saying nothing would hide a number this screen knows. It is
                 not dressed as a demand, because what happens next is undecided. */}
-            {data.balance_inr.trimStart().startsWith("-") && (
-              <div className="mt-3 space-y-0.5 text-meta text-ink-muted">
-                <p className="font-medium text-ink">{overBy(formatINR(data.balance_inr.replace("-", "")))}</p>
-                <p className="flex flex-wrap items-center gap-x-1">
-                  {COPY.overNothing}
-                  <WhyTip about="the overdraft" label="Why?">
-                    <p>{COPY.overWhy}</p>
-                  </WhyTip>
-                </p>
-              </div>
-            )}
-          </Section>
-        </>
+      {data.balance_inr.trimStart().startsWith("-") && (
+        <div className="mt-3 space-y-0.5 text-meta text-ink-muted">
+          <p className="font-medium text-ink">{overBy(formatINR(data.balance_inr.replace("-", "")))}</p>
+          <p className="flex flex-wrap items-center gap-x-1">
+            {COPY.overNothing}
+            <WhyTip about="the overdraft" label="Why?" className="-my-2.5 -ml-1.5">
+              <p>{COPY.overWhy}</p>
+            </WhyTip>
+          </p>
+        </div>
       )}
-    </div>
+    </Section>
   );
 }

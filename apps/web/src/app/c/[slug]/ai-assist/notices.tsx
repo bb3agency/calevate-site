@@ -69,7 +69,7 @@ function CeilingReached({ quota, session }: { quota: AiQuota; session: Session }
         <p>{COPY.ceilingCarryOn}</p>
         {quota.extra_available ? (
           <>
-            <div className="mt-3">
+            <div className="mt-3 empty:hidden">
               <RestrictionNote reason={write.reason} />
             </div>
             <button
