@@ -30,7 +30,7 @@ const CONVERTED: readonly LookRoute[] = [
   { path: "/c/*/attention" },
   { path: "/c/*/callbacks" },
   { path: "/c/*/calls", exact: true },
-  { path: "/c/*/follow-ups", exact: true },
+  { path: "/c/*/follow-ups" },
   { path: "/c/*/inbound", exact: true },
   { path: "/c/*/inbound/*/callers" },
   { path: "/c/*/make-a-call" },

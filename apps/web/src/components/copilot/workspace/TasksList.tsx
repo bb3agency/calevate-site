@@ -45,7 +45,7 @@ export function TasksList({
     <ProblemNotice error={plans.error} onRetry={() => void plans.refetch()} />
   ) : planList.length > 0 ? (
       <section aria-label="Plans" className="space-y-3">
-        <h3 className="text-sm font-medium text-ink">Plans</h3>
+        <h3 className="text-body font-semibold text-ink">Plans</h3>
         <ul className="space-y-4">
           {planList.map((plan) => (
             <li key={plan.id}>
@@ -81,7 +81,7 @@ export function TasksList({
     <div className="space-y-6">
       {refusal}
       {planSection}
-      <ul className="divide-y divide-line border-y border-line" aria-label="Background tasks">
+      <ul className="-my-2 divide-y divide-line border-y border-line" aria-label="Background tasks">
         {jobs.data.jobs.map((job) => (
           <TaskRow key={job.id} session={session} job={job} onOpenApprovals={onOpenApprovals} />
         ))}
@@ -108,10 +108,10 @@ function TaskRow({
     <li className="space-y-3 py-3.5">
       <div className="flex min-w-0 flex-wrap items-start justify-between gap-2">
         <div className="min-w-0 flex-1">
-          <p className="break-words text-sm font-medium text-ink [overflow-wrap:anywhere]">
+          <p className="break-words text-body font-semibold text-ink [overflow-wrap:anywhere]">
             {job.goal}
           </p>
-          <p className="mt-0.5 text-xs text-ink-muted">Asked {formatIST(job.created_at)}</p>
+          <p className="mt-0.5 text-meta text-ink-muted">Asked {formatIST(job.created_at)}</p>
         </div>
         <StatusPill tone={status.tone}>{status.words}</StatusPill>
       </div>

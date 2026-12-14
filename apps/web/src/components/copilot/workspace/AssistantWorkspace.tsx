@@ -5,11 +5,14 @@ import { useCallback, useEffect, useId, useMemo, useRef } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
 import { PageHeader } from "@/components/console/pageHeader";
+import { PageTop } from "@/components/console/pageTop";
+import { PageColumns, PageStack, Panel } from "@/components/console/panel";
+import { Section, TEXT_ACTION } from "@/components/console/section";
 import { FlashValue } from "@/components/console/valueFlash";
 import { LiveActivity, useLiveActivity } from "@/components/interior/live-activity";
 import { SkeletonSwap } from "@/components/interior/skeleton-swap";
 import { Tabs } from "@/components/interior/tabs";
-import { MAIN_CONTENT_ID } from "@/components/ui";
+import { MAIN_CONTENT_ID, formatIST } from "@/components/ui";
 import type { Session } from "@/lib/api/client";
 import { fallbackSurface } from "@/lib/copilot/fallback";
 import { useCopilotSurface, useCopilotSurfaceHolder, type SurfaceHolder } from "@/lib/copilot/registry";
@@ -63,57 +66,123 @@ export function ClientAssistantWorkspace({
   const titleId = useId();
 
   return (
-    <div className="space-y-5 pb-12">
-      <PageHeader description={`What ${ASSISTANT_NAME} is doing for you, what's waiting for you, and everything it did.`} />
-      <RunningTask jobs={jobs.data?.jobs} />
-      {/* Three across at every width: three short figures stacked filled a phone's first
-          screen before the conversation began. */}
-      <div className="grid grid-cols-3 gap-1 sm:gap-3">
-        <Tile label="Waiting for you" value={waiting} onOpen={() => setTab("approvals")} />
-        <Tile label="Running now" value={running} onOpen={() => setTab("tasks")} />
-        <Tile label="Routines on" value={routinesOn} onOpen={() => setTab("routines")} />
-      </div>
-      <Tabs
-        label={`${ASSISTANT_NAME}'s desk`}
-        items={CLIENT_TABS.map((item) => ({
-          value: item.value,
-          label:
-            item.value === "approvals" && waiting !== undefined && waiting > 0
-              ? `${item.label} (${waiting})`
-              : item.label,
-        }))}
-        value={tab}
-        onValueChange={setTab}
-        panelClassName="pt-4"
-        keepMounted={["conversation"]}
-        renderPanel={(value, selected) => {
-          switch (value) {
-            case "approvals":
-              return <ApprovalsInbox session={session} />;
-            case "tasks":
-              return <TasksList session={session} onOpenApprovals={() => setTab("approvals")} />;
-            case "routines":
-              return <Routines session={session} />;
-            case "activity":
-              return <ActivityLog session={session} realm="client" />;
-            case "settings":
-              return <PipSwitch session={session} />;
-            default:
-              return (
-                <CopilotPanel
-                  session={session}
-                  holder={holder}
-                  realm="client"
-                  labelledBy={titleId}
-                  placement="page"
-                  hidden={!selected}
-                  onNavigate={onNavigate}
-                />
-              );
-          }
-        }}
+    <>
+      <PageTop
+        summary={`What ${ASSISTANT_NAME} is doing for you, what's waiting for you, and everything it did.`}
       />
-    </div>
+      <PageStack>
+        {/* What is waiting comes first on a phone and stands beside the conversation where there is room. */}
+        <PageColumns
+          sideFirst
+          side={
+            <>
+              <Panel className="space-y-3">
+                {/* Three across at every width: three short figures stacked filled a phone's first
+                    screen before the conversation began. */}
+                <div className="-mx-2 -mt-2 grid grid-cols-3 gap-1">
+                  <Tile
+                    label="Waiting for you"
+                    value={waiting}
+                    due={(waiting ?? 0) > 0}
+                    onOpen={() => setTab("approvals")}
+                  />
+                  <Tile label="Running now" value={running} onOpen={() => setTab("tasks")} />
+                  <Tile label="Routines on" value={routinesOn} onOpen={() => setTab("routines")} />
+                </div>
+                <RunningTask jobs={jobs.data?.jobs} />
+              </Panel>
+              {waiting !== undefined && waiting > 0 && tab !== "approvals" ? (
+                <div className="@max-4xl:hidden">
+                  <Section
+                    panel
+                    title="Waiting for you"
+                    action={
+                      <button type="button" className={TEXT_ACTION} onClick={() => setTab("approvals")}>
+                        Review
+                      </button>
+                    }
+                  >
+                    <ul className="divide-y divide-line">
+                      {approvals.data?.actions.slice(0, WAITING_SHOWN).map((row) => (
+                        <li key={row.id} className="py-2.5 first:pt-0 last:pb-0">
+                          <p className="text-body text-ink [overflow-wrap:anywhere]">
+                            {row.summary ?? "A change waiting for you"}
+                          </p>
+                          <p className="text-meta text-ink-muted">Asked {formatIST(row.created_at)}</p>
+                        </li>
+                      ))}
+                    </ul>
+                  </Section>
+                </div>
+              ) : null}
+            </>
+          }
+        >
+          <div className="min-w-0">
+            <Tabs
+              label={`${ASSISTANT_NAME}'s desk`}
+              items={CLIENT_TABS.map((item) => ({
+                value: item.value,
+                label:
+                  item.value === "approvals" && waiting !== undefined && waiting > 0
+                    ? `${item.label} (${waiting})`
+                    : item.label,
+              }))}
+              value={tab}
+              onValueChange={setTab}
+              panelClassName="pt-5"
+              keepMounted={["conversation"]}
+              renderPanel={(value, selected) => {
+                switch (value) {
+                  case "approvals":
+                    return (
+                      <Panel>
+                        <ApprovalsInbox session={session} />
+                      </Panel>
+                    );
+                  case "tasks":
+                    return (
+                      <Panel>
+                        <TasksList session={session} onOpenApprovals={() => setTab("approvals")} />
+                      </Panel>
+                    );
+                  case "routines":
+                    return (
+                      <Panel>
+                        <Routines session={session} />
+                      </Panel>
+                    );
+                  case "activity":
+                    return (
+                      <Panel>
+                        <ActivityLog session={session} realm="client" />
+                      </Panel>
+                    );
+                  case "settings":
+                    return (
+                      <Panel>
+                        <PipSwitch session={session} />
+                      </Panel>
+                    );
+                  default:
+                    return (
+                      <CopilotPanel
+                        session={session}
+                        holder={holder}
+                        realm="client"
+                        labelledBy={titleId}
+                        placement="page"
+                        hidden={!selected}
+                        onNavigate={onNavigate}
+                      />
+                    );
+                }
+              }}
+            />
+          </div>
+        </PageColumns>
+      </PageStack>
+    </>
   );
 }
 
@@ -158,6 +227,9 @@ export function AdminAssistantWorkspace({
   );
 }
 
+/** The newest few beside the conversation; the Approvals tab has them all. */
+const WAITING_SHOWN = 3;
+
 const CLIENT_TABS = [
   { value: "conversation", label: "Conversation" },
   { value: "approvals", label: "Approvals" },
@@ -177,9 +249,7 @@ function isRunning(job: CopilotJobOut): boolean {
 }
 
 /** The current tab, kept in `?tab=`; an unknown value falls back to the first tab. */
-function useTabParam(
-  tabs: readonly { value: string; label: string }[],
-): [string, (next: string) => void] {
+function useTabParam(tabs: readonly { value: string; label: string }[]): [string, (next: string) => void] {
   const params = useSearchParams();
   const pathname = usePathname();
   const router = useRouter();
@@ -220,10 +290,13 @@ function useWorkspaceSurface(
 function Tile({
   label,
   value,
+  due = false,
   onOpen,
 }: {
   label: string;
   value: number | undefined;
+  /** Something waits for the person: the figure is in amber ink. */
+  due?: boolean;
   onOpen: () => void;
 }) {
   return (
@@ -234,10 +307,10 @@ function Tile({
     >
       <span className="block text-meta font-medium leading-snug text-ink-muted">{label}</span>
       <SkeletonSwap ready={value !== undefined} lines={1} lineHeight={34} barHeight={14}>
-        <span className="block text-[22px] font-semibold leading-tight tracking-tight tabular-nums text-ink sm:text-[26px]">
-          <FlashValue value={value === undefined ? null : String(value)}>
-            {value ?? ""}
-          </FlashValue>
+        <span
+          className={`block text-[22px] font-semibold leading-tight tracking-tight tabular-nums sm:text-[26px] ${due ? "text-warn" : "text-ink"}`}
+        >
+          <FlashValue value={value === undefined ? null : String(value)}>{value ?? ""}</FlashValue>
         </span>
       </SkeletonSwap>
     </button>
@@ -254,8 +327,7 @@ function RunningTask({ jobs }: { jobs: CopilotJobOut[] | undefined }) {
   const tracked = useRef<string | null>(null);
   const current = jobs?.find(isRunning);
   const latest = current?.progress[current.progress.length - 1]?.text;
-  const finished =
-    tracked.current === null ? undefined : jobs?.find((job) => job.id === tracked.current);
+  const finished = tracked.current === null ? undefined : jobs?.find((job) => job.id === tracked.current);
 
   useEffect(() => {
     if (current !== undefined) {

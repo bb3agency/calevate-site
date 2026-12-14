@@ -105,7 +105,7 @@ export function ActivityLog({ session, realm }: { session: Session; realm: Realm
         />
         <div
           {...scroller.scrollProps}
-          className="max-h-[min(40rem,70dvh)] overflow-y-auto overscroll-contain border-y border-line focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+          className="max-h-[min(40rem,70dvh)] overflow-y-auto overscroll-contain border-y border-line [[data-slot=panel]_&]:border-y-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
         >
           <ul className="divide-y divide-line">
             {rows.map((row) => (
@@ -148,18 +148,18 @@ function ActivityRow({
   const status = lookup(STATUS, row.status) ?? STATUS.done;
   const undone = undo.data !== undefined;
   return (
-    <li className={`flex min-w-0 flex-col gap-2 px-4 py-3 sm:flex-row sm:items-start ${enterClass}`}>
+    <li className={`flex min-w-0 flex-col gap-2 px-4 py-3 [[data-slot=panel]_&]:px-0 sm:flex-row sm:items-start ${enterClass}`}>
       <div className="min-w-0 flex-1">
         <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <StatusPill tone={undone ? STATUS.undone.tone : status.tone}>
             {undone ? STATUS.undone.words : status.words}
           </StatusPill>
-          <span className="text-xs text-ink-faint">
+          <span className="text-meta text-ink-muted">
             {formatIST(row.created_at)}
             {row.source === "job" ? " · background task" : ""}
           </span>
         </p>
-        <p className="mt-1 break-words text-sm text-ink [overflow-wrap:anywhere]">
+        <p className="mt-1 break-words text-body text-ink [overflow-wrap:anywhere]">
           {undo.data?.detail ?? row.summary ?? row.refusal_reason ?? `A change by ${ASSISTANT_NAME}`}
         </p>
         {row.status === "refused" && row.refusal_reason && row.summary && (

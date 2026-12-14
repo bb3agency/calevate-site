@@ -4,7 +4,7 @@ import { useCallback } from "react";
 import { useRouter } from "next/navigation";
 
 import { EmptyState } from "@/components/console/emptyState";
-import { PageHeader } from "@/components/console/pageHeader";
+import { PageTop } from "@/components/console/pageTop";
 import {
   ClientAssistantWorkspace,
   focusMain,
@@ -36,10 +36,10 @@ export function AssistantScreen() {
 
   if (realm.session.impersonateOrg) {
     return (
-      <div className="max-w-4xl space-y-5 pb-12">
-        <PageHeader description={COPY.viewAsDescription} />
+      <>
+        <PageTop summary={COPY.viewAsDescription} />
         <EmptyState message={COPY.viewAsOff} hint={COPY.viewAsWhy} />
-      </div>
+      </>
     );
   }
   return (

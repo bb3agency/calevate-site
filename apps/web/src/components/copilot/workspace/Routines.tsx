@@ -120,13 +120,13 @@ export function Routines({ session }: { session: Session }) {
               className="flex min-w-0 flex-col gap-3 py-3.5 sm:flex-row sm:items-start"
             >
               <div className="min-w-0 flex-1">
-                <p className="break-words text-sm font-medium text-ink [overflow-wrap:anywhere]">
+                <p className="break-words text-body font-semibold text-ink [overflow-wrap:anywhere]">
                   {routine.name}
                 </p>
                 <p className="mt-0.5 line-clamp-2 break-words text-sm text-ink-muted [overflow-wrap:anywhere]">
                   {routine.instruction}
                 </p>
-                <p className="mt-1 text-xs text-ink-faint">
+                <p className="mt-1 text-meta text-ink-muted">
                   {scheduleWords(routine.schedule)}
                   {routine.enabled && routine.next_run_at
                     ? ` · next ${formatIST(routine.next_run_at)}`
