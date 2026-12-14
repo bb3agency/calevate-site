@@ -14,7 +14,8 @@
 
 import { FilterChip } from "@/components/ui";
 
-export type Chip = { value: string; label: string };
+/** `count`: how many it would leave, printed after the label. */
+export type Chip = { value: string; label: string; count?: number };
 
 type Common = {
   /** The group's accessible name: "Filter calls by outcome". */
@@ -59,7 +60,7 @@ export function ChipGroup(props: ChipGroupProps) {
     <div role="group" aria-label={label} className={`flex flex-wrap gap-2 ${className}`}>
       {props.allLabel ? <FilterChip label={props.allLabel} active={nothingOn} onClick={clear} /> : null}
       {chips.map((chip) => (
-        <FilterChip key={chip.value} label={chip.label} active={isOn(chip.value)} onClick={() => toggle(chip.value)} />
+        <FilterChip key={chip.value} label={chip.label} count={chip.count} active={isOn(chip.value)} onClick={() => toggle(chip.value)} />
       ))}
     </div>
   );

@@ -1561,11 +1561,13 @@ export function Skeleton({
  */
 export function FilterChip({
   label,
+  count,
   active,
   onClick,
 }: {
   /** In sentence case, as written: the chip does not change its case. */
   label: string;
+  count?: number;
   active: boolean;
   onClick: () => void;
 }) {
@@ -1583,6 +1585,7 @@ export function FilterChip({
       )}
     >
       {label}
+      {count !== undefined ? <span className="tabular-nums"> {formatCount(count)}</span> : null}
     </button>
   );
 }
