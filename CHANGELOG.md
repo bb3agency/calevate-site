@@ -122,6 +122,7 @@ recordings and call results are copied; the deploy refuses until then.
 - **Agents.** The first calling campaign waits for the person's hello. Pinned facts reach every
   agent. Renaming an agent changes its name on every line and campaign. Trying an agent by typing
   matches its calls. A changed hand-over list or voice note applies from the next call.
+- **Two people editing how calls end** no longer lose each other's changes.
 - **Every screen shows a change at once.** Buying a number, adding credit, an approved check or a
   line put live no longer leaves old answers for five minutes. A line says when its last change is
   not on calls, and which of its numbers calls do not reach. Add credit shows a coming price change.
