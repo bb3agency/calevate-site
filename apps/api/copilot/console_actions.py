@@ -2215,11 +2215,20 @@ async def _plan_notes_set(session: AsyncSession, actor: ToolActor, args: Mapping
     change is confirmed first and carries the digest of the list the card showed: a confirm
     that lands after the list changed on the screen is refused rather than replacing it."""
     del actor
+    from calevate_shared.lead_fields import CORE_KEYS
+
     from apps.api.agents.extraction_routes import validate_fields
     from apps.api.campaigns.notes import read_notes
 
     parsed = parse_args(_NotesArgs, args)
     fields = _extraction_fields([field.model_dump() for field in parsed.fields])
+    core = [field.label for field in fields if field.key in CORE_KEYS]
+    if core:
+        # A save drops a field under a core key, so the card would promise what is not kept.
+        raise WriteRefusedError(
+            f"every call already writes down {', '.join(core)}; leave it out, or give a "
+            "different detail its own `key` and `label`"
+        )
     validate_fields(fields)
     held = await read_notes(session, parsed.job, parsed.job_id)
     name = (

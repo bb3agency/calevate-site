@@ -269,6 +269,20 @@ async def test_reset_puts_the_standard_set_on_the_named_lines() -> None:
         await _propose(custom_id, custom_token, "lead_fields_reset", {"jobs": None})
 
 
+async def test_a_detail_every_call_writes_down_is_not_promised_again() -> None:
+    """A save drops a field under a core key, so the card may not say it will be kept."""
+    tenant_id, token = await _lead_fields_tenant("retail")
+    line_id = await _line(tenant_id)
+    with pytest.raises(write_tools.WriteRefusedError) as refused:
+        await _propose(
+            tenant_id,
+            token,
+            "notes_set",
+            {"job": "line", "job_id": str(line_id), "fields": [{"label": "Language"}]},
+        )
+    assert "already writes down Language" in refused.value.reason
+
+
 async def test_a_suggestion_is_accepted_or_turned_down() -> None:
     tenant_id, _slug, token, line_id = await _bhk_line()
     add, new = await _seed(

@@ -64,6 +64,31 @@ describe("a campaign's What it notes", () => {
     expect(save.parentElement?.textContent).toContain("The calling platform did not answer.");
   });
 
+  it("saves a new detail whose name meets a key already in use, and stops a name twice", async () => {
+    // Renamed since: the stored key is still `budget`, which the owner never sees.
+    const renamed = { ...BUDGET, label: "Price range" };
+    const { calls } = await renderClientPage(<CampaignNotes slug="acme" campaignId={FIXTURE_CAMPAIGN_ID} canWrite />, {
+      "/v1/me": OWNER_ME,
+      "/v1/campaigns": [],
+      [notesPath]: notesFixture({ fields: [renamed], digest: "own" }),
+      [`PUT ${notesPath}`]: notesFixture({ fields: [renamed, BUDGET], digest: "saved" }),
+    });
+    const add = async (name: string) => {
+      fireEvent.click(await screen.findByRole("button", { name: "Add a detail" }));
+      fireEvent.change(screen.getAllByLabelText(/^Name/).at(-1)!, { target: { value: name } });
+    };
+    await add("Budget");
+    // `language` is a detail every lead carries; a field sent under that key is dropped.
+    await add("Language");
+    await add("price range");
+    expect(screen.getByText("“price range” is on the list twice.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Delete price range" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(calls.some((c) => c.method === "PUT")).toBe(true));
+    const put = JSON.parse(calls.find((c) => c.method === "PUT")!.body ?? "{}");
+    expect(put.fields.map((f: { key: string }) => f.key)).toEqual(["budget", "budget_2", "language_2"]);
+  });
+
   it("links Set alerts as a button to the campaign's own alerts", async () => {
     await renderClientPage(<CampaignNotes slug="acme" campaignId={FIXTURE_CAMPAIGN_ID} canWrite />, {
       "/v1/me": OWNER_ME,
