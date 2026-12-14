@@ -95,6 +95,9 @@ const PIN: Record<NonNullable<DataColumn<unknown>["pin"]>, string> = {
   "left-12": "sticky left-12 z-raised bg-surface max-sm:static",
 };
 
+/** The pinned cell of a ticked row: the row's own tint, made opaque for the same reason. */
+const PIN_CHOSEN = "bg-[color-mix(in_srgb,var(--brand-soft)_60%,var(--surface))]!";
+
 /*
  * ON A PHONE EACH ROW IS A CARD, in CSS alone: the header row hides, a row is a block, its
  * first cell is the row's title and every other cell carries its column's name beside its
@@ -542,7 +545,9 @@ export function DataTable<T>({
                             : column.card === "block"
                               ? CARD_BLOCK
                               : CARD_FIELD
-                      } ${column.width ? WIDTH[column.width] : ""} ${column.pin ? PIN[column.pin] : ""} ${column.className ?? ""}`}
+                      } ${column.width ? WIDTH[column.width] : ""} ${column.pin ? PIN[column.pin] : ""} ${
+                        column.pin && selection?.selected.has(id) ? PIN_CHOSEN : ""
+                      } ${column.className ?? ""}`}
                     >
                       {column.flash ? (
                         <span

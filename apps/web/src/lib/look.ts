@@ -53,6 +53,7 @@ const CONVERTED: readonly LookRoute[] = [
   { path: "/c/*/settings/business" },
   { path: "/c/*/integrations" },
   { path: "/c/*/verify-business" },
+  { path: "/c/*/billing" },
 ];
 
 /** Never converted (founder, 14 Dec 2026: campaigns stay exactly as they are). Wins over any entry above. */

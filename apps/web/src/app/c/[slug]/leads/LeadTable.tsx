@@ -88,9 +88,7 @@ export function LeadTable({ kit, partialNote }: { kit: LeadRowKit; partialNote?:
   }, [columns, canCall, renderCell, rowFailure, callCell, hrefFor, callHref, followUp, targetOf]);
 
   return (
-    // On the white ground between two hairlines, as the call log is (REDESIGN-2): a table
-    // is a list, and a card around it is chrome a reader has to look past.
-    <div className="border-y border-line max-sm:-mx-4">
+    <div>
       {items.length && phone ? (
         <LeadsPhoneList kit={kit} />
       ) : items.length ? (

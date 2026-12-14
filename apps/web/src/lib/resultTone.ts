@@ -9,7 +9,7 @@
  * outcomes, so "Installed" and "Admission done" are both the `hot` stage. No React here, so a
  * server component, a chart and a test read the same table.
  */
-import { callOutcome, type OutcomeKind } from "@/lib/callReview";
+import { callOutcome, outcomeWords, type OutcomeKind } from "@/lib/callReview";
 import { lookup } from "@/lib/lookup";
 
 export type ResultFamily = "won" | "interested" | "callback" | "lost" | "other";
@@ -60,6 +60,31 @@ export function stageResult(stage: string): { family: ResultFamily; mark?: "holl
   if (stage === "new") return { family, mark: "hollow" };
   if (stage === "won") return { family, mark: "done" };
   return { family };
+}
+
+/** A 6px mark in a stage's colour, for a filter that lists the stages beside their counts. */
+export function stageDot(stage: string): string {
+  if (stage === "new") return "border border-ink-faint bg-transparent";
+  return {
+    won: "bg-(--result-won)",
+    interested: "bg-(--result-interested)",
+    callback: "bg-(--result-callback)",
+    lost: "bg-(--result-lost)",
+    other: "bg-ink-faint",
+  }[stageResult(stage).family];
+}
+
+/**
+ * How a person's last call ended, from the two fields a lead carries of it. Only a fact about the
+ * call has a colour here: the lead brings the name of the business's own outcome but not what that
+ * outcome does to a lead, and a colour is never read off a name.
+ */
+export function lastCallResult(call: Parameters<typeof outcomeWords>[0]): { words: string; family: ResultFamily } | null {
+  const words = outcomeWords(call);
+  if (!words) return null;
+  if (call.outcome_tag === "missed") return { words, family: "lost" };
+  if (call.outcome_tag === "call_back_booked") return { words, family: "callback" };
+  return { words, family: "other" };
 }
 
 /** What Pip read in a call (`InsightsCard`). */

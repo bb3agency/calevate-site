@@ -1,7 +1,11 @@
 "use client";
 
+import { Check, ChevronDown } from "lucide-react";
+
+import { RESULT_CHIP } from "@/components/console/resultChip";
 import type { LeadStatus } from "@/lib/api/leads";
 import { stageLabel, type StageLabels } from "@/lib/goalStage";
+import { stageResult } from "@/lib/resultTone";
 
 /**
  * ONE spelling of the pipeline stages, shared by the table, the desk and the lead's own
@@ -49,5 +53,35 @@ export function StatusSelect({
         </option>
       ))}
     </select>
+  );
+}
+
+/**
+ * The stage control drawn as the stage's own chip, so a column of them reads by colour and each is
+ * still the native select: keyboard, screen reader and a phone's picker are unchanged. The marks
+ * are `ResultChip`'s: hollow for a lead nobody has worked, a tick for one that is won.
+ */
+export function StageChipSelect(props: Omit<Parameters<typeof StatusSelect>[0], "className">) {
+  const { family, mark } = stageResult(props.value);
+  return (
+    <span className="relative inline-flex max-w-full items-center">
+      {mark === "done" ? (
+        <Check aria-hidden strokeWidth={2.5} className="pointer-events-none absolute left-2 size-3.5 text-success" />
+      ) : null}
+      <StatusSelect
+        {...props}
+        className={`chip max-w-full cursor-pointer appearance-none text-ellipsis ${mark === "done" ? "pl-6.5!" : ""} pr-6! focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand disabled:cursor-not-allowed touch:min-h-11 [&>option]:bg-surface [&>option]:font-normal [&>option]:text-ink ${
+          mark === "hollow"
+            ? "bg-transparent text-ink-muted shadow-[inset_0_0_0_1px_var(--text-faint)]"
+            : RESULT_CHIP[family]
+        }`}
+      />
+      {props.disabled ? null : (
+        <ChevronDown
+          aria-hidden
+          className={`pointer-events-none absolute right-1.5 size-3.5 ${mark === "hollow" ? "text-ink-muted" : RESULT_CHIP[family].split(" ")[1]}`}
+        />
+      )}
+    </span>
   );
 }

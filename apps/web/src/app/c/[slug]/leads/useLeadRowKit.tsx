@@ -3,7 +3,7 @@
 import Link from "next/link";
 
 import type { FollowUpActions, FollowUpTarget } from "@/components/calls/followUpActions";
-import { MonoValue, StageDot, formatCount, formatIST, formatPhone } from "@/components/ui";
+import { MonoValue, formatCount, formatIST, formatPhone } from "@/components/ui";
 import { useWriteAccess } from "@/lib/api/hooks";
 import {
   useLeadRowEdit,
@@ -18,13 +18,20 @@ import { CallControl } from "./CallControl";
 import { EMPTY_SELECTION, type BulkSelection } from "./BulkActionBar";
 import { InlineName } from "./InlineName";
 import { RowFailure } from "./RowFailure";
-import { StatusSelect } from "./StatusSelect";
+import { LastCallChip } from "./LastCallChip";
+import { StageChipSelect, StatusSelect } from "./StatusSelect";
 import { INLINE_EDIT, cellValue } from "./leadsTable";
-import { needsAttention, outcomeWords } from "@/lib/callReview";
+import { outcomeWords } from "@/lib/callReview";
 import { leadNextStep, sourceLabel, stageSetBy } from "@/lib/leadLabels";
 import { useStageLabels } from "@/lib/api/leadStages";
 import type { LeadRowKit } from "./leadRowKit";
 import type { ReadAheadProps } from "@/lib/readAhead";
+
+const lastCallWords = (lead: Lead) =>
+  outcomeWords({
+    outcome_tag: lead.last_call_outcome ?? null,
+    business_outcome_label: lead.last_call_business_outcome_label,
+  });
 
 /**
  * HOW ONE LEAD IS DRAWN — the cells, the two inline editors, the dispatch control and the
@@ -110,28 +117,28 @@ export function useLeadRowKit({
     />
   );
 
-  /**
-   * What the last call came to, linked to that call. The headline when one was written;
-   * the outcome in words when not; the warning tone only when the call needs a person.
-   */
+  /** What the last call came to: how it ended, and its headline when one was written, linked to that call. */
   const lastCallCell = (lead: Lead) => {
-    const words =
-      lead.last_call_headline ??
-      outcomeWords({
-        outcome_tag: lead.last_call_outcome ?? null,
-        business_outcome_label: lead.last_call_business_outcome_label,
-      });
+    const headline = lead.last_call_headline;
+    const words = headline ?? lastCallWords(lead);
     if (!words) return "—";
-    const warn = needsAttention({ outcome_tag: lead.last_call_outcome ?? null, callback: null });
-    if (!lead.last_call_id) return words;
+    const chip = <LastCallChip lead={lead} />;
+    const said = headline ? <span className="line-clamp-2">{headline}</span> : chip;
     return (
-      <Link
-        href={href(`/c/${session.orgSlug}/calls/${lead.last_call_id}`)}
-        title={words}
-        className={`line-clamp-2 rounded-sm hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand ${warn ? "text-warn" : ""}`}
-      >
-        {words}
-      </Link>
+      <span className="flex flex-col items-start gap-1">
+        {headline ? chip : null}
+        {lead.last_call_id ? (
+          <Link
+            href={href(`/c/${session.orgSlug}/calls/${lead.last_call_id}`)}
+            title={words}
+            className="block rounded-sm hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+          >
+            {said}
+          </Link>
+        ) : (
+          said
+        )}
+      </span>
     );
   };
 
@@ -187,19 +194,14 @@ export function useLeadRowKit({
       case "status":
         return (
           <span className="block">
-            {/* The stage's dot beside its select, so the column reads by colour too. */}
-            <span className="flex items-center gap-1 pl-1">
-              <StageDot stage={lead.status} />
-              <StatusSelect
-                value={lead.status}
-                label={`Status for ${lead.name ?? lead.phone_e164}`}
-                labels={stageLabels}
-                disabled={rows.pendingFor(lead.id) || readOnly}
-                onChange={(next) => rows.edit(lead.id, { status: next })}
-                className={`${INLINE_EDIT} hover:border-line`}
-              />
-            </span>
-            <span className="block px-1 text-meta text-ink-faint">{stageSetBy(lead.status_set_by)}</span>
+            <StageChipSelect
+              value={lead.status}
+              label={`Status for ${lead.name ?? lead.phone_e164}`}
+              labels={stageLabels}
+              disabled={rows.pendingFor(lead.id) || readOnly}
+              onChange={(next) => rows.edit(lead.id, { status: next })}
+            />
+            <span className="mt-0.5 block text-meta text-ink-faint">{stageSetBy(lead.status_set_by)}</span>
           </span>
         );
       case "next_step":

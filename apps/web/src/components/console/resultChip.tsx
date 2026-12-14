@@ -4,7 +4,7 @@ import { Check } from "lucide-react";
 import type { ResultFamily } from "@/lib/resultTone";
 
 /** Each pair is the tone's ink on its own soft ground, 5.3:1 or better (`tests/lookTokens.test.ts`). */
-const FAMILY: Record<ResultFamily, string> = {
+export const RESULT_CHIP: Record<ResultFamily, string> = {
   won: "bg-success-soft text-success",
   interested: "bg-info-soft text-info",
   callback: "bg-warn-soft text-warn",
@@ -38,7 +38,7 @@ export function ResultChip({
   return (
     <span
       data-result={family}
-      className={`chip ${mark === "hollow" ? "bg-transparent text-ink-muted shadow-[inset_0_0_0_1px_var(--text-faint)]" : FAMILY[family]} ${className}`}
+      className={`chip ${mark === "hollow" ? "bg-transparent text-ink-muted shadow-[inset_0_0_0_1px_var(--text-faint)]" : RESULT_CHIP[family]} ${className}`}
     >
       {mark === "done" ? <Check aria-hidden className="size-3.5 shrink-0" strokeWidth={2.5} /> : icon}
       {children}

@@ -2,13 +2,16 @@
 
 import Link from "next/link";
 
+import { ResultChip } from "@/components/console/resultChip";
 import { SwipeActions } from "@/components/arc/swipe-actions";
-import { MonoValue, StageDot, formatIST, formatPhone } from "@/components/ui";
+import { MonoValue, formatIST, formatPhone } from "@/components/ui";
 import { useLeadNouns } from "@/lib/businessCapabilities";
-import { needsAttention, outcomeWords } from "@/lib/callReview";
+import { outcomeWords } from "@/lib/callReview";
 import { leadNextStep } from "@/lib/leadLabels";
 import { useStageLabel } from "@/lib/api/leadStages";
+import { stageResult } from "@/lib/resultTone";
 
+import { LastCallChip } from "./LastCallChip";
 import { cellValue } from "./leadsTable";
 import type { LeadRowKit } from "./leadRowKit";
 
@@ -25,15 +28,15 @@ export function LeadsPhoneList({ kit }: { kit: LeadRowKit }) {
   const captured = columns.filter((column) => column.kind !== "fixed");
   const nouns = useLeadNouns();
   return (
-    <ul aria-label={nouns.Leads} className="divide-y divide-line">
+    <ul aria-label={nouns.Leads} className="-mx-(--panel-x,1rem) divide-y divide-line">
       {items.map((lead) => {
         const target = targetOf(lead);
         const { primary, secondary } = followUp.actionsFor(target);
         const reason = lead.last_call_headline ?? leadNextStep(lead);
-        const call = { outcome_tag: lead.last_call_outcome ?? null, business_outcome_label: lead.last_call_business_outcome_label };
         // A lead no call has reached yet is described by its stage instead.
-        const outcome = lead.last_call_id ? outcomeWords(call) : null;
-        const warn = outcome !== null && needsAttention({ outcome_tag: call.outcome_tag, callback: null });
+        const outcome = lead.last_call_id
+          ? outcomeWords({ outcome_tag: lead.last_call_outcome ?? null, business_outcome_label: lead.last_call_business_outcome_label })
+          : null;
         const when = formatIST(lead.last_call_at ?? lead.created_at);
         const details = captured
           .map((column) => ({ label: column.label, value: cellValue(lead, column.key) }))
@@ -46,28 +49,22 @@ export function LeadsPhoneList({ kit }: { kit: LeadRowKit }) {
               <Link
                 href={hrefFor(lead)}
                 {...readAhead?.(lead.id)}
-                className="block min-w-0 px-4 py-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand"
+                className="block min-w-0 px-(--panel-x,1rem) py-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand"
               >
                 <span className="flex min-w-0 items-start justify-between gap-3">
                   <span className="min-w-0 flex-1">
-                    <span className="block font-medium text-ink [overflow-wrap:anywhere]">{target.name}</span>
+                    <span className="block font-semibold text-ink [overflow-wrap:anywhere]">{target.name}</span>
                     {lead.name ? (
                       <MonoValue className="block text-meta tabular-nums text-ink-faint">{formatPhone(lead.phone_e164)}</MonoValue>
                     ) : null}
                     {reason ? <span className="mt-0.5 block line-clamp-2 text-meta text-ink-muted">{reason}</span> : null}
-                    {details ? <span className="block truncate text-meta text-ink-faint">{details}</span> : null}
+                    {details ? <span title={details} className="block truncate text-meta text-ink-faint">{details}</span> : null}
                   </span>
-                  <span className="flex max-w-[42%] shrink-0 flex-col items-end text-right">
-                    <span className={`text-meta font-medium ${warn ? "text-warn" : "text-ink"}`}>
-                      {outcome ?? <StageWord stage={lead.status} />}
-                    </span>
+                  <span className="flex max-w-[46%] shrink-0 flex-col items-end gap-1 text-right">
+                    {outcome ? <LastCallChip lead={lead} /> : <StageWord stage={lead.status} />}
                     <span className="text-meta tabular-nums text-ink-faint">{when}</span>
                     {/* The stage as well once a call heads the column, so every row says it. */}
-                    {outcome ? (
-                      <span className="text-meta text-ink-muted">
-                        <StageWord stage={lead.status} />
-                      </span>
-                    ) : null}
+                    {outcome ? <StageWord stage={lead.status} /> : null}
                   </span>
                 </span>
               </Link>
@@ -80,13 +77,13 @@ export function LeadsPhoneList({ kit }: { kit: LeadRowKit }) {
   );
 }
 
-/** A stage in words with its dot ("● Hot"), the same mark as the table's stage column. */
+/** A stage in its chip, as the table's stage column draws it. */
 function StageWord({ stage }: { stage: string }) {
   const stageLabel = useStageLabel();
+  const { family, mark } = stageResult(stage);
   return (
-    <span className="inline-flex items-center gap-1.5">
-      <StageDot stage={stage} />
+    <ResultChip family={family} mark={mark} className="whitespace-normal!">
       {stageLabel(stage)}
-    </span>
+    </ResultChip>
   );
 }
