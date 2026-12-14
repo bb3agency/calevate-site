@@ -843,6 +843,69 @@ async def test_a_handle_recorded_against_a_live_receptionist_binds_in_the_same_c
     assert (routing.released, routing.failed) == (0, 0)
 
 
+async def test_a_handle_of_a_number_on_a_live_line_binds_to_the_line() -> None:
+    """An agent holds no engine agent of its own; its lines do (D-1019). Asked of the agent
+    alone, the handle was recorded, nothing was told to the engine and the phone did not ring."""
+    tenant_id, agent_id = await _tenant_with_agent()
+    line_ref = f"fakeagent_line_{uuid.uuid4().hex[:8]}"
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text(
+                "UPDATE agents SET engine_agent_ref = NULL, status = 'live', "
+                "direction = 'inbound' WHERE id = :a"
+            ),
+            {"a": agent_id},
+        )
+        number_id = await agents_service.provision_number(
+            session,
+            tenant_id=tenant_id,
+            e164=f"+9180{uuid.uuid4().int % 100000000:08d}",
+            series="standard",
+            agent_id=agent_id,
+            provider="exotel",
+            purpose="reception",
+        )
+        line_id = uuid7()
+        await session.execute(
+            text(
+                "INSERT INTO inbound_lines (id, tenant_id, agent_id, name, engine_agent_ref, "
+                "published_at) VALUES (:id, :t, :a, 'Reception', :r, now())"
+            ),
+            {"id": line_id, "t": tenant_id, "a": agent_id, "r": line_ref},
+        )
+        await session.execute(
+            text("UPDATE phone_numbers SET inbound_line_id = :l WHERE id = :n"),
+            {"l": line_id, "n": number_id},
+        )
+        handle = f"num_{uuid.uuid4().hex[:8]}"
+        routing = await agents_service.set_number_engine_ref(
+            session, number_id=number_id, engine_number_ref=handle
+        )
+    assert (routing.bound, routing.failed) == (1, 0)
+    assert get_engine().inbound_agent_for(handle) == line_ref  # type: ignore[attr-defined]
+
+
+async def test_a_handle_that_names_its_engine_says_who_holds_the_number() -> None:
+    tenant_id = await _tenant()
+    async with tenant_session(tenant_id) as session:
+        number_id = await agents_service.provision_number(
+            session,
+            tenant_id=tenant_id,
+            e164=f"+9180{uuid.uuid4().int % 100000000:08d}",
+            series="standard",
+            agent_id=None,
+            provider="plivo",
+            purpose=None,
+        )
+        await agents_service.set_number_engine_ref(
+            session, number_id=number_id, engine_number_ref=f"bolna:{uuid.uuid4()}"
+        )
+        holder = await session.scalar(
+            text("SELECT provider FROM phone_numbers WHERE id = :id"), {"id": number_id}
+        )
+    assert holder == "bolna"
+
+
 @pytest.fixture(autouse=True)
 def _fresh_engine() -> None:
     """The fake engine holds its purchases in memory, so a stale cached instance would

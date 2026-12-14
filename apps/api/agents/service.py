@@ -7114,39 +7114,40 @@ async def set_number_engine_ref(
     vendor's own pages type this field three different ways (dashed uuid, bare hex, a
     ULID-looking string), so a format check here would refuse the very value the vendor
     issued. It is stored verbatim and handed back verbatim.
+
+    A handle that names its engine also says who holds the number, so the recorded holder moves
+    with it (`number_holder`): left as it was, the engine in use is told about a number another
+    one holds.
     """
-    result = await session.execute(
-        text(
-            "UPDATE phone_numbers SET engine_number_ref = :ref, updated_at = now() "
-            "WHERE id = :id RETURNING agent_id"
-        ),
-        {"ref": engine_number_ref, "id": number_id},
-    )
-    row = result.first()
-    if row is None:
-        raise ProblemError.not_found("Number")
-    agent_id = row[0]
-    if agent_id is None:
-        return InboundRouting(bound=0, released=0, failed=0, unsupported=0)
-    published = (
+    recorded = (
         await session.execute(
-            text(
-                "SELECT engine_agent_ref, direction, status FROM agents "
-                "WHERE id = :aid AND deleted_at IS NULL"
-            ),
-            {"aid": agent_id},
+            text("SELECT provider FROM phone_numbers WHERE id = :id FOR UPDATE"),
+            {"id": number_id},
         )
     ).first()
-    if published is None or not published[0] or str(published[2]) != "live":
+    if recorded is None:
+        raise ProblemError.not_found("Number")
+    answered = (
+        await session.execute(
+            text(
+                "UPDATE phone_numbers n SET engine_number_ref = :ref, provider = :provider, "
+                "updated_at = now() WHERE n.id = :id RETURNING EXISTS (SELECT 1 FROM agents a "
+                "LEFT JOIN inbound_lines l ON l.id = n.inbound_line_id AND l.archived_at IS NULL "
+                "AND l.published_at IS NOT NULL WHERE a.id = n.agent_id AND a.deleted_at IS NULL "
+                "AND a.status = 'live' "
+                "AND COALESCE(l.engine_agent_ref, a.engine_agent_ref) IS NOT NULL)"
+            ),
+            {
+                "ref": engine_number_ref,
+                "provider": number_holder(recorded[0], engine_number_ref),
+                "id": number_id,
+            },
+        )
+    ).scalar_one()
+    if not answered:
         return InboundRouting(bound=0, released=0, failed=0, unsupported=0)
-    direction = published[1]
-    return await route_inbound_numbers(
-        session,
-        get_engine(),
-        agent_id=agent_id,
-        ref=str(published[0]),
-        answers=_is_agent_direction(direction) and agent_answers_inbound(direction),
-    )
+    # Its live line's engine agent before its agent's own: most agents hold none (D-1019).
+    return await route_number(session, number_id=number_id)
 
 
 #: Numbers this client HOLDS that no agent answers. The signature of the defect D-576
