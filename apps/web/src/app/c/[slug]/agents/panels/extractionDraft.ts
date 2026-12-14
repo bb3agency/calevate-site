@@ -46,10 +46,14 @@ export function slugifyKey(label: string): string {
     .replace(/_+$/, "");
 }
 
-/** Comma- OR newline-separated, trimmed, blanks dropped — the two ways a person types a list. */
+/**
+ * One choice per line, or a single line separated by commas, trimmed, blanks dropped. A comma
+ * on a list of lines is part of the choice ("₹50,000 to 1 lakh"): splitting there too broke a
+ * stored choice in two the next time its list was saved.
+ */
 export function parseEnumValues(text: string): string[] {
   return text
-    .split(/[\n,]/)
+    .split(text.includes("\n") ? "\n" : ",")
     .map((value) => value.trim())
     .filter(Boolean);
 }
@@ -82,6 +86,12 @@ export function newUid(): string {
   return `draft-${draftCounter}`;
 }
 
+/** Stored choices as the editor's lines; one choice alone still ends its line, so it reads
+ *  back whole when it holds a comma. */
+function choiceLines(values: string[]): string {
+  return values.length === 1 && values[0].includes(",") ? `${values[0]}\n` : values.join("\n");
+}
+
 export function toDraft(field: AgentExtractionField): DraftRow {
   return {
     uid: newUid(),
@@ -91,7 +101,7 @@ export function toDraft(field: AgentExtractionField): DraftRow {
     required: field.required,
     // `reason` defaults to "" on the wire but an older build may omit it entirely.
     reason: field.reason ?? "",
-    enumText: (field.enum_values ?? []).join("\n"),
+    enumText: choiceLines(field.enum_values ?? []),
     isNew: false,
     keyTouched: true,
   };

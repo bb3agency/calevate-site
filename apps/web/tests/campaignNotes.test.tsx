@@ -89,6 +89,32 @@ describe("a campaign's What it notes", () => {
     expect(put.fields.map((f: { key: string }) => f.key)).toEqual(["budget", "budget_2", "language_2"]);
   });
 
+  it("keeps a choice that holds a comma whole", async () => {
+    const choices = (key: string, label: string, enum_values: string[]) => ({ ...BUDGET, key, label, type: "enum" as const, enum_values });
+    const fields = [
+      choices("range", "Range", ["Under ₹50,000", "₹50,000 to 1 lakh"]),
+      choices("only", "Only", ["₹5,000"]),
+    ];
+    const { calls } = await renderClientPage(<CampaignNotes slug="acme" campaignId={FIXTURE_CAMPAIGN_ID} canWrite />, {
+      "/v1/me": OWNER_ME,
+      "/v1/campaigns": [],
+      [notesPath]: notesFixture({ fields, digest: "own" }),
+      [`PUT ${notesPath}`]: notesFixture({ fields, digest: "saved" }),
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "Add a detail" }));
+    fireEvent.change(screen.getAllByLabelText(/^Name/).at(-1)!, { target: { value: "Colour" } });
+    fireEvent.change(screen.getAllByLabelText(/^Type/).at(-1)!, { target: { value: "enum" } });
+    fireEvent.change(screen.getByLabelText(/^Options/), { target: { value: "Red, Blue" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(calls.some((c) => c.method === "PUT")).toBe(true));
+    const put = JSON.parse(calls.find((c) => c.method === "PUT")!.body ?? "{}");
+    expect(put.fields.map((f: { enum_values: string[] }) => f.enum_values)).toEqual([
+      ["Under ₹50,000", "₹50,000 to 1 lakh"],
+      ["₹5,000"],
+      ["Red", "Blue"],
+    ]);
+  });
+
   it("links Set alerts as a button to the campaign's own alerts", async () => {
     await renderClientPage(<CampaignNotes slug="acme" campaignId={FIXTURE_CAMPAIGN_ID} canWrite />, {
       "/v1/me": OWNER_ME,
