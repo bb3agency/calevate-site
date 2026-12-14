@@ -11,6 +11,9 @@ Sources: the founder's answers for this wave (rememory `f7d9f716`), the Arc cata
 and `docs/design/UI-COMPONENTS.md`. Where this file and the catalogue disagree about which
 component wins, this file records the decision that was built.
 
+The WHYB look (D-1129) adds `PageTop`, `PageStack`, `PageColumns`, `Section panel`, `PanelSections`, `ActionRow`, `ResultChip`,
+`AgentMark` and `FoldPanel` for converted screens: `docs/design/redesign-whyb/HOW-TO-CONVERT.md`, shown at `/look-kit` in development.
+
 ## Rules that hold for every component
 
 - **One way per problem.** Each problem below has one component. If a screen needs
