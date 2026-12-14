@@ -32,6 +32,7 @@ import { creditLeftPhrase, minutesLeftPhrase, useWallet, walletState } from "@/l
 import { useLeadNouns } from "@/lib/businessCapabilities";
 import { clientPageTitle } from "@/lib/clientPageTitle";
 import { usePersonDesktopAlerts } from "@/lib/desktopAlerts";
+import { useLook } from "@/lib/look";
 
 import { consoleHref } from "./ClientAnnouncements";
 import { ClientFind } from "./ClientFind";
@@ -55,6 +56,9 @@ export function ClientTopHeader({ slug, onMenuToggle }: { slug: string; onMenuTo
   const { session, href } = useClientRealm();
   const attention = useAttention(session);
   const title = clientPageTitle(slug, pathname, useLeadNouns());
+  // Under the WHYB look the page says its own name (`ClientPageTop`). Beside the live calls, the
+  // trial and the bell the bar had about 90px left for it at 1440px.
+  const look = useLook();
 
   // New attention items also become desktop notifications, once turned on in Alerts, for
   // the rows this person left on (D-1048).
@@ -64,7 +68,7 @@ export function ClientTopHeader({ slug, onMenuToggle }: { slug: string; onMenuTo
     // The header spans the window (its border and background are the shell's, not the
     // page's) while its CONTENTS ride the same rail as the content below — see
     // `SHELL_RAIL_CLASS`. Padding is unchanged and was never the defect.
-    <header className="sticky top-0 z-header flex h-[72px] shrink-0 items-center border-b border-line bg-surface px-3 sm:px-4 lg:px-8">
+    <header className={`sticky top-0 z-header flex ${look ? "h-14" : "h-[72px]"} shrink-0 items-center border-b border-line bg-surface px-3 sm:px-4 lg:px-8`}>
       <div className={`${SHELL_RAIL_CLASS} flex items-center justify-between gap-2 sm:gap-3`}>
         <div className="flex min-w-0 items-center gap-1.5 sm:gap-3">
           <button
@@ -78,21 +82,25 @@ export function ClientTopHeader({ slug, onMenuToggle }: { slug: string; onMenuTo
           {/* A step down on a phone, where the menu button and the header buttons leave about
               150px, and allowed a second line there: one line cut "What your agents know"
               to "What your age…". Two lines of either size fit the 72px bar. */}
-          <h1 className="line-clamp-2 text-heading text-ink [overflow-wrap:anywhere] sm:line-clamp-1 sm:text-title">{title}</h1>
+          {look ? (
+            <ClientFind slug={slug} compact />
+          ) : (
+            <h1 className="line-clamp-2 text-heading text-ink [overflow-wrap:anywhere] sm:line-clamp-1 sm:text-title">{title}</h1>
+          )}
         </div>
 
         <div className="flex shrink-0 items-center gap-0.5 sm:gap-2 lg:gap-3">
           {/* Find a person, call or screen (W7.4): Ctrl/Cmd+K, an icon on a phone. */}
-          <ClientFind slug={slug} />
+          {look ? null : <ClientFind slug={slug} />}
           {/* Calls in progress now, from the existing 20-second call poll. Renders
               nothing unless at least one call is live. */}
-          <LiveCallsPill slug={slug} />
+          <LiveCallsPill slug={slug} compact={look !== undefined} />
           {/* While a trial runs (or a test-calls trial has run out unpaid) the trial chip
               stands in for the credit chip: the trial is what the balance means then. */}
           <TrialChip slug={slug} />
           <CreditChip slug={slug} />
           {/* Wide or Mobile, from 1024px up only (global rule 13). */}
-          <ViewSwitch />
+          <ViewSwitch compact={look !== undefined} />
           {/* Help (W12.3): from `sm` up; on a phone the same help is a row in the menu. */}
           <span className="hidden sm:flex">
             <HelpMenu slug={slug} />

@@ -39,9 +39,9 @@ const BEFORE_TYPING = 4;
  * number and a Telugu name typed in English letters; the term travels in the body and
  * only ever reaches a URL as an id. Agents, campaigns and lines are the lists their own
  * screens already read, ranked here. Every row only opens a screen; nothing is changed
- * from this box.
+ * from this box. `compact` keeps the opener an icon until 1280px.
  */
-export function ClientFind({ slug }: { slug: string }) {
+export function ClientFind({ slug, compact = false }: { slug: string; compact?: boolean }) {
   const [open, setOpen] = useState(false);
   const [isMac, setIsMac] = useState(false);
 
@@ -67,11 +67,15 @@ export function ClientFind({ slug }: { slug: string }) {
         aria-haspopup="dialog"
         aria-keyshortcuts="Control+K Meta+K"
         aria-label="Find a person, call or screen"
-        className="press flex h-9 w-9 shrink-0 items-center justify-center gap-2 rounded-md text-ink-muted hover:bg-ink/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 touch:h-11 touch:w-11 lg:w-52 lg:justify-start lg:border lg:border-line lg:bg-surface lg:px-2.5 dark:hover:bg-white/5"
+        className={`press flex h-9 w-9 shrink-0 items-center justify-center gap-2 rounded-md text-ink-muted hover:bg-ink/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 touch:h-11 touch:w-11 ${
+          compact
+            ? "xl:w-52 xl:justify-start xl:border xl:border-line xl:bg-surface xl:px-2.5"
+            : "lg:w-52 lg:justify-start lg:border lg:border-line lg:bg-surface lg:px-2.5"
+        } dark:hover:bg-white/5`}
       >
         <Search aria-hidden className="h-4 w-4 shrink-0" />
-        <span className="hidden flex-1 text-left text-body lg:inline">Find</span>
-        <kbd aria-hidden className="hidden rounded border border-line px-1.5 font-mono text-meta text-ink-faint lg:inline">
+        <span className={`hidden flex-1 text-left text-body ${compact ? "xl:inline" : "lg:inline"}`}>Find</span>
+        <kbd aria-hidden className={`hidden rounded border border-line px-1.5 font-mono text-meta text-ink-faint ${compact ? "xl:inline" : "lg:inline"}`}>
           {shortcut}
         </kbd>
       </button>

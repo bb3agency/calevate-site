@@ -40,7 +40,7 @@ export function LiveDot({ className = "" }: { className?: string }) {
  * the first read is out and nothing on zero; a failed read says it could not check,
  * because its silence would read as "no calls live".
  */
-export function LiveCallsPill({ slug }: { slug: string }) {
+export function LiveCallsPill({ slug, compact = false }: { slug: string; compact?: boolean }) {
   const { session, href } = useClientRealm();
   const live = useCalls(session, { status: LIVE_STATUS, limit: LIVE_PAGE });
   // What they cost a minute (W9.3), from the server, for a reader with billing access and
@@ -84,6 +84,7 @@ export function LiveCallsPill({ slug }: { slug: string }) {
     <Link
       href={href(target)}
       aria-label={`${label} ${noun} in progress now${money ? `, ${money}` : ""}`}
+      title={compact && money ? money : undefined}
       className={`${BAR_STATUS} text-ink max-sm:min-w-11 max-sm:justify-center max-sm:px-1.5`}
     >
       <LiveDot />
@@ -93,7 +94,7 @@ export function LiveCallsPill({ slug }: { slug: string }) {
         <span className="text-ink-muted max-sm:sr-only">Live: </span>
         <span className="tabular-nums">{label}</span>
         <span className="max-sm:sr-only"> {noun}</span>
-        {money ? <span className="text-ink-muted max-md:hidden"> · {money}</span> : null}
+        {money ? <span className={`text-ink-muted ${compact ? "max-2xl:hidden" : "max-md:hidden"}`}> · {money}</span> : null}
       </span>
     </Link>
   );

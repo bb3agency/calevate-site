@@ -7,6 +7,7 @@ import { Eye } from "lucide-react";
 
 import { CreditLeft } from "@/components/admin/credit";
 import { StatusPill, sentenceCase } from "@/components/admin/kit";
+import { PageTopFrame } from "@/components/console/pageTop";
 import {
   ProblemNotice,
   SECONDARY_BUTTON,
@@ -21,6 +22,7 @@ import { useAdminBusinessProfile } from "@/lib/api/businessProfile";
 import { useOwnerStatus } from "@/lib/api/onboarding";
 import { viewAsHref } from "@/lib/api/session";
 import { useBusinessTypeLabel } from "@/lib/businessTypes";
+import { useLook } from "@/lib/look";
 import { lookup } from "@/lib/lookup";
 
 import {
@@ -52,6 +54,7 @@ export function TenantShell({ tenantId, children }: { tenantId: string; children
   const tenantQuery = useTenant(tenantId);
   const tenant = tenantQuery.data;
   const pathname = usePathname() ?? "";
+  const look = useLook();
 
   if (tenantQuery.error) {
     if (isErasedClosureRead(tenantQuery.error, tenantId, pathname)) {
@@ -68,7 +71,15 @@ export function TenantShell({ tenantId, children }: { tenantId: string; children
       <TenantHeader tenant={tenant} />
       <div className="space-y-6">
         <TenantSectionNav tenantId={tenantId} />
-        <div className="min-w-0">{children}</div>
+        <div className="min-w-0">
+          <PageTopFrame
+            on={look !== undefined}
+            level={2}
+            title={currentTenantSection(tenantId, pathname)?.label ?? "Overview"}
+          >
+            {children}
+          </PageTopFrame>
+        </div>
       </div>
     </div>
   );
@@ -178,6 +189,7 @@ function TenantHeader({ tenant }: { tenant: TenantSummary }) {
  */
 export function TenantSectionNav({ tenantId }: { tenantId: string }) {
   const pathname = usePathname() ?? "";
+  const chosen = useLook() ? "bg-brand-soft font-semibold text-brand-strong" : "bg-ink/[0.06] text-ink";
   const current = currentTenantSection(tenantId, pathname);
   const openGroup = TENANT_SECTION_GROUPS.find((group) =>
     group.items.some((item) => item === current),
@@ -240,7 +252,7 @@ export function TenantSectionNav({ tenantId }: { tenantId: string }) {
                   href={tenantSectionHref(tenantId, section)}
                   aria-current={on ? "true" : undefined}
                   className={`press flex h-8 items-center whitespace-nowrap rounded-full px-3 text-meta font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11 ${
-                    on ? "bg-ink/[0.06] text-ink" : "text-ink-muted hover:bg-ink/[0.05] hover:text-ink"
+                    on ? chosen : "text-ink-muted hover:bg-ink/[0.05] hover:text-ink"
                   }`}
                 >
                   {section.label}
