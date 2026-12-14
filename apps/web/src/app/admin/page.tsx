@@ -8,17 +8,16 @@ import { Plus } from "lucide-react";
 import { useAdminAccess, type AdminAccess } from "@/app/admin/access";
 import { CreditLeft } from "@/components/admin/credit";
 import {
-  ADMIN_PAGE_WIDE,
   HAIRLINE_LIST,
   LIST_HEAD,
   OffsetPager,
   PagedRows,
-  ROW_HOVER,
   StatusPill,
   sentenceCase,
 } from "@/components/admin/kit";
 import { EmptyState } from "@/components/console/emptyState";
-import { PageHeader } from "@/components/console/pageHeader";
+import { PageTop } from "@/components/console/pageTop";
+import { PageStack, Panel } from "@/components/console/panel";
 import { PinnedCards } from "@/components/copilot/PinnedCards";
 import { adminSession } from "@/lib/api/admin";
 import { RowMenu } from "@/components/arc/menu";
@@ -53,6 +52,7 @@ import { useBusinessTypeLabel } from "@/lib/businessTypes";
 import { lookup } from "@/lib/lookup";
 
 import { NoOwnerAccounts } from "./NoOwnerAccounts";
+import { PanelBoundary } from "./PanelBoundary";
 
 /**
  * The client directory — who our clients are, and which of them is in trouble.
@@ -285,16 +285,20 @@ export default function AdminClientsPage() {
   });
 
   return (
-    <div className={ADMIN_PAGE_WIDE}>
-      <PageHeader
+    <PageStack>
+      <PageTop
         // Only from a page that ARRIVED, and the MATCHING total rather than the rows on
         // screen: a count is the most trusted thing on a directory and the cheapest to get
         // wrong. Nothing while loading or after a failed read — "0 accounts" is a claim.
-        description={
-          page
-            ? `${formatCount(page.total)} ${page.total === 1 ? "account" : "accounts"}${narrowed ? " match" : ""}.`
-            : undefined
+        summary={
+          page ? (
+            <>
+              <b>{formatCount(page.total)}</b> {page.total === 1 ? "account" : "accounts"}
+              {narrowed ? " match" : ""}.
+            </>
+          ) : undefined
         }
+        summaryPending={tenants.isLoading}
         actions={
           // Gated on `admin:tenants` from the identity read (see `createAccess`): a dead
           // control rather than a link to a form that will refuse the submission.
@@ -314,11 +318,18 @@ export default function AdminClientsPage() {
 
       <RestrictionNote reason={create.reason} />
 
-      <NoOwnerAccounts />
+      {/* Each in a boundary of its own: one chart that cannot be drawn must not take the list of
+          clients down with it. */}
+      <PanelBoundary title="Accounts with no owner">
+        <NoOwnerAccounts />
+      </PanelBoundary>
 
       {/* The charts operators kept from the assistant (D-934); nothing until one is pinned. */}
-      <PinnedCards session={adminSession()} realm="admin" canEdit />
+      <PanelBoundary title="Pinned charts">
+        <PinnedCards session={adminSession()} realm="admin" canEdit />
+      </PanelBoundary>
 
+      <Panel className="space-y-4">
       {/* THE SEARCH AND THE FILTERS ARE THE SERVER'S: the roster is paged, so a filter over
           the loaded page would narrow 25 accounts and claim to have searched the platform. */}
       <div className="space-y-3">
@@ -333,12 +344,12 @@ export default function AdminClientsPage() {
             placeholder="Search by name or slug"
             className="min-w-0 flex-1 basis-60"
           />
-          <label className="min-w-0">
+          <label className="min-w-0 max-sm:w-full">
             <span className="sr-only">Sort</span>
             <select
               value={sort}
               onChange={(event) => setSort(event.target.value as DirectorySort)}
-              className={FIELD_INLINE}
+              className={`${FIELD_INLINE} max-sm:w-full`}
             >
               {(Object.keys(SORT_LABELS) as DirectorySort[]).map((value) => (
                 <option key={value} value={value}>
@@ -348,13 +359,12 @@ export default function AdminClientsPage() {
             </select>
           </label>
         </div>
-        {/* State and billing as chips in one row, a hairline between the two groups: each
-            group is one choice (or none), and both are the server's own filters. On a phone
-            the row scrolls behind an edge shadow, the only cue a hidden scrollbar leaves;
-            from `sm` it wraps, because a mouse has no sideways swipe and the chips past the
-            edge were simply out of reach. */}
+        {/* State and billing are two questions, so each keeps its own group: side by side where
+            there is room, one under the other where there is not. On a phone they are one row
+            that scrolls behind an edge shadow, the only cue a hidden scrollbar leaves. */}
         <ScrollRegion label="Filter clients" className="-mx-1 px-1 [scrollbar-width:none] max-sm:scroll-shadow-x">
-          <div className="flex w-max items-center gap-1.5 sm:w-auto sm:flex-wrap">
+          <div className="flex w-max items-center gap-x-6 gap-y-2 sm:w-auto sm:flex-wrap">
+          <div className="flex items-center gap-1.5">
             <FilterChip label="Any state" active={!status} onClick={() => narrow(() => setStatus(""))} />
             {STATUS_FILTERS.map((value) => (
               <FilterChip
@@ -364,7 +374,8 @@ export default function AdminClientsPage() {
                 onClick={() => narrow(() => setStatus(status === value ? "" : value))}
               />
             ))}
-            <span aria-hidden className="mx-1.5 h-5 w-px bg-line" />
+          </div>
+          <div className="flex items-center gap-1.5">
             <FilterChip label="Any account type" active={!planTier} onClick={() => narrow(() => setPlanTier(""))} />
             {PLAN_FILTERS.map((value) => (
               <FilterChip
@@ -375,18 +386,25 @@ export default function AdminClientsPage() {
               />
             ))}
           </div>
+          </div>
         </ScrollRegion>
       </div>
 
-      {tenants.error && <ProblemNotice error={tenants.error} onRetry={() => void tenants.refetch()} />}
+      {tenants.error && (
+        <ProblemNotice
+          error={tenants.error}
+          what="The client directory could not be read, so this is not a list of your clients."
+          onRetry={() => void tenants.refetch()}
+        />
+      )}
 
       <div>
         {tenants.isLoading || pastTheEnd ? (
           <Skeleton rows={5} />
-        ) : tenants.error || !rows ? (
+        ) : tenants.error ? null : !rows ? (
           /* Deliberately NOT the empty state: "there are no clients" is a claim about the
-             world that a failed (or parked) read is not evidence for. */
-          <p className="border-y border-line py-6 text-body text-ink-muted">
+             world that a parked read is not evidence for. */
+          <p className="text-body text-ink-muted">
             The client directory could not be read, so this is not a list of your clients.
           </p>
         ) : rows.length === 0 ? (
@@ -420,11 +438,11 @@ export default function AdminClientsPage() {
           // with a shadow at the clipped edge rather than stacking each client into a card,
           // so an operator compares the same columns on any screen.
           <PagedRows busy={tenants.isPlaceholderData}>
-          <ScrollRegion label="Clients" className="scroll-shadow-x relative">
-            <div className="min-w-[680px]">
+          <ScrollRegion label="Clients" className="scroll-shadow-x relative -mx-2 px-2">
+            <div className="min-w-[646px]">
             {/* Column labels for a sighted reader. Each cell below names itself to a screen
                 reader, so this row is decoration and is hidden from assistive technology. */}
-            <div aria-hidden className={`grid gap-x-3 px-2 pb-2 ${ROW_GRID} ${LIST_HEAD}`}>
+            <div aria-hidden className={`grid gap-x-2.5 pb-2 ${ROW_GRID} ${LIST_HEAD}`}>
               <span>Client</span>
               <span>Plan</span>
               <span>Status</span>
@@ -432,7 +450,7 @@ export default function AdminClientsPage() {
               <span>Last call</span>
               <span />
             </div>
-            <ul aria-label="Clients" className={HAIRLINE_LIST}>
+            <ul aria-label="Clients" className={`${HAIRLINE_LIST} -mb-3`}>
               {rows.map((tenant) => (
                 <ClientRow key={tenant.id} tenant={tenant} />
               ))}
@@ -455,7 +473,8 @@ export default function AdminClientsPage() {
           onOffset={setOffset}
         />
       )}
-    </div>
+      </Panel>
+    </PageStack>
   );
 }
 
@@ -472,12 +491,12 @@ function addedOn(createdAt: string | null | undefined): string | null {
  *
  * The flexible tracks have content floors rather than `minmax(0,…)`: credit left is
  * "Studio 1,200 min" on one unbreakable line, and a zero floor let it paint over the next
- * column. Floors, gaps and padding sum to 680px, the list's `min-w`, which is under the
- * ~690px a 1024px window leaves beside the open sidebar and a classic scrollbar — so a
+ * column. Floors and gaps sum to 646px, the list's `min-w`, which is under the 650px a
+ * panel has in a 1024px window beside the open sidebar and a classic scrollbar — so a
  * desktop never scrolls this list sideways, and a phone does, behind the edge shadow.
  */
 const ROW_GRID =
-  "grid-cols-[minmax(7.5rem,1.3fr)_6rem_minmax(6.5rem,1.2fr)_minmax(8.5rem,1.1fr)_6.5rem_2.75rem]";
+  "grid-cols-[minmax(7.5rem,1.3fr)_6rem_minmax(6.5rem,1fr)_minmax(8.5rem,1fr)_minmax(6.5rem,0.7fr)_2.25rem]";
 
 /**
  * One client, one row (founder, 10 Oct 2026): name, plan, status with its flags, credit left
@@ -490,12 +509,12 @@ function ClientRow({ tenant }: { tenant: TenantSummary }) {
   const typeLabel = tenant.vertical_template ? labelOf(tenant.vertical_template) : "";
   return (
     <li
-      className={`grid items-center gap-x-3 px-2 py-3 ${ROW_GRID} ${ROW_HOVER}`}
+      className={`relative isolate grid items-center gap-x-2.5 py-3 before:pointer-events-none before:absolute before:-inset-x-2 before:inset-y-0 before:z-below before:rounded-md before:transition-colors before:duration-(--duration-fast) hover:before:bg-ink/[0.03] ${ROW_GRID}`}
     >
       <div className="min-w-0">
         <Link
           href={`/admin/tenants/${tenant.id}`}
-          className="block rounded-sm text-body font-medium text-ink [overflow-wrap:anywhere] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 touch:flex touch:min-h-11 touch:items-center"
+          className="block rounded-sm text-body font-semibold text-ink [overflow-wrap:anywhere] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 touch:flex touch:min-h-11 touch:items-center"
         >
           {tenant.name}
         </Link>
@@ -507,7 +526,7 @@ function ClientRow({ tenant }: { tenant: TenantSummary }) {
           {addedOn(tenant.created_at) ? ` · added ${addedOn(tenant.created_at)}` : ""}
         </div>
       </div>
-      <div className="col-start-6 row-start-1">
+      <div className="col-start-6 row-start-1 justify-self-end">
         <RowMenu
           label={tenant.name}
           items={[
@@ -525,7 +544,7 @@ function ClientRow({ tenant }: { tenant: TenantSummary }) {
       {/* A trial is the one plan an operator acts on (convert it), so it alone takes the
           info tone; the label still says it in words. */}
       <div
-        className={`col-start-2 row-start-1 text-body ${tenant.plan_tier === "trial" ? "font-medium text-info" : "text-ink"}`}
+        className={`col-start-2 row-start-1 text-body ${tenant.plan_tier === "trial" ? "font-semibold text-info" : "text-ink"}`}
       >
         <span className="sr-only">Plan: </span>
         {planLabel(tenant.plan_tier)}
@@ -543,7 +562,7 @@ function ClientRow({ tenant }: { tenant: TenantSummary }) {
             key={rule}
             href="/admin/holds"
             title="Held for a human decision — see the work list"
-            className="rounded-full hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 touch:inline-flex touch:min-h-11 touch:items-center"
+            className="rounded-[7px] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 touch:inline-flex touch:min-h-11 touch:items-center"
           >
             <StatusPill tone="warn">{holdRule(rule)?.label ?? rule}</StatusPill>
           </Link>

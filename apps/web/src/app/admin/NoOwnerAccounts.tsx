@@ -1,6 +1,7 @@
 "use client";
 
 import { ChecklistRows } from "@/components/console/checklist";
+import { Panel } from "@/components/console/panel";
 import { useUnfinishedOnboardings } from "@/lib/api/onboarding";
 
 /**
@@ -17,7 +18,9 @@ export function NoOwnerAccounts() {
   const orphans = unfinished.data.filter((row) => !row.owner_present && !row.invite_pending);
   if (orphans.length === 0) return null;
   return (
+    <Panel>
     <ChecklistRows
+      headingLevel={2}
       heading={orphans.length === 1 ? "1 account has no owner invited yet" : `${orphans.length} accounts have no owner invited yet`}
       tone="warn"
       rows={orphans.map((row) => ({
@@ -28,5 +31,6 @@ export function NoOwnerAccounts() {
         link: { href: `/admin/tenants/${row.tenant_id}`, label: "Invite" },
       }))}
     />
+    </Panel>
   );
 }
