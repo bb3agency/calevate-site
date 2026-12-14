@@ -31,6 +31,7 @@ const CONVERTED: readonly LookRoute[] = [
   { path: "/c/*/inbound/*/callers" },
   { path: "/c/*/help" },
   { path: "/c/*/improve" },
+  { path: "/c/*/performance" },
   { path: "/c/*/quality" },
   { path: "/c/*/breach-playbook" },
   { path: "/c/*/settings/call-notices" },
