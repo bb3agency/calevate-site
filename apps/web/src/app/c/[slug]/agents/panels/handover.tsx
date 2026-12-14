@@ -80,6 +80,8 @@ export type HandoverDraft = {
   contact_id: string;
   active: boolean;
   note: string;
+  /** This person's own hours, set outside this panel and kept by its save. */
+  hours: HandoffOut["members"][number]["hours"];
 };
 
 function toDraft(members: HandoffOut["members"]): HandoverDraft[] {
@@ -91,6 +93,7 @@ function toDraft(members: HandoffOut["members"]): HandoverDraft[] {
             contact_id: member.contact_id,
             active: member.active,
             note: member.note ?? "",
+            hours: member.hours,
           },
         ]
       : [],
@@ -160,7 +163,7 @@ export function Handover({ agent }: { agent: Agent }) {
       contact_id: row.contact_id,
       active: row.active,
       note: row.note.trim() || null,
-      hours: null,
+      hours: row.hours,
     })),
   };
 
@@ -292,7 +295,7 @@ export function Handover({ agent }: { agent: Agent }) {
                 onClick={() => {
                   change([
                     ...rows,
-                    { key: `new-${adding}-${rows.length}`, contact_id: adding, active: true, note: "" },
+                    { key: `new-${adding}-${rows.length}`, contact_id: adding, active: true, note: "", hours: null },
                   ]);
                   setAdding("");
                 }}
@@ -314,7 +317,7 @@ export function Handover({ agent }: { agent: Agent }) {
           </ActionButton>
           {dirty && (
             <span className="text-xs text-ink-faint">
-              Not saved yet. Applies once it is put live.
+              Not saved yet.
             </span>
           )}
         </div>

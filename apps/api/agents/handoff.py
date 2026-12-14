@@ -62,6 +62,8 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.agents.business_hours import is_after_hours
+from apps.api.agents.live_apply import queue_live_apply
+from apps.api.agents.models import is_published
 from apps.api.agents.transfer_providers import PLATFORM_CANNOT_TRANSFER, transfer_blocked_reason
 from apps.api.core.errors import ProblemError
 from apps.api.db.base import uuid7
@@ -70,6 +72,9 @@ from apps.api.db.result import rowcount_of
 from apps.api.engine import get_engine
 from apps.api.forwarding.service import assert_not_forwarded
 from apps.workers.redaction import redact
+
+#: What the live apply a saved list queues is recorded as.
+LIVE_APPLY_REASON: Final = "hand_over"
 
 #: How many people one agent may hand a call to. A BOUNDED LIST for the reason every
 #: bounded list in this repo exists: the roster is rewritten wholesale on every edit, it is
@@ -471,8 +476,9 @@ async def replace_handoff(
     trigger: str | None,
     members: list[HandoffMemberWrite],
 ) -> None:
-    """Replace one agent's whole handover configuration, in the order given — the write
-    behind `PUT /v1/agents/{id}/handoff` and Pip's `agent_handover_set`.
+    """Replace one agent's whole handover configuration, in the order given, and queue the
+    agent's live apply: the write behind `PUT /v1/agents/{id}/handoff` and Pip's
+    `agent_handover_set`.
 
     DELETE-THEN-INSERT INSIDE ONE TRANSACTION: an upsert keyed on position would have to
     reconcile removals anyway, and a diff keyed on the member id would let two people be
@@ -544,13 +550,25 @@ async def replace_handoff(
         )
         if rowcount_of(inserted) == 0:
             raise ProblemError.not_found("Contact")
-    await session.execute(
-        text(
-            "UPDATE agents SET handoff_enabled = :en, handoff_trigger = :trigger, "
-            "updated_at = now() WHERE id = :aid AND deleted_at IS NULL"
-        ),
-        {"en": enabled, "trigger": (trigger or "").strip() or None, "aid": agent_id},
-    )
+    status = (
+        await session.execute(
+            text(
+                "UPDATE agents SET handoff_enabled = :en, handoff_trigger = :trigger, "
+                "updated_at = now() WHERE id = :aid AND deleted_at IS NULL RETURNING status"
+            ),
+            {"en": enabled, "trigger": (trigger or "").strip() or None, "aid": agent_id},
+        )
+    ).scalar_one_or_none()
+    if is_published(status):
+        # Our own loop asks who is on duty on every call; an engine whose destination is fixed
+        # at publish went on ringing the person just taken off the list.
+        await queue_live_apply(
+            session,
+            scope="agent",
+            tenant_id=tenant_id,
+            agent_id=agent_id,
+            reason=LIVE_APPLY_REASON,
+        )
 
 
 __all__ = [

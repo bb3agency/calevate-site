@@ -26,12 +26,9 @@ personal mobile on a list that will be DIALLED is an owner's decision, not somet
 staff member who can edit leads should be able to do. It is deliberately not a `leads:`
 permission — nothing here is about a caller.
 
-**PUBLISHING IS SEPARATE, AND THE RESPONSE SAYS SO.** Editing the roster changes what the
-NEXT publish sends; it does not reach a live agent, because the destination is engine
-config and only a publish rewrites it. Pretending otherwise — republishing from this
-route — would make a typo in a phone number an immediate change to a live call path with
-no read-back and no confirmation. `pending_publish` is how the screen tells the client
-their change is saved and not yet live.
+A SAVE REACHES THE NEXT CALL. Our own call loop asks who is on duty on every call, and an
+engine that holds the destination itself is republished straight after the save (the live
+apply, D-720), read back like any publish.
 
 Hard rule 6: the numbers are staff mobiles. They are returned to a caller who already
 holds `agents:read` on this tenant and are written to no log line here.
@@ -215,13 +212,9 @@ class HandoffOut(Strict):
     recent: list[HandoffAttemptOut]
     #: IS THIS AGENT PUBLISHED (live, or ready)? The honest half of "is my handover list live".
     #:
-    #: False means nothing here is in effect at all — the agent is not on the voice
-    #: platform. True does NOT mean the platform is holding today's on-duty member, and
-    #: this field deliberately does not claim it does: the destination is engine config,
-    #: and whether the engine agrees is a question only the read-back can answer
-    #: (`EngineDrift.handoff_applied`), which costs a vendor round trip and belongs on the
-    #: screen that already pays for one. A boolean invented here would be our intent
-    #: wearing the clothes of a measurement.
+    #: False means nothing here is in effect at all: the agent takes no calls. True does NOT
+    #: say that an engine which holds the destination itself has today's on-duty member; only
+    #: the read-back can (`EngineDrift.handoff_applied`).
     published: bool
 
 
