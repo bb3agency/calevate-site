@@ -25,10 +25,11 @@ const useBrowserLayoutEffect = typeof window === "undefined" ? useEffect : useLa
 const GRID = "mb-5 flex flex-wrap items-start justify-between gap-x-6 gap-y-3";
 const TITLE = "min-w-0 text-title text-ink [overflow-wrap:anywhere] sm:text-page";
 const SUMMARY = "mt-1 max-w-[80ch] text-body text-ink-muted [text-wrap:pretty] [&_b]:font-semibold [&_b]:text-ink [&_strong]:font-semibold [&_strong]:text-ink";
-// On a phone the actions go under the sentence at full width, where the thumb is.
-const ACTIONS = "flex w-full flex-wrap items-center gap-2 sm:w-auto sm:pt-0.5 [&>*]:max-sm:flex-1";
+// On a phone the actions go under the sentence at full width, where the thumb is. `flex-auto`, so a
+// button that does not fit beside its neighbour takes the next line rather than breaking its words.
+const ACTIONS = "flex w-full flex-wrap items-center gap-2 sm:w-auto sm:pt-0.5 [&>*]:max-sm:flex-auto";
 const BACK =
-  "press mb-1.5 inline-flex max-w-full items-center gap-1.5 rounded-sm text-left text-meta text-ink-muted hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11";
+  "press mb-1.5 inline-flex max-w-full items-center gap-1.5 rounded-sm text-left text-meta text-ink-muted hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:-mt-3 touch:mb-0 touch:min-h-11";
 
 /**
  * THE TOP OF A CONVERTED PAGE, drawn by the shell: the one `h1`, with empty places for the
