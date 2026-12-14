@@ -5,6 +5,7 @@ import { useState } from "react";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { Field } from "@/components/arc/field";
 import { TEXT_ACTION } from "@/components/console/section";
+import { Panel } from "@/components/console/panel";
 import { FIELD, FIELD_LABEL, ProblemNotice, RestrictionNote } from "@/components/ui";
 import { LANGUAGE_NAMES } from "@/lib/agentState";
 import { useAgentLanguageChoices } from "@/lib/api/agentLanguages";
@@ -111,74 +112,80 @@ export function NameStep({
   };
 
   return (
-    <div className="space-y-6">
+    <Panel className="space-y-5">
       <div>
         <h2 className="text-title text-ink">Your new agent</h2>
         <p className="mt-1 text-body text-ink-muted">{NEW_AGENT.nameStepHint}</p>
       </div>
       <RestrictionNote reason={write.reason} />
-      <form
-        noValidate
-        className="space-y-6"
-        onSubmit={(event) => {
-          event.preventDefault();
-          submit();
-        }}
-      >
-        <div className="space-y-5">
-          <Field
-            id="new-agent-name"
-            className="max-w-sm"
-            label="Name"
-            hint={NEW_AGENT.nameHint}
-            error={tried ? nameProblem : null}
-          >
-            {(control) => (
-              <input
-                {...control}
-                value={name}
-                maxLength={AGENT_NAME_MAX_CHARS}
-                onChange={(event) => setName(event.target.value)}
-                className={FIELD}
-              />
-            )}
-          </Field>
-          <label className="block max-w-sm">
-            <span className={FIELD_LABEL}>Language</span>
-            <select
-              id="new-agent-language"
-              value={language ?? ""}
-              onChange={(event) => {
-                if (hasKey(LANGUAGE_NAMES, event.target.value)) setLanguage(event.target.value);
-              }}
-              className={FIELD}
+      {/* What it says about itself is read before the agent is made: beside the fields where
+          there is room, between them and the button where there is not. */}
+      <div className="@container">
+        <form
+          noValidate
+          className="grid gap-x-10 gap-y-5 @2xl:grid-cols-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            submit();
+          }}
+        >
+          <div className="space-y-5">
+            <Field
+              id="new-agent-name"
+              className="max-w-sm"
+              label="Name"
+              hint={NEW_AGENT.nameHint}
+              error={tried ? nameProblem : null}
             >
-              {languageChoices.map((choice) => (
-                <option key={choice.value} value={choice.value}>
-                  {choice.label}
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
-        <ComplianceFloor />
-        {create.error ? <ProblemNotice error={create.error} /> : null}
-        <div className="space-y-2">
-          <ActionButton
-            type="submit"
-            status={createFeedback.status}
-            disabled={!write.allowed || language === null || create.isSuccess}
-            pendingLabel="Creating…"
-            successLabel="Created"
-          >
-            Create agent
-          </ActionButton>
-          <p className="text-meta text-ink-muted">{NEW_AGENT.createdOff}</p>
-        </div>
-      </form>
-      <button type="button" className={TEXT_ACTION} onClick={onMore}>
-        {NEW_AGENT.moreChoices}
-      </button>
-    </div>
+              {(control) => (
+                <input
+                  {...control}
+                  value={name}
+                  maxLength={AGENT_NAME_MAX_CHARS}
+                  onChange={(event) => setName(event.target.value)}
+                  className={FIELD}
+                />
+              )}
+            </Field>
+            <label className="block max-w-sm">
+              <span className={FIELD_LABEL}>Language</span>
+              <select
+                id="new-agent-language"
+                value={language ?? ""}
+                onChange={(event) => {
+                  if (hasKey(LANGUAGE_NAMES, event.target.value)) setLanguage(event.target.value);
+                }}
+                className={FIELD}
+              >
+                {languageChoices.map((choice) => (
+                  <option key={choice.value} value={choice.value}>
+                    {choice.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+          <ComplianceFloor className="border-t border-line pt-4 @2xl:col-start-2 @2xl:row-span-2 @2xl:row-start-1 @2xl:border-t-0 @2xl:border-l @2xl:pt-0 @2xl:pl-10" />
+          <div className="space-y-2">
+            {create.error ? <ProblemNotice error={create.error} /> : null}
+            <ActionButton
+              type="submit"
+              status={createFeedback.status}
+              disabled={!write.allowed || language === null || create.isSuccess}
+              pendingLabel="Creating…"
+              successLabel="Created"
+            >
+              Create agent
+            </ActionButton>
+            <p className="text-meta text-ink-muted">{NEW_AGENT.createdOff}</p>
+          </div>
+        </form>
+      </div>
+      <div className="border-t border-line pt-3">
+        <button type="button" className={TEXT_ACTION} onClick={onMore}>
+          {NEW_AGENT.moreChoices}
+        </button>
+      </div>
+    </Panel>
   );
 }

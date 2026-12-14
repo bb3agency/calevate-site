@@ -9,12 +9,7 @@ import { FIELD, FIELD_HINT, FIELD_LABEL, ProblemNotice, RestrictionNote } from "
 import { StepFlow } from "@/components/console/stepFlow";
 import { DIRECTION_COPY, LANGUAGE_NAMES } from "@/lib/agentState";
 import { useAgentLanguageChoices } from "@/lib/api/agentLanguages";
-import {
-  useCreateAgent,
-  type Agent,
-  type AgentDirection,
-  type AgentLanguage,
-} from "@/lib/api/agents";
+import { useCreateAgent, type Agent, type AgentDirection, type AgentLanguage } from "@/lib/api/agents";
 import { useWriteAccess } from "@/lib/api/hooks";
 import { useLanes } from "@/lib/api/publishing";
 import { useClientRealm, useClientSession } from "@/lib/api/session";
@@ -45,7 +40,7 @@ export function BuildAgent({ slug }: { slug: string }) {
   if (blank) return <BlankAgentFlow slug={slug} onBack={() => setBlank(false)} />;
   if (created) return <NewAgentSteps slug={slug} agent={created} />;
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <NewAgentRail current={0} />
       <NameStep slug={slug} onMore={() => setBlank(true)} onCreated={setCreated} />
     </div>
@@ -221,7 +216,6 @@ export function BlankAgentFlow({ slug, onBack }: { slug: string; onBack?: () => 
         },
   );
 
-
   if (created) return <CreatedPanel agent={created} slug={slug} />;
 
   const trimmed = name.trim();
@@ -308,13 +302,13 @@ export function BlankAgentFlow({ slug, onBack }: { slug: string; onBack?: () => 
           title: "Check and build",
           content: (
             <div className="space-y-4">
-              <dl className="divide-y divide-line border-y border-line text-sm">
+              <dl className="divide-y divide-line text-body">
                 <ReviewRow label="Does">{lookup(DIRECTION_COPY, direction)?.label ?? direction}</ReviewRow>
                 <ReviewRow label="Name">{trimmed}</ReviewRow>
                 <ReviewRow label="Speaks">{language ? languageLabel(language) : ""}</ReviewRow>
               </dl>
               <ComplianceFloor />
-              <p className="text-xs text-ink-muted">{NEW_AGENT.createdOff}</p>
+              <p className="text-meta text-ink-muted">{NEW_AGENT.createdOff}</p>
             </div>
           ),
         }}
@@ -334,7 +328,7 @@ function ReviewRow({ label, children }: { label: string; children: ReactNode }) 
   return (
     <div className="flex justify-between gap-4 py-2.5">
       <dt className="text-ink-muted">{label}</dt>
-      <dd className="text-right font-medium text-ink">{children}</dd>
+      <dd className="text-right font-semibold text-ink">{children}</dd>
     </div>
   );
 }

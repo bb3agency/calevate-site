@@ -13,7 +13,15 @@ import { SetupStep, SkipButton } from "./setupStep";
  * (`lib/voiceMinutePrice.ts`) and the same save. Saving a voice moves the flow on; Skip
  * leaves the agent on none, changeable in its Voice tab.
  */
-export function VoiceStep({ agentId, onNext, onSkip }: { agentId: string; onNext: () => void; onSkip: () => void }) {
+export function VoiceStep({
+  agentId,
+  onNext,
+  onSkip,
+}: {
+  agentId: string;
+  onNext: () => void;
+  onSkip: () => void;
+}) {
   const session = useClientSession();
   const agent = useAgent(session, agentId);
 

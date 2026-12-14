@@ -1,5 +1,7 @@
 "use client";
 
+import { AgentMark } from "@/components/console/agentMark";
+import { Panel } from "@/components/console/panel";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { CheckCircle2, PhoneIncoming, PhoneOutgoing } from "lucide-react";
@@ -67,18 +69,23 @@ export function GiveItAJob({ agentId, slug }: { agentId: string; slug: string })
 export function CreatedPanel({ agent, slug }: { agent: { id: string; name: string }; slug: string }) {
   const { href } = useClientRealm();
   return (
-    <section aria-labelledby="agent-created-heading" className="settings-enter max-w-2xl py-6">
-      <CheckCircle2 aria-hidden className="h-6 w-6 text-brand-strong" />
-      <h2 id="agent-created-heading" className="mt-3 text-title text-ink">
-        {agent.name} is created
-      </h2>
-      <p className="mt-1 max-w-prose text-body text-ink-muted">{NEW_AGENT.createdHint}</p>
-      <div className="mt-6 space-y-4">
-        <GiveItAJob agentId={agent.id} slug={slug} />
-        <Link href={href(`/c/${slug}/agents/${agent.id}`)} className={`${TEXT_ACTION} max-w-full`}>
-          <span className="min-w-0 [overflow-wrap:anywhere]">Open {agent.name}</span>
-        </Link>
-      </div>
-    </section>
+    <Panel className="settings-enter">
+      <section aria-labelledby="agent-created-heading">
+        <div className="flex items-center gap-3">
+          <AgentMark id={agent.id} name={agent.name} size="xl" />
+          <CheckCircle2 aria-hidden className="h-6 w-6 text-brand-strong" />
+        </div>
+        <h2 id="agent-created-heading" className="mt-3 text-title text-ink">
+          {agent.name} is created
+        </h2>
+        <p className="mt-1 max-w-prose text-body text-ink-muted">{NEW_AGENT.createdHint}</p>
+        <div className="mt-6 space-y-4">
+          <GiveItAJob agentId={agent.id} slug={slug} />
+          <Link href={href(`/c/${slug}/agents/${agent.id}`)} className={`${TEXT_ACTION} max-w-full`}>
+            <span className="min-w-0 [overflow-wrap:anywhere]">Open {agent.name}</span>
+          </Link>
+        </div>
+      </section>
+    </Panel>
   );
 }
