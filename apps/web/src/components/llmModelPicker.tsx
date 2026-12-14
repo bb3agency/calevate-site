@@ -194,7 +194,7 @@ export function ModelPicker({
           {/* WHAT THIS ROW ADDS TO THEIR BILL, as the server's own digits. A row that cannot
               be chosen carries its reason, not a price for something the client cannot buy. */}
           {!unavailable && (
-            <span className="shrink-0 pl-6 text-left sm:pl-0 sm:text-right">
+            <span className="shrink-0 pl-6 text-left @md:pl-0 @md:text-right">
               <span className="block text-sm font-semibold tabular-nums text-ink">
                 {surchargeLabel(choice.surcharge)}
               </span>
@@ -216,7 +216,7 @@ export function ModelPicker({
     <fieldset>
       <legend className="text-body font-medium text-ink">{legend}</legend>
       {hint && <p className="mt-0.5 text-meta text-ink-muted">{hint}</p>}
-      <div className="mt-3 space-y-2">{choices.map(row)}</div>
+      <div className="@container mt-3 space-y-2">{choices.map(row)}</div>
     </fieldset>
   );
 }

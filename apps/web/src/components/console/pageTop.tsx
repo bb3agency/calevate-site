@@ -23,6 +23,8 @@ const FrameContext = createContext<Frame | null>(null);
 const useBrowserLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
 
 const GRID = "mb-5 flex flex-wrap items-start justify-between gap-x-6 gap-y-3";
+/** A long name wraps beside its mark, never under it. */
+const NAMED = "flex min-w-0 items-center gap-3";
 const TITLE = "min-w-0 text-title text-ink [overflow-wrap:anywhere] sm:text-page";
 const SUMMARY = "mt-1 max-w-[80ch] text-body text-ink-muted [text-wrap:pretty] [&_b]:font-semibold [&_b]:text-ink [&_strong]:font-semibold [&_strong]:text-ink";
 // On a phone the actions go under the sentence at full width, where the thumb is. `flex-auto`, so a
@@ -73,8 +75,10 @@ export function PageTopFrame({
           <div className="min-w-0 flex-1 basis-72">
             <div ref={setBack} className="empty:hidden" />
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-              <div ref={setMark} className="flex empty:hidden" />
-              <Heading className={TITLE}>{own ?? title}</Heading>
+              <div className={NAMED}>
+                <div ref={setMark} className="flex empty:hidden" />
+                <Heading className={TITLE}>{own ?? title}</Heading>
+              </div>
               <div ref={setStatus} className="flex flex-wrap items-center gap-2 empty:hidden" />
             </div>
             <div ref={setSummary} className="empty:hidden" />
@@ -90,7 +94,7 @@ export function PageTopFrame({
 export type PageTopProps = {
   /** A record's own name ("Asha", "+91 98765 43210"). Omit it and the menu's word for the screen stands. */
   title?: string;
-  /** An agent's own mark before its name (`AgentMark size="xl"`). Nothing else. */
+  /** An agent's own mark before its name (`AgentMark size="lg"`). Nothing else. */
   mark?: ReactNode;
   /** ONE sentence saying what matters now, with the figures in `<b>`. Only what the screen has read. */
   summary?: ReactNode;
@@ -150,8 +154,12 @@ export function PageTop(props: PageTopProps) {
       <div className="min-w-0 flex-1 basis-72">
         {back ? <div>{back}</div> : null}
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-          {props.mark ? <div className="flex">{props.mark}</div> : null}
-          {props.title ? <h1 className={TITLE}>{props.title}</h1> : null}
+          {props.title ? (
+            <div className={NAMED}>
+              {props.mark}
+              <h1 className={TITLE}>{props.title}</h1>
+            </div>
+          ) : null}
           {props.status ? <div className="flex flex-wrap items-center gap-2">{props.status}</div> : null}
         </div>
         {summary}
