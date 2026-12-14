@@ -376,3 +376,21 @@ async def test_sending_a_part_does_not_spend_the_fetch_deadline(
     transport(_dripped([b"RIFF", b"abcd", b"efgh"]))
     key = await copy_recording(source_url=PUBLIC, tenant_id=TENANT, call_id=CALL)
     assert s3.objects[key] == b"RIFFabcdefgh"
+
+
+async def test_a_recording_with_nothing_in_it_is_asked_for_again_not_stored(
+    transport,  # type: ignore[no-untyped-def]
+    s3,  # type: ignore[no-untyped-def]
+) -> None:
+    call_id = uuid.uuid4()
+    transport(httpx.Response(200, content=b""))
+    with pytest.raises(StorageUnavailableError, match="empty"):
+        await copy_recording(source_url=PUBLIC, tenant_id=TENANT, call_id=call_id)
+    assert storage.recording_key(TENANT, call_id) not in s3.objects
+
+
+async def test_a_short_clip_is_fetched_whole(
+    transport,  # type: ignore[no-untyped-def]
+) -> None:
+    transport(_dripped([b"RI", b"FF"]))
+    assert await storage._fetch_recording(PUBLIC) == b"RIFF"
