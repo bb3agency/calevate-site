@@ -745,6 +745,16 @@ async def update_agent(
         await _rerender_ai_line(
             session, tenant_id=tenant_id, agent_id=agent_id, old_name=str(row[5]), old_voice=row[2]
         )
+    if name is not None and name.strip() != str(row[5]).strip():
+        from apps.api.campaigns.agent_move import follow_rename
+
+        await follow_rename(
+            session,
+            tenant_id=tenant_id,
+            agent_id=agent_id,
+            old_name=str(row[5]),
+            new_name=name,
+        )
     if republish:
         await publish_agent(session, tenant_id=tenant_id, agent_id=agent_id, take_calls=False)
     log.info(

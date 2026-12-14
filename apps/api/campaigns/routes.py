@@ -1548,7 +1548,10 @@ async def _update_settings(
     assert principal.tenant_id is not None
     row = (
         await session.execute(
-            text("SELECT status, agent_id, script FROM campaigns WHERE id = :c"),
+            text(
+                "SELECT status, agent_id, script, opening_b, opening_test_started_at "
+                "FROM campaigns WHERE id = :c"
+            ),
             {"c": campaign_id},
         )
     ).first()
@@ -1587,6 +1590,9 @@ async def _update_settings(
                     made_by=principal.user_id,
                     reason=AGENT_KEPT_REASON,
                 )
+            await controls.put_back_opening_test(
+                own, campaign_id=campaign_id, opening_b=row[3], started_at=row[4]
+            )
         raise
     return written
 

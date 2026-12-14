@@ -380,7 +380,13 @@ async def _rename_in_work(session: AsyncSession, *, row: Any, name: str) -> None
         # A version 1 script has no identity section to carry the name.
         if script is None or script.schema_version < 2:
             return None
-        return script.model_copy(update={"identity": identity_with_name(script.identity, name)})
+        identity = identity_with_name(script.identity, name)
+        # `update_agent` already put the new name where the script said the old one.
+        return (
+            None
+            if identity == script.identity
+            else script.model_copy(update={"identity": identity})
+        )
 
     line_id, campaign_id = await live_work_ids(session, row)
     if line_id is not None:

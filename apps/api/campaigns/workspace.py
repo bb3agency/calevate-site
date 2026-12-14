@@ -235,10 +235,16 @@ async def save_script(
     await session.execute(
         text(
             "UPDATE campaigns SET script = CAST(:s AS jsonb), "
+            # Half the list hears the script's own opening while a second is tested (D-992).
+            # Another opening line is another test: calls that heard the old one would decide
+            # for a line nobody measured (`learning.opening_results`).
+            "opening_test_started_at = CASE WHEN opening_b IS NOT NULL "
+            "AND COALESCE(script->>'opening_line', '') <> CAST(:opening AS text) "
+            "THEN now() ELSE opening_test_started_at END, "
             "script_request = COALESCE(script_proposal->'ask'->>'instruction', script_request), "
             "updated_at = now() WHERE id = :cid"
         ),
-        {"s": script.model_dump_json(), "cid": campaign_id},
+        {"s": script.model_dump_json(), "opening": script.opening_line, "cid": campaign_id},
     )
     await script_history.record(
         session,

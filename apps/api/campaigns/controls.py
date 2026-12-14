@@ -27,6 +27,7 @@ from __future__ import annotations
 import json
 from collections.abc import Collection, Mapping
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Any, Literal
 from uuid import UUID
 
@@ -151,9 +152,11 @@ def _not_a_draft(status: str, action: str) -> ProblemError:
 @dataclass(frozen=True, slots=True)
 class _Move:
     """A new agent for a campaign with a script: the script with its openings naming the new
-    agent (None when none named the old one), and the note its version is saved with."""
+    agent (None when none named the old one), the second opening under test naming it, and
+    the note its version is saved with."""
 
     script: CallScript | None
+    opening_b: str | None
     reason: str
 
 
@@ -164,7 +167,8 @@ async def _agent_move(session: AsyncSession, campaign_id: UUID, agent_id: UUID) 
     row = (
         await session.execute(
             text(
-                "SELECT agent_id, script, settings_overrides->>'language_primary' AS language "
+                "SELECT agent_id, script, opening_b, "
+                "settings_overrides->>'language_primary' AS language "
                 "FROM campaigns WHERE id = :cid AND archived_at IS NULL FOR UPDATE"
             ),
             {"cid": campaign_id},
@@ -184,6 +188,13 @@ async def _agent_move(session: AsyncSession, campaign_id: UUID, agent_id: UUID) 
     return _Move(
         script=agent_move.follow_agent_name(
             script, old_name=was.name, new_name=new.name, business=was.business
+        ),
+        opening_b=row.opening_b
+        and agent_move.renamed(
+            row.opening_b,
+            old=was.name.strip(),
+            new=new.name.strip(),
+            keep=(was.business.strip(),),
         ),
         reason=agent_move.moved_reason(new.name),
     )
@@ -231,6 +242,17 @@ async def put_back_values(
     )
 
 
+async def put_back_opening_test(
+    session: AsyncSession, *, campaign_id: UUID, opening_b: str | None, started_at: datetime | None
+) -> None:
+    """The second opening under test as it was before an agent change the engine refused, and
+    the moment its test began, so the calls already made still count."""
+    await session.execute(
+        text("UPDATE campaigns SET opening_b = :b, opening_test_started_at = :at WHERE id = :cid"),
+        {"b": opening_b, "at": started_at, "cid": campaign_id},
+    )
+
+
 async def update_draft(
     session: AsyncSession,
     *,
@@ -248,7 +270,8 @@ async def update_draft(
     A name changed on its own is a rename and goes through in any status (`rename_campaign`).
 
     A new agent keeps the campaign's script (D-992), refused when its calls would be held in
-    another language; the openings then introduce the new agent, saved as a script version,
+    another language; the openings, a second one under test included, then introduce the
+    new agent, saved as a script version,
     and the notice weave is asked for any opening that no longer says the account's notices.
     """
     unknown = set(changes) - set(_EDITABLE)
@@ -331,6 +354,10 @@ async def update_draft(
         ).one()
         await caller_help.queue_pass(session, tenant_id=owner[0], agent_id=owner[1])
     if move is not None:
+        await session.execute(
+            text("UPDATE campaigns SET opening_b = :b WHERE id = :cid"),
+            {"b": move.opening_b, "cid": campaign_id},
+        )
         if move.script is not None:
             # The owner's own move, so "put back" lands on this script, not the old name's.
             await workspace.save_script(
