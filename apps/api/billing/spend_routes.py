@@ -54,7 +54,9 @@ from apps.api.billing.attribution import (
     period_attribution,
 )
 from apps.api.billing.cost_breakdown import CostBreakdownOut, read_month_cost_breakdown
+from apps.api.billing.floor_inputs import floor_inputs
 from apps.api.billing.number_rental import rental_revenue_inr
+from apps.api.billing.own_model_prompt import floor_prompt_basis, tokens_of
 from apps.api.billing.plans import ist_month_window, month_pricing_instant
 from apps.api.billing.service import to_paise, unpriced_usage_rows
 from apps.api.billing.trials import trial_overlaps
@@ -66,6 +68,7 @@ from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.core.rbac import permission_meta
 from apps.api.core.schemas import Strict
+from apps.api.core.settings import get_settings
 from apps.api.db.session import tenant_session
 from apps.api.ops.model_pricing import (
     PLAN_BILLED_TTS_PROVIDERS,
@@ -1322,6 +1325,12 @@ async def fleet_tts_speaking_rate(
     # is checked against and the only source of a distribution. Read BEFORE the walk so the
     # two describe the same instant as closely as one request can.
     fleet = await tts_speaking_rate.fleet_speaking_rate(directory)
+    engine = get_settings().engine
+    floor = rates.engine_clear_floor(
+        engine,
+        await floor_inputs(directory, engine=engine, at=datetime.now(UTC)),
+        own_model_prompt_tokens=tokens_of(await floor_prompt_basis()),
+    )
     rows = (await directory.execute(text(_DIRECTORY), {"ended": list(_ENDED_STATUSES)})).all()
     samples: list[tts_speaking_rate.CallSample] = []
     for org in rows:
@@ -1343,7 +1352,9 @@ async def fleet_tts_speaking_rate(
             },
         )
 
-    return _speaking_rate_out(tts_speaking_rate.summarize(samples), attested=attested, fleet=fleet)
+    return _speaking_rate_out(
+        tts_speaking_rate.summarize(samples), attested=attested, fleet=fleet, floor=floor
+    )
 
 
 def _point_out(point: tts_speaking_rate.SpeakingRatePoint) -> SpeakingRatePointOut:
@@ -1383,15 +1394,12 @@ def _by_provider_out(
     ]
 
 
-def _fleet_speaking_rate_out(fleet: tts_speaking_rate.FleetSpeakingRate) -> FleetSpeakingRateOut:
-    """The counter as the cost model reads it: one basis, and the floor it produces.
-
-    The floor is `rates.clear_cost_floor_at`, the SAME function `SELF_SERVE_COST_FLOOR_INR_
-    PER_MIN` is defined as over the assumed basis — so the measured figure and the frozen one
-    cannot differ by arithmetic, only by basis, which is the whole claim this block makes.
-    """
+def _fleet_speaking_rate_out(
+    fleet: tts_speaking_rate.FleetSpeakingRate, floor: rates.ClearCostFloor
+) -> FleetSpeakingRateOut:
+    """The counter as the cost model reads it: one basis, and the floor a card is judged at on
+    the engine in use (`rates.engine_clear_floor`), the rate card screen's own."""
     basis = fleet.basis()
-    floor = rates.clear_cost_floor_at(basis)
     return FleetSpeakingRateOut(
         measured=basis.measured,
         chars_per_minute=str(basis.chars_per_call_minute),
@@ -1410,6 +1418,7 @@ def _speaking_rate_out(
     *,
     attested: Mapping[str, TtsPriceAttestation],
     fleet: tts_speaking_rate.FleetSpeakingRate,
+    floor: rates.ClearCostFloor,
 ) -> TtsSpeakingRateOut:
     return TtsSpeakingRateOut(
         measured=rate.measured,
@@ -1429,7 +1438,7 @@ def _speaking_rate_out(
         # bills at.
         tts_inr_per_10k_chars=str(rates.TTS_INR_PER_10K_CHARS),
         by_provider=_by_provider_out(rate, attested=attested),
-        fleet=_fleet_speaking_rate_out(fleet),
+        fleet=_fleet_speaking_rate_out(fleet, floor),
     )
 
 

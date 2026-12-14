@@ -649,12 +649,9 @@ function SpeakingRateNotice({ rate, engine }: { rate: SpeakingRate; engine: stri
         )}
       </p>
       <p className="text-ink-muted">
-        {/* THE FROZEN BOUND, NAMED. It is what a save is refused below, and it does not move
-            with the measurement — a veto that did would refuse tomorrow the card it accepted
-            today, because twenty more calls were answered. */}
         A card is refused below{" "}
         <span className="tabular-nums">{formatRupeeRateExact(rate.refusal_floor_inr_per_min)}</span> a
-        minute, which stays where it is whatever the measurement says.{" "}
+        minute.{" "}
         {rate.floor_above_refusal ? (
           <span className="font-semibold text-danger">
             The measured cost is ABOVE that bound: some rungs may be under water and still

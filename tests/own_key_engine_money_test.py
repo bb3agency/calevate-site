@@ -347,7 +347,8 @@ async def test_a_caller_told_of_maintenance_costs_the_client_nothing(
         await session.execute(
             text(
                 "INSERT INTO platform_maintenance_windows (id, reason, starts_at, ends_at, state, "
-                "draining_since, ended_at) VALUES (:id, 'test', :from, :to, 'completed', :from, :to)"
+                "draining_since, ended_at) "
+                "VALUES (:id, 'test', :from, :to, 'completed', :from, :to)"
             ),
             {
                 "id": window,

@@ -223,3 +223,18 @@ def test_a_breakeven_refuses_a_speaking_rate_that_is_not_positive() -> None:
             chars_per_call_minute=Decimal(0),
             usd_inr=Decimal("95"),
         )
+
+
+def test_the_floor_the_boards_name_is_the_one_a_card_is_refused_at() -> None:
+    """On our own keys the boards named the base engine's frozen floor, which nothing refuses on."""
+    from apps.api.billing import rates
+
+    inputs = _inputs()
+    own = rates.engine_clear_floor("pipecat", inputs, own_model_prompt_tokens=4000)
+    judged = rates.cost_floor_inr_per_min(
+        "clear", engine="pipecat", own_model_prompt_tokens=4000, inputs=inputs
+    )
+    assert (own.inr_per_min, own.refusal_inr_per_min) == (judged, judged)
+    assert own.basis == inputs.speaking_rate
+    base = rates.engine_clear_floor("fake", inputs, own_model_prompt_tokens=None)
+    assert base == clear_cost_floor_at(inputs.speaking_rate)

@@ -228,8 +228,6 @@ function SpeakingRate({ rate }: { rate: TtsSpeakingRate }) {
 /**
  * THE FIGURE THE COST MODEL ACTUALLY DIVIDES BY, AND THE FLOOR IT PRODUCED (D-557): the
  * platform counter the post-call meter moves, the only speaking rate any rupee is struck at.
- * The refusal floor does NOT move with the measurement — a veto that did would refuse
- * tomorrow the card it accepted today.
  */
 function FleetFloorLine({ rate }: { rate: TtsSpeakingRate }) {
   // `?? null`: an API older than 9 Sep 2026 sends no block.
@@ -240,8 +238,7 @@ function FleetFloorLine({ rate }: { rate: TtsSpeakingRate }) {
       <span className="font-semibold text-ink">What the cost model uses:</span>{" "}
       {fleet.basis}. A Clear call-minute costs{" "}
       {formatRupeeRateExact(fleet.cost_floor_inr_per_min)} at that rate; a rate card
-      is refused below {formatRupeeRateExact(fleet.refusal_floor_inr_per_min)}, which
-      stays where it is whatever this measurement says.{" "}
+      is refused below {formatRupeeRateExact(fleet.refusal_floor_inr_per_min)}.{" "}
       {fleet.floor_above_refusal ? (
         <span className="font-semibold text-danger">
           The measured cost is ABOVE that bound — some rungs may be under water

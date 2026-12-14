@@ -1796,3 +1796,20 @@ def test_the_conftest_fixture_pins_the_implicit_clock_and_only_the_implicit_cloc
     assert ai_quota.month_is_ending(past) is False
     # Explicit: still the real answer, so the edge is still under test.
     assert ai_quota.month_is_ending(past, now=dt(2026, 8, 31, 23, 50, tzinfo=IST)) is True
+
+
+async def test_the_published_assist_estimate_is_for_our_gemini_while_it_answers(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Counted at the Azure model's price while Gemini answered, the screen promised a number of
+    uses the allowance does not hold (or fewer than it does)."""
+    from apps.api.agents import assist_leg
+
+    class Leg:
+        serves_dashboard = True
+
+    tenant_id = await _tenant("self_serve")
+    before = await _quota(tenant_id)
+    assert before.assist_model == get_settings().azure_openai_model
+    monkeypatch.setattr(assist_leg, "_google_leg", lambda _model: Leg())
+    assert (await _quota(tenant_id)).assist_model == get_settings().copilot_fast_model

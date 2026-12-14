@@ -255,13 +255,14 @@ export function voiceUsage(
 export type LotSplit =
   | {
       kind: "call";
-      lot_id: string;
+      /** Absent on the part no purchase could cover: it was owed, and the next top-up paid it. */
+      lot_id?: string;
       credits: string;
       minutes: string;
       inr_per_min: string;
       voice_tier: VoiceTier;
     }
-  | { kind: "ai_assist"; lot_id: string; credits: string };
+  | { kind: "ai_assist"; lot_id?: string; credits: string };
 
 /**
  * The lot splits a wallet entry drew, or `undefined` when the row carries none we trust.
@@ -288,8 +289,8 @@ export function readLotSplits(entry: unknown): readonly LotSplit[] | undefined {
   for (const item of raw) {
     if (typeof item !== "object" || item === null) return undefined;
     const row = item as Record<string, unknown>;
-    if (!isFilledString(row.lot_id) || !isMoneyString(row.credits))
-      return undefined;
+    if (row.lot_id !== undefined && !isFilledString(row.lot_id)) return undefined;
+    if (!isMoneyString(row.credits)) return undefined;
     if (row.kind === "ai_assist") {
       splits.push({
         kind: "ai_assist",
