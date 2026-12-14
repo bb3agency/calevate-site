@@ -82,10 +82,12 @@ export function Templates({
   const [open, setOpen] = useState<string | null>(null);
   const finish = useFinishWhatsApp(session);
   const finishFeedback = useActionFeedback(finish, { errorDisplay: "inline" });
-  // Calevate's standard templates that never reached Meta: the account's set-up re-submits
-  // them (`accounts.finish_setup`), and nothing else does.
+  // Standard templates that never reached Meta are re-submitted together by the account's
+  // set-up, which does it only until every one has gone once (`accounts.finish_setup`). Any
+  // other unsent template is sent again from its own row.
+  const sentBySetup = (t: WhatsAppTemplate) => t.origin === "calevate" && !account.templates_submitted;
   const unsent = (templates.data ?? []).some(
-    (t) => t.account_id === account.id && t.origin === "calevate" && t.status === "submit_failed",
+    (t) => t.account_id === account.id && t.status === "submit_failed" && sentBySetup(t),
   );
 
   return (
@@ -170,6 +172,9 @@ export function Templates({
                     </button>
                   </span>
                 </div>
+                {t.status === "submit_failed" && !sentBySetup(t) && (
+                  <SendAgain session={session} template={t} canWrite={canWrite && account.status === "connected"} />
+                )}
                 {expanded && (
                   <div className="mt-2 space-y-1">
                     <p className="max-w-prose whitespace-pre-wrap rounded-md bg-ink/[0.04] px-3 py-2 text-body text-ink">
@@ -200,6 +205,55 @@ export function Templates({
         </ul>
       )}
     </Section>
+  );
+}
+
+/**
+ * Sends a template Meta never received again, as it was written. Meta being unreachable is
+ * not a refusal of the words, so nothing has to be typed again; the server takes the same
+ * name back only while the stored copy is unsent (`templates.insert_template`).
+ */
+function SendAgain({
+  session,
+  template,
+  canWrite,
+}: {
+  session: Session;
+  template: WhatsAppTemplate;
+  canWrite: boolean;
+}) {
+  const create = useCreateTemplate(session);
+  const feedback = useActionFeedback(create, { errorDisplay: "inline" });
+  const stillUnsent = create.data?.status === "submit_failed";
+  return (
+    <div className="mt-2 space-y-2">
+      <ActionButton
+        variant="secondary-sm"
+        status={stillUnsent ? "idle" : feedback.status}
+        disabled={!canWrite}
+        aria-label={`Send ${titleOf(template)} to Meta again`}
+        onClick={() =>
+          feedback.run({
+            account_id: template.account_id,
+            name: template.name,
+            language: template.language,
+            category: template.category === "MARKETING" ? "MARKETING" : "UTILITY",
+            body: template.body,
+            variables: template.variables.map((v) => ({ label: v.label, example: v.example })),
+          })
+        }
+        pendingLabel="Sending…"
+        successLabel="Sent"
+      >
+        Send again
+      </ActionButton>
+      {stillUnsent && (
+        <p role="status" className="text-meta text-warn">
+          Meta did not take it. Try again in a few minutes.
+        </p>
+      )}
+      {feedback.error != null && <ProblemNotice error={feedback.error} />}
+    </div>
   );
 }
 
@@ -275,7 +329,14 @@ function TemplateForm({
           placeholder={eg.messageTitle}
           maxLength={60}
         />
-        <span className={FIELD_HINT}>{name ? `Meta will know it as ${name}.` : "A few words you will recognise."}</span>
+        {/* Meta's names are a-z, 0-9 and _ only, so a title in Telugu or Hindi leaves none. */}
+        <span className={FIELD_HINT}>
+          {name
+            ? `Meta will know it as ${name}.`
+            : title.trim()
+              ? "Use English letters. The message can be in any language."
+              : "A few words you will recognise."}
+        </span>
       </label>
 
       <RadioGroup
@@ -341,6 +402,7 @@ function TemplateForm({
                   className={FIELD}
                   value={labels[i] ?? ""}
                   placeholder="Customer's name"
+                  maxLength={60}
                   onChange={(e) => setLabels((all) => Object.assign([...all], { [i]: e.target.value }))}
                 />
               </label>
@@ -350,6 +412,7 @@ function TemplateForm({
                   className={FIELD}
                   value={examples[i] ?? ""}
                   placeholder="Ravi"
+                  maxLength={200}
                   onChange={(e) => setExamples((all) => Object.assign([...all], { [i]: e.target.value }))}
                 />
               </label>
