@@ -4882,12 +4882,30 @@ def _owes_usage(snapshot: ExecutionSnapshot) -> bool:
     return snapshot.cost is not None or _metered_by_attested_minute(snapshot)
 
 
+#: `meta.kind` of the row standing for a phone leg whose length the phone company never told us:
+#: no cost, so the money boards count it as not priced rather than free.
+_PHONE_UNHEARD_KIND: Final = "phone_leg_unheard"
+
+
 def _transferred_line(snapshot: ExecutionSnapshot, caller_s: Decimal) -> TransferredLine | None:
     """The legs of a call a person took on our own account's line (D-1097), or None. The client
     is billed the caller's whole leg, as on a line the engine rents us; this is what the part
     after the engine left costs us. A person who was reached for a time nobody stated is
-    costed at the longest it can have been: the rest of the caller's leg."""
+    costed at the longest it can have been: the rest of the caller's leg.
+
+    The business's own phone, rung in our loop's place, is the same two legs with the client billed
+    for none of them. One nobody stated a time for is not guessed at (`_PHONE_UNHEARD_KIND`)."""
     leg = snapshot.handoff
+    if (phone := snapshot.phone_leg) is not None:
+        engine_s, earlier_s = caller_s, Decimal(0)
+        if leg is not None and leg.engine_left_after_s is not None:
+            engine_s = min(Decimal(leg.engine_left_after_s), caller_s)
+            earlier_s = Decimal(leg.duration_s or 0)
+        person_s = Decimal(phone.person_s or 0)
+        line_s = Decimal(phone.caller_s) if phone.caller_s is not None else engine_s + person_s
+        return TransferredLine(
+            engine_s=engine_s, caller_s=max(line_s, engine_s), person_s=person_s + earlier_s
+        )
     if leg is None or leg.engine_left_after_s is None:
         return None
     engine_s = min(Decimal(leg.engine_left_after_s), caller_s)
@@ -5389,6 +5407,7 @@ async def _meter(tenant_id: UUID, call_id: UUID, snapshot: ExecutionSnapshot) ->
                 snapshot=snapshot,
                 own_model=minute_cost.own_model if minute_cost is not None else None,
                 voice=voice,
+                minute_cost=minute_cost,
             )
 
         duration_s = _billable_seconds(snapshot, tenant_id=tenant_id, call_id=call_id)
@@ -5607,6 +5626,9 @@ async def _meter(tenant_id: UUID, call_id: UUID, snapshot: ExecutionSnapshot) ->
             (qty for unit_type, qty, _ in rows if unit_type == "tts_kchars"), Decimal("0")
         )
         ledger = [(unit_type, qty, unit_cost, meta) for unit_type, qty, unit_cost in rows]
+        if snapshot.phone_leg is not None and snapshot.phone_leg.person_s is None:
+            unheard = {**json.loads(meta), "kind": _PHONE_UNHEARD_KIND, "unit": "line_min"}
+            ledger.append(("other", Decimal(1), None, _json(unheard)))
         for position, used in enumerate(snapshot.backup_usage):
             served = {
                 **json.loads(meta),
@@ -6019,6 +6041,14 @@ _TOKENS_IN_UNIT: Final[Mapping[str, Decimal]] = {
 }
 
 
+#: `meta.paid_for` of phone line minutes nobody had told us of when the call was metered.
+_LINE: Final = "phone_line"
+_STAMPED_LINE_SQL: Final = (
+    "SELECT max(CAST(meta->>'line_minutes' AS numeric)) FROM usage_events "
+    "WHERE call_id = :cid AND tenant_id = :tid AND meta->>'kind' IS DISTINCT FROM :late"
+)
+
+
 async def _meter_what_came_late(
     session: AsyncSession,
     *,
@@ -6027,6 +6057,7 @@ async def _meter_what_came_late(
     snapshot: ExecutionSnapshot,
     own_model: str | None,
     voice: VoiceTier,
+    minute_cost: MinuteCost | None = None,
 ) -> int:
     """Our cost for what a call used that nobody had reported when it was metered: a call closed
     without its loop's last word is metered from the last account of it we held, and the report
@@ -6085,6 +6116,17 @@ async def _meter_what_came_late(
             f"{used.component}:{used.provider}:{used.model}",
             await _backup_rows(session, used, tenant_id=tenant_id, call_id=call_id, at=at),
         )
+    if minute_cost is not None and minute_cost.line_minutes:
+        # The line's minutes are in the call's own minute row, so what is held of them is its stamp
+        # and what earlier late reports added.
+        stamped = await session.scalar(
+            text(_STAMPED_LINE_SQL),
+            {"cid": call_id, "tid": tenant_id, "late": LATE_REPORT_META_KIND},
+        )
+        recorded[_LINE, "line_min"] = recorded.get((_LINE, "line_min"), Decimal(0)) + Decimal(
+            stamped or 0
+        )
+        owe(_LINE, [("line_min", minute_cost.line_minutes, minute_cost.line_inr_per_min)])
     for who, unit, qty, price in owed:
         await session.execute(
             text(

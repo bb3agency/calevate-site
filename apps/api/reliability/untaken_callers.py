@@ -104,4 +104,44 @@ async def why_untaken(carrier_call_id: str) -> str:
     return why if why in get_args(Untaken) else ""
 
 
-__all__ = ["Untaken", "loop_has_had", "note_untaken", "phone_for", "why_untaken"]
+def _phone_key(carrier_call_id: str) -> str:
+    return f"calevate:voice:phone-rung:{carrier_call_id}"
+
+
+#: The phone was rung and has not been heard of since.
+_RUNG: Final = "rung"
+
+
+async def note_phone_rung(carrier_call_id: str) -> None:
+    """The call's record waits for word of that phone, whose leg we pay for."""
+    try:
+        await get_redis().set(_phone_key(carrier_call_id), _RUNG, ex=_NOTE_KEPT_S, nx=True)
+    except Exception as exc:  # its seconds are still costed when they come
+        log.warning("phone_rung_unnoted", extra={"error": type(exc).__name__})
+
+
+async def note_phone_talked(carrier_call_id: str, seconds: int) -> None:
+    """Kept for a caller our loop never had, whose call is recorded only once it is over."""
+    await get_redis().set(_phone_key(carrier_call_id), str(seconds), ex=_NOTE_KEPT_S)
+
+
+async def phone_rung(carrier_call_id: str) -> tuple[bool, int | None]:
+    """(the business's phone was rung for this caller, the seconds it was on the call once told)."""
+    try:
+        told = str(await get_redis().get(_phone_key(carrier_call_id)) or "")
+    except Exception as exc:
+        log.warning("phone_rung_unread", extra={"error": type(exc).__name__})
+        return False, None
+    return bool(told), int(told) if told.isdigit() else None
+
+
+__all__ = [
+    "Untaken",
+    "loop_has_had",
+    "note_phone_rung",
+    "note_phone_talked",
+    "note_untaken",
+    "phone_for",
+    "phone_rung",
+    "why_untaken",
+]

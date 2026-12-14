@@ -39,7 +39,7 @@ from apps.api.engine.own_stack import ran_on
 from apps.api.ops.engine_minute_routes import _row
 from apps.workers import pipeline
 from calevate_shared.config import Settings
-from calevate_shared.engine import ExecutionSnapshot, HandoffLeg
+from calevate_shared.engine import ExecutionSnapshot, HandoffLeg, PhoneLeg
 from calevate_shared.events import CallBackupUsage, CallBilling, CallLlmUsage
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import create_async_engine
@@ -784,3 +784,80 @@ async def test_a_late_report_of_a_clear_call_adds_no_voice(clean_prices: None) -
     assert await pipeline._meter(tenant_id, call_id, first) > 0
     more = first.model_copy(update={"tts_characters": 2000})
     assert await pipeline._meter(tenant_id, call_id, more) == 0
+
+
+# --- the business's own phone, rung in our loop's place -------------------------------------
+
+
+def _not_taken(ref: str, call_id: UUID, phone: PhoneLeg) -> ExecutionSnapshot:
+    return _snapshot("pipecat", ref, call_id, 0).model_copy(
+        update={
+            "duration_s": None,
+            "llm_usage": None,
+            "billing": CallBilling(keys="llm", carrier_only=True, billed_seconds=phone.caller_s),
+            "phone_leg": phone,
+        }
+    )
+
+
+async def _our_cost(tenant_id: UUID) -> Decimal:
+    async with tenant_session(tenant_id) as session:
+        return Decimal((await margin_for_tenant(session, tenant_id=tenant_id))["cost_inr"])
+
+
+async def test_a_phone_rung_for_a_caller_we_never_had_costs_both_legs(clean_prices: None) -> None:
+    """95 seconds is two minutes in steps of 30 and 71 is one and a half."""
+    await _attest("pipecat", "carrier", "0.38")
+    tenant_id, call_id, ref = await _call_on("pipecat", "studio")
+    snapshot = _not_taken(ref, call_id, PhoneLeg(caller_s=95, person_s=71))
+    assert await pipeline._meter(tenant_id, call_id, snapshot) > 0
+    assert await pipeline._meter(tenant_id, call_id, snapshot) == 0
+    assert await _our_cost(tenant_id) == Decimal("1.33")
+    assert await _debits(tenant_id) == 0 and await _unpriced_rows(tenant_id) == 0
+
+
+async def test_a_phone_leg_nobody_told_us_of_is_not_priced_until_it_is(clean_prices: None) -> None:
+    await _attest("pipecat", "carrier", "0.38")
+    tenant_id, call_id, ref = await _call_on("pipecat", "studio")
+    untold = _not_taken(ref, call_id, PhoneLeg(caller_s=95))
+    assert await pipeline._meter(tenant_id, call_id, untold) > 0
+    assert await _our_cost(tenant_id) == Decimal("0.76")
+    assert await _unpriced_rows(tenant_id) == 1
+    told = _not_taken(ref, call_id, PhoneLeg(caller_s=95, person_s=71))
+    assert await pipeline._meter(tenant_id, call_id, told) == 1
+    assert await pipeline._meter(tenant_id, call_id, told) == 0
+    assert await _late_rows(tenant_id, call_id) == [("line_min", Decimal("1.5"), Decimal("0.38"))]
+    assert await _our_cost(tenant_id) == Decimal("1.33") and await _debits(tenant_id) == 0
+
+
+@pytest.mark.parametrize(
+    ("caller_s", "before", "line_minutes"),
+    [
+        # 140 s on the line is 2.5 minutes, of which the agent's minute holds one.
+        (140, None, "3"),
+        # The caller's leg not told of yet: at least as long as the agent and the phone.
+        (None, None, "3"),
+        # Put through once before, 20 s: one more step of 30.
+        (140, 20, "3.5"),
+    ],
+)
+async def test_a_lost_caller_is_charged_for_the_agent_and_we_pay_both_lines(
+    clean_prices: None, caller_s: int | None, before: int | None, line_minutes: str
+) -> None:
+    await _attest("pipecat", "studio", "3.90")
+    await _attest("pipecat", "carrier", "0.38")
+    tenant_id, call_id, ref = await _call_on("pipecat", "studio")
+    leg = HandoffLeg(outcome="connected", raw_status="", duration_s=before, engine_left_after_s=42)
+    snapshot = _no_tokens(_snapshot("pipecat", ref, call_id, 42)).model_copy(
+        update={
+            "phone_leg": PhoneLeg(caller_s=caller_s, person_s=90),
+            "handoff": leg if before is not None else None,
+        }
+    )
+    assert await pipeline._meter(tenant_id, call_id, snapshot) > 0
+    rows = await _usage(tenant_id, call_id)
+    assert rows["telephony_s"][0] == Decimal(42)
+    meta = rows["platform_min"][2]
+    assert Decimal(meta["billed_minutes"]) == 1
+    assert Decimal(meta["line_minutes"]) == Decimal(line_minutes)
+    assert await _unpriced_rows(tenant_id) == 0

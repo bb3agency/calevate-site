@@ -6050,6 +6050,16 @@ class RecallOutcome(StrEnum):
 HandoffLegOutcome = Literal["connected", "unreached", "in_progress", "unknown"]
 
 
+class PhoneLeg(BaseModel):
+    """The second leg of a call put through to the business's own phone because no agent of ours
+    could have it."""
+
+    #: The caller's whole leg, once the phone company has said it is over.
+    caller_s: int | None = None
+    #: The phone's. None: it was rung and the phone company never said for how long.
+    person_s: int | None = None
+
+
 class HandoffLeg(BaseModel):
     """The SECOND call leg — the one the ENGINE placed to a human when the agent handed
     the caller over (D-533).
@@ -6244,6 +6254,9 @@ class ExecutionSnapshot(BaseModel):
     #: transfer object — which is every call that was never handed over, and is NOT the
     #: same as a leg that failed (`outcome="unreached"`).
     handoff: HandoffLeg | None = None
+    #: The business's own phone, rung for a caller our loop could not take or lost. Our cost and
+    #: never the client's.
+    phone_leg: PhoneLeg | None = None
 
 
 #: Why an adapter could not promise the listing was the whole window. Values are a

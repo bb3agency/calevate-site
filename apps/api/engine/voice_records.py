@@ -321,6 +321,11 @@ class CallFacts(BaseModel):
     #: When the business's own phone was rung, because our loop lost them and could not have them
     #: back. Nothing after it is an agent's time.
     phoned_at: datetime | None = None
+    #: The business's own phone was rung for a caller our loop never had.
+    rung: bool = False
+    #: How long that phone was on the call: 0 when nobody took it, None until the phone company
+    #: has said.
+    phone_s: int | None = None
     #: The phone company's own charge for the call, once it said.
     charged: ChargedFacts | None = None
 
@@ -328,6 +333,14 @@ class CallFacts(BaseModel):
     def transfers(self) -> int:
         """How many times they were put through and came back."""
         return sum(not part.dropped for part in self.parts)
+
+    @property
+    def phone_was_rung(self) -> bool:
+        return self.rung or self.phoned_at is not None
+
+    @property
+    def phone_unheard(self) -> bool:
+        return self.phone_was_rung and self.phone_s is None
 
 
 def call_ref(tenant_id: UUID, call_id: UUID) -> str:
@@ -520,6 +533,7 @@ async def take_back(session: AsyncSession, row: CallRow, *, again_at: int = 0) -
             "began_ms": max(0, round((now - row.answered_at).total_seconds() * 1000)),
             "again_at": again_at or facts.again_at,
             "phoned_at": None,
+            "phone_s": None,
         }
     )
     await session.execute(

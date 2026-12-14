@@ -45,6 +45,7 @@ from calevate_shared.engine import (
     LlmProvider,
     NumberSearch,
     NumberSpec,
+    PhoneLeg,
     ProvisionedNumber,
     RecallOutcome,
     WebhookVerdict,
@@ -371,6 +372,10 @@ def call_document(row: CallRow) -> dict[str, Any]:
             "recorded": row.recorded,
             **_hand_over_facts(row, facts),
             "agentSeconds": _agent_seconds(row, facts, report),
+            # The business's own phone, rung in our loop's place.
+            "phone": {"lineSeconds": row.carrier_s, "seconds": facts.phone_s}
+            if facts.phone_was_rung and (row.carrier_s or row.opened_at is not None)
+            else None,
             "settledAt": _iso(row.settled_at),
         },
         "report": report.model_dump(mode="json") if report is not None else None,
@@ -603,6 +608,9 @@ def snapshot_of(document: Mapping[str, Any]) -> ExecutionSnapshot:
         if call.get("lineSeconds")
         else ran_on(call.get("spokenBy")),
         handoff=_hand_over_leg(call),
+        phone_leg=PhoneLeg(caller_s=phone["lineSeconds"], person_s=phone["seconds"])
+        if (phone := call.get("phone"))
+        else None,
         not_placed_reason=_not_placed_reason(call, status),
         engine=records.ENGINE,
     )

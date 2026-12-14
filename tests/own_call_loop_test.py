@@ -63,7 +63,7 @@ from apps.api.engine.vendor_http import EngineRejectedError
 from apps.api.forwarding.testing import LookupVerdict
 from apps.api.kb import service as kb_service
 from apps.api.main import app
-from apps.api.reliability import call_claims, loop_reading
+from apps.api.reliability import call_claims, loop_reading, untaken_callers
 from apps.api.reliability.call_claims import (
     came_back_claim,
     forward_claim,
@@ -1012,13 +1012,127 @@ async def test_a_business_that_gave_a_phone_has_it_rung_and_pays_nothing(
         "Duration": "95",
         "AnswerTime": "x",
     }
-    await callback(None, over)
+    assert dial[0].get("redirect") == "false" and dial[0].get("action") == dial[0].get(
+        "callbackUrl"
+    )
+    told = str(dial[0].get("callbackUrl")).split("example.test")[-1]
+    assert "/plivo/phone-result?" in told
+    # The record waits for word of that phone, whose leg we pay for.
+    assert await callback(None, over) == "awaiting_phone"
+    with pytest.MonkeyPatch.context() as patch:
+        noted: list[dict[str, Any]] = []
+
+        async def enqueue(job: str, payload: dict[str, Any], *args: Any, **kwargs: Any) -> str:
+            noted.append(payload)
+            return "job"
+
+        patch.setattr(webhook_routes, "enqueue", enqueue)
+        leg = {"DialALegUUID": call, "DialBLegUUID": "b-1", "DialAction": "answer"}
+        await hooks.post(told, data=leg)
+        assert noted == [], "only the end of the leg says how long it was"
+        await hooks.post(told, data={**leg, "DialAction": "hangup", "DialBLegDuration": "71"})
+    assert await voice_calls.settle_carrier_event({}, noted[0]) == "phone:heard"
     assert await _calls_of(place) == [("failed", "loop_down", None)]
+    assert await _phone_of(call) == (95, 71)
+    assert await voice_calls.settle_carrier_event({}, noted[0]) == "phone:known"
 
     # A phone that forwards to us shows our own number: ringing it again would never end.
     again = await hooks.post(_asks("plivo/answer"), data=_comes_in(place, "in-again", place.e164))
     themselves = await hooks.post(_asks("plivo/answer"), data=_comes_in(place, "in-self", STAFF))
     assert "<Dial" not in again.text and "<Dial" not in themselves.text
+
+
+async def _phone_of(call: str) -> tuple[int | None, int | None] | None:
+    found = await records.find_call(call)
+    assert found is not None
+    leg = (await PipecatEngine().get_execution(records.call_ref(*found))).phone_leg
+    return None if leg is None else (leg.caller_s, leg.person_s)
+
+
+async def test_a_phones_leg_told_first_unanswered_or_never(
+    place: Place, hooks: httpx.AsyncClient, carrier: FakeCarrier
+) -> None:
+    await _loop_is("down")
+    await _give_a_phone(place)
+
+    async def rung() -> str:
+        call = f"in-{uuid.uuid4()}"
+        await hooks.post(_asks("plivo/answer"), data=_comes_in(place, call))
+        return call
+
+    def ended(call: str, seconds: int) -> dict[str, str]:
+        answered = {"AnswerTime": "x"} if seconds else {}
+        over = {**_comes_in(place, call), "CallStatus": "completed", "Duration": str(seconds)}
+        return {**over, **answered}
+
+    first = await rung()
+    leg = {"DialALegUUID": first, "DialAction": "hangup"}
+    assert await callback(None, leg, kind="phone") == "phone:untold"
+    told = {**leg, "DialBLegDuration": "33"}
+    assert await callback(None, told, kind="phone") == "phone:kept"
+    assert await callback(None, ended(first, 40)) == "closed"
+    assert await _phone_of(first) == (40, 33)
+
+    nobody = await rung()
+    assert await callback(None, ended(nobody, 0)) == "closed"
+    assert await _phone_of(nobody) is None
+    rang_out = await rung()
+    assert await callback(None, ended(rang_out, 12)) == "awaiting_phone"
+    silent = {"DialALegUUID": rang_out, "DialStatus": "no-answer"}
+    assert await callback(None, silent, kind="phone") == "phone:heard"
+    assert await _phone_of(rang_out) == (12, 0)
+
+    never = await rung()
+    assert await callback(None, ended(never, 50)) == "awaiting_phone"
+    handle = records.call_ref(*(await records.find_call(never) or pytest.fail("no call")))
+    carrier.said[never] = CarrierEvent(
+        carrier="plivo", carrier_call_id=never, status="completed", terminal=True, duration_s=50
+    )
+    await voice_calls.sweep_voice_calls({})
+    assert await ingests(handle) == 0, "it has just ended"
+    await set_call(handle, "carrier_over_at = now() - make_interval(mins => 3)")
+    await voice_calls.sweep_voice_calls({})
+    assert await _phone_of(never) == (50, None) and await ingests(handle) == 1
+    late = {"DialALegUUID": never, "DialAction": "hangup", "DialBLegDuration": "44"}
+    assert await callback(None, late, kind="phone") == "phone:heard"
+    assert await _phone_of(never) == (50, 44) and await ingests(handle) == 2
+
+
+async def test_a_rung_phone_is_still_costed_when_the_note_of_it_is_lost(
+    place: Place, hooks: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Redis does not answer, or not in time: the caller is put through all the same, the call is
+    settled without waiting, and the phone's leg is added when it is told of."""
+    await _loop_is("down")
+    await _give_a_phone(place)
+
+    class NoRedis:
+        async def set(self, *_a: object, **_kw: object) -> None:
+            raise ConnectionError("away")
+
+        async def get(self, *_a: object) -> None:
+            raise ConnectionError("away")
+
+    async def too_slow(_call: str) -> None:
+        raise TimeoutError
+
+    call = f"in-{uuid.uuid4()}"
+    with monkeypatch.context() as away:
+        away.setattr(carrier_routes, "note_phone_rung", too_slow)
+        said = await hooks.post(_asks("plivo/answer"), data=_comes_in(place, call))
+    assert "<Dial" in said.text
+    with monkeypatch.context() as away:
+        away.setattr(untaken_callers, "get_redis", NoRedis)
+        await untaken_callers.note_phone_rung(call)
+        over = {**_rang(place, call), "Duration": "60"}
+        assert await callback(None, over) == "closed"
+    handle = records.call_ref(*(await records.find_call(call) or pytest.fail("no call")))
+    leg = {"DialALegUUID": call, "DialAction": "hangup", "DialBLegDuration": "50"}
+    assert await callback(None, leg, kind="phone") == "phone:heard"
+    assert await _phone_of(call) == (60, 50) and await ingests(handle) == 2
+    # Nothing is written back to a call whose facts have been cleared or erased.
+    await set_call(handle, "dial_sealed = NULL")
+    assert await callback(None, leg, kind="phone") == "unknown"
 
 
 async def test_no_phone_is_rung_for_a_number_whose_agent_is_off(
@@ -1331,6 +1445,39 @@ async def test_when_they_cannot_have_the_agent_back_their_business_is_rung_and_n
     snapshot = await PipecatEngine().get_execution(handle)
     assert snapshot.duration_s is not None and snapshot.duration_s < 60
     assert len(snapshot.transcript) == 2, "what had been said is not lost with the process"
+    assert await _phone_of(call) == (1900, None)
+    told = str(phoned[0].get("callbackUrl"))
+    assert parse_qs(urlsplit(told).query)["ref"] == [handle]
+    leg = {"DialALegUUID": call, "DialAction": "hangup", "DialBLegDuration": "1800"}
+    before = await ingests(handle)
+    assert await callback(handle, leg, kind="phone") == "phone:heard"
+    assert await _phone_of(call) == (1900, 1800) and await ingests(handle) == before + 1
+
+
+async def test_a_lost_caller_on_their_business_phone_settles_once_both_legs_are_told(
+    place: Place, loop: httpx.AsyncClient, hooks: httpx.AsyncClient
+) -> None:
+    """The loop was alive and reported while the caller was still talking to their business."""
+    opened = await _has(loop, place)
+    handle, call = opened["engine_call_id"], opened["_carrier_call_id"]
+    row = await records.read_call(handle)
+    facts = row.facts().model_copy(update={"phoned_at": datetime.now(UTC)})
+    async with tenant_session(place.tenant) as session:
+        await records.save_facts(session, facts, row.id)
+    await report(loop, handle, cut_off=False)
+    assert await ingests(handle) == 0
+    await callback(handle, {"CallUUID": call, **_ENDED, "Duration": "300"})
+    assert await ingests(handle) == 0, "the phone's own leg is still to be told"
+    leg = {"DialALegUUID": call, "DialAction": "hangup", "DialBLegDuration": "250"}
+    assert await callback(handle, leg, kind="phone") == "phone:heard"
+    snapshot = await PipecatEngine().get_execution(handle)
+    assert snapshot.duration_s == 42 and await _phone_of(call) == (300, 250)
+    assert await ingests(handle) == 1
+    # The caller's own leg told only after the call was settled: what it adds is asked for.
+    await set_call(handle, "carrier_s = NULL")
+    over = {"CallUUID": call, **_ENDED, "Duration": "310"}
+    assert await callback(handle, over) == "already_settled"
+    assert await _phone_of(call) == (310, 250) and await ingests(handle) == 2
 
 
 async def test_exotel_rings_the_business_and_gives_the_caller_back_if_it_does_not_answer(
