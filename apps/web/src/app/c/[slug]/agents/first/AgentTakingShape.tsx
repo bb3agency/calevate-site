@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Check, ChevronDown } from "lucide-react";
 
+import { AgentMark } from "@/components/console/agentMark";
+import { Panel } from "@/components/console/panel";
 import { StatusPill } from "@/components/console/statusPill";
 import { TEXT_ACTION } from "@/components/console/section";
 import { VoicePreviewButton } from "@/components/voicePreviewButton";
@@ -79,7 +81,7 @@ export function AgentTakingShape({
 
   const header = (
     <div className="flex min-w-0 items-center gap-3">
-      <Monogram name={title} />
+      <Monogram id={agent?.id ?? null} name={title} />
       <div className="min-w-0 flex-1">
         <p className="break-words text-heading text-ink">{title ?? <span className="text-ink-faint">Your agent</span>}</p>
         <p className="text-pretty break-words text-meta text-ink-muted">
@@ -116,8 +118,8 @@ export function AgentTakingShape({
 
   if (compact) {
     return (
-      <details className="group rounded-card border border-line bg-surface shadow-card">
-        <summary className="flex cursor-pointer list-none items-center gap-3 px-4 py-3 [&::-webkit-details-marker]:hidden">
+      <details className="group rounded-card border border-line bg-surface">
+        <summary className="flex cursor-pointer list-none items-center gap-3 px-(--panel-x) py-3 [&::-webkit-details-marker]:hidden">
           <div className="min-w-0 flex-1">{header}</div>
           <ChevronDown
             aria-hidden
@@ -125,41 +127,36 @@ export function AgentTakingShape({
           />
           <span className="sr-only">Show your agent so far</span>
         </summary>
-        <div className="border-t border-line">{body}</div>
+        <div className="border-t border-line px-(--panel-x) py-(--panel-y)">{body}</div>
       </details>
     );
   }
 
   return (
-    <section
-      aria-labelledby="first-agent-card"
-      className="overflow-hidden rounded-card border border-line bg-surface shadow-card"
-    >
-      <header className="flex items-center gap-3 border-b border-line px-5 py-4">
-        <h2 id="first-agent-card" className="sr-only">
-          Your agent so far
-        </h2>
-        <div className="min-w-0 flex-1">{header}</div>
-        {agent && !agent.published ? <StatusPill>Draft</StatusPill> : null}
-        {agent?.published ? <StatusPill tone="ok">Ready to try</StatusPill> : null}
-      </header>
-      {body}
+    <section aria-labelledby="first-agent-card">
+      <Panel>
+        <header className="mb-(--panel-y) flex items-center gap-3 border-b border-line pb-(--panel-y)">
+          <h2 id="first-agent-card" className="sr-only">
+            Your agent so far
+          </h2>
+          <div className="min-w-0 flex-1">{header}</div>
+          {agent && !agent.published ? <StatusPill>Draft</StatusPill> : null}
+          {agent?.published ? <StatusPill tone="ok">Ready to try</StatusPill> : null}
+        </header>
+        {body}
+      </Panel>
     </section>
   );
 }
 
-/** The first letter of the agent's name in a circle, or a dotted ring before it has one. */
-export function Monogram({ name }: { name: string | null }) {
-  const initial = name ? Array.from(name.trim())[0]?.toUpperCase() : undefined;
+/** The agent's own mark, in its own colour from the moment it exists; its dashed outline before. */
+export function Monogram({ id, name }: { id: string | null; name: string | null }) {
+  if (name) return <AgentMark id={id} name={name} size="lg" />;
   return (
     <span
       aria-hidden
-      className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[16px] font-semibold ${
-        initial ? "bg-brand-soft text-brand-strong" : "border-[1.5px] border-dashed border-ink/20"
-      }`}
-    >
-      {initial ?? ""}
-    </span>
+      className="size-9 shrink-0 rounded-[30%] rounded-bl-[10%] border-[1.5px] border-dashed border-ink/20"
+    />
   );
 }
 
@@ -178,10 +175,10 @@ function Row({
 }) {
   const done = pieces.find((piece) => piece.id === id)?.done === true;
   return (
-    <li className="flex gap-3 px-5 py-4">
+    <li className="flex gap-3 py-4 first:pt-0 last:pb-0">
       <Tick done={done} pop={fresh.has(id)} />
       <div className="min-w-0 flex-1">
-        <h3 className="text-meta font-medium text-ink-muted">
+        <h3 className="text-meta font-semibold text-ink-muted">
           <span className="sr-only">{done ? "Done: " : "To do: "}</span>
           {title}
         </h3>

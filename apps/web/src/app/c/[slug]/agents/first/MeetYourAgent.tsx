@@ -8,6 +8,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { ArrowLeft, X } from "lucide-react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
+import { PageTop } from "@/components/console/pageTop";
+import { PageStack, Panel } from "@/components/console/panel";
 import { TEXT_ACTION } from "@/components/console/section";
 import { CopilotPanel } from "@/components/copilot/CopilotPanel";
 import { focusMain } from "@/components/copilot/workspace/AssistantWorkspace";
@@ -151,14 +153,16 @@ export function MeetYourAgent({ slug }: { slug: string }) {
   const agentWaitsForProfile = stage === "agent" && startLanguage === null;
 
   let body: React.ReactNode;
-  if (!write.unknown && !write.allowed) body = <RestrictionNote reason={write.reason} />;
-  else if (run.isError) body = <ProblemNotice error={run.error} onRetry={() => void run.refetch()} />;
-  else if (agents.isError) body = <ProblemNotice error={agents.error} onRetry={() => void agents.refetch()} />;
+  // Every step brings its own panel; a refusal, a failure or the wait does not.
+  const bare = (words: React.ReactNode) => <Panel>{words}</Panel>;
+  if (!write.unknown && !write.allowed) body = bare(<RestrictionNote reason={write.reason} />);
+  else if (run.isError) body = bare(<ProblemNotice error={run.error} onRetry={() => void run.refetch()} />);
+  else if (agents.isError) body = bare(<ProblemNotice error={agents.error} onRetry={() => void agents.refetch()} />);
   // `loaded` waits on the agent's calls, so a failed read would otherwise hold the skeleton for good.
   else if (agent !== null && calls.isError)
-    body = <ProblemNotice error={calls.error} onRetry={() => void calls.refetch()} />;
+    body = bare(<ProblemNotice error={calls.error} onRetry={() => void calls.refetch()} />);
   else if (!loaded || stage === null || write.unknown || agentWaitsForProfile)
-    body = <Skeleton rows={6} label="Getting your agent ready…" />;
+    body = bare(<Skeleton rows={6} label="Getting your agent ready…" />);
   else if (pip)
     body = (
       <PipPanel
@@ -174,7 +178,7 @@ export function MeetYourAgent({ slug }: { slug: string }) {
   else {
     const data = run.data!;
     // A step that needs what an earlier one makes goes back to that one when it is missing.
-    const lost = (label: string) => <Skeleton rows={4} label={label} />;
+    const lost = (label: string) => bare(<Skeleton rows={4} label={label} />);
     switch (stage) {
       case "brief":
         body = (
@@ -292,62 +296,54 @@ export function MeetYourAgent({ slug }: { slug: string }) {
   );
 
   return (
-    <div className="pb-8">
-      {/* One row from `lg`: the screen's name, the three steps, and the way out, so the step
-          itself starts high enough to fit a laptop screen. */}
-      <div className="mb-5 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-3 lg:grid-cols-[auto_minmax(0,1fr)_auto] lg:gap-x-8">
-        <h1 className="text-title text-ink">Meet your agent</h1>
-        <div
-          className="col-span-2 row-start-2 min-w-0 lg:col-span-1 lg:col-start-2 lg:row-start-1"
-          role="group"
-          aria-label="Your progress"
-        >
-          <StepRail
-            steps={STEPS}
-            current={step}
-            layout="row"
-            onGo={(to) => to < step && setStage(RAIL_STAGES[to] ?? "brief")}
-          />
+    <>
+      <PageTop
+        title="Meet your agent"
+        actions={
+          write.allowed ? (
+            <ActionButton variant="secondary" status={dismissFeedback.status} successLabel="Skipped" onClick={skip}>
+              <X aria-hidden className="h-3.5 w-3.5" />
+              Skip for now
+            </ActionButton>
+          ) : undefined
+        }
+      />
+      <PageStack>
+        <div role="group" aria-label="Your progress">
+          <Panel>
+            <StepRail
+              steps={STEPS}
+              current={step}
+              layout="row"
+              onGo={(to) => to < step && setStage(RAIL_STAGES[to] ?? "brief")}
+            />
+          </Panel>
         </div>
-        {write.allowed && (
-          <ActionButton
-            variant="secondary-sm"
-            className="shrink-0 justify-self-end"
-            status={dismissFeedback.status}
-            successLabel="Skipped"
-            onClick={skip}
-          >
-            <X aria-hidden className="h-3.5 w-3.5" />
-            Skip for now
-          </ActionButton>
-        )}
-      </div>
 
-      {/* Two columns from `lg` while the agent is being made: the step, as wide as its cards
-          need, and the agent taking shape beside it. Once it is made (its first call and
-          after) the card only restates steps 1 and 2 and competes with the call being read,
-          so the step stands alone. The rail sits above both, so the step is not squeezed. */}
-      {stage === "result" || stage === "team" ? (
-        // The team step is two columns from `lg` (the agent, then what is next), so it takes
-        // the width the call read-back does not need.
-        <section className={`min-w-0 ${stage === "team" ? "max-w-5xl" : "max-w-2xl"}`} aria-label="This step">
-          {body}
-        </section>
-      ) : (
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(17rem,20rem)] lg:gap-8 xl:gap-12">
-          <div className="min-w-0 lg:hidden">{card(true)}</div>
-          <section className="min-w-0 max-w-2xl" aria-label="This step">
+        {/* Two columns from `lg` while the agent is being made: the step, as wide as its cards
+            need, and the agent taking shape beside it. Once it is made (its first call and
+            after) the card only restates steps 1 and 2 and competes with the call being read,
+            so the step stands alone. The rail sits above both, so the step is not squeezed. */}
+        {stage === "result" || stage === "team" ? (
+          <section className="min-w-0" aria-label="This step">
             {body}
           </section>
-          <aside className="hidden min-w-0 lg:block" aria-label="Your agent as it takes shape">
-            <div className="space-y-3 lg:sticky lg:top-4">
-              <Meter pieces={pieces} loaded={loaded} />
-              {card(false)}
-            </div>
-          </aside>
-        </div>
-      )}
-    </div>
+        ) : (
+          <div className="grid grid-cols-1 items-start gap-(--panel-gap) lg:grid-cols-[minmax(0,1fr)_minmax(17rem,20rem)] xl:grid-cols-[minmax(0,1fr)_23.25rem]">
+            <div className="min-w-0 lg:hidden">{card(true)}</div>
+            <section className="min-w-0" aria-label="This step">
+              {body}
+            </section>
+            <aside className="hidden min-w-0 lg:block" aria-label="Your agent as it takes shape">
+              <div className="space-y-3 lg:sticky lg:top-4">
+                <Meter pieces={pieces} loaded={loaded} />
+                {card(false)}
+              </div>
+            </aside>
+          </div>
+        )}
+      </PageStack>
+    </>
   );
 }
 
@@ -355,7 +351,7 @@ export function MeetYourAgent({ slug }: { slug: string }) {
 function AgentGone({ slug }: { slug: string }) {
   const { href } = useClientRealm();
   return (
-    <div className="space-y-4">
+    <Panel className="space-y-4">
       <p className="text-body text-ink">Your first agent was deleted.</p>
       <div className="flex flex-wrap gap-3">
         <Link href={href(`/c/${slug}/agents/new`)} className={PRIMARY_BUTTON}>
@@ -365,7 +361,7 @@ function AgentGone({ slug }: { slug: string }) {
           Bring it back
         </Link>
       </div>
-    </div>
+    </Panel>
   );
 }
 

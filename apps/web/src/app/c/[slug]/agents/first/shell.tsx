@@ -4,10 +4,11 @@ import { useEffect, useRef, type FormEvent, type ReactNode } from "react";
 import { ArrowLeft, Check } from "lucide-react";
 
 import { ActionButton, type FeedbackStatus } from "@/components/arc/feedback";
+import { Panel } from "@/components/console/panel";
 
 /**
  * ONE STEP OF "MEET YOUR AGENT": its question as the heading, what it needs, and its one
- * primary action.
+ * primary action, on one white panel.
  *
  * On a phone the action sits in an opaque, full-width bar pinned to the bottom, in the thumb's
  * reach, padded for the home indicator (`env(safe-area-inset-bottom)`); the form keeps
@@ -39,7 +40,7 @@ export function StepScreen({
   aside,
   eyebrow,
   asForm = true,
-  framed = false,
+  onCanvas = false,
   titleAside,
   titleId,
 }: {
@@ -64,9 +65,8 @@ export function StepScreen({
   /** False when the step holds a form of its own (the voice picker), which may not sit in
    *  another: the step is then a plain block and its action a button, not a submit. */
   asForm?: boolean;
-  /** The question and its fields as one card (the first card, PLAN §5). The action stays
-   *  outside it, so on a phone it is still the pinned bar. */
-  framed?: boolean;
+  /** The step brings panels of its own (the agent beside what is next), so it gets none here. */
+  onCanvas?: boolean;
   /** Beside the question on its line (the first card's language picker). */
   titleAside?: ReactNode;
   /** The heading's id, for a field the question itself names. */
@@ -86,56 +86,57 @@ export function StepScreen({
     go();
   };
   const Root = asForm ? "form" : "div";
+  const Sheet = onCanvas ? "div" : Panel;
 
   return (
     <Root
       {...(asForm ? { noValidate: true, onSubmit: submit } : {})}
       className={`min-w-0 lg:pb-0 ${primary || aside ? "pb-36" : "pb-4"}`}
     >
-      {onBack ? (
-        <button
-          type="button"
-          onClick={onBack}
-          className="press -ml-2 mb-2 inline-flex min-h-8 items-center gap-1.5 rounded-md px-2 text-meta font-medium text-ink-muted transition-colors duration-(--duration-fast) hover:bg-ink/[0.04] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11"
-        >
-          <ArrowLeft aria-hidden className="h-3.5 w-3.5" />
-          Back
-        </button>
-      ) : null}
-      {eyebrow ? <div className="mb-1">{eyebrow}</div> : null}
-      <div className={framed ? "ledger-surface rounded-card border border-line bg-surface p-4 sm:p-5" : ""}>
+      <Sheet>
+        {onBack ? (
+          <button
+            type="button"
+            onClick={onBack}
+            className="press -ml-2 -mt-1.5 mb-1 inline-flex min-h-8 items-center gap-1.5 rounded-md px-2 text-meta font-medium text-ink-muted transition-colors duration-(--duration-fast) hover:bg-ink/[0.04] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11"
+          >
+            <ArrowLeft aria-hidden className="h-3.5 w-3.5" />
+            Back
+          </button>
+        ) : null}
+        {eyebrow ? <div className="mb-1">{eyebrow}</div> : null}
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-          <h2 ref={heading} id={titleId} tabIndex={-1} className="text-balance text-title text-ink focus:outline-none">
-            {title}
-          </h2>
-          {titleAside}
-        </div>
-        {hint ? <div className="mt-1 max-w-prose text-body text-ink-muted">{hint}</div> : null}
-        <div className={framed ? "mt-4 space-y-4" : "mt-5 space-y-5"}>{children}</div>
-      </div>
-      {primary || aside ? (
-        <div className="fixed inset-x-0 bottom-0 z-sticky border-t border-line bg-surface px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] lg:static lg:mt-6 lg:bg-transparent lg:px-0 lg:pt-5 lg:pb-4">
-          <div className="mx-auto flex max-w-xl flex-col gap-1.5 lg:mx-0 lg:flex-row lg:items-center lg:gap-4">
-            {primary ? (
-              <ActionButton
-                type={asForm ? "submit" : "button"}
-                onClick={asForm ? undefined : go}
-                variant="primary-lg"
-                status={shown}
-                successLabel={successLabel}
-                disabled={disabled}
-                waitingFor={waitingFor}
-                className="w-full lg:w-auto"
-              >
-                {primary}
-              </ActionButton>
-            ) : null}
-            {aside ? (
-              <div className="flex flex-wrap items-center justify-center gap-x-4 lg:justify-start">{aside}</div>
-            ) : null}
+            <h2 ref={heading} id={titleId} tabIndex={-1} className="text-balance text-title text-ink focus:outline-none">
+              {title}
+            </h2>
+            {titleAside}
           </div>
-        </div>
-      ) : null}
+          {hint ? <div className="mt-1 max-w-prose text-body text-ink-muted">{hint}</div> : null}
+          <div className="mt-5 space-y-5 empty:hidden">{children}</div>
+        {primary || aside ? (
+          <div className="fixed inset-x-0 bottom-0 z-sticky border-t border-line bg-surface px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] lg:static lg:mt-5 lg:bg-transparent lg:px-0 lg:pt-4 lg:pb-0">
+            <div className="mx-auto flex max-w-xl flex-col gap-1.5 lg:mx-0 lg:max-w-none lg:flex-row lg:items-center lg:gap-4">
+              {primary ? (
+                <ActionButton
+                  type={asForm ? "submit" : "button"}
+                  onClick={asForm ? undefined : go}
+                  variant="primary-lg"
+                  status={shown}
+                  successLabel={successLabel}
+                  disabled={disabled}
+                  waitingFor={waitingFor}
+                  className="w-full lg:w-auto"
+                >
+                  {primary}
+                </ActionButton>
+              ) : null}
+              {aside ? (
+                <div className="flex flex-wrap items-center justify-center gap-x-4 lg:justify-start">{aside}</div>
+              ) : null}
+            </div>
+          </div>
+        ) : null}
+      </Sheet>
     </Root>
   );
 }
@@ -181,18 +182,18 @@ export function StepRail({
             <>
               <span
                 aria-hidden
-                className={`grid h-7 w-7 shrink-0 place-items-center rounded-[8px] border text-[12px] font-medium tabular-nums ${
+                className={`grid h-7 w-7 shrink-0 place-items-center rounded-[8px] border text-[12px] font-semibold tabular-nums ${
                   done
                     ? "border-brand-strong bg-brand-strong text-white"
                     : here
-                      ? "border-accent-stamp bg-accent-stamp-soft text-ink"
+                      ? "border-brand-strong bg-brand-soft font-semibold text-brand-strong"
                       : "border-line text-ink-faint"
                 }`}
               >
                 {done ? <Check className="h-3.5 w-3.5" strokeWidth={3} /> : index + 1}
               </span>
               <span
-                className={`${look.label} whitespace-nowrap text-body ${here ? "font-medium text-ink" : done ? "text-ink-muted" : "text-ink-faint"}`}
+                className={`${look.label} whitespace-nowrap text-body ${here ? "font-semibold text-ink" : done ? "text-ink-muted" : "text-ink-faint"}`}
               >
                 {entry.label}
               </span>
@@ -206,9 +207,9 @@ export function StepRail({
               className={`${look.item} ${row && index > 0 ? ROW.joined : ""}`}
             >
               {row && index > 0 ? (
-                <span aria-hidden className={`${ROW.line} ${done ? "bg-brand-strong" : here ? "bg-accent-stamp" : "bg-line"}`} />
+                <span aria-hidden className={`${ROW.line} ${done ? "bg-brand-strong" : here ? "bg-brand-bright" : "bg-line"}`} />
               ) : null}
-              <span aria-hidden className={`${look.bar} h-1 rounded-full ${done ? "bg-brand-strong" : here ? "bg-accent-stamp" : "bg-line"}`} />
+              <span aria-hidden className={`${look.bar} h-1 rounded-full ${done ? "bg-brand-strong" : here ? "bg-brand-bright" : "bg-line"}`} />
               {done && canGo(index) ? (
                 <button
                   type="button"
@@ -229,7 +230,7 @@ export function StepRail({
         })}
       </ol>
       <p className={`mt-2 text-meta text-ink-muted ${look.where}`}>
-        Step {at + 1} of {steps.length} · <span className="font-medium text-ink">{steps[at]?.label}</span>
+        Step {at + 1} of {steps.length} · <span className="font-semibold text-ink">{steps[at]?.label}</span>
       </p>
     </nav>
   );
@@ -255,7 +256,7 @@ const ROW = {
 } as const;
 
 const COLUMN = {
-  nav: "",
+  nav: "lg:-mx-1",
   // Three or four across on a narrow screen; one stacked column in the wide side column.
   list3: "grid grid-cols-3 gap-1.5 lg:grid-cols-1 lg:gap-1",
   list4: "grid grid-cols-4 gap-1.5 lg:grid-cols-1 lg:gap-1",
@@ -302,7 +303,7 @@ export function ChipChoice({
         size === "sm" ? "min-h-9 px-3 text-meta touch:min-h-11" : "min-h-10 px-3.5 text-body touch:min-h-11"
       } ${
         checked
-          ? "border-brand-strong bg-brand-soft font-medium text-brand-strong"
+          ? "border-brand-strong bg-brand-soft font-semibold text-brand-strong"
           : "border-line bg-surface text-ink hover:border-ink/30"
       } ${disabled ? "cursor-not-allowed opacity-50" : ""}`}
     >
