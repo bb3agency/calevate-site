@@ -59,6 +59,7 @@ from calevate_shared.events import (
     CallStatus,
     CallTimeline,
     EngineProblemKind,
+    NotPlacedReason,
     TranscriptTurn,
     TurnTiming,
 )
@@ -71,7 +72,7 @@ from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.core.settings import env_var_for, get_settings
 from apps.api.db.base import uuid7
-from apps.api.db.session import tenant_session
+from apps.api.db.session import joined_tenant_session, tenant_session
 from apps.api.engine import voice_records as records
 from apps.api.engine.business_places import has_room
 from apps.api.engine.capabilities import (
@@ -82,9 +83,11 @@ from apps.api.engine.capabilities import (
     require_speech_leg,
 )
 from apps.api.engine.carrier_refusals import (
+    NUMBER_NOT_ON_ACCOUNT,
     SETUP_REFUSAL_CODES,
     note_setup_refusal,
     papers_hold,
+    setup_refusal,
 )
 from apps.api.engine.carriers import (
     Carrier,
@@ -94,6 +97,7 @@ from apps.api.engine.carriers import (
     lines_were_full,
     number_at,
     number_handle,
+    refused_for_our_account,
 )
 from apps.api.engine.catalogue import (
     HostedVoiceListing,
@@ -125,6 +129,7 @@ from apps.api.engine.own_stack import (
 from apps.api.engine.recording_source import EngineRecordingSource
 from apps.api.engine.vendor_http import (
     REQUEST_TIMEOUT_S,
+    EngineRateLimitedError,
     EngineRejectedError,
     lines_busy_error,
     request_never_sent,
@@ -239,6 +244,49 @@ async def _refuse_without_a_loop() -> None:
         # Counted like a dial the engine failed, so the second one holds every other.
         await note_dial_failure()
         raise outage_hold_error()
+
+
+async def caller_id_held(tenant_id: UUID, caller_id: E164) -> ProblemError | None:
+    """Why no call goes out from this number while the phone company has stopped the business's
+    papers, or None: what a dial asks, for a screen that says a campaign is calling nobody."""
+    line = await _line_of_caller_id(tenant_id, caller_id)
+    return await papers_hold(tenant_id, caller_id) if line.name == "plivo" else None
+
+
+async def _account_to_dial_from(line: Carrier, tenant_id: UUID, caller_id: E164) -> Carrier:
+    """`line_of_number` for a dial: a read made before the phone company is asked to ring, so any
+    failure of it is refused as not placed. Read as "it may have rung", the owner is told so, and
+    a campaign person waits ten minutes on a call nobody made."""
+    # Imported here: `outage` reads the engine in use from this package.
+    from apps.api.engine.outage import counts_as_engine_down, note_dial_failure, outage_hold_error
+
+    try:
+        return await line_of_number(line, caller_id, strict=True)
+    except ProblemError as exc:
+        if isinstance(exc, EngineRejectedError) and exc.object_absent:
+            refused = setup_refusal(NUMBER_NOT_ON_ACCOUNT)
+            await note_setup_refusal(refused, tenant_id=tenant_id, caller_id=caller_id)
+            raise refused from exc
+        if counts_as_engine_down(exc):
+            await note_dial_failure()
+            raise outage_hold_error() from exc
+        if isinstance(exc, EngineRateLimitedError | EngineRejectedError):
+            raise
+        raise _precondition(
+            "phone company account",
+            detail="The phone company did not answer while the call was being prepared, so "
+            "nobody was called.",
+            remediation="Try again in a minute. If it keeps failing, contact us.",
+        ) from exc
+
+
+def _not_placed_reason(call: Mapping[str, Any], status: CallStatus) -> NotPlacedReason | None:
+    """Why the phone company took this dial and never rang it, when that was not the person's."""
+    if status != "failed":
+        return None
+    if lines_were_full(call.get("carrier"), call.get("cause")):
+        return "lines_full"
+    return "refused" if refused_for_our_account(call.get("carrier"), call.get("cause")) else None
 
 
 # --- one call as our own document, and that document as a snapshot ------------------------
@@ -542,9 +590,7 @@ def snapshot_of(document: Mapping[str, Any]) -> ExecutionSnapshot:
         backup_usage=_stand_in_usage(report),
         billing=ran_on(call.get("spokenBy")),
         handoff=_hand_over_leg(call),
-        not_placed_reason="lines_full"
-        if status == "failed" and lines_were_full(call.get("carrier"), call.get("cause"))
-        else None,
+        not_placed_reason=_not_placed_reason(call, status),
         engine=records.ENGINE,
     )
 
@@ -577,7 +623,7 @@ async def _line_of_caller_id(tenant_id: UUID, caller_id: E164) -> Carrier:
     """The carrier that holds the number a dial presents: no other can present it. A number with
     no record here (our own test lines) or none naming its carrier is on the one new numbers are
     bought on."""
-    async with tenant_session(tenant_id) as session:
+    async with joined_tenant_session(tenant_id) as session:
         handle = await session.scalar(
             text(_CALLER_ID_HANDLE_SQL), {"e": caller_id, "provider": records.ENGINE}
         )
@@ -739,7 +785,7 @@ class PipecatEngine:
         self._ready_to_dial(agent.config, line)
         if line.name == "plivo" and (held := await papers_hold(tenant_id, ctx.from_e164)):
             raise held
-        line = await line_of_number(line, ctx.from_e164, strict=True)
+        line = await _account_to_dial_from(line, tenant_id, ctx.from_e164)
         opening = fill_spoken_line(
             ctx.opening or first_words(agent), {**call_variables(to, ctx, opening="")}
         )
@@ -1136,6 +1182,7 @@ __all__ = [
     "TIME_LIMIT_MARGIN_S",
     "PipecatEngine",
     "call_document",
+    "caller_id_held",
     "needed_keys",
     "number_handle",
     "report_quality",

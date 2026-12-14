@@ -7,13 +7,16 @@ submission is absorbed as a duplicate instead of ringing the person a second tim
 
 from __future__ import annotations
 
+import uuid
 from datetime import UTC, datetime, timedelta
 
 import pytest
 from apps.api.db.session import tenant_session
 from apps.api.engine import get_engine
+from apps.api.follow_ups import runner
 from apps.api.ingest.routes import SECRET_HEADER
 from sqlalchemy import text
+from tests.follow_ups_support import set_new_lead_call
 from tests.lead_ingest_test import SECRET, _client, _tenant_with_ingest
 
 
@@ -75,3 +78,38 @@ async def test_an_unconfirmed_dial_is_kept_and_its_retry_never_rings_twice(
     assert len(calls) == 1, "one possible ring, never a second"
     assert calls[0][1] == leads[0][0], "the possible call is on the lead's call log"
     assert note is not None and note["call_id"] == str(calls[0][0])
+
+
+async def _keys(tenant_id: uuid.UUID) -> list[str]:
+    async with tenant_session(tenant_id) as session:
+        rows = await session.execute(
+            text("SELECT source_execution_id FROM scheduled_callbacks WHERE status = 'scheduled'")
+        )
+        return [str(key) for key in rows.scalars()]
+
+
+@pytest.mark.parametrize("bookable", [True, False])
+async def test_a_first_call_whose_answer_was_lost_keeps_its_next_try(
+    monkeypatch: pytest.MonkeyPatch, bookable: bool
+) -> None:
+    """The engine did place it and nobody answered: with no next try booked the Follow-up left
+    the step with its tries unused. One that cannot be booked never undoes the delivery, whose
+    retry would ring the person again."""
+    tenant_id, _agent_id, webhook_id = await _tenant_with_ingest()
+    await set_new_lead_call(uuid.UUID(str(tenant_id)), retries=1, retry_minutes=30)
+
+    async def _timed_out(*_args: object, **_kwargs: object) -> None:
+        raise TimeoutError("the vendor did not answer")
+
+    monkeypatch.setattr(get_engine(), "start_outbound_call", _timed_out)
+    if not bookable:
+        monkeypatch.setattr(runner, "book_retry", _timed_out)
+    async with _client() as http:
+        answer = await http.post(
+            f"/hooks/v1/ingest/{webhook_id}",
+            json={"phone_number": "9876508889", "full_name": "Maybe Rung"},
+            headers={SECRET_HEADER: SECRET},
+        )
+    assert answer.status_code == 202 and answer.json()["dispatched"] is None, answer.text
+    keys = await _keys(tenant_id)
+    assert [key.rsplit(":", 1)[1] for key in keys] == (["1"] if bookable else [])

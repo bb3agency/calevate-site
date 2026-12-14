@@ -1005,6 +1005,22 @@ async def ingest_lead(
             "call_unconfirmed",
             {"call_id": str(unconfirmed.call_id), "code": unconfirmed.code},
         )
+        # The next try too: if the call did go out and nobody answered, it is the only one left.
+        # In a SAVEPOINT, for the reason the placed call's bookkeeping below is.
+        try:
+            async with session.begin_nested():
+                await follow_up_runner.book_retry(
+                    session,
+                    tenant_id=config.tenant_id,
+                    run_id=run.id,
+                    step=call_step,
+                    lead_id=resolved_lead,
+                    agent_id=agent_id,
+                    phone_e164=phone,
+                    attempt=0,
+                )
+        except Exception as exc:
+            _alarm_bookkeeping(resolved_lead, exc)
         record_speed_to_lead(time.time() - received_at, outcome="dial_unconfirmed")
         log.warning(
             "lead_callback_unconfirmed",
@@ -1070,19 +1086,7 @@ async def ingest_lead(
                 attempt=0,
             )
     except Exception as exc:
-        log.error(
-            "dial_bookkeeping_failed",
-            extra={"lead_id": str(resolved_lead), "step": "ingest", "error": type(exc).__name__},
-        )
-        alert(
-            "CORE_LOGIC",
-            "dial_bookkeeping_failed",
-            detail=(
-                f"a new lead's call the voice platform accepted could not be recorded "
-                f"(ingest, {type(exc).__name__}); it was not dialled again"
-            ),
-            lead_id=str(resolved_lead),
-        )
+        _alarm_bookkeeping(resolved_lead, exc)
     elapsed = time.time() - received_at
     record_speed_to_lead(elapsed, outcome="dispatched")
     log.info(
@@ -1090,6 +1094,22 @@ async def ingest_lead(
         extra={"lead_id": str(resolved_lead), "speed_to_lead_s": round(elapsed, 2)},
     )
     return {"lead_id": resolved_lead, "dispatched": True, "call_handle": handle}
+
+
+def _alarm_bookkeeping(lead_id: UUID, exc: Exception) -> None:
+    log.error(
+        "dial_bookkeeping_failed",
+        extra={"lead_id": str(lead_id), "step": "ingest", "error": type(exc).__name__},
+    )
+    alert(
+        "CORE_LOGIC",
+        "dial_bookkeeping_failed",
+        detail=(
+            f"a new lead's call the voice platform accepted could not be recorded "
+            f"(ingest, {type(exc).__name__}); it was not dialled again"
+        ),
+        lead_id=str(lead_id),
+    )
 
 
 async def next_allowed_dial(rule: str, *, now: datetime) -> datetime:

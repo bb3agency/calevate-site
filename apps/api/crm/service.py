@@ -3737,21 +3737,6 @@ async def _refuse_when_call_back_booked(session: AsyncSession, call_id: UUID) ->
     return cb_status in ("refused", "missed", "failed", "cancelled")
 
 
-async def link_callback(session: AsyncSession, *, handle: str, parent_call_id: UUID) -> None:
-    """Stamp the new call as a follow-up of the old one, by engine handle.
-
-    Separate from `dispatch_call` on purpose: that function is the ONE outbound entry
-    point and must not grow a parameter per caller (D-21 button, campaigns, webhooks).
-    """
-    await session.execute(
-        text(
-            "UPDATE calls SET callback_of_call_id = :parent, updated_at = now() "
-            "WHERE engine_call_id = :handle"
-        ),
-        {"parent": parent_call_id, "handle": handle},
-    )
-
-
 __all__ = [
     "CALLBACK_OUTCOMES",
     "DAILY_CALL_CLASSES",
@@ -3789,7 +3774,6 @@ __all__ = [
     "lead_phone",
     "lead_timeline",
     "leads_ranked_by_id",
-    "link_callback",
     "list_calls",
     "list_leads",
     "list_leads_page",

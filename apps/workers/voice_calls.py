@@ -38,7 +38,13 @@ from apps.api.db.base import uuid7
 from apps.api.db.result import rowcount_of
 from apps.api.db.session import dialled_number_session, tenant_session, untenanted_session
 from apps.api.engine import voice_records as records
-from apps.api.engine.carriers import CarrierEvent, carrier, line_of_number, read_event
+from apps.api.engine.carriers import (
+    CarrierEvent,
+    carrier,
+    line_of_number,
+    read_event,
+    refused_for_our_account,
+)
 from apps.api.engine.voice_records import CallFacts, CallRow
 from apps.api.reliability.engine_intake_keys import open_delivery
 from apps.api.reliability.service import mark_inbox_failed, mark_inbox_processed
@@ -293,6 +299,19 @@ def _alarm_unanswered(row: CallRow) -> None:
     )
 
 
+def _alarm_refused(row: CallRow, cause: str) -> None:
+    """A dial the phone company took and then would not place for our account. No client is named:
+    every client calling from that account meets it."""
+    alert(
+        "CORE_LOGIC",
+        "engine_dial_setup_refused",
+        detail=f"Plivo took a dial and did not place it: {cause}. Nobody was rung, and every dial "
+        "meets the same refusal until our account there, its balance or the calling number is "
+        "fixed (runbook: carriers, Plivo).",
+        episode=f"{row.carrier}:{cause.strip().lower()}",
+    )
+
+
 async def _close_unopened(session: AsyncSession, row: CallRow, event: CarrierEvent) -> None:
     """A call the loop never took: nobody picked up, or somebody did and was refused, or met
     silence. A refusal left its reason in `cause`, and only silence is an outage."""
@@ -300,6 +319,8 @@ async def _close_unopened(session: AsyncSession, row: CallRow, event: CarrierEve
     refused = row.cause
     if connected and not refused:
         _alarm_unanswered(row)
+    if row.direction == "outbound" and refused_for_our_account(row.carrier, event.cause):
+        _alarm_refused(row, event.cause)
     await _close(
         session,
         row,

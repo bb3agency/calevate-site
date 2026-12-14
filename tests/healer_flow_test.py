@@ -435,6 +435,39 @@ async def test_a_campaign_archived_while_the_line_was_held_is_not_resumed_on_res
     assert restored.campaigns_resumed == 1
 
 
+async def test_a_campaign_whose_agent_was_archived_while_held_is_not_resumed() -> None:
+    tenant_id, agent_id, _ = await _published("gone")
+    campaign_id = uuid7()
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text(
+                "INSERT INTO campaigns (id, tenant_id, agent_id, name, classification, "
+                "status, concurrency, launched_at, created_at, updated_at) VALUES (:id, :t, "
+                ":a, 'Renewals', 'service', 'running', 1, now(), now(), now())"
+            ),
+            {"id": campaign_id, "t": tenant_id, "a": agent_id},
+        )
+    incident_id = await _incident(tenant_id=tenant_id, agent_id=agent_id)
+    async with tenant_session(tenant_id) as session:
+        await protection.protect_agent(
+            session, tenant_id=tenant_id, incident_id=incident_id, agent_id=agent_id
+        )
+        await session.execute(
+            text("UPDATE agents SET status = 'archived', archived_at = now() WHERE id = :a"),
+            {"a": agent_id},
+        )
+    async with tenant_session(tenant_id) as session:
+        restored = await protection.restore_agent(
+            session, tenant_id=tenant_id, incident_id=incident_id, agent_id=agent_id
+        )
+        status = (
+            await session.execute(
+                text("SELECT status FROM campaigns WHERE id = :c"), {"c": campaign_id}
+            )
+        ).scalar()
+    assert (restored.campaigns_resumed, status) == (0, "paused")
+
+
 async def test_the_wallet_does_not_lift_a_healer_hold() -> None:
     tenant_id, agent_id, _ = await _published("wallet")
     incident_id = await _incident(tenant_id=tenant_id, agent_id=agent_id)

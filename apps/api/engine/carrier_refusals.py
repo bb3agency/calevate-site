@@ -40,7 +40,7 @@ from apps.api.core.alerting import alert
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.db.base import uuid7
-from apps.api.db.session import tenant_session
+from apps.api.db.session import joined_tenant_session, tenant_session
 from apps.api.engine.vendor_http import lines_busy_error
 
 log = get_logger(__name__)
@@ -232,7 +232,7 @@ def _alarm(code: str, tenant_id: UUID) -> None:
 
 async def papers_hold(tenant_id: UUID, caller_id: str) -> ProblemError | None:
     """The refusal for a dial from the business's own number while its papers are held."""
-    async with tenant_session(tenant_id) as session:
+    async with joined_tenant_session(tenant_id) as session:
         held = await session.scalar(
             text(_HELD_SQL), {"tid": tenant_id, "account": "plivo", "e": caller_id}
         )

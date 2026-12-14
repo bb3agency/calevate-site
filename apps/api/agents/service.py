@@ -2418,13 +2418,18 @@ async def lift_healer_silence(session: AsyncSession, *, tenant_id: UUID, agent_i
                 "UPDATE agents SET inbound_silenced_at = CASE WHEN CAST(:next AS text) IS NULL "
                 "THEN NULL ELSE inbound_silenced_at END, inbound_silence_reason = "
                 "CAST(:next AS text), updated_at = now() WHERE id = :aid "
-                "AND inbound_silence_reason = :healer AND deleted_at IS NULL RETURNING id"
+                "AND inbound_silence_reason = :healer AND deleted_at IS NULL RETURNING status"
             ),
             {"aid": agent_id, "next": next_reason, "healer": INBOUND_SILENCE_HEALER},
         )
     ).first()
     if moved is None:
         return False
+    if moved[0] == "archived":
+        # Archived while held: it answers nothing, and an archived agent is refused a publish,
+        # which would fail this for ever and leave the incident open. Bringing it back
+        # publishes it (`lifecycle.restore_agent`).
+        return True
     # take_calls=False: a live agent is republished live, and one the owner switched off
     # while it was held stays off rather than coming back on the phone.
     await publish_agent(session, tenant_id=tenant_id, agent_id=agent_id, take_calls=False)
