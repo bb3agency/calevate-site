@@ -7,12 +7,12 @@ import { useActionFeedback, type FeedbackStatus } from "@/components/arc/feedbac
 import { NO_DIALER_REASON, NO_DIALER_SETUP, useFollowUpActions } from "@/components/calls/followUpActions";
 
 import {
+  FIELD,
   NoticeBox,
   ProblemNotice,
   RestrictionNote,
   SECONDARY_BUTTON_SM,
   Skeleton,
-  StatusBadge,
   formatCount,
   formatIST,
   formatISTStamp,
@@ -20,7 +20,10 @@ import {
   MonoValue,
 } from "@/components/ui";
 import { CopyButton } from "@/components/interior/copy-button";
-import { PageHeader } from "@/components/console/pageHeader";
+import { PageTop } from "@/components/console/pageTop";
+import { PageColumns, PageStack, Panel } from "@/components/console/panel";
+import { ResultChip } from "@/components/console/resultChip";
+import { Section } from "@/components/console/section";
 import { canDialOut } from "@/lib/agentState";
 import { useAgents } from "@/lib/api/agents";
 import { useLeadNouns } from "@/lib/businessCapabilities";
@@ -31,6 +34,7 @@ import { useClientRealm } from "@/lib/api/session";
 import { useCopilotSurface } from "@/lib/copilot/registry";
 import { asText } from "@/lib/copilot/types";
 import { calledTimes, leadNextStep, leadTitle, sourceLabel, stageSetBy } from "@/lib/leadLabels";
+import { stageResult } from "@/lib/resultTone";
 
 import { AssigneeSelect } from "../AssigneeSelect";
 import { STATUSES, StatusSelect } from "../StatusSelect";
@@ -169,32 +173,32 @@ export function LeadDetailScreen({ slug, leadId }: { slug: string; leadId: strin
       { key: "lead_id", label: "Lead id", value: leadId },
       ...(lead.data
         ? [
-            { key: "status", label: "Stage", value: lead.data.status },
-            { key: "source", label: "Where the lead came from", value: lead.data.source },
-            { key: "call_count", label: "Calls with this lead", value: String(lead.data.call_count) },
-            {
-              key: "is_repeat_caller",
-              label: "Has this person called before?",
-              value: lead.data.is_repeat_caller ? "yes" : "no",
-            },
-            { key: "created_at", label: "First seen (IST)", value: formatISTStamp(lead.data.created_at) },
-            { key: "updated_at", label: "Last changed (IST)", value: formatISTStamp(lead.data.updated_at) },
-            {
-              key: "captured_fields",
-              label: "Captured detail names on file (the field names, never their values)",
-              value: Object.keys(lead.data.data ?? {}).join(", ") || "none",
-            },
-            {
-              key: "assigned",
-              label: "Does this lead have an owner?",
-              value: lead.data.assigned_to == null ? "no" : "yes, one team member",
-            },
-            {
-              key: "last_call_id",
-              label: "Most recent call id",
-              value: lead.data.last_call_id ?? "none",
-            },
-          ]
+          { key: "status", label: "Stage", value: lead.data.status },
+          { key: "source", label: "Where the lead came from", value: lead.data.source },
+          { key: "call_count", label: "Calls with this lead", value: String(lead.data.call_count) },
+          {
+            key: "is_repeat_caller",
+            label: "Has this person called before?",
+            value: lead.data.is_repeat_caller ? "yes" : "no",
+          },
+          { key: "created_at", label: "First seen (IST)", value: formatISTStamp(lead.data.created_at) },
+          { key: "updated_at", label: "Last changed (IST)", value: formatISTStamp(lead.data.updated_at) },
+          {
+            key: "captured_fields",
+            label: "Captured detail names on file (the field names, never their values)",
+            value: Object.keys(lead.data.data ?? {}).join(", ") || "none",
+          },
+          {
+            key: "assigned",
+            label: "Does this lead have an owner?",
+            value: lead.data.assigned_to == null ? "no" : "yes, one team member",
+          },
+          {
+            key: "last_call_id",
+            label: "Most recent call id",
+            value: lead.data.last_call_id ?? "none",
+          },
+        ]
         : []),
       { key: "timeline_shown", label: "History entries loaded", value: String(events.length) },
       {
@@ -224,153 +228,123 @@ export function LeadDetailScreen({ slug, leadId }: { slug: string; leadId: strin
 
   const headerActions = lead.data
     ? followUp.groupActions({
-        key: lead.data.id,
-        name: leadTitle(lead.data),
-        phone: lead.data.phone_e164,
-        leadId: lead.data.id,
-        leadStatus: lead.data.status,
-      })
+      key: lead.data.id,
+      name: leadTitle(lead.data),
+      phone: lead.data.phone_e164,
+      leadId: lead.data.id,
+      leadStatus: lead.data.status,
+    })
     : [];
   const callHeld = headerActions.find((action) => action.id === "call" && action.disabled);
 
+  const person = lead.data;
+  const stageChip = person ? stageResult(person.status) : null;
+  const next = person ? leadNextStep(person) : null;
+  const history = (
+    <LeadTimeline
+      session={session}
+      leadId={leadId}
+      timeline={timeline}
+      events={events}
+      timelineTotal={timelineTotal}
+      impersonating={me.data?.impersonating}
+      slug={slug}
+      href={href}
+    />
+  );
+
   return (
-    <div className="max-w-4xl space-y-8 pb-12">
-      <PageHeader back={{ href: href(`/c/${slug}/leads`), label: "All people" }} />
+    <PageStack>
+      <PageTop
+        back={{ href: href(`/c/${slug}/leads`), label: "All people" }}
+        title={person ? leadTitle(person) : undefined}
+        status={
+          person && stageChip ? (
+            <>
+              <ResultChip family={stageChip.family} mark={stageChip.mark}>
+                {stageLabel(person.status)}
+              </ResultChip>
+              <span className="text-meta text-ink-muted">{stageSetBy(person.status_set_by)}</span>
+            </>
+          ) : undefined
+        }
+        summaryPending={lead.isLoading}
+        summary={
+          person ? (
+            <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              {/* IN FULL (D-436) and as text, never an `href` (hard rule 6); the copy button
+                  copies the E.164 form. */}
+              <span className="inline-flex items-center gap-1 tabular-nums text-ink">
+                <MonoValue>{formatPhone(person.phone_e164)}</MonoValue>
+                <CopyButton value={person.phone_e164} label="Copy phone number" />
+              </span>
+              <span role="list" aria-label="About this lead" className="flex flex-wrap gap-1.5">
+                {[
+                  sourceLabel(person.source),
+                  calledTimes(person.call_count) ??
+                  `${formatCount(person.call_count)} ${person.call_count === 1 ? "call" : "calls"}`,
+                  `Updated ${formatIST(person.updated_at)}`,
+                ].map((fact) => (
+                  <span
+                    key={fact}
+                    role="listitem"
+                    className="rounded-md border border-line bg-surface px-2 py-0.5 text-meta tabular-nums text-ink-muted"
+                  >
+                    {fact}
+                  </span>
+                ))}
+              </span>
+            </span>
+          ) : undefined
+        }
+        actions={
+          person ? (
+            <ButtonGroup
+              label={`Actions for ${leadTitle(person)}`}
+              moreLabel={`More actions for ${leadTitle(person)}`}
+              actions={[
+                ...headerActions,
+                ...(person.last_call_id
+                  ? [{ id: "last-call", label: "Open the last call", href: href(`/c/${slug}/calls/${person.last_call_id}`) }]
+                  : []),
+              ]}
+            />
+          ) : undefined
+        }
+      />
 
-      {lead.error && <ProblemNotice error={lead.error} onRetry={() => void lead.refetch()} />}
-
-      {lead.isLoading ? (
-        <Skeleton rows={3} />
-      ) : lead.data ? (
-        <section aria-label={nouns.Lead}>
-          {/* IN FULL (D-436) and as text, never an `href` (hard rule 6); the copy button
-              copies the E.164 form. */}
-          <PageHeader
-            title={leadTitle(lead.data)}
-            status={
-              <>
-                <StatusBadge value={lead.data.status} label={stageLabel(lead.data.status)} />
-                <span className="text-meta text-ink-muted">{stageSetBy(lead.data.status_set_by)}</span>
-              </>
-            }
-            description={
-              <>
-                <span className="flex items-center gap-1 text-body tabular-nums text-ink">
-                  <MonoValue>{formatPhone(lead.data.phone_e164)}</MonoValue>
-                  <CopyButton value={lead.data.phone_e164} label="Copy phone number" />
-                </span>
-                {/* Chips, as on the call page: each fact wraps whole. */}
-                <span role="list" aria-label="About this lead" className="mt-1.5 flex flex-wrap gap-1.5">
-                  {[
-                    sourceLabel(lead.data.source),
-                    calledTimes(lead.data.call_count) ??
-                      `${formatCount(lead.data.call_count)} ${lead.data.call_count === 1 ? "call" : "calls"}`,
-                    `Updated ${formatIST(lead.data.updated_at)}`,
-                  ].map((fact) => (
-                    <span
-                      key={fact}
-                      role="listitem"
-                      className="rounded-md bg-surface-muted px-2 py-0.5 text-meta tabular-nums text-ink-muted"
-                    >
-                      {fact}
-                    </span>
-                  ))}
-                </span>
-              </>
-            }
-            actions={
-              <ButtonGroup
-                label={`Actions for ${leadTitle(lead.data)}`}
-                moreLabel={`More actions for ${leadTitle(lead.data)}`}
-                actions={[
-                  ...headerActions,
-                  ...(lead.data.last_call_id
-                    ? [{ id: "last-call", label: "Open the last call", href: href(`/c/${slug}/calls/${lead.data.last_call_id}`) }]
-                    : []),
-                ]}
-              />
-            }
+      <Panel className="space-y-3 empty:hidden">
+        {lead.error ? (
+          <ProblemNotice
+            what={person ? undefined : `This ${nouns.lead} did not load.`}
+            error={lead.error}
+            onRetry={() => void lead.refetch()}
           />
-
-          {/* A held call says why on the page: a disabled button's title is out of reach on
-              a phone and to a keyboard. */}
-          {callHeld?.hint ? (
-            <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2">
-              <p className="text-meta text-ink-muted">{callHeld.hint}</p>
-              {callHeld.hint === NO_DIALER_REASON && (
+        ) : null}
+        {/* A held call says why on the page: a disabled button's title is out of reach on
+            a phone and to a keyboard. */}
+        {callHeld?.hint ? (
+          <NoticeBox
+            tone="warn"
+            action={
+              callHeld.hint === NO_DIALER_REASON ? (
                 <Link href={href(NO_DIALER_SETUP.path(slug))} className={SECONDARY_BUTTON_SM}>
                   {NO_DIALER_SETUP.label}
                 </Link>
-              )}
-            </div>
-          ) : null}
-
-          {(leadNextStep(lead.data) || lead.data.last_call_headline) && (
-            <dl className="mt-4 max-w-2xl space-y-1 border-t border-line pt-4">
-              {leadNextStep(lead.data) && (
-                <div className="flex flex-wrap gap-x-3">
-                  <dt className="text-body text-ink-muted">Next step</dt>
-                  <dd className="text-body text-ink">{leadNextStep(lead.data)}</dd>
-                </div>
-              )}
-              {lead.data.last_call_headline && (
-                <div className="flex flex-wrap gap-x-3">
-                  <dt className="text-body text-ink-muted">Last call</dt>
-                  <dd className="text-body text-ink">{lead.data.last_call_headline}</dd>
-                </div>
-              )}
-            </dl>
-          )}
-
-          <LeadCallPermission
-            session={session}
-            leadId={leadId}
-            phone={lead.data.phone_e164}
-            calls={spokenCalls}
-            doNotCallHref={href(`/c/${slug}/do-not-call`)}
+              ) : undefined
+            }
+          >
+            {callHeld.hint}
+          </NoticeBox>
+        ) : null}
+        {members.error != null && (
+          <ProblemNotice
+            what="Your team did not load."
+            error={members.error}
+            onRetry={() => void members.refetch()}
           />
-
-          {/* What the agents captured about this person, under the business's own labels. */}
-          <div className="mt-4">
-            <LeadCaptured session={session} leadId={leadId} />
-          </div>
-
-          {/* The stage and owner are CHANGEABLE here (ux-audit LD1): this page is where the
-              decision is made, with the same shared selects and mutation as the table. */}
-          <div className="mt-4 grid grid-cols-1 gap-3 border-t border-line pt-4 sm:grid-cols-2 lg:max-w-xl">
-            <div className="flex flex-col gap-1">
-              <FieldHead label="Stage" status={editingField === "status" ? editing.status : "idle"} />
-              <StatusSelect
-                value={lead.data.status}
-                labels={stageLabels}
-                label={`Stage for ${lead.data.name ?? lead.data.phone_e164}`}
-                disabled={!mayAssign.allowed || editLead.isPending}
-                onChange={(next) => editing.run({ leadId, edit: { status: next } })}
-                className="h-9 rounded-md border border-line bg-surface px-2 text-sm text-ink disabled:cursor-not-allowed disabled:opacity-50 touch:min-h-11"
-              />
-            </div>
-            <div className="flex flex-col gap-1">
-              <FieldHead label="Owner" status={editingField === "owner" ? editing.status : "idle"} />
-              <AssigneeSelect
-                lead={lead.data}
-                members={members.data}
-                unavailableReason={
-                  members.error
-                    ? "Couldn't load your team. Reload to change owner."
-                    : mayAssign.reason
-                }
-                disabled={!mayAssign.allowed || editLead.isPending}
-                onChange={(userId) => editing.run({ leadId, edit: { assigned_to: userId } })}
-                className="h-9 rounded-md border border-line bg-surface px-2 text-sm text-ink touch:min-h-11"
-              />
-            </div>
-          </div>
-          <div className="mt-2">
-            <RestrictionNote reason={mayAssign.reason} />
-          </div>
-        </section>
-      ) : (
-        !lead.error && (
+        )}
+        {!lead.isLoading && !person && !lead.error ? (
           // react-query resolved with nothing, which is a broken premise rather than a
           // lead with no content. Say we have nothing rather than describing the lead as
           // having none.
@@ -388,22 +362,91 @@ export function LeadDetailScreen({ slug, leadId }: { slug: string; leadId: strin
               </span>
             }
           />
-        )
+        ) : null}
+      </Panel>
+
+      {lead.isLoading ? (
+        <Panel>
+          <Skeleton rows={3} />
+        </Panel>
+      ) : person ? (
+        <section aria-label={nouns.Lead}>
+          <PageColumns
+            sideFirst
+            side={
+              <>
+                {/* The stage and owner are CHANGEABLE here (ux-audit LD1): this page is where the
+                    decision is made, with the same shared selects and mutation as the table. */}
+                <Section panel title="Where this stands">
+                  <div className="space-y-4">
+                    {next || person.last_call_headline ? (
+                      <dl className="space-y-2">
+                        {next && (
+                          <div>
+                            <dt className="text-meta text-ink-muted">Next step</dt>
+                            <dd className="text-body font-semibold text-ink [overflow-wrap:anywhere]">{next}</dd>
+                          </div>
+                        )}
+                        {person.last_call_headline && (
+                          <div>
+                            <dt className="text-meta text-ink-muted">Last call</dt>
+                            <dd className="text-body text-ink [overflow-wrap:anywhere]">{person.last_call_headline}</dd>
+                          </div>
+                        )}
+                      </dl>
+                    ) : null}
+                    <div className="grid grid-cols-1 gap-3">
+                      <div className="flex flex-col gap-1">
+                        <FieldHead label="Stage" status={editingField === "status" ? editing.status : "idle"} />
+                        <StatusSelect
+                          value={person.status}
+                          labels={stageLabels}
+                          label={`Stage for ${person.name ?? person.phone_e164}`}
+                          disabled={!mayAssign.allowed || editLead.isPending}
+                          onChange={(next) => editing.run({ leadId, edit: { status: next } })}
+                          className={`${FIELD} mt-0`}
+                        />
+                      </div>
+                      <div className="flex flex-col gap-1">
+                        <FieldHead label="Owner" status={editingField === "owner" ? editing.status : "idle"} />
+                        <AssigneeSelect
+                          lead={person}
+                          members={members.data}
+                          unavailableReason={
+                            members.error
+                              ? "Couldn't load your team. Reload to change owner."
+                              : mayAssign.reason
+                          }
+                          disabled={!mayAssign.allowed || editLead.isPending}
+                          onChange={(userId) => editing.run({ leadId, edit: { assigned_to: userId } })}
+                          className={`${FIELD} mt-0`}
+                        />
+                      </div>
+                    </div>
+                    <RestrictionNote reason={mayAssign.reason} />
+                  </div>
+                </Section>
+                <LeadCallPermission
+                  session={session}
+                  leadId={leadId}
+                  phone={person.phone_e164}
+                  calls={spokenCalls}
+                  doNotCallHref={href(`/c/${slug}/do-not-call`)}
+                />
+
+              </>
+            }
+          >
+            {/* What the agents captured about this person, under the business's own labels. */}
+            <LeadCaptured session={session} leadId={leadId} />
+            {history}
+          </PageColumns>
+        </section>
+      ) : (
+        history
       )}
 
-      {members.error != null && <ProblemNotice error={members.error} onRetry={() => void members.refetch()} />}
       {followUp.dialogs}
-
-      <LeadTimeline
-        session={session}
-        leadId={leadId}
-        timeline={timeline}
-        events={events}
-        timelineTotal={timelineTotal}
-        impersonating={me.data?.impersonating}
-        slug={slug}
-        href={href}
-      />
-    </div>
+    </PageStack>
   );
 }

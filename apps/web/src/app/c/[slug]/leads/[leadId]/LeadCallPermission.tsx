@@ -9,13 +9,16 @@ import { useFormValidation } from "@/components/formValidation";
 import { ModalDialog } from "@/components/modalDialog";
 import {
   FIELD,
+  NoticeBox,
   ProblemNotice,
+  type NoticeTone,
   RestrictionNote,
   SECONDARY_BUTTON,
   SECONDARY_BUTTON_SM,
   formatIST,
 } from "@/components/ui";
-import { TEXT_ACTION } from "@/components/console/section";
+import { Panel } from "@/components/console/panel";
+import { Section, TEXT_ACTION } from "@/components/console/section";
 import {
   useLeadCallPermission,
   useRecordCallConsent,
@@ -76,6 +79,12 @@ export function permissionWords(
   return null;
 }
 
+/** Green: they may be called. Red: they may not. Amber: nobody has their yes today. */
+function permissionTone(held: Permission, mayRecord: boolean): NoticeTone {
+  if (held.do_not_call || held.status === "declined" || held.status === "withdrawn") return "stop";
+  return mayRecord ? "warn" : "ok";
+}
+
 /**
  * Whether this person agreed to be called, and the place to record that they did. Shown when
  * it decides something: a person nobody asked, on an account that calls anyone, has no line.
@@ -97,33 +106,39 @@ export function LeadCallPermission({
   const write = useWriteAccess(session, "leads:dispatch", "record that someone agreed to calls");
   const [open, setOpen] = useState(false);
 
-  if (held.error) return <ProblemNotice error={held.error} onRetry={() => void held.refetch()} />;
+  if (held.error)
+    return (
+      <Panel>
+        <ProblemNotice
+          what="Their permission to be called did not load."
+          error={held.error}
+          onRetry={() => void held.refetch()}
+        />
+      </Panel>
+    );
   const words = held.data ? permissionWords(held.data) : null;
-  if (!words) return null;
+  if (!words || !held.data) return null;
 
   return (
-    <div className="mt-4 max-w-2xl border-t border-line pt-4">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <p className="text-body text-ink">
-          <span className="text-ink-muted">Permission to call </span>
-          {words.text}
-        </p>
-        {words.mayRecord ? (
-          <button
-            type="button"
-            className={SECONDARY_BUTTON_SM}
-            disabled={!write.allowed}
-            onClick={() => setOpen(true)}
-          >
-            They agreed
-          </button>
-        ) : held.data?.do_not_call ? (
-          <Link href={doNotCallHref} className={TEXT_ACTION}>
-            Do-not-call list
-          </Link>
-        ) : null}
+    <Section panel title="Permission to call">
+      <div className="space-y-3">
+        <NoticeBox
+          tone={permissionTone(held.data, words.mayRecord)}
+          title={words.text}
+          action={
+            words.mayRecord ? (
+              <button type="button" className={SECONDARY_BUTTON_SM} disabled={!write.allowed} onClick={() => setOpen(true)}>
+                They agreed
+              </button>
+            ) : held.data.do_not_call ? (
+              <Link href={doNotCallHref} className={TEXT_ACTION}>
+                Do-not-call list
+              </Link>
+            ) : undefined
+          }
+        />
+        {words.mayRecord ? <RestrictionNote reason={write.reason} /> : null}
       </div>
-      {words.mayRecord ? <RestrictionNote reason={write.reason} /> : null}
       {open ? (
         <RecordDialog
           session={session}
@@ -133,7 +148,7 @@ export function LeadCallPermission({
           onClose={() => setOpen(false)}
         />
       ) : null}
-    </div>
+    </Section>
   );
 }
 

@@ -5,6 +5,7 @@ import { Bell, CircleDot, PhoneCall, StickyNote, UserCheck } from "lucide-react"
 
 import { Timeline, TimelineItem } from "@/components/arc/timeline";
 import { ProblemNotice, Skeleton, formatCount, formatIST } from "@/components/ui";
+import { Section } from "@/components/console/section";
 import { EmptyState } from "@/components/console/emptyState";
 import { EmptySketch } from "@/components/console/emptySketch";
 import { LoadMore } from "@/components/interior/load-more";
@@ -27,11 +28,12 @@ import { NoteBody, NoteComposer } from "../LeadNotes";
  * recognise. Same call, for the same reason, as the call-detail transcript's `speaker`.
  */
 const EVENT_STYLES: Record<string, { icon: typeof Bell; medallion: string }> = {
+  // Grey: the event carries the stage only in its words, and green would say "won" of a lost lead.
   status_change: {
     icon: CircleDot,
-    medallion: "bg-brand-soft text-brand-strong",
+    medallion: "bg-ink/[0.05] text-ink-muted",
   },
-  assignment: { icon: UserCheck, medallion: "bg-brand-soft text-brand-strong" },
+  assignment: { icon: UserCheck, medallion: "bg-ink/[0.05] text-ink-muted" },
   call: {
     icon: PhoneCall,
     medallion: "bg-ink/[0.05] text-ink-muted",
@@ -77,19 +79,22 @@ export function LeadTimeline({
   href: (path: string) => string;
 }) {
   return (
-      <section className="space-y-2">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="text-heading text-ink">History</h2>
-          {/* No count until there IS one. "0 events" printed while the request is in
-              flight is a statement about this lead, and it is the wrong one. */}
-          {timeline.data && timelineTotal !== undefined && (
-            <p className="text-xs text-ink-muted">
-              {timelineTotal > events.length
-                ? `The ${formatCount(events.length)} most recent of ${formatCount(timelineTotal)}`
-                : `${formatCount(timelineTotal)} ${timelineTotal === 1 ? "entry" : "entries"}`}
-            </p>
-          )}
-        </div>
+    <Section
+      panel
+      title="History"
+      // No count until there IS one. "0 events" printed while the request is in flight is a
+      // statement about this lead, and it is the wrong one.
+      action={
+        timeline.data && timelineTotal !== undefined ? (
+          <p className="text-meta text-ink-muted">
+            {timelineTotal > events.length
+              ? `The ${formatCount(events.length)} most recent of ${formatCount(timelineTotal)}`
+              : `${formatCount(timelineTotal)} ${timelineTotal === 1 ? "entry" : "entries"}`}
+          </p>
+        ) : undefined
+      }
+    >
+      <div className="space-y-3">
 
         {/* A note joins this history, so it is written here (W7.2). */}
         <NoteComposer session={session} leadId={leadId} />
@@ -97,20 +102,21 @@ export function LeadTimeline({
         {/* The timeline's own failure, its own retry. It must not be answered by the
             header above it, and it must not be answered by an empty list. */}
         {timeline.error && (
-          <ProblemNotice error={timeline.error} onRetry={() => void timeline.refetch()} />
+          <ProblemNotice what="The history did not load." error={timeline.error} onRetry={() => void timeline.refetch()} />
         )}
 
         {timeline.isLoading ? (
-          <div>
-            <Skeleton rows={4} />
-          </div>
+          <Skeleton rows={4} />
         ) : !timeline.data ? null : events.length ? (
-          <div className="border-y border-line">
-            <Timeline>
-              {events.map((event) => (
-                <TimelineRow key={event.id} event={event} slug={slug} href={href} session={session} leadId={leadId} />
-              ))}
-            </Timeline>
+          <div className="border-t border-line">
+            {/* Each entry brings 12px at its sides; the panel already has its own. */}
+            <div className="-mx-3">
+              <Timeline>
+                {events.map((event) => (
+                  <TimelineRow key={event.id} event={event} slug={slug} href={href} session={session} leadId={leadId} />
+                ))}
+              </Timeline>
+            </div>
             {/* The rest of the record, reachable (ux-audit LD4): the history used to
                 stop at the newest 50 with an honest sentence about an unreachable
                 remainder. `auto` off — a reverse-chronological audit trail should grow
@@ -125,12 +131,11 @@ export function LeadTimeline({
                   if (result.isError) throw result.error;
                   return result.hasNextPage;
                 }}
-                className="py-1"
               />
             )}
           </div>
         ) : (
-          <div className="border-y border-line">
+          <div className="border-t border-line pt-3">
             {/* Reached ONLY when the server answered with an empty list — a failed
                 request never gets this far, which is the whole point of the branch
                 order above. */}
@@ -143,14 +148,15 @@ export function LeadTimeline({
         )}
 
         {impersonating && (
-          <p className="text-xs text-ink-muted">
+          <p className="text-meta text-ink-muted">
             {/* D-587: a view-as session can change this lead. What the reader needs to know
                 is no longer "you cannot" but "you are acting as an operator", said where the
                 controls are. */}
             Operator view of this account.
           </p>
         )}
-      </section>
+      </div>
+    </Section>
   );
 }
 
