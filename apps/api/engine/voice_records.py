@@ -298,6 +298,9 @@ class CallFacts(BaseModel):
     spoken_by: str = ""
     #: The account had no credit when the call came in: say the neutral line and end.
     no_credit: bool = False
+    #: The call opened on the stopped words (no credit, or an agent that is stopped), not on the
+    #: client's agent (`ExecutionSnapshot.turned_away`).
+    turned_away: bool = False
     #: The phone company can put this call through. False for one placed straight into a stream
     #: where only a call in a flow can be moved.
     movable: bool = True

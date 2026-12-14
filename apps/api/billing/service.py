@@ -4278,9 +4278,13 @@ async def margin_for_tenant(
 #: The usage rows of a month the meter wrote with no cost (an unattested rate or fee), over
 #: exactly the rows `_tier_totals` sums our cost from. `_ROW_COST_SQL` counts them at ₹0, so
 #: a non-zero count makes that cost a floor and the margin a ceiling.
+#:
+#: On an engine priced by attested minute the phone line and the hearing are inside that minute:
+#: their rows carry no cost on every call, priced or not, and `platform_min` alone says which.
 _UNPRICED_ROWS_SQL: Final = (
     "SELECT count(*) FROM usage_events WHERE tenant_id = :tid "
-    f"AND {_IST_MONTH_WINDOW} AND {_NOT_AI_UNITS} AND unit_cost_paid IS NULL"
+    f"AND {_IST_MONTH_WINDOW} AND {_NOT_AI_UNITS} AND unit_cost_paid IS NULL "
+    "AND NOT (unit_type IN ('telephony_s', 'stt_min') AND meta ? 'billed_minutes')"
 )
 
 

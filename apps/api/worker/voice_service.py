@@ -662,7 +662,12 @@ async def _take(
             raise _RefusedError("not_set_up", **ids)
         if not facts.spoken_by:
             # The agent can be moved to another voice before this call is charged.
-            facts = facts.model_copy(update={"spoken_by": built.speaking.provider})
+            facts = facts.model_copy(
+                update={
+                    "spoken_by": built.speaking.provider,
+                    "turned_away": agent.override is not None,
+                }
+            )
             await records.save_facts(session, facts, row.id)
         await _opened(session, row, request.carrier_call_id, built.prompt_sha256)
     if request.announces:

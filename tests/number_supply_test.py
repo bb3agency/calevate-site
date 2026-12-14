@@ -23,12 +23,14 @@ Run: uv run pytest -q tests/number_supply_test.py
 from __future__ import annotations
 
 import uuid
+from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any
 
 import pytest
 from apps.api.agents import service as agents_service
 from apps.api.billing import number_rental
+from apps.api.billing.cost_attestations import AttestedCost
 from apps.api.billing.number_rental import record_number_rental, rental_ref
 from apps.api.billing.service import current_billing_month
 from apps.api.campaigns import number_supply, provisioning
@@ -264,6 +266,47 @@ async def test_one_rental_row_per_number_per_month_and_a_replay_writes_nothing()
     # configured rate, because no published quote is installed in a test process.
     assert isinstance(cost, Decimal) and cost > 0
     assert call_id is None, "a rental belongs to no call — that is what makes it unattributed"
+
+
+@pytest.mark.parametrize("attested", [True, False])
+async def test_a_number_our_own_loop_rents_is_metered_at_the_attested_rent_from_day_one(
+    authorized: None, monkeypatch: pytest.MonkeyPatch, attested: bool
+) -> None:
+    """An India account's rent is quoted in rupees under a field the vendor calls dollars. Priced
+    off the quote, the first month of a 200-rupee number was recorded as about 19,000 rupees, on
+    a ledger nothing corrects, and the daily run then found the month already there."""
+    tenant_id = await _tenant()
+    offer = await _offer(uuid.uuid4().hex[:6])
+
+    async def rent(*_a: object, **_kw: object) -> AttestedCost | None:
+        now = datetime.now(UTC)
+        return (
+            AttestedCost("carrier_number_month", Decimal("200"), now, now, "ops", "invoice")
+            if attested
+            else None
+        )
+
+    monkeypatch.setattr(number_supply, "attested_cost", rent)
+    monkeypatch.setattr(agents_service, "number_holder", lambda *_a: "pipecat")
+    async with tenant_session(tenant_id) as session:
+        await number_supply.buy_number(
+            session,
+            get_engine(),
+            tenant_id=tenant_id,
+            e164=offer.e164,
+            country="IN",
+            provider=offer.provider,
+            monthly_rental_usd=Decimal("200"),
+            agent_id=None,
+            purpose=None,
+        )
+        rows = (
+            await session.execute(
+                text("SELECT unit_cost_paid FROM usage_events WHERE unit_type = 'number_rental'")
+            )
+        ).all()
+    # Unattested, the daily run alarms and records the month once a rent is.
+    assert [Decimal(str(row[0])) for row in rows] == ([Decimal("200")] if attested else [])
 
 
 async def test_a_price_we_could_not_read_is_refused_rather_than_recorded_as_free() -> None:

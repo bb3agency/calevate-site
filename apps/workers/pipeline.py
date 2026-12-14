@@ -933,7 +933,8 @@ async def _upsert_call_row(
                     "not_placed": snapshot.not_placed_reason,
                     # D-987: the platform's `hangup` `before_agent`, the caller leaving in
                     # the silence before the agent spoke; None until a billing block is read.
-                    "before_agent": snapshot.billing.carrier_only
+                    # A call no agent of ours ever took is a failed one, not a caller who left.
+                    "before_agent": snapshot.billing.carrier_only and snapshot.status != "failed"
                     if snapshot.billing is not None
                     else None,
                     "terminal": sorted(TERMINAL_STATUSES),
@@ -4916,6 +4917,9 @@ async def _engine_minute_cost(
     """
     at = snapshot.ended_at or datetime.now(UTC)
     seconds = _billable_seconds(snapshot, tenant_id=tenant_id, call_id=call_id)
+    if snapshot.billing is not None and snapshot.billing.carrier_only:
+        # No agent was on it, so the call has no length of its own; the line was still paid for.
+        seconds = Decimal(snapshot.billing.billed_seconds or 0)
     transferred = _transferred_line(snapshot, seconds)
     async with tenant_session(tenant_id) as session:
         priced = await engine_minute_cost(
@@ -5266,7 +5270,10 @@ async def _meter(tenant_id: UUID, call_id: UUID, snapshot: ExecutionSnapshot) ->
                 # them apart would let an operator's edit land between them and stamp a
                 # row whose two halves describe different configurations.
                 text(
-                    "SELECT a.tts_voice, a.llm_model, o.default_llm_model "
+                    "SELECT a.tts_voice, a.llm_model, o.default_llm_model, "
+                    # When this call's agent was stopped, if it is: an incoming call since then
+                    # met the stopped words, on an engine that does not say so itself.
+                    "CASE WHEN c.direction = 'inbound' THEN a.inbound_silenced_at END "
                     "FROM calls c "
                     "LEFT JOIN agents a ON a.id = c.agent_id AND a.tenant_id = c.tenant_id "
                     "LEFT JOIN organizations o ON o.id = c.tenant_id "
@@ -5280,8 +5287,8 @@ async def _meter(tenant_id: UUID, call_id: UUID, snapshot: ExecutionSnapshot) ->
         # produce, so it is spelled as one absent triple rather than as a `None` guard
         # repeated at each use — three guards is three chances for one of them to answer
         # differently about the same row.
-        voice_id, agent_model, organization_model = (
-            config_row if config_row is not None else (None, None, None)
+        voice_id, agent_model, organization_model, silenced_at = (
+            config_row if config_row is not None else (None, None, None, None)
         )
         # THE RUNG A CALL IS METERED ON. There is one voice quality now (the single-tier
         # voice decision), so every call bills at the plan's BASE overage rate — a single
@@ -5388,6 +5395,13 @@ async def _meter(tenant_id: UUID, call_id: UUID, snapshot: ExecutionSnapshot) ->
             or occurred_at - timedelta(seconds=float(duration_s))
         )
         on_us = await trial_covers(session, tenant_id=tenant_id, at=call_started_at)
+        # A caller told that the call cannot be taken was not served by the client's agent. Our
+        # cost is metered as on any call; the client's minutes are none, so nothing is charged,
+        # and an account out of credit is not driven further into debt by callers it turns away.
+        turned_away = snapshot.turned_away or (
+            silenced_at is not None and silenced_at <= call_started_at
+        )
+        client_s = Decimal(0) if turned_away else duration_s
         turns, agent_chars = await _agent_transcript(session, tenant_id=tenant_id, call_id=call_id)
         spoken_chars, spoken_source = spoken_characters(snapshot.tts_characters, agent_chars)
         meta = _json(
@@ -5398,6 +5412,7 @@ async def _meter(tenant_id: UUID, call_id: UUID, snapshot: ExecutionSnapshot) ->
                 # `occurred_at` (the call's END): every reader that splits trial from paid
                 # reads it through `trials.ON_TRIAL_ROW_SQL`.
                 TRIAL_COVERED_META_KEY: on_us,
+                **({"turned_away": True} if turned_away else {}),
                 # Which count the synthesis row and the fleet counters used (`spoken_characters`).
                 TTS_CHARACTERS_SOURCE_META_KEY: spoken_source,
                 # The engine's own count, null when it gave none: the speaking-rate board
@@ -5523,10 +5538,11 @@ async def _meter(tenant_id: UUID, call_id: UUID, snapshot: ExecutionSnapshot) ->
         minutes = _ledger_minutes(duration_s)
         # WHAT THE CLIENT IS BILLED FOR, which is not the measured minute above: whole
         # 30-second steps, rounded up (D-681). `minutes` stays the cost rows' quantity.
-        client_seconds = client_billed_seconds(duration_s, at=occurred_at)
-        client_minutes = client_billed_minutes(duration_s, at=occurred_at)
+        client_seconds = client_billed_seconds(client_s, at=occurred_at)
+        client_minutes = client_billed_minutes(client_s, at=occurred_at)
         rows: list[tuple[str, Decimal, Decimal | None]] = [
-            ("telephony_s", duration_s, _unit_price(cost.network_inr, duration_s)),
+            # Every reader of the client's minutes reads this row's quantity.
+            ("telephony_s", client_s, _unit_price(cost.network_inr, client_s)),
             ("platform_min", minutes, _unit_price(cost.platform_inr, minutes)),
             # Per MINUTE, not per second (D-638): a Saaras-priced leg divided per second is
             # ₹0.008333…, which NUMERIC(12,4) stores as 0.0083 — 0.4% light on every call.

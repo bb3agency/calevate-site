@@ -10,6 +10,7 @@ import json
 import re
 import uuid
 from collections.abc import AsyncIterator, Callable
+from decimal import Decimal
 from types import SimpleNamespace
 from typing import Any
 from urllib.parse import parse_qs, parse_qsl, urlsplit
@@ -21,6 +22,7 @@ import pytest
 import webhook_routes
 from apps.api.core.alerting import alert_scope
 from apps.api.core.errors import ProblemError
+from apps.api.core.fx import usd_inr_rate_now
 from apps.api.core.redis import get_redis
 from apps.api.core.settings import get_settings
 from apps.api.engine.carriers import ExotelCarrier, PlivoCarrier, read_event
@@ -280,6 +282,24 @@ async def test_a_number_is_searched_bought_and_let_go_on_either_carrier() -> Non
     assert json.loads(sent[-1].content) == {"app_id": "77", "compliance_application_id": "app-1"}
     for carrier in (PlivoCarrier, ExotelCarrier):
         await carrier(_client(_always(404), [])).release(OURS, "n-1")
+
+
+async def test_a_rent_plivo_states_in_rupees_is_never_shown_as_that_many_dollars(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    found = {
+        "objects": [
+            {"number": "918035330001", "voice_enabled": True, "monthly_rental_rate": "200.00"}
+        ]
+    }
+    plivo = PlivoCarrier(_client(_always(200, found), []))
+    (unsaid,) = await plivo.search(NumberSearch())
+    assert unsaid.monthly_price_usd == Decimal("200.00"), "as the vendor's page has it"
+    monkeypatch.setattr(get_settings(), "plivo_price_list_currency", "INR")
+    (said,) = await plivo.search(NumberSearch())
+    assert said.monthly_price_usd == (Decimal("200") / usd_inr_rate_now().rate).quantize(
+        Decimal("0.0001")
+    )
 
 
 async def test_exotel_points_a_number_at_the_flow_and_says_when_there_is_none(

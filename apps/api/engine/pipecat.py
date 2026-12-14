@@ -52,6 +52,7 @@ from calevate_shared.engine import (
 from calevate_shared.events import (
     TERMINAL_STATUSES,
     CallBackupUsage,
+    CallBilling,
     CallDirection,
     CallEvent,
     CallLlmUsage,
@@ -305,6 +306,9 @@ def call_document(row: CallRow) -> dict[str, Any]:
             "person": facts.person,
             "ours": facts.ours,
             "spokenBy": facts.spoken_by,
+            "turnedAway": facts.turned_away,
+            # Set for a call picked up that our loop never took: the phone line alone was paid for.
+            "lineSeconds": row.carrier_s if row.opened_at is None else None,
             "startedAt": _iso(row.created_at),
             "openedAt": _iso(row.opened_at),
             "answeredAt": _iso(row.answered_at),
@@ -540,7 +544,10 @@ def snapshot_of(document: Mapping[str, Any]) -> ExecutionSnapshot:
         else None,
         tts_characters=report.spend.spoken_characters if report else None,
         backup_usage=_stand_in_usage(report),
-        billing=ran_on(call.get("spokenBy")),
+        turned_away=bool(call.get("turnedAway")),
+        billing=CallBilling(keys="llm", carrier_only=True, billed_seconds=call["lineSeconds"])
+        if call.get("lineSeconds")
+        else ran_on(call.get("spokenBy")),
         handoff=_hand_over_leg(call),
         not_placed_reason="lines_full"
         if status == "failed" and lines_were_full(call.get("carrier"), call.get("cause"))

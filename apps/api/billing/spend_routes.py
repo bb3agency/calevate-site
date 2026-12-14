@@ -58,6 +58,7 @@ from apps.api.billing.number_rental import rental_revenue_inr
 from apps.api.billing.plans import ist_month_window, month_pricing_instant
 from apps.api.billing.service import to_paise, unpriced_usage_rows
 from apps.api.billing.trials import trial_overlaps
+from apps.api.billing.tts_volume import PLAN_BILLED_VOICE
 from apps.api.core.auth import record_admin_tenant_read, requires
 from apps.api.core.context import Principal
 from apps.api.core.deps import admin_db, db
@@ -136,7 +137,10 @@ _DIRECTORY = (
 _TTS_ATTRIBUTED_SQL = (
     "SELECT COALESCE(SUM(qty * unit_cost_paid), 0), COALESCE(SUM(qty), 0), "
     "count(*) FILTER (WHERE unit_cost_paid IS NULL) "
-    "FROM usage_events WHERE tenant_id = :tid AND unit_type = 'tts_kchars' "
+    "FROM usage_events WHERE tenant_id = :tid AND (unit_type = 'tts_kchars' "
+    # What the plan's voice said standing in for another one, drawn from the same allotment.
+    "OR (unit_type = 'other' AND meta->>'backup_component' = 'voice' "
+    "AND meta->>'backup_provider' = :plan_voice)) "
     "AND occurred_at >= :start AND occurred_at < :next"
 )
 
@@ -1151,7 +1155,12 @@ async def fleet_spend(
                 tts = (
                     await scoped.execute(
                         text(_TTS_ATTRIBUTED_SQL),
-                        {"tid": tenant_id, "start": window_start, "next": window_next},
+                        {
+                            "tid": tenant_id,
+                            "start": window_start,
+                            "next": window_next,
+                            "plan_voice": PLAN_BILLED_VOICE,
+                        },
                     )
                 ).one()
                 # The client Spend screen's own reader, so the board and that screen
