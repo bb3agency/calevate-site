@@ -1036,7 +1036,7 @@ async def test_a_phones_leg_told_first_unanswered_or_never(
     await _loop_is("down")
     await _give_a_phone(place)
 
-    async def rung(**over: str) -> str:
+    async def rung() -> str:
         call = f"in-{uuid.uuid4()}"
         await hooks.post(_asks("plivo/answer"), data=_comes_in(place, call))
         return call
