@@ -791,6 +791,13 @@ function NumbersSection({
   const [numberId, setNumberId] = useState("");
 
   const onThisLine = new Set(line.numbers.map((n) => n.id));
+  // A live line still misses calls to a number our calls do not run on (an old one, or one being
+  // set up): only the account's number list knows (`NumberOut.answerable`). Not judged while it
+  // is being read again, which every put-live asks for.
+  const unreached = new Set(
+    answering && !numbers.isFetching ? (numbers.data ?? []).filter((n) => !n.answerable).map((n) => n.id) : [],
+  );
+  const someUnreached = line.numbers.some((n) => unreached.has(n.id));
   // Which line each number answers with now, so the picker can say what a move takes from.
   const lineOf = new Map<string, string>();
   if (lines.data) {
@@ -823,10 +830,19 @@ function NumbersSection({
             {line.numbers.map((n) => (
               <li key={n.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-2.5 text-body text-ink">
                 <span className="tabular-nums">{formatPhone(n.e164)}</span>
-                {!answering && <StatusPill tone="warn">Not answering</StatusPill>}
+                {(!answering || unreached.has(n.id)) && <StatusPill tone="warn">Not answering</StatusPill>}
               </li>
             ))}
           </ul>
+        )}
+
+        {someUnreached && (
+          <div className="flex flex-wrap items-center gap-3">
+            <p className="text-body text-ink-muted">Some calls do not reach this line yet.</p>
+            <Link href={href(`/c/${session.orgSlug}/phone-number`)} className={SECONDARY_BUTTON_SM}>
+              Check your numbers
+            </Link>
+          </div>
         )}
 
         {line.live && voiceOff && line.numbers.length > 0 && (

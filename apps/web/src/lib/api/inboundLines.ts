@@ -115,7 +115,7 @@ function useLineMutation<TIn>(
     mutationKey: lineWriteKey(session.orgSlug, lineId),
     meta: republishes ? { republishes } : undefined,
     mutationFn: call,
-    onSuccess: (out) => {
+    onSuccess: (out, input) => {
       if (out && typeof out === "object" && "agent_id" in out && "numbers" in out) {
         client.setQueryData(inboundLineKeys.one(session.orgSlug, lineId), out);
       } else {
@@ -123,6 +123,8 @@ function useLineMutation<TIn>(
       }
       void client.invalidateQueries({ queryKey: inboundLineKeys.all(session.orgSlug), exact: true });
       for (const queryKey of alsoShownBy) void client.invalidateQueries({ queryKey });
+      // Its numbers are answered from now on, which the account's number list says.
+      if (republishes?.(input)) void client.invalidateQueries({ queryKey: ["campaign-numbers", session.orgSlug] });
     },
     // A refusal titled "Saved, but not live yet" kept the edit, so the page must show it.
     onError: () => void client.invalidateQueries({ queryKey: inboundLineKeys.one(session.orgSlug, lineId) }),

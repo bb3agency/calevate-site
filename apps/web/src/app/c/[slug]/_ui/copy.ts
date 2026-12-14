@@ -155,6 +155,8 @@ export const GO_LIVE = {
   dashboard: "Go to my dashboard",
   noAgent: "No agent to switch on yet",
   makeAgent: "Make an agent",
+  numberOffLine: "Your number is not on a line yet",
+  putNumberOnLine: "Add it to a line",
   taking: "Taking calls",
   off: "Off. Callers hear nothing until you switch it on.",
   switchOn: "Switch on",

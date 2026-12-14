@@ -7,6 +7,7 @@ import { PageHeader } from "@/components/console/pageHeader";
 import { PRIMARY_BUTTON, ProblemNotice, RestrictionNote } from "@/components/ui";
 import { useAgents } from "@/lib/api/agents";
 import { useMe, useWriteAccess } from "@/lib/api/hooks";
+import { latestFailure } from "@/lib/api/latestOutcome";
 import {
   useCreateLeadSource,
   useIngestActivity,
@@ -212,7 +213,7 @@ export function LeadSourcesScreen() {
           const [mutation, feedback] = action === "release" ? [release, releaseFeedback] : [drop, dropFeedback];
           return mutation.variables === id ? feedback.status : "idle";
         }}
-        actionError={release.error ?? drop.error}
+        actionError={latestFailure(release, drop)}
         onRelease={releaseFeedback.run}
         onDrop={dropFeedback.run}
       />

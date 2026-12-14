@@ -536,6 +536,41 @@ describe("one inbound line", () => {
     expect(within(fold).queryByRole("button", { name: "Put this line live" })).toBeNull();
   });
 
+  it("says which number of a live line our calls do not reach, with the way to its page", async () => {
+    const current = line({
+      script: SCRIPT,
+      live: true,
+      numbers: [
+        { id: "num-1", e164: NUMBER.e164 },
+        { id: "num-2", e164: "+918041234568" },
+      ],
+    });
+    await renderClientPage(
+      linePage(),
+      lineRoutes(current, {
+        "/v1/campaigns/numbers": [NUMBER, { ...NUMBER, id: "num-2", e164: "+918041234568", answerable: false }],
+      }),
+    );
+    const fold = (await screen.findByRole("heading", { name: "Numbers" })).closest("section") as HTMLElement;
+    expect(await within(fold).findByText("Some calls do not reach this line yet.")).toBeTruthy();
+    expect(within(fold).getAllByText("Not answering")).toHaveLength(1);
+    expect(within(fold).getByText("Not answering").closest("li")?.textContent).toContain("+91 80412 34568");
+    expect(within(fold).getByRole("link", { name: "Check your numbers" }).getAttribute("href")).toBe("/c/acme/phone-number");
+  });
+
+  it("reads the account's numbers again once a line goes live, so they stop reading as set up", async () => {
+    const withNumber = line({ main_task: "Book visits.", script: SCRIPT, numbers: [{ id: "num-1", e164: NUMBER.e164 }] });
+    const rendered = await renderClientPage(
+      linePage(),
+      lineRoutes(withNumber, { [`POST /v1/inbound-lines/${LINE_ID}/publish`]: { ...withNumber, live: true } }),
+    );
+    const reads = () => rendered.calls.filter((c) => c.method === "GET" && c.path === "/v1/campaigns/numbers").length;
+    const button = await screen.findByRole("button", { name: "Put this line live" });
+    await waitFor(() => expect(reads()).toBe(1));
+    fireEvent.click(button);
+    await waitFor(() => expect(reads()).toBe(2));
+  });
+
   it("says a live line's numbers answer nobody while its voice is not taking calls", async () => {
     await renderClientPage(
       linePage(),

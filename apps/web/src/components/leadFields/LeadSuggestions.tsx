@@ -17,6 +17,7 @@ import { X } from "lucide-react";
 
 import { ActionButton } from "@/components/arc/feedback";
 import { ProblemNotice, QUIET_ICON_BUTTON, SECONDARY_BUTTON_SM, formatISTStamp } from "@/components/ui";
+import { latestFailure } from "@/lib/api/latestOutcome";
 import type { LeadSuggestion, LeadSuggestionsApi } from "@/lib/api/leadSuggestions";
 
 const SOURCE: Readonly<Record<LeadSuggestion["source"], string>> = {
@@ -73,6 +74,7 @@ export function LeadSuggestions({
   savingAgain: boolean;
 }) {
   const { query, accept, acceptAll, dismiss, check } = api;
+  const failed = latestFailure(accept, acceptAll);
   const data = query.data;
   if (!data) {
     // Still loading: nothing, so the editor below does not jump. A failed read says so with a
@@ -172,9 +174,7 @@ export function LeadSuggestions({
           )}
         </div>
       ) : (
-        (accept.error ?? acceptAll.error) && (
-          <div className="mt-2"><ProblemNotice error={(accept.error ?? acceptAll.error)!} /></div>
-        )
+        failed != null && <div className="mt-2"><ProblemNotice error={failed} /></div>
       )}
       {dismiss.error && <div className="mt-2"><ProblemNotice error={dismiss.error} /></div>}
       {check.error && <div className="mt-2"><ProblemNotice error={check.error} /></div>}

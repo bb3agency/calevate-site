@@ -342,6 +342,8 @@ function useAgentRefresh(session: Session, agentId?: string): () => Promise<unkn
       // The archive moves in BOTH directions — archiving adds to it, restoring removes —
       // so it is refreshed on every move rather than only on the two that name it.
       client.invalidateQueries({ queryKey: agentKeys.archived(session.orgSlug) }),
+      // Phone numbers says whether each number is answered, which its agent's switch decides.
+      client.invalidateQueries({ queryKey: ["campaign-numbers", session.orgSlug] }),
     ];
     if (agentId !== undefined) {
       invalidations.push(

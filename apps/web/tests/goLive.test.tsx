@@ -184,6 +184,37 @@ describe("the guide", () => {
     expect(calls.some((call) => call.method === "POST" && call.path === "/v1/agents/a1/activate")).toBe(true);
   });
 
+  it("offers to put the number on a line when it is on none, instead of an empty step", async () => {
+    const offLine = {
+      id: "l1",
+      name: "Calls to your number",
+      agent_id: "a1",
+      agent_name: "Anjali",
+      main_task: "Answer callers.",
+      script: { opening_line: "Hello" },
+      proposal: null,
+      version: 1,
+      published_at: null,
+      live: false,
+      actions_off: [],
+      source_ids: [],
+      numbers: [],
+      created_at: "2026-11-16T04:00:00Z",
+    };
+    await renderClientPage(
+      page,
+      routes({
+        "/v1/go-live": guide({ current: "switch_on", verify: "done", number: "done", numbers: 1 }),
+        "/v1/agents": [agentRow({ id: "a1", name: "Anjali", status: "live" })],
+        "/v1/inbound-lines": { lines: [offLine] },
+      }),
+    );
+    expect(await screen.findByText("Your number is not on a line yet")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Add it to a line" }).getAttribute("href")).toBe(
+      "/c/acme/inbound/l1#line-numbers",
+    );
+  });
+
   it("says a draft line on the number answers nobody, and puts it live from here", async () => {
     const draft = {
       id: "l1",

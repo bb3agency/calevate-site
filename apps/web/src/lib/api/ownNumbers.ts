@@ -159,6 +159,8 @@ export function usePurchaseOwnNumber(session: Session) {
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: ["own-numbers", session.orgSlug] });
       void client.invalidateQueries({ queryKey: ["campaign-numbers", session.orgSlug] });
+      // A campaign waiting for a number to ring from may launch now, or no longer.
+      void client.invalidateQueries({ queryKey: ["campaign-check", session.orgSlug] });
       void client.invalidateQueries({ queryKey: ["wallet", session.orgSlug] });
       // A number bought for an agent changes that agent's number count.
       void client.invalidateQueries({ queryKey: agentKeys.all(session.orgSlug) });
@@ -182,6 +184,8 @@ export function useReleaseOwnNumber(session: Session) {
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: ["own-numbers", session.orgSlug] });
       void client.invalidateQueries({ queryKey: ["campaign-numbers", session.orgSlug] });
+      // A campaign waiting for a number to ring from may launch now, or no longer.
+      void client.invalidateQueries({ queryKey: ["campaign-check", session.orgSlug] });
       // A released number no longer counts towards the agent that answered on it.
       void client.invalidateQueries({ queryKey: agentKeys.all(session.orgSlug) });
       void client.invalidateQueries({ queryKey: agentKeys.allDetails(session.orgSlug) });

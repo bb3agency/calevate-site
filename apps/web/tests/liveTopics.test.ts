@@ -150,6 +150,26 @@ describe("live topics → query families", () => {
     }
   });
 
+  it("moves what stops a call with each thing the dial gate reads", () => {
+    // A launch check, the campaign list's count of what stops a launch, and a call's Call back
+    // all ask one gate: the credit, the papers, the agent, the number and the do-not-call list.
+    for (const topic of ["wallet", "account", "agents", "numbers", "campaigns", "dnc"] as const) {
+      expect(TOPIC_FAMILIES[topic], topic).toEqual(
+        expect.arrayContaining(["campaign-check", "campaigns", "callback-check"]),
+      );
+    }
+  });
+
+  it("moves the numbers list with the line and the agent that answer them", () => {
+    // `NumberOut.answerable` is read from `inbound_lines` and `agents`, which announce `agents`.
+    expect(TOPIC_FAMILIES.agents).toContain("campaign-numbers");
+  });
+
+  it("moves the test-call panel with the number it rings from and the pledge it needs", () => {
+    expect(TOPIC_FAMILIES.numbers).toContain("trial");
+    expect(TOPIC_FAMILIES.campaigns).toContain("trial");
+  });
+
   it("speaks exactly the server's topics", () => {
     const source = readFileSync(API_TOPICS, "utf8");
     const block = /Topic = Literal\[([^\]]*)\]/.exec(source);

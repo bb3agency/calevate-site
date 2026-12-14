@@ -138,6 +138,9 @@ export const TOPIC_FAMILIES: Record<LiveTopic, readonly string[]> = {
     "campaign",
     "campaigns",
     "campaign-check",
+    // The pledge and the confirmed caller IDs are asked of a call back and of a test call too.
+    "callback-check",
+    "trial",
     "campaign-numbers",
     "dlt-templates",
     "pe-registration",
@@ -235,6 +238,9 @@ export const TOPIC_FAMILIES: Record<LiveTopic, readonly string[]> = {
     // outgoing calls, and these two list what does.
     "legal-readiness",
     "campaign-check",
+    // The same gate, as the list's "Can't launch yet" and a call's Call back button show it.
+    "campaigns",
+    "callback-check",
     "admin/campaign-check",
     "admin/credits",
     "admin/invoice",
@@ -308,8 +314,13 @@ export const TOPIC_FAMILIES: Record<LiveTopic, readonly string[]> = {
     "promo-check",
     "call-purpose",
     // A campaign's launch check refuses an agent that may not place calls or has no
-    // disclosure line, so it moves when the agent does.
+    // disclosure line, so it moves when the agent does, as do the list's count of what stops
+    // a launch and a call's Call back.
     "campaign-check",
+    "campaigns",
+    "callback-check",
+    // A number is answered only by a live line or agent, and names the one on it.
+    "campaign-numbers",
     "admin/campaign-check",
     "admin/agents",
     "admin/prompt",
@@ -326,6 +337,12 @@ export const TOPIC_FAMILIES: Record<LiveTopic, readonly string[]> = {
     "new-number",
     "admin/new-numbers",
     "campaign-numbers",
+    // A call is refused without a number to ring from: a launch, a call back and a test call.
+    "campaign-check",
+    "admin/campaign-check",
+    "campaigns",
+    "callback-check",
+    "trial",
     "forwarding",
     // The declaration lists the rented numbers and which agent numbers are undeclared.
     "calling-numbers",
@@ -346,7 +363,7 @@ export const TOPIC_FAMILIES: Record<LiveTopic, readonly string[]> = {
     "admin/number-accounts",
     "admin/forwarding",
   ],
-  dnc: ["dnc", "dnc-evidence", "campaign-check", "admin/ops/dnc-global"],
+  dnc: ["dnc", "dnc-evidence", "campaign-check", "campaigns", "callback-check", "admin/ops/dnc-global"],
   account: [
     ...SUMMARY,
     "me",
@@ -378,6 +395,8 @@ export const TOPIC_FAMILIES: Record<LiveTopic, readonly string[]> = {
     // A campaign's launch check and the number-purchase step both wait on verified KYC,
     // and the purchase step on the trial and first payment, all of which announce `account`.
     "campaign-check",
+    "campaigns",
+    "callback-check",
     "admin/campaign-check",
     "own-numbers",
     // A new number's journey starts with the verified business and its certificate (D-1117).
