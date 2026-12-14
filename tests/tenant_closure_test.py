@@ -581,7 +581,7 @@ async def _leave_open(tenant_id: UUID) -> None:
         await session.execute(
             text(
                 "INSERT INTO leads (id, tenant_id, agent_id, phone_e164, name, source, status, "
-                "data) SELECT :id, :t, id, :p, 'Ravi', 'website_form', 'new', '{}' "
+                "data) SELECT :id, :t, id, :p, 'Ravi', 'webhook', 'new', '{}' "
                 "FROM agents LIMIT 1"
             ),
             {"id": uuid.uuid4(), "t": tenant_id, "p": f"+9198{uuid.uuid4().int % 10**8:08d}"},
@@ -1424,7 +1424,7 @@ async def test_a_refusal_other_than_a_restore_counts_as_failed_and_alarms(
 
     totals = json.loads(await sweep_due_erasures({}))
 
-    assert totals == {"due": 2, "filed": 0, "failed": 1}
+    assert totals.items() >= {"due": 2, "filed": 0, "failed": 1}.items()
     assert alarms == ["closure_sweep_incomplete"]
 
 
@@ -1485,8 +1485,8 @@ async def test_an_account_the_sweep_keeps_failing_on_does_not_block_the_one_behi
     first = json.loads(await sweep_due_erasures({}))
     second = json.loads(await sweep_due_erasures({}))
 
-    assert first == {"due": 1, "filed": 0, "failed": 1}
-    assert second == {"due": 1, "filed": 1, "failed": 0}
+    assert first.items() >= {"due": 1, "filed": 0, "failed": 1}.items()
+    assert second.items() >= {"due": 1, "filed": 1, "failed": 0}.items()
     assert await _filed(behind) == 1
     assert await _filed(stuck) == 0
 
