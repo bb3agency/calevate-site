@@ -13,6 +13,7 @@ from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any
 
+import httpx
 import pytest
 from apps.api.billing.cost_attestations import AttestedCost
 from apps.api.campaigns import number_accounts, number_supply
@@ -22,8 +23,9 @@ from apps.api.core.context import Principal
 from apps.api.core.errors import ProblemError
 from apps.api.core.settings import get_settings
 from apps.api.db.session import tenant_session
-from apps.api.engine.carriers import number_handle
+from apps.api.engine.carriers import PlivoCarrier, install_carrier, number_handle, on_our_plivo
 from apps.api.engine.number_shapes import listed_handle, on_our_carrier, renting_carrier
+from apps.api.engine.vendor_http import EngineRejectedError
 from apps.api.forwarding.service import calevate_numbers
 from apps.api.ops import engine_gone
 from apps.workers import number_rental
@@ -35,7 +37,7 @@ from tests.engine_switch_test import Account, NamedEngine, _select
 from tests.engine_switch_test import account as account
 from tests.engine_switch_test import engines as engines
 from tests.number_accounts_test import _e164, _headers, _http
-from tests.plivo_subaccount_fakes import PlivoReseller
+from tests.plivo_subaccount_fakes import MAIN_AUTH, PlivoReseller
 from tests.plivo_subaccounts_test import plivo as plivo
 
 pytestmark = [pytest.mark.rls, pytest.mark.asyncio]
@@ -431,3 +433,53 @@ async def test_the_number_check_knows_our_number_on_bolna(
     assert get_settings().engine == "bolna"
     await number_rental.reconcile_engine_numbers({})
     assert raised == []
+
+
+# --- what Plivo cannot say, and what is not ours to move -----------------------------------------
+
+
+async def test_a_number_that_is_not_ours_is_not_moved_off_the_platform_it_is_on(
+    account: Account,
+    engines: dict[str, NamedEngine],
+    plivo: PlivoReseller,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _select(monkeypatch, "pipecat")
+    await account.move("pipecat")
+    number = _e164()
+    _lists(monkeypatch, engines, number)
+    assert (await _give(account, "pipecat", number)).status_code == 201
+    before = await _row(account, number)
+    refused = await _give(account, "bolna", number)
+    assert refused.status_code == 409, refused.text
+    assert tuple(await _row(account, number)) == tuple(before)
+
+
+async def test_without_a_plivo_account_of_ours_no_number_is_ours_there(
+    plivo: PlivoReseller, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    number = _e164()
+    _held(plivo, number)
+    assert await on_our_plivo(number) is not None
+    monkeypatch.setattr(get_settings(), "plivo_auth_id", None)
+    assert await on_our_plivo(number) is None
+
+
+async def test_plivo_failing_to_answer_is_not_read_as_the_clients_number() -> None:
+    """Recorded as the client's, it would be rented by us and charged to nobody."""
+
+    def refuses(_request: httpx.Request) -> httpx.Response:
+        return httpx.Response(401, json={"error": "not authorised"})
+
+    client = httpx.AsyncClient(
+        transport=httpx.MockTransport(refuses), base_url="https://api.plivo.com"
+    )
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(get_settings(), "plivo_auth_id", MAIN_AUTH)
+        patch.setattr(get_settings(), "plivo_auth_token", "token")
+        install_carrier(PlivoCarrier(client))
+        try:
+            with pytest.raises(EngineRejectedError):
+                await on_our_plivo(_e164())
+        finally:
+            install_carrier(None)

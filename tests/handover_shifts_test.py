@@ -186,3 +186,13 @@ async def test_one_accounts_fault_is_counted_and_left_for_the_next_run(
 async def test_a_platform_that_asks_on_each_call_is_not_walked() -> None:
     with _engine(FakeEngine()):
         assert (await handover_shifts.push_handover_shifts({})).startswith("skipped")
+
+
+async def test_another_setting_alone_is_named_as_before(
+    desk: Desk, raised: list[tuple[str, str]]
+) -> None:
+    await desk.shift_ended(timedelta(minutes=3))
+    desk.engine.rings[desk.ref] = NIGHT
+    desk.engine.also_moved = ["voice"]
+    assert await desk.sweep()
+    assert [code for code, _detail in raised] == ["engine_agent_settings_repaired"]
