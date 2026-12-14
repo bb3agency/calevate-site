@@ -337,6 +337,8 @@ export function teamColumns(ctx: TeamTableContext): DataColumn<TeamRow>[] {
     {
       id: "role",
       header: "Role",
+      // Its sentences ("Only another owner can change yours.") beside a name that grows.
+      className: "sm:min-w-52",
       renderHeader: () => (
         <span className="inline-flex items-center gap-1">
           Role
