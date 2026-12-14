@@ -43,6 +43,7 @@ PLIVO_ROUTES = [
     "plivo/hand-over-after",
     "plivo/hangup",
     "plivo/hand-over-result",
+    "plivo/phone-result",
 ]
 
 

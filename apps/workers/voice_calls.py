@@ -55,7 +55,7 @@ from apps.api.engine.voice_records import CallFacts, CallRow
 from apps.api.integrations import service as integrations
 from apps.api.reliability.engine_intake_keys import open_delivery
 from apps.api.reliability.service import mark_inbox_processed
-from apps.api.reliability.untaken_callers import why_untaken
+from apps.api.reliability.untaken_callers import note_phone_talked, phone_rung, why_untaken
 from apps.api.worker.voice_service import answering, ended_as, queue_ingest, record_inbound_call
 from apps.workers import carrier_charges
 from apps.workers.job_failure import note_inbox_failed
@@ -132,6 +132,8 @@ async def _apply_callback(payload: Mapping[str, Any]) -> str:
         return await _apply_person(ref, fields)
     if payload["kind"] == "phoned":
         return await _apply_phoned(ref, fields)
+    if payload["kind"] == "phone":
+        return await _apply_phone(ref, fields)
     event = read_event(name, fields)
     if event is None:
         return "unreadable"
@@ -157,6 +159,7 @@ def _all_in(row: CallRow) -> bool:
         and row.reported_at is not None
         and row.carrier_over_at is not None
         and (row.handed_over_at is None or row.person_heard_of)
+        and not row.facts().phone_unheard
     )
 
 
@@ -220,7 +223,11 @@ async def _apply_person(ref: str, fields: Mapping[str, Any]) -> str:
             # Word of a transfer the caller has since come back from.
             return "person:earlier"
         await _note_person(session, call_id, status, talked)
-        rung = row.handed_over_at is not None or row.facts().phoned_at is not None
+        facts = row.facts()
+        rung = row.handed_over_at is not None or facts.phoned_at is not None
+        if facts.phoned_at is not None:
+            heard = 0 if status in records.PERSON_UNREACHED else talked
+            await records.save_facts(session, facts.model_copy(update={"phone_s": heard}), call_id)
         if row.carrier == "exotel" and status in _EXOTEL_OVER and rung:
             await session.execute(
                 text(
@@ -251,6 +258,70 @@ async def _apply_phoned(ref: str, fields: Mapping[str, Any]) -> str:
     return "phoned"
 
 
+def _phone_seconds(fields: Mapping[str, Any]) -> int | None:
+    """`DialBLegDuration` of the hang-up ("Dial Callback URL Parameters",
+    `own-loop-findings/2026-12-02/plivo/voice_xml_routing.md`), or 0 for a phone nobody took."""
+    if str(fields.get("DialStatus") or "").lower() in records.PERSON_UNREACHED:
+        return 0
+    stated = str(fields.get("DialBLegDuration") or "")
+    return int(stated) if stated.isdigit() else None
+
+
+async def _apply_phone(ref: str, fields: Mapping[str, Any]) -> str:
+    """How long the business's own phone, rung in our loop's place, was on the call."""
+    seconds = _phone_seconds(fields)
+    caller = str(fields.get("DialALegUUID") or fields.get("CallUUID") or "")
+    if seconds is None:
+        return "phone:untold"
+    found = records.parse_call_ref(ref) if ref else await records.find_call(caller)
+    if found is None:
+        await note_phone_talked(caller, seconds)
+        return "phone:kept"
+    tenant_id, call_id = found
+    async with tenant_session(tenant_id) as session:
+        row = await records.load_call(session, call_id, lock=True)
+        if row is None or row.dial_sealed is None:
+            return "unknown"
+        facts = row.facts()
+        if facts.phone_s is not None:
+            return "phone:known"
+        await records.save_facts(
+            session, facts.model_copy(update={"rung": True, "phone_s": seconds}), call_id
+        )
+        if row.settled_at is not None:
+            # Metered without it: the pipeline adds what it finds is missing, once.
+            await queue_ingest(session, row)
+        elif row.opened_at is None and row.carrier_over_at is not None:
+            await _close_unopened(session, row, _was_connected(row, caller))
+        else:
+            await close_if_whole(session, call_id)
+    return "phone:heard"
+
+
+def _was_connected(row: CallRow, carrier_call_id: str) -> CarrierEvent:
+    """Only a call with seconds on the line waits for word of a phone (`_phone_awaited`)."""
+    return CarrierEvent(
+        carrier=row.carrier, carrier_call_id=carrier_call_id, status="completed", terminal=True
+    )
+
+
+async def _phone_awaited(session: AsyncSession, before: CallRow, event: CarrierEvent) -> bool:
+    """For a caller our loop never had: is the business's phone still to be heard of? `before` is
+    the row as it was before this word of the call's end; the second such word, which is the
+    sweep's, waits no longer."""
+    rung, told = await phone_rung(event.carrier_call_id)
+    row = await records.load_call(session, before.id)
+    if not rung or row is None or row.dial_sealed is None:
+        return False
+    if told is None and not event.duration_s:
+        told = 0  # nobody spoke on a call that was never connected
+    facts = row.facts()
+    if facts.phone_s is None:
+        facts = facts.model_copy(update={"rung": True, "phone_s": told})
+        await records.save_facts(session, facts, row.id)
+    return facts.phone_unheard and before.carrier_over_at is None
+
+
 async def apply_event(tenant_id: UUID, call_id: UUID, event: CarrierEvent) -> str:
     """What the phone company says about a call we hold, applied once and never backwards."""
     async with tenant_session(tenant_id) as session:
@@ -273,10 +344,14 @@ async def apply_event(tenant_id: UUID, call_id: UUID, event: CarrierEvent) -> st
         )
         await carrier_charges.on_call_over(session, row, event)
         if row.settled_at is not None:
+            if row.carrier_s is None and event.duration_s and row.facts().phone_was_rung:
+                await queue_ingest(session, row)
             return "already_settled"
         if row.handed_over_at is not None and (event.person_status or event.person_s):
             await _note_person(session, call_id, event.person_status or None, event.person_s)
         if row.opened_at is None:
+            if await _phone_awaited(session, row, event):
+                return "awaiting_phone"
             await _close_unopened(session, row, event)
             return "closed"
         if await close_if_whole(session, call_id):
@@ -439,6 +514,11 @@ async def _unopened_caller(event: CarrierEvent) -> str:
 
 
 def _due(row: CallRow, now: datetime) -> bool:
+    if row.carrier_over_at is not None and (
+        row.opened_at is None or (row.reported_at is not None and row.handed_over_at is None)
+    ):
+        # Only word of the business's own phone is missing.
+        return now - row.carrier_over_at >= OVER_WAIT
     if row.opened_at is None:
         ringing = timedelta(seconds=get_settings().own_loop_ring_seconds)
         return now - row.created_at >= ringing * _UNHEARD_RINGS

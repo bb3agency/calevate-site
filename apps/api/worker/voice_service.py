@@ -948,7 +948,11 @@ async def record_report(ref: str, report: CallReport) -> None:
         # The loop cannot tell a caller who hung up from a line that broke. The phone company can,
         # and one it still has is connected again.
         may_return = facts.may_return and report.cut_off and row.carrier_over_at is None
-        waiting = (handed or may_return) and row.settled_at is None
+        # Their business's own phone has them: our cost is both legs of that.
+        phoned = facts.phoned_at is not None and (
+            row.carrier_over_at is None or facts.phone_unheard
+        )
+        waiting = (handed or may_return or phoned) and row.settled_at is None
         # What a call was settled and metered at stays what it lasted, whenever this arrives.
         keep_length = handed or row.settled_at is not None
         # The call began when its first part did, also one whose loop was never heard of.

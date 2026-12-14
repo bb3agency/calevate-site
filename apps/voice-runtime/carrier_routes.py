@@ -11,8 +11,8 @@ Two kinds of request, and the rule for each:
   (`reliability/untaken_callers`). Otherwise they hear a busy line or one sentence, and never
   silence. A document that also reports something (the end of the person's leg, a caller put
   through to their business's phone) records it only after the document has been sent.
-* **A callback** (`hangup`, `status`, `hand-over-result`): what became of a call. It goes
-  through the inbox every engine's deliveries go through, its body sealed, and a worker reads it
+* **A callback** (`hangup`, `status`, `hand-over-result`, `phone-result`): what became of a
+  call. It goes through the inbox every engine's deliveries go through, its body sealed, and a worker reads it
   (`workers/voice_calls`). The warm hand-over's room events (`warm-room`, `warm-person`) are
   answered at once: who joined is kept in Redis, and what needs the phone company is queued
   (`workers/warm_hand_over`).
@@ -78,6 +78,7 @@ from apps.api.reliability.service import body_hash, inbox_fast_path_key
 from apps.api.reliability.untaken_callers import (
     Untaken,
     loop_has_had,
+    note_phone_rung,
     note_untaken,
     phone_for,
 )
@@ -195,16 +196,24 @@ def plivo_stream_document(address: str, *, then: str, after_a_moment: bool = Fal
 
 
 def plivo_phone_document(
-    *, to: str, caller_id: str, picked_up: bool, sorry: str = NOT_TAKEN_MESSAGE
+    *,
+    to: str,
+    caller_id: str,
+    result_address: str,
+    picked_up: bool,
+    sorry: str = NOT_TAKEN_MESSAGE,
 ) -> str:
     """Ring the business's own phone in our loop's place. Nobody there: what the caller would have
-    heard without one."""
+    heard without one. How long they talked is told to `result_address`, as a callback when the
+    phone hangs up and as `action` when nobody answered. `redirect="false"`, so the caller's next
+    step is in this document and waits on no answer of ours ("Dial Attributes")."""
     cfg = get_settings()
     after = f"<Speak>{escape(sorry)}</Speak><Hangup/>" if picked_up else _BUSY
     return (
         '<?xml version="1.0" encoding="UTF-8"?><Response>'
         f'<Dial callerId={quoteattr(caller_id.lstrip("+"))} timeout="{cfg.hand_over_ring_seconds}" '
-        f'timeLimit="{cfg.hand_over_max_minutes * 60}">'
+        f'timeLimit="{cfg.hand_over_max_minutes * 60}" redirect="false" '
+        f"action={quoteattr(result_address)} callbackUrl={quoteattr(result_address)}>"
         f"<Number>{escape(to.lstrip('+'))}</Number></Dial>{after}</Response>"
     )
 
@@ -469,6 +478,32 @@ async def _phone_instead(fields: dict[str, Any]) -> tuple[str, str] | None:
     return None if phone is None else (phone, number)
 
 
+async def _ring_the_phone(
+    found: tuple[str, str],
+    call_id: str,
+    *,
+    picked_up: bool,
+    ref: str = "",
+    sorry: str = NOT_TAKEN_MESSAGE,
+) -> str:
+    """`found` as `_phone_instead` gives it. `ref` for a caller our loop had and lost."""
+    if call_id:
+        try:
+            async with asyncio.timeout(TRANSFER_LOOK_S):
+                await note_phone_rung(call_id)
+        except TimeoutError:
+            log.warning("phone_rung_unnoted", extra={"error": "TimeoutError"})
+    return plivo_phone_document(
+        to=found[0],
+        caller_id=found[1],
+        result_address=callback_address(
+            get_settings().webhook_base_url, "plivo", "phone-result", ref=ref
+        ),
+        picked_up=picked_up,
+        sorry=sorry,
+    )
+
+
 async def _was_ours(call_id: str) -> bool:
     """False when it cannot be said: a sentence too many is better than silence."""
     try:
@@ -488,7 +523,7 @@ async def _plivo_instead(
     found = await _phone_instead(fields)
     log.info("caller_not_taken", extra={"reason": why or "no_address", "rung": found is not None})
     if found is not None:
-        return plivo_phone_document(to=found[0], caller_id=found[1], picked_up=False)
+        return await _ring_the_phone(found, call_id, picked_up=False)
     return _HANG_UP
 
 
@@ -579,7 +614,9 @@ async def _after_stream(
         return _SORRY
     if lost is not None:
         tasks.add_task(_note_phoned, "plivo", call_id, lost)
-    return plivo_phone_document(to=found[0], caller_id=found[1], picked_up=True)
+    return await _ring_the_phone(
+        found, call_id, picked_up=True, ref=lost.ref if lost is not None else ""
+    )
 
 
 async def _note_phoned(carrier: CarrierName, call_id: str, lost: HeldCaller) -> None:
@@ -684,7 +721,9 @@ async def plivo_answer_fallback(request: Request) -> Response:
         found = await _phone_instead(fields)
     log.info("caller_answered_by_fallback", extra={"rung": found is not None})
     if found is not None:
-        document = plivo_phone_document(to=found[0], caller_id=found[1], picked_up=True, sorry=line)
+        document = await _ring_the_phone(
+            found, _word(fields, "CallUUID"), picked_up=True, sorry=line
+        )
     else:
         document = (
             '<?xml version="1.0" encoding="UTF-8"?><Response>'
@@ -1050,6 +1089,40 @@ async def plivo_hand_over_result(
     return await _callback(request, response, "plivo", ref, kind="person", transfer=transfer)
 
 
+#: The words that say how long the business's phone was on the call: its hang-up, which carries the
+#: seconds, or that nobody took it. `completed` carries no seconds, so it waits for the hang-up.
+_PHONE_TOLD: Final = _COMES_BACK | {"cancel", "canceled", "hangup"}
+
+
+@router.post(
+    "/plivo/phone-result",
+    status_code=202,
+    response_model=WebhookAckOut,
+    response_model_exclude_none=True,
+    include_in_schema=False,
+)
+async def plivo_phone_result(
+    request: Request, response: Response, ref: _RefParam = ""
+) -> dict[str, str]:
+    """The business's own phone, rung in our loop's place: its leg is ours to pay for."""
+    started = time.perf_counter()
+    await _admit(request, "plivo")
+    fields = await carrier_fields(request)
+    if _word(fields, *_PERSON_FIELDS[1]).lower() not in _PHONE_TOLD:
+        return acknowledge_ignored(
+            response, started, ENGINE, reason="the phone's leg is not over", meter=WEBHOOK_ACK
+        )
+    return await _take_in(
+        fields,
+        response,
+        "plivo",
+        _known_ref(ref),
+        kind="phone",
+        started=started,
+        meter=WEBHOOK_ACK,
+    )
+
+
 # --- Exotel -------------------------------------------------------------------------------------
 
 
@@ -1244,7 +1317,7 @@ async def _take_in(
     # A transfer's callbacks are told apart by their own words only. Any `CallStatus` beside them
     # is the caller's, the same on each, and would make the one that carries the person's
     # seconds a repeat of the one before it.
-    named, stated = _PERSON_FIELDS if kind == "person" else _CALL_FIELDS
+    named, stated = _PERSON_FIELDS if kind in ("person", "phone") else _CALL_FIELDS
     call_id = _word(fields, *named)
     status = _word(fields, *stated).lower()
     if not call_id or not status:
