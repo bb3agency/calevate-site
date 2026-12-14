@@ -64,6 +64,7 @@ const CONVERTED: readonly LookRoute[] = [
   { path: "/admin", exact: true },
   { path: "/admin/new" },
   { path: "/admin/view-as" },
+  { path: "/admin/tenants/*", exact: true },
 ];
 
 /** Never converted (founder, 14 Dec 2026: campaigns stay exactly as they are). Wins over any entry above. */

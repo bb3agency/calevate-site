@@ -724,8 +724,11 @@ describe("the client's health summary", () => {
     render();
     const pause = await screen.findByRole("link", { name: /Pause the account/ });
     expect(pause.getAttribute("href")).toBe(`/admin/tenants/${TENANT}/lifecycle`);
-    const pay = screen.getByRole("link", { name: /Record a payment/ });
-    expect(pay.getAttribute("href")).toBe(`/admin/tenants/${TENANT}/credits`);
+    // The page's main button and the quick action: both go to the same screen.
+    const pay = screen.getAllByRole("link", { name: /Record a payment/ });
+    expect(new Set(pay.map((link) => link.getAttribute("href")))).toEqual(
+      new Set([`/admin/tenants/${TENANT}/credits`]),
+    );
   });
 });
 

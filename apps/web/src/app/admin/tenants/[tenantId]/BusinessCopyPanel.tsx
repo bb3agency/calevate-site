@@ -5,7 +5,7 @@ import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { Section } from "@/components/console/section";
 import { SettingRow, SettingRows } from "@/components/console/settingRow";
 import {
-  FIELD,
+  FIELD_INLINE,
   NoticeBox,
   ProblemNotice,
   Skeleton,
@@ -47,19 +47,19 @@ export function BusinessCopyPanel({ tenantId }: { tenantId: string }) {
 
   if (copy.isError)
     return (
-      <Section title="Business examples">
+      <Section panel headingLevel={3} title="Business examples">
         <ProblemNotice error={copy.error} onRetry={() => void copy.refetch()} />
       </Section>
     );
   if (!copy.data)
     return (
-      <Section title="Business examples">
+      <Section panel headingLevel={3} title="Business examples">
         <Skeleton rows={2} label="Loading the business examples" />
       </Section>
     );
   const data = copy.data;
   return (
-    <Section title="Business examples">
+    <Section panel headingLevel={3} title="Business examples">
       {/* Every account is re-judged once when the copy prompt changes; until then no
           capability is judged, and the rows below would be six unexplained blanks. */}
       {!data.refreshing && !profileJudged(data) && (
@@ -156,7 +156,7 @@ function CapabilityChoice({
   return (
     <select
       aria-label={`${label}: who decides`}
-      className={`${FIELD} w-auto`}
+      className={FIELD_INLINE}
       value={value}
       disabled={pending}
       onChange={(event) => {

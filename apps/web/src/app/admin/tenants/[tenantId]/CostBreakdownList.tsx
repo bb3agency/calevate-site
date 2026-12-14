@@ -40,7 +40,7 @@ export function CostBreakdownList({ breakdown }: { breakdown: CostBreakdown }) {
       {rows.map((row) => (
         <div key={row.label} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 py-1.5">
           <dt className="text-meta text-ink-muted">{row.label}</dt>
-          <dd className="text-body tabular-nums text-ink">
+          <dd className="ml-auto text-right text-body tabular-nums text-ink">
             {formatINRExact(row.value)}
             {row.detail && <span className="ml-2 text-meta text-ink-muted">{row.detail}</span>}
           </dd>
@@ -48,7 +48,7 @@ export function CostBreakdownList({ breakdown }: { breakdown: CostBreakdown }) {
       ))}
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 py-1.5">
         <dt className="text-meta font-semibold text-ink">Total cost to us</dt>
-        <dd className="text-body font-semibold tabular-nums text-ink">
+        <dd className="ml-auto text-right text-body font-semibold tabular-nums text-ink">
           {formatINRExact(breakdown.total_inr)}
         </dd>
       </div>

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 
+import { Panel } from "@/components/console/panel";
 import { NoticeBox } from "@/components/ui";
 import { useOwnerStatus } from "@/lib/api/onboarding";
 
@@ -20,27 +21,31 @@ export function NoOwnerBanner({ tenantId, slug }: { tenantId: string; slug: stri
   if (status.isPending) return null;
   if (status.isError) {
     return (
+      <Panel>
       <p className="text-body text-ink-muted">
         We could not check whether anybody can sign in to this account.
       </p>
+      </Panel>
     );
   }
   if (status.data.owner_present) return null;
   if (status.data.invite_pending) {
     return (
+      <Panel>
       <p className="text-body text-ink-muted">
         The owner has been invited and has not joined yet.{" "}
         <Link
           href={`/admin/tenants/${tenantId}/invitations`}
-          className="font-medium text-brand-strong hover:underline"
+          className="font-semibold text-brand-strong hover:underline"
         >
           See the invitation
         </Link>
       </p>
+      </Panel>
     );
   }
   return (
-    <div className="space-y-3">
+    <Panel className="space-y-5">
       <NoticeBox
         tone="warn"
         title="No owner invited yet"
@@ -50,6 +55,6 @@ export function NoOwnerBanner({ tenantId, slug }: { tenantId: string; slug: stri
         </p>
       </NoticeBox>
       <OwnerInvitePanel created={{ id: tenantId, slug }} />
-    </div>
+    </Panel>
   );
 }

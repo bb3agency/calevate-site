@@ -2,6 +2,7 @@
 
 import { useAdminAccess } from "@/app/admin/access";
 import { PanelBoundary } from "@/app/admin/PanelBoundary";
+import { InOrder, PageColumns, PageStack } from "@/components/console/panel";
 import { formatISTStamp } from "@/components/ui";
 import { useTenant, useTenantKbQueue } from "@/lib/api/admin";
 import { useCopilotSurface } from "@/lib/copilot/registry";
@@ -15,7 +16,7 @@ import { HoldsBanner } from "./HoldsBanner";
 import { NoOwnerBanner } from "./NoOwnerBanner";
 import { accountFacts, useAccountReads } from "./accountFacts";
 import { KnowledgeQueue, unpublishedSources } from "./KnowledgeQueue";
-import { HealthSummary } from "./HealthSummary";
+import { CreditAndActivity, LastCalls, OverviewTop, QuickActions, WrongNow } from "./HealthSummary";
 import { MarginPanel } from "./MarginPanel";
 import { UsagePanel, useUsageFacts } from "./UsagePanel";
 
@@ -182,43 +183,77 @@ export function TenantDetail({ tenantId }: { tenantId: string }) {
   // that mounts the page alone, before its stub answers) paints nothing rather than a guess.
   if (!tenant) return null;
 
+  // Two columns: the account's record on the left, what is wrong and what it costs on the right.
+  // `place` is the order on a phone, where what needs somebody comes before any figure.
   return (
-    <div className="max-w-4xl space-y-10">
+    <PageStack>
+      <PanelBoundary title="Health">
+        <OverviewTop tenant={tenant} />
+      </PanelBoundary>
+
       {/* ABOVE the holds, because it outranks them: `check_dispatch` asks the account
           state before it asks any gate, so a suspended account is refused whether or not
           a hold is also open, and an operator told only about the hold would clear it and
           watch nothing change. */}
       <AccountStateBanner tenantId={tenantId} status={tenant.status} />
 
-      <NoOwnerBanner tenantId={tenantId} slug={tenant.slug} />
-
-      {/* An account given a business type by default runs on neutral lead details until an
-          operator confirms one (D-722). */}
-      <BusinessTypeBanner tenantId={tenantId} />
-
-      <HoldsBanner tenantId={tenantId} holds={tenant.holds} />
-
-      {/* Status, what is wrong now, credit and runway, the last calls and the quick
-          actions (founder, 10 Oct 2026), above the money and the knowledge queue. */}
-      <PanelBoundary title="Health">
-        <HealthSummary tenant={tenant} />
-      </PanelBoundary>
-
-      <PanelBoundary title="Usage">
-        <UsagePanel tenantId={tenantId} />
-      </PanelBoundary>
-
-      <PanelBoundary title="Margin">
-        <MarginPanel tenantId={tenantId} />
-      </PanelBoundary>
-
-      <PanelBoundary title="Business examples">
-        <BusinessCopyPanel tenantId={tenantId} />
-      </PanelBoundary>
-
-      <PanelBoundary title="Knowledge">
-        <KnowledgeQueue tenantId={tenantId} slug={slug} />
-      </PanelBoundary>
-    </div>
+      <PageColumns
+        mixed
+        side={
+          <>
+            <InOrder place={1}>
+              <PanelBoundary title="What is wrong now">
+                <WrongNow tenant={tenant} />
+              </PanelBoundary>
+            </InOrder>
+            <InOrder place={2}>
+              <HoldsBanner tenantId={tenantId} holds={tenant.holds} />
+            </InOrder>
+            <InOrder place={7}>
+              <QuickActions tenant={tenant} />
+            </InOrder>
+            <InOrder place={8}>
+              <PanelBoundary title="Usage">
+                <UsagePanel tenantId={tenantId} />
+              </PanelBoundary>
+            </InOrder>
+            <InOrder place={9}>
+              <PanelBoundary title="Margin">
+                <MarginPanel tenantId={tenantId} />
+              </PanelBoundary>
+            </InOrder>
+          </>
+        }
+      >
+        <InOrder place={3}>
+          <NoOwnerBanner tenantId={tenantId} slug={tenant.slug} />
+        </InOrder>
+        {/* An account given a business type by default runs on neutral lead details until an
+            operator confirms one (D-722). */}
+        <InOrder place={4}>
+          <BusinessTypeBanner tenantId={tenantId} />
+        </InOrder>
+        <InOrder place={5}>
+          <PanelBoundary title="Credit and activity">
+            <CreditAndActivity tenant={tenant} />
+          </PanelBoundary>
+        </InOrder>
+        <InOrder place={6}>
+          <PanelBoundary title="Last calls">
+            <LastCalls tenant={tenant} />
+          </PanelBoundary>
+        </InOrder>
+        <InOrder place={10}>
+          <PanelBoundary title="Knowledge">
+            <KnowledgeQueue tenantId={tenantId} slug={slug} />
+          </PanelBoundary>
+        </InOrder>
+        <InOrder place={11}>
+          <PanelBoundary title="Business examples">
+            <BusinessCopyPanel tenantId={tenantId} />
+          </PanelBoundary>
+        </InOrder>
+      </PageColumns>
+    </PageStack>
   );
 }

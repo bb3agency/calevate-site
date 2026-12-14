@@ -1,6 +1,7 @@
 "use client";
 
 import { ChecklistRows, type ChecklistRow } from "@/components/console/checklist";
+import { Panel } from "@/components/console/panel";
 import { holdRule } from "@/lib/api/holds";
 
 /**
@@ -44,12 +45,14 @@ export function HoldsBanner({ tenantId, holds }: { tenantId: string; holds: stri
     };
   });
   return (
+    <Panel>
     <ChecklistRows
       heading={holds.length === 1 ? "Waiting on us" : `Waiting on us: ${holds.length} holds`}
-      headingLevel={2}
+      headingLevel={3}
       tone="warn"
       summary="Inbound answering is unaffected."
       rows={rows}
     />
+    </Panel>
   );
 }

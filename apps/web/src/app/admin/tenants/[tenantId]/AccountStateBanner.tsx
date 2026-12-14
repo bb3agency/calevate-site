@@ -1,6 +1,7 @@
 "use client";
 
 import { RowLink } from "@/components/console/checklist";
+import { Panel } from "@/components/console/panel";
 import { NoticeBox } from "@/components/ui";
 
 /**
@@ -29,6 +30,7 @@ import { NoticeBox } from "@/components/ui";
 export function AccountStateBanner({ tenantId, status }: { tenantId: string; status: string }) {
   if (status === "suspended") {
     return (
+      <Panel>
       <NoticeBox
         tone="warn"
         title="This account is suspended."
@@ -38,11 +40,13 @@ export function AccountStateBanner({ tenantId, status }: { tenantId: string; sta
         Its outbound dialling is refused, campaigns included. Inbound answering is deliberately
         untouched.
       </NoticeBox>
+      </Panel>
     );
   }
 
   if (status === "churned") {
     return (
+      <Panel>
       <NoticeBox
         tone="stop"
         title="This account is closed."
@@ -51,6 +55,7 @@ export function AccountStateBanner({ tenantId, status }: { tenantId: string; sta
       >
         Nobody at the client can sign in, and no call, campaign or publish runs.
       </NoticeBox>
+      </Panel>
     );
   }
 

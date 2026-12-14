@@ -86,13 +86,15 @@ export function OwnerInvitePanel({ created }: { created: { id: string; slug: str
 
   return (
     <Section
+      panel
+      headingLevel={3}
       title="Invite the owner"
       description="We send the owner a single-use link that is valid for 72 hours. We only keep a fingerprint of it, so it is never shown here and cannot be recovered."
     >
         <div className="space-y-4">
 
           <form
-            className="max-w-sm space-y-4"
+            className="grid gap-4 sm:grid-cols-2"
             noValidate
             onSubmit={inviteValid.onSubmit(() => {
               // A previous confirmation must not survive this attempt: "sent to …" left
@@ -153,8 +155,10 @@ export function OwnerInvitePanel({ created }: { created: { id: string; slug: str
               />
               {inviteValid.error("email")}
             </label>
+            <div className="flex items-end">
             <ActionButton
               type="submit"
+              variant="secondary"
               title={refusal ?? undefined}
               status={inviteFeedback.status}
               /* Emptiness is answered at the field now. `refusal` is a permission or a
@@ -164,6 +168,7 @@ export function OwnerInvitePanel({ created }: { created: { id: string; slug: str
               <Mail aria-hidden className="h-4 w-4" />
               Create invite
             </ActionButton>
+            </div>
           </form>
 
           {invite.error && <ProblemNotice error={invite.error} />}
@@ -275,7 +280,7 @@ export function OwnerInvitePanel({ created }: { created: { id: string; slug: str
                 Cancel the unused invite
               </ActionButton>
               <span className="text-meta text-ink-muted">
-                Cancels the link this wizard already issued, so a fresh one can be sent to
+                Cancels the link already issued here, so a fresh one can be sent to
                 the same address. It does nothing to an invite somebody has already used.
               </span>
             </div>
