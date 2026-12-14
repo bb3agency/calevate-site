@@ -749,7 +749,8 @@ Three things follow from that, all of them deliberate:
   a host that is by definition having a bad day.
 - **The schema does not roll back with the code**, and by hard rule 8 it does not need to.
   The migrate step recognises a database that is ahead of the artefact, prints
-  **MIGRATIONS SKIPPED**, and carries on to the swap (§4a).
+  **MIGRATIONS SKIPPED**, and carries on to the swap (§4a). Saved call settings do need a
+  copy first when going back to 0.11.0: `runbooks/deploy-failed.md` §4b has the command.
 - **The checkout is left detached, and the next automatic deploy REFUSES.** Otherwise the
   first push after a rollback pulls back to the branch tip and redeploys the release
   you just rolled away from, unattended, with nobody deciding it. The refusal names both
