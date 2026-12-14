@@ -183,6 +183,7 @@ from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.core.settings import get_settings
 from apps.api.db.base import uuid7
+from apps.api.tenancy.members import account_is_open
 
 log = get_logger(__name__)
 
@@ -1357,6 +1358,15 @@ async def require_ai_assist(session: AsyncSession, *, tenant_id: UUID) -> AiQuot
     carried in an error. RFC-9457 extensions were the alternative and would have made
     the modal's amount a second source of truth.
     """
+    if not await account_is_open(session, tenant_id):
+        # No screen reaches this, since a closed account cannot be signed in to: it stops the
+        # AI work that was queued before the account closed.
+        raise ProblemError.business_rule(
+            "account_closed",
+            "This account is closed, so AI help is off for it.",
+            remediation="Reopen the account to use AI help again.",
+        )
+
     quota = await read_ai_quota(session, tenant_id=tenant_id)
 
     if quota.platform_paused:

@@ -193,6 +193,20 @@ def _assert_an_owner_remains(owner_ids: set[UUID], losing_owner: UUID) -> None:
     )
 
 
+async def account_is_open(session: AsyncSession, tenant_id: UUID) -> bool:
+    """Whether the account still runs: not closed (`churned`, its data waiting out the grace
+    period) and not erased. Nobody can sign in to one that is not, so work queued before it
+    closed has nobody left to do it for."""
+    found = await session.execute(
+        text(
+            "SELECT 1 FROM organizations WHERE id = :tid AND deleted_at IS NULL "
+            "AND status <> 'churned'"
+        ),
+        {"tid": tenant_id},
+    )
+    return found.first() is not None
+
+
 async def acting_member_role(session: AsyncSession, user_id: UUID) -> str | None:
     """The role work queued by this person runs with now, or None if it must not run.
 

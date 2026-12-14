@@ -100,7 +100,7 @@ import re
 import unicodedata
 from typing import Final
 
-from apps.api.copilot.word_lists import provider_spellings
+from apps.api.copilot.word_lists import provider_spellings, reported_question_words
 
 #: The assistant's name (D-772, founder 14 Oct 2026). It names the product's assistant and
 #: says nothing about being a person: every sentence that carries it also says "an AI".
@@ -333,8 +333,7 @@ def is_identity_question(question: str) -> bool:
 #: Somebody else asking it: an owner writing what an agent answers when a caller asks "are you
 #: a robot", which is a script request and not a question to Pip.
 _SOMEBODY_ELSE_ASKS: Final = re.compile(
-    r"\b(?:ask|asks|asked|asking|say|says|said|saying|caller|callers|customer|customers|"
-    r"agent|agents|people|script)\b"
+    rf"\b(?:{'|'.join(map(re.escape, reported_question_words()))})\b"
 )
 _QUOTED: Final = re.compile(r"[\"“”«»][^\"“”«»]*[\"“”«»]")
 

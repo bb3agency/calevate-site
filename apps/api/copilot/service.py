@@ -519,8 +519,9 @@ _REPEAT_RESULT: Final = (
 )
 
 #: What the model is told about the other calls of a turn that did one act. Every call of a
-#: turn is answered: a model told nothing about one believes it ran, and Gemini's native
-#: endpoint refuses the next request when a `functionCall` has no `functionResponse`.
+#: turn is answered: a model told nothing about one believes it ran. Gemini is also REPORTED to
+#: refuse a turn whose calls and responses differ in number (google-gemini/gemini-cli issue
+#: 1535, read 14 Dec 2026); its documentation does not say so.
 _OTHER_CALL_NOT_RUN: Final = (
     "Not run: one change or screen at a time. Call it again now if the person still needs it."
 )

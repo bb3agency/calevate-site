@@ -27,6 +27,8 @@ from __future__ import annotations
 from typing import Any, Final
 from uuid import UUID
 
+from sqlalchemy.ext.asyncio import AsyncSession
+
 from apps.api.billing.ai_quota import new_assist_ref
 from apps.api.copilot import jobs, model_tiers, service
 from apps.api.copilot.consent import require_consent
@@ -49,6 +51,8 @@ log = get_logger(__name__)
 #: same-file constants; `copilot/jobs.COPILOT_JOB` is the enqueue side's spelling.
 JOB_NAME: Final = "run_copilot_job"
 
+_MEMBER_GONE: Final = "The person who started this is no longer on the account."
+
 
 async def _finish(
     tenant_id: UUID, job_id: UUID, *, status: str, result: str | None, code: str | None
@@ -63,6 +67,24 @@ async def _finish(
         )
 
 
+async def _role_to_act_in(session: AsyncSession, *, tenant_id: UUID, user_id: UUID) -> str:
+    """The role the person who started this holds now, or a refusal: they are off the
+    account, the account is closed, or its owner has turned Pip off (D-788).
+
+    Asked at the start and again after every step. A task runs for minutes, and any of those
+    happening meanwhile has to stop what is sent to the models and what is done."""
+    role = await acting_member_role(session, user_id)
+    if role is None:
+        raise ProblemError(
+            kind="permission",
+            code="copilot_job_member_gone",
+            title="This task stopped",
+            detail=_MEMBER_GONE,
+        )
+    await require_consent(session, tenant_id=tenant_id)
+    return role
+
+
 async def run_copilot_job(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
     """Claim the job, run the tool loop under `service.job_limits`, record what happened."""
     retry = job_try(ctx) > 1
@@ -75,36 +97,20 @@ async def run_copilot_job(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
         # Cancelled before it started, or already claimed by an earlier delivery.
         return "not_queued"
 
-    async with tenant_session(tenant_id) as session:
-        role = await acting_member_role(session, job.user_id)
-        refusal: ProblemError | None = None
-        if role is not None:
-            try:
-                # Pip is on for this account (D-788): a routine or a task started before
-                # the disclosure changed waits for the owner like an ask does.
-                await require_consent(session, tenant_id=tenant_id)
-                await require_copilot_fair_use(session, tenant_id=tenant_id)
-            except ProblemError as problem:
-                refusal = problem
-    if role is None:
-        await _finish(
-            tenant_id,
-            job_id,
-            status="failed",
-            result="The person who started this is no longer on the account.",
-            code="copilot_job_member_gone",
-        )
-        return "member_gone"
-    if refusal is not None:
-        await _finish(tenant_id, job_id, status="failed", result=refusal.detail, code=refusal.code)
-        return refusal.code
+    try:
+        async with tenant_session(tenant_id) as session:
+            role = await _role_to_act_in(session, tenant_id=tenant_id, user_id=job.user_id)
+            await require_copilot_fair_use(session, tenant_id=tenant_id)
+    except ProblemError as problem:
+        await _finish(tenant_id, job_id, status="failed", result=problem.detail, code=problem.code)
+        return problem.code
 
-    principal = Principal(realm="client", user_id=job.user_id, tenant_id=tenant_id, role=str(role))
+    principal = Principal(realm="client", user_id=job.user_id, tenant_id=tenant_id, role=role)
     question = CopilotAskIn(
         screen=CopilotScreen(route=job.screen_route, title="Background job", realm="client"),
         question=job.goal,
     )
-    live = await live_state_block(tenant_id, viewer_for(role=str(role), route=job.screen_route))
+    live = await live_state_block(tenant_id, viewer_for(role=role, route=job.screen_route))
     spends: list[service.CopilotSpend] = []
     #: The turns completed before a cancellation stopped the run short of its `spend` event.
     paid = service.PaidTurns()
@@ -121,7 +127,7 @@ async def run_copilot_job(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
             # caller address: nobody is connected to a background task.
             tool_context=ToolContext(
                 tenant_id=tenant_id,
-                role=str(role),
+                role=role,
                 unmasked=Unmasked(actor=principal, ip=None),
                 user_id=principal.client_user_id,
             ),
@@ -167,6 +173,7 @@ async def run_copilot_job(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
                     if await jobs.job_status(session, job_id=job_id) == "cancelled":
                         status, code = "cancelled", None
                         break
+                    await _role_to_act_in(session, tenant_id=tenant_id, user_id=job.user_id)
     except ProblemError as problem:
         # A refusal that carries its own sentence (no AI provider can answer, AI paused):
         # the person reads that sentence, not "the job stopped before it finished".
