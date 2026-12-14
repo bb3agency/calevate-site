@@ -257,8 +257,8 @@ async def recompile_t0(
     """Rebuild [T0 FACTS] from the live knowledge. Returns the new version, or None.
 
     None means "nothing changed": the compiled block is byte-identical to the one the
-    agent's active version already carries, so no version is minted and a live agent is
-    not disturbed. Re-publishing the same source — a double-clicked button, a retry,
+    agent's active version already carries, and it carries the business's pinned facts, so no
+    version is minted and a live agent is not disturbed. Re-publishing the same source — a double-clicked button, a retry,
     FLOWS §7's rollback onto the version already live — is therefore free.
 
     The previous block is read from the BODY first and from `compiled_t0_context` only
@@ -280,6 +280,9 @@ async def recompile_t0(
     attach was rolled back, which is exactly the "answer from either version"
     divergence D-41's detach-then-attach exists to prevent.
     """
+    # Imported here: `teach/pinned` reaches this package through the script builder.
+    from apps.api.teach.pinned import missing_from, spliced_body
+
     agent = await _agent_state(session, agent_id)
     previous = block_of(agent.body) or agent.compiled
     facts = await profile_fact_lines(session, tenant_id=tenant_id)
@@ -290,12 +293,16 @@ async def recompile_t0(
         else None
     )
     applied_behind = applied is not None and not _carries(applied[0], compiled.block)
+    # The pinned facts reach an agent when they change (`teach/pinned.recompile_agent`), so one
+    # whose first prompt is written here, after they were pinned, has to be given them here.
+    lacks_pinned = await missing_from(session, agent.body)
 
     if (
         compiled.block == previous
         and agent.body
         and compiled.block in agent.body
         and not applied_behind
+        and not lacks_pinned
     ):
         log.info("t0_unchanged", extra={"agent_id": str(agent_id)})
         return None
@@ -309,6 +316,9 @@ async def recompile_t0(
     # published, and the staged draft is put back on top with the block too, so Apply later
     # publishes both and nothing is lost.
     applies_now = not agent.script_staged
+    body = splice_t0_block(agent.body, compiled.block, identity=f"{agent.name}.")
+    if lacks_pinned:
+        body = await spliced_body(session, body)
     if applied is not None and applied_behind:
         await insert_prompt_version(
             session,
@@ -330,7 +340,7 @@ async def recompile_t0(
         # step 4). `admin/service.py` names it "<business> receptionist", which is the
         # same sentence the intake step compiles — so the two paths produce the same
         # first prompt instead of two houses styles.
-        body=splice_t0_block(agent.body, compiled.block, identity=f"{agent.name}."),
+        body=body,
         notes=_NOTES,
         created_by=created_by,
         compiled_t0_context=compiled.block,

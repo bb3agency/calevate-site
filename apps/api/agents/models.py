@@ -649,8 +649,7 @@ class Agent(PKMixin, TimestampMixin, Base):
     turn_silence_ms: Mapped[int | None] = mapped_column(Integer)
     end_call_on_finish: Mapped[bool | None] = mapped_column(Boolean)
     # The opening waits for the person who picked up to speak (D-871, D-958). The agent's own,
-    # with no account default: set by direction at creation
-    # (`call_handling.opening_waits_default`).
+    # with no account default: set at creation (`call_handling.OPENING_WAITS_DEFAULT`).
     opening_waits_for_caller: Mapped[bool] = mapped_column(
         Boolean, nullable=False, server_default="false"
     )
