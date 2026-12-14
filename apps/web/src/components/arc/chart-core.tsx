@@ -107,6 +107,7 @@ export function Legend({ items, className }: { items: LegendItem[]; className?: 
         <li key={item.label} className="inline-flex items-center gap-1.5">
           <span
             aria-hidden
+            data-legend={item.shape === "line" ? "line" : "block"}
             className={item.shape === "line" ? "h-0.5 w-3 rounded-full" : "h-2 w-2 rounded-full"}
             style={{ background: item.color }}
           />

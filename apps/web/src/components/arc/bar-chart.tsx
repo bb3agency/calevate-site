@@ -31,7 +31,14 @@ export type BarSeries = {
   values: number[];
   /** Exact text per bar for the readout, the tip label and the table. */
   display?: string[];
+  /**
+   * This series' own colour (`RESULT_FILL.won`), for a series whose meaning owns a colour on
+   * every screen. Omitted, it takes the chart's next categorical slot.
+   */
+  color?: string;
 };
+
+const fillOf = (s: BarSeries, index: number) => s.color ?? seriesColor(index);
 
 export type BarChartProps = ChartStateProps & {
   title: string;
@@ -53,6 +60,8 @@ export type BarChartProps = ChartStateProps & {
    */
   categoryFills?: string[];
   height?: number;
+  /** The widest a column may be. A week of stacked days reads better wider than the default 24px. */
+  maxBarWidth?: number;
   formatTick?: (value: number) => string;
   labelColumn?: string;
   className?: string;
@@ -80,6 +89,7 @@ export function BarChart({
   showValues = false,
   categoryFills,
   height = 200,
+  maxBarWidth = MAX_BAR,
   formatTick = formatCompact,
   labelColumn = "Category",
   className,
@@ -93,7 +103,7 @@ export function BarChart({
     columns: [labelColumn, ...series.map((s) => s.label)],
     rows: categories.map((c, i) => [c, ...series.map((s) => text(s, i))]),
   };
-  const legend = series.map((s, i) => ({ label: s.label, color: seriesColor(i) }));
+  const legend = series.map((s, i) => ({ label: s.label, color: fillOf(s, i) }));
   return (
     <ChartFrame
       title={title}
@@ -112,6 +122,7 @@ export function BarChart({
           series={series}
           stacked={stacked}
           height={height}
+          maxBarWidth={maxBarWidth}
           peak={peak}
           formatTick={formatTick}
           text={text}
@@ -136,6 +147,7 @@ function Columns({
   series,
   stacked,
   height,
+  maxBarWidth,
   peak,
   formatTick,
   text,
@@ -144,6 +156,7 @@ function Columns({
   series: BarSeries[];
   stacked: boolean;
   height: number;
+  maxBarWidth: number;
   peak: number;
   formatTick: (v: number) => string;
   text: (s: BarSeries, i: number) => string;
@@ -157,7 +170,7 @@ function Columns({
   const band = plotW / categories.length;
   const lanes = stacked ? 1 : series.length;
   // Bars never fill their slot: capped at 24px, the leftover is air between groups.
-  const barW = Math.max(2, Math.min(MAX_BAR, (band * 0.7 - GAP * (lanes - 1)) / lanes));
+  const barW = Math.max(2, Math.min(maxBarWidth, (band * 0.7 - GAP * (lanes - 1)) / lanes));
   const groupW = barW * lanes + GAP * (lanes - 1);
   const y = (v: number) => MARGIN.top + (1 - v / top) * plotH;
   const every = Math.max(1, Math.ceil((categories.length * 48) / plotW));
@@ -193,7 +206,7 @@ function Columns({
                 const xBar = stacked ? left : left + si * (barW + GAP);
                 const d = columnPath(xBar, yTop, barW, Math.max(0, h), isTop);
                 if (stacked) base += v;
-                return d ? <path key={s.label} d={d} fill={seriesColor(si)} /> : null;
+                return d ? <path key={s.label} d={d} fill={fillOf(s, si)} /> : null;
               })}
               {i % every === 0 || i === categories.length - 1 ? (
                 <text x={MARGIN.left + band * i + band / 2} y={height - 6} textAnchor="middle" className="fill-ink-faint text-[11px]">
@@ -219,7 +232,7 @@ function Columns({
           <p className="font-semibold text-ink">{categories[hover]}</p>
           {series.map((s, si) => (
             <p key={s.label} className="flex items-center gap-1.5 tabular-nums">
-              <span aria-hidden className="h-2 w-2 rounded-full" style={{ background: seriesColor(si) }} />
+              <span aria-hidden className="h-2 w-2 rounded-full" style={{ background: fillOf(s, si) }} />
               <span className="text-ink-muted">{s.label}</span>
               <span className="ml-auto pl-2 font-medium text-ink">{text(s, hover)}</span>
             </p>
@@ -261,7 +274,7 @@ function Rows({
                   <span
                     key={s.label}
                     className={clsx("block h-3 rounded-e-[4px]", stacked && si > 0 && "rounded-s-none", fill(i))}
-                    style={{ width: `${share * 100}%`, background: fill(i) ? undefined : seriesColor(si), maxWidth: "100%" }}
+                    style={{ width: `${share * 100}%`, background: fill(i) ? undefined : fillOf(s, si), maxWidth: "100%" }}
                   />
                 ) : null;
               })}

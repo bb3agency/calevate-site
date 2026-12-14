@@ -1,0 +1,84 @@
+"use client";
+
+import { createContext, useContext, type ReactNode } from "react";
+
+import { useLook } from "@/lib/look";
+
+/** True inside a panel, so a section written as a panel inside one draws no second box. */
+const InPanel = createContext(false);
+
+/** True where a nested piece should drop its own frame. Always false outside the WHYB look. */
+export function useInPanel(): boolean {
+  return useContext(InPanel);
+}
+
+/**
+ * The white sheet a converted screen's blocks sit on: hairline, 12px corners, no shadow. Used
+ * through `Section panel`; on its own only for a block that has no heading.
+ *
+ * NESTING: one level. Inside another panel it draws nothing but its children's spacing, because a
+ * box in a box separates things the reader is meant to see as one. Outside the WHYB look it is
+ * inert as well, so a piece shared with campaigns may say `panel` safely.
+ */
+export function Panel({
+  children,
+  as: Tag = "div",
+  className = "",
+}: {
+  children: ReactNode;
+  as?: "div" | "section";
+  className?: string;
+}) {
+  const look = useLook();
+  const nested = useContext(InPanel);
+  if (!look || nested) return <Tag className={className || undefined}>{children}</Tag>;
+  return (
+    <InPanel.Provider value={true}>
+      <Tag
+        data-slot="panel"
+        className={`rounded-card border border-line bg-surface px-4 py-4 sm:px-5 sm:py-[18px] ${className}`}
+      >
+        {children}
+      </Tag>
+    </InPanel.Provider>
+  );
+}
+
+/**
+ * A page's two columns: the work on the left, what stands beside it (what needs you, facts, the
+ * live agents) in 372px on the right. Measured against its own width rather than the window, so
+ * it folds to one column when the menu leaves too little room (a 1024px window) and when it
+ * sits in something narrow.
+ *
+ * In one column the side comes after the main part. `sideFirst` puts it before, for a side that
+ * holds what must be done; the order is the document's, so keyboard and screen reader follow it.
+ */
+export function PageColumns({
+  side,
+  children,
+  sideFirst = false,
+  className = "",
+}: {
+  side: ReactNode;
+  children: ReactNode;
+  sideFirst?: boolean;
+  className?: string;
+}) {
+  const main = (
+    <div key="main" className={`min-w-0 space-y-5 ${sideFirst ? "@4xl:col-start-1 @4xl:row-start-1" : ""}`}>
+      {children}
+    </div>
+  );
+  const aside = (
+    <div key="side" className={`min-w-0 space-y-5 ${sideFirst ? "@4xl:col-start-2 @4xl:row-start-1" : ""}`}>
+      {side}
+    </div>
+  );
+  return (
+    <div className={`@container ${className}`}>
+      <div className="grid grid-cols-1 items-start gap-5 @4xl:grid-cols-[minmax(0,1fr)_23.25rem]">
+        {sideFirst ? [aside, main] : [main, aside]}
+      </div>
+    </div>
+  );
+}
