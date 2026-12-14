@@ -66,6 +66,7 @@ from apps.api.core.logging import get_logger
 from apps.api.core.settings import get_settings
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
+from apps.api.ingest.service import normalize_phone
 from apps.workers.callbacks import CANCELLED_BY_CALLER_REASON
 from apps.workers.optout import tool_signal
 
@@ -111,7 +112,9 @@ def _subject(call: ToolCall, caller: CallerIdentityIn) -> tuple[str | None, str]
     if call.caller_hidden:
         return None, "caller_number_hidden"
     stored = call.from_e164 if call.direction == "inbound" else call.to_e164
-    if stored:
+    # A withheld call can be stored under a word or a short code, which nothing can ring or
+    # suppress.
+    if stored and normalize_phone(stored) is not None:
         return stored, ""
     if caller.state == "known" and caller.e164:
         return caller.e164, ""

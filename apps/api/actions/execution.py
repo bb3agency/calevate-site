@@ -38,7 +38,7 @@ from datetime import time as clock
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from typing import Any, Final
 from urllib.parse import urlencode, urlsplit, urlunsplit
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import httpx
 from calevate_shared.calling_window import IST
@@ -106,6 +106,26 @@ SEND_DEADLINE_S: Final = 3 * REQUEST_TIMEOUT_S
 MAX_ANSWER_CHARS: Final = 4000
 #: How many free slots a calendar check offers.
 FREE_SLOTS_OFFERED: Final = 3
+
+
+#: Outcomes where the request may have left us and no answer came back: the other side may
+#: have done it. Saying "nothing was done", or sending it again, would then be wrong.
+UNANSWERED: Final = frozenset(
+    {"timeout", "ReadTimeout", "WriteTimeout", "ReadError", "WriteError", "RemoteProtocolError"}
+)
+
+
+def may_have_acted(tool: LoadedTool, status: str) -> bool:
+    """Did this run end without an answer, on an action a repeat would do a second time: a
+    message, a payment link, a booking, a POST to the client's own system? A CRM record and a
+    sheet row are keyed on the caller or the call, and a lookup changes nothing."""
+    if status not in UNANSWERED:
+        return False
+    return (
+        tool.kind in ("whatsapp", "payment_link")
+        or (tool.kind == "calendar" and tool.config.get("operation") == "book")
+        or (tool.kind == "custom_api" and tool.config.get("method") == "POST")
+    )
 
 
 @dataclass(frozen=True, slots=True)
@@ -1202,7 +1222,8 @@ async def _run_payment_link(
     key_id = cred.non_secret.get("key_id")
     if not isinstance(key_id, str) or not key_id:
         return _refused("credential_unusable")
-    reference = f"cv-{tool.id.hex[:12]}-{int(time.time())}"
+    # Unique per link on the client's Razorpay, also for two callers asking in one second.
+    reference = f"cv-{uuid4().hex}"
     response = await _send(
         rzp.create_link(
             key_id=key_id,

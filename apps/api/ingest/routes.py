@@ -398,7 +398,7 @@ async def _sent_to_leadsquared(session: AsyncSession, mapped: dict[str, Any]) ->
                 "AND l.phone_e164 = :phone AND l.deleted_at IS NULL "
                 "WHERE o.job = :job AND o.status = ANY(:statuses) "
                 "AND o.created_at > now() - make_interval(mins => :window) "
-                "AND o.payload->>'event' IN ('lead.created', 'lead.updated') LIMIT 1"
+                "AND o.payload->>'event' = ANY(:events) LIMIT 1"
             ),
             {
                 "phone": phone,
@@ -406,6 +406,9 @@ async def _sent_to_leadsquared(session: AsyncSession, mapped: dict[str, Any]) ->
                 "job": OUTBOUND_WEBHOOK_JOB,
                 "statuses": list(OUTBOX_STATUSES),
                 "window": ECHO_WINDOW_MINUTES,
+                # A call result is an upsert too: for a caller LeadSquared did not hold it
+                # makes the lead, and its lead-create webhook would have us ring them back.
+                "events": list(lsq.EVENTS),
             },
         )
     ).first()

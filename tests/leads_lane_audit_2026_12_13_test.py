@@ -18,6 +18,8 @@ from apps.api.actions import execution, oauth
 from apps.api.actions import routes as action_routes
 from apps.api.actions.execution import CallFacts, ExecutionResult
 from apps.api.api_keys import service as api_keys
+from apps.api.copilot.actions import ToolActor
+from apps.api.copilot.coverage_actions import CONNECTION_DISCONNECT
 from apps.api.core.context import Principal
 from apps.api.core.errors import ProblemError
 from apps.api.core.settings import get_settings
@@ -319,18 +321,18 @@ async def test_an_address_with_its_own_query_keeps_it(public_dns: None) -> None:
     ]
 
 
+@pytest.mark.parametrize("door", ["the Integrations screen", "Pip"])
 async def test_disconnecting_one_google_connection_leaves_the_other_working(
-    monkeypatch: pytest.MonkeyPatch,
+    monkeypatch: pytest.MonkeyPatch, door: str
 ) -> None:
     """Google revokes the person's whole grant, so the calendar's revocation would also stop
     the rows going to their sheet. The last Google connection is revoked."""
     revoked: list[str] = []
 
-    async def _revoke(resolved: creds.ResolvedCredential | None) -> None:
-        assert resolved is not None
-        revoked.append(resolved.kind)
+    def _revoke(kind: str, **_kw: object) -> None:
+        revoked.append(kind)
 
-    monkeypatch.setattr(action_routes, "_revoke_at_vendor", _revoke)
+    monkeypatch.setattr(oauth, "revoke_request", _revoke)
     tenant_id = await _tenant("google-two")
     kinds: tuple[oauth.OAuthKind, ...] = ("google_calendar", "google_sheets")
     async with tenant_session(tenant_id) as session:
@@ -348,7 +350,12 @@ async def test_disconnecting_one_google_connection_leaves_the_other_working(
     )
     for credential_id in ids:
         async with tenant_session(tenant_id) as session:
-            await action_routes.delete_credential(credential_id, session, request, principal)
+            if door == "Pip":
+                actor = ToolActor(tenant_id, uuid.uuid4(), "owner", False)
+                args = {"connection_id": str(credential_id)}
+                await CONNECTION_DISCONNECT.execute(session, actor, args)
+            else:
+                await action_routes.delete_credential(credential_id, session, request, principal)
     assert revoked == ["google_sheets"]
 
 

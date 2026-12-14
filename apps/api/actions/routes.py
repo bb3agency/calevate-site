@@ -138,9 +138,17 @@ def _checked_non_secret(kind: str, non_secret: dict[str, Any] | None) -> dict[st
     return {"key_id": key_id}
 
 
-async def _resync(session: AsyncSession, agent_ids: list[UUID]) -> None:
+async def resync_agents(session: AsyncSession, agent_ids: list[UUID]) -> None:
     for agent_id in agent_ids:
         await sync_client_actions_now(session, agent_id=agent_id)
+
+
+async def reconnect(session: AsyncSession, *, kind: str, credential_id: UUID) -> dict[str, int]:
+    """`service.reconnect_lost`, then the live agents that got an action back. Returns the
+    counts for the connection's audit row."""
+    found = await service.reconnect_lost(session, kind=kind, credential_id=credential_id)
+    await resync_agents(session, list(found.agent_ids))
+    return {"agents_reconnected": len(found.agent_ids), "sheets_reconnected": found.sheets}
 
 
 @router.get(
@@ -182,6 +190,7 @@ async def create_credential(
         secret=payload.secret,
         non_secret=_checked_non_secret(payload.kind, payload.non_secret),
     )
+    taken_up = await reconnect(session, kind=payload.kind, credential_id=record.id)
     await write_audit(
         session,
         action="integration_credential.created",
@@ -190,7 +199,7 @@ async def create_credential(
         object_type="integration_credential",
         object_id=str(record.id),
         ip=client_request_ip(request),
-        summary={"kind": payload.kind, "last_four": record.last_four},
+        summary={"kind": payload.kind, "last_four": record.last_four, **taken_up},
     )
     return _cred_out(record)
 
@@ -232,10 +241,20 @@ async def rotate_credential(
     return _cred_out(record)
 
 
-async def _revoke_at_vendor(resolved: creds.ResolvedCredential | None) -> None:
-    """Withdraw our access at the vendor, best effort: the row is gone either way, and a
-    vendor that did not answer still holds a token nothing of ours can use."""
+async def revoke_at_vendor(
+    session: AsyncSession, resolved: creds.ResolvedCredential | None
+) -> None:
+    """Withdraw our access at the vendor, best effort, once the row is deleted: it is gone
+    either way, and a vendor that did not answer still holds a token nothing of ours can use.
+
+    Not while the account keeps another Google connection: Google revokes the person's whole
+    grant to our app, every scope "simultaneously" (developers.google.com/identity/protocols/
+    oauth2/web-server, read 13 Dec 2026), so revoking one would cut off the other."""
     if resolved is None or resolved.kind not in oauth.OAUTH_KINDS:
+        return
+    if resolved.kind in oauth.GOOGLE_KINDS and await creds.any_of_kinds(
+        session, oauth.GOOGLE_KINDS
+    ):
         return
     accounts = resolved.non_secret.get("accounts_server")
     request = oauth.revoke_request(
@@ -289,17 +308,8 @@ async def delete_credential(
         ip=client_request_ip(request),
         summary={"agents_resynced": len(agents)},
     )
-    await _resync(session, agents)
-    if (
-        resolved is not None
-        and resolved.kind in oauth.GOOGLE_KINDS
-        and await creds.any_of_kinds(session, oauth.GOOGLE_KINDS)
-    ):
-        # Google revokes the person's whole grant to our app, every scope "simultaneously"
-        # (developers.google.com/identity/protocols/oauth2/web-server, read 13 Dec 2026), so
-        # revoking here would also cut off the account's other Google connection.
-        return
-    await _revoke_at_vendor(resolved)
+    await resync_agents(session, agents)
+    await revoke_at_vendor(session, resolved)
 
 
 class CredentialTestOut(Strict):
@@ -566,6 +576,7 @@ async def complete_oauth(
         secret=refresh_token,
         non_secret=non_secret,
     )
+    taken_up = await reconnect(session, kind=kind, credential_id=record.id)
     await write_audit(
         session,
         action="integration_credential.created",
@@ -574,7 +585,7 @@ async def complete_oauth(
         object_type="integration_credential",
         object_id=str(record.id),
         ip=client_request_ip(request),
-        summary={"kind": kind},
+        summary={"kind": kind, **taken_up},
     )
     return _cred_out(record)
 

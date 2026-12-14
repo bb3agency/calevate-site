@@ -40,6 +40,7 @@ from apps.api.db.session import dialled_number_session, tenant_session, untenant
 from apps.api.engine import voice_records as records
 from apps.api.engine.carriers import CarrierEvent, carrier, line_of_number, read_event
 from apps.api.engine.voice_records import CallFacts, CallRow
+from apps.api.integrations import service as integrations
 from apps.api.reliability.engine_intake_keys import open_delivery
 from apps.api.reliability.service import mark_inbox_failed, mark_inbox_processed
 from apps.api.reliability.untaken_callers import why_untaken
@@ -564,13 +565,24 @@ async def _link_late_audio(session: AsyncSession, *, tenant_id: UUID, ids: list[
     for (call_id,) in (await session.execute(text(_UNLINKED_SQL), {"ids": ids})).all():
         key = recording_key(tenant_id, call_id)
         if await object_exists(key):
-            await session.execute(
-                text(
-                    "UPDATE calls SET recording_url = :key, updated_at = now() "
-                    "WHERE id = :id AND recording_url IS NULL AND erased_subject_ref IS NULL"
-                ),
-                {"key": key, "id": call_id},
-            )
+            linked = (
+                await session.execute(
+                    text(
+                        "UPDATE calls SET recording_url = :key, updated_at = now() "
+                        "WHERE id = :id AND recording_url IS NULL AND erased_subject_ref IS NULL "
+                        "RETURNING forwarding_test_id IS NULL"
+                    ),
+                    {"key": key, "id": call_id},
+                )
+            ).scalar()
+            if linked:
+                # The client's systems are told of it as of any other recording.
+                await integrations.enqueue_event(
+                    session,
+                    tenant_id=tenant_id,
+                    event=integrations.RECORDING_READY_EVENT,
+                    data={"call_id": str(call_id)},
+                )
             log.warning("voice_recording_linked_late", extra={"call_id": str(call_id)})
 
 
