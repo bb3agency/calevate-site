@@ -44,7 +44,7 @@ export type DataColumn<T> = {
   };
   align?: "left" | "right";
   /** Drop the column below this width; the first column can carry it instead. */
-  hideBelow?: "sm" | "md" | "lg";
+  hideBelow?: "sm" | "md" | "lg" | "xl";
   /**
    * Keep this column in view while the table scrolls sideways, at this offset from the
    * left edge: `left-0` for the first column, `left-12` for one after a 3rem column.
@@ -86,6 +86,7 @@ const HIDE: Record<NonNullable<DataColumn<unknown>["hideBelow"]>, string> = {
   sm: "hidden sm:table-cell",
   md: "hidden md:table-cell",
   lg: "hidden lg:table-cell",
+  xl: "hidden xl:table-cell",
 };
 
 /** Opaque, so rows scrolled under a pinned column do not show through it. */

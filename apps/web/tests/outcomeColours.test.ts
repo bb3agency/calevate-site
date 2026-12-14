@@ -3,11 +3,13 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { OUTCOME_DOT, OUTCOME_ROW } from "@/app/c/[slug]/calls/callColumns";
+import { OUTCOME_DOT } from "@/app/c/[slug]/calls/callColumns";
 import { OUTCOME_KIND_WORDS, type OutcomeKind, callOutcome } from "@/lib/callReview";
+import { OUTCOME_FAMILY, RESULT_FAMILIES } from "@/lib/resultTone";
 
 /**
- * EVERY OUTCOME THE API CAN RETURN HAS ITS OWN COLOUR (founder, 27 Oct 2026).
+ * EVERY OUTCOME THE API CAN RETURN HAS A COLOUR: one of the five result families in the console
+ * (D-1129, `lib/resultTone`), and a dot of its own where the khata look stays (a campaign's calls).
  *
  * The values are read from where they are defined, not retyped here: the outcome tag and
  * the lead move from the generated OpenAPI document, the call status from the shared
@@ -38,6 +40,7 @@ const done = { status: "completed", summary_state: "ready" } as const;
 function kindOf(call: Parameters<typeof callOutcome>[0]): OutcomeKind {
   const { kind } = callOutcome(call);
   expect(OUTCOME_DOT[kind], `kind "${kind}" has no colour`).toMatch(/^bg-/);
+  expect(RESULT_FAMILIES).toContain(OUTCOME_FAMILY[kind]);
   return kind;
 }
 
@@ -119,14 +122,5 @@ describe("every outcome colour is visible on the call log", () => {
   it.each(rows)("%s (%s) on the %s %s", (_kind, className, palette, ground) => {
     const groundHex = (palette === "dark" ? hexIn(DARK, ground) : null) ?? hexIn(ROOT, ground)!;
     expect(contrast(colourOf(className, palette), groundHex)).toBeGreaterThanOrEqual(3);
-  });
-});
-
-describe("each call row is washed in its outcome's colour, faded", () => {
-  it.each(Object.entries(OUTCOME_DOT) as [OutcomeKind, string][])("%s", (kind, dot) => {
-    const colour = dot.replace(/^bg-/, "");
-    const wash = OUTCOME_ROW[kind];
-    expect(wash.split(" ")).toContainEqual(expect.stringMatching(new RegExp(String.raw`^bg-${colour}/\[0\.0\d\]$`)));
-    expect(wash).toMatch(new RegExp(`dark:bg-${colour}/`));
   });
 });

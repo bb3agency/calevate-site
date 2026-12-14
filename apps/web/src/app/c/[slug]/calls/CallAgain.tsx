@@ -8,7 +8,7 @@ import { Field } from "@/components/arc/field";
 import { RadioGroup } from "@/components/arc/radio-group";
 import { PlanCard } from "@/components/copilot/PlanCard";
 import { ModalDialog } from "@/components/modalDialog";
-import { FIELD, NoticeBox, ProblemNotice, SECONDARY_BUTTON_SM } from "@/components/ui";
+import { FIELD, NoticeBox, ProblemNotice, PRIMARY_BUTTON_SM } from "@/components/ui";
 import type { Agent } from "@/lib/api/agents";
 
 /** What the dialler picker reads from an agent. */
@@ -81,7 +81,7 @@ export function CallAgain({
         action={
           <button
             type="button"
-            className={SECONDARY_BUTTON_SM}
+            className={PRIMARY_BUTTON_SM}
             onClick={() => setOpen(true)}
             disabled={!dialers?.length}
           >

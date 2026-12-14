@@ -4,6 +4,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { SwipeActions } from "@/components/arc/swipe-actions";
+import { AgentName } from "@/components/console/agentMark";
 import { LiveDot } from "@/components/console/liveCalls";
 import type { FollowUpActions, FollowUpTarget } from "@/components/calls/followUpActions";
 import { formatDuration, formatIST } from "@/components/ui";
@@ -13,17 +14,16 @@ import type { ReadAheadProps } from "@/lib/readAhead";
 import {
   CallResult,
   FollowUpMark,
+  LiveResult,
   NeedsYouMark,
-  OutcomeDot,
   TestCallTag,
   callAt,
   isLive,
-  outcomeRowClass,
 } from "./callColumns";
 import { CallSourceLabel, callSource } from "./callSource";
-import { type LogCall, LiveLength, LiveMark, LiveSheen, liveLine, liveWords } from "./liveRows";
+import { type LogCall, LiveLength, LiveMark, LiveSheen, liveLine } from "./liveRows";
 
-const ROW = "relative isolate block min-w-0 px-4 py-3";
+const ROW = "relative isolate block min-w-0 px-(--panel-x,1rem) py-3";
 
 /**
  * The call log on a phone, laid out like the leads list (founder, 24 Oct 2026): who and what
@@ -51,7 +51,7 @@ export function CallsPhoneList({
   targetOf: (call: LogCall) => FollowUpTarget;
 }) {
   return (
-    <ul aria-label="Calls, newest first" className="divide-y divide-line">
+    <ul aria-label="Calls, newest first" className="-mx-(--panel-x,1rem) divide-y divide-line">
       {rows.map((call) => {
         const live = call.live ?? null;
         const running = live?.state === "live";
@@ -73,37 +73,31 @@ export function CallsPhoneList({
               <span className="min-w-0 flex-1">
                 <span className="flex min-w-0 items-center gap-2">
                   {(live ? running : isLive(call)) && <LiveDot />}
-                  <span className="min-w-0 font-medium text-ink [overflow-wrap:anywhere]">{callTitle(call)}</span>
+                  <span className="min-w-0 font-semibold text-ink [overflow-wrap:anywhere]">{callTitle(call)}</span>
                   {running && <LiveMark />}
                   {call.test_call && <TestCallTag />}
                 </span>
-                {/* Text, not a link: the whole row is the call's link and links cannot nest. */}
-                {source ? (
-                  <span className="mt-0.5 flex min-w-0">
-                    <CallSourceLabel source={source} />
-                  </span>
-                ) : null}
                 <span
                   className={`mt-0.5 block line-clamp-2 text-meta ${line.pending ? "italic text-ink-faint" : "text-ink-muted"}`}
                 >
                   {line.text}
                 </span>
+                {call.agent_name || source ? (
+                  <span className="mt-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-meta text-ink-muted">
+                    {call.agent_name ? <AgentName id={call.agent_id} name={call.agent_name} /> : null}
+                    {/* Text, not a link: the whole row is the call's link and links cannot nest. */}
+                    {source ? <CallSourceLabel source={source} /> : null}
+                  </span>
+                ) : null}
                 {!live && call.follow_up_state ? (
                   <span className="mt-1 block">
                     <FollowUpMark state={call.follow_up_state} />
                   </span>
                 ) : null}
               </span>
-              <span className="flex max-w-[42%] shrink-0 flex-col items-end gap-0.5 text-right">
+              <span className="flex max-w-[46%] shrink-0 flex-col items-end gap-0.5 text-right">
                 <span className="flex max-w-full justify-end">
-                  {live ? (
-                    <span className="inline-flex min-w-0 max-w-full items-center gap-1.5 text-meta text-ink-muted">
-                      {live.state === "unreported" ? <OutcomeDot kind="neutral" /> : null}
-                      <span className="truncate">{liveWords(live)}</span>
-                    </span>
-                  ) : (
-                    <CallResult call={call} truncate />
-                  )}
+                  {live ? <LiveResult live={live} /> : <CallResult call={call} />}
                 </span>
                 {!live && <NeedsYouMark call={call} />}
                 {when ? <span className={`text-meta tabular-nums ${quiet}`}>{when}</span> : null}
@@ -113,21 +107,19 @@ export function CallsPhoneList({
           </>
         );
         const opens = call.opens ?? true;
-        // A running call keeps the live sheen; every other row is washed in its outcome.
-        const wash = live ? "" : outcomeRowClass(call);
         const row: ReactNode = opens ? (
           <Link
             href={callHref(call.id)}
             {...readAhead?.(call.id)}
-            className={`${ROW} ${wash} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand`}
+            className={`${ROW} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand`}
           >
             {body}
           </Link>
         ) : (
-          <div className={`${ROW} ${wash}`}>{body}</div>
+          <div className={ROW}>{body}</div>
         );
         if (running) {
-          return <li key={call.id} className="bg-brand-soft/40 dark:bg-brand-strong/10">{row}</li>;
+          return <li key={call.id} className="bg-brand-soft/40">{row}</li>;
         }
         const target = targetOf(call);
         const { primary, secondary } = actions.actionsFor(target);

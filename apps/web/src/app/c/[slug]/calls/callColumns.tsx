@@ -6,13 +6,16 @@ import { CircleAlert, CircleCheck } from "lucide-react";
 
 import { HoverCard } from "@/components/arc/hover-card";
 
-import { MonoValue, formatDuration, formatINR, formatIST, formatPhone } from "@/components/ui";
+import { MonoValue, formatDuration, formatIST, formatPhone } from "@/components/ui";
+import { AgentName } from "@/components/console/agentMark";
 import type { DataColumn } from "@/components/console/dataTable";
 import { LIVE_STATUS, LiveDot } from "@/components/console/liveCalls";
+import { ResultChip } from "@/components/console/resultChip";
 import { NOTICE_DOT } from "@/components/console/statusPill";
 import type { CallSummary } from "@/lib/api/client";
 import type { ReadAheadProps } from "@/lib/readAhead";
-import { type OutcomeKind, callOutcome, callRowLine, callTitle, callbackOverdue, sentimentWord } from "@/lib/callReview";
+import { type OutcomeKind, callOutcome, callRowLine, callTitle, callbackOverdue } from "@/lib/callReview";
+import { callResult } from "@/lib/resultTone";
 
 import { type CallSource, CallSourceLabel, callSource } from "./callSource";
 import { type LiveView, type LogCall, LiveLength, LiveMark, LiveSheen, liveLine, liveWords } from "./liveRows";
@@ -40,12 +43,15 @@ export function callAt(call: Pick<CallSummary, "started_at" | "created_at">): st
   return call.started_at ?? call.created_at ?? null;
 }
 
-/** A live row's outcome: what is happening on the line, in words; a dot once it is over. */
-function LiveResult({ live }: { live: LiveView }) {
+function wayWord(call: Pick<CallSummary, "direction">): string {
+  return call.direction === "outbound" ? "Outgoing" : "Incoming";
+}
+
+/** A live row's outcome: what is happening on the line, in words. It is no result yet, so no chip. */
+export function LiveResult({ live }: { live: LiveView }) {
   return (
-    <span className="inline-flex items-center gap-1.5 text-meta text-ink-muted">
-      {live.state === "unreported" ? <OutcomeDot kind="neutral" /> : null}
-      <span className="whitespace-nowrap">{liveWords(live)}</span>
+    <span className={`whitespace-nowrap text-meta ${live.state === "live" ? "font-semibold text-brand-strong" : "text-ink-muted"}`}>
+      {liveWords(live)}
     </span>
   );
 }
@@ -73,31 +79,10 @@ export const OUTCOME_DOT: Record<OutcomeKind, string> = {
   not_connected: NOTICE_DOT.stop,
 };
 
-/**
- * The whole row washed in its outcome's colour, faded (founder, 27 Oct 2026), so a scan down
- * the log reads the endings before the words. Faint enough that muted text keeps its
- * contrast; the hover deepens the same colour rather than replacing it with grey.
- */
-export const OUTCOME_ROW: Record<OutcomeKind, string> = {
-  hot: "bg-brand/[0.07] hover:bg-brand/[0.11] dark:bg-brand/[0.12] dark:hover:bg-brand/[0.17]",
-  interested: "bg-series-2/[0.07] hover:bg-series-2/[0.11] dark:bg-series-2/[0.12] dark:hover:bg-series-2/[0.17]",
-  call_back: "bg-series-4/[0.07] hover:bg-series-4/[0.11] dark:bg-series-4/[0.12] dark:hover:bg-series-4/[0.17]",
-  transferred: "bg-series-5/[0.07] hover:bg-series-5/[0.11] dark:bg-series-5/[0.12] dark:hover:bg-series-5/[0.17]",
-  neutral: "bg-ink-faint/[0.06] hover:bg-ink-faint/[0.1] dark:bg-ink-faint/[0.1] dark:hover:bg-ink-faint/[0.15]",
-  hung_up_early: "bg-series-6/[0.07] hover:bg-series-6/[0.11] dark:bg-series-6/[0.12] dark:hover:bg-series-6/[0.17]",
-  said_no: "bg-series-3/[0.07] hover:bg-series-3/[0.11] dark:bg-series-3/[0.12] dark:hover:bg-series-3/[0.17]",
-  not_connected: "bg-chart-danger/[0.07] hover:bg-chart-danger/[0.11] dark:bg-chart-danger/[0.12] dark:hover:bg-chart-danger/[0.17]",
-};
-
 type OutcomeCall = Pick<
   CallSummary,
   "status" | "outcome_tag" | "summary_state" | "business_outcome" | "business_outcome_label" | "business_outcome_lead_status"
 >;
-
-/** The faded outcome wash for a call's whole row. */
-export function outcomeRowClass(call: OutcomeCall): string {
-  return OUTCOME_ROW[callOutcome(call).kind];
-}
 
 /** The kind-of-ending dot alone, for a line that already says the outcome in words. */
 export function OutcomeDot({ kind }: { kind: OutcomeKind }) {
@@ -105,28 +90,15 @@ export function OutcomeDot({ kind }: { kind: OutcomeKind }) {
 }
 
 /**
- * How a call ended: a small dot for the kind of ending (`callOutcome`) and the words. The
- * words are the fact and the dot is a mark beside them, so a scan down the list finds the
- * likely leads by colour while every row still reads without it.
- *
- * A dot rather than a filled pill per row: forty tinted capsules make every row equally
- * loud and read as buttons (the reason `StatusPill` dropped its capsule, D-771). The words
- * stay in muted ink; urgency is said once, by `NeedsYouMark`, never by the outcome.
+ * How a call ended: its words on the soft ground of their result (`lib/resultTone`). Urgency is
+ * said once, by `NeedsYouMark`, never by the outcome.
  */
-export function CallResult({
-  call,
-  truncate = false,
-}: {
-  call: OutcomeCall;
-  /** Cut long words with an ellipsis (the phone list's narrow right column); else never wrap. */
-  truncate?: boolean;
-}) {
-  const { words, kind } = callOutcome(call);
+export function CallResult({ call }: { call: OutcomeCall }) {
+  const { words, family } = callResult(call);
   return (
-    <span className={`inline-flex items-center gap-1.5 text-meta text-ink-muted ${truncate ? "min-w-0 max-w-full" : ""}`}>
-      <OutcomeDot kind={kind} />
-      <span className={truncate ? "truncate" : "whitespace-nowrap"}>{words}</span>
-    </span>
+    <ResultChip family={family} className="whitespace-normal!">
+      {words}
+    </ResultChip>
   );
 }
 
@@ -204,7 +176,7 @@ export function CallPreview({ call }: { call: CallSummary }) {
         </dl>
       ) : null}
       <p className="text-ink-muted">
-        {[call.direction === "outbound" ? "Outgoing" : "Incoming", call.agent_name ?? null, formatIST(call.started_at)]
+        {[wayWord(call), call.agent_name ?? null, formatIST(call.started_at)]
           .filter(Boolean)
           .join(" · ")}
       </p>
@@ -223,48 +195,24 @@ export function TestCallTag() {
 }
 
 /**
- * The columns of a call row, shared by the call log and the dashboard's latest calls so
- * the two read a call the same way.
+ * The columns of the call log.
  *
  * The row says WHO (the lead's name, or the number when there is none), WHAT the call was
- * about (the one-line headline written after the call, never the last thing said), how it
- * ENDED, how LONG and WHEN. The number is printed in full (D-436) and is never in an
- * `href`; the row's one link carries the call id. Below `md` the result, length and time
- * fold under the headline, so a phone reads a row as three short lines and never scrolls
- * sideways.
+ * about (the one-line headline written after the call, never the last thing said), which AGENT
+ * and which WAY, how it ENDED, how LONG and WHEN. The number is printed in full (D-436) and is
+ * never in an `href`; the row's one link carries the call id. With less room the agent and the
+ * way move under the headline, and below `md` the result, length and time do too, so a row never
+ * scrolls sideways.
  */
-/**
- * The details the caller gave, as one quiet line ("What they want: rice · Preferred time:
- * Saturday"). Plain text rather than chips: a row of pills on every call would shout, and
- * the line is there to be glanced at. The server picks at most three and never a number.
- */
-export function CapturedLine({ call }: { call: Pick<CallSummary, "captured_preview"> }) {
-  const chips = call.captured_preview ?? [];
-  if (!chips.length) return null;
-  const text = chips.map((chip) => `${chip.label}: ${chip.value}`).join(" · ");
-  return (
-    <p title={text} className="mt-0.5 truncate text-meta text-ink-faint">
-      {text}
-    </p>
-  );
-}
-
 export function callColumns({
   callHref,
   readAhead,
-  compact = false,
-  showCost = false,
   menu,
   sourceHref,
 }: {
   callHref: (id: string) => string;
   /** Reads a call's page ahead from its row (`useReadAhead`). */
   readAhead?: (id: string) => ReadAheadProps;
-  /** The dashboard's short list: adds how the caller sounded and what was captured, no sorting. */
-  compact?: boolean;
-  /** Adds what each call took from the credit balance. The server sends it only to a role
-   * that may see billing, so the caller passes whether any row carries it. */
-  showCost?: boolean;
   /** The row's ⋯ menu (the call log's follow-up actions), as a last column. */
   menu?: (call: CallSummary) => ReactNode;
   /** Where the campaign or Inbound line a call came from lives; with it, each row links there. */
@@ -281,12 +229,12 @@ export function callColumns({
       const named = Boolean(call.lead_name?.trim());
       const source = sourceHref ? callSource(call) : null;
       const rowLink = !opensOf(call) ? (
-        <span className="min-w-16 max-w-full font-medium text-ink [overflow-wrap:anywhere]">{callTitle(call)}</span>
+        <span className="min-w-16 max-w-full font-semibold text-ink [overflow-wrap:anywhere]">{callTitle(call)}</span>
       ) : (
         <Link
           href={callHref(call.id)}
           {...readAhead?.(call.id)}
-          className="min-w-16 max-w-full rounded-sm font-medium text-ink [overflow-wrap:anywhere] after:absolute after:inset-0 after:content-[''] focus-visible:outline-none focus-visible:after:rounded-md focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-brand"
+          className="min-w-16 max-w-full rounded-sm font-semibold text-ink [overflow-wrap:anywhere] after:absolute after:inset-0 after:content-[''] focus-visible:outline-none focus-visible:after:rounded-md focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-brand"
         >
           {callTitle(call)}
         </Link>
@@ -299,7 +247,7 @@ export function callColumns({
               crushed to one clipped letter; an ellipsis hid a number the owner rings back. */}
           <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
             {(live ? running : isLive(call)) && <LiveDot />}
-            {compact || !opensOf(call) ? (
+            {!opensOf(call) ? (
               rowLink
             ) : (
               <HoverCard trigger={rowLink} label={`Preview of the call with ${callTitle(call)}`}>
@@ -313,7 +261,6 @@ export function callColumns({
             )}
             {running && <LiveMark />}
             {call.test_call && <TestCallTag />}
-            {source && sourceHref && <CallSourceLabel source={source} href={sourceHref(source)} />}
           </div>
           <p
             title={line.pending ? undefined : line.text}
@@ -321,8 +268,13 @@ export function callColumns({
           >
             {line.text}
           </p>
-          {compact && <CapturedLine call={call} />}
-          <p className={`mt-0.5 flex flex-wrap items-center gap-x-1.5 text-meta md:hidden ${running ? "text-ink-muted" : "text-ink-faint"}`}>
+          {/* The agent and the way, until each has a column of its own. */}
+          <p className="mt-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-meta text-ink-muted xl:hidden">
+            {call.agent_name ? <AgentName id={call.agent_id} name={call.agent_name} /> : null}
+            <span>{wayWord(call)}</span>
+            {source && sourceHref && <CallSourceLabel source={source} href={sourceHref(source)} />}
+          </p>
+          <p className={`mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-meta md:hidden ${running ? "text-ink-muted" : "text-ink-faint"}`}>
             {live ? (
               <LiveResult live={live} />
             ) : (
@@ -348,22 +300,43 @@ export function callColumns({
       );
     },
   };
+  const agent: DataColumn<CallSummary> = {
+    id: "agent",
+    header: "Agent",
+    hideBelow: "xl",
+    cell: (call) =>
+      call.agent_name ? <AgentName id={call.agent_id} name={call.agent_name} className="min-w-24 max-w-40" /> : <span className="text-ink-faint">—</span>,
+  };
+  const way: DataColumn<CallSummary> = {
+    id: "way",
+    header: "Which way",
+    hideBelow: "xl",
+    cell: (call) => {
+      const source = sourceHref ? callSource(call) : null;
+      return (
+        <span className="flex max-w-40 flex-col items-start text-meta text-ink-muted">
+          {wayWord(call)}
+          {source && sourceHref && <CallSourceLabel source={source} href={sourceHref(source)} />}
+        </span>
+      );
+    },
+  };
   const result: DataColumn<CallSummary> = {
     id: "status",
     header: "Outcome",
+    // Room for two ordinary words on one line; a longer outcome of the business's own wraps.
+    className: "min-w-44",
     hideBelow: "md",
     flash: (call) => {
       const live = liveOf(call);
       return `${live ? `${live.state}:${live.status}` : call.status}|${call.outcome_tag ?? ""}|${call.business_outcome_label ?? ""}|${call.business_outcome_lead_status ?? ""}|${call.callback?.status ?? ""}|${call.follow_up_state ?? ""}`;
     },
-    sort: compact
-      ? undefined
-      : {
-          value: (call) => {
-            const live = liveOf(call);
-            return live ? liveWords(live) : callOutcome(call).words;
-          },
-        },
+    sort: {
+      value: (call) => {
+        const live = liveOf(call);
+        return live ? liveWords(live) : callOutcome(call).words;
+      },
+    },
     cell: (call) => {
       const live = liveOf(call);
       if (live) return <LiveResult live={live} />;
@@ -382,7 +355,7 @@ export function callColumns({
     align: "right",
     hideBelow: "md",
     flash: (call) => (call.duration_s === null ? null : String(call.duration_s)),
-    sort: compact ? undefined : { value: (call) => call.duration_s, kind: "number", first: "desc" },
+    sort: { value: (call) => call.duration_s, kind: "number", first: "desc" },
     cell: (call) => {
       const live = liveOf(call);
       return (
@@ -397,32 +370,12 @@ export function callColumns({
     header: "When",
     align: "right",
     hideBelow: "md",
-    sort: compact ? undefined : { value: (call) => callAt(call), kind: "time", first: "desc" },
+    sort: { value: (call) => callAt(call), kind: "time", first: "desc" },
     cell: (call) => (
-      // Muted, not faint, under the live sheen: faint ink drops below 4.5:1 as the band passes.
-      <span
-        className={`whitespace-nowrap text-meta tabular-nums ${liveOf(call)?.state === "live" ? "text-ink-muted" : "text-ink-faint"}`}
+        <span
+        className="whitespace-nowrap text-meta tabular-nums text-ink-muted"
       >
         {formatIST(callAt(call))}
-      </span>
-    ),
-  };
-  const sentiment: DataColumn<CallSummary> = {
-    id: "sentiment",
-    header: "Caller sounded",
-    hideBelow: "md",
-    cell: (call) => (
-      <span className="whitespace-nowrap text-meta text-ink-muted">{sentimentWord(call.sentiment)}</span>
-    ),
-  };
-  const cost: DataColumn<CallSummary> = {
-    id: "cost",
-    header: "Cost",
-    align: "right",
-    hideBelow: "md",
-    cell: (call) => (
-      <span className="whitespace-nowrap text-meta tabular-nums text-ink-muted">
-        {call.credits_used_inr ? formatINR(call.credits_used_inr) : "—"}
       </span>
     ),
   };
@@ -438,8 +391,5 @@ export function callColumns({
         },
       ]
     : [];
-  if (!compact) return [caller, result, duration, started, ...more];
-  return showCost
-    ? [caller, result, sentiment, duration, cost, started]
-    : [caller, result, sentiment, duration, started];
+  return [caller, agent, way, result, duration, started, ...more];
 }

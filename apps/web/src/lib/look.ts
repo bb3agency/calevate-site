@@ -20,6 +20,7 @@ export type LookRoute = {
 
 /** Screens converted so far. Add a line here when a screen is finished (HOW-TO-CONVERT.md). */
 const CONVERTED: readonly LookRoute[] = [
+  { path: "/c", exact: true },
   { path: "/c/*", exact: true },
   { path: "/c/*/agents", exact: true },
   { path: "/c/*/agents/*", exact: true },
@@ -49,6 +50,7 @@ const CONVERTED: readonly LookRoute[] = [
   { path: "/c/*/data-rights" },
   { path: "/c/*/agreements" },
   { path: "/c/*/settings/alerts" },
+  { path: "/c/*/settings/business" },
 ];
 
 /** Never converted (founder, 14 Dec 2026: campaigns stay exactly as they are). Wins over any entry above. */
