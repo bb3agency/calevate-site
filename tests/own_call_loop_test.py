@@ -2021,6 +2021,43 @@ async def test_a_hand_over_asked_again_while_the_first_is_with_the_phone_company
     assert (await records.read_call(handle)).handed_over_at is None
 
 
+async def test_a_caller_who_hangs_up_on_a_hand_over_that_is_then_refused_is_settled_at_once(
+    place: Place, loop: httpx.AsyncClient, carrier: FakeCarrier, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The phone company refuses to move a caller who has gone. The report and its own word that
+    the call is over came first, and both waited for a person who was never rung."""
+    await _somebody_on_duty(place)
+    opened = await rings(loop, place.e164)
+    handle, call = opened["engine_call_id"], opened["_carrier_call_id"]
+
+    async def gone(*args: Any, **kwargs: Any) -> None:
+        await report(loop, handle)
+        over = {"CallUUID": call, "CallStatus": "completed", "Duration": "42", "AnswerTime": "x"}
+        assert await callback(handle, over) == "awaiting_person"
+        raise EngineRejectedError(status=404)
+
+    monkeypatch.setattr(carrier, "hand_over", gone)
+    assert (await loop.post(f"{SESSIONS_PATH}/{handle}/hand-over")).status_code == 409
+    row = await records.read_call(handle)
+    assert row.settled_at is not None and row.handed_over_at is None
+    assert await ingests(handle) == 1
+
+
+async def test_a_slow_answer_about_the_numbers_account_does_not_use_up_the_callers_wait(
+    place: Place, loop: httpx.AsyncClient, carrier: FakeCarrier, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def never(*args: Any, **kwargs: Any) -> Any:
+        await asyncio.sleep(60)
+
+    monkeypatch.setattr(service, "line_of_number", never)
+    monkeypatch.setattr(service, "LINE_LOOK_S", 0.1)
+    await _somebody_on_duty(place)
+    opened = await rings(loop, place.e164)
+    asked = loop.post(f"{SESSIONS_PATH}/{opened['engine_call_id']}/hand-over")
+    assert (await asyncio.wait_for(asked, 5)).status_code == 200
+    assert len(carrier.handed_over) == 1
+
+
 async def test_nothing_about_the_call_waits_on_the_phone_company_answering_a_hand_over(
     place: Place, loop: httpx.AsyncClient, carrier: FakeCarrier, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -2352,6 +2389,30 @@ async def test_a_tool_reaches_the_call_only_once_it_is_on_and_carries_the_agents
     assert await client.list_actions(place.ref) == []
 
 
+async def test_a_caller_who_shows_no_number_is_told_what_cannot_be_done_for_them(
+    place: Place, loop: httpx.AsyncClient
+) -> None:
+    """The call is known, only not whose: an opt-out reaches a person, and the caller is asked for
+    a number to call back. Answered "this call could not be found", neither happened."""
+    opened = await rings(loop, place.e164, caller="anonymous")
+    headers = {SECRET_HEADER: SECRET, CALL_ID_HEADER: opened["engine_call_id"]}
+
+    async def asks(tool: str, **said: str) -> dict[str, Any]:
+        address = f"/v1/worker/engine-actions/pipecat/{tool}"
+        answer = await loop.post(address, params={"agent": place.ref}, json=said, headers=headers)
+        return dict(answer.json())
+
+    with alert_scope() as raised:
+        assert (await asks("opt-out", reason="stop"))["status"] == "not_recorded"
+    assert raised == ["in_call_optout_unattributable"]
+    off = await asks("callback-cancel")
+    assert (off["status"], "number" in off["say"]) == ("not_cancelled", True)
+    assert (await asks("client/book_visit", day="Friday"))["status"] == "unavailable"
+    await report(loop, opened["engine_call_id"])
+    for tool in ("opt-out", "client/book_visit"):
+        assert (await asks(tool, reason="stop"))["status"] == "caller_not_matched", "it is over"
+
+
 async def test_tools_written_at_once_are_all_kept(place: Place) -> None:
     """A publish and the hourly repair converge one agent's tools together; neither may write
     over what the other just added."""
@@ -2472,6 +2533,9 @@ def test_the_loop_waits_longer_than_we_take_to_give_an_honest_answer() -> None:
     assert waits["TOOL_TIMEOUT_S"] > IN_CALL_BUDGET_S + LIVE_CALL_BUDGET_S
     assert waits["REPLY_WRITTEN_S"] + waits["TOOL_TIMEOUT_S"] < waits["_TOOL_LIMIT_S"]
     assert waits["HAND_OVER_TIMEOUT_S"] > REQUEST_TIMEOUT_S + service.MOVED_LOOK_S
+    # A second asking is still waiting when the slowest first one is settled.
+    longest = service.LINE_LOOK_S + REQUEST_TIMEOUT_S + service.MOVED_LOOK_S
+    assert longest < service._ASKING_S < waits["HAND_OVER_TIMEOUT_S"] * 2
     # It asks twice, and a stream that closes meanwhile waits for both.
     assert waits["HAND_OVER_TIMEOUT_S"] * 2 < waits["PUT_THROUGH_ANSWER_S"] < waits["HAND_OVER_S"]
 
