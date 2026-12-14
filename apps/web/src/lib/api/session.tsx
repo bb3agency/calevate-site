@@ -65,6 +65,7 @@ import { Suspense, createContext, useContext, useMemo, type ReactNode } from "re
 
 import { useSearchParams } from "next/navigation";
 
+import { ViewAsGrantsOwner } from "@/components/admin/viewAsGrantsOwner";
 import { StepUpPrompt } from "@/components/authn/stepUpPrompt";
 import { AdminSessionGate, AdminSessionProvider } from "@/lib/authn/adminSession";
 import { ClientSessionGate, ClientSessionProvider } from "@/lib/authn/clientSession";
@@ -212,6 +213,7 @@ function Resolver({
   return viewAsRequested ? (
     <AdminSessionProvider>
       <AdminSessionGate landmark>
+        <ViewAsGrantsOwner />
         <StepUpPrompt />
         {realm}
       </AdminSessionGate>
