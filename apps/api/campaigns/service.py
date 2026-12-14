@@ -126,7 +126,8 @@ from apps.api.db.ownership import assert_visible
 from apps.api.db.result import rowcount_of
 from apps.api.db.session import session_tenant, tenant_session
 from apps.api.db.transition import transition_status
-from apps.api.engine import acting_engine_name, on_engine
+from apps.api.engine import on_engine
+from apps.api.engine.carrier_refusals import calls_stopped
 from apps.api.engine.dial_lines import outbound_line_pool
 from apps.api.ingest.lead_policy import business_holidays, load_plan
 from apps.api.ingest.service import normalize_phone
@@ -777,16 +778,11 @@ async def _stopped_by_the_phone_company(
 ) -> LaunchBlocker | None:
     """The phone company stopped this business's calls after complaints
     (`engine/carrier_refusals`): every dial from its numbers is refused before it is made."""
-    # Imported here, as the engine registry does: the adapter is only wanted when it is in use.
-    from apps.api.engine import pipecat
-
-    if acting_engine_name() != pipecat.PipecatEngine.name:
-        return None
     facts = await _campaign_facts(session, campaign_id)
     numbers = await presented_caller_ids(
         session, agent_id=facts.agent_id, number_id=facts.number_id
     )
-    held = await pipecat.caller_id_held(tenant_id, numbers[0]) if numbers else None
+    held = await calls_stopped(tenant_id, numbers[0]) if numbers else None
     return None if held is None else LaunchBlocker(held.code, str(held.detail))
 
 

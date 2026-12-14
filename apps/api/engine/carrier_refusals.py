@@ -41,6 +41,7 @@ from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.db.base import uuid7
 from apps.api.db.session import joined_tenant_session, tenant_session
+from apps.api.engine.acting import acting_engine_name
 from apps.api.engine.vendor_http import lines_busy_error
 
 log = get_logger(__name__)
@@ -239,6 +240,17 @@ async def papers_hold(tenant_id: UUID, caller_id: str) -> ProblemError | None:
     return setup_refusal(NUMBER_PAPERS_SUSPENDED) if held else None
 
 
+async def calls_stopped(tenant_id: UUID, caller_id: str) -> ProblemError | None:
+    """Why the engine in use places no call from this number while the phone company has stopped
+    the business's papers, or None. Asked by business code, which may not name an adapter."""
+    # Imported here: the adapter imports this module, and is only wanted when it is in use.
+    from apps.api.engine import pipecat
+
+    if acting_engine_name() != pipecat.PipecatEngine.name:
+        return None
+    return await pipecat.caller_id_held(tenant_id, caller_id)
+
+
 __all__ = [
     "ACCOUNT_MISSING",
     "NUMBER_NOT_ON_ACCOUNT",
@@ -248,6 +260,7 @@ __all__ = [
     "PAPERS_OTHER_ACCOUNT",
     "SETUP_REFUSAL_CODES",
     "account_refusal",
+    "calls_stopped",
     "note_setup_refusal",
     "papers_hold",
     "plivo_dial_refusal",
