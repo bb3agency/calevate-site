@@ -278,9 +278,9 @@ describe("editing a configured action", () => {
     );
     fireEvent.click(await screen.findByRole("button", { name: "Manage lookup_order" }));
     fireEvent.click(await screen.findByRole("button", { name: "Change lookup_order" }));
-    fireEvent.change(await screen.findByLabelText("Parameter 1 value comes from"), { target: { value: "lead_var" } });
+    fireEvent.change(await screen.findByLabelText("Value 1 comes from"), { target: { value: "lead_var" } });
     await screen.findByRole("option", { name: "Budget" });
-    fireEvent.change(screen.getByLabelText("Parameter 1 lead variable"), { target: { value: "field:budget" } });
+    fireEvent.change(screen.getByLabelText("Value 1 lead variable"), { target: { value: "field:budget" } });
     fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
     await waitFor(() => expect(calls.some((c) => c.method === "PUT")).toBe(true));
     const sent = JSON.parse(calls.find((c) => c.method === "PUT")?.body ?? "{}");

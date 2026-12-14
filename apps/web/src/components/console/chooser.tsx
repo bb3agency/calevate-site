@@ -14,7 +14,7 @@ import type { ReactNode } from "react";
  */
 export function Chooser({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <ul aria-label={label} className="divide-y divide-line border-y border-line">
+    <ul aria-label={label} className="divide-y divide-line border-y border-line [[data-slot=panel]_&]:-my-2">
       {children}
     </ul>
   );
@@ -42,7 +42,7 @@ export function ChooserItem({
         type="button"
         disabled={disabled}
         onClick={onSelect}
-        className="group flex w-full items-center gap-4 py-3.5 text-left transition-colors duration-(--duration-fast) hover:bg-ink/[0.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand disabled:cursor-not-allowed disabled:hover:bg-transparent sm:px-2 touch:min-h-11"
+        className="group flex w-full items-center gap-4 py-3.5 text-left transition-colors duration-(--duration-fast) hover:bg-ink/[0.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand disabled:cursor-not-allowed disabled:hover:bg-transparent sm:px-2 sm:[[data-slot=panel]_&]:px-0 touch:min-h-11"
       >
         {icon ? (
           <span aria-hidden className="shrink-0 text-ink-muted group-disabled:text-ink-faint">

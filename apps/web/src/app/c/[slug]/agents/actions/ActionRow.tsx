@@ -41,10 +41,10 @@ export function ActionRow({
   onOpen: () => void;
 }) {
   return (
-    <li className="flex items-center gap-4 py-4">
+    <li className="flex items-center gap-4 py-4 max-sm:gap-3">
       <IconTile service={logo} icon={icon} />
       <div className="min-w-0 flex-1">
-        <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-body font-medium text-ink">
+        <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-body font-semibold text-ink">
           <span className="[overflow-wrap:anywhere]">{title}</span>
           {problem ? (
             <StatusPill tone="warn">{problem}</StatusPill>
