@@ -1567,12 +1567,15 @@ export function Skeleton({
  */
 export function FilterChip({
   label,
+  mark,
   count,
   active,
   onClick,
 }: {
   /** In sentence case, as written: the chip does not change its case. */
   label: string;
+  /** Before the label: an agent's mark (`AgentMark`) where the chip names one. */
+  mark?: ReactNode;
   count?: number;
   active: boolean;
   onClick: () => void;
@@ -1588,8 +1591,10 @@ export function FilterChip({
         active
           ? "border border-ink bg-ink/[0.06] font-medium text-ink"
           : "border border-line bg-surface font-medium text-ink-muted hover:bg-ink/[0.05] dark:hover:bg-white/5",
+        mark && "inline-flex items-center gap-1.5 py-1! pl-1.5!",
       )}
     >
+      {mark}
       {label}
       {count !== undefined ? <span className="tabular-nums"> {formatCount(count)}</span> : null}
     </button>
