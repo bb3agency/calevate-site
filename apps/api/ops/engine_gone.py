@@ -35,6 +35,7 @@ from apps.api.core.settings import get_settings
 from apps.api.db.result import rowcount_of
 from apps.api.db.session import admin_session, tenant_session
 from apps.api.engine.acting import handle_pattern
+from apps.api.engine.number_shapes import listed_handle
 from apps.api.ops.config_service import current_revision, set_value
 from apps.api.reliability.service import enqueue_outbox
 
@@ -64,6 +65,11 @@ _CLOSE_NUMBERS: Final = text(
 )
 _NUMBERS_HERE: Final = text(
     "SELECT id FROM phone_numbers WHERE provider = :provider AND released_at IS NULL"
+)
+#: Numbers the engine answers and our own carrier account rents: closing their records would leave
+#: us paying for numbers no client has.
+_OUR_CARRIERS: Final = text(
+    "SELECT engine_number_ref FROM phone_numbers WHERE provider = :provider AND released_at IS NULL"
 )
 #: Handles no caller reaches: drafts' test holders, test copies, ended campaigns. A publish
 #: that found one would try to update an agent on an engine that is not there.
@@ -144,6 +150,17 @@ async def clients_left(engine: EngineName) -> int:
     return count
 
 
+async def _numbers_we_still_rent(engine: EngineName) -> int:
+    """How many numbers of `engine` we would go on renting from the phone company without it."""
+    provider = ENGINE_NUMBER_PROVIDER.get(engine)
+    count = 0
+    for tenant_id in await _accounts():
+        async with tenant_session(tenant_id) as session:
+            handles = (await session.scalars(_OUR_CARRIERS, {"provider": provider})).all()
+        count += sum(listed_handle(str(h)) != h for h in handles if h)
+    return count
+
+
 async def _closed_now(session: AsyncSession) -> tuple[set[str], int]:
     """The engines said to be gone as committed now, with the revision they were read at.
 
@@ -206,6 +223,14 @@ async def close_records(
             remediation="Switch to another engine first.",
         )
     _refuse_if_working(label, await what_is_left(engine))
+    if ours := await _numbers_we_still_rent(engine):
+        raise ProblemError.conflict(
+            "engine_answers_our_numbers",
+            f"{label} answers {ours} number{'s' if ours > 1 else ''} we rent from our own phone "
+            "company, and closing the record would not end that rent.",
+            remediation="On each client's Numbers page, move the number to the engine in use, or "
+            "release it.",
+        )
     if not knowingly and (alone := await clients_left(engine)):
         raise ProblemError.conflict(
             LAST_NUMBER_CODE,

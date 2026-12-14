@@ -72,6 +72,7 @@ from uuid import UUID
 from arq import Retry
 from calevate_shared.backoff import ladder_delay_s
 from calevate_shared.carrier import ENGINE_NUMBER_PROVIDER
+from calevate_shared.engine_scope import engine_of_handle
 from sqlalchemy import text
 
 from apps.api.agents.models import number_on_hold_sql
@@ -98,7 +99,7 @@ from apps.api.engine import (
     sweeps_every_engine,
 )
 from apps.api.engine.carriers import stranded_carrier
-from apps.api.engine.number_shapes import digits
+from apps.api.engine.number_shapes import digits, listed_handle, renting_carrier
 from apps.workers.fleet_walk import WalkBudget, resumed_walk
 
 log = get_logger(__name__)
@@ -176,10 +177,17 @@ async def _directory() -> list[UUID]:
 async def _tenant_bought(
     tenant_id: UUID,
 ) -> list[tuple[UUID, str | None, Decimal | None, str | None]]:
-    """One tenant's share of the billable estate, read under its own policy."""
+    """One tenant's share of the billable estate, read under its own policy: each number under who
+    RENTS it to us, which for one on our own carrier account is our own loop's provider whichever
+    platform answers it, so its cost is the carrier's rent."""
     async with tenant_session(tenant_id) as scoped:
         return [
-            (UUID(str(row[0])), row[1], row[2], row[3])
+            (
+                UUID(str(row[0])),
+                ENGINE_NUMBER_PROVIDER["pipecat"] if renting_carrier(row[3]) else row[1],
+                row[2],
+                row[3],
+            )
             for row in (await scoped.execute(text(_LIVE_BOUGHT))).all()
         ]
 
@@ -328,8 +336,14 @@ async def reconcile_engine_numbers(ctx: dict[str, Any]) -> str:
         test_lines = {n.engine_number_ref for n in listed if await is_platform_line(glob, n.e164)}
     # Only the numbers the engine being asked holds: another's are not missing from its list.
     here = ENGINE_NUMBER_PROVIDER.get(acting_engine_name())
-    rows = [row for row in await _bought_numbers() if here is None or row[2] == here]
-    ours = {str(row[4]) for row in rows if row[4]}
+    acting = acting_engine_name()
+    rows = [
+        row
+        for row in await _bought_numbers()
+        if here is None
+        or (engine_of_handle(row[4], selected=acting) == acting if row[4] else row[2] == here)
+    ]
+    ours = {listed_handle(str(row[4])) for row in rows if row[4]}
     for number_id, tenant_id, *_rest in rows:
         # One given to a client before a monthly price was set is charged from its next renewal.
         async with tenant_session(tenant_id) as scoped:

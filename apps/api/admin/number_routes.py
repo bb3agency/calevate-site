@@ -69,6 +69,7 @@ from apps.api.core.stepup import StepUpGate
 from apps.api.db.session import tenant_session
 from apps.api.engine import acting_on, get_engine, known_engine
 from apps.api.engine.hosted_platform import engine_platform_label
+from apps.api.engine.number_shapes import digits
 
 router = APIRouter(prefix="/v1/admin/numbers", tags=["admin"])
 
@@ -159,6 +160,8 @@ class HeldNumberOut(BaseModel):
     #: The phone company it is on, as the account names it.
     provider: str | None
     monthly_rental_usd: str | None
+    #: The client asked about already has it, answered by another platform: giving it moves it.
+    moves: bool = False
 
 
 class BuyNumberIn(BaseModel):
@@ -310,13 +313,27 @@ async def read_number_accounts(_: NumberOperator) -> list[NumberAccountOut]:
     summary="Numbers that account holds and no client has",
     description=(
         "Read live from the platform. Leaves out every number recorded for a client and the "
-        "ones Calevate's own test calls ring from."
+        "ones Calevate's own test calls ring from. With `tenant_id`, that client's numbers on our "
+        "own carrier account that another platform answers are listed too, marked `moves`."
     ),
 )
 async def read_held_numbers(
-    engine: RecordableNumberProvider, _: NumberOperator, limit: int = Query(200, ge=1, le=500)
+    engine: RecordableNumberProvider,
+    session: AdminSession,
+    request: Request,
+    principal: NumberOperator,
+    limit: int = Query(200, ge=1, le=500),
+    tenant_id: Annotated[
+        UUID | None, Query(description="The client a number is wanted for.")
+    ] = None,
 ) -> list[HeldNumberOut]:
     account = number_accounts.account_of(engine)
+    moving: set[str] = set()
+    if tenant_id is not None:
+        moving = await number_accounts.movable_digits(tenant_id, to=account.engine)
+        await record_admin_tenant_read(
+            session, request=request, principal=principal, tenant_id=tenant_id
+        )
     return [
         HeldNumberOut(
             e164=number.e164,
@@ -325,8 +342,11 @@ async def read_held_numbers(
             monthly_rental_usd=(
                 str(number.monthly_rental_usd) if number.monthly_rental_usd is not None else None
             ),
+            moves=digits(number.e164) in moving,
         )
-        for number in (await number_accounts.free_numbers(account.engine))[:limit]
+        for number in (await number_accounts.free_numbers(account.engine, moving_for=tenant_id))[
+            :limit
+        ]
     ]
 
 

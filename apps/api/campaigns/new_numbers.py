@@ -548,12 +548,8 @@ async def assert_replaced(session: AsyncSession, *, tenant_id: UUID, number_id: 
         raise ProblemError.not_found("Number")
 
 
-async def given(session: AsyncSession, *, tenant_id: UUID, number_id: UUID, engine: str) -> None:
-    """A client was given a number on an account of ours: its journey goes on from there, and the
-    number it stands in for is remembered so the client pays one rent
-    (`billing/number_rental.covered_by_old_number`)."""
-    if engine not in ENGINE_NUMBER_PROVIDER:
-        return
+async def planned_on(session: AsyncSession, *, tenant_id: UUID, engine: str) -> None:
+    """The client's journey goes on from `engine`, where it now has a number."""
     await start(session, tenant_id=tenant_id)
     await session.execute(
         text(
@@ -562,14 +558,26 @@ async def given(session: AsyncSession, *, tenant_id: UUID, number_id: UUID, engi
         ),
         {"engine": engine, "tid": tenant_id},
     )
+
+
+async def given(session: AsyncSession, *, tenant_id: UUID, number_id: UUID, engine: str) -> None:
+    """A client was given a number on an account of ours: its journey goes on from there, and the
+    number it stands in for is remembered so the client pays one rent
+    (`billing/number_rental.covered_by_old_number`). That is the same number, when it was taken
+    back less than a month ago and is recorded again; else the one on the platform it leaves."""
+    if engine not in ENGINE_NUMBER_PROVIDER:
+        return
+    await planned_on(session, tenant_id=tenant_id, engine=engine)
     await session.execute(
         text(
-            "UPDATE phone_numbers SET replaces_number_id = (SELECT o.id FROM phone_numbers o "
-            "WHERE o.released_at IS NULL AND o.id <> :nid AND o.engine_owned "
+            "UPDATE phone_numbers me SET replaces_number_id = (SELECT o.id FROM phone_numbers o "
+            "WHERE o.id <> me.id AND o.engine_owned AND ((o.e164 = me.e164 "
+            "AND o.released_at > now() - interval '1 month') OR (o.released_at IS NULL "
             "AND o.provider = ANY(:elsewhere) AND NOT EXISTS (SELECT 1 FROM phone_numbers r "
-            "WHERE r.replaces_number_id = o.id AND r.released_at IS NULL) "
-            "ORDER BY o.created_at, o.id LIMIT 1), updated_at = now() "
-            "WHERE id = :nid AND replaces_number_id IS NULL"
+            "WHERE r.replaces_number_id = o.id AND r.released_at IS NULL))) "
+            "ORDER BY (o.e164 = me.e164) DESC, o.released_at DESC NULLS LAST, o.created_at, o.id "
+            "LIMIT 1), updated_at = now() "
+            "WHERE me.id = :nid AND me.replaces_number_id IS NULL"
         ),
         {
             "nid": number_id,
@@ -662,6 +670,7 @@ __all__ = [
     "journeys",
     "left_on_another",
     "next_engine",
+    "planned_on",
     "read_application",
     "read_journey",
     "read_task",

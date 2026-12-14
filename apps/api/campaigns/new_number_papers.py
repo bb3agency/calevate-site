@@ -39,7 +39,6 @@ from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
 from apps.api.engine import acting_on
 from apps.api.engine.carrier_refusals import ACCOUNT_MISSING, PAPERS_OTHER_ACCOUNT
-from apps.api.engine.carriers import number_at
 from apps.api.engine.number_papers import (
     ACCOUNT_NAMES,
     TAKES_PAPERS,
@@ -51,6 +50,7 @@ from apps.api.engine.number_papers import (
     number_papers,
     papers_account,
 )
+from apps.api.engine.number_shapes import renting_carrier
 from apps.api.tenancy.lifecycle import assert_account_open
 
 log = get_logger(__name__)
@@ -509,10 +509,10 @@ async def _link_held(
     held = (
         await session.execute(
             text(
-                "SELECT e164, engine_number_ref FROM phone_numbers WHERE provider = :on "
-                "AND released_at IS NULL"
+                "SELECT e164, engine_number_ref FROM phone_numbers WHERE released_at IS NULL "
+                "AND (provider = :on OR engine_number_ref LIKE :carried)"
             ),
-            {"on": on},
+            {"on": on, "carried": f"bolna:{account}:%"},
         )
     ).all()
     here = [str(e164) for e164, handle in held if _held_by(account, handle)]
@@ -525,11 +525,11 @@ async def _link_held(
 
 
 def _held_by(account: PapersAccount, handle: str | None) -> bool:
-    """Is this number on the account the application was filed with? Our own loop's numbers stay
-    on the carrier that rents them when the carrier setting changes (`carriers.number_at`), and
-    one carrier cannot put another's number under an application."""
-    at = number_at(handle)
-    return at is None or at[0] == account
+    """Is this number on the account the application was filed with? A number stays on the carrier
+    that rents it whichever platform answers it and whatever the carrier setting says now, and one
+    carrier cannot put another's number under an application."""
+    carrier = renting_carrier(handle)
+    return carrier is None or carrier == account
 
 
 async def refresh_unaccepted(tenant_id: UUID, *, engine: EngineName) -> None:

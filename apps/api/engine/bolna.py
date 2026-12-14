@@ -114,6 +114,7 @@ from apps.api.engine.capabilities import (
     require_capability,
     require_speech_leg,
 )
+from apps.api.engine.carriers import give_back_to_carrier
 from apps.api.engine.catalogue import (
     HostedVoice,
     HostedVoiceListing,
@@ -128,6 +129,7 @@ from apps.api.engine.forwarding_probe import (
     ForwardingLegReport,
 )
 from apps.api.engine.number_papers import application_not_accepted
+from apps.api.engine.number_shapes import listed_handle
 from apps.api.engine.own_stack import (
     CALL_CLOCK,
     CLEAR_EVERY_LANGUAGE_MODEL,
@@ -2244,13 +2246,16 @@ class BolnaEngine:
         if self._number_id(number).startswith(_TRUNK_NUMBER):
             # The carrier rents it, not Bolna; taking it off the agent is all there is to do.
             await self.unbind_inbound_number(number)
-            return
-        await self.request(
-            "DELETE",
-            f"/phone-numbers/{self._number_id(number)}",
-            route="/phone-numbers/{id}",
-            absent_is_success=True,
-        )
+        else:
+            await self.request(
+                "DELETE",
+                f"/phone-numbers/{self._number_id(number)}",
+                route="/phone-numbers/{id}",
+                absent_is_success=True,
+            )
+        # "Delete a phone number from your account" (`phone-numbers/delete.md`) is Bolna's: one on
+        # our own carrier account goes on being rented there until it is given up there too.
+        await give_back_to_carrier(number.e164, number.engine_number_ref)
 
     async def list_engine_numbers(self) -> Sequence[ProvisionedNumber]:
         if get_settings().bolna_telephony_provider == "trunk":
@@ -2321,7 +2326,7 @@ class BolnaEngine:
                 "answer it.",
                 remediation="Record the number from the voice platform's list, then try again.",
             )
-        return _number_key(vendor_id(number.engine_number_ref))
+        return _number_key(vendor_id(listed_handle(number.engine_number_ref)))
 
     async def bind_inbound_number(self, ref: EngineAgentRef, number: ProvisionedNumber) -> None:
         raw = self._number_id(number)
@@ -2537,7 +2542,8 @@ class BolnaEngine:
     async def list_own_key_voices(self) -> HostedVoiceListing:
         voices: dict[str, HostedVoice] = {}
         complete = True
-        wanted = get_settings().own_stack_studio_tts_model
+        # A dated model is listed under its family's name, as a publish names it.
+        wanted = _studio_model(get_settings().own_stack_studio_tts_model)
         for tag in offered_language_tags():
             found, whole = await self._voices(
                 STUDIO_PROVIDER, language=_base_language(tag, STUDIO_PROVIDER), model=wanted

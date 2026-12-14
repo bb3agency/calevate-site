@@ -34976,6 +34976,11 @@
             ],
             "title": "Monthly Rental Usd"
           },
+          "moves": {
+            "default": false,
+            "title": "Moves",
+            "type": "boolean"
+          },
           "provider": {
             "anyOf": [
               {
@@ -84846,7 +84851,7 @@
     },
     "/v1/admin/numbers/accounts/{engine}/held": {
       "get": {
-        "description": "Read live from the platform. Leaves out every number recorded for a client and the ones Calevate's own test calls ring from.",
+        "description": "Read live from the platform. Leaves out every number recorded for a client and the ones Calevate's own test calls ring from. With `tenant_id`, that client's numbers on our own carrier account that another platform answers are listed too, marked `moves`.",
         "operationId": "read_held_numbers_v1_admin_numbers_accounts__engine__held_get",
         "parameters": [
           {
@@ -84873,6 +84878,25 @@
               "minimum": 1,
               "title": "Limit",
               "type": "integer"
+            }
+          },
+          {
+            "description": "The client a number is wanted for.",
+            "in": "query",
+            "name": "tenant_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The client a number is wanted for.",
+              "title": "Tenant Id"
             }
           }
         ],
@@ -91848,7 +91872,7 @@
     },
     "/v1/admin/tenants/{tenant_id}/numbers": {
       "post": {
-        "description": "Records a telephone number held for this client, so the campaign launch gate can match its series against a campaign's classification. The client opens no operator account and issues no credentials. `dlt_status` starts `pending` and is a separate, deliberate step. A number held in an engine's account must be one that account holds and no other client has, and a rented one is priced from the attested monthly rate with its first month collected.",
+        "description": "Records a telephone number held for this client, so the campaign launch gate can match its series against a campaign's classification. The client opens no operator account and issues no credentials. `dlt_status` starts `pending` and is a separate, deliberate step. A number held in an engine's account must be one that account holds and no other client has, and a rented one is priced from the attested monthly rate with its first month collected. One this client already has on our own carrier account, answered by another platform, is moved to this one instead: same record, line, price and renewal day. Refused with `number_agent_elsewhere` while its agent does not work there.",
         "operationId": "provision_number_v1_admin_tenants__tenant_id__numbers_post",
         "parameters": [
           {

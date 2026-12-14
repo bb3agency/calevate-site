@@ -58,7 +58,7 @@ from apps.api.core.rbac import permission_meta
 from apps.api.db.session import tenant_session
 from apps.api.engine import engine_for
 from apps.api.engine.hang_up import EndsSomeCalls, HangsUpCalls, can_end
-from apps.api.engine.number_shapes import digits
+from apps.api.engine.number_shapes import brought_to_bolna_sql, digits
 from apps.api.ingest.service import normalize_phone
 from apps.api.kb import uploads as kb_uploads
 from apps.api.kb.curation import goes_live_without_review, requires_kb_curation
@@ -1500,8 +1500,8 @@ _OUR_SIDE_SQL: Final = "CASE WHEN k.direction = 'inbound' THEN k.to_e164 ELSE k.
 #: platform lines (`:platform_lines`, their digits), which no client records. Bind
 #: `:platform_lines` with `platform_line_digits`.
 _BROUGHT_LINE_SQL: Final = (
-    "(SELECT n.provider FROM phone_numbers n WHERE n.released_at IS NULL AND NOT n.engine_owned "
-    f"AND n.e164 = {_OUR_SIDE_SQL})"
+    "(SELECT n.provider FROM phone_numbers n WHERE n.released_at IS NULL "
+    f"AND {brought_to_bolna_sql('n')} AND n.e164 = {_OUR_SIDE_SQL})"
 )
 OWN_LINE_SQL: Final = (
     f"{_BROUGHT_LINE_SQL}, "
