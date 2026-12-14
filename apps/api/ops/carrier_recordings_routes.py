@@ -19,7 +19,7 @@ from fastapi import APIRouter, Depends, Header, Path, Request
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from apps.api.compliance.audit import write_audit
+from apps.api.compliance.audit import audited_vendor_act, write_audit
 from apps.api.core.auth import client_request_ip, requires
 from apps.api.core.context import Principal
 from apps.api.core.deps import global_db
@@ -155,14 +155,13 @@ async def read_carrier_recording(
     openapi_extra=permission_meta("ops:manage"),
     summary="Delete one recording at Plivo for good (step-up confirmed, audited)",
     description=(
-        "Irreversible. Requires `X-Confirm-Action: delete_carrier_recording:<id>`. The audit "
-        "row is written in the same transaction before Plivo is asked, so a failed delete "
-        "leaves no record of one."
+        "Irreversible. Requires `X-Confirm-Action: delete_carrier_recording:<id>`. The request "
+        "is on the audit log before Plivo is asked and the deletion once Plivo has answered, so "
+        "a failed delete reads as a request with no deletion."
     ),
 )
 async def delete_carrier_recording(
     recording_id: RecordingId,
-    session: GlobalSession,
     request: Request,
     principal: Operator,
     step_up: StepUpGate,
@@ -173,8 +172,13 @@ async def delete_carrier_recording(
     found = await get_recording(recording_id)
     if found is None:
         raise _not_found()
-    await write_audit(
-        session,
+
+    async def delete() -> None:
+        if not await delete_recording(found.recording_id, subaccount=found.subaccount):
+            raise _not_found()
+
+    await audited_vendor_act(
+        delete,
         action="platform.carrier_recording_deleted",
         actor=principal,
         object_type="carrier_recording",
@@ -182,8 +186,6 @@ async def delete_carrier_recording(
         ip=client_request_ip(request),
         summary={"carrier": "plivo", "call_id": found.call_id, "kind": found.kind},
     )
-    if not await delete_recording(found.recording_id, subaccount=found.subaccount):
-        raise _not_found()
     return _out(found)
 
 

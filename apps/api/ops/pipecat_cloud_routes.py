@@ -15,8 +15,9 @@
     POST   /v1/ops/pipecat-cloud/secrets/sync         write the loop's secret into its set and
                                                       redeploy, through the outbox; step-up
 
-Every write is audited. While the console says the loop runs on our own server every route but
-the first refuses, and the first asks Pipecat Cloud nothing.
+Every write is audited, the vendor's own before and after it is asked
+(`compliance/audit.audited_vendor_act`). While the console says the loop runs on our own server
+every route but the first refuses, and the first asks Pipecat Cloud nothing.
 """
 
 from __future__ import annotations
@@ -35,7 +36,7 @@ from apps.api.billing.cost_attestations import (
     attested_costs,
 )
 from apps.api.billing.own_stack_costs import RESERVED_MINUTES_PER_INSTANCE_DAY, warm_usd_per_day
-from apps.api.compliance.audit import write_audit
+from apps.api.compliance.audit import audited_vendor_act, write_audit
 from apps.api.core.auth import client_request_ip, requires
 from apps.api.core.context import Principal
 from apps.api.core.deps import global_db
@@ -388,7 +389,6 @@ async def pipecat_cloud_account(_: Operator) -> PipecatCloudAccountOut:
     "without a region lands in the default, where an agent in another region cannot read it.",
 )
 async def set_pipecat_cloud_default_region(
-    session: GlobalSession,
     request: Request,
     principal: Operator,
     step_up: StepUpGate,
@@ -396,8 +396,8 @@ async def set_pipecat_cloud_default_region(
 ) -> PipecatCloudAccountOut:
     step_up.require(x_confirm_action, DEFAULT_REGION_CONFIRMATION)
     where = deployment(get_settings())
-    await write_audit(
-        session,
+    await audited_vendor_act(
+        lambda: pipecat_cloud().update_properties(default_region=where.region),
         action="platform.pipecat_cloud_default_region_set",
         actor=principal,
         object_type="pipecat_cloud",
@@ -405,7 +405,6 @@ async def set_pipecat_cloud_default_region(
         ip=client_request_ip(request),
         summary={"region": where.region},
     )
-    await pipecat_cloud().update_properties(default_region=where.region)
     return await pipecat_cloud_account(principal)
 
 
@@ -420,7 +419,6 @@ async def set_pipecat_cloud_default_region(
 )
 async def create_pipecat_cloud_agent(
     payload: PipecatCloudCreateAgentIn,
-    session: GlobalSession,
     request: Request,
     principal: Operator,
     step_up: StepUpGate,
@@ -429,8 +427,16 @@ async def create_pipecat_cloud_agent(
     step_up.require(x_confirm_action, CREATE_AGENT_CONFIRMATION)
     cfg = get_settings()
     where = deployment(cfg)
-    await write_audit(
-        session,
+    made = await audited_vendor_act(
+        lambda: pipecat_cloud().create_service(
+            name=where.agent,
+            build_id=payload.build_id,
+            region=where.region,
+            secret_set=cfg.pipecat_cloud_env_set,
+            agent_profile=AGENT_PROFILE,
+            min_agents=payload.min_agents,
+            max_agents=payload.max_agents,
+        ),
         action="platform.pipecat_cloud_agent_created",
         actor=principal,
         object_type="pipecat_cloud_agent",
@@ -442,15 +448,6 @@ async def create_pipecat_cloud_agent(
             "min_agents": payload.min_agents,
             "max_agents": payload.max_agents,
         },
-    )
-    made = await pipecat_cloud().create_service(
-        name=where.agent,
-        build_id=payload.build_id,
-        region=where.region,
-        secret_set=cfg.pipecat_cloud_env_set,
-        agent_profile=AGENT_PROFILE,
-        min_agents=payload.min_agents,
-        max_agents=payload.max_agents,
     )
     return _agent_out(made)
 
@@ -466,7 +463,6 @@ async def create_pipecat_cloud_agent(
 )
 async def set_pipecat_cloud_scaling(
     payload: PipecatCloudScalingIn,
-    session: GlobalSession,
     request: Request,
     principal: Operator,
     step_up: StepUpGate,
@@ -474,17 +470,16 @@ async def set_pipecat_cloud_scaling(
 ) -> PipecatCloudAgentOut:
     step_up.require(x_confirm_action, SCALING_CONFIRMATION)
     where = deployment(get_settings())
-    await write_audit(
-        session,
+    updated = await audited_vendor_act(
+        lambda: pipecat_cloud().update_service(
+            where.agent, min_agents=payload.min_agents, max_agents=payload.max_agents
+        ),
         action="platform.pipecat_cloud_scaling_set",
         actor=principal,
         object_type="pipecat_cloud_agent",
         object_id=where.agent,
         ip=client_request_ip(request),
         summary={"min_agents": payload.min_agents, "max_agents": payload.max_agents},
-    )
-    updated = await pipecat_cloud().update_service(
-        where.agent, min_agents=payload.min_agents, max_agents=payload.max_agents
     )
     return _agent_out(updated)
 
@@ -532,7 +527,6 @@ async def pipecat_cloud_session(session_id: SessionId, _: Operator) -> PipecatCl
 )
 async def stop_pipecat_cloud_session(
     session_id: SessionId,
-    session: GlobalSession,
     request: Request,
     principal: Operator,
     step_up: StepUpGate,
@@ -540,8 +534,8 @@ async def stop_pipecat_cloud_session(
 ) -> PipecatCloudStoppedOut:
     step_up.require(x_confirm_action, stop_confirmation(session_id))
     where = deployment(get_settings())
-    await write_audit(
-        session,
+    status = await audited_vendor_act(
+        lambda: pipecat_cloud().stop_session(where.agent, session_id),
         action="platform.pipecat_cloud_session_stopped",
         actor=principal,
         object_type="pipecat_cloud_session",
@@ -549,7 +543,6 @@ async def stop_pipecat_cloud_session(
         ip=client_request_ip(request),
         summary={"agent": where.agent},
     )
-    status = await pipecat_cloud().stop_session(where.agent, session_id)
     return PipecatCloudStoppedOut(session_id=session_id, status=status)
 
 

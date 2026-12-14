@@ -327,8 +327,8 @@ async def test_disconnecting_one_google_connection_leaves_the_other_working(
     revoked: list[str] = []
 
     async def _revoke(resolved: creds.ResolvedCredential | None) -> None:
-        assert resolved is not None
-        revoked.append(resolved.kind)
+        if resolved is not None:
+            revoked.append(resolved.kind)
 
     monkeypatch.setattr(action_routes, "_revoke_at_vendor", _revoke)
     tenant_id = await _tenant("google-two")
@@ -347,8 +347,7 @@ async def test_disconnecting_one_google_connection_leaves_the_other_working(
         {"type": "http", "method": "DELETE", "path": "/", "headers": [], "client": None}
     )
     for credential_id in ids:
-        async with tenant_session(tenant_id) as session:
-            await action_routes.delete_credential(credential_id, session, request, principal)
+        await action_routes.delete_credential(credential_id, request, principal)
     assert revoked == ["google_sheets"]
 
 

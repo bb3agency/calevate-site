@@ -57,6 +57,7 @@ from apps.api.core.schemas import Strict
 from apps.api.core.settings import get_settings
 from apps.api.core.stepup import ClientActionCode, client_confirmation
 from apps.api.db.base import uuid7
+from apps.api.db.session import tenant_session
 from apps.api.integrations.egress_guard import egress_client
 from apps.api.reliability.engine_actions import sync_client_actions_now
 
@@ -265,40 +266,42 @@ async def _revoke_at_vendor(resolved: creds.ResolvedCredential | None) -> None:
 )
 async def delete_credential(
     credential_id: UUID,
-    session: Session,
     request: Request,
     principal: CredentialOwner,
 ) -> None:
     tenant_id = _owner_only(principal)
-    agents = await service.agents_using_credential(session, credential_id=credential_id)
-    try:
-        resolved = await creds.resolve_credential(
-            session, tenant_id=tenant_id, credential_id=credential_id
-        )
-    except creds.CredentialUnusableError:
-        resolved = None
-    if not await creds.delete_credential(session, credential_id=credential_id):
-        raise ProblemError.not_found("Credential")
-    await write_audit(
-        session,
-        action="integration_credential.deleted",
-        actor=principal,
-        tenant_id=tenant_id,
-        object_type="integration_credential",
-        object_id=str(credential_id),
-        ip=client_request_ip(request),
-        summary={"agents_resynced": len(agents)},
-    )
-    await _resync(session, agents)
-    if (
-        resolved is not None
-        and resolved.kind in oauth.GOOGLE_KINDS
-        and await creds.any_of_kinds(session, oauth.GOOGLE_KINDS)
-    ):
+    async with tenant_session(tenant_id) as session:
+        agents = await service.agents_using_credential(session, credential_id=credential_id)
+        try:
+            resolved = await creds.resolve_credential(
+                session, tenant_id=tenant_id, credential_id=credential_id
+            )
+        except creds.CredentialUnusableError:
+            resolved = None
+        if not await creds.delete_credential(session, credential_id=credential_id):
+            raise ProblemError.not_found("Credential")
+        await _resync(session, agents)
         # Google revokes the person's whole grant to our app, every scope "simultaneously"
         # (developers.google.com/identity/protocols/oauth2/web-server, read 13 Dec 2026), so
-        # revoking here would also cut off the account's other Google connection.
-        return
+        # revoking would also cut off the account's other Google connection.
+        if (
+            resolved is not None
+            and resolved.kind in oauth.GOOGLE_KINDS
+            and await creds.any_of_kinds(session, oauth.GOOGLE_KINDS)
+        ):
+            resolved = None
+        # Last, because it holds the platform's one audit lock to commit, and the vendor is
+        # asked to revoke only once that is let go.
+        await write_audit(
+            session,
+            action="integration_credential.deleted",
+            actor=principal,
+            tenant_id=tenant_id,
+            object_type="integration_credential",
+            object_id=str(credential_id),
+            ip=client_request_ip(request),
+            summary={"agents_resynced": len(agents)},
+        )
     await _revoke_at_vendor(resolved)
 
 

@@ -60,6 +60,7 @@ from __future__ import annotations
 import hashlib
 import hmac
 import json
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any, Literal
@@ -72,6 +73,7 @@ from apps.api.core.context import Principal
 from apps.api.core.logging import get_logger, redact_mapping, safe_extra
 from apps.api.core.settings import get_settings, resolve_hmac_key
 from apps.api.db.base import uuid7
+from apps.api.db.session import untenanted_session
 
 log = get_logger(__name__)
 
@@ -508,6 +510,42 @@ class ChainVerification:
     entries_under_retired_key: int
 
 
+async def audited_vendor_act[T](
+    act: Callable[[], Awaitable[T]],
+    *,
+    action: str,
+    actor: Principal,
+    object_type: str,
+    object_id: str,
+    ip: str | None,
+    summary: dict[str, Any],
+) -> T:
+    """One platform act at a vendor, with who asked for it on the ledger whatever happens.
+
+    `<action>_requested` is committed before the vendor is asked, and `action` once it has
+    answered, so an act nobody recorded is impossible and one that failed reads as a request
+    with no outcome. Two short transactions rather than one around the call, because the chain
+    lock is held from the write to COMMIT: every audited write on the platform would otherwise
+    wait on the vendor's timeout, and fail at its own `statement_timeout` first."""
+
+    async def record(stage: str) -> None:
+        async with untenanted_session() as session:
+            await write_audit(
+                session,
+                action=stage,
+                actor=actor,
+                object_type=object_type,
+                object_id=object_id,
+                ip=ip,
+                summary=summary,
+            )
+
+    await record(f"{action}_requested")
+    done = await act()
+    await record(action)
+    return done
+
+
 async def verify_chain(session: AsyncSession, *, limit: int | None = None) -> ChainVerification:
     """Walk the chain oldest-first from GENESIS, recompute every link, and REPORT EVERY
     BREAK rather than stopping at the first.
@@ -689,6 +727,7 @@ __all__ = [
     "BreakKind",
     "ChainBreak",
     "ChainVerification",
+    "audited_vendor_act",
     "lock_chain",
     "verify_chain",
     "write_audit",
