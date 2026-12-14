@@ -23,6 +23,7 @@ export function AskPipFix({
   canWrite,
   refusal,
   reviewHref,
+  variant = "primary-sm",
 }: {
   holder: Holder;
   instruction: string;
@@ -31,6 +32,8 @@ export function AskPipFix({
   refusal?: string;
   /** The script's page, from a page that is not the holder's own (the account's Improve). */
   reviewHref?: string;
+  /** Bordered where several stand on one page. */
+  variant?: "primary-sm" | "secondary-sm";
 }) {
   const { session } = useClientRealm();
   const ask = useAskPipToRewrite(session, holder);
@@ -38,7 +41,7 @@ export function AskPipFix({
   return (
     <div>
       <ActionButton
-        variant="primary-sm"
+        variant={variant}
         status={feedback.status}
         pendingLabel="Asking Pip…"
         successLabel="Asked"

@@ -10,8 +10,8 @@
 
 import Link from "next/link";
 
-import { TEXT_ACTION_SM } from "@/components/console/section";
-import { formatIST } from "@/components/ui";
+import { ActionRow, ActionRows } from "@/components/console/actionRow";
+import { SECONDARY_BUTTON_SM, formatIST } from "@/components/ui";
 import { holderImproveHref, holderVersionsHref, type PipFix } from "@/lib/api/accountImprove";
 import { useClientRealm } from "@/lib/api/session";
 import { ASSISTANT_NAME } from "@/lib/copilot/assistantName";
@@ -49,22 +49,20 @@ export function PipFixesCard({ slug }: AccountCardProps) {
           fixes.length === 0 ? (
             <Quiet>No changes made on their own in the last {window_days} days.</Quiet>
           ) : (
-            <ul className="divide-y divide-line" aria-label={FIXES_TITLE}>
+            <ActionRows label={FIXES_TITLE}>
               {fixes.map((fix) => (
-                <li
+                <ActionRow
                   key={`${fix.kind}-${fix.holder_id}-${fix.at}`}
-                  className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-2.5 first:pt-0"
-                >
-                  <div className="min-w-0">
-                    <p className="text-body text-ink">{fixWords(fix)}</p>
-                    <p className="text-meta text-ink-muted [overflow-wrap:anywhere]">
+                  title={fixWords(fix)}
+                  detail={
+                    <>
                       {fix.holder_name} · {formatIST(fix.at)}
-                    </p>
-                  </div>
-                  {fix.kind === "best_hours" ? (
+                    </>
+                  }
+                  action={fix.kind === "best_hours" ? (
                     <Link
                       href={href(holderImproveHref(slug, { kind: fix.holder_kind, id: fix.holder_id }))}
-                      className={`${TEXT_ACTION_SM} -mx-2`}
+                      className={SECONDARY_BUTTON_SM}
                       aria-label={`Open the calling hours of ${fix.holder_name}`}
                     >
                       Calling hours
@@ -72,15 +70,15 @@ export function PipFixesCard({ slug }: AccountCardProps) {
                   ) : (
                     <Link
                       href={href(holderVersionsHref(slug, { kind: fix.holder_kind, id: fix.holder_id }))}
-                      className={`${TEXT_ACTION_SM} -mx-2`}
+                      className={SECONDARY_BUTTON_SM}
                       aria-label={`Open the versions of ${fix.holder_name}`}
                     >
                       Versions
                     </Link>
                   )}
-                </li>
+                />
               ))}
-            </ul>
+            </ActionRows>
           )
         }
       </WithAccountImprove>

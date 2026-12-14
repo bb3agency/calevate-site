@@ -6,8 +6,7 @@
  * listed there, never here.
  */
 
-import Link from "next/link";
-
+import { ActionRow, ActionRows, RowActionFace } from "@/components/console/actionRow";
 import { formatCount } from "@/components/ui";
 import { useClientRealm } from "@/lib/api/session";
 import { useLeadNouns } from "@/lib/businessCapabilities";
@@ -27,7 +26,7 @@ export function FollowUpsCard({ slug }: AccountCardProps) {
           f.hot_leads === 0 && f.callbacks_due === 0 ? (
             <Quiet>No one is waiting on a follow-up or a call-back.</Quiet>
           ) : (
-            <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2" aria-label={FOLLOW_UPS_TITLE}>
+            <ActionRows label={FOLLOW_UPS_TITLE}>
               <Count
                 value={f.hot_leads}
                 words="reached the goal"
@@ -40,7 +39,7 @@ export function FollowUpsCard({ slug }: AccountCardProps) {
                 href={href(`/c/${slug}/callbacks`)}
                 action="Open Call-backs"
               />
-            </ul>
+            </ActionRows>
           )
         }
       </WithAccountImprove>
@@ -50,15 +49,19 @@ export function FollowUpsCard({ slug }: AccountCardProps) {
 
 function Count({ value, words, href, action }: { value: number; words: string; href: string; action: string }) {
   return (
-    <li>
-      <Link
-        href={href}
-        className="block rounded-card border border-line px-3 py-2 hover:bg-surface-muted focus-visible:outline-2"
-      >
-        <span className="block text-title font-semibold text-ink tabular-nums">{formatCount(value)}</span>
-        <span className="block text-meta text-ink-muted">{words}</span>
-        <span className="mt-0.5 block text-meta font-medium text-brand-strong">{action}</span>
-      </Link>
-    </li>
+    <ActionRow
+      to={href}
+      title={
+        <>
+          <span className="tabular-nums">{formatCount(value)}</span> {words}
+          <span className="sr-only">. {action}</span>
+        </>
+      }
+      action={
+        <span aria-hidden>
+          <RowActionFace>{action}</RowActionFace>
+        </span>
+      }
+    />
   );
 }

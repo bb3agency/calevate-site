@@ -88,7 +88,7 @@ function Summary({ summary }: { summary: WeeklySummary }) {
         Week of {formatISTDate(`${summary.week_start}T00:00:00+05:30`)}
       </p>
       <p className="mt-1 max-w-prose text-body text-ink">{summary.paragraph}</p>
-      <dl className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-meta text-ink-muted tabular-nums">
+      <dl className="mt-3 flex flex-wrap gap-x-8 gap-y-3 tabular-nums">
         {calls !== null && <Fig term="Calls" value={formatCount(calls)} />}
         {/* Of outgoing calls placed only, while Calls counts incoming too (`week_figures`). */}
         {answered !== null && (
@@ -117,12 +117,12 @@ function Summary({ summary }: { summary: WeeklySummary }) {
 
 function Fig({ term, value, info }: { term: string; value: string; info?: ReactNode }) {
   return (
-    <div className="inline-flex items-center gap-1">
-      <dt>{term}</dt>
-      <dd className="inline-flex items-center gap-1 text-ink">
-        {value}
+    <div>
+      <dt className="flex h-6 items-center gap-1 text-meta text-ink-muted">
+        {term}
         {info}
-      </dd>
+      </dt>
+      <dd className="text-heading text-ink">{value}</dd>
     </div>
   );
 }

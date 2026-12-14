@@ -42,7 +42,7 @@ export function NumberHealthCard({ slug }: AccountCardProps) {
           return (
             <>
               {flagged.length > 0 ? (
-                <p className="mb-3 text-body text-ink">
+                <p className="mb-3 text-body font-semibold text-ink">
                   {flagged.length === 1
                     ? "One number is being answered far less than before."
                     : `${flagged.length} numbers are being answered far less than before.`}
@@ -61,7 +61,7 @@ export function NumberHealthCard({ slug }: AccountCardProps) {
                 ))}
               </ul>
               {flagged.length > 0 && (
-                <Link href={href(`/c/${slug}/phone-number`)} className={`${TEXT_ACTION_SM} -mx-2 mt-2`}>
+                <Link href={href(`/c/${slug}/phone-number`)} className={`${TEXT_ACTION_SM} -mx-2 -mb-1.5 mt-2 touch:-mb-3`}>
                   Open your phone numbers
                 </Link>
               )}
@@ -77,9 +77,9 @@ function NumberRow({ number: n }: { number: NumberHealth }) {
   const rates = n.weeks.map((w) => (w.placed > 0 ? w.answered / w.placed : 0));
   const phone = formatPhone(n.e164);
   return (
-    <li className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2.5 first:pt-0">
+    <li className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-3 first:pt-0 last:pb-0">
       <div className="min-w-0">
-        <p className="text-body text-ink tabular-nums">{phone}</p>
+        <p className="text-body font-semibold text-ink tabular-nums">{phone}</p>
         <p className="text-meta text-ink-muted tabular-nums">
           {n.recent_rate === null ? (
             `${formatCount(n.recent_placed)} ${n.recent_placed === 1 ? "call" : "calls"} last week`
@@ -90,16 +90,18 @@ function NumberRow({ number: n }: { number: NumberHealth }) {
             </>
           )}
         </p>
+        {n.dropped && (
+          <StatusPill tone="warn" className="mt-1">
+            May be labelled spam
+          </StatusPill>
+        )}
       </div>
-      <div className="flex items-center gap-3">
-        <Sparkline
-          values={rates}
-          label={`Answer rate of ${phone}, by week`}
-          tone={n.dropped ? "neutral" : "brand"}
-          className="w-24"
-        />
-        {n.dropped && <StatusPill tone="warn">May be labelled spam</StatusPill>}
-      </div>
+      <Sparkline
+        values={rates}
+        label={`Answer rate of ${phone}, by week`}
+        tone={n.dropped ? "neutral" : "brand"}
+        className="w-24 shrink-0"
+      />
     </li>
   );
 }

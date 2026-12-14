@@ -12,9 +12,11 @@ import type { ReactNode } from "react";
 
 import { problemToast } from "@/components/arc/feedback";
 import { InfoTip } from "@/components/console/infoTip";
+import { Panel } from "@/components/console/panel";
 import { ProblemNotice, Skeleton } from "@/components/ui";
 import { useHolderDiagnosis, type Holder, type HolderDiagnosis } from "@/lib/api/improve";
 import { useClientRealm } from "@/lib/api/session";
+import { useLook } from "@/lib/look";
 
 export type ImproveCardProps = {
   slug: string;
@@ -38,6 +40,25 @@ export function ImproveCard({
   children: ReactNode;
 }) {
   const Heading = headingLevel === 2 ? "h2" : "h3";
+  // Campaigns draw this card too and keep the frame below.
+  if (useLook()) {
+    return (
+      <section aria-label={title}>
+        <Panel>
+          <Heading className={headingLevel === 2 ? "text-heading text-ink" : "text-body font-semibold text-ink"}>{title}</Heading>
+          <p className="mt-0.5 flex items-center gap-1 text-meta text-ink-muted">
+            <span>{hint}</span>
+            {info && (
+              <InfoTip label={title.toLowerCase()} align="start">
+                {info}
+              </InfoTip>
+            )}
+          </p>
+          <div className="mt-3">{children}</div>
+        </Panel>
+      </section>
+    );
+  }
   return (
     <section className="rounded-card border border-line p-4 sm:p-5" aria-label={title}>
       <Heading className="text-body font-semibold text-ink">{title}</Heading>

@@ -9,6 +9,7 @@
 
 import Link from "next/link";
 
+import { ActionRow, ActionRows } from "@/components/console/actionRow";
 import { TEXT_ACTION_SM } from "@/components/console/section";
 import { ProblemNotice, SECONDARY_BUTTON_SM, Skeleton, formatCount } from "@/components/ui";
 import { useClientRealm } from "@/lib/api/session";
@@ -39,28 +40,31 @@ export function KnowledgeGapsCard({ slug }: AccountCardProps) {
       ) : asked.length === 0 ? (
         <Quiet>Your agents had an answer for everything callers asked.</Quiet>
       ) : (
-        <ul className="divide-y divide-line" aria-label={GAPS_TITLE}>
+        <ActionRows label={GAPS_TITLE}>
           {asked.slice(0, SHOWN).map((q) => (
-            <li key={q.key} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 py-2.5 first:pt-0">
-              <div className="min-w-0">
-                <p className="text-body text-ink [overflow-wrap:anywhere]">{q.question}</p>
-                <p className="text-meta text-ink-muted tabular-nums">
+            <ActionRow
+              key={q.key}
+              title={q.question}
+              detail={
+                <>
                   Asked on {formatCount(q.callers)} {q.callers === 1 ? "call" : "calls"}
                   {q.agent_ids.length > 1 ? ` to ${formatCount(q.agent_ids.length)} agents` : ""}
-                </p>
-              </div>
-              <Link
-                href={href(knowledgeQuestionsHref(slug, q.key))}
-                className={SECONDARY_BUTTON_SM}
-                aria-label={`Teach an answer: ${q.question}`}
-              >
-                Teach an answer
-              </Link>
-            </li>
+                </>
+              }
+              action={
+                <Link
+                  href={href(knowledgeQuestionsHref(slug, q.key))}
+                  className={SECONDARY_BUTTON_SM}
+                  aria-label={`Teach an answer: ${q.question}`}
+                >
+                  Teach an answer
+                </Link>
+              }
+            />
           ))}
-        </ul>
+        </ActionRows>
       )}
-      <Link href={href(`/c/${slug}/knowledge`)} className={`${TEXT_ACTION_SM} -mx-2 mt-2`}>
+      <Link href={href(`/c/${slug}/knowledge`)} className={`${TEXT_ACTION_SM} -mx-2 -mb-1.5 mt-2 touch:-mb-3`}>
         What your agents know
       </Link>
     </ImproveCard>
