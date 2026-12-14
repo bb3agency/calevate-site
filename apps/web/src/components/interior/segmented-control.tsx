@@ -104,6 +104,12 @@ function useRoving({ options, value, onValueChange }: Pick<SegmentedControlProps
   return { count, index, buttons, fromKeyboard, onKeyDown, tabStop };
 }
 
+const LABEL_FACE = {
+  chosen: "border-transparent bg-brand-soft font-semibold text-brand-strong",
+  other: "border-line bg-surface text-ink-muted hover:bg-ink/[0.04] hover:text-ink",
+  disabled: "cursor-not-allowed border-line text-ink-faint/60",
+} as const;
+
 /**
  * Every option visible from 640px up, on as many lines as they need. On a phone they are one strip
  * that runs to the panel's edge and fades there for as long as more of it is out of sight.
@@ -170,11 +176,7 @@ function LongRow({ options, label, value, onValueChange, className = "" }: Segme
             }}
             onKeyDown={(e) => onKeyDown(e, i)}
             className={`press inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border px-3 py-1.5 text-[13px] leading-[18px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand touch:min-h-11 ${
-              option.disabled
-                ? "cursor-not-allowed border-line text-ink-faint/60"
-                : checked
-                  ? "border-transparent bg-brand-soft font-semibold text-brand-strong"
-                  : "border-line bg-surface text-ink-muted hover:bg-ink/[0.04] hover:text-ink"
+              option.disabled ? LABEL_FACE.disabled : checked ? LABEL_FACE.chosen : LABEL_FACE.other
             }`}
           >
             {option.dot ? <span aria-hidden className={`size-1.5 shrink-0 rounded-full ${option.dot}`} /> : null}
