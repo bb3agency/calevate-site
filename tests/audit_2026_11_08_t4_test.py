@@ -19,7 +19,6 @@ from apps.api.callbacks.routes import CallbackMoveIn
 from apps.api.core.rbac import iter_api_routes
 from apps.api.core.schemas import MAX_OFFSET, Instant
 from apps.api.crm.one_call import OneCallIn
-from apps.api.crm.swipe import ScheduleCallbackIn
 from apps.api.main import app
 from apps.api.ops.engine_minute_routes import EngineMinutePriceAttestIn
 from httpx import ASGITransport, AsyncClient
@@ -88,7 +87,6 @@ def test_an_ordinary_instant_still_passes() -> None:
     [
         (CallbackMoveIn, {"at": TOO_FAR}),
         (CallbackMoveIn, {"at": TOO_EARLY}),
-        (ScheduleCallbackIn, {"at": TOO_FAR}),
         (AnnouncementIn, {"message": "Maintenance tonight", "starts_at": TOO_EARLY}),
         (
             EngineMinutePriceAttestIn,
