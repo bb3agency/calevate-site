@@ -18,6 +18,12 @@ export const CONSENT_COPY = {
   check: "Check",
   checked: "Checked",
 
+  /** The verdict in a word, on its chip. */
+  chipYes: "Yes",
+  chipExpired: "Expired",
+  chipNo: "No",
+  chipNone: "Not asked",
+  chipUnknown: "Unknown",
   yes: "You may send this person WhatsApp messages.",
   until: "Current until",
   expired: "Not messageable — their opt-in has expired.",
@@ -42,7 +48,7 @@ export const CONSENT_COPY = {
   howKnow: "How do you know?",
   notOnBehalf: "Not on this list: an opt-in has to come from the customer.",
   whichCall: "Which call?",
-  callPlaceholder: "Call ID from the Calls page",
+  callPlaceholder: "Call ID from Call logs",
   callRequired: "Required for a spoken opt-in.",
   callOptional: "Optional for a refusal.",
   optionalHere: " Optional here.",

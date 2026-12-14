@@ -1,14 +1,9 @@
 "use client";
 
 import { type ReactNode } from "react";
-import {
-  BadgeCheck,
-  CalendarClock,
-  CircleHelp,
-  MessageSquareOff,
-} from "lucide-react";
 
-import { MonoValue, NOTICE_BAR, NOTICE_BASE, formatIST, type NoticeTone } from "@/components/ui";
+import { StatusPill } from "@/components/console/statusPill";
+import { MonoValue, formatIST, type NoticeTone } from "@/components/ui";
 import { lookup } from "@/lib/lookup";
 import { CONSENT_SOURCES, type MessagingConsent } from "@/lib/api/messagingConsent";
 
@@ -25,8 +20,8 @@ import { CONSENT_COPY as COPY, lapsedOn } from "./copy";
 export function Verdict({ state }: { state: MessagingConsent }) {
   if (state.messageable) {
     return (
-      <Box tone="ok" icon={<BadgeCheck className="h-4 w-4" />}>
-        <p className="font-medium">{COPY.yes}</p>
+      <Box tone="ok" state={COPY.chipYes}>
+        <p className="font-semibold">{COPY.yes}</p>
         <Lines lines={[describeCapture(state), `${COPY.until} ${formatIST(state.expires_at)}.`]} />
       </Box>
     );
@@ -34,8 +29,8 @@ export function Verdict({ state }: { state: MessagingConsent }) {
 
   if (state.status === "granted") {
     return (
-      <Box tone="warn" icon={<CalendarClock className="h-4 w-4" />}>
-        <p className="font-medium">{COPY.expired}</p>
+      <Box tone="warn" state={COPY.chipExpired}>
+        <p className="font-semibold">{COPY.expired}</p>
         <Lines lines={[describeCapture(state), lapsedOn(formatIST(state.expires_at)), COPY.askAgain]} />
       </Box>
     );
@@ -43,8 +38,8 @@ export function Verdict({ state }: { state: MessagingConsent }) {
 
   if (state.status === "declined" || state.status === "withdrawn") {
     return (
-      <Box tone="stop" icon={<MessageSquareOff className="h-4 w-4" />}>
-        <p className="font-medium">
+      <Box tone="stop" state={COPY.chipNo}>
+        <p className="font-semibold">
           {state.status === "withdrawn" ? COPY.stopped : COPY.declined}
         </p>
         <Lines lines={[describeCapture(state)]} />
@@ -57,8 +52,8 @@ export function Verdict({ state }: { state: MessagingConsent }) {
   // so it is neutral in tone and still a no.
   if (state.status === "none") {
     return (
-      <Box tone="neutral" icon={<CircleHelp className="h-4 w-4" />}>
-        <p className="font-medium">{COPY.none}</p>
+      <Box tone="neutral" state={COPY.chipNone}>
+        <p className="font-semibold">{COPY.none}</p>
         <Lines lines={[COPY.noneSkip, COPY.noneHow]} />
       </Box>
     );
@@ -71,8 +66,8 @@ export function Verdict({ state }: { state: MessagingConsent }) {
      here); what changes is that the screen stops explaining a record it does not
      understand, and shows the value so support can. */
   return (
-    <Box tone="neutral" icon={<CircleHelp className="h-4 w-4" />}>
-      <p className="font-medium">{COPY.unknown}</p>
+    <Box tone="neutral" state={COPY.chipUnknown}>
+      <p className="font-semibold">{COPY.unknown}</p>
       <p className="mt-1">
         {COPY.unknownQuote} <MonoValue className="text-xs">{state.status}</MonoValue>{" "}
         {COPY.unknownTail}
@@ -113,23 +108,21 @@ function Lines({ lines }: { lines: string[] }) {
 }
 
 /**
- * The verdict, as a quiet notice: the tone is the left rule (`NOTICE_BAR`), the text is ink.
+ * The verdict: its answer as a chip, then the sentence that says what it means in ink.
  */
 function Box({
   tone,
-  icon,
+  state,
   children,
 }: {
   tone: NoticeTone;
-  icon: ReactNode;
+  state: string;
   children: ReactNode;
 }) {
   return (
-    <div className={`flex items-start gap-2 ${NOTICE_BASE} ${NOTICE_BAR[tone]}`}>
-      <span className="mt-0.5 shrink-0 text-ink-faint" aria-hidden>
-        {icon}
-      </span>
-      <div>{children}</div>
+    <div className="flex flex-wrap items-start gap-x-3 gap-y-1.5 text-body text-ink">
+      <StatusPill tone={tone}>{state}</StatusPill>
+      <div className="min-w-0 flex-1 basis-60">{children}</div>
     </div>
   );
 }

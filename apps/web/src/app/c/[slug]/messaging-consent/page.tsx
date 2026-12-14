@@ -4,10 +4,11 @@ import { useState } from "react";
 
 import { Drawer } from "@/components/console/drawer";
 import { InfoTip } from "@/components/console/infoTip";
-import { PageHeader } from "@/components/console/pageHeader";
+import { PageTop } from "@/components/console/pageTop";
+import { PageStack } from "@/components/console/panel";
 import { PenLine } from "lucide-react";
 
-import { PRIMARY_BUTTON, RestrictionNote, SECONDARY_BUTTON } from "@/components/ui";
+import { RestrictionNote, SECONDARY_BUTTON } from "@/components/ui";
 import { useWriteAccess } from "@/lib/api/hooks";
 import { useClientSession } from "@/lib/api/session";
 
@@ -51,14 +52,14 @@ export default function MessagingConsentPage() {
   };
 
   return (
-    <div className="max-w-4xl space-y-6 pb-12">
-      <PageHeader
-        description={
+    <PageStack>
+      <PageTop
+        summary={
           <>
-            <span className="block font-medium text-ink">{COPY.description}</span>
+            <span className="block">{COPY.description}</span>
             {/* The one line that keeps a WhatsApp opt-in from reading as permission to CALL. */}
-            <span className="block text-meta">
-              {COPY.separate}{" "}
+            <span className="block">
+              <b>{COPY.separate}</b>{" "}
               <InfoTip label="messaging consent" className="-my-3">
                 <p>{COPY.descriptionTip}</p>
               </InfoTip>
@@ -82,7 +83,7 @@ export default function MessagingConsentPage() {
         form={form}
         recordAction={
           write.allowed ? (
-            <button type="button" onClick={openRecord} className={`${PRIMARY_BUTTON} max-sm:w-full max-sm:justify-center`}>
+            <button type="button" onClick={openRecord} className={`${SECONDARY_BUTTON} max-sm:w-full`}>
               <PenLine aria-hidden className="h-4 w-4" />
               {COPY.recordWhatTheySaid}
             </button>
@@ -100,6 +101,6 @@ export default function MessagingConsentPage() {
       >
         <RecordConsent form={form} />
       </Drawer>
-    </div>
+    </PageStack>
   );
 }
