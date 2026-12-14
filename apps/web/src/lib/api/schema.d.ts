@@ -720,7 +720,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Announcements, newest first (scheduled and showing; add past=true for history) */
+        /** Announcements, newest first (scheduled and showing; or past=true for the ended ones) */
         get: operations["list_announcements_v1_admin_announcements_get"];
         put?: never;
         /** Write an announcement for all clients, trial clients, paid clients or one client */
@@ -47744,7 +47744,7 @@ export interface operations {
     list_announcements_v1_admin_announcements_get: {
         parameters: {
             query?: {
-                /** @description Include ended and finished ones. */
+                /** @description Only ended and finished ones. */
                 past?: boolean;
                 limit?: number;
             };

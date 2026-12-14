@@ -82582,13 +82582,13 @@
         "operationId": "list_announcements_v1_admin_announcements_get",
         "parameters": [
           {
-            "description": "Include ended and finished ones.",
+            "description": "Only ended and finished ones.",
             "in": "query",
             "name": "past",
             "required": false,
             "schema": {
               "default": false,
-              "description": "Include ended and finished ones.",
+              "description": "Only ended and finished ones.",
               "title": "Past",
               "type": "boolean"
             }
@@ -82624,7 +82624,7 @@
             "description": "RFC-9457 problem+json"
           }
         },
-        "summary": "Announcements, newest first (scheduled and showing; add past=true for history)",
+        "summary": "Announcements, newest first (scheduled and showing; or past=true for the ended ones)",
         "tags": [
           "admin"
         ],
