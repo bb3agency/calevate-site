@@ -541,9 +541,12 @@ def test_the_console_block_carries_the_basis_the_sample_and_the_window() -> None
 def test_the_spend_board_publishes_the_counter_beside_the_walk() -> None:
     """The board's own p50/p95 come from the walk; the block the COST MODEL uses comes from
     the counter, and both are on one response so a disagreement is visible."""
-    from apps.api.billing.spend_routes import _fleet_speaking_rate_out
+    from apps.api.billing.spend_routes import FleetSpeakingRateOut, _fleet_speaking_rate_out
 
-    out = _fleet_speaking_rate_out(
+    def board(fleet: FleetSpeakingRate) -> FleetSpeakingRateOut:
+        return _fleet_speaking_rate_out(fleet, clear_cost_floor_at(fleet.basis()))
+
+    out = board(
         FleetSpeakingRate(
             calls=84,
             agent_chars=336_000,
@@ -560,7 +563,7 @@ def test_the_spend_board_publishes_the_counter_beside_the_walk() -> None:
     assert out.refusal_floor_inr_per_min == str(SELF_SERVE_COST_FLOOR_INR_PER_MIN)
     assert out.floor_above_refusal is False
 
-    short = _fleet_speaking_rate_out(
+    short = board(
         FleetSpeakingRate(
             calls=3,
             agent_chars=1000,

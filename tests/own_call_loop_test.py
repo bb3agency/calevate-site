@@ -720,6 +720,7 @@ async def test_an_account_with_no_credit_answers_with_the_neutral_line(
     assert opened["first_words"].endswith(CREDIT_STOP_MESSAGE)
     assert "Answer questions about the shop." not in opened["system_prompt"]
     assert opened["tools"] == [] and opened["manners"]["end_when_finished"]
+    assert (await PipecatEngine().get_execution(opened["engine_call_id"])).turned_away
 
 
 async def test_a_stopped_agent_says_its_stop_and_nothing_else(
@@ -731,9 +732,12 @@ async def test_a_stopped_agent_says_its_stop_and_nothing_else(
     opened = await rings(loop, place.e164)
     assert opened["first_words"] == "We are closed."
     assert "Say the shop is closed." in opened["system_prompt"]
+    assert (await PipecatEngine().get_execution(opened["engine_call_id"])).turned_away
     # Publishing lifts it.
     await PipecatEngine().update_agent(place.ref, config(place.tenant, place.agent))
-    assert (await rings(loop, place.e164))["first_words"] != "We are closed."
+    again = await rings(loop, place.e164)
+    assert again["first_words"] != "We are closed."
+    assert not (await PipecatEngine().get_execution(again["engine_call_id"])).turned_away
 
 
 # --- who may ask ----------------------------------------------------------------------------
@@ -1631,6 +1635,10 @@ async def test_a_call_picked_up_that_never_reached_our_loop_is_an_outage(place: 
     assert raised == ["voice_loop_did_not_answer"]
     row = await records.read_call(handle)
     assert (row.status, row.cause) == ("failed", "loop_unreachable")
+    # The client was served nothing; the phone company billed us the line all the same.
+    said = await PipecatEngine().get_execution(handle)
+    assert said.duration_s is None and said.billing is not None
+    assert (said.billing.carrier_only, said.billing.billed_seconds) == (True, 6)
 
 
 async def test_a_caller_our_loop_never_saw_is_still_on_the_clients_list(place: Place) -> None:

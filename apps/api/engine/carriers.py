@@ -144,8 +144,10 @@ def _seconds(value: object) -> int | None:
 
 
 def _usd(value: object) -> Decimal | None:
-    """Plivo's `monthly_rental_rate`, "Monthly rental fee in USD" (`plivo/numbers_phone-
-    numbers.md`); None when the row states none."""
+    """Plivo's `monthly_rental_rate` as it states it, "Monthly rental fee in USD"
+    (`plivo/numbers_phone-numbers.md`); None when the row states none. An India account's is in
+    rupees whatever the field is called (`campaigns/number_accounts.rent_currency`), so it is
+    shown and never metered."""
     try:
         return None if value is None else Decimal(str(value))
     except InvalidOperation:

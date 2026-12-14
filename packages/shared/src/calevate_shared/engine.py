@@ -6176,6 +6176,11 @@ class ExecutionSnapshot(BaseModel):
     #: Characters the engine sent to the voice to be spoken, cut-off sentences, greeting and
     #: fillers included: what a voice provider bills. None when the engine reported none.
     tts_characters: int | None = None
+    #: The caller reached a message saying the call cannot be taken (the account's credit had run
+    #: out, or the agent is stopped) and not the client's agent, so the client is not charged.
+    #: None from an engine that does not say, whose calls are placed by our own record of when
+    #: the agent was stopped.
+    turned_away: bool | None = None
     #: What the engine billed this call as. None when it reported nothing: a booked call that
     #: has not rung, a listing row from before the engine put billing on its list, an engine
     #: that does not say.

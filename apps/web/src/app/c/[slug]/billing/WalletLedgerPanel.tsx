@@ -223,7 +223,7 @@ function LedgerRow({
             >
               {walletEntryLabel(entry)}{" "}
               <span className="text-ink-muted">
-                ({splits.length === 1 ? "1 purchase" : `${splits.length} purchases`})
+                ({drawnFrom(splits)})
               </span>
             </button>
           )}
@@ -264,7 +264,7 @@ function LedgerRow({
           <td colSpan={5} className="px-3 py-3 max-sm:block max-sm:p-0">
             <ul className="space-y-1 text-meta text-ink-muted">
               {splits.map((split, index) => (
-                <li key={`${split.lot_id}-${index}`} className="tabular-nums">
+                <li key={`${split.lot_id ?? "owed"}-${index}`} className="tabular-nums">
                   {splitSentence(split, labels, entry.label !== null)}
                 </li>
               ))}
@@ -274,6 +274,14 @@ function LedgerRow({
       )}
     </>
   );
+}
+
+/** How many purchases paid for a row, and whether part of it was owed. */
+function drawnFrom(splits: readonly LotSplit[]): string {
+  const paid = splits.filter((split) => split.lot_id !== undefined).length;
+  const purchases = paid === 1 ? "1 purchase" : `${paid} purchases`;
+  if (paid === splits.length) return purchases;
+  return paid === 0 ? "no credit left" : `${purchases}, then no credit left`;
 }
 
 /**
@@ -294,6 +302,9 @@ function splitSentence(
 ): string {
   // A phone number rental draws rupees the way an AI block does, so its splits are
   // `ai_assist` on the wire; the entry's own label is what tells the two apart (D-665).
+  if (split.kind === "ai_assist" && split.lot_id === undefined) {
+    return `${formatINR(split.credits)} with no credit left, owed until the next top-up`;
+  }
   if (split.kind === "ai_assist" && labelled) {
     return `${formatINR(split.credits)} from credit bought earlier`;
   }
@@ -303,5 +314,5 @@ function splitSentence(
   const quality = labels ? ` on ${labels[split.voice_tier]}` : "";
   return `${formatINR(split.credits)} · ${formatDecimal(split.minutes)} min at ${formatINR(
     split.inr_per_min,
-  )}/min${quality}`;
+  )}/min${quality}${split.lot_id === undefined ? ", with no credit left, owed until the next top-up" : ""}`;
 }

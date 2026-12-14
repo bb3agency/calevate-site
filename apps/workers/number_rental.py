@@ -66,7 +66,7 @@ import json
 from collections import Counter
 from datetime import UTC, datetime
 from decimal import Decimal
-from typing import Any, Final
+from typing import Any
 from uuid import UUID
 
 from arq import Retry
@@ -75,7 +75,11 @@ from calevate_shared.carrier import ENGINE_NUMBER_PROVIDER
 from sqlalchemy import text
 
 from apps.api.agents.models import number_on_hold_sql
-from apps.api.billing.cost_attestations import ENGINE_NUMBER_RENT_SUBJECTS, attested_cost
+from apps.api.billing.cost_attestations import (
+    CostSubject,
+    attested_cost,
+    number_rent_subject_of,
+)
 from apps.api.billing.number_rental import (
     collect_number_rental,
     ist_date,
@@ -110,23 +114,12 @@ _LIVE_BOUGHT = (
     "FROM phone_numbers WHERE engine_owned AND released_at IS NULL ORDER BY created_at, id"
 )
 
-#: The engine whose account rents each number provider's numbers. Such a number carries no USD
-#: quote, so it is metered at the operator-attested monthly rent (D-840).
-_CONSOLE_ENGINE_OF_PROVIDER: Final[dict[str, str]] = {
-    provider: engine
-    for engine, provider in ENGINE_NUMBER_PROVIDER.items()
-    if engine in ENGINE_NUMBER_RENT_SUBJECTS
-}
 
-
-async def _console_rent(provider: str) -> Decimal | None:
-    """The attested monthly rent of a number an engine rents for us, now; None while it is
-    unattested."""
-    engine = _CONSOLE_ENGINE_OF_PROVIDER[provider]
+async def _console_rent(subject: CostSubject) -> Decimal | None:
+    """The attested monthly rent of a number an engine rents for us (D-840), now; None while it
+    is unattested."""
     async with untenanted_session() as session:
-        rent = await attested_cost(
-            session, subject=ENGINE_NUMBER_RENT_SUBJECTS[engine], at=datetime.now(UTC)
-        )
+        rent = await attested_cost(session, subject=subject, at=datetime.now(UTC))
     return None if rent is None else rent.value
 
 
@@ -193,10 +186,11 @@ async def meter_number_rentals(ctx: dict[str, Any]) -> str:
             )
             continue
         for number_id, provider, rental_usd, _ref in numbers:
-            console = provider is not None and provider in _CONSOLE_ENGINE_OF_PROVIDER
-            if console and provider is not None and provider not in rents:
-                rents[provider] = await _console_rent(provider)
-            rent = rents.get(provider) if console and provider is not None else None
+            subject = number_rent_subject_of(provider)
+            console = subject is not None
+            if subject is not None and subject not in rents:
+                rents[subject] = await _console_rent(subject)
+            rent = rents[subject] if subject is not None else None
             priced = rent is not None if console else rental_usd is not None and rental_usd > 0
             if not priced:
                 unpriced += 1

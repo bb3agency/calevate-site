@@ -2418,6 +2418,23 @@ def cost_floor_inr_per_min(
     return (parts_total(parts) + model_half).quantize(MONEY_Q, rounding=ROUNDING)
 
 
+def engine_clear_floor(
+    engine: str | None, inputs: FloorInputs, *, own_model_prompt_tokens: int | None
+) -> ClearCostFloor:
+    """The Clear floor a card is judged at on `engine`. On our own keys that is the floor at
+    `inputs`, so what a minute costs and what a rate is refused below are one figure; any other
+    engine keeps the frozen refusal beside the measured cost."""
+    if engine not in OWN_KEY_ENGINES:
+        return clear_cost_floor_at(inputs.speaking_rate)
+    floor = cost_floor_inr_per_min(
+        VALUE_VOICE_TIER,
+        engine=engine,
+        own_model_prompt_tokens=own_model_prompt_tokens,
+        inputs=inputs,
+    )
+    return ClearCostFloor(inr_per_min=floor, basis=inputs.speaking_rate, refusal_inr_per_min=floor)
+
+
 def studio_minute_inr_per_min(
     *,
     engine: str | None,
