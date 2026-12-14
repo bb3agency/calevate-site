@@ -87,6 +87,37 @@ async def test_a_fault_put_right_is_seen_before_the_next_minute(
         await api.aclose()
 
 
+async def test_one_question_our_api_missed_turns_nobody_away(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Callers are sent elsewhere while the loop says it cannot reach our API, and an API that is
+    restarting is back before a call has given up on it."""
+    answers = [200, 503, 200, 503, 503]
+    seen: list[str] = []
+    all_asked = asyncio.Event()
+
+    def say(_request: httpx.Request) -> httpx.Response:
+        seen.append(board.api)
+        if not answers:
+            all_asked.set()
+            return httpx.Response(503)
+        return httpx.Response(answers.pop(0))
+
+    cfg = worker_settings("http://api.test")
+    client = httpx.AsyncClient(transport=httpx.MockTransport(say))
+    api = ApiClient(cfg, client=client)
+    board = Board(cfg.max_calls)
+    monkeypatch.setattr(serve, "_STANDING_AGAIN_S", 0.01)
+    monkeypatch.setattr(serve, "_STANDING_EVERY_S", 0.01)
+    watching = asyncio.create_task(serve._watch_standing(board, api))
+    try:
+        await asyncio.wait_for(all_asked.wait(), 10)
+        assert seen == ["unknown", "ok", "ok", "ok", "ok", "unreachable"]
+    finally:
+        watching.cancel()
+        await api.aclose()
+
+
 async def test_a_process_whose_loop_hangs_is_ended_so_docker_starts_it_again() -> None:
     ended: list[int] = []
     gone = threading.Event()

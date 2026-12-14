@@ -309,6 +309,9 @@ class Call:
             # backstop for one where nothing at all is said either way
             # (`pipeline/pipeline-idle-detection.md`).
             idle_timeout_secs=loop.idle_seconds or None,
+            # The conductor closes it, which tells our API first: a stream that closes without that
+            # is taken for a broken line, and the caller is connected again.
+            cancel_on_idle_timeout=False,
             enable_rtvi=False,
             enable_turn_tracking=False,
             check_dangling_tasks=False,
@@ -365,7 +368,7 @@ class Call:
         @worker.event_handler("on_idle_timeout")
         async def idle(_worker: Any) -> None:
             logger.warning("call_idle")
-            conductor.end_reason = conductor.end_reason or "silence"
+            await conductor.finish("silence")
 
         @worker.event_handler("on_heartbeat_timeout")
         async def stalled(_worker: Any) -> None:

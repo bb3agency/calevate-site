@@ -37,6 +37,18 @@ async def test_a_call_the_agent_ends_is_said_to_end_before_its_stream_does(stand
     assert call.opened[0]["announces"] is True
 
 
+async def test_a_call_closed_because_nobody_says_anything_is_said_to_end_too(stand: Stand) -> None:
+    """Unsaid, it is taken for a broken line: the caller is connected again and the silence is
+    paid for twice."""
+    key, call = stand.call(loop={"idle_seconds": 2})
+    phone = await stand.phone(key)
+    await phone.until_agent_stops()
+    await asyncio.wait_for(phone.closed.wait(), 15)
+    report = await report_of(call)
+    assert len(call.left) == 1
+    assert (report["end_reason"], report["cut_off"]) == ("silence", False)
+
+
 async def test_a_stream_that_ends_by_itself_is_not(stand: Stand) -> None:
     key, call = stand.call()
     phone = await stand.phone(key)
