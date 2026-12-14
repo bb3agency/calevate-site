@@ -29,12 +29,13 @@ import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { BookOpen, Pin } from "lucide-react";
 
+import { InOrder, PageColumns, PageStack, Panel, PanelSections } from "@/components/console/panel";
 import { Section, TEXT_ACTION } from "@/components/console/section";
 import { CallMistakes } from "@/components/improvement/CallMistakes";
 import { QuestionsToAnswer } from "@/components/improvement/QuestionsToAnswer";
 import { SavedTests } from "@/components/improvement/SavedTests";
 import { TryChat } from "@/components/improvement/TryChat";
-import { DISCLOSURE_LIST, Disclosure, ProblemNotice, Skeleton } from "@/components/ui";
+import { Disclosure, ProblemNotice, Skeleton } from "@/components/ui";
 import type { Agent } from "@/lib/api/agents";
 import { useBusinessProfile } from "@/lib/api/businessProfile";
 import { useActAccess, useWriteAccess } from "@/lib/api/hooks";
@@ -116,36 +117,48 @@ function Training({ agent, slug }: { agent: Agent; slug: string }) {
   });
 
   return (
-    <div className="space-y-10">
-      <QuestionsToAnswer agentId={agent.id} focus={focus} headingLevel={3} />
-
-      <CallMistakes agentId={agent.id} headingLevel={3} />
-
-      <Section headingLevel={3} title="Try it" description="Nothing here reaches a real caller.">
-        <TryItOn agentId={agent.id} slug={slug} value={tryOn} onChange={setTryOn} />
-        {tryOn === BUSINESS ? (
-          <div className="mt-4 grid grid-cols-1 gap-8 rounded-card border border-line p-4 page-lg:grid-cols-2">
-            <TryChat agentId={agent.id} canWrite={tryAccess.allowed} bare business />
-            <TryIt
-              agent={agent}
-              slug={slug}
-              onTrial={onTrial}
-              number={testNumber}
-              onNumber={setTestNumber}
-              bare
-              business
-            />
-          </div>
-        ) : null}
-      </Section>
-
-      {/* One list of folded rows rather than cards: a fact on each closed row, the chevron
-          beside its title. */}
-      <div className={DISCLOSURE_LIST}>
-        <WhatItKnows slug={slug} />
-        <TestYourAgent agent={agent} slug={slug} canWrite={tryAccess.allowed} />
-      </div>
-    </div>
+    <PageStack>
+      <PageColumns
+        mixed
+        side={
+          <InOrder place={3}>
+            <Section panel headingLevel={3} title="Try it" description="Nothing here reaches a real caller.">
+              <PanelSections>
+                <TryItOn agentId={agent.id} slug={slug} value={tryOn} onChange={setTryOn} />
+                {tryOn === BUSINESS ? (
+                  <TryChat agentId={agent.id} canWrite={tryAccess.allowed} bare business />
+                ) : null}
+                {tryOn === BUSINESS ? (
+                  <TryIt
+                    agent={agent}
+                    slug={slug}
+                    onTrial={onTrial}
+                    number={testNumber}
+                    onNumber={setTestNumber}
+                    bare
+                    business
+                  />
+                ) : null}
+              </PanelSections>
+            </Section>
+          </InOrder>
+        }
+      >
+        <InOrder place={1}>
+          <QuestionsToAnswer agentId={agent.id} focus={focus} headingLevel={3} />
+        </InOrder>
+        <InOrder place={2}>
+          <CallMistakes agentId={agent.id} headingLevel={3} />
+        </InOrder>
+        <InOrder place={4}>
+          <Panel>
+            <WhatItKnows slug={slug} />
+          </Panel>
+        </InOrder>
+      </PageColumns>
+      {/* As broad as the page: a run's results are long lines and whole chats. */}
+      <TestYourAgent agent={agent} slug={slug} canWrite={tryAccess.allowed} />
+    </PageStack>
   );
 }
 
@@ -199,30 +212,36 @@ function WhatItKnows({ slug }: { slug: string }) {
     const ordered = [...facts.filter((f) => f.pinned), ...facts.filter((f) => !f.pinned)];
     const shown = ordered.slice(0, FACTS_SHOWN);
     const more = ordered.length - shown.length;
-    body = shown.length > 0 ? (
-      <ul className="divide-y divide-line border-y border-line">
-        {shown.map((fact) => (
-          <li key={fact.id} className="flex items-start gap-2 py-2.5 text-body text-ink">
-            {fact.pinned ? (
-              <Pin aria-label="Always said" className="mt-1 h-3.5 w-3.5 shrink-0 text-brand-strong" />
-            ) : (
-              <span aria-hidden className="mt-1 h-3.5 w-3.5 shrink-0" />
-            )}
-            <span className="min-w-0 [overflow-wrap:anywhere]">{fact.text}</span>
-          </li>
-        ))}
-        {more > 0 ? (
-          <li className="py-2.5 text-meta text-ink-muted">and {countLine(more, "more fact", "more facts")}</li>
-        ) : null}
-      </ul>
-    ) : null;
+    body =
+      shown.length > 0 ? (
+        <ul className="divide-y divide-line">
+          {shown.map((fact) => (
+            <li key={fact.id} className="flex items-start gap-2 py-2.5 text-body text-ink first:pt-0">
+              {fact.pinned ? (
+                <Pin aria-label="Always said" className="mt-1 h-3.5 w-3.5 shrink-0 text-brand-strong" />
+              ) : (
+                <span aria-hidden className="mt-1 h-3.5 w-3.5 shrink-0" />
+              )}
+              <span className="min-w-0 [overflow-wrap:anywhere]">{fact.text}</span>
+            </li>
+          ))}
+          {more > 0 ? (
+            <li className="py-2.5 text-meta text-ink-muted">
+              and {countLine(more, "more fact", "more facts")}
+            </li>
+          ) : null}
+        </ul>
+      ) : null;
   }
 
   return (
     <Disclosure variant="row" headingLevel={3} title="Facts and answers" subtitle={line}>
       <div className="space-y-6">
         {body}
-        <Link href={href(`/c/${slug}/knowledge`)} className={`${TEXT_ACTION} inline-flex items-center gap-1.5`}>
+        <Link
+          href={href(`/c/${slug}/knowledge`)}
+          className={`${TEXT_ACTION} inline-flex items-center gap-1.5`}
+        >
           <BookOpen aria-hidden className="h-4 w-4" />
           Open What your agents know
         </Link>
@@ -272,21 +291,23 @@ function TestYourAgent({ agent, slug, canWrite }: { agent: Agent; slug: string; 
   return (
     // The id is where Pip's hand-off after "Suggest fixes" lands (`copilot/handoff.ts`).
     <div id={PRACTICE_CALLERS_ANCHOR} className="scroll-mt-4">
-      <Disclosure
-        variant="row"
-        headingLevel={3}
-        title="Test your agent"
-        subtitle={subtitle}
-        // `shown`, not `busy || waiting`: <details open> follows its prop, so the bare
-        // condition shut the panel on the owner the moment their run finished.
-        defaultOpen={shown}
-        onToggle={setOpen}
-      >
-        <div className="space-y-8">
-          <TestSection agent={agent} slug={slug} declare={shown} />
-          <SavedTests agentId={agent.id} slug={slug} canWrite={canWrite} />
-        </div>
-      </Disclosure>
+      <Panel>
+        <Disclosure
+          variant="row"
+          headingLevel={3}
+          title="Test your agent"
+          subtitle={subtitle}
+          // `shown`, not `busy || waiting`: <details open> follows its prop, so the bare
+          // condition shut the panel on the owner the moment their run finished.
+          defaultOpen={shown}
+          onToggle={setOpen}
+        >
+          <PanelSections>
+            <TestSection agent={agent} slug={slug} declare={shown} />
+            <SavedTests agentId={agent.id} slug={slug} canWrite={canWrite} />
+          </PanelSections>
+        </Disclosure>
+      </Panel>
     </div>
   );
 }

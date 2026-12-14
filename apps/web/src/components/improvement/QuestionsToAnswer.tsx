@@ -63,14 +63,14 @@ export function QuestionsToAnswer({
 
   if (questions.isLoading) {
     return (
-      <Section title={title} headingLevel={headingLevel} className={className}>
+      <Section panel title={title} headingLevel={headingLevel} className={className}>
         <Skeleton rows={3} label="Loading the questions to answer" />
       </Section>
     );
   }
   if (questions.error || !questions.data) {
     return (
-      <Section title={title} headingLevel={headingLevel} className={className}>
+      <Section panel title={title} headingLevel={headingLevel} className={className}>
         <ProblemNotice
           error={questions.error ?? new Error("The questions to answer did not load.")}
           onRetry={() => void questions.refetch()}
@@ -83,6 +83,7 @@ export function QuestionsToAnswer({
   const focusMissing = focus !== null && !items.some((q) => q.key === focus);
   return (
     <Section
+      panel
       title={title}
       headingLevel={headingLevel}
       className={className}
@@ -105,15 +106,15 @@ export function QuestionsToAnswer({
         </p>
       ) : null}
       {items.length === 0 ? (
-        <p className="flex items-center gap-2 text-meta text-ink-muted">
+        <p className="flex items-center gap-2 text-body text-ink-muted">
           <CheckCircle2 aria-hidden className="h-4 w-4 shrink-0 text-brand-strong" />
           <span>
-            <span className="font-medium text-ink">All answered.</span> New questions from
+            <span className="font-semibold text-ink">All answered.</span> New questions from
             calls show up here.
           </span>
         </p>
       ) : (
-        <ul className="divide-y divide-line border-y border-line" aria-label={title}>
+        <ul className="divide-y divide-line" aria-label={title}>
           {items.map((question) => (
             <QuestionRow
               key={question.key}
@@ -169,10 +170,10 @@ function QuestionRow({
   }, [startOpen]);
 
   return (
-    <li ref={rowRef} className={`py-3 ${enterClass}`}>
+    <li ref={rowRef} className={`py-3 first:pt-0 last:pb-0 ${enterClass}`}>
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
         <div className="min-w-0 flex-1">
-          <RowHeading className="text-sm font-semibold text-ink [overflow-wrap:anywhere]">
+          <RowHeading className="text-body font-semibold text-ink [overflow-wrap:anywhere]">
             {question.question}
           </RowHeading>
           {/* A flex row, not a " · " in running text: on a phone the link wraps to its own
@@ -382,7 +383,7 @@ function AnswerForm({
           onClick={() => setDismissing(true)}
           disabled={busy}
           // TEXT_ACTION_SM's size and edge on the text variant.
-          className="mx-0! text-meta!"
+          className="-ml-2! justify-start! text-meta!"
         >
           Not something we answer
         </ActionButton>

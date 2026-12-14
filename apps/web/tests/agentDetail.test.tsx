@@ -2552,14 +2552,14 @@ describe("Training is the checklist first, the rest folded (D-893 §6)", () => {
   const order = () =>
     screen.getAllByRole("heading", { level: 3 }).map((heading) => heading.textContent?.trim() ?? "");
 
-  it("leads with the questions to answer, then the mistakes on real calls, then Try it, then the folded summaries", async () => {
+  it("leads with the questions to answer, then the mistakes on real calls, with Try it beside them and the tests last", async () => {
     await renderClientPage(page, routes({ ...TRAINING_READS, ...OPEN_QUESTION }));
     await screen.findByText("When are you open?");
     const headings = order();
     expect(headings[0]).toBe("Questions to answer");
     expect(headings[1]).toBe("Mistakes on real calls");
-    expect(headings.indexOf("Try it")).toBeLessThan(headings.indexOf("Facts and answers"));
-    expect(headings.indexOf("Facts and answers")).toBeLessThan(headings.indexOf("Test your agent"));
+    expect(headings).toContain("Facts and answers");
+    expect(headings.indexOf("Try it")).toBeLessThan(headings.indexOf("Test your agent"));
     // One section runs every test (D-970): no separate saved tests or practice callers.
     expect(headings).not.toContain("Saved tests");
     expect(headings).not.toContain("Practice callers");

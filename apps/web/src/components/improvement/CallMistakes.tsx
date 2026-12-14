@@ -80,14 +80,14 @@ export function CallMistakes({
 
   if (mistakes.isLoading) {
     return (
-      <Section title={title} headingLevel={headingLevel} className={className}>
+      <Section panel title={title} headingLevel={headingLevel} className={className}>
         <Skeleton rows={2} label="Loading the mistakes on real calls" />
       </Section>
     );
   }
   if (mistakes.error || !mistakes.data) {
     return (
-      <Section title={title} headingLevel={headingLevel} className={className}>
+      <Section panel title={title} headingLevel={headingLevel} className={className}>
         <ProblemNotice
           error={mistakes.error ?? new Error("The mistakes on real calls did not load.")}
           onRetry={() => void mistakes.refetch()}
@@ -104,16 +104,16 @@ export function CallMistakes({
   const visible = all ? items : own.slice(0, Math.max(1, shown));
   const more = all || items.length > visible.length;
   return (
-    <Section title={title} headingLevel={headingLevel} className={className}>
+    <Section panel title={title} headingLevel={headingLevel} className={className}>
       {items.length === 0 ? (
-        <p className="flex items-center gap-2 text-meta text-ink-muted">
+        <p className="flex items-center gap-2 text-body text-ink-muted">
           <CheckCircle2 aria-hidden className="h-4 w-4 shrink-0 text-brand-strong" />
           <span>No mistakes found on real calls in the last {window_days} days.</span>
         </p>
       ) : (
         <>
           {visible.length > 0 ? (
-            <ul id={listId} className="divide-y divide-line border-y border-line" aria-label={title}>
+            <ul id={listId} className="divide-y divide-line" aria-label={title}>
               {visible.map((mistake) => (
                 <MistakeRow
                   key={mistake.kind}
@@ -126,18 +126,16 @@ export function CallMistakes({
               ))}
             </ul>
           ) : null}
-          <div className="mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
             {speech.length > 0 ? (
               <p className="text-meta text-ink-muted">
                 {speech.every((m) => FIXED_SPEECH_STATES.has(m.state)) ? AGENT_SPEECH_FIXED_LINE : AGENT_SPEECH_LINE}
               </p>
-            ) : (
-              <span />
-            )}
+            ) : null}
             {more ? (
               <button
                 type="button"
-                className={`${TEXT_ACTION_SM} -mx-2`}
+                className={`${TEXT_ACTION_SM} -mx-2 ml-auto`}
                 aria-expanded={all}
                 aria-controls={visible.length > 0 ? listId : undefined}
                 onClick={() => setAll((current) => !current)}
@@ -173,10 +171,10 @@ function MistakeRow({
   const undoFeedback = useActionFeedback(undo, { errorDisplay: "inline" });
 
   return (
-    <li className={`py-3 ${enterClass}`}>
+    <li className={`py-3 first:pt-0 ${enterClass}`}>
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
-        <div className="min-w-0 flex-1">
-          <RowHeading className="text-sm font-semibold text-ink [overflow-wrap:anywhere]">
+        <div className="min-w-0 grow basis-52">
+          <RowHeading className="text-body font-semibold text-ink [overflow-wrap:anywhere]">
             {mistake.label}
           </RowHeading>
           <p className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-meta text-ink-muted">

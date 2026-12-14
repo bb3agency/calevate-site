@@ -57,7 +57,7 @@ export function SavedTests({
 
   return (
     <section aria-labelledby={`saved-tests-${agentId}`} className="space-y-3">
-      <h4 id={`saved-tests-${agentId}`} className="text-sm font-semibold text-ink">
+      <h4 id={`saved-tests-${agentId}`} className="text-body font-semibold text-ink">
         Your own tests
       </h4>
       {cases.isLoading ? (
@@ -72,7 +72,7 @@ export function SavedTests({
       ) : (
         <>
           <p className="text-meta text-ink-muted">Each new run asks these too.</p>
-          <ul className="divide-y divide-line border-y border-line">
+          <ul className="divide-y divide-line">
             {data.cases.map((testCase) => (
               <CaseRow
                 key={testCase.id}
@@ -228,9 +228,9 @@ function CaseRow({
   onDelete: () => void;
 }) {
   return (
-    <li className="space-y-1.5 py-3">
+    <li className="space-y-1.5 py-3 first:pt-0">
       <div className="flex flex-wrap items-start justify-between gap-2">
-        <h5 className="min-w-0 text-sm font-medium text-ink [overflow-wrap:anywhere]">
+        <h5 className="min-w-0 text-body font-semibold text-ink [overflow-wrap:anywhere]">
           {testCase.short_title}
         </h5>
         {canWrite ? (

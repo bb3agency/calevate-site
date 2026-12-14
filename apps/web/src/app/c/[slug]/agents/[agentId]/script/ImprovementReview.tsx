@@ -137,7 +137,7 @@ export function ImprovementReview({
 
   const nothing = improvement.edits.length === 0 && facts.length === 0 && scriptLine === null;
   return (
-    <section aria-labelledby="improve-heading" className="space-y-4 rounded-card border border-line p-4">
+    <section aria-labelledby="improve-heading" className="space-y-4 border-t border-line pt-4">
       <div>
         <h4 id="improve-heading" className="text-heading text-ink">
           Suggested fixes
@@ -177,7 +177,7 @@ export function ImprovementReview({
       {facts.length > 0 && (
         <div className="space-y-1">
           <p className="text-meta text-ink-muted">Untick any fact you do not want, then keep the rest.</p>
-          <ul className="divide-y divide-line border-y border-line">
+          <ul className="divide-y divide-line">
             {facts.map((row, index) => (
               <FactRow
                 key={`${row.fact.question}-${index}`}

@@ -143,13 +143,13 @@ export function TryChat({
               <li
                 key={index}
                 className={`max-w-[85%] rounded-md px-3 py-2 text-sm [overflow-wrap:anywhere] ${
-                  turn.from === "you" ? "ml-auto bg-black/5 text-ink dark:bg-white/10" : "text-ink"
+                  turn.from === "you" ? "ml-auto bg-brand-soft text-ink" : "text-ink"
                 }`}
               >
                 <span className="sr-only">{turn.from === "you" ? "You: " : "Agent: "}</span>
                 {turn.text}
                 {turn.lookedUp ? (
-                  <span className="block text-meta text-ink-faint">Found it in what you taught</span>
+                  <span className="block text-meta text-ink-muted">Found it in what you taught</span>
                 ) : null}
               </li>
             ))}
@@ -191,7 +191,7 @@ export function TryChat({
             Send
           </ActionButton>
         </form>
-        {note ? <p className="text-meta text-ink-faint">{note}</p> : null}
+        {note ? <p className="text-meta text-ink-muted">{note}</p> : null}
       </div>
     </Frame>
   );
