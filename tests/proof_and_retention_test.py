@@ -694,11 +694,18 @@ async def test_the_summary_counts_missed_calls_as_the_call_log_does() -> None:
         agent_id = await _agent(session)
         await _call(session, tenant_id, agent_id, at=at)
         await _call(session, tenant_id, agent_id, at=at, status="in_progress", duration_s=None)
-        await _call(
-            session, tenant_id, agent_id, at=at, status="no_answer", duration_s=0, connected=False
-        )
+        for connected in (True, False, False):
+            await _call(
+                session,
+                tenant_id,
+                agent_id,
+                at=at,
+                status="no_answer",
+                duration_s=0,
+                connected=connected,
+            )
         summary = await daily_summary.build_summary(session, tenant_id=tenant_id, day=today)
-    assert (summary.answered, summary.missed) == (1, 1)
+    assert (summary.answered, summary.missed) == (1, 3)
 
 
 async def test_an_address_the_mailer_chokes_on_loses_nobody_the_summary(
