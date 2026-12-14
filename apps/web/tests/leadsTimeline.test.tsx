@@ -105,6 +105,7 @@ function routes(over: Record<string, unknown> = {}) {
     "/v1/leads/lead-a": LEAD,
     "/v1/leads/lead-a/timeline?limit=50": timeline([event()]),
     "/v1/leads/lead-a/captured": { fields: [] },
+    "/v1/compliance/call-consent/leads/lead-a": { status: "none", captured_at: null, expires_at: null, do_not_call: false, permission_needed: false },
     ...over,
   };
 }

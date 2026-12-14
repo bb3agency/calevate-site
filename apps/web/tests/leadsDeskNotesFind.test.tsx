@@ -127,6 +127,7 @@ function detailRoutes(over: Record<string, unknown> = {}) {
     "/v1/leads/lead-a": lead(),
     "/v1/leads/lead-a/timeline?limit=50": { items: [noteEvent()], total: 1, limit: 50, offset: 0 },
     "/v1/leads/lead-a/captured": { fields: [] },
+    "/v1/compliance/call-consent/leads/lead-a": { status: "none", captured_at: null, expires_at: null, do_not_call: false, permission_needed: false },
     "POST /v1/leads/lead-a/notes": {
       id: "note-2",
       lead_id: "lead-a",

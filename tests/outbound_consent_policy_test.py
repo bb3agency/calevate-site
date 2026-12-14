@@ -564,3 +564,89 @@ async def _record_grant(tenant_id: UUID, phone: str, *, expires_at: datetime | N
             expires_at=expires_at,
         )
         await session.commit()
+
+
+CALL_CONSENT = "/v1/compliance/call-consent"
+
+
+async def _lead(tenant_id: UUID, agent_id: UUID, phone: str) -> UUID:
+    lead_id = uuid7()
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text(
+                "INSERT INTO leads (id, tenant_id, agent_id, phone_e164, source, created_at, "
+                "updated_at) VALUES (:i, :t, :a, :p, 'manual', now(), now())"
+            ),
+            {"i": lead_id, "t": tenant_id, "a": agent_id, "p": phone},
+        )
+    return lead_id
+
+
+async def test_one_persons_yes_lets_them_be_called_until_they_ask_not_to_be() -> None:
+    """The lead page's whole path on an account that calls only people who agreed: nothing on
+    file, a yes with its proof, the gate's answer, then do-not-call, which no yes outranks."""
+    tenant_id, agent_id, slug, token = await _member("d624-lead")
+    await _set_policy(tenant_id, enabled=True)
+    phone = _fresh_phone()
+    lead_id = await _lead(tenant_id, agent_id, phone)
+    headers = _headers(token, slug)
+    yes = {
+        "phone": phone,
+        "status": "granted",
+        "source": "offline_form_optin",
+        "evidence": {"document_reference": "REG-2026-0481"},
+    }
+    async with _http() as client:
+
+        async def stands() -> dict[str, object]:
+            read = await client.get(f"{CALL_CONSENT}/leads/{lead_id}", headers=headers)
+            assert read.status_code == 200, read.text
+            assert phone not in read.text
+            return dict(read.json())
+
+        before = await stands()
+        assert (before["status"], before["permission_needed"]) == ("none", True)
+        assert (await _gate(tenant_id, agent_id, phone)).rule == NO_CONSENT_RECORD_RULE
+
+        unproven = await client.post(CALL_CONSENT, headers=headers, json={**yes, "evidence": None})
+        assert unproven.status_code == 422, unproven.text
+        recorded = await client.post(CALL_CONSENT, headers=headers, json=yes)
+        assert recorded.status_code == 201, recorded.text
+        assert (await stands())["status"] == "granted"
+        assert (await _gate(tenant_id, agent_id, phone)).allowed is True
+
+        stopped = await client.post("/v1/dnc", headers=headers, json={"numbers": [phone]})
+        assert stopped.status_code < 300, stopped.text
+        assert (await stands())["do_not_call"] is True
+        assert (await _gate(tenant_id, agent_id, phone)).rule == "dnc"
+        # Asked again after the opt-out: a new yes is filed, and the list still wins.
+        await client.post(CALL_CONSENT, headers=headers, json=yes)
+        assert (await _gate(tenant_id, agent_id, phone)).rule == "dnc"
+
+
+async def test_a_later_no_outranks_an_earlier_yes() -> None:
+    tenant_id, agent_id, slug, token = await _member("d624-later")
+    phone = _fresh_phone()
+    async with _http() as client:
+        for status in ("granted", "withdrawn"):
+            answer = await client.post(
+                CALL_CONSENT,
+                headers=_headers(token, slug),
+                json={
+                    "phone": phone,
+                    "status": status,
+                    "source": "offline_form_optin",
+                    "evidence": {"document_reference": "REG-1"},
+                },
+            )
+            assert answer.status_code == 201, answer.text
+    assert (await _gate(tenant_id, agent_id, phone)).rule == "no_consent"
+
+
+async def test_a_lead_of_another_account_has_no_permission_to_read() -> None:
+    theirs, agent_id, _, _ = await _member("d624-theirs")
+    lead_id = await _lead(theirs, agent_id, _fresh_phone())
+    _, _, slug, token = await _member("d624-ours")
+    async with _http() as client:
+        read = await client.get(f"{CALL_CONSENT}/leads/{lead_id}", headers=_headers(token, slug))
+    assert read.status_code == 404

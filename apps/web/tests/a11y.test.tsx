@@ -2705,6 +2705,13 @@ const CLIENT_SCREENS: Screen[] = [
         ],
         total: 1,
       },
+      "/v1/compliance/call-consent/leads/lead-a": {
+        status: "none",
+        captured_at: null,
+        expires_at: null,
+        do_not_call: false,
+        permission_needed: true,
+      },
       "/v1/leads/lead-a/captured": {
         fields: [
           { key: "need", label: "What they want", type: "text", core: true, current: true, source: "call", value: "A Tuesday slot" },

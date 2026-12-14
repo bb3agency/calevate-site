@@ -34,6 +34,7 @@ import { calledTimes, leadNextStep, leadTitle, sourceLabel, stageSetBy } from "@
 
 import { AssigneeSelect } from "../AssigneeSelect";
 import { STATUSES, StatusSelect } from "../StatusSelect";
+import { LeadCallPermission, type LeadCall } from "./LeadCallPermission";
 import { LeadCaptured } from "./LeadCaptured";
 import { LeadTimeline } from "./LeadTimeline";
 
@@ -115,6 +116,11 @@ export function LeadDetailScreen({ slug, leadId }: { slug: string; leadId: strin
   const events = (timeline.data?.pages ?? [])
     .flatMap((page) => page.items)
     .filter((event) => (seen.has(event.id) ? false : (seen.add(event.id), true)));
+  const spokenCalls: LeadCall[] = [
+    ...new Map(
+      events.flatMap((event) => (event.call_id ? [[event.call_id, { id: event.call_id, at: event.occurred_at }]] : [])),
+    ).values(),
+  ];
   // The server restates the whole history's size on every page; the newest answer wins.
   const timelineTotal = timeline.data?.pages.at(-1)?.total;
 
@@ -315,6 +321,14 @@ export function LeadDetailScreen({ slug, leadId }: { slug: string; leadId: strin
               )}
             </dl>
           )}
+
+          <LeadCallPermission
+            session={session}
+            leadId={leadId}
+            phone={lead.data.phone_e164}
+            calls={spokenCalls}
+            doNotCallHref={href(`/c/${slug}/do-not-call`)}
+          />
 
           {/* What the agents captured about this person, under the business's own labels. */}
           <div className="mt-4">

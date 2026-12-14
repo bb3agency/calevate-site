@@ -452,6 +452,12 @@ is in `MUTATING_PERMISSIONS`, so an impersonating operator (D-22) cannot widen a
 calling posture under the owner's name. Nothing turns it on for a new account and no plan
 implies it: it is one switch an owner finds.
 
+**Where one person's yes is recorded.** On their lead's page, with `leads:dispatch` and the
+proof the ledger asks for (the call and when in it, the form, the paper form's number or the
+WhatsApp message); `POST /v1/compliance/call-consent`, audited as `call_consent.recorded`.
+`GET /v1/compliance/call-consent/leads/{id}` says what stands, without the number. The
+do-not-call list, and any later "no", win over a recorded yes.
+
 ### 3b. What a call says, and the consent windows (D-943)
 
 - **Promo check.** `compliance/call_purpose.py` reads an agent's script for offers and
