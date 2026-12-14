@@ -27,7 +27,12 @@ from calevate_shared.backoff import ladder_delay_s
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from apps.api.actions.execution import CallFacts, caller_of_call, execute_action
+from apps.api.actions.execution import (
+    CallFacts,
+    caller_of_call,
+    execute_action,
+    may_have_acted,
+)
 from apps.api.actions.schema import ParamSpec, lead_field_key
 from apps.api.actions.service import LoadedTool, actions_enabled, get_tool, list_tools
 from apps.api.core.alerting import alert
@@ -143,12 +148,14 @@ async def run_after_call_actions(ctx: dict[str, Any], payload: dict[str, Any]) -
 
     A transient failure retries the job on `RETRY_BACKOFF_S`, and the re-run skips every
     action already finished for this call (a Redis marker per call and action), so a
-    thank-you message that went out is not sent again. A refusal is not retried."""
+    thank-you message that went out is not sent again. Nor is one whose answer was lost: it
+    may have gone out, so it is alarmed instead. A refusal is not retried."""
     tenant_id = UUID(str(payload["tenant_id"]))
     call_id = UUID(str(payload["call_id"]))
     attempt = job_try(ctx)
     ran: list[str] = []
     retry_kinds: list[str] = []
+    unanswered: list[str] = []
     unmarked = False
     # The call and the actions are read in one short transaction, and each action then runs
     # in its own: an action waits on a vendor (a WhatsApp send, a CRM write), and one
@@ -200,12 +207,26 @@ async def run_after_call_actions(ctx: dict[str, Any], payload: dict[str, Any]) -
                 session, tool=tool, received=received, source="after_call", call=facts
             )
         ran.append(result.status)
-        if not result.ok and _transient(result.status, result.payload):
+        lost = may_have_acted(tool, result.status)
+        if lost:
+            unanswered.append(f"{tool.kind}:{result.status}")
+        if not lost and not result.ok and _transient(result.status, result.payload):
             retry_kinds.append(f"{tool.kind}:{result.status}")
         elif not await _mark_after_call_done(call_id, tool.id):
             unmarked = True
     ids = {"tenant_id": str(tenant_id), "call_id": str(call_id)}
     log.info("after_call_actions_ran", extra={**ids, "count": len(ran)})
+    if unanswered:
+        alert(
+            "WORKER_TERMINAL",
+            "client_action_not_completed",
+            detail=(
+                f"{len(unanswered)} after-call action(s) of a client's agent got no answer "
+                f"({', '.join(unanswered)}). Each may have gone through, so it is not sent "
+                "again. Check it in the client's connected account."
+            ),
+            **ids,
+        )
     if retry_kinds:
         # Only when every finished action is recorded as done: otherwise a re-run would
         # send a thank-you message or a record a second time.

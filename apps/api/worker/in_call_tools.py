@@ -61,11 +61,11 @@ from apps.api.compliance.trial_access import (
     restricting_trial,
 )
 from apps.api.core.alerting import alert
-from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.core.settings import get_settings
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
+from apps.api.ingest.service import normalize_phone
 from apps.workers.callbacks import CANCELLED_BY_CALLER_REASON
 from apps.workers.optout import tool_signal
 
@@ -111,7 +111,9 @@ def _subject(call: ToolCall, caller: CallerIdentityIn) -> tuple[str | None, str]
     if call.caller_hidden:
         return None, "caller_number_hidden"
     stored = call.from_e164 if call.direction == "inbound" else call.to_e164
-    if stored:
+    # A withheld call can be stored under a word or a short code, which nothing can ring or
+    # suppress.
+    if stored and normalize_phone(stored) is not None:
         return stored, ""
     if caller.state == "known" and caller.e164:
         return caller.e164, ""
@@ -164,25 +166,18 @@ async def record_opt_out_for(
         phone, ground = _subject(call, request.caller)
         if phone is None:
             return _optout_unattributed(tenant_id, call, ground, request.caller.state)
-        try:
-            # `tool_signal` bounds the model's prose to 80 characters and leaves `turn_idx`
-            # None: a tool call has no turn index of ours to point at, and inventing one
-            # would put a meaningless number in append-only evidence.
-            record = await record_call_optout(
-                session,
-                tenant_id=tenant_id,
-                raw_phone=phone,
-                call_id=call.id,
-                detected_by=DETECTED_IN_CALL,
-                signal=tool_signal(reason=request.reason, language=request.language),
-            )
-        except ProblemError:
-            # `record_call_optout` refuses a number it cannot normalise, because a
-            # suppression filed under a string the dispatch gate will never match blocks
-            # nothing. That refusal must not reach the agent as an API error — a failing
-            # tool call reads to the model as a misconfiguration and it would say something
-            # invented. It reaches the caller as the honest sentence instead.
-            return _optout_unattributed(tenant_id, call, "not_suppressible", request.caller.state)
+        # `tool_signal` bounds the model's prose to 80 characters and leaves `turn_idx` None: a
+        # tool call has no turn index of ours to point at, and inventing one would put a
+        # meaningless number in append-only evidence. The writer refuses a number it cannot
+        # normalise; `_subject` has already answered those as unattributable.
+        record = await record_call_optout(
+            session,
+            tenant_id=tenant_id,
+            raw_phone=phone,
+            call_id=call.id,
+            detected_by=DETECTED_IN_CALL,
+            signal=tool_signal(reason=request.reason, language=request.language),
+        )
     log.info(
         "worker_tool_optout_recorded",
         extra={

@@ -56,7 +56,7 @@ import asyncio
 import hmac
 import json
 import secrets
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Annotated, Any, Final, cast
 from uuid import UUID
 
@@ -325,6 +325,10 @@ async def resolve_live_call(
         raise _live_call_slow() from None
     if call is None or call.agent_ref != engine_agent_ref or not call.live:
         return None
+    if call.direction == "inbound" and call.phone and normalize_phone(call.phone) is None:
+        # A withheld caller the platform names with a word ("anonymous") or a short code: still
+        # a call, with no number to act on.
+        return replace(call, phone=None)
     return call
 
 

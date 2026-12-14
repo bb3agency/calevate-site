@@ -433,8 +433,9 @@ async def timeline(
 
 
 #: A dial is counted on the IST day it was PLACED (`created_at`): a dial the network never
-#: connected has no `started_at`, and it is still a dial the campaign spent.
-_DIALS_RANGE = "c.created_at >= :start AND c.created_at < :end"
+#: connected has no `started_at`, and it is still a dial the campaign spent. One that was
+#: never placed (`not_placed_reason`: lines full, our account refused) rang nobody.
+_DIALS_RANGE = "c.created_at >= :start AND c.created_at < :end AND c.not_placed_reason IS NULL"
 
 _TOP_CAMPAIGNS_SQL: Final = (
     "SELECT cp.id, cp.name, cp.status, count(c.id) AS dials FROM campaigns cp "

@@ -11,15 +11,18 @@ from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from typing import Any
 
+import httpx
 import pytest
 from apps.api.campaigns import account_improve as acct
 from apps.api.campaigns import weekly_summary
 from apps.api.campaigns.account_improve_routes import account_improve
+from apps.api.core.alerting import alert_scope
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
 from apps.workers import chat
 from apps.workers import weekly_summary as worker
 from apps.workers.background_leg import background_leg
+from arq import Retry
 from sqlalchemy import text
 from tests.dispatch_budget_test import _tenant
 from tests.forwarding_fixtures import add_line, give_calevate_number, make_client
@@ -629,6 +632,59 @@ async def test_accounts_past_the_per_run_cap_are_reached_the_next_week(
 
     assert reached[:2] == accounts[:2]
     assert reached[2] == accounts[2]
+
+
+async def test_a_week_the_model_did_not_answer_for_is_asked_for_again(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The next Monday writes the next week, so an outage this Monday is retried today and, when
+    it lasts, said to an operator."""
+    account = uuid.uuid4()
+    asked: list[uuid.UUID] = []
+    answers: list[Exception | str] = [httpx.ConnectError("down"), "written"]
+
+    async def live(_session: Any) -> list[uuid.UUID]:
+        return [account]
+
+    async def summarise(tenant_id: uuid.UUID, **_: Any) -> str:
+        asked.append(tenant_id)
+        answer = answers.pop(0) if answers else httpx.ConnectError("down")
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+
+    async def no_brake(_session: Any) -> bool:
+        return False
+
+    monkeypatch.setattr(worker, "background_leg", lambda *_a, **_k: object())
+    monkeypatch.setattr(worker, "live_tenants", live)
+    monkeypatch.setattr(worker, "platform_brake_tripped", no_brake)
+    monkeypatch.setattr(worker, "summarise_tenant", summarise)
+
+    with alert_scope() as raised, pytest.raises(Retry):
+        await worker.write_weekly_summaries({"job_try": 1})
+    assert not raised, "a retry still to come is nobody's work"
+    assert await worker.write_weekly_summaries({"job_try": 2}) == "written=1"
+    with alert_scope() as raised:
+        last = await worker.write_weekly_summaries({"job_try": worker.WORKER_MAX_TRIES})
+    assert last == "provider_failed=1"
+    assert list(raised) == ["weekly_summary_sweep_incomplete"]
+    assert asked == [account] * 3
+
+
+async def test_a_dial_that_was_never_placed_is_not_one_of_the_weeks_calls() -> None:
+    tenant_id, agent_id = await _tenant()
+    moment = await _last_week_calls(tenant_id, agent_id)
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text(
+                "UPDATE calls SET status = 'failed', outcome_tag = NULL, "
+                "not_placed_reason = 'refused' WHERE id = "
+                "(SELECT id FROM calls WHERE outcome_tag = 'missed' LIMIT 1)"
+            )
+        )
+        figures = await weekly_summary.week_figures(session, moment)
+    assert (figures.calls, figures.answered) == (9, 6)
 
 
 def test_the_closed_week_is_the_ist_week_before_the_firing_instant() -> None:

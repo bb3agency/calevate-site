@@ -318,11 +318,13 @@ def _party_e164(raw: str | None) -> str | None:
     None rather than guessing a country, and that refusal is right — but here the
     alternative to a number we cannot canonicalise is NO number, which loses the call's
     only link to its subject and the lead its only key. Keeping what the vendor said is
-    exactly today's behaviour for that case, so this function can only ever improve a
-    row, never empty one; the un-canonicalisable value stays visible in the CRM where a
-    human can see it. It never invents a country and never edits a digit.
+    exactly today's behaviour for that case; the un-canonicalisable value stays visible in
+    the CRM where a human can see it. It never invents a country and never edits a digit.
+
+    The one exception is a value with no digit in it, the network's word for a withheld
+    caller ID: that names nobody, and kept as a key it made every withheld caller one lead.
     """
-    if raw is None:
+    if raw is None or not any(c.isdecimal() for c in raw):
         return None
     return normalize_phone(raw) or raw
 
@@ -2881,7 +2883,10 @@ async def _maybe_record_opt_out(
             ).scalar()
         if hidden:
             subject = None
-    if not subject:
+    # A number that cannot be keyed is the same case. Handed on, the writer refuses it, and
+    # that refusal ended the whole pipeline: no lead, no minutes, no CRM event for the call.
+    subject = normalize_phone(subject) if subject else None
+    if subject is None:
         # A completed call whose other end we cannot key. Loud, because the caller DID
         # ask and this is the one failure on this path that leaves them dialable.
         alert(

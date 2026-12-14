@@ -2893,6 +2893,33 @@ async def _settled_before_its_audio(
     return call, key
 
 
+async def _told(place: Place, call: UUID) -> list[str]:
+    async with tenant_session(place.tenant) as session:
+        found = await session.execute(
+            text("SELECT event_type FROM integration_events WHERE call_id = :c"), {"c": call}
+        )
+        return list(found.scalars())
+
+
+async def test_late_audio_another_run_has_linked_is_not_announced_twice(
+    place: Place, loop: httpx.AsyncClient, s3: FakeS3, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    call, key = await _settled_before_its_audio(place, loop, s3, monkeypatch)
+    await _tenant_sql(place, "DELETE FROM integration_events WHERE call_id = :c", c=call)
+
+    async def _linked_meanwhile(found: str) -> bool:
+        await _tenant_sql(
+            place, "UPDATE calls SET recording_url = :k WHERE id = :c", k=found, c=call
+        )
+        return True
+
+    monkeypatch.setattr(voice_calls, "object_exists", _linked_meanwhile)
+    async with tenant_session(place.tenant) as session:
+        await voice_calls._link_late_audio(session, tenant_id=place.tenant, ids=[call])
+    assert await _pointer(place, call) == key
+    assert await _told(place, call) == []
+
+
 async def _pointer(place: Place, call: UUID) -> str | None:
     async with tenant_session(place.tenant) as session:
         found = await session.execute(
@@ -2907,6 +2934,7 @@ async def test_audio_that_arrives_after_its_call_was_settled_is_put_on_the_call(
     call, key = await _settled_before_its_audio(place, loop, s3, monkeypatch)
     long_ago = "UPDATE voice_calls SET settled_at = now() - make_interval(days => 4) WHERE id = :c"
     await _tenant_sql(place, long_ago, c=call)
+    await _tenant_sql(place, "DELETE FROM integration_events WHERE call_id = :c", c=call)
     s3.objects[key] = b"late"
     s3.fail = True
     with pytest.raises(StorageUnavailableError):
@@ -2914,6 +2942,7 @@ async def test_audio_that_arrives_after_its_call_was_settled_is_put_on_the_call(
     s3.fail = False
     await voice_calls.prune_voice_calls({})
     assert await _pointer(place, call) == key
+    assert await _told(place, call) == ["call.recording_ready"]
     assert (await records.read_call(records.call_ref(place.tenant, call))).dial_sealed is None
 
 
