@@ -102,6 +102,9 @@ export const TOPIC_FAMILIES: Record<LiveTopic, readonly string[]> = {
     // The live calls' cost a minute (W9.3) and the callers agents may remember (W7.3).
     "wallet-live-rate",
     "remembered-callers",
+    // How many calls each agent took, and how many of the account's lines are busy now.
+    "agent-stats",
+    "my-call-lines",
   ],
   leads: [
     ...SUMMARY,
@@ -128,6 +131,8 @@ export const TOPIC_FAMILIES: Record<LiveTopic, readonly string[]> = {
     "follow-ups",
     "campaign-whatsapp",
     "members",
+    // What agents remember of a caller (`caller_memories`).
+    "remembered-callers",
     // `lead_field_drafts` announces `leads`; a draft that fails writes nothing else.
     "lead-fields",
     "admin/lead-fields",
@@ -182,6 +187,12 @@ export const TOPIC_FAMILIES: Record<LiveTopic, readonly string[]> = {
     // The calls a campaign's Test call placed, listed on the campaign (`campaigns.test_call_ids`).
     "campaign-test-calls",
     "agent-jobs",
+    // A campaign is a job an agent is ready for, its script decides its kind of call, and the
+    // privacy notice lists what every campaign writes down.
+    "readiness",
+    "call-purpose",
+    "caller-notice",
+    "short-notice",
   ],
   callbacks: [
     ...SUMMARY,
@@ -198,6 +209,9 @@ export const TOPIC_FAMILIES: Record<LiveTopic, readonly string[]> = {
   ],
   knowledge_gaps: [...SUMMARY, "knowledge-gaps", "readiness", "teach-questions", "pin-card", "campaign-questions"],
   knowledge: [
+    // An upload we could not accept is an item in the queue and the bell.
+    "attention",
+    "notifications",
     "kb-preview",
     "kb-staff-curation",
     "kb-upload",
@@ -275,6 +289,9 @@ export const TOPIC_FAMILIES: Record<LiveTopic, readonly string[]> = {
     "script-versions",
     "script-checks",
     "holder-give-time",
+    // The numbers to confirm are those of the agents that place calls (D-941).
+    "calling-numbers",
+    "legal-readiness",
     // An agent's jobs: its inbound lines and its campaigns (D-1000).
     "agent-jobs",
     "agent-stats",
@@ -331,6 +348,8 @@ export const TOPIC_FAMILIES: Record<LiveTopic, readonly string[]> = {
     "pin-card",
   ],
   numbers: [
+    // The dashboard's test-call panel asks for a number when the account has none.
+    "dashboard",
     "attention",
     "own-numbers",
     // A client's way to its new number (D-1117), and the operators' list of them all.
@@ -346,6 +365,7 @@ export const TOPIC_FAMILIES: Record<LiveTopic, readonly string[]> = {
     "forwarding",
     // The declaration lists the rented numbers and which agent numbers are undeclared.
     "calling-numbers",
+    "legal-readiness",
     "call-lines",
     "my-call-lines",
     // A request for more lines: the operators' bell lists it, the client's bell answers it.
@@ -363,7 +383,16 @@ export const TOPIC_FAMILIES: Record<LiveTopic, readonly string[]> = {
     "admin/number-accounts",
     "admin/forwarding",
   ],
-  dnc: ["dnc", "dnc-evidence", "campaign-check", "campaigns", "callback-check", "admin/ops/dnc-global"],
+  // `dnc_list` and `consent_ledger`: whether a person may be called, and messaged.
+  dnc: [
+    "dnc",
+    "dnc-evidence",
+    "lead-whatsapp",
+    "campaign-check",
+    "campaigns",
+    "callback-check",
+    "admin/ops/dnc-global",
+  ],
   account: [
     ...SUMMARY,
     "me",
@@ -371,6 +400,16 @@ export const TOPIC_FAMILIES: Record<LiveTopic, readonly string[]> = {
     "daily-summary",
     // The call notices every call opens with are on `organizations` too (D-1021).
     "call-notices",
+    // Every agent's row reads them, with its first words and the accepted memory statement; so
+    // do the privacy notices, beside how long calls are kept.
+    "agent",
+    "agents",
+    "caller-notice",
+    "short-notice",
+    // How many lines the account may use.
+    "my-call-lines",
+    // What the business says of itself counts towards how ready its agents are.
+    "readiness",
     // The saved test numbers every campaign and inbound line offers (`organizations.test_numbers`).
     "test-numbers",
     // The business's own stage names and saved contact-file columns are on `organizations`.
@@ -381,8 +420,11 @@ export const TOPIC_FAMILIES: Record<LiveTopic, readonly string[]> = {
     "kyc",
     "business-profile",
     // The call settings every agent shares live on `organizations`, and each agent's read
-    // resolves through them, so a change for all agents moves every agent's call handling.
+    // resolves through them, so a change for all agents moves every agent's call handling, and
+    // what a campaign or a line shows as following it.
     "call-handling",
+    "campaign-settings",
+    "holder-give-time",
     // The team addresses are the account's (D-904).
     "team-alerts",
     // The account's AI-written examples (D-827): a run writes `business_copies`.

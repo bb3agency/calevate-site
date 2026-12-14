@@ -170,6 +170,26 @@ describe("live topics → query families", () => {
     expect(TOPIC_FAMILIES.campaigns).toContain("trial");
   });
 
+  it("moves each screen with every table its read is built from", () => {
+    // [the table's topic, the families whose read joins it]
+    const reads: [keyof typeof TOPIC_FAMILIES, string[]][] = [
+      // `organizations.notice_*` and the memory statement are in every agent's row
+      // (`agents/roster`), and in the notices a business publishes (`compliance/caller_notice`).
+      ["account", ["agent", "agents", "caller-notice", "short-notice", "readiness", "my-call-lines"]],
+      // The purpose card and the notices read campaign rows; readiness counts them as jobs.
+      ["campaigns", ["call-purpose", "caller-notice", "short-notice", "readiness"]],
+      ["calls", ["agent-stats", "my-call-lines"]],
+      ["knowledge", ["attention", "notifications"]],
+      ["leads", ["remembered-callers"]],
+      ["numbers", ["dashboard", "legal-readiness"]],
+      ["agents", ["calling-numbers", "legal-readiness"]],
+      ["dnc", ["lead-whatsapp"]],
+    ];
+    for (const [topic, families] of reads) {
+      expect(TOPIC_FAMILIES[topic], topic).toEqual(expect.arrayContaining(families));
+    }
+  });
+
   it("speaks exactly the server's topics", () => {
     const source = readFileSync(API_TOPICS, "utf8");
     const block = /Topic = Literal\[([^\]]*)\]/.exec(source);
