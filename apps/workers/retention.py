@@ -2713,8 +2713,9 @@ WHERE id IN (
 _COPILOT_PLAN_ERASE_SQL = """
 DELETE FROM copilot_plans WHERE id IN (
   SELECT id FROM copilot_plans
-  WHERE strpos(regexp_replace(concat_ws(' ', title, why, lens_text, args::text),
-                              '[^0-9]', '', 'g'), :digits) > 0
+  WHERE CAST(:digits AS text) <> ''
+    AND strpos(regexp_replace(concat_ws(' ', title, why, lens_text, args::text),
+                              '[^0-9]', '', 'g'), CAST(:digits AS text)) > 0
   LIMIT :batch)
 """
 
@@ -2732,8 +2733,7 @@ async def _erase_copilot_actions(
     }
     await _delete_in_batches(session, _COPILOT_JOB_ERASE_SQL, params)
     await _delete_in_batches(session, _COPILOT_ACTION_ERASE_SQL, params)
-    if digits:
-        await _delete_in_batches(session, _COPILOT_PLAN_ERASE_SQL, {"digits": digits})
+    await _delete_in_batches(session, _COPILOT_PLAN_ERASE_SQL, {"digits": digits})
 
 
 async def _erase_handoff_briefs(session: AsyncSession, *, call_ids: Sequence[UUID]) -> int:
