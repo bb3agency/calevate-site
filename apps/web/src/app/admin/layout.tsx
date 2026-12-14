@@ -503,8 +503,10 @@ function tenantIdOf(pathname: string): string | null {
  */
 function TenantCrumb({ tenantId }: { tenantId: string }) {
   const tenant = useTenant(tenantId);
+  // Under the WHYB look the page's own title is the large one, so this is only the way back.
+  const size = useLook() ? "text-body font-semibold" : "text-title";
   return (
-    <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1.5 text-title">
+    <nav aria-label="Breadcrumb" className={`flex min-w-0 items-center gap-1.5 ${size}`}>
       <Link
         href="/admin"
         className="shrink-0 rounded-sm text-ink-muted hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 touch:min-h-11 touch:inline-flex touch:items-center"

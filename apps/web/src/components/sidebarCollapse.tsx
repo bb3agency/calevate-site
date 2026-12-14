@@ -313,7 +313,7 @@ export function SidebarBrand({
         type="button"
         onClick={onClose}
         aria-label="Close navigation"
-        className="flex shrink-0 items-center justify-center rounded-md p-1.5 text-ink-faint hover:bg-black/5 touch:h-11 touch:w-11 lg:hidden dark:hover:bg-white/5"
+        className="flex shrink-0 items-center justify-center rounded-md p-1.5 text-ink-faint hover:bg-black/5 touch:-mr-2.5 touch:h-11 touch:w-11 lg:hidden dark:hover:bg-white/5"
       >
         <X className="h-5 w-5" />
       </button>
