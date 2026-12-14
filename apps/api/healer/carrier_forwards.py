@@ -26,19 +26,21 @@ from apps.api.engine import carrier_hold
 
 log = get_logger(__name__)
 
-#: The agent's numbers we record as brought onto the voice platform from our own Plivo account
-#: rather than rented from it (`phone_numbers.engine_owned`).
+#: The agent's numbers we record as brought onto the voice platform from a carrier account
+#: rather than rented from it (`phone_numbers.engine_owned`). Such a row is recorded under the
+#: platform, never its carrier (`agents.service.number_holder`), so which of them our Plivo
+#: account holds is Plivo's to say (`carrier_hold.hold_number`).
 _OWN_NUMBERS_SQL: Final = (
     "SELECT id, e164, engine_number_ref FROM phone_numbers WHERE agent_id = :aid "
-    "AND released_at IS NULL AND provider = 'plivo' AND NOT engine_owned "
+    "AND released_at IS NULL AND provider IN ('bolna', 'plivo') AND NOT engine_owned "
     "AND engine_number_ref IS NOT NULL ORDER BY created_at, id"
 )
 
 
 def forwards_own_numbers() -> bool:
     """Whether we hold the keys to our own Plivo account. Asked of Plivo whichever carrier Bolna
-    is set to dial new calls through: a number stays on the carrier that rents it, and the
-    numbers read are only those recorded on Plivo (`_OWN_NUMBERS_SQL`)."""
+    is set to dial new calls through: a number stays on the carrier that rents it, and one our
+    Plivo account does not hold is left alone."""
     return carrier_hold.ready()
 
 
@@ -49,7 +51,7 @@ def forwards_own_numbers() -> bool:
 _TO_RESTORE_SQL: Final = (
     "SELECT p.id, p.e164, p.engine_number_ref FROM phone_numbers p "
     "LEFT JOIN agents a ON a.id = p.agent_id AND a.deleted_at IS NULL "
-    "WHERE p.released_at IS NULL AND p.provider = 'plivo' AND NOT p.engine_owned "
+    "WHERE p.released_at IS NULL AND p.provider IN ('bolna', 'plivo') AND NOT p.engine_owned "
     "AND p.engine_number_ref IS NOT NULL AND (p.agent_id = :aid OR a.id IS NULL "
     "OR a.inbound_silence_reason IS DISTINCT FROM :healer) ORDER BY p.created_at, p.id"
 )

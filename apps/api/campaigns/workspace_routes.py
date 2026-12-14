@@ -1492,16 +1492,21 @@ _LIVE_CALL_STATUSES: Final = ("queued", "ringing", "in_progress")
 #: Our side of a listed call (alias `k`): its caller id going out, the number rung coming in.
 _OUR_SIDE_SQL: Final = "CASE WHEN k.direction = 'inbound' THEN k.to_e164 ELSE k.from_e164 END"
 
-#: The two columns a test-call listing selects after the call's handle: the carrier recorded for
-#: our side when it is a number of the client's on our own carrier account (one recorded as
-#: brought rather than rented from the voice platform; NULL for none, and a live `e164` is one
-#: row, `uq_phone_numbers_e164_live`), and our side when it is one of the platform lines
-#: (`:platform_lines`, their digits), which no client records. Bind `:platform_lines` with
-#: `platform_line_digits`.
-OWN_LINE_SQL: Final = (
+#: The two columns a test-call listing selects after the call's handle: what is recorded as
+#: holding our side when it is a number of the client's on our own carrier account (one recorded
+#: as brought rather than rented from the voice platform; NULL for none, and a live `e164` is one
+#: row, `uq_phone_numbers_e164_live`), and our side when that holder is the platform, which is
+#: how such a number is recorded (`agents.service.number_holder`), or when it is one of the
+#: platform lines (`:platform_lines`, their digits), which no client records. Bind
+#: `:platform_lines` with `platform_line_digits`.
+_BROUGHT_LINE_SQL: Final = (
     "(SELECT n.provider FROM phone_numbers n WHERE n.released_at IS NULL AND NOT n.engine_owned "
-    f"AND n.e164 = {_OUR_SIDE_SQL}), "
-    f"CASE WHEN regexp_replace({_OUR_SIDE_SQL}, '[^0-9]', '', 'g') "
+    f"AND n.e164 = {_OUR_SIDE_SQL})"
+)
+OWN_LINE_SQL: Final = (
+    f"{_BROUGHT_LINE_SQL}, "
+    f"CASE WHEN {_BROUGHT_LINE_SQL} = 'bolna' "
+    f"OR regexp_replace({_OUR_SIDE_SQL}, '[^0-9]', '', 'g') "
     f"= ANY(CAST(:platform_lines AS text[])) THEN {_OUR_SIDE_SQL} END"
 )
 
@@ -1529,28 +1534,29 @@ def test_call_item(row: Any) -> CampaignTestCallItem:
 async def test_call_items(rows: Iterable[Any]) -> list[CampaignTestCallItem]:
     """The listed test calls, from rows ending in `OWN_LINE_SQL`'s two columns.
 
-    A call rung from the shared trial number is on our own line when the platform line is on
-    our own carrier account, which only the engine holding it knows: it is asked once per
-    listing, and only for a live call on an engine that ends calls on some lines alone.
+    A call on a platform line, or on a client's number recorded under the voice platform, is on
+    our own line when that number is on our own carrier account, which only the engine holding it
+    knows: it is asked once per listing, and only for a live call on an engine that ends calls on
+    some lines alone.
     """
     on_own_account: dict[tuple[str, str], str | None] = {}
     items: list[CampaignTestCallItem] = []
     for row in rows:
         own_line: str | None = row[6]
         line = row[7]
-        if own_line is None and line is not None and str(row[2]) in _LIVE_CALL_STATUSES:
+        if line is not None and str(row[2]) in _LIVE_CALL_STATUSES:
             engine = engine_for(str(row[5]))
             if engine is not None and isinstance(engine, EndsSomeCalls):
                 key = (engine.name, digits(str(line)))
                 if key not in on_own_account:
-                    on_own_account[key] = await _platform_line_carrier(engine, str(line))
+                    on_own_account[key] = await _line_carrier(engine, str(line))
                 own_line = on_own_account[key]
         items.append(test_call_item((*row[:6], own_line)))
     return items
 
 
-async def _platform_line_carrier(engine: VoiceEngine, e164: str) -> str | None:
-    """The carrier of a platform line the engine lists as on our own carrier account. Only an
+async def _line_carrier(engine: VoiceEngine, e164: str) -> str | None:
+    """The carrier of a number the engine lists as on our own carrier account. Only an
     explicit "not rented from the engine" counts: a number the engine does not describe, or a
     list it does not answer, leaves the End control off."""
     try:

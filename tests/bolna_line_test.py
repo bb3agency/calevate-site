@@ -427,7 +427,8 @@ async def _bolna_agent_with_own_number(
     engine: Any, plivo: PlivoAccount
 ) -> tuple[uuid.UUID, uuid.UUID, str, str]:
     tenant_id, agent_id = await _seed_tenant(f"bln_{uuid.uuid4().hex[:10]}")
-    # Its own number: the database is shared and a live number belongs to one account.
+    # Its own number: the database is shared and a live number belongs to one account. Recorded
+    # under Bolna, as `agents.service.number_holder` records every number Bolna's list names.
     number = f"+9180{secrets.randbelow(10**8):08d}"
     plivo.numbers = {number[1:]: {"number": number[1:], "application": BOLNAS_APP}}
     ref = await engine.create_agent(_cfg())
@@ -443,7 +444,7 @@ async def _bolna_agent_with_own_number(
             text(
                 "INSERT INTO phone_numbers (id, tenant_id, e164, series, agent_id, provider, "
                 "direction, engine_number_ref, engine_owned, created_at, updated_at) VALUES "
-                "(:id, :tid, :e164, 'standard', :aid, 'plivo', 'inbound', :ref, false, "
+                "(:id, :tid, :e164, 'standard', :aid, 'bolna', 'inbound', :ref, false, "
                 "now(), now())"
             ),
             {
