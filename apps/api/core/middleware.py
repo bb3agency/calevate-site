@@ -119,6 +119,12 @@ ROUTE_BODY_PATTERN_LIMITS: tuple[tuple[str, re.Pattern[str], int], ...] = (
         re.compile(r"/v1/campaigns/[^/]+/sources/upload"),
         20 * 1024 * 1024 + _MULTIPART_ROOM,
     ),
+    # `engine/carrier_complaints.PROOF_MAX_BYTES`, the most the phone company takes.
+    (
+        "POST",
+        re.compile(r"/v1/admin/call-complaints/[^/]+/proof"),
+        10 * 1024 * 1024 + _MULTIPART_ROOM,
+    ),
 )
 
 

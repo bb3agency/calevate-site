@@ -82817,7 +82817,7 @@
         "tags": [
           "admin"
         ],
-        "x-calevate-permission": "admin:tenants"
+        "x-calevate-permission": "platform:config"
       }
     },
     "/v1/admin/call-complaints/{complaint_id}": {
@@ -120568,7 +120568,7 @@
     },
     "/v1/ops/carrier-recordings/{recording_id}": {
       "delete": {
-        "description": "Irreversible. Requires `X-Confirm-Action: delete_carrier_recording:<id>`. The audit row is written in the same transaction before Plivo is asked, so a failed delete leaves no record of one.",
+        "description": "Irreversible. Requires `X-Confirm-Action: delete_carrier_recording:<id>`. The request is on the audit log before Plivo is asked and the deletion once Plivo has answered, so a failed delete reads as a request with no deletion.",
         "operationId": "delete_carrier_recording_v1_ops_carrier_recordings__recording_id__delete",
         "parameters": [
           {

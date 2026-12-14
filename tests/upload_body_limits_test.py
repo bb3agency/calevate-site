@@ -48,6 +48,14 @@ def test_a_dispute_contest_may_carry_every_evidence_file_it_accepts() -> None:
     )
 
 
+def test_a_complaint_proof_may_be_as_large_as_the_screen_says() -> None:
+    from apps.api.engine.carrier_complaints import PROOF_MAX_BYTES
+
+    wall = body_limit_for("POST", "/v1/admin/call-complaints/01a1e3c3-7ca6-7030/proof")
+    assert PROOF_MAX_BYTES <= wall <= PROOF_MAX_BYTES + 128 * 1024
+    assert body_limit_for("POST", "/v1/admin/call-complaints/a/b/proof") == MAX_BODY_BYTES
+
+
 def test_a_campaign_file_may_be_as_large_as_a_knowledge_file() -> None:
     wall = body_limit_for("POST", "/v1/campaigns/01a1e3c3-7ca6-7030/sources/upload")
     assert MAX_UPLOAD_BYTES <= wall <= MAX_UPLOAD_BYTES + 128 * 1024

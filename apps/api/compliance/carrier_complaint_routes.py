@@ -42,6 +42,8 @@ AdminSession = Annotated[AsyncSession, Depends(admin_db)]
 GlobalSession = Annotated[AsyncSession, Depends(global_db)]
 Session = Annotated[AsyncSession, Depends(db)]
 Operator = Annotated[Principal, Depends(requires("admin:tenants", realm="admin"))]
+#: As the set-up page's `answer-address`, which shows the same key.
+Configurer = Annotated[Principal, Depends(requires("platform:config", realm="admin"))]
 Reader = Annotated[Principal, Depends(requires("leads:read"))]
 
 CALLBACK_EVENT = "ucc"
@@ -239,7 +241,7 @@ async def send_complaint_proof(
 @admin_router.post(
     "/callback-address",
     response_model=ComplaintAddressOut,
-    openapi_extra=permission_meta("admin:tenants"),
+    openapi_extra=permission_meta("platform:config"),
     summary="The address to set on the phone company's complaints dashboard (step-up, audited)",
     description=(
         "It carries the secret that proves a complaint came through our carrier account, so it "
@@ -249,7 +251,7 @@ async def send_complaint_proof(
 async def show_complaint_address(
     session: GlobalSession,
     request: Request,
-    principal: Operator,
+    principal: Configurer,
     step_up: StepUpGate,
     x_confirm_action: Annotated[str | None, Header()] = None,
 ) -> ComplaintAddressOut:
