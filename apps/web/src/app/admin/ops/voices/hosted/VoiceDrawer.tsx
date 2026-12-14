@@ -112,14 +112,15 @@ function SectionTitle({ children }: { children: React.ReactNode }) {
   return <h3 className="mb-2 text-body font-semibold text-ink">{children}</h3>;
 }
 
-/** Play the stored clip, or make one: the platform's own for a Studio voice or our clone, else upload. */
+/** Play the stored clip, or have its provider speak one on our key, or upload one. */
 function ListenSection({ voice }: { voice: HostedVoice }) {
   const upload = useUploadPreview();
   const fetchPreview = useFetchPreview();
   // Both refusals are printed under the control; the new clip is the success.
   useActionFeedback(upload, { errorDisplay: "inline" });
   const fetchFeedback = useActionFeedback(fetchPreview, { errorDisplay: "inline" });
-  const canGenerate = voice.source === "byok" || voice.is_custom;
+  // Both keys are ours, so either provider can speak a line for a voice we sell.
+  const canGenerate = voice.sold;
   const fetchRefused =
     fetchPreview.error instanceof ApiProblem && fetchPreview.error.code === "voice_preview_unavailable";
   const [file, setFile] = useState<File | null>(null);
@@ -150,8 +151,10 @@ function ListenSection({ voice }: { voice: HostedVoice }) {
           </ActionButton>
         )}
       </div>
-      {voice.source === "byok" && !voice.preview_available && (
-        <p className={FIELD_HINT}>Generating speaks one short line on our Cartesia key, charged per character.</p>
+      {canGenerate && !voice.preview_available && (
+        <p className={FIELD_HINT}>
+          {`Generating speaks one short line on our ${voice.source === "byok" ? "Cartesia" : "Sarvam"} key, charged per character.`}
+        </p>
       )}
       {fetchPreview.error != null && (
         <div className="mt-2">

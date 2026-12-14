@@ -465,6 +465,13 @@ describe("adding voices", () => {
     state: "disabled",
     offered: false,
   });
+  const goneFresh = voice({
+    ...studioFresh,
+    voice_id: "byok:gone",
+    vendor_id: "gone-0001",
+    label: "Old Tara",
+    withdrawn_at: "2026-12-01T04:30:00Z",
+  });
   const unsold = voice({
     voice_id: "engine:priya",
     vendor_id: "priya",
@@ -503,8 +510,23 @@ describe("adding voices", () => {
     expect(writes.map((c) => JSON.parse(c.body!))).toEqual([{ voice_id: "engine:new" }, { voice_id: "byok:tara" }]);
   });
 
+  it("has the provider speak a preview for a Clear voice of our own key", async () => {
+    const { calls } = renderAdminPage(
+      <VoicesPage />,
+      routes({
+        [`POST ${OPS_PREVIEW_FETCH_PATH}`]: { voice: { ...STOCK_NO_PREVIEW, preview_available: true }, next_step: "Stored." },
+      }),
+    );
+    const drawer = await openVoice("Kavya");
+    expect(within(drawer).getByText("Generating speaks one short line on our Sarvam key, charged per character.")).toBeTruthy();
+    fireEvent.click(within(drawer).getByRole("button", { name: "Generate preview" }));
+    await waitFor(() =>
+      expect(JSON.parse(calls.find((c) => c.path === OPS_PREVIEW_FETCH_PATH)!.body!)).toEqual({ voice_id: "engine:kavya" }),
+    );
+  });
+
   it("finds a voice by its pasted id, and says so honestly when the platform did not list it", async () => {
-    renderAdminPage(<VoicesPage />, routes({ [ALL_PATH]: hosted({ scope: "all", voices: [fresh, studioFresh] }) }));
+    renderAdminPage(<VoicesPage />, routes({ [ALL_PATH]: hosted({ scope: "all", voices: [fresh, studioFresh, goneFresh] }) }));
 
     const drawer = await openAdd();
     await within(drawer).findByRole("checkbox", { name: /Newly synced/ });
@@ -513,6 +535,10 @@ describe("adding voices", () => {
 
     fireEvent.change(field, { target: { value: "tara-0001" } });
     expect(within(within(drawer).getByRole("list", { name: "Found voice" })).getByRole("checkbox", { name: /Tara/ })).toBeTruthy();
+
+    fireEvent.change(field, { target: { value: "gone-0001" } });
+    expect(within(drawer).getByText("Old Tara is no longer on the platform, so it cannot be added.")).toBeTruthy();
+    expect(within(drawer).queryByRole("list", { name: "Found voice" })).toBeNull();
 
     fireEvent.change(field, { target: { value: "a0e99841-not-listed" } });
     const missing = within(drawer).getByText(/isn.t in the last list we read/);
