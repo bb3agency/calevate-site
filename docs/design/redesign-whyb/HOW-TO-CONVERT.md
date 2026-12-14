@@ -35,6 +35,9 @@ change by themselves. You do the layout. See every piece at `/look-kit` (develop
 | A list of things with a button each | `ActionRows` + `ActionRow`. `to` makes the whole row the link, with `RowActionFace` drawn as its button; `when` is its time; `status` is a state on the name's own line, at its end, for a narrow list whose states are long words ("Agents now"); `wide` for a list as broad as the page, which then stands in columns |
 | A filter row | `SegmentedControl`. With more than four options, or long words, it becomes separate labels by itself: they wrap from 640px, and on a phone they are one strip that fades while more is hidden. Do not add `scroll-shadow-x` or `overflow-x` round it |
 | How a call or lead came out | `ResultChip` with `lib/resultTone` (`callResult`, `stageResult`, `callbackFamily`, `insightFamily`, `owedFamily`). Always with its word. Never pick a colour from a label |
+| A lead's stage that can be changed in place | `StageChipSelect` (`leads/StatusSelect`): the stage's chip, still the native select. A person's last call: `LastCallChip` |
+| A record's name edited in place | `PageTop titleControl={<InlineEdit/>}` with `title` beside it |
+| A table column only for a wide screen | `hideBelow: "xl"`, and the same facts under the first column's words |
 | The state of an agent, number, line | `StatusPill`, unchanged: it becomes a chip |
 | An agent's name in a row, list or title | `AgentName`, or `AgentMark` beside the name. In admin, wrap the screen in `AgentRoster` only if it already reads that client's agents |
 | A chart | Straight into a `Panel` with `heading={2}`: the chart prints its own heading, "Show as table" on that row and the legend under it. Not `hideTitle` inside a `Section panel` |
