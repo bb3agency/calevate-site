@@ -171,7 +171,6 @@ export function AiAssistScreen() {
   return (
     <>
       <PageTop
-        summaryPending={!data && !quota.error}
         summary={
           data ? (
             <>
@@ -179,7 +178,9 @@ export function AiAssistScreen() {
               {" · "}
               {data.requests_remaining > 0 ? aboutMore(formatCount(data.requests_remaining)) : COPY.noneLeft}
             </>
-          ) : undefined
+          ) : (
+            COPY.description
+          )
         }
       />
       <PageStack>
