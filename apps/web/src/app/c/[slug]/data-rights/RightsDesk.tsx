@@ -145,7 +145,7 @@ export function RightsDesk({
 }
 
 function clockTone(request: RightsRequest): NoticeTone {
-  if (request.status !== "open") return "ok";
+  if (request.status !== "open") return request.status === "refused" ? "neutral" : "ok";
   if (request.overdue) return "stop";
   return request.due_soon ? "warn" : "neutral";
 }
