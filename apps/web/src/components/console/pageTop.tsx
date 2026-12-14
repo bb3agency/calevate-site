@@ -14,8 +14,8 @@ import { createPortal } from "react-dom";
 import { ArrowLeft } from "lucide-react";
 
 /** The places in the shell's page top that a screen fills. */
-type Slots = { back: HTMLElement | null; mark: HTMLElement | null; status: HTMLElement | null; summary: HTMLElement | null; actions: HTMLElement | null };
-type Frame = { on: boolean; slots: Slots; setTitle: (title: string | null) => void };
+type Slots = { back: HTMLElement | null; name: HTMLElement | null; mark: HTMLElement | null; status: HTMLElement | null; summary: HTMLElement | null; actions: HTMLElement | null };
+type Frame = { on: boolean; slots: Slots; setTitle: (title: string | null, control?: boolean) => void };
 
 const FrameContext = createContext<Frame | null>(null);
 
@@ -58,15 +58,20 @@ export function PageTopFrame({
   children: ReactNode;
 }) {
   const Heading = level === 2 ? "h2" : "h1";
-  const [own, setOwn] = useState<string | null>(null);
+  const [own, setOwn] = useState<{ title: string | null; control: boolean }>({ title: null, control: false });
+  const [name, setName] = useState<HTMLElement | null>(null);
   const [back, setBack] = useState<HTMLElement | null>(null);
   const [mark, setMark] = useState<HTMLElement | null>(null);
   const [status, setStatus] = useState<HTMLElement | null>(null);
   const [summary, setSummary] = useState<HTMLElement | null>(null);
   const [actions, setActions] = useState<HTMLElement | null>(null);
   const frame = useMemo<Frame>(
-    () => ({ on, slots: { back, mark, status, summary, actions }, setTitle: setOwn }),
-    [on, back, mark, status, summary, actions],
+    () => ({
+      on,
+      slots: { back, name, mark, status, summary, actions },
+      setTitle: (next, control = false) => setOwn({ title: next, control }),
+    }),
+    [on, back, name, mark, status, summary, actions],
   );
   return (
     <FrameContext.Provider value={frame}>
@@ -77,7 +82,10 @@ export function PageTopFrame({
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
               <div className={NAMED}>
                 <div ref={setMark} className="flex empty:hidden" />
-                <Heading className={TITLE}>{own ?? title}</Heading>
+                <Heading className={TITLE}>
+                  <span ref={setName} className="contents" />
+                  {own.control ? null : (own.title ?? title)}
+                </Heading>
               </div>
               <div ref={setStatus} className="flex flex-wrap items-center gap-2 empty:hidden" />
             </div>
@@ -99,6 +107,8 @@ export function useUnderPageTop(): boolean {
 export type PageTopProps = {
   /** A record's own name ("Asha", "+91 98765 43210"). Omit it and the menu's word for the screen stands. */
   title?: string;
+  /** The record's name where it can be edited in place (`InlineEdit`), drawn instead of `title`. */
+  titleControl?: ReactNode;
   /** An agent's own mark before its name (`AgentMark size="lg"`). Nothing else. */
   mark?: ReactNode;
   /** ONE sentence saying what matters now, with the figures in `<b>`. Only what the screen has read. */
@@ -122,11 +132,12 @@ export function PageTop(props: PageTopProps) {
   const frame = useContext(FrameContext);
   const setTitle = frame?.setTitle;
   const title = props.title ?? null;
+  const control = props.titleControl != null;
   useBrowserLayoutEffect(() => {
     if (!setTitle) return;
-    setTitle(title);
+    setTitle(title, control);
     return () => setTitle(null);
-  }, [setTitle, title]);
+  }, [setTitle, title, control]);
 
   const back = props.back ? <Back {...props.back} /> : null;
   const summary = props.summary ? (
@@ -147,6 +158,7 @@ export function PageTop(props: PageTopProps) {
     return (
       <>
         {back && slots.back ? createPortal(back, slots.back) : null}
+        {props.titleControl && slots.name ? createPortal(props.titleControl, slots.name) : null}
         {props.mark && slots.mark ? createPortal(props.mark, slots.mark) : null}
         {props.status && slots.status ? createPortal(props.status, slots.status) : null}
         {summary && slots.summary ? createPortal(summary, slots.summary) : null}
@@ -164,7 +176,7 @@ export function PageTop(props: PageTopProps) {
           {props.title ? (
             <div className={NAMED}>
               {props.mark}
-              <h1 className={TITLE}>{props.title}</h1>
+              <h1 className={TITLE}>{props.titleControl ?? props.title}</h1>
             </div>
           ) : null}
           {props.status ? <div className="flex flex-wrap items-center gap-2">{props.status}</div> : null}
