@@ -1,16 +1,18 @@
 "use client";
 
 import { formatPayableINR } from "@/lib/numberDisplay";
-import { CircleAlert, CircleCheck, Clock, HelpCircle, RotateCcw } from "lucide-react";
-import type { ReactNode } from "react";
+import { RotateCcw } from "lucide-react";
 
+import { Panel } from "@/components/console/panel";
 import { Section } from "@/components/console/section";
+import { StatusPill } from "@/components/console/statusPill";
 import {
   MonoValue,
   ProblemNotice,
   SECONDARY_BUTTON,
   Skeleton,
   formatIST,
+  type NoticeTone,
 } from "@/components/ui";
 import { lookup } from "@/lib/lookup";
 import { useTopUpAttempts, type TopUpAttempt } from "@/lib/api/wallet";
@@ -57,7 +59,12 @@ export function UnfinishedPayments({
 }) {
   const attempts = useTopUpAttempts(session);
 
-  if (attempts.isLoading) return <Skeleton rows={2} label="Checking for unfinished payments" />;
+  if (attempts.isLoading)
+    return (
+      <Panel>
+        <Skeleton rows={2} label="Checking for unfinished payments" />
+      </Panel>
+    );
   // `|| !attempts.data` and not `attempts.error` alone: TanStack PARKS a query rather than
   // starting it while the browser is offline, and a paused query reports
   // `isLoading === false` AND `error === null` with `data === undefined` — so an `?? []`
@@ -65,7 +72,7 @@ export function UnfinishedPayments({
   // this panel is the one claim it exists to avoid making (§52).
   if (attempts.error || !attempts.data) {
     return (
-      <Section title="Payments in progress">
+      <Section panel title="Payments in progress">
         <ProblemNotice error={attempts.error ?? new Error("Your payments in progress did not load.")} onRetry={() => void attempts.refetch()} />
       </Section>
     );
@@ -75,16 +82,16 @@ export function UnfinishedPayments({
   if (open.length === 0) return null;
 
   return (
-    <Section title="Unfinished payments">
-      <ul className="divide-y divide-line border-y border-line">
+    <Section panel title="Unfinished payments">
+      <ul className="divide-y divide-line">
         {open.map((attempt) => (
-          <li key={attempt.id} className="py-3.5 text-body">
+          <li key={attempt.id} className="py-3.5 text-body first:pt-0 last:pb-0">
             <AttemptRow attempt={attempt} />
           </li>
         ))}
       </ul>
       {onAddCredit && open.some((row) => RETRYABLE.has(row.outcome)) && (
-        <div className="mt-3 space-y-1">
+        <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-line pt-4">
           <button
             type="button"
             onClick={onAddCredit}
@@ -108,9 +115,9 @@ export function UnfinishedPayments({
 /** The outcomes a new payment answers. A settling one may still land, so it gets no retry. */
 const RETRYABLE = new Set(["unfinished", "failed"]);
 
-const OUTCOMES: Record<string, { icon: ReactNode; title: string; line: string; body: string }> = {
+const OUTCOMES: Record<string, { tone: NoticeTone; title: string; line: string; body: string }> = {
   settling: {
-    icon: <Clock className="h-4 w-4" aria-hidden />,
+    tone: "info",
     title: "Still settling",
     line: "Don't pay again yet.",
     body:
@@ -118,14 +125,14 @@ const OUTCOMES: Record<string, { icon: ReactNode; title: string; line: string; b
       "You can leave this page.",
   },
   authorized: {
-    icon: <Clock className="h-4 w-4" aria-hidden />,
+    tone: "info",
     title: "Verifying",
     line: "Bank approved it. Don't pay again.",
     // No vendor named in client copy (D-679).
     body: "We are completing it. Credit is added within minutes.",
   },
   unfinished: {
-    icon: <HelpCircle className="h-4 w-4" aria-hidden />,
+    tone: "warn",
     title: "Never finished",
     line: "We couldn't confirm this payment.",
     body:
@@ -133,13 +140,13 @@ const OUTCOMES: Record<string, { icon: ReactNode; title: string; line: string; b
       "below.",
   },
   failed: {
-    icon: <CircleAlert className="h-4 w-4" aria-hidden />,
+    tone: "stop",
     title: "Did not go through",
     line: "Nothing was charged.",
     body: "No credit was added. Try again with any payment method.",
   },
   captured: {
-    icon: <CircleCheck className="h-4 w-4" aria-hidden />,
+    tone: "ok",
     title: "Paid",
     line: "Credit added.",
     body: "This payment went through and the credit is on your balance.",
@@ -161,27 +168,24 @@ function AttemptRow({ attempt }: { attempt: TopUpAttempt }) {
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="flex items-center gap-2 font-semibold text-ink">
-          <span className="text-ink-muted" aria-hidden>
-            {copy?.icon ?? <HelpCircle className="h-4 w-4" />}
-          </span>
+        <p className="flex items-center gap-2.5 font-semibold tabular-nums text-ink">
           {formatPayableINR(attempt.amount_inr)}
-          <span className="text-meta font-normal text-ink-muted">
-            {copy?.title ?? UNKNOWN_OUTCOME}
-          </span>
+          <StatusPill tone={copy?.tone ?? "neutral"}>{copy?.title ?? UNKNOWN_OUTCOME}</StatusPill>
         </p>
         <p className="text-meta text-ink-muted">Started {formatIST(attempt.started_at)}</p>
       </div>
       <p className="mt-1 text-ink-muted">{copy?.line ?? "No final answer yet."}</p>
-      <Why label="Details">
-        <p>
-          {copy?.body ??
-            "Send us the reference below and we will check it."}
+      <div className="flex flex-wrap items-baseline gap-x-6">
+        <Why label="Details">
+          <p>
+            {copy?.body ??
+              "Send us the reference below and we will check it."}
+          </p>
+        </Why>
+        <p className="mt-1 text-meta text-ink-muted">
+          Reference <MonoValue>{attempt.receipt}</MonoValue>
         </p>
-      </Why>
-      <p className="mt-1 text-meta text-ink-muted">
-        Reference <MonoValue>{attempt.receipt}</MonoValue>
-      </p>
+      </div>
     </>
   );
 }

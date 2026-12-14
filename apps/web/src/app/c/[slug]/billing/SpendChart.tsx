@@ -5,7 +5,9 @@ import { useState } from "react";
 import { BarChart } from "@/components/arc/bar-chart";
 import { DataTable, type DataColumn } from "@/components/console/dataTable";
 import { EmptyState } from "@/components/console/emptyState";
-import { Metric } from "@/components/console/metric";
+import { Metric, MetricRow } from "@/components/console/metric";
+import { AgentName } from "@/components/console/agentMark";
+import { Panel } from "@/components/console/panel";
 import { Section } from "@/components/console/section";
 import { SegmentedControl } from "@/components/interior/segmented-control";
 import {
@@ -40,7 +42,11 @@ const AGENT_COLUMNS: DataColumn<AgentDailySpend>[] = [
     id: "agent",
     header: "Agent",
     cell: (row) =>
-      row.agent_name ?? <span className="text-ink-muted">Not attributed to an agent</span>,
+      row.agent_name ? (
+        <AgentName id={row.agent_id} name={row.agent_name} />
+      ) : (
+        <span className="text-ink-muted">Not attributed to an agent</span>
+      ),
     sort: { value: (row) => row.agent_name ?? "" },
   },
   {
@@ -63,13 +69,16 @@ export function SpendOverTime({ session, allowed }: { session: Session; allowed:
 
   if (allowed === false) {
     return (
-      <RestrictionNote reason={OWNER_ONLY_SPENDING} />
+      <Panel>
+        <RestrictionNote reason={OWNER_ONLY_SPENDING} />
+      </Panel>
     );
   }
 
   const data = series.data;
   return (
     <Section
+      panel
       title="Spending"
       info={
         <p>
@@ -94,7 +103,7 @@ export function SpendOverTime({ session, allowed }: { session: Session; allowed:
         <EmptyState message={`No spending in the last ${days} days.`} />
       ) : (
         <div className="space-y-5">
-          <div className="grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-4">
+          <MetricRow className="gap-y-4">
             <Metric label="Spent" value={formatINR(data.spent_inr)} />
             <Metric label="Calls" value={formatINR(data.calls_inr)} />
             {hasNonZeroDigit(data.number_rental_inr) && (
@@ -106,7 +115,7 @@ export function SpendOverTime({ session, allowed }: { session: Session; allowed:
             {hasNonZeroDigit(data.adjustments_inr) && (
               <Metric label="Corrections" value={formatINR(data.adjustments_inr)} />
             )}
-          </div>
+          </MetricRow>
           <DailyBars days={data.days} />
           {data.by_agent.length > 0 && (
             <DataTable

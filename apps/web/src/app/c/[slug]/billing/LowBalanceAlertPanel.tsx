@@ -40,6 +40,7 @@ export function LowBalanceAlertPanel({ session, wallet }: { session: Session; wa
 
   return (
     <Disclosure
+      narrow
       title="Low-credit email"
       icon={<BellRing className="h-4 w-4" />}
       status={

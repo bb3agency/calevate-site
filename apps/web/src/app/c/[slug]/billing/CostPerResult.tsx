@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 
-import { Metric } from "@/components/console/metric";
+import { Metric, MetricRow } from "@/components/console/metric";
 import { Section } from "@/components/console/section";
 import { SegmentedControl } from "@/components/interior/segmented-control";
 import { ProblemNotice, Skeleton, formatCount, formatINR, hasNonZeroDigit } from "@/components/ui";
@@ -38,6 +38,7 @@ export function CostPerResult({
   const labels = cost.data?.goal_labels ?? [];
   return (
     <Section
+      panel
       title="What each result cost"
       description={cost.data ? `Calls billed in ${cost.data.billing_step_seconds}-second steps.` : undefined}
       info={
@@ -100,7 +101,7 @@ function CostFigures({
   const call = each(window.per_answered_call_inr, window.answered_calls, "answered call", "answered calls", charged);
   const lead = each(window.per_lead_inr, window.leads, "lead", "leads", charged);
   return (
-    <div className="grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-4">
+    <MetricRow className="gap-y-4">
       <Metric label="Spent" value={formatINR(window.spent_inr)} hint={`Last ${window.days} days`} />
       <Metric label="Per answered call" value={call.value} hint={call.hint} />
       <Metric label="Per lead" value={lead.value} hint={lead.hint} />
@@ -120,7 +121,7 @@ function CostFigures({
       ) : (
         <GoalFigure window={window} labels={labels} />
       )}
-    </div>
+    </MetricRow>
   );
 }
 

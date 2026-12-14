@@ -45,6 +45,7 @@ export function WhereItWent({ session }: { session: Session }) {
 
   return (
     <Section
+      panel
       title="Where your credit went"
       action={<PeriodToggle value={period} onChange={setPeriod} />}
     >
