@@ -18,6 +18,8 @@ export type ProgressBarProps = {
   pendingLabel?: string;
   completeLabel?: string;
   className?: string;
+  /** The allowance is gone. Red in the WHYB look; the words beside the bar say it. */
+  spent?: boolean;
 };
 
 export function ProgressBar({
@@ -27,6 +29,7 @@ export function ProgressBar({
   pendingLabel = "Working",
   completeLabel = "Complete",
   className = "",
+  spent = false,
 }: ProgressBarProps) {
   const reduced = useReducedMotion();
   const labelId = useId();
@@ -84,6 +87,8 @@ export function ProgressBar({
         aria-valuemin={0}
         aria-valuemax={max}
         {...measured}
+        data-slot="progress"
+        data-spent={spent || undefined}
         className="mt-2 rounded-[4px] bg-ink/[0.06] p-[2px] shadow-[inset_0_1px_2px_rgba(28,25,23,0.1),inset_0_0_0_1px_rgba(28,25,23,0.06)] dark:shadow-[inset_0_1px_2px_rgba(0,0,0,0.45)]"
       >
         <div className="relative h-[8px] overflow-hidden rounded-[2px]">
