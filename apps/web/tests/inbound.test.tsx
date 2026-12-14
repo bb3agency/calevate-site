@@ -267,6 +267,19 @@ describe("one inbound line", () => {
     expect(await screen.findByText("Give the line a short name.")).toBeTruthy();
   });
 
+  it.each([
+    ["shows what the line says first on calls it makes, once that is written", "Hello, ringing you back.", true],
+    ["offers no such part where none is written", "", false],
+  ])("%s", async (_name, placed, shown) => {
+    await renderClientPage(
+      <InboundLinePage params={Promise.resolve({ slug: "acme", lineId: LINE_ID })} />,
+      lineRoutes(line({ main_task: "Book visits.", script: { ...SCRIPT, outbound_opening_line: placed } })),
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Edit script" }));
+    await screen.findAllByText("First thing it says");
+    expect(screen.queryAllByText("First thing it says when it calls").length > 0).toBe(shown);
+  });
+
   it("puts the keyboard back on the script once Pip's draft is discarded", async () => {
     const proposal = {
       id: "prop-1",
