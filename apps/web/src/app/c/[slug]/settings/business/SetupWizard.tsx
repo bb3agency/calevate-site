@@ -3,9 +3,11 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { Check, Circle, SkipForward } from "lucide-react";
+import { SkipForward } from "lucide-react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
+import { PageColumns, Panel } from "@/components/console/panel";
+import { StatusPill } from "@/components/console/statusPill";
 import { ProgressBar } from "@/components/interior/progress-bar";
 import { SectionEditor, stepProblem } from "@/components/businessProfile/SectionEditor";
 import {
@@ -39,6 +41,7 @@ import { noFill } from "@/lib/copilot/types";
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
 import { SetupDone } from "./SetupDone";
+import { StepList } from "./StepList";
 import { SETUP } from "../../_ui/copy";
 import { Why } from "@/components/why";
 
@@ -90,16 +93,23 @@ export function SetupWizard() {
     apply: noFill,
   });
 
-  if (profile.isPending) return <Skeleton rows={6} />;
   if (!profile.data)
-    return <ProblemNotice error={profile.error} onRetry={() => void profile.refetch()} />;
+    return (
+      <Panel>
+        {profile.isPending ? (
+          <Skeleton rows={6} />
+        ) : (
+          <ProblemNotice error={profile.error} onRetry={() => void profile.refetch()} />
+        )}
+      </Panel>
+    );
   // A failed refresh keeps the wizard mounted under the refusal, so typing is not lost.
   return (
     <>
       {profile.isError && (
-        <div className="mb-4">
+        <Panel>
           <ProblemNotice error={profile.error} onRetry={() => void profile.refetch()} />
-        </div>
+        </Panel>
       )}
       <Wizard profile={profile.data} canWrite={write.allowed} reason={write.reason} href={href} />
     </>
@@ -204,36 +214,36 @@ function Wizard({
   };
 
   return (
-    <div className="grid grid-cols-1 max-w-5xl gap-6 lg:grid-cols-[14rem_minmax(0,1fr)]">
-      <nav aria-label="Setup steps" className="hidden lg:block">
-        <ProgressBar value={done} max={steps.length} label={`${done} of ${steps.length} done`} />
-        <ol className="mt-4 space-y-0.5">
-          {steps.map((item, i) => (
-            <li key={item.id}>
-              <button
-                type="button"
-                onClick={() => go(i)}
-                aria-current={i === index ? "step" : undefined}
-                className={`press flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-meta focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand ${
-                  i === index ? "bg-ink/[0.05] font-medium text-ink" : "text-ink-muted hover:text-ink"
-                }`}
-              >
-                <StepMark state={states[item.id]} />
-                <span className="min-w-0">{item.short}</span>
-                {blocking.has(item.id) ? (
-                  <span className="ml-auto shrink-0 text-ink-faint">Needed</span>
-                ) : null}
-              </button>
-            </li>
-          ))}
-        </ol>
-      </nav>
-
-      <div className="min-w-0">
-        <p className="mb-3 text-meta tabular-nums text-ink-muted lg:hidden">
+    <PageColumns
+      stickySide
+      side={
+        // One column is a phone or a narrow window: the line over the question says where it stands.
+        <nav aria-label="Setup steps" className="hidden @4xl:block">
+          <Panel className="space-y-4">
+            <ProgressBar value={done} max={steps.length} label={`${done} of ${steps.length} done`} />
+            <StepList
+              items={steps.map((item) => ({
+                id: item.id,
+                label: item.short,
+                state: states[item.id],
+                needed: blocking.has(item.id),
+              }))}
+              current={step?.id}
+              onPick={(id) => go(steps.findIndex((s) => s.id === id))}
+            />
+          </Panel>
+        </nav>
+      }
+    >
+      <Panel>
+        <p className="mb-3 text-meta tabular-nums text-ink-muted @4xl:hidden">
           {step ? SETUP.stepOf(index + 1, steps.length) : SETUP.allSeen}
         </p>
-        {reason && <RestrictionNote reason={reason} />}
+        {reason && (
+          <div className="mb-4">
+            <RestrictionNote reason={reason} />
+          </div>
+        )}
         <AnimatePresence mode="wait" initial={false} custom={direction}>
           <motion.section
             key={step?.id ?? "done"}
@@ -242,7 +252,6 @@ function Wizard({
             animate={{ opacity: 1, x: 0 }}
             exit={reduced ? { opacity: 0 } : { opacity: 0, x: direction * -16 }}
             transition={{ duration: reduced ? 0 : 0.2, ease: EASE }}
-            className="py-2"
           >
             {step ? (
               <form
@@ -254,14 +263,12 @@ function Wizard({
                 className="space-y-5"
               >
                 <div>
-                  <h2 ref={headingRef} tabIndex={-1} className="text-heading text-ink focus-visible:outline-none">
-                    {step.title}
-                  </h2>
-                  {needed.has(step.id) ? (
-                    <p className="mt-1.5 inline-flex rounded-full bg-warn/10 px-2.5 py-0.5 text-meta font-medium text-ink">
-                      {SETUP.needed}
-                    </p>
-                  ) : null}
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                    <h2 ref={headingRef} tabIndex={-1} className="text-heading text-ink focus-visible:outline-none">
+                      {step.title}
+                    </h2>
+                    {needed.has(step.id) ? <StatusPill tone="warn">{SETUP.needed}</StatusPill> : null}
+                  </div>
                   {/* The hint's first sentence stays; anything after it waits behind "Why?". */}
                   <p className="mt-1 text-body text-ink-muted">{hint?.lead}</p>
                   {hint?.rest ? <Why>{hint.rest}</Why> : null}
@@ -319,19 +326,7 @@ function Wizard({
             )}
           </motion.section>
         </AnimatePresence>
-      </div>
-    </div>
+      </Panel>
+    </PageColumns>
   );
-}
-
-function StepMark({ state }: { state: "done" | "skipped" | "todo" | undefined }) {
-  if (state === "done")
-    return (
-      <span aria-label="Done" className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-brand-strong text-white">
-        <Check aria-hidden className="h-2.5 w-2.5" strokeWidth={3} />
-      </span>
-    );
-  if (state === "skipped")
-    return <SkipForward aria-label="Skipped" className="h-4 w-4 shrink-0 text-ink-faint" />;
-  return <Circle aria-label="To do" className="h-4 w-4 shrink-0 text-ink/25" />;
 }

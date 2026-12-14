@@ -51,10 +51,10 @@ export function HoursEditor({
         {draft.business_hours.map((row) => {
           const answered = row.closed || (row.opens !== "" && row.closes !== "");
           return (
-            <li key={row.day} className="grid grid-cols-2 items-end gap-2 py-2.5 sm:grid-cols-[8rem_1fr_1fr_auto]">
+            <li key={row.day} className="grid grid-cols-2 items-end gap-2 py-2.5 sm:grid-cols-[9rem_1fr_1fr_auto]">
               <p className="col-span-2 flex items-center gap-2 text-body font-medium text-ink sm:col-span-1 sm:pb-2">
                 {DAY_LABELS[row.day]}
-                {!answered && <span className="text-meta font-normal text-ink-faint">Not set</span>}
+                {!answered && <span className="whitespace-nowrap text-meta font-normal text-ink-faint">Not set</span>}
               </p>
               <Field id={profileFieldId(`business_hours.${row.day}.opens`)} label="Opens" error={errorAt(row.day)}>
                 {(props) => (
