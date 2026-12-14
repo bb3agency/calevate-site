@@ -63,12 +63,10 @@ const FILES = [
   "actions/ToolDetail.tsx",
   "actions/BookingJob.tsx",
   "[agentId]/script/ScriptSections.tsx",
-  "[agentId]/script/SectionEditor.tsx",
   "[agentId]/script/PipProposal.tsx",
   "[agentId]/script/ProposalReview.tsx",
   "[agentId]/script/ScriptPartsEditor.tsx",
   "[agentId]/script/PutLive.tsx",
-  "[agentId]/script/SmallSteps.tsx",
 ] as const;
 
 /** What is shown only after a tap on these screens, or never to a person. */

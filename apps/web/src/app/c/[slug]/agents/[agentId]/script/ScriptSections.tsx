@@ -2,7 +2,7 @@
 
 /**
  * THE WHOLE-SCRIPT PARTS of a call script, around the call's sections (which are edited in
- * `SectionList`, `FlowCanvas` and `SectionEditor`).
+ * `ScriptPartsEditor`, and for a campaign on `ScenarioFlow`).
  *
  * Each part answers one plain question an owner can answer about their own business: who
  * the agent is, what a good call achieves, how it opens, how it speaks, how it handles

@@ -57,17 +57,4 @@ describe("agent and knowledge screens on a phone", () => {
     }
     expect(offenders, "add grid-cols-1 so the phone column can shrink").toEqual([]);
   });
-
-  /**
-   * The step list is where an owner finds out what to fix. A step name or an error cut to
-   * "Ask what they ne…" hid the very thing the row exists to say, at every width, so the
-   * summary wraps; only the instruction preview is clamped, and the step opens in place.
-   */
-  it("the step summary wraps the step name and its problem instead of cutting them", () => {
-    const source = code(join(SRC, "app/c/[slug]/agents/[agentId]/script/SectionList.tsx")).join("\n");
-    // `\r?`: the split on "\n" leaves a "\r" on each line in a CRLF checkout.
-    const summary = /function SectionSummary[\s\S]*?\n}\r?\n/.exec(source)?.[0] ?? "";
-    expect(summary, "SectionSummary not found").not.toEqual("");
-    expect(summary).not.toMatch(/\btruncate\b/);
-  });
 });
