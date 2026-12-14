@@ -60,6 +60,7 @@ from apps.api.engine.own_stack import hearing_terms, nudge_line
 from apps.api.engine.pipecat import PipecatEngine
 from apps.api.engine.pipecat_actions import PipecatActions
 from apps.api.engine.vendor_http import EngineRejectedError
+from apps.api.forwarding.testing import LookupVerdict
 from apps.api.kb import service as kb_service
 from apps.api.main import app
 from apps.api.reliability import call_claims, loop_reading
@@ -610,6 +611,24 @@ async def test_a_number_on_a_line_is_answered_as_the_line(
     opened = await rings(loop, place.e164)
     assert "Only take bookings." in opened["system_prompt"]
     assert (await records.read_call(opened["engine_call_id"])).engine_agent_ref == ref
+
+
+async def test_a_forwarding_tests_arrival_is_counted_by_the_phone_companys_id(
+    place: Place, loop: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Our loop may ask for one call twice at once, and each asking mints an id of its own: by
+    that id one arrival reads as two, and a line that takes one call at a time is told it takes
+    two."""
+    counted: list[str | None] = []
+
+    async def arrival(_session: Any, *, engine_call_id: str | None, **_: Any) -> LookupVerdict:
+        counted.append(engine_call_id)
+        return LookupVerdict(test_id=None, caller_hidden=False)
+
+    monkeypatch.setattr(service, "record_lookup_arrival", arrival)
+    session = await rings(loop, place.e164)
+    row = await records.read_call(session["engine_call_id"])
+    assert counted == [row.carrier_call_id] and row.carrier_call_id
 
 
 async def test_a_number_our_carrier_holds_goes_on_answering_after_its_agent_moved(
