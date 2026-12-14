@@ -32,7 +32,7 @@ import { WarningLines } from "./StepExamplesEditor";
 import { partWarnings, stageWarnings, type LineWarning } from "./stepExamples";
 import { GeneratePart, type GeneratePartProps } from "./GeneratePart";
 import { PARTS, partText, type PartKey } from "./scriptDiff";
-import { DEFAULT_LIMITS, sectionsOf, validate, type Issue, type Limits, type Section } from "./scriptModel";
+import { DEFAULT_LIMITS, sectionsOf, validate, withoutBlankOutcomes, type Issue, type Limits, type Section } from "./scriptModel";
 
 /** Parts whose editor has no way to add an entry: listed only while they hold something. */
 const FILLED_ONLY: ReadonlySet<PartKey> = new Set(["step_outcomes", "example_exchange"]);
@@ -198,7 +198,7 @@ export function ScriptPartsEditor({
       );
       return;
     }
-    onSave(draft, openedOn);
+    onSave(withoutBlankOutcomes(draft), openedOn);
   };
 
   const editStep = (id: string, patch: Partial<Section>) =>

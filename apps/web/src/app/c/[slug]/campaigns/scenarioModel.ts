@@ -240,7 +240,8 @@ function whenFor(sections: Section[], target: string): string {
 
 /**
  * Where a scenario can go next: one way out per target, in the order given. A target it
- * already had keeps its words; a new one says the target's name.
+ * already had keeps its words; a new one says the target's name. A scenario is never offered
+ * as its own next, but one written to stay on itself keeps that way out.
  */
 export function setNext(script: CallScript, id: string, targets: string[]): CallScript {
   const sections = sectionsOf(script);
@@ -248,7 +249,7 @@ export function setNext(script: CallScript, id: string, targets: string[]): Call
   if (!source) return script;
   const kept = new Map(source.branches.map((b) => [b.target, b]));
   const branches = [...new Set(targets)]
-    .filter((t) => t !== id)
+    .filter((t) => t !== id || kept.has(t))
     .map((t) => kept.get(t) ?? { when: whenFor(sections, t), target: t });
   return updateSection(script, id, { branches });
 }

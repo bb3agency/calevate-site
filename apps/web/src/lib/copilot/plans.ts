@@ -109,14 +109,6 @@ export function approvePlan(session: Session, plan: CopilotPlanOut): Promise<Cop
   });
 }
 
-export function useApprovePlan(session: Session) {
-  const client = useQueryClient();
-  return useMutation<CopilotPlanOut, unknown, CopilotPlanOut>({
-    mutationFn: (plan) => approvePlan(session, plan),
-    onSuccess: (plan) => refreshPlan(client, session.orgSlug, plan),
-  });
-}
-
 /** Re-read a plan and its list after a door other than the plan's own decided it. */
 export function refreshPlanById(client: QueryClient, org: string, planId: string): void {
   void client.invalidateQueries({ queryKey: planKeys.plan(org, planId) });

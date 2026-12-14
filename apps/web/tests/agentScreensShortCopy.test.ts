@@ -62,7 +62,6 @@ const FILES = [
   "actions/ToolRow.tsx",
   "actions/ToolDetail.tsx",
   "actions/BookingJob.tsx",
-  "[agentId]/script/ScriptSections.tsx",
   "[agentId]/script/PipProposal.tsx",
   "[agentId]/script/ProposalReview.tsx",
   "[agentId]/script/ScriptPartsEditor.tsx",

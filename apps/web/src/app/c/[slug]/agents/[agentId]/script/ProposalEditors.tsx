@@ -9,9 +9,7 @@
  * script one part at a time) owns the state and runs the builder's own
  * validation (`scriptModel.validate`) on the result, whose messages arrive here by field.
  *
- * The labels and limits are the builder's (`ScriptSections`, `SectionEditor`), so a field
- * reads the same in both places. Ids are prefixed with the row, because the builder's own
- * fields are on the same page.
+ * Ids are prefixed with the row, because several rows can be open at once.
  */
 
 import { Plus, Trash2 } from "lucide-react";
@@ -23,7 +21,7 @@ import { FIELD, FIELD_HINT, FIELD_LABEL, QUIET_ICON_BUTTON } from "@/components/
 import { OPENING_LINE_MAX, type CallScript, type CodeMix, type ExampleLine, type SpeakingStyle } from "@/lib/api/script";
 
 import type { PartKey } from "./scriptDiff";
-import type { Issue, Limits, Section } from "./scriptModel";
+import { saysInstruction, type Issue, type Limits, type Section } from "./scriptModel";
 import { examplesAsk, exampleLanguages, type LineWarning } from "./stepExamples";
 import { StepExamplesEditor } from "./StepExamplesEditor";
 
@@ -413,7 +411,8 @@ export function SectionFields({
 }) {
   const on = (field: string) => issues.filter((i) => i.field === field);
   const id = (field: string) => `${idBase}-${field}`;
-  const say = section.mode === "say";
+  // Only a step from before replies says its instruction; a later one says its own line.
+  const say = saysInstruction(section);
   // Every language the call speaks, then any Pip wrote examples in that it no longer does.
   const named = new Map(languages.map((l) => [l.tag, l.name]));
   const tags = [...new Set([...languages.map((l) => l.tag), ...exampleLanguages(section.examples)])];

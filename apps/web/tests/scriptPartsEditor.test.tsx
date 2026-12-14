@@ -125,5 +125,37 @@ describe("a saved script, edited one part at a time", () => {
     const panel = screen.getByRole("region", { name: /The goal/ });
     fireEvent.click(within(panel).getByRole("button", { name: "Write The goal in Telugu" }));
     expect(onGenerate).toHaveBeenCalledWith("The goal", "te-IN");
+
+    // Enter that only picks a word in a Telugu keyboard asks Pip nothing.
+    onGenerate.mockClear();
+    fireEvent.click(within(panel).getByRole("button", { name: "Ask Pip to change The goal" }));
+    const ask = within(panel).getByLabelText("What should Pip change in The goal?");
+    fireEvent.change(ask, { target: { value: "warmer" } });
+    fireEvent.keyDown(ask, { key: "Enter", isComposing: true });
+    expect(onGenerate).not.toHaveBeenCalled();
+    fireEvent.keyDown(ask, { key: "Enter" });
+    expect(onGenerate).toHaveBeenCalledWith("The goal", "te-IN", "warmer");
+  });
+
+  it("leaves out an emptied outcome, which the server would refuse the whole script for", () => {
+    const onSave = vi.fn();
+    const outcomes = [{ step: 1, outcome: "They said yes." }, { step: 2, outcome: "A day is set." }];
+    render(<ScriptPartsEditor script={{ ...SCRIPT, step_outcomes: outcomes }} leaveOut={CANVAS} steps={false} onSave={onSave} onClose={() => {}} />);
+    fireEvent.click(toggle("What each step must reach"));
+    fireEvent.change(screen.getByLabelText("Step 1 is done when"), { target: { value: " " } });
+    fireEvent.click(screen.getByRole("button", { name: "Save What each step must reach" }));
+    expect(onSave.mock.calls[0]?.[0].step_outcomes).toEqual([outcomes[1]]);
+  });
+
+  it("calls a step's description spoken only where it is", () => {
+    const step = { ...SCRIPT.stages![0]!, mode: "say" as const };
+    const { rerender } = render(<ScriptPartsEditor script={{ ...SCRIPT, stages: [step] }} leaveOut={CANVAS} onSave={() => {}} onClose={() => {}} />);
+    fireEvent.click(toggle("Greet"));
+    expect(screen.getByLabelText("What it says, word for word")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel Greet" }));
+    // A reply on a call flow says the line it holds, never its description.
+    rerender(<ScriptPartsEditor script={{ ...SCRIPT, stages: [{ ...step, step: 1 }] }} leaveOut={CANVAS} onSave={() => {}} onClose={() => {}} />);
+    fireEvent.click(toggle("Greet"));
+    expect(screen.getByLabelText("What it does here")).toBeTruthy();
   });
 });

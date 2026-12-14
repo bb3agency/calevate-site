@@ -295,7 +295,6 @@ export const TOPIC_FAMILIES: Record<LiveTopic, readonly string[]> = {
     // An agent's jobs: its inbound lines and its campaigns (D-1000).
     "agent-jobs",
     "agent-stats",
-    "agent-starters",
     "agent-engine-state",
     "agent-experiment",
     "agent-handoff",

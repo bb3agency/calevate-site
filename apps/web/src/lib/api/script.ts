@@ -369,25 +369,6 @@ export function useReplaceOpeningLine(
   });
 }
 
-/**
- * The Undo for Pip's notice rewrite (D-971, founder 5 Nov 2026): the owner's own opening line
- * goes live again and is not rewritten on the next publish.
- */
-export function usePutBackOpeningLine(
-  session: Session,
-  agentId: string,
-): UseMutationResult<OpeningLineOut, Error, OpeningWhen> {
-  const client = useQueryClient();
-  return useMutation({
-    mutationFn: (when: OpeningWhen) =>
-      apiRequest<OpeningLineOut>(session, `${base(agentId)}/opening-line/put-back`, {
-        method: "POST",
-        body: { when },
-      }),
-    onSuccess: () => invalidateScript(client, session, agentId),
-  });
-}
-
 /** The opening Pip rewrote to say the notices, and the owner's line it replaced, or null. */
 export function rewrittenOpening(
   script: CallScript,
