@@ -43,14 +43,14 @@ function setupRows(data: AdminWhatsApp): ChecklistRow[] {
       label: "Meta app secret",
       status: data.app_secret_set ? "done" : "not_started",
       statusText: data.app_secret_set ? "Saved" : "Not saved",
-      info: "Ops > Secrets. Signs every webhook and exchanges each client's signup code.",
+      info: "Platform configuration > Credentials and keys. Signs every webhook and exchanges each client's signup code.",
     },
     {
       id: "token",
       label: "Webhook verify token",
       status: data.verify_token_set ? "done" : "not_started",
       statusText: data.verify_token_set ? "Saved" : "Not saved",
-      info: `Ops > Secrets, then the same string in Meta with the callback URL https://api.calevate.tech${data.callback_path}.`,
+      info: `Platform configuration > Credentials and keys, then the same string in Meta with the callback URL https://api.calevate.tech${data.callback_path}.`,
     },
     {
       id: "coexistence",

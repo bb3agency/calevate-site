@@ -141,6 +141,17 @@ export function formatRupeeRateExact(value: string): string {
   return `₹${value}`;
 }
 
+/**
+ * What a phone company asks us for a number, in the currency its account is in ("₹200",
+ * "$5.00"). One that names none, whose currency nobody has recorded, gets no sign: a rupee
+ * rent printed as dollars reads as near a hundred times its cost.
+ */
+export function carrierRent(amount: string, currency: "INR" | "USD" | null | undefined): string {
+  const figure = withoutPadding(amount);
+  if (currency === "INR") return formatRupeeRateExact(figure);
+  return currency === "USD" ? `$${figure}` : `${figure} (currency not known)`;
+}
+
 /** The same exact figure without the zeros its column pads it with: "2.900000" is "2.90". */
 export function withoutPadding(value: string): string {
   return value.replace(/(\.\d{2}\d*?)0+$/, "$1");

@@ -33949,6 +33949,8 @@ export interface components {
             in_use: boolean;
             /** Label */
             label: string;
+            /** Rent Currency */
+            rent_currency?: ("INR" | "USD") | null;
         };
         /**
          * NumberAgentIn
@@ -42486,6 +42488,8 @@ export interface components {
             provider: string | null;
             /** Released */
             released: boolean;
+            /** Rent Currency */
+            rent_currency?: ("INR" | "USD") | null;
             /** Series */
             series: string;
             /** Silent Reason */
