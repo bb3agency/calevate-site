@@ -90,7 +90,8 @@ export function ActionRow({
           )}
           {status}
         </div>
-        {detail ? <div className="text-meta text-ink-muted [overflow-wrap:anywhere]">{detail}</div> : null}
+        {/* Under a state's chip the line needs room, or the chip's ground sits on its words. */}
+        {detail ? <div className={`text-meta text-ink-muted [overflow-wrap:anywhere] ${status ? "mt-1.5" : ""}`}>{detail}</div> : null}
       </div>
       {when ? (
         <div className={`whitespace-nowrap text-meta tabular-nums text-ink-muted ${place.when}`}>{when}</div>

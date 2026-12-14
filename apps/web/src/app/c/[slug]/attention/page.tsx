@@ -147,13 +147,10 @@ export default function AttentionPage({ params }: { params: Promise<{ slug: stri
                 A filter only when there is more than one kind to choose between (D-655). */}
             {kinds.length > 1 && (
               <div role="group" aria-label="Queue summary" className="mb-4">
-                {/* SegmentedControl is its own scroll region; the edge shadow is the phone's cue
-                    that more kinds sit past the edge, since its scrollbar is hidden. */}
                 <SegmentedControl
                   label="Show"
                   value={filter}
                   onValueChange={setFilter}
-                  className="scroll-shadow-x"
                   options={[
                     { value: ALL, label: "All", count: formatCount(data.total) },
                     ...kinds.map((kind) => ({ value: kind, label: kindLabel(kind, stageLabel), count: formatCount(countOf(kind)) })),
