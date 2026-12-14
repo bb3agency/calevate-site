@@ -22,7 +22,13 @@ from apps.api.actions.execution import CallFacts, ExecutionResult, may_have_acte
 from apps.api.actions.schema import PreparedRequest
 from apps.api.actions.service import LoadedTool
 from apps.api.analytics import service as analytics
-from apps.api.compliance.optout import detect_opt_out
+from apps.api.compliance.dnc import add_numbers
+from apps.api.compliance.optout import (
+    DETECTED_POST_CALL,
+    OptOutSignal,
+    detect_opt_out,
+    record_call_optout,
+)
 from apps.api.core.alerting import alert_scope
 from apps.api.core.context import Principal
 from apps.api.crm import service as crm
@@ -33,6 +39,8 @@ from apps.api.ingest import lead_policy
 from apps.api.integrations import egress_guard
 from apps.api.integrations import service as integrations_service
 from apps.api.main import app
+from apps.api.notifications import sources as bell
+from apps.api.tenancy.caller_words import CallerWords
 from apps.api.whatsapp import routes as whatsapp_routes
 from apps.api.whatsapp import signup
 from apps.workers import after_call_callbacks, client_actions, pipeline
@@ -714,3 +722,119 @@ async def test_the_held_list_counts_only_people_it_can_still_show() -> None:
         )
         shown = await lead_policy.list_held(session)
         assert await lead_policy.count_held(session) == len(shown) == 1
+
+
+# --- the bell ------------------------------------------------------------------------------
+
+
+async def _hot_lead(session: Any, tenant_id: UUID, agent_id: UUID, name: str, phone: str) -> UUID:
+    """A person who reached the goal two hours ago."""
+    lead_id = uuid7()
+    await session.execute(
+        text(
+            "INSERT INTO leads (id, tenant_id, agent_id, phone_e164, name, source, status, "
+            "status_set_at, created_at, updated_at) VALUES (:id, :t, :a, :p, :n, 'inbound_call', "
+            "'hot', now() - interval '2 hours', now() - interval '2 hours', now())"
+        ),
+        {"id": lead_id, "t": tenant_id, "a": agent_id, "p": phone, "n": name},
+    )
+    return lead_id
+
+
+async def _dial_after(
+    session: Any,
+    tenant_id: UUID,
+    agent_id: UUID,
+    lead_id: UUID,
+    *,
+    not_placed: str | None = None,
+    test: bool = False,
+) -> UUID:
+    call_id = uuid7()
+    await session.execute(
+        text(
+            "INSERT INTO calls (id, tenant_id, agent_id, lead_id, engine_call_id, direction, "
+            "status, not_placed_reason, paid_test_call, created_at, updated_at) VALUES (:id, :t, "
+            ":a, :l, :e, 'outbound', 'failed', :why, :test, now(), now())"
+        ),
+        {
+            "id": call_id,
+            "t": tenant_id,
+            "a": agent_id,
+            "l": lead_id,
+            "e": f"b_{call_id}",
+            "why": not_placed,
+            "test": test,
+        },
+    )
+    return call_id
+
+
+async def _moved_to_hot(session: Any, tenant_id: UUID, lead_id: UUID, call_id: UUID) -> None:
+    await session.execute(
+        text(
+            "INSERT INTO lead_events (id, tenant_id, lead_id, type, payload, actor, created_at, "
+            "updated_at) VALUES (:id, :t, :l, 'status_change', jsonb_build_object('status', "
+            "'hot', 'by', 'after_call_rules', 'call_id', CAST(:c AS text)), 'system', "
+            "now(), now())"
+        ),
+        {"id": uuid7(), "t": tenant_id, "l": lead_id, "c": str(call_id)},
+    )
+
+
+async def test_a_call_back_reminder_names_whoever_is_still_to_be_called() -> None:
+    """A dial that rang nobody is not a call to them; someone who asked not to be called, or
+    whom only the owner's own test call moved, is nobody to call."""
+    tenant_id, agent_id = await _tenant_and_agent()
+    async with tenant_session(tenant_id) as session:
+        leads = {
+            name: await _hot_lead(session, tenant_id, agent_id, name, f"+9198765011{n:02d}")
+            for n, name in enumerate(("Waiting", "Dropped", "Tried", "Asked", "Mine"))
+        }
+        await _dial_after(session, tenant_id, agent_id, leads["Dropped"], not_placed="refused")
+        await _dial_after(session, tenant_id, agent_id, leads["Tried"])
+        await add_numbers(
+            session, tenant_id=tenant_id, raw_numbers=["+919876501103"], source="manual"
+        )
+        mine = await _dial_after(session, tenant_id, agent_id, leads["Mine"], test=True)
+        await _moved_to_hot(session, tenant_id, leads["Mine"], mine)
+        shown = await bell.reminders(session, words=CallerWords())
+    assert sorted(item.title for item in shown) == ["Call Dropped back", "Call Waiting back"]
+
+
+async def test_the_owners_own_test_call_is_not_the_first_goal_reached() -> None:
+    tenant_id, agent_id = await _tenant_and_agent()
+
+    async def _goal_shown(session: Any) -> bool:
+        items = await bell.milestones(session, words=CallerWords(), now=datetime.now(UTC))
+        return "milestone:first_goal" in {item.id for item in items}
+
+    async with tenant_session(tenant_id) as session:
+        lead = await _hot_lead(session, tenant_id, agent_id, "Ravi", "+919876501200")
+        mine = await _dial_after(session, tenant_id, agent_id, lead, test=True)
+        await _moved_to_hot(session, tenant_id, lead, mine)
+        assert not await _goal_shown(session)
+        real = await _dial_after(session, tenant_id, agent_id, lead)
+        await _moved_to_hot(session, tenant_id, lead, real)
+        assert await _goal_shown(session)
+
+
+async def test_one_person_asking_twice_is_one_person_on_the_bell() -> None:
+    tenant_id, agent_id = await _tenant_and_agent()
+    signal = OptOutSignal(
+        rule="stop_calling", language="en", turn_idx=None, matched="stop calling me"
+    )
+    for _ in range(2):
+        call_id = await _finished_call(tenant_id, agent_id, "+919876501300")
+        async with tenant_session(tenant_id) as session:
+            await record_call_optout(
+                session,
+                tenant_id=tenant_id,
+                call_id=call_id,
+                raw_phone="+919876501300",
+                detected_by=DETECTED_POST_CALL,
+                signal=signal,
+            )
+    async with tenant_session(tenant_id) as session:
+        (item,) = await bell.opt_outs(session)
+    assert item.title == "1 person asked not to be called."

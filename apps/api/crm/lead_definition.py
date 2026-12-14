@@ -76,17 +76,30 @@ _FIRST_REAL_CALL = (
     f"WHERE c.lead_id IS NOT NULL AND {REAL_CALL_SQL} GROUP BY c.lead_id)"
 )
 
-BECAME_LEADS_SQL: Final = (
-    "(SELECT l.id, l.agent_id, l.first_call_id, l.status, "
-    "COALESCE(r.reached_at, l.status_set_at, l.created_at) AS became_lead_at "
-    "FROM leads l LEFT JOIN ("
-    "SELECT e.lead_id, min(e.created_at) AS reached_at FROM lead_events e "
+#: The moves in the timeline (`e`, beside `_FIRST_REAL_CALL` as `fr`) that a test call did not
+#: make: a person's own, or the after-call rules' for a real call.
+_REAL_MOVES = (
+    "FROM lead_events e "
     f"LEFT JOIN {_FIRST_REAL_CALL} fr ON fr.lead_id = e.lead_id "
-    f"WHERE e.type = 'status_change' AND e.payload ->> 'status' IN {_BAND_SQL} "
+    "WHERE e.type = 'status_change' "
     "AND (e.payload ->> 'by' IS DISTINCT FROM 'after_call_rules' "
     "OR (e.payload ->> 'call_id' IS NULL AND fr.first_real_at <= e.created_at) "
     "OR EXISTS (SELECT 1 FROM calls c WHERE c.id = CAST(e.payload ->> 'call_id' AS uuid) "
     f"AND {REAL_CALL_SQL})) "
+)
+
+#: When the account first reached its goal, the owner's own test calls left out. Bind
+#: `:goal` to `GOAL_BAND`.
+FIRST_GOAL_SQL: Final = (
+    f"SELECT min(e.created_at) {_REAL_MOVES}AND e.payload ->> 'status' = ANY(:goal)"
+)
+
+BECAME_LEADS_SQL: Final = (
+    "(SELECT l.id, l.agent_id, l.first_call_id, l.status, "
+    "COALESCE(r.reached_at, l.status_set_at, l.created_at) AS became_lead_at "
+    "FROM leads l LEFT JOIN ("
+    f"SELECT e.lead_id, min(e.created_at) AS reached_at {_REAL_MOVES}"
+    f"AND e.payload ->> 'status' IN {_BAND_SQL} "
     "GROUP BY e.lead_id) r ON r.lead_id = l.id "
     # A row standing in the band with no timeline move into it (written before the timeline
     # existed) still counts; one whose only moves in were test calls' does not.
@@ -98,6 +111,7 @@ BECAME_LEADS_SQL: Final = (
 
 __all__ = [
     "BECAME_LEADS_SQL",
+    "FIRST_GOAL_SQL",
     "GOAL_BAND",
     "GOAL_STAGE_NAME",
     "LEAD_BAND",
