@@ -167,12 +167,14 @@ export function TrialStrip({
   );
 }
 
-/** "4 days" / "5 hours", and the phone's "4d" / "5h". */
-function timeLeftLabels(trial: WalletTrial, now?: Date): { long: string; short: string } {
+/** "4 days" / "5 hours", the phone's "4d" / "5h", and the whole line: "Trial · 4 days · 14 min". */
+export function trialLabels(trial: WalletTrial, now?: Date): { long: string; short: string; full: string } {
   const left = trialTimeLeft(trial, now);
   const long = left.text.replace(/ left$/, "");
   const n = Number.parseInt(long, 10);
-  return { long, short: `${Number.isNaN(n) ? "" : n}${left.lastDay ? "h" : "d"}` };
+  const minutes = trial.minutes_left;
+  const full = ["Trial", long, minutes === null || minutes === undefined ? null : `${minutes} min`].filter(Boolean).join(" · ");
+  return { long, short: `${Number.isNaN(n) ? "" : n}${left.lastDay ? "h" : "d"}`, full };
 }
 
 /** The chip in the top bar: the trial at a glance, with its details one tap away. */
@@ -229,11 +231,8 @@ export function TrialChipView({
     );
   }
   const running = view;
-  const labels = timeLeftLabels(running.trial, now);
-  const minutes = running.trial.minutes_left;
-  const long = ["Trial", labels.long, minutes === null || minutes === undefined ? null : `${minutes} min`]
-    .filter(Boolean)
-    .join(" · ");
+  const labels = trialLabels(running.trial, now);
+  const long = labels.full;
   const asksForCredit = running.testCallsOnly || running.prepaid;
   const free = running.trial.free_minutes;
   const freeMinutes = free === null || free === undefined || free <= 0 ? null : free;

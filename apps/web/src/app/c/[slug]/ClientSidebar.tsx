@@ -47,6 +47,7 @@ import { useLook, type Look } from "@/lib/look";
 import { currentNavItem } from "@/lib/nav";
 
 import { BusinessSwitch } from "./BusinessSwitch";
+import { BalanceRow } from "./BalanceRow";
 
 /**
  * The nav entry this path belongs to — the ONE answer the header title and the sidebar
@@ -59,10 +60,14 @@ import { BusinessSwitch } from "./BusinessSwitch";
  * from a layout, and both shells needed the same one.
  */
 export function currentItem(groups: NavGroup[], pathname: string): NavItem | undefined {
-  return currentNavItem(
+  const found = currentNavItem(
     groups.flatMap((group) => group.items),
     pathname,
   );
+  // `/c/<slug>` begins every address, so a screen the menu does not list (Help, Go live) came out
+  // as the dashboard. The dashboard is only its own address.
+  const isHome = found !== undefined && found.href.split("/").length === 3;
+  return isHome && pathname.replace(/\/$/, "") !== found.href ? undefined : found;
 }
 
 /**
@@ -135,6 +140,8 @@ export function ClientSidebar({
   // The SAME entry the header names — see `currentItem`. Compared by `href`, because the
   // trial list relabels the agents entry into a copy of it.
   const current = currentItem(groups, pathname);
+  const help = `/c/${slug}/help`;
+  const onHelp = pathname === help || pathname.startsWith(`${help}/`);
   const [closed, setClosed] = useState<ReadonlySet<string>>(new Set());
   const everything = useShowEverything();
   // A small account's agents, one tap away under Agents (W12.5). Same query as the roster.
@@ -338,13 +345,15 @@ export function ClientSidebar({
             )}
           </SidebarLabel>
         </BusinessSwitch>
+        {look ? <BalanceRow slug={slug} onOpen={onClose} /> : null}
         {/* Help on a phone (W12.3), where the header has no room for its menu: the pages
             hold the tour and the way to a person too. */}
         <Link
           href={href(`/c/${slug}/help`)}
           onClick={onClose}
           title={isCollapsed ? "Help" : undefined}
-          className={`${SIDEBAR_ROW_CLASS} w-full text-ink-muted transition-colors hover:bg-ink/[0.04] hover:text-ink sm:hidden`}
+          aria-current={onHelp ? "page" : undefined}
+          className={`${SIDEBAR_ROW_CLASS} w-full transition-colors sm:hidden ${onHelp ? selected.row : "text-ink-muted hover:bg-ink/[0.04] hover:text-ink"}`}
         >
           <CircleHelp aria-hidden className="h-4 w-4 shrink-0" />
           <SidebarLabel isCollapsed={isCollapsed}>Help</SidebarLabel>

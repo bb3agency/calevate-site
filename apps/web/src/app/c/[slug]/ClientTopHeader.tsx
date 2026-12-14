@@ -18,6 +18,7 @@ import {
   SHELL_RAIL_CLASS,
   formatCount,
   formatCountOf,
+  formatINR,
 } from "@/components/ui";
 import { useAttention } from "@/lib/api/attention";
 import { useCalls, useWriteAccess } from "@/lib/api/hooks";
@@ -28,7 +29,7 @@ import {
   type Notification,
 } from "@/lib/api/notifications";
 import { useClientRealm } from "@/lib/api/session";
-import { creditLeftPhrase, minutesLeftPhrase, useWallet, walletState } from "@/lib/api/wallet";
+import { creditLeftPhrase, minutesLeftPhrase, useWallet, walletState, type Wallet } from "@/lib/api/wallet";
 import { useLeadNouns } from "@/lib/businessCapabilities";
 import { clientPageTitle } from "@/lib/clientPageTitle";
 import { usePersonDesktopAlerts } from "@/lib/desktopAlerts";
@@ -232,9 +233,10 @@ function CreditChip({ slug }: { slug: string }) {
   // moment credit is being spent is when it is news. Same query as the live pill.
   const live = useCalls(session, { status: LIVE_STATUS, limit: LIVE_PAGE });
   const billing = useWriteAccess(session, "billing:read", "see what calls cost").allowed;
-  // `BAR_STATUS` is itself `inline-flex`, which beats a plain `hidden`: on a phone the chip stood
-  // on top of Find. Campaigns keep the bar they have.
-  const fromSm = useLook() ? "max-sm:hidden" : "hidden sm:inline-flex";
+  // On a phone the whole phrase stood on top of Find, so a converted screen has the figure there and
+  // the words in the menu (`BalanceRow`). Campaigns keep the bar they have.
+  const look = useLook() !== undefined;
+  const width = look ? "max-sm:gap-1 max-sm:px-1.5" : "hidden sm:inline-flex";
   if (!wallet.data) return null;
   if (trialView(wallet.data) !== null) return null;
   const state = walletState(wallet.data);
@@ -244,20 +246,43 @@ function CreditChip({ slug }: { slug: string }) {
     const minutes = minutesLeftPhrase(wallet.data);
     if (!billing || !minutes || live.data.length === 0) return null;
     return (
-      <Link href={href(`/c/${slug}/billing?tab=credits`)} className={`${BAR_STATUS} ${fromSm} text-ink`}>
-        {minutes}
+      <Link
+        href={href(`/c/${slug}/billing?tab=credits`)}
+        aria-label={look ? minutes : undefined}
+        className={`${BAR_STATUS} ${width} text-ink`}
+      >
+        {look ? <ShortOnPhone words={minutes} short={shortBalance(wallet.data)} /> : minutes}
       </Link>
     );
   }
   const text = state === "stopped" ? "Calls stopped" : creditLeftPhrase(wallet.data);
+  const short = state === "stopped" ? "Stopped" : shortBalance(wallet.data);
   return (
     <Link
       href={href(`/c/${slug}/billing?tab=credits`)}
-      className={`${BAR_STATUS} ${fromSm} text-ink`}
+      aria-label={look ? `${text}. Add credit` : undefined}
+      className={`${BAR_STATUS} ${width} text-ink`}
     >
       <span aria-hidden className={`h-2 w-2 shrink-0 rounded-full ${NOTICE_DOT[state === "stopped" ? "stop" : "warn"]}`} />
-      {text}
-      <span className="text-brand-strong">Add credit</span>
+      {look ? <ShortOnPhone words={text} short={short} /> : text}
+      <span className={`text-brand-strong ${look ? "max-sm:hidden" : ""}`}>Add credit</span>
     </Link>
+  );
+}
+
+/** "171+ min": the least that is left, because the voice chosen decides the rest. Rupees when no minutes may be quoted. */
+function shortBalance(wallet: Wallet): string {
+  const counts = wallet.minutes_left?.map((tier) => tier.minutes) ?? [];
+  if (counts.length === 0) return formatINR(wallet.balance_inr);
+  const least = Math.min(...counts);
+  return `${formatCount(least)}${Math.max(...counts) > least ? "+" : ""} min`;
+}
+
+function ShortOnPhone({ words, short }: { words: string; short: string }) {
+  return (
+    <>
+      <span className="max-sm:hidden">{words}</span>
+      <span className="sm:hidden">{short}</span>
+    </>
   );
 }
