@@ -106,12 +106,15 @@ export function PageColumns({
   children,
   sideFirst = false,
   mixed = false,
+  stickySide = false,
   className = "",
 }: {
   side: ReactNode;
   children: ReactNode;
   sideFirst?: boolean;
   mixed?: boolean;
+  /** The side stays in view while a long main part scrolls: a list of jumps, the blanks of a document. */
+  stickySide?: boolean;
   className?: string;
 }) {
   const column = mixed ? MIXED_COLUMN : "flex min-w-0 flex-col gap-(--panel-gap,1.25rem)";
@@ -121,7 +124,7 @@ export function PageColumns({
     </div>
   );
   const aside = (
-    <div key="side" className={`${column} ${sideFirst ? "@4xl:col-start-2 @4xl:row-start-1" : ""}`}>
+    <div key="side" className={`${column} ${sideFirst ? "@4xl:col-start-2 @4xl:row-start-1" : ""} ${stickySide ? "@4xl:sticky @4xl:top-0" : ""}`}>
       {side}
     </div>
   );
