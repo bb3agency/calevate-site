@@ -26,7 +26,6 @@ import {
   FIELD_INLINE,
   FilterChip,
   PRIMARY_BUTTON,
-  type NoticeTone,
   ProblemNotice,
   RestrictionNote,
   ScrollRegion,
@@ -53,6 +52,7 @@ import { lookup } from "@/lib/lookup";
 
 import { NoOwnerAccounts } from "./NoOwnerAccounts";
 import { PanelBoundary } from "./PanelBoundary";
+import { TENANT_STATUS_TONE } from "./tenants/[tenantId]/statePill";
 
 /**
  * The client directory — who our clients are, and which of them is in trouble.
@@ -74,22 +74,6 @@ import { PanelBoundary } from "./PanelBoundary";
  * slug, counts, and the gates that hold them. No phone number, no person, no reviewer
  * prose; everything identifying stays behind the permission that opens the account.
  */
-
-/**
- * How a tenant's lifecycle state is painted.
- *
- * `TenantSummary.status` is a bare `string` on the wire (the enum grows server-side), so
- * it is read through `lookup` — a table indexed with a wire string reaches
- * `Object.prototype` and `"constructor"` resolves to the `Object` FUNCTION, which `??`
- * does not treat as missing (src/lib/lookup.ts). Fails VISIBLE: an unknown status keeps
- * its neutral pill and still prints itself, because a state we have no colour for is the
- * one worth reading.
- */
-const TENANT_STATUS_TONES: Record<string, NoticeTone> = {
-  active: "ok",
-  suspended: "warn",
-  churned: "stop",
-};
 
 /**
  * May this session create a client? — the server's own answer, plus this screen's own
@@ -550,7 +534,7 @@ function ClientRow({ tenant }: { tenant: TenantSummary }) {
         {planLabel(tenant.plan_tier)}
       </div>
       <div className="col-start-3 row-start-1 flex flex-wrap items-center gap-1">
-        <StatusPill tone={lookup(TENANT_STATUS_TONES, tenant.status) ?? "neutral"}>
+        <StatusPill tone={lookup(TENANT_STATUS_TONE, tenant.status) ?? "neutral"}>
           {sentenceCase(tenant.status)}
         </StatusPill>
         {/* Outbound is refused pre-dispatch at the ceiling (TRD §9). */}

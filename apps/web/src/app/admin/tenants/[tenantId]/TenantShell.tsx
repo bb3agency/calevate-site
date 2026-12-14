@@ -14,7 +14,6 @@ import {
   SECONDARY_BUTTON,
   ScrollRegion,
   Skeleton,
-  type NoticeTone,
 } from "@/components/ui";
 import { planLabel, useTenant, type TenantSummary } from "@/lib/api/admin";
 import { ApiProblem } from "@/lib/api/client";
@@ -31,14 +30,8 @@ import {
   currentTenantSection,
   tenantSectionHref,
 } from "./tenantSections";
+import { TENANT_STATUS_TONE } from "./statePill";
 import { onboardingRemaining } from "./accountFacts";
-
-/** `organizations.status` is a bare string on the wire; an unknown one keeps a neutral pill. */
-const STATUS_TONES: Record<string, NoticeTone> = {
-  active: "ok",
-  suspended: "warn",
-  churned: "stop",
-};
 
 /**
  * EVERY PAGE OF ONE CLIENT (D-661): the client's name, its state and the one action, then a
@@ -156,7 +149,7 @@ function TenantHeader({ tenant }: { tenant: TenantSummary }) {
                 : "min-w-0 break-words text-title text-ink"
             }
           >{tenant.name}</h1>
-          <StatusPill tone={lookup(STATUS_TONES, tenant.status) ?? "neutral"}>
+          <StatusPill tone={lookup(TENANT_STATUS_TONE, tenant.status) ?? "neutral"}>
             {sentenceCase(tenant.status)}
           </StatusPill>
           {/* Outbound is refused pre-dispatch at the ceiling (TRD §9). */}
