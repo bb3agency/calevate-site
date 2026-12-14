@@ -26,6 +26,8 @@ from datetime import UTC, datetime, timedelta
 from typing import Any, Final, cast
 from uuid import UUID
 
+from arq import Retry
+from calevate_shared.backoff import ladder_delay_s
 from calevate_shared.events import CallStatus
 from calevate_shared.voice_session import CarrierName
 from sqlalchemy import text
@@ -33,6 +35,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.core.alerting import alert
 from apps.api.core.logging import get_logger
+from apps.api.core.queue import WORKER_MAX_TRIES, job_try
 from apps.api.core.settings import get_settings
 from apps.api.db.base import uuid7
 from apps.api.db.result import rowcount_of
@@ -51,10 +54,11 @@ from apps.api.engine.vendor_http import EngineRejectedError
 from apps.api.engine.voice_records import CallFacts, CallRow
 from apps.api.integrations import service as integrations
 from apps.api.reliability.engine_intake_keys import open_delivery
-from apps.api.reliability.service import mark_inbox_failed, mark_inbox_processed
+from apps.api.reliability.service import mark_inbox_processed
 from apps.api.reliability.untaken_callers import why_untaken
 from apps.api.worker.voice_service import answering, ended_as, queue_ingest, record_inbound_call
 from apps.workers import carrier_charges
+from apps.workers.job_failure import note_inbox_failed
 from apps.workers.storage import object_exists, recording_key
 
 log = get_logger(__name__)
@@ -89,6 +93,10 @@ PRUNE_MINUTE: Final = 37
 # --- one callback ---------------------------------------------------------------------------
 
 
+#: Waits between tries of one callback: long enough for a database restart.
+CALLBACK_BACKOFF_S: Final[tuple[float, ...]] = (15.0, 60.0)
+
+
 def _opened(payload: Mapping[str, Any]) -> dict[str, Any]:
     body = open_delivery(
         payload["delivery"], engine=records.ENGINE, execution_id=str(payload["key_id"])
@@ -98,18 +106,17 @@ def _opened(payload: Mapping[str, Any]) -> dict[str, Any]:
 
 
 async def settle_carrier_event(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
-    del ctx
+    """Tried again when it fails. The sweep asks about every call that has a row, and a caller
+    our service never took has none until this job writes it: for them the callback, sent once
+    and already accepted, is the only word of the call."""
+    attempt = job_try(ctx)
     inbox_row_id = payload.get("inbox_row_id")
     try:
         outcome = await _apply_callback(payload)
     except Exception as exc:
-        if inbox_row_id:
-            async with untenanted_session() as session:
-                await mark_inbox_failed(
-                    session, row_id=UUID(str(inbox_row_id)), error=type(exc).__name__
-                )
-        # Nothing is lost by stopping here: the sweep asks the phone company about every call
-        # still open.
+        await note_inbox_failed(inbox_row_id, exc)
+        if attempt < WORKER_MAX_TRIES:
+            raise Retry(defer=ladder_delay_s(CALLBACK_BACKOFF_S, attempt)) from exc
         raise
     if inbox_row_id:
         async with untenanted_session() as session:

@@ -15,7 +15,7 @@ import { useClientSession } from "@/lib/api/session";
 
 /**
  * THE OWNER'S DAILY SUMMARY (D-944): one switch. Off until the owner turns it on. Each
- * evening (the day so far) or, if the owner picks it, each morning (the day before, D-1048)
+ * evening (since the evening before) or, if the owner picks it, each morning (the day before, D-1048)
  * it sends calls, leads, spend and waiting call-backs by email, and by
  * WhatsApp where the owner turned WhatsApp alerts on above. Only the owner may change it
  * (`org:manage`); everyone can see it.

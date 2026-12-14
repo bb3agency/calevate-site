@@ -67,7 +67,9 @@ _SPEED_SQL: Final = (
     "AND r.lead_id IS NOT NULL AND r.trigger_ref ~ :shape), "
     "t AS (SELECT a.*, "
     "(SELECT min(c.created_at) FROM calls c WHERE c.lead_id = a.lead_id "
-    "AND c.direction = 'outbound' AND c.created_at >= a.arrived_at) AS first_call_at, "
+    # A dial that was never placed rang nobody: the one after it is the first call.
+    "AND c.direction = 'outbound' AND c.not_placed_reason IS NULL "
+    "AND c.created_at >= a.arrived_at) AS first_call_at, "
     "(SELECT h.settled_at FROM lead_call_holds h WHERE h.lead_id = a.lead_id "
     "AND h.status = 'released' AND h.held_at >= a.arrived_at "
     "ORDER BY h.held_at LIMIT 1) AS released_at, "

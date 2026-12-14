@@ -243,12 +243,30 @@ _REPEATS: Final = Live(
 )
 
 
+#: What joins a digit to the rest of one figure.
+_INSIDE_A_FIGURE: Final = (".", ":", "/")
+
+
 def _digit_of(word: str) -> str | None:
     return _DIGIT_WORDS.get(word) or _OWN_LETTER_DIGITS().get(word)
 
 
+def _digit_alone(text: str, start: int, end: int) -> bool:
+    """A single written digit that is a number of its own, not part of a time, a price or a
+    decimal ("2.5, 3.5")."""
+    before = text[start - 1] if start else ""
+    after = text[end : end + 2]
+    return (
+        end - start == 1
+        and text[start].isdecimal()
+        and before not in _INSIDE_A_FIGURE
+        and not (after[:1] in _INSIDE_A_FIGURE and after[1:].isdecimal())
+    )
+
+
 def spoken_digit_runs(text: str) -> list[tuple[int, int, str]]:
-    """Find runs of digit WORDS that say six digits or more. Returns (start, end, digits).
+    """Find runs of digits said one at a time, as words or as a recogniser writes them ("9 8 4
+    8"), that say six digits or more. Returns (start, end, digits).
 
     Six is the threshold because shorter runs are ordinary speech ("rendu three
     o'clock"), while a phone number or an OTP read aloud is always longer. "double nine" is
@@ -267,7 +285,11 @@ def spoken_digit_runs(text: str) -> list[tuple[int, int, str]]:
 
     for match in _SPOKEN_WORD_RE.finditer(text):
         word = _word(match.group(0))
-        digit = _digit_of(word)
+        digit = (
+            ascii_digits(word)
+            if _digit_alone(text, match.start(), match.end())
+            else _digit_of(word)
+        )
         if digit is not None:
             said.append((repeat_at if repeat > 1 else match.start(), match.end(), digit * repeat))
             repeat = 1
