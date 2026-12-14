@@ -214,6 +214,12 @@
    figure over two lines in the narrower of two columns. */
 :root:has([data-look="whyb"]) [data-slot="panel"] [data-slot="metric-row"] {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--figure-min)), 1fr));
+  column-gap: 1rem;
+}
+
+/* "Show as table" in a chart that has no heading of its own: its words end on the panel's edge. */
+:root:has([data-look="whyb"]) [data-slot="panel"] [data-chart-toggle] {
+  margin-inline: -0.5rem;
 }
 
 /* A block's heading inside a panel stands one step under the panel's own. */

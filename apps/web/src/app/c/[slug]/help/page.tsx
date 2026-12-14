@@ -63,7 +63,7 @@ export default function HelpIndexPage({ params }: { params: Promise<{ slug: stri
               <li key={page.id} className="border-t border-line first:border-transparent lg:nth-2:border-transparent">
                 <Link
                   href={href(`/c/${slug}/help/${page.id}`)}
-                  className="press group relative isolate flex h-full items-center gap-3 rounded-md py-3 before:pointer-events-none before:absolute before:-inset-x-3 before:inset-y-0 before:-z-10 before:rounded-md hover:before:bg-ink/[0.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11"
+                  className="press group relative isolate flex h-full items-center gap-3 rounded-md py-3 before:pointer-events-none before:absolute before:-inset-x-3 before:inset-y-0 before:z-below before:rounded-md hover:before:bg-ink/[0.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11"
                 >
                   <span className="min-w-0 flex-1">
                     <span className="block text-body font-semibold text-ink">{page.title}</span>

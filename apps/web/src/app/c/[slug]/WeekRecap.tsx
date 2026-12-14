@@ -34,60 +34,63 @@ export interface RecapAction {
 }
 
 /**
- * THE DASHBOARD'S ONE BLOCK OF FIGURES, AND WHAT TO DO NEXT.
- *
- * Four figures for the last 7 days, each against the 7 days before (`/v1/analytics/stats`),
- * then at most three actions. Hot leads are not here: "Next steps" says them with
- * their action. Whether each agent is on is said once, by "Your agents".
- *
- * The first action is the one this account most needs now (`recapActions`), filled; the
- * rest are secondary. It is the page's one filled button, so it is where the eye lands
- * after the figures. A quiet week that needs nothing gets no filled button at all. An
- * action the reader's role cannot perform is not offered.
+ * THE DASHBOARD'S ONE BLOCK OF FIGURES: four for the last 7 days, each against the 7 days before
+ * (`/v1/analytics/stats`). Hot leads are not here: "Needs you" says them with their action.
+ * Whether each agent is on is said once, by "Agents now".
  */
 export function WeekRecap({
   data,
   stats,
   agents,
-  wallet,
-  campaigns,
-  access,
-  href,
 }: {
   data: Dashboard;
   stats: UseQueryResult<Stats>;
   agents: Agent[] | undefined;
+}) {
+  return (
+    <Section panel title="This week">
+      {weekHadCalls(data, stats.data) ? (
+        <WeekFigures data={data} stats={stats} />
+      ) : (
+        <QuietWeek data={data} noAgent={agents?.filter((agent) => !isDeleted(agent)).length === 0} />
+      )}
+    </Section>
+  );
+}
+
+/**
+ * What to do next, at the page's top, at most three and at most one filled (`recapActions`). The
+ * filled one stands last, at the page's edge. `quiet` draws them all bordered: while the account is
+ * being set up the one filled button is the first step's.
+ */
+export function WeekActions({
+  data,
+  agents,
+  wallet,
+  campaigns,
+  access,
+  quiet,
+  href,
+}: {
+  data: Dashboard;
+  agents: Agent[] | undefined;
   wallet: Wallet | undefined;
   campaigns: CampaignSummary[] | undefined;
   access: RecapAccess;
+  quiet: boolean;
   href: (path: string) => string;
 }) {
   const current = agents?.filter((agent) => !isDeleted(agent));
-  const actions = recapActions({ data, agents: current, wallet, campaigns, access }).map((action) => ({
-    ...action,
-    href: href(action.href),
-  }));
-
-  return (
-    <Section title="This week">
-      <div className="space-y-6">
-        {weekHadCalls(data, stats.data) ? (
-          <WeekFigures data={data} stats={stats} />
-        ) : (
-          <QuietWeek data={data} noAgent={current?.length === 0} />
-        )}
-        {actions.length > 0 ? (
-          <div className="flex flex-wrap gap-2">
-            {actions.map((action) => (
-              <Link key={action.key} href={action.href} className={action.primary ? PRIMARY_BUTTON : SECONDARY_BUTTON}>
-                {action.label}
-              </Link>
-            ))}
-          </div>
-        ) : null}
-      </div>
-    </Section>
-  );
+  const actions = recapActions({ data, agents: current, wallet, campaigns, access });
+  return [...actions.filter((action) => !action.primary), ...actions.filter((action) => action.primary)].map((action) => (
+    <Link
+      key={action.key}
+      href={href(action.href)}
+      className={action.primary && !quiet ? PRIMARY_BUTTON : SECONDARY_BUTTON}
+    >
+      {action.label}
+    </Link>
+  ));
 }
 
 const WEEK_KEYS = ["calls", "answer_rate_pct", "leads", "avg_duration_s"] as const;

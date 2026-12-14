@@ -1,6 +1,7 @@
 "use client";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
+import { Panel } from "@/components/console/panel";
 import { ProblemNotice } from "@/components/ui";
 import type { Session } from "@/lib/api/client";
 import { useWriteAccess } from "@/lib/api/hooks";
@@ -24,7 +25,11 @@ export function DailySummaryOffer({ session }: { session: Session }) {
   });
   if (!write.allowed) return null;
   if (state.isError) {
-    return <ProblemNotice error={state.error} onRetry={() => void state.refetch()} />;
+    return (
+      <Panel>
+        <ProblemNotice error={state.error} onRetry={() => void state.refetch()} />
+      </Panel>
+    );
   }
   // Still asking is not an answer, and an offer before it would be one to a switch already on.
   if (state.isPending || state.data.enabled) return null;
@@ -32,7 +37,7 @@ export function DailySummaryOffer({ session }: { session: Session }) {
     // `gap`, not `space-y`: ActionButton renders a screen-reader status span after the
     // button, so `space-y` gave the button a bottom margin and the block 8px more room
     // below than above.
-    <div className="flex flex-col items-start gap-2 border-y border-line py-4">
+    <Panel className="flex flex-col items-start gap-3">
       <p className="text-body text-ink">Get a summary of each day, every evening.</p>
       {save.error != null && <ProblemNotice error={save.error} />}
       <ActionButton
@@ -44,6 +49,6 @@ export function DailySummaryOffer({ session }: { session: Session }) {
       >
         Send me a daily summary
       </ActionButton>
-    </div>
+    </Panel>
   );
 }

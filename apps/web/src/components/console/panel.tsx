@@ -63,6 +63,30 @@ export function PanelSections({ children, className = "" }: { children: ReactNod
   );
 }
 
+/** Full names, so the build keeps them. */
+const PLACE = {
+  1: "order-1",
+  2: "order-2",
+  3: "order-3",
+  4: "order-4",
+  5: "order-5",
+  6: "order-6",
+  7: "order-7",
+  8: "order-8",
+  9: "order-9",
+  10: "order-10",
+  11: "order-11",
+  12: "order-12",
+} as const;
+
+const MIXED_COLUMN = "contents @4xl:flex @4xl:min-w-0 @4xl:flex-col @4xl:gap-(--panel-gap,1.25rem)";
+
+/** One block of `PageColumns mixed`: its place when both columns are read as one. Leaves nothing
+ *  behind, not even the gap, when what it holds draws nothing. */
+export function InOrder({ place, children }: { place: keyof typeof PLACE; children: ReactNode }) {
+  return <div className={`w-full min-w-0 empty:hidden ${PLACE[place]} @4xl:order-none`}>{children}</div>;
+}
+
 /**
  * A page's two columns: the work on the left, what stands beside it (what needs you, facts, the
  * live agents) in 372px on the right. Measured against its own width rather than the window, so
@@ -71,31 +95,41 @@ export function PanelSections({ children, className = "" }: { children: ReactNod
  *
  * In one column the side comes after the main part. `sideFirst` puts it before, for a side that
  * holds what must be done; the order is the document's, so keyboard and screen reader follow it.
+ *
+ * `mixed` is for a page whose two columns are not one after the other when read in one (the
+ * dashboard: what needs you, then the chart, then the agents). Then EVERY block of both columns is
+ * an `InOrder` with its place. `reading-flow` gives the keyboard the same order in the browsers
+ * that know it; the others go through the main part first.
  */
 export function PageColumns({
   side,
   children,
   sideFirst = false,
+  mixed = false,
   className = "",
 }: {
   side: ReactNode;
   children: ReactNode;
   sideFirst?: boolean;
+  mixed?: boolean;
   className?: string;
 }) {
+  const column = mixed ? MIXED_COLUMN : "flex min-w-0 flex-col gap-(--panel-gap,1.25rem)";
   const main = (
-    <div key="main" className={`flex min-w-0 flex-col gap-(--panel-gap,1.25rem) ${sideFirst ? "@4xl:col-start-1 @4xl:row-start-1" : ""}`}>
+    <div key="main" className={`${column} ${sideFirst ? "@4xl:col-start-1 @4xl:row-start-1" : ""}`}>
       {children}
     </div>
   );
   const aside = (
-    <div key="side" className={`flex min-w-0 flex-col gap-(--panel-gap,1.25rem) ${sideFirst ? "@4xl:col-start-2 @4xl:row-start-1" : ""}`}>
+    <div key="side" className={`${column} ${sideFirst ? "@4xl:col-start-2 @4xl:row-start-1" : ""}`}>
       {side}
     </div>
   );
   return (
     <div className={`@container ${className}`}>
-      <div className="grid grid-cols-1 items-start gap-(--panel-gap,1.25rem) @4xl:grid-cols-[minmax(0,1fr)_23.25rem]">
+      <div
+        className={`${mixed ? "flex flex-col [reading-flow:flex-visual] @4xl:grid" : "grid grid-cols-1"} items-start gap-(--panel-gap,1.25rem) @4xl:grid-cols-[minmax(0,1fr)_23.25rem]`}
+      >
         {sideFirst ? [aside, main] : [main, aside]}
       </div>
     </div>

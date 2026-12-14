@@ -102,7 +102,7 @@ export function CallingCreditTile({
         ) : null}
         {trial !== null && !trialTimeLeft(trial).lastDay ? (
           // A trial with days to go asks nothing: its line is a status, quiet, still a way in.
-          <Link href={href} className="underline decoration-ink/30 underline-offset-2 hover:text-ink touch:inline-flex touch:min-h-11 touch:items-center">
+          <Link href={href} className="underline decoration-ink/30 underline-offset-2 hover:text-ink touch:-my-3 touch:inline-flex touch:min-h-11 touch:items-center">
             {trialHint(trial)}
           </Link>
         ) : (

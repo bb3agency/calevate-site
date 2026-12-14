@@ -15,7 +15,7 @@ export function ActionRows({ label, children, className = "" }: { label?: string
 const NARROW = {
   row: "flex flex-wrap items-center gap-x-3 gap-y-2",
   lead: "shrink-0",
-  words: "flex-1 basis-36",
+  words: "flex-1 basis-24",
   when: "shrink-0",
   action: "shrink-0",
 };
@@ -44,16 +44,20 @@ const WIDE = {
 export function ActionRow({
   lead,
   title,
+  status,
   detail,
   when,
   action,
   to,
   wide = false,
   className = "",
+  "data-step": step,
 }: {
   /** A `ResultChip`, `StatusPill` or `AgentMark`. */
   lead?: ReactNode;
   title: ReactNode;
+  /** A state on the title's line, at its end: for a narrow list whose states are long words. */
+  status?: ReactNode;
   detail?: ReactNode;
   /** When it happened, at the row's end. */
   when?: ReactNode;
@@ -62,17 +66,18 @@ export function ActionRow({
   to?: string;
   wide?: boolean;
   className?: string;
+  "data-step"?: string;
 }) {
   // The hover ground reaches past the words as a table row's does, and sits behind them.
   const pressable = to
-    ? "group/row relative isolate before:pointer-events-none before:absolute before:-inset-x-3 before:inset-y-0 before:-z-10 before:rounded-md before:transition-colors before:duration-(--duration-fast) has-[a:hover]:before:bg-ink/[0.03] has-[a:active]:before:bg-ink/[0.05]"
+    ? "group/row relative isolate before:pointer-events-none before:absolute before:-inset-x-3 before:inset-y-0 before:z-below before:rounded-md before:transition-colors before:duration-(--duration-fast) has-[a:hover]:before:bg-ink/[0.03] has-[a:active]:before:bg-ink/[0.05]"
     : "";
   const place = wide ? WIDE : NARROW;
   return (
-    <li className={`py-3 first:pt-0 last:pb-0 ${place.row} ${pressable} ${className}`}>
+    <li data-step={step} className={`py-3 first:pt-0 last:pb-0 ${place.row} ${pressable} ${className}`}>
       {lead ? <span className={`flex items-center ${place.lead}`}>{lead}</span> : null}
       <div className={`min-w-0 ${place.words}`}>
-        <div className="text-body font-semibold text-ink [overflow-wrap:anywhere]">
+        <div className={`text-body font-semibold text-ink [overflow-wrap:anywhere] ${status ? "flex flex-wrap items-center justify-between gap-x-3 gap-y-1" : ""}`}>
           {to ? (
             <Link
               href={to}
@@ -83,6 +88,7 @@ export function ActionRow({
           ) : (
             title
           )}
+          {status}
         </div>
         {detail ? <div className="text-meta text-ink-muted [overflow-wrap:anywhere]">{detail}</div> : null}
       </div>

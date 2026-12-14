@@ -11,7 +11,23 @@ import { windowWords } from "../campaigns/callingWindow";
 const plural = (count: number, one: string, many: string) => (count === 1 ? one : many);
 
 export const HOME = {
+  /** While the account is being set up the steps are in order; afterwards they are what waits. */
   nextTitle: "Next steps",
+  needsTitle: "Needs you",
+  agentsTitle: "Agents now",
+  onCalls: (n: number) => `On ${n} ${plural(n, "call", "calls")}`,
+  // The sentence under the page's name.
+  callsToday: (n: number) => plural(n, "call", "calls"),
+  noCallsToday: "No calls yet today.",
+  waitingFollowUp: "waiting for your follow-up",
+  onNow: (n: number) => `${plural(n, "call is", "calls are")} on now.`,
+  // The word on each row of the list, beside the sentence that says the rest.
+  chipStopped: "Stopped",
+  chipCredit: "Low credit",
+  chipMissed: "Missed",
+  chipQuestion: "Question",
+  chipToDo: "To do",
+  chipFix: "Fix",
   nextSummary: (n: number) => (n === 0 ? "Nothing to do" : `${n} ${plural(n, "thing", "things")} to do`),
   nextReady: (score: number) => `${score}% ready`,
   nextShow: "Show",
@@ -123,7 +139,7 @@ export const TRIAL = {
   number: "Number to call",
   noAgents: "No agent yet",
   buildFirst: "Build your first agent",
-  agentsFailed: "Agents didn't load. Reload the page.",
+  agentsFailed: "Agents didn't load.",
   editAgents: "Edit agents",
   goLive: "Ready to go live?",
   goLiveAction: "Add credit",

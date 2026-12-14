@@ -68,6 +68,8 @@ export type BarChartProps = ChartStateProps & {
 };
 
 const MARGIN = { top: 8, right: 8, bottom: 22, left: 40 };
+/** In a panel the scale starts on the heading's edge and the last bar ends on the panel's. */
+const PANEL_MARGIN = { top: 8, right: 0, bottom: 22, left: 34 };
 const MAX_BAR = 24;
 const GAP = 2;
 
@@ -126,6 +128,7 @@ export function BarChart({
           peak={peak}
           formatTick={formatTick}
           text={text}
+          inPanel={state.heading !== undefined}
         />
       ) : (
         <Rows
@@ -151,7 +154,9 @@ function Columns({
   peak,
   formatTick,
   text,
+  inPanel,
 }: {
+  inPanel: boolean;
   categories: string[];
   series: BarSeries[];
   stacked: boolean;
@@ -162,17 +167,18 @@ function Columns({
   text: (s: BarSeries, i: number) => string;
 }) {
   const { ref, width } = usePlotWidth();
+  const margin = inPanel ? PANEL_MARGIN : MARGIN;
   const [hover, setHover] = useState<number | null>(null);
   const ticks = niceTicks(peak);
   const top = ticks[ticks.length - 1] || 1;
-  const plotW = Math.max(40, width - MARGIN.left - MARGIN.right);
-  const plotH = height - MARGIN.top - MARGIN.bottom;
+  const plotW = Math.max(40, width - margin.left - margin.right);
+  const plotH = height - margin.top - margin.bottom;
   const band = plotW / categories.length;
   const lanes = stacked ? 1 : series.length;
-  // Bars never fill their slot: capped at 24px, the leftover is air between groups.
+  // Bars never fill their slot: capped at `maxBarWidth`, the leftover is air between groups.
   const barW = Math.max(2, Math.min(maxBarWidth, (band * 0.7 - GAP * (lanes - 1)) / lanes));
   const groupW = barW * lanes + GAP * (lanes - 1);
-  const y = (v: number) => MARGIN.top + (1 - v / top) * plotH;
+  const y = (v: number) => margin.top + (1 - v / top) * plotH;
   const every = Math.max(1, Math.ceil((categories.length * 48) / plotW));
 
   const onMove = (event: PointerEvent<SVGRectElement>) => {
@@ -186,14 +192,20 @@ function Columns({
       <svg width="100%" height={height} viewBox={`0 0 ${width} ${height}`} className="block max-w-full">
         {ticks.map((t) => (
           <g key={t}>
-            <line x1={MARGIN.left} x2={width - MARGIN.right} y1={y(t)} y2={y(t)} stroke="var(--line)" strokeWidth={1} />
-            <text x={MARGIN.left - 6} y={y(t)} dy="0.32em" textAnchor="end" className="fill-ink-faint text-[11px] tabular-nums">
+            <line x1={margin.left} x2={width - margin.right} y1={y(t)} y2={y(t)} stroke="var(--line)" strokeWidth={1} />
+            <text
+              x={inPanel ? 0 : margin.left - 6}
+              y={y(t)}
+              dy="0.32em"
+              textAnchor={inPanel ? "start" : "end"}
+              className="fill-ink-faint text-[11px] tabular-nums"
+            >
               {formatTick(t)}
             </text>
           </g>
         ))}
         {categories.map((c, i) => {
-          const left = MARGIN.left + band * i + (band - groupW) / 2;
+          const left = margin.left + band * i + (band - groupW) / 2;
           let base = 0;
           return (
             <g key={`${c}-${i}`} opacity={hover === null || hover === i ? 1 : 0.55}>
@@ -209,17 +221,17 @@ function Columns({
                 return d ? <path key={s.label} d={d} fill={fillOf(s, si)} /> : null;
               })}
               {i % every === 0 || i === categories.length - 1 ? (
-                <text x={MARGIN.left + band * i + band / 2} y={height - 6} textAnchor="middle" className="fill-ink-faint text-[11px]">
+                <text x={margin.left + band * i + band / 2} y={height - 6} textAnchor="middle" className="fill-ink-faint text-[11px]">
                   {c}
                 </text>
               ) : null}
             </g>
           );
         })}
-        <line x1={MARGIN.left} x2={width - MARGIN.right} y1={y(0)} y2={y(0)} stroke="var(--text-faint)" strokeWidth={1} />
+        <line x1={margin.left} x2={width - margin.right} y1={y(0)} y2={y(0)} stroke="var(--text-faint)" strokeWidth={1} />
         <rect
-          x={MARGIN.left}
-          y={MARGIN.top}
+          x={margin.left}
+          y={margin.top}
           width={plotW}
           height={plotH}
           fill="transparent"
@@ -228,7 +240,7 @@ function Columns({
         />
       </svg>
       {hover !== null ? (
-        <ChartTooltip x={MARGIN.left + band * hover + band / 2} y={MARGIN.top + plotH / 2} width={width}>
+        <ChartTooltip x={margin.left + band * hover + band / 2} y={margin.top + plotH / 2} width={width}>
           <p className="font-semibold text-ink">{categories[hover]}</p>
           {series.map((s, si) => (
             <p key={s.label} className="flex items-center gap-1.5 tabular-nums">

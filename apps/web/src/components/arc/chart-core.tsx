@@ -94,7 +94,14 @@ export function useMeasuredWidth(ref: RefObject<HTMLElement | null>, fallback = 
     next.observe(node);
     observer.current = next;
   });
-  useEffect(() => () => observer.current?.disconnect(), []);
+  useEffect(
+    () => () => {
+      observer.current?.disconnect();
+      // Forgotten too, so effects that run again on the same node (Strict Mode) observe it again.
+      observed.current = null;
+    },
+    [],
+  );
   return width;
 }
 
@@ -133,6 +140,12 @@ export type ChartStateProps = {
   empty?: ReactNode;
   /** Label for the loading state, read by screen readers. */
   loadingLabel?: string;
+  /**
+   * The chart IS its panel: the title is a heading of this level, "Show as table" stands on its
+   * row and the legend comes next, above the marks it names. Put the chart straight into a
+   * `Panel`, not into a `Section panel`, whose title would be a second one.
+   */
+  heading?: 2 | 3;
 };
 
 export type ChartFrameProps = ChartStateProps & {
@@ -173,30 +186,43 @@ export function ChartFrame({
   loadingLabel,
   showTableLabel = "Show as table",
   hideTableLabel = "Hide table",
+  heading,
   className,
   children,
 }: ChartFrameProps) {
   const [tableShown, setTableShown] = useState(false);
   const titleId = useId();
   const plotState = loading ? "loading" : error ? "error" : isEmpty ? "empty" : "ready";
+  const Heading = heading === 3 ? "h3" : "h2";
+  const key = legend && legend.length > 1 && plotState === "ready" ? <Legend items={legend} /> : null;
   return (
     <figure aria-labelledby={titleId} className={clsx("min-w-0 space-y-3", className)}>
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-        <div className="min-w-0">
-          <figcaption id={titleId} className={hideTitle ? "sr-only" : "text-body font-semibold text-ink"}>
-            {title}
+      <div className={clsx("flex flex-wrap justify-between gap-x-4 gap-y-1", heading ? "items-start" : "items-center")}>
+        {heading ? (
+          <figcaption className="flex min-w-0 flex-1 basis-40 flex-wrap items-baseline gap-x-3">
+            <Heading id={titleId} className="text-heading text-ink [overflow-wrap:anywhere]">
+              {title}
+            </Heading>
+            {description ? <span className="text-meta text-ink-muted">{description}</span> : null}
           </figcaption>
-          {description ? <p className="text-meta text-ink-muted">{description}</p> : null}
-        </div>
+        ) : (
+          <div className="min-w-0">
+            <figcaption id={titleId} className={hideTitle ? "sr-only" : "text-body font-semibold text-ink"}>
+              {title}
+            </figcaption>
+            {description ? <p className="text-meta text-ink-muted">{description}</p> : null}
+          </div>
+        )}
         {plotState === "ready" ? (
           <button
             type="button"
+            data-chart-toggle
             aria-expanded={tableShown}
             onClick={() => setTableShown((shown) => !shown)}
             // The console's one text action, so it reads like every other "do something"
             // link; the negative margin keeps a 44px touch target without pushing it below
             // the line it sits on.
-            className={clsx(TEXT_ACTION_SM, "-my-1.5 shrink-0 touch:-my-2.5")}
+            className={clsx(TEXT_ACTION_SM, "shrink-0 touch:-my-2.5", heading ? "-mx-2 -my-1" : "-my-1.5")}
           >
             <Table2 aria-hidden className="h-3.5 w-3.5" />
             {tableShown ? hideTableLabel : showTableLabel}
@@ -217,10 +243,11 @@ export function ChartFrame({
         </div>
       ) : (
         <>
+          {heading ? key : null}
           <div aria-hidden className="relative">
             {children}
           </div>
-          {legend && legend.length > 1 ? <Legend items={legend} /> : null}
+          {heading ? null : key}
           <DataTable title={title} table={table} visible={tableShown} />
         </>
       )}

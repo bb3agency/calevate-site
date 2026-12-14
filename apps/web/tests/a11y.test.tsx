@@ -2452,6 +2452,7 @@ const CLIENT_SCREENS: Screen[] = [
       // that carries a sentence and a link rather than a figure alone.
       "/v1/billing/wallet": WALLET_STOPPED,
       "/v1/calls?limit=6": [CALL],
+      "/v1/calls?status=in_progress&limit=20": [CALL],
       // "Your agents" and "This week" read the roster and its activity.
       "/v1/campaigns": [],
       // A held number (D-860), so its notice above the figures is swept.

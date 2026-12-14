@@ -14,9 +14,8 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useId, useState } from "react";
-import { ChevronDown } from "lucide-react";
 
+import { FoldPanel } from "@/components/console/foldPanel";
 import { Section } from "@/components/console/section";
 import type { Session } from "@/lib/api/client";
 import { useBusinessCopy } from "@/lib/api/businessCopy";
@@ -45,33 +44,16 @@ export function JobStartersCard({
 }) {
   const copy = useBusinessCopy(session).data;
   const starters = jobStarters(copy?.placeholders, capabilitiesOf(copy));
-  const [open, setOpen] = useState(false);
-  const bodyId = useId();
 
   if (folded) {
     return (
-      <div className="space-y-3 border-y border-line py-3">
-        <button
-          type="button"
-          aria-expanded={open}
-          aria-controls={bodyId}
-          onClick={() => setOpen((was) => !was)}
-          className="press flex w-full items-center justify-between gap-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11"
-        >
-          <span className="font-medium text-ink">{NEW_JOB_TITLE}</span>
-          <ChevronDown
-            aria-hidden
-            className={`h-4 w-4 shrink-0 text-ink-faint motion-safe:transition-transform ${open ? "rotate-180" : ""}`}
-          />
-        </button>
-        <div id={bodyId} hidden={!open}>
-          <StarterGrid starters={starters} slug={slug} href={href} firstAgent={firstAgent} />
-        </div>
-      </div>
+      <FoldPanel title={NEW_JOB_TITLE} defaultOpen={false}>
+        <StarterGrid starters={starters} slug={slug} href={href} firstAgent={firstAgent} />
+      </FoldPanel>
     );
   }
   return (
-    <Section title={BRIEF_TITLE} description="Pick a job to start.">
+    <Section panel title={BRIEF_TITLE} description="Pick a job to start.">
       <StarterGrid starters={starters} slug={slug} href={href} firstAgent={firstAgent} />
     </Section>
   );
@@ -90,42 +72,44 @@ function StarterGrid({
 }) {
   const router = useRouter();
   return (
-    <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2 page-lg:grid-cols-3">
-      {starters.map((starter) => {
-        const Icon = starter.icon;
-        const body = (
-          <>
-            <Icon aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-ink-faint" />
-            <span className="min-w-0">
-              <span className="block font-medium text-ink">{starter.title}</span>
-              <span className="block text-meta text-ink-muted">{starter.line}</span>
-            </span>
-          </>
-        );
-        const card =
-          "press flex h-full w-full items-start gap-3 rounded-lg border border-line px-3 py-2.5 text-left transition-colors duration-(--duration-fast) hover:bg-ink/[0.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11";
-        return (
-          <li key={starter.key}>
-            {firstAgent ? (
-              <button
-                type="button"
-                className={card}
-                onClick={() => {
-                  holdCardPick(slug, { job: starter.firstJob });
-                  router.push(href("/agents/first"));
-                }}
-              >
-                {body}
-              </button>
-            ) : (
-              <Link href={href(starter.path)} className={card}>
-                {body}
-              </Link>
-            )}
-          </li>
-        );
-      })}
-    </ul>
+    <div className="@container">
+      <ul className="grid grid-cols-1 gap-2 @lg:grid-cols-2 @3xl:grid-cols-3">
+        {starters.map((starter) => {
+          const Icon = starter.icon;
+          const body = (
+            <>
+              <Icon aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-ink-faint" />
+              <span className="min-w-0">
+                <span className="block text-body font-semibold text-ink">{starter.title}</span>
+                <span className="block text-meta text-ink-muted">{starter.line}</span>
+              </span>
+            </>
+          );
+          const card =
+            "press flex h-full w-full items-start gap-3 rounded-lg border border-line px-3 py-2.5 text-left transition-colors duration-(--duration-fast) hover:bg-ink/[0.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11";
+          return (
+            <li key={starter.key}>
+              {firstAgent ? (
+                <button
+                  type="button"
+                  className={card}
+                  onClick={() => {
+                    holdCardPick(slug, { job: starter.firstJob });
+                    router.push(href("/agents/first"));
+                  }}
+                >
+                  {body}
+                </button>
+              ) : (
+                <Link href={href(starter.path)} className={card}>
+                  {body}
+                </Link>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </div>
   );
 }
 

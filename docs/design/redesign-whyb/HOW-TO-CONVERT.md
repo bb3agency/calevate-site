@@ -25,7 +25,7 @@ change by themselves. You do the layout. See every piece at `/look-kit` (develop
 |---|---|
 | The page's title, description, main button | `PageTop` (`console/pageTop`): `title` only for a record's own name, one `summary` sentence with figures in `<b>`, `summaryPending` while it loads, `status`, `actions`, `back`. The shell prints the `h1` (an `h2` under a client's name in admin), so delete any `h1` and the top-level `PageHeader` of the screen |
 | A page's outer `space-y-*`, `max-w-*`, `ADMIN_PAGE*` | `PageStack` (`console/panel`), full width. Cap sentences with `max-w-prose`, not the page |
-| Main part and side part | `PageColumns side={...}`; `sideFirst` when the side holds what must be done |
+| Main part and side part | `PageColumns side={...}`; `sideFirst` when the side holds what must be done; `mixed` with `InOrder place={n}` round every block when the two columns interleave on a phone (the dashboard) |
 | A headed block | `<Section panel title>`. Say it on every block that has no frame of its own |
 | Sections inside a panel | `PanelSections`, with `headingLevel={3}` inside. A panel in a panel draws no second box |
 | A rounded box written by hand, `Card` | `Section panel` |
@@ -36,7 +36,8 @@ change by themselves. You do the layout. See every piece at `/look-kit` (develop
 | How a call or lead came out | `ResultChip` with `lib/resultTone` (`callResult`, `stageResult`, `callbackFamily`, `insightFamily`, `owedFamily`). Always with its word. Never pick a colour from a label |
 | The state of an agent, number, line | `StatusPill`, unchanged: it becomes a chip |
 | An agent's name in a row, list or title | `AgentName`, or `AgentMark` beside the name. In admin, wrap the screen in `AgentRoster` only if it already reads that client's agents |
-| Bars by result | `BarChart` series `color: RESULT_FILL.won`; `maxBarWidth={64}` for a week |
+| A chart | Straight into a `Panel` with `heading={2}`: the chart prints its own heading, "Show as table" on that row and the legend under it. Not `hideTitle` inside a `Section panel` |
+| Bars by result | `BarChart` series `color: RESULT_FILL.won`; `maxBarWidth={80}` for a week |
 | Long pages that fold | `FoldPanels` + `FoldPanel` (remembers open and closed under the same key as the old fold) |
 | Markup that must differ | `useLook()` in a client component |
 | Live calls, "Needs you", "Test call" | as today. They are not results and not chips |
@@ -60,6 +61,7 @@ so it shows as regular: say `font-semibold` or nothing).
 - So inside a panel: no `px-*`, `p-*` or outer `border-y` on a wrapper, no margin on the last child. Between the items of one block
   use `space-y-3` (related) or `space-y-4`. A filter row sits with its list in one `space-y-3` block.
 - Text beside a panel's title (`Section action`) wraps under it on a phone by itself; so does a `FoldPanel` hint.
+- Blocks that may draw nothing share one `Panel className="space-y-3 empty:hidden"` (the dashboard's notices), so no empty box or double gap is left.
 - A wrapper between `PageStack` and its panels breaks the 20px gap unless it is itself a `flex flex-col gap-(--panel-gap)`.
 
 ## Prove it

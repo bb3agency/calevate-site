@@ -287,9 +287,9 @@ const NOT_OWED_GUIDE = {
   live_agents: 0,
 };
 
-/** The dashboard folds Next steps to one line once the account is set up; open it. */
+/** "Needs you" once the account is set up, folded to one line on a phone; open it. */
 async function openNextSteps(root: Pick<typeof screen, "findByRole"> = screen): Promise<HTMLElement> {
-  const section = (await root.findByRole("heading", { name: "Next steps" })).closest("section") as HTMLElement;
+  const section = (await root.findByRole("heading", { name: /^(Next steps|Needs you)$/ })).closest("section") as HTMLElement;
   const show = within(section).queryByRole("button", { name: "Show" });
   if (show) fireEvent.click(show);
   return section;
@@ -316,6 +316,8 @@ function routes(over: Record<string, unknown> = {}) {
     "/v1/usage": USAGE,
     "/v1/billing/wallet": wallet(),
     "/v1/calls?limit=6": [],
+    // The calls on the line now: in the console this is the top bar's read, shared.
+    "/v1/calls?status=in_progress&limit=20": [],
     "/v1/agents": [],
     "/v1/lead-stages": PLATFORM_LEAD_STAGES,
     "/v1/agents/stats": [],
@@ -995,14 +997,16 @@ describe("this week", () => {
     return card;
   }
 
-  /** The card's buttons, in order; the first is the filled primary. */
+  /** The page top's buttons, the filled one first (it is drawn last, at the page's edge). */
   async function actions(card: HTMLElement) {
+    const top = card.ownerDocument.querySelector('[data-slot="page-top"]') as HTMLElement;
     // `/v1/me` answers after the dashboard, so wait for the permission-gated buttons.
-    await waitFor(() => expect(within(card).queryAllByRole("link").length).toBeGreaterThan(0));
-    return within(card)
+    await waitFor(() => expect(within(top).queryAllByRole("link").length).toBeGreaterThan(0));
+    const shown = within(top)
       .getAllByRole("link")
-      .filter((link) => link.className.includes("rounded-md"))
       .map((link) => ({ name: link.textContent, primary: link.className.includes("bg-action") }));
+    expect(shown.slice(0, -1).every((action) => !action.primary)).toBe(true);
+    return [...shown.filter((action) => action.primary), ...shown.filter((action) => !action.primary)];
   }
 
   /** One figure of the band: its label's parent holds the value, the change and the hint. */
@@ -1088,7 +1092,10 @@ describe("this week", () => {
     const card = await recap({ "/v1/agents": [] });
     expect(card.textContent).toContain("No agent yet");
     const buttons = await actions(card);
-    expect(buttons[0]).toEqual({ name: "Meet your agent", primary: true });
+    // Not filled here: while the account is being set up the filled button is the first step's.
+    expect(buttons).toContainEqual({ name: "Meet your agent", primary: false });
+    expect(buttons.every((button) => !button.primary)).toBe(true);
+    expect(within(await openNextSteps()).getByRole("link", { name: /Build my agent/ }).className).toContain("bg-action");
     expect(buttons.map((b) => b.name)).not.toContain("Open campaigns");
   });
 
@@ -1120,7 +1127,7 @@ describe("this week", () => {
     });
     const buttons = await actions(card);
     expect(buttons[0]).toEqual({ name: "Open agent", primary: true });
-    expect(within(card).getAllByRole("link", { name: "Open agent" })[0]!.getAttribute("href")).toContain(
+    expect(screen.getAllByRole("link", { name: "Open agent" })[0]!.getAttribute("href")).toContain(
       "/agents/agent-1",
     );
   });
@@ -1183,7 +1190,7 @@ describe("this week", () => {
 /** Finding 15: one vocabulary for an agent's state, the roster's and the agent page's. */
 describe("your agents", () => {
   const agentsCard = async () =>
-    (await screen.findByRole("heading", { name: "Your agents" })).closest("section") as HTMLElement;
+    (await screen.findByRole("heading", { name: "Agents now" })).closest("section") as HTMLElement;
 
   it("says each agent's state in the roster's words, with a way to it", async () => {
     await renderClientPage(
@@ -1553,7 +1560,7 @@ describe("next steps", () => {
     await waitFor(() => expect(card.textContent).toContain("Give it a job: an Inbound line or a campaign."));
     expect(card.textContent).not.toContain("Teach it the answers callers asked for.");
     expect(stepLinks(card)).toEqual([
-      { name: "Teach answer", href: "/c/acme/agents/agent-1?section=training&question=pricing", primary: true },
+      { name: "Teach answer", href: "/c/acme/agents/agent-1?section=training&question=pricing", primary: false },
       { name: "Give it a job", href: "/c/acme/inbound", primary: false },
     ]);
   });

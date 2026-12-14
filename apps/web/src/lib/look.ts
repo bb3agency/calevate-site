@@ -20,6 +20,7 @@ export type LookRoute = {
 
 /** Screens converted so far. Add a line here when a screen is finished (HOW-TO-CONVERT.md). */
 const CONVERTED: readonly LookRoute[] = [
+  { path: "/c/*", exact: true },
   { path: "/c/*/attention" },
   { path: "/c/*/help" },
   { path: "/c/*/quality" },
