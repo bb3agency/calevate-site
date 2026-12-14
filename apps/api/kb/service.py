@@ -987,15 +987,13 @@ def upload_reaches_agents(*, source_kind: str, read_state: str | None) -> bool:
     return True
 
 
-#: The sources whose words are compiled into the agents' T0 block: everything but a link,
-#: whose read copy is reached through our search instead (D-868). One predicate for every
-#: such read, spelled once per alias it is joined on. A PDF needs no clause: its chunks
-#: exist only once its words were read.
-_DELIVERED_HEAD = (
-    "NOT EXISTS (SELECT 1 FROM kb_uploads ku WHERE ku.source_kind = 'url' AND ku.source_id = "
+#: The sources (alias `s`) whose words are compiled into the agents' T0 block: everything but
+#: a link, whose read copy is reached through our search instead (D-868). A PDF needs no
+#: clause: its chunks exist only once its words were read.
+_COMPILED_SOURCE: Final = (
+    "NOT EXISTS (SELECT 1 FROM kb_uploads ku WHERE ku.source_kind = 'url' "
+    "AND ku.source_id = s.id)"
 )
-_DELIVERED_BY_DOCUMENT = _DELIVERED_HEAD + "d.source_id)"
-_DELIVERED_BY_SOURCE = _DELIVERED_HEAD + "s.id)"
 
 
 def publish_lock_key(tenant_id: UUID) -> str:
@@ -1089,7 +1087,7 @@ async def active_knowledge(session: AsyncSession, *, tenant_id: UUID) -> list[Kn
     version that changed nothing but line order.
 
     PER TENANT (D-689): every agent of the client compiles the same knowledge half. A link's
-    read copy does not count: the agents answer from the page itself (`_DELIVERED_HEAD`).
+    read copy is left to the search (`_COMPILED_SOURCE`).
 
     This is the half of the recompile that belongs to the KB — "what is live" is a
     question about `kb_sources.is_active`, which only `publish_source` ever sets — and
@@ -1102,7 +1100,7 @@ async def active_knowledge(session: AsyncSession, *, tenant_id: UUID) -> list[Kn
             text(
                 "SELECT s.name, string_agg(d.content, ' ' ORDER BY d.idx) "
                 "FROM kb_sources s JOIN kb_documents d ON d.source_id = s.id "
-                f"WHERE s.tenant_id = :tid AND s.is_active = true AND {_DELIVERED_BY_SOURCE} "
+                f"WHERE s.tenant_id = :tid AND s.is_active = true AND {_COMPILED_SOURCE} "
                 "GROUP BY s.id, s.name ORDER BY s.name"
             ),
             {"tid": tenant_id},
@@ -1112,14 +1110,14 @@ async def active_knowledge(session: AsyncSession, *, tenant_id: UUID) -> list[Kn
 
 
 async def delivered_source_count(session: AsyncSession) -> int:
-    """Live sources with words the agents are given (`active_knowledge`'s population)."""
+    """Live sources with words the agents answer from, in their instructions or through the
+    search of our own store, a link's read page among them."""
     return int(
         (
             await session.execute(
                 text(
                     "SELECT count(*) FROM kb_sources s WHERE s.is_active "
-                    "AND EXISTS (SELECT 1 FROM kb_documents d WHERE d.source_id = s.id) "
-                    f"AND {_DELIVERED_BY_SOURCE}"
+                    "AND EXISTS (SELECT 1 FROM kb_documents d WHERE d.source_id = s.id)"
                 ),
             )
         ).scalar_one()
@@ -1152,7 +1150,7 @@ async def live_glosses(session: AsyncSession, *, tenant_id: UUID) -> list[tuple[
                 "SELECT s.name, string_agg(d.gloss, ' ' ORDER BY d.idx) "
                 "FROM kb_sources s JOIN kb_documents d ON d.source_id = s.id "
                 "WHERE s.tenant_id = :tid AND s.is_active = true AND d.gloss IS NOT NULL "
-                f"AND {_DELIVERED_BY_SOURCE} GROUP BY s.id, s.name ORDER BY s.name"
+                f"AND {_COMPILED_SOURCE} GROUP BY s.id, s.name ORDER BY s.name"
             ),
             {"tid": tenant_id},
         )

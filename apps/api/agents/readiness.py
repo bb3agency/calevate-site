@@ -360,8 +360,8 @@ _PROFILE_ENTRIES_SQL: Final = (
 async def knowledge_items(session: AsyncSession) -> int:
     """Live sources whose words reach the agents, facts on file, and each thing offered and
     common question in the business profile. Account-wide: knowledge belongs to the client
-    and every agent carries it (D-689). A PDF or a link counts only while its read words are
-    sent (`kb.service.delivered_source_count`)."""
+    and every agent carries it (D-689). A PDF or a link counts once its words are read
+    (`kb.service.delivered_source_count`)."""
     from apps.api.kb.service import delivered_source_count
 
     facts = int((await session.execute(text(_FACTS_SQL))).scalar_one())

@@ -184,6 +184,28 @@ async def test_a_saved_file_with_no_text_for_the_agents_is_not_counted_as_knowle
         assert await readiness.knowledge_items(session) == before + 1
 
 
+async def test_a_link_we_have_read_counts_because_agents_search_it() -> None:
+    """Agents answer from our own copy of a page, so a business whose only knowledge is its
+    website was told it had added nothing."""
+    tenant_id, _slug, _token = await _make_tenant()
+    async with tenant_session(tenant_id) as session:
+        before = await readiness.knowledge_items(session)
+        source_id = uuid7()
+        for statement in (
+            "INSERT INTO kb_sources (id, tenant_id, kind, name, status, version, is_active, "
+            "created_at, updated_at) VALUES (:sid, :t, 'url', 'Our site', 'approved', 1, true, "
+            "now(), now())",
+            "INSERT INTO kb_uploads (id, tenant_id, source_id, source_kind, source_url, "
+            "created_at, updated_at) VALUES (gen_random_uuid(), :t, :sid, 'url', "
+            "'https://example.test/', now(), now())",
+            "INSERT INTO kb_documents (id, tenant_id, source_id, idx, title, content, "
+            "created_at, updated_at) VALUES (gen_random_uuid(), :t, :sid, 0, 'Our site', "
+            "'We repair phones in an hour.', now(), now())",
+        ):
+            await session.execute(text(statement), {"sid": source_id, "t": tenant_id})
+        assert await readiness.knowledge_items(session) == before + 1
+
+
 async def test_what_the_business_profile_offers_and_answers_counts_as_knowledge() -> None:
     """Services and common questions live in the business profile (D-968), so a client who
     filled it in is not told to add them again; another account's profile counts for nothing
