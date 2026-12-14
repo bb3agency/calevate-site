@@ -91,6 +91,7 @@ function line(over: Partial<InboundLine> = {}): InboundLine {
     version: 0,
     published_at: null,
     live: false,
+    awaits_put_live: false,
     actions_off: [],
     source_ids: [],
     numbers: [],
@@ -505,6 +506,19 @@ describe("one inbound line", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Put it live" }));
     await waitFor(() => expect(writes(rendered.calls).map((c) => c.path)).toContain(`/v1/inbound-lines/${LINE_ID}/publish`));
     await waitFor(() => expect(screen.queryByRole("button", { name: "Put it live" })).toBeNull());
+  });
+
+  it("says a live line's last change is not on calls yet, with the button that puts it there", async () => {
+    // As read after a reload: nothing on this page was refused, the line itself says so.
+    const behind = line({ main_task: "Book visits.", script: SCRIPT, live: true, awaits_put_live: true });
+    const rendered = await renderClientPage(
+      linePage(),
+      lineRoutes(behind, { [`POST /v1/inbound-lines/${LINE_ID}/publish`]: { ...behind, awaits_put_live: false } }),
+    );
+    expect(await screen.findByText("Last change not live")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Put it live" }));
+    await waitFor(() => expect(screen.queryByText("Last change not live")).toBeNull());
+    expect(writes(rendered.calls)[0]?.path).toBe(`/v1/inbound-lines/${LINE_ID}/publish`);
   });
 
   it("keeps the header's Put it live away from a live line whose edit went live", async () => {

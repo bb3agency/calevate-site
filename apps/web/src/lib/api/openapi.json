@@ -36488,6 +36488,10 @@
             "title": "Agent Name",
             "type": "string"
           },
+          "awaits_put_live": {
+            "title": "Awaits Put Live",
+            "type": "boolean"
+          },
           "call_languages": {
             "items": {
               "type": "string"
@@ -36583,6 +36587,7 @@
           "version",
           "published_at",
           "live",
+          "awaits_put_live",
           "actions_off",
           "source_ids",
           "numbers",

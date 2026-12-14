@@ -73,6 +73,9 @@ class Line:
     version: int
     published_at: datetime | None
     engine_agent_ref: str | None
+    #: Live, but callers still hear what it said before its last script save or change of
+    #: voice, whose put-live was refused or has not run yet. The owner's Put it live clears it.
+    awaits_put_live: bool
     actions_off: tuple[str, ...]
     sources: tuple[UUID, ...]
     numbers: tuple[LineNumber, ...]
@@ -89,7 +92,15 @@ class Line:
 _LINES_SQL: Final = """
 SELECT l.id, l.name, l.agent_id, a.name AS agent_name, l.main_task, l.script,
        l.script_proposal, l.version, l.published_at, l.engine_agent_ref, l.actions_off,
-       l.created_at, a.language_primary, a.languages_extra
+       l.created_at, a.language_primary, a.languages_extra,
+       l.published_at IS NOT NULL AND l.engine_agent_ref IS NOT NULL AND (
+         EXISTS (SELECT 1 FROM script_versions v
+                 WHERE v.inbound_line_id = l.id AND v.created_at > l.published_at)
+         -- The route is stamped with the voice each put-live went out in.
+         OR EXISTS (SELECT 1 FROM engine_agent_routes r
+                    WHERE r.tenant_id = l.tenant_id AND r.inbound_line_id = l.id
+                      AND r.engine_agent_ref = l.engine_agent_ref AND r.agent_id <> l.agent_id)
+       ) AS awaits_put_live
 FROM inbound_lines l JOIN agents a ON a.id = l.agent_id
 WHERE l.archived_at IS NULL {where}
 ORDER BY l.created_at, l.id
@@ -145,6 +156,7 @@ async def _lines(session: AsyncSession, line_id: UUID | None = None) -> list[Lin
             version=int(row.version),
             published_at=row.published_at,
             engine_agent_ref=row.engine_agent_ref,
+            awaits_put_live=bool(row.awaits_put_live),
             actions_off=tuple(row.actions_off or ()),
             sources=tuple(sources[row.id]),
             numbers=tuple(numbers[row.id]),

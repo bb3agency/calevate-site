@@ -137,10 +137,10 @@ function wentLive(mutation: Mutation<unknown, Error, unknown, unknown>): boolean
 }
 
 /**
- * Whether this line holds an edit callers do not hear yet: the latest write that put it live
- * or was refused with `SAVED_NOT_LIVE_TITLE` was the refusal. A live line still reads as live
- * then, since its engine agent answers with what it had before, so this is what offers its
- * Put it live.
+ * Whether an edit made on this page was kept but refused its put-live: the latest write that
+ * put the line live or was refused with `SAVED_NOT_LIVE_TITLE` was the refusal. It decides
+ * whether that write's refusal is still true beside its own control. Read again after a
+ * reload, the line itself says so for a script or a voice (`awaits_put_live`).
  */
 export function useLineAwaitsPutLive(session: Session, lineId: string): boolean {
   const outcomes = useMutationState({

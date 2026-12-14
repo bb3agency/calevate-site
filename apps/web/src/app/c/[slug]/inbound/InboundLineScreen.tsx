@@ -149,7 +149,8 @@ export function InboundLineScreen({ slug, lineId }: { slug: string; lineId: stri
   const renameFeedback = useActionFeedback(rename, { errorDisplay: "inline" });
   const publish = usePublishInboundLine(session, lineId);
   const publishFeedback = useActionFeedback(publish, { errorTitle: "Not live yet", successToast: "The line is live" });
-  const awaitsPutLive = useLineAwaitsPutLive(session, lineId);
+  const refusedHere = useLineAwaitsPutLive(session, lineId);
+  const awaitsPutLive = refusedHere || line.data?.awaits_put_live === true;
   const from = useSearchParams().get("from");
   const list = { href: href(`/c/${slug}/inbound`), label: "All inbound lines" };
   const back = jobBack({
