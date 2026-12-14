@@ -25,7 +25,8 @@ export function RouteLoading({ shape = "page", label }: { shape?: RouteLoadingSh
   return (
     <div role="status" aria-live="polite" className="pb-12">
       <span className="sr-only">{label}</span>
-      <div aria-hidden>
+      {/* `look.css` makes this the white sheet the page is about to draw. */}
+      <div aria-hidden data-loading-sheet>
         {shape === "list" && <ListShape />}
         {shape === "detail" && <DetailShape />}
         {shape === "steps" && <StepsShape />}

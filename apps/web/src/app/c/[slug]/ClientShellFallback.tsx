@@ -4,6 +4,7 @@ import { usePathname } from "next/navigation";
 
 import { BrandIcon } from "@/components/brand";
 import { PageTopFrame } from "@/components/console/pageTop";
+import { Panel } from "@/components/console/panel";
 import { SIDEBAR_ROW_CLASS, sidebarNavClass } from "@/components/sidebarCollapse";
 import { MAIN_CONTENT_ID, SHELL_MAIN_CLASS, SHELL_RAIL_CLASS, Skeleton } from "@/components/ui";
 import { clientNavigation } from "@/lib/clientNav";
@@ -92,7 +93,9 @@ export function ClientShellFallback({ slug }: { slug: string }) {
         <main id={MAIN_CONTENT_ID} tabIndex={-1} className={SHELL_MAIN_CLASS}>
           <div className={SHELL_RAIL_CLASS}>
             <PageTopFrame on={look !== undefined} title={title}>
-              <Skeleton rows={8} />
+              <Panel>
+                <Skeleton rows={8} />
+              </Panel>
             </PageTopFrame>
           </div>
         </main>

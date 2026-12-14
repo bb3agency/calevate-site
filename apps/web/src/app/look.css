@@ -240,6 +240,22 @@
   padding: 0.5rem 0;
 }
 
+/* A bar is flat and round-ended: no groove, no bevel. */
+:root:has([data-look="whyb"]) [data-slot="progress"] {
+  border-radius: 999px;
+  background-color: var(--surface-muted);
+  padding: 0;
+  box-shadow: none;
+}
+:root:has([data-look="whyb"]) [data-slot="progress"] > div,
+:root:has([data-look="whyb"]) [data-slot="progress"] > div > span {
+  border-radius: 999px;
+  box-shadow: none;
+}
+:root:has([data-look="whyb"]) [data-slot="progress"][data-spent] > div > span {
+  background-color: var(--chart-danger);
+}
+
 /* A chart's hidden table is its last child, so the space above it would hang under the chart. */
 :root:has([data-look="whyb"]) [data-slot="panel"] figure > :has(+ [data-chart-table="hidden"]) {
   margin-block-end: 0;
