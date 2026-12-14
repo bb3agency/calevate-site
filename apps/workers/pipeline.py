@@ -883,7 +883,10 @@ async def _upsert_call_row(
                     "    ELSE COALESCE(calls.from_e164, EXCLUDED.from_e164) END, "
                     f"  to_e164 = CASE WHEN {_ERASED_CALL_SQL} THEN calls.to_e164 "
                     "    ELSE COALESCE(calls.to_e164, EXCLUDED.to_e164) END, "
-                    "  started_at = COALESCE(calls.started_at, EXCLUDED.started_at), "
+                    # A dial nobody was rung by never started, whatever an earlier word of it
+                    # said: every chart and answer rate counts calls by this column.
+                    "  started_at = CASE WHEN EXCLUDED.not_placed_reason IS NOT NULL THEN NULL "
+                    "    ELSE COALESCE(calls.started_at, EXCLUDED.started_at) END, "
                     "  ended_at = COALESCE(EXCLUDED.ended_at, calls.ended_at), "
                     "  duration_s = COALESCE(EXCLUDED.duration_s, calls.duration_s), "
                     # `call.completed` can carry no figures where `call.analysed` does.
@@ -922,7 +925,7 @@ async def _upsert_call_row(
                     "to_e": _party_e164(snapshot.to_e164),
                     "status": snapshot.status,
                     "stated": snapshot.raw_status not in (None, UNSTATED_STATUS),
-                    "started": snapshot.started_at,
+                    "started": None if snapshot.not_placed_reason else snapshot.started_at,
                     "ended": snapshot.ended_at,
                     "dur": snapshot.duration_s,
                     "quality": quality_json,

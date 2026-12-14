@@ -304,12 +304,11 @@ def email_subject(summary: DailySummary) -> str:
 
 def email_lines(summary: DailySummary) -> list[str]:
     reached = goal_reached_words(summary.stages)
-    lines = [
+    return [
         f"{_count(summary.answered, 'call')} answered and {summary.missed} missed {summary.when}.",
         f"{_new_leads(summary)}, {summary.hot_leads} of them {reached}.",
         f"{_count(summary.follow_ups_waiting, 'call-back')} waiting for you.",
     ]
-    return [*lines, summary.covers] if summary.covers is not None else lines
 
 
 def email_facts(summary: DailySummary) -> list[tuple[str, str]]:

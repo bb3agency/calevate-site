@@ -90,6 +90,7 @@ def compose_email(summary: DailySummary) -> Email:
         heading="Your day on the phones",
         lines=email_lines(summary),
         facts=email_facts(summary),
+        note=summary.covers,
         cta="Open your dashboard",
         url=summary.dashboard_url,
         reason=(

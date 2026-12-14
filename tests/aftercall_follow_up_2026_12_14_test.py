@@ -8,6 +8,7 @@ from typing import Any
 from uuid import UUID
 
 import pytest
+from apps.api.analytics import speed
 from apps.api.billing.history import spent_between
 from apps.api.billing.plans import IST
 from apps.api.db.base import uuid7
@@ -16,6 +17,8 @@ from apps.api.notifications import daily_summary
 from apps.workers import owner_digest, pipeline
 from calevate_shared.events import CallBackupUsage, CallLlmUsage
 from sqlalchemy import text
+from tests import analytics_speed_test as speeds
+from tests import inbound_number_and_not_placed_test as not_placed
 from tests import own_key_engine_money_test as own_key
 from tests import proof_and_retention_test as proof
 
@@ -87,8 +90,9 @@ def test_a_summary_begins_where_the_last_one_stopped_and_says_so(
 def test_an_evening_summary_says_exactly_what_it_covers() -> None:
     window = daily_summary.window_for(DAY, "evening", previous=date(2026, 12, 13))
     summary = proof._summary(day=DAY, window=window)
-    assert daily_summary.email_lines(summary)[-1] == (
+    assert (
         "This covers 13 Dec, 8:55 pm to 14 Dec, 8:55 pm. Anything later is in your next summary."
+        in owner_digest.compose_email(summary).text
     )
     morning = daily_summary.window_for(DAY, "morning", previous=None)
     assert proof._summary(day=DAY, slot="morning", window=morning).covers is None
@@ -329,3 +333,44 @@ async def test_a_call_not_metered_by_the_minute_has_nothing_to_add() -> None:
             voice="clear",
         )
     assert added == 0
+
+
+# --- a dial nobody was rung by ------------------------------------------------------------
+
+
+async def test_a_dial_that_was_never_placed_never_started() -> None:
+    """Charts and answer rates count calls by when they started. Our own loop names the dial's
+    moment for one the phone company dropped unrung, and it read as a call nobody answered."""
+    tenant_id, agent_id = await not_placed._seed_tenant(f"nostart_{uuid7().hex[:10]}")
+    ringing = not_placed._snapshot(
+        direction="outbound",
+        status="queued",
+        raw_status="queued",
+        to_e164="+919812345678",
+        started_at=_at(DAY, 11),
+    )
+    call_id = await pipeline._upsert_call(tenant_id, agent_id, ringing, None)
+    started = "SELECT started_at FROM calls WHERE id = :c"
+    assert (await _one(tenant_id, started, c=call_id))[0] == _at(DAY, 11)
+
+    dropped = ringing.model_copy(
+        update={"status": "failed", "raw_status": "failed", "not_placed_reason": "lines_full"}
+    )
+    assert await pipeline._upsert_call(tenant_id, agent_id, dropped, None) == call_id
+    assert (await _one(tenant_id, started, c=call_id))[0] is None
+
+
+async def test_a_dial_that_was_never_placed_is_not_the_first_call_to_a_lead() -> None:
+    tenant_id, _slug, _token = await proof._make_tenant()
+    t0 = speeds._base()
+    async with tenant_session(tenant_id) as session:
+        account = await speeds._Account(session, tenant_id).setup()
+        form = await speeds._source(session, tenant_id, "website_form")
+        lead_id = await account.lead(form, arrived=t0)
+        unrung = await account.call(lead_id, at=t0 + timedelta(seconds=5), status="failed")
+        await session.execute(
+            text("UPDATE calls SET not_placed_reason = 'lines_full' WHERE id = :c"), {"c": unrung}
+        )
+        await account.call(lead_id, at=t0 + timedelta(minutes=5))
+        out = await speed.speed_to_lead(session, period="7d")
+    assert (out.total.median_s, out.total.within_60s) == (300, 0)
