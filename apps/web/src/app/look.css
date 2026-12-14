@@ -327,6 +327,32 @@
   padding: var(--panel-y) var(--panel-x);
 }
 
+/*
+ * PIP. Rules rather than markup, because the panel also opens over campaign pages, which have no
+ * look marker and so keep it as it was. What waits for a decision is a card under an amber
+ * label; a receipt stays a plain line.
+ */
+:root:has([data-look="whyb"]) [data-pip="you"] {
+  background-color: var(--brand-soft);
+}
+:root:has([data-look="whyb"]) [data-pip="decide"] {
+  border: 1px solid var(--warn-line);
+  border-radius: var(--card-radius);
+  background-color: var(--surface);
+  padding: 0.75rem;
+}
+:root:has([data-look="whyb"]) [data-pip="decide-label"] {
+  width: fit-content;
+  border-radius: 7px;
+  background-color: var(--warn-soft);
+  padding: 0.125rem 0.5rem;
+  color: var(--warn);
+}
+:root:has([data-look="whyb"]) :is([data-pip="panel"], [data-pip="decide"]) .text-xs {
+  font-size: var(--type-meta);
+  line-height: 1.25rem;
+}
+
 /* A legend mark for bars is a square of the bar's colour; a line keeps its stroke. */
 :root:has([data-look="whyb"]) [data-legend="block"] {
   width: 11px;

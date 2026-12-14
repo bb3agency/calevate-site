@@ -213,13 +213,14 @@ function SingleProposalCard({
       tabIndex={-1}
       role="group"
       aria-label={decided ? `What ${ASSISTANT_NAME} changed` : `Suggestion: ${proposal.title}`}
+      data-pip={decided ? undefined : "decide"}
       className={`border-l-2 ${NOTICE_BAR.neutral} py-1 pl-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand`}
     >
       {decided ? (
         <Outcome outcome={outcome} session={session} realm={realm} />
       ) : (
         <>
-          <p className="flex items-center gap-1.5 text-meta font-semibold text-ink-muted">
+          <p data-pip="decide-label" className="flex items-center gap-1.5 text-meta font-semibold text-ink-muted">
             {consequential && <ShieldAlert aria-hidden className="h-3.5 w-3.5" />}
             {/* Named before the change is described, because a person who reads the
                 description first has already started deciding. "Suggestion" and the

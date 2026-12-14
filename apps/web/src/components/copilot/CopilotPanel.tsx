@@ -407,6 +407,7 @@ export function CopilotPanel({
       exit={enterFrom(placement, reduced === true)}
       transition={{ duration: 0.2, ease: [0.23, 1, 0.32, 1] }}
       data-copilot-side={placement === "side" || undefined}
+      data-pip="panel"
       className={panelFrame(placement)}
       style={keyboardFit}
     >
@@ -1152,6 +1153,7 @@ function UserTurn({ turn }: { turn: CopilotTurn }) {
         <p
           // ASKED ON ANOTHER DEVICE while this panel was open: the console's live entrance
           // (`live-enter`, 220 ms fade and 4 px drop, off under reduced motion).
+          data-pip="you"
           className={`ml-auto w-fit whitespace-pre-wrap rounded-2xl rounded-br-md bg-ink/[0.05] px-3 py-2 text-ink ${
             turn.fresh === "elsewhere" ? "live-enter" : ""
           }`}
