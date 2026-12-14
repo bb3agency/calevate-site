@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 
+import { Section } from "@/components/console/section";
 import { CopyButton } from "@/components/interior/copy-button";
 import { NOTICE_BAR, NOTICE_BASE, ProblemNotice, SECONDARY_BUTTON_SM, Skeleton } from "@/components/ui";
 import { useShortNotice, type NoticeLanguage } from "@/lib/api/compliancePack";
@@ -39,59 +40,58 @@ export function ShortNotice({ session, values }: { session: Session; values: Bla
   const filled = notice.data ? toPlainText(fill(notice.data.notice_markdown, values)) : "";
 
   return (
-    <section aria-labelledby="short-notice-heading" className="space-y-3">
-      <h2 id="short-notice-heading" className="text-heading text-ink">
-        {COPY.heading}
-      </h2>
-      <div role="radiogroup" aria-label={COPY.languageLabel} className="flex flex-wrap gap-2">
-        {languages.map((option) => (
-          <button
-            key={option.value}
-            type="button"
-            role="radio"
-            aria-checked={language === option.value}
-            onClick={() => setLanguage(option.value)}
-            className={`${SECONDARY_BUTTON_SM} ${language === option.value ? "border-ink text-ink" : ""}`}
-          >
-            {option.label}
-          </button>
-        ))}
-      </div>
-      {notice.error ? (
-        <ProblemNotice error={notice.error} />
-      ) : !notice.data ? (
-        <Skeleton rows={6} label={COPY.loading} />
-      ) : (
-        <>
-          <p role="note" className={`${NOTICE_BASE} ${NOTICE_BAR.warn} text-meta leading-snug`}>
-            {notice.data.disclaimer}
-          </p>
-          <div className="flex flex-wrap gap-2">
-            <CopyButton value={filled} label={COPY.copy} variant="text" />
+    <Section panel title={COPY.heading}>
+      <div className="space-y-4">
+        <div role="radiogroup" aria-label={COPY.languageLabel} className="flex flex-wrap gap-2">
+          {languages.map((option) => (
             <button
+              key={option.value}
               type="button"
-              className={SECONDARY_BUTTON_SM}
-              onClick={() => downloadText(filled, `privacy-notice-short-${language}.txt`, "text/plain")}
+              role="radio"
+              aria-checked={language === option.value}
+              onClick={() => setLanguage(option.value)}
+              className={`${SECONDARY_BUTTON_SM} ${language === option.value ? "border-transparent! bg-brand-soft! text-brand-strong!" : ""}`}
             >
-              {COPY.download}
+              {option.label}
             </button>
-            <a
-              className={SECONDARY_BUTTON_SM}
-              href={`https://wa.me/?text=${encodeURIComponent(filled)}`}
-              target="_blank"
-              rel="noopener noreferrer"
+          ))}
+        </div>
+        {notice.error ? (
+          <ProblemNotice error={notice.error} onRetry={() => void notice.refetch()} />
+        ) : !notice.data ? (
+          <Skeleton rows={6} label={COPY.loading} />
+        ) : (
+          <>
+            <p role="note" className={`${NOTICE_BASE} ${NOTICE_BAR.warn} text-meta leading-snug`}>
+              {notice.data.disclaimer}
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <CopyButton value={filled} label={COPY.copy} variant="text" />
+              <button
+                type="button"
+                className={SECONDARY_BUTTON_SM}
+                onClick={() => downloadText(filled, `privacy-notice-short-${language}.txt`, "text/plain")}
+              >
+                {COPY.download}
+              </button>
+              <a
+                className={SECONDARY_BUTTON_SM}
+                href={`https://wa.me/?text=${encodeURIComponent(filled)}`}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                {COPY.share}
+              </a>
+            </div>
+            <pre
+              lang={language}
+              className="max-w-prose whitespace-pre-wrap border-l-2 border-line pl-4 font-sans text-body text-ink [overflow-wrap:anywhere]"
             >
-              {COPY.share}
-            </a>
-          </div>
-          <pre
-            lang={language}
-            className="whitespace-pre-wrap break-words rounded-sm border border-line bg-surface p-4 font-sans text-body text-ink"
-          >
-            {filled}
-          </pre>
-        </>
-      )}
-    </section>
+              {filled}
+            </pre>
+          </>
+        )}
+      </div>
+    </Section>
   );
 }

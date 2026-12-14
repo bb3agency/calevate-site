@@ -3,6 +3,8 @@
 import { Eraser } from "lucide-react";
 
 import { Checklist } from "@/components/console/checklist";
+import { Panel } from "@/components/console/panel";
+import { Section } from "@/components/console/section";
 import { SECONDARY_BUTTON_SM } from "@/components/ui";
 import type { CallerNotice } from "@/lib/api/callerNotice";
 import { useMediaQuery } from "@/lib/useMediaQuery";
@@ -12,9 +14,9 @@ import { blankLabel, valueOf, type BlankValues } from "@/lib/noticeDraft/blanks"
 import { WhyTip } from "../agreements/_ui/WhyTip";
 import { CALLER_NOTICE_COPY as COPY, CALLER_NOTICE_KEPT as KEPT } from "./copy";
 
-// Below `lg` the panel sits ABOVE the sheet, so it starts closed there: its summary still
+// Where `PageColumns` folds (the menu open, 56rem left for the page) the panel sits ABOVE the sheet, so it starts closed there: its summary still
 // says "N of M done", and an open list of five rows would push the document off the screen.
-const STACKED = "(max-width: 1023px)";
+const STACKED = "(max-width: 1215px)";
 
 function useStacked(): boolean {
   return useMediaQuery(STACKED);
@@ -46,9 +48,9 @@ export function FillPanel({
   const anyFilled = keys.some((key) => valueOf(values, key) !== null);
 
   return (
-    <div className="space-y-6">
+    <>
       {keys.length > 0 && (
-        <div>
+        <Panel>
           <Checklist
             label={COPY.fillHeading}
             headingLevel={2}
@@ -77,20 +79,22 @@ export function FillPanel({
               {COPY.clear}
             </button>
           )}
-        </div>
+        </Panel>
       )}
 
       {notice.collected.length === 0 && (
-        <p className="flex flex-wrap items-center gap-x-1 text-meta font-medium text-ink">
-          {COPY.nothingListed}
-          <WhyTip about="caller details in the notice" label="Why?">
-            <p>{COPY.nothingListedWhy}</p>
-          </WhyTip>
-        </p>
+        <Panel>
+          <p className="flex flex-wrap items-center gap-x-1 text-body font-semibold text-ink">
+            {COPY.nothingListed}
+            <WhyTip about="caller details in the notice" label="Why?">
+              <p>{COPY.nothingListedWhy}</p>
+            </WhyTip>
+          </p>
+        </Panel>
       )}
 
       <AnnouncementsOff notice={notice} />
-    </div>
+    </>
   );
 }
 
@@ -108,18 +112,15 @@ function AnnouncementsOff({ notice }: { notice: CallerNotice }) {
   if (groups.length === 0) return null;
 
   return (
-    <section aria-labelledby="announcements-off" className="border-t border-line pt-5">
-      <h2 id="announcements-off" className="text-heading text-ink">
-        {COPY.offHeading}
-      </h2>
+    <Section panel title={COPY.offHeading}>
       {/* The guarantee first and on screen (UX-DOCTRINE §8.7): "announcement off" read alone
           describes a product that conceals. Both sentences keep their words; only the
           explanation of what the switches cover sits behind the tap. */}
-      <div className="mt-1.5 space-y-1.5 text-meta leading-relaxed text-ink-muted">
+      <div className="space-y-1.5 text-body text-ink-muted">
         <p>{KEPT.guarantee}</p>
         <p className="flex flex-wrap items-center gap-x-1">
           {KEPT.obligation}
-          <WhyTip about="what these settings cover" label="Why?">
+          <WhyTip about="what these settings cover" label="Why?" className="-my-2.5 -ml-1.5">
             <p>{COPY.offWhy}</p>
           </WhyTip>
         </p>
@@ -127,10 +128,10 @@ function AnnouncementsOff({ notice }: { notice: CallerNotice }) {
       <div className="mt-3 space-y-3">
         {groups.map((group) => (
           <div key={group.key}>
-            <p className="text-meta font-medium text-ink-muted">{group.label}</p>
+            <p className="text-body font-semibold text-ink">{group.label}</p>
             <ul className="mt-1 flex flex-wrap gap-1.5">
               {group.agents.map((name) => (
-                <li key={name} className="rounded-md bg-surface-muted px-2 py-0.5 text-meta text-ink">
+                <li key={name} className="rounded-md bg-surface-muted px-2 py-0.5 text-meta text-ink [overflow-wrap:anywhere]">
                   {name}
                 </li>
               ))}
@@ -138,6 +139,6 @@ function AnnouncementsOff({ notice }: { notice: CallerNotice }) {
           </div>
         ))}
       </div>
-    </section>
+    </Section>
   );
 }
