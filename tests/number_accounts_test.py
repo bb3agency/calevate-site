@@ -323,7 +323,8 @@ async def test_every_setting_a_call_ignores_is_named(monkeypatch: pytest.MonkeyP
 # --- a number in a client's own sub-account at the phone company (D-1126) -------------------------
 
 _THEIRS = "SA1111111111111111"
-_OWN = "SA2222222222222222"
+#: Its own each run: the account table holds one row for a sub-account, across every client.
+_OWN = f"SA{uuid.uuid4().hex[:16].upper()}"
 
 
 def _hold_in(
