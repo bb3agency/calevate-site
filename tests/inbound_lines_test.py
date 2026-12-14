@@ -135,6 +135,41 @@ async def test_a_live_line_answers_its_numbers_on_its_own_engine_agent() -> None
     assert (route.agent_id, route.inbound_line_id) == (agent_id, line_id)
 
 
+async def test_a_live_line_says_an_edit_is_not_on_calls_yet_until_it_is_put_live() -> None:
+    """A save is kept when its put-live is refused. The line stays live on what it said before,
+    so the read says so on every device and after a reload, not only where it was refused."""
+    _fresh_engine()
+    tenant_id, first, token = await _live_agent()
+    second = await _second_live_agent(tenant_id, token)
+    line_id = await _line(tenant_id, first)
+
+    async def awaits() -> bool:
+        code, body = await _call(token, "GET", f"/{line_id}")
+        assert code == 200, body
+        return bool(body["awaits_put_live"])
+
+    assert not await awaits(), "a draft has nothing on calls to be behind"
+    await put_line_live(tenant_id=tenant_id, line_id=line_id)
+    assert not await awaits()
+
+    async with tenant_session(tenant_id) as session:
+        await lines.save_script(
+            session, line_id, CallScript(opening_line="Namaste. How can I help?"), author="owner"
+        )
+    assert await awaits()
+    await put_line_live(tenant_id=tenant_id, line_id=line_id)
+    assert not await awaits()
+
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text("UPDATE inbound_lines SET agent_id = :a WHERE id = :l"),
+            {"a": second, "l": line_id},
+        )
+    assert await awaits(), "callers still hear the old voice"
+    await put_line_live(tenant_id=tenant_id, line_id=line_id)
+    assert not await awaits()
+
+
 async def test_a_silenced_voice_silences_its_lines_and_a_restore_gives_them_back() -> None:
     engine = _fresh_engine()
     tenant_id, agent_id, _ = await _live_agent()

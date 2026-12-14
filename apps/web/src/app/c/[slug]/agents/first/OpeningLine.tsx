@@ -15,7 +15,7 @@ import { useReplaceOpeningLine } from "@/lib/api/script";
 import { useClientSession } from "@/lib/api/session";
 
 import { RoomCounter, roomLabel, spokenLength } from "../panels/openingLineFix";
-import { OUTBOUND_PURPOSE_MAX } from "../[agentId]/script/ScriptSections";
+import { OUTBOUND_PURPOSE_MAX } from "../[agentId]/script/scriptModel";
 
 export const NO_OPENING = "No opening line yet.";
 

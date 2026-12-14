@@ -378,13 +378,10 @@ describe("every scroll container can be reached from a keyboard", () => {
       "does not model — it hardcodes `overflow-x-auto`. It carries the same `role=region` " +
       "+ `aria-label` + `tabIndex={0}` inline, and the assertion checks that rather than " +
       "waiving it. (The screen's delivery-log table IS a `ScrollRegion`.)",
-    "app/c/[slug]/agents/[agentId]/script/FlowCanvas.tsx":
-      "The flow canvas scrolls in BOTH directions (a plane of positioned sections), which " +
-      "`ScrollRegion` does not model — it hardcodes `overflow-x-auto`. It carries " +
-      "`role=region` + `aria-label` + `tabIndex={0}` inline, and the assertion checks that.",
     "app/c/[slug]/campaigns/ScenarioFlow.tsx":
-      "The campaign call flow is the same two-way plane (steps across, scenarios down), so " +
-      "it carries `role=region` + `aria-label` + `tabIndex={0}` inline, as FlowCanvas does.",
+      "The campaign call flow is a two-way plane (steps across, scenarios down), which " +
+      "`ScrollRegion` does not model, so it carries `role=region` + `aria-label` + " +
+      "`tabIndex={0}` inline, and the assertion checks that.",
   };
 
   it("is a ScrollRegion, or is focusable in its own right", () => {

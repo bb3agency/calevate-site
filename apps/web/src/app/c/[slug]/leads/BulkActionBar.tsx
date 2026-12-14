@@ -285,7 +285,9 @@ export function BulkActionBar({
         )}
         <ActionButton
           variant="primary-sm"
-          disabled={!canWrite || count === undefined}
+          // Without the team list the owner picker holds only its blank, which is "remove
+          // the owner": nobody chose that.
+          disabled={!canWrite || count === undefined || (action === "assign" && !members)}
           title={writeReason ?? undefined}
           onClick={() => setConfirming(true)}
         >

@@ -21,6 +21,7 @@ import {
 import { ConfirmDialog } from "@/components/confirmDialog";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { useActAccess, useMe } from "@/lib/api/hooks";
+import { latestFailure } from "@/lib/api/latestOutcome";
 import {
   ROLE_COPY,
   useMembers,
@@ -304,7 +305,7 @@ export function TeamScreen() {
 
       {/* A removal refusal belongs inside the dialog while it is open — see below. */}
       {(changeRole.error != null || (remove.error != null && removing == null)) && (
-        <ProblemNotice error={changeRole.error ?? remove.error} />
+        <ProblemNotice error={latestFailure(changeRole, remove)} />
       )}
       {revoke.error != null && <ProblemNotice error={revoke.error} />}
       {resend.error != null && <ProblemNotice error={resend.error} />}

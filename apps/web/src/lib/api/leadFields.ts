@@ -131,7 +131,7 @@ export type CoreLabelsIn = Schemas["CoreLabelsIn"];
  *  preview. A rename names no lead, so each family is refreshed by its prefix. */
 function refreshCoreNames(client: ReturnType<typeof useQueryClient>, org: string): Promise<unknown> {
   return Promise.all(
-    [["leads", org], ["lead", org], ["lead-captured", org], ["calls", org], ["calls-log", org], ["call", org], ["agent-starters", org]].map(
+    [["leads", org], ["lead", org], ["lead-captured", org], ["calls", org], ["calls-log", org], ["call", org]].map(
       (queryKey) => client.invalidateQueries({ queryKey }),
     ),
   );

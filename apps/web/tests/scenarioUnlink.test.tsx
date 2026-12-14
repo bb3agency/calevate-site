@@ -4,6 +4,7 @@ import { useState } from "react";
 
 import { CampaignFlow } from "@/app/c/[slug]/campaigns/CampaignFlow";
 import { ScenarioFlow } from "@/app/c/[slug]/campaigns/ScenarioFlow";
+import { setNext } from "@/app/c/[slug]/campaigns/scenarioModel";
 import { DEFAULT_LIMITS } from "@/app/c/[slug]/agents/[agentId]/script/scriptModel";
 import { ToastProvider } from "@/components/arc/toast";
 import type { ActionFeedback } from "@/components/arc/feedback";
@@ -14,6 +15,24 @@ import { expectNoA11yViolations } from "./a11y";
 import { noReply, renderClientPage } from "./harness";
 
 /** A link made on the call-flow canvas can be removed there too. */
+
+describe("a reply that stays on itself", () => {
+  const looped: CallScript = {
+    ...EMPTY_SCRIPT,
+    stages: [
+      { id: "a", name: "A", mode: "guide", instruction: "Do A.", sounds_like: "", branches: [{ when: "Unclear", target: "a" }], otherwise: "", collect: [], position: null },
+    ],
+  };
+  const next = (script: CallScript) => script.stages?.[0]?.branches?.map((b) => [b.when, b.target]);
+
+  it("keeps that way out while another is chosen, and loses it only when it is removed", () => {
+    const more = setNext(looped, "a", ["a", "end"]);
+    expect(next(more)).toEqual([["Unclear", "a"], ["The call is done", "end"]]);
+    expect(next(setNext(more, "a", ["end"]))).toEqual([["The call is done", "end"]]);
+    // Never made by ticking: a reply is not offered as its own next.
+    expect(next(setNext(setNext(looped, "a", []), "a", ["a"]))).toEqual([]);
+  });
+});
 
 const stage = (over: Partial<ConversationStage>): ConversationStage => ({
   id: "a",

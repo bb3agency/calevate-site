@@ -594,6 +594,36 @@ describe("the result is the server's answer, and a partial failure reads as one"
     ).toBe(true);
     expect(screen.queryByText(/ out of /)).toBeNull();
   });
+
+  it("counts again after a moved set, so the next try can go through", async () => {
+    let total = 140;
+    const { calls } = await renderClientPage(<LeadsPage />, {
+      ...routes({ "POST /v1/leads/search": () => leadList([LEAD_A, LEAD_B], total) }),
+      "POST /v1/leads/bulk": problem(409, {
+        type: "https://calevate.tech/problems/lead_bulk_set_moved",
+        title: "Conflicting request",
+        detail: "This now matches 141 leads rather than the 140 you confirmed, so nothing was changed.",
+        kind: "conflict",
+      }),
+    });
+    fireEvent.click(await screen.findByLabelText("Select all people on this page"));
+    fireEvent.click(await screen.findByRole("button", { name: /Select all 140 matching/ }));
+    await review();
+    fireEvent.change(screen.getByLabelText("Type 140 to confirm"), { target: { value: "140" } });
+    total = 141;
+    fireEvent.click(await screen.findByRole("button", { name: /Apply to 140/ }));
+    expect(await screen.findByLabelText("Type 141 to confirm")).toBeTruthy();
+    expect(calls.filter((c) => c.path.startsWith("/v1/leads/facets")).length).toBeGreaterThan(1);
+  });
+
+  it("offers no owner change while the team list is missing, since only 'no owner' is left to pick", async () => {
+    await renderClientPage(<LeadsPage />, routes({ "/v1/members": problem(503, { title: "Unavailable", detail: "Try later." }) }));
+    await tick("Ramesh Kumar");
+    const go = () => screen.getByRole("button", { name: /^Review$/ }) as HTMLButtonElement;
+    expect(go().disabled).toBe(false);
+    fireEvent.change(screen.getByLabelText("Bulk action"), { target: { value: "assign" } });
+    expect(go().disabled).toBe(true);
+  });
 });
 
 describe("inline edit says so on the row when it fails", () => {

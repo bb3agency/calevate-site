@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { TEXT_ACTION } from "@/components/console/section";
 import { PRIMARY_BUTTON_SM, SECONDARY_BUTTON_SM } from "@/components/ui";
 import { INSTRUCTION_MAX } from "@/lib/api/campaignWorkspace";
+import { isImeComposing } from "@/lib/imeEnter";
 
 export type GeneratePartProps = {
   /** The languages Pip may write in, the first chosen to start. */
@@ -100,6 +101,8 @@ export function GeneratePart({
             value={instruction}
             onChange={(e) => setInstruction(e.target.value)}
             onKeyDown={(e) => {
+              // Enter that picks a word in a Telugu or Hindi keyboard is not "send".
+              if (isImeComposing(e)) return;
               if (e.key === "Enter" && instruction.trim() && !waits) onGenerate(part, language, instruction.trim());
               if (e.key === "Escape") setAsking(false);
             }}

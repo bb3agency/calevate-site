@@ -30360,6 +30360,8 @@ export interface components {
             agent_id: string;
             /** Agent Name */
             agent_name: string;
+            /** Awaits Put Live */
+            awaits_put_live: boolean;
             /** Call Languages */
             call_languages: string[];
             /**

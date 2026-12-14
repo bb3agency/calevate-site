@@ -2247,6 +2247,7 @@ const INBOUND_LINE: InboundLine = {
   version: 1,
   published_at: "2026-11-16T04:00:00Z",
   live: true,
+  awaits_put_live: false,
   actions_off: [],
   source_ids: ["note-1"],
   numbers: [{ id: "num-1", e164: "+918041234567" }],

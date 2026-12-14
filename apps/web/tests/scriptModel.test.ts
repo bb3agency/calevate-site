@@ -2,32 +2,24 @@ import { describe, expect, it } from "vitest";
 
 import {
   addSection,
-  autoPosition,
-  columnsFor,
-  connect,
-  edgesOf,
-  moveSection,
   removeSection,
   sectionDetail,
+  sectionReadable,
   sectionsOf,
-  setPosition,
   updateSection,
   validate,
   chars,
-  scriptAsText,
 } from "@/app/c/[slug]/agents/[agentId]/script/scriptModel";
 import {
   applyChanges,
-  changeSummary,
   diffScripts,
   keptAtFirstWithin,
 } from "@/app/c/[slug]/agents/[agentId]/script/scriptDiff";
 import { EMPTY_SCRIPT, type CallScript, type ConversationStage } from "@/lib/api/script";
 
 /**
- * The flow canvas and the numbered list are two views of `script.stages`. These pin that
- * there is nothing else: order, branches and content come from one array, every edit is a
- * new array, and what the server would refuse is caught before an autosave sends it.
+ * Every editor of a script's steps reads and writes `script.stages`: every edit is a new
+ * array, and what the server would refuse is caught before a save sends it.
  */
 
 function stage(id: string, name: string, extra: Partial<ConversationStage> = {}): ConversationStage {
@@ -40,37 +32,8 @@ function script(...stages: ConversationStage[]): CallScript {
 
 const ids = (s: CallScript) => sectionsOf(s).map((x) => x.id);
 
-describe("one model for the canvas and the list", () => {
+describe("editing the steps", () => {
   const base = script(stage("greet", "Greet"), stage("need", "Find the need"), stage("close", "Close"));
-
-  it("numbers both views from the array order, so a reorder renumbers both", () => {
-    const moved = moveSection(base, 2, 0);
-    expect(ids(moved)).toEqual(["close", "greet", "need"]);
-    // The canvas's implied "then" arrows follow the new order too.
-    expect(edgesOf(sectionsOf(moved)).filter((e) => e.kind === "next")).toEqual([
-      { from: "close", to: "greet", kind: "next", label: "Then" },
-      { from: "greet", to: "need", kind: "next", label: "Then" },
-    ]);
-  });
-
-  it("keeps a branch on the section it leaves through a reorder", () => {
-    const branched = updateSection(base, "need", { branches: [{ when: "they say no", target: "close" }] });
-    const moved = moveSection(branched, 1, 2);
-    expect(sectionsOf(moved).find((s) => s.id === "need")?.branches).toEqual([{ when: "they say no", target: "close" }]);
-    expect(edgesOf(sectionsOf(moved))).toContainEqual({ from: "need", to: "close", kind: "branch", label: "they say no", branch: 0 });
-  });
-
-  it("joins sections from the canvas: first as the way on, then as a branch to describe", () => {
-    const first = connect(base, "greet", "close");
-    expect(first.branch).toBeNull();
-    expect(sectionsOf(first.script)[0].otherwise).toBe("close");
-    const second = connect(first.script, "greet", "need");
-    expect(second.branch).toBe(0);
-    expect(sectionsOf(second.script)[0].branches).toEqual([{ when: "", target: "need" }]);
-    // The empty condition is what the editor asks the owner to fill in before it saves.
-    expect(validate(second.script).map((i) => i.field)).toContain("branch-0");
-    expect(connect(second.script, "greet", "greet").script).toBe(second.script);
-  });
 
   it("removes every way into a deleted section, so nothing points nowhere", () => {
     const wired = updateSection(updateSection(base, "greet", { otherwise: "close" }), "need", {
@@ -81,12 +44,6 @@ describe("one model for the canvas and the list", () => {
     expect(sectionsOf(after)[0].otherwise).toBe("");
     expect(sectionsOf(after)[1].branches).toEqual([{ when: "ready", target: "greet" }]);
     expect(validate(after)).toEqual([]);
-  });
-
-  it("stores a canvas move as a position and nothing else", () => {
-    const moved = setPosition(base, "need", { x: 120.6, y: 40.2 });
-    expect(sectionsOf(moved)[1].position).toEqual({ x: 121, y: 40 });
-    expect(ids(moved)).toEqual(ids(base));
   });
 
   it("gives a new section an id the server accepts and a name nobody else has", () => {
@@ -181,6 +138,12 @@ describe("AI proposals, kept part by part", () => {
     expect(applyChanges(current, proposal, new Set()).step_outcomes).toBeUndefined();
   });
 
+  it("drops an outcome the owner emptied in the review rather than sending a blank one", () => {
+    const proposal = { ...current, step_outcomes: [{ step: 1, outcome: "They said yes." }] };
+    const emptied = { ...current, step_outcomes: [{ step: 1, outcome: "" }] };
+    expect(applyChanges(current, proposal, new Set(["part:step_outcomes"]), emptied).step_outcomes).toEqual([]);
+  });
+
   it("keeps an AI example flagged unread until the owner says they read it", () => {
     const example = [{ speaker: "agent" as const, text: "Hello." }];
     const proposal: CallScript = { ...current, example_exchange: example, example_needs_review: true };
@@ -223,39 +186,30 @@ describe("AI proposals, kept part by part", () => {
     expect(sectionsOf(kept)[1]).toMatchObject({ name: "Prices", instruction: "Say the price slowly" });
   });
 
-  it("writes the history note from what changed", () => {
-    const draft = updateSection(current, "price", { instruction: "new" });
-    expect(changeSummary(current, draft)).toBe('Changed "Price"');
-    expect(changeSummary(current, moveSection(current, 0, 1))).toBe("Changed the order of the steps");
+  it("offers a step whose answers or own line alone changed, in words, and keeps them", () => {
+    const was = stage("price", "Price", {
+      mode: "say",
+      step: 2,
+      scripts: { "te-IN": "Old line." },
+      qa: [{ question: "How much?", answer: "Ask the team." }],
+    });
+    const now = { ...was, qa: [{ question: "How much?", answer: "It starts at 500.", translations: { "te-IN": { question: "Entha?", answer: "500 nunchi." } } }] };
+    expect(diffScripts(script(was), script(now)).map((c) => c.id)).toEqual(["change:price"]);
+    expect(sectionsOf(applyChanges(script(was), script(now), new Set(["change:price"])))[0].qa).toEqual(now.qa);
+    expect(diffScripts(script(was), script({ ...was, scripts: { "te-IN": "New line." } }))).toHaveLength(1);
+    expect(diffScripts(script(was), script({ ...was, scripts: { "te-IN": " Old  line. " } }))).toEqual([]);
+
+    const read = sectionReadable(sectionsOf(script(now))[0]);
+    expect(read).toContain('Says word for word in Telugu: "Old line."');
+    expect(read).toContain('If they say "How much?": "It starts at 500."');
+    expect(read).toContain('In Telugu: "Entha?" → "500 nunchi."');
+    // The compiled outline points at a block of the prompt; an owner is shown the words.
+    expect(read).not.toContain("[SCENARIO SCRIPTS]");
+    expect(read).not.toContain("Say:");
+    const toned = sectionReadable(sectionsOf(script(stage("a", "A", { scripts: { "en-IN": "Hi." } })))[0]);
+    expect(toned).toContain('Says in English: "Hi."');
   });
 
-  it("copies sections into text when the owner switches to writing by hand", () => {
-    const wired = updateSection(current, "greet", { branches: [{ when: "angry", target: "hand_over" }] });
-    const text = scriptAsText(wired);
-    expect(text).toContain("1. Greet: Do Greet");
-    expect(text).toContain("When angry: hand the caller to a person.");
-  });
-
-  it("keeps the opening line its own words when written out by hand (audit W2)", () => {
-    const opened = {
-      ...current,
-      opening_line: "Hello, Sunrise Homes.",
-      outbound_opening_line: "Hello, this is Sunrise Homes calling.",
-      business_line: "We sell flats in Hyderabad.",
-    };
-    // As `call_script._section_of` reads each opening from the text.
-    const sectionOf = (text: string, header: string) => {
-      const lines = text.split("\n");
-      const start = lines.findIndex((line) => line.trim() === header);
-      const end = lines.findIndex((line, i) => i > start && line.startsWith("["));
-      return lines.slice(start + 1, end < 0 ? lines.length : end).join("\n").trim();
-    };
-    const text = scriptAsText(opened);
-    expect(sectionOf(text, "[OPENING ON CALLS YOU PLACE]")).toBe("Hello, this is Sunrise Homes calling.");
-    expect(sectionOf(scriptAsText({ ...opened, outbound_opening_line: "" }), "[OPENING]")).toBe(
-      "Hello, Sunrise Homes.",
-    );
-  });
 });
 
 describe("an owner reads steps, never sections", () => {
@@ -265,22 +219,5 @@ describe("an owner reads steps, never sections", () => {
     expect(messages.join(" ")).not.toMatch(/section/i);
     expect(messages).toContain("Give this step a name.");
     expect(messages).toContain("This goes to a step that is not there any more.");
-  });
-});
-
-describe("the flow canvas lays steps out to its width", () => {
-  it("fits more steps to a row on a wider canvas, and never fewer than one", () => {
-    expect(columnsFor(300)).toBe(1);
-    expect(columnsFor(1100)).toBeGreaterThan(columnsFor(600));
-    expect(columnsFor(1100, 232)).toBeLessThan(columnsFor(1100));
-  });
-
-  it("wraps rows left to right, so step n+1 is to the right or starts the next row", () => {
-    const [a, b, c, d] = [0, 1, 2, 3].map((i) => autoPosition(i, 3));
-    expect(b.y).toBe(a.y);
-    expect(b.x).toBeGreaterThan(a.x);
-    expect(c.x).toBeGreaterThan(b.x);
-    expect(d.x).toBe(a.x);
-    expect(d.y).toBeGreaterThan(a.y);
   });
 });

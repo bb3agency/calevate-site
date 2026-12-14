@@ -59,6 +59,7 @@ import {
   SIGN_OUT_INCOMPLETE_VALUE,
 } from "@/components/authn/sidebarSignOut";
 import { ApiProblem } from "@/lib/api/client";
+import { latestFailure } from "@/lib/api/latestOutcome";
 import { OTP_LENGTH, OTP_RESEND_COOLDOWN_MS } from "@/lib/authn/otp";
 import { MAX_PASSWORD_CHARS } from "@/lib/authn/password";
 import { AUTHN_CODES, codeOf } from "@/lib/authn/problems";
@@ -273,7 +274,7 @@ export function SignInForm({
           inputRef={codeField}
         />
 
-        <AuthProblemNotice error={submitCode.error ?? resend.error} />
+        <AuthProblemNotice error={latestFailure(submitCode, resend)} />
 
         {/* Announced politely: the person asked for this and is not interrupted by it. */}
         <p role="status" className="min-h-5 text-body text-ink-muted">

@@ -548,6 +548,9 @@ function PackPicker({
     ? (formatISTDate(card.credit_lapses_on_if_bought_now) ?? lapseDateFromToday(card.credit_expiry_months))
     : null;
 
+  const changesOn = card.next_change ? formatISTDate(card.next_change.effective_from) : null;
+  const later = laterRates(card, selected);
+
   return (
     <div className="space-y-5">
       {/* Not a `<form>`: nothing is submitted. The answer is a rendering of the catalogue
@@ -661,6 +664,19 @@ function PackPicker({
         <p role="status" aria-label="What this amount buys" className="text-ink">
           {selected && labels ? <RatesLine selected={selected} labels={labels} /> : null}
         </p>
+        {changesOn && (selected === null || !labels || later !== null) ? (
+          /* A scheduled card (D-550): said before the button, since what is bought today keeps
+             today's rates and what is bought after the day does not. */
+          <p>
+            {later !== null && labels ? (
+              <>
+                From {changesOn}: <RatesLine selected={later} labels={labels} />
+              </>
+            ) : (
+              <>Rates change on {changesOn}.</>
+            )}
+          </p>
+        ) : null}
         {lapse && (
           /* D-900: the term and its date are on screen before the button; what it does not
              change (credit already held) is one tap away. */
@@ -712,6 +728,18 @@ function RatesLine({ selected, labels }: { selected: Selection; labels: TierLabe
       )}
     </>
   );
+}
+
+/**
+ * The same choice at the scheduled card's rates, or null when nothing is scheduled, nothing is
+ * chosen, or this pack costs the same on it. Matched by pack, which is the row the server prices.
+ */
+function laterRates(card: CreditPacks, selected: Selection | null): Selection | null {
+  const pack = card.next_change?.packs.find((p) => p.pack_id === selected?.pack.pack_id);
+  if (!selected || !pack) return null;
+  return VOICE_TIERS.some((tier) => packRate(pack, tier) !== packRate(selected.pack, tier))
+    ? { kind: "pack", pack, amount: selected.amount }
+    : null;
 }
 
 /** Skeleton in the picker's own shape: a field, then a grid of cards. */

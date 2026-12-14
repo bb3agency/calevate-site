@@ -21,7 +21,7 @@ import {
 import { attentionKey } from "./attention";
 import { apiRequest, type Session } from "./client";
 import { untilRefused } from "./queryRetry";
-import { lensBody, type LeadLens } from "./leads";
+import { lensBody, rereadMovedLeads, type LeadLens } from "./leads";
 import type { components, paths } from "./schema";
 
 type Schemas = components["schemas"];
@@ -725,6 +725,7 @@ export function useAddLeadsToCampaign(session: Session) {
   return useMutation({
     mutationFn: (chosen: LeadsToCampaign) => addLeadsToCampaign(session, chosen),
     onSuccess: () => refreshCampaigns(client, session.orgSlug),
+    onError: (error) => rereadMovedLeads(client, session.orgSlug, error),
   });
 }
 

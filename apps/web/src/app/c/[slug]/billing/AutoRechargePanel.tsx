@@ -35,6 +35,7 @@ import {
 import { useCreditPacks } from "@/lib/api/billing";
 import { ApiProblem, type Session } from "@/lib/api/client";
 import { useWriteAccess } from "@/lib/api/hooks";
+import { latestFailure } from "@/lib/api/latestOutcome";
 import { rupeeProblem } from "@/lib/api/credits";
 import { openRazorpayCheckout } from "@/lib/razorpayCheckout";
 
@@ -167,13 +168,15 @@ export function AutoRechargePanel({
       ? startFeedback.status
       : confirmFeedback.status;
 
-  const persist = (enabled: boolean) =>
+  const persist = (enabled: boolean) => {
+    setCheckoutProblem(null);
     saveFeedback.run({
       enabled,
       threshold_inr: threshold,
       amount_inr: amount,
       monthly_cap_inr: cap,
     });
+  };
 
   const approve = async () => {
     setWindowNote(null);
@@ -343,7 +346,7 @@ export function AutoRechargePanel({
         </div>
 
         {fieldProblem && <p className="text-meta text-ink-muted">{fieldProblem}</p>}
-        <ProblemNotice error={save.error ?? start.error ?? checkoutProblem ?? confirm.error} />
+        <ProblemNotice error={checkoutProblem ?? latestFailure(save, start, confirm)} />
         {start.error instanceof ApiProblem && start.error.code === NEEDS_CONTACT && (
           // The approval needs the approver's mobile, added on Your account (D-976).
           <Link className={SECONDARY_BUTTON_SM} href={ADD_MOBILE_NUMBER_PATH}>

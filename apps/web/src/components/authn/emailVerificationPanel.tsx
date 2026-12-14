@@ -20,6 +20,7 @@ import { useMutation } from "@tanstack/react-query";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { AuthProblemNotice } from "@/components/authn/fields";
 import { OtpInput } from "@/components/interior/otp-input";
+import { latestFailure } from "@/lib/api/latestOutcome";
 import type { RealmAuthn } from "@/lib/authn/realm";
 import { OTP_LENGTH, OTP_RESEND_COOLDOWN_MS } from "@/lib/authn/otp";
 import { codeWasJustSent } from "@/lib/authn/problems";
@@ -125,7 +126,7 @@ export function EmailVerificationPanel({
         shakeKey={shakes}
         readOnly={verify.isPending}
       />
-      <AuthProblemNotice error={verify.error ?? requestCode.error} />
+      <AuthProblemNotice error={latestFailure(verify, requestCode)} />
       <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
         <ActionButton
           type="submit"

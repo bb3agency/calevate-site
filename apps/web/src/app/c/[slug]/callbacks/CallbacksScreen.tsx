@@ -26,6 +26,7 @@ import {
   formatPhone,
 } from "@/components/ui";
 import {
+  CALLBACK_LIST_LIMIT,
   useCallbacks,
   useCancelCallback,
   useChangeCallbacks,
@@ -402,7 +403,11 @@ export function CallbacksScreen() {
         <SegmentedControl label="Which call-backs" options={VIEWS} value={view} onValueChange={setView} />
         {rows && (
           <p className="text-meta text-ink-muted">
-            <span className="font-semibold tabular-nums text-ink">{formatCount(rows.length)}</span>{" "}
+            {/* The read stops at its page size, so a full page is "at least this many". */}
+            <span className="font-semibold tabular-nums text-ink">
+              {formatCount(rows.length)}
+              {rows.length >= CALLBACK_LIST_LIMIT ? "+" : ""}
+            </span>{" "}
             {openOnly ? "still to come" : rows.length === 1 ? "call-back" : "call-backs"}
           </p>
         )}

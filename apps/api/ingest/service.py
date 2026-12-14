@@ -707,8 +707,8 @@ async def ingest_lead(
     if agent_id is None:
         raise ProblemError.business_rule(
             "agent_not_published",
-            "This agent has not been published to the voice platform yet.",
-            remediation="Publish the agent from the admin console, then resend the lead.",
+            "This agent is not set up to make calls yet.",
+            remediation="Switch the agent on, then send the lead again.",
         )
 
     if agent_allowed is not None:

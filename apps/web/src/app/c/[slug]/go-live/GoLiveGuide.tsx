@@ -105,6 +105,7 @@ export function GoLiveGuide({ slug }: { slug: string }) {
           <SwitchOnStep
             guide={data}
             agentHref={(id) => to(`/agents/${id}`)}
+            lineHref={(id) => (id === null ? to("/inbound") : `${to(`/inbound/${id}`)}#line-numbers`)}
             newAgentHref={to("/agents/new")}
             onBack={() => go("number")}
             onFinished={() => router.push(to(""))}
@@ -375,12 +376,15 @@ function NumberStep({
 function SwitchOnStep({
   guide,
   agentHref,
+  lineHref,
   newAgentHref,
   onBack,
   onFinished,
 }: {
   guide: GoLive;
   agentHref: (id: string) => string;
+  /** One line's numbers, or every line (`null`) when there is a choice to make. */
+  lineHref: (id: string | null) => string;
   /** Where an account with no agent makes one. */
   newAgentHref: string;
   onBack: () => void;
@@ -400,6 +404,9 @@ function SwitchOnStep({
   const onNumbers = new Set(
     lines.isSuccess ? lines.data.filter((line) => line.numbers.length > 0).map((line) => line.agent_id) : [],
   );
+  // An account with lines is answered only through them, so a number on none of them (bought to
+  // call out from, or taken off its line) leaves nothing to switch on until it joins one.
+  const numberOffLine = !live && lines.isSuccess && lines.data.length > 0 && onNumbers.size === 0;
   const switches = !lines.isSuccess
     ? []
     : lines.data.length === 0
@@ -416,6 +423,17 @@ function SwitchOnStep({
       onSubmit={() => finish.mutate(undefined, { onSuccess: onFinished })}
     >
       <WaitingLines lines={lines} />
+      {numberOffLine ? (
+        <EmptyState
+          className="rounded-card border border-line"
+          message={GO_LIVE.numberOffLine}
+          action={
+            <Link href={lineHref(lines.data.length === 1 ? lines.data[0].id : null)} className={PRIMARY_BUTTON}>
+              {GO_LIVE.putNumberOnLine}
+            </Link>
+          }
+        />
+      ) : null}
       {agents.isError ? <ProblemNotice error={agents.error} onRetry={() => void agents.refetch()} /> : null}
       {agents.isPending ? <Skeleton rows={2} label="Getting your agents…" /> : null}
       {switches.length > 0 ? (
