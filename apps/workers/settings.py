@@ -1821,7 +1821,8 @@ CRON_JOBS = [
     _cron(
         traced_job(sweep_due_erasures),
         walk=bounded(
-            "one admin read, then one tenant_session per due closure, capped at SWEEP_BUDGET"
+            "one admin read, then one tenant_session per due closure, capped at SWEEP_BUDGET; "
+            "then the same over one page of erased accounts"
         ),
         minute={ERASURE_FILING_MINUTE},
         max_tries=WORKER_MAX_TRIES,

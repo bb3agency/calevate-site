@@ -460,7 +460,7 @@ export function TeamScreen() {
           <p>They are signed out now. You can invite them back later.</p>
           {/* Said BEFORE the click; the "Access removed" notice reports it afterwards,
               which is the wrong moment to learn it. */}
-          <p>Their leads stay assigned to them.</p>
+          <p>Their leads stay assigned to them. Invitations they sent that nobody used stop working.</p>
         </ConfirmDialog>
       )}
     </div>

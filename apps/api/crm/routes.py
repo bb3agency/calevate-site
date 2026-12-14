@@ -235,9 +235,9 @@ async def _require_export_code(
     """A code typed for this export (D-730): the file carries every number in full out of
     the building, so a session left open must not be enough to take it.
 
-    An operator in a view-as session is not asked: entering the account already took a
-    code typed for that entry (`admin/routes.py::mint_impersonation_grant`), within the
-    hour the grant lives, and their session holds no client cookie to prove one against.
+    An operator in a view-as session is not asked: their session holds no client cookie to
+    prove a code against. What bounds them is the admin sign-in's second factor, the grant
+    and its start row (D-791), and the audit row every export writes.
     """
     if principal.impersonating:
         return

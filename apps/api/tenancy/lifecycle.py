@@ -80,7 +80,10 @@ async def assert_account_open(session: AsyncSession, *, tenant_id: UUID) -> None
             "account_closed",
             "This account has been closed.",
             remediation=(
-                "Closing an account is final — set up a new client account if they are coming back."
+                "Its records are erased, so set up a new client account if they are coming back."
+                if deleted_at is not None
+                else "It can be reopened until its records are erased. Reopen it on the client's "
+                "page, or contact support."
             ),
         )
 

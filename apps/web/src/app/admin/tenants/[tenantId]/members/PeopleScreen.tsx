@@ -163,7 +163,8 @@ export function PeopleScreen({ tenantId }: { tenantId: string }) {
             ))}
             <p>
               Removing somebody takes effect on their very next request and cannot be undone
-              from here. Their leads stay assigned to them.
+              from here. Their leads stay assigned to them. Invitations they sent that nobody
+              used stop working.
             </p>
           </>
         }

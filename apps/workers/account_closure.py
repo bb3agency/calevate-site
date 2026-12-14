@@ -25,6 +25,10 @@ queueing the same worker. There is no second eraser here and no erase statement 
 kind: this module contains no DELETE and no UPDATE that clears a personal field, and if one
 ever appears in it, that is the defect.
 
+The same tick then passes over accounts already erased and calls
+`retention.clear_erased_account` for each, so one erased by a release that left its lead
+sources and saved sign-ins open is finished without anybody running SQL.
+
 A tenant that fails is ONE tenant that failed. `retention.apply_retention` learned that the
 hard way (P6.2: one bad row ended the night's sweep for every tenant after it, silently,
 because the raise was not `arq.Retry` and `max_tries` defaulted to 1). Same shape here, for
@@ -67,6 +71,8 @@ from apps.api.tenancy.closure import (
     record_erasure_attempt,
 )
 from apps.workers.email_render import from_text
+from apps.workers.fleet_walk import WalkCursor, rotating_page
+from apps.workers.retention import clear_erased_account
 from apps.workers.whatsapp import (
     SendStatus,
     WhatsAppMessage,
@@ -112,6 +118,9 @@ SWEEP_BUDGET: Final = 200
 
 #: How many stuck accounts the alarm names; the rest are counted.
 STUCK_NAMED: Final = 20
+
+#: The resume point of the pass over accounts already erased (`fleet_walk.WalkCursor`).
+ERASED_WALK: Final = "erased_accounts"
 
 #: The minute past the hour `sweep_due_erasures` fires on. `settings.py` builds the
 #: registration from this, the convention ten of its neighbours already follow — two
@@ -635,7 +644,14 @@ async def sweep_due_erasures(ctx: dict[str, Any]) -> str:
         if await _record_failure(tenant_id) >= ERASURE_STUCK_AFTER:
             stuck.append(tenant_id)
 
-    totals = {"due": len(due), "filed": filed, "failed": failed}
+    cleared, uncleared = await _clear_erased_accounts()
+    totals = {
+        "due": len(due),
+        "filed": filed,
+        "failed": failed,
+        "erased_cleared": cleared,
+        "erased_failed": uncleared,
+    }
     log.info("closure_sweep", extra=totals)
     if failed:
         alert(
@@ -645,6 +661,16 @@ async def sweep_due_erasures(ctx: dict[str, Any]) -> str:
                 f"{failed} of {len(due)} account(s) past their erasure date were not "
                 "filed this tick. Their data is still held past the date the client was "
                 "given; the sweep runs again in an hour and will retry them."
+            ),
+        )
+    if uncleared:
+        alert(
+            "WORKER_TERMINAL",
+            "erased_accounts_still_open",
+            detail=(
+                f"{uncleared} erased account(s) could not be checked for lead sources and "
+                "saved sign-ins still open, so new people's details may still reach them. "
+                "The sweep tries again; read erased_account_clear_failed for the account ids."
             ),
         )
     if stuck:
@@ -663,6 +689,39 @@ async def sweep_due_erasures(ctx: dict[str, Any]) -> str:
             ),
         )
     return json.dumps(totals)
+
+
+async def _erased_accounts(after: str | None, limit: int) -> list[UUID]:
+    async with admin_session() as directory:
+        rows = await directory.execute(
+            text(
+                "SELECT id FROM organizations WHERE deleted_at IS NOT NULL "
+                "AND (CAST(:after AS uuid) IS NULL OR id > CAST(:after AS uuid)) "
+                "ORDER BY id LIMIT :limit"
+            ),
+            {"after": after, "limit": limit},
+        )
+        return [UUID(str(row)) for row in rows.scalars()]
+
+
+async def _clear_erased_accounts() -> tuple[int, int]:
+    """One page of erased accounts per tick, the next tick continuing after it. Returns
+    (accounts that had something open, accounts that failed)."""
+    cursor = WalkCursor(ERASED_WALK)
+    cleared = failed = 0
+    for tenant_id in await rotating_page(ERASED_WALK, _erased_accounts, limit=SWEEP_BUDGET):
+        try:
+            async with tenant_session(tenant_id) as scoped:
+                ended = await clear_erased_account(scoped, tenant_id=tenant_id)
+        except Exception:
+            failed += 1
+            log.exception("erased_account_clear_failed", extra={"tenant_id": str(tenant_id)})
+        else:
+            if any(ended.values()):
+                cleared += 1
+                log.warning("erased_account_cleared", extra={"tenant_id": str(tenant_id), **ended})
+        await cursor.reached_key(str(tenant_id))
+    return cleared, failed
 
 
 async def _record_failure(tenant_id: UUID) -> int:

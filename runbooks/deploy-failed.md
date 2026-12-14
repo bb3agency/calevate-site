@@ -397,8 +397,23 @@ sudo -u calevate nano /var/www/calevate/.env      # ENGINE=bolna or pipecat
 From 0.12.0 go back to 0.11.0 (`7045cf5ce`) and no further: before it there is no list of engines that are
 gone, and before 0.10.0 no engine our agents are on. 0.11.0 does not know the new names of fourteen
 call settings (the pause before an answer, the silence waits, the reply length and others, renamed by
-`d4e8b1c6a2f9`), so while it runs each is at its default; the saved values are there when you
-come forward again.
+`d4e8b1c6a2f9`), so it reads each at its default, not at what was saved on the console. Before you roll
+back, copy the saved values under the names it knows (the release running now ignores the copies):
+
+```
+sudo -u postgres psql -d calevate -v ON_ERROR_STOP=1 -c "INSERT INTO platform_settings (key, value, updated_by, note) SELECT n.old, s.value, s.updated_by, 'Copied for a rollback to 0.11.0' FROM platform_settings s JOIN (VALUES ('call_acknowledgements','thinnest_acknowledgements'), ('call_temperature_tenths','thinnest_agent_temperature_tenths'), ('call_early_answers','thinnest_early_answers'), ('call_end_after_silence_seconds','thinnest_end_after_silence_seconds'), ('call_interrupt_words','thinnest_interrupt_words'), ('call_nudge_after_seconds','thinnest_nudge_after_seconds'), ('call_nudge_count','thinnest_nudge_count'), ('call_opening_wait_ms','thinnest_opening_wait_ms'), ('in_call_model_default','thinnest_own_model_default'), ('call_reask_after_ms','thinnest_reask_after_ms'), ('call_reply_length','thinnest_reply_length'), ('call_thinking_delay_ms','thinnest_thinking_delay_ms'), ('call_thinking_repeat_ms','thinnest_thinking_repeat_ms'), ('call_turn_silence_ms','thinnest_turn_silence_ms')) AS n(new, old) ON n.new = s.key ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_by = EXCLUDED.updated_by, note = EXCLUDED.note, updated_at = now() RETURNING key, value"
+```
+
+It prints one line per setting that was ever saved; `INSERT 0 0` means all fourteen are at their defaults and
+nothing is lost. If you already rolled back, run it now: the servers pick it up without a restart. An agent
+published on 0.11.0 before the copy keeps the defaults until it is published again.
+
+Once you are forward again, delete the copies. The values under the new names are untouched; one changed
+on the console while 0.11.0 ran has to be set again.
+
+```
+sudo -u postgres psql -d calevate -v ON_ERROR_STOP=1 -c "DELETE FROM platform_settings WHERE starts_with(key, 'thinnest_') RETURNING key, value"
+```
 
 ## 5. Failed at `deploy web` or the nginx steps
 

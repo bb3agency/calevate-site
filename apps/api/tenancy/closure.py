@@ -115,10 +115,9 @@ the boundary between them is structural rather than a convention:
   it.
 * The trials one is on `tenant_trials` and requires a trial row. A closure of an account
   that never had a trial has none, so `workers/trials.py` cannot see it.
-* An account that is BOTH — a trial client an operator also closed — can be seen by both,
-  and that is safe rather than merely tolerable: `request_tenant_erasure` dedupes on the
-  open request under an advisory lock and a partial unique index, so the two converge on
-  one request and one certificate.
+* An account that is BOTH — a trial client an operator also closed — is this one's alone:
+  the closure's date is the one the client was emailed, so the trials sweep leaves an account
+  that has one to it. `request_tenant_erasure` dedupes on the open request regardless.
 
 Two columns answering "when is this account's data due" is still one more than a system
 should have, and the convergence — trials stamping `organizations.erase_after` through
@@ -183,6 +182,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 #: erasure's own precondition (`tenant_erasure.assert_erasable`), and a close that produced
 #: a status the eraser refuses would schedule a deadline nothing can discharge.
 from apps.api.compliance.tenant_erasure import REQUIRED_STATUS as CLOSED_STATUS
+from apps.api.compliance.tenant_erasure import withdraw_open_erasure
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.tenancy.business_profile import account_go_live_blockers
@@ -409,10 +409,8 @@ async def close_account(
 
     await place_holds(session, tenant_id=tenant_id, reason="account_closed")
     await queue_hold_settlement(session, tenant_id=tenant_id)
-    # Its engine agents are deleted at the engine, in this transaction, through the outbox.
-    from apps.api.agents.service import retire_closing_account_agents
-
-    await retire_closing_account_agents(session, tenant_id=tenant_id)
+    # Its engine agents stay where they are, answering nobody, because a reopening puts its
+    # numbers back on them (`agents/lifecycle.restore_account_numbers`). The erasure deletes them.
     return _record(tenant_id, row)
 
 
@@ -470,23 +468,17 @@ async def restore_account(
     behind or stopped, the data is still there, and telling an operator "too late" about
     data that still exists would cost a client their account for a cron's tardiness.
 
-    The race with a sweep that has already FILED the erasure is settled by the same read
-    plus the CAS. `deleted_at` is written by the erasure WORKER in the same statement that
-    completes it (`tenant_erasure`'s invariant), so:
-
-    * filed and not yet executed → this restore succeeds, and the erasure job then finds
-      an account that is no longer `churned` and refuses it — `assert_erasable`'s
-      `tenant_not_closed`, which is exactly the right verdict and needs no new code;
-    * executed → `deleted_at` is set and this refuses.
-
-    There is no window in which both succeed, because both are guarded on the one column
-    the erasure writes.
+    An erasure already FILED and not yet run is withdrawn with the reopening
+    (`tenant_erasure.withdraw_open_erasure`). The account's row is locked first here, in
+    `assert_erasable` and in the erasure job, so one of three things is true: the job has not
+    started and finds nothing to run; it is running and this waits, then refuses on the
+    `deleted_at` it wrote; or it has run and this refuses.
 
     IDEMPOTENT on an account that is not closed: returns the current state unchanged,
     because "make this account open" is already true and a 409 for a satisfied intent is
     the shape RFC 9110 §9.2.2 argues against.
     """
-    current = await read_closure(session, tenant_id=tenant_id)
+    current = await read_closure(session, tenant_id=tenant_id, for_update=True)
     if current.is_erased:
         raise ProblemError.conflict(
             "tenant_already_erased",
@@ -516,6 +508,7 @@ async def restore_account(
     if row is None:
         return await read_closure(session, tenant_id=tenant_id)
 
+    await withdraw_open_erasure(session, tenant_id=tenant_id)
     log.warning("account_restored", extra={"tenant_id": str(tenant_id), "status": to_status})
     # Its held numbers answer again on the agents they were on (D-860), unless its wallet
     # still holds them.

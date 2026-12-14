@@ -58,6 +58,8 @@ function dueTone(complaint: AdminComplaint, now: number): NoticeTone {
  */
 export function CallComplaintsScreen() {
   const access = useAdminAccess("admin:tenants", "answer call complaints");
+  // The address carries a platform key, so only a superadmin may be shown it.
+  const setUp = useAdminAccess("platform:config", "set up call complaints");
   const complaints = useAdminComplaints(access.allowed);
   const [now] = useState(() => Date.now());
   if (access.refused) return <RestrictionNote reason={access.reason} />;
@@ -82,7 +84,7 @@ export function CallComplaintsScreen() {
         )}
       </Section>
 
-      <CallbackAddress />
+      {setUp.allowed && <CallbackAddress />}
     </div>
   );
 }

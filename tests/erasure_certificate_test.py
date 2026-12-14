@@ -488,5 +488,5 @@ def test_the_certificate_states_how_many_booked_calls_were_asked_to_be_called_of
         line for line in _erased_lines(**{deletion.RECALLED_DIALS_KEY: 2}) if "booked call" in line
     ]
     assert line.startswith("2 booked calls")
-    assert "asked to call them off" in line
+    assert "asked to be called off" in line
     assert "cancelled" not in line

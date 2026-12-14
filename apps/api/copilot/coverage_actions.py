@@ -706,7 +706,7 @@ async def _execute_disconnect(
 ) -> Executed:
     from apps.api.actions import credentials as creds
     from apps.api.actions import service as actions_service
-    from apps.api.actions.routes import resync_agents, revoke_at_vendor
+    from apps.api.actions.routes import resync_agents, revocable, revoke_at_vendor
 
     parsed = parse_args(_ConnectionArgs, args)
     agents = await actions_service.agents_using_credential(
@@ -721,7 +721,7 @@ async def _execute_disconnect(
     if not await creds.delete_credential(session, credential_id=parsed.connection_id):
         raise ProblemError.not_found("Connection")
     await resync_agents(session, agents)
-    await revoke_at_vendor(session, resolved)
+    await revoke_at_vendor(await revocable(session, resolved))
     return Executed(
         applied=True,
         detail="Disconnected.",

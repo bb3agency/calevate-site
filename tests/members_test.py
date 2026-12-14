@@ -25,7 +25,11 @@ import asyncio
 import uuid
 
 import httpx
+import pytest
+from apps.api.authn import invitations
+from apps.api.core.errors import ProblemError
 from apps.api.db.session import tenant_session, untenanted_session
+from apps.api.tenancy import members as members_service
 from sqlalchemy import text
 from tests.api_security_test import _make_tenant
 from tests.impersonation_grant_test import view_as_headers
@@ -544,3 +548,52 @@ async def test_a_role_cannot_be_granted_by_somebody_who_does_not_hold_it() -> No
     with pytest.raises(ProblemError) as unknown:
         assert_role_is_grantable("owner", "superadmin")
     assert unknown.value.code == "member_role_unknown", "roles outside this account's table"
+
+
+@pytest.mark.parametrize("how", ["removed", "demoted"])
+async def test_an_owner_who_loses_access_cannot_return_by_an_invitation_they_sent(
+    how: str,
+) -> None:
+    """The invitation may be to another address of their own. One a remaining owner sent
+    still works."""
+    tenant_id, _slug, _token = await _make_tenant("owner")
+    remaining = await _owner_user_id(tenant_id)
+    leaving, _ = await _colleague(tenant_id, role="owner")
+
+    async def invite(by: uuid.UUID) -> str:
+        async with tenant_session(tenant_id) as session:
+            _, token = await members_service.create_team_invitation(
+                session,
+                tenant_id=tenant_id,
+                actor_user_id=by,
+                actor_role="owner",
+                email=f"{uuid.uuid4().hex}@example.com",
+                role="owner",
+            )
+        return token
+
+    theirs, kept = await invite(leaving), await invite(remaining)
+    async with tenant_session(tenant_id) as session:
+        if how == "removed":
+            await members_service.remove_member(
+                session, actor_user_id=remaining, target_user_id=leaving
+            )
+        else:
+            await members_service.change_member_role(
+                session,
+                actor_user_id=remaining,
+                actor_role="owner",
+                target_user_id=leaving,
+                new_role="staff",
+                expected_role="owner",
+            )
+
+    with pytest.raises(ProblemError) as refused:
+        await invitations.accept_with_password(
+            token=theirs, password="three-unrelated-lanterns", name=None, ip=None
+        )
+    assert refused.value.code == "invitation_invalid"
+    joined = await invitations.accept_with_password(
+        token=kept, password="three-unrelated-lanterns", name=None, ip=None
+    )
+    assert joined.role == "owner"

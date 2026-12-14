@@ -113,6 +113,7 @@ from apps.api.compliance.processor_erasure import (
 )
 from apps.api.compliance.rights_desk import answer_with_completed_erasure
 from apps.api.compliance.subject_calls import SUBJECT_CALLS_SQL
+from apps.api.compliance.tenant_erasure import REQUIRED_STATUS, withdraw_open_erasure
 from apps.api.core.alerting import alert
 from apps.api.core.logging import get_logger
 from apps.api.db.base import uuid7
@@ -3263,7 +3264,7 @@ async def execute_deletion_request(ctx: dict[str, Any], payload: dict[str, Any])
                 "calls": "phone numbers, recording pointer and summary cleared",
                 "booked_dials": (
                     f"{dials_recalled} booked call(s) to this person not yet connected "
-                    "asked to be called off at the voice platform before they ring"
+                    "asked to be called off before they ring"
                 ),
                 "recordings": (
                     f"{recordings_destroyed} audio file(s) destroyed in object storage; "
@@ -3404,9 +3405,9 @@ async def execute_deletion_request(ctx: dict[str, Any], payload: dict[str, Any])
                 f"{MANUAL_ERASURE_SENTENCE}"
             )
             proof["engine_deletion"] = "unconfirmed_pending_vendor_api"
-        # Calls carried on our own carrier before D-763, and that carrier's recordings of
-        # them (D-668): quoted in the telephony task for the written request, the one
-        # erasure path left for them now that no carrier client remains.
+        # Calls carried on our own carrier, and a former carrier's recordings of some of them
+        # (D-668): quoted in the telephony task for the written request, because no carrier
+        # gives a way to delete one call's record.
         carrier_call_ids = sorted(
             {str(row[1]) for row in vendor_call_ids if row[1] is not None}
             | {str(row[2]) for row in vendor_call_ids if row[2] is not None}
@@ -3780,6 +3781,32 @@ async def _erase_tenant_leads(session: AsyncSession, *, tenant_id: UUID) -> tupl
         leads_erased += len(lead_ids)
 
 
+async def _end_intake_and_connections(session: AsyncSession) -> tuple[int, int]:
+    """Switch off this account's lead sources and delete its sign-ins to other services.
+    Returns (sources, connections). Both statements are scoped by RLS."""
+    sources = await session.execute(
+        text("UPDATE inbound_webhooks SET active = false, updated_at = now() WHERE active")
+    )
+    connections = await session.execute(text("DELETE FROM integration_credentials"))
+    return int(rowcount_of(sources) or 0), int(rowcount_of(connections) or 0)
+
+
+async def clear_erased_account(session: AsyncSession, *, tenant_id: UUID) -> dict[str, int]:
+    """End what an already erased account still has open. Call it only for one whose
+    `deleted_at` is set, on its own tenant session.
+
+    `execute_tenant_erasure` does this for every account it erases; an account erased by a
+    release that did not has sources still taking people's details in. Those leads arrived
+    after the certificate, so they are anonymized here too. Nothing to do costs two
+    statements: the leads are read only when a source was found open.
+    """
+    sources, connections = await _end_intake_and_connections(session)
+    leads = 0
+    if sources:
+        leads, _ = await _erase_tenant_leads(session, tenant_id=tenant_id)
+    return {"lead_sources": sources, "connections": connections, "leads": leads}
+
+
 #: Does this account hold anything under the knowledge-upload prefix? Scoped by RLS like
 #: every other read here — the question is about THIS tenant, and `LIMIT 1` because the
 #: answer is only ever "is it worth a list call". The first run's spoken brief is stored
@@ -3842,6 +3869,14 @@ async def execute_tenant_erasure(ctx: dict[str, Any], payload: dict[str, Any]) -
     request_id = UUID(str(payload["request_id"]))
 
     async with tenant_session(tenant_id) as session:
+        # The account's row first, locked to commit, so a reopening waits for this run or is
+        # seen by it. Checked before anything is erased: an object-store deletion does not come
+        # back when a later statement finds the account open and rolls the transaction back.
+        # NO KEY, so rows that only reference the account are still written meanwhile.
+        status = await session.scalar(
+            text("SELECT status FROM organizations WHERE id = :tid FOR NO KEY UPDATE"),
+            {"tid": tenant_id},
+        )
         row = (
             await session.execute(
                 # Locked to commit, as `execute_deletion_request` is: a re-driven copy
@@ -3856,6 +3891,9 @@ async def execute_tenant_erasure(ctx: dict[str, Any], payload: dict[str, Any]) -
             return "not_found"
         if row[0] is not None:
             return "already_completed"
+        if status != REQUIRED_STATUS:
+            await withdraw_open_erasure(session, tenant_id=tenant_id)
+            return "account_open"
 
         counts, held_until = await _erase_tenant_calls(
             session, tenant_id=tenant_id, request_id=request_id
@@ -4152,9 +4190,24 @@ async def execute_tenant_erasure(ctx: dict[str, Any], payload: dict[str, Any]) -
         # `deleted_at` stays NULL, no certificate is written, arq retries — which is
         # `StorageUnavailableError`'s shape on the recordings arm, for its reason.
         counts["indexed_documents_purged"] = await purge_tenant_index(session, tenant_id=tenant_id)
+        # THE OTHER WAY RECORDS ARRIVE: a form, a portal or an advert goes on posting people's
+        # names and numbers to the address it was given, and each would be a new lead on an
+        # account whose certificate says it holds none. Off, the address answers as one that
+        # never existed. And the client's own sign-ins to other services (its sheet, its
+        # calendar, its payment account), which are credentials for nothing from here.
+        sources, connections = await _end_intake_and_connections(session)
+        counts["lead_sources_closed"] = sources
+        counts["connections_deleted"] = connections
         # BEFORE the mark, in the same transaction: see `_WITHDRAW_ROUTES_SQL`. An
         # erased account must stop acquiring caller records, and this is the half of
         # that which is ours to perform.
+        from apps.api.agents.service import retire_erased_account_agents
+
+        # Read off the routes, so before they are withdrawn; after the outbox scrub above, which
+        # would delete the promise.
+        counts["engine_agents_retiring"] = await retire_erased_account_agents(
+            session, tenant_id=tenant_id
+        )
         withdrawn = await session.execute(text(_WITHDRAW_ROUTES_SQL), {"tid": tenant_id})
         counts["engine_routes_withdrawn"] = int(rowcount_of(withdrawn) or 0)
 
@@ -4191,8 +4244,17 @@ async def execute_tenant_erasure(ctx: dict[str, Any], payload: dict[str, Any]) -
                 "engine_agent_routes": (
                     f"{counts['engine_routes_withdrawn']} voice-platform routing entr(ies) "
                     "withdrawn, so no further call reaching this account's agents is "
-                    "recorded here; removing the agents at the voice platform and "
-                    "releasing the telephone numbers are manual steps with those vendors"
+                    f"recorded here; {counts['engine_agents_retiring']} agent(s) asked to be "
+                    "removed where they ran, and the telephone numbers given up by the "
+                    "account's closure, neither of which this certificate confirms"
+                ),
+                "lead_sources": (
+                    f"{counts['lead_sources_closed']} lead source(s) switched off, so a form "
+                    "or portal still sending people's details to this account is refused"
+                ),
+                "connections": (
+                    f"{counts['connections_deleted']} saved sign-in(s) to the client's own "
+                    "other services deleted"
                 ),
                 "calls": "phone numbers, recording pointer and summary cleared",
                 "recordings": (
@@ -4306,8 +4368,8 @@ async def execute_tenant_erasure(ctx: dict[str, Any], payload: dict[str, Any]) -
         # every pending message of this tenant.
         dials_recalled = await enqueue_erasure_recall(session, tenant_id=tenant_id, call_ids=None)
         proof["actions"]["booked_dials"] = (
-            f"{dials_recalled} booked call(s) not yet connected asked to be called off at "
-            "the voice platform before they ring"
+            f"{dials_recalled} booked call(s) not yet connected asked to be called off "
+            "before they ring"
         )
 
         # THE OBLIGATIONS, RECORDED (D-433). No vendor call is made from here:
@@ -4351,8 +4413,8 @@ async def execute_tenant_erasure(ctx: dict[str, Any], payload: dict[str, Any]) -
                 "not confirmed deleted yet; a person asks for it and records the answer on the "
                 "erasure task"
             )
-        # OUR FORMER CARRIER (before D-763): every call it connected for this client, by its
-        # own id. `carrier_call_id` is never cleared by an erasure arm, so it is still here.
+        # THE CARRIER: every call it connected for this client, by its own id.
+        # `carrier_call_id` is never cleared by an erasure arm, so it is still here.
         carrier_call_ids = [
             str(ref)
             for ref in (

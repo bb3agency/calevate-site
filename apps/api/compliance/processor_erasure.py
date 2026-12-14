@@ -109,7 +109,7 @@ __all__ = [
 #: role, and a row written today must still be readable after a vendor swap.
 #:
 #: `telephony` is the carrier, where the call's audio terminates, so it holds the numbers,
-#: its call records and the sound of the call. Calls placed on our former carrier leg carry
+#: its call records and the sound of the call. Calls our own loop runs carry
 #: its call ids (`calls.carrier_call_id`) and recording ids (`calls.carrier_recording_id`),
 #: and both erasures quote them in a `telephony` task; the "telephone carrier" entry in
 #: `deletion.ERASURE_EXCEPTIONS` is the certificate's side of the same obligation.
@@ -152,11 +152,10 @@ MANUAL_ERASURE_SENTENCE: Final = (
     "naming these calls is sent to it, and its answer is recorded on the erasure task"
 )
 
-#: The former owned-runtime engine, whose refs (`pipecat:<tenant>:<id>`, `pckb_<digest>`)
-#: still sit on historical call rows and name rows in OUR database rather than objects at a
-#: vendor. Quoting them in a vendor request would ask a vendor to delete something it never
-#: held — and the `pipecat:` refs are not id-shaped, so the task INSERT would raise and take
-#: the whole erasure down with it.
+#: Our own call loop, whose refs (`pipecat:<tenant>:<id>`, `pckb_<digest>`) name rows in OUR
+#: database rather than objects at a vendor. Quoting them in a vendor request would ask a
+#: vendor to delete something it never held, and the `pipecat:` refs are not id-shaped, so the
+#: task INSERT would raise and take the whole erasure down with it.
 OWN_RUNTIME_ENGINES: Final = frozenset({"pipecat"})
 
 #: `open` — the erasure ran, this processor holds a copy, nobody has asked yet.

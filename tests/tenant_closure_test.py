@@ -35,6 +35,7 @@ from typing import Any
 from uuid import UUID
 
 import pytest
+from apps.api.actions.credentials import create_credential
 from apps.api.admin import service as admin_service
 from apps.api.admin.closure_routes import close_account_confirmation
 from apps.api.admin.routes import (
@@ -42,6 +43,7 @@ from apps.api.admin.routes import (
     readdress_invitation_confirmation,
 )
 from apps.api.billing.plans import IST
+from apps.api.billing.trials import end_trial, start_trial
 from apps.api.compliance import tenant_erasure
 from apps.api.compliance.service import account_stopped_blocker
 from apps.api.core.errors import ProblemError
@@ -49,8 +51,11 @@ from apps.api.db.session import admin_session, tenant_session, untenanted_sessio
 from apps.api.main import app
 from apps.api.tenancy import closure
 from apps.api.tenancy.lifecycle import assert_account_open
+from apps.workers import account_closure
 from apps.workers.account_closure import NOTICE_JOB, sweep_due_erasures
-from apps.workers.retention import execute_tenant_erasure
+from apps.workers.fleet_walk import WalkCursor
+from apps.workers.retention import clear_erased_account, execute_tenant_erasure
+from apps.workers.trials import _file_erasure_if_due
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
@@ -560,6 +565,105 @@ async def test_the_sweep_files_exactly_one_erasure_once_the_date_has_passed() ->
     assert str(rows[0][0]) == "Client asked us to stop"
 
 
+async def _leave_open(tenant_id: UUID) -> None:
+    """A lead source still on, a saved sign-in, and a lead the source brought in."""
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text(
+                "INSERT INTO inbound_webhooks (id, tenant_id, source, secret_ref) "
+                "VALUES (:id, :t, 'website_form', 'a-shared-secret')"
+            ),
+            {"id": uuid.uuid4(), "t": tenant_id},
+        )
+        await create_credential(
+            session, tenant_id=tenant_id, kind="razorpay", label="Payments", secret="rzp"
+        )
+        await session.execute(
+            text(
+                "INSERT INTO leads (id, tenant_id, agent_id, phone_e164, name, source, status, "
+                "data) SELECT :id, :t, id, :p, 'Ravi', 'webhook', 'new', '{}' "
+                "FROM agents LIMIT 1"
+            ),
+            {"id": uuid.uuid4(), "t": tenant_id, "p": f"+9198{uuid.uuid4().int % 10**8:08d}"},
+        )
+
+
+async def _still_open(tenant_id: UUID) -> tuple[int, int, int]:
+    async with tenant_session(tenant_id) as session:
+        row = (
+            await session.execute(
+                text(
+                    "SELECT (SELECT count(*) FROM inbound_webhooks WHERE active), "
+                    "(SELECT count(*) FROM integration_credentials), "
+                    "(SELECT count(*) FROM leads WHERE name IS NOT NULL)"
+                )
+            )
+        ).one()
+    return int(row[0]), int(row[1]), int(row[2])
+
+
+async def _erased_tenant() -> UUID:
+    tenant_id = await _tenant()
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text(
+                "UPDATE organizations SET status = 'churned', closed_at = now(), "
+                "deleted_at = now() WHERE id = :t"
+            ),
+            {"t": tenant_id},
+        )
+    return tenant_id
+
+
+async def _next_tick_starts_at(tenant_id: UUID) -> None:
+    """One tick covers a page of erased accounts, and other tests leave their own."""
+    await WalkCursor(account_closure.ERASED_WALK).reached_key(str(UUID(int=tenant_id.int - 1)))
+
+
+@pytest.mark.asyncio
+async def test_the_sweep_ends_what_an_already_erased_account_still_has_open() -> None:
+    """An account erased before the erasure closed its sources goes on receiving people's
+    names and numbers. An open account's are its own."""
+    erased, open_account = await _erased_tenant(), await _tenant()
+    for tenant_id in (erased, open_account):
+        await _leave_open(tenant_id)
+    await _next_tick_starts_at(erased)
+
+    await sweep_due_erasures({})
+
+    assert await _still_open(erased) == (0, 0, 0)
+    assert await _still_open(open_account) == (1, 1, 1)
+    async with tenant_session(erased) as session:
+        again = await clear_erased_account(session, tenant_id=erased)
+    assert again == {"lead_sources": 0, "connections": 0, "leads": 0}
+
+
+@pytest.mark.asyncio
+async def test_one_erased_account_that_fails_does_not_hold_up_the_next(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    broken = await _erased_tenant()
+    fine = await _erased_tenant()
+    await _leave_open(broken)
+    await _leave_open(fine)
+    await _next_tick_starts_at(broken)
+    alerts: list[str] = []
+
+    async def clear(session: Any, *, tenant_id: UUID) -> dict[str, int]:
+        if tenant_id == broken:
+            raise RuntimeError("locked")
+        return await clear_erased_account(session, tenant_id=tenant_id)
+
+    monkeypatch.setattr(account_closure, "clear_erased_account", clear)
+    monkeypatch.setattr(account_closure, "alert", lambda _kind, name, **_: alerts.append(name))
+    totals = json.loads(await sweep_due_erasures({}))
+
+    assert totals["erased_failed"] == 1
+    assert "erased_accounts_still_open" in alerts
+    assert await _still_open(fine) == (0, 0, 0)
+    assert await _still_open(broken) == (1, 1, 1)
+
+
 @pytest.mark.asyncio
 async def test_a_restore_makes_the_sweep_a_no_op_even_after_the_date() -> None:
     """The undo and the sweep race on one column, and the undo wins by clearing it."""
@@ -580,6 +684,89 @@ async def test_a_restore_makes_the_sweep_a_no_op_even_after_the_date() -> None:
             )
         ).scalar()
     assert filed == 0
+
+
+async def _open_requests(tenant_id: UUID) -> list[UUID]:
+    async with tenant_session(tenant_id) as session:
+        rows = await session.execute(
+            text("SELECT id FROM tenant_erasure_requests WHERE tenant_id = :t"), {"t": tenant_id}
+        )
+        return [UUID(str(row[0])) for row in rows]
+
+
+@pytest.mark.asyncio
+async def test_reopening_takes_back_an_erasure_already_filed() -> None:
+    """Left behind, the request is read as "this account is being erased": its numbers are not
+    answered, its transcripts are not kept, and the job queued for it runs."""
+    token, tenant_id = await _admin(), await _tenant()
+    await _close(token, tenant_id, confirm=close_account_confirmation(tenant_id), grace_days=0)
+    await sweep_due_erasures({})
+    (request_id,) = await _open_requests(tenant_id)
+
+    async with _client() as http:
+        reopened = await http.delete(
+            BASE.format(tenant_id=tenant_id), headers={"Authorization": f"Bearer {token}"}
+        )
+    assert reopened.status_code == 200, reopened.text
+    assert await _open_requests(tenant_id) == []
+    payload = {"tenant_id": str(tenant_id), "request_id": str(request_id)}
+    assert await execute_tenant_erasure({}, payload) == "not_found"
+
+
+@pytest.mark.asyncio
+async def test_the_erasure_job_erases_nothing_of_an_account_found_open() -> None:
+    """Files in the object store do not come back with a rollback, so the job asks first."""
+    token, tenant_id = await _admin(), await _tenant()
+    await _close(token, tenant_id, confirm=close_account_confirmation(tenant_id), grace_days=0)
+    await sweep_due_erasures({})
+    (request_id,) = await _open_requests(tenant_id)
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text(
+                "UPDATE organizations SET status = 'active', closed_at = NULL, "
+                "erase_after = NULL, closure_reason = NULL, closed_by = NULL WHERE id = :t"
+            ),
+            {"t": tenant_id},
+        )
+
+    payload = {"tenant_id": str(tenant_id), "request_id": str(request_id)}
+    assert await execute_tenant_erasure({}, payload) == "account_open"
+    assert await _open_requests(tenant_id) == []
+    async with tenant_session(tenant_id) as session:
+        status, erased = (
+            await session.execute(
+                text("SELECT status, deleted_at FROM organizations WHERE id = :t"),
+                {"t": tenant_id},
+            )
+        ).one()
+    assert (status, erased) == ("active", None)
+
+
+@pytest.mark.asyncio
+async def test_a_trial_accounts_data_waits_for_the_date_its_closing_gave() -> None:
+    """The closure's email names the day nothing is deleted before, and an undo until then. A
+    trial whose own grace has already run out does not bring that forward."""
+    token, tenant_id = await _admin(), await _tenant()
+    now = datetime.now(UTC)
+    async with tenant_session(tenant_id) as session:
+        await start_trial(
+            session,
+            tenant_id=tenant_id,
+            days=7,
+            actor_user_id=None,
+            at=now - timedelta(days=60),
+        )
+        await end_trial(
+            session,
+            tenant_id=tenant_id,
+            outcome="expired",
+            reason="Over.",
+            at=now - timedelta(days=53),
+        )
+    assert await _file_erasure_if_due(tenant_id, now=now) == "blocked"
+    await _close(token, tenant_id, confirm=close_account_confirmation(tenant_id))
+    assert await _file_erasure_if_due(tenant_id, now=now) is None
+    assert await _open_requests(tenant_id) == []
 
 
 @pytest.mark.asyncio
@@ -1237,7 +1424,7 @@ async def test_a_refusal_other_than_a_restore_counts_as_failed_and_alarms(
 
     totals = json.loads(await sweep_due_erasures({}))
 
-    assert totals == {"due": 2, "filed": 0, "failed": 1}
+    assert totals.items() >= {"due": 2, "filed": 0, "failed": 1}.items()
     assert alarms == ["closure_sweep_incomplete"]
 
 
@@ -1298,8 +1485,8 @@ async def test_an_account_the_sweep_keeps_failing_on_does_not_block_the_one_behi
     first = json.loads(await sweep_due_erasures({}))
     second = json.loads(await sweep_due_erasures({}))
 
-    assert first == {"due": 1, "filed": 0, "failed": 1}
-    assert second == {"due": 1, "filed": 1, "failed": 0}
+    assert first.items() >= {"due": 1, "filed": 0, "failed": 1}.items()
+    assert second.items() >= {"due": 1, "filed": 1, "failed": 0}.items()
     assert await _filed(behind) == 1
     assert await _filed(stuck) == 0
 

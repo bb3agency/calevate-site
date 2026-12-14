@@ -349,13 +349,13 @@ async def test_disconnecting_one_google_connection_leaves_the_other_working(
         {"type": "http", "method": "DELETE", "path": "/", "headers": [], "client": None}
     )
     for credential_id in ids:
-        async with tenant_session(tenant_id) as session:
-            if door == "Pip":
-                actor = ToolActor(tenant_id, uuid.uuid4(), "owner", False)
-                args = {"connection_id": str(credential_id)}
+        if door == "Pip":
+            actor = ToolActor(tenant_id, uuid.uuid4(), "owner", False)
+            args = {"connection_id": str(credential_id)}
+            async with tenant_session(tenant_id) as session:
                 await CONNECTION_DISCONNECT.execute(session, actor, args)
-            else:
-                await action_routes.delete_credential(credential_id, session, request, principal)
+        else:
+            await action_routes.delete_credential(credential_id, request, principal)
     assert revoked == ["google_sheets"]
 
 

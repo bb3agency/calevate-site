@@ -2949,10 +2949,12 @@ async def _record_test_copy(
         await retire_engine_agent(session, tenant_id=tenant_id, agent_id=agent_id, ref=previous)
 
 
-async def retire_closing_account_agents(session: AsyncSession, *, tenant_id: UUID) -> int:
-    """Owe the deletion of every engine agent this closing account still has in OUR account at
-    an engine, whichever engine made it; without this they would stay at the vendor. Through
-    the outbox job that waits while a call is connected. In the caller's transaction."""
+async def retire_erased_account_agents(session: AsyncSession, *, tenant_id: UUID) -> int:
+    """Owe the deletion of every engine agent this account, being erased, still has in OUR
+    account at an engine, whichever engine made it; without this they would stay at the vendor.
+    Through the outbox job that waits while a call is connected, told that the account is gone,
+    because our rows still name each agent and would otherwise keep it. In the caller's
+    transaction."""
     from apps.api.reliability.service import enqueue_outbox
 
     routes = (
@@ -2973,7 +2975,12 @@ async def retire_closing_account_agents(session: AsyncSession, *, tenant_id: UUI
         await enqueue_outbox(
             session,
             job=RETIRE_MOVED_AGENT_JOB,
-            payload={"tenant_id": str(tenant_id), "agent_id": str(agent_id), "old_ref": str(ref)},
+            payload={
+                "tenant_id": str(tenant_id),
+                "agent_id": str(agent_id),
+                "old_ref": str(ref),
+                "account_erased": True,
+            },
         )
         owed += 1
     return owed

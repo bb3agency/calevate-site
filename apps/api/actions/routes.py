@@ -55,6 +55,7 @@ from apps.api.core.schemas import Strict
 from apps.api.core.settings import get_settings
 from apps.api.core.stepup import ClientActionCode, client_confirmation
 from apps.api.db.base import uuid7
+from apps.api.db.session import tenant_session
 from apps.api.integrations.egress_guard import egress_client
 from apps.api.reliability.engine_actions import sync_client_actions_now
 
@@ -246,20 +247,28 @@ async def rotate_credential(
     return _cred_out(record)
 
 
-async def revoke_at_vendor(
+async def revocable(
     session: AsyncSession, resolved: creds.ResolvedCredential | None
-) -> None:
-    """Withdraw our access at the vendor, best effort, once the row is deleted: it is gone
-    either way, and a vendor that did not answer still holds a token nothing of ours can use.
+) -> creds.ResolvedCredential | None:
+    """The deleted connection if our access may be withdrawn at its vendor, else None.
 
     Not while the account keeps another Google connection: Google revokes the person's whole
     grant to our app, every scope "simultaneously" (developers.google.com/identity/protocols/
     oauth2/web-server, read 13 Dec 2026), so revoking one would cut off the other."""
     if resolved is None or resolved.kind not in oauth.OAUTH_KINDS:
-        return
+        return None
     if resolved.kind in oauth.GOOGLE_KINDS and await creds.any_of_kinds(
         session, oauth.GOOGLE_KINDS
     ):
+        return None
+    return resolved
+
+
+async def revoke_at_vendor(resolved: creds.ResolvedCredential | None) -> None:
+    """Withdraw our access at the vendor, best effort, once the row is deleted: it is gone
+    either way, and a vendor that did not answer still holds a token nothing of ours can use.
+    Give it what `revocable` answered."""
+    if resolved is None or resolved.kind not in oauth.OAUTH_KINDS:
         return
     accounts = resolved.non_secret.get("accounts_server")
     request = oauth.revoke_request(
@@ -289,32 +298,35 @@ async def revoke_at_vendor(
 )
 async def delete_credential(
     credential_id: UUID,
-    session: Session,
     request: Request,
     principal: CredentialOwner,
 ) -> None:
     tenant_id = _owner_only(principal)
-    agents = await service.agents_using_credential(session, credential_id=credential_id)
-    try:
-        resolved = await creds.resolve_credential(
-            session, tenant_id=tenant_id, credential_id=credential_id
+    async with tenant_session(tenant_id) as session:
+        agents = await service.agents_using_credential(session, credential_id=credential_id)
+        try:
+            resolved = await creds.resolve_credential(
+                session, tenant_id=tenant_id, credential_id=credential_id
+            )
+        except creds.CredentialUnusableError:
+            resolved = None
+        if not await creds.delete_credential(session, credential_id=credential_id):
+            raise ProblemError.not_found("Credential")
+        await resync_agents(session, agents)
+        resolved = await revocable(session, resolved)
+        # Last, because it holds the platform's one audit lock to commit, and the vendor is
+        # asked to revoke only once that is let go.
+        await write_audit(
+            session,
+            action="integration_credential.deleted",
+            actor=principal,
+            tenant_id=tenant_id,
+            object_type="integration_credential",
+            object_id=str(credential_id),
+            ip=client_request_ip(request),
+            summary={"agents_resynced": len(agents)},
         )
-    except creds.CredentialUnusableError:
-        resolved = None
-    if not await creds.delete_credential(session, credential_id=credential_id):
-        raise ProblemError.not_found("Credential")
-    await write_audit(
-        session,
-        action="integration_credential.deleted",
-        actor=principal,
-        tenant_id=tenant_id,
-        object_type="integration_credential",
-        object_id=str(credential_id),
-        ip=client_request_ip(request),
-        summary={"agents_resynced": len(agents)},
-    )
-    await resync_agents(session, agents)
-    await revoke_at_vendor(session, resolved)
+    await revoke_at_vendor(resolved)
 
 
 class CredentialTestOut(Strict):

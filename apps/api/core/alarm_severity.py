@@ -662,6 +662,7 @@ ALARM_SEVERITY: dict[str, Severity] = {
     "account_notice_tenant_missing": "attention",
     "account_notice_unknown_event": "attention",
     "closure_sweep_incomplete": "attention",
+    "erased_accounts_still_open": "attention",
     # A background AI sweep crashed on one or more tenants this tick (their work waits).
     "kb_embed_sweep_incomplete": "attention",
     "caller_embed_sweep_incomplete": "attention",

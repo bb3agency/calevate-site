@@ -14692,7 +14692,7 @@ export interface paths {
         post?: never;
         /**
          * Delete one recording at Plivo for good (step-up confirmed, audited)
-         * @description Irreversible. Requires `X-Confirm-Action: delete_carrier_recording:<id>`. The audit row is written in the same transaction before Plivo is asked, so a failed delete leaves no record of one.
+         * @description Irreversible. Requires `X-Confirm-Action: delete_carrier_recording:<id>`. The request is on the audit log before Plivo is asked and the deletion once Plivo has answered, so a failed delete reads as a request with no deletion.
          */
         delete: operations["delete_carrier_recording_v1_ops_carrier_recordings__recording_id__delete"];
         options?: never;
