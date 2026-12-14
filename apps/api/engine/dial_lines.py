@@ -25,6 +25,7 @@ import math
 from datetime import timedelta
 from decimal import Decimal
 from typing import Final
+from uuid import UUID
 
 from calevate_shared.config import Settings
 
@@ -105,7 +106,8 @@ def outbound_line_pool(settings: Settings | None = None) -> int:
 
 
 #: The hold-off key, one per engine, shared by every dialling process so a refusal is honoured
-#: by all of them, not only the one that was refused.
+#: by all of them, not only the one that was refused. A client whose own account at the carrier
+#: was refused (`EngineRateLimitedError.one_client`) has a key of its own, which holds no other.
 ENGINE_BACKOFF_KEY_PREFIX: Final = "calevate:engine:dial_backoff"
 
 #: The hold-off after a throttled dial that named no wait. A floor as well, because a call
@@ -117,36 +119,42 @@ ENGINE_BACKOFF_DEFAULT_S: Final = 60.0
 ENGINE_BACKOFF_MAX_S: Final = 900.0
 
 
-def _backoff_key() -> str:
-    return f"{ENGINE_BACKOFF_KEY_PREFIX}:{acting_engine_name()}"
+def _backoff_key(tenant_id: UUID | None = None) -> str:
+    key = f"{ENGINE_BACKOFF_KEY_PREFIX}:{acting_engine_name()}"
+    return key if tenant_id is None else f"{key}:{tenant_id}"
 
 
 async def _remaining_s(key: str) -> float:
     return max(0, int(await get_redis().pttl(key))) / 1000
 
 
-async def dial_backoff_remaining_s() -> float:
-    """Seconds left on the acting engine's hold-off; 0.0 when none, or when the engine has no
-    ceiling of its own. Fails OPEN on a Redis error: the vendor's own 429 still refuses the
-    dial, and a dial path that stops because Redis hiccuped is an outage of its own."""
+async def dial_backoff_remaining_s(tenant_id: UUID | None = None) -> float:
+    """Seconds left on the acting engine's hold-off, or on this client's own when that is longer;
+    0.0 when none, or when the engine has no ceiling of its own. Fails
+    OPEN on a Redis error: the vendor's own 429 still refuses the dial, and a dial path that stops
+    because Redis hiccuped is an outage of its own."""
     if engine_concurrency_cap() is None:
         return 0.0
     try:
-        return await _remaining_s(_backoff_key())
+        held = await _remaining_s(_backoff_key())
+        return held if tenant_id is None else max(held, await _remaining_s(_backoff_key(tenant_id)))
     except Exception:
         log.warning("engine_dial_backoff_unavailable", extra={"engine": acting_engine_name()})
     return 0.0
 
 
-async def dial_backoff_refusal() -> ProblemError | None:
-    """The refusal for a dial inside the hold-off, or None when none holds it."""
-    return engine_backoff_refusal() if await dial_backoff_remaining_s() > 0 else None
+async def dial_backoff_refusal(tenant_id: UUID) -> ProblemError | None:
+    """The refusal for this client's dial inside a hold-off, or None when none holds it."""
+    return engine_backoff_refusal() if await dial_backoff_remaining_s(tenant_id) > 0 else None
 
 
-async def start_dial_backoff(retry_after_s: float | None) -> float:
-    """Hold dials off after the vendor refused one for a limit. Returns the hold-off taken. A
+async def start_dial_backoff(
+    retry_after_s: float | None, *, tenant_id: UUID | None = None
+) -> float:
+    """Hold dials off after the vendor refused one for a limit: every dial on the engine, or
+    `tenant_id`'s when the limit was that client's own account's. Returns the hold-off taken. A
     longer one already running is never shortened."""
-    key = _backoff_key()
+    key = _backoff_key(tenant_id)
     engine = acting_engine_name()
     seconds = min(max(retry_after_s or 0.0, ENGINE_BACKOFF_DEFAULT_S), ENGINE_BACKOFF_MAX_S)
     try:
@@ -160,7 +168,14 @@ async def start_dial_backoff(retry_after_s: float | None) -> float:
     except Exception:
         log.warning("engine_dial_backoff_unavailable", extra={"engine": engine})
         return 0.0
-    log.warning("engine_dial_backoff", extra={"engine": engine, "seconds": seconds})
+    log.warning(
+        "engine_dial_backoff",
+        extra={
+            "engine": engine,
+            "seconds": seconds,
+            "tenant_id": None if tenant_id is None else str(tenant_id),
+        },
+    )
     return seconds
 
 

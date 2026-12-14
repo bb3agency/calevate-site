@@ -51,7 +51,12 @@ from apps.api.engine.carrier_refusals import plivo_dial_refusal, plivo_papers_re
 from apps.api.engine.dial_pace import take_dial_slot
 from apps.api.engine.number_papers import PLIVO_NUMBER_TYPE, application_not_accepted
 from apps.api.engine.plivo_subaccounts import PlivoSubaccounts, subaccount_of
-from apps.api.engine.vendor_http import REQUEST_TIMEOUT_S, EngineRejectedError, vendor_request
+from apps.api.engine.vendor_http import (
+    REQUEST_TIMEOUT_S,
+    EngineRateLimitedError,
+    EngineRejectedError,
+    vendor_request,
+)
 from apps.api.reliability.call_claims import (
     callback_address,
     hand_over_address,
@@ -1065,14 +1070,18 @@ class _SubaccountScope(PlivoCarrier):
 
     async def request(self, method: str, path: str, *, route: str, **kwargs: Any) -> Any:
         assert self.subaccount is not None
-        return await vendor_request(
-            self._http.for_auth(self._BASE, (self.subaccount, self._token)),
-            method,
-            f"/v1/Account/{self.subaccount}{path}",
-            engine="pipecat",
-            route=f"plivo:sub:{route}",
-            **kwargs,
-        )
+        try:
+            return await vendor_request(
+                self._http.for_auth(self._BASE, (self.subaccount, self._token)),
+                method,
+                f"/v1/Account/{self.subaccount}{path}",
+                engine="pipecat",
+                route=f"plivo:sub:{route}",
+                **kwargs,
+            )
+        except EngineRateLimitedError as exc:
+            exc.one_client = True
+            raise
 
     async def acting_as(self, subaccount: str) -> PlivoCarrier:
         raise TypeError("a sub-account acts for no other")

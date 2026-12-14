@@ -129,6 +129,7 @@ from apps.api.engine.own_stack import (
 from apps.api.engine.recording_source import EngineRecordingSource
 from apps.api.engine.vendor_http import (
     REQUEST_TIMEOUT_S,
+    DialsQueuedError,
     EngineRateLimitedError,
     EngineRejectedError,
     lines_busy_error,
@@ -270,7 +271,12 @@ async def _account_to_dial_from(line: Carrier, tenant_id: UUID, caller_id: E164)
         if counts_as_engine_down(exc):
             await note_dial_failure()
             raise outage_hold_error() from exc
-        if isinstance(exc, EngineRateLimitedError | EngineRejectedError):
+        if isinstance(exc, EngineRateLimitedError):
+            # A limit on reads, which Plivo counts apart from calls ("The limit applies separately",
+            # `own-loop-findings/2026-12-02/plivo/voice_concepts_account-limits.md`): this dial
+            # waits, and no other is held for it.
+            raise DialsQueuedError(retry_after_s=exc.retry_after_s) from exc
+        if isinstance(exc, EngineRejectedError):
             raise
         raise _precondition(
             "phone company account",
@@ -284,6 +290,8 @@ def _not_placed_reason(call: Mapping[str, Any], status: CallStatus) -> NotPlaced
     """Why the phone company took this dial and never rang it, when that was not the person's."""
     if status != "failed":
         return None
+    if call.get("cause") == records.NEVER_PLACED:
+        return "dial_lost"
     if lines_were_full(call.get("carrier"), call.get("cause")):
         return "lines_full"
     return "refused" if refused_for_our_account(call.get("carrier"), call.get("cause")) else None

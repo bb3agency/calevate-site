@@ -107,6 +107,7 @@ from apps.api.agents.service import (
 )
 from apps.api.agents.where_it_works import engine_of_holder
 from apps.api.billing.plans import NOW_SQL, plan_in_effect_sql
+from apps.api.callbacks import service as callbacks_service
 from apps.api.callbacks.service import DIAL_REFUSED_RULE
 from apps.api.campaigns.brief import campaign_call_reason
 from apps.api.campaigns.business_window import effective_hours_sql
@@ -174,7 +175,12 @@ from apps.api.engine.outage import ENGINE_DOWN_CODES, dial_hold_refusal, hold_is
 
 # OUR normalized engine error, not a vendor payload shape — hard rule 2 bounds what
 # may cross this line and an HTTP status is on the safe side of it.
-from apps.api.engine.vendor_http import LINES_BUSY_CODE, EngineRejectedError
+from apps.api.engine.vendor_http import (
+    ENGINE_UNREACHABLE_CODE,
+    LINES_BUSY_CODE,
+    DialsQueuedError,
+    EngineRejectedError,
+)
 from apps.api.integrations import events as integration_events
 from apps.api.integrations import service as integrations
 from apps.api.notifications import campaign_finished
@@ -518,6 +524,7 @@ async def _run_tick() -> str:
     """The tick's actual work, under the lease. Split out so the lease has one owner."""
     platform = await get_platform_status()
     if platform.outbound_halted:
+        await _settle_unplaced_under_halt()
         return "halted_by_big_red_switch"
     # THE MAINTENANCE DRAIN (D-544). Returning here rather than letting the per-contact
     # gate refuse each one is not merely cheaper — it is the difference between a drain
@@ -782,6 +789,42 @@ async def _dispatch_fleet(pool: int, failures: list[_TenantFailure]) -> str:
         f"dialled={dialled} blocked={blocked} exhausted={exhausted} "
         f"started={started} starved={len(starved)} callbacks={callbacks_dialled}"
     )
+
+
+#: The account's campaigns with somebody still marked as being called, whatever their state.
+_CAMPAIGNS_DIALING_SQL = text(
+    "SELECT DISTINCT campaign_id FROM campaign_contacts WHERE status = 'dialing'"
+)
+
+
+async def _settle_unplaced_under_halt() -> None:
+    """While calling is halted the tick dials nobody, and the people it had marked as being
+    called when nothing was placed would read "calling" until the switch is lifted: a claim no
+    dial was made for, a dial refused or lost. Each is put back to wait, its try handed back, and
+    a finished call-back ends. Nothing that spends a try is settled here: the last one sends the
+    missed-call message, which the halt refuses for good."""
+    failures: list[_TenantFailure] = []
+    try:
+        tenants = await _tenants_with_work()
+    except Exception as exc:
+        # The halt itself holds whatever this finds; it is tried again on the next tick.
+        log.warning("dispatch_halt_settle_failed", extra={"error": type(exc).__name__})
+        return
+    for work in tenants:
+        try:
+            if work.has_running_campaign or work.has_stopped_dialing:
+                async with tenant_session(work.tenant_id) as session:
+                    campaigns = (await session.execute(_CAMPAIGNS_DIALING_SQL)).scalars().all()
+                for campaign_id in campaigns:
+                    await _resolve_unconfirmed_dials(work.tenant_id, UUID(str(campaign_id)))
+                    async with tenant_session(work.tenant_id) as session:
+                        await _give_back_undialled(session, UUID(str(campaign_id)))
+            if work.has_due_callback:
+                async with tenant_session(work.tenant_id) as session:
+                    await callbacks_service.settle_dialled(session, askable=askable_handles())
+        except Exception as exc:
+            _tenant_failed(failures, work.tenant_id, "halt_settle", exc)
+    _report_tenant_failures(failures)
 
 
 class _Settling(NamedTuple):
@@ -1405,11 +1448,16 @@ async def _dispatch_for_campaign(
                     if rule in _HOLD_RULES:
                         # `dispatch_call` has started (or met) the hold for this dial's
                         # origin; its length is how long this contact and the rest wait.
-                        wait = await campaign_dial_backoff_s(
-                            session,
-                            agent_id=UUID(str(agent_id)),
-                            number_id=number_id,
-                            via=via,
+                        # A dial that waits its turn behind others of ours started none.
+                        wait = (
+                            exc.retry_after_s
+                            if isinstance(exc, DialsQueuedError)
+                            else await campaign_dial_backoff_s(
+                                session,
+                                agent_id=UUID(str(agent_id)),
+                                number_id=number_id,
+                                via=via,
+                            )
                         )
                         held = (rule, wait or ENGINE_BACKOFF_DEFAULT_S)
                     await _refuse_contact(
@@ -1656,6 +1704,9 @@ async def resolve_campaign_contact(
         # Dropped by the carrier before it rang because every line was in use: dialled again as
         # soon as one frees, attempt given back, as a dial refused for it at the request is.
         return await settle_recalled_contact(session, call_id=call_id, rule=LINES_BUSY_CODE)
+    if not_placed == "dial_lost":
+        # The phone company's answer was lost and it holds no such call: nobody was rung.
+        return await settle_recalled_contact(session, call_id=call_id, rule=ENGINE_UNREACHABLE_CODE)
     row = (
         await session.execute(
             text(
@@ -2212,16 +2263,22 @@ _REFUSED_UNSETTLED_SQL = text(
     "WHERE cc.campaign_id = :cid AND cc.status = 'dialing' "
     "AND cc.last_attempt_at < now() - make_interval(secs => :abandoned) "
     "AND c.created_at >= cc.last_attempt_at AND c.status = 'failed' "
-    "AND c.not_placed_reason IN ('lines_full', 'refused')"
+    "AND c.not_placed_reason IN ('lines_full', 'refused', 'dial_lost')"
 )
+_UNSETTLED_RULES: Final = {
+    "lines_full": LINES_BUSY_CODE,
+    "refused": DIAL_REFUSED_RULE,
+    "dial_lost": ENGINE_UNREACHABLE_CODE,
+}
 
 
 async def _give_back_undialled(session: AsyncSession, campaign_id: UUID) -> int:
     params = {"cid": campaign_id, "abandoned": _CLAIM_ABANDONED_AFTER.total_seconds()}
     given = rowcount_of(await session.execute(_GIVE_BACK_UNDIALLED_SQL, params))
     for call_id, reason in (await session.execute(_REFUSED_UNSETTLED_SQL, params)).all():
-        rule = LINES_BUSY_CODE if reason == "lines_full" else DIAL_REFUSED_RULE
-        settled = await settle_recalled_contact(session, call_id=UUID(str(call_id)), rule=rule)
+        settled = await settle_recalled_contact(
+            session, call_id=UUID(str(call_id)), rule=_UNSETTLED_RULES[str(reason)]
+        )
         given += settled is not None
     if given:
         log.warning(

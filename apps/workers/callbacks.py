@@ -12,7 +12,7 @@ post-call pipeline. Both write through `apps/api/callbacks/service.book`.
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Final
 from uuid import UUID
 
@@ -43,6 +43,7 @@ from apps.api.core.logging import get_logger
 from apps.api.db.session import tenant_session
 from apps.api.engine.dial_lines import LINES_BUSY_RULE
 from apps.api.engine.outage import ENGINE_DOWN_CODES
+from apps.api.engine.vendor_http import DialsQueuedError
 from apps.api.follow_ups import runner as follow_up_runner
 from apps.api.ingest.lead_policy import (
     book_retry,
@@ -394,7 +395,14 @@ async def dispatch_due_callbacks(tenant_id: UUID, slots: int) -> dict[str, int]:
                 code = exc.code if isinstance(exc, ProblemError) else type(exc).__name__
                 if code in _WAIT_REFUSALS:
                     await callbacks.defer(
-                        session, callback.id, rule=code, reason=_WAIT_REFUSALS[code]
+                        session,
+                        callback.id,
+                        rule=code,
+                        reason=_WAIT_REFUSALS[code],
+                        # Waiting its turn behind other dials of ours: the next tick places it.
+                        wait=timedelta()
+                        if isinstance(exc, DialsQueuedError)
+                        else callbacks.RETRY_AFTER,
                     )
                 else:
                     await callbacks.defer(

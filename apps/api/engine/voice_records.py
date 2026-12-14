@@ -58,6 +58,11 @@ ENGINE: Final = "pipecat"
 _HOLDER_NAMESPACE: Final = UUID("6f0f0c1e-6f2f-5a0b-9a54-2b6e0d1c9a71")
 
 
+#: `voice_calls.cause` of a dial whose answer was lost and which the phone company, asked, holds
+#: nowhere: nobody was rung.
+NEVER_PLACED: Final = "never_placed"
+
+
 def absent() -> EngineRejectedError:
     """What a vendor answers for something it does not hold, so every caller that tells "gone"
     from "not answering" treats our own engine alike."""
@@ -614,6 +619,7 @@ async def live_call_on(ref: EngineAgentRef) -> bool:
 
 __all__ = [
     "ENGINE",
+    "NEVER_PLACED",
     "PERSON_UNREACHED",
     "AgentRoute",
     "CallFacts",

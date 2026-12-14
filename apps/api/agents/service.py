@@ -284,6 +284,7 @@ from apps.api.engine.outage import (
 from apps.api.engine.publish_view import publish_digest
 from apps.api.engine.vendor_http import (
     LINES_BUSY_CODE,
+    DialsQueuedError,
     EngineRateLimitedError,
     EngineRejectedError,
     request_never_sent,
@@ -5697,7 +5698,7 @@ async def campaign_dial_backoff_s(
             return 0.0
         if await hold_is_on():
             return PROBE_INTERVAL_S
-        return await dial_backoff_remaining_s()
+        return await dial_backoff_remaining_s(await session_tenant(session))
 
 
 async def _assert_dialling_tenant_owns_the_session(
@@ -6425,7 +6426,7 @@ async def dispatch_call(
     )
 
     engine_capped = engine_concurrency_cap() is not None
-    if engine_capped and (held := await dial_backoff_refusal()) is not None:
+    if engine_capped and (held := await dial_backoff_refusal(tenant_id)) is not None:
         raise held
     if (engine_down := await dial_hold_refusal()) is not None:
         raise engine_down
@@ -6602,8 +6603,15 @@ async def dispatch_call(
         # cancellation survivable — the contact stays `dialing` pointing at an
         # unconfirmed call, and `_reap_stuck_dialing` settles it without a second ring.
         code = exc.code if isinstance(exc, ProblemError) else type(exc).__name__
-        if engine_capped and isinstance(exc, EngineRateLimitedError):
-            await start_dial_backoff(exc.retry_after_s)
+        if (
+            engine_capped
+            and isinstance(exc, EngineRateLimitedError)
+            # Our own queue is not a refusal of the carrier's: the next dial has its own turn.
+            and not isinstance(exc, DialsQueuedError)
+        ):
+            await start_dial_backoff(
+                exc.retry_after_s, tenant_id=tenant_id if exc.one_client else None
+            )
         if counts_as_engine_down(exc):
             await note_dial_failure()
         if dial_was_not_placed(exc):

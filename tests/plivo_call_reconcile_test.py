@@ -109,6 +109,8 @@ class Plivo:
             ]
             meta = {"total_count": len(self.records), "offset": offset, "limit": 20}
             return httpx.Response(200, json={"objects": rows, "meta": meta})
+        if path.startswith("/Number/"):
+            return httpx.Response(200, json={"subaccount": None, "application": None})
         call_id = path.removeprefix("/Call/").rstrip("/")
         found = self.details.get((call_id, status))
         return httpx.Response(200, json=found) if found else httpx.Response(404, json={})

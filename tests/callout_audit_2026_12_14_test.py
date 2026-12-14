@@ -13,6 +13,7 @@ from typing import Any
 
 import httpx
 import pytest
+from apps.api.agents import service as agents_service
 from apps.api.agents.service import dial_was_not_placed
 from apps.api.campaigns import results as campaign_results
 from apps.api.campaigns import service as campaigns
@@ -22,7 +23,7 @@ from apps.api.core.redis import get_redis
 from apps.api.core.settings import get_settings
 from apps.api.crm.attention import failed_calls
 from apps.api.db.session import tenant_session
-from apps.api.engine import outage
+from apps.api.engine import carriers, dial_lines, dial_pace, outage, plivo_calls, vendor_http
 from apps.api.engine import voice_records as records
 from apps.api.engine.acting import on_engine
 from apps.api.engine.capabilities import DIAL_PRECONDITION_FAILED
@@ -32,10 +33,11 @@ from apps.api.engine.carrier_refusals import (
     note_setup_refusal,
     setup_refusal,
 )
-from apps.api.engine.carriers import read_event, refused_for_our_account
+from apps.api.engine.carriers import PlivoCarrier, read_event, refused_for_our_account
 from apps.api.engine.fake import FakeEngine
 from apps.api.engine.pipecat import PipecatEngine
 from apps.api.engine.vendor_http import (
+    DialsQueuedError,
     EngineRateLimitedError,
     EngineRejectedError,
     unreachable_error,
@@ -43,11 +45,12 @@ from apps.api.engine.vendor_http import (
 )
 from apps.api.follow_ups import runner
 from apps.workers import callbacks as callback_worker
-from apps.workers import campaign_dispatch
+from apps.workers import campaign_dispatch, voice_calls
 from apps.workers.voice_calls import apply_event
 from calevate_shared.engine import CallContext
 from sqlalchemy import text
 from tests import engine_dial_hold_test as hold
+from tests import plivo_call_reconcile_test as plivo_lists
 from tests import recall_contact_settlement_test as recall
 from tests.campaign_dispatch_audit_test import (  # noqa: F401 - autouse fixtures
     _daytime,
@@ -66,6 +69,7 @@ from tests.lead_dial_routes_test import (
 from tests.lead_dial_routes_test import _lead as _button_lead
 from tests.own_call_loop_test import CALLER, carrier, make_place  # noqa: F401 - fixture
 from tests.own_loop_fakes import FakeCarrier
+from tests.plivo_call_reconcile_test import _fresh_numbers, plivo  # noqa: F401 - fixtures
 
 
 async def _lost(*_args: object, **_kwargs: object) -> str:
@@ -121,7 +125,7 @@ async def test_a_dial_refused_for_our_account_after_it_was_taken_spends_nobodys_
         (EngineRejectedError(status=404), NUMBER_NOT_ON_ACCOUNT, "carrier_number_not_on_account"),
         (unreachable_error(httpx.ReadTimeout("slow")), outage.OUTAGE_HOLD_CODE, None),
         (EngineRejectedError(status=502), outage.OUTAGE_HOLD_CODE, None),
-        (EngineRateLimitedError(retry_after_s=1), "engine_rate_limited", None),
+        (EngineRateLimitedError(retry_after_s=1), DialsQueuedError(retry_after_s=None).code, None),
         (EngineRejectedError(status=401), "engine_rejected", None),
         (unreadable_problem(), DIAL_PRECONDITION_FAILED, None),
     ],
@@ -451,3 +455,349 @@ async def test_a_campaign_whose_agent_was_archived_stays_paused_when_maintenance
             await session.execute(
                 text("DELETE FROM platform_maintenance_windows WHERE id = :id"), {"id": window}
             )
+
+
+# --- one client's burst of new leads ---
+
+
+async def _client_dial(tenant_id: uuid.UUID, agent_id: uuid.UUID) -> str:
+    async with tenant_session(tenant_id) as session:
+        return await agents_service.dispatch_call(
+            session,
+            tenant_id=tenant_id,
+            agent_id=agent_id,
+            lead_id=None,
+            phone_e164=f"+9198{uuid.uuid4().int % 10**8:08d}",
+        )
+
+
+def _on_an_engine_with_a_ceiling(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(dial_lines, "engine_concurrency_cap", lambda _cfg=None: 5000)
+    monkeypatch.setattr(agents_service, "engine_concurrency_cap", lambda _cfg=None: 5000)
+
+
+async def _forget_holds(*tenants: uuid.UUID) -> None:
+    await get_redis().delete(
+        dial_lines._backoff_key(), *(dial_lines._backoff_key(t) for t in tenants)
+    )
+
+
+async def test_a_burst_past_our_own_pace_stops_no_other_clients_calls(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A dial too far down our own queue was held as if the phone company had refused it, so one
+    client's burst of leads paused every client's calls for a minute."""
+    _on_an_engine_with_a_ceiling(monkeypatch)
+    burst, other = await _dialable_tenant(), await _dialable_tenant()
+    original = FakeEngine.start_outbound_call
+
+    async def far_down_the_queue(*_args: object, **_kwargs: object) -> str:
+        await get_redis().set(dial_pace.pace_key("plivo"), "99999999999999", px=2000)
+        await dial_pace.take_dial_slot("plivo", 2)
+        raise AssertionError("no turn was near")
+
+    try:
+        monkeypatch.setattr(FakeEngine, "start_outbound_call", far_down_the_queue)
+        with pytest.raises(DialsQueuedError):
+            await _client_dial(burst[0], burst[1])
+        monkeypatch.setattr(FakeEngine, "start_outbound_call", original)
+        assert await dial_lines.dial_backoff_remaining_s(burst[0]) == 0
+        assert await _client_dial(other[0], other[1])
+        assert await _client_dial(burst[0], burst[1])
+    finally:
+        await _forget_holds(burst[0], other[0])
+
+
+async def test_a_clients_own_account_refused_holds_that_client_only(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _on_an_engine_with_a_ceiling(monkeypatch)
+    mine, other = await _dialable_tenant(), await _dialable_tenant()
+    original = FakeEngine.start_outbound_call
+
+    async def refused(*_args: object, **_kwargs: object) -> str:
+        exc = EngineRateLimitedError(retry_after_s=90)
+        exc.one_client = True
+        raise exc
+
+    try:
+        monkeypatch.setattr(FakeEngine, "start_outbound_call", refused)
+        with pytest.raises(EngineRateLimitedError):
+            await _client_dial(mine[0], mine[1])
+        monkeypatch.setattr(FakeEngine, "start_outbound_call", original)
+        with pytest.raises(ProblemError) as held:
+            await _client_dial(mine[0], mine[1])
+        assert held.value.code == "engine_rate_limited"
+        assert await dial_lines.dial_backoff_remaining_s() == 0
+        async with tenant_session(mine[0]) as session:
+            assert (
+                await agents_service.campaign_dial_backoff_s(
+                    session, agent_id=mine[1], number_id=None, via=None
+                )
+                > 60
+            )
+        assert await _client_dial(other[0], other[1])
+    finally:
+        await _forget_holds(mine[0], other[0])
+
+
+async def test_a_sub_accounts_throttle_says_whose_it_is(monkeypatch: pytest.MonkeyPatch) -> None:
+    async def no_wait(_seconds: float) -> None:
+        return None
+
+    monkeypatch.setattr(vendor_http.asyncio, "sleep", no_wait)
+    client = httpx.AsyncClient(
+        transport=httpx.MockTransport(lambda _r: httpx.Response(429, json={})),
+        base_url="https://plivo.test",
+    )
+    with pytest.raises(EngineRateLimitedError) as refused:
+        await carriers._SubaccountScope(client, "SA1", "token").ping()
+    assert refused.value.one_client
+
+
+async def test_a_campaign_person_behind_our_own_queue_waits_only_for_their_turn(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    tenant_id, campaign_id = await hold._campaign(("9876690010", "9876690011"))
+
+    async def queued(*_args: object, **_kwargs: object) -> str:
+        raise DialsQueuedError(retry_after_s=6)
+
+    monkeypatch.setattr(FakeEngine, "start_outbound_call", queued)
+    assert (await _tick_one_campaign(tenant_id, campaign_id))["blocked"] == 2
+    async with tenant_session(tenant_id) as session:
+        rows = (
+            await session.execute(
+                text(
+                    "SELECT status, attempts, next_attempt_at < now() + interval '30 seconds' "
+                    "FROM campaign_contacts WHERE campaign_id = :c"
+                ),
+                {"c": campaign_id},
+            )
+        ).all()
+    assert [tuple(row) for row in rows] == [("pending", 0, True)] * 2
+
+
+async def test_a_leads_call_behind_our_own_queue_goes_out_on_the_next_tick(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    tenant_id, agent_id, *_ = await _dialable_tenant()
+    follow_up_id = await _call_follow_up(tenant_id, agent_id)
+    lead_id, _phone = await _lead(tenant_id, agent_id)
+    run_id = await _start(tenant_id, follow_up_id, lead_id)
+    await runner.drive(tenant_id, run_id)
+    original = FakeEngine.start_outbound_call
+
+    async def queued(*_args: object, **_kwargs: object) -> str:
+        raise DialsQueuedError(retry_after_s=6)
+
+    monkeypatch.setattr(FakeEngine, "start_outbound_call", queued)
+    assert (await _tick(tenant_id))["dialled"] == 0
+    monkeypatch.setattr(FakeEngine, "start_outbound_call", original)
+    assert (await _tick(tenant_id))["dialled"] == 1
+
+
+# --- a dial whose answer Plivo never gave us ---
+
+
+async def _unanswered_dial(shop: plivo_lists.Business) -> str:
+    """As `pipecat._dial` leaves one the phone company answered 5xx, or not at all."""
+    call_id = uuid.uuid4()
+    async with tenant_session(shop.tenant) as session:
+        await records.insert_call(
+            session,
+            call_id=call_id,
+            tenant_id=shop.tenant,
+            engine_agent_ref=f"pipecat:{shop.tenant}:{uuid.uuid4()}",
+            direction="outbound",
+            carrier="plivo",
+            carrier_call_id=None,
+            status="queued",
+            time_limit_s=600,
+            facts=records.CallFacts(person=plivo_lists.PERSON, ours=shop.number),
+        )
+        await session.execute(
+            text("UPDATE voice_calls SET created_at = now() - interval '20 minutes' WHERE id = :i"),
+            {"i": call_id},
+        )
+    return records.call_ref(shop.tenant, call_id)
+
+
+def _ended(shop: plivo_lists.Business, **more: Any) -> dict[str, Any]:
+    began = datetime.now(UTC) - timedelta(minutes=19)
+    return {
+        "call_uuid": "c-lost",
+        "call_direction": "outbound",
+        "from_number": shop.number.lstrip("+"),
+        "to_number": plivo_lists.PERSON.lstrip("+"),
+        "initiation_time": began.isoformat(sep=" "),
+        "end_time": (began + timedelta(seconds=30)).isoformat(sep=" "),
+        "call_duration": 0,
+        "hangup_cause_name": "No Answer",
+        **more,
+    }
+
+
+async def test_a_dial_plivo_holds_nowhere_spends_no_try(plivo: plivo_lists.Plivo) -> None:  # noqa: F811
+    shop = await plivo_lists._business()
+    earlier = datetime.now(UTC) - timedelta(hours=2)
+    # An earlier call to the same person, and somebody else's, are not this dial.
+    plivo.records = [
+        _ended(shop, call_uuid="c-old", initiation_time=earlier.isoformat(sep=" ")),
+        _ended(shop, call_uuid="c-else", to_number="919800000000"),
+    ]
+    plivo.live_call("c-live", shop.number, "+919800000001")
+    plivo.live.append("c-just-ended")
+    handle = await _unanswered_dial(shop)
+    await voice_calls.sweep_voice_calls({})
+    snapshot = await PipecatEngine().get_execution(handle)
+    assert (snapshot.status, snapshot.not_placed_reason) == ("failed", "dial_lost")
+
+
+async def test_a_dial_plivo_did_place_ends_as_plivo_says(plivo: plivo_lists.Plivo) -> None:  # noqa: F811
+    shop = await plivo_lists._business()
+    row = _ended(shop)
+    plivo.records = [row]
+    plivo.details[("c-lost", "")] = row
+    handle = await _unanswered_dial(shop)
+    await voice_calls.sweep_voice_calls({})
+    snapshot = await PipecatEngine().get_execution(handle)
+    assert (snapshot.status, snapshot.not_placed_reason) == ("no_answer", None)
+
+
+@pytest.mark.parametrize("where", ["live", "queued"])
+async def test_a_dial_plivo_still_has_is_left_to_ring(
+    plivo: plivo_lists.Plivo,  # noqa: F811
+    where: str,
+) -> None:
+    shop = await plivo_lists._business()
+    add = plivo.live_call if where == "live" else plivo.queued_call
+    add("c-lost", shop.number, plivo_lists.PERSON)
+    handle = await _unanswered_dial(shop)
+    await voice_calls.sweep_voice_calls({})
+    row = await records.read_call(handle)
+    assert row.settled_at is None
+    assert row.carrier_call_id == plivo_lists._named("c-lost"), "asked about by its id from now on"
+
+
+@pytest.mark.parametrize(
+    "why", ["unnamed", "undated", "too-many-live", "too-many-records", "number-gone"]
+)
+async def test_lists_that_prove_nothing_leave_the_dial_as_one_that_may_have_rung(
+    plivo: plivo_lists.Plivo,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+    why: str,
+) -> None:
+    shop = await plivo_lists._business()
+    if why == "unnamed":
+        plivo.queued_call("c-bare")
+    elif why == "undated":
+        plivo.records = [_ended(shop, initiation_time="2026-12-14 10:00:00")]
+    elif why == "too-many-live":
+        monkeypatch.setattr(plivo_calls, "MOST_PAGES", 0)
+    elif why == "too-many-records":
+        monkeypatch.setattr(plivo_calls, "MOST_RECORD_PAGES", 1)
+        plivo.records = [_ended(shop, to_number="919800000000")] * 25
+    else:
+
+        async def gone(*_args: object) -> tuple[None, None]:
+            raise EngineRejectedError(status=404)
+
+        monkeypatch.setattr(PlivoCarrier, "number_record", gone)
+    handle = await _unanswered_dial(shop)
+    await voice_calls.sweep_voice_calls({})
+    row = await records.read_call(handle)
+    assert (row.status, row.cause) == ("failed", "never_heard_of")
+
+
+async def test_a_silent_plivo_is_asked_again_rather_than_guessed_about(
+    plivo: plivo_lists.Plivo,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async def refused(*_args: object) -> tuple[None, None]:
+        raise EngineRejectedError(status=503)
+
+    monkeypatch.setattr(PlivoCarrier, "number_record", refused)
+    handle = await _unanswered_dial(await plivo_lists._business())
+    await voice_calls.sweep_voice_calls({})
+    assert (await records.read_call(handle)).settled_at is None
+
+
+async def test_a_campaign_person_whose_dial_plivo_never_placed_keeps_their_try() -> None:
+    tenant_id, campaign_id, call_id, _ecid = await recall._dialled("9876690012")
+    async with tenant_session(tenant_id) as session:
+        assert (
+            await campaign_dispatch.resolve_campaign_contact(
+                session,
+                tenant_id=tenant_id,
+                call_id=call_id,
+                call_status="failed",
+                not_placed="dial_lost",
+            )
+            == "pending"
+        )
+    assert await _pointer(tenant_id, campaign_id) == ("pending", 0, None, None)
+
+
+# --- the big red switch ---
+
+
+async def test_nobody_reads_calling_under_the_halt_when_nothing_was_placed() -> None:
+    """The halted tick left a person it had claimed and not dialled as "calling" until the switch
+    was lifted; a dial that may have rung is still left to its call."""
+    tenant_id, campaign_id, call_id, _ecid = await recall._dialled("9876690013")
+    ringing, ringing_campaign, *_ = await recall._dialled("9876690014")
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text(
+                "UPDATE campaign_contacts SET last_call_id = NULL, "
+                "last_attempt_at = now() - interval '10 minutes' WHERE campaign_id = :c"
+            ),
+            {"c": campaign_id},
+        )
+        await session.execute(
+            text("UPDATE calls SET status = 'completed' WHERE id = :c"), {"c": call_id}
+        )
+    async with recall._halted():
+        assert await campaign_dispatch.dispatch_campaign_tick({}) == "halted_by_big_red_switch"
+    assert (await _pointer(tenant_id, campaign_id))[:2] == ("pending", 0)
+    assert (await _pointer(ringing, ringing_campaign))[:2] == ("dialing", 1)
+
+
+async def test_a_call_back_nobody_was_rung_for_reads_waiting_under_the_halt() -> None:
+    tenant_id, agent_id, *_ = await _dialable_tenant()
+    follow_up_id = await _call_follow_up(tenant_id, agent_id)
+    lead_id, _phone = await _lead(tenant_id, agent_id)
+    run_id = await _start(tenant_id, follow_up_id, lead_id)
+    await runner.drive(tenant_id, run_id)
+    await _tick(tenant_id)
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text(
+                "UPDATE calls SET status = 'failed', not_placed_reason = 'refused' "
+                "WHERE status = 'queued'"
+            )
+        )
+    async with recall._halted():
+        await campaign_dispatch.dispatch_campaign_tick({})
+    assert await _callbacks_of(tenant_id, run_id) == [
+        (runner.callback_key(run_id, "s1", 0), "scheduled")
+    ]
+
+
+@pytest.mark.parametrize("step", ["scan", "one-client"])
+async def test_a_settling_that_fails_never_lets_the_halt_go(
+    monkeypatch: pytest.MonkeyPatch, step: str
+) -> None:
+    async def broken(*_args: object, **_kwargs: object) -> list[object]:
+        raise RuntimeError("no database")
+
+    if step == "scan":
+        monkeypatch.setattr(campaign_dispatch, "_tenants_with_work", broken)
+    else:
+        await recall._dialled("9876690015")
+        monkeypatch.setattr(campaign_dispatch, "_give_back_undialled", broken)
+    with alert_scope() as raised:
+        async with recall._halted():
+            assert await campaign_dispatch._run_tick() == "halted_by_big_red_switch"
+    assert ("dispatch_tenant_failed" in raised) is (step == "one-client")
