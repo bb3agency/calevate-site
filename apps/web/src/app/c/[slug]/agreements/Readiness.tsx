@@ -116,6 +116,8 @@ export function Readiness({ readiness }: { readiness: LegalReadiness }) {
 
       <PageColumns
         mixed
+        // What stops calls is read before the documents, as it stands first on a phone.
+        sideFirst
         side={
           <>
             <InOrder place={1}>
