@@ -8,8 +8,8 @@ import { DatePicker } from "@/components/arc/calendar";
 import { ActionButton, type FeedbackStatus } from "@/components/arc/feedback";
 import { todayIST } from "@/components/arc/ist-dates";
 import { RadioGroup } from "@/components/arc/radio-group";
+import { Section } from "@/components/console/section";
 import {
-  Card,
   Disclosure,
   FIELD_HINT,
   FIELD_INLINE,
@@ -21,7 +21,6 @@ import {
   ToggleSwitch,
   istDateToInstant,
 } from "@/components/ui";
-import type { Agent } from "@/lib/api/agents";
 import type { LeadCalling, LeadCallingInput } from "@/lib/api/leadCalling";
 import { useClientRealm } from "@/lib/api/session";
 import { clockRange, clockWords } from "@/lib/clock";
@@ -154,7 +153,6 @@ export function CallingPlan({
   onSave,
 }: {
   plan: { data?: LeadCalling; isLoading: boolean; error: unknown; refetch: () => unknown };
-  agents: Agent[] | undefined;
   canWrite: boolean;
   refusal: string | null;
   /** The save's state from the screen's `useActionFeedback`. */
@@ -173,16 +171,16 @@ export function CallingPlan({
 
   if (plan.isLoading || (!draft && !plan.error)) {
     return (
-      <Card title="How new leads are called">
+      <Section panel title="How new leads are called">
         <Skeleton rows={6} />
-      </Card>
+      </Section>
     );
   }
   if (!plan.data || !draft) {
     return (
-      <Card title="How new leads are called">
-        <ProblemNotice error={plan.error} onRetry={() => void plan.refetch()} />
-      </Card>
+      <Section panel title="How new leads are called">
+        <ProblemNotice what="Your calling plan did not load." error={plan.error} onRetry={() => void plan.refetch()} />
+      </Section>
     );
   }
 
@@ -203,7 +201,7 @@ export function CallingPlan({
   };
 
   return (
-    <Card title="How new leads are called">
+    <Section panel title="How new leads are called">
       <form
         className="space-y-5"
         noValidate
@@ -232,7 +230,9 @@ export function CallingPlan({
           </NoticeBox>
         )}
 
-        <div className="-mx-1 divide-y divide-line rounded-card border border-line">
+        {/* Each row is as wide as the panel and keeps its own padding, so its words stand on the
+            heading's edge. */}
+        <div className="-mx-(--panel-x,1.25rem) divide-y divide-line border-y border-line">
         <Group
           title="When to call"
           status={clockRange(draft.hours_start ?? "", draft.hours_end ?? "")}
@@ -459,6 +459,6 @@ export function CallingPlan({
           </span>
         </div>
       </form>
-    </Card>
+    </Section>
   );
 }

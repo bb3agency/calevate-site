@@ -8,7 +8,7 @@ import { DataTable, type DataColumn } from "@/components/console/dataTable";
 import { EmptyState } from "@/components/console/emptyState";
 import { Section } from "@/components/console/section";
 import { SegmentedControl } from "@/components/interior/segmented-control";
-import { SECONDARY_BUTTON_SM, Skeleton, formatCallCap, formatCount } from "@/components/ui";
+import { ProblemNotice, SECONDARY_BUTTON_SM, Skeleton, formatCallCap, formatCount } from "@/components/ui";
 import {
   useSpeedToLead,
   type SpeedFigures,
@@ -65,7 +65,7 @@ export function speedItems(total: SpeedFigures): StatItem[] {
       value: total.called === 0 ? "—" : share(total.within_60s, total.called),
       hint: `${formatCount(total.within_60s)} of ${formatCount(total.called)} called`,
     },
-    { label: SPEED_COPY.never, value: formatCount(total.never_reached), hint: SPEED_COPY.neverHint },
+    { label: SPEED_COPY.never, value: formatCount(total.never_reached), hint: SPEED_COPY.neverHint, tone: total.never_reached > 0 ? "danger" : undefined },
     { label: SPEED_COPY.waiting, value: formatCount(total.waiting), hint: SPEED_COPY.waitingHint },
   ];
 }
@@ -100,6 +100,27 @@ function sourceCells(row: SpeedSource): string[] {
 }
 
 /**
+ * The same week's answer in one sentence, for the top of the page. It shares the panel's first
+ * read, so it asks the server nothing more; nothing is said until a lead has been called.
+ */
+export function SpeedSentence({ session }: { session: Session }) {
+  const total = useSpeedToLead(session, "7d").data?.total;
+  if (!total || total.median_s === null) return null;
+  return (
+    <>
+      {" "}
+      Half your new leads were called within <b>{waitWords(total.median_s)}</b> in the last 7 days.
+      {total.waiting > 0 ? (
+        <>
+          {" "}
+          <b>{formatCount(total.waiting)}</b> {total.waiting === 1 ? "is" : "are"} waiting.
+        </>
+      ) : null}
+    </>
+  );
+}
+
+/**
  * "How fast we called": proof that new leads are rung at once, from the account's own
  * deliveries (`/v1/analytics/speed-to-lead`). Every figure is the server's; the comparison
  * of fast and later calls appears only from the server's floor, with its counts.
@@ -113,12 +134,13 @@ export function SpeedToLead({ session }: { session: Session }) {
     { id: "source", header: HEADERS[0], cell: (row) => <span className="[overflow-wrap:anywhere]">{sourceName(row)}</span> },
     { id: "leads", header: HEADERS[1], align: "right", cell: (row) => formatCount(row.leads), sort: { value: (row) => row.leads, kind: "number", first: "desc" } },
     { id: "reached", header: HEADERS[2], align: "right", cell: (row) => formatCount(row.reached), sort: { value: (row) => row.reached, kind: "number", first: "desc" } },
-    { id: "interested", header: HEADERS[3], align: "right", cell: (row) => formatCount(row.interested), sort: { value: (row) => row.interested, kind: "number", first: "desc" } },
+    { id: "interested", header: HEADERS[3], align: "right", cell: (row) => <span className={row.interested > 0 ? "font-semibold text-info" : undefined}>{formatCount(row.interested)}</span>, sort: { value: (row) => row.interested, kind: "number", first: "desc" } },
     { id: "wait", header: HEADERS[4], align: "right", cell: (row) => waitWords(row.median_s), sort: { value: (row) => row.median_s, kind: "number" } },
   ];
 
   return (
     <Section
+      panel
       title={SPEED_COPY.title}
       info={SPEED_COPY.info}
       action={
@@ -131,7 +153,7 @@ export function SpeedToLead({ session }: { session: Session }) {
       }
     >
       {speed.error && !data ? (
-        <EmptyState variant="error" message={SPEED_COPY.error} error={speed.error} onRetry={() => void speed.refetch()} />
+        <ProblemNotice what={SPEED_COPY.error} error={speed.error} onRetry={() => void speed.refetch()} />
       ) : !data ? (
         <Skeleton rows={2} label={SPEED_COPY.loading} />
       ) : data.total.leads === 0 ? (
@@ -140,14 +162,14 @@ export function SpeedToLead({ session }: { session: Session }) {
         <div className="space-y-4">
           <StatsBand label={SPEED_COPY.title} items={speedItems(data.total)} />
           <div className="text-meta text-ink-muted">
-            <p className="font-medium text-ink">{SPEED_COPY.compareTitle}</p>
+            <p className="font-semibold text-ink">{SPEED_COPY.compareTitle}</p>
             {compareLines(data).map((line) => (
               <p key={line}>{line}</p>
             ))}
           </div>
           <div className="space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-sm font-semibold text-ink">{SPEED_COPY.sources}</h3>
+              <h3 className="text-body font-semibold text-ink">{SPEED_COPY.sources}</h3>
               <button
                 type="button"
                 className={SECONDARY_BUTTON_SM}

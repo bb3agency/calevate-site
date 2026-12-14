@@ -3,9 +3,10 @@
 import { useState } from "react";
 
 import { useActionFeedback } from "@/components/arc/feedback";
-import { PageHeader } from "@/components/console/pageHeader";
+import { PageTop } from "@/components/console/pageTop";
+import { PageStack, Panel } from "@/components/console/panel";
+import { Section } from "@/components/console/section";
 import { PRIMARY_BUTTON, ProblemNotice, RestrictionNote } from "@/components/ui";
-import { useAgents } from "@/lib/api/agents";
 import { useMe, useWriteAccess } from "@/lib/api/hooks";
 import { latestFailure } from "@/lib/api/latestOutcome";
 import {
@@ -36,7 +37,7 @@ import { DeliveryLog } from "./DeliveryLog";
 import { HeldLeads } from "./HeldLeads";
 import { MetaDrawer } from "./MetaDrawer";
 import { RotateDrawer } from "./RotateDrawer";
-import { SpeedToLead } from "./SpeedToLead";
+import { SpeedSentence, SpeedToLead } from "./SpeedToLead";
 import { SourcesList } from "./SourcesList";
 import { TestLeadDrawer } from "./TestLeadDrawer";
 import { useLeadSourcesCopilot } from "./copilot";
@@ -56,7 +57,6 @@ import { sampleText } from "./testSample";
 export function LeadSourcesScreen() {
   const session = useClientSession();
   const sources = useLeadSources(session);
-  const agents = useAgents(session);
   const activity = useIngestActivity(session);
   const create = useCreateLeadSource(session);
   const rotate = useRotateLeadSourceSecret(session);
@@ -182,9 +182,14 @@ export function LeadSourcesScreen() {
   });
 
   return (
-    <div className="max-w-4xl space-y-5 pb-12">
-      <PageHeader
-        description="How leads from your forms and ads get called."
+    <PageStack>
+      <PageTop
+        summary={
+          <>
+            How leads from your forms and ads get called.
+            {readsCalls ? <SpeedSentence session={session} /> : null}
+          </>
+        }
         actions={
           <button
             type="button"
@@ -197,8 +202,9 @@ export function LeadSourcesScreen() {
           </button>
         }
       />
-      <RestrictionNote reason={write.reason} />
-      {setActive.error != null && <ProblemNotice error={setActive.error} />}
+      <Panel className="empty:hidden">
+        <RestrictionNote reason={write.reason} />
+      </Panel>
 
       {/* The proof that leads are called at once, then what needs a decision, then the
           sources, then the settings folded into rows: the five-part plan used to fill a
@@ -218,23 +224,26 @@ export function LeadSourcesScreen() {
         onDrop={dropFeedback.run}
       />
 
-      <h2 className="pt-2 text-heading text-ink">Where leads come from</h2>
-      <SourcesList
-        sources={sources}
-        activity={activity.data}
-        canWrite={write.allowed}
-        busy={setActiveFeedback.status === "pending"}
-        onToggle={(item) => setActiveFeedback.run({ webhookId: item.id, active: !item.active })}
-        onTest={openTest}
-        onRotate={setRotating}
-        onFields={setEditingFields}
-        onMeta={(item) => openMeta(item.id)}
-        onAdd={write.allowed ? () => setAdding(true) : undefined}
-      />
+      <Section panel title="Where leads come from">
+        <div className="space-y-3">
+          {setActive.error != null && <ProblemNotice error={setActive.error} />}
+          <SourcesList
+            sources={sources}
+            activity={activity.data}
+            canWrite={write.allowed}
+            busy={setActiveFeedback.status === "pending"}
+            onToggle={(item) => setActiveFeedback.run({ webhookId: item.id, active: !item.active })}
+            onTest={openTest}
+            onRotate={setRotating}
+            onFields={setEditingFields}
+            onMeta={(item) => openMeta(item.id)}
+            onAdd={write.allowed ? () => setAdding(true) : undefined}
+          />
+        </div>
+      </Section>
 
       <CallingPlan
         plan={plan}
-        agents={agents.data}
         canWrite={write.allowed}
         refusal={write.reason}
         saveStatus={savePlanFeedback.status}
@@ -288,6 +297,6 @@ export function LeadSourcesScreen() {
         canWrite={write.allowed}
         refusal={write.reason}
       />
-    </div>
+    </PageStack>
   );
 }
