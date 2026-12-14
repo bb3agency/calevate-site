@@ -756,7 +756,7 @@ async def _load_agent(
         # anything else while that constraint is attached — and "while that constraint is
         # attached" is the whole reason this is a check rather than a cast. A migration
         # that drops and rebuilds the table, a restore that lands without constraints
-        # (`runbooks/restore-drill.md` walks exactly that path), or a hand-run UPDATE by
+        # (`runbooks/backup-restore-drill.md` walks exactly that path), or a hand-run UPDATE by
         # an operator all produce a row this narrowing refuses. Refusing costs one agent's
         # publish and names the cause; the alternative is a direction the engine has never
         # heard of on an agent that answers a client's phone.

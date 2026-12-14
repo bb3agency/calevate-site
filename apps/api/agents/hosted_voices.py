@@ -6,8 +6,8 @@ in the same table (`platform_voice_catalog`) and are told apart by their id, whi
 namespaced by where the voice comes from:
 
 * `engine:<id>` — a Clear voice: Sarvam's Bulbul on our key (`engine/own_stack.clear_voice_id`),
-  cached under the band the Clear minute is priced at (`sold_hosted_band`). Rows of the voices
-  of the engine before Bolna stay in the table for history; no engine speaks them
+  cached under the band the Clear minute is priced at (`engine_minutes.clear_rate_key`). Rows
+  of the voices of the engine before Bolna stay in the table for history; no engine speaks them
   (`speaks_here`), so none is sold or offered.
 * `byok:<id>` — a voice of our Cartesia key, sold as STUDIO and metered at the own-voice rate
   (`billing/engine_minutes.own_voice_rate_key`) plus Cartesia's own charge to our key.
@@ -146,12 +146,6 @@ def speaks_here(engine: str, voice_id: str | None) -> bool:
     if ref is None or ref.source == "byok" or engine == "fake":
         return True
     return is_own_stack_clear(voice_id) and engine in OWN_KEY_ENGINES
-
-
-def sold_hosted_band() -> HostedVoiceBand:
-    """The voice band sold as Clear on the engine being acted on (`engine_minutes.clear_rate_key`):
-    the one in use, or the one an operator is setting up."""
-    return clear_rate_key(acting_engine_name())
 
 
 def source_rate_key(source: HostedVoiceSource, engine: str | None = None) -> EngineRateKey:
@@ -1223,7 +1217,6 @@ __all__ = [
     "set_hosted_curation",
     "set_person_clone",
     "set_voice_tags",
-    "sold_hosted_band",
     "source_rate_key",
     "speaks_here",
     "studio_key_ready",

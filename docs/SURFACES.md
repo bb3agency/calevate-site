@@ -170,7 +170,7 @@ first-campaign hold that also did was removed by D-783). Read the two questions 
   and `campaigns.service.launch_blockers` previews the same names, while a managed
   tenant's identity was verified out of band when we contracted with them and is already
   gated by `pe_registration_*`. **Asking us for a number** —
-  `POST /v1/numbers/purchase` (`org:manage`) — is gated for **every** tier, because the
+  `POST /v1/numbers/own/purchase` (`org:manage`) — is gated for **every** tier, because the
   DoT business-connection obligation attaches to the connection and a control keyed on
   an admin-settable column is a control one support ticket from being switched off.
   Inbound is untouched (D-38): the gate is outbound-only and inbound never enters it.
@@ -335,9 +335,8 @@ Client realm (`/c/<slug>/…`)
   more than is true today. Word, Excel, CSV, text and photos are read and used by every
   agent; a PDF or a link is read into a copy the owner and Pip can open and search, and its row
   says whether the agents use it (`reaches_agents`, `kb.service.upload_reaches_agents`): a PDF
-  reaches them once its words are read (D-868). A file is never refused for a symbol the rendering font lacks: arrows are
-  spelled out (`->`, `<-`, `<->`) and other uncovered symbols left out; only letters of a
-  script the font lacks are still refused (D-925, `kb/pdf_render._drawable`),
+  reaches them once its words are read (D-868). A file is never refused for its symbols or its script: the words are kept as they were read and
+  nothing is drawn from them,
   **`/usage`** (usage panel + the §2b client cap editor) ·
   **`/ai-assist`** ("AI help" — what the console's dashboard AI has used this month
   against the allowance the plan includes, and the ONE place in either realm where a
@@ -665,7 +664,7 @@ Compliance API (client realm)
   settings), `DELETE /v1/campaigns/{id}` (a draft; kept as stopped when anything names it),
   `POST …/stop`, `POST …/duplicate` (`with_unreached`), `POST …/contacts/from-leads` (ticked ids, or the
   leads lens with the count the person confirmed, D-893 F2),
-  `POST …/contacts/remove` and `POST …/complaint-review` are `leads:dispatch` and audited;
+  and `POST …/complaint-review` are `leads:dispatch` and audited;
   `GET /v1/campaigns/page`, `GET …/{id}/contacts`,
   `GET …/{id}/results` (credit spent null without `billing:read`) and `GET …/{id}/opt-outs`
   are `leads:read`. `POST …/resume` is refused while an automatic pause's cause holds

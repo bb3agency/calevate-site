@@ -25,7 +25,7 @@ import { KeyRound } from "lucide-react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { ConfirmDialog } from "@/components/confirmDialog";
-import { Section, TEXT_ACTION_DANGER } from "@/components/console/section";
+import { Section, TEXT_ACTION, TEXT_ACTION_DANGER } from "@/components/console/section";
 import { IconTile } from "@/components/console/iconTile";
 import { ServiceLogo } from "@/components/console/serviceLogo";
 import { FieldMessage, useFormValidation } from "@/components/formValidation";
@@ -45,6 +45,7 @@ import {
   useCreateCredential,
   useCredentials,
   useDeleteCredential,
+  useReplaceCredential,
   useTestCredential,
   type CredentialTest,
   type IntegrationCredential,
@@ -111,6 +112,7 @@ export function ConnectedAccounts({
   const [tested, setTested] = useState<{ id: string; result: CredentialTest } | null>(null);
   const [pendingDelete, setPendingDelete] = useState<IntegrationCredential | null>(null);
   const [adding, setAdding] = useState(false);
+  const [replacing, setReplacing] = useState<string | null>(null);
   const [addKind, setAddKind] = useState<KeyKind>("aisensy");
   const keysRef = useRef<HTMLDivElement>(null);
 
@@ -279,9 +281,26 @@ export function ConnectedAccounts({
                       </p>
                     </div>
                   </div>
-                  {accountActions(c)}
+                  <span className="flex flex-wrap items-center gap-x-4">
+                    {KEY_KINDS.some((k) => k.kind === c.kind) ? (
+                      <button
+                        type="button"
+                        className={TEXT_ACTION}
+                        disabled={!canConnect}
+                        aria-expanded={replacing === c.id}
+                        aria-label={`Replace ${c.label}`}
+                        onClick={() => setReplacing((open) => (open === c.id ? null : c.id))}
+                      >
+                        Replace
+                      </button>
+                    ) : null}
+                    {accountActions(c)}
+                  </span>
                 </div>
                 {checkResult(c)}
+                {replacing === c.id ? (
+                  <ReplaceKey session={session} saved={c} onDone={() => setReplacing(null)} />
+                ) : null}
               </li>
             ))}
           </ul>
@@ -304,8 +323,130 @@ export function ConnectedAccounts({
         >
           <p>Actions that use it stop on your agents now.</p>
           <p>Connect it again any time and choose it on those actions.</p>
+          {KEY_KINDS.some((k) => k.kind === pendingDelete.kind) ? (
+            <p>Only changing the key? Use Replace, and nothing stops.</p>
+          ) : null}
         </ConfirmDialog>
       )}
+    </div>
+  );
+}
+
+/** A new key in the old one's place, so nothing that uses it has to be set up again. */
+function ReplaceKey({
+  session,
+  saved,
+  onDone,
+}: {
+  session: Session;
+  saved: IntegrationCredential;
+  onDone: () => void;
+}) {
+  const replace = useReplaceCredential(session);
+  const feedback = useActionFeedback(replace, { errorDisplay: "inline" });
+  const [secret, setSecret] = useState("");
+  const [keyId, setKeyId] = useState("");
+  const valid = useFormValidation();
+  const paired = saved.kind === "razorpay";
+
+  return (
+    <form
+      className="mt-3 max-w-md space-y-3"
+      noValidate
+      onSubmit={valid.onSubmit(() =>
+        replace.mutate(
+          {
+            id: saved.id,
+            secret,
+            expected_version: saved.version,
+            key_id: paired ? keyId.trim() : null,
+          },
+          { onSuccess: onDone },
+        ),
+      )}
+    >
+      {paired ? <KeyIdField valid={valid} value={keyId} onChange={setKeyId} /> : null}
+      <KeySecretField
+        valid={valid}
+        label={paired ? "New Key Secret" : "New key"}
+        value={secret}
+        onChange={setSecret}
+      />
+      {replace.isError ? <ProblemNotice error={replace.error} /> : null}
+      <div className="flex flex-wrap gap-2">
+        <ActionButton type="submit" variant="primary-sm" status={feedback.status} successLabel="Replaced">
+          Replace
+        </ActionButton>
+        <button type="button" className={SECONDARY_BUTTON_SM} onClick={onDone}>
+          Cancel
+        </button>
+      </div>
+    </form>
+  );
+}
+
+type Validation = ReturnType<typeof useFormValidation>;
+
+function KeyIdField({
+  valid,
+  value,
+  onChange,
+}: {
+  valid: Validation;
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <div>
+      <label className="block">
+        <span className={FIELD_LABEL}>Key ID</span>
+        <input
+          {...valid.field("keyId", "Paste the Key ID.")}
+          className={FIELD}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          autoComplete="off"
+          required
+        />
+      </label>
+      {valid.error("keyId")}
+    </div>
+  );
+}
+
+function KeySecretField({
+  valid,
+  label,
+  value,
+  onChange,
+}: {
+  valid: Validation;
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  const id = useId();
+  const track = valid.track("secret", "Paste the key.");
+  return (
+    <div>
+      <label htmlFor={id} className={`block ${FIELD_LABEL}`}>
+        {label}
+      </label>
+      <PasswordInput
+        inputRef={track.ref}
+        onInput={track.onInput}
+        id={id}
+        reveals="key"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        required
+        aria-invalid={valid.message("secret") ? true : undefined}
+        aria-describedby={valid.message("secret") ? `${id}-error` : undefined}
+      />
+      {valid.message("secret") ? (
+        <FieldMessage id={`${id}-error`}>{valid.message("secret")}</FieldMessage>
+      ) : null}
+      <span className={FIELD_HINT}>Shown once, here. We seal it and never show it again.</span>
     </div>
   );
 }
@@ -325,9 +466,7 @@ function AddKey({
   const [label, setLabel] = useState("");
   const [secret, setSecret] = useState("");
   const [keyId, setKeyId] = useState("");
-  const secretId = useId();
   const valid = useFormValidation();
-  const secretTrack = valid.track("secret", "Paste the key.");
   const chosen = KEY_KINDS.find((k) => k.kind === kind);
 
   return (
@@ -374,42 +513,13 @@ function AddKey({
         </label>
         {valid.error("label")}
       </div>
-      {kind === "razorpay" ? (
-        <div>
-          <label className="block">
-            <span className={FIELD_LABEL}>Key ID</span>
-            <input
-              {...valid.field("keyId", "Paste the Key ID.")}
-              className={FIELD}
-              value={keyId}
-              onChange={(e) => setKeyId(e.target.value)}
-              autoComplete="off"
-              required
-            />
-          </label>
-          {valid.error("keyId")}
-        </div>
-      ) : null}
-      <div>
-        <label htmlFor={secretId} className={`block ${FIELD_LABEL}`}>
-          {kind === "razorpay" ? "Key Secret" : "Key"}
-        </label>
-        <PasswordInput
-          inputRef={secretTrack.ref}
-          onInput={secretTrack.onInput}
-          id={secretId}
-          reveals="key"
-          value={secret}
-          onChange={(e) => setSecret(e.target.value)}
-          required
-          aria-invalid={valid.message("secret") ? true : undefined}
-          aria-describedby={valid.message("secret") ? `${secretId}-error` : undefined}
-        />
-        {valid.message("secret") ? (
-          <FieldMessage id={`${secretId}-error`}>{valid.message("secret")}</FieldMessage>
-        ) : null}
-        <span className={FIELD_HINT}>Shown once, here. We seal it and never show it again.</span>
-      </div>
+      {kind === "razorpay" ? <KeyIdField valid={valid} value={keyId} onChange={setKeyId} /> : null}
+      <KeySecretField
+        valid={valid}
+        label={kind === "razorpay" ? "Key Secret" : "Key"}
+        value={secret}
+        onChange={setSecret}
+      />
       {create.isError ? <ProblemNotice error={create.error} /> : null}
       <div className="flex flex-wrap gap-2">
         <ActionButton type="submit" variant="primary-sm" status={createFeedback.status} successLabel="Saved">

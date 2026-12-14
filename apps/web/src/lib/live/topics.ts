@@ -387,6 +387,7 @@ export const TOPIC_FAMILIES: Record<LiveTopic, readonly string[]> = {
     "dnc",
     "dnc-evidence",
     "lead-whatsapp",
+    "lead-call-permission",
     "campaign-check",
     "campaigns",
     "callback-check",
@@ -397,6 +398,8 @@ export const TOPIC_FAMILIES: Record<LiveTopic, readonly string[]> = {
     "me",
     // The owner's daily summary switch is on `organizations` (D-944).
     "daily-summary",
+    // "Only call people who agreed" is on `organizations`, and a lead's page says what it stops.
+    "lead-call-permission",
     // The call notices every call opens with are on `organizations` too (D-1021).
     "call-notices",
     // Every agent's row reads them, with its first words and the accepted memory statement; so

@@ -351,12 +351,6 @@ describe("the practice tests in Training", () => {
     expect(JSON.parse(posted[0]?.body ?? "null")).toEqual({ retest_of: "run-1" });
   });
 
-  it("says a run that could not be asked as a call needs calling set up, naming no provider", async () => {
-    await page(tests(run({ status: "failed", error_code: "engine_test_call_not_set_up", results: [] })));
-    expect(await screen.findByText("The test did not finish")).toBeTruthy();
-    expect(screen.getByText(/This agent cannot take calls yet/)).toBeTruthy();
-  });
-
   it("invites the first run", async () => {
     await page(tests(null));
     expect(await screen.findByText("We ask it what callers ask, and your own tests.")).toBeTruthy();
@@ -583,7 +577,7 @@ describe("the Training tab's default view stays short", () => {
     ["broke", tests(run({ results: [{ ...PRICE, change: "broken" }], comparison: { with_run: "run-1", with_version: 11, fixed: 0, broken: 1, still: 0, same: 0, new: 0, same_script: true } }))],
     ["changed script", tests(run({ is_current: false }))],
     ["running", tests(run({ status: "running", trials_done: 1 }))],
-    ["stopped", tests(run({ status: "failed", error_code: "engine_test_call_not_set_up", results: [] }))],
+    ["stopped", tests(run({ status: "failed", error_code: "stalled", results: [] }))],
     ["first run", tests(null, { missing_facts: ["prices"] })],
   ];
 

@@ -772,9 +772,6 @@ BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
             "with at most `MAX_CASE_LINES` lines and as many answers."
         )
     ),
-    "POST /v1/agents/{agent_id}/test-cases/run": BoundedByConstruction(
-        by="the same list as `GET /v1/agents/{agent_id}/test-cases`."
-    ),
     "POST /v1/agents/{agent_id}/test-cases": BoundedByConstruction(
         by="one test case: at most `MAX_CASE_LINES` lines (CHECK and `TestCaseIn`)."
     ),
@@ -980,7 +977,6 @@ BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
         )
     ),
     # --- D-692 KYC: `documents` is the CURRENT file per slot, and there are three slots ----
-    "POST /v1/compliance/promo-check": _PROMO_FINDINGS,
     "GET /v1/compliance/promo-check/agents/{agent_id}": _PROMO_FINDINGS,
     "GET /v1/compliance/call-purpose/campaigns/{campaign_id}": _PROMO_FINDINGS,
     "GET /v1/compliance/kyc": BoundedByConstruction(
@@ -1353,17 +1349,6 @@ BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
     "PUT /v1/admin/organizations/{org_id}/llm-defaults": BoundedByConstruction(
         by="the same `available` and `agents`, read back after the write — same bounds."
     ),
-    # The agent's extraction VARIABLES (D-460). `fields` is a curated CONFIG list — the
-    # schema an operator or a client owner hand-writes for one agent. It used to be entered
-    # here as "bounded by nature — a config surface, not a data feed", and that reading
-    # EXPIRED with D-460: once a client OWNER writes the list, its length is
-    # caller-controlled, which is precisely the class this registry says needs a real
-    # ceiling. It now has one, on the `actions` pattern below — a constant enforced by the
-    # request model, not a belief about how many variables a person would type.
-    "GET /v1/agents/{agent_id}/extraction-schema": BoundedByConstruction(
-        by="`fields` is bounded by `agents.extraction_routes.MAX_EXTRACTION_FIELDS` (50, "
-        "held by `validate_fields` on every platform write; no route writes it since D-1029)."
-    ),
     # The in-call Actions/tools feature. A tenant mints tools like it mints endpoints, so the
     # lists are caller-controlled and NOT bounded-by-nature — the bound is a real ceiling:
     # `actions.service.MAX_TOOLS_PER_AGENT` on the tool count (enforced at create) and
@@ -1509,11 +1494,6 @@ BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
     "POST /v1/ops/voice-comparison/rounds/{round_id}/finish": BoundedByConstruction(
         by="one round; `trials` is at most `ops/voice_comparison.MAX_TRIALS` (120) pairs, "
         "refused at creation and read with that LIMIT."
-    ),
-    "GET /v1/ops/voices/own-model": BoundedByConstruction(
-        by="`missing` is at most the four readiness steps in `OwnModelReadiness.missing`; "
-        "`offerable_models` is a subset of the Google models `calevate_shared.engine."
-        "GoogleDirectModel` declares."
     ),
     "GET /v1/billing/topups/packs": BoundedByConstruction(
         by="`packs` is one row per member of `billing.credit_packs.PACK_CATALOGUE`, a static "

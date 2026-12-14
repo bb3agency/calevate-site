@@ -83,7 +83,7 @@ TRIAL_CALL_ENGINES: Final = OWN_KEY_ENGINES
 NOT_READY_RULE: Final = "trial_calling_not_ready"
 #: Said when the shared test number is not set (`trial_calling_ready`). It names the cause and
 #: what the owner can do now, because "try again later" gave them neither and nothing they
-#: retry changes it: only an operator setting the number does (runbooks/trial-calling.md).
+#: retry changes it: only an operator setting the number does (runbooks/plivo-founder-checklist.md).
 NOT_READY_REASON: Final = (
     "Phone test calls are not switched on yet: the line they ring from is not set up on our "
     "side. Until it is, type to your agent on its What it knows tab to try it."

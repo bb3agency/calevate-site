@@ -113,8 +113,8 @@ async def test_every_door_counts_and_the_refusal_reaches_make_a_call() -> None:
 
     async with _client() as http:
         response = await http.post(
-            f"/v1/leads/{lead_id}/call",
-            json={"agent_id": str(agent_id)},
+            "/v1/one-calls",
+            json={"lead_id": str(lead_id), "agent_id": str(agent_id), "reason": "A follow-up"},
             headers={**headers, "Idempotency-Key": f"pace-{lead_id}"},
         )
 

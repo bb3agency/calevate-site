@@ -247,23 +247,3 @@ async def test_the_preview_store_puts_reads_and_refuses_a_foreign_key(
     assert await storage.read_voice_preview(key) == b"ID3"
     with pytest.raises(ValueError):
         await storage.read_voice_preview("kb-uploads/x")
-
-
-@pytest.mark.parametrize("body", [b"", b"x" * (storage.MAX_VOICE_PREVIEW_BYTES + 1)])
-async def test_a_vendor_preview_that_is_empty_or_too_large_is_refused(
-    monkeypatch: pytest.MonkeyPatch, body: bytes
-) -> None:
-    async def _fetch(url: str, **kw: Any) -> bytes:
-        return body
-
-    monkeypatch.setattr(storage, "_fetch_recording", _fetch)
-    with pytest.raises(storage.RecordingUnavailableError):
-        await storage.fetch_voice_preview("https://files.example.com/p.mp3")
-
-
-async def test_a_vendor_preview_is_fetched(monkeypatch: pytest.MonkeyPatch) -> None:
-    async def _fetch(url: str, **kw: Any) -> bytes:
-        return b"ID3audio"
-
-    monkeypatch.setattr(storage, "_fetch_recording", _fetch)
-    assert await storage.fetch_voice_preview("https://files.example.com/p.mp3") == b"ID3audio"

@@ -1250,6 +1250,5 @@ export type LeadList = Schemas["LeadListOut"];
 export type Lead = Schemas["LeadOut"];
 export type LeadColumn = Schemas["ExtractionField"];
 export type Me = Schemas["MeOut"];
-export type CallLeadResult = Schemas["CallLeadOut"];
 export type AgentSummary = Schemas["AgentOut"];
 export type LeadStatus = Lead["status"];

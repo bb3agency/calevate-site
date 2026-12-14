@@ -375,7 +375,7 @@ async def reconcile_engine_numbers(ctx: dict[str, Any]) -> str:
 
 #: A tenant's numbers that renew: priced for the client, not given back, and not held. Read
 #: inside the tenant's own session, so the policy answers it. `created_at` is the anchor the
-#: purchase collected its first month on (`number_catalog.purchase_number`).
+#: purchase collected its first month on (`number_accounts.price_from_today`).
 #:
 #: A held number (D-860) is charged nothing: it is released before its next renewal unless
 #: the hold ends first. Skipping it writes nothing, so once a hold ends the next tick asks

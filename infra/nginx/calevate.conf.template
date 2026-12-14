@@ -666,6 +666,12 @@ server {
         proxy_pass http://calevate_api;
         include /etc/nginx/snippets/calevate-proxy.conf;
     }
+    location = /v1/campaigns/contacts/from-excel {
+        limit_req zone=client_api burst=120 nodelay;
+        client_max_body_size 4160k;
+        proxy_pass http://calevate_api;
+        include /etc/nginx/snippets/calevate-proxy.conf;
+    }
     # A campaign's own file, under the same cap as `/v1/kb/uploads`. The path carries the
     # campaign id, so it needs a regex; the longest prefix here is the plain `/`, so nginx
     # tries it.
@@ -731,6 +737,13 @@ server {
         location ~ ^/v1/admin/payments/disputes/[^/]+/contest$ {
             limit_req zone=admin_api burst=120 nodelay;
             client_max_body_size 25664k;
+            proxy_pass http://calevate_api;
+            include /etc/nginx/snippets/calevate-proxy.conf;
+        }
+        # The proof a call complaint is answered with: one file of 10 MiB.
+        location ~ ^/v1/admin/call-complaints/[^/]+/proof$ {
+            limit_req zone=admin_api burst=120 nodelay;
+            client_max_body_size 10304k;
             proxy_pass http://calevate_api;
             include /etc/nginx/snippets/calevate-proxy.conf;
         }

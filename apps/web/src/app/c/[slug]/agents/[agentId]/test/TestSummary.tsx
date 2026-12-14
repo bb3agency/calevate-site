@@ -219,9 +219,7 @@ export function Stopped({
   const why =
     run.error_code === "stalled"
       ? "It stopped answering, so we stopped it."
-      : run.error_code === "engine_test_call_not_set_up"
-        ? "This agent cannot take calls yet. Contact us to set it up."
-        : "A problem on our side stopped it. Nothing was judged.";
+      : "A problem on our side stopped it. Nothing was judged.";
   return (
     <NoticeBox
       tone="warn"

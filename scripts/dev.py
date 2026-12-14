@@ -2,7 +2,7 @@
 
 Run: `uv run python -m scripts.dev`  (or `make dev-otp`)
 
-WHAT THIS IS FOR. `make dev` starts four services whose combined output is a few hundred
+WHAT THIS IS FOR. `make dev` starts the services, whose combined output is a few hundred
 JSON lines a minute, and buried in it, a few times an hour, is the ONE string that cannot
 be obtained any other way: the six-digit code. Admin sign-in is password + emailed code
 (D-170), every step-up action asks for another, and the plaintext exists in exactly one
@@ -11,7 +11,7 @@ hash, so grepping the database gets you nothing. In practice a developer either 
 second terminal running `... | grep dev_message`, or gave up and stopped exercising the
 second factor at all -- which is the code path most worth exercising.
 
-So this runs the same four services and prints the codes, and by default prints almost
+So this runs the same services and prints the codes, and by default prints almost
 nothing else.
 
 IT ALSO HEALS WHAT IT NEEDS, which is the other half of why it exists. A dev stack has
@@ -104,7 +104,7 @@ def _pnpm() -> str:
 
 
 def services() -> list[Service]:
-    """The four `make dev` starts, with its reasoning preserved.
+    """What `make dev` starts, with its reasoning preserved.
 
     `--app-dir` on voice-runtime because D-18 gave that directory a hyphen, so it is not
     importable as a module path. Kept in step with the Makefile by
@@ -145,6 +145,10 @@ def services() -> list[Service]:
             "http://localhost:8100",
         ),
         Service("worker", ["uv", "run", "arq", "apps.workers.settings.WorkerSettings"], None),
+        # Reads `core/queue.BULK_QUEUE`, which the other one never does.
+        Service(
+            "worker-bulk", ["uv", "run", "arq", "apps.workers.settings.BulkWorkerSettings"], None
+        ),
         Service("web", [_pnpm(), "-C", "apps/web", "dev"], "http://localhost:3000"),
     ]
 
@@ -236,7 +240,7 @@ def _reload_echo(signal_at: float) -> str | None:
     ON WINDOWS uvicorn restarts its server by `os.kill(child, CTRL_C_EVENT)`, and a
     console control event is delivered to every process attached to the console — this
     supervisor included, process groups notwithstanding. Treating it as the developer's
-    Ctrl-C stopped all four services on every saved file. POSIX reloaders send SIGTERM to
+    Ctrl-C stopped every service on every saved file. POSIX reloaders send SIGTERM to
     their own child only, so there is nothing to filter there.
     """
     if os.name != "nt":
@@ -311,7 +315,7 @@ def _preflight() -> list[str]:
 
 # ── healing ───────────────────────────────────────────────────────────────────────────
 #
-# What this command is FOR, beyond starting four processes: a dev stack has three states
+# What this command is FOR, beyond starting the processes: a dev stack has three states
 # that all look like "the app is broken" and all have a mechanical fix. Containers down,
 # schema behind, `reserved_slugs` empty. Each has cost this project real time, and none of
 # them is a thing worth remembering the command for.
@@ -353,7 +357,7 @@ def _start_stores(down: list[str]) -> list[str]:
     THE WAIT IS THE POINT, not the `up`. `docker compose up -d` returns as soon as the
     containers are CREATED, which is several seconds before Postgres accepts a connection —
     so a version of this that started the containers and went straight on would hand the
-    four services a database that is not listening yet, which is the exact failure the
+    services a database that is not listening yet, which is the exact failure the
     preflight exists to prevent, arriving by a new route.
     """
     if shutil.which("docker") is None:
@@ -396,7 +400,7 @@ def _supervise(procs: list[tuple[Service, subprocess.Popen[str], list[str]]]) ->
                 if proc.poll() is None:
                     continue
                 # A service died. Say so, and say what it said -- the whole reason `tail`
-                # is kept. Then stop: three services running without the fourth is a
+                # is kept. Then stop: the others running without it is a
                 # stack that fails in ways nobody should spend time on.
                 _emit(
                     _paint(f"\n  {service.name} exited ({proc.returncode}). Last output:", "1;31")
@@ -438,7 +442,7 @@ def main() -> int:
         return 2
 
     if not _heal_schema():
-        # A migration that failed is not something to start four services on top of: the
+        # A migration that failed is not something to start the services on top of: the
         # app would boot and then answer 500 from a schema that is half a release behind,
         # which reads as an application defect rather than as this.
         print(_paint("  Schema not healed — fix the above before starting.", "1;31"))

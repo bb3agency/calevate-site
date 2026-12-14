@@ -1,10 +1,9 @@
 """The promo check and the call purpose, as reads (D-943).
 
-    POST /v1/compliance/promo-check                        any wording, checked
     GET  /v1/compliance/promo-check/agents/{agent_id}      an agent's script being edited
     GET  /v1/compliance/call-purpose/campaigns/{id}        a campaign's purpose + live script
 
-All three are reads with no side effect and no model call; the reasoning is in
+Both are reads with no side effect and no model call; the reasoning is in
 `compliance/call_purpose.py` and `compliance/promo_checks.py`. The words they return are
 the client's own script, never a caller's.
 """
@@ -19,7 +18,7 @@ from pydantic import Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.compliance import promo_checks
-from apps.api.compliance.call_purpose import FIX, WHY, PromoReport, PurposeVerdict, ScriptPart
+from apps.api.compliance.call_purpose import FIX, WHY, PromoReport, PurposeVerdict
 from apps.api.core.auth import requires
 from apps.api.core.context import Principal
 from apps.api.core.deps import db
@@ -31,22 +30,6 @@ router = APIRouter(prefix="/v1/compliance", tags=["compliance"])
 Session = Annotated[AsyncSession, Depends(db)]
 AgentReader = Annotated[Principal, Depends(requires("agents:read"))]
 CampaignReader = Annotated[Principal, Depends(requires("leads:read"))]
-
-#: How many pieces one check takes, and how long each may be: a whole structured script
-#: is well under this, and the bound keeps a pasted novel from becoming a regex workload.
-MAX_PARTS = 60
-MAX_PART_CHARS = 20000
-
-
-class WordingIn(Strict):
-    where: str = Field(default="Your wording", max_length=120)
-    wording: str = Field(max_length=MAX_PART_CHARS)
-    #: `answer` = said only when a caller asks, which softens what it finds.
-    kind: Literal["opening", "instruction", "answer", "template"] = "instruction"
-
-
-class PromoCheckIn(Strict):
-    parts: list[WordingIn] = Field(min_length=1, max_length=MAX_PARTS)
 
 
 class FindingOut(Strict):
@@ -132,17 +115,6 @@ def purpose_out(verdict: PurposeVerdict) -> PurposeOut:
         window=verdict.window,
         explanation=verdict.explanation,
     )
-
-
-@router.post(
-    "/promo-check",
-    response_model=PromoReportOut,
-    openapi_extra=permission_meta("agents:read"),
-    summary="Check wording for offers and selling before a call says it",
-)
-async def promo_check(payload: PromoCheckIn, _: AgentReader) -> PromoReportOut:
-    parts = [ScriptPart(part.where, part.wording, part.kind) for part in payload.parts]
-    return report_out(promo_checks.wording_report(parts))
 
 
 @router.get(

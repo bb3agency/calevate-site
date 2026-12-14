@@ -517,11 +517,11 @@ async def _capture_add(
         return {"exists": False}
     row = (
         await session.execute(
-            text("SELECT expected, status FROM agent_test_cases WHERE id = :id"),
+            text("SELECT 1 FROM agent_test_cases WHERE id = :id"),
             {"id": UUID(str(case_id))},
         )
     ).first()
-    return {"exists": row is not None, "status": None if row is None else str(row[1])}
+    return {"exists": row is not None}
 
 
 async def _invert_add(session: AsyncSession, actor: ToolActor, record: UndoRecord) -> str:
@@ -530,14 +530,12 @@ async def _invert_add(session: AsyncSession, actor: ToolActor, record: UndoRecor
     agent_id = UUID(str(record.args["agent_id"]))
     row = (
         await session.execute(
-            text("SELECT status FROM agent_test_cases WHERE id = :id FOR UPDATE"),
+            text("SELECT 1 FROM agent_test_cases WHERE id = :id FOR UPDATE"),
             {"id": case_id},
         )
     ).first()
     if row is None:
         raise UndoRefusedError("that test was already deleted")
-    if str(row[0]) != "idle":
-        raise UndoRefusedError("that test is running now, so it was kept")
     await test_cases.delete_case(session, agent_id=agent_id, case_id=case_id)
     return "The test is deleted."
 

@@ -355,10 +355,6 @@ READS_SHAPED_AS_POSTS: dict[str, str] = {
     "/v1/compliance/messaging-consent/lookup": (
         "'May we message this number?' — the same shape and the same reason as `/v1/dnc/check`"
     ),
-    "/v1/compliance/promo-check": (
-        "runs the D-943 promo check (`compliance/call_purpose.lint`) over wording a person "
-        "is writing and writes nothing; a POST because the text travels in the body"
-    ),
     "/v1/campaigns/{campaign_id}/opening-practice": (
         "runs the practice checks over a second opening beside the script's own and stores "
         "nothing; a POST because the opening being tried travels in the body"

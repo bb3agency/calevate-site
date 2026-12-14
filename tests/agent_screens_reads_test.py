@@ -54,7 +54,6 @@ AGENT_READS = (
     "/pending",
     "/engine-state",
     "/experiment",
-    "/extraction-schema",
     "/handoff",
     "/call-handling",
     "/caller-help",

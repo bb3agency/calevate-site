@@ -148,7 +148,6 @@ def _mount_routers(application: FastAPI) -> None:
     from apps.api.agents.company_training_routes import router as company_training_router
     from apps.api.agents.engine_catalogue_routes import router as engine_catalogue_router
     from apps.api.agents.experiment_routes import router as experiment_router
-    from apps.api.agents.extraction_routes import router as extraction_router
     from apps.api.agents.field_suggestion_routes import admin_router as lead_suggestions_admin
     from apps.api.agents.field_suggestion_routes import router as lead_suggestions_router
     from apps.api.agents.first_words_audio import router as first_words_router
@@ -446,13 +445,7 @@ def _mount_routers(application: FastAPI) -> None:
     application.include_router(reply_length_admin_router)
     # A client's calls at once (F7): `/v1/admin/organizations/{id}/call-lines`.
     application.include_router(call_lines_router)
-    # Editing an agent's extraction VARIABLES (D-460). The client router's
-    # `/v1/agents/{agent_id}/extraction-schema` carries a fourth segment, so it never
-    # collides with `/v1/agents/{agent_id}` on `agents_router`; the admin router names its
-    # tenant in the path like `prompt_admin_router` and collides with nothing under
-    # `/v1/admin/tenants/{tenant_id}`.
-    application.include_router(extraction_router)
-    # D-889: suggested changes to an agent's lead details, beside the details themselves.
+    # D-889: suggested changes to what an agent's calls note.
     application.include_router(lead_suggestions_router)
     application.include_router(lead_suggestions_admin)
     application.include_router(lead_fields_router)

@@ -210,6 +210,7 @@ async def rotate_credential(
     credential_id: UUID,
     secret: str,
     expected_version: int,
+    razorpay_key_id: str | None = None,
 ) -> CredentialRecord:
     """Re-seal a credential in place (rotate-updates-all), CAS on `version`.
 
@@ -217,6 +218,9 @@ async def rotate_credential(
     that references it uses the new value on its next call — no fan-out. A stale
     `expected_version` is a conflict: someone rotated it since the client loaded the screen,
     and silently overwriting their change is the read-then-write race CAS exists to refuse.
+
+    Razorpay makes a key id and a secret together, so a new secret under the old id never
+    signs in: its row takes both or neither (`razorpay_key_id`).
     """
     _refuse_empty(secret)
     env = seal(secret, context=credential_context(tenant_id, credential_id))
@@ -224,6 +228,8 @@ async def rotate_credential(
         text(
             "UPDATE integration_credentials SET ciphertext = :ct, nonce = :n, "
             "dek_wrapped = :dw, dek_nonce = :dn, kek_version = :kek, last_four = :l4, "
+            "non_secret = CASE WHEN CAST(:key_id AS text) IS NULL THEN non_secret "
+            "ELSE jsonb_build_object('key_id', CAST(:key_id AS text)) END, "
             "version = version + 1, updated_at = now() "
             f"WHERE id = :id AND version = :seen RETURNING {_COLUMNS}"
         ),
@@ -234,6 +240,7 @@ async def rotate_credential(
             "dn": env.dek_nonce,
             "kek": env.kek_id,
             "l4": last_four(secret),
+            "key_id": razorpay_key_id,
             "id": credential_id,
             "seen": expected_version,
         },

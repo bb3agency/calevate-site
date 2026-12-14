@@ -122,7 +122,6 @@ def test_every_rule_names_a_profile_that_exists() -> None:
         ("/v1/leads/export.csv", "GET", "bulk_read"),
         ("/v1/leads/{lead_id}", "GET", "client_api"),
         ("/v1/leads/bulk", "POST", "bulk_write"),
-        ("/v1/leads/{lead_id}/call", "POST", "costly"),
         ("/v1/admin/tenants/{tenant_id}/invoice", "GET", "bulk_read"),
         ("/v1/admin/tenants/{tenant_id}/credits", "GET", "admin_api"),
         ("/v1/admin/tenants/{tenant_id}/agents/{agent_id}/publish", "POST", "costly"),
@@ -137,7 +136,6 @@ def test_every_rule_names_a_profile_that_exists() -> None:
         ("/v1/agents/{agent_id}/try-chat", "POST", "costly"),
         ("/v1/campaigns/{campaign_id}/rehearse", "POST", "costly"),
         ("/v1/inbound-lines/{line_id}/rehearse", "POST", "costly"),
-        ("/v1/agents/{agent_id}/test-cases/run", "POST", "costly"),
         ("/v1/kb/teach/upload", "POST", "costly"),
         ("/v1/copilot/routines/{routine_id}/run", "POST", "costly"),
         # Routes that ring a real phone or push an agent to the voice platform; these sat
@@ -212,11 +210,15 @@ def test_named_routes_land_in_the_profile_they_were_weighted_for(
 
 
 def test_a_concrete_path_and_its_template_resolve_identically() -> None:
-    """The middleware sees `/v1/leads/018f.../call` before routing; the post-auth tenant
-    charge sees `/v1/leads/{lead_id}/call` after it. One table has to answer both, or the
+    """The middleware sees `/v1/calls/018f.../callback` before routing; the post-auth tenant
+    charge sees `/v1/calls/{call_id}/callback` after it. One table has to answer both, or the
     two halves of one limit would disagree about which limit it is."""
     for template, concrete, method in [
-        ("/v1/leads/{lead_id}/call", "/v1/leads/018f8d3e-0000-7000-8000-000000000000/call", "POST"),
+        (
+            "/v1/calls/{call_id}/callback",
+            "/v1/calls/018f8d3e-0000-7000-8000-000000000000/callback",
+            "POST",
+        ),
         ("/v1/leads/{lead_id}", "/v1/leads/018f8d3e-0000-7000-8000-000000000000", "GET"),
         ("/hooks/v1/ingest/{webhook_id}", "/hooks/v1/ingest/wh_abc123", "POST"),
         (

@@ -131,11 +131,12 @@ runs the migrations — from distro packages, idempotently. It does NOT provisio
 nothing in the suite needs it, and the one place that would (the recording copy) is
 stubbed in the smoke test.
 
-Run everything (four terminals or `make dev`):
+Run everything (a terminal each, or `make dev`):
 ```bash
 uv run uvicorn apps.api.main:app --reload --port 8000
 uv run python -m uvicorn main:app --reload --port 8100 --app-dir apps/voice-runtime  # D-18
 uv run arq apps.workers.settings.WorkerSettings
+uv run arq apps.workers.settings.BulkWorkerSettings   # document reads, test runs, AI copy (D-929)
 pnpm -C apps/web dev                  # :3000 — /admin and /c/<slug> route groups
 ```
 
@@ -243,8 +244,7 @@ the root `.env.example`, where it would fail the API's parity check instead.
   before opening a PR that adds a table, not after CI tells you.
 - `kb_chunks` is a pgvector table in the same Postgres (D-502 reversed D-28's managed
   store), so the local database needs the `pgvector` extension the compose image ships;
-  it serves the dashboard copilot and the CRM paths, while in-call retrieval is the
-  engine's own knowledge base. The other KB tables are `kb_sources`, `kb_documents` and
+  it serves the dashboard copilot, the CRM paths and, through `search_knowledge`, the calls. The other KB tables are `kb_sources`, `kb_documents` and
   `kb_retrieval_logs`.
 - Test runs need a database migrated base→head **and seeded**, and an empty Redis:
   `make db-reset` then `make redis-reset` (which flushes AND rewrites the snapshot;
@@ -253,9 +253,9 @@ the root `.env.example`, where it would fail the API's parity check instead.
 
 ## 6. Repo Makefile targets
 
-`make up` / `make down` (compose infra) · `make dev` (all four services from ONE shell —
+`make up` / `make down` (compose infra) · `make dev` (every service from ONE shell —
 plain `&` backgrounding, no honcho/process manager, so a crashed service dies quietly;
-use four terminals when you need to watch one) · `make dev-otp` (the same four services
+use a terminal each when you need to watch one) · `make dev-otp` (the same services
 through `scripts/dev.py`, which brings the stack up, migrates, seeds and prints only the
 sign-in codes and failures) · `make check` (= lint-check + types + **coverage-ratchet** +
 **guardrails** + eval-ci + **web-check** — the CI gate) · `make coverage-ratchet` (the only

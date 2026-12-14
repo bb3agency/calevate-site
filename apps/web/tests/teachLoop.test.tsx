@@ -409,7 +409,6 @@ describe("saved tests and the chat", () => {
             short_title: "Asked about chilli",
             caller_lines: ["chilli undha?"],
             expected: "Gives the chilli price.",
-            status: "idle",
             last_result: [{ said: "chilli undha?", reply: "Avunu, 120 rupees.", looked_up_knowledge: true, cut_short: false }],
             last_error: null,
             last_run_at: "2026-10-10T10:00:00Z",

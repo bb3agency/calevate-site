@@ -114,8 +114,8 @@ feature. Nothing here is optional; items marked [GATE] block launch of the relev
 
    **Why both are toggles at all, and who carries the risk.** The client is the Principal
    Entity; the calls go out under their identity and their DLT templates, and the
-   disclosure posture is their exposure. So the switch is theirs: `PATCH
-   /v1/agents/{agent_id}/disclosure` requires `org:manage`, which no admin-realm session
+   disclosure posture is their exposure. So the switch is theirs, one pair for the
+   whole account (D-1021): `PATCH /v1/organization/call-notices` requires `org:manage`, which no admin-realm session
    holds against a client tenant as itself. ⚠ **A VIEW-AS SESSION NOW DOES HOLD IT
    (D-587, which supersedes D-22's read-only rule)** — an operator asked to switch a
    notice off while the client is on the phone can do it — and what makes that acceptable
@@ -451,6 +451,12 @@ Read on `org:read` and written on `org:manage` through
 is in `MUTATING_PERMISSIONS`, so an impersonating operator (D-22) cannot widen an account's
 calling posture under the owner's name. Nothing turns it on for a new account and no plan
 implies it: it is one switch an owner finds.
+
+**Where one person's yes is recorded.** On their lead's page, with `leads:dispatch` and the
+proof the ledger asks for (the call and when in it, the form, the paper form's number or the
+WhatsApp message); `POST /v1/compliance/call-consent`, audited as `call_consent.recorded`.
+`GET /v1/compliance/call-consent/leads/{id}` says what stands, without the number. The
+do-not-call list, and any later "no", win over a recorded yes.
 
 ### 3b. What a call says, and the consent windows (D-943)
 

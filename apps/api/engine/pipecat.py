@@ -103,8 +103,6 @@ from apps.api.engine.catalogue import (
     HostedVoiceListing,
     OwnVoiceKeyState,
     PreviewAudio,
-    VoiceClone,
-    VoiceCloneSample,
 )
 from apps.api.engine.dial_lines import inbound_line_reserve
 from apps.api.engine.document import engine_document
@@ -1078,17 +1076,6 @@ class PipecatEngine:
     async def own_key_state(self) -> OwnVoiceKeyState:
         return own_key_state()
 
-    async def install_own_voice_key(
-        self, *, provider: str, api_key: str, model: str | None
-    ) -> None:
-        """Every session carries the key as it is in settings when the call connects."""
-
-    async def enable_own_voice_key(self) -> OwnVoiceKeyState:
-        return own_key_state()
-
-    async def agent_own_voice_key(self, ref: str) -> bool | None:
-        return (await self.get_agent(ref)).engine_own_voice_key
-
     async def set_agent_own_voice_key(self, ref: str, *, on: bool) -> None:
         """Which voice an agent speaks is decided by its voice alone on this engine."""
 
@@ -1115,15 +1102,6 @@ class PipecatEngine:
 
         speak = cartesia_voices.speak if clear_voice_of(voice_id) is None else sarvam_voices.speak
         return await speak(voice_id=voice_id, text=text, language=language, tuning=tuning)
-
-    async def create_voice_clone(self, sample: VoiceCloneSample) -> VoiceClone:
-        raise engine_lacks("tts", engine=self.name)
-
-    async def find_voice_clone(self, voice_id: str) -> VoiceClone | None:
-        return None
-
-    async def delete_voice_clone(self, clone_id: str) -> int:
-        raise engine_lacks("tts", engine=self.name)
 
     async def list_voices(self) -> EngineVoiceListing:
         raise engine_lacks("tts", engine=self.name)

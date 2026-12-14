@@ -122,8 +122,6 @@ class WorkspaceOut(_Out):
     status: str
     main_task: str
     script: CallScript | None
-    #: The agent script version this campaign put live at its last Start.
-    script_live_version: int | None
     proposal: CampaignProposalOut | None
     #: The sources from What your agents know the campaign is written from.
     source_ids: list[UUID]
@@ -173,7 +171,6 @@ async def _workspace_out(session: AsyncSession, campaign_id: UUID) -> WorkspaceO
         status=w.status,
         main_task=w.main_task,
         script=w.script,
-        script_live_version=w.script_live_version,
         proposal=_proposal(w.proposal),
         source_ids=list(w.sources),
         step_outcomes_pending=w.step_outcomes_pending,

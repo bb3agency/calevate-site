@@ -897,31 +897,11 @@ async def read_engine_payload(key: str) -> bytes | None:
 #: the catalogue row it belongs to: a voice sample is not a data principal's data.
 VOICE_PREVIEW_PREFIX = "voice-previews"
 
-#: A preview is a short clip; a clone's source recording is at most 10 MB by the vendor's own
-#: rule, so a preview larger than that is not a preview.
-MAX_VOICE_PREVIEW_BYTES = 10 * 1024 * 1024
-
 
 def voice_preview_key(voice_id: str) -> str:
     """The object key for one catalogue voice's preview. A digest of the id, because a
     voice id is partly a vendor's alphabet and a key segment should not have to trust it."""
     return f"{VOICE_PREVIEW_PREFIX}/{hashlib.sha256(voice_id.encode()).hexdigest()}"
-
-
-async def fetch_voice_preview(url: str) -> bytes:
-    """The clip at a vendor's short-lived preview link, through the same vetted, streamed,
-    capped fetch a recording copy uses. The host is the vendor's to choose and is not
-    documented, so no host allow-list applies; `egress_client` still refuses a private one.
-    Under the same overall deadline as a recording copy, for the same reason: httpx's
-    timeouts are per operation and a sender that drips never trips one."""
-    try:
-        async with asyncio.timeout(RECORDING_FETCH_DEADLINE_S):
-            data = await _fetch_recording(url)
-    except TimeoutError as exc:
-        raise RecordingUnavailableError("preview_unusable") from exc
-    if not data or len(data) > MAX_VOICE_PREVIEW_BYTES:
-        raise RecordingUnavailableError("preview_unusable")
-    return data
 
 
 async def store_voice_preview(*, key: str, data: bytes, content_type: str) -> str:

@@ -914,22 +914,6 @@ async def _act(incident: Incident, act: Act) -> None:
     )
 
 
-async def _verify_alarm_quiet(incident: Incident) -> bool:
-    """The alarm that woke the playbook has not recurred within its cooldown."""
-    playbook = PLAYBOOK_BY_KEY[incident.playbook]
-    async with untenanted_session() as session:
-        row = (
-            await session.execute(
-                text(
-                    "SELECT 1 FROM platform_alerts WHERE code = :code AND cleared_at IS NULL "
-                    "AND last_seen_at > now() - make_interval(secs => :s) LIMIT 1"
-                ),
-                {"code": incident.trigger_code, "s": playbook.cooldown_s},
-            )
-        ).first()
-    return row is None
-
-
 async def _act_replay(incident: Incident) -> str:
     replayed = 0
     async with untenanted_session() as session:

@@ -118,7 +118,6 @@ from apps.workers.account_closure import (
 from apps.workers.account_closure import notify_account_closed, sweep_due_erasures
 from apps.workers.action_audit import record_action_invocation
 from apps.workers.agent_engine_retirement import sweep_agent_engine_retirement
-from apps.workers.agent_test_cases import run_agent_test_cases
 from apps.workers.agent_test_conversations import (
     improve_agent_test_run,
     run_agent_test_conversations,
@@ -353,6 +352,8 @@ from apps.workers.opening_notices import (
 )
 from apps.workers.outbound_webhooks import deliver_outbound_webhook, retry_outbound_deliveries
 from apps.workers.outbox_consumer import consume_outbox_once
+from apps.workers.own_model_prompt import MEASURE_MINUTE as PROMPT_MEASURE_MINUTE
+from apps.workers.own_model_prompt import measure_own_model_prompts
 from apps.workers.owner_digest import MORNING_HOUR as OWNER_DIGEST_MORNING_HOUR
 from apps.workers.owner_digest import MORNING_MINUTE as OWNER_DIGEST_MORNING_MINUTE
 from apps.workers.owner_digest import SEND_HOUR as OWNER_DIGEST_HOUR
@@ -566,7 +567,6 @@ FUNCTIONS: list[Any] = [
         # The teach box (founder decision 9) and saved test cases made from real calls
         # (founder decision 11), both from the outbox (`apps/api/teach/`).
         run_kb_teaching,
-        run_agent_test_cases,
         # A guided question's grounded draft answer (D-893), from the outbox
         # (`teach/questions.list_questions`).
         draft_teach_question,
@@ -1514,6 +1514,13 @@ CRON_JOBS = [
         second={25},
         max_tries=WORKER_MAX_TRIES,
     ),
+    _cron(
+        traced_job(measure_own_model_prompts),
+        walk=fleet_wide("one tenant_session per organization, one prompt per live agent"),
+        minute={PROMPT_MEASURE_MINUTE},
+        second={20},
+        max_tries=WORKER_MAX_TRIES,
+    ),
     # D-1097. Our keys in Bolna's account, verified and put back; nothing without a Bolna key.
     _cron(
         traced_job(check_bolna_keys),
@@ -2200,10 +2207,10 @@ ARQ_TERMINAL_MESSAGES: dict[str, str] = {
 }
 
 #: Jobs and crons this release no longer runs, because the engine they served is retired
-#: (D-1124). A job of one of these names queued by the release before is dropped
-#: by arq as `function not found` without being retried; it is logged here rather than
-#: alarmed, because an operator can do nothing about it and every one of them is expected
-#: once, right after the deploy. A name not on this list still alarms: that is a producer
+#: (D-1124) or another job does their work. A job of one of these names queued by the release
+#: before is dropped by arq as `function not found` without a retry; it is logged here
+#: rather than alarmed, because an operator can do nothing about it and every one of them is
+#: expected once, right after the deploy. A name not on this list still alarms: that is a producer
 #: ahead of its worker. Outbox rows for these names are dead-lettered, payload kept, by
 #: `reliability.service.claim_outbox_batch` after `OUTBOX_UNKNOWN_JOB_GRACE`.
 RETIRED_JOBS: Final[frozenset[str]] = frozenset(
@@ -2231,6 +2238,8 @@ RETIRED_JOBS: Final[frozenset[str]] = frozenset(
         "reconcile_engine_webhooks",
         "remove_engine_dnc",
         "retry_engine_workspaces",
+        # A saved test runs with the agent's other tests (`run_agent_test_conversations`).
+        "run_agent_test_cases",
         "submit_engine_business_details",
         "sweep_agent_moves",
         "sweep_engine_retention",

@@ -340,13 +340,10 @@ async def test_contacts_never_tried_are_removed_and_tried_ones_kept() -> None:
         await session.execute(
             text("UPDATE campaign_contacts SET attempts = 1 WHERE id = :i"), {"i": ids[0]}
         )
-    async with _client() as client:
-        response = await client.post(
-            f"/v1/campaigns/{campaign_id}/contacts/remove",
-            headers=account.headers,
-            json={"contact_ids": [str(i) for i in ids]},
+        removed = await controls.remove_contacts(
+            session, campaign_id=campaign_id, contact_ids=list(ids)
         )
-    assert response.json() == {"removed": 2}
+    assert removed == 2
 
 
 # --- delete a draft -----------------------------------------------------------------------

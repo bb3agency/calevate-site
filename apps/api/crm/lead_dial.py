@@ -1,7 +1,7 @@
-"""Dial one lead now: the bodies of `POST /v1/leads/{lead_id}/call` and `POST /v1/calls/
+"""Dial one lead now: `crm/one_call.place_one_call`'s dial and the body of `POST /v1/calls/
 {call_id}/callback`, each callable from two doors.
 
-The console's "Call" and "Have the agent call back" buttons and the assistant's `call_place`
+The console's "Make a call" and "Have the agent call back" buttons and the assistant's `call_place`
 and `call_back` actions (confirm tier, D-694, D-893) come here, so the compliance gate, the
 idempotency claim and the audit row are one implementation. The routes keep only what is
 HTTP: the required `Idempotency-Key` header on the first.
@@ -47,8 +47,9 @@ from apps.api.reliability.service import (
     scope_key,
 )
 
-#: The idempotency namespace both doors share, so a key sent through one is the same key
-#: through the other.
+#: The idempotency namespace every door shares, so a key sent through one is the same key
+#: through the other. A stored name, not a path: changing it would let a key already spent
+#: ring the person again.
 CALL_ROUTE = "/v1/leads/{lead_id}/call"
 
 

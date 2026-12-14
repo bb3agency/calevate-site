@@ -10,7 +10,7 @@ dependencies = [
     "psycopg[binary,pool]>=3.2",
     "pgvector>=0.4",
     "httpx>=0.28",
-    # RFC 7523's JWT-bearer assertion for Google service accounts (`google_oauth.py`).
+    # RFC 7523's JWT-bearer assertion for Google service accounts (`google_sheets.py`).
     # ONE CALLER TODAY, and it is named rather than counted: `google_sheets.py`, the D-23
     # client-spreadsheet delivery. This said "used by the Sheets adapter and by Vertex
     # AI"; D-410 took the Vertex leg out of this product, so half the stated reason names
@@ -21,8 +21,7 @@ dependencies = [
     # nothing went red, which is exactly how an undeclared dependency survives. `[crypto]`
     # is not optional for us: RS256 signing needs `cryptography`.
     #
-    # DELIBERATELY NOT `google-auth`, which does the same job. See the argument in
-    # `apps/workers/google_oauth.py`: it would be the second implementation of a flow this
+    # DELIBERATELY NOT `google-auth`, which does the same job: it would be the second implementation of a flow this
     # repo already has, its refresh is synchronous and would need `requests` or `urllib3`
     # in an async worker, and PyJWT is already here. Its lockfile diff was read first —
     # two new pure-Python packages (`pyasn1`, `pyasn1-modules`), no install hooks — so the

@@ -685,12 +685,12 @@ def test_the_rendered_nginx_config_outlives_a_private_tmp(tmp_path: Path) -> Non
     stale.mkdir(parents=True)
     repo = SCRIPT.parents[1]
     result = _run(
-        _functions("render_nginx")
+        _functions("installed_origin_pull", "render_nginx")
         + f"""
 ROOT='{repo.as_posix()}'
 STATE_DIR='{state.as_posix()}'
 ROOT_DOMAIN=example.test TLS_LIVE_DIR='{(tmp_path / "no-tls").as_posix()}'
-ORIGIN_CERT_PATH=/x.pem ORIGIN_KEY_PATH=/x.key
+ORIGIN_CERT_PATH=/x.pem ORIGIN_KEY_PATH=/x.key NGINX_CONF_DIR='{(tmp_path / "no-site").as_posix()}'
 voice_worker_here() {{ return 1; }}
 render_nginx
 echo "STAGED $NGINX_STAGING"
