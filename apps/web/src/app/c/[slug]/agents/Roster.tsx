@@ -21,17 +21,20 @@ import { useState } from "react";
 import { Plus } from "lucide-react";
 
 import {
-  Disclosure,
   PRIMARY_BUTTON,
   ProblemNotice,
   RestrictionNote,
+  SECONDARY_BUTTON_SM,
   formatCount,
   formatIST,
 } from "@/components/ui";
 import { useActionFeedback, type FeedbackStatus } from "@/components/arc/feedback";
 import { ConfirmDialog } from "@/components/confirmDialog";
+import { AgentMark } from "@/components/console/agentMark";
 import { EmptySketch } from "@/components/console/emptySketch";
 import { EmptyState } from "@/components/console/emptyState";
+import { FoldPanel } from "@/components/console/foldPanel";
+import { Panel } from "@/components/console/panel";
 import { ChipGroup } from "@/components/arc/chip-group";
 import { RowMenu } from "@/components/arc/menu";
 import { SearchField } from "@/components/arc/search-field";
@@ -115,7 +118,11 @@ export function Roster({ agents, slug }: { agents: Agent[]; slug: string }) {
   const moveFeedback = useActionFeedback(move, {
     errorDisplay: "inline",
     successToast: (_data, step) =>
-      target === null ? null : step === "archive" ? `${target.name} deleted` : `${target.name} switched off`,
+      target === null
+        ? null
+        : step === "archive"
+          ? `${target.name} deleted`
+          : `${target.name} switched off`,
   });
   const askToDelete = (agent: Agent) => {
     move.reset();
@@ -125,7 +132,8 @@ export function Roster({ agents, slug }: { agents: Agent[]; slug: string }) {
 
   if (agents.length === 0) {
     return (
-      <EmptyState illustration={<EmptySketch kind="actions" />}
+      <EmptyState
+        illustration={<EmptySketch kind="actions" />}
         message="No agents yet."
         action={
           <Link href={href(`/c/${slug}/agents/first`)} className={PRIMARY_BUTTON}>
@@ -155,9 +163,9 @@ export function Roster({ agents, slug }: { agents: Agent[]; slug: string }) {
     label: `${STATE_LABELS[key]} ${formatCount(agents.filter((agent) => rosterState(agent) === key).length)}`,
   }));
   return (
-    <>
+    <Panel className="space-y-4">
       {finding && (
-        <div className="mb-3 flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           <SearchField
             label="Find an agent"
             hideLabel
@@ -206,7 +214,7 @@ export function Roster({ agents, slug }: { agents: Agent[]; slug: string }) {
           onClose={() => setAsking(false)}
         />
       )}
-    </>
+    </Panel>
   );
 }
 
@@ -220,16 +228,28 @@ export function Archive({ slug }: { slug: string }) {
   const stats = useAgentStats(session);
 
   if (archived.error) {
-    return <ProblemNotice error={archived.error} onRetry={() => void archived.refetch()} />;
+    return (
+      <Panel>
+        <ProblemNotice error={archived.error} onRetry={() => void archived.refetch()} />
+      </Panel>
+    );
   }
   if (!archived.data?.length) return null;
   return (
-    <Disclosure
+    <FoldPanel
+      id="deleted-agents"
       title={`Deleted (${archived.data.length})`}
-      subtitle="No calls. Open one to bring it back."
+      hint="No calls. Open one to bring it back."
+      defaultOpen={false}
     >
-      <AgentList rows={archived.data} slug={slug} stats={stats.data} label="Deleted agents" archived />
-    </Disclosure>
+      <AgentList
+        rows={archived.data}
+        slug={slug}
+        stats={stats.data}
+        label="Deleted agents"
+        archived
+      />
+    </FoldPanel>
   );
 }
 
@@ -256,10 +276,7 @@ function AgentList({
   onDelete?: (agent: Agent) => void;
 }) {
   return (
-    <ul
-      aria-label={label}
-      className={archived ? "divide-y divide-line" : "divide-y divide-line border-y border-line"}
-    >
+    <ul aria-label={label} className="@container -my-3.5 divide-y divide-line">
       {rows.map((agent, index) => (
         <AgentRow
           key={agent.id}
@@ -270,7 +287,11 @@ function AgentList({
           // `find`, not an index keyed by server ids: a keyed object inherits
           // `Object.prototype` (src/lib/lookup.ts), and the roster is bounded at 200 rows.
           stats={stats?.find((row) => row.agent_id === agent.id)}
-          today={today === undefined ? undefined : { row: today.find((row) => row.agent_id === agent.id) }}
+          today={
+            today === undefined
+              ? undefined
+              : { row: today.find((row) => row.agent_id === agent.id) }
+          }
           score={readiness?.agents.find((row) => row.agent_id === agent.id)?.score}
         />
       ))}
@@ -306,20 +327,34 @@ function AgentRow({
     <li
       // First paint only: `settings-enter` animates from `@starting-style`, which applies on
       // insertion, so a refetch that keeps the row does not replay it.
-      className="settings-enter flex items-center gap-2 pr-2 sm:pr-4"
+      className="settings-enter flex flex-wrap items-center gap-x-2 pt-1.5 pb-3 @xl:flex-nowrap @xl:pb-1.5"
       style={{ transitionDelay: `${Math.min(index, 8) * 40}ms` }}
     >
+      {/* The hover ground reaches past the words, as a table row's does, so names stand on the
+          panel's edge. */}
       <Link
         href={open}
-        className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-1.5 rounded-card px-4 py-3.5 transition-colors duration-(--duration-fast) ease-out hover:bg-ink/[0.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand sm:px-5"
+        className="-mx-3 grid min-w-0 basis-[calc(100%+1.5rem)] grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-1 rounded-md px-3 py-2.5 transition-colors duration-(--duration-fast) ease-out hover:bg-ink/[0.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand @xl:flex-1 @3xl:grid-cols-[auto_minmax(0,5fr)_minmax(0,4fr)_8.5rem] @3xl:gap-x-5"
       >
-        <span className="min-w-0 flex-1 basis-56">
-          <span title={agent.name} className="block truncate text-sm font-semibold text-ink">
-            {agent.name}
+        <AgentMark
+          id={agent.id}
+          name={agent.name}
+          size="lg"
+          className="self-start @3xl:self-center"
+        />
+        <span className="min-w-0">
+          <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+            <span
+              title={agent.name}
+              className="min-w-0 text-body font-semibold text-ink [overflow-wrap:anywhere]"
+            >
+              {agent.name}
+            </span>
+            <LiveBadge agent={agent} />
           </span>
           {/* Short facts joined by dots, one line each: what it does, the language, how
               many numbers it answers, and its own model when it has one. */}
-          <span className="block text-meta text-ink-muted">
+          <span className="mt-0.5 block text-meta text-ink-muted">
             {direction?.label ?? plainWords(agent.direction)} · {language}
             {/* Inbound is a per-number binding, so this is the honest per-agent count of
                 calls it can answer at once; outbound concurrency is account-wide. */}
@@ -338,46 +373,57 @@ function AgentRow({
               </>
             )}
           </span>
+        </span>
+        <span className="col-start-2 min-w-0 @3xl:col-start-3">
           {today ? (
             <span className="block text-meta text-ink-muted">
-              {todayWords(today.row)}
+              <span className={today.row?.calls ? "text-ink" : undefined}>
+                {todayWords(today.row)}
+              </span>
               {stats?.last_call_at ? <> · last {sinceWords(stats.last_call_at)}</> : null}
             </span>
           ) : (
             stats && (
-              <span className="block text-meta text-ink-faint">
+              <span className="block text-meta text-ink-muted">
                 {formatCount(stats.calls_total)} {stats.calls_total === 1 ? "call" : "calls"}
                 {stats.last_call_at !== null && <> · last {formatIST(stats.last_call_at)}</>}
               </span>
             )
           )}
           {agent.archived_at !== null && (
-            <span className="block text-xs text-ink-faint">Deleted {formatIST(agent.archived_at)}</span>
+            <span className="block text-meta text-ink-muted">
+              Deleted {formatIST(agent.archived_at)}
+            </span>
           )}
         </span>
-        <span className="flex shrink-0 flex-wrap items-center gap-2">
+        <span className="col-start-2 flex flex-wrap items-center gap-x-3 empty:hidden @3xl:col-start-4 @3xl:flex-col @3xl:items-start">
           <ReadinessScore score={score} />
           <VoiceTierBadge agent={agent} />
-          <LiveBadge agent={agent} />
         </span>
       </Link>
       {onDelete && (
         <Link
           href={href(`/c/${slug}/agents/${agent.id}?section=training`)}
-          className="shrink-0 rounded-md px-2 py-1 text-meta font-medium text-ink underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+          className={`${SECONDARY_BUTTON_SM} ml-12 shrink-0 @xl:ml-3`}
         >
           Try it
         </Link>
       )}
       {onDelete && (
-        <RowMenu
-          label={agent.name}
-          items={[
-            { id: "open", label: "Open", href: open },
-            { id: "settings", label: "Open its settings", href: href(`/c/${slug}/agents/${agent.id}?section=settings`) },
-            { id: "delete", label: "Delete…", tone: "danger", onSelect: () => onDelete(agent) },
-          ]}
-        />
+        <span className="-mr-2 ml-auto shrink-0 @xl:ml-0">
+          <RowMenu
+            label={agent.name}
+            items={[
+              { id: "open", label: "Open", href: open },
+              {
+                id: "settings",
+                label: "Open its settings",
+                href: href(`/c/${slug}/agents/${agent.id}?section=settings`),
+              },
+              { id: "delete", label: "Delete…", tone: "danger", onSelect: () => onDelete(agent) },
+            ]}
+          />
+        </span>
       )}
     </li>
   );

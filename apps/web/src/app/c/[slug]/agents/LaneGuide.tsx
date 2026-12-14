@@ -17,8 +17,8 @@
  * sentence to show a clinic owner.
  */
 
+import { FoldPanel } from "@/components/console/foldPanel";
 import {
-  Disclosure,
   ProblemNotice,
   Skeleton,
   formatCallCap,
@@ -35,9 +35,9 @@ export function HowChangesTakeEffect({ session }: { session: Session }) {
   const lanes = useLanes(session);
 
   return (
-    <Disclosure title="When changes reach callers">
+    <FoldPanel id="when-changes-reach-callers" title="When changes reach callers" defaultOpen={false}>
       <LaneBody lanes={lanes} />
-    </Disclosure>
+    </FoldPanel>
   );
 }
 
@@ -73,7 +73,7 @@ function LaneBody({ lanes }: { lanes: ReturnType<typeof useLanes> }) {
       {/* THE ONE THING FIRST (D-527): the guarantee leads, as two short lines, and the
           server's precedence rule stays beneath it because SURFACES §2b asks for it to be
           STATED and it is the server's own words for it. */}
-      <ul className="space-y-1 text-body font-medium text-ink">
+      <ul className="space-y-1 text-body font-semibold text-ink">
         <li>Scripts: on each Inbound line and campaign.</li>
         <li>An agent&apos;s own settings: from the next call.</li>
       </ul>
@@ -81,7 +81,7 @@ function LaneBody({ lanes }: { lanes: ReturnType<typeof useLanes> }) {
         {lanes.data.precedence_rule}
       </p>
 
-      <div className="mt-5 grid grid-cols-1 gap-6 sm:grid-cols-2">
+      <div className="mt-5 grid grid-cols-1 empty:hidden gap-x-8 gap-y-5 sm:grid-cols-2 xl:grid-cols-3">
         {/* No hint under the first two headings any more: "Waits to be applied" and
             "Applies straight away" were each followed by a line restating them, on the
             screen whose whole complaint was how much there is to read. The third keeps its
@@ -135,17 +135,17 @@ function LaneList({
   return (
     <div>
       <h3 className="text-body font-semibold text-ink">{title}</h3>
-      {hint && <p className="mt-1 text-xs text-ink-muted">{hint}</p>}
+      {hint && <p className="mt-1 text-meta text-ink-muted">{hint}</p>}
       <ul className="mt-3 space-y-3">
         {lanes.map((lane) => (
           <li key={lane.field}>
-            <p className="text-sm font-medium text-ink">
+            <p className="text-body font-semibold text-ink">
               {/* Fails VISIBLE: an unnamed lane degrades to its own field name rather than
                   vanishing. `lookup` is what makes the `??` reachable — a bare index on a
                   prototype key returns a function, which is not nullish (lib/lookup.ts). */}
               {lookup(FIELD_LABELS, lane.field) ?? plainWords(lane.field)}
             </p>
-            <p className="text-xs text-ink-muted">{lane.why}</p>
+            <p className="text-meta text-ink-muted">{lane.why}</p>
           </li>
         ))}
       </ul>

@@ -21,9 +21,25 @@ export type LookRoute = {
 /** Screens converted so far. Add a line here when a screen is finished (HOW-TO-CONVERT.md). */
 const CONVERTED: readonly LookRoute[] = [
   { path: "/c/*", exact: true },
+  { path: "/c/*/agents", exact: true },
+  { path: "/c/*/agents/*", exact: true },
+  { path: "/c/*/ai-assist" },
   { path: "/c/*/attention" },
+  { path: "/c/*/callbacks" },
+  { path: "/c/*/follow-ups", exact: true },
+  { path: "/c/*/inbound", exact: true },
+  { path: "/c/*/inbound/*/callers" },
   { path: "/c/*/help" },
+  { path: "/c/*/improve" },
   { path: "/c/*/quality" },
+  { path: "/c/*/breach-playbook" },
+  { path: "/c/*/settings/call-notices" },
+  { path: "/c/*/settings/models" },
+  { path: "/c/*/settings/line-protection" },
+  { path: "/c/*/settings/team" },
+  { path: "/c/*/integrations/developers" },
+  { path: "/c/*/messaging-consent" },
+  { path: "/c/*/caller-notice" },
 ];
 
 /** Never converted (founder, 14 Dec 2026: campaigns stay exactly as they are). Wins over any entry above. */

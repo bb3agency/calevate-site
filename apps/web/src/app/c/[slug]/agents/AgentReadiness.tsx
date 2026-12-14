@@ -14,6 +14,7 @@ import clsx from "clsx";
 import Link from "next/link";
 
 import { Gauge, READINESS_BANDS, type GaugeBand } from "@/components/arc/gauge";
+import { Section } from "@/components/console/section";
 import { NOTICE_DOT } from "@/components/console/statusPill";
 import { Disclosure, ProblemNotice, SECONDARY_BUTTON_SM, Skeleton, type NoticeTone } from "@/components/ui";
 import { Why } from "@/components/why";
@@ -25,11 +26,8 @@ export function readinessBand(score: number, bands: GaugeBand[] = READINESS_BAND
   return [...bands].sort((a, b) => b.from - a.from).find((b) => score >= b.from);
 }
 
-const BAND_PILL = {
-  danger: "bg-danger-soft text-danger",
-  warn: "bg-warn-soft text-warn",
-  good: "bg-brand-soft text-brand-strong",
-} as const;
+/** Words, not a chip: the row's one chip is whether the agent is taking calls. */
+const BAND_INK = { danger: "text-danger", warn: "text-warn", good: "text-success" } as const;
 
 /**
  * The roster's score: the number and the band in words, so colour is never the only
@@ -41,8 +39,8 @@ export function ReadinessScore({ score }: { score: number | null | undefined }) 
   return (
     <span
       className={clsx(
-        "inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-meta font-medium tabular-nums",
-        band ? BAND_PILL[band.tone] : "bg-surface-muted text-ink-muted",
+        "inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-meta font-semibold tabular-nums",
+        band ? BAND_INK[band.tone] : "text-ink-muted",
       )}
     >
       <span className="sr-only">Readiness </span>
@@ -68,8 +66,15 @@ function PartMeter({ points, max }: { points: number; max: number }) {
   const share = max > 0 ? Math.min(1, Math.max(0, points / max)) : 1;
   const tone = partTone(points, max);
   return (
-    <span aria-hidden data-tone={tone} className="block h-1 w-16 overflow-hidden rounded-full bg-surface-muted">
-      <span className={clsx("block h-full rounded-full", NOTICE_DOT[tone])} style={{ width: `${share * 100}%` }} />
+    <span
+      aria-hidden
+      data-tone={tone}
+      className="block h-1 w-16 overflow-hidden rounded-full bg-surface-muted"
+    >
+      <span
+        className={clsx("block h-full rounded-full", NOTICE_DOT[tone])}
+        style={{ width: `${share * 100}%` }}
+      />
     </span>
   );
 }
@@ -122,16 +127,13 @@ export function AgentReadinessPanel({ agentId, slug }: { agentId: string; slug: 
   const link = (path: string) => href(`/c/${slug}${path}`);
 
   return (
-    <section aria-labelledby="readiness-heading" className="space-y-3">
-      <h3 id="readiness-heading" className="text-heading text-ink">
-        How ready it is
-      </h3>
+    <Section panel headingLevel={3} title="How ready it is">
       {readiness.isLoading ? (
         <Skeleton rows={3} label="Working out how ready it is" />
       ) : readiness.error ? (
         <ProblemNotice error={readiness.error} onRetry={() => void readiness.refetch()} />
       ) : readiness.data ? (
-        <>
+        <div className="space-y-4">
           <Gauge
             value={readiness.data.score}
             label="Readiness"
@@ -160,8 +162,8 @@ export function AgentReadinessPanel({ agentId, slug }: { agentId: string; slug: 
               ))}
             </ul>
           </Disclosure>
-        </>
+        </div>
       ) : null}
-    </section>
+    </Section>
   );
 }
