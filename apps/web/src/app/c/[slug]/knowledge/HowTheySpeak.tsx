@@ -6,7 +6,7 @@
  * your agents know: the other tabs hold the facts agents look up, this one how they behave.
  * Each campaign and inbound line keeps its own script on top of it.
  *
- * Built like a campaign's set-up (D-992), with the same coloured folds:
+ * Two panels that fold, remembered under the keys the coloured folds here used before:
  *  1. About the business: the owner's own words, many lines.
  *  2. The training: Pip writes it by itself in the background (D-1034) from 1, the business
  *     profile and every source on this page, saves it live, and rewrites it when they change.
@@ -20,6 +20,8 @@ import { useState } from "react";
 
 import { ActionButton, useActionFeedback, type FeedbackStatus } from "@/components/arc/feedback";
 import { ExpandableText } from "@/components/arc/expandable-text";
+import { FoldPanel, FoldPanels } from "@/components/console/foldPanel";
+import { Panel } from "@/components/console/panel";
 import { STATE_DOT, StatusPill } from "@/components/console/statusPill";
 import {
   FIELD,
@@ -45,7 +47,6 @@ import { useClientRealm } from "@/lib/api/session";
 import { useVerticalExamples } from "@/lib/useVerticalExamples";
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
-import { FoldGroup, FoldSection } from "../campaigns/FoldSection";
 import { PipAskRefused, PipFailed } from "../campaigns/PipScriptStatus";
 
 export const TAB_LEAD = "Every agent learns this before any line or campaign script.";
@@ -60,21 +61,27 @@ export function HowTheySpeak() {
   const refusal = write.reason ?? undefined;
 
   return (
-    <div className="space-y-6">
-      <p className="text-body text-ink-muted">{TAB_LEAD}</p>
+    <div className="space-y-3">
       <RestrictionNote reason={write.reason} />
-      {training.isLoading ? (
-        <Skeleton rows={4} label="Loading the company training" />
-      ) : !training.data ? (
-        <ProblemNotice
-          error={training.error ?? new Error("The company training did not load.")}
-          onRetry={() => training.refetch()}
-        />
+      {!training.data ? (
+        <>
+          <p className="text-body text-ink-muted">{TAB_LEAD}</p>
+          <Panel>
+            {training.isLoading ? (
+              <Skeleton rows={4} label="Loading the company training" />
+            ) : (
+              <ProblemNotice
+                error={training.error ?? new Error("The company training did not load.")}
+                onRetry={() => training.refetch()}
+              />
+            )}
+          </Panel>
+        </>
       ) : (
-        <FoldGroup className="space-y-8">
+        <FoldPanels header={<p className="text-body text-ink-muted">{TAB_LEAD}</p>}>
           <Overview data={training.data} canWrite={canWrite} refusal={refusal} />
           <Training data={training.data} canWrite={canWrite} refusal={refusal} />
-        </FoldGroup>
+        </FoldPanels>
       )}
     </div>
   );
@@ -100,7 +107,7 @@ function Overview({ data, canWrite, refusal }: Props) {
   };
 
   return (
-    <FoldSection id="training-overview" title="About the business" tone="task" hint={OVERVIEW_HINT}
+    <FoldPanel id="training-overview" title="About the business" hint={OVERVIEW_HINT}
       info="Write it in your own words, as much as you like: what you sell, who your customers are, how you talk to people. Pip rewrites the training from it, and from everything on this page, whenever it changes."
     >
       {editing ? (
@@ -170,7 +177,7 @@ function Overview({ data, canWrite, refusal }: Props) {
           </button>
         </>
       )}
-    </FoldSection>
+    </FoldPanel>
   );
 }
 
@@ -210,10 +217,10 @@ function Training({ data, canWrite, refusal }: Props) {
   const rewriteStatus: FeedbackStatus = rewriting ? "pending" : rewriteFeedback.status;
 
   return (
-    <FoldSection
+    <FoldPanel
       id="training-text"
       title="Training"
-      tone="script"
+     
       hint={TRAINING_HINT}
       info="Each Inbound line and campaign keeps its own script on top of this. Where a script says something different, the script wins on its own calls. Pip writes this by itself from your business details and knowledge, rewrites it when they change, and keeps your own edits."
       aside={data.version > 0 ? `Version ${data.version}` : undefined}
@@ -303,7 +310,7 @@ function Training({ data, canWrite, refusal }: Props) {
           </div>
         </div>
       )}
-    </FoldSection>
+    </FoldPanel>
   );
 }
 

@@ -3,10 +3,11 @@
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 
-import { PageHeader } from "@/components/console/pageHeader";
+import { PageTop } from "@/components/console/pageTop";
+import { InOrder, PageColumns, PageStack, Panel } from "@/components/console/panel";
 import { QuestionsToAnswer } from "@/components/improvement/QuestionsToAnswer";
 import { Tabs } from "@/components/interior/tabs";
-import { ProblemNotice, RestrictionNote, formatCount } from "@/components/ui";
+import { ProblemNotice, RestrictionNote, formatCount, formatCountOf } from "@/components/ui";
 import { useWriteAccess } from "@/lib/api/hooks";
 import { useClientSession } from "@/lib/api/session";
 import { useKbNotes } from "@/lib/api/kb";
@@ -72,58 +73,92 @@ export function KnowledgeScreen() {
 
   // A count only from a read that answered: while it is out or after it failed, the tab
   // says nothing about how many there are, and its panel says why.
-  const open = questions.isSuccess && questions.data.open_count > 0 ? questions.data.open_count : null;
+  const open =
+    questions.isSuccess && questions.data.open_count > 0 ? questions.data.open_count : null;
 
   return (
-    <div className="max-w-4xl space-y-8 pb-12">
-      <PageHeader description="What your agents tell callers. All agents share it." />
-
-      <RestrictionNote reason={write.reason} />
-      {notes.error && <ProblemNotice error={notes.error} onRetry={() => notes.refetch()} />}
-
-      <AddArea allowed={write.allowed} reason={write.reason} />
-
-      <Tabs
-        label="What your agents know"
-        items={[
-          { value: "knows", label: "What they know" },
-          {
-            value: "questions",
-            label: open ? `Questions to answer · ${formatCount(open)}` : "Questions to answer",
-          },
-          { value: TRAINING_TAB, label: "Company training" },
-        ]}
-        value={tab}
-        onValueChange={setTab}
-        panelClassName="pt-6"
-        renderPanel={(current) =>
-          current === "questions" ? (
-            <QuestionsToAnswer focus={focus} />
-          ) : current === TRAINING_TAB ? (
-            <HowTheySpeak />
-          ) : (
-            <WhatItKnows
-              canWrite={write.allowed}
-              notes={notes}
-              onAnswerQuestions={(key) => {
-                // A key the list does not hold read "That question is already answered" on a
-                // list nobody had answered: open the first question instead. While the list
-                // is unread the key stands; the questions view says why it is not shown.
-                if (questions.isSuccess && !questions.data.items.some((q) => q.key === key)) {
-                  setFocus(questions.data.items[0]?.key ?? null);
-                } else {
-                  setFocus(key);
-                }
-                setTab("questions");
-              }}
-            />
-          )
+    <>
+      <PageTop
+        summary={
+          <>
+            What your agents tell callers. All agents share it.
+            {open ? (
+              <>
+                {" "}
+                <b>{formatCountOf(open, "question")}</b> {open === 1 ? "needs" : "need"} an answer.
+              </>
+            ) : null}
+          </>
         }
       />
+      <PageStack>
+        {write.reason || notes.error ? (
+          <Panel className="space-y-3">
+            <RestrictionNote reason={write.reason} />
+            {notes.error && <ProblemNotice error={notes.error} onRetry={() => notes.refetch()} />}
+          </Panel>
+        ) : null}
 
-      <div className="border-t border-line pt-6">
-        <StaffCurationSwitch write={curationWrite} />
-      </div>
-    </div>
+        {/* The way to teach stays beside what is known on a wide screen and comes first on a phone. */}
+        <PageColumns
+          mixed
+          stickySide
+          side={
+            <>
+              <InOrder place={1}>
+                <AddArea allowed={write.allowed} reason={write.reason} />
+              </InOrder>
+              <InOrder place={3}>
+                <Panel>
+                  <StaffCurationSwitch write={curationWrite} />
+                </Panel>
+              </InOrder>
+            </>
+          }
+        >
+          <InOrder place={2}>
+            <Tabs
+              label="What your agents know"
+              items={[
+                { value: "knows", label: "What they know" },
+                {
+                  value: "questions",
+                  label: open
+                    ? `Questions to answer · ${formatCount(open)}`
+                    : "Questions to answer",
+                },
+                { value: TRAINING_TAB, label: "Company training" },
+              ]}
+              value={tab}
+              onValueChange={setTab}
+              panelClassName="pt-5"
+              renderPanel={(current) =>
+                current === "questions" ? (
+                  <QuestionsToAnswer focus={focus} />
+                ) : current === TRAINING_TAB ? (
+                  <HowTheySpeak />
+                ) : (
+                  <WhatItKnows
+                    canWrite={write.allowed}
+                    notes={notes}
+                    onAnswerQuestions={(key) => {
+                      // A key the list does not hold read "That question is already answered" on a
+                      // list nobody had answered: open the first question instead. While the list
+                      // is unread the key stands; the questions view says why it is not shown.
+                      if (questions.isSuccess && !questions.data.items.some((q) => q.key === key)) {
+                        setFocus(questions.data.items[0]?.key ?? null);
+                      } else {
+                        setFocus(key);
+                      }
+                      setTab("questions");
+                    }}
+                  />
+                )
+              }
+            />
+          </InOrder>
+        </PageColumns>
+      </PageStack>
+    </>
   );
 }

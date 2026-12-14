@@ -2071,7 +2071,7 @@ describe("the header holds the one primary", () => {
     );
 
     await screen.findByText("Reception");
-    const header = container.querySelector("header") as HTMLElement;
+    const header = container.querySelector("[data-slot=page-top]") as HTMLElement;
     await screen.findByRole("button", { name: "Put it live" });
     const primaries = [...header.querySelectorAll("a, button")].filter((node) =>
       node.className.includes(HEADER_PRIMARY),
@@ -2089,7 +2089,7 @@ describe("the header holds the one primary", () => {
     const { container } = await renderClientPage(page, routes());
 
     await screen.findByText("Reception");
-    const header = container.querySelector("header") as HTMLElement;
+    const header = container.querySelector("[data-slot=page-top]") as HTMLElement;
     expect(
       [...header.querySelectorAll("a, button")].filter((node) =>
         node.className.includes(HEADER_PRIMARY),

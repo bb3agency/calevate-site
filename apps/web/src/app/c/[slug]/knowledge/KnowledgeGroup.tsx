@@ -6,6 +6,9 @@ import { EmptyState } from "@/components/console/emptyState";
 import { Section } from "@/components/console/section";
 import { formatCount } from "@/components/ui";
 
+/** A list's first and last row bring room of their own; the heading and the panel already have it. */
+export const ROWS_IN_PANEL = "[&>:is(ul,dl)]:-mt-2 [&>:is(ul,dl)]:-mb-2.5";
+
 /** One kind of thing the agents were given: a heading with its count, then its rows. */
 export function Group({
   title,
@@ -26,11 +29,12 @@ export function Group({
   if (hidden) return null;
   return (
     <Section
+      panel
       title={
         <>
           {title}
           {count > 0 ? (
-            <span className="ml-2 text-meta font-normal tabular-nums text-ink-faint">
+            <span className="ml-2 text-meta font-normal tabular-nums text-ink-muted">
               {formatCount(count)}
             </span>
           ) : null}
@@ -40,7 +44,7 @@ export function Group({
       info={info}
       action={status}
     >
-      {children}
+      <div className={ROWS_IN_PANEL}>{children}</div>
     </Section>
   );
 }
