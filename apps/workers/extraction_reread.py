@@ -34,15 +34,18 @@ from arq import Retry
 from calevate_shared.backoff import ladder_delay_s
 from calevate_shared.engine import ExecutionSnapshot
 from calevate_shared.events import CallDirection, CallStatus, Speaker, TranscriptTurn
+from calevate_shared.extraction import ExtractionOutput
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from apps.api.compliance.deletion import refile_erasure_for_late_records
 from apps.api.compliance.optout import detect_opt_out
 from apps.api.core.alerting import alert
 from apps.api.core.logging import get_logger
 from apps.api.core.queue import WORKER_MAX_TRIES, enqueue, job_id_for, job_try
 from apps.api.db.session import tenant_session
 from apps.api.integrations import service as integrations
+from apps.workers.after_call_callbacks import number_to_ring
 from apps.workers.extraction import MODEL_FAILURE, ExtractionTruncatedError, model_answered
 from apps.workers.fleet_walk import WalkBudget, resumed_walk
 from apps.workers.pipeline import (
@@ -283,6 +286,30 @@ async def _give_up(tenant_id: UUID, call_id: UUID) -> None:
         )
 
 
+async def _honour_erasure(
+    session: AsyncSession,
+    tenant_id: UUID,
+    call_id: UUID,
+    snapshot: ExecutionSnapshot,
+    extraction: ExtractionOutput | None,
+) -> None:
+    """The claim refuses an erased call, and a reading takes minutes: one erased meanwhile has
+    had its details and its lead's number written again from the words read before. Re-filed
+    as the pipeline does for a call erased while it was still running."""
+    await refile_erasure_for_late_records(
+        session,
+        tenant_id=tenant_id,
+        call_id=call_id,
+        phones=(
+            snapshot.from_e164,
+            snapshot.to_e164,
+            await number_to_ring(
+                session, call_id, None, extraction.data if extraction is not None else {}
+            ),
+        ),
+    )
+
+
 async def reread_extraction(tenant_id: UUID, call_id: UUID, *, reuse: bool = True) -> str:
     """Read one call again and file what the reading changes. Returns `still_failed`,
     `still_truncated`, `reread` or `call_not_found`. `reuse=False` asks the model even when
@@ -321,6 +348,8 @@ async def reread_extraction(tenant_id: UUID, call_id: UUID, *, reuse: bool = Tru
         facts=facts,
     )
     if extraction is None or not model_answered(extraction):
+        async with tenant_session(tenant_id) as session:
+            await _honour_erasure(session, tenant_id, call_id, snapshot, extraction)
         if extraction is not None and extraction.errors.get(MODEL_FAILURE) == _TRUNCATED:
             await _give_up(tenant_id, call_id)
             return "still_truncated"
@@ -376,6 +405,7 @@ async def reread_extraction(tenant_id: UUID, call_id: UUID, *, reuse: bool = Tru
                 business_outcome=business_outcome,
             ),
         )
+        await _honour_erasure(session, tenant_id, call_id, snapshot, extraction)
     return "reread"
 
 
@@ -468,9 +498,12 @@ async def sweep_failed_extractions(ctx: dict[str, Any]) -> str:
         try:
             async with tenant_session(tenant_id) as session:
                 due.extend((tenant_id, read) for read in await due_rereads(session, now=now))
-                exhausted.extend(
-                    (tenant_id, call_id) for call_id in await exhausted_rereads(session, now=now)
-                )
+                given_up = await exhausted_rereads(session, now=now)
+                exhausted.extend((tenant_id, call_id) for call_id in given_up)
+                for call_id in given_up:
+                    # The last re-read releases what waited for it; one that was killed or
+                    # crashed did not, and nothing else would. Queued once per call.
+                    await queue_what_waited(session, tenant_id=tenant_id, call_id=call_id)
         except Exception:
             # The id, never the exception's payload: a psycopg error can quote the row.
             log.exception("extraction_reread_probe_failed", extra={"tenant_id": str(tenant_id)})

@@ -24,11 +24,17 @@ from __future__ import annotations
 import functools
 from collections.abc import Awaitable, Callable
 from typing import Any, Final, cast
+from uuid import UUID
 
 from arq import Retry
 from arq.worker import RetryJob
 
 from apps.api.core.alerting import alert, alert_scope
+from apps.api.core.logging import get_logger
+from apps.api.db.session import untenanted_session
+from apps.api.reliability.service import mark_inbox_failed
+
+log = get_logger(__name__)
 
 #: Exceptions arq retries, or that another path already reports.
 _NOT_TERMINAL_HERE: Final = (Retry, RetryJob, TimeoutError)
@@ -70,4 +76,19 @@ def alert_unreported_failure[Job: Callable[..., Awaitable[Any]]](job: Job) -> Jo
     return cast(Job, run)
 
 
-__all__ = ["ALARM_CODE", "MARK", "alert_unreported_failure"]
+async def note_inbox_failed(inbox_row_id: Any, exc: BaseException) -> None:
+    """Mark the job's inbox row failed, so the event can be claimed again. Never raises: the
+    database being down is the commonest reason the job failed at all, and an error from here
+    would take the place of the `Retry` the job was about to ask for."""
+    if not inbox_row_id:
+        return
+    try:
+        async with untenanted_session() as session:
+            await mark_inbox_failed(
+                session, row_id=UUID(str(inbox_row_id)), error=type(exc).__name__
+            )
+    except Exception as unmarked:
+        log.warning("inbox_row_unmarked", extra={"error": type(unmarked).__name__})
+
+
+__all__ = ["ALARM_CODE", "MARK", "alert_unreported_failure", "note_inbox_failed"]
