@@ -19,7 +19,10 @@ export type LookRoute = {
 };
 
 /** Screens converted so far. Add a line here when a screen is finished (HOW-TO-CONVERT.md). */
-const CONVERTED: readonly LookRoute[] = [{ path: "/c/*/quality" }];
+const CONVERTED: readonly LookRoute[] = [
+  { path: "/c/*/attention" },
+  { path: "/c/*/quality" },
+];
 
 /** Never converted (founder, 14 Dec 2026: campaigns stay exactly as they are). Wins over any entry above. */
 const LEFT_ALONE: readonly LookRoute[] = [{ path: "/c/*/campaigns" }, { path: "/admin/tenants/*/campaigns" }];

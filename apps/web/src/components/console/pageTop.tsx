@@ -144,7 +144,7 @@ export function PageTop(props: PageTopProps) {
       <div className="min-w-0 flex-1 basis-72">
         {back ? <div>{back}</div> : null}
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-          <h1 className={TITLE}>{props.title}</h1>
+          {props.title ? <h1 className={TITLE}>{props.title}</h1> : null}
           {props.status ? <div className="flex flex-wrap items-center gap-2">{props.status}</div> : null}
         </div>
         {summary}

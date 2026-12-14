@@ -6,9 +6,11 @@ import { use, useEffect, useState } from "react";
 import { useActionFeedback } from "@/components/arc/feedback";
 import { EmptySketch } from "@/components/console/emptySketch";
 import { EmptyState } from "@/components/console/emptyState";
-import { PageHeader } from "@/components/console/pageHeader";
+import { ActionRows } from "@/components/console/actionRow";
+import { PageTop } from "@/components/console/pageTop";
+import { PageStack, Panel } from "@/components/console/panel";
 import { SegmentedControl } from "@/components/interior/segmented-control";
-import { ProblemNotice, RestrictionNote, SECONDARY_BUTTON, Skeleton, formatCount } from "@/components/ui";
+import { ProblemNotice, RestrictionNote, SECONDARY_BUTTON, Skeleton, formatCount, formatCountOf } from "@/components/ui";
 import { useAttention, type AttentionKind } from "@/lib/api/attention";
 import { useStageLabel } from "@/lib/api/leadStages";
 import { useMe, useWriteAccess } from "@/lib/api/hooks";
@@ -81,7 +83,9 @@ export default function AttentionPage({ params }: { params: Promise<{ slug: stri
   const refused = me.data !== undefined && !me.data.permissions.includes("leads:read");
   if (refused) {
     return (
-      <RestrictionNote reason={ATTENTION.refused} />
+      <Panel>
+        <RestrictionNote reason={ATTENTION.refused} />
+      </Panel>
     );
   }
 
@@ -89,43 +93,43 @@ export default function AttentionPage({ params }: { params: Promise<{ slug: stri
   // the server sends newest first, and newest-first is kept within one kind.
   const shown = data ? byUrgency(filter === ALL ? data.items : data.items.filter((item) => item.kind === filter)) : [];
 
+  const unanswered = countOf("inbound_stopped");
+
   return (
-    <div className="max-w-4xl space-y-6 pb-12">
-      <PageHeader description={ATTENTION.description} />
+    <>
+      <PageTop
+        summaryPending={queue.isLoading}
+        summary={
+          data && data.total > 0 ? (
+            <>
+              <b>{formatCountOf(data.total, "thing")}</b> {ATTENTION.waiting(data.total)}
+              {unanswered > 0 ? (
+                <>
+                  , {unanswered < data.total ? <b>{formatCount(unanswered)} </b> : null}
+                  {ATTENTION.unanswered}
+                </>
+              ) : null}
+              . {ATTENTION.description}
+            </>
+          ) : undefined
+        }
+      />
+      <PageStack>
+        {queue.error && (
+          <Panel>
+            <ProblemNotice error={queue.error} onRetry={() => void queue.refetch()} />
+          </Panel>
+        )}
 
-      {queue.error && <ProblemNotice error={queue.error} onRetry={() => void queue.refetch()} />}
-
-      {/* Counts come from the server's own tally (`counts`), never from the rows on screen:
-          the list is capped, so counting rows would under-report exactly when it is busiest.
-          A filter only when there is more than one kind to choose between (D-655). */}
-      {kinds.length > 1 && (
-        <div role="group" aria-label="Queue summary">
-          {/* SegmentedControl is its own scroll region; the edge shadow is the phone's cue
-              that more kinds sit past the edge, since its scrollbar is hidden. */}
-          <SegmentedControl
-            label="Show"
-            value={filter}
-            onValueChange={setFilter}
-            className="scroll-shadow-x"
-            options={[
-              { value: ALL, label: "All", count: formatCount(data?.total ?? 0) },
-              ...kinds.map((kind) => ({ value: kind, label: kindLabel(kind, stageLabel), count: formatCount(countOf(kind)) })),
-            ]}
-          />
-        </div>
-      )}
-      {kinds.length === 1 && (
-        <p role="group" aria-label="Queue summary" className="text-meta text-ink-muted">
-          {kindLabel(kinds[0], stageLabel)} <span className="font-semibold tabular-nums text-ink">{formatCount(countOf(kinds[0]))}</span>
-        </p>
-      )}
-
-      {/* No data means no list: an empty panel under an error reads as "nothing needs you",
-          the one sentence this screen must never say by accident. */}
-      {!data ? (
-        queue.isLoading ? <Skeleton rows={5} /> : null
-      ) : data.total === 0 ? (
-        <div className="border-y border-line">
+        {/* No data means no list: an empty panel under an error reads as "nothing needs you",
+            the one sentence this screen must never say by accident. */}
+        {!data ? (
+          queue.isLoading ? (
+            <Panel>
+              <Skeleton rows={5} />
+            </Panel>
+          ) : null
+        ) : data.total === 0 ? (
           <EmptyState
             illustration={<EmptySketch kind="attention" />}
             message={ATTENTION.empty}
@@ -136,23 +140,47 @@ export default function AttentionPage({ params }: { params: Promise<{ slug: stri
               </Link>
             }
           />
-        </div>
-      ) : (
-        <div className="border-y border-line">
-          <ul className="divide-y divide-line">
-            {shown.map((item) => (
-              <Row key={`${item.kind}-${item.id}-${item.occurred_at}`} item={item} to={item.href ? href(`/c/${slug}${item.href}`) : null} />
-            ))}
-          </ul>
-          {/* The API sorts newest first before it slices, so the rows that fall off are the
-              OLDEST; `total` is the server's count of the whole set, never `items.length`. */}
-          {data.total > data.items.length && (
-            <p className="border-t border-line py-3 text-meta text-ink-faint">
-              {ATTENTION.more(formatCount(data.items.length), formatCount(data.total))}
-            </p>
-          )}
-        </div>
-      )}
-    </div>
+        ) : (
+          <Panel>
+            {/* Counts come from the server's own tally (`counts`), never from the rows on screen:
+                the list is capped, so counting rows would under-report exactly when it is busiest.
+                A filter only when there is more than one kind to choose between (D-655). */}
+            {kinds.length > 1 && (
+              <div role="group" aria-label="Queue summary" className="mb-4">
+                {/* SegmentedControl is its own scroll region; the edge shadow is the phone's cue
+                    that more kinds sit past the edge, since its scrollbar is hidden. */}
+                <SegmentedControl
+                  label="Show"
+                  value={filter}
+                  onValueChange={setFilter}
+                  className="scroll-shadow-x"
+                  options={[
+                    { value: ALL, label: "All", count: formatCount(data.total) },
+                    ...kinds.map((kind) => ({ value: kind, label: kindLabel(kind, stageLabel), count: formatCount(countOf(kind)) })),
+                  ]}
+                />
+              </div>
+            )}
+            {kinds.length === 1 && (
+              <p role="group" aria-label="Queue summary" className="mb-4 text-meta text-ink-muted">
+                {kindLabel(kinds[0], stageLabel)} <span className="font-semibold tabular-nums text-ink">{formatCount(countOf(kinds[0]))}</span>
+              </p>
+            )}
+            <ActionRows>
+              {shown.map((item) => (
+                <Row key={`${item.kind}-${item.id}-${item.occurred_at}`} item={item} to={item.href ? href(`/c/${slug}${item.href}`) : null} />
+              ))}
+            </ActionRows>
+            {/* The API sorts newest first before it slices, so the rows that fall off are the
+                OLDEST; `total` is the server's count of the whole set, never `items.length`. */}
+            {data.total > data.items.length && (
+              <p className="mt-3 border-t border-line pt-3 text-meta text-ink-faint">
+                {ATTENTION.more(formatCount(data.items.length), formatCount(data.total))}
+              </p>
+            )}
+          </Panel>
+        )}
+      </PageStack>
+    </>
   );
 }

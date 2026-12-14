@@ -32,7 +32,7 @@ change by themselves. You do the layout. See every piece at `/look-kit` (develop
 | A table | `DataTable`: in a panel, or alone on the canvas, where it frames itself. Do not wrap it in a padded or bordered `div` |
 | A failed read | One `ProblemNotice` in a `Panel`, with `what` (the screen's own name for what did not load) and `note` (what that does not mean). Not a second notice under it |
 | A loading outline | `Skeleton` in a `Panel` |
-| A list of things with a button each | `ActionRows` + `ActionRow` |
+| A list of things with a button each | `ActionRows` + `ActionRow`. `to` makes the whole row the link, with `RowActionFace` drawn as its button; `when` is its time; `wide` for a list as broad as the page, which then stands in columns |
 | How a call or lead came out | `ResultChip` with `lib/resultTone` (`callResult`, `stageResult`, `callbackFamily`, `insightFamily`, `owedFamily`). Always with its word. Never pick a colour from a label |
 | The state of an agent, number, line | `StatusPill`, unchanged: it becomes a chip |
 | An agent's name in a row, list or title | `AgentName`, or `AgentMark` beside the name. In admin, wrap the screen in `AgentRoster` only if it already reads that client's agents |

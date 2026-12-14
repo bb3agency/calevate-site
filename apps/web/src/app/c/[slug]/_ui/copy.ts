@@ -132,6 +132,8 @@ export const TRIAL = {
 
 export const ATTENTION = {
   description: "Most urgent first.",
+  waiting: (count: number) => (count === 1 ? "needs you" : "need you"),
+  unanswered: "about calls not being answered",
   empty: "No problems right now.",
   emptyHint: "Anything we stop on purpose shows up here.",
   nextSteps: "See your next steps",
