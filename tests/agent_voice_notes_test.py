@@ -57,6 +57,20 @@ async def test_a_note_taught_or_retired_reaches_a_live_agents_next_call() -> Non
     queued = [("agent", t.agent_id, ["voice_note"])]
     async with tenant_session(t.tenant_id) as session:
         await session.execute(
+            text("UPDATE agents SET status = 'draft' WHERE id = :a"), {"a": t.agent_id}
+        )
+        await voice_notes.add_note(
+            session,
+            tenant_id=t.tenant_id,
+            agent_id=t.agent_id,
+            language="",
+            note="Warmer",
+            source="",
+            created_by=None,
+        )
+    assert await _runs(t.tenant_id) == [], "its first publish carries the note"
+    async with tenant_session(t.tenant_id) as session:
+        await session.execute(
             text("UPDATE agents SET status = 'live' WHERE id = :a"), {"a": t.agent_id}
         )
         note = await voice_notes.add_note(
