@@ -119,9 +119,11 @@ const ScriptPartsEditor = dynamic(
   { loading: () => <Skeleton rows={4} /> },
 );
 
-// A line answers calls; it never places one, so the outbound parts are not offered. It has no
-// call flow canvas, so its steps and opening line are edited in Edit script.
-const OUTBOUND_PARTS: readonly PartKey[] = ["outbound_purpose", "outbound_opening_line"];
+// A line answers calls, so it has no purpose for calling. It also places its agent's call-backs,
+// which open with the script's line for calls it makes: offered only where one is written. It has
+// no call flow canvas, so its steps and opening line are edited in Edit script.
+const WITH_PLACED_OPENING: readonly PartKey[] = ["outbound_purpose"];
+const ANSWERS_ONLY: readonly PartKey[] = ["outbound_purpose", "outbound_opening_line"];
 
 const NAME_MAX = 80;
 
@@ -599,7 +601,7 @@ function ScriptSection({ line, canWrite, refusal }: Props) {
           {checks.isError && <ChecksUnread onRetry={() => void checks.refetch()} />}
           <ScriptPartsEditor
             script={script ?? EMPTY_SCRIPT}
-            leaveOut={OUTBOUND_PARTS}
+            leaveOut={script?.outbound_opening_line ? WITH_PLACED_OPENING : ANSWERS_ONLY}
             warnings={warnings}
             show={showing}
             saving={save.isPending}
