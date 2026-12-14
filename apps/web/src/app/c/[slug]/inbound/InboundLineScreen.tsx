@@ -100,6 +100,7 @@ import { PipFailed, PipWriting, retryable } from "../campaigns/PipScriptStatus";
 import { ScriptVersions, restoredToast } from "../campaigns/ScriptVersions";
 import { SourcePicker, useChosenCount } from "../campaigns/SourcePicker";
 
+import { NeedsYouMark } from "../calls/callColumns";
 import { CallBackButton, MissedCallBackSwitch, TodayCounts } from "./LineToday";
 import { LineStatusPill, lineState } from "./lineStatus";
 import { MAIN_TASK_MAX_CHARS } from "@/lib/textLimits";
@@ -1063,9 +1064,13 @@ function CallsSection({ line, slug }: { line: InboundLine; slug: string }) {
                 {/* Coloured by what the server sends here: the tag and the status, not the business's
                   own outcome, which this list does not carry. */}
                 <span className="justify-self-start max-sm:col-span-2">
-                  <ResultChip family={callResult({ ...call, outcome_tag: call.outcome_tag as CallSummary["outcome_tag"] }).family}>
-                    {endingLabel(call.outcome_tag ?? call.status)}
-                  </ResultChip>
+                  {call.outcome_tag === "needs_you" ? (
+                    <NeedsYouMark call={{ outcome_tag: "needs_you", callback: null, follow_up_state: null }} />
+                  ) : (
+                    <ResultChip family={callResult({ ...call, outcome_tag: call.outcome_tag as CallSummary["outcome_tag"] }).family}>
+                      {endingLabel(call.outcome_tag ?? call.status)}
+                    </ResultChip>
+                  )}
                 </span>
               </li>
             ))}
