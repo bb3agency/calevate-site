@@ -1107,6 +1107,9 @@ export function CopilotPanel({
               onSuccess: () => {
                 setBuying(false);
                 setConfirmAtCeiling(false);
+                // The question refused for want of it is what the help was bought for, and
+                // the notice stands on that refusal: asking again answers one and clears the other.
+                if (conversation.atCeiling) conversation.retry();
               },
             })
           }

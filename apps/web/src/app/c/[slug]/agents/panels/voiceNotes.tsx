@@ -8,6 +8,7 @@
  */
 
 import { Plus, X } from "lucide-react";
+import { isImeComposing } from "@/lib/imeEnter";
 import { languageLabel } from "@/lib/languageNames";
 import { useState } from "react";
 
@@ -33,7 +34,8 @@ export function AgentVoiceNotes({ agentId, canWrite = true }: { agentId: string;
   const full = notes.data ? items.length >= notes.data.limit : false;
   const add = () => {
     const note = typed.trim();
-    if (!note) return;
+    // Enter reaches here past the button, so it waits for what the button waits for.
+    if (!note || full || teach.isPending) return;
     teach.mutate({ note, language: "", source: "Agent page" }, { onSuccess: () => setTyped("") });
   };
 
@@ -88,7 +90,7 @@ export function AgentVoiceNotes({ agentId, canWrite = true }: { agentId: string;
             maxLength={300}
             onChange={(e) => setTyped(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === "Enter") {
+              if (e.key === "Enter" && !isImeComposing(e)) {
                 e.preventDefault();
                 add();
               }
