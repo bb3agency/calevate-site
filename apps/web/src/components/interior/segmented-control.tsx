@@ -41,6 +41,8 @@ export type SegmentedControlProps = {
   className?: string;
   /** Spans the content width on a phone (a page-level view switch), its own width from `sm`. */
   fill?: boolean;
+  /** Draw a short row as separate labels too, where one track would be cut at a phone's edge. */
+  labels?: boolean;
 };
 
 /** More options, or more words, than one track holds at 1024px. */
@@ -53,9 +55,9 @@ const LONG_WORDS = 40;
  */
 export function SegmentedControl(props: SegmentedControlProps) {
   const look = useLook();
-  const { options, fill } = props;
+  const { options, fill, labels = false } = props;
   const words = options.reduce((sum, option) => sum + option.label.length + (option.count?.length ?? 0), 0);
-  const long = options.length > LONG_OPTIONS || (words > LONG_WORDS && !(fill && options.length <= 2));
+  const long = labels || options.length > LONG_OPTIONS || (words > LONG_WORDS && !(fill && options.length <= 2));
   return look && long ? <LongRow {...props} /> : <Track {...props} />;
 }
 
