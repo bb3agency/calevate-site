@@ -98,6 +98,7 @@ from apps.api.engine import (
     sweeps_every_engine,
 )
 from apps.api.engine.carriers import stranded_carrier
+from apps.api.engine.number_shapes import digits
 from apps.workers.fleet_walk import WalkBudget, resumed_walk
 
 log = get_logger(__name__)
@@ -152,6 +153,19 @@ async def _bought_numbers() -> list[tuple[UUID, UUID, str | None, Decimal | None
         for number_id, provider, rental_usd, ref in await _tenant_bought(tenant_id):
             estate.append((number_id, tenant_id, provider, rental_usd, ref))
     return estate
+
+
+async def _recorded_digits() -> set[str]:
+    """The digits of every number a client has now, bought through the platform or brought to it:
+    one brought (`engine_owned` false) is in the platform's own list too, and is nobody's leak."""
+    recorded: set[str] = set()
+    for tenant_id in await _directory():
+        async with tenant_session(tenant_id) as scoped:
+            rows = await scoped.scalars(
+                text("SELECT e164 FROM phone_numbers WHERE released_at IS NULL")
+            )
+            recorded.update(digits(str(e164)) for e164 in rows)
+    return recorded
 
 
 async def _directory() -> list[UUID]:
@@ -320,7 +334,14 @@ async def reconcile_engine_numbers(ctx: dict[str, Any]) -> str:
         # One given to a client before a monthly price was set is charged from its next renewal.
         async with tenant_session(tenant_id) as scoped:
             await price_recorded_number(scoped, number_id=number_id)
-    unknown_to_us = {ref for ref in held if ref and ref not in ours and ref not in test_lines}
+    recorded = await _recorded_digits()
+    unknown_to_us = {
+        n.engine_number_ref
+        for n in listed
+        if n.engine_number_ref
+        and digits(n.e164) not in recorded
+        and n.engine_number_ref not in test_lines
+    }
     missing_at_vendor = ours - {ref for ref in held if ref}
     # A carrier of our own loop whose keys were removed is not listed at all, so its numbers are
     # not missing at the vendor: they are out of our reach, and say so in their own words.
