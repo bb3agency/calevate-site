@@ -21,7 +21,8 @@ import {
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { EmptyState } from "@/components/console/emptyState";
 import { InfoTip } from "@/components/console/infoTip";
-import { PageHeader } from "@/components/console/pageHeader";
+import { PageTop } from "@/components/console/pageTop";
+import { PageStack, Panel } from "@/components/console/panel";
 import { useAdminAccess } from "@/app/admin/access";
 import { useCachedTenant } from "@/lib/api/admin";
 import { useClosure, useCloseAccount, useRestoreAccount, type Closure } from "@/lib/api/closure";
@@ -120,22 +121,36 @@ export function ClosureScreen({ tenantId }: { tenantId: string }) {
     apply: noFill,
   });
 
-  if (closure.isLoading) return <Skeleton rows={5} />;
+  if (closure.isLoading)
+    return (
+      <Panel>
+        <Skeleton rows={5} />
+      </Panel>
+    );
   // §52: "Not closed" printed over a 503, next to a Close button, is how an account gets
   // closed twice — or how an operator concludes a closure they filed never took.
-  if (closure.error) return <ProblemNotice error={closure.error} onRetry={() => closure.refetch()} />;
-  if (!closure.data) return <EmptyState message="This client's closure state was not found." />;
+  if (closure.error)
+    return (
+      <Panel>
+        <ProblemNotice error={closure.error} onRetry={() => closure.refetch()} />
+      </Panel>
+    );
+  if (!closure.data)
+    return (
+      <Panel>
+        <EmptyState message="This client's closure state was not found." />
+      </Panel>
+    );
 
   const record = closure.data;
   const name = tenantQuery.data?.name ?? "this client";
   const reopenable = record.closed_at != null && record.erased_at == null && record.restorable;
 
   return (
-    <div className="max-w-3xl space-y-10">
-      <PageHeader
-        title="Closing the account"
+    <PageStack>
+      <PageTop
         status={<ClosureStatus record={record} />}
-        description={
+        summary={
           record.closed_at == null
             ? "End this client's relationship. It can be undone until their records are erased."
             : undefined
@@ -158,12 +173,14 @@ export function ClosureScreen({ tenantId }: { tenantId: string }) {
       {/* Outside the closed branch on purpose: the successful reopen re-reads the closure,
           which swaps the branch, and the confirmation must survive that swap. */}
       {restore.data != null && restore.data.closed_at == null && record.closed_at == null && (
-        <NoticeBox tone="ok">
-          <p>
-            This account is active again and the scheduled erasure is cancelled. The client
-            has been emailed.
-          </p>
-        </NoticeBox>
+        <Panel>
+          <NoticeBox tone="ok">
+            <p>
+              This account is active again and the scheduled erasure is cancelled. The client
+              has been emailed.
+            </p>
+          </NoticeBox>
+        </Panel>
       )}
 
       {record.erased_at != null ? (
@@ -173,8 +190,9 @@ export function ClosureScreen({ tenantId }: { tenantId: string }) {
         </>
       ) : record.closed_at != null ? (
         <>
+          <ClosedPanel record={record} />
           {reopenable && (
-            <div className="space-y-3">
+            <Panel className="space-y-3">
               <p className="text-body text-ink-muted">
                 Reopening puts the account back to active, cancels the scheduled erasure and
                 emails the client.{" "}
@@ -188,19 +206,20 @@ export function ClosureScreen({ tenantId }: { tenantId: string }) {
               </p>
               <RestrictionNote reason={write.reason} />
               {restore.error != null && <ProblemNotice error={restore.error} />}
-            </div>
+            </Panel>
           )}
-          <ClosedPanel record={record} />
           <ErasurePanel tenantId={tenantId} tenantName={name} access={erase} />
         </>
       ) : record.status === "churned" ? (
         /* Ended by the pre-D-546 status switch: churned with no closure date. The server
            refuses a close here (`tenant_not_closeable`), so the form is not offered. */
         <>
-          <p className="text-body text-ink-muted">
-            This account was ended before closures carried an erasure date. It is already
-            stopped and nobody can sign in to it.
-          </p>
+          <Panel>
+            <p className="max-w-prose text-body text-ink-muted">
+              This account was ended before closures carried an erasure date. It is already
+              stopped and nobody can sign in to it.
+            </p>
+          </Panel>
           <ErasurePanel tenantId={tenantId} tenantName={name} access={erase} />
         </>
       ) : (
@@ -211,7 +230,7 @@ export function ClosureScreen({ tenantId }: { tenantId: string }) {
           forfeitedInr={record.forfeited_credit_inr}
         />
       )}
-    </div>
+    </PageStack>
   );
 }
 
@@ -231,6 +250,7 @@ function ClosureStatus({ record }: { record: Closure }) {
 /** Past the point of any undo. Said once, plainly, with nothing to press. */
 function ErasedNotice({ erasedAt }: { erasedAt: string }) {
   return (
+    <Panel>
     <NoticeBox
       tone="stop"
       title="This client's records have been erased"
@@ -240,6 +260,7 @@ function ErasedNotice({ erasedAt }: { erasedAt: string }) {
         be reopened. What remains is the erasure certificate, below.
       </p>
     </NoticeBox>
+    </Panel>
   );
 }
 
@@ -249,6 +270,7 @@ function ErasedNotice({ erasedAt }: { erasedAt: string }) {
  */
 function ClosedPanel({ record }: { record: Closure }) {
   return (
+    <Panel>
     <NoticeBox
       tone="stop"
       title={
@@ -259,15 +281,15 @@ function ClosedPanel({ record }: { record: Closure }) {
     >
       <dl className="mt-2 space-y-1 text-meta opacity-90">
         <div>
-          <dt className="inline font-medium">Closed at: </dt>
+          <dt className="inline font-semibold">Closed at: </dt>
           <dd className="inline">{record.closed_at ? formatIST(record.closed_at) : "—"}</dd>
         </div>
         <div>
-          <dt className="inline font-medium">Reason given to the client: </dt>
+          <dt className="inline font-semibold">Reason given to the client: </dt>
           <dd className="inline">{record.reason ?? "none recorded"}</dd>
         </div>
         <div>
-          <dt className="inline font-medium">Time left to undo: </dt>
+          <dt className="inline font-semibold">Time left to undo: </dt>
           <dd className="inline">
             {!record.restorable
               ? "none. This close can no longer be undone"
@@ -284,6 +306,7 @@ function ClosedPanel({ record }: { record: Closure }) {
         only on the client&apos;s instruction.
       </p>
     </NoticeBox>
+    </Panel>
   );
 }
 
@@ -314,9 +337,9 @@ function CloseForm({
   const blocked = reasonMissing || wordMissing;
 
   return (
-    <Section title={`Close ${tenantName}`}>
+    <Section panel headingLevel={3} title={`Close ${tenantName}`}>
       <form
-        className="max-w-xl space-y-4"
+        className="max-w-prose space-y-4"
         noValidate
         onSubmit={(event) => {
           event.preventDefault();
@@ -401,7 +424,11 @@ function CloseForm({
         </div>
       </form>
 
-      {close.error != null && <ProblemNotice error={close.error} />}
+      {close.error != null && (
+        <div className="mt-4">
+          <ProblemNotice error={close.error} />
+        </div>
+      )}
     </Section>
   );
 }

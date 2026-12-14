@@ -355,7 +355,7 @@ describe("the erasure panel", () => {
     // too, so scoping off it would look at the skeleton and find no alert.
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toContain("Upstream unavailable");
-    expect(alert.closest("section")?.querySelector("h2")?.textContent).toBe(
+    expect(alert.closest("section")?.querySelector("h3")?.textContent).toBe(
       "Data erasure",
     );
     expect(container.textContent).toContain(
