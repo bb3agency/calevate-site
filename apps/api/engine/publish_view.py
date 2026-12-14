@@ -6,7 +6,9 @@ the screen cannot drift from what is sent.
 `publish_digest` is the digest the publish path stores on the engine agent's route
 (`engine_agent_routes.published_digest`) and the screen compares with a digest of what it
 would send now. It covers every part a publish takes from the config: the prompt, the first
-words, the settings, the own-key voice and model, and the during-call actions.
+words, the settings, how the agent behaves on the call, the own-key voice and model, and the
+during-call actions. Who takes a caller handed over is left out: that follows the duty hours, so
+it would read as a change nobody made.
 
 Admin only. The view carries the client's greeting and filler lines; never the
 hand-over phone number (hard rule 6).
@@ -18,7 +20,7 @@ import hashlib
 import json
 from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Final
 
 from calevate_shared.engine import (
     AgentConfig,
@@ -65,6 +67,30 @@ class PublishView:
     #: The client's during-call actions by name (`AgentConfig.action_tools`).
     custom_actions: tuple[str, ...]
     digest: PublishDigest
+
+
+#: The call settings a call runs on that the console does not list one by one. Without them in the
+#: digest, a saved change that never reached the agent read as already live.
+_BEHAVIOUR: Final = (
+    "acknowledgements",
+    "ambience",
+    "ambience_volume_pct",
+    "call_is_recorded",
+    "detect_machines",
+    "early_answers",
+    "end_after_silence_seconds",
+    "end_call_on_finish",
+    "max_reply_tokens",
+    "nudge_after_seconds",
+    "nudge_count",
+    "nudge_phrase",
+    "opening_wait_ms",
+    "opening_waits_for_caller",
+    "reask_after_ms",
+    "thinking_delay_ms",
+    "thinking_repeat_ms",
+    "turn_silence_ms",
+)
 
 
 def _text(value: Any) -> str:
@@ -146,6 +172,7 @@ def _config_view(cfg: AgentConfig, engine: VoiceEngine) -> PublishView:
         "settings": [(s.key, s.value) for s in settings],
         "call_rules": call_instructions(cfg) if ours else "",
         "filler": list(cfg.filler_lines),
+        "behaviour": {name: getattr(cfg, name) for name in _BEHAVIOUR},
         **_own_key_payload(cfg),
     }
     return PublishView(
