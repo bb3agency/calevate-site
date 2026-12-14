@@ -165,7 +165,7 @@ export function FoldPanel({
           </div>
           {info ? (
             <span className="relative shrink-0">
-              <InfoTip label={title} align="end">
+              <InfoTip label={title.toLowerCase()} align="end">
                 {info}
               </InfoTip>
             </span>
