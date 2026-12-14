@@ -1696,7 +1696,8 @@ async def _notify_tenant(tenant_id: UUID, failures: Counter[str] | None = None) 
                 text(
                     "SELECT ci.id, ci.kind, ci.protection, ci.state, ci.campaigns_paused, "
                     "ci.missed_calls, ci.requeued, ci.must_act, ci.notified_at, ci.notified_by, "
-                    "a.name, o.slug, i.last_outcome, ci.opened_at, ci.resolved_at "
+                    "a.name, o.slug, i.last_outcome, COALESCE(ci.protected_at, ci.opened_at), "
+                    "ci.resolved_at "
                     "FROM heal_client_incidents ci "
                     "JOIN organizations o ON o.id = ci.tenant_id "
                     "JOIN heal_incidents i ON i.id = ci.incident_id "

@@ -406,3 +406,33 @@ def test_the_waiting_and_good_week_lines_use_the_businesss_own_words() -> None:
     assert line("hot_lead_waiting", waiting, shop).startswith("2 hot leads have waited")
     assert "3 interested users" in line("good_week", week, app_words)
     assert "3 new leads" in line("good_week", week, shop)
+
+
+async def test_a_line_note_says_what_the_line_protection_screen_says() -> None:
+    """Every open healer row read "One of your lines had a problem. We are on it.", including a
+    script fix only the owner can look at and an agent answering on a backup voice."""
+    from apps.api.healer import incidents, protection
+
+    tenant_id, _slug, _token = await _make_tenant()
+    agent_id = await _agent(tenant_id)
+    async with untenanted_session() as session:
+        incident_id, _opened = await incidents.open_incident(
+            session,
+            key=f"note:{uuid.uuid4()}",
+            playbook="line_protection",
+            trigger_code="agent_line_broken",
+            scope="agent",
+            tenant_id=tenant_id,
+            agent_id=agent_id,
+        )
+    async with tenant_session(tenant_id) as session:
+        await protection.client_incident(
+            session,
+            tenant_id=tenant_id,
+            incident_id=incident_id,
+            agent_id=agent_id,
+            kind="script_fix_proposed",
+        )
+        views = await notes.read_notes(session, tenant_id=tenant_id, role="owner")
+    (line,) = [view for view in views if view.kind == "line_problem"]
+    assert line.line.startswith("A fix for ") and line.line.endswith(" is ready to review.")

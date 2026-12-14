@@ -23663,7 +23663,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "agent_unwell" | "line_protected" | "platform_outage" | "script_fixed" | "script_fix_waiting" | "script_check_fixed" | "script_check_waiting" | "script_fix_proposed";
+            kind: "agent_unwell" | "line_protected" | "platform_outage" | "script_fixed" | "script_fix_waiting" | "script_check_fixed" | "script_check_waiting" | "voice_switched" | "script_fix_proposed";
             /** Missed Calls */
             missed_calls: number;
             /** Must Act */
