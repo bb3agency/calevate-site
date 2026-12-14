@@ -1360,12 +1360,9 @@ async def not_taken(world: World, shop: Client, why: str | None) -> dict[str, An
     call = await until("the caller is on the client's list", missed)
     page = await shop.owner.ask("GET", f"/v1/calls/{call}")
     must(page["caller_e164"] == caller, str(page))
-    billed = await rows(
-        shop.tenant,
-        "SELECT count(*) FROM usage_events WHERE call_id = :c AND qty > 0",
-        c=call,
-    )
-    must(int(billed[0][0]) == 0, f"charged for a call nobody of ours took: {billed}")
+    wallet = await shop.owner.ask("GET", "/v1/billing/wallet/ledger")
+    charged = [entry for entry in wallet["entries"] if entry["ref"] == call]
+    must(not charged, f"charged for a call nobody of ours took: {charged}")
     return dict(done)
 
 
