@@ -6,6 +6,7 @@
  */
 
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 
 import { useAdminAccess, type AdminAccess } from "@/app/admin/access";
@@ -68,6 +69,14 @@ const PLACE: Record<JourneyStep, string> = {
   done: "On its new number.",
 };
 
+/** Its calls out are held (`engine/carrier_refusals`), and the daily reading never lifts that. */
+const SUSPENDED =
+  "Its documents are suspended, so its calls out are held. Once the phone company lifts it, press Check now.";
+
+function isSuspended(client: ClientJourney): boolean {
+  return client.application?.status === "suspended";
+}
+
 export function NewNumbersScreen() {
   const accounts = useNumberAccounts();
   const [picked, setPicked] = useState<NumberEngine | null>(null);
@@ -78,7 +87,10 @@ export function NewNumbersScreen() {
   const engine = picked ?? places[0]?.engine ?? null;
   const board = useJourneys(engine);
   const write = useAdminAccess("admin:tenants", "move a client to its new number");
-  const [open, setOpen] = useState<string | null>(null);
+  // `?client=<id>` opens one client's documents: a client with no number and no task yet is not on
+  // the list, and its first number is bought only once these are accepted.
+  const asked = useSearchParams().get("client");
+  const [open, setOpen] = useState<string | null>(asked);
   const clients = board.data?.clients;
   const opened = clients?.find((client) => client.tenant_id === open);
 
@@ -142,10 +154,11 @@ export function NewNumbersScreen() {
           </>
         )
       ) : null}
-      {opened && (
+      {open && engine && (
         <PapersDrawer
-          client={opened}
-          engine={opened.engine ?? engine}
+          tenantId={open}
+          name={opened?.client}
+          engine={opened?.engine ?? engine}
           write={write}
           onClose={() => setOpen(null)}
         />
@@ -232,7 +245,9 @@ function Row({
   write: AdminAccess;
   onOpen: () => void;
 }) {
-  const turn = TURN[client.turn];
+  // Whatever step it is on, a suspension holds its calls out until an operator clears it.
+  const suspended = isSuspended(client);
+  const turn = suspended ? TURN.operator : TURN[client.turn];
   return (
     <li className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 py-4">
       <div className="min-w-0 flex-1 basis-64 space-y-1">
@@ -246,8 +261,12 @@ function Row({
           <StatusPill tone={turn.tone}>{turn.label}</StatusPill>
         </div>
         <p className="text-body text-ink-muted">
-          {client.certificate_came ? "It sent the certificate you asked for." : PLACE[client.step]}
-          {client.told_at && ` Told ${formatISTDay(client.told_at)}.`}
+          {suspended
+            ? SUSPENDED
+            : client.certificate_came
+              ? "It sent the certificate you asked for."
+              : PLACE[client.step]}
+          {!suspended && client.told_at && ` Told ${formatISTDay(client.told_at)}.`}
         </p>
         <Numbers client={client} />
         {client.can_change_engine && client.engine && engine && client.engine !== engine && (
@@ -329,6 +348,14 @@ function Next({
       Documents
     </button>
   );
+  if (isSuspended(client)) {
+    return (
+      <div className="flex flex-wrap items-center gap-4">
+        {papers}
+        {client.sends && <Check client={client} write={write} />}
+      </div>
+    );
+  }
   switch (client.step) {
     case "review":
       return (
@@ -428,7 +455,7 @@ function Check({ client, write }: { client: ClientJourney; write: AdminAccess })
   const check = useCheckPapers();
   const feedback = useActionFeedback(check, {
     errorDisplay: "toast",
-    successToast: (data) => PLACE[data.step],
+    successToast: (data) => (isSuspended(data) ? "Still suspended at the phone company" : PLACE[data.step]),
   });
   return (
     <ActionButton
