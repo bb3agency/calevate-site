@@ -7,10 +7,11 @@ import type { JobNotesSource } from "@/app/c/[slug]/campaigns/CampaignNotes";
 import { campaignStatusWord } from "@/app/c/[slug]/campaigns/campaignStatus";
 import { ActionButton, useActionFeedback, type FeedbackStatus } from "@/components/arc/feedback";
 import { ConfirmDialog } from "@/components/confirmDialog";
-import { PageHeader } from "@/components/console/pageHeader";
+import { PageTop } from "@/components/console/pageTop";
+import { PageStack, Panel } from "@/components/console/panel";
 import { Section } from "@/components/console/section";
 import { ApplyToJobs, appliedSentence, useJobPicks } from "@/components/leadFields/ApplyToJobs";
-import { LeadDetailsView } from "@/components/leadFields/LeadDetailsView";
+import { LEAD_DETAILS_LINE, LeadDetailsView } from "@/components/leadFields/LeadDetailsView";
 import { FIELD, FIELD_LABEL, ProblemNotice, Skeleton } from "@/components/ui";
 import {
   businessTypeLabel,
@@ -121,15 +122,24 @@ export default function TenantLeadDetailsPage({
   });
 
   return (
-    <div className="space-y-10">
-      <PageHeader
-        title="Lead details"
-        description="What every call of this client writes down, one list per campaign and line. Nothing already captured is rewritten."
+    <PageStack>
+      <PageTop
+        summary={
+          <>
+            {LEAD_DETAILS_LINE} {fields.data ? <JobCount data={fields.data} /> : null}
+            What every call of this client writes down, one list per campaign and line. Nothing already
+            captured is rewritten.
+          </>
+        }
       />
       {fields.isPending ? (
-        <Skeleton rows={8} label="Loading the lead details" />
+        <Panel>
+          <Skeleton rows={8} label="Loading the lead details" />
+        </Panel>
       ) : fields.isError ? (
-        <ProblemNotice error={fields.error} onRetry={() => void fields.refetch()} />
+        <Panel>
+          <ProblemNotice error={fields.error} onRetry={() => void fields.refetch()} />
+        </Panel>
       ) : (
         <>
           <LeadDetailsView
@@ -140,19 +150,34 @@ export default function TenantLeadDetailsPage({
             writes={{ draft, replace, nameCore }}
             source={source}
             links={null}
+            // The operator-only tool stands beside the lists, under "Always captured" on a phone.
+            side={
+              write.allowed && fields.data.jobs.length > 0 && businessTypes.data ? (
+                <ReplaceWithType
+                  key={fields.data.jobs.map((job) => job.digest).join()}
+                  data={fields.data}
+                  types={businessTypes.data}
+                  replace={replace}
+                  status={replaceFeedback.status}
+                />
+              ) : undefined
+            }
           />
-          {write.allowed && fields.data.jobs.length > 0 && businessTypes.data && (
-            <ReplaceWithType
-              key={fields.data.jobs.map((job) => job.digest).join()}
-              data={fields.data}
-              types={businessTypes.data}
-              replace={replace}
-              status={replaceFeedback.status}
-            />
-          )}
         </>
       )}
-    </div>
+    </PageStack>
+  );
+}
+
+/** "4 campaigns and 2 lines, Clinic or health details." from the list the page already read. */
+function JobCount({ data }: { data: LeadFields }) {
+  const campaigns = data.jobs.filter((job) => job.kind === "campaign").length;
+  const lines = data.jobs.length - campaigns;
+  return (
+    <>
+      <b>{campaigns}</b> {campaigns === 1 ? "campaign" : "campaigns"} and <b>{lines}</b> {lines === 1 ? "line" : "lines"},{" "}
+      {data.business_type_label} details.{" "}
+    </>
   );
 }
 
@@ -176,7 +201,8 @@ function ReplaceWithType({
   const label = businessTypeLabel(types, type).toLowerCase();
   return (
     <Section
-      className="max-w-3xl"
+      panel
+      headingLevel={3}
       title="Move campaigns and lines to a standard set"
       description="For an account set up on the wrong business type. Change the type under Business details first."
     >
