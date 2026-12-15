@@ -78,6 +78,7 @@ const CONVERTED: readonly LookRoute[] = [
   { path: "/admin/tenants/*/lead-details" },
   { path: "/admin/tenants/*/call-handling" },
   { path: "/admin/tenants/*/llm-model" },
+  { path: "/admin/ops/kit" },
 ];
 
 /** Never converted (founder, 14 Dec 2026: campaigns stay exactly as they are). Wins over any entry above. */
