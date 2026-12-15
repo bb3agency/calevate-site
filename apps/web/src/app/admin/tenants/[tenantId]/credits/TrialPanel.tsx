@@ -72,7 +72,7 @@ export function TrialPanel({
 
   if (trial.isLoading) {
     return (
-      <Section title="Trial period">
+      <Section panel headingLevel={3} title="Trial period">
         <Skeleton rows={2} />
       </Section>
     );
@@ -81,7 +81,7 @@ export function TrialPanel({
   // An open form stays, with its receipt, whatever a later read says.
   if (trial.isError && mode === null) {
     return (
-      <Section title="Trial period">
+      <Section panel headingLevel={3} title="Trial period">
         <ProblemNotice error={trial.error} onRetry={() => trial.refetch()} />
         <NoticeBox
           className="mt-4"
@@ -99,6 +99,8 @@ export function TrialPanel({
 
   return (
     <Section
+      panel
+      headingLevel={3}
       title="Trial period"
       info={
         <p>
@@ -130,19 +132,6 @@ export function TrialPanel({
         <TrialFacts state={state} />
       )}
 
-      {/* `admin:tenants`, the route's own permission: hidden, not disabled, from anyone
-          else, and only while the trial runs. */}
-      {active && write.allowed && (
-        <div className="mt-6 border-t border-line pt-4">
-          <h3 className="text-body font-semibold text-ink">Make a test call</h3>
-          <p className="mt-1 mb-3 text-meta text-ink-muted">
-            Ring your own phone from one of {clientName}&apos;s agents, the way the client&apos;s
-            own test call does.
-          </p>
-          <TrialTestCall tenantId={tenantId} clientName={clientName} />
-        </div>
-      )}
-
       <Drawer
         open={mode !== null}
         onClose={() => setMode(null)}
@@ -162,6 +151,25 @@ export function TrialPanel({
           />
         )}
       </Drawer>
+    </Section>
+  );
+}
+
+/**
+ * A test call on the trial's free minutes. `admin:tenants`, the route's own permission: hidden, not
+ * disabled, from anyone else, and only while the trial runs.
+ */
+export function TrialCallPanel({ tenantId, clientName }: { tenantId: string; clientName: string }) {
+  const trial = useTenantTrial(adminSession(), tenantId);
+  const write = useAdminAccess("admin:tenants", "put this client on a trial");
+  if (trial.data?.active !== true || !write.allowed) return null;
+  return (
+    <Section panel headingLevel={3} title="Make a test call">
+      <p className="-mt-2 mb-3 text-meta text-ink-muted">
+        Ring your own phone from one of {clientName}&apos;s agents, the way the client&apos;s own test call
+        does.
+      </p>
+      <TrialTestCall tenantId={tenantId} clientName={clientName} />
     </Section>
   );
 }

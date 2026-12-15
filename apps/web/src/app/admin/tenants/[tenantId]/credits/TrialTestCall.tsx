@@ -76,6 +76,7 @@ export function TrialTestCall({ tenantId, clientName }: { tenantId: string; clie
         setConfirming(true);
       }}
     >
+      <div className="grid gap-4 sm:grid-cols-2">
       <Field
         label="Agent"
         id="trial-call-agent"
@@ -124,6 +125,7 @@ export function TrialTestCall({ tenantId, clientName }: { tenantId: string; clie
           className={`font-mono ${FIELD}`}
         />
       </Field>
+      </div>
 
       {call.data?.status === "queued" && (
         <NoticeBox tone="ok" title="Calling now">

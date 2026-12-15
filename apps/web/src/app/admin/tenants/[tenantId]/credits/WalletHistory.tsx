@@ -61,8 +61,8 @@ export function WalletHistory({
 }) {
   const [filter, setFilter] = useState<Filter>("all");
   return (
-    <>
-      <Section title="Wallet history" description="Every entry on this client's wallet, newest first.">
+    <div className="flex flex-col gap-(--panel-gap,1.25rem)">
+      <Section panel headingLevel={3} title="Wallet history" description="Every entry on this client's wallet, newest first.">
         {/* Scrolls behind an edge shadow on a phone; wraps from `sm`, where a mouse has no
             sideways swipe to reach chips past a hidden scrollbar. */}
         <ScrollRegion label="Filter the history" className="-mx-1 px-1 pb-3 [scrollbar-width:none] max-sm:scroll-shadow-x">
@@ -83,17 +83,17 @@ export function WalletHistory({
           <LedgerView wallet={wallet} onAct={onAct} reason={filter === "all" ? null : filter} />
         )}
       </Section>
-      <Section title="Credit lots — what the balance is made of">
+      <Section panel headingLevel={3} title="Credit lots — what the balance is made of">
         <LotsView wallet={wallet} onAct={onAct} />
       </Section>
-    </>
+    </div>
   );
 }
 
 function ViewCaption({ title, children }: { title: string; children?: React.ReactNode }) {
   return (
     <div className="flex flex-wrap items-center gap-x-1.5 pb-2">
-      <h3 className="text-meta font-medium text-ink-muted">{title}</h3>
+      <h3 className="text-meta font-semibold text-ink-muted">{title}</h3>
       {children}
     </div>
   );
@@ -145,7 +145,7 @@ function LedgerView({
         // Colour reinforces the sign and is never the only signal.
         <span
           className={`whitespace-nowrap tabular-nums ${
-            entry.delta_inr.startsWith("-") ? "text-ink" : "text-brand-deep dark:text-brand-bright"
+            entry.delta_inr.startsWith("-") ? "text-ink" : "font-semibold text-success"
           }`}
         >
           {signed(entry.delta_inr)}
@@ -307,7 +307,7 @@ function LotsView({ wallet, onAct }: { wallet: Credits; onAct: (act: Act) => voi
       id: "left",
       header: "Credit left",
       cell: (lot) => (
-        <span className="whitespace-nowrap font-medium tabular-nums text-ink">
+        <span className="whitespace-nowrap font-semibold tabular-nums text-ink">
           {formatINRExact(lot.credits_remaining)} left of {formatINRExact(lot.credits_total)}
         </span>
       ),
@@ -324,7 +324,7 @@ function LotsView({ wallet, onAct }: { wallet: Credits; onAct: (act: Act) => voi
       cell: (lot) => (
         <span className="text-meta text-ink-muted">
           <LotOrigin lot={lot} />
-          <span className="mt-0.5 block break-all font-mono text-meta">{lot.lot_id}</span>
+          <span className="mt-0.5 block font-mono text-meta [overflow-wrap:anywhere]">{lot.lot_id}</span>
         </span>
       ),
     },

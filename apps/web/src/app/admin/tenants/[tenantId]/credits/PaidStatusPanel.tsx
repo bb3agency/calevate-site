@@ -5,6 +5,7 @@ import { CircleAlert } from "lucide-react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { Drawer } from "@/components/console/drawer";
+import { StatusPill } from "@/components/console/statusPill";
 import { Section } from "@/components/console/section";
 import {
   FIELD,
@@ -70,7 +71,7 @@ export function PaidStatusPanel({
 
   if (status.isLoading) {
     return (
-      <Section title="Paid account">
+      <Section panel headingLevel={3} title="Paid account">
         <Skeleton rows={1} />
       </Section>
     );
@@ -78,7 +79,7 @@ export function PaidStatusPanel({
   // While the form is open it stays, with its receipt, whatever a later read says.
   if (!status.data || (status.isError && !open)) {
     return (
-      <Section title="Paid account">
+      <Section panel headingLevel={3} title="Paid account">
         <ProblemNotice error={status.error} onRetry={() => status.refetch()} />
       </Section>
     );
@@ -87,9 +88,13 @@ export function PaidStatusPanel({
 
   return (
     <Section
+      panel
+      headingLevel={3}
       title="Paid account"
       action={
-        state.paid ? undefined : (
+        state.paid ? (
+          <StatusPill tone="ok">Paid</StatusPill>
+        ) : (
           <button type="button" className={SECONDARY_BUTTON_SM} onClick={() => setOpen(true)}>
             Make paid
           </button>
@@ -230,7 +235,7 @@ function MakePaidForm({
         </Field>
       )}
 
-      <div className="flex gap-3 border-l-2 border-danger py-1 pl-4 text-body">
+      <div className="flex gap-3 border-l-2 border-danger pl-3 text-body">
         <CircleAlert aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-ink-muted" />
         <div className="min-w-0">
           <p className="font-semibold text-ink">
