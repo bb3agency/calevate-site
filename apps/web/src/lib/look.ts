@@ -81,6 +81,7 @@ const CONVERTED: readonly LookRoute[] = [
   { path: "/admin/ops/kit" },
   { path: "/admin/health" },
   { path: "/admin/holds" },
+  { path: "/admin/kyc-reviews" },
 ];
 
 /** Never converted (founder, 14 Dec 2026: campaigns stay exactly as they are). Wins over any entry above. */
