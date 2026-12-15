@@ -14,7 +14,8 @@ import { use } from "react";
 
 import { useActionFeedback } from "@/components/arc/feedback";
 import { CallHandlingDefaultsRows } from "@/components/callHandlingDefaults";
-import { PageHeader } from "@/components/console/pageHeader";
+import { PageTop } from "@/components/console/pageTop";
+import { PageStack, Panel } from "@/components/console/panel";
 import { ProblemNotice, RestrictionNote, Skeleton } from "@/components/ui";
 import { useTenant } from "@/lib/api/admin";
 import {
@@ -103,18 +104,21 @@ export default function TenantCallHandlingPage({
   });
 
   return (
-    <div className="max-w-2xl space-y-5 pb-12">
-      <PageHeader
-        title="Call handling"
-        description="Defaults for every agent without its own. A change reaches live agents from their next call."
+    <PageStack>
+      <PageTop
+        summary="Defaults for every agent without its own. A change reaches live agents from their next call."
       />
       {state.error != null && (
-        <ProblemNotice error={state.error} onRetry={() => void state.refetch()} />
+        <Panel>
+          <ProblemNotice error={state.error} onRetry={() => void state.refetch()} />
+        </Panel>
       )}
       {state.isLoading ? (
-        <Skeleton rows={2} label="Loading this client's call handling defaults" />
+        <Panel>
+          <Skeleton rows={2} label="Loading this client's call handling defaults" />
+        </Panel>
       ) : !data ? null : (
-        <>
+        <Panel className="space-y-3">
           <RestrictionNote reason={write.allowed ? null : write.reason} />
           <CallHandlingDefaultsRows
             data={data}
@@ -125,8 +129,8 @@ export default function TenantCallHandlingPage({
             ownLabel="This client's default"
             agentHref={(agentId) => `/admin/tenants/${tenantId}/agents/${agentId}/prompt?section=limits`}
           />
-        </>
+        </Panel>
       )}
-    </div>
+    </PageStack>
   );
 }
