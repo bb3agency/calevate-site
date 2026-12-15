@@ -94,7 +94,7 @@ export function OwnerInvitePanel({ created }: { created: { id: string; slug: str
         <div className="space-y-4">
 
           <form
-            className="grid gap-4 sm:grid-cols-2"
+            className="grid grid-cols-1 gap-4 sm:grid-cols-2"
             noValidate
             onSubmit={inviteValid.onSubmit(() => {
               // A previous confirmation must not survive this attempt: "sent to …" left

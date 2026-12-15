@@ -234,7 +234,7 @@ export function NewClientScreen() {
             >
             <Section panel title="The business">
             <div className="space-y-5">
-            <div className="grid gap-x-4 gap-y-5 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-x-4 gap-y-5 sm:grid-cols-2">
             <label className="block min-w-0">
               <span className={FIELD_LABEL}>Business name</span>
               <input

@@ -91,7 +91,7 @@ export function ScrubForm({
 
         <RestrictionNote reason={write.reason} />
 
-        <div className="grid gap-x-4 gap-y-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-x-4 gap-y-4 sm:grid-cols-2">
         <div>
           <label htmlFor="scrub-provider" className={FIELD_LABEL}>
             Access provider
