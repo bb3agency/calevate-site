@@ -3,15 +3,16 @@
 import Link from "next/link";
 import { ArrowRight, TrendingDown, TrendingUp } from "lucide-react";
 
-import { ADMIN_PAGE_WIDE, HAIRLINE_LIST, LIST_HEAD, StatusPill } from "@/components/admin/kit";
+import { LIST_HEAD, StatusPill } from "@/components/admin/kit";
 import { EmptyState } from "@/components/console/emptyState";
 import { InfoTip } from "@/components/console/infoTip";
-import { PageHeader } from "@/components/console/pageHeader";
-import { TEXT_ACTION } from "@/components/console/section";
+import { PageTop } from "@/components/console/pageTop";
+import { PageStack, Panel } from "@/components/console/panel";
+import { NOTICE_DOT } from "@/components/console/statusPill";
 import {
-  NOTICE_BAR,
   NoticeBox,
   ProblemNotice,
+  SECONDARY_BUTTON_SM,
   Skeleton,
   formatINRExact,
   formatIST,
@@ -138,10 +139,19 @@ export default function ClientHealthPage() {
   const answered = !board.isLoading && !board.error && board.data !== undefined;
 
   return (
-    <div className={ADMIN_PAGE_WIDE}>
-      <PageHeader
-        description={
+    <PageStack>
+      <PageTop
+        summaryPending={board.isLoading}
+        summary={
+          board.isLoading ? undefined : (
           <>
+            {/* The number an operator carries away is "how many, and how bad", and only from a
+                board that ARRIVED: over a failed read there is no headline at all. */}
+            {answered && rows.length > 0 ? (
+              <>
+                <b>{attentionHeadline(attention.length)}</b>.{" "}
+              </>
+            ) : null}
             Most broken first. Healthy clients are not listed.
             {board.data ? ` Worked out ${formatIST(board.data.computed_at)}.` : ""}{" "}
             <InfoTip label="how this board works">
@@ -153,15 +163,11 @@ export default function ClientHealthPage() {
               <p>A row leaves the list when the thing behind it is fixed. The full roster is on Clients.</p>
             </InfoTip>
           </>
+          )
         }
-        // The number an operator carries away is "how many, and how bad" — and only from
-        // a board that ARRIVED: over a failed read there is no headline at all.
         status={
           answered && rows.length > 0 ? (
             <>
-              <span className="text-body font-medium text-ink">
-                {attentionHeadline(attention.length)}
-              </span>
               {breaking.length > 0 && <StatusPill tone="stop">{breaking.length} broken now</StatusPill>}
               {willBreak > 0 && (
                 <StatusPill tone="warn">{willBreak} will break</StatusPill>
@@ -172,32 +178,31 @@ export default function ClientHealthPage() {
         }
       />
 
-      {board.error && <ProblemNotice error={board.error} onRetry={() => void board.refetch()} />}
-
-      <div>
+      <Panel>
         {board.isLoading ? (
           <Skeleton rows={4} />
-        ) : board.error || !board.data ? (
+        ) : board.error ? (
           /* Deliberately NOT the empty state: "every client is fine" is a claim about the
-             world, and a failed read is not evidence for it. `|| !board.data` because a
-             query PAUSED offline reports no error and no data, and used to fall through to
-             the empty state. */
-          <div>
-            <NoticeBox
-              tone="warn"
-              title="The board could not be read"
-            >
-              <p className="mt-1">
-                So we cannot say whether any client is in trouble. This is not a healthy
-                estate.
-              </p>
-            </NoticeBox>
-          </div>
+             world, and a failed read is not evidence for it. */
+          <ProblemNotice
+            error={board.error}
+            what="The board could not be read"
+            note="So we cannot say whether any client is in trouble. This is not a healthy estate."
+            onRetry={() => void board.refetch()}
+          />
+        ) : !board.data ? (
+          /* A query PAUSED offline reports no error and no data: not the empty state either. */
+          <NoticeBox tone="warn" title="The board could not be read">
+            <p>
+              So we cannot say whether any client is in trouble. This is not a healthy
+              estate.
+            </p>
+          </NoticeBox>
         ) : rows.length === 0 ? (
           <EmptyState
             message={
               <>
-                <span className="block font-medium text-ink">Every client looks healthy</span>
+                <span className="block font-semibold text-ink">Every client looks healthy</span>
                 No account is silent, blocked, near its cap, failing deliveries, or waiting on
                 us to approve knowledge. This list fills up on its own.
               </>
@@ -207,41 +212,41 @@ export default function ClientHealthPage() {
           <>
             <div
               aria-hidden
-              className={`hidden grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)_9rem_minmax(0,0.9fr)] gap-5 border-l-2 border-transparent pb-2 pl-3 sm:pr-2 lg:grid ${LIST_HEAD}`}
+              className={`hidden gap-5 border-b border-line pb-2 lg:grid ${COLUMNS} ${LIST_HEAD}`}
             >
               <span>Client</span>
               <span>What is wrong</span>
               <span>Calls, 7d vs prior</span>
               <span>Next step</span>
             </div>
-            <ul aria-label="Client health board" className={HAIRLINE_LIST}>
+            <ul aria-label="Client health board" className="divide-y divide-line">
               {rows.map((row) => (
                 <HealthRow key={row.tenant_id} row={row} />
               ))}
             </ul>
           </>
         )}
-      </div>
-    </div>
+      </Panel>
+    </PageStack>
   );
 }
+
+/** One template for the heads and every row, with no `auto` track: an `auto` one is sized per
+ *  grid, and the heads would stand beside their columns rather than over them. */
+const COLUMNS = "lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)_11.5rem_minmax(0,12rem)]";
 
 function HealthRow({ row }: { row: ClientHealth }) {
   const trend = trendClaim(row);
   const status = rowStatus(row.signals);
 
   return (
-    // The row's worst status as a left rule, so a scan down the board finds the broken
-    // accounts by colour before reading a word; the pill under the name says it in words.
-    <li
-      className={`grid grid-cols-1 gap-x-5 gap-y-3 border-l-2 py-4 pl-3 sm:pr-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)_9rem_minmax(0,0.9fr)] ${NOTICE_BAR[status.tone]}`}
-    >
+    <li className={`grid grid-cols-1 gap-x-5 gap-y-3 py-4 last:pb-0 max-lg:first:pt-0 ${COLUMNS}`}>
       <div className="min-w-0">
         {/* Wrapped, not truncated: at 1024px this column is about 140px wide, and a cut-off
             name or slug is the one fact the row exists to give. */}
         <Link
           href={`/admin/tenants/${row.tenant_id}`}
-          className="block rounded-sm text-body font-medium text-ink [overflow-wrap:anywhere] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 touch:py-3"
+          className="block rounded-sm text-body font-semibold text-ink [overflow-wrap:anywhere] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 touch:-my-2.5 touch:py-2.5"
         >
           {row.name}
         </Link>
@@ -257,13 +262,13 @@ function HealthRow({ row }: { row: ClientHealth }) {
         ))}
       </ul>
       <div className="text-meta">
-        <span className="font-medium text-ink-muted lg:sr-only">Calls, 7 days vs prior: </span>
+        <span className="text-ink-muted lg:sr-only">Calls, 7 days vs prior: </span>
         {/* An unearned basis prints the REASON we cannot say, never a dash and never a 0%
             that reads as measured. */}
         {trend.kind === "measured" ? (
           <>
-            <span className="tabular-nums text-body font-medium text-ink">
-              {trend.to} <span className="text-ink-faint">vs {trend.from}</span>
+            <span className="tabular-nums text-body font-semibold text-ink">
+              {trend.to} <span className="font-normal text-ink-faint">vs {trend.from}</span>
             </span>
             {/* A differential: arrow, word and colour together. Fewer calls is the bad
                 direction on this board, so a drop is warn and a rise is success. */}
@@ -271,7 +276,7 @@ function HealthRow({ row }: { row: ClientHealth }) {
               <span className="ml-1.5 text-ink-muted lg:ml-0 lg:block">no change</span>
             ) : (
               <span
-                className={`ml-1.5 inline-flex items-center gap-1 font-medium lg:ml-0 lg:flex ${trend.droppedPct > 0 ? "text-warn" : "text-success"}`}
+                className={`ml-1.5 inline-flex items-center gap-1 font-semibold lg:ml-0 lg:flex ${trend.droppedPct > 0 ? "text-warn" : "text-success"}`}
               >
                 {trend.droppedPct > 0 ? (
                   <TrendingDown aria-hidden className="h-3.5 w-3.5 shrink-0" />
@@ -287,9 +292,9 @@ function HealthRow({ row }: { row: ClientHealth }) {
         )}
         <span className="mt-0.5 block text-ink-faint">Last call {formatIST(row.last_call_at)}</span>
       </div>
-      <div className="flex flex-wrap items-start gap-x-4 gap-y-1 lg:flex-col">
+      <div className="flex flex-wrap items-start gap-2 lg:flex-col">
         {[...remedies(row)].map(([href, cta]) => (
-          <Link key={href} href={href} className={`${TEXT_ACTION} max-w-full`}>
+          <Link key={href} href={href} className={`${SECONDARY_BUTTON_SM} max-w-full`}>
             <span className="min-w-0">{cta}</span>
             <ArrowRight aria-hidden className="h-3.5 w-3.5 shrink-0" />
           </Link>
@@ -347,24 +352,27 @@ function SignalCell({ signal, row }: { signal: HealthSignal; row: ClientHealth }
     <li className="text-meta">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         {/* A signal added after this build keeps its row and prints as itself. */}
-        <StatusPill tone={signalStatus(signal).tone}>{copy?.label ?? signal.rule}</StatusPill>
+        <span className="inline-flex min-w-0 items-center text-body text-ink">
+          <span aria-hidden className={`mr-2 size-1.5 shrink-0 rounded-full ${NOTICE_DOT[signalStatus(signal).tone]}`} />
+          <span className="min-w-0 [overflow-wrap:anywhere]">{copy?.label ?? signal.rule}</span>
+          {copy && (
+            <InfoTip label={copy.label} align="start">
+              {copy.meaning}
+            </InfoTip>
+          )}
+        </span>
         {count && <span className="text-ink-muted">{count}</span>}
-        {copy && (
-          <InfoTip label={copy.label} align="start">
-            {copy.meaning}
-          </InfoTip>
-        )}
       </div>
       {/* The unknown signal's sentence stays visible: it is the instruction, not help. */}
       {!copy && (
-        <p className="mt-0.5 text-ink-muted">
+        <p className="mt-0.5 pl-3.5 text-ink-muted">
           This console does not know this signal. The account is flagged by it all the same,
           so open the account.
         </p>
       )}
-      {spend && <div className="mt-0.5 tabular-nums text-ink-faint">{spend}</div>}
+      {spend && <div className="mt-0.5 pl-3.5 tabular-nums text-ink-muted">{spend}</div>}
       {signal.causes.length > 0 && (
-        <ul className="mt-1 space-y-0.5">
+        <ul className="mt-0.5 space-y-0.5 pl-3.5">
           {signal.causes.map((cause) => (
             <li key={cause} className="text-ink-muted">
               {causeLabel(cause)}
