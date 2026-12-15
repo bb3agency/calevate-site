@@ -3,12 +3,12 @@
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 
-import { ADMIN_PAGE_WIDE, HAIRLINE_LIST, LIST_HEAD, StatusPill } from "@/components/admin/kit";
-import { TEXT_ACTION } from "@/components/console/section";
-import { NOTICE_BAR, NoticeBox, ProblemNotice, Skeleton, formatIST } from "@/components/ui";
+import { LIST_HEAD, StatusPill } from "@/components/admin/kit";
+import { NoticeBox, ProblemNotice, SECONDARY_BUTTON_SM, Skeleton, formatIST } from "@/components/ui";
 import { EmptyState } from "@/components/console/emptyState";
 import { InfoTip } from "@/components/console/infoTip";
-import { PageHeader } from "@/components/console/pageHeader";
+import { PageTop } from "@/components/console/pageTop";
+import { PageStack, Panel } from "@/components/console/panel";
 import { planLabel, useHeldTenants } from "@/lib/api/admin";
 import {
   WAIT_BREACH_HOURS,
@@ -91,10 +91,27 @@ export function HoldsScreen() {
   const answered = !queue.isLoading && !queue.error && queue.data !== undefined;
 
   return (
-    <div className={ADMIN_PAGE_WIDE}>
-      <PageHeader
-        description={
+    <PageStack>
+      {/* The count an operator carries away, "how many, and is anything rotting", derived from
+          the rows rather than read off the first one, so it holds if the order ever changes. */}
+      <PageTop
+        summaryPending={queue.isLoading}
+        status={
+          answered && breaching.length > 0 ? (
+            <StatusPill tone="stop">{breaching.length} waiting over a week</StatusPill>
+          ) : undefined
+        }
+        summary={
+          queue.isLoading ? undefined : (
           <>
+            {answered && rows.length > 0 ? (
+              <>
+                <b>
+                  {rows.length} {rows.length === 1 ? "account" : "accounts"} waiting
+                </b>
+                . Longest wait: <b>{waitedFor(longestWait(rows), now)}</b>.{" "}
+              </>
+            ) : null}
             Accounts that cannot dial until we act. Oldest first.{" "}
             <InfoTip label="About this queue">
               Read-only: every decision is made on the account&apos;s own screen. A row leaves this list when the gate that held it is cleared — the
@@ -103,54 +120,31 @@ export function HoldsScreen() {
               refusal.
             </InfoTip>
           </>
+          )
         }
       />
 
-      {/* The count an operator carries away — "how many, and is anything rotting" — above
-          the list, not as a row to scroll to. Derived from the rows, not read off the
-          first one, so it cannot go quietly wrong if the order ever changes. */}
-      {answered && rows.length > 0 && (
-        <div className="flex flex-wrap items-center gap-3">
-          <span className="text-body font-medium text-ink">
-            {rows.length} {rows.length === 1 ? "account" : "accounts"} waiting
-          </span>
-          {breaching.length > 0 && <StatusPill tone="stop">{breaching.length} waiting over a week</StatusPill>}
-          <span className="text-meta text-ink-muted">
-            Longest wait: {waitedFor(longestWait(rows), now)}
-          </span>
-        </div>
-      )}
-
-      <div>
+      <Panel>
         {queue.isLoading ? (
           <Skeleton rows={4} />
         ) : queue.error ? (
-          // One box for one failure: the cause and Try again, then what it means here.
-          <div className="space-y-2">
-            <ProblemNotice error={queue.error} onRetry={() => void queue.refetch()} />
-            <p className="text-meta text-ink-muted">
-              The queue could not be read, so we cannot say whether anyone is waiting. This is
-              not an empty queue.
-            </p>
-          </div>
+          <ProblemNotice
+            error={queue.error}
+            what="The queue could not be read, so we cannot say whether anyone is waiting."
+            note="This is not an empty queue."
+            onRetry={() => void queue.refetch()}
+          />
         ) : !answered ? (
-          <div>
-            <NoticeBox
-              tone="warn"
-              title="The queue could not be read"
-            >
-              <p className="mt-1">
-                So we cannot say whether anyone is waiting. This is not an empty queue.
-              </p>
-            </NoticeBox>
-          </div>
+          <NoticeBox tone="warn" title="The queue could not be read">
+            <p>So we cannot say whether anyone is waiting. This is not an empty queue.</p>
+          </NoticeBox>
         ) : rows.length === 0 ? (
           <EmptyState message="Nobody is waiting on us" />
         ) : (
           <HoldList rows={rows} now={now} />
         )}
-      </div>
-    </div>
+      </Panel>
+    </PageStack>
   );
 }
 
@@ -161,7 +155,9 @@ function longestWait(rows: HeldTenant[]): string {
   ).signed_up_at;
 }
 
-const GRID = "md:grid md:grid-cols-[minmax(0,1.2fr)_8rem_minmax(0,1.6fr)_auto] md:items-start md:gap-6";
+/** The heads and each row are separate grids, so no track may be `auto`: it would be sized from
+ *  each row's own button and the heads would stand beside their columns. */
+const GRID = "md:grid md:grid-cols-[minmax(0,1.1fr)_12rem_minmax(0,1.6fr)_11rem] md:items-start md:gap-5";
 
 /**
  * A list rather than a table: each row is a short work item (who, how long, why, the next
@@ -173,14 +169,14 @@ function HoldList({ rows, now }: { rows: HeldTenant[]; now: number }) {
     <div>
       <div
         aria-hidden
-        className={`hidden border-l-2 border-transparent pb-2 pl-3 sm:pr-2 ${LIST_HEAD} ${GRID}`}
+        className={`hidden border-b border-line pb-2 ${LIST_HEAD} ${GRID}`}
       >
         <span>Client</span>
         <span>Waiting</span>
         <span>Held on</span>
-        <span className="text-right">Next step</span>
+        <span>Next step</span>
       </div>
-      <ul aria-label="Accounts held on us" className={HAIRLINE_LIST}>
+      <ul aria-label="Accounts held on us" className="divide-y divide-line">
         {rows.map((row) => (
           <HoldRow key={row.tenant_id} row={row} now={now} />
         ))}
@@ -201,13 +197,11 @@ function HoldRow({ row, now }: { row: HeldTenant; now: number }) {
   const unknown = row.holds.filter((rule) => holdRule(rule) === null);
 
   return (
-    // How long the client has waited, as a left rule: a week-old hold reads by colour on a
-    // scan, and the wait pill beside the name says it in words.
-    <li className={`space-y-2 border-l-2 py-3 pl-3 sm:pr-2 md:space-y-0 ${NOTICE_BAR[band]} ${GRID}`}>
+    <li className={`space-y-2.5 py-4 last:pb-0 max-md:first:pt-0 md:space-y-0 ${GRID}`}>
       <div className="min-w-0">
         <Link
           href={`/admin/tenants/${row.tenant_id}`}
-          className="inline-flex max-w-full items-center rounded-sm text-body font-medium text-ink [overflow-wrap:anywhere] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 touch:min-h-11"
+          className="inline-flex max-w-full items-center rounded-sm text-body font-semibold text-ink [overflow-wrap:anywhere] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 touch:-my-2.5 touch:min-h-11"
         >
           {row.name}
         </Link>
@@ -218,12 +212,12 @@ function HoldRow({ row, now }: { row: HeldTenant; now: number }) {
       <div>
         <WaitPill row={row} band={band} now={now} />
       </div>
-      <ul className="space-y-1.5">
+      <ul className="space-y-2">
         {row.holds.map((rule) => {
           const copy = holdRule(rule);
           return (
             <li key={rule} className="text-meta">
-              <span className="font-medium text-ink">{copy?.label ?? rule}</span>
+              <span className="text-body text-ink">{copy?.label ?? rule}</span>
               <div className="text-ink-muted">
                 {copy?.blocks ??
                   "This console does not know this rule. The account is held by it all the same — open the account."}
@@ -232,9 +226,9 @@ function HoldRow({ row, now }: { row: HeldTenant; now: number }) {
           );
         })}
       </ul>
-      <div className="flex flex-wrap gap-x-4 gap-y-1 md:flex-col md:items-end">
+      <div className="flex flex-wrap gap-2 md:flex-col md:items-start">
         {[...remedies].map(([href, cta]) => (
-          <Link key={href} href={href} className={TEXT_ACTION}>
+          <Link key={href} href={href} className={`${SECONDARY_BUTTON_SM} max-w-full`}>
             {cta}
             <ArrowRight aria-hidden className="h-3.5 w-3.5" />
           </Link>
@@ -244,10 +238,10 @@ function HoldRow({ row, now }: { row: HeldTenant; now: number }) {
         {unknown.length > 0 && (
           <Link
             href={`/admin/tenants/${row.tenant_id}`}
-            className={TEXT_ACTION}
+            className={`${SECONDARY_BUTTON_SM} max-w-full`}
           >
             Open the account
-            <ArrowRight aria-hidden className="h-3 w-3" />
+            <ArrowRight aria-hidden className="h-3.5 w-3.5" />
           </Link>
         )}
       </div>
@@ -264,11 +258,11 @@ function WaitPill({
   band: ReturnType<typeof waitBand>;
   now: number;
 }) {
-  // The duration is the fact; the signup instant is its evidence, kept in the tooltip so the
-  // column stays scannable without becoming unverifiable.
+  // The duration is the fact; the signup instant under it is its evidence.
   return (
-    <span title={`Signed up ${formatIST(row.signed_up_at)} IST`}>
+    <div title={`Signed up ${formatIST(row.signed_up_at)} IST`}>
       <StatusPill tone={band}>{waitedFor(row.signed_up_at, now)}</StatusPill>
-    </span>
+      <div className="mt-1 text-meta text-ink-muted">Signed up {formatIST(row.signed_up_at)}</div>
+    </div>
   );
 }

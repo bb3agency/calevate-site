@@ -80,6 +80,7 @@ const CONVERTED: readonly LookRoute[] = [
   { path: "/admin/tenants/*/llm-model" },
   { path: "/admin/ops/kit" },
   { path: "/admin/health" },
+  { path: "/admin/holds" },
 ];
 
 /** Never converted (founder, 14 Dec 2026: campaigns stay exactly as they are). Wins over any entry above. */
