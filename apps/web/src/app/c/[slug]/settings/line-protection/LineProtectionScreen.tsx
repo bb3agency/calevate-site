@@ -54,16 +54,18 @@ export function LineProtectionScreen() {
   // The same reads the panels below make, from the cache, for the sentence at the top.
   const incidents = useLineIncidents(session);
   const phone = useFallbackPhone(session);
-  const items = incidents.data?.items ?? [];
+  // Only from a read that arrived; while it is in flight or failed the sentence says nothing about
+  // the lines, and the problems panel below shows the loading or the refusal.
+  const items = incidents.isSuccess ? incidents.data.items : null;
   // Lines, not incidents: one agent can have two open problems.
-  const open = new Set(items.filter((item) => item.state === "open").map((item) => item.agent_id ?? item.id)).size;
-  const restorable = items.some((item) => item.can_restore);
+  const open = items ? new Set(items.filter((item) => item.state === "open").map((item) => item.agent_id ?? item.id)).size : 0;
+  const restorable = items ? items.some((item) => item.can_restore) : false;
   return (
     <PageStack>
       <PageTop
         summary={
           <>
-            {incidents.data ? (
+            {items ? (
               <>
                 <b>
                   {open === 0
