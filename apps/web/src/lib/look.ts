@@ -107,6 +107,7 @@ const CONVERTED: readonly LookRoute[] = [
   { path: "/admin/ops/reply-speed" },
   { path: "/admin/call-complaints" },
   { path: "/admin/calling-numbers" },
+  { path: "/admin/announcements" },
 ];
 
 /** Never converted (founder, 14 Dec 2026: campaigns stay exactly as they are). Wins over any entry above. */
