@@ -1,5 +1,5 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import CallDetailPage from "@/app/c/[slug]/calls/[callId]/page";
 import {
@@ -19,6 +19,31 @@ import {
 import type { CallDetail, Me } from "@/lib/api/client";
 
 import { NeverAnswers, problem, renderClientPage } from "./harness";
+
+/*
+ * The address the page is drawn at. The call's own page wears the WHYB look; the same screen
+ * inside a campaign does not (`lib/look.ts`, LEFT_ALONE), and the two mark how the call ended in
+ * different places, so a test about that mark says which page it is on.
+ */
+const CALL_PAGE = "/c/acme/calls/c1";
+const IN_A_CAMPAIGN = "/c/acme/campaigns/cmp1";
+const nav = vi.hoisted(() => ({ pathname: "/c/acme/calls/c1" }));
+vi.mock("next/navigation", () => ({
+  useSearchParams: () => new URLSearchParams(window.location.search),
+  usePathname: () => nav.pathname,
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn(), back: vi.fn(), forward: vi.fn(), prefetch: vi.fn() }),
+}));
+afterEach(() => {
+  nav.pathname = CALL_PAGE;
+});
+
+/** The coloured label in the page's top: the call log's words and colour for how the call ended. */
+function resultChip(): HTMLElement {
+  const top = document.querySelector('[data-slot="page-top"]');
+  const chip = top?.querySelector<HTMLElement>("[data-result]");
+  if (!chip) throw new Error("no result label in the page top");
+  return chip;
+}
 
 /**
  * THE CALL REVIEW (first-call review F-3, founder decisions 4–6): how the call ended in
@@ -612,37 +637,40 @@ describe("the business's own outcome on the verdict (D-836)", () => {
     expect(screen.queryByText(/For your business:/)).toBeNull();
   });
 
+  const wantsToBuy = (outcome_tag: string) =>
+    detail({
+      outcome_tag,
+      business_outcome: "wants_to_buy",
+      business_outcome_label: "Wants to buy",
+      business_outcome_lead_status: "interested",
+    });
+
   it("carries the call log's mark beside the same words, and none beside Needs you", async () => {
-    await renderClientPage(
-      page,
-      routes(
-        detail({
-          outcome_tag: "answered",
-          business_outcome: "wants_to_buy",
-          business_outcome_label: "Wants to buy",
-          business_outcome_lead_status: "interested",
-        }),
-      ),
-    );
+    nav.pathname = IN_A_CAMPAIGN;
+    await renderClientPage(page, routes(wantsToBuy("answered")));
     const heading = await screen.findByRole("heading", { name: "Wants to buy" });
     expect(heading.querySelector('[data-kind="interested"][aria-hidden]')).not.toBeNull();
   });
 
   it("puts the mark on the business outcome when Needs you heads the verdict", async () => {
-    await renderClientPage(
-      page,
-      routes(
-        detail({
-          outcome_tag: "needs_you",
-          business_outcome: "wants_to_buy",
-          business_outcome_label: "Wants to buy",
-          business_outcome_lead_status: "interested",
-        }),
-      ),
-    );
+    nav.pathname = IN_A_CAMPAIGN;
+    await renderClientPage(page, routes(wantsToBuy("needs_you")));
     const heading = await screen.findByRole("heading", { name: "Needs you" });
     expect(heading.querySelector("[data-kind]")).toBeNull();
     expect(screen.getByText("Wants to buy").querySelector('[data-kind="interested"]')).not.toBeNull();
+  });
+
+  it("on the call's own page, marks how it ended once, as the call log's label in the page top", async () => {
+    await renderClientPage(page, routes(wantsToBuy("needs_you")));
+    const heading = await screen.findByRole("heading", { name: "Needs you" });
+    expect(heading.querySelector("[data-kind]")).toBeNull();
+    const chip = resultChip();
+    expect(chip.textContent).toBe("Wants to buy");
+    expect(chip.dataset.result).toBe("interested");
+    // The verdict says the same words without a second mark.
+    const aside = screen.getByText(/For your business:/);
+    expect(aside.textContent).toContain("Wants to buy");
+    expect(aside.querySelector("[data-kind]")).toBeNull();
   });
 });
 
@@ -657,18 +685,17 @@ describe("a call that reached its goal and booked a call back (29 Nov 2026 call 
     next_try_at: "2026-12-01T04:30:00Z",
   };
 
+  const goalAndCallBack = () =>
+    detail({
+      goal: reached,
+      callback: booked,
+      business_outcome: "tech_help",
+      business_outcome_label: "Technical assistance provided",
+    });
+
   it("leads with the goal and keeps the call back as the next step", async () => {
-    await renderClientPage(
-      page,
-      routes(
-        detail({
-          goal: reached,
-          callback: booked,
-          business_outcome: "tech_help",
-          business_outcome_label: "Technical assistance provided",
-        }),
-      ),
-    );
+    nav.pathname = IN_A_CAMPAIGN;
+    await renderClientPage(page, routes(goalAndCallBack()));
     const heading = await screen.findByRole("heading", { name: "Goal reached" });
     expect(heading.querySelector("[data-kind]")).toBeNull();
     expect(screen.getByText("They said the total on the Dashboard.")).toBeTruthy();
@@ -680,6 +707,15 @@ describe("a call that reached its goal and booked a call back (29 Nov 2026 call 
     const when = screen.getByText(/^Booked for /);
     expect(when.querySelector('[data-kind="call_back"]')).not.toBeNull();
     expect(screen.getByText("Technical assistance provided")).toBeTruthy();
+  });
+
+  it("on the call's own page, leaves the call back's mark to the label in the page top", async () => {
+    await renderClientPage(page, routes(goalAndCallBack()));
+    const heading = await screen.findByRole("heading", { name: "Goal reached" });
+    expect(heading.querySelector("[data-kind]")).toBeNull();
+    expect(screen.getAllByText("Goal reached")).toHaveLength(1);
+    expect(resultChip().dataset.result).toBe("callback");
+    expect(screen.getByText(/^Booked for /).querySelector("[data-kind]")).toBeNull();
   });
 
   it("names what got done when the agent's own outcome is the goal", () => {
