@@ -110,25 +110,28 @@ export function PeriodTable({ range }: { range: AnalyticsRange }) {
         <EmptyState message={COPY.periodEmpty} />
       ) : (
         <div className="space-y-3">
-          <p className="text-meta text-ink-muted">
-            {formatCount(data.calls)} {data.calls === 1 ? "call" : "calls"}, {formatCount(data.answered)} answered,{" "}
-            {formatCount(data.leads)} {data.leads === 1 ? "new lead" : "new leads"}
-            {data.spent_inr !== null ? `, ${formatINR(data.spent_inr)} spent` : ""}.
-          </p>
+          {/* The download on the totals' line, as in "Who was on the call": under the table it stood alone. */}
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+            <p className="text-meta text-ink-muted">
+              {formatCount(data.calls)} {data.calls === 1 ? "call" : "calls"}, {formatCount(data.answered)} answered,{" "}
+              {formatCount(data.leads)} {data.leads === 1 ? "new lead" : "new leads"}
+              {data.spent_inr !== null ? `, ${formatINR(data.spent_inr)} spent` : ""}.
+            </p>
+            <button
+              type="button"
+              className={SECONDARY_BUTTON_SM}
+              onClick={() => saveCsv(periodCsv(data.rows, bucket, showSpend), `performance-by-${bucket}`)}
+            >
+              <Download aria-hidden className="h-3.5 w-3.5" />
+              {COPY.download}
+            </button>
+          </div>
           <DataTable
             rows={[...data.rows].reverse()}
             columns={columns}
             getRowId={(row) => row.from_date}
             label={`Calls, answered calls and new leads by ${bucket}, newest first`}
           />
-          <button
-            type="button"
-            className={SECONDARY_BUTTON_SM}
-            onClick={() => saveCsv(periodCsv(data.rows, bucket, showSpend), `performance-by-${bucket}`)}
-          >
-            <Download aria-hidden className="h-3.5 w-3.5" />
-            {COPY.download}
-          </button>
           {data.spend_withheld === "no_billing_access" ? (
             <p className="text-meta text-ink-muted">{COPY.spendNoAccess}</p>
           ) : data.spend_withheld === "one_agent" || data.spend_withheld === "narrowed" ? (
@@ -245,18 +248,35 @@ export function CallGroupsTable({ range }: { range: AnalyticsRange }) {
       ? `${formatCount(data.calls)} ${data.calls === 1 ? "call" : "calls"}. ${formatCount(data.repeat_groups)} ${data.repeat_groups === 1 ? "person" : "people"} had more than one call.`
       : `${formatCount(data.calls)} ${data.calls === 1 ? "call" : "calls"} across ${formatCount(data.groups_total)} ${by === "outcome" ? "outcomes" : "agents"}.`;
 
+  const download =
+    by !== "caller" && data && data.groups.length > 0 ? (
+      <button
+        type="button"
+        className={SECONDARY_BUTTON_SM}
+        onClick={() => saveCsv(groupsCsv(data.groups, by), `calls-by-${by}`)}
+      >
+        <Download aria-hidden className="h-3.5 w-3.5" />
+        {COPY.download}
+      </button>
+    ) : null;
+
   return (
     <Section
       panel
       title={COPY.groupsTitle}
       description={range.testCalls === false ? COPY.groupsNote : undefined}
       action={
-        <SegmentedControl
-          label={COPY.groupsCountBy}
-          value={by}
-          onValueChange={(next) => setBy(next === "outcome" ? "outcome" : next === "agent" ? "agent" : "caller")}
-          options={GROUPS}
-        />
+        <>
+          {/* On the title row from 640px: under the headline it stood alone on a line wherever the headline
+              wrapped. On a phone the switch fills the title row, so there it keeps the headline's line. */}
+          {download ? <span className="max-sm:hidden">{download}</span> : null}
+          <SegmentedControl
+            label={COPY.groupsCountBy}
+            value={by}
+            onValueChange={(next) => setBy(next === "outcome" ? "outcome" : next === "agent" ? "agent" : "caller")}
+            options={GROUPS}
+          />
+        </>
       }
     >
       <div className="space-y-3">
@@ -278,16 +298,7 @@ export function CallGroupsTable({ range }: { range: AnalyticsRange }) {
               <p className="text-meta text-ink-muted" aria-live="polite">
                 {headline}
               </p>
-              {by !== "caller" && data.groups.length > 0 ? (
-                <button
-                  type="button"
-                  className={SECONDARY_BUTTON_SM}
-                  onClick={() => saveCsv(groupsCsv(data.groups, by), `calls-by-${by}`)}
-                >
-                  <Download aria-hidden className="h-3.5 w-3.5" />
-                  {COPY.download}
-                </button>
-              ) : null}
+              {download ? <span className="sm:hidden">{download}</span> : null}
             </div>
             {data.groups.length === 0 ? (
               <EmptyState

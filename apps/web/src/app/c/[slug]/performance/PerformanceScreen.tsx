@@ -22,6 +22,7 @@ import { PageStack, Panel } from "@/components/console/panel";
 import { Section } from "@/components/console/section";
 import { SegmentedControl } from "@/components/interior/segmented-control";
 import {
+  FIELD_LABEL,
   ProblemNotice,
   RestrictionNote,
   Skeleton,
@@ -81,6 +82,9 @@ const TIMELINE_MIN_DAYS = 90;
 
 /** Two panels side by side once each has about 500px; the shorter one fills its row. */
 const PAIR = "grid grid-cols-1 gap-(--panel-gap) @5xl:grid-cols-2";
+/** A `Section panel` whose body runs to the panel's foot, so a shorter one beside a taller one can
+ *  stand its last line on the shared foot (`mt-auto`) instead of leaving the foot empty. */
+const FILL = "flex flex-col [&>section]:flex [&>section]:flex-1 [&>section]:flex-col [&>section>div:last-child]:flex-1";
 
 function defaultRange(): DateRange {
   const today = todayIST();
@@ -199,6 +203,13 @@ export function PerformanceScreen() {
   }
 
   const busy = [stats, perf, timeline, heatmap, durations].some((read) => read.isFetching && read.data !== undefined);
+  const glance = stats.data
+    ? statItems(
+        stats.data,
+        ["calls", "answer_rate_pct", "leads", "interested_rate_pct", "avg_duration_s", "spent_inr"],
+        { context: `vs the previous ${formatCount(stats.data.window.days)} days`, caps },
+      )
+    : [];
   const [calls, answered, leads] = stats.data
     ? statItems(stats.data, ["calls", "answer_rate_pct", "leads"], { context: "", caps })
     : [];
@@ -233,22 +244,28 @@ export function PerformanceScreen() {
         }
       />
       <PageStack>
-        <Panel className="flex flex-wrap items-end gap-3">
-          <DateRangePicker
-            label={COPY.dates}
-            value={range}
-            onChange={(next) => setRange(next ? clampRange(next) : defaultRange())}
-            max={today}
-            min={addDays(today, -(MAX_DAYS * 2))}
-            className="w-full sm:w-72"
-          />
-          <PerformanceFilters session={session} value={narrow} onChange={setNarrow} />
-          <ToggleSwitch
-            label={COPY.testCalls}
-            checked={testCalls}
-            onChange={setTestCalls}
-            className="max-sm:order-2 sm:pb-1.5"
-          />
+        <Panel>
+          {/* The switch shares the label's line, opposite it: at the end of the filter row it was
+              left alone on a line of its own wherever the row wrapped. The picker keeps "Dates" as
+              its accessible name; the words on screen are this line's. */}
+          <div className="flex items-center justify-between gap-3">
+            <span aria-hidden className={FIELD_LABEL}>
+              {COPY.dates}
+            </span>
+            <ToggleSwitch label={COPY.testCalls} checked={testCalls} onChange={setTestCalls} />
+          </div>
+          <div className="flex flex-wrap items-end gap-3">
+            <DateRangePicker
+              label={COPY.dates}
+              hideLabel
+              value={range}
+              onChange={(next) => setRange(next ? clampRange(next) : defaultRange())}
+              max={today}
+              min={addDays(today, -(MAX_DAYS * 2))}
+              className="w-full sm:w-72"
+            />
+            <PerformanceFilters session={session} value={narrow} onChange={setNarrow} />
+          </div>
         </Panel>
 
         <LastHour session={session} range={window} />
@@ -259,15 +276,13 @@ export function PerformanceScreen() {
           {!stats.data ? (
             stats.error ? null :
             <Skeleton rows={2} label={COPY.loadingFigures} />
+          ) : glance.length === 0 ? (
+            // No figure to show is said, not left as an empty white box.
+            <section aria-label={COPY.glance}>
+              <p className="text-body text-ink-muted">{COPY.activityEmpty}</p>
+            </section>
           ) : (
-            <StatsBand
-              label={COPY.glance}
-              items={statItems(
-                stats.data,
-                ["calls", "answer_rate_pct", "leads", "interested_rate_pct", "avg_duration_s", "spent_inr"],
-                { context: `vs the previous ${formatCount(stats.data.window.days)} days`, caps },
-              )}
-            />
+            <StatsBand label={COPY.glance} items={glance} />
           )}
           {stats.data?.spend_withheld === "narrowed" || stats.data?.spend_withheld === "one_agent" ? (
             <p className="text-meta text-ink-muted">{COPY.spendNarrowed}</p>
@@ -304,7 +319,7 @@ export function PerformanceScreen() {
         <div className="@container flex flex-col gap-3">
           {narrowed ? <p className="text-body text-ink-muted">{COPY.everyCallBelow}</p> : null}
           <div className={PAIR}>
-            <Section panel title={funnelTitle(callers)} info={FUNNEL_NOTE}>
+            <Section panel title={funnelTitle(callers)} info={FUNNEL_NOTE} className={FILL}>
               <PerformancePanel perf={perf} kind="funnel" period={rangeWords} />
             </Section>
             <Section panel title={COPY.outcomesTitle} info={OUTCOMES_NOTE}>
@@ -417,10 +432,10 @@ function PerformancePanel({
   }
   if (!perf.data) return <Skeleton rows={3} />;
   return kind === "funnel" ? (
-    <div className="space-y-3">
+    <div className="flex h-full flex-col gap-3">
       <Funnel funnel={perf.data.funnel} period={period} />
       {perf.data.funnel.calls > 0 ? (
-        <p className="text-meta text-ink-muted">
+        <p className="mt-auto border-t border-line pt-3 text-meta text-ink-muted">
           {formatCount(perf.data.inbound)} incoming, {formatCount(perf.data.outbound)} outgoing
         </p>
       ) : null}
