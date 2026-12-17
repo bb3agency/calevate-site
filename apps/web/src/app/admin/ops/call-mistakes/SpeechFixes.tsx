@@ -1,5 +1,6 @@
 "use client";
 
+import { AgentMark } from "@/components/console/agentMark";
 import { DataTable, type DataColumn } from "@/components/console/dataTable";
 import { Section } from "@/components/console/section";
 import { StatusPill } from "@/components/console/statusPill";
@@ -32,9 +33,12 @@ export function SpeechFixes() {
       header: "Agent",
       card: "block",
       cell: (row) => (
-        <span className="[overflow-wrap:anywhere]">
-          <span className="font-medium text-ink">{row.agent_name || "An agent"}</span>
-          <span className="block text-meta text-ink-muted">{row.client_slug}</span>
+        <span className="flex min-w-0 items-start gap-2">
+          <AgentMark id={row.agent_id} name={row.agent_name || "An agent"} className="mt-0.5" />
+          <span className="min-w-0 break-words">
+            <span className="font-semibold text-ink">{row.agent_name || "An agent"}</span>
+            <span className="block text-meta text-ink-muted">{row.client_slug}</span>
+          </span>
         </span>
       ),
     },
@@ -79,6 +83,7 @@ export function SpeechFixes() {
   ];
   return (
     <Section
+      panel
       title="Speech-habit fixes"
       info={
         <p>

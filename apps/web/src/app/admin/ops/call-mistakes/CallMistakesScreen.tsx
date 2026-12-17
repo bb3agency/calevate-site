@@ -6,8 +6,10 @@ import { useAdminAccess } from "@/app/admin/access";
 import { WriteFailure } from "@/app/admin/writeFailure";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { Field } from "@/components/arc/field";
+import { AgentMark } from "@/components/console/agentMark";
 import { DataTable, type DataColumn } from "@/components/console/dataTable";
-import { PageHeader } from "@/components/console/pageHeader";
+import { PageTop } from "@/components/console/pageTop";
+import { PageStack, Panel } from "@/components/console/panel";
 import { Section, TEXT_ACTION } from "@/components/console/section";
 import { StatusPill } from "@/components/console/statusPill";
 import { ModalDialog } from "@/components/modalDialog";
@@ -89,23 +91,48 @@ export function CallMistakesScreen() {
     apply: noFill,
   });
 
+  const notFixed = data?.items.filter((row) => row.state !== "fixed").length ?? 0;
+  const cameBack = data?.items.filter((row) => row.state === "back").length ?? 0;
+
   const columns: DataColumn<PlatformMistake>[] = [
     {
       id: "label",
       header: "Mistake",
+      width: "grow",
+      // The fix note stands under the mistake it fixed rather than in a column of its own, so
+      // ten columns no longer squeeze the name a letter a line.
       cell: (row) => (
-        <span className="[overflow-wrap:anywhere]">
-          <span className="font-medium text-ink">{row.label}</span>
+        <span className="break-words">
+          <span className="font-semibold text-ink">{row.label}</span>
           <span className="block text-meta text-ink-muted">
             {row.rule ? `Fix in: ${row.rule}` : "No platform rule traced yet"}
           </span>
+          {row.fix_note ? (
+            <span className="mt-1 block text-meta text-ink">
+              {row.fix_note}
+              {row.fixed_at ? (
+                <span className="text-ink-muted">
+                  {" · "}
+                  {formatIST(row.fixed_at)}
+                  {row.fixed_by ? ` · ${row.fixed_by}` : null}
+                </span>
+              ) : null}
+            </span>
+          ) : null}
         </span>
       ),
       card: "block",
     },
     {
+      id: "state",
+      header: "State",
+      width: "fit",
+      cell: (row) => <StatusPill tone={STATE_TONES[row.state]}>{STATE_LABELS[row.state]}</StatusPill>,
+    },
+    {
       id: "example",
       header: "Latest call",
+      width: "fit",
       card: "block",
       cell: (row) =>
         row.last_call_id && row.last_client_slug ? (
@@ -150,36 +177,15 @@ export function CallMistakesScreen() {
     {
       id: "last_seen",
       header: "Last seen (IST)",
+      width: "fit",
       cell: (row) => formatIST(row.last_seen_at),
       sort: { value: (row) => row.last_seen_at, kind: "time", first: "desc" },
     },
-    {
-      id: "state",
-      header: "State",
-      cell: (row) => <StatusPill tone={STATE_TONES[row.state]}>{STATE_LABELS[row.state]}</StatusPill>,
-    },
-    {
-      id: "fix_note",
-      header: "Fix note",
-      card: "block",
-      cell: (row) =>
-        row.fix_note ? (
-          <span className="[overflow-wrap:anywhere]">
-            {row.fix_note}
-            {row.fixed_at ? (
-              <span className="block text-meta text-ink-muted">
-                {formatIST(row.fixed_at)}
-                {row.fixed_by ? ` · ${row.fixed_by}` : null}
-              </span>
-            ) : null}
-          </span>
-        ) : (
-          <span className="text-ink-muted">—</span>
-        ),
-    },
+
     {
       id: "action",
       header: "Action",
+      width: "fit",
       card: "block",
       cell: (row) => (
         <button
@@ -195,16 +201,36 @@ export function CallMistakesScreen() {
   ];
 
   return (
-    <div className="max-w-6xl space-y-8 pb-12">
-      <PageHeader description="What agents got wrong on real calls, across every account." />
+    <PageStack>
+      <PageTop
+        summaryPending={!access.refused && !data && !board.error}
+        summary={
+          <>
+            {data && notFixed > 0 ? (
+              <>
+                <b>
+                  {notFixed} {notFixed === 1 ? "kind" : "kinds"} of mistake
+                </b>{" "}
+                {notFixed === 1 ? "is" : "are"} not fixed{cameBack > 0 ? `, ${cameBack} came back after a fix` : ""}.{" "}
+              </>
+            ) : null}
+            What agents got wrong on real calls, across every account.
+          </>
+        }
+      />
       {access.refused ? (
         <RestrictionNote reason={access.reason} />
       ) : board.error ? (
-        <ProblemNotice error={board.error} onRetry={() => void board.refetch()} />
+        <Panel>
+          <ProblemNotice error={board.error} what="The call mistakes could not be read." onRetry={() => void board.refetch()} />
+        </Panel>
       ) : !data ? (
-        <Skeleton rows={5} label="Loading the call mistakes" />
+        <Panel>
+          <Skeleton rows={5} label="Loading the call mistakes" />
+        </Panel>
       ) : (
         <Section
+          panel
           title={`Mistakes on real calls, last ${data.window_days} days`}
           info={
             <p>
@@ -225,7 +251,7 @@ export function CallMistakesScreen() {
       {access.refused ? null : <ScriptFixes />}
       {access.refused ? null : <SpeechFixes />}
       {fixing ? <MarkFixedDialog mistake={fixing} onClose={() => setFixing(null)} /> : null}
-    </div>
+    </PageStack>
   );
 }
 
@@ -318,9 +344,12 @@ function ScriptFixes() {
       header: "Agent",
       card: "block",
       cell: (row) => (
-        <span className="[overflow-wrap:anywhere]">
-          <span className="font-medium text-ink">{row.agent_name || "An agent"}</span>
-          <span className="block text-meta text-ink-muted">{row.client_slug}</span>
+        <span className="flex min-w-0 items-start gap-2">
+          <AgentMark id={row.agent_id} name={row.agent_name || "An agent"} className="mt-0.5" />
+          <span className="min-w-0 break-words">
+            <span className="font-semibold text-ink">{row.agent_name || "An agent"}</span>
+            <span className="block text-meta text-ink-muted">{row.client_slug}</span>
+          </span>
         </span>
       ),
     },
@@ -377,6 +406,7 @@ function ScriptFixes() {
   ];
   return (
     <Section
+      panel
       title="Script fixes"
       info={
         <p>
