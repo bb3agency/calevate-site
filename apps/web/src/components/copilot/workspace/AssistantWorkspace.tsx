@@ -4,7 +4,6 @@ import { ASSISTANT_NAME } from "@/lib/copilot/assistantName";
 import { useCallback, useEffect, useId, useMemo, useRef } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
-import { PageHeader } from "@/components/console/pageHeader";
 import { PageTop } from "@/components/console/pageTop";
 import { PageColumns, PageStack, Panel } from "@/components/console/panel";
 import { Section, TEXT_ACTION } from "@/components/console/section";
@@ -198,18 +197,20 @@ export function AdminAssistantWorkspace({
   const holder = useWorkspaceSurface("/admin/assistant", "admin", []);
   const titleId = useId();
   return (
-    <div className="space-y-5 pb-12">
-      <PageHeader description={`Your conversation with ${ASSISTANT_NAME}, and everything it changed.`} />
+    <PageStack>
+      <PageTop summary={`Your conversation with ${ASSISTANT_NAME}, and everything it changed.`} />
       <Tabs
         label={`${ASSISTANT_NAME}'s desk`}
         items={[...ADMIN_TABS]}
         value={tab}
         onValueChange={setTab}
-        panelClassName="pt-4"
+        panelClassName="pt-5"
         keepMounted={["conversation"]}
         renderPanel={(value, selected) =>
           value === "activity" ? (
-            <ActivityLog session={session} realm="admin" />
+            <Panel>
+              <ActivityLog session={session} realm="admin" />
+            </Panel>
           ) : (
             <CopilotPanel
               session={session}
@@ -223,7 +224,7 @@ export function AdminAssistantWorkspace({
           )
         }
       />
-    </div>
+    </PageStack>
   );
 }
 
