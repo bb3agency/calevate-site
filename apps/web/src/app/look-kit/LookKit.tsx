@@ -18,10 +18,11 @@ import { Section, TEXT_ACTION } from "@/components/console/section";
 import { StatusPill } from "@/components/console/statusPill";
 import { LookMarker } from "@/components/lookMarker";
 import { Card, Disclosure, FIELD, FIELD_LABEL, FilterChip, NoticeBox, PRIMARY_BUTTON, SECONDARY_BUTTON, SECONDARY_BUTTON_SM } from "@/components/ui";
+import { founderLine } from "@/lib/founderLines";
 import { RESULT_FILL } from "@/lib/resultTone";
 
 // Made-up people and calls. Nine agents, so the outline marks show as well as the solid ones.
-const AGENTS = ["Asha", "Ravi", "Lakshmi", "కీర్తి", "Imran", "Divya", "Suresh", "Meena", "Arjun"].map((name, i) => ({
+const AGENTS = ["Asha", "Ravi", "Lakshmi", "Keerthi", "Imran", "Divya", "Suresh", "Meena", "Arjun"].map((name, i) => ({
   id: `0190a1b2-c3d4-7e5f-8a9b-1000000000${String(i + 10)}`,
   name,
 }));
@@ -71,7 +72,7 @@ export function LookKit() {
                   <ActionRows label="Needs you">
                     <ActionRow lead={<ResultChip family="lost">Missed</ResultChip>} title="Priya" detail="No one answered at 11:20" action={<button type="button" className={SECONDARY_BUTTON_SM}>Call</button>} />
                     <ActionRow lead={<ResultChip family="callback">Call back</ResultChip>} title="Suresh Kumar" detail="Due in 25 minutes" action={<button type="button" className={SECONDARY_BUTTON_SM}>Open</button>} />
-                    <ActionRow lead={<ResultChip family="interested">Question</ResultChip>} title="రూట్ కెనాల్ ధర ఎంత" detail="Asked 4 times, no answer yet" action={<button type="button" className={SECONDARY_BUTTON_SM}>Answer</button>} />
+                    <ActionRow lead={<ResultChip family="interested">Question</ResultChip>} title={founderLine("marketing.feature_mockups.1")} detail="Asked 4 times, no answer yet" action={<button type="button" className={SECONDARY_BUTTON_SM}>Answer</button>} />
                   </ActionRows>
                 </Section>
                 <Section panel title="Agents now">
