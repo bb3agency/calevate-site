@@ -7,7 +7,8 @@ import { DataTable, type DataColumn } from "@/components/console/dataTable";
 import { EmptyState } from "@/components/console/emptyState";
 import { InfoTip } from "@/components/console/infoTip";
 import { Metric, MetricRow } from "@/components/console/metric";
-import { PageHeader } from "@/components/console/pageHeader";
+import { PageTop } from "@/components/console/pageTop";
+import { PageStack, Panel, PanelSections } from "@/components/console/panel";
 import { Section } from "@/components/console/section";
 import { StatusPill } from "@/components/console/statusPill";
 import { SegmentedControl } from "@/components/interior/segmented-control";
@@ -114,10 +115,17 @@ export function PipQualityScreen() {
   });
 
   return (
-    <div className="max-w-6xl space-y-10 pb-12">
-      <PageHeader
-        description={
+    <PageStack>
+      <PageTop
+        summaryPending={!access.refused && !data && report.error == null}
+        summary={
           <>
+            {data && data.questions > 0 ? (
+              <>
+                <b>{formatShare(data.overall.done_share)}</b> of {formatCount(data.overall.answers)} answers ended
+                with the thing done.{" "}
+              </>
+            ) : null}
             How Pip&rsquo;s answers went: done, rated, failed or slow, by area and by tool.{" "}
             <InfoTip label="What these scores are">
               <p>
@@ -133,13 +141,9 @@ export function PipQualityScreen() {
             </InfoTip>
           </>
         }
-      />
-
-      {access.refused ? (
-        <RestrictionNote reason={access.reason} />
-      ) : (
-        <>
-          <div className="flex flex-wrap gap-3">
+        actions={
+          access.refused ? undefined : (
+            <>
             <SegmentedControl
               label="Which Pip"
               value={realm}
@@ -155,25 +159,26 @@ export function PipQualityScreen() {
                 label: `Last ${choice} days`,
               }))}
             />
-          </div>
+            </>
+          )
+        }
+      />
 
-          {report.error != null && (
-            <ProblemNotice error={report.error} onRetry={() => void report.refetch()} />
-          )}
-
-          {!data ? (
-            report.error ? null : <Skeleton rows={6} label="Loading Pip's scores" />
-          ) : (
-            <PipQualityReportView report={data} />
-          )}
-        </>
+      {access.refused ? (
+        <RestrictionNote reason={access.reason} />
+      ) : report.error != null ? (
+        <Panel>
+          <ProblemNotice error={report.error} what="Pip's scores could not be read." onRetry={() => void report.refetch()} />
+        </Panel>
+      ) : !data ? (
+        <Panel>
+          <Skeleton rows={6} label="Loading Pip's scores" />
+        </Panel>
+      ) : (
+        <PipQualityReportView report={data} />
       )}
-    </div>
+    </PageStack>
   );
-}
-
-function lowTone(figures: PipQualityFigures) {
-  return figures.low.length > 0 ? ("warn" as const) : ("default" as const);
 }
 
 function LowPills({ figures }: { figures: PipQualityFigures }) {
@@ -273,10 +278,12 @@ export function PipQualityReportView({ report }: { report: PipQualityReport }) {
   const overall = report.overall;
   if (report.questions === 0) {
     return (
-      <EmptyState
-        message="No questions in this window"
-        hint="Scores appear once people ask Pip something."
-      />
+      <Panel>
+        <EmptyState
+          message="No questions in this window"
+          hint="Scores appear once people ask Pip something."
+        />
+      </Panel>
     );
   }
   const lowGroups = [
@@ -289,12 +296,14 @@ export function PipQualityReportView({ report }: { report: PipQualityReport }) {
   ];
   const attempts = overall.actions_done + overall.actions_undone + overall.actions_failed;
   return (
-    <div className="space-y-10">
+    <>
+      <Panel>
       {!report.complete && (
-        <p className="text-meta text-ink-muted">
+        <p className="mb-4 text-meta text-ink-muted">
           This window had more answers than one report reads; the newest are shown.
         </p>
       )}
+      <PanelSections>
       <MetricRow label="Overall">
         <Metric
           label="Ended with it done"
@@ -340,8 +349,11 @@ export function PipQualityReportView({ report }: { report: PipQualityReport }) {
           hint={`${overall.proposals_abandoned} left without a decision`}
         />
       </MetricRow>
+      </PanelSections>
+      </Panel>
 
       <Section
+        panel
         title="By area"
         description={`Low: at least ${formatShare(report.thumbs_down_low_share)} thumbs down over ${report.min_votes} votes, or ${formatShare(report.action_failure_low_share)} of actions failing over ${report.min_attempts}.`}
       >
@@ -350,11 +362,10 @@ export function PipQualityReportView({ report }: { report: PipQualityReport }) {
           columns={AREA_COLUMNS}
           getRowId={(row) => row.area}
           label="Pip's scores by area"
-          rowClassName={(row) => (lowTone(row.figures) === "warn" ? "bg-warn/5" : "")}
         />
       </Section>
 
-      <Section title="By tool">
+      <Section panel title="By tool">
         <DataTable
           rows={report.by_tool}
           columns={TOOL_COLUMNS}
@@ -364,7 +375,7 @@ export function PipQualityReportView({ report }: { report: PipQualityReport }) {
       </Section>
 
       {overall.reasons.length > 0 && (
-        <Section title="Why people rated answers down">
+        <Section panel title="Why people rated answers down">
           <ul className="space-y-1 text-body text-ink">
             {overall.reasons.map((row) => (
               <li key={row.reason}>
@@ -376,6 +387,7 @@ export function PipQualityReportView({ report }: { report: PipQualityReport }) {
       )}
 
       <Section
+        panel
         title="Answers to review"
         description="Example answer ids for each low score, rated-down first."
       >
@@ -385,7 +397,7 @@ export function PipQualityReportView({ report }: { report: PipQualityReport }) {
           <div className="space-y-4">
             {lowGroups.map((group) => (
               <div key={group.name}>
-                <h3 className="text-body font-medium text-ink">{group.name}</h3>
+                <h3 className="text-body font-semibold text-ink">{group.name}</h3>
                 <ul className="mt-1 space-y-1 text-meta text-ink-muted">
                   {group.figures.examples.map((example) => (
                     <li key={example.turn_id} className="flex flex-wrap gap-x-2">
@@ -403,6 +415,6 @@ export function PipQualityReportView({ report }: { report: PipQualityReport }) {
           </div>
         )}
       </Section>
-    </div>
+    </>
   );
 }
