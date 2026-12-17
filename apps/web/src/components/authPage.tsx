@@ -96,7 +96,7 @@ export function AuthPageFrame({
           </footer>
         </div>
         {aside ? (
-          <aside className="relative hidden min-w-0 overflow-hidden border-l border-line bg-brand-soft/60 lg:flex lg:flex-col lg:justify-center">
+          <aside className="relative hidden min-w-0 overflow-hidden border-l border-line bg-brand-soft lg:flex lg:flex-col lg:justify-center">
             {aside}
           </aside>
         ) : null}
