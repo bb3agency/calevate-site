@@ -20,11 +20,9 @@ import { StatusPill } from "@/components/console/statusPill";
 /** A tier as a badge, from the wire string, never from a guess about seniority. */
 function RoleBadge({ role }: { role: string }) {
   const copy = lookup(ROLE_COPY, role);
-  // A tier is a fact about the account, not a state to act on, so it is plain meta text;
-  // the top tier alone gets the ok dot so a list of operators shows who holds it.
+  // The top tier is amber, not green: it means the most power, not that something is well.
   // Fails visible: a tier this build has no word for still shows, with the wire string.
-  if (role === "superadmin") return <StatusPill tone="ok">{copy?.label ?? role}</StatusPill>;
-  return <span className="text-meta text-ink-muted">{copy?.label ?? role}</span>;
+  return <StatusPill tone={role === "superadmin" ? "warn" : "neutral"}>{copy?.label ?? role}</StatusPill>;
 }
 
 /** Which inline confirmation, if any, this row has open. */
@@ -83,11 +81,11 @@ export function OperatorRow({
   ];
 
   return (
-    <li ref={row} className="px-1 py-3 text-body">
+    <li ref={row} className="py-3 text-body first:pt-0 last:pb-0">
       <div className="flex items-start gap-3">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <span className="min-w-0 font-medium text-ink [overflow-wrap:anywhere]">
+            <span className="min-w-0 font-semibold text-ink [overflow-wrap:anywhere]">
               {operator.name ?? "No name on file"}
             </span>
             {selfBlock !== null && <span className="text-meta text-ink-muted">(you)</span>}

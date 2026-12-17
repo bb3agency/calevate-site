@@ -84,7 +84,7 @@ function ConfirmBlock({
       tabIndex={-1}
       role="group"
       aria-label={heading}
-      className="mt-3 w-full space-y-3 border-l-2 border-danger py-1 pl-4 outline-none focus-visible:ring-2 focus-visible:ring-brand"
+      className={`mt-3 w-full space-y-3 rounded-card border px-4 py-4 outline-none focus-visible:ring-2 focus-visible:ring-brand ${danger ? "border-danger-line bg-danger-soft/40" : "border-line bg-surface-muted/60"}`}
     >
       <div className="flex gap-3">
         <span className={`mt-0.5 shrink-0 ${danger ? "text-danger" : "text-ink-faint"}`}>{icon}</span>
