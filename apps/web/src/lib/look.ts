@@ -124,6 +124,7 @@ const CONVERTED: readonly LookRoute[] = [
   { path: "/admin/ops/maintenance" },
   { path: "/admin/ops/healer" },
   { path: "/admin/payments" },
+  { path: "/admin/ops/spoken-style" },
 ];
 
 /** Never converted (founder, 14 Dec 2026: campaigns stay exactly as they are). Wins over any entry above. */

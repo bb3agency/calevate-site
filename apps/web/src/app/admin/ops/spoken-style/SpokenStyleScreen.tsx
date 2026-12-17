@@ -6,7 +6,8 @@ import { CheckCircle2, CircleAlert } from "lucide-react";
 import { useAdminAccess } from "@/app/admin/access";
 import { WriteFailure } from "@/app/admin/writeFailure";
 import { ActionButton, useActionFeedback, type FeedbackStatus } from "@/components/arc/feedback";
-import { PageHeader } from "@/components/console/pageHeader";
+import { PageTop } from "@/components/console/pageTop";
+import { PageColumns, PageStack, Panel } from "@/components/console/panel";
 import { Section } from "@/components/console/section";
 import {
   FIELD,
@@ -294,7 +295,7 @@ function EntryRow({
 }) {
   const summary = entrySummary(entry.kind, entry.value ?? entry.published_value);
   return (
-    <li className="space-y-2 px-3 py-2.5">
+    <li className="space-y-2 py-3 first:pt-0 last:pb-0">
       <div className="flex flex-wrap items-start gap-3">
         <p className="min-w-0 flex-1 whitespace-pre-line text-body text-ink">
           {entry.kind === "example" ? (
@@ -392,7 +393,7 @@ function PublishForm({ view }: { view: LanguageStyle }) {
           ? "Nothing changed since the last publish."
           : `${view.unpublished_changes} change${view.unpublished_changes === 1 ? "" : "s"} not published yet. Publishing puts them in every live agent in this language, within minutes, without switching anything off.`}
       </p>
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3">
         <label className="block" htmlFor="style-reviewer">
           <span className={FIELD_LABEL}>Reviewed by</span>
           <input
@@ -468,7 +469,13 @@ function LanguageReview({ view }: { view: LanguageStyle }) {
     );
 
   return (
-    <div className="space-y-8">
+    // Publishing reaches every live agent in the language, so it stands beside the entries,
+    // where it is seen whatever kind is being read.
+    <PageColumns
+      sideFirst
+      side={
+        <>
+      <Panel>
       <NoticeBox
         tone={view.review === "native_reviewed" ? "ok" : "warn"}
         icon={<CircleAlert aria-hidden className="h-5 w-5" />}
@@ -478,16 +485,24 @@ function LanguageReview({ view }: { view: LanguageStyle }) {
             : `${view.name}: awaiting native review`
         }
       >
-        <p className="mt-1">
+        <p>
           {stamp ?? "Not reviewed yet."} {view.approved} of {view.total} entries approved.
         </p>
       </NoticeBox>
+      </Panel>
 
-      <Section title="Publish">
+      <Section panel title="Publish">
         <PublishForm view={view} />
       </Section>
+        </>
+      }
+    >
 
-      {change.error ? <WriteFailure error={change.error} actionLabel="Save" /> : null}
+      {change.error ? (
+        <Panel>
+          <WriteFailure error={change.error} actionLabel="Save" />
+        </Panel>
+      ) : null}
 
       {KIND_ORDER.map((kind) => {
         const entries = view.entries.filter((entry) => entry.kind === kind);
@@ -496,6 +511,7 @@ function LanguageReview({ view }: { view: LanguageStyle }) {
         return (
           <Section
             key={kind}
+            panel
             title={label?.title ?? kind}
             description={label?.hint}
             action={
@@ -528,7 +544,7 @@ function LanguageReview({ view }: { view: LanguageStyle }) {
                 onCancel={() => setAdding(null)}
               />
             )}
-            <ul className="divide-y divide-line border-y border-line">
+            <ul className="divide-y divide-line">
               {entries.map((entry) => {
                 const id = `${entry.kind}:${entry.key}`;
                 return (
@@ -554,7 +570,7 @@ function LanguageReview({ view }: { view: LanguageStyle }) {
       })}
 
       {view.history.length > 0 && (
-        <Section title="Published before">
+        <Section panel title="Published before">
           <ul className="space-y-1 text-body text-ink-muted">
             {view.history.map((item) => (
               <li key={item.published_at}>
@@ -565,7 +581,7 @@ function LanguageReview({ view }: { view: LanguageStyle }) {
           </ul>
         </Section>
       )}
-    </div>
+    </PageColumns>
   );
 }
 
@@ -583,15 +599,29 @@ export function SpokenStyleScreen() {
   const view = useSpokenStyle(language, !access.refused);
 
   return (
-    <div className="max-w-4xl space-y-8 pb-12">
-      <PageHeader description="The words, numbers and example calls agents and the script writer use, per language. Review, then publish." />
-      {access.refused ? (
-        <RestrictionNote reason={access.reason} />
-      ) : (
-        <>
-          {list.error != null && <ProblemNotice error={list.error} onRetry={() => void list.refetch()} />}
-          {list.data ? (
-            <label className="block max-w-sm" htmlFor="style-language">
+    <PageStack>
+      <PageTop
+        summaryPending={!access.refused && !view.data && view.error == null && list.error == null}
+        summary={
+          <>
+            {view.data ? (
+              <>
+                {view.data.name}: <b>{view.data.approved} of {view.data.total}</b> entries approved
+                {view.data.unpublished_changes > 0 ? (
+                  <>
+                    , <b>{view.data.unpublished_changes} {view.data.unpublished_changes === 1 ? "change" : "changes"}</b>{" "}
+                    not published
+                  </>
+                ) : null}
+                .{" "}
+              </>
+            ) : null}
+            The words, numbers and example calls agents and the script writer use, per language. Review, then publish.
+          </>
+        }
+        actions={
+          !access.refused && list.data ? (
+            <label className="block w-full sm:w-72" htmlFor="style-language">
               <span className={FIELD_LABEL}>Language</span>
               <select
                 id="style-language"
@@ -606,17 +636,37 @@ export function SpokenStyleScreen() {
                 ))}
               </select>
             </label>
-          ) : list.error ? null : (
-            <Skeleton rows={1} label="Loading the languages" />
+          ) : undefined
+        }
+      />
+      {access.refused ? (
+        <RestrictionNote reason={access.reason} />
+      ) : (
+        <>
+          {list.error != null && (
+            <Panel>
+              <ProblemNotice error={list.error} onRetry={() => void list.refetch()} />
+            </Panel>
           )}
-          {view.error != null && <ProblemNotice error={view.error} onRetry={() => void view.refetch()} />}
+          {!list.data && !list.error ? (
+            <Panel>
+              <Skeleton rows={1} label="Loading the languages" />
+            </Panel>
+          ) : null}
+          {view.error != null && (
+            <Panel>
+              <ProblemNotice error={view.error} onRetry={() => void view.refetch()} />
+            </Panel>
+          )}
           {view.data ? (
             <LanguageReview key={view.data.language} view={view.data} />
           ) : view.error ? null : (
-            <Skeleton rows={6} label="Loading the spoken style" />
+            <Panel>
+              <Skeleton rows={6} label="Loading the spoken style" />
+            </Panel>
           )}
         </>
       )}
-    </div>
+    </PageStack>
   );
 }
