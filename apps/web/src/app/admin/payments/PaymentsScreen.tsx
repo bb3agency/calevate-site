@@ -197,6 +197,9 @@ export function PaymentsScreen() {
           </ActionButton>
         }
       >
+        {/* Nothing under the heading until there is something to show: an empty block would
+            leave a gap at the panel's foot. */}
+        {reconcile.error || reconcile.data || (status.data && status.data.alarms.length > 0) ? (
         <div className="space-y-4">
           <ProblemNotice error={reconcile.error} />
           {reconcile.data && (
@@ -237,6 +240,7 @@ export function PaymentsScreen() {
             </div>
           )}
         </div>
+        ) : undefined}
       </Section>
 
           </>
@@ -412,7 +416,7 @@ function DisputeRow({ dispute, canAct }: { dispute: Dispute; canAct: boolean }) 
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
             <ActionButton
               variant="text"
-              className={`${TEXT_DANGER_LOOK} max-sm:mx-0!`}
+              className={`${TEXT_DANGER_LOOK} max-sm:mx-0! max-sm:h-auto max-sm:whitespace-normal max-sm:py-1.5 max-sm:text-left`}
               disabled={acceptFeedback.status === "pending"}
               onClick={() => setAccepting(true)}
             >
