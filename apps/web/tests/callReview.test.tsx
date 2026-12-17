@@ -637,7 +637,7 @@ describe("the business's own outcome on the verdict (D-836)", () => {
     expect(screen.queryByText(/For your business:/)).toBeNull();
   });
 
-  const wantsToBuy = (outcome_tag: string) =>
+  const wantsToBuy = (outcome_tag: CallDetail["outcome_tag"]) =>
     detail({
       outcome_tag,
       business_outcome: "wants_to_buy",
