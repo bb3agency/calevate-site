@@ -730,6 +730,12 @@ describe("a held number (D-860)", () => {
     ).toBeTruthy();
   });
 
+  it("says it could not check the calls on now, rather than that nobody is on one", async () => {
+    await renderClientPage(page, routes({ "/v1/calls?status=in_progress&limit=20": problem(503) }));
+    expect(await screen.findByText("Couldn't check which calls are on now")).toBeTruthy();
+    expect(screen.queryByText(/on now\.$/)).toBeNull();
+  });
+
   it("says nothing when no number is held", async () => {
     await renderClientPage(page, routes());
     expect(screen.queryByText(/^Calls stopped\./)).toBeNull();

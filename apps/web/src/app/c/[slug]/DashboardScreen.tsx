@@ -360,11 +360,16 @@ export function DashboardScreen({ slug }: { slug: string }) {
   );
 
   const path = (to: string) => href(`/c/${slug}${to}`);
+  // Counted only from a read that arrived: while it is in flight nothing is claimed, and a failed
+  // one says so in the notices below rather than reading as "nobody is on a call".
   const onCalls = new Map<string, number>();
-  for (const call of live.data ?? []) {
-    if (call.agent_id) onCalls.set(call.agent_id, (onCalls.get(call.agent_id) ?? 0) + 1);
+  let onNow = 0;
+  if (live.isSuccess) {
+    for (const call of live.data) {
+      if (call.agent_id) onCalls.set(call.agent_id, (onCalls.get(call.agent_id) ?? 0) + 1);
+    }
+    onNow = live.data.length;
   }
-  const onNow = live.data?.length ?? 0;
 
   return (
     <>
@@ -438,6 +443,17 @@ export function DashboardScreen({ slug }: { slug: string }) {
             </ReadFailedRow>
           ) : numbers.data ? (
             <HeldNumberNotice numbers={numbers.data} topUpHref={path("/billing?tab=credits")} />
+          ) : null}
+          {live.isError ? (
+            <ReadFailedRow
+              action={
+                <button type="button" onClick={() => void live.refetch()} className={`${SECONDARY_BUTTON_SM} shrink-0`}>
+                  {HOME.tryAgain}
+                </button>
+              }
+            >
+              {HOME.liveFailed}
+            </ReadFailedRow>
           ) : null}
           <ExistingNumberPrompt session={session} href={href} />
           <PipNotes

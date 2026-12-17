@@ -59,6 +59,7 @@ export const HOME = {
   lineMore: (n: number) => (n === 1 ? "+1 more line" : `+${n} more lines`),
   lineDetails: "Details",
   numbersFailed: "Couldn't check your numbers",
+  liveFailed: "Couldn't check which calls are on now",
   meetTitle: "Meet your agent",
   meetSteps: ["Pick its job", "Tell it about you", "Hear it call you"] as const,
   meetStart: "Build my agent",
