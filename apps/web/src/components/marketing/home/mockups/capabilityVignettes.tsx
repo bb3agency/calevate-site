@@ -119,7 +119,7 @@ export function AppointmentsVignette() {
           <span className="truncate font-semibold text-ink">Tomorrow, 11:00 AM</span>
           <span className="truncate text-[11px] text-ink-muted">Call-back · Manoj Kumar</span>
         </span>
-        <Tag tone="sky">Call-back</Tag>
+        <Tag tone="amber">Call-back</Tag>
       </Line>
     </span>
   );

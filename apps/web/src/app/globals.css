@@ -1285,6 +1285,18 @@ html:has([data-marketing-root]) body {
 }
 
 /*
+ * PRINTING A WEBSITE PAGE. `Reveal` holds a block that is still below the fold at opacity 0
+ * until it is scrolled to, so a page printed from the top printed empty bands. Paper has no
+ * scroll: every block is drawn finished. `!important` because GSAP writes the opacity inline.
+ */
+@media print {
+  [data-marketing-root] [style*="opacity"] {
+    opacity: 1 !important;
+    visibility: visible !important;
+  }
+}
+
+/*
  * ============================================================================
  * MARKETING VISUAL LAYER (homepage redesign)
  * ============================================================================
