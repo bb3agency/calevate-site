@@ -344,7 +344,10 @@ const NOT_CONNECTED = new Set(["no_answer", "busy", "voicemail", "failed"]);
  */
 const SAID_NO_KEY = "not_interested";
 
-type CallOutcomeFields = Pick<CallSummary, "status" | "outcome_tag"> & {
+// `outcome_tag` is any string, not the call log's enum: an Inbound line's list sends it
+// unnarrowed, and a tag this build does not know is printed in plain words, never refused.
+type CallOutcomeFields = Pick<CallSummary, "status"> & {
+  outcome_tag?: string | null;
   summary_state?: CallSummary["summary_state"];
   business_outcome?: string | null;
   business_outcome_label?: string | null;

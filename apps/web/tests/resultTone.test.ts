@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { OUTCOME_KIND_WORDS, type OutcomeKind } from "@/lib/callReview";
-import { OUTCOME_FAMILY, RESULT_FILL, callResult, callbackFamily, insightFamily, owedFamily, stageResult } from "@/lib/resultTone";
+import { OUTCOME_FAMILY, RESULT_FILL, type ResultFamily, callResult, callbackFamily, insightFamily, owedFamily, stageResult } from "@/lib/resultTone";
 
 /** The five result colours (founder, 14 Dec 2026), checked against what the server can send. */
 
@@ -18,7 +18,7 @@ describe("a call's result", () => {
     }
   });
 
-  it.each([
+  it.each<[string, Parameters<typeof callResult>[0], ResultFamily]>([
     ["the business's own good outcome", { ...done, outcome_tag: "answered", business_outcome: "x", business_outcome_label: "Site visit booked", business_outcome_lead_status: "hot" }, "won"],
     ["interested", { ...done, outcome_tag: "answered", business_outcome: "x", business_outcome_label: "Considering", business_outcome_lead_status: "interested" }, "interested"],
     ["a booked call back", { ...done, outcome_tag: "call_back_booked" }, "callback"],
@@ -28,7 +28,7 @@ describe("a call's result", () => {
     ["a plain conversation", { ...done, outcome_tag: "answered" }, "other"],
     ["a status this build has never heard of", { status: "sideways", outcome_tag: null }, "other"],
   ])("%s", (_name, call, family) => {
-    const result = callResult(call as Parameters<typeof callResult>[0]);
+    const result = callResult(call);
     expect(result.family).toBe(family);
     expect(result.words.length).toBeGreaterThan(0);
   });

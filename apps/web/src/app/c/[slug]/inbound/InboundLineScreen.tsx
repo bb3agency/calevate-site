@@ -107,7 +107,7 @@ import { MAIN_TASK_MAX_CHARS } from "@/lib/textLimits";
 import { useVerticalExamples } from "@/lib/useVerticalExamples";
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 import { NOT_ACTIVATED_CODE } from "@/lib/api/numberProvisioning";
-import { ApiProblem, type CallSummary } from "@/lib/api/client";
+import { ApiProblem } from "@/lib/api/client";
 
 // Drawn only while Pip's draft waits or the script is being edited: their own chunks.
 const ProposalReview = dynamic(
@@ -1067,7 +1067,7 @@ function CallsSection({ line, slug }: { line: InboundLine; slug: string }) {
                   {call.outcome_tag === "needs_you" ? (
                     <NeedsYouMark call={{ outcome_tag: "needs_you", callback: null, follow_up_state: null }} />
                   ) : (
-                    <ResultChip family={callResult({ ...call, outcome_tag: call.outcome_tag as CallSummary["outcome_tag"] }).family}>
+                    <ResultChip family={callResult(call).family}>
                       {endingLabel(call.outcome_tag ?? call.status)}
                     </ResultChip>
                   )}
