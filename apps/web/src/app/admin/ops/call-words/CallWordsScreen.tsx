@@ -1,19 +1,18 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { CircleAlert } from "lucide-react";
 
 import { useAdminAccess } from "@/app/admin/access";
 import { WriteFailure } from "@/app/admin/writeFailure";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
-import { PageHeader } from "@/components/console/pageHeader";
+import { PageTop } from "@/components/console/pageTop";
+import { PageStack, Panel } from "@/components/console/panel";
 import { Section } from "@/components/console/section";
 import { StatusPill } from "@/components/console/statusPill";
 import {
   FIELD,
   FIELD_HINT,
   FIELD_LABEL,
-  NoticeBox,
   ProblemNotice,
   RestrictionNote,
   SECONDARY_BUTTON_SM,
@@ -93,7 +92,7 @@ function EntryEditor({ entry, onClose }: { entry: CallWord; onClose: () => void 
 
   return (
     <form
-      className="space-y-3 border-t border-line pt-3"
+      className="space-y-3 rounded-card bg-surface-muted/60 px-4 py-4"
       noValidate
       onSubmit={(event) => {
         event.preventDefault();
@@ -192,11 +191,11 @@ function EntryRow({
 }) {
   const name = entryName(entry.key);
   return (
-    <li className="space-y-2 px-3 py-2.5">
+    <li className="space-y-2 py-3 first:pt-0 last:pb-0">
       <div className="flex flex-wrap items-start gap-3">
         {/* Full width on a phone, so the pills wrap under the words instead of squeezing them. */}
         <div className="min-w-0 basis-full space-y-1 sm:basis-0 sm:flex-1">
-          <p className="text-body font-medium text-ink">{name}</p>
+          <p className="text-body font-semibold text-ink">{name}</p>
           {entry.note ? <p className="max-w-2xl text-body text-ink-muted">{entry.note}</p> : null}
           <p className="break-words font-mono text-meta text-ink-muted">{preview(entry)}</p>
         </div>
@@ -254,26 +253,34 @@ export function CallWordsScreen() {
   }, [entries, show, search, isOpen]);
 
   return (
-    <div className="max-w-4xl space-y-8 pb-12">
-      <PageHeader description="The words each call check listens for, in every language. A save is used on calls within a minute." />
+    <PageStack>
+      <PageTop
+        summaryPending={!access.refused && !list.data && list.error == null}
+        summary={
+          <>
+            {list.data && asked > 0 ? (
+              <>
+                <b>{`${asked} list${asked === 1 ? "" : "s"} need${asked === 1 ? "s" : ""} your words`}</b>. Each says
+                what to add. Until then those checks miss what is not listed.{" "}
+              </>
+            ) : null}
+            The words each call check listens for, in every language. A save is used on calls within a minute.
+          </>
+        }
+      />
       {access.refused ? (
         <RestrictionNote reason={access.reason} />
       ) : list.error != null && !list.data ? (
-        <ProblemNotice error={list.error} onRetry={() => void list.refetch()} />
+        <Panel>
+          <ProblemNotice error={list.error} what="The word lists could not be read." onRetry={() => void list.refetch()} />
+        </Panel>
       ) : !list.data ? (
-        <Skeleton rows={6} label="Loading the word lists" />
+        <Panel>
+          <Skeleton rows={6} label="Loading the word lists" />
+        </Panel>
       ) : (
         <>
-          {asked > 0 ? (
-            <NoticeBox
-              tone="warn"
-              icon={<CircleAlert aria-hidden className="h-5 w-5" />}
-              title={`${asked} list${asked === 1 ? "" : "s"} need${asked === 1 ? "s" : ""} your words`}
-            >
-              <p className="mt-1">Each says what to add. Until then those checks miss what is not listed.</p>
-            </NoticeBox>
-          ) : null}
-          <div className="flex flex-wrap items-end gap-3">
+          <div className="flex flex-wrap items-start gap-3">
             <label className="block w-full sm:w-56" htmlFor="words-show">
               <span className={FIELD_LABEL}>Show</span>
               <select
@@ -299,6 +306,7 @@ export function CallWordsScreen() {
             </label>
           </div>
           {groups.length === 0 ? (
+            <Panel>
             <p className="text-body text-ink-muted">
               {search.trim()
                 ? "No list matches."
@@ -308,10 +316,11 @@ export function CallWordsScreen() {
                     ? "No list is waiting for your words."
                     : "No word lists yet."}
             </p>
+            </Panel>
           ) : (
             groups.map(([group, rows]) => (
-              <Section key={group} title={groupLabel(group)}>
-                <ul className="divide-y divide-line border-y border-line">
+              <Section key={group} panel title={groupLabel(group)}>
+                <ul className="divide-y divide-line">
                   {rows.map((entry) => (
                     <EntryRow
                       key={entry.key}
@@ -325,12 +334,14 @@ export function CallWordsScreen() {
               </Section>
             ))
           )}
-          <details className="text-body text-ink-muted">
-            <summary className="cursor-pointer text-ink">About these lists</summary>
-            <p className="mt-2 whitespace-pre-line">{list.data.about}</p>
-          </details>
+          <Panel>
+            <details className="text-body text-ink-muted">
+              <summary className="cursor-pointer font-semibold text-ink">About these lists</summary>
+              <p className="mt-2 max-w-prose whitespace-pre-line">{list.data.about}</p>
+            </details>
+          </Panel>
         </>
       )}
-    </div>
+    </PageStack>
   );
 }
