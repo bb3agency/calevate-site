@@ -10,9 +10,9 @@ import { RadioGroup } from "@/components/arc/radio-group";
 import { AskAssistant } from "@/components/copilot/AskAssistant";
 import { EmptyState } from "@/components/console/emptyState";
 import { InfoTip } from "@/components/console/infoTip";
-import { PageHeader } from "@/components/console/pageHeader";
+import { PageTop } from "@/components/console/pageTop";
+import { PageColumns, PageStack, Panel, PanelSections } from "@/components/console/panel";
 import { Section, TEXT_ACTION } from "@/components/console/section";
-import { ADMIN_PAGE_WIDE } from "@/components/admin/kit";
 import {
   MonoValue,
   NoticeBox,
@@ -146,11 +146,12 @@ export function QaReviewScreen({ sampleId }: { sampleId: string }) {
 
   const queueHref = search ? `/admin/qa-sampling?${search}` : "/admin/qa-sampling";
   return (
-    <div className={ADMIN_PAGE_WIDE}>
-      <PageHeader
+    <PageStack>
+      <PageTop
         back={{ href: queueHref, label: "Call quality checks" }}
         title={sample?.tenant_name}
-        description={
+        summaryPending={detail.isLoading}
+        summary={
           call && sample
             ? `${sample.agent_name} · ${formatIST(call.started_at)} · ${directionLabel(call.direction)} · ${formatDuration(call.duration_s)}`
             : undefined
@@ -158,18 +159,20 @@ export function QaReviewScreen({ sampleId }: { sampleId: string }) {
       />
 
       {detail.isLoading ? (
-        <Skeleton rows={8} label="Loading the sampled call" />
+        <Panel>
+          <Skeleton rows={8} label="Loading the sampled call" />
+        </Panel>
       ) : detail.error || !detail.data ? (
         /* A refusal, never an empty review: a reviewer shown a blank transcript would
            record a verdict about a call they never read. A paused read (offline) has no
            error and no data, and gets the same sentence. */
-        <div>
+        <Panel className="space-y-3">
           <ProblemNotice error={detail.error} onRetry={() => void detail.refetch()} />
-          <p className={`text-body text-ink-muted ${detail.error ? "mt-3" : ""}`}>
+          <p className="text-body text-ink-muted">
             This call could not be read, so it cannot be reviewed. Nothing has been recorded
             against it.
           </p>
-        </div>
+        </Panel>
       ) : (
         <Review
           data={detail.data}
@@ -183,7 +186,7 @@ export function QaReviewScreen({ sampleId }: { sampleId: string }) {
           next={<NextCall sampleId={sampleId} filters={filters} search={search} queueHref={queueHref} />}
         />
       )}
-    </div>
+    </PageStack>
   );
 }
 
@@ -206,11 +209,26 @@ function Review({
   return (
     // Read before judging: the transcript leads, and on a wide screen the review panel
     // stays beside it as the reader scrolls. On a phone the panel follows the transcript.
-    <div className="grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
-      <div className="min-w-0 space-y-8">
-        <WhatToCheck />
-
-        <div className="space-y-3">
+    <PageColumns
+      stickySide
+      side={
+        <aside aria-label="Your review">
+          <Panel>
+            <PanelSections>
+              <WhatToCheck />
+              <div>
+                {verdict ? (
+                  <Recorded data={data} verdict={verdict} next={next} />
+                ) : (
+                  <VerdictForm status={status} error={error} onRecord={onRecord} />
+                )}
+              </div>
+            </PanelSections>
+          </Panel>
+        </aside>
+      }
+    >
+        <Panel className="space-y-3">
           <p className="flex flex-wrap items-center gap-1 text-meta text-ink-muted">
             Pick #{sample.selection_rank} of {sample.target} from the{" "}
             {calls(sample.population)} this client finished in the week of{" "}
@@ -229,14 +247,14 @@ function Review({
             Personal details (phone numbers, account numbers, dates of birth) are hidden in
             this transcript, and there is no way to see them in full on this screen.
           </NoticeBox>
-        </div>
+        </Panel>
 
         {call.summary && (
-          <Section title="Summary">
+          <Section panel title="Summary">
             <p className="max-w-prose text-body text-ink">{call.summary}</p>
           </Section>
         )}
-        <Section title="Transcript">
+        <Section panel title="Transcript">
           {call.transcript?.length ? (
             <ol className="space-y-4">
               {call.transcript.map((turn) => {
@@ -246,7 +264,7 @@ function Review({
                   // line. No bubbles and no rule on one side: the reviewer is reading what
                   // was said, and a styled side reads as a verdict on who said it.
                   <li key={turn.idx}>
-                    <p className="text-meta font-medium text-ink-muted">{speaker?.label ?? turn.speaker}</p>
+                    <p className="text-meta font-semibold text-ink-muted">{speaker?.label ?? turn.speaker}</p>
                     <p className="mt-0.5 max-w-prose break-words text-body text-ink">{turn.text}</p>
                   </li>
                 );
@@ -267,18 +285,7 @@ function Review({
             />
           )}
         </Section>
-      </div>
-      <aside
-        aria-label="Your review"
-        className="rounded-card border border-line bg-surface p-4 lg:sticky lg:top-4"
-      >
-        {verdict ? (
-          <Recorded data={data} verdict={verdict} next={next} />
-        ) : (
-          <VerdictForm status={status} error={error} onRecord={onRecord} />
-        )}
-      </aside>
-    </div>
+    </PageColumns>
   );
 }
 
@@ -301,7 +308,7 @@ function WhatToCheck() {
       <h3 id="qa-what-to-check" className="text-body font-semibold text-ink">
         What to check
       </h3>
-      <ul className="mt-2 grid grid-cols-1 gap-x-6 gap-y-1.5 sm:grid-cols-2">
+      <ul className="mt-2 space-y-1.5">
         {CHECKS.map((check) => (
           // A plain bullet, not a tick: these are questions still to answer.
           <li key={check} className="flex gap-2 text-body text-ink">
