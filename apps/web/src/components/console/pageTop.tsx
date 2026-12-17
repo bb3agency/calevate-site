@@ -94,7 +94,9 @@ export function PageTopFrame({
           <div ref={setActions} className={`${ACTIONS} empty:hidden`} />
         </header>
       ) : null}
-      {children}
+      {/* In a fragment of its own: beside the header the page arrives as a lazy server chunk in a
+          list, and React checked the keys of what it resolved to ("Each child in a list"). */}
+      <>{children}</>
     </FrameContext.Provider>
   );
 }
