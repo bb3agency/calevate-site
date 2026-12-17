@@ -131,7 +131,7 @@ export default async function RoiPage() {
       >
         {/* What goes in and what comes out, before the reader meets a slider. */}
         <div className="mt-8 grid max-w-4xl grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] sm:items-center sm:gap-4">
-          <div className="rounded-2xl border border-line bg-surface p-4 shadow-card sm:p-5">
+          <div className="rounded-xl border border-line bg-surface p-4 sm:p-5">
             <span className="text-xs font-medium text-ink-muted">You type</span>
             <ul className="mt-2 flex flex-wrap gap-2">
               {INPUTS.map((input) => (
@@ -148,7 +148,7 @@ export default async function RoiPage() {
             aria-hidden
             className="mx-auto h-5 w-5 rotate-90 text-brand-strong sm:rotate-0"
           />
-          <div className="rounded-2xl border border-brand/40 bg-brand-soft/50 p-4 shadow-card sm:p-5">
+          <div className="rounded-xl border border-brand/40 bg-brand-soft/50 p-4 sm:p-5">
             <span className="text-xs font-medium text-brand-strong">You get, side by side</span>
             <ul className="mt-2 flex flex-wrap gap-2">
               {OUTPUTS.map((output) => (
@@ -191,7 +191,7 @@ export default async function RoiPage() {
             </p>
           </Reveal>
           {/* One surface in three cells, not three cards (UX-DOCTRINE §1). */}
-          <Reveal className="mt-10 overflow-hidden rounded-2xl border border-line sm:mt-12">
+          <Reveal className="mt-10 overflow-hidden rounded-xl border border-line sm:mt-12">
             <dl className="grid grid-cols-1 gap-px bg-line lg:grid-cols-3">
               {AGAINST.map(({ term, detail }) => (
                 <div key={term} className="bg-surface p-5 sm:p-8">
@@ -218,7 +218,7 @@ export default async function RoiPage() {
               a lead your team can work through.
             </p>
           </Reveal>
-          <div className="mt-10 rounded-2xl bg-surface-muted p-3 sm:mt-12 sm:p-6">
+          <div className="mt-10 rounded-xl bg-surface-muted p-3 sm:mt-12 sm:p-6">
             <RoiConsoleMock voiceLabel={offeredVoice} />
           </div>
         </div>

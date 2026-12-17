@@ -51,7 +51,7 @@ export function HowItWorks() {
           {STEPS.map(({ step, title, body, figure }) => (
             <li
               key={step}
-              className="flex flex-col overflow-hidden rounded-2xl border border-line bg-app shadow-card lg:row-span-2 lg:grid lg:grid-cols-1 lg:grid-rows-subgrid lg:gap-0"
+              className="flex flex-col overflow-hidden rounded-xl border border-line bg-app lg:row-span-2 lg:grid lg:grid-cols-1 lg:grid-rows-subgrid lg:gap-0"
             >
               {/* Subgrid at lg: the three figures share one row height and the three captions
                   another, so every step's number and title start on the same line however tall

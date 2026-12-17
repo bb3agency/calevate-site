@@ -111,7 +111,7 @@ export function Cost({ rateCard }: { rateCard: PublicRateCard | null }) {
           </h3>
         </Reveal>
         {/* ONE card divided into five cells — not five cards. See this file's header. */}
-        <Reveal as="section" className="mt-8 overflow-hidden rounded-2xl border border-line sm:mt-10">
+        <Reveal as="section" className="mt-8 overflow-hidden rounded-xl border border-line sm:mt-10">
           <ul className="grid gap-px bg-line sm:grid-cols-2 lg:grid-cols-6">
             {BEYOND.map(({ title, body }, index) => (
               <li

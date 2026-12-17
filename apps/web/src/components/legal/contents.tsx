@@ -54,7 +54,7 @@ export function LegalContents({
     <nav
       ref={navRef}
       aria-label="On this page"
-      className="rounded-2xl border border-line bg-surface shadow-card lg:rounded-none lg:border-0 lg:bg-transparent lg:shadow-none print:hidden"
+      className="rounded-xl border border-line bg-surface lg:rounded-none lg:border-0 lg:bg-transparent lg:shadow-none print:hidden"
     >
       <h2 className="text-base font-semibold text-ink lg:text-sm">
         <button
@@ -62,7 +62,7 @@ export function LegalContents({
           aria-expanded={open}
           aria-controls={listId}
           onClick={() => setOpen((value) => !value)}
-          className="flex min-h-12 w-full items-center gap-3 rounded-2xl px-4 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-strong lg:hidden"
+          className="flex min-h-12 w-full items-center gap-3 rounded-xl px-4 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-strong lg:hidden"
         >
           <span className="flex-1">On this page</span>
           <span className="text-sm font-normal text-ink-muted">

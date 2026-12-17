@@ -141,7 +141,7 @@ export function WhatItDoes() {
           {CAPABILITIES.map(({ title, benefit, body, figure, span }) => (
             <section
               key={title}
-              className={`flex flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-card ${
+              className={`flex flex-col overflow-hidden rounded-xl border border-line bg-surface ${
                 span === "lg:col-span-6" ? "lg:flex-row" : ""
               } ${HOME.panelLift} ${span}`}
             >

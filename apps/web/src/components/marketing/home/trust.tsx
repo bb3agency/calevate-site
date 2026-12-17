@@ -149,7 +149,7 @@ export function Trust() {
             {TESTED_SCENARIOS.map((scenario) => (
               <li
                 key={scenario}
-                className="flex items-center gap-2 rounded-full border border-line bg-app/60 px-4 py-2 text-sm font-medium text-ink-muted"
+                className="flex items-center gap-2 rounded-lg border border-line bg-app/60 px-4 py-2 text-sm font-medium text-ink-muted"
               >
                 <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-ink/30" />
                 {scenario}

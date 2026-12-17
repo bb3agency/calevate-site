@@ -158,7 +158,7 @@ export default function DevelopersPage() {
                 </h3>
                 <ScrollRegion
                   label={`${group.title} endpoints`}
-                  className="mt-4 rounded-2xl border border-line bg-surface"
+                  className="mt-4 rounded-xl border border-line bg-surface"
                 >
                   <table className="w-full min-w-[40rem] text-left text-base">
                     <thead className="bg-surface-muted text-sm text-ink-muted">
@@ -207,7 +207,7 @@ export default function DevelopersPage() {
           <div className={`${HOME.contentGap} grid grid-cols-1 ${HOME.itemGap} lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:items-start`}>
             <dl className="grid gap-3">
               {WEBHOOK_EVENTS.map((event) => (
-                <div key={event.name} className="rounded-2xl bg-surface p-4 sm:p-5">
+                <div key={event.name} className="rounded-xl bg-surface p-4 sm:p-5">
                   <dt>
                     <code className="text-sm font-semibold text-ink">{event.name}</code>
                   </dt>

@@ -132,20 +132,8 @@ export const INLINE_LINK =
  * is scanned into one that pretends to be read in order (D-771), and the tracked capitals
  * and hairline were a second and third way of saying "label" that the size already said.
  */
-export function Eyebrow({
-  tone = "default",
-  children,
-}: {
-  /**
-   * `inverse` is for the one band that sits on a dark ground (`brand-deep`). The default
-   * `text-brand-strong` is 1.24:1 there, so the inverted treatment is part of the primitive.
-   * `text-white/80` on `--brand-deep` is 6.03:1.
-   */
-  tone?: "default" | "inverse";
-  children: ReactNode;
-}) {
-  const label = tone === "inverse" ? "text-white/80" : "text-brand-strong dark:text-brand-bright";
-  return <p className={`text-sm font-semibold ${label}`}>{children}</p>;
+export function Eyebrow({ children }: { children: ReactNode }) {
+  return <p className="text-sm font-semibold text-brand-strong dark:text-brand-bright">{children}</p>;
 }
 
 /**

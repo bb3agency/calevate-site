@@ -66,7 +66,7 @@ export default async function ComparePage({ params }: { params: Promise<{ slug: 
         <Band id="side-by-side" eyebrow="Side by side" title="What we do, and what to ask">
           <ScrollRegion
             label={`Calevate beside ${page.against}`}
-            className={`${HOME.contentGap} rounded-2xl border border-line bg-surface`}
+            className={`${HOME.contentGap} rounded-xl border border-line bg-surface`}
           >
             <table className="w-full min-w-[44rem] text-left text-base">
               <caption className="sr-only">

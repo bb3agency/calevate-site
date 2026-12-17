@@ -15,16 +15,12 @@ import { Reveal } from "@/components/marketing/motion";
  * - **`weight`** sizes the `<h2>`: `anchor` for the three bands the argument rests on,
  *   `standard` for supporting ones, `quiet` for material read only by the already
  *   interested.
- * - **`tone`** grounds the chapter: `app`, `raised`, `brand` and one `dark`, non-
- *   alternating, so scroll position is legible from colour alone.
- *
- * The dark ground is `--brand-deep` (#0c5932), the same value in both palettes. White on it
- * is 8.42:1 and `text-white/80` 6.03:1, both clear of WCAG 1.4.3 AA. The product ships
- * light-only (D-471); the dormant `dark:` variants are kept in step with the rest of the
- * tree.
+ * - **`tone`** grounds the chapter: `app`, `raised` and `brand`, non-alternating, so scroll
+ *   position is legible from colour alone. There is no dark ground: the console this page
+ *   sells has no large dark panels, so the page has none either.
  */
 
-export type ChapterTone = "app" | "raised" | "brand" | "dark";
+export type ChapterTone = "app" | "raised" | "brand";
 
 export type BandWeight = "anchor" | "standard" | "quiet";
 
@@ -33,9 +29,6 @@ const GROUND: Record<ChapterTone, string> = {
   raised: "border-t border-line bg-surface",
   // A tint, not a fill: cards inside stay `bg-surface` and stand on it.
   brand: "border-t border-line bg-brand-soft/60 dark:bg-brand-strong/10",
-  // No top border: the colour change is the boundary, and a hairline over it reads as a
-  // seam. `text-white` here so a child that forgets a tone inherits a legible one.
-  dark: "bg-brand-deep text-white",
 };
 
 const HEADING: Record<BandWeight, string> = {
@@ -113,7 +106,6 @@ export function Band({
   title,
   lede,
   weight = "standard",
-  tone = "light",
   split = false,
   className = "",
   children,
@@ -123,12 +115,10 @@ export function Band({
   title: ReactNode;
   lede?: ReactNode;
   weight?: BandWeight;
-  tone?: "light" | "dark";
   split?: boolean;
   className?: string;
   children?: ReactNode;
 }) {
-  const dark = tone === "dark";
   return (
     <section id={id} data-band-weight={weight} className={`scroll-mt-20 ${className}`}>
       <Reveal
@@ -137,11 +127,9 @@ export function Band({
         }
       >
         <div>
-          <Eyebrow tone={dark ? "inverse" : "default"}>{eyebrow}</Eyebrow>
+          <Eyebrow>{eyebrow}</Eyebrow>
           <h2
-            className={`mt-5 max-w-4xl font-semibold tracking-tight text-balance ${
-              dark ? "text-white" : "text-ink"
-            } ${HEADING[weight]}`}
+            className={`mt-5 max-w-4xl font-semibold tracking-tight text-balance text-ink ${HEADING[weight]}`}
           >
             {title}
           </h2>
@@ -150,7 +138,7 @@ export function Band({
           <p
             className={`${split ? "lg:pb-1.5" : HOME.ledeGap} max-w-3xl text-pretty ${
               weight === "anchor" ? "text-xl sm:text-2xl" : HOME.body
-            } ${dark ? "text-white/80" : "text-ink-muted"}`}
+            } text-ink-muted`}
           >
             {lede}
           </p>
