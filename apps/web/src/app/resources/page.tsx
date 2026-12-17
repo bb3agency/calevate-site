@@ -73,8 +73,7 @@ const READING: readonly { href: string; title: string; body: string }[] = [
     href: "/why-calevate",
     title: "Why this rather than hiring",
     body:
-      "The five things a salary cannot buy, why this does not replace your sales team, and " +
-      "the six sentences this website will not say.",
+      "The five things a salary cannot buy, and why this does not replace your sales team.",
   },
   {
     href: "/roi",
@@ -314,7 +313,7 @@ export default function ResourcesPage() {
 
       {/* --- Where to start ------------------------------------------------------ */}
       <Chapter tone="app">
-        <Band id="reading" eyebrow="Where to start" title="Six pages, in the order they are useful">
+        <Band id="reading" eyebrow="Where to start" title={`${READING.length} pages, in the order they are useful`}>
           <ol className={`${HOME.contentGap} grid gap-3 sm:grid-cols-2 lg:grid-cols-3`}>
             {READING.map(({ href, title, body }, i) => (
               <li key={href}>
