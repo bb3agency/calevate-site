@@ -49,26 +49,19 @@ export function TenantShell({ tenantId, children }: { tenantId: string; children
   const tenant = tenantQuery.data;
   const pathname = usePathname() ?? "";
   const look = useLook();
+  // Outside the look (the campaign screens) Panel would still add a bare div around the
+  // notice; those screens keep the markup they had, so the frame is only drawn under it.
+  const framed = (node: ReactNode) => (look ? <Panel>{node}</Panel> : node);
 
   if (tenantQuery.error) {
     if (isErasedClosureRead(tenantQuery.error, tenantId, pathname)) {
       return <ErasedClientShell tenantId={tenantId}>{children}</ErasedClientShell>;
     }
-    return (
-      <Panel>
-        <ProblemNotice error={tenantQuery.error} onRetry={() => void tenantQuery.refetch()} />
-      </Panel>
-    );
+    return framed(<ProblemNotice error={tenantQuery.error} onRetry={() => void tenantQuery.refetch()} />);
   }
   // Loading, and also a read the browser has parked while offline (the shell's offline
   // strip says why): neither is "no such client", so neither says it.
-  if (!tenant) {
-    return (
-      <Panel>
-        <Skeleton rows={6} />
-      </Panel>
-    );
-  }
+  if (!tenant) return framed(<Skeleton rows={6} />);
 
   return (
     <div className={look ? "space-y-5" : "space-y-8 pb-12"}>
