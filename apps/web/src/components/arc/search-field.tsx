@@ -18,6 +18,7 @@
 
 import { forwardRef, useEffect, useId, useImperativeHandle, useRef, useState, type InputHTMLAttributes } from "react";
 import { Search, X } from "lucide-react";
+import { useLook } from "@/lib/look";
 import clsx from "clsx";
 
 import { FIELD_INLINE_ICON, FIELD_LABEL } from "@/components/ui";
@@ -58,6 +59,7 @@ export const SearchField = forwardRef<HTMLInputElement, SearchFieldProps>(functi
   ref,
 ) {
   const generatedId = useId();
+  const look = useLook();
   const input = useRef<HTMLInputElement>(null);
   useImperativeHandle(ref, () => input.current as HTMLInputElement);
   const searchRef = useRef(onSearch);
@@ -133,7 +135,10 @@ export const SearchField = forwardRef<HTMLInputElement, SearchFieldProps>(functi
           }}
           className={clsx(
             FIELD_INLINE_ICON,
-            "w-full pr-9 touch:pr-12 [&::-webkit-search-cancel-button]:appearance-none",
+            // Room for the clear button only while there is something to clear: kept empty, it cut a
+            // phone's placeholder ("Name or last dig"). Campaigns keep the old look, room always kept.
+            look && value === "" ? "w-full pr-3" : "w-full pr-9 touch:pr-12",
+            "[&::-webkit-search-cancel-button]:appearance-none",
           )}
         />
         {value !== "" ? (
