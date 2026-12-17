@@ -305,7 +305,15 @@ export function callColumns({
     header: "Agent",
     hideBelow: "xl",
     cell: (call) =>
-      call.agent_name ? <AgentName id={call.agent_id} name={call.agent_name} className="min-w-24 max-w-40" /> : <span className="text-ink-faint">—</span>,
+      // One line with the mark, the whole name on hover: a long name wrapped to three lines and
+      // made every row as tall.
+      call.agent_name ? (
+        <span title={call.agent_name} className="block min-w-24 max-w-40">
+          <AgentName id={call.agent_id} name={call.agent_name} className="[&>span:last-child]:truncate" />
+        </span>
+      ) : (
+        <span className="text-ink-faint">—</span>
+      ),
   };
   const way: DataColumn<CallSummary> = {
     id: "way",
