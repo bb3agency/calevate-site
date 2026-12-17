@@ -43,6 +43,7 @@ import {
   useRunReconciliation,
 } from "@/lib/api/adminPayments";
 import { resetIfSettled } from "@/app/admin/resetIfSettled";
+import { API_BASE } from "@/lib/api/client";
 
 /**
  * `payment_admin_routes._EVIDENCE_TYPES`, `_EVIDENCE_MAX_BYTES` and `EVIDENCE_MAX_FILES`:
@@ -54,8 +55,9 @@ const EVIDENCE_MAX_FILES = 5;
 /** `payment_admin_routes.contest`'s own bound on the summary. */
 const SUMMARY_MAX = 1000;
 
-/** The public API host Razorpay posts to; the path comes from the status read. */
-const WEBHOOK_HOST = "https://api.calevate.tech";
+/** The API host Razorpay posts to is this deployment's own API (`API_BASE`), never a written-in
+ *  production address that would be wrong in every other environment; the path comes from the status read. */
+const WEBHOOK_HOST = API_BASE;
 
 /**
  * Payments (D-699): is Razorpay set up and in which mode, what to register as the webhook,

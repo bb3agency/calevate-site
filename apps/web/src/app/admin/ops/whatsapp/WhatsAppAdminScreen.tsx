@@ -23,6 +23,7 @@ import { ProblemNotice, RestrictionNote, Skeleton, formatIST } from "@/component
 import { identityAnswerPending, useAdminAccess, useAdminMe } from "@/app/admin/access";
 import { useAdminWhatsApp, type AdminWhatsApp } from "@/lib/api/whatsapp";
 import { useCopilotSurface } from "@/lib/copilot/registry";
+import { API_BASE } from "@/lib/api/client";
 
 /** A webhook silence longer than this, with clients connected, is worth a look. */
 const QUIET_HOURS = 24;
@@ -53,7 +54,7 @@ function setupRows(data: AdminWhatsApp): ChecklistRow[] {
       label: "Webhook verify token",
       status: data.verify_token_set ? "done" : "not_started",
       statusText: data.verify_token_set ? "Saved" : "Not saved",
-      info: `Platform configuration > Credentials and keys, then the same string in Meta with the callback URL https://api.calevate.tech${data.callback_path}.`,
+      info: `Platform configuration > Credentials and keys, then the same string in Meta with the callback URL ${API_BASE}${data.callback_path}.`,
     },
     {
       id: "coexistence",
@@ -95,7 +96,8 @@ export function WhatsAppAdminScreen() {
   });
 
   const rows: AccountRow[] = data?.clients.flatMap((client) => client.accounts.map((account) => ({ client: client.name, account }))) ?? [];
-  const callback = data ? `https://api.calevate.tech${data.callback_path}` : "";
+  // This deployment's own API host, as on Payments: a written-in production address is wrong anywhere else.
+  const callback = data ? `${API_BASE}${data.callback_path}` : "";
 
   return (
     <PageStack>
