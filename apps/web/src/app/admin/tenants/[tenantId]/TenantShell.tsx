@@ -132,7 +132,7 @@ function TenantHeader({ tenant }: { tenant: TenantSummary }) {
   return (
     // A grey chip's own ground is the canvas's, so here it takes the hairline's grey.
     // A div, not a <header>: the console's own header is the page banner, and a second one is a duplicate landmark (axe).
-    <div className={`flex flex-wrap items-start justify-between gap-x-6 gap-y-3 ${look ? "[--chip-neutral:var(--line)]" : ""}`}>
+    <div data-tenant-header className={`flex flex-wrap items-start justify-between gap-x-6 gap-y-3 ${look ? "[--chip-neutral:var(--line)]" : ""}`}>
       <div className="min-w-0 flex-1 basis-64">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
           <h1

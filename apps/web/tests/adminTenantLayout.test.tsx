@@ -88,7 +88,7 @@ describe("the client header", () => {
     // moves decides what the rest of the client's pages mean: a managed client has no
     // wallet to be empty, so "why have their calls stopped" has a different answer.
     await render({ [`/v1/admin/tenants/${TENANT}`]: tenant({ plan_tier: "managed" }) });
-    const header = (await screen.findByRole("heading", { level: 1 })).closest("header");
+    const header = (await screen.findByRole("heading", { level: 1 })).closest("[data-tenant-header]");
     expect(header?.textContent).toContain("Moving to credits");
   });
 
