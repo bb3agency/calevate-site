@@ -56,7 +56,7 @@ export default async function ComparePage({ params }: { params: Promise<{ slug: 
   return (
     <MarketingPage>
       {!COMPARE_PAGES_PUBLISHED ? (
-        <p role="note" className="bg-brand-deep px-5 py-3 text-center text-base font-semibold text-white">
+        <p role="note" className="border-b border-warn-line bg-warn-soft px-5 py-3 text-center text-base font-semibold text-warn">
           Draft for review. Not published.
         </p>
       ) : null}
