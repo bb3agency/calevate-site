@@ -1,7 +1,7 @@
 "use client";
 
 import { ServiceLogo } from "@/components/console/serviceLogo";
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 
 import { useAdminAccess } from "@/app/admin/access";
 import { StatusPill, sentenceCase } from "@/components/admin/kit";
@@ -58,6 +58,17 @@ const SUMMARY_MAX = 1000;
 /** The API host Razorpay posts to is this deployment's own API (`API_BASE`), never a written-in
  *  production address that would be wrong in every other environment; the path comes from the status read. */
 const WEBHOOK_HOST = API_BASE;
+
+/** A URL that may wrap after a slash or a dot, not mid-word: in a narrow column the address
+ *  broke inside "calevate". `<wbr>` adds no character, so a copy of the text is the URL. */
+function urlWithBreaks(url: string) {
+  return url.split(/(?<=[/.])/).map((part, i) => (
+    <Fragment key={i}>
+      {i > 0 ? <wbr /> : null}
+      {part}
+    </Fragment>
+  ));
+}
 
 /**
  * Payments (D-699): is Razorpay set up and in which mode, what to register as the webhook,
@@ -164,7 +175,7 @@ export function PaymentsScreen() {
               <SettingRow
                 label="Webhook URL"
                 info="Register this address in the Razorpay dashboard, with the events below ticked."
-                value={<MonoValue>{`${WEBHOOK_HOST}${status.data.webhook_path}`}</MonoValue>}
+                value={<MonoValue>{urlWithBreaks(`${WEBHOOK_HOST}${status.data.webhook_path}`)}</MonoValue>}
                 action={<CopyButton value={`${WEBHOOK_HOST}${status.data.webhook_path}`} label="Copy webhook URL" />}
               />
             </SettingRows>
@@ -418,7 +429,8 @@ function DisputeRow({ dispute, canAct }: { dispute: Dispute; canAct: boolean }) 
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
             <ActionButton
               variant="text"
-              className={`${TEXT_DANGER_LOOK} max-sm:mx-0! max-sm:h-auto max-sm:whitespace-normal max-sm:py-1.5 max-sm:text-left`}
+              // The button's faces keep to one line by default; on a phone this one wraps, or it runs past the panel.
+              className={`${TEXT_DANGER_LOOK} max-sm:mx-0! max-sm:h-auto max-sm:max-w-full max-sm:whitespace-normal max-sm:py-1.5 max-sm:text-left max-sm:[&_span]:justify-start max-sm:[&_span]:whitespace-normal`}
               disabled={acceptFeedback.status === "pending"}
               onClick={() => setAccepting(true)}
             >

@@ -1,5 +1,6 @@
 "use client";
 
+import { ChevronDown } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 
 import { useAdminAccess } from "@/app/admin/access";
@@ -336,7 +337,11 @@ export function CallWordsScreen() {
           )}
           <Panel>
             <details className="text-body text-ink-muted">
-              <summary className="cursor-pointer font-semibold text-ink">About these lists</summary>
+              {/* The chevron after the words, so they begin on the panel's edge line like every other title. */}
+              <summary className="flex cursor-pointer list-none items-center gap-1.5 font-semibold text-ink touch:min-h-11 [&::-webkit-details-marker]:hidden">
+                About these lists
+                <ChevronDown aria-hidden className="h-4 w-4 shrink-0 text-ink-faint transition-transform [details[open]>summary>&]:rotate-180" />
+              </summary>
               <p className="mt-2 max-w-prose whitespace-pre-line">{list.data.about}</p>
             </details>
           </Panel>

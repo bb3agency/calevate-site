@@ -302,6 +302,9 @@ function NewRoundForm({
               : "."}
           </p>
           {start.error && <ProblemNotice error={start.error} />}
+          {/* In a box of its own: the button's reason line and its spoken status are siblings, and
+              the form's spacing gave the reason a 20px margin under it, a deeper foot than any panel's. */}
+          <div className="flex flex-col items-start gap-1.5">
           <ActionButton
             type="submit"
             status={startFeedback.status}
@@ -316,6 +319,7 @@ function NewRoundForm({
           >
             Start the round
           </ActionButton>
+          </div>
         </form>
   );
 }

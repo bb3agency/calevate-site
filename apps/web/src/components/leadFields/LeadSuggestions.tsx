@@ -18,6 +18,7 @@ import { X } from "lucide-react";
 import { ActionButton } from "@/components/arc/feedback";
 import { ProblemNotice, QUIET_ICON_BUTTON, SECONDARY_BUTTON_SM, formatISTStamp } from "@/components/ui";
 import { latestFailure } from "@/lib/api/latestOutcome";
+import { useLook } from "@/lib/look";
 import type { LeadSuggestion, LeadSuggestionsApi } from "@/lib/api/leadSuggestions";
 
 const SOURCE: Readonly<Record<LeadSuggestion["source"], string>> = {
@@ -73,6 +74,9 @@ export function LeadSuggestions({
   onSaveAgain: () => void;
   savingAgain: boolean;
 }) {
+  // One filled button on a page: a screen lists one of these per campaign and line, so under the
+  // look "Accept all" is bordered. Campaigns keep the old look, filled.
+  const look = useLook();
   const { query, accept, acceptAll, dismiss, check } = api;
   const failed = latestFailure(accept, acceptAll);
   const data = query.data;
@@ -145,7 +149,7 @@ export function LeadSuggestions({
       {canWrite && count > 1 && (
         <div className="mt-3">
           <ActionButton
-            variant="primary-sm"
+            variant={look ? "secondary-sm" : "primary-sm"}
             status={acceptAll.isPending ? "pending" : "idle"}
             pendingLabel="Accepting…"
             // `dirty`'s reason is printed below; a single accept or dismiss holds it too.
