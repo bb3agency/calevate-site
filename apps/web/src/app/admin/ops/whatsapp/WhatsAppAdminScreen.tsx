@@ -12,7 +12,10 @@
  */
 
 import { ChecklistRows, type ChecklistRow } from "@/components/console/checklist";
-import { PageHeader } from "@/components/console/pageHeader";
+import { DataTable, type DataColumn } from "@/components/console/dataTable";
+import { PageTop } from "@/components/console/pageTop";
+import { PageColumns, PageStack, Panel } from "@/components/console/panel";
+import { CopyButton } from "@/components/interior/copy-button";
 import { Section } from "@/components/console/section";
 import { StatusPill } from "@/components/console/statusPill";
 import { ProgressBar } from "@/components/interior/progress-bar";
@@ -91,21 +94,92 @@ export function WhatsAppAdminScreen() {
       : [],
   });
 
+  const rows: AccountRow[] = data?.clients.flatMap((client) => client.accounts.map((account) => ({ client: client.name, account }))) ?? [];
+  const callback = data ? `https://api.calevate.tech${data.callback_path}` : "";
+
   return (
-    <div className="max-w-4xl space-y-10 pb-12">
-      <PageHeader description="Each client's own WhatsApp, connected through Meta with Calevate as the Tech Provider." />
+    <PageStack>
+      <PageTop
+        summaryPending={!access.refused && report.isPending}
+        summary={
+          <>
+            {data ? (
+              <>
+                <b>
+                  {connected} {connected === 1 ? "number" : "numbers"} connected.
+                </b>{" "}
+                {data.week_count} of {data.weekly_limit} new clients used this week.{" "}
+              </>
+            ) : null}
+            Each client&apos;s own WhatsApp, connected through Meta with Calevate as the Tech Provider.
+          </>
+        }
+      />
       <RestrictionNote reason={access.refused ? access.reason : null} />
       {access.refused ? null : report.isPending ? (
-        <Skeleton rows={6} />
+        <Panel>
+          <Skeleton rows={6} />
+        </Panel>
       ) : report.isError ? (
-        <ProblemNotice error={report.error} onRetry={() => void report.refetch()} />
+        <Panel>
+          <ProblemNotice error={report.error} what="Clients' WhatsApp could not be read." onRetry={() => void report.refetch()} />
+        </Panel>
       ) : data ? (
-        <>
+        <PageColumns
+          side={
+            <>
+              <Panel>
+                <ChecklistRows heading="Calevate's Meta set-up" headingLevel={2} rows={setupRows(data)} />
+              </Panel>
+
+              <Section
+                panel
+                title="Webhooks"
+                description="Meta tells us about template reviews, account problems and failed messages."
+              >
+                <div className="space-y-2">
+                  <StatusPill
+                    tone={
+                      data.last_event_at === null
+                        ? connected > 0
+                          ? "warn"
+                          : "neutral"
+                        : quietFor !== null && quietFor > QUIET_HOURS && connected > 0
+                          ? "warn"
+                          : "ok"
+                    }
+                  >
+                    {data.last_event_at === null ? "Nothing received yet" : `Last heard ${formatIST(data.last_event_at)}`}
+                  </StatusPill>
+                  <div className="flex items-start gap-2">
+                    <span className="min-w-0 flex-1 text-meta text-ink-muted [overflow-wrap:anywhere]">
+                      Callback {callback}
+                    </span>
+                    <CopyButton value={callback} label="Copy callback URL" />
+                  </div>
+                </div>
+              </Section>
+            </>
+          }
+        >
+          <Section panel title="Clients" description="Every client with a WhatsApp number connected through Meta.">
+            {rows.length === 0 ? (
+              <p className="text-body text-ink-muted">No client has connected WhatsApp through Meta yet.</p>
+            ) : (
+              <DataTable
+                label="Clients' WhatsApp numbers"
+                rows={rows}
+                getRowId={(row) => row.account.id}
+                columns={COLUMNS}
+              />
+            )}
+          </Section>
           <Section
+            panel
             title="New clients this week"
             description="Meta limits how many new businesses a Tech Provider connects in any 7 days."
           >
-            <div className="max-w-md space-y-2">
+            <div className="space-y-2">
               <ProgressBar
                 value={data.week_count}
                 max={data.weekly_limit}
@@ -124,81 +198,63 @@ export function WhatsAppAdminScreen() {
             </div>
           </Section>
 
-          <ChecklistRows heading="Calevate's Meta set-up" headingLevel={2} rows={setupRows(data)} />
-
-          <Section
-            title="Webhooks"
-            description="Meta tells us about template reviews, account problems and failed messages."
-          >
-            <p className="flex flex-wrap items-center gap-3 text-body text-ink">
-              <StatusPill
-                tone={
-                  data.last_event_at === null
-                    ? connected > 0
-                      ? "warn"
-                      : "neutral"
-                    : quietFor !== null && quietFor > QUIET_HOURS && connected > 0
-                      ? "warn"
-                      : "ok"
-                }
-              >
-                {data.last_event_at === null ? "Nothing received yet" : `Last heard ${formatIST(data.last_event_at)}`}
-              </StatusPill>
-              <span className="text-meta text-ink-muted [overflow-wrap:anywhere]">
-                Callback https://api.calevate.tech{data.callback_path}
-              </span>
-            </p>
-          </Section>
-
-          <Section title="Clients" description="Every client with a WhatsApp number connected through Meta.">
-            {data.clients.length === 0 ? (
-              <p className="text-body text-ink-muted">No client has connected WhatsApp through Meta yet.</p>
-            ) : (
-              <ul className="divide-y divide-line border-y border-line">
-                {data.clients.flatMap((client) =>
-                  client.accounts.map((a) => (
-                    <li key={a.id} className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2 py-3.5">
-                      <div className="min-w-0">
-                        <p className="text-body font-medium text-ink [overflow-wrap:anywhere]">
-                          {client.name}
-                          <span className="font-normal text-ink-muted"> · {a.verified_name ?? "name pending"}</span>
-                        </p>
-                        <p className="text-meta text-ink-muted">
-                          {a.display_phone_number ?? "number pending"} · quality {a.quality_rating?.toLowerCase() ?? "unknown"} ·
-                          limit {a.messaging_limit ?? "unknown"} · templates {a.templates_approved} approved,{" "}
-                          {a.templates_pending} waiting, {a.templates_rejected} refused
-                        </p>
-                        {(a.setup_error || a.account_alert || a.last_send_error) && (
-                          <p className="text-meta text-ink">
-                            {[
-                              a.setup_error && `Set-up: ${a.setup_error}`,
-                              a.account_alert && `Meta: ${a.account_alert}`,
-                              a.last_send_error && `Last failed send: ${a.last_send_error}`,
-                            ]
-                              .filter(Boolean)
-                              .join(" · ")}
-                          </p>
-                        )}
-                      </div>
-                      <StatusPill
-                        tone={a.status === "connected" ? "ok" : a.status === "needs_attention" ? "warn" : "neutral"}
-                      >
-                        {a.status === "connected"
-                          ? "Connected"
-                          : a.status === "needs_attention"
-                            ? "Needs attention"
-                            : a.status === "connecting"
-                              ? "Setting up"
-                              : "Disconnected"}
-                      </StatusPill>
-                    </li>
-                  )),
-                )}
-              </ul>
-            )}
-          </Section>
-        </>
+        </PageColumns>
       ) : null}
-    </div>
+    </PageStack>
   );
 }
+
+type AccountRow = { client: string; account: AdminWhatsApp["clients"][number]["accounts"][number] };
+
+const COLUMNS: DataColumn<AccountRow>[] = [
+  {
+    id: "client",
+    header: "Client",
+    width: "grow",
+    cell: ({ client, account: a }) => (
+      <div className="min-w-0">
+        <p className="font-semibold text-ink [overflow-wrap:anywhere]">
+          {client}
+          <span className="font-normal text-ink-muted"> · {a.verified_name ?? "name pending"}</span>
+        </p>
+        <p className="text-meta text-ink-muted tabular-nums">{a.display_phone_number ?? "number pending"}</p>
+        {(a.setup_error || a.account_alert || a.last_send_error) && (
+          <p className="mt-0.5 text-meta text-ink">
+            {[
+              a.setup_error && `Set-up: ${a.setup_error}`,
+              a.account_alert && `Meta: ${a.account_alert}`,
+              a.last_send_error && `Last failed send: ${a.last_send_error}`,
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+          </p>
+        )}
+      </div>
+    ),
+  },
+  { id: "quality", header: "Quality", width: "fit", cell: ({ account: a }) => a.quality_rating?.toLowerCase() ?? "unknown" },
+  { id: "limit", header: "Limit", width: "fit", cell: ({ account: a }) => a.messaging_limit ?? "unknown" },
+  {
+    id: "templates",
+    header: "Templates",
+    width: "fit",
+    cell: ({ account: a }) =>
+      `${a.templates_approved} approved, ${a.templates_pending} waiting, ${a.templates_rejected} refused`,
+  },
+  {
+    id: "status",
+    header: "Status",
+    width: "fit",
+    cell: ({ account: a }) => (
+      <StatusPill tone={a.status === "connected" ? "ok" : a.status === "needs_attention" ? "warn" : "neutral"}>
+        {a.status === "connected"
+          ? "Connected"
+          : a.status === "needs_attention"
+            ? "Needs attention"
+            : a.status === "connecting"
+              ? "Setting up"
+              : "Disconnected"}
+      </StatusPill>
+    ),
+  },
+];
