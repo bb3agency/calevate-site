@@ -235,7 +235,8 @@ export function QualifiedMini() {
           <Avatar name={name} className="h-7 w-7" tone={i === 0 ? "brand" : "base"} />
           <span className="flex min-w-0 flex-1 flex-col">
             <span className="truncate text-[12px] font-semibold text-ink">{name}</span>
-            <span className="truncate text-[11px] text-ink-muted">{reason}</span>
+            {/* Wraps rather than cuts: at 375px the third reason lost its last words. */}
+            <span className="text-[11px] leading-snug text-ink-muted">{reason}</span>
           </span>
           <StatusPill status={status} />
         </span>
