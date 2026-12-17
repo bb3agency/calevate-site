@@ -1,5 +1,6 @@
 "use client";
 
+import { Panel } from "@/components/console/panel";
 import { DataTable, type DataColumn } from "@/components/console/dataTable";
 import { EmptyState } from "@/components/console/emptyState";
 import { formatIST } from "@/components/ui";
@@ -44,7 +45,7 @@ const COLUMNS: DataColumn<MaintenanceWindow>[] = [
 
 export function WindowHistory({ history }: { history: MaintenanceWindow[] }) {
   return (
-    <section aria-labelledby="maintenance-history" className="space-y-2">
+    <Panel as="section" className="space-y-3">
       <h2 id="maintenance-history" className="text-heading text-ink">
         Recent windows
       </h2>
@@ -61,6 +62,6 @@ export function WindowHistory({ history }: { history: MaintenanceWindow[] }) {
           label="Recent maintenance windows"
         />
       )}
-    </section>
+    </Panel>
   );
 }
