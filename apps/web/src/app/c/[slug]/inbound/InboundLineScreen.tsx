@@ -745,11 +745,16 @@ function LineTodaySentence({ slug, lineId }: { slug: string; lineId: string }) {
   );
 }
 
-/** The one button for whoever is still waiting. */
+/**
+ * The one button for whoever is still waiting. Nothing while today's read is in flight or after it
+ * failed: the sentence beside it (`LineTodaySentence`) says the read did not load.
+ */
 function LineCallBack({ slug, lineId }: { slug: string; lineId: string }) {
   const { session } = useClientRealm();
   const today = useInboundToday(session);
-  return <CallBackButton slug={slug} lineId={lineId} waiting={todayOf(today.data, lineId)?.waiting ?? 0} />;
+  if (today.isPending || today.isError) return null;
+  const line = todayOf(today.data, lineId);
+  return line ? <CallBackButton slug={slug} lineId={lineId} waiting={line.waiting} /> : null;
 }
 
 function OutsideHoursSection({ slug, lineId }: { slug: string; lineId: string }) {
