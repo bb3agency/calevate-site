@@ -60,6 +60,8 @@ export function WindowHistory({ history }: { history: MaintenanceWindow[] }) {
           columns={COLUMNS}
           getRowId={(row) => row.id}
           label="Recent maintenance windows"
+          // Its last row brings room of its own, as a table ending any panel does.
+          className="-mb-2"
         />
       )}
     </Panel>
