@@ -3,10 +3,11 @@
 import { useEffect, useState } from "react";
 
 import { useAdminAccess } from "@/app/admin/access";
-import { ADMIN_PAGE_WIDE, HAIRLINE_LIST, StatusPill } from "@/components/admin/kit";
+import { StatusPill } from "@/components/admin/kit";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { EmptyState } from "@/components/console/emptyState";
-import { PageHeader } from "@/components/console/pageHeader";
+import { PageTop } from "@/components/console/pageTop";
+import { PageStack } from "@/components/console/panel";
 import { Section } from "@/components/console/section";
 import { SettingRow, SettingRows } from "@/components/console/settingRow";
 import { FileDrop } from "@/components/fileDrop";
@@ -61,18 +62,46 @@ export function CallComplaintsScreen() {
   // The address carries a platform key, so only a superadmin may be shown it.
   const setUp = useAdminAccess("platform:config", "set up call complaints");
   const complaints = useAdminComplaints(access.allowed);
-  const [now] = useState(() => Date.now());
+  // Moves on every minute, so a due chip turns red when the deadline passes with the page open.
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 60_000);
+    return () => clearInterval(timer);
+  }, []);
   if (access.refused) return <RestrictionNote reason={access.reason} />;
 
-  return (
-    <div className={ADMIN_PAGE_WIDE}>
-      <PageHeader description="Complaints the phone company forwarded about a client's calls. Proof is due within five business days." />
+  const owed = (complaints.data ?? []).filter((c) => AWAITING_PROOF.has(c.status));
+  const firstDue = owed.reduce<string | null>(
+    (soonest, c) => (soonest === null || Date.parse(c.proof_due_at) < Date.parse(soonest) ? c.proof_due_at : soonest),
+    null,
+  );
 
-      <Section title="Complaints">
+  return (
+    <PageStack>
+      <PageTop
+        summaryPending={complaints.isLoading}
+        summary={
+          complaints.isLoading ? undefined : (
+            <>
+              {owed.length > 0 && firstDue ? (
+                <>
+                  <b>
+                    {owed.length} {owed.length === 1 ? "complaint needs" : "complaints need"} proof.
+                  </b>{" "}
+                  The first is due <b>{formatIST(firstDue)}</b>.{" "}
+                </>
+              ) : null}
+              Complaints the phone company forwarded about a client&apos;s calls. Proof is due within five business days.
+            </>
+          )
+        }
+      />
+
+      <Section panel title="Complaints">
         {complaints.isLoading ? (
           <Skeleton rows={4} label="Loading complaints" />
         ) : complaints.data && complaints.data.length > 0 ? (
-          <ul aria-label="Call complaints" className={HAIRLINE_LIST}>
+          <ul aria-label="Call complaints" className="divide-y divide-line">
             {complaints.data.map((c) => (
               <ComplaintRow key={c.id} complaint={c} now={now} />
             ))}
@@ -85,7 +114,7 @@ export function CallComplaintsScreen() {
       </Section>
 
       {setUp.allowed && <CallbackAddress />}
-    </div>
+    </PageStack>
   );
 }
 
@@ -95,10 +124,10 @@ function ComplaintRow({ complaint, now }: { complaint: AdminComplaint; now: numb
   const tone = dueTone(complaint, now);
   const detailId = `complaint-${complaint.id}`;
   return (
-    <li className="py-3.5 sm:px-2">
+    <li className="py-3.5 first:pt-0 last:pb-0">
       <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
         <div className="min-w-0">
-          <p className="flex flex-wrap items-center gap-2 text-body font-medium text-ink">
+          <p className="flex flex-wrap items-center gap-2 text-body font-semibold text-ink">
             <span className="[overflow-wrap:anywhere]">{complaint.tenant_name ?? complaint.tenant_id}</span>
             <StatusPill tone={status.tone}>{status.label}</StatusPill>
             {AWAITING_PROOF.has(complaint.status) && (
@@ -126,7 +155,7 @@ function ComplaintRow({ complaint, now }: { complaint: AdminComplaint; now: numb
         </button>
       </div>
       {open && (
-        <div id={detailId} className="mt-4 max-w-2xl space-y-5">
+        <div id={detailId} className="mt-4 space-y-5 rounded-card bg-surface-muted/60 px-4 py-4 sm:px-5">
           <ComplaintDetail complaint={complaint} />
         </div>
       )}
@@ -142,14 +171,14 @@ function ComplaintDetail({ complaint }: { complaint: AdminComplaint }) {
   return (
     <>
       <div>
-        <h3 className="text-body font-medium text-ink">Consent on file for this number</h3>
+        <h3 className="text-body font-semibold text-ink">Consent on file for this number</h3>
         {complaint.category && <p className="mt-0.5 text-meta text-ink-muted">Complaint: {complaint.category}</p>}
         {consent.length === 0 ? (
           <p className="mt-2 text-meta text-ink-muted">
             Nothing recorded here. Ask the client for their own record of the opt-in.
           </p>
         ) : (
-          <ul aria-label="Consent on file" className={`mt-2 ${HAIRLINE_LIST}`}>
+          <ul aria-label="Consent on file" className="mt-2 divide-y divide-line border-y border-line">
             {consent.map((e, i) => (
               <li key={`${e.captured_at}-${i}`} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2 text-meta">
                 <span className="text-ink">{formatIST(e.captured_at)}</span>
@@ -207,11 +236,12 @@ function CallbackAddress() {
   const address = show.data?.address;
   return (
     <Section
+      panel
       title="Set up"
       description="Set this address as the UCC callback URL on the phone company's complaints dashboard."
     >
       {address ? (
-        <SettingRows className="border-y border-line">
+        <SettingRows>
           <SettingRow
             label="Callback address"
             info="It holds our callback key. Paste it on the dashboard and nowhere else."
