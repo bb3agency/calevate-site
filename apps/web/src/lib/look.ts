@@ -110,6 +110,7 @@ const CONVERTED: readonly LookRoute[] = [
   { path: "/admin/announcements" },
   { path: "/admin/ops/alerts" },
   { path: "/admin/ops/pip-quality" },
+  { path: "/admin/ops/voice-comparison" },
 ];
 
 /** Never converted (founder, 14 Dec 2026: campaigns stay exactly as they are). Wins over any entry above. */

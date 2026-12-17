@@ -5,7 +5,9 @@ import {
   useAdminAccess,
   useAdminMe,
 } from "@/app/admin/access";
-import { PageHeader } from "@/components/console/pageHeader";
+import { PageTop } from "@/components/console/pageTop";
+import { PageStack } from "@/components/console/panel";
+import { useComparisonRounds, useComparisonSetup } from "@/lib/api/opsVoiceComparison";
 import { RestrictionNote } from "@/components/ui";
 import { useCopilotSurface } from "@/lib/copilot/registry";
 
@@ -40,14 +42,34 @@ export default function VoiceComparisonPage() {
     ],
   });
 
+  // The same queries the screen reads, so the sentence costs no request of its own.
+  const setup = useComparisonSetup(ready).data;
+  const rounds = useComparisonRounds(ready).data?.rounds;
+  const finished = rounds?.filter((round) => round.finished_at).length ?? 0;
+
   return (
-    <div className="max-w-4xl space-y-8 pb-12">
-      <PageHeader description="Hear Cartesia and Sarvam on the same lines, blind. No client is affected." />
+    <PageStack>
+      <PageTop
+        summary={
+          <>
+            {setup && rounds ? (
+              <>
+                {setup.sarvam_ready && setup.cartesia_ready ? "Both providers are ready. " : ""}
+                <b>
+                  {rounds.length} {rounds.length === 1 ? "round" : "rounds"}
+                </b>{" "}
+                so far, {finished} finished.{" "}
+              </>
+            ) : null}
+            Hear Cartesia and Sarvam on the same lines, blind. No client is affected.
+          </>
+        }
+      />
       {access.refused ? (
         <RestrictionNote reason={access.reason} />
       ) : (
         <VoiceComparisonScreen enabled={ready} />
       )}
-    </div>
+    </PageStack>
   );
 }
