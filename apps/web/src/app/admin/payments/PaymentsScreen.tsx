@@ -4,11 +4,13 @@ import { ServiceLogo } from "@/components/console/serviceLogo";
 import { useEffect, useState } from "react";
 
 import { useAdminAccess } from "@/app/admin/access";
-import { ADMIN_PAGE, HAIRLINE_LIST, StatusPill, sentenceCase } from "@/components/admin/kit";
+import { StatusPill, sentenceCase } from "@/components/admin/kit";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { ConfirmDialog } from "@/components/confirmDialog";
 import { EmptyState } from "@/components/console/emptyState";
-import { PageHeader } from "@/components/console/pageHeader";
+import { PageTop } from "@/components/console/pageTop";
+import { PageColumns, PageStack } from "@/components/console/panel";
+import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 import { Section, TEXT_ACTION, TEXT_DANGER_LOOK } from "@/components/console/section";
 import { SettingRow, SettingRows } from "@/components/console/settingRow";
 import { FileDrop } from "@/components/fileDrop";
@@ -77,11 +79,51 @@ export function PaymentsScreen() {
 
   if (access.refused) return <RestrictionNote reason={access.reason} />;
 
-  return (
-    <div className={ADMIN_PAGE}>
-      <PageHeader description="Is Razorpay taking payments, and what needs an answer. Refunds are on each client's Credits page." />
+  const owed = (disputes.data ?? []).filter(
+    (d) => d.status === "open" || (d.status === "under_review" && d.action_required),
+  );
+  const firstDue = owed.reduce<string | null>(
+    (soonest, d) => (d.respond_by && (soonest === null || Date.parse(d.respond_by) < Date.parse(soonest)) ? d.respond_by : soonest),
+    null,
+  );
 
+  return (
+    <PageStack>
+      <PageTop
+        summaryPending={status.isLoading}
+        summary={
+          <>
+            {status.data ? (
+              status.data.online_payments_available ? (
+                <>
+                  Razorpay is taking payments in <b>{status.data.mode ?? "unset"}</b> mode.{" "}
+                </>
+              ) : (
+                <>
+                  <b>Payments are not available.</b>{" "}
+                </>
+              )
+            ) : null}
+            {owed.length > 0 ? (
+              <>
+                <b>
+                  {owed.length} {owed.length === 1 ? "dispute needs" : "disputes need"} an answer
+                </b>
+                {firstDue ? <> by {formatIST(firstDue)}</> : null}.{" "}
+              </>
+            ) : null}
+            Is Razorpay taking payments, and what needs an answer. Refunds are on each client&apos;s Credits page.
+          </>
+        }
+      />
+
+      {/* The disputes carry a bank's deadline, so they lead; the set-up and the nightly check
+          stand beside them. */}
+      <PageColumns
+        side={
+          <>
       <Section
+        panel
       title={
         <span className="inline-flex items-center gap-2">
           <ServiceLogo service="razorpay" className="h-5 w-5" />
@@ -106,7 +148,7 @@ export function PaymentsScreen() {
                 <p>The key id belongs to {status.data.key_id_mode} mode, not {status.data.mode}.</p>
               )}
             </NoticeBox>
-            <dl className="grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-4">
+            <dl className="grid grid-cols-2 gap-x-4 gap-y-3">
               <Fact label="Key id">
                 {status.data.key_id_set ? `Set (${status.data.key_id_mode ?? "unknown mode"})` : "Not set"}
               </Fact>
@@ -116,7 +158,7 @@ export function PaymentsScreen() {
                 {status.data.provider_orders_available ? "Can be created" : "Cannot be created"}
               </Fact>
             </dl>
-            <SettingRows className="border-y border-line">
+            <SettingRows>
               <SettingRow
                 label="Webhook URL"
                 info="Register this address in the Razorpay dashboard, with the events below ticked."
@@ -137,38 +179,7 @@ export function PaymentsScreen() {
       </Section>
 
       <Section
-        title="Disputes"
-        description="Chargebacks on any client's payment. Answer before the respond-by date or the bank decides without us."
-        action={
-          <label className="flex items-center gap-2 text-meta text-ink-muted touch:min-h-11">
-            <input type="checkbox" checked={showClosed} onChange={(e) => setShowClosed(e.target.checked)} />
-            Show resolved disputes
-          </label>
-        }
-      >
-        {disputes.isLoading ? (
-          <Skeleton rows={2} label="Loading disputes" />
-        ) : disputes.data && disputes.data.length > 0 ? (
-          <>
-            <ul aria-label="Disputes" className={HAIRLINE_LIST}>
-              {disputes.data.map((d) => (
-                <DisputeRow key={d.dispute_id} dispute={d} canAct={operator.allowed} />
-              ))}
-            </ul>
-            {disputes.data.length >= DISPUTES_LIMIT && (
-              <p className="mt-2 text-meta text-ink-muted">
-                The newest {DISPUTES_LIMIT} are shown. Older ones are in the Razorpay dashboard.
-              </p>
-            )}
-          </>
-        ) : disputes.data ? (
-          <EmptyState message={showClosed ? "No disputes." : "No open disputes."} />
-        ) : (
-          <ProblemNotice error={disputes.error} onRetry={() => void disputes.refetch()} />
-        )}
-      </Section>
-
-      <Section
+        panel
         title="Reconciliation"
         info="Runs daily. Compares Razorpay's payments and refunds with the ledger, credits a payment whose webhook was lost, and raises an alarm for anything it cannot explain."
         description="Matches Razorpay against our ledger every day."
@@ -189,7 +200,7 @@ export function PaymentsScreen() {
         <div className="space-y-4">
           <ProblemNotice error={reconcile.error} />
           {reconcile.data && (
-            <SettingRows className="border-y border-line">
+            <SettingRows>
               <SettingRow
                 label="Checked"
                 value={`${reconcile.data.payments_seen} payments and ${reconcile.data.refunds_seen} refunds over ${reconcile.data.window_days} days.`}
@@ -209,7 +220,7 @@ export function PaymentsScreen() {
           {status.data && status.data.alarms.length > 0 && (
             <div>
               <h3 className="text-body font-semibold text-ink">Payment alarms, last 7 days</h3>
-              <ul className={`mt-2 ${HAIRLINE_LIST}`}>
+              <ul className="mt-2 divide-y divide-line">
                 {status.data.alarms.map((alarm) => (
                   <li
                     key={`${alarm.code}-${alarm.last_seen_at}`}
@@ -228,7 +239,44 @@ export function PaymentsScreen() {
         </div>
       </Section>
 
+          </>
+        }
+      >
       <Section
+        panel
+        title="Disputes"
+        description="Chargebacks on any client's payment. Answer before the respond-by date or the bank decides without us."
+        action={
+          <label className="flex items-center gap-2 text-meta text-ink-muted touch:min-h-11">
+            <input type="checkbox" checked={showClosed} onChange={(e) => setShowClosed(e.target.checked)} />
+            Show resolved disputes
+          </label>
+        }
+      >
+        {disputes.isLoading ? (
+          <Skeleton rows={2} label="Loading disputes" />
+        ) : disputes.data && disputes.data.length > 0 ? (
+          <>
+            <ul aria-label="Disputes" className="divide-y divide-line">
+              {disputes.data.map((d) => (
+                <DisputeRow key={d.dispute_id} dispute={d} canAct={operator.allowed} />
+              ))}
+            </ul>
+            {disputes.data.length >= DISPUTES_LIMIT && (
+              <p className="mt-2 text-meta text-ink-muted">
+                The newest {DISPUTES_LIMIT} are shown. Older ones are in the Razorpay dashboard.
+              </p>
+            )}
+          </>
+        ) : disputes.data ? (
+          <EmptyState message={showClosed ? "No disputes." : "No open disputes."} />
+        ) : (
+          <ProblemNotice error={disputes.error} onRetry={() => void disputes.refetch()} />
+        )}
+      </Section>
+
+      <Section
+        panel
       title={
         <span className="inline-flex items-center gap-2">
           <ServiceLogo service="razorpay" className="h-5 w-5" />
@@ -243,7 +291,7 @@ export function PaymentsScreen() {
               <EmptyState message="No payments in the last three days." />
             ) : (
               <>
-                <ul aria-label="Recent payments" className={HAIRLINE_LIST}>
+                <ul aria-label="Recent payments" className="divide-y divide-line">
                   {recent.data.map((p) => (
                     <li
                       key={p.payment_id}
@@ -277,7 +325,8 @@ export function PaymentsScreen() {
           </button>
         )}
       </Section>
-    </div>
+      </PageColumns>
+    </PageStack>
   );
 }
 
@@ -315,6 +364,8 @@ function DisputeRow({ dispute, canAct }: { dispute: Dispute; canAct: boolean }) 
     dispute.status === "open" || (dispute.status === "under_review" && dispute.action_required);
   const formId = `dispute-${dispute.dispute_id}`;
   const full = files.length >= EVIDENCE_MAX_FILES;
+  // A half-written contest is the operator's work: leaving the page asks first.
+  useUnsavedGuard(responding && (summary.trim() !== "" || files.length > 0));
 
   useEffect(() => {
     if (acceptFeedback.status === "success") setAccepting(false);
@@ -341,10 +392,10 @@ function DisputeRow({ dispute, canAct }: { dispute: Dispute; canAct: boolean }) 
   };
 
   return (
-    <li className="py-3.5 sm:px-2">
+    <li className="py-3.5 first:pt-0 last:pb-0">
       <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
         <div className="min-w-0">
-          <p className="flex flex-wrap items-center gap-2 text-body font-medium text-ink">
+          <p className="flex flex-wrap items-center gap-2 text-body font-semibold text-ink">
             <span>
               {dispute.tenant_name ?? dispute.tenant_id} · {formatINRExact(dispute.amount_inr)}
             </span>
@@ -361,7 +412,7 @@ function DisputeRow({ dispute, canAct }: { dispute: Dispute; canAct: boolean }) 
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
             <ActionButton
               variant="text"
-              className={TEXT_DANGER_LOOK}
+              className={`${TEXT_DANGER_LOOK} max-sm:mx-0!`}
               disabled={acceptFeedback.status === "pending"}
               onClick={() => setAccepting(true)}
             >
@@ -382,7 +433,7 @@ function DisputeRow({ dispute, canAct }: { dispute: Dispute; canAct: boolean }) 
         )}
       </div>
       {open && canAct && responding && (
-        <div id={formId} className="mt-4 max-w-xl space-y-4">
+        <div id={formId} className="mt-4 space-y-4 rounded-card bg-surface-muted/60 px-4 py-4">
           <label className="block">
             <span className={FIELD_LABEL}>Summary for the bank</span>
             <textarea
