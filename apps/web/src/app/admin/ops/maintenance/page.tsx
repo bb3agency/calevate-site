@@ -49,7 +49,6 @@ export default function MaintenancePage() {
       ) : read === undefined ? (
         // TanStack pauses a query while the browser is offline — no data, no error, not
         // loading — and that is no more "no window" than a failure is.
-        <Panel>
           <NoticeBox
             tone="warn"
             title="The maintenance board could not be read"
@@ -59,7 +58,6 @@ export default function MaintenancePage() {
               book one until this reads.
             </p>
           </NoticeBox>
-        </Panel>
       ) : read.current !== null ? (
         <CurrentWindow window={read.current} />
       ) : (

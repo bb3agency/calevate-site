@@ -142,11 +142,9 @@ export function ReplySpeedScreen() {
       ) : (
         <>
           {data?.public_page_enabled ? (
-            <Panel>
               <NoticeBox tone="warn" title="Public page switched on">
                 <p>The console flag is on, but no public page is built yet.</p>
               </NoticeBox>
-            </Panel>
           ) : null}
           <Panel>
             {report.error != null ? (

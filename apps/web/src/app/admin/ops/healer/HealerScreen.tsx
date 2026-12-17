@@ -168,7 +168,7 @@ function Overview({ data }: { data: HealerOverview }) {
   const pausedRepairs = data.playbooks.filter((p) => p.paused).length;
   return (
     <>
-    <Panel className="space-y-3 empty:hidden">
+    <div className="flex flex-col gap-3 empty:hidden">
       {!data.enabled && (
         <NoticeBox
           tone="stop"
@@ -221,7 +221,7 @@ function Overview({ data }: { data: HealerOverview }) {
           </p>
         </NoticeBox>
       )}
-    </Panel>
+    </div>
     <Panel>
       <div className="grid grid-cols-2 gap-x-4 gap-y-5">
         <Metric

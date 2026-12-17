@@ -500,13 +500,11 @@ export function ReplyTimesReport({ report }: { report: ReplyTimeReport }) {
   return (
     <PageStack className="pb-0">
       {!report.complete && (
-        <Panel>
         <NoticeBox tone="warn" title="These figures cover only the most recent calls">
           <p>
             This window held more calls than one report reads. Narrow the window for a complete answer.
           </p>
         </NoticeBox>
-        </Panel>
       )}
 
       {empty ? (

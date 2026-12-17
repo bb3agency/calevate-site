@@ -205,7 +205,6 @@ export function AlertsScreen() {
           {/* The row that must never be quiet: an alarm loud enough to email that did not
               email means the one mechanism that tells the operator failed. */}
           {data !== undefined && data.open_unmailed_pages > 0 && (
-            <Panel>
             <NoticeBox
               tone="stop"
               title="Some alarms that should have emailed did not"
@@ -217,7 +216,6 @@ export function AlertsScreen() {
                 and the alert mailbox.
               </p>
             </NoticeBox>
-            </Panel>
           )}
 
           {/* §52: in flight gets a skeleton; failed is the refusal and nothing else. */}
@@ -293,11 +291,9 @@ function Board({ report }: { report: AlertReport }) {
       </Section>
 
       {openTotal === 0 && report.episodes.length > 0 && (
-        <Panel>
         <NoticeBox tone="ok" title="Nothing is happening right now">
           <p>Every alarm below has stopped. They are kept so you can see how often.</p>
         </NoticeBox>
-        </Panel>
       )}
 
       {/* The window the SERVER answered for, not the one the control asked for. */}

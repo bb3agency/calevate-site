@@ -475,7 +475,6 @@ function LanguageReview({ view }: { view: LanguageStyle }) {
       sideFirst
       side={
         <>
-      <Panel>
       <NoticeBox
         tone={view.review === "native_reviewed" ? "ok" : "warn"}
         icon={<CircleAlert aria-hidden className="h-5 w-5" />}
@@ -489,7 +488,6 @@ function LanguageReview({ view }: { view: LanguageStyle }) {
           {stamp ?? "Not reviewed yet."} {view.approved} of {view.total} entries approved.
         </p>
       </NoticeBox>
-      </Panel>
 
       <Section panel title="Publish">
         <PublishForm view={view} />

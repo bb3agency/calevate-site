@@ -401,7 +401,6 @@ function ClientTable({ data }: { data: FleetSpend }) {
 export function UnpricedNotice({ count }: { count: number }) {
   if (count === 0) return null;
   return (
-    <Panel>
     <NoticeBox tone="warn" title={`${formatCount(count)} usage ${count === 1 ? "row has" : "rows have"} no cost this month`}>
       <p>
         A rate or fee was not recorded, so the costs above are floors and the margins are
@@ -415,7 +414,6 @@ export function UnpricedNotice({ count }: { count: number }) {
         .
       </p>
     </NoticeBox>
-    </Panel>
   );
 }
 

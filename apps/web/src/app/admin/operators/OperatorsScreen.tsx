@@ -145,7 +145,6 @@ export function OperatorsScreen({
       />
 
       {restriction && (
-        <Panel>
         <NoticeBox
           tone="warn"
           title="We could not check what you may do here"
@@ -153,11 +152,9 @@ export function OperatorsScreen({
           <p>{restriction}</p>
           <p>The controls below stay closed until we know. Only a super admin may use them anyway.</p>
         </NoticeBox>
-        </Panel>
       )}
 
       {added && (
-        <Panel>
         <NoticeBox
           tone="ok"
           title={`Setup link sent to ${added.email ?? operatorLabel(added)}`}
@@ -168,7 +165,6 @@ export function OperatorsScreen({
             below. We cannot show or forward the link: only its fingerprint is stored.
           </p>
         </NoticeBox>
-        </Panel>
       )}
 
       <Panel>
