@@ -125,8 +125,8 @@ export function SessionsSection({
   const busy = signOutFeedback.status === "pending" || signOutAllFeedback.status === "pending";
 
   return (
-    <Section title="Sessions" description={lifetime}>
-      <SettingRows className="border-y border-line">
+    <Section panel title="Sessions" description={lifetime}>
+      <SettingRows className="-my-3.5">
         <SettingRow
           label="This browser"
           action={
@@ -159,7 +159,7 @@ export function SessionsSection({
         />
       </SettingRows>
       {signOut.error != null && (
-        <div className="mt-3">
+        <div className="mt-6">
           <AuthProblemNotice error={signOut.error} />
         </div>
       )}

@@ -31,7 +31,7 @@ export type BandWeight = "anchor" | "standard" | "quiet";
 const GROUND: Record<ChapterTone, string> = {
   app: "border-t border-line",
   raised: "border-t border-line bg-surface",
-  // A tint, not a fill: cards inside stay `bg-surface` and lift off it.
+  // A tint, not a fill: cards inside stay `bg-surface` and stand on it.
   brand: "border-t border-line bg-brand-soft/60 dark:bg-brand-strong/10",
   // No top border: the colour change is the boundary, and a hairline over it reads as a
   // seam. `text-white` here so a child that forgets a tone inherits a legible one.
@@ -70,16 +70,16 @@ export const HOME = {
   /** Gap between items in a grid. */
   itemGap: "gap-5 sm:gap-6",
   /** A panel at the scale this page reads at. `CARD` is the console's 20/24px padding. */
-  panel: "rounded-2xl border border-line bg-surface p-5 shadow-card sm:p-8",
+  panel: "rounded-xl border border-line bg-surface p-5 sm:p-8",
   /**
-   * A panel that answers a pointer: 2px of lift and a stronger shadow. The transition
-   * names its properties because these panels sit inside `Reveal`s, and GSAP writes
-   * `opacity`/`transform` inline every frame — bare `transition` would chase each frame.
-   * Tailwind's `-translate-y-*` sets the separate `translate` property GSAP never touches.
-   * Hover-only (Tailwind 4 gates `hover:` to hover-capable pointers).
+   * A panel that answers a pointer: its line turns green. No lift and no shadow, because a
+   * resting panel in the console has neither. The transition names its property because
+   * these panels sit inside `Reveal`s, and GSAP writes `opacity`/`transform` inline every
+   * frame — bare `transition` would chase each frame. Hover-only (Tailwind 4 gates `hover:`
+   * to hover-capable pointers).
    */
   panelLift:
-    "transition-[translate,border-color,box-shadow] duration-(--duration-base) ease-out hover:-translate-y-0.5 hover:border-brand/40 hover:shadow-raised",
+    "transition-[border-color] duration-(--duration-base) ease-out hover:border-brand-strong/50",
 } as const;
 
 /** A chapter: one ground, one subject, one shell. */

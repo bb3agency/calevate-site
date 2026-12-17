@@ -22,6 +22,7 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 
 import { BrandWordmark } from "@/components/brand";
+import { LookMarker } from "@/components/lookMarker";
 import { VoiceWave } from "@/components/illustration/voiceWave";
 import { OfflineBanner } from "@/components/offline";
 
@@ -39,17 +40,17 @@ export function AuthPageFrame({
   aside?: ReactNode;
   width?: "narrow" | "wide";
   /**
-   * `surface` (white) for a signed-in settings page, which reads as part of the console
-   * (REDESIGN-2: the client content area is `--surface`, grouping is hairlines, not
-   * cards). `app` (the recessed grey) for the public doors, where the form is a bounded
-   * card that needs the ground to stand on.
+   * `surface` for a signed-in settings page, which reads as part of the console: it stands
+   * on the console's own `--page` ground (white in the khata look, the canvas under its white
+   * panels in the WHYB look). `app` for the public doors, where the form is a bounded card
+   * that needs the ground to stand on.
    */
   ground?: "app" | "surface";
   children: ReactNode;
 }) {
   return (
     <div
-      className={`isolate flex min-h-0 flex-1 flex-col overflow-y-auto ${ground === "surface" ? "bg-surface" : "bg-app"}`}
+      className={`isolate flex min-h-0 flex-1 flex-col overflow-y-auto ${ground === "surface" ? "bg-(--page)" : "bg-app"}`}
     >
       {/* The public doors only: on `surface` the frame is a signed-in settings page that
           reads as part of the console, where a moving field is noise. `isolate` makes this
@@ -59,6 +60,7 @@ export function AuthPageFrame({
       {/* Offline matters MORE here than inside the consoles: a sign-in that cannot reach
           the API fails with a message about the request, and a person who cannot see that
           their connection is gone reads it as "my password is wrong". */}
+      <LookMarker />
       <OfflineBanner />
       <div
         className={`flex flex-1 flex-col ${
@@ -71,7 +73,7 @@ export function AuthPageFrame({
                 accessible name — "Calevate". */}
             <Link
               href="/"
-              className={`flex items-center rounded-md touch:min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 ${ground === "surface" ? "focus-visible:ring-offset-surface" : "focus-visible:ring-offset-app"}`}
+              className={`flex items-center rounded-md touch:min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 ${ground === "surface" ? "focus-visible:ring-offset-(--page)" : "focus-visible:ring-offset-app"}`}
             >
               <BrandWordmark height={36} />
             </Link>
@@ -94,7 +96,7 @@ export function AuthPageFrame({
           </footer>
         </div>
         {aside ? (
-          <aside className="relative hidden min-w-0 overflow-hidden border-l border-line bg-surface lg:flex lg:flex-col lg:justify-center">
+          <aside className="relative hidden min-w-0 overflow-hidden border-l border-line bg-brand-soft/60 lg:flex lg:flex-col lg:justify-center">
             {aside}
           </aside>
         ) : null}
@@ -103,10 +105,10 @@ export function AuthPageFrame({
   );
 }
 
-/** The card a form sits in: one hairline, one soft shadow, generous padding. */
+/** The card a form sits in: one hairline, generous padding, no shadow (a resting panel has none). */
 export function AuthCard({ children }: { children: ReactNode }) {
   return (
-    <div className="rounded-2xl border border-line bg-surface p-5 shadow-card sm:p-7">
+    <div className="rounded-xl border border-line bg-surface p-5 sm:p-7">
       {children}
     </div>
   );

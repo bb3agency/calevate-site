@@ -108,9 +108,9 @@ function AdminSessionBody() {
         </div>
       ) : null}
 
-      <div className="mt-10 space-y-10">
-        <Section title="Sign-in">
-          <SettingRows className="border-y border-line">
+      <div className="mt-6 flex flex-col gap-(--panel-gap,2.5rem)">
+        <Section panel title="Sign-in">
+          <SettingRows className="-my-3.5">
             <EmailRow
               authn={adminAuthn}
               email={me.data?.email}
