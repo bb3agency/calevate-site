@@ -318,6 +318,19 @@
   display: none;
 }
 
+/* A failed or missing page: its words and ways out on one white sheet on the canvas. */
+:root:has([data-look="whyb"]) [data-failure-sheet] {
+  border: 1px solid var(--line);
+  border-radius: var(--card-radius);
+  background-color: var(--surface);
+  padding: 1.75rem var(--panel-x);
+}
+@media (min-width: 40rem) {
+  :root:has([data-look="whyb"]) [data-failure-sheet] {
+    padding: 2.25rem 2rem;
+  }
+}
+
 /* A route's loading outline stands on the same sheet as the page it stands for. It is drawn by the
    server, so it cannot be a `Panel`. */
 :root:has([data-look="whyb"]) [data-loading-sheet] {

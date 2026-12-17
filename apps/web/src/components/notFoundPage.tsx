@@ -20,6 +20,7 @@
 import { usePathname } from "next/navigation";
 
 import { NotFoundScreen, type Exit } from "@/components/failureScreen";
+import { LookMarker } from "@/components/lookMarker";
 import { adminConsoleUrl, clientConsoleUrl } from "@/lib/consoleOrigin";
 
 const HOME: Exit = { href: "/", label: "Go to the homepage" };
@@ -31,7 +32,10 @@ const HOME: Exit = { href: "/", label: "Go to the homepage" };
  * refused outright. An exit from a not-found page that lands on another not-found page is
  * the worst possible version of this defect.
  */
-const CONSOLE: Exit = { href: clientConsoleUrl("/c"), label: "Open your console" };
+const CONSOLE: Exit = {
+  href: clientConsoleUrl("/c"),
+  label: "Open your console",
+};
 const LEGAL: Exit = { href: "/legal", label: "Legal documents" };
 
 /** The way out, chosen for where the reader was when the address failed. */
@@ -51,13 +55,16 @@ function exitsFor(pathname: string | null): Exit[] {
 
 export function NotFoundPage() {
   return (
-    <NotFoundScreen
-      detail={
-        "The address you followed does not exist here — it may have been mistyped, or the " +
-        "page may have moved since the link was made. Nothing is broken, and nothing has " +
-        "been lost."
-      }
-      exits={exitsFor(usePathname())}
-    />
+    <>
+      <LookMarker anywhere />
+      <NotFoundScreen
+        detail={
+          "The address you followed does not exist here — it may have been mistyped, or the " +
+          "page may have moved since the link was made. Nothing is broken, and nothing has " +
+          "been lost."
+        }
+        exits={exitsFor(usePathname())}
+      />
+    </>
   );
 }
