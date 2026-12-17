@@ -179,7 +179,8 @@ export function WhatsAppAdminScreen() {
             title="New clients this week"
             description="Meta limits how many new businesses a Tech Provider connects in any 7 days."
           >
-            <div className="space-y-2">
+            {/* The bar's own label is cut to one line; here it has room to wrap whole. */}
+          <div className="space-y-2 [&_.truncate]:whitespace-normal">
               <ProgressBar
                 value={data.week_count}
                 max={data.weekly_limit}
