@@ -132,6 +132,7 @@ export function CallTop({
   back: PageTopProps["back"];
   sourceHref: (source: CallSource) => string;
 }) {
+  const named = Boolean(detail.lead_name?.trim());
   const source = callSource(detail);
   const live = isLive(detail);
   const { words, family } = callResult(detail);
@@ -163,9 +164,10 @@ export function CallTop({
       summary={
         <span className="flex flex-col gap-1">
           <span role="list" aria-label="About this call" className="flex flex-wrap items-center gap-x-3 gap-y-1 tabular-nums">
+            {/* With no lead name the number is the title, so only its copy button sits here. */}
             {detail.caller_e164 && (
               <span role="listitem" className="inline-flex items-center gap-1 text-ink">
-                <MonoValue>{formatPhone(detail.caller_e164)}</MonoValue>
+                {named ? <MonoValue>{formatPhone(detail.caller_e164)}</MonoValue> : null}
                 <CopyButton value={detail.caller_e164} label="Copy phone number" />
               </span>
             )}
