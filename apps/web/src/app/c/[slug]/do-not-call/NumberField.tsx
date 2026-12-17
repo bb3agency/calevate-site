@@ -231,7 +231,7 @@ function AddResult({ result }: { result: { added: number; already_suppressed: nu
   ];
   return (
     <div className="settings-enter space-y-3 border-t border-line pt-4">
-      <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-3">
+      <dl className="grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-3">
         {counts.map((count) => (
           <div key={count.label}>
             <dt className="text-meta text-ink-muted">{count.label}</dt>

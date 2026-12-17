@@ -382,6 +382,12 @@ describe("every scroll container can be reached from a keyboard", () => {
       "The campaign call flow is a two-way plane (steps across, scenarios down), which " +
       "`ScrollRegion` does not model, so it carries `role=region` + `aria-label` + " +
       "`tabIndex={0}` inline, and the assertion checks that.",
+    "components/interior/segmented-control.tsx":
+      "A phone's strip of filter labels (`LongRow`) is a radio group whose every option takes " +
+      "focus by the arrow keys (roving tabindex, the WAI-ARIA radio group pattern), and the " +
+      "browser scrolls a focused option into view, so nothing hidden is out of a keyboard's " +
+      "reach. A `tabIndex={0}` on the strip would add a second tab stop the pattern forbids. " +
+      "The assertion checks the strip is that radio group.",
   };
 
   it("is a ScrollRegion, or is focusable in its own right", () => {
@@ -401,7 +407,11 @@ describe("every scroll container can be reached from a keyboard", () => {
         // An exemption is from the COMPONENT, never from the rule: the site still has to
         // take focus. The attributes sit in the same element, within a few lines.
         const near = source.slice(Math.max(0, i - 8), i + 8).join(" ");
-        if (key !== "components/ui.tsx" && !/tabIndex=\{0\}/.test(near)) {
+        const reachable =
+          key === "components/interior/segmented-control.tsx"
+            ? /role="radiogroup"/.test(near) && /role="radio"/.test(source.slice(i, i + 30).join(" "))
+            : /tabIndex=\{0\}/.test(near);
+        if (key !== "components/ui.tsx" && !reachable) {
           unreachable.push(`${rel(file)}:${i + 1} — exempted from ScrollRegion but not focusable`);
         }
       });
