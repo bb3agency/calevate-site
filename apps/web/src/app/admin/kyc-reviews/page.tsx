@@ -51,7 +51,7 @@ const COLUMNS: DataColumn<KycReviewItem>[] = [
     width: "fit",
     cell: (item) => (item.submitted_at ? formatIST(item.submitted_at) : null),
   },
-  { id: "open", header: "", width: "fit", align: "right", card: "block", cell: () => <RowActionFace>Review</RowActionFace> },
+  { id: "open", header: "Review", renderHeader: () => null, width: "fit", align: "right", card: "block", cell: () => <RowActionFace>Review</RowActionFace> },
 ];
 
 /**
