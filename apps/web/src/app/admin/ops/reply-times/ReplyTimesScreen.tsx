@@ -4,7 +4,8 @@ import { useState } from "react";
 
 import { useAdminAccess } from "@/app/admin/access";
 import { InfoTip } from "@/components/console/infoTip";
-import { PageHeader } from "@/components/console/pageHeader";
+import { PageTop } from "@/components/console/pageTop";
+import { PageStack, Panel } from "@/components/console/panel";
 import { SegmentedControl } from "@/components/interior/segmented-control";
 import { ProblemNotice, RestrictionNote, Skeleton } from "@/components/ui";
 import {
@@ -18,7 +19,7 @@ import {
 import { useCopilotSurface } from "@/lib/copilot/registry";
 import { asText } from "@/lib/copilot/types";
 
-import { ReplyTimesReport } from "./ReplyTimesReport";
+import { OverTargetSummary, ReplyTimesReport } from "./ReplyTimesReport";
 
 /**
  * The console half of `GET /v1/ops/reply-times` (D-770): how long callers waited for the
@@ -138,10 +139,12 @@ export function ReplyTimesScreen() {
   });
 
   return (
-    <div className="max-w-6xl space-y-10 pb-12">
-      <PageHeader
-        description={
+    <PageStack>
+      <PageTop
+        summaryPending={!access.refused && !data && report.error == null}
+        summary={
           <>
+            {data && !data.empty_reason ? <OverTargetSummary report={data} /> : null}
             How long callers waited for the first word of an answer, as the voice platform
             measured it on each call, and where each turn&rsquo;s wait went.{" "}
             <InfoTip label="What these figures are">
@@ -165,33 +168,34 @@ export function ReplyTimesScreen() {
             </InfoTip>
           </>
         }
+        actions={
+          access.refused ? undefined : (
+            <SegmentedControl
+              label="Window"
+              value={String(days)}
+              onValueChange={(value) => setDays(Number(value))}
+              options={WINDOW_CHOICES.map((choice) => ({
+                value: String(choice),
+                label: `Last ${windowLabel(choice)}`,
+              }))}
+            />
+          )
+        }
       />
 
       {access.refused ? (
         <RestrictionNote reason={access.reason} />
+      ) : report.error != null ? (
+        <Panel>
+          <ProblemNotice error={report.error} what="The response-time report could not be read." onRetry={() => void report.refetch()} />
+        </Panel>
+      ) : !data ? (
+        <Panel>
+          <Skeleton rows={6} label="Loading the response-time report" />
+        </Panel>
       ) : (
-        <>
-          <SegmentedControl
-            label="Window"
-            value={String(days)}
-            onValueChange={(value) => setDays(Number(value))}
-            options={WINDOW_CHOICES.map((choice) => ({
-              value: String(choice),
-              label: `Last ${windowLabel(choice)}`,
-            }))}
-          />
-
-          {report.error != null && (
-            <ProblemNotice error={report.error} onRetry={() => void report.refetch()} />
-          )}
-
-          {!data ? (
-            report.error ? null : <Skeleton rows={6} label="Loading the response-time report" />
-          ) : (
-            <ReplyTimesReport report={data} />
-          )}
-        </>
+        <ReplyTimesReport report={data} />
       )}
-    </div>
+    </PageStack>
   );
 }
