@@ -448,10 +448,11 @@ export default async function PricingPage() {
               by line months later.
             </p>
           </Reveal>
-          {/* ONE card in three cells rather than three cards: a homogeneous list is rows in
-              one surface (UX-DOCTRINE §1), as the homepage's cost chapter does it. */}
+          {/* ONE card in cells rather than separate cards: a homogeneous list is rows in
+              one surface (UX-DOCTRINE §1), as the homepage's cost chapter does it. Two by two:
+              the four items in three columns left an empty grey cell. */}
           <Reveal className="mt-10 overflow-hidden rounded-xl border border-line sm:mt-12">
-            <div className="grid grid-cols-1 gap-px bg-line lg:grid-cols-3">
+            <div className="grid grid-cols-1 gap-px bg-line sm:grid-cols-2">
               {metered(step).map(({ title, body }) => (
                 <section key={title} className="bg-surface p-5 sm:p-8">
                   <h3 className="text-[17px] font-semibold text-ink sm:text-xl">{title}</h3>
