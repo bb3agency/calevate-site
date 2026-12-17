@@ -77,7 +77,7 @@ function withPlaceholders(source: string): ReactNode[] {
     out.push(
       <mark
         key={`${at}-${match[0]}`}
-        className="rounded-sm bg-amber-200/70 px-1 font-mono text-[0.9em] text-ink dark:bg-amber-400/25"
+        className="rounded-sm bg-warn-soft px-1 font-mono text-[0.9em] text-ink"
       >
         {match[0]}
       </mark>,
@@ -204,7 +204,7 @@ function Block({ block }: { block: LegalBlock }) {
             </caption>
             {/* eslint-disable-next-line jsx-a11y/no-redundant-roles -- the reflow removes it */}
             <thead role="rowgroup" className={reflow.head}>
-              <tr role="row" className="border-y border-line bg-surface">
+              <tr role="row" className="border-y border-line bg-app">
                 {block.columns.map((column) => (
                   <th
                     key={column}
@@ -247,10 +247,10 @@ function Block({ block }: { block: LegalBlock }) {
       return (
         <aside
           className={
-            `mt-6 rounded-2xl border p-5 sm:p-6 print:border-black/40 ${PROSE_MEASURE} ` +
+            `mt-6 rounded-xl border p-5 sm:p-6 print:border-black/40 ${PROSE_MEASURE} ` +
             (warning
-              ? "border-amber-500/40 bg-amber-50/70 dark:bg-amber-400/10"
-              : "border-brand/25 bg-brand-soft/50 dark:bg-brand/10")
+              ? "border-warn-line bg-warn-soft"
+              : "border-success-line bg-brand-soft")
           }
         >
           {/* The tone in words. Colour is not a signal a screen reader can use, and it is
@@ -262,7 +262,7 @@ function Block({ block }: { block: LegalBlock }) {
           <p className="flex items-center gap-2 text-sm font-semibold text-ink-muted">
             <span
               aria-hidden
-              className={`h-2 w-2 rounded-full ${warning ? "bg-amber-500" : "bg-brand"}`}
+              className={`h-2 w-2 rounded-full ${warning ? "bg-chart-warn" : "bg-brand"}`}
             />
             {warning ? "Important" : "Note"}
           </p>
@@ -382,7 +382,7 @@ function TableOfContents({ doc }: { doc: LegalDocument }) {
 export function PendingReviewBanner() {
   if (!PENDING_LEGAL_REVIEW) return null;
   return (
-    <aside className="rounded-card border-2 border-dashed border-amber-500 bg-amber-50/70 p-4 dark:bg-amber-400/10">
+    <aside className="rounded-card border-2 border-dashed border-warn-line bg-warn-soft p-4">
       {/* `text-ink-muted` on a tinted ground — see the tone label above. */}
       <p className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
         Draft — not yet in force
@@ -505,9 +505,14 @@ export function LegalDocumentPage({ doc }: { doc: LegalDocument }) {
           </div>
 
           <div className="min-w-0 flex-1">
-            {doc.sections.map((section) => (
-              <Section key={section.id} section={section} />
-            ))}
+            {/* The text on one white sheet. Printed, the sheet goes and the text stands on
+                the paper; it never keeps a section whole (`break-inside-avoid`), or a long
+                section would leave a page blank before it. */}
+            <div className="rounded-xl border border-line bg-surface p-5 sm:p-8 lg:p-10 print:rounded-none print:border-0 print:bg-transparent print:p-0">
+              {doc.sections.map((section) => (
+                <Section key={section.id} section={section} />
+              ))}
+            </div>
 
             <nav
               aria-label="Other legal documents"
