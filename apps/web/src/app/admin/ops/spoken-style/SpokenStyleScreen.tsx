@@ -542,6 +542,7 @@ function LanguageReview({ view }: { view: LanguageStyle }) {
                 onCancel={() => setAdding(null)}
               />
             )}
+            {entries.length > 0 ? (
             <ul className="divide-y divide-line">
               {entries.map((entry) => {
                 const id = `${entry.kind}:${entry.key}`;
@@ -563,6 +564,7 @@ function LanguageReview({ view }: { view: LanguageStyle }) {
                 );
               })}
             </ul>
+            ) : null}
           </Section>
         );
       })}
