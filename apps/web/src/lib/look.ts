@@ -118,6 +118,7 @@ const CONVERTED: readonly LookRoute[] = [
   { path: "/admin/ops/reply-times" },
   { path: "/admin/qa-sampling", exact: true },
   { path: "/admin/qa-sampling/*" },
+  { path: "/admin/spend" },
 ];
 
 /** Never converted (founder, 14 Dec 2026: campaigns stay exactly as they are). Wins over any entry above. */
