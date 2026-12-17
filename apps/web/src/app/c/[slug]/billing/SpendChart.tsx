@@ -104,7 +104,17 @@ export function SpendOverTime({ session, allowed }: { session: Session; allowed:
       ) : (
         <div className="space-y-5">
           <MetricRow className="gap-y-4">
-            <Metric label="Spent" value={formatINR(data.spent_inr)} />
+            {/* With all four parts the row of four left the fifth figure alone on a second line; the
+                total then stands above its parts instead. */}
+            <Metric
+              label="Spent"
+              value={formatINR(data.spent_inr)}
+              className={
+                [data.number_rental_inr, data.ai_assist_inr, data.adjustments_inr].every(hasNonZeroDigit)
+                  ? "col-span-full"
+                  : ""
+              }
+            />
             <Metric label="Calls" value={formatINR(data.calls_inr)} />
             {hasNonZeroDigit(data.number_rental_inr) && (
               <Metric label="Phone number rental" value={formatINR(data.number_rental_inr)} />
