@@ -138,7 +138,8 @@ function TenantHeader({ tenant }: { tenant: TenantSummary }) {
   const typeLabel = tenant.vertical_template ? labelOf(tenant.vertical_template) : "";
   return (
     // A grey chip's own ground is the canvas's, so here it takes the hairline's grey.
-    <header className={`flex flex-wrap items-start justify-between gap-x-6 gap-y-3 ${look ? "[--chip-neutral:var(--line)]" : ""}`}>
+    // A div, not a <header>: the console's own header is the page banner, and a second one is a duplicate landmark (axe).
+    <div className={`flex flex-wrap items-start justify-between gap-x-6 gap-y-3 ${look ? "[--chip-neutral:var(--line)]" : ""}`}>
       <div className="min-w-0 flex-1 basis-64">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
           <h1
@@ -182,7 +183,7 @@ function TenantHeader({ tenant }: { tenant: TenantSummary }) {
         <Eye aria-hidden className="h-4 w-4" />
         View as client
       </Link>
-    </header>
+    </div>
   );
 }
 

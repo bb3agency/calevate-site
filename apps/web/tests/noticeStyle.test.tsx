@@ -145,6 +145,12 @@ const ALLOWED: Record<string, string> = {
   "components/voicePicker.tsx": "selected option",
   "components/copilot/workspace/Routines.tsx": "selected day toggle",
   "app/c/[slug]/lead-sources/CallingPlan.tsx": "selected day and retry toggles",
+  "app/admin/ops/voice-comparison/VoiceComparisonScreen.tsx": "the chosen score among five, not a notice",
+  // A form, not a notice: the inset that asks for a reason and the typed phrase before an
+  // operator's account is changed, red only for revoke and promote.
+  "app/admin/operators/rowConfirmations.tsx": "confirmation form inset",
+  "app/(public)/compare/[slug]/page.tsx": "marketing page (the unpublished-draft bar)",
+  "components/marketing/home/closing.tsx": "marketing page (a link's hover ground)",
 };
 
 /** Other lanes are editing these right now; they move with the rest in the next pass. */
