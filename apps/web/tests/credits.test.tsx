@@ -212,10 +212,8 @@ const LOTS = {
 
 /**
  * THE STATEMENT THE TRANSACTIONS TAB ASKS FOR, as this deployment actually issues it: a
- * BILL OF SUPPLY. WHYB Voice is not registered for GST (`billing/gst.py`), so CGST s.32
- * forbids collecting tax, Rule 49 makes this the document, and `gst_inr` is ₹0 with the
- * `estimated_*` fields carrying what 18% WOULD add once registered — labelled an estimate
- * so nothing renders it as due.
+ * an INVOICE with no GST. WHYB Voice is not registered for GST (`billing/gst.py`), so CGST
+ * s.32 forbids collecting tax and `gst_inr` is ₹0.
  */
 const INVOICE_MONTH = new Date()
   .toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" })
@@ -225,8 +223,9 @@ const BILL_OF_SUPPLY: Invoice = {
   invoice_number: "WHV2608000192f0aa",
   month: INVOICE_MONTH,
   generated_at: "2026-09-01T04:30:00Z",
-  document_type: "bill_of_supply",
-  tax_note: `Bill of supply. ${GST_STATUS_SENTENCE} No input tax credit can be claimed against this document.`,
+  issued_at: null,
+  document_type: "invoice",
+  tax_note: `${GST_STATUS_SENTENCE} No input tax credit can be claimed against this invoice.`,
   supplier: {
     legal_name: "WHYB Voice",
     address: "Hyderabad",

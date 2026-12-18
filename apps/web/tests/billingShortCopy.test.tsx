@@ -259,7 +259,7 @@ function routes(over: Record<string, unknown> = {}, online = true) {
     },
     [HUB_STATEMENTS_ROUTE]: {
       statements: [
-        { month: MONTH, closed: false, document_type: "bill_of_supply", invoice_number: "WHV-202610-0001", total_inr: "2809.00", credit_added_inr: "2000.00", wallet_spent_inr: "2809.00", calls: 96, minutes_used: "412.50" },
+        { month: MONTH, closed: false, document_type: "invoice", invoice_number: "WHV-202610-0001", total_inr: "2809.00", credit_added_inr: "2000.00", wallet_spent_inr: "2809.00", calls: 96, minutes_used: "412.50" },
       ],
       next_before: null,
     },

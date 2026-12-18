@@ -1656,3 +1656,72 @@ class PlatformFeePayment(PKMixin, Base):
 
 
 # Referenced (not yet modeled — M2): invoices, engine_capacity.
+
+
+class InvoiceSerialCounter(Base):
+    """The last serial issued in one financial year — the ONE platform-wide invoice series
+    (`billing/invoice_series.py`).
+
+    A counter row rather than `MAX(serial_no) + 1` over `issued_invoices`, because that
+    table is tenant-isolated: under a tenant's session MAX sees only that tenant's rows, so
+    two clients would both be handed serial 1. No tenant data lives here, so the table needs
+    no tenant policy. Rather than a Postgres SEQUENCE, because `nextval` is not rolled back:
+    an issuance that fails after taking a number leaves a gap, and Rule 46(b)/49(b) want a
+    CONSECUTIVE series. The upsert that bumps this row holds its lock until the issuing
+    transaction ends, and a rollback returns the number.
+
+    A trigger (migration) allows only `last_serial + 1` and no DELETE, so the series cannot
+    be wound back to re-issue a number.
+    """
+
+    __tablename__ = "invoice_serial_counters"
+    __table_args__ = (
+        CheckConstraint("financial_year ~ '^[0-9]{2}-[0-9]{2}$'", name="fy_shape"),
+        CheckConstraint("last_serial > 0", name="serial_positive"),
+    )
+
+    # `26-27` for 1 April 2026 to 31 March 2027, the IST financial year.
+    financial_year: Mapped[str] = mapped_column(Text, primary_key=True)
+    last_serial: Mapped[int] = mapped_column(Integer, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(server_default=func.now(), nullable=False)
+
+
+class IssuedInvoice(PKMixin, Base):
+    """A monthly invoice as ISSUED: its number, its date and the document itself, frozen.
+
+    Before this table a statement was only ever derived (`billing/invoice.py`), so nothing
+    could remember "the 123rd invoice of this financial year". An issued document must not
+    change afterwards — a later setting (a GSTIN entered, an address changed) or a late
+    ledger row would otherwise re-render a document the client already filed — so the whole
+    document is kept as issued in `document`, and the reader returns it verbatim.
+
+    Append-only (hard rule 4). A correction is a new document (a credit note once
+    registered), never an edit of this row.
+    """
+
+    __tablename__ = "issued_invoices"
+    __table_args__ = (
+        CheckConstraint("month ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'", name="month_shape"),
+        CheckConstraint("financial_year ~ '^[0-9]{2}-[0-9]{2}$'", name="fy_shape"),
+        CheckConstraint("serial_no > 0", name="serial_positive"),
+        # Rule 46(b) / 49(b): at most sixteen characters of letters, digits, '-' and '/'.
+        CheckConstraint("invoice_number ~ '^[A-Za-z0-9/-]{1,16}$'", name="number_shape"),
+        CheckConstraint("document_type IN ('invoice', 'tax_invoice')", name="document_type_enum"),
+        # One document per client-month, one serial per financial year, one number ever.
+        Index("ux_issued_invoices_tenant_month", "tenant_id", "month", unique=True),
+        Index("ux_issued_invoices_fy_serial", "financial_year", "serial_no", unique=True),
+        Index("ux_issued_invoices_number", "invoice_number", unique=True),
+    )
+
+    tenant_id: Mapped[UUID] = mapped_column(
+        ForeignKey("organizations.id", ondelete="RESTRICT"), nullable=False
+    )
+    month: Mapped[str] = mapped_column(Text, nullable=False)  # 'YYYY-MM' (IST)
+    financial_year: Mapped[str] = mapped_column(Text, nullable=False)
+    serial_no: Mapped[int] = mapped_column(Integer, nullable=False)
+    invoice_number: Mapped[str] = mapped_column(Text, nullable=False)
+    document_type: Mapped[str] = mapped_column(Text, nullable=False)
+    issued_at: Mapped[datetime] = mapped_column(nullable=False)
+    # The document as `build_invoice` returned it at issue, money as exact decimal strings.
+    document: Mapped[dict[str, object]] = mapped_column(JSONB, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now(), nullable=False)

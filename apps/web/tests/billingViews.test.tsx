@@ -158,7 +158,7 @@ describe("the statement list", () => {
             {
               month,
               closed: true,
-              document_type: "bill_of_supply",
+              document_type: "invoice",
               invoice_number: "WHV-202609-0001",
               total_inr: "4999.00",
               credit_added_inr: "5000.00",

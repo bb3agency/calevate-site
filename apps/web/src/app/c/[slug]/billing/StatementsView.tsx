@@ -54,7 +54,9 @@ export function StatementsView({ session, allowed }: { session: Session; allowed
         <span className="block">
           <span className="font-medium text-ink">{formatBillingMonth(row.month)}</span>
           {!row.closed && <span className="ml-1.5 text-meta text-ink-muted">so far</span>}
-          <span className="block font-mono text-meta text-ink-muted">{row.invoice_number}</span>
+          <span className="block font-mono text-meta text-ink-muted">
+            {row.invoice_number ?? "Not issued yet"}
+          </span>
         </span>
       ),
     },

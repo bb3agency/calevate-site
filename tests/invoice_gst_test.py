@@ -40,7 +40,7 @@ from apps.api.billing.gst import (
     split_tax,
     supplier_identity,
 )
-from apps.api.billing.invoice import RULE_46B_MAX_SERIAL_CHARS, build_invoice
+from apps.api.billing.invoice import build_invoice
 from apps.api.billing.service import to_paise
 from apps.api.core.settings import get_settings
 from apps.api.db.base import uuid7
@@ -314,7 +314,11 @@ async def test_the_client_and_admin_documents_are_identical(gst_registered: Any)
     assert client_body.pop("generated_at")
     assert admin_body.pop("generated_at")
     # The operator's copy adds exactly one field, its own; everything else is identical.
-    assert admin_body.pop("document_blockers") == []
+    # Its one blocker is real: Rule 46(d) wants a registered recipient's address, and no
+    # client address is held, so this month could not be issued as a tax invoice.
+    assert admin_body.pop("document_blockers") == [
+        "recipient address (Rule 46(d)): no address is held for the client"
+    ]
     assert client_body == admin_body
     # And it is a REAL document, not two identical empties: the comparison would pass on
     # two error shapes, so pin that the thing being compared has the figures on it.
@@ -335,7 +339,7 @@ async def test_without_the_identity_config_it_refuses_to_be_a_tax_invoice() -> N
         response = await http.get(CLIENT_PATH, headers=await _client_headers(org))
     body = response.json()
 
-    assert body["document_type"] == "bill_of_supply"
+    assert body["document_type"] == "invoice"
     assert "document_blockers" not in body
     for setting in ("GST_SUPPLIER", "GST_SUPPLY_SAC", "gst_supplier", "gst_supply_sac"):
         assert setting not in response.text, f"{setting} leaked onto the client's statement"
@@ -350,17 +354,17 @@ async def test_without_the_identity_config_it_refuses_to_be_a_tax_invoice() -> N
     # No supplier registration means no supplier location, so there is nothing to
     # classify the supply against.
     assert body["place_of_supply"]["supply_type"] == "undetermined"
-    # BILL OF SUPPLY: an unregistered supplier may not collect tax (CGST s.32, Rule 49),
-    # so there is NO tax head, the tax is zero, and the total is the subtotal. The document
-    # states the no-tax position in words. This SUPERSEDES the old behaviour, which printed
-    # a collectible 18% GST line on the bill of supply — exactly the tax s.32 forbids
-    # collecting.
+    # An unregistered supplier may not collect tax (CGST s.32), so there is NO tax head,
+    # the tax is zero, and the total is the subtotal. The document states the no-tax
+    # position in words, and does not call itself a bill of supply: Rule 49's bill of
+    # supply is a REGISTERED exempt/composition supplier's document (s.31(3)(c)).
     assert body["tax_components"] == []
     assert body["subtotal_inr"] == "10159.00"
     assert body["gst_inr"] == "0.00"
     assert body["gst_rate_pct"] == "0"
-    assert body["total_inr"] == "10159.00", "no tax is added to a bill of supply"
+    assert body["total_inr"] == "10159.00", "no tax is added while unregistered"
     assert "input tax credit" in body["tax_note"]
+    assert "bill of supply" not in body["tax_note"].lower()
     # No estimate of a tax that is not charged: the document models one state.
     assert not [key for key in body if key.startswith("estimated_")]
 
@@ -378,7 +382,7 @@ async def test_the_operator_copy_names_the_settings_a_registration_would_need() 
             )
         ).json()
 
-    assert body["document_type"] == "bill_of_supply"
+    assert body["document_type"] == "invoice"
     assert body["document_blockers"] == [
         "GST_SUPPLIER_LEGAL_NAME",
         "GST_SUPPLIER_ADDRESS",
@@ -387,10 +391,13 @@ async def test_the_operator_copy_names_the_settings_a_registration_would_need() 
     ]
 
 
-async def test_a_partial_identity_is_still_a_refusal(gst_registered: Any) -> None:
-    """Three of four is not a tax invoice. Rule 46 is a list of particulars, not a
-    threshold — and a malformed GSTIN counts as absent, because printing a number that
-    fails validation on the recipient's side is the failure this slice removes."""
+async def test_a_declared_registration_with_a_bad_gstin_charges_tax_and_names_the_fault(
+    gst_registered: Any,
+) -> None:
+    """A GSTIN entered declares a registration even when it is malformed: the document
+    charges tax (a registered person must, CGST s.31) and never prints the bad number, and
+    the operator copy names the setting that blocks issuing it. Treating it as unregistered
+    would issue tax-free documents for a business that has said it is registered."""
     gst_registered(gstin="36AABCC1234D1Z")  # 14 characters — one short
     org = await _tenant_with_usage()
 
@@ -404,11 +411,10 @@ async def test_a_partial_identity_is_still_a_refusal(gst_registered: Any) -> Non
             )
         ).json()
 
-    assert body["document_type"] == "bill_of_supply"
+    assert body["document_type"] == "tax_invoice"
     assert body["document_blockers"] == ["GST_SUPPLIER_GSTIN"]
     assert body["supplier"]["gstin"] is None
-    # The three that WERE configured still print — the refusal is about the document's
-    # claim, not about hiding what we know.
+    assert body["gst_inr"] != "0.00"
     assert body["supplier"]["legal_name"] == "WHYB Voice"
     assert body["supplier"]["sac"] == "998315"
 
@@ -465,59 +471,6 @@ async def test_an_unverified_gstin_is_not_printed(gst_registered: Any) -> None:
     assert body["place_of_supply"]["supply_type"] == "intrastate"
 
 
-async def test_the_invoice_serial_length_is_46b_compliant_but_the_series_is_not() -> None:
-    """The LENGTH half of Rule 46(b) is now fixed; the CONSECUTIVE half is still open, and
-    both are pinned so neither can rot into a comment nobody reads.
-
-    Rule 46(b) wants a serial that is (i) at most sixteen characters and (ii) CONSECUTIVE
-    within the financial year. This slice fixed (i) — the number is exactly sixteen
-    characters — while (ii) remains a deterministic per-tenant-month hash rather than a
-    series, because a consecutive series needs the stateful issued-invoice registry that is
-    a founder decision blocked on the GST registration. `billing/invoice.py` carries the
-    verified clause text, why the second half is blocked, and the registry design.
-
-    Both halves are asserted separately, each with the remedy for its own half, so whichever
-    one moves the failure names it. Closing the CONSECUTIVE half means deleting this test —
-    after the series assertion has something to say about a real registry, not before.
-    """
-    org = await _tenant_with_usage()
-    tenant_id = uuid.UUID(str(org["id"]))
-    async with tenant_session(tenant_id) as session:
-        invoice = await build_invoice(session, tenant_id=tenant_id)
-    serial = str(invoice["invoice_number"])
-
-    # THE LENGTH HALF, now fixed: at most sixteen characters, alphanumerics only.
-    assert len(serial) <= RULE_46B_MAX_SERIAL_CHARS, (
-        f"the invoice serial {serial!r} exceeds Rule 46(b)'s sixteen characters again — the "
-        "length regressed. The suffix width or the prefix changed; see "
-        "billing/invoice.py::build_invoice, which asserts sixteen at the build site."
-    )
-    assert serial.isalnum(), f"Rule 46(b) allows alphanumerics (and -/); {serial!r} has neither"
-
-    # THE CONSECUTIVE HALF, still open, probed the only way it can be without an
-    # issued-invoice registry to read: two tenants billed in the SAME month get numbers with
-    # no ordering relationship, because there is no series for them to be positions in. A
-    # real 46(b) series would hand these two consecutive integers.
-    other = await _tenant_with_usage(minutes=0)
-    other_id = uuid.UUID(str(other["id"]))
-    async with tenant_session(other_id) as session:
-        other_invoice = await build_invoice(session, tenant_id=other_id)
-    other_serial = str(other_invoice["invoice_number"])
-
-    # `WHV` + YYMM (7 chars) is the shared month prefix; the last 9 are the per-tenant hash.
-    head, tail = serial[:7], serial[7:]
-    other_head, other_tail = other_serial[:7], other_serial[7:]
-    assert head == other_head, "the two documents are not even from the same month series"
-    assert (
-        not tail.isdigit() or not other_tail.isdigit() or abs(int(tail) - int(other_tail)) != 1
-    ), (
-        f"the serials {serial!r} and {other_serial!r} now differ by one, so the scheme may "
-        "have become a consecutive series. If it has: confirm the counter is allocated under "
-        "a lock with a unique index behind it and resets by financial year rather than by "
-        "cron (billing/invoice.py has the design), and then delete this test."
-    )
-
-
 async def test_two_tenants_billed_in_one_month_get_different_invoice_numbers() -> None:
     """THE COLLISION THE 46(b) FINDING WAS HIDING, and it is not a compliance nicety.
 
@@ -546,28 +499,32 @@ async def test_two_tenants_billed_in_one_month_get_different_invoice_numbers() -
     for org in (first, second):
         tenant_id = uuid.UUID(str(org["id"]))
         async with tenant_session(tenant_id) as session:
-            numbers.append((await build_invoice(session, tenant_id=tenant_id))["invoice_number"])
+            numbers.append(
+                (await build_invoice(session, tenant_id=tenant_id, month="2026-10"))[
+                    "invoice_number"
+                ]
+            )
 
     assert numbers[0] != numbers[1], (
         f"two tenants created in the same minute share the invoice number {numbers[0]!r}. "
         "The suffix must derive from the WHOLE tenant id, not from a prefix of a "
-        "time-ordered uuid (billing/invoice.py::_tenant_serial_suffix)."
+        "time-ordered uuid (billing/invoice.py::legacy_invoice_number)."
     )
 
 
 async def test_the_invoice_number_is_stable_across_regenerations() -> None:
-    """D-46's own property, and the one the collision fix must not cost.
+    """A month before the consecutive series keeps the number it was shown with.
 
-    The statement is recomputed from the ledgers and never stored, so "one number per
-    tenant-month" holds only if the number is a pure function of the tenant and the
+    Such a month is never issued (`invoice_series.SERIES_START_MONTH`), so "one number per
+    tenant-month" holds only if its number is a pure function of the tenant and the
     month. A suffix that drew on anything else — a rotating secret, a random salt, the
     clock — would hand the accountant two numbers for one month.
     """
     org = await _tenant_with_usage()
     tenant_id = uuid.UUID(str(org["id"]))
     async with tenant_session(tenant_id) as session:
-        once = await build_invoice(session, tenant_id=tenant_id)
-        twice = await build_invoice(session, tenant_id=tenant_id)
+        once = await build_invoice(session, tenant_id=tenant_id, month="2026-10")
+        twice = await build_invoice(session, tenant_id=tenant_id, month="2026-10")
     assert once["invoice_number"] == twice["invoice_number"]
     month = str(once["month"])  # "YYYY-MM"
     assert once["invoice_number"].startswith(f"WHV{month[2:4]}{month[5:7]}")

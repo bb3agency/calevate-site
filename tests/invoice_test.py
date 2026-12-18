@@ -198,19 +198,20 @@ async def test_usage_within_the_included_minutes_produces_no_zero_overage_line()
 def build_expected_number(tenant_id: Any, month_part: str) -> str:
     """Composed from the SHIPPED suffix function, never from a second copy of its layout.
     A test that re-derives the algorithm agrees with itself and proves nothing."""
-    from apps.api.billing.invoice import _tenant_serial_suffix
+    from apps.api.billing.invoice import legacy_invoice_number
 
-    # New sixteen-character format (Rule 46(b)): CAL + YYMM + base-36 tenant suffix.
-    return f"WHV{month_part[2:4]}{month_part[4:6]}{_tenant_serial_suffix(tenant_id)}"
+    return legacy_invoice_number(tenant_id, f"{month_part[:4]}-{month_part[4:6]}")
 
 
 async def test_the_invoice_number_is_deterministic_per_tenant_month() -> None:
     """Rebuilding the same month yields the SAME number — a regenerated invoice can
     never silently duplicate. A different month yields a different number."""
     tenant_id, _ = await _tenant_with_usage(minutes=10)
+    # A month before the consecutive series (D-1131), whose number is derived; a month
+    # from the series has none until it is issued (`tests/invoice_series_test.py`).
     async with tenant_session(tenant_id) as session:
-        first = await build_invoice(session, tenant_id=tenant_id)
-        second = await build_invoice(session, tenant_id=tenant_id)
+        first = await build_invoice(session, tenant_id=tenant_id, month="2026-10")
+        second = await build_invoice(session, tenant_id=tenant_id, month="2026-10")
         other_month = await build_invoice(session, tenant_id=tenant_id, month="2026-01")
 
     assert first["invoice_number"] == second["invoice_number"]

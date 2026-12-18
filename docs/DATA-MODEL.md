@@ -1473,6 +1473,17 @@ tenant_trials(id, tenant_id, days, started_at, ends_at,
 --   for ever once the trial converted: their leads, calls and transcripts are the value
 --   they just built. `apps/workers/trials.py` FILES a tenant erasure through
 --   `compliance/tenant_erasure.py` when it falls due and erases nothing itself.
+issued_invoices(id, tenant_id, month, financial_year, serial_no, invoice_number,
+  document_type ENUM[invoice,tax_invoice], issued_at, document JSONB)  -- INSERT-only (hard rule 4)
+-- D-1131, migration b7d3e1f5a9c2. One row per client-month whose invoice was ISSUED
+--   (`billing/invoice_series.issue_invoice`, daily job `workers/invoices`), with the whole
+--   document as issued; `build_invoice` returns it verbatim. UNIQUE (tenant_id, month),
+--   (financial_year, serial_no) and (invoice_number); CHECK invoice_number is at most 16
+--   letters, digits, '-' or '/' (CGST Rules 46(b), 49(b)).
+invoice_serial_counters(financial_year PK, last_serial, updated_at)  -- platform-wide, no tenant
+-- The last serial of the one WHYB Voice series in an IST financial year ('26-27'). Bumped by
+--   an upsert in the issuing transaction, so a rollback returns the number (a SEQUENCE
+--   would not). A trigger allows only last_serial + 1 and refuses DELETE and TRUNCATE.
 one_time_charges(id, tenant_id, kind ENUM[setup_fee,number_rental], ref, description,
   amount NUMERIC, billing_month, plan_id NULL, occurred_at)  -- INSERT-only (hard rule 4)
 -- kind `number_rental` (D-665, migration e8b14d6a2c57, ck_one_time_charges_kind_enum): an

@@ -26,7 +26,8 @@ function billOfSupply(over: Partial<Invoice> = {}): Invoice {
     invoice_number: "WHV-202610-0192f0aa",
     month: "2026-10",
     generated_at: "2026-10-09T04:30:00Z",
-    document_type: "bill_of_supply",
+    issued_at: null,
+    document_type: "invoice",
     tax_note: null,
     supplier: {
       legal_name: null,
@@ -85,11 +86,12 @@ function valueBeside(container: HTMLElement, label: string): string | null {
 }
 
 describe("the invoice sheet", () => {
-  it("is a BILL OF SUPPLY carrying the server's GST sentence, never a tax invoice", () => {
+  it("is an INVOICE carrying the server's GST sentence, never a tax invoice or a bill of supply", () => {
     const { container } = render(<InvoiceDocument data={billOfSupply()} />);
 
-    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("BILL OF SUPPLY");
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("INVOICE");
     expect(container.textContent).not.toContain("TAX INVOICE");
+    expect(container.textContent).not.toMatch(/bill of supply/i);
     const note = screen.getByRole("note");
     expect(note.textContent).toContain("This is not a tax invoice.");
     expect(note.textContent).toContain(GST_STATUS_SENTENCE);
@@ -97,8 +99,29 @@ describe("the invoice sheet", () => {
     expect(container.textContent).not.toMatch(/GSTIN [0-9A-Z]{15}/);
   });
 
+  it("says a month not issued yet is a draft with no number (D-1131)", () => {
+    const { container } = render(<InvoiceDocument data={billOfSupply({ invoice_number: null })} />);
+
+    expect(container.textContent).toContain("Not issued yet");
+    expect(container.textContent).toContain("Draft. Not issued yet.");
+    expect(valueBeside(container, "Generated")).not.toBeNull();
+    expect(valueBeside(container, "Date of issue")).toBeNull();
+  });
+
+  it("prints an issued invoice's serial and date of issue, and no draft note", () => {
+    const { container } = render(
+      <InvoiceDocument
+        data={billOfSupply({ invoice_number: "WHV/26-27/000123", issued_at: "2026-11-01T21:30:00Z" })}
+      />,
+    );
+
+    expect(container.textContent).toContain("WHV/26-27/000123");
+    expect(valueBeside(container, "Date of issue")).not.toBeNull();
+    expect(container.textContent).not.toContain("Draft. Not issued yet.");
+  });
+
   it("prints the server's own tax note when it sends one", () => {
-    const sent = `Bill of supply. ${GST_STATUS_SENTENCE}`;
+    const sent = `${GST_STATUS_SENTENCE} No input tax credit can be claimed against this invoice.`;
     render(<InvoiceDocument data={billOfSupply({ tax_note: sent })} />);
 
     expect(screen.getByRole("note").textContent).toContain(sent);
@@ -202,12 +225,12 @@ describe("the invoice sheet", () => {
   it("treats an unrecognised document type as NOT a tax invoice", () => {
     render(<InvoiceDocument data={billOfSupply({ document_type: "something_new" })} />);
 
-    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("BILL OF SUPPLY");
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("INVOICE");
   });
 
   it("has no accessibility violations", async () => {
     const { container } = render(<InvoiceDocument data={billOfSupply()} />);
-    await expectNoA11yViolations(container, "components/invoiceDocument — bill of supply");
+    await expectNoA11yViolations(container, "components/invoiceDocument — unregistered invoice");
   });
 });
 

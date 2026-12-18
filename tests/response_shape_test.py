@@ -919,15 +919,15 @@ async def test_the_invoice_answers_a_declared_model_with_an_overage_line() -> No
     assert set(body) == set(AdminInvoiceOut.model_fields)
     invoice = AdminInvoiceOut.model_validate(body)
 
-    # Suffix read from the shipped function, not re-derived: it was `tenant_id.hex[:8]`
-    # until D-114 found that layout collides for any two tenants onboarded within 65
-    # seconds of each other.
-    from apps.api.billing.invoice import _tenant_serial_suffix
+    # The open month is not issued: before the consecutive series it shows its old number,
+    # from the series on it has none until issued (D-1131).
+    from apps.api.billing.invoice import SERIES_START_MONTH, legacy_invoice_number
 
-    expected_suffix = _tenant_serial_suffix(tenant_id)
-    # Rule 46(b) sixteen-character format: CAL + YYMM + base-36 tenant suffix.
-    assert invoice.invoice_number == f"WHV{invoice.month[2:4]}{invoice.month[5:7]}{expected_suffix}"
-    assert len(invoice.invoice_number) == 16
+    if invoice.month < SERIES_START_MONTH:
+        assert invoice.invoice_number == legacy_invoice_number(tenant_id, invoice.month)
+    else:
+        assert invoice.invoice_number is None
+    assert invoice.issued_at is None
     assert invoice.organization.id == str(tenant_id)
     assert invoice.organization.billing_email is None, "nullable, and genuinely null here"
 

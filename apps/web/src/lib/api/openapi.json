@@ -1568,7 +1568,7 @@
       },
       "AdminInvoiceOut": {
         "additionalProperties": false,
-        "description": "The operator's copy: the client's document plus why it is not a tax invoice.\n\n`document_blockers` names the `GST_SUPPLIER_*` settings a registration would need, as\nan operator types them. It lives ONLY here (D-659): unset is the normal state while\nWHYB Voice is below the registration threshold, and a settings name on a client's\nstatement is an internal, not an explanation.",
+        "description": "The operator's copy: the client's document plus what stands in its way.\n\n`document_blockers`: while unregistered, the `GST_SUPPLIER_*` settings a registration\nwould need, as an operator types them; once a GSTIN is entered, what stops this month's\ntax invoice being issued (`invoice_series.issue_blockers`). It lives ONLY here (D-659):\na settings name on a client's document is an internal, not an explanation.",
         "properties": {
           "document_blockers": {
             "items": {
@@ -1594,8 +1594,26 @@
             "type": "string"
           },
           "invoice_number": {
-            "title": "Invoice Number",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Invoice Number"
+          },
+          "issued_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Issued At"
           },
           "line_items": {
             "items": {
@@ -1651,6 +1669,7 @@
           "invoice_number",
           "month",
           "generated_at",
+          "issued_at",
           "document_type",
           "supplier",
           "organization",
@@ -37713,8 +37732,26 @@
             "type": "string"
           },
           "invoice_number": {
-            "title": "Invoice Number",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Invoice Number"
+          },
+          "issued_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Issued At"
           },
           "line_items": {
             "items": {
@@ -37770,6 +37807,7 @@
           "invoice_number",
           "month",
           "generated_at",
+          "issued_at",
           "document_type",
           "supplier",
           "organization",
@@ -65584,8 +65622,15 @@
             "type": "string"
           },
           "invoice_number": {
-            "title": "Invoice Number",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Invoice Number"
           },
           "minutes_used": {
             "title": "Minutes Used",
@@ -90765,7 +90810,7 @@
             "description": "RFC-9457 problem+json"
           }
         },
-        "summary": "One tenant's invoice statement for an IST billing month (deterministic number)",
+        "summary": "One tenant's invoice for an IST billing month",
         "tags": [
           "admin"
         ],
@@ -99459,7 +99504,7 @@
     },
     "/v1/billing/invoice": {
       "get": {
-        "description": "The same statement the WHYB Voice team sees for this account, recomputed from the usage ledger on every request \u2014 there is no stored invoice row to go stale. Requires `billing:read`, which account owners hold and staff do not. `document_type` is `bill_of_supply` (CGST Rules r.49): WHYB Voice is a sole proprietorship below the GST registration threshold, so it is not registered for GST, charges no GST and does not issue tax invoices.",
+        "description": "The same invoice the WHYB Voice team sees for this account. A month already issued is returned exactly as issued; any other month is derived from the usage ledger and has no number yet. Requires `billing:read`, which account owners hold and staff do not. `document_type` is `invoice` (no GST charged): WHYB Voice is a sole proprietorship below the GST registration threshold, so it is not registered for GST, charges no GST and does not issue tax invoices.",
         "operationId": "my_invoice_v1_billing_invoice_get",
         "parameters": [
           {

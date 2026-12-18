@@ -2308,6 +2308,11 @@ class Settings(BaseSettings):
     number_hold_after_negative_days: int = Field(default=7, ge=1, le=60)
     # How many days back the daily Razorpay reconciliation compares payments and refunds.
     razorpay_reconciliation_days: int = Field(default=3, ge=1, le=30)
+    # Days after an IST month ends before its invoice is issued and numbered
+    # (`billing/invoice_series.py`). An issued invoice never changes, so the wait lets a
+    # call that ended just before midnight settle into the month first. Capped below Rule
+    # 47's thirty days from the supply, which binds once a GSTIN is set.
+    invoice_issue_delay_days: int = Field(default=1, ge=0, le=25)
 
     # WHICH licensed aggregator a client verifies themselves through (D-635). A member of
     # `compliance.kyc_providers.KYC_PROVIDERS`, or unset — which is every deployment

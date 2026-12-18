@@ -431,7 +431,7 @@ async def test_the_rental_is_its_own_bucket_label_and_statement_line() -> None:
     assert line["unit_inr"] == Decimal("750.00")
     assert line["amount_inr"] == line["qty"] * line["unit_inr"]
     # Bill of supply while unregistered (D-659): the line changes no tax position.
-    if invoice["document_type"] == "bill_of_supply":
+    if invoice["document_type"] == "invoice":
         assert invoice["gst_inr"] == Decimal("0.00")
 
 
@@ -495,7 +495,7 @@ async def test_a_managed_account_gets_one_invoice_line_per_period_and_no_debit()
     assert line["unit_inr"] == Decimal("750.00")
     assert line["amount_inr"] == Decimal("750.00")
     # Bill of supply while unregistered (D-659): the line changes no tax position.
-    if invoice["document_type"] == "bill_of_supply":
+    if invoice["document_type"] == "invoice":
         assert invoice["gst_inr"] == Decimal("0.00")
 
 

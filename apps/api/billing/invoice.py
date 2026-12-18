@@ -22,9 +22,10 @@ Two arithmetic promises the client can check by hand:
 from __future__ import annotations
 
 import hashlib
+import json
 from datetime import UTC, datetime
 from decimal import Decimal
-from typing import Any
+from typing import Any, Final
 from uuid import UUID
 
 from sqlalchemy import text
@@ -84,21 +85,21 @@ from .service import (
 # the same shape). It moves when the Council moves it, in a diff with a citation.
 GST_RATE_PCT = Decimal("18")
 
-# The statement that makes an unregistered supplier's document a compliant BILL OF SUPPLY
-# rather than a tax invoice missing its tax. CGST s.32 forbids an unregistered person from
-# collecting tax and CGST Rule 49 governs the bill of supply an unregistered (or
-# exempt-only) supplier issues instead — no tax component, and no input tax credit for the
-# recipient (LEGAL-OPS-PLAYBOOK §4.4). Stated in words on the document's face because "no
-# CGST/SGST line" is the absence of something. The middle sentence is the one GST
-# statement every client surface uses (`gst.GST_STATUS_SENTENCE`, D-659).
-BILL_OF_SUPPLY_TAX_NOTE = (
-    f"Bill of supply. {GST_STATUS_SENTENCE} "
-    "No input tax credit can be claimed against this document."
+# What an UNREGISTERED supplier's invoice says about tax, on its face. CGST s.32: "A person
+# who is not a registered person shall not collect" tax; no section or rule prescribes a
+# document for such a person (s.31 and Rules 46-55, read at taxinformation.cbic.gov.in on
+# 18 Dec 2026), so the document is a plain invoice. It is NOT a "bill of supply": Rule 49's
+# bill of supply is the one "referred to in clause (c) of sub-section (3) of section 31", a
+# REGISTERED person's document for exempt or composition supplies. "No tax line" is an
+# absence, so the note says it in words; the middle sentence is the one GST statement every
+# client surface uses (`gst.GST_STATUS_SENTENCE`, D-659).
+UNREGISTERED_TAX_NOTE = (
+    f"{GST_STATUS_SENTENCE} No input tax credit can be claimed against this invoice."
 )
 
 # THE TAX ON THIS DOCUMENT IS STATED IN PAISE, AND CGST s.170 SAYS IT IS ROUNDED TO THE
 # NEAREST RUPEE. That is an OPEN finding (D-256), recorded here beside the rate rather
-# than acted on, for the same reason the Rule 46(b) serial below is.
+# than acted on.
 #
 # **REPORTED, NOT READ** (`billing/payments.py`'s three-rung evidence ladder;
 # cbic-gst.gov.in is not reachable from this network). Several independent secondaries
@@ -118,169 +119,24 @@ BILL_OF_SUPPLY_TAX_NOTE = (
 # issue, and no secondary settles first-party whether s.170 binds the DOCUMENT or the
 # RETURN, nor whether the taxable value rounds along with the tax. Guessing a compliance
 # rule is not recoverable (CLAUDE.md), and nothing is out of compliance today:
-# `supplier.is_registered` is false in every deployment and this document is a
-# `bill_of_supply`.
+# `supplier.is_registered` is false in every deployment and no tax is charged.
 # **WHAT CLOSES IT:** the GST registration (ROADMAP M0) plus a first-party read or an
 # accountant's confirmation of the per-invoice, per-head reading.
 
-# THE INVOICE NUMBER'S LENGTH IS NOW RULE 46(b)-COMPLIANT; its CONSECUTIVENESS is not, and
-# this note is the honest account of which half is fixed and which is blocked.
-#
-# **THE RULE, RE-VERIFIED Aug 2026 — REPORTED, NOT READ** (`billing/payments.py`'s three-
-# rung evidence ladder). taxinformation.cbic.gov.in is not reachable from this network, so
-# this is not a first-party read; five independent secondaries quote clause (b) of Rule 46
-# of the CGST Rules 2017 identically, and in these words:
-#
-#     "a consecutive serial number, not exceeding sixteen characters, in one or multiple
-#      series, containing alphabets or numerals or special characters - hyphen or dash and
-#      slash symbolised as '-' and '/' respectively, and any combination thereof, unique
-#      for a financial year"
-#
-# Measured against the number this module now emits, `WHV2608<9-char base36>` (16 chars):
-#
-#   length        exactly sixteen characters, asserted at the build site           ok
-#                 (was nineteen; this slice shortened it — base-36 keeps the
-#                 suffix's ~46.6 bits inside the ceiling)
-#   consecutive   a per-tenant-month digest; no series, no successor               FAILS
-#   unique per FY holds NOW — see `_tenant_serial_suffix`, which is where it       ok
-#                 did not, until this reading actually tested it
-#   charset       alphanumerics only, all permitted                               ok
-#
-# **WHAT THE VERIFICATION CHANGED: "in one or multiple series" is in the rule itself.** A
-# registered person may run several series (per unit, division or billing type) as long as
-# each is consecutive and the whole set is unique for the financial year, and mid-year
-# introduction of a new distinct series is permitted. That is the clause the earlier
-# reading of this comment did not have, and it is what makes a compliant scheme designable
-# rather than merely desirable. It does NOT make a per-RECIPIENT series obviously lawful —
-# the permitted axis is the supplier's own units and billing types, not their customers —
-# so the design below uses ONE series and does not lean on the concession.
-#
-# --------------------------------------------------------------------------------
-# WHY THE CONSECUTIVE HALF IS STILL NOT FIXED HERE, and what would fix it
-# --------------------------------------------------------------------------------
-#
-# The LENGTH half is fixed in `build_invoice`: the serial is now sixteen characters and the
-# build site asserts it. What remains is the CONSECUTIVE-series requirement, below.
-#
-# **The blocking half is external and is not ours to code around.** Rule 46 binds a
-# REGISTERED PERSON issuing a tax invoice. The legal person is settled — a sole proprietor
-# trading as WHYB Voice — but it is NOT registered for GST, being below the registration
-# threshold (D-659), `supplier.is_registered` is false in every deployment, and this
-# document
-# therefore says `bill_of_supply` (see `BILL_OF_SUPPLY_TAX_NOTE`) — which
-# 46(b) does not govern. Nothing is out of compliance today; what exists is a scheme whose
-# CONSECUTIVENESS would still need building the moment the four `GST_SUPPLIER_*` values are
-# set. The named external blocker is the GST registration itself.
-#
-# **The engineering half is designed, not written, because writing it decides something
-# only the founder can decide: it contradicts D-46.** A consecutive series is a STATEFUL
-# fact — "the 123rd invoice of this financial year" cannot be recomputed from the ledgers,
-# only remembered — so the number has to be MINTED and STORED at an issuance event, and
-# `build_invoice` cannot be that event. It is a pure read behind a GET and must stay one
-# (D-64: rendering an invoice used to write, and `tests/invoice_gst_test.py::
-# test_the_client_read_writes_nothing` pins that it no longer does). So the shape is a
-# separate `issue_invoice` act, with `build_invoice` becoming the PREVIEW of an unissued
-# month and the reader of a serial once one exists.
-#
-# The rest is settled engineering, recorded here so the decision arrives with its design:
-#
-# - **The format: `CAL/26-27/000123` — exactly sixteen characters.** Three for the series
-#   prefix, the financial year in the conventional `26-27` notation, and a six-digit
-#   counter (999,999 documents per year). Slash and hyphen are both permitted characters.
-#
-# - **NOT a Postgres sequence, and this is the one place the obvious tool is wrong.**
-#   `nextval` is deliberately non-transactional: a rolled-back issuance consumes a number
-#   permanently, so the series grows GAPS. A gap in a tax-invoice series is a question the
-#   department asks and somebody has to answer, and it is not one an unused number
-#   answers well. A sequence also has no financial-year story — resetting it means an
-#   `ALTER SEQUENCE ... RESTART` at midnight on 1 April, a scheduled DDL whose failure is
-#   silent and whose double-run is worse.
-#
-# - **An `issued_invoices` table with the counter IN the key, allocated under the house
-#   advisory-lock idiom.** `UNIQUE (financial_year, serial_no)` is the constraint;
-#   `pg_advisory_xact_lock` on the financial year is the serialization, exactly as
-#   `lock_tenant_credits` and `lock_call_writes` do it, with the unique index as the
-#   backstop the way `ux_usage_events_tenant_call_unit` is for metering. Allocation is
-#   `COALESCE(MAX(serial_no), 0) + 1` inside the lock, in the SAME transaction as the
-#   issuance — which is what makes it gapless where a sequence cannot be: a rollback
-#   un-allocates the number.
-#
-# - **The financial-year boundary needs no cron and no reset.** The year is part of the
-#   key, so `MAX(serial_no)` over a year with no rows is `0` and the first document of
-#   1 April is `000001` by construction. The year must be derived on the IST calendar
-#   (the Indian FY runs 1 April to 31 March, and the repo already computes an IST month in
-#   `billing.service._IST_MONTH`): a UTC boundary would file every document issued between
-#   00:00 and 05:30 IST on 1 April into the year that closed.
-#
-# --------------------------------------------------------------------------------
-# THE CORRECTION PATH, WHICH IS THE HALF THIS BLOCK USED TO OMIT (re-verified Aug 2026)
-# --------------------------------------------------------------------------------
-#
-# A DERIVED statement corrects itself by being re-rendered. An ISSUED tax invoice may not:
-# once a document has gone to a registered recipient, the lawful correction is a CREDIT
-# NOTE under **s.34, CGST Act**, referencing the original invoice — not a quiet re-render
-# under the same number. That is a direct tension with D-46's "recompute, never store",
-# and it is the reason the registry above cannot be designed for invoices alone.
-#
-# Three findings from the same reading, all **REPORTED, NOT READ** (the three-rung ladder
-# in `billing/payments.py`; `taxinformation.cbic.gov.in` and `cleartax.in` are both
-# refused by this environment's egress proxy, so no first-party fetch was made — the
-# claims below are ones several independent secondaries state identically):
-#
-# - **Rule 53 puts the SAME serial rule on the correction.** A credit or debit note under
-#   s.34, and a revised tax invoice, each need "a consecutive serial number not exceeding
-#   sixteen characters, in one or multiple series ... unique for a financial year" — the
-#   words of 46(b), repeated. So `issued_invoices` is misnamed as designed: the registry
-#   has to allocate for notes as well, either in the one series or in a second declared
-#   one, and `UNIQUE (financial_year, series, serial_no)` is the key that admits both.
-# - **A credit note has a DEADLINE, and it is not the invoice's.** Its GST effect requires
-#   the note to be declared in a return by 30 November following the financial year of the
-#   supply, or the annual return for that year, whichever is earlier. A statement that can
-#   be re-rendered for ever has no such horizon, so the horizon has to be modelled rather
-#   than inherited: after it passes, a month is corrected commercially and not fiscally.
-# - **From 1 October 2025 the supplier cannot reduce output tax on a credit note unless
-#   the recipient has reversed the matching input credit** (Finance Act 2025). That is a
-#   fact about the RECIPIENT, which this system does not hold and cannot derive — so an
-#   automatic credit note is not a thing this product can issue unattended.
-#
-# One more that bears on WHEN, not on numbering: **Rule 47** gives thirty days from the
-# supply of a taxable service to issue the invoice, while **s.31(5)** governs a continuous
-# supply of services — which is exactly what a monthly retainer is — and ties the invoice
-# to the due date of payment in the contract. Nothing here schedules an issuance today,
-# because nothing here issues; when `issue_invoice` lands it inherits that clock.
-#
-# WHAT THE FOUNDER MUST DECIDE, precisely: whether an `issued_invoices` registry — a stored
-# invoice serial, minted once, never recomputed, and covering credit notes as well as
-# invoices — is accepted against D-46's "recompute, never store". Everything above follows
-# from a yes; nothing above is safe to build on a no.
-#
-# `tests/invoice_gst_test.py` now pins the LENGTH as fixed (the serial is sixteen
-# characters and unique per tenant-month) and pins the CONSECUTIVE half as still open — a
-# hash-suffixed number is not a successor series, and the test that asserts so stays red
-# against any claim of full 46(b) compliance until the `issue_invoice` registry lands.
-RULE_46B_MAX_SERIAL_CHARS = 16
+#: The first IST month whose invoice is numbered from the consecutive series when it is
+#: issued (`billing/invoice_series.py`, D-1131). Earlier months keep the number they were
+#: shown with, from `legacy_invoice_number`.
+SERIES_START_MONTH: Final = "2027-01"
 
-
-#: Base-36 characters of digest in the invoice serial's tenant suffix. Nine base-36
-#: characters carry ~46.6 bits (36**9 ≈ 1.0e14), essentially the 48 bits the twelve-hex
-#: suffix carried before Rule 46(b)'s sixteen-character ceiling forced the number to
-#: shrink — base-36 (alphanumerics, a charset Rule 46(b) permits) packs ~5.17 bits per
-#: character against hex's 4, so the ceiling costs almost none of the collision resistance.
-#: Still NOT a uniqueness GUARANTEE — only the issued-invoice registry described above is
-#: that — but a stated bound rather than a property that happened to hold in one fixture.
+#: Base-36 characters of digest in a pre-series number's tenant suffix (~46.6 bits).
 _TENANT_SUFFIX_B36 = 9
 
-#: Rule 46(b) permits alphabets and numerals; lower-case base-36 stays inside that and
-#: reads as an ordinary id. Fixed alphabet so the encoding is stable across Python builds.
+#: Fixed alphabet so the encoding is stable across Python builds.
 _B36_ALPHABET = "0123456789abcdefghijklmnopqrstuvwxyz"
 
 
 def _base36(value: int, *, width: int) -> str:
-    """`value` (mod 36**width) as exactly `width` lower-case base-36 characters.
-
-    Fixed width so the suffix length — and therefore the serial length — is constant, which
-    is what lets the Rule 46(b) sixteen-character ceiling be an assertion rather than a hope.
-    """
+    """`value` (mod 36**width) as exactly `width` lower-case base-36 characters."""
     digits: list[str] = []
     for _ in range(width):
         value, remainder = divmod(value, 36)
@@ -288,35 +144,34 @@ def _base36(value: int, *, width: int) -> str:
     return "".join(reversed(digits))
 
 
-def _tenant_serial_suffix(tenant_id: UUID) -> str:
-    """The tenant's stable, collision-resistant slice of the invoice number.
+def legacy_invoice_number(tenant_id: UUID, month: str) -> str:
+    """The number a month before `SERIES_START_MONTH` was shown with, and keeps.
 
-    **THIS WAS `tenant_id.hex[:8]`, AND THAT WAS NOT UNIQUE — it was not even close.**
-    Tenant ids are uuid7 (`db/base.uuid7`), whose FIRST 48 bits are the Unix timestamp in
-    milliseconds. `hex[:8]` is the top 32 of those 48, i.e. `ms >> 16`, which advances
-    once every 65.5 seconds. So **any two organizations created in the same ~65-second
-    window carried the same invoice number, forever, in every month.** Not a
-    birthday-bound risk: a deterministic collision, and onboarding two clients in one
-    sitting is the ordinary case rather than the unlucky one. It reproduced on the first
-    two tenants a test created back to back.
-    (`tests/invoice_gst_test.py::test_two_tenants_billed_in_one_month_get_different_
-    invoice_numbers` is that reproduction, kept.)
-
-    A DIGEST OF THE WHOLE ID, base-36 encoded. `hex[-12:]` would work today — the tail of
-    a uuid7 is random — but it is a claim about the id's internal layout, and the layout is
-    exactly what the last version got wrong. blake2s over all sixteen bytes depends on no
-    such claim: change the id scheme and the suffix stays uniformly distributed. The digest
-    is taken over eight bytes and rendered base-36 so ~46.6 bits fit in the nine characters
-    the sixteen-character serial ceiling leaves for it.
-
-    Keyed by nothing, and that is deliberate: this value must be STABLE for the life of
-    the tenant (D-46 — regenerating a month must yield the same number, and a number that
-    moved because a secret rotated would put two serials on one month). It carries no
-    confidentiality requirement either; it appears on the client's own document, and the
-    tenant id it derives from is already in that document's `organization.id`.
+    `WHV{YYMM}` plus a base-36 digest of the whole tenant id: sixteen characters, letters and
+    digits only, deterministic per client-month. It is not a consecutive series, which is
+    why months from `SERIES_START_MONTH` are numbered by issuing instead. It must never
+    change for a month already shown: the digest is over the full id (a uuid7 prefix
+    repeats for clients created in the same minute) and keyed by nothing.
     """
     digest = hashlib.blake2s(tenant_id.bytes, digest_size=8).digest()
-    return _base36(int.from_bytes(digest, "big"), width=_TENANT_SUFFIX_B36)
+    suffix = _base36(int.from_bytes(digest, "big"), width=_TENANT_SUFFIX_B36)
+    return f"WHV{month[2:4]}{month[5:7]}{suffix}"
+
+
+async def read_issued(
+    session: AsyncSession, *, tenant_id: UUID, month: str
+) -> dict[str, Any] | None:
+    """The document as issued for this client-month, or None if none was issued."""
+    row = (
+        await session.execute(
+            text("SELECT document FROM issued_invoices WHERE tenant_id = :tid AND month = :month"),
+            {"tid": tenant_id, "month": month},
+        )
+    ).first()
+    if row is None:
+        return None
+    document = row[0]
+    return dict(document) if isinstance(document, dict) else dict(json.loads(document))
 
 
 #: How each overage rung is described on a client's statement. The wording lives HERE and
@@ -363,16 +218,14 @@ async def build_invoice(
 ) -> dict[str, Any]:
     """Build one tenant's invoice statement for an IST billing month.
 
-    The invoice number is **deterministic on purpose**:
-    ``WHV{YYMM}{_tenant_serial_suffix(tenant_id)}`` — exactly sixteen characters, inside
-    Rule 46(b)'s ceiling. Rebuilding the same month for the same tenant yields the same
-    number, so a regenerated invoice can never silently duplicate — the accountant sees ONE
-    number per tenant-month, however many times the JSON was produced. The LENGTH is now
-    46(b)-compliant; the CONSECUTIVE-series half of 46(b) is not, and deliberately so — see
-    the block above `RULE_46B_MAX_SERIAL_CHARS` for why that needs the stateful
-    issued-invoice registry (a founder decision blocked on the GST registration), and
-    `_tenant_serial_suffix` for why the suffix is a base-36 digest rather than a slice of
-    the id.
+    **An ISSUED month is returned exactly as issued** (`issued_invoices`, D-1131): its
+    number, date, type and figures never change afterwards. Any other month is DERIVED
+    from the ledgers here, and its number is:
+
+    - before `SERIES_START_MONTH`, the number it was always shown with
+      (`legacy_invoice_number`);
+    - from then on, none (``invoice_number`` and ``issued_at`` are None) until
+      `invoice_series.issue_invoice` issues it after the month closes.
 
     Line items: the plan fee whenever the tenant has a plan (with a fee), the tenant's
     one-time charges for this month (the onboarding setup fee — `billing/charges.py`), the
@@ -394,14 +247,13 @@ async def build_invoice(
     so the document says whether it is IGST or CGST+SGST — a recipient credits those to
     different ledgers and cannot claim tax charged under the wrong one (Rule 46(l)-(m)).
 
-    **When WHYB Voice is NOT registered — the normal state (D-659) — the document is a BILL
-    OF SUPPLY and charges no tax.** With no `GST_SUPPLIER_*` values this returns
-    ``document_type = "bill_of_supply"`` (Rule 49's own name for the document, and the
-    name the published Terms use), ``gst_inr`` ₹0.00, no ``tax_components``, ``total_inr``
-    equal to the subtotal, and ``tax_note`` saying so in words (CGST s.32, Rule 49).
-    Nothing here names a setting and nothing estimates a tax: the client is told the one
-    GST sentence, and which settings a registration would need is the operator route's
-    business (`routes.AdminInvoiceOut.document_blockers`).
+    **When WHYB Voice is NOT registered — the normal state (D-659) — the document is an
+    INVOICE that charges no tax**: ``document_type = "invoice"``, ``gst_inr`` ₹0.00, no
+    ``tax_components``, ``total_inr`` equal to the subtotal, and ``tax_note`` saying so in
+    words (CGST s.32; see `UNREGISTERED_TAX_NOTE` for why it is not a "bill of supply").
+    Registered is decided by a GSTIN being entered, not by every particular being present:
+    a half-configured registration still charges tax, and `invoice_series.issue_blockers`
+    refuses to ISSUE it until the particulars are complete.
 
     Must run under a tenant-scoped session — `usage_summary` and `read_kyc` read RLS'd
     tables.
@@ -418,6 +270,9 @@ async def build_invoice(
                 detail=f"There is no statement for {month} yet.",
                 remediation="Choose this month or an earlier one.",
             )
+    issued = await read_issued(session, tenant_id=tenant_id, month=month or current_billing_month())
+    if issued is not None:
+        return issued
     usage = await usage_summary(session, tenant_id=tenant_id, month=month)
     period = str(usage["month"])
 
@@ -593,10 +448,8 @@ async def build_invoice(
     subtotal = to_paise(sum((item["amount_inr"] for item in line_items), start=Decimal("0")))
 
     # WHETHER THIS DOCUMENT MAY CHARGE TAX AT ALL is the register/no-register fork, and it
-    # is a LEGAL fork, not a cosmetic one (CGST s.32: a person who is not registered SHALL
-    # NOT collect tax; CGST Rule 49: an unregistered supplier issues a BILL OF SUPPLY with
-    # no tax component and gives no input tax credit — LEGAL-OPS-PLAYBOOK §4.4).
-    #
+    # is a LEGAL fork, not a cosmetic one: a registered person issues a tax invoice showing
+    # the tax (CGST s.31(2)); a person who is not registered "shall not collect" tax (s.32).
     if supplier.is_registered:
         # THE TAX IS COMPUTED ONCE, IN `gst.split_tax`, AND THE TOTAL IS THE SUM OF THE
         # HEADS IT PRINTS (Rule 46(l)-(m): the heads are stated separately, so they are the
@@ -612,34 +465,26 @@ async def build_invoice(
         document_rate = GST_RATE_PCT
         tax_note: str | None = None
     else:
-        # BILL OF SUPPLY. No tax is charged, no head is printed, and the total is the
+        # UNREGISTERED. No tax is charged, no head is printed, and the total is the
         # subtotal. `document_rate` is 0 because 18% is not applied to this document —
         # printing the statutory rate beside a zero amount would imply tax is due.
         gst = Decimal("0.00")
         total = subtotal
         tax_components = []
         document_rate = Decimal("0")
-        tax_note = BILL_OF_SUPPLY_TAX_NOTE
+        tax_note = UNREGISTERED_TAX_NOTE
 
-    # Rule 46(b): at most sixteen characters (see the block above RULE_46B_MAX_SERIAL_CHARS).
-    # `WHV` + the two-digit year and month + a base-36 tenant suffix, all alphanumerics,
-    # exactly sixteen characters. Still DETERMINISTIC per tenant-month (so a regenerated
-    # month yields one number, D-46) and NOT the consecutive series 46(b) also wants — that
-    # remains the open half, blocked on the stateful issued-invoice registry the block above
-    # specifies and on the GST registration that would make 46(b) bind at all.
-    serial = f"WHV{period[2:4]}{period[5:7]}{_tenant_serial_suffix(tenant_id)}"
-    assert len(serial) <= RULE_46B_MAX_SERIAL_CHARS, "the serial must fit Rule 46(b)"
+    serial = legacy_invoice_number(tenant_id, period) if period < SERIES_START_MONTH else None
 
     return {
         "invoice_number": serial,
         "month": period,
         "generated_at": datetime.now(UTC).isoformat(),
-        # WHAT THIS DOCUMENT IS. `tax_invoice` only when every Rule 46 identity particular
-        # is configured; otherwise `bill_of_supply` — CGST Rule 49's name for what an
-        # unregistered supplier issues, which is what `tax_note` says on the sheet and
-        # what the published Terms tell the client they will receive. The console renders
-        # the heading from THIS, never from a literal.
-        "document_type": "tax_invoice" if supplier.is_registered else "bill_of_supply",
+        # Set only on an issued document (`invoice_series.issue_invoice`): its date of issue.
+        "issued_at": None,
+        # WHAT THIS DOCUMENT IS: `tax_invoice` once a registration is declared, otherwise
+        # `invoice`. The console renders the heading from THIS, never from a literal.
+        "document_type": "tax_invoice" if supplier.is_registered else "invoice",
         "supplier": {
             "legal_name": supplier.legal_name,
             "address": supplier.address,
@@ -669,17 +514,17 @@ async def build_invoice(
         },
         "line_items": line_items,
         "subtotal_inr": subtotal,
-        # The rate APPLIED to this document: 18% on a tax invoice, 0 on a bill of supply
+        # The rate APPLIED to this document: 18% on a tax invoice, 0 when unregistered
         # (no tax is charged, so no rate is applied).
         "gst_rate_pct": document_rate,
         "gst_inr": gst,
-        # The heads, itemised (Rule 46(l)-(m)). Empty on a bill of supply, which charges no
+        # The heads, itemised (Rule 46(l)-(m)). Empty when unregistered, which charges no
         # tax; on a tax invoice `gst_inr` is the authority and these sum to it exactly
         # (`gst.split_tax` makes the second absorb the remainder).
         "tax_components": tax_components,
         "total_inr": total,
-        # The words that make an unregistered document a compliant bill of supply: no tax
-        # charged, no input tax credit (CGST s.32, Rule 49). None on a tax invoice.
+        # On an unregistered invoice, the words saying no tax is charged and no input tax
+        # credit is available (CGST s.32). None on a tax invoice.
         "tax_note": tax_note,
         "usage": {
             "minutes_used": usage["minutes_used"],
@@ -717,4 +562,11 @@ async def _recipient_gstin(session: AsyncSession, *, tenant_id: UUID) -> Gstin |
     return parse_gstin(record.document_ref)
 
 
-__all__ = ["GST_RATE_PCT", "build_invoice"]
+__all__ = [
+    "GST_RATE_PCT",
+    "SERIES_START_MONTH",
+    "UNREGISTERED_TAX_NOTE",
+    "build_invoice",
+    "legacy_invoice_number",
+    "read_issued",
+]

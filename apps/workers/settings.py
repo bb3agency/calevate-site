@@ -275,6 +275,7 @@ from apps.workers.healer import SCORE_MINUTES, healer_sweep, run_healer, score_a
 from apps.workers.inbound_cutover import apply_inbound_credit_state
 from apps.workers.interrupted_work import SWEEP_MINUTES as INTERRUPTED_SWEEP_MINUTES
 from apps.workers.interrupted_work import end_interrupted_work
+from apps.workers.invoices import ISSUE_HOUR_IST, ISSUE_MINUTE, issue_invoices
 from apps.workers.job_failure import alert_unreported_failure
 from apps.workers.job_notes_live import put_job_notes_live
 from apps.workers.kb_aggregation import (
@@ -2135,6 +2136,17 @@ CRON_JOBS = [
         traced_job(sweep_auto_recharge),
         walk=bounded("the auto_recharge_settings and pending-charge rows, one session each"),
         minute=set(AUTO_RECHARGE_MINUTES),
+        max_tries=WORKER_MAX_TRIES,
+    ),
+    # D-1131. Each client's closed month is issued as an invoice with its serial, once
+    # `invoice_issue_delay_days` have passed. Daily is enough: a month needs issuing once,
+    # and a month asked again the next day loses nothing. Issuing is idempotent per
+    # client-month, so a retried tick issues nothing twice.
+    _cron(
+        traced_job(issue_invoices),
+        walk=fleet_wide("one tenant_session per organization, under a time budget"),
+        hour={ISSUE_HOUR_IST},
+        minute={ISSUE_MINUTE},
         max_tries=WORKER_MAX_TRIES,
     ),
     # D-699. The daily Razorpay reconciliation: a captured payment whose webhook was lost

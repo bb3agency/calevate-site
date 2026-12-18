@@ -58,6 +58,7 @@ function invoice(over: Partial<Invoice> = {}): Invoice {
     invoice_number: "WHV-202608-0192f0aa",
     month: MONTH,
     generated_at: "2026-08-13T04:30:00Z",
+    issued_at: null,
     document_type: "tax_invoice",
     tax_note: null,
     supplier: {
@@ -157,7 +158,7 @@ const STATEMENTS = {
     {
       month: MONTH,
       closed: false,
-      document_type: "bill_of_supply",
+      document_type: "invoice",
       invoice_number: "WHV-202608-0192f0aa",
       total_inr: "10145.06",
       credit_added_inr: "0.00",
@@ -190,11 +191,11 @@ async function render(answer: unknown, me: unknown = ME) {
 }
 
 describe("the client's own invoice", () => {
-  it("is a bill of supply that says the one GST sentence and names no setting (D-659)", async () => {
+  it("is an invoice that says the one GST sentence and names no setting (D-659)", async () => {
     const { container } = await render(
       invoice({
-        document_type: "bill_of_supply",
-        tax_note: `Bill of supply. ${GST_STATUS_SENTENCE} No input tax credit can be claimed against this document.`,
+        document_type: "invoice",
+        tax_note: `${GST_STATUS_SENTENCE} No input tax credit can be claimed against this invoice.`,
         gst_rate_pct: "0",
         gst_inr: "0.00",
         total_inr: "10145.06",
@@ -215,7 +216,7 @@ describe("the client's own invoice", () => {
       }),
     );
 
-    await screen.findByText("BILL OF SUPPLY");
+    await screen.findByText("INVOICE");
 
     // The words that must NOT appear. A document that looks like a tax invoice and is
     // not is worse than one that admits what it is.
@@ -230,15 +231,17 @@ describe("the client's own invoice", () => {
 
   it("falls back to the shared sentence when the server sends no note", async () => {
     const { container } = await render(
-      invoice({ document_type: "bill_of_supply", tax_note: null, tax_components: [] }),
+      invoice({ document_type: "invoice", tax_note: null, tax_components: [] }),
     );
-    await screen.findByText("BILL OF SUPPLY");
+    await screen.findByText("INVOICE");
     expect(container.textContent).toContain(GST_STATUS_SENTENCE);
     expect(container.textContent).not.toMatch(/GST_SUPPL/);
   });
 
-  it("prints every Rule 46 particular once the identity is configured", async () => {
-    const { container } = await render(invoice());
+  it("prints every Rule 46 particular on an issued tax invoice", async () => {
+    const { container } = await render(
+      invoice({ invoice_number: "WHV/26-27/000123", issued_at: "2026-11-01T21:30:00Z" }),
+    );
 
     await screen.findByText("TAX INVOICE");
 
@@ -257,6 +260,9 @@ describe("the client's own invoice", () => {
     // SAC on the line, where Rule 46(g) wants it.
     expect(screen.getAllByText("998315").length).toBeGreaterThan(0);
     expect(container.textContent).toContain("signature not required");
+    // Rule 46(b)-(c): the serial and the date of issue.
+    expect(container.textContent).toContain("WHV/26-27/000123");
+    expect(container.textContent).toContain("Date of issue");
   });
 
   it("names the head of tax rather than a flat GST line", async () => {

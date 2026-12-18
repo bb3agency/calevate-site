@@ -41,9 +41,10 @@ class StatementSummaryOut(Strict):
     month: str
     #: False for the current IST month, whose statement still grows.
     closed: bool
-    #: `bill_of_supply` while WHYB Voice is not GST-registered (D-659), as on the statement.
+    #: `invoice` while WHYB Voice is not GST-registered (D-659), as on the document.
     document_type: str
-    invoice_number: str
+    #: Null until the month's invoice is issued (`billing/invoice_series.py`).
+    invoice_number: str | None
     #: The statement's own `total_inr`, from the same `build_invoice` call.
     total_inr: str
     #: Credit that landed on the wallet in the month: payments, pack bonuses, positive

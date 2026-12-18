@@ -321,7 +321,7 @@ async def test_each_listed_month_carries_its_own_statements_total() -> None:
     assert first["closed"] is False
     assert first["total_inr"] == statement["total_inr"]
     assert first["invoice_number"] == statement["invoice_number"]
-    assert first["document_type"] == "bill_of_supply"
+    assert first["document_type"] == "invoice"
     # The account opened this month, so this month is the only one with a statement.
     assert [row["month"] for row in rows] == [first["month"]]
     assert listed.json()["next_before"] is None

@@ -864,6 +864,11 @@ ALARM_SEVERITY: dict[str, Severity] = {
     "platform_fee_sweep_truncated": "attention",
     "platform_fee_notice_no_billing_email": "attention",
     "platform_fee_payment_unmatched": "page",
+    # D-1131 monthly invoices. Blocked pages: a registered deployment is issuing no tax
+    # invoice at all until a particular is set, and Rule 47 gives thirty days.
+    "invoice_issue_blocked": "page",
+    "invoices_unissued": "attention",
+    "invoice_issue_sweep_truncated": "attention",
     # A second payment for a fee already settled: money received that nothing records.
     "platform_fee_paid_twice": "page",
     # The cap doing exactly its job. One client's outbound stopped, by their own configured
