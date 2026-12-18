@@ -125,7 +125,7 @@ export function HostedVoiceList({
     <div>
       <div
         aria-hidden
-        className={`hidden grid-cols-[2.75rem_minmax(0,1fr)_6rem_11rem_3rem] items-center gap-3 border-b border-line px-2 pb-2 md:grid ${LIST_HEAD}`}
+        className={`hidden grid-cols-[2.75rem_minmax(0,1fr)_6rem_11rem_4rem] items-center gap-3 border-b border-line pb-2 md:grid ${LIST_HEAD}`}
       >
         <span />
         <span>Voice</span>
@@ -133,7 +133,7 @@ export function HostedVoiceList({
         <span>Used by</span>
         <span className="text-right">Offered</span>
       </div>
-      <ul className="divide-y divide-line border-b border-line md:border-t-0 border-t" aria-label="Voices">
+      <ul className="divide-y divide-line" aria-label="Voices">
         {visible.map((voice) => (
           <VoiceRow key={voice.voice_id} voice={voice} onOpen={onOpen} />
         ))}
@@ -199,7 +199,7 @@ function VoiceRow({ voice, onOpen }: { voice: HostedVoice; onOpen: (voiceId: str
   return (
     <li
       aria-label={voice.label}
-      className={`grid grid-cols-[2.75rem_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 px-2 py-2.5 md:grid-cols-[2.75rem_minmax(0,1fr)_6rem_11rem_3rem] ${ROW_HOVER}`}
+      className={`grid grid-cols-[2.75rem_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 py-2.5 last:pb-0 md:grid-cols-[2.75rem_minmax(0,1fr)_6rem_11rem_4rem] ${ROW_HOVER}`}
     >
       <PlayCell voice={voice} />
       <div className="min-w-0">
