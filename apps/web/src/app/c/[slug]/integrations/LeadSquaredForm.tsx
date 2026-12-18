@@ -142,7 +142,9 @@ export function LeadSquaredForm({ session, write }: { session: Session; write: W
           onChange={(e) => setSecretKey(e.target.value)}
         />
         {valid.error("secretKey")}
-        <span className={FIELD_HINT}>Sealed when you save. We never show either key again.</span>
+        <span className={FIELD_HINT}>
+          Checked with LeadSquared, then sealed. Never shown again.
+        </span>
       </div>
       <label className="block">
         <span className={FIELD_LABEL}>Field for call results (optional)</span>
@@ -201,7 +203,7 @@ export function LeadSquaredForm({ session, write }: { session: Session; write: W
         type="submit"
         status={feedback.status}
         disabled={!write.allowed}
-        pendingLabel="Connecting…"
+        pendingLabel="Checking your keys…"
         successLabel="Connected"
       >
         Connect LeadSquared

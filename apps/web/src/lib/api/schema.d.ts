@@ -12519,7 +12519,7 @@ export interface paths {
         put?: never;
         /**
          * Write leads and call results into your LeadSquared (D-942)
-         * @description Connects your LeadSquared account with its API host, access key and secret key (sealed, never shown again) and sends the chosen events to it: a new lead becomes or updates a LeadSquared lead matched on the phone number, and a call's result fills the LeadSquared fields you name. Refused with `leadsquared_host_unknown` for a host LeadSquared does not publish, and `leadsquared_call_needs_a_field` when a call event is chosen with no field to write it to.
+         * @description Connects your LeadSquared account with its API host, access key and secret key (sealed, never shown again) and sends the chosen events to it: a new lead becomes or updates a LeadSquared lead matched on the phone number, and a call's result fills the LeadSquared fields you name. Refused with `leadsquared_host_unknown` for a host LeadSquared does not publish, `leadsquared_call_needs_a_field` when a call event is chosen with no field to write it to, `leadsquared_field_reserved` for Phone, SearchBy or ProspectID (the lead is matched on them), `leadsquared_keys_refused` when LeadSquared does not accept the keys, `leadsquared_field_unknown` for a field the account does not have, and 503 `integration_unreachable` when LeadSquared did not answer. Nothing is saved on a refusal.
          */
         post: operations["create_leadsquared_endpoint_v1_integrations_endpoints_leadsquared_post"];
         delete?: never;
@@ -26596,6 +26596,8 @@ export interface components {
             resendable: boolean;
             /** Status */
             status: string | null;
+            /** Why */
+            why?: string | null;
         };
         /**
          * DeliveryPayloadOut

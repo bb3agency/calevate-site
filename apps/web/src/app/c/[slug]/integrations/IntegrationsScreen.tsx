@@ -19,6 +19,7 @@ import {
 } from "@/components/ui";
 import { useActAccess, useWriteAccess } from "@/lib/api/hooks";
 import {
+  LEADSQUARED_KIND,
   useDeactivateEndpoint,
   useDeliveries,
   useDeliveryPayload,
@@ -308,8 +309,13 @@ export function IntegrationsScreen() {
           </p>
           <p>
             <strong className="font-semibold text-ink">This cannot be undone here.</strong>
-            {/* Only a webhook has a signing secret; a sheet or LeadSquared has none to renew. */}
-            {stopping.kind === "webhook" ? " Adding it again gives your CRM a new secret." : " You can add it again."}
+            {/* Only a webhook has a signing secret; a sheet has none to renew, and a
+                LeadSquared connection's keys are deleted with it. */}
+            {stopping.kind === "webhook"
+              ? " Adding it again gives your CRM a new secret."
+              : stopping.kind === LEADSQUARED_KIND
+                ? " Its LeadSquared keys are deleted too."
+                : " You can add it again."}
           </p>
         </ConfirmDialog>
       )}

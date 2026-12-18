@@ -743,7 +743,17 @@ def test_the_host_must_be_one_leadsquared_publishes() -> None:
     assert lsq.host_of("https://169.254.169.254/") is None
 
 
-async def test_the_leadsquared_destination_is_created_sealed_and_validated() -> None:
+async def test_the_leadsquared_destination_is_created_sealed_and_validated(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    fields = [{"SchemaName": name} for name in ("FirstName", "mx_Call_Outcome", "mx_Crop")]
+    monkeypatch.setattr(
+        lsq,
+        "egress_client",
+        lambda **_: httpx.AsyncClient(
+            transport=httpx.MockTransport(lambda _: httpx.Response(200, json=fields))
+        ),
+    )
     tenant_id, slug, token = await _make_tenant()
     headers = {
         "Authorization": f"Bearer {token}",
