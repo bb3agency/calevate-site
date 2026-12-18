@@ -26,6 +26,7 @@ from __future__ import annotations
 import os
 import uuid
 from datetime import UTC, datetime, timedelta
+from typing import Any
 from unittest import mock
 
 import httpx
@@ -301,6 +302,37 @@ async def test_two_presses_with_one_idempotency_key_ring_the_customer_once() -> 
     assert first.json()["status"] == "queued"
     assert second.json() == first.json(), "the replay is the FIRST answer, not a new dial"
     assert await _outbound_calls(tenant_id) == [(phone, "queued")], "one ring, not two"
+
+
+async def test_a_press_whose_pre_checks_fail_releases_its_key_so_the_retry_dials(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A failure before anything could ring hands the key back. Kept, the person's own
+    retry with the same key would be refused as a press still in progress."""
+    tenant_id, agent_id, _slug, headers = await _dialable_tenant()
+    lead_id, phone = await _lead(tenant_id, agent_id)
+    key = f"press-{uuid.uuid4().hex[:12]}"
+    real_check = lead_dial.check_dispatch
+    calls = 0
+
+    async def fails_once(*args: Any, **kwargs: Any) -> Any:
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            raise RuntimeError("compliance read lost")
+        return await real_check(*args, **kwargs)
+
+    monkeypatch.setattr(lead_dial, "check_dispatch", fails_once)
+    body = {"lead_id": str(lead_id), "agent_id": str(agent_id), "reason": "A follow-up"}
+    keyed = {**headers, "Idempotency-Key": key}
+    async with _client() as http:
+        failed = await http.post("/v1/one-calls", json=body, headers=keyed)
+        retry = await http.post("/v1/one-calls", json=body, headers=keyed)
+
+    assert failed.status_code == 500
+    assert retry.status_code == 200, retry.text
+    assert retry.json()["status"] == "queued"
+    assert await _outbound_calls(tenant_id) == [(phone, "queued")]
 
 
 async def test_a_press_without_an_idempotency_key_is_refused_before_anything_rings() -> None:

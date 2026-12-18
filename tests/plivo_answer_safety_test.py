@@ -129,6 +129,26 @@ async def test_a_caller_whose_business_gave_a_phone_is_put_through_by_the_fallba
     assert raised == ["voice_answer_fallback_used"]
 
 
+async def test_a_fallback_without_a_call_id_puts_the_caller_through_and_notes_nothing(
+    hooks: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """With no call id there is no call to note the ring against; the caller still reaches
+    the business's phone."""
+    noted: list[str] = []
+
+    async def note(call_id: str) -> None:
+        noted.append(call_id)
+
+    monkeypatch.setattr(carrier_routes, "phone_for", _phone(STAFF))
+    monkeypatch.setattr(carrier_routes, "note_phone_rung", note)
+    came = {"From": CALLER[1:], "To": OURS[1:], "Direction": "inbound"}
+    with alert_scope():
+        answer = await hooks.post(_at("plivo/answer-fallback"), data=came)
+    document = ElementTree.fromstring(answer.text)
+    assert document.findtext("Dial/Number") == STAFF[1:]
+    assert noted == []
+
+
 @pytest.mark.parametrize("direction", ["inbound", "outbound"])
 async def test_anybody_else_hears_the_trouble_line_and_the_call_ends(
     hooks: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch, direction: str

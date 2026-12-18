@@ -246,13 +246,24 @@ async def test_two_operators_pasting_one_list_do_not_both_claim_they_suppressed_
         assert added + already == len(phones), (added, already)
 
 
-async def test_concurrent_global_adds_never_both_claim_the_same_suppression() -> None:
+async def test_concurrent_global_adds_never_both_claim_the_same_suppression(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """The platform-wide writer reports what its INSERT did, like the tenant one above.
 
     Same deterministic interleaving: both ops sessions read "not yet suppressed" before
     either commits, the loser's INSERT waits on `uq_dnc_list_global_phone` and does
     nothing. Reporting `len(fresh)` let both operators read "N suppressed".
+
+    The walk over every account (`dnc_global_callback_promise_test` covers it) is left out:
+    the loser waits for it, and late in a full run the directory holds thousands of accounts,
+    enough to pass the statement timeout.
     """
+
+    async def no_accounts(_directory: object) -> list[object]:
+        return []
+
+    monkeypatch.setattr(dnc, "live_tenant_ids", no_accounts)
     phones = [_number(), _number()]
     barrier = asyncio.Barrier(2)
 
