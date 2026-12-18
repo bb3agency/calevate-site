@@ -11,7 +11,7 @@
  * after a full-page redirect) and finishes the connection with this tab's session.
  */
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 
 import { useActionFeedback, type FeedbackStatus } from "@/components/arc/feedback";
 import { useOAuthComplete, useOAuthConnect, type OAuthKind } from "@/lib/api/actions";
@@ -26,6 +26,8 @@ export function useAccountSignIn(session: Session) {
   // neither toasts. `connectStatus` belongs on the button for the kind being connected.
   const connectFeedback = useActionFeedback(connect, { errorDisplay: "inline" });
   const completeFeedback = useActionFeedback(complete, { errorDisplay: "inline" });
+  // Which connection the sign-in being opened reconnects (undefined: a new one).
+  const [openedFor, setOpenedFor] = useState<string | undefined>(undefined);
 
   useEffect(() => {
     const finish = () => {
@@ -42,11 +44,13 @@ export function useAccountSignIn(session: Session) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [session.orgSlug]);
 
-  function signIn(kind: OAuthKind) {
+  /** Open the sign-in. `replaces` reconnects that connection in place instead of adding one. */
+  function signIn(kind: OAuthKind, replaces?: string) {
+    setOpenedFor(replaces);
     connect.mutate(kind, {
       onSuccess: (r) => {
         const popup = window.open(r.authorize_url, "whyb-connect", "width=520,height=720");
-        beginOAuthReturn(session.orgSlug, kind, popup !== null);
+        beginOAuthReturn(session.orgSlug, kind, popup !== null, replaces);
         // A blocked popup: go there in this tab; the callback page brings the client back.
         if (!popup) window.location.assign(r.authorize_url);
       },
@@ -59,12 +63,21 @@ export function useAccountSignIn(session: Session) {
   /**
    * The status of the sign-in for `kind`: opening the page, then finishing the connection.
    * Opening the page is not a success to show (the person may still close the popup), so
-   * only finishing the connection earns the tick.
+   * only finishing the connection earns the tick. With `replaces`, the status of that one
+   * connection's reconnect; without it, of a new connection of `kind`.
    */
-  function statusFor(kind: OAuthKind): FeedbackStatus {
+  function statusFor(kind: OAuthKind, replaces?: string): FeedbackStatus {
     const opening = connectFeedback.status;
-    if (connect.variables === kind && (opening === "pending" || opening === "error")) return opening;
-    if (complete.variables?.kind === kind) return completeFeedback.status;
+    if (
+      connect.variables === kind &&
+      (opening === "pending" || opening === "error") &&
+      openedFor === replaces
+    ) {
+      return opening;
+    }
+    if (complete.variables?.kind === kind && (complete.variables.replaces ?? undefined) === replaces) {
+      return completeFeedback.status;
+    }
     return "idle";
   }
 

@@ -24465,6 +24465,11 @@
           "ok": {
             "title": "Ok",
             "type": "boolean"
+          },
+          "reconnect": {
+            "default": false,
+            "title": "Reconnect",
+            "type": "boolean"
           }
         },
         "required": [
@@ -46566,6 +46571,18 @@
               }
             ],
             "title": "Label"
+          },
+          "replaces": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Replaces"
           },
           "state": {
             "maxLength": 2048,

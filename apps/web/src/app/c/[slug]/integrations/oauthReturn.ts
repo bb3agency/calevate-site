@@ -39,6 +39,8 @@ interface Start {
    * cannot ask `window.opener`: Google's pages send Cross-Origin-Opener-Policy, which cuts
    * the popup off from its opener for good once it has visited them. */
   popup: boolean;
+  /** Reconnect: the connection this sign-in renews in place, so its actions keep working. */
+  replaces?: string;
 }
 
 /** Where the callback page sends the person, and whether it is the popup to close. */
@@ -52,6 +54,7 @@ export interface OAuthResult {
   code: string;
   state: string;
   accountsServer: string | null;
+  replaces: string | null;
 }
 
 function read<T>(key: string): T | null {
@@ -80,8 +83,13 @@ function drop(key: string): void {
 }
 
 /** Called by the screen as it opens the consent page, saying whether that is a popup. */
-export function beginOAuthReturn(slug: string, kind: OAuthKind, popup: boolean): void {
-  write(OAUTH_START_KEY, { slug, kind, at: Date.now(), popup } satisfies Start);
+export function beginOAuthReturn(
+  slug: string,
+  kind: OAuthKind,
+  popup: boolean,
+  replaces?: string,
+): void {
+  write(OAUTH_START_KEY, { slug, kind, at: Date.now(), popup, replaces } satisfies Start);
 }
 
 /**
@@ -90,13 +98,19 @@ export function beginOAuthReturn(slug: string, kind: OAuthKind, popup: boolean):
  */
 export function noteOAuthReturn(
   provider: string,
-  result: Omit<OAuthResult, "kind">,
+  result: Omit<OAuthResult, "kind" | "replaces">,
 ): OAuthReturnRoute | null {
   const start = read<Start>(OAUTH_START_KEY);
   const kinds = lookup(PROVIDER_KINDS, provider);
   if (!start || !kinds?.includes(start.kind) || Date.now() - start.at > MAX_AGE_MS) return null;
   const kind = start.kind;
-  write(OAUTH_RETURN_KEY, { ...result, kind, slug: start.slug, at: Date.now() });
+  write(OAUTH_RETURN_KEY, {
+    ...result,
+    kind,
+    replaces: start.replaces ?? null,
+    slug: start.slug,
+    at: Date.now(),
+  });
   return { back: `/c/${encodeURIComponent(start.slug)}/integrations`, popup: start.popup === true };
 }
 
@@ -106,5 +120,11 @@ export function takeOAuthReturn(slug: string): OAuthResult | null {
   if (!back || back.slug !== slug || Date.now() - back.at > MAX_AGE_MS) return null;
   drop(OAUTH_RETURN_KEY);
   drop(OAUTH_START_KEY);
-  return { kind: back.kind, code: back.code, state: back.state, accountsServer: back.accountsServer };
+  return {
+    kind: back.kind,
+    code: back.code,
+    state: back.state,
+    accountsServer: back.accountsServer,
+    replaces: back.replaces ?? null,
+  };
 }

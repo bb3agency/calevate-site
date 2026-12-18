@@ -25,6 +25,7 @@ import { KeyRound } from "lucide-react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { ConfirmDialog } from "@/components/confirmDialog";
+import { Why } from "@/components/why";
 import { PageColumns, Panel } from "@/components/console/panel";
 import { Section, TEXT_ACTION, TEXT_ACTION_DANGER } from "@/components/console/section";
 import { IconTile } from "@/components/console/iconTile";
@@ -62,15 +63,22 @@ import { WhatsAppSection } from "./whatsapp/WhatsAppSection";
 import { wordsFor } from "@/lib/plainWords";
 import { useScrollToHash } from "@/lib/scrollToHash";
 
-const SIGN_IN: { kind: OAuthKind; label: string; what: string }[] = [
+/** What we do in a CRM, behind "Why?": the line above it stays short. */
+const CRM_WHY = [
+  "We find callers by their number, with or without +91 or a 0 in front.",
+  "We add a new record or update the one we find. We never delete anything.",
+  "After each call we add a note with its summary.",
+];
+
+const SIGN_IN: { kind: OAuthKind; label: string; what: string; why?: string[] }[] = [
   { kind: "google_calendar", label: "Google Calendar", what: "Book callers into free times." },
   {
     kind: "google_sheets",
     label: "Google Sheets",
     what: "Write calls and leads into your sheets.",
   },
-  { kind: "zoho_crm", label: "Zoho CRM", what: "Save callers as leads." },
-  { kind: "hubspot", label: "HubSpot", what: "Save callers as contacts." },
+  { kind: "zoho_crm", label: "Zoho CRM", what: "Find callers and save them as leads.", why: CRM_WHY },
+  { kind: "hubspot", label: "HubSpot", what: "Find callers and save them as contacts.", why: CRM_WHY },
 ];
 const SIGN_IN_KINDS: readonly string[] = SIGN_IN.map((s) => s.kind);
 
@@ -121,20 +129,45 @@ export function ConnectedAccounts({
   const [addKind, setAddKind] = useState<KeyKind>("aisensy");
   const keysRef = useRef<HTMLDivElement>(null);
 
-  /** Check and Disconnect for one connected account, and the check's answer under it. */
+  /** A signed-in account whose last test said the account itself refused us. */
+  const needsReconnect = (c: IntegrationCredential) =>
+    tested?.id === c.id &&
+    tested.result.reconnect === true &&
+    SIGN_IN_KINDS.includes(c.kind) &&
+    !(complete.isSuccess && complete.variables?.replaces === c.id);
+
+  /**
+   * One button for the state the account is in: Test while it is connected, Reconnect once a
+   * test says it refused us (signing in again renews it in place, so its actions keep
+   * working). Disconnect is always beside it.
+   */
   const accountActions = (c: IntegrationCredential) => (
     <span className="flex flex-wrap items-center gap-x-4">
-      <ActionButton
-        variant="secondary-sm"
-        status={probe.variables === c.id ? probeFeedback.status : "idle"}
-        disabled={!canWrite || (probe.isPending && probe.variables !== c.id)}
-        onClick={() => probe.mutate(c.id, { onSuccess: (result) => setTested({ id: c.id, result }) })}
-        aria-label={`Check ${c.label}`}
-        pendingLabel="Checking…"
-        successLabel="Checked"
-      >
-        Check
-      </ActionButton>
+      {needsReconnect(c) ? (
+        <ActionButton
+          variant="primary-sm"
+          status={statusFor(c.kind as OAuthKind, c.id)}
+          disabled={!canConnect || (connect.isPending && connect.variables !== c.kind)}
+          onClick={() => signIn(c.kind as OAuthKind, c.id)}
+          aria-label={`Reconnect ${c.label}`}
+          pendingLabel="Opening sign-in…"
+          successLabel="Reconnected"
+        >
+          Reconnect
+        </ActionButton>
+      ) : (
+        <ActionButton
+          variant="secondary-sm"
+          status={probe.variables === c.id ? probeFeedback.status : "idle"}
+          disabled={!canWrite || (probe.isPending && probe.variables !== c.id)}
+          onClick={() => probe.mutate(c.id, { onSuccess: (result) => setTested({ id: c.id, result }) })}
+          aria-label={`Test ${c.label}`}
+          pendingLabel="Testing…"
+          successLabel="Tested"
+        >
+          Test
+        </ActionButton>
+      )}
       <button
         type="button"
         className={TEXT_ACTION_DANGER}
@@ -146,8 +179,9 @@ export function ConnectedAccounts({
       </button>
     </span>
   );
+  // A reconnect that went through answers the test that asked for it.
   const checkResult = (c: IntegrationCredential) =>
-    tested?.id === c.id ? (
+    tested?.id === c.id && !(complete.isSuccess && complete.variables?.replaces === c.id) ? (
       <p className={`text-meta ${tested.result.ok ? "text-ink-muted" : "text-danger"}`} role="status">
         {tested.result.message}
       </p>
@@ -254,13 +288,22 @@ export function ConnectedAccounts({
                       <div className="min-w-0">
                         <p className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-body font-semibold text-ink">
                           {s.label}
-                          {mine.length > 0 ? (
+                          {mine.some(needsReconnect) ? (
+                            <StatusPill tone="warn">Needs reconnecting</StatusPill>
+                          ) : mine.length > 0 ? (
                             <StatusPill tone="ok">Connected</StatusPill>
                           ) : (
                             <StatusPill>{unavailable ? "Not available yet" : "Not connected"}</StatusPill>
                           )}
                         </p>
                         <p className="text-meta text-ink-muted">{s.what}</p>
+                        {s.why ? (
+                          <Why>
+                            {s.why.map((line) => (
+                              <p key={line}>{line}</p>
+                            ))}
+                          </Why>
+                        ) : null}
                       </div>
                     </div>
                     <div className="min-w-0 space-y-1.5 empty:hidden sm:text-right">
@@ -285,8 +328,10 @@ export function ConnectedAccounts({
                           Connect {s.label}
                         </ActionButton>
                       ) : (
+                        // A second account is the rare case: a quiet link, so the row's one
+                        // button stays the one for the account it has.
                         <ActionButton
-                          variant="secondary-sm"
+                          variant="text"
                           status={statusFor(s.kind)}
                           disabled={!canConnect || !available || (connect.isPending && connect.variables !== s.kind)}
                           onClick={() => signIn(s.kind)}
@@ -304,9 +349,15 @@ export function ConnectedAccounts({
           )}
           {signInError ? <ProblemNotice error={signInError} /> : null}
           {complete.isSuccess ? (
-            <NoticeBox tone="ok" title="Connected" className="mt-3">
-              {complete.data.label} is connected. Choose it on an agent&rsquo;s Actions.
-            </NoticeBox>
+            complete.variables.replaces ? (
+              <NoticeBox tone="ok" title="Reconnected" className="mt-3">
+                {complete.data.label} works again. Its actions carry on as before.
+              </NoticeBox>
+            ) : (
+              <NoticeBox tone="ok" title="Connected" className="mt-3">
+                {complete.data.label} is connected. Choose it on an agent&rsquo;s Actions.
+              </NoticeBox>
+            )
           ) : null}
           <p className="mt-4 border-t border-line pt-3 text-meta text-ink-muted">We open only the sheets you pick.</p>
         </Section>
@@ -344,6 +395,9 @@ export function ConnectedAccounts({
           onConfirm={() => remove.mutate(pendingDelete.id, { onSuccess: () => setPendingDelete(null) })}
         >
           <p>Actions that use it stop on your agents now.</p>
+          {pendingDelete.kind === "zoho_crm" || pendingDelete.kind === "hubspot" ? (
+            <p>We also end our access in {wordsFor(PROVIDER_LABELS, pendingDelete.kind)}.</p>
+          ) : null}
           <p>Connect it again any time and choose it on those actions.</p>
           {KEY_KINDS.some((k) => k.kind === pendingDelete.kind) ? (
             <p>Only changing the key? Use Replace, and nothing stops.</p>

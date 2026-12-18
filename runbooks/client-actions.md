@@ -24,8 +24,10 @@ Caller lookup: on calls the agent places it runs before the phone rings (`action
 
 ## A client says "the agent said it can't do that"
 
-1. Integrations → Connected accounts → **Check** on the account the action uses. A refusal
-   there is the cause: reconnect it (sign in again, or paste a new key).
+1. Integrations → Connected accounts → **Test** on the account the action uses. When the
+   account refused us, the row says **Needs reconnecting** and its one button is
+   **Reconnect**: signing in again renews that same connection, so every action using it
+   works again with nothing to set up. A key is replaced with **Replace**.
 2. Agent → Actions → the action → **Runs**. The outcome of every run is listed: `Account not
    connected`, `Account refused the connection`, `Caller has not agreed to WhatsApp`, `Took
    too long` and so on.
@@ -33,6 +35,51 @@ Caller lookup: on calls the agent places it runs before the phone rings (`action
    gone or whose latest run failed on it.
 4. `Caller has not agreed to WhatsApp` is the law working: the caller has no messaging
    consent on file (`/c/<slug>/messaging-consent`). Not a fault.
+
+## Zoho CRM and HubSpot: what a push and a lookup do
+
+- The caller is found by number in every spelling a person types (`+91…`, `91…`, `0…`, ten
+  digits, with spaces or a dash), in Zoho's `Phone` or `Mobile` and HubSpot's `phone` or
+  `mobilephone` (`actions/crm.py`).
+- A push updates the record found (the most recently changed one, when several match) with
+  only the fields the client mapped, or adds one; then, after the call, it adds a note with
+  the call's redacted summary. A note that fails leaves the record saved; the run's result
+  carries `note: not_added`.
+- A lookup with several matches under different names gives the agent no name.
+- An access token the CRM refuses mid-action is renewed once; a second refusal (or a 403,
+  a missing scope) is `Account refused the connection`, which asks the client to reconnect.
+  A busy CRM (429, Zoho's `TOO_MANY_REQUESTS`, a token endpoint over its rate) is retried
+  by the background job and never asks the client to reconnect.
+- Connections made before the notes scope was added hold the old scopes: their notes fail
+  until the owner presses **Reconnect** once.
+
+## Zoho CRM: founder steps to go live
+
+1. Zoho API console (`https://api-console.zoho.in`) → the server-based client **WHYB
+   Voice** → Client Secret. Copy it, and in the ops console → Integrations → CRM save it
+   as the Zoho client secret. Type it yourself; never paste it into a chat.
+2. Same screen: check **Authorized Redirect URIs** is exactly
+   `https://app.whybvoice.com/oauth/callback/zoho`, and the ops console's **Zoho CRM OAuth
+   redirect URL** is the same address.
+3. **Settings → Multi DC**: US is on. Zoho's multi-DC page says the secret "differs from
+   one DC to another" for web-based clients and says nothing for server-based ones. Open
+   the US entry: if it shows a different secret, tell us — we hold one secret, so until a
+   per-data-centre secret is added only India-DC Zoho accounts can connect. The same page
+   says multi-DC authorization should start at `https://accounts.zoho.com`; the ops console
+   setting **Zoho accounts server** is `https://accounts.zoho.in` today. Leave it until the
+   first US-DC client tries; if their sign-in fails, switch it to `https://accounts.zoho.com`
+   and test an India-DC account again.
+4. The scopes the consent page asks for are in `oauth.ZOHO_SCOPES`; nothing to set in Zoho.
+5. On a test account: Integrations → Zoho CRM → **Connect Zoho CRM** → allow → **Test**
+   ("connected and we can read it"). Add a "Save to CRM" action on a test agent, call it,
+   and check in Zoho that the lead was added with a note of the call; call again and check
+   it was updated, not duplicated. Add a "Know the caller" lookup and check the agent
+   greets you by the lead's name. Then **Disconnect**: Zoho → My Account → Connected Apps
+   no longer lists WHYB Voice.
+
+## HubSpot: founder steps to go live
+
+`runbooks/hubspot-app.md`.
 
 ## The agent never uses a new action
 
@@ -47,8 +94,8 @@ Caller lookup: on calls the agent places it runs before the phone rings (`action
 ## Disconnecting, archiving, closing
 
 Disconnecting an account re-syncs every agent using it, so its actions leave the live
-agents in the same request, and asks Google or Zoho to revoke our access (HubSpot: the
-client uninstalls the app in HubSpot). Pausing or archiving an agent removes all its
+agents in the same request, and asks Google, Zoho or HubSpot to revoke our access.
+Pausing or archiving an agent removes all its
 actions, ours and the client's (`retire_agent_actions`). What happens at the engine when an account
 closes is in `runbooks/processor-erasure.md`.
 

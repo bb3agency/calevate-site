@@ -20,23 +20,30 @@ Vendor facts, each read on the vendor's own page on 9 Oct 2026:
   (developers.google.com/identity/protocols/oauth2/web-server). A refresh token is "only
   returned on the first authorization", which is why `prompt=consent` is sent.
 * Zoho: authorize `{accounts}/oauth/v2/auth?scope=..&client_id=..&response_type=code&
-  access_type=offline&redirect_uri=..&prompt=consent`; the redirect returns `code`,
-  `location` and `accounts-server`, and the token call goes to THAT server:
-  `POST {accounts-server}/oauth/v2/token` (form), answering `api_domain` beside the tokens
-  (zoho.com/accounts/protocol/oauth/web-apps/authorization.html, zoho.com/crm/developer/docs/
-  api/v8/access-refresh.html, .../refresh.html). Revoke: `POST {accounts-server}/oauth/v2/
-  revoke/token`, Basic client_id:client_secret, form `token`
-  (zoho.com/accounts/protocol/oauth/revoke-refresh-token.html). Scopes are comma-separated
-  (zoho.com/crm/developer/docs/api/v8/scopes.html); search additionally needs
-  `ZohoSearch.securesearch.READ` (…/v8/search-records.html).
+  access_type=offline&redirect_uri=..&prompt=consent`; `offline` is what issues a refresh
+  token and `consent` asks every time, so a reconnect gets a fresh one. The redirect returns
+  `code` (valid two minutes, single use), `location` and `accounts-server`, and the token
+  call goes to THAT server: `POST {accounts-server}/oauth/v2/token` (form), answering
+  `api_domain` beside the tokens, `expires_in` 3600 (zoho.com/accounts/protocol/oauth/
+  web-apps/authorization.html, …/oauth/multi-dc.html, zoho.com/crm/developer/docs/api/v8/
+  refresh.html, read 18 Dec 2026). Revoke: `POST {accounts-server}/oauth/v2/revoke/token`,
+  Basic client_id:client_secret, form `token` (+ `token_type`, default `refresh_token`)
+  (zoho.com/accounts/protocol/oauth/revoke-refresh-token.html, read 18 Dec 2026). Scopes
+  are comma-separated, `ZohoCRM.modules.{module}.{ALL|READ|CREATE|UPDATE|DELETE}`
+  (…/v8/scopes.html); search additionally needs `ZohoSearch.securesearch.READ`.
+  REPORTED, not in Zoho's reference: a token endpoint over its rate answers HTTP 200 with an
+  `error` body ("Kaizen #43", help.zoho.com community post), so `refresh_outcome` reads
+  the body, not the status alone.
 * HubSpot: authorize `https://app.hubspot.com/oauth/authorize` with space-separated scopes;
-  token and refresh `POST https://api.hubapi.com/oauth/v3/token` (form), answering
-  `expires_in` 1800 (developers.hubspot.com/docs/apps/developer-platform/build-apps/
-  authentication/oauth/oauth-quickstart-guide). ⚠ HubSpot's v1 migration guide names a
-  date-versioned `/oauth/2026-03/token` instead; the two pages disagree and OPERATIONS gate
-  A-3 confirms which one the registered app answers on. HubSpot's revoke body is not
-  documented on a page we could read, so a disconnect asks the client to uninstall the app
-  in HubSpot rather than guessing a wire field.
+  token and refresh `POST https://api.hubapi.com/oauth/2026-03/token` (form) — HubSpot's
+  v1 migration guide moves v1 and v3 callers to this date-versioned path, "identical
+  response", v1 retired 16 Feb 2027 (developers.hubspot.com/docs/api-reference/legacy/
+  authentication/oauth-tokens/v1/migration-guide; …/2026-03/authentication/oauth-tokens/
+  refresh-oauth-token, read 18 Dec 2026). The answer carries a `refresh_token` every time;
+  when it differs from the one we hold it is kept (RFC 6749 §6). Revoke: `POST
+  https://api.hubapi.com/oauth/2026-03/token/revoke` (form `client_id`, `client_secret`,
+  `token`, `token_type_hint`; …/2026-03/authentication/oauth-tokens/revoke-token). The page
+  gives no value for the hint; we send RFC 7009's `refresh_token`.
 
 The accounts server Zoho names is CHECKED against Zoho's published data-centre hosts
 (zoho.com/accounts/protocol/oauth/multi-dc.html) before our client secret is sent to it: a
@@ -84,7 +91,8 @@ GOOGLE_AUTH_URL: Final = "https://accounts.google.com/o/oauth2/v2/auth"
 GOOGLE_TOKEN_URL: Final = "https://oauth2.googleapis.com/token"
 GOOGLE_REVOKE_URL: Final = "https://oauth2.googleapis.com/revoke"
 HUBSPOT_AUTH_URL: Final = "https://app.hubspot.com/oauth/authorize"
-HUBSPOT_TOKEN_URL: Final = "https://api.hubapi.com/oauth/v3/token"
+HUBSPOT_TOKEN_URL: Final = "https://api.hubapi.com/oauth/2026-03/token"
+HUBSPOT_REVOKE_URL: Final = "https://api.hubapi.com/oauth/2026-03/token/revoke"
 
 #: Google Calendar: read availability, insert events. No full `calendar` scope.
 GOOGLE_CALENDAR_SCOPES: Final = (
@@ -96,16 +104,22 @@ GOOGLE_CALENDAR_SCOPES: Final = (
 #: drive/api/guides/api-specific-auth, read 10 Oct 2026). Never `spreadsheets`, which is
 #: sensitive and reaches every sheet the person owns.
 GOOGLE_SHEETS_SCOPES: Final = ("https://www.googleapis.com/auth/drive.file",)
-#: Zoho CRM: read and create Leads and Contacts (upsert takes CREATE, upsert-records.html),
-#: and search by phone, which needs the search scope as well.
+#: Zoho CRM: find a caller in Leads or Contacts (module READ + search), add a new one
+#: (CREATE), update a found one (UPDATE) and leave a note of the call on it (notes CREATE).
+#: Nothing reaches another module, and nothing deletes.
 ZOHO_SCOPES: Final = (
     "ZohoCRM.modules.leads.READ",
     "ZohoCRM.modules.leads.CREATE",
+    "ZohoCRM.modules.leads.UPDATE",
     "ZohoCRM.modules.contacts.READ",
     "ZohoCRM.modules.contacts.CREATE",
+    "ZohoCRM.modules.contacts.UPDATE",
+    "ZohoCRM.modules.notes.CREATE",
     "ZohoSearch.securesearch.READ",
 )
-#: HubSpot: read and write contacts; `oauth` is the scope every HubSpot app carries.
+#: HubSpot: read and write contacts; `oauth` is the scope every HubSpot app carries. A note
+#: on a contact needs nothing more (`crm.py`). `infra/hubspot/` declares exactly these as
+#: the app's required scopes, and a test holds the two equal.
 HUBSPOT_SCOPES: Final = ("oauth", "crm.objects.contacts.read", "crm.objects.contacts.write")
 
 #: Zoho's accounts servers, one per data centre (multi-dc.html).
@@ -466,11 +480,44 @@ def refresh_request(
     )
 
 
+RefreshOutcome = Literal["ok", "busy", "refused"]
+
+#: The `error` values of a 200 token answer that mean the grant itself is gone: the
+#: RFC 6749 §5.2 codes, and Zoho's `invalid_code` for a revoked or unknown refresh token.
+_GRANT_GONE: Final = frozenset(
+    {"invalid_code", "invalid_grant", "invalid_client", "unauthorized_client", "invalid_token"}
+)
+
+
+def refresh_outcome(status_code: int, body: object) -> RefreshOutcome:
+    """What a token endpoint's answer says about the connection.
+
+    `busy` (429, 5xx, or a 200 whose `error` is not one that ends the grant, which is how
+    Zoho is reported to answer a refresh over its rate) is retried and never sends the
+    client to reconnect; `refused` is the grant gone, and the client must reconnect."""
+    if status_code == 429 or status_code >= 500:
+        return "busy"
+    if status_code != 200 or not isinstance(body, dict):
+        return "refused"
+    if body.get("access_token"):
+        return "ok"
+    error = str(body.get("error") or "").strip().lower()
+    return "busy" if error and error not in _GRANT_GONE else "refused"
+
+
+def granted_scopes(body: dict[str, object]) -> str:
+    """The scopes a token answer names, as one space-separated string: Google and Zoho send
+    `scope` as a string, HubSpot `scopes` as a list."""
+    raw = body.get("scope") or body.get("scopes") or ""
+    if isinstance(raw, list):
+        return " ".join(str(s) for s in raw)
+    return str(raw)
+
+
 def revoke_request(
     kind: OAuthKind, *, refresh_token: str, accounts_server: str | None = None
 ) -> PreparedRequest | None:
-    """The vendor call that withdraws our access, or None where no documented one exists
-    (HubSpot — the client uninstalls the app in HubSpot instead)."""
+    """The vendor call that withdraws our access."""
     if not configured(kind):
         return None
     if kind in GOOGLE_KINDS:
@@ -493,7 +540,18 @@ def revoke_request(
             },
             form_body={"token": refresh_token, "token_type": "refresh_token"},
         )
-    return None
+    client_id, secret, _ = _client(kind)
+    return PreparedRequest(
+        method="POST",
+        url=HUBSPOT_REVOKE_URL,
+        headers={"Content-Type": "application/x-www-form-urlencoded"},
+        form_body={
+            "client_id": client_id or "",
+            "client_secret": secret or "",
+            "token": refresh_token,
+            "token_type_hint": "refresh_token",
+        },
+    )
 
 
 def label(kind: OAuthKind) -> str:
@@ -510,13 +568,16 @@ __all__ = [
     "ZOHO_ACCOUNTS_HOSTS",
     "ZOHO_SCOPES",
     "OAuthKind",
+    "RefreshOutcome",
     "StatePurpose",
     "authorize_url",
     "configured",
     "exchange_request",
+    "granted_scopes",
     "label",
     "mint_purpose_state",
     "mint_state",
+    "refresh_outcome",
     "refresh_request",
     "require_configured",
     "revoke_request",

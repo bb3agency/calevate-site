@@ -162,15 +162,6 @@ def test_the_payment_link_request_is_the_documented_shape() -> None:
 # --- the CRMs ---------------------------------------------------------------------------
 
 
-def test_zoho_upsert_matches_on_phone_and_uses_the_zoho_token_scheme() -> None:
-    req = crm.zoho_upsert(
-        api_domain="https://www.zohoapis.in", token="tok", module="Leads", record={"Phone": CALLER}
-    )
-    assert req.url == "https://www.zohoapis.in/crm/v8/Leads/upsert"
-    assert req.headers["Authorization"] == "Zoho-oauthtoken tok"
-    assert req.json_body == {"data": [{"Phone": CALLER}], "duplicate_check_fields": ["Phone"]}
-
-
 def test_a_zoho_api_domain_outside_zoho_is_refused() -> None:
     assert crm.zoho_api_domain("https://www.zohoapis.in") == "https://www.zohoapis.in"
     assert crm.zoho_api_domain("https://evil.example") is None

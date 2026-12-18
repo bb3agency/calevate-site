@@ -25873,6 +25873,11 @@ export interface components {
             message: string;
             /** Ok */
             ok: boolean;
+            /**
+             * Reconnect
+             * @default false
+             */
+            reconnect: boolean;
         };
         /**
          * CreditLotOut
@@ -33989,6 +33994,8 @@ export interface components {
             code: string;
             /** Label */
             label?: string | null;
+            /** Replaces */
+            replaces?: string | null;
             /** State */
             state: string;
         };
