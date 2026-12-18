@@ -50,6 +50,15 @@ describe("a problem response that arrived", () => {
 
     expect(screen.getAllByText("Upstream unavailable")).toHaveLength(1);
   });
+
+  it("prints a title once when its detail is the same sentence with a full stop", async () => {
+    stubApi({
+      [`POST ${PATH}`]: problem(500, { title: "We could not load this", detail: "We could not load this.", kind: "internal" }),
+    });
+    render(<ProblemNotice error={await failure()} />);
+
+    expect(screen.getByRole("alert").textContent?.match(/We could not load this/g)).toHaveLength(1);
+  });
 });
 
 describe("a request that got no reply", () => {
