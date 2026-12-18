@@ -1,4 +1,4 @@
-import { screen, within } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { ADMIN_ME_PATH, type AdminMe } from "@/app/admin/access";
@@ -971,6 +971,7 @@ describe("the operator's half", () => {
       [TTS_ROUTE]: TTS_MEASURED,
     });
     await screen.findByText("Vasavi Dental");
+    fireEvent.click(screen.getByRole("button", { name: "Show every column" }));
     const row = container.querySelector("tbody tr") as HTMLElement;
     // textContent is what a screen reader and a plain copy join; it must not read "₹0.813".
     expect(row.textContent).toContain("₹0.81 3 actions");
@@ -982,6 +983,7 @@ describe("the operator's half", () => {
       [TTS_ROUTE]: TTS_MEASURED,
     });
     await screen.findByText("Vasavi Dental");
+    fireEvent.click(screen.getByRole("button", { name: "Show every column" }));
     expect(screen.getByText("AI we absorb", { selector: "p" })).toBeTruthy();
     const rows = container.querySelectorAll("tbody tr");
     expect(within(rows[0] as HTMLElement).getByText("3 actions")).toBeTruthy();
@@ -1006,6 +1008,7 @@ describe("the operator's half", () => {
       [TTS_ROUTE]: TTS_MEASURED,
     });
     await screen.findByText("Vasavi Dental");
+    fireEvent.click(screen.getByRole("button", { name: "Show every column" }));
     expect(tileValue(rendered.container, "Other costs we absorb")).toBe("₹1.10");
     const rows = rendered.container.querySelectorAll("tbody tr");
     expect(within(rows[0] as HTMLElement).getAllByText("₹1.10").length).toBeGreaterThan(0);
