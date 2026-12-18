@@ -663,7 +663,7 @@ until the call-loop keys under "Still open" are in.
   hand, `nginx -t` passed, and the second deploy finished.
 - **Step 10.** The GitHub runner is `whyb-vps` (label `whyb-vps`, folder
   `/home/whyb/actions-runner-whyb`). Its registration token came from
-  `gh api -X POST repos/bb3agency/calevate-site/actions/runners/registration-token --jq .token`
+  `gh api -X POST repos/bb3agency/whyb-voice/actions/runners/registration-token --jq .token`
   rather than the web page. The old runner `calevate-vps` was deleted from GitHub. GitHub
   variables: `ROOT_DOMAIN=whybvoice.com`, `TLS_LIVE_DIR=/etc/ssl/whyb/live`,
   `ORIGIN_CERT_PATH=/etc/ssl/whyb/origin.pem`, `ORIGIN_KEY_PATH=/etc/ssl/whyb/origin.key`,

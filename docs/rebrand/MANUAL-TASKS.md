@@ -238,8 +238,10 @@ deploy, the checks and the way back. Claude reads each output before the next bl
       - For anyone whose own system receives our webhooks: we now send `X-Whyb-*` headers, and the
         old `X-Calevate-*` ones still come alongside for now. Switch to the new names.
 - [ ] **E5. Anything printed or posted**: cards, invoices, decks, social profiles, email signatures.
-- [ ] **E6. GitHub repository name** (`calevate-site`), if wanted: rename it, then
-      `git remote set-url origin` on the server and this PC. GitHub redirects the old address.
+- [x] **E6. GitHub repository name**: renamed `calevate-site` to `bb3agency/whyb-voice` on 19 Dec 2026;
+      this PC's `origin` points at it and the runner `whyb-vps` stayed attached. Left: on the server,
+      `cd /var/www/whyb && sudo -u whyb git remote set-url origin <the same address with whyb-voice>`.
+      GitHub redirects the old address until then.
 - [ ] **E7. This PC**: `docs/DEV-SETUP.md` §2, "Moving a machine to the WHYB Voice names". The folder
       `D:\Agency\calevate` can keep its name: nobody sees it, and moving it breaks every worktree.
       The machine rulebook (`~/.claude/CLAUDE.md`) still names the `calevate-dev-*`
