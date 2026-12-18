@@ -44,7 +44,9 @@ _POLL_S: Final = 0.2
 _PENDING: Final = "pending"
 
 #: Answers that mean nothing happened, which a repeat runs again.
-NOT_DONE: Final = frozenset({"unavailable", "caller_not_matched", "no_call"})
+#: `calendar_busy` is a client booking that waited for another on the same calendar and
+#: gave up before asking it (`actions/execution._lease`): it tells the agent to ask again.
+NOT_DONE: Final = frozenset({"unavailable", "caller_not_matched", "no_call", "calendar_busy"})
 
 IN_HAND_SAY: Final = (
     "This is already being done from a moment ago. Do NOT do it again. Tell the caller it is "

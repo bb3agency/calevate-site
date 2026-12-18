@@ -176,6 +176,10 @@ _REFUSAL_SAY: Final[dict[str, str]] = {
         "That time is no longer free. Do NOT say it is booked. Apologise and offer to check "
         "other times."
     ),
+    "calendar_busy": (
+        "Nothing was booked yet: another booking was being made in this calendar. Do NOT say "
+        "it is booked. Ask the caller to hold a moment, then call this once more."
+    ),
     "time_in_past": "That time has already passed. Ask the caller for a time in the future.",
     "outside_hours": (
         "Nothing was booked: the business does not take bookings at that time. Do NOT say "

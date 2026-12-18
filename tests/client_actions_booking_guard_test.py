@@ -384,3 +384,12 @@ async def test_a_refusal_without_a_token_drops_nothing() -> None:
             client=client,
         )
     assert ("c1", 1) in execution._ACCESS
+
+
+def test_a_busy_calendar_is_asked_again_not_answered_from_memory() -> None:
+    from apps.api.actions import in_call
+    from apps.api.reliability import in_call_once
+
+    said = in_call.say_for(execution.ExecutionResult(ok=False, payload={}, status="calendar_busy"))
+    assert "call this once more" in said
+    assert "calendar_busy" in in_call_once.NOT_DONE

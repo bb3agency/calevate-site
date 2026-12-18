@@ -33,6 +33,12 @@ Caller lookup: on calls the agent places it runs before the phone rings (`action
    gone or whose latest run failed on it.
 4. `Caller has not agreed to WhatsApp` is the law working: the caller has no messaging
    consent on file (`/c/<slug>/messaging-consent`). Not a fault.
+5. `Calendar was busy, try again`: two calls booked the same calendar within a second or
+   two. Each booking holds the calendar while it reads free times and writes the event
+   (`execution._lease`), so the second waits up to two seconds and then tells the agent to
+   ask again. Repeated, it means Redis keys `actions:lease:*` are not expiring.
+6. A booking asked for twice on one call is made once: its event id comes from the call,
+   the action and the slot (`calendar.booking_event_id`), and the second ask finds it.
 
 ## The agent never uses a new action
 
