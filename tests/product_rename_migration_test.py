@@ -101,8 +101,8 @@ def test_a_host_still_on_the_old_names_is_refused(
 ) -> None:
     """FAILS IF: an early automatic deploy could rename the database under the live release.
 
-    `False` is the server where another database already created `whyb_app` while this one
-    still runs as `calevate_app`.
+    `False` is the server where another database already created `whyb_app` while this one's
+    grants still belong to `calevate_app`.
     """
 
     class _NoRole:

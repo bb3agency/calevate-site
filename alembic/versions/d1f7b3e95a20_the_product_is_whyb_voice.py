@@ -101,12 +101,13 @@ def upgrade() -> None:
     if not is_offline():
         # Roles belong to the cluster, not the database, so `whyb_app` existing alone does not
         # prove this database moved: a fresh database elsewhere on the same server creates it.
-        # The old role still existing, or this database keeping its old name, means not moved.
+        # What does is the app role holding this database's grants, and the database itself
+        # no longer carrying its old name.
         moved = op.get_bind().scalar(
             sa.text(
-                "SELECT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'whyb_app') "
-                "AND NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'calevate_app') "
-                "AND current_database() <> 'calevate'"
+                "SELECT CASE WHEN current_database() = 'calevate' THEN false "
+                "WHEN NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'whyb_app') THEN false "
+                "ELSE has_table_privilege('whyb_app', 'public.organizations', 'SELECT') END"
             )
         )
         if not moved:
