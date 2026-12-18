@@ -1154,6 +1154,12 @@ BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
             "ask for a year of failed cards."
         )
     ),
+    "GET /v1/billing/wallet/refunds": BoundedByConstruction(
+        by=(
+            "`billing/wallet.ATTEMPT_LIMIT`, passed to `payments.refunds_in_flight`: the "
+            "refunds still on their way, not a history — a processed refund is a ledger row."
+        )
+    ),
     "PATCH /v1/admin/tenants/{tenant_id}": BoundedByConstruction(
         by=(
             "`changed` is a list of FIELD NAMES, not of anybody's rows — the fields this "

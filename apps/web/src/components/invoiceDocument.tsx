@@ -16,6 +16,7 @@ import {
 import { ScrollRegion, formatINRExact, formatIST, formatRupeeRateExact } from "@/components/ui";
 import type { Invoice } from "@/lib/api/invoice";
 import { GST_STATUS_SENTENCE } from "@/lib/gstStatus";
+import { PLACEHOLDERS } from "@/lib/legal/placeholders";
 
 /**
  * THE invoice sheet — one component, rendered by both realms (SLICE AL).
@@ -92,7 +93,7 @@ export function InvoiceDocument({ data }: { data: Invoice }) {
               taken with a CA, not one this component may make. The fallback is the trade
               name the founder contracts under (`lib/legal/placeholders.ts`,
               LEGAL_ENTITY_NAME), so an unconfigured document still names somebody. */}
-          <p className="font-medium">{data.supplier.legal_name ?? "WHYB Voice"}</p>
+          <p className="font-medium">{data.supplier.legal_name ?? PLACEHOLDERS.LEGAL_ENTITY_NAME!.value}</p>
           {data.supplier.address && <PartyDetail preLine>{data.supplier.address}</PartyDetail>}
           {data.supplier.gstin && (
             <PartyDetail>

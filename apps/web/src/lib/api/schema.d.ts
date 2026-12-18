@@ -7068,6 +7068,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/billing/wallet/refunds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Refunds on their way back to the client, not yet processed
+         * @description Bounded at `ATTEMPT_LIMIT` for `read_topup_attempts`' reason: a "what is happening
+         *     now" list, not a history; a processed refund is on the ledger.
+         */
+        get: operations["read_refunds_in_flight_v1_billing_wallet_refunds_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/billing/wallet/topups": {
         parameters: {
             query?: never;
@@ -38134,6 +38155,22 @@ export interface components {
             /** Reason */
             reason: string;
         };
+        /**
+         * RefundInFlightOut
+         * @description A refund on its way back to the client: asked for, not yet processed. Once it
+         *     processes it is a `refund` row on the ledger and leaves this list.
+         */
+        RefundInFlightOut: {
+            /** Amount Inr */
+            amount_inr: string;
+            /** Reaches You Within Working Days */
+            reaches_you_within_working_days: number;
+            /**
+             * Requested At
+             * Format: date-time
+             */
+            requested_at: string;
+        };
         /** RefundOut */
         RefundOut: {
             /** Amount Inr */
@@ -59024,6 +59061,35 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReceiptOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    read_refunds_in_flight_v1_billing_wallet_refunds_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RefundInFlightOut"][];
                 };
             };
             /** @description RFC-9457 problem+json */

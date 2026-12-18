@@ -58560,6 +58560,33 @@
         "title": "RefundIn",
         "type": "object"
       },
+      "RefundInFlightOut": {
+        "additionalProperties": false,
+        "description": "A refund on its way back to the client: asked for, not yet processed. Once it\nprocesses it is a `refund` row on the ledger and leaves this list.",
+        "properties": {
+          "amount_inr": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Amount Inr",
+            "type": "string"
+          },
+          "reaches_you_within_working_days": {
+            "title": "Reaches You Within Working Days",
+            "type": "integer"
+          },
+          "requested_at": {
+            "format": "date-time",
+            "title": "Requested At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "amount_inr",
+          "requested_at",
+          "reaches_you_within_working_days"
+        ],
+        "title": "RefundInFlightOut",
+        "type": "object"
+      },
       "RefundOut": {
         "additionalProperties": false,
         "properties": {
@@ -99935,6 +99962,39 @@
           }
         },
         "summary": "A receipt for one payment \u2014 NOT a tax invoice",
+        "tags": [
+          "billing"
+        ],
+        "x-whyb-permission": "wallet:read"
+      }
+    },
+    "/v1/billing/wallet/refunds": {
+      "get": {
+        "description": "Bounded at `ATTEMPT_LIMIT` for `read_topup_attempts`' reason: a \"what is happening\nnow\" list, not a history; a processed refund is on the ledger.",
+        "operationId": "read_refunds_in_flight_v1_billing_wallet_refunds_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/RefundInFlightOut"
+                  },
+                  "title": "Response Read Refunds In Flight V1 Billing Wallet Refunds Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Refunds on their way back to the client, not yet processed",
         "tags": [
           "billing"
         ],

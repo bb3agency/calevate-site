@@ -109,6 +109,12 @@ Dashboard → Accounts & Settings → **Webhooks** → **+ Add New Webhook**
 - Account & Settings → **International payments**: keep the toggle **OFF**
   (`payments/international-payments/international-debit-credit-cards.md`). It is off until
   requested. One arriving anyway is credited and alarmed (`razorpay_international_payment`).
+- **Customer Fee Bearer / convenience fee: keep it OFF.** We absorb the gateway fee (it is
+  the attested `razorpay_topup_fee` in the rate card's floor). The webhook credits only a
+  payment whose amount equals the order we created (`payment_objects.verify_order`); a fee
+  added on top makes every payment a `payment_order_mismatch` alarm and credits nothing.
+  UNVERIFIED for Indian accounts: whether a fee-bearer payment's `amount` includes the fee
+  was not found in Razorpay's India docs (18 Dec 2026), so confirm the setting is off.
 - All payment methods Razorpay enables by default stay on: debit and credit cards,
   netbanking, UPI, EMI and wallets (`.../web-integration/standard/integration-steps.md`).
 - **Recurring Payments must be active on the account.** Razorpay's overview says the

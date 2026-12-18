@@ -1423,7 +1423,7 @@ class RefundEvent:
     currency: str
 
 
-def extract_refund(envelope: Any) -> RefundEvent:
+def extract_refund(envelope: Any, *, tenant_hint: UUID | None = None) -> RefundEvent:
     """A `refund.processed` envelope → `RefundEvent`, or a refusal that moves nothing.
 
     Every field path is documented (`webhooks/refunds.md`, 9 Oct 2026): `payload.refund.entity.
@@ -1433,10 +1433,11 @@ def extract_refund(envelope: Any) -> RefundEvent:
     and the receiver answers 422 without touching the ledger.
 
     The tenant is resolved from `notes.whyb_tenant_id`, which `create_refund` puts on
-    every refund WE issue. A refund created from the Razorpay dashboard without those notes
-    resolves to `payment_tenant_unresolved` — the same honest hole as an unattributable
-    payment, and an ops problem rather than a wallet to guess at (an app-path query across
-    tenants to find the original payment would violate RLS, hard rule 1).
+    every refund WE issue. A refund created from the Razorpay dashboard carries no such
+    notes; for it the caller passes `tenant_hint`, the tenant of the refunded PAYMENT, read
+    from our order record or the payment's own notes (`payload.payment.entity` rides beside
+    the refund, `webhooks/refunds.md`, read 18 Dec 2026). With neither, the refund resolves
+    to `payment_tenant_unresolved`. Our refund notes win over the hint.
     """
     entity: Any = None
     if isinstance(envelope, dict):
@@ -1479,6 +1480,8 @@ def extract_refund(envelope: Any) -> RefundEvent:
     amount_inr = paise_to_inr(entity.get("amount"))
 
     raw_tenant = note(entity.get("notes"), NOTES_TENANT_KEY)
+    if raw_tenant is None and tenant_hint is not None:
+        raw_tenant = str(tenant_hint)
     try:
         tenant_id = UUID(str(raw_tenant))
     except (TypeError, ValueError) as exc:
@@ -1597,6 +1600,35 @@ _UNCLAIMED_REFUNDS_SQL: Final = (
     "AND NOT EXISTS (SELECT 1 FROM refund_intents ri WHERE ri.tenant_id = :tid "
     "AND ri.refund_ref = cl.ref)"
 )
+
+
+@dataclass(frozen=True, slots=True)
+class RefundInFlight:
+    """A refund we asked the provider for whose money has not reached the ledger yet."""
+
+    amount_inr: Decimal
+    requested_at: datetime
+
+
+async def refunds_in_flight(
+    session: AsyncSession, *, tenant_id: UUID, limit: int
+) -> list[RefundInFlight]:
+    """The tenant's live refund claims not yet processed, newest first: the client's
+    "refund on its way" rows. A processed refund is a ledger row and a failed one is
+    `failed_at`, so neither appears here."""
+    rows = (
+        await session.execute(
+            text(
+                "SELECT ri.amount_inr, ri.created_at FROM refund_intents ri "
+                "WHERE ri.tenant_id = :tid AND ri.failed_at IS NULL "
+                "AND NOT EXISTS (SELECT 1 FROM credit_ledger cl WHERE cl.tenant_id = :tid "
+                "AND cl.reason = 'refund' AND cl.ref = ri.refund_ref) "
+                "ORDER BY ri.created_at DESC, ri.id DESC LIMIT :limit"
+            ),
+            {"tid": tenant_id, "limit": limit},
+        )
+    ).all()
+    return [RefundInFlight(amount_inr=Decimal(str(r[0])), requested_at=r[1]) for r in rows]
 
 
 async def _scalar_inr(
@@ -2383,6 +2415,7 @@ __all__ = [
     "RazorpayOrders",
     "RefundClaim",
     "RefundEvent",
+    "RefundInFlight",
     "TopUpResult",
     "bind_refund_claim",
     "claim_of_failed_refund",
@@ -2411,6 +2444,7 @@ __all__ = [
     "refund_idempotency_key",
     "refundable_of_payment",
     "refunded_total_inr",
+    "refunds_in_flight",
     "release_refund_claim",
     "topup_receipt",
     "unspent_credit_of_payment",

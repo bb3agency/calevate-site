@@ -89,6 +89,8 @@ _UNKNOWN_TENANT: Final = "razorpay_unknown_tenant"
 #: failing for 24 hours (https://razorpay.com/docs/webhooks/best-practices/, read
 #: 10 Nov 2026).
 UNKNOWN_TENANT_CODE: Final = "payment_tenant_unknown"
+#: A signed event naming no account of ours; `payment_routes` acknowledges it with an alarm.
+UNATTRIBUTED_CODE: Final = "payment_tenant_unresolved"
 
 
 @dataclass(frozen=True, slots=True)
@@ -351,13 +353,49 @@ async def apply_payment_state(envelope: Any, *, event: str, failed: bool) -> Eve
     return EventResult(status="failed" if failed else "authorized", payment_id=attempt.payment_id)
 
 
+async def _refund_of(envelope: Any) -> tuple[RefundEvent, bool]:
+    """The refund in a refund event, and whether WE issued it (it carries our notes).
+
+    A refund made from the Razorpay dashboard carries none of our notes, but the event also
+    carries the refunded payment (`webhooks/refunds.md`, read 18 Dec 2026), so its tenant is
+    the payment's: our order record first, then the payment's notes, as `apply_captured`
+    resolves it. Without this a dashboard refund of a top-up left the credit on the wallet
+    while the money went back to the client."""
+    try:
+        return extract_refund(envelope), True
+    except ProblemError as exc:
+        if exc.code != UNATTRIBUTED_CODE:
+            raise
+        route = await route_for(payment_order_id(envelope))
+        hint = route.tenant_id if route is not None else _notes_tenant(_entity(envelope, "payment"))
+        if hint is None:
+            raise
+        return extract_refund(envelope, tenant_hint=hint), False
+
+
+def _refund_unattributed() -> ProblemError:
+    return ProblemError.business_rule(
+        UNATTRIBUTED_CODE,
+        "This refund is of a payment that is not a top-up on the account it names.",
+        remediation="Nothing was recorded. Reconcile it by hand: runbooks/topup-payments.md.",
+    )
+
+
 async def apply_refund_processed(
     envelope: Any, *, event: str, event_id: str | None, ip: str | None
 ) -> EventResult:
-    """A processed refund → one COMPENSATING `credit_ledger` entry, deduped twice."""
-    refund = extract_refund(envelope)
+    """A processed refund → one COMPENSATING `credit_ledger` entry, deduped twice.
+
+    A refund we did not issue debits a wallet only when that wallet holds the top-up of the
+    refunded payment: a dashboard refund of a platform-fee payment, or of a payment that was
+    never credited, moves no credit and is left to the reconciliation and its alarm."""
+    refund, ours = await _refund_of(envelope)
     async with tenant_session(refund.tenant_id) as session:
         await _require_tenant(session, refund.tenant_id)
+        if not ours and (
+            await find_topup(session, tenant_id=refund.tenant_id, ref=refund.payment_id) is None
+        ):
+            raise _refund_unattributed()
         claim = await claim_inbox_event(
             session,
             provider=PROVIDER,
@@ -396,12 +434,11 @@ async def apply_refund_failed(envelope: Any) -> EventResult:
     payment's refund ceiling is failed (the next attempt gets a new key) and the admin is
     told (`razorpay_refund_failed`). Only the claim this refund was bound to, so a late
     redelivery for an earlier attempt cannot fail the attempt that replaced it."""
-    refund: RefundEvent = extract_refund(envelope)
+    refund, ours = await _refund_of(envelope)
     async with tenant_session(refund.tenant_id) as session:
         await _require_tenant(session, refund.tenant_id)
-        # `extract_refund` resolves the tenant from our own notes, so this refund is ours.
         key = await claim_of_failed_refund(
-            session, tenant_id=refund.tenant_id, refund=refund, issued_by_us=True
+            session, tenant_id=refund.tenant_id, refund=refund, issued_by_us=ours
         )
         if key is not None:
             await release_refund_claim(
