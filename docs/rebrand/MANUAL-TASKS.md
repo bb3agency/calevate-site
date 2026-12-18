@@ -97,8 +97,12 @@ until E3.
       **Left for rename day (D3):** the consent screen's app name, logo, home page and the privacy and
       terms links. They show on the live site's Google sign-in, so they change with it. The app is in
       Testing, so no Google review is triggered.
-- [ ] **B6. Zoho and HubSpot** apps: name, logo, and add `https://app.whybvoice.com/oauth/callback/zoho`
-      (Zoho) and `https://app.whybvoice.com/oauth/callback/hubspot` (HubSpot).
+- [x] **B6. Zoho and HubSpot: nothing to change (checked by Claude, 18 Dec 2026).** Neither has a
+      connection app yet: the Zoho API console (India site, signed in) lists no client, and the
+      HubSpot account has no legacy app and no project app. So no client can connect Zoho CRM or
+      HubSpot today. When one is created, use only the new names: app name WHYB Voice, return address
+      `https://app.whybvoice.com/oauth/callback/zoho` or `.../hubspot`, and put its ID and secret
+      into the admin console yourself.
 - [ ] **B7. Meta**: business name and verification with the new papers, app name and icon. Add
       `app.whybvoice.com` to the app domains and to the allowed domains for the JavaScript SDK, and
       `https://app.whybvoice.com/` to the valid OAuth redirect addresses: clients connect WhatsApp
