@@ -23,8 +23,10 @@
  * ## Hierarchy (UX §1)
  *
  * The list is the screen: each row is where an operator says who answers a number, and a
- * number nobody answers says so on its own row. Adding a number is the header's action and
- * opens in a drawer (`AddNumber`).
+ * number nobody answers says so on its own row and in the page's sentence. Beside it stands how
+ * many calls they may have at once, with the client's request for more; the number they already
+ * publish is folded under that. Adding a number is the header's action and opens in a drawer
+ * (`AddNumber`).
  *
  * ## Two things this screen must not get wrong
  *
@@ -40,11 +42,11 @@ import { useState } from "react";
 import { Plus } from "lucide-react";
 
 import { useAdminAccess } from "@/app/admin/access";
-import { HAIRLINE_LIST } from "@/components/admin/kit";
 import { useActionFeedback } from "@/components/arc/feedback";
 import { GiveUpDialog } from "@/components/admin/giveUpDialog";
 import { EmptyState } from "@/components/console/emptyState";
-import { PageHeader } from "@/components/console/pageHeader";
+import { PageTop } from "@/components/console/pageTop";
+import { PageColumns, PageStack, Panel } from "@/components/console/panel";
 import {
   PRIMARY_BUTTON,
   ProblemNotice,
@@ -86,6 +88,9 @@ export function NumbersScreen({ tenantId }: { tenantId: string }) {
   const addOn = useSearchParams()?.get("add") ?? null;
   const [adding, setAdding] = useState(addOn !== null);
 
+  const inUse = held.data?.filter((number) => !number.released);
+  const silent = inUse?.filter((number) => !number.answers).length ?? 0;
+
   const addAction = (
     <button
       type="button"
@@ -100,28 +105,52 @@ export function NumbersScreen({ tenantId }: { tenantId: string }) {
   );
 
   return (
-    <div className="max-w-4xl space-y-10">
-      <PageHeader
-        title="Numbers"
-        description="Give this client a number, then choose which agent answers it."
+    <PageStack>
+      <PageTop
+        summary={
+          <>
+            {inUse && inUse.length > 0 ? (
+              <>
+                <b>{inUse.length}</b> {inUse.length === 1 ? "number" : "numbers"}
+                {silent > 0 ? (
+                  <>
+                    , <b>{silent}</b> that nobody answers
+                  </>
+                ) : null}
+                .{" "}
+              </>
+            ) : null}
+            Give this client a number, then choose which agent answers it.
+          </>
+        }
         actions={addAction}
       />
 
       <RestrictionNote reason={write.reason} />
       {accounts.error != null && (
-        <ProblemNotice error={accounts.error} onRetry={() => void accounts.refetch()} />
+        <Panel>
+          <ProblemNotice error={accounts.error} onRetry={() => void accounts.refetch()} />
+        </Panel>
       )}
 
-      {/* The client's existing published number and its forwarding findings (D-746). */}
-      <ForwardingCard tenantId={tenantId} />
-
-      {/* How many calls this client may have at once (F7), counted by the dial gate. */}
-      <CallLinesPanel tenantId={tenantId} canWrite={write.allowed} />
-
+      <PageColumns
+        side={
+          <>
+            {/* How many calls this client may have at once (F7), counted by the dial gate. */}
+            <CallLinesPanel tenantId={tenantId} canWrite={write.allowed} />
+            {/* The client's existing published number and its forwarding findings (D-746). */}
+            <ForwardingCard tenantId={tenantId} />
+          </>
+        }
+      >
       {held.error ? (
-        <ProblemNotice error={held.error} onRetry={() => held.refetch()} />
+        <Panel>
+          <ProblemNotice error={held.error} onRetry={() => held.refetch()} />
+        </Panel>
       ) : held.isLoading || !held.data ? (
-        <Skeleton rows={3} />
+        <Panel>
+          <Skeleton rows={3} />
+        </Panel>
       ) : held.data.length === 0 ? (
         <EmptyState
           // No button here: the header already carries the one filled action.
@@ -129,7 +158,8 @@ export function NumbersScreen({ tenantId }: { tenantId: string }) {
           illustration={<EmptySketch kind="numbers" />}
         />
       ) : (
-        <ul aria-label="Numbers" className={HAIRLINE_LIST}>
+        <Panel>
+        <ul aria-label="Numbers" className="divide-y divide-line">
           {held.data.map((number) => (
             <NumberRow
               key={number.id}
@@ -145,7 +175,9 @@ export function NumbersScreen({ tenantId }: { tenantId: string }) {
             />
           ))}
         </ul>
+        </Panel>
       )}
+      </PageColumns>
 
       {adding && accounts.data && (
         <AddNumberDrawer
@@ -184,6 +216,6 @@ export function NumbersScreen({ tenantId }: { tenantId: string }) {
           </p>
         </GiveUpDialog>
       )}
-    </div>
+    </PageStack>
   );
 }

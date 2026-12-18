@@ -82,9 +82,11 @@ export function NumberRow({
   const answering = agents?.filter((agent) => agent.status !== "archived");
 
   return (
-    <li className="space-y-3 py-3.5 text-body sm:px-2">
+    <li className="space-y-3 py-4 text-body first:pt-0 last:pb-0">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <span className="font-mono text-body font-medium text-ink">{formatPhone(number.e164)}</span>
+        <span className="font-mono text-body font-semibold text-ink">{formatPhone(number.e164)}</span>
+        {/* First, and in red: a number that rings nobody is what an operator opens this page to find. */}
+        {!number.released && !number.answers && <StatusPill tone="stop">Nobody answers</StatusPill>}
         <StatusPill>{number.series}</StatusPill>
         <span className="text-meta text-ink-muted">
           {number.engine_owned ? "we bought it" : "the client's own connection"}
@@ -127,7 +129,7 @@ export function NumberRow({
           {/* `answers` is the server's verdict through the rule the platform attachment
               follows: since D-1019 a number set to an agent rings only through a live line,
               so the agent's name alone is not "answered by". */}
-          <p className={number.answers ? "text-meta text-ink-muted" : "text-meta font-medium text-warn"}>
+          <p className={number.answers ? "text-meta text-ink-muted" : "text-meta font-semibold text-warn"}>
             {number.answers && number.agent_name
               ? `Answered by ${number.agent_name}${number.line_name ? ` on the line ${number.line_name}` : ""}.`
               : number.agent_name

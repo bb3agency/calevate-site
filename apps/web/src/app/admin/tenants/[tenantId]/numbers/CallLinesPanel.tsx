@@ -63,7 +63,7 @@ export function CallLinesPanel({ tenantId, canWrite }: { tenantId: string; canWr
 
   return (
     <div id={FOCUS} ref={anchor} className="scroll-mt-24">
-      <Section title="Calls at once">
+      <Section panel headingLevel={3} title="Calls at once">
         {state.error ? (
           <ProblemNotice error={state.error} onRetry={() => void state.refetch()} />
         ) : state.isLoading || !data ? (
@@ -87,7 +87,7 @@ export function CallLinesPanel({ tenantId, canWrite }: { tenantId: string; canWr
                 {asked.note ? ` “${asked.note}”` : ""} Saving a higher number answers it.
               </NoticeBox>
             )}
-            <SettingRows className="border-y border-line">
+            <SettingRows>
               <SettingRow
                 label="Limit"
                 hint={
