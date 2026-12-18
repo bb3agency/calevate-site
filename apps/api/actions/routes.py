@@ -56,6 +56,7 @@ from apps.api.core.settings import get_settings
 from apps.api.core.stepup import ClientActionCode, client_confirmation
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
+from apps.api.integrations import leadsquared as lsq
 from apps.api.integrations.egress_guard import egress_client
 from apps.api.reliability.engine_actions import sync_client_actions_now
 
@@ -438,12 +439,38 @@ async def _probe_credential(resolved: creds.ResolvedCredential) -> CredentialTes
             if resolved.kind in ("zoho_crm", "hubspot"):
                 return await _probe_crm(http, resolved, label, body)
             return CredentialTestOut(ok=True, message=f"{label} is connected.")
+        if resolved.kind == lsq.KIND:
+            return await _probe_leadsquared(http, resolved)
     return CredentialTestOut(
         ok=True,
         message=(
             "This key is saved. To check it end to end, use the test on an action that uses it."
         ),
     )
+
+
+async def _probe_leadsquared(
+    http: httpx.AsyncClient, resolved: creds.ResolvedCredential
+) -> CredentialTestOut:
+    """The same read-only field list the connect check reads, against the saved region."""
+    host = lsq.host_of(resolved.non_secret.get("api_host"))
+    keys = lsq.open_keys(resolved.secret)
+    if host is None or keys is None:
+        return CredentialTestOut(
+            ok=False,
+            message="These keys are incomplete. Connect LeadSquared again.",
+            reconnect=True,
+        )
+    check = await lsq.check_connection(host=host, keys=keys, client=http)
+    if check.verdict == "ok":
+        return CredentialTestOut(ok=True, message="LeadSquared accepted these keys.")
+    if check.verdict == "keys_refused":
+        return CredentialTestOut(
+            ok=False,
+            message="LeadSquared did not accept these keys. Connect it again with new keys.",
+            reconnect=True,
+        )
+    return CredentialTestOut(ok=False, message=UNREACHABLE_TEST_MESSAGE)
 
 
 async def _probe_crm(

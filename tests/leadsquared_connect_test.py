@@ -276,3 +276,55 @@ async def test_the_delivery_log_says_why_a_delivery_did_not_arrive() -> None:
     assert "refused your keys" in why[str(rows["failed"][0])]
     assert "no phone number" in why[str(rows["skipped"][0])]
     assert why[str(rows["delivered"][0])] is None
+
+
+# --- the Test button on a saved LeadSquared connection ---------------------------------
+
+
+@pytest.mark.parametrize(
+    ("status", "ok", "reconnect"),
+    [(200, True, False), (401, False, True), (503, False, False)],
+)
+async def test_the_saved_keys_test_reads_the_field_list_on_the_saved_region(
+    status: int, ok: bool, reconnect: bool
+) -> None:
+    """FAILS IF: the Test button only says the key is saved, or asks a region it was not
+    connected on."""
+    from apps.api.actions import routes
+    from apps.api.actions.credentials import ResolvedCredential
+
+    seen: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return httpx.Response(status, json=FIELDS)
+
+    resolved = ResolvedCredential(
+        kind=lsq.KIND,
+        secret=lsq.seal_keys("ak", "sk"),
+        non_secret={"api_host": "api-in21.leadsquared.com"},
+        version=1,
+    )
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as http:
+        out = await routes._probe_leadsquared(http, resolved)
+    assert (out.ok, out.reconnect) == (ok, reconnect)
+    assert seen[0].method == "GET"
+    assert seen[0].url.host == "api-in21.leadsquared.com"
+    assert seen[0].url.path == lsq.METADATA_PATH
+
+
+async def test_a_saved_connection_without_a_region_asks_to_connect_again() -> None:
+    from apps.api.actions import routes
+    from apps.api.actions.credentials import ResolvedCredential
+
+    seen: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return httpx.Response(200, json=FIELDS)
+
+    resolved = ResolvedCredential(kind=lsq.KIND, secret="ak\nsk", non_secret={}, version=1)
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as http:
+        out = await routes._probe_leadsquared(http, resolved)
+    assert (out.ok, out.reconnect) == (False, True)
+    assert seen == []
