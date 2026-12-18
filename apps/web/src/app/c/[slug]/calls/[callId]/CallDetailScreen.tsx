@@ -98,8 +98,8 @@ import {
 /**
  * The conversation's own panel from `page-lg`: held in view under `<main>`'s top padding
  * (`top-0` sits on the padding edge), and exactly as tall as the room left below it in
- * `<main>` when the page opens (`--conversation-h`, `useConversationHeight`), so its last
- * line is on screen without moving the page; the call header above it keeps its place.
+ * `<main>` below it (`--conversation-h`, `useConversationHeight`), so its last line is on
+ * screen without moving the page; the call header above it keeps its place.
  * Measured rather than `100dvh`-based because banners above the shell header (trial,
  * announcements) and a wrapping header change that room. `overscroll-contain` stops a
  * scroll that reaches the panel's end from moving the facts beside it.
@@ -124,9 +124,10 @@ const MIN_CONVERSATION_PX = 360;
 const BELOW_CONVERSATION_PX = 32;
 
 /**
- * Sets `--conversation-h` on the panel: `<main>`'s visible height less the panel's distance
- * from `<main>`'s top with the page unscrolled, less the bottom padding. Re-measured when
- * `<main>` resizes (a window resize, a banner closing).
+ * Sets `--conversation-h` on the panel: `<main>`'s visible height less where the panel's top
+ * sits in it right now, less the bottom padding. Measured on scroll as well as on resize:
+ * measured once at the top of the page, the panel kept that short height after it stuck
+ * under the header, ending mid-screen with its last lines cut off and empty space below.
  */
 function useConversationHeight(ref: RefObject<HTMLElement | null>, ready: boolean) {
   useEffect(() => {
@@ -134,16 +135,25 @@ function useConversationHeight(ref: RefObject<HTMLElement | null>, ready: boolea
     const panel = ref.current;
     const main = panel?.closest("main");
     if (!panel || !main) return;
+    let frame = 0;
     const publish = () => {
-      const fromTop = panel.getBoundingClientRect().top - main.getBoundingClientRect().top + main.scrollTop;
+      frame = 0;
+      const fromTop = panel.getBoundingClientRect().top - main.getBoundingClientRect().top;
       const room = Math.max(MIN_CONVERSATION_PX, main.clientHeight - fromTop - BELOW_CONVERSATION_PX);
       panel.style.setProperty("--conversation-h", `${Math.round(room)}px`);
     };
+    const schedule = () => {
+      if (frame === 0) frame = requestAnimationFrame(publish);
+    };
     publish();
-    if (typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(publish);
-    observer.observe(main);
-    return () => observer.disconnect();
+    main.addEventListener("scroll", schedule, { passive: true });
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(schedule);
+    observer?.observe(main);
+    return () => {
+      main.removeEventListener("scroll", schedule);
+      observer?.disconnect();
+      if (frame !== 0) cancelAnimationFrame(frame);
+    };
   }, [ref, ready]);
 }
 
