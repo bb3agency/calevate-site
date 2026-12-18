@@ -39,7 +39,7 @@ from apps.api.core.logging import get_logger
 from apps.api.db.base import uuid7
 from apps.api.reliability.service import enqueue_outbox
 from apps.api.tenancy.business_copy import Capabilities, capabilities_for
-from apps.api.whatsapp import graph
+from apps.api.whatsapp import graph, token_health
 from apps.api.whatsapp.models import TEMPLATE_CATEGORIES
 
 log = get_logger(__name__)
@@ -239,6 +239,32 @@ def check_template(
         )
 
 
+async def refuse_duplicate(
+    session: AsyncSession, *, account_id: UUID, name: str, language: str, body: str
+) -> None:
+    """Meta rejects "a duplicate of an existing template" with the same wording
+    (templates/template-review.md, read 18 Dec 2026), so the same words in the same language
+    on this account are refused here, where the owner can see which template has them. A
+    row under the same name is the resubmission `insert_template` handles, not a duplicate."""
+    same = (
+        await session.execute(
+            text(
+                "SELECT 1 FROM whatsapp_templates WHERE account_id = :a AND language = :l "
+                "AND name <> :n AND status NOT IN ('deleted', 'rejected', 'submit_failed') "
+                "AND regexp_replace(btrim(body), '\\s+', ' ', 'g') = "
+                "regexp_replace(btrim(CAST(:b AS text)), '\\s+', ' ', 'g') LIMIT 1"
+            ),
+            {"a": account_id, "l": language, "n": name, "b": body},
+        )
+    ).first()
+    if same is not None:
+        raise template_refusal(
+            "whatsapp_template_duplicate",
+            "Another of your templates already says exactly this in this language.",
+            "Change the wording, or use the template you already have.",
+        )
+
+
 def map_meta_status(word: str | None) -> str | None:
     return META_STATUS.get((word or "").upper())
 
@@ -298,7 +324,7 @@ async def submit(session: AsyncSession, *, template_id: UUID, waba_id: str, toke
     row = (
         await session.execute(
             text(
-                "SELECT name, language, category, body, variables, tenant_id "
+                "SELECT name, language, category, body, variables, tenant_id, account_id "
                 "FROM whatsapp_templates WHERE id = :id"
             ),
             {"id": template_id},
@@ -317,6 +343,10 @@ async def submit(session: AsyncSession, *, template_id: UUID, waba_id: str, toke
             examples=examples,
         )
     except graph.GraphError as exc:
+        if exc.token_dead:
+            await token_health.mark_token_invalid(
+                session, account_id=UUID(str(row[6])), cause=exc.step
+            )
         await session.execute(
             text(
                 "UPDATE whatsapp_templates SET status = 'submit_failed', rejection_code = :code, "
@@ -462,9 +492,13 @@ async def apply_status_update(
             "UPDATE whatsapp_templates SET "
             "meta_status = COALESCE(NULLIF(:meta, ''), meta_status), "
             "status = COALESCE(CAST(:status AS text), status), "
-            "rejection_code = CASE WHEN CAST(:status AS text) = 'rejected' "
-            "THEN CAST(:reason AS text) ELSE rejection_code END, "
-            "category_changed_to = COALESCE(CAST(:cat AS text), category_changed_to), "
+            "rejection_code = CASE WHEN CAST(:status AS text) IN ('rejected', 'paused', "
+            "'disabled') THEN CAST(:reason AS text) WHEN CAST(:status AS text) = 'approved' "
+            "THEN NULL ELSE rejection_code END, "
+            # Moved back to the category it was submitted in (an appeal won) is no change.
+            "category_changed_to = CASE WHEN CAST(:cat AS text) IS NULL "
+            "THEN category_changed_to WHEN CAST(:cat AS text) = category THEN NULL "
+            "ELSE CAST(:cat AS text) END, "
             "decided_at = CASE WHEN CAST(:status AS text) IS NULL THEN decided_at "
             "ELSE CAST(:at AS timestamptz) END, "
             "updated_at = now() "
@@ -496,6 +530,7 @@ __all__ = [
     "client_template_languages",
     "insert_template",
     "map_meta_status",
+    "refuse_duplicate",
     "seed_standard",
     "standard_for",
     "standard_languages",

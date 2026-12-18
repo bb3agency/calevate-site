@@ -2208,6 +2208,18 @@
             "title": "Id",
             "type": "string"
           },
+          "last_delivered_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Delivered At"
+          },
           "last_event_at": {
             "anyOf": [
               {
@@ -2295,6 +2307,22 @@
             "title": "Templates Rejected",
             "type": "integer"
           },
+          "token_expires_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Token Expires At"
+          },
+          "token_state": {
+            "title": "Token State",
+            "type": "string"
+          },
           "verified_name": {
             "anyOf": [
               {
@@ -2319,6 +2347,9 @@
           "setup_error",
           "account_alert",
           "last_send_error",
+          "last_delivered_at",
+          "token_state",
+          "token_expires_at",
           "last_event_at",
           "connected_at",
           "templates_approved",
@@ -2387,6 +2418,15 @@
             "title": "Configured",
             "type": "boolean"
           },
+          "graph_version": {
+            "title": "Graph Version",
+            "type": "string"
+          },
+          "graph_version_expires": {
+            "format": "date",
+            "title": "Graph Version Expires",
+            "type": "string"
+          },
           "last_event_at": {
             "anyOf": [
               {
@@ -2421,6 +2461,8 @@
           "weekly_limit",
           "last_event_at",
           "callback_path",
+          "graph_version",
+          "graph_version_expires",
           "clients"
         ],
         "title": "AdminWhatsAppOut",
@@ -78535,6 +78577,18 @@
             ],
             "title": "Account Alert"
           },
+          "account_alert_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account Alert At"
+          },
           "connected_at": {
             "anyOf": [
               {
@@ -78563,6 +78617,18 @@
             "title": "Id",
             "type": "string"
           },
+          "last_delivered_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Delivered At"
+          },
           "last_event_at": {
             "anyOf": [
               {
@@ -78585,6 +78651,18 @@
               }
             ],
             "title": "Last Send Error"
+          },
+          "last_send_error_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Send Error At"
           },
           "messaging_limit": {
             "anyOf": [
@@ -78646,6 +78724,27 @@
             "title": "Templates Submitted",
             "type": "boolean"
           },
+          "token_expires_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Token Expires At"
+          },
+          "token_state": {
+            "enum": [
+              "ok",
+              "expiring",
+              "invalid"
+            ],
+            "title": "Token State",
+            "type": "string"
+          },
           "verified_name": {
             "anyOf": [
               {
@@ -78676,9 +78775,14 @@
           "setup_error",
           "templates_submitted",
           "account_alert",
+          "account_alert_at",
           "last_send_error",
+          "last_send_error_at",
+          "last_delivered_at",
           "last_event_at",
-          "connected_at"
+          "connected_at",
+          "token_state",
+          "token_expires_at"
         ],
         "title": "WhatsAppAccountOut",
         "type": "object"
@@ -78999,7 +79103,8 @@
             "enum": [
               "new",
               "business_app",
-              "grant_access"
+              "grant_access",
+              "reconnect"
             ],
             "title": "Choice",
             "type": "string"

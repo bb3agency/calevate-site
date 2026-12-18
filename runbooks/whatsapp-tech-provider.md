@@ -36,7 +36,7 @@ live only in our console.
 | App settings > Basic | app domain `app.whybvoice.com`; privacy, terms and data-deletion URL `https://whybvoice.com/legal/privacy` / `/legal/terms`; category Business and pages. Icon NOT set: the upload did not take |
 | Facebook Login for Business > Settings | Client OAuth, Web OAuth, Enforce HTTPS, Strict mode, Embedded browser OAuth and Login with the JavaScript SDK on. Redirect URIs and JS SDK allowed domains: `https://app.whybvoice.com/`, `https://app.calevate.tech/` (drop the second once the old address is retired) |
 | Tech Provider | Onboarding started as Independent Tech Provider (step 1 of this runbook) |
-| Embedded Signup configuration | ID `3363034750548253`, from Meta's "WhatsApp Embedded Signup Configuration With 60 Expiration Token" template, the one Meta's v4 implementation page names. Meta's Facebook Login for Business page says business integration system user tokens default to never expiring; it does not say what this template does to the exchanged token, and `apps/api/whatsapp/signup.py` has no refresh path. UNKNOWN until gate W-4: check the token's expiry on the first test connection |
+| Embedded Signup configuration | ID `3363034750548253`, from Meta's "WhatsApp Embedded Signup Configuration With 60 Expiration Token" template, the one Meta's v4 implementation page names. The exchanged token's lifetime is UNKNOWN from Meta's docs: Facebook Login for Business says business integration system user tokens "Defaults to never expire", and no page explains the template's "60" (both read 18 Dec 2026). The code does not guess: at every connect it asks Meta (`debug_token`) and stores the expiry Meta states; the owner is asked to reconnect `whatsapp_reconnect_warning_days` before it, and any refusal of the token (error 190, HTTP 401, our app removed) asks for a Reconnect at once. Gate W-4 records what Meta stated for the first connection |
 | Business verification (gate W-1) | Submitted 18 Dec 2026 as a registered sole proprietorship, India: UDYAM-AP-04-0159986, WHYB VOICE (trade name WHYB Voice), the address, phone and email exactly as on the Udyam certificate, https://whybvoice.com, Udyam certificate uploaded. Meta: "about two working days". Status: In review |
 | WHYB Voice's own WhatsApp number (gate H-1) | +91 8331003628, chosen by the founder 18 Dec 2026, being added under Production setup |
 
@@ -220,6 +220,7 @@ Admin console (`admin.whybvoice.com`) > **Ops > Config > Integrations > Clients'
 | Embedded Signup configuration ID | from step 3.4 |
 | New WhatsApp clients per 7 days | `10` until step 5 is approved, then `200` |
 | Offer WhatsApp Business app users coexistence | **off** (gate W-6) |
+| Days of warning before a WhatsApp key expires | `14` (the default) |
 
 Admin console > **Platform configuration > Credentials and keys** (sealed; only the last four characters are ever shown):
 
@@ -228,7 +229,7 @@ Admin console > **Platform configuration > Credentials and keys** (sealed; only 
 | `meta_app_secret` | the app secret from step 1.4 |
 | `whatsapp_webhook_verify_token` | the token from step 6.1 |
 
-All six take effect on the next request; no deploy.
+All seven take effect on the next request; no deploy.
 
 ## 8. First connection, end to end (gate W-4)
 
@@ -247,6 +248,9 @@ All six take effect on the next request; no deploy.
    (`templates/template-review.md`).
 6. When a template is approved, set up **Send a WhatsApp message** on the test agent with it
    and press **Test** to your own number. It should arrive.
+7. Clients' WhatsApp (`/admin/ops/whatsapp`), column **Meta key**: "No end date from Meta" or
+   "Until <date>". That is Meta's own answer about the token this configuration issues; write
+   it into OPERATIONS §2 W-4 and into "Where WHYB Voice stands" above, replacing UNKNOWN.
 
 Record the date in OPERATIONS §2 W-4.
 
@@ -272,3 +276,5 @@ Record the date in OPERATIONS §2 W-4.
 | `whatsapp_message_not_delivered` | Meta reported a message from the client's number failed, with Meta's error code. | Look the code up in Meta's error-code list. If the client never added a payment method (step 8.4), that is the first thing to check: Meta requires one before a client is "fully onboarded". |
 | `whatsapp_template_not_usable` | Meta rejected or paused a template. | Reword and resubmit from the client's WhatsApp screen. |
 | `whatsapp_onboarding_limit_near` | 80% of this week's new connections used. | Finish step 5, then raise the limit. |
+| `whatsapp_token_invalid` | Meta no longer accepts the client's key: it expired, the client removed our app, or Meta revoked it. Nothing sends from that number. | The client presses **Reconnect WhatsApp** on Integrations and picks the same business and number in Meta's window. Their templates and actions stay; nothing is re-registered. A reconnect does not count against the weekly limit. |
+| `whatsapp_token_expiring` | The key ends on the date Meta stated; the client's screen already asks for a Reconnect. | Remind the client before the date. |

@@ -29,11 +29,16 @@ import { IconTile } from "@/components/console/iconTile";
 import { Section, TEXT_ACTION, TEXT_ACTION_DANGER } from "@/components/console/section";
 import { StatusPill } from "@/components/console/statusPill";
 import { TaskSteps } from "@/components/interior/task-steps";
-import { NoticeBox, ProblemNotice, Skeleton } from "@/components/ui";
+import { NoticeBox, ProblemNotice, SECONDARY_BUTTON_SM, Skeleton, formatIST, formatISTDay } from "@/components/ui";
+import { Why } from "@/components/why";
 import type { Session } from "@/lib/api/client";
 import {
   TEMPLATE_REVIEW_HOURS,
+  accountAlertWords,
   accountState,
+  limitLabel,
+  qualityLabel,
+  sendErrorWords,
   useBeginSignup,
   useConnectWhatsApp,
   useDisconnectWhatsApp,
@@ -68,7 +73,7 @@ const SETUP_STEPS = [
 function setupProgress(account: WhatsAppAccount): { current: number; failed: boolean } {
   const done = [true, account.webhooks_subscribed, account.registered && account.status === "connected", account.templates_submitted];
   const current = done.findIndex((d) => !d);
-  return { current: current < 0 ? done.length : current, failed: account.status === "needs_attention" };
+  return { current: current < 0 ? done.length : current, failed: account.setup_error !== null };
 }
 
 export function WhatsAppSection({
@@ -285,46 +290,22 @@ function ConnectFlow({
   };
 
   const isExisting = choice === "grant_access";
+  const isReconnect = choice === "reconnect";
   return (
     <div className="max-w-2xl space-y-5">
       <button type="button" className={TEXT_ACTION} onClick={onBack}>
-        ← Other ways to connect
+        {isReconnect ? "Not now" : "← Other ways to connect"}
       </button>
 
-      <div>
-        <h3 className="text-body font-semibold text-ink">Have these ready</h3>
-        <ul className="mt-2 list-disc space-y-1 pl-5 text-body text-ink">
-          <li>Your Facebook login.</li>
-          {choice === "new" && (
-            <li>A SIM number in your hand, not on WhatsApp yet.</li>
-          )}
-          {choice === "business_app" && <li>The WhatsApp Business app, updated.</li>}
-          {isExisting && <li>Admin access to your provider&rsquo;s WhatsApp account.</li>}
-          <li>A card for Meta, which bills per message. We add nothing.</li>
-        </ul>
-      </div>
-
-      <div>
-        <h3 className="text-body font-semibold text-ink">What happens</h3>
-        <ol className="mt-2 list-decimal space-y-1 pl-5 text-body text-ink">
-          <li>In Meta&rsquo;s window, sign in and pick your business.</li>
-          {choice === "new" && <li>Enter your number, the code, and your business name.</li>}
-          {isExisting && <li>Pick your WhatsApp account, if Meta offers it.</li>}
-          <li>Back here, we set up your number and messages.</li>
-          <li>
-            In WhatsApp Manager, add your card so Meta can bill you.
-            <span className="block text-ink-muted">Meta reviews messages in up to {TEMPLATE_REVIEW_HOURS} hours.</span>
-          </li>
+      {isReconnect ? (
+        <ol className="list-decimal space-y-1 pl-5 text-body text-ink">
+          <li>In Meta&rsquo;s window, sign in with your Facebook login.</li>
+          <li>Pick the same business and the same number.</li>
+          <li>Back here, your number sends again. Your templates and actions stay.</li>
         </ol>
-      </div>
-
-      <p className="text-meta text-ink-muted">
-        Meta bills you directly, per message, at its own prices.{" "}
-        <a href={pricingUrl} target="_blank" rel="noreferrer" className="underline underline-offset-2">
-          See Meta&rsquo;s prices
-        </a>
-        .
-      </p>
+      ) : (
+        <ConnectSteps choice={choice} pricingUrl={pricingUrl} />
+      )}
 
       {notice && (
         <NoticeBox tone="warn" title={notice} role="status">
@@ -360,13 +341,56 @@ function ConnectFlow({
           }
           disabled={!prepared && beginFeedback.status !== "pending"}
           pendingLabel={phase === "saving" ? "Getting your number ready…" : beginFeedback.status === "pending" ? "Getting ready…" : undefined}
-          successLabel="Connected"
+          successLabel={isReconnect ? "Reconnected" : "Connected"}
           onClick={() => void start()}
         >
-          {isExisting ? "Give WHYB Voice access through Meta" : "Connect WhatsApp"}
+          {isReconnect ? "Reconnect WhatsApp" : isExisting ? "Give WHYB Voice access through Meta" : "Connect WhatsApp"}
         </ActionButton>
       </div>
     </div>
+  );
+}
+
+/** What to have ready and what happens, for a first connection. */
+function ConnectSteps({ choice, pricingUrl }: { choice: SignupChoice; pricingUrl: string }) {
+  const isExisting = choice === "grant_access";
+  return (
+    <>
+      <div>
+        <h3 className="text-body font-semibold text-ink">Have these ready</h3>
+        <ul className="mt-2 list-disc space-y-1 pl-5 text-body text-ink">
+          <li>Your Facebook login.</li>
+          {choice === "new" && (
+            <li>A SIM number in your hand, not on WhatsApp yet.</li>
+          )}
+          {choice === "business_app" && <li>The WhatsApp Business app, updated.</li>}
+          {isExisting && <li>Admin access to your provider&rsquo;s WhatsApp account.</li>}
+          <li>A card for Meta, which bills per message. We add nothing.</li>
+        </ul>
+      </div>
+
+      <div>
+        <h3 className="text-body font-semibold text-ink">What happens</h3>
+        <ol className="mt-2 list-decimal space-y-1 pl-5 text-body text-ink">
+          <li>In Meta&rsquo;s window, sign in and pick your business.</li>
+          {choice === "new" && <li>Enter your number, the code, and your business name.</li>}
+          {isExisting && <li>Pick your WhatsApp account, if Meta offers it.</li>}
+          <li>Back here, we set up your number and messages.</li>
+          <li>
+            In WhatsApp Manager, add your card so Meta can bill you.
+            <span className="block text-ink-muted">Meta reviews messages in up to {TEMPLATE_REVIEW_HOURS} hours.</span>
+          </li>
+        </ol>
+      </div>
+
+      <p className="text-meta text-ink-muted">
+        Meta bills you directly, per message, at its own prices.{" "}
+        <a href={pricingUrl} target="_blank" rel="noreferrer" className="underline underline-offset-2">
+          See Meta&rsquo;s prices
+        </a>
+        .
+      </p>
+    </>
   );
 }
 
@@ -389,8 +413,22 @@ function ConnectedAccount({
   const finishFeedback = useActionFeedback(finish, { errorDisplay: "inline" });
   const disconnectFeedback = useActionFeedback(disconnect, { errorDisplay: "inline" });
   const [confirming, setConfirming] = useState(false);
+  const [reconnecting, setReconnecting] = useState(false);
   const state = accountState(account);
   const progress = setupProgress(account);
+  const quality = qualityLabel(account.quality_rating);
+  const limit = limitLabel(account.messaging_limit);
+  const alert = accountAlertWords(account.account_alert);
+  // A failure is news only until a later message arrives.
+  const sendFailedLast =
+    account.last_send_error !== null &&
+    (account.last_delivered_at === null ||
+      (account.last_send_error_at !== null &&
+        Date.parse(account.last_send_error_at) > Date.parse(account.last_delivered_at)));
+  // A dead key is the one thing to do; the set-up steps wait behind it.
+  const settingUp =
+    account.token_state !== "invalid" &&
+    (account.setup_error !== null || account.status === "connecting" || !account.templates_submitted);
   const nameApproved = account.name_status === "APPROVED" || account.name_status === "AVAILABLE_WITHOUT_REVIEW";
 
   const rows: ChecklistRow[] = [
@@ -424,10 +462,17 @@ function ConnectedAccount({
             <p className="text-body font-semibold text-ink [overflow-wrap:anywhere]">
               {account.verified_name ?? "Your WhatsApp"}
             </p>
-            <p className="text-meta text-ink-muted">
-              {account.display_phone_number ?? "Number being set up"}
-              {account.quality_rating ? ` · Quality ${account.quality_rating.toLowerCase()}` : ""}
-            </p>
+            <p className="text-meta text-ink-muted">{account.display_phone_number ?? "Number being set up"}</p>
+            {(quality || limit) && (
+              <p className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1">
+                {quality && <StatusPill tone={quality.tone}>{quality.text}</StatusPill>}
+                {limit && <span className="text-meta text-ink-muted">{limit}</span>}
+                <Why inline>
+                  Meta rates your number by how customers react to your messages, and limits how
+                  many people it can start a chat with in 24 hours.
+                </Why>
+              </p>
+            )}
           </div>
         </div>
         <span className="flex flex-wrap items-center gap-4">
@@ -438,16 +483,73 @@ function ConnectedAccount({
         </span>
       </div>
 
-      {account.status !== "connected" || !account.templates_submitted ? (
+      {reconnecting ? (
+        <ConnectFlow
+          session={session}
+          choice="reconnect"
+          pricingUrl=""
+          onBack={() => setReconnecting(false)}
+          onConnected={(result) => {
+            setReconnecting(false);
+            onFinished(result);
+          }}
+          onShowKeys={() => undefined}
+        />
+      ) : account.token_state !== "ok" ? (
+        <NoticeBox
+          tone={account.token_state === "invalid" ? "stop" : "warn"}
+          title={
+            account.token_state === "invalid"
+              ? "Reconnect WhatsApp to keep sending"
+              : `Reconnect WhatsApp before ${formatISTDay(account.token_expires_at) ?? "it expires"}`
+          }
+          role={account.token_state === "invalid" ? "alert" : "status"}
+          action={
+            <button type="button" className={SECONDARY_BUTTON_SM} disabled={!canWrite} onClick={() => setReconnecting(true)}>
+              Reconnect WhatsApp
+            </button>
+          }
+        >
+          <Why inline>
+            Meta can end its link to your number, and it ends if the app is removed in Meta
+            Business settings. Reconnecting signs in again. Your templates and actions stay.
+          </Why>
+        </NoticeBox>
+      ) : null}
+
+      {alert && (
+        <NoticeBox
+          tone="warn"
+          title={alert}
+          action={
+            <a href={paymentUrl} target="_blank" rel="noreferrer" className={TEXT_ACTION}>
+              Open WhatsApp Manager
+            </a>
+          }
+        >
+          <Why inline>
+            Meta told us{account.account_alert_at ? ` on ${formatIST(account.account_alert_at)}` : ""}.
+            You fix it in WhatsApp Manager, and this updates when Meta does.
+          </Why>
+        </NoticeBox>
+      )}
+
+      {sendFailedLast && (
+        <p className="text-body text-ink">
+          Last message not delivered. {sendErrorWords(account.last_send_error)}{" "}
+          <Why inline>
+            Meta reported it{account.last_send_error_at ? ` on ${formatIST(account.last_send_error_at)}` : ""}.
+            The caller&rsquo;s lead shows which message it was.
+          </Why>
+        </p>
+      )}
+
+      {settingUp ? (
         <div className="max-w-sm space-y-3">
           <TaskSteps steps={SETUP_STEPS} current={progress.current} failed={progress.failed} label="WhatsApp set-up" />
-          {account.status === "needs_attention" && (
+          {account.setup_error && (
             <div className="space-y-2">
-              <p className="text-body text-ink">
-                {account.account_alert
-                  ? "Meta found a problem. Check Meta Business Suite."
-                  : "One step did not finish. Nothing was charged."}
-              </p>
+              <p className="text-body text-ink">One step did not finish. Nothing was charged.</p>
               <ActionButton
                 variant="secondary-sm"
                 // Answered, with a step still refused by Meta: not a finished set-up.

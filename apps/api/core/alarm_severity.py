@@ -687,6 +687,9 @@ ALARM_SEVERITY: dict[str, Severity] = {
     "whatsapp_number_quality_dropped": "attention",
     "whatsapp_message_not_delivered": "attention",
     "whatsapp_templates_not_submitted": "attention",
+    # A client's business token is refused by Meta, or about to expire: the owner must reconnect.
+    "whatsapp_token_invalid": "attention",
+    "whatsapp_token_expiring": "attention",
     # A Meta event (template verdict, account or number change) could not be applied after
     # every retry; Meta will not resend it.
     "whatsapp_event_not_applied": "attention",

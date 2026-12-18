@@ -6,7 +6,7 @@ Account (WABA), verifies their own SIM number with Meta's code, and grants WHYB 
 access. Meta then hands the browser the WABA id, the phone number id and a code; this
 module does the rest server to server:
 
-1. exchange the code for the client's BUSINESS TOKEN (the code lives 30 seconds), and seal
+1. exchange the code for the client's BUSINESS TOKEN (the code lives 5 minutes), and seal
    it as their `integration_credentials` row (kind `meta_cloud`), never logged, never shown;
 2. record the account (`whatsapp_accounts`);
 3. subscribe WHYB Voice's app to the WABA's webhooks;
@@ -15,7 +15,12 @@ module does the rest server to server:
    needs it to ever move the number; two-step-verification.md, read 15 Oct 2026). A number
    on the WhatsApp Business app (coexistence) is already registered and skips this;
 5. read the number's display name, quality rating and messaging limit;
-6. queue WHYB Voice's standard templates (`templates.seed_standard`, an outbox job).
+6. queue WHYB Voice's standard templates (`templates.seed_standard`, an outbox job);
+7. read Meta's own word on the token's expiry (`token_health.record_token_info`).
+
+RECONNECT is the same signup on a WABA this client already has live: the new token is
+re-sealed into the SAME credential (`credentials.rotate_credential`), so every action that
+sends with it keeps working without being edited, and the steps already done are not redone.
 
 A step that fails leaves the account `needs_attention` with the step named, and
 `finish_setup` re-runs the unfinished steps; nothing is repeated that already succeeded.
@@ -58,12 +63,14 @@ from apps.api.core.logging import get_logger
 from apps.api.core.settings import get_settings
 from apps.api.db.base import uuid7
 from apps.api.reliability.service import enqueue_outbox, enqueue_outbox_once
-from apps.api.whatsapp import graph
+from apps.api.whatsapp import graph, token_health
 
 log = get_logger(__name__)
 
 #: The audit action of a successful connect; also what the weekly count reads.
 CONNECTED_ACTION: Final = "whatsapp.connected"
+#: The audit action of a Reconnect: not counted against Meta's weekly onboarding limit.
+RECONNECTED_ACTION: Final = "whatsapp.reconnected"
 SEED_TEMPLATES_JOB: Final = "seed_whatsapp_templates"
 ONBOARDING_WINDOW: Final = timedelta(days=7)
 #: Alarm when the week's count reaches this share of the limit.
@@ -177,10 +184,24 @@ def state_refused() -> ProblemError:
 
 
 async def start(
-    session: AsyncSession, *, tenant_id: UUID, user_id: UUID
+    session: AsyncSession, *, tenant_id: UUID, user_id: UUID, reconnect: bool = False
 ) -> tuple[SignupSetup, str]:
+    """A signup state. A Reconnect of a live account is a customer Meta already counted, so
+    the weekly limit does not stop it; it still needs WHYB Voice's Meta app configured."""
     setup = await signup_setup(session)
-    if not setup.available:
+    if reconnect:
+        live = (
+            await session.execute(
+                text("SELECT 1 FROM whatsapp_accounts WHERE status <> 'disconnected' LIMIT 1")
+            )
+        ).first()
+        if live is None:
+            raise ProblemError.business_rule(
+                "whatsapp_nothing_to_reconnect",
+                "There is no connected WhatsApp number to reconnect.",
+                remediation="Press Connect WhatsApp instead.",
+            )
+    if not setup.available and not (reconnect and setup.reason == "weekly_limit"):
         raise signup_unavailable(setup.reason or "not_configured")
     return setup, mint_purpose_state(SIGNUP_STATE, tenant_id=tenant_id, user_id=user_id)
 
@@ -203,6 +224,8 @@ class ConnectOutcome:
     pin: str | None = None
     failed_step: str | None = None
     steps: dict[str, bool] = field(default_factory=dict)
+    #: True when this signup re-sealed an account the client already had (Reconnect).
+    reconnected: bool = False
 
 
 def _digits(value: str | None, *, what: str) -> str | None:
@@ -339,6 +362,9 @@ async def run_setup_steps(
     except graph.GraphError as exc:
         outcome.status = "needs_attention"
         outcome.failed_step = exc.step
+        if exc.token_dead:
+            await token_health.mark_token_invalid(session, account_id=account_id, cause=exc.step)
+            return outcome
         await session.execute(
             text(
                 "UPDATE whatsapp_accounts SET status = 'needs_attention', setup_error = :err, "
@@ -356,8 +382,9 @@ async def run_setup_steps(
 async def connect(
     session: AsyncSession, *, tenant_id: UUID, user_id: UUID, payload: ConnectIn
 ) -> ConnectOutcome:
-    """Finish one Embedded Signup. The code is exchanged before any other network call: it
-    expires 30 seconds after Meta issues it."""
+    """Finish one Embedded Signup, or a Reconnect of a WABA this client already has live. The
+    code is exchanged before any other network call: it expires 5 minutes after Meta issues
+    it."""
     jti = verify_purpose_state(
         SIGNUP_STATE, payload.state, tenant_id=tenant_id, user_id=user_id, refusal=state_refused()
     )
@@ -384,28 +411,39 @@ async def connect(
     token = await graph.exchange_code(
         app_id=str(s.meta_app_id), app_secret=str(s.meta_app_secret), code=payload.code
     )
-    credential = await creds.create_credential(
-        session,
-        tenant_id=tenant_id,
-        kind="meta_cloud",
-        label="WhatsApp (connected through Meta)",
-        secret=token,
-        non_secret={
-            "waba_id": waba_id,
-            "phone_number_id": phone_number_id,
-            "business_id": business_id,
-            "connected_via": "embedded_signup",
-        },
-    )
-    account_id = await _record_account(
-        session,
-        tenant_id=tenant_id,
-        credential_id=credential.id,
-        waba_id=waba_id,
-        phone_number_id=phone_number_id,
-        business_id=business_id,
-        onboarding=onboarding,
-    )
+    existing = await _live_account(session, waba_id=waba_id)
+    if existing is not None:
+        account_id, registered, subscribed, onboarding, phone_number_id = await _reseal(
+            session,
+            tenant_id=tenant_id,
+            existing=existing,
+            token=token,
+            phone_number_id=phone_number_id,
+        )
+    else:
+        credential = await creds.create_credential(
+            session,
+            tenant_id=tenant_id,
+            kind="meta_cloud",
+            label="WhatsApp (connected through Meta)",
+            secret=token,
+            non_secret={
+                "waba_id": waba_id,
+                "phone_number_id": phone_number_id,
+                "business_id": business_id,
+                "connected_via": "embedded_signup",
+            },
+        )
+        account_id = await _record_account(
+            session,
+            tenant_id=tenant_id,
+            credential_id=credential.id,
+            waba_id=waba_id,
+            phone_number_id=phone_number_id,
+            business_id=business_id,
+            onboarding=onboarding,
+        )
+        registered = subscribed = False
     outcome = await run_setup_steps(
         session,
         account_id=account_id,
@@ -413,13 +451,138 @@ async def connect(
         waba_id=waba_id,
         phone_number_id=phone_number_id,
         onboarding=onboarding,
-        registered=False,
-        subscribed=False,
+        registered=registered,
+        subscribed=subscribed,
     )
+    await _read_token_expiry(session, tenant_id=tenant_id, account_id=account_id, token=token)
     if outcome.status == "connected":
         await queue_templates(session, account_id=account_id, tenant_id=tenant_id)
-    await _warn_if_near_limit(session)
+    if existing is None:
+        await _warn_if_near_limit(session)
+    outcome.reconnected = existing is not None
     return outcome
+
+
+@dataclass(frozen=True, slots=True)
+class _LiveAccount:
+    id: UUID
+    credential_id: UUID | None
+    phone_number_id: str | None
+    onboarding: str
+    registered: bool
+    subscribed: bool
+
+
+async def _live_account(session: AsyncSession, *, waba_id: str) -> _LiveAccount | None:
+    """This client's live account on the WABA, if any (RLS hides another client's)."""
+    row = (
+        await session.execute(
+            text(
+                "SELECT id, credential_id, phone_number_id, onboarding, registered, "
+                "webhooks_subscribed FROM whatsapp_accounts "
+                "WHERE waba_id = :w AND status <> 'disconnected' FOR UPDATE"
+            ),
+            {"w": waba_id},
+        )
+    ).first()
+    if row is None:
+        return None
+    return _LiveAccount(
+        id=UUID(str(row[0])),
+        credential_id=UUID(str(row[1])) if row[1] is not None else None,
+        phone_number_id=row[2],
+        onboarding=str(row[3]),
+        registered=bool(row[4]),
+        subscribed=bool(row[5]),
+    )
+
+
+async def _reseal(
+    session: AsyncSession,
+    *,
+    tenant_id: UUID,
+    existing: _LiveAccount,
+    token: str,
+    phone_number_id: str | None,
+) -> tuple[UUID, bool, bool, str, str | None]:
+    """A Reconnect: the new token into the account's own credential, the refusal cleared.
+
+    Returns what `run_setup_steps` needs. A different number picked in Meta's window is
+    registered afresh; the same one (or none named) keeps its registration.
+    """
+    number = phone_number_id or existing.phone_number_id
+    same_number = number == existing.phone_number_id
+    if existing.credential_id is None:
+        credential_id = (
+            await creds.create_credential(
+                session,
+                tenant_id=tenant_id,
+                kind="meta_cloud",
+                label="WhatsApp (connected through Meta)",
+                secret=token,
+                non_secret={"phone_number_id": number, "connected_via": "embedded_signup"},
+            )
+        ).id
+    else:
+        credential_id = existing.credential_id
+        version = (
+            await session.execute(
+                text("SELECT version FROM integration_credentials WHERE id = :id"),
+                {"id": credential_id},
+            )
+        ).scalar_one()
+        await creds.rotate_credential(
+            session,
+            tenant_id=tenant_id,
+            credential_id=credential_id,
+            secret=token,
+            expected_version=int(version),
+        )
+    await session.execute(
+        text(
+            "UPDATE whatsapp_accounts SET credential_id = :c, phone_number_id = :p, "
+            "token_invalid_at = NULL, status = 'connecting', setup_error = NULL, "
+            "updated_at = now() WHERE id = :id"
+        ),
+        {"id": existing.id, "c": credential_id, "p": number},
+    )
+    if not same_number:
+        await session.execute(
+            text(
+                "UPDATE integration_credentials SET updated_at = now(), "
+                "non_secret = coalesce(non_secret, '{}'::jsonb) "
+                "|| jsonb_build_object('phone_number_id', CAST(:p AS text)) WHERE id = :c"
+            ),
+            {"c": credential_id, "p": number},
+        )
+    return (
+        existing.id,
+        existing.registered and same_number,
+        existing.subscribed,
+        existing.onboarding,
+        number,
+    )
+
+
+async def _read_token_expiry(
+    session: AsyncSession, *, tenant_id: UUID, account_id: UUID, token: str
+) -> None:
+    """Meta's stated expiry of the new token. Not reading it does not fail the connect: the
+    account works, and a refusal later is still caught by `token_health.mark_token_invalid`."""
+    s = get_settings()
+    try:
+        info = await graph.token_info(
+            app_id=str(s.meta_app_id), app_secret=str(s.meta_app_secret), token=token
+        )
+    except graph.GraphError as exc:
+        log.warning(
+            "whatsapp_token_unread",
+            extra={"account_id": str(account_id), "meta_code": exc.meta_code},
+        )
+        return
+    await token_health.record_token_info(
+        session, tenant_id=tenant_id, account_id=account_id, expires_at=info.expires_at
+    )
 
 
 async def queue_templates(
@@ -466,6 +629,7 @@ async def _warn_if_near_limit(session: AsyncSession) -> None:
 __all__ = [
     "CONNECTED_ACTION",
     "FINISH_EVENTS",
+    "RECONNECTED_ACTION",
     "SEED_TEMPLATES_JOB",
     "SIGNUP_STATE",
     "ConnectIn",

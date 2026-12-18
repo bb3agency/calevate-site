@@ -20,30 +20,45 @@ from uuid import UUID
 
 from arq import Retry
 from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.backoff import ladder_delay_s
 
 from apps.api.core.alerting import alert
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.core.queue import WORKER_MAX_TRIES, enqueue, job_id_for, job_try
+from apps.api.core.settings import get_settings
 from apps.api.db.session import tenant_session, untenanted_session, whatsapp_waba_session
 from apps.api.reliability.service import mark_inbox_failed, mark_inbox_processed
-from apps.api.whatsapp import accounts, graph, templates
+from apps.api.whatsapp import accounts, graph, templates, token_health
 from apps.api.whatsapp.webhooks import WabaEvent, event_from_payload
 
 log = get_logger(__name__)
 
-#: Account-level events that mean sending is stopped or at risk.
+#: Account-level codes (`webhooks._account_code`) that mean sending is stopped or at risk.
+#: `DISABLED_UPDATE` and `ACCOUNT_RESTRICTION` stand for a delivery that named no ban state
+#: or restriction, read the cautious way.
 ACCOUNT_STOPPING: Final = frozenset(
     {
         "PARTNER_REMOVED",
+        "PARTNER_APP_UNINSTALLED",
         "DISABLED_UPDATE",
+        "DISABLE",
+        "SCHEDULE_FOR_DISABLE",
         "ACCOUNT_VIOLATION",
         "ACCOUNT_RESTRICTION",
+        "RESTRICTED_BIZ_INITIATED_MESSAGING",
+        "RESTRICTED_CUSTOMER_INITIATED_MESSAGING",
         "ACCOUNT_DELETED",
+        "ACCOUNT_OFFBOARDED",
         "BUSINESS_VERIFICATION_REJECTED",
     }
 )
+#: The client took our app's access away in Meta Business settings: the token is dead.
+TOKEN_GONE: Final = frozenset({"PARTNER_REMOVED", "PARTNER_APP_UNINSTALLED"})
+#: Meta lifted what stopped the account. It returns to `connected` unless a set-up step or
+#: the token still needs the owner.
+ACCOUNT_RESTORED: Final = frozenset({"REINSTATE", "ACCOUNT_RECONNECTED"})
 #: Number quality events that lower what the number may send.
 QUALITY_DROPS: Final = frozenset({"FLAGGED", "DOWNGRADE"})
 #: Seconds before each retry of an event that failed to apply.
@@ -81,6 +96,47 @@ async def _fail_inbox(inbox_id: str | None, *, error: str) -> None:
         log.exception("whatsapp_event_inbox_unmarked")
 
 
+async def _refresh_number(session: AsyncSession, *, tenant_id: UUID, account_id: UUID) -> None:
+    """Read the number's quality, limit and name from Meta after Meta says one changed.
+
+    The quality webhook names a throughput or limit event, not the quality rating the owner's
+    screen shows, so the number itself is asked. Best effort: the webhook's own facts are
+    already stored, and a Meta that cannot be read now is read again at the next event.
+    """
+    account = await accounts.get_account(session, account_id)
+    if account.phone_number_id is None:
+        return
+    try:
+        token = await accounts.account_token(session, tenant_id=tenant_id, account=account)
+        info = await graph.phone_info(phone_number_id=account.phone_number_id, token=token)
+    except graph.GraphError as exc:
+        if exc.token_dead:
+            await token_health.mark_token_invalid(session, account_id=account_id, cause=exc.step)
+        else:
+            log.warning(
+                "whatsapp_number_unread",
+                extra={"account_id": str(account_id), "meta_code": exc.meta_code},
+            )
+        return
+    except ProblemError:
+        return
+    await session.execute(
+        text(
+            "UPDATE whatsapp_accounts SET "
+            "quality_rating = COALESCE(CAST(:qr AS text), quality_rating), "
+            "messaging_limit = COALESCE(CAST(:ml AS text), messaging_limit), "
+            "name_status = COALESCE(CAST(:ns AS text), name_status), updated_at = now() "
+            "WHERE id = :id"
+        ),
+        {
+            "id": account_id,
+            "qr": info.quality_rating,
+            "ml": info.messaging_limit,
+            "ns": info.name_status,
+        },
+    )
+
+
 async def _apply(account_id: UUID, tenant_id: UUID, event: WabaEvent) -> str:
     ids = {"tenant_id": str(tenant_id), "account_id": str(account_id), "kind": event.kind}
     async with tenant_session(tenant_id) as session:
@@ -110,35 +166,42 @@ async def _apply(account_id: UUID, tenant_id: UUID, event: WabaEvent) -> str:
                 alert("WORKER_DELIVERY", "whatsapp_template_quality_low", **ids)
             return "quality_recorded"
         if event.kind == "account":
-            stopping = (event.code or "").upper() in ACCOUNT_STOPPING
+            code = (event.code or event.change)[:64]
+            stopping = code.upper() in ACCOUNT_STOPPING
+            restored = code.upper() in ACCOUNT_RESTORED
             await session.execute(
                 text(
                     "UPDATE whatsapp_accounts SET account_alert = :code, account_alert_at = now(), "
-                    "status = CASE WHEN :stop THEN 'needs_attention' ELSE status END "
+                    "status = CASE WHEN :stop THEN 'needs_attention' "
+                    "WHEN :back AND status = 'needs_attention' AND setup_error IS NULL "
+                    "AND token_invalid_at IS NULL THEN 'connected' ELSE status END "
                     "WHERE id = :id AND status <> 'disconnected'"
                 ),
-                {"id": account_id, "code": (event.code or event.change)[:64], "stop": stopping},
+                {"id": account_id, "code": code, "stop": stopping, "back": restored},
             )
+            if code.upper() in TOKEN_GONE:
+                await token_health.mark_token_invalid(session, account_id=account_id, cause=code)
             if stopping:
-                alert(
-                    "WORKER_DELIVERY",
-                    "whatsapp_account_restricted",
-                    meta_event=event.code or "",
-                    **ids,
-                )
+                alert("WORKER_DELIVERY", "whatsapp_account_restricted", meta_event=code, **ids)
             return "account_recorded"
         if event.kind == "phone_quality":
             await session.execute(
                 text(
                     "UPDATE whatsapp_accounts SET "
-                    "messaging_limit = COALESCE(CAST(:lim AS text), messaging_limit), "
-                    "account_alert = :code, account_alert_at = now() WHERE id = :id"
+                    "messaging_limit = COALESCE(CAST(:lim AS text), messaging_limit) WHERE id = :id"
                 ),
-                {"id": account_id, "lim": event.detail.get("limit"), "code": event.code},
+                {"id": account_id, "lim": event.detail.get("limit")},
             )
+            await _refresh_number(session, tenant_id=tenant_id, account_id=account_id)
             if (event.code or "").upper() in QUALITY_DROPS:
                 alert("WORKER_DELIVERY", "whatsapp_number_quality_dropped", **ids)
             return "quality_recorded"
+        if event.kind == "delivered":
+            await session.execute(
+                text("UPDATE whatsapp_accounts SET last_delivered_at = now() WHERE id = :id"),
+                {"id": account_id},
+            )
+            return "delivery_recorded"
         if event.kind == "reply":
             from apps.api.follow_ups.runner import stop_for_reply
 
@@ -283,8 +346,13 @@ async def check_whatsapp_template(ctx: dict[str, Any], payload: dict[str, Any]) 
     if token is not None:
         try:
             word, reason = await graph.template_status(template_id=meta_id, token=token)
-        except graph.GraphError:
+        except graph.GraphError as exc:
             word, reason = None, None
+            if exc.token_dead:
+                async with tenant_session(tenant_id) as session:
+                    await token_health.mark_token_invalid(
+                        session, account_id=account_id, cause=exc.step
+                    )
     status: str | None = "pending"
     if word is not None:
         async with tenant_session(tenant_id) as session:
@@ -318,6 +386,56 @@ async def check_whatsapp_template(ctx: dict[str, Any], payload: dict[str, Any]) 
         **ids,
     )
     return "stuck_pending"
+
+
+#: `token_health.TOKEN_CHECK_JOB`, spelled here for `scripts/check_job_wiring` (see `_CHECK_JOB`).
+_TOKEN_JOB: Final = "check_whatsapp_token"
+
+
+async def check_whatsapp_token(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
+    """Warn before a client's business token expires, and mark it dead once it has.
+
+    Queued at connect when Meta states an expiry (`token_health.record_token_info`). It reads
+    the account's CURRENT expiry each time, so a Reconnect that brought a new date moves the
+    next run instead of alarming about the old one. Two stops: the warning,
+    `whatsapp_reconnect_warning_days` before, when the owner's screen already asks for a
+    Reconnect; and the expiry itself, when the token is marked invalid so nothing tries it.
+    """
+    tenant_id = UUID(str(payload["tenant_id"]))
+    account_id = UUID(str(payload["account_id"]))
+    ids = {"tenant_id": str(tenant_id), "account_id": str(account_id)}
+    now = datetime.now(UTC)
+    async with tenant_session(tenant_id) as session:
+        account = await accounts.get_account(session, account_id)
+        expires = account.token_expires_at
+        if account.status == "disconnected" or account.token_invalid_at is not None:
+            return "settled"
+        if expires is None:
+            return "no_expiry"
+        if now >= expires:
+            await token_health.mark_token_invalid(session, account_id=account_id, cause="expired")
+            return "expired"
+        warn_at = expires - timedelta(days=get_settings().whatsapp_reconnect_warning_days)
+    if now < warn_at:
+        due, stage = warn_at, "warn"
+    else:
+        alert(
+            "WORKER_DELIVERY",
+            "whatsapp_token_expiring",
+            detail=(
+                f"a client's WhatsApp key stops working on {expires.date().isoformat()}; "
+                "the owner's screen asks them to press Reconnect WhatsApp"
+            ),
+            **ids,
+        )
+        due, stage = expires, "expire"
+    await enqueue(
+        _TOKEN_JOB,
+        payload,
+        job_id=job_id_for(_TOKEN_JOB, str(account_id), str(int(expires.timestamp())), stage),
+        _defer_until=due,
+    )
+    return "warned" if stage == "expire" else "scheduled"
 
 
 async def seed_whatsapp_templates(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
@@ -362,6 +480,7 @@ __all__ = [
     "ACCOUNT_STOPPING",
     "TEMPLATE_CHECKS",
     "check_whatsapp_template",
+    "check_whatsapp_token",
     "ingest_whatsapp_event",
     "seed_whatsapp_templates",
 ]

@@ -8,11 +8,21 @@ Meta's numeric error code and the HTTP status, which is what an operator can act
 Wire facts, each read on Meta's own pages on 15 Oct 2026 (VERIFIED-VENDOR-DOCS, base
 `developers.facebook.com/documentation/business-messaging/whatsapp/`):
 
-* Code exchange: `GET /oauth/access_token?client_id&client_secret&code`, server to server;
-  "The exchangeable token code has a time-to-live of 30 seconds" (embedded-signup/
-  implementation.md). The response is shown only as `<BUSINESS_TOKEN>` with no field names
+* Code exchange: `GET /oauth/access_token?client_id&client_secret&code`, server to server.
+  The code's time-to-live is 5 minutes (embedded-signup/implementation.md, read 18 Dec 2026;
+  it said 30 seconds on 15 Oct 2026), so the exchange still runs before any other call. The
+  response is shown only as `<BUSINESS_TOKEN>` with no field names
   (embedded-signup/onboarding-customers-as-a-tech-provider.md), so both a JSON
   `access_token` and a bare token body are accepted.
+* Token lifetime: UNKNOWN from the docs. Facebook Login for Business says a business
+  integration system user token "Defaults to never expire"; WHYB Voice's signup configuration
+  was made from Meta's template "WhatsApp Embedded Signup Configuration With 60 Expiration
+  Token", which no page explains (facebook-login/facebook-login-for-business and
+  embedded-signup/implementation.md, read 18 Dec 2026). So the token's own answer is read:
+  `GET /debug_token?input_token=<token>` with the app access token `<app id>|<app secret>`
+  returns `expires_at` and `is_valid` (graph-api/reference/debug_token, facebook-login/guides/
+  access-tokens, read 18 Dec 2026). A dead token answers any call with error code 190
+  ("Access token has expired", whatsapp/support/error-codes.md, read 18 Dec 2026) or HTTP 401.
 * Subscribe: `POST /<WABA_ID>/subscribed_apps` with the business token, `{"success": true}`.
 * Register: `POST /<PHONE_NUMBER_ID>/register {"messaging_product": "whatsapp", "pin"}`; the
   6-digit pin "will be the business phone number's two-step verification PIN" (same page).
@@ -33,6 +43,7 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from typing import Any, Final
 from urllib.parse import urlencode
 
@@ -46,8 +57,7 @@ from apps.api.integrations.egress_guard import egress_client, read_capped
 log = get_logger(__name__)
 
 GRAPH_BASE: Final = f"https://graph.facebook.com/{META_GRAPH_VERSION}"
-#: One Graph request. The code exchange must finish inside Meta's 30 seconds, and every
-#: other call runs on a person's connect click or in a worker.
+#: One Graph request. Every call runs on a person's click or in a worker.
 GRAPH_TIMEOUT_S: Final = 8.0
 #: The most of one Graph answer we read. Every object read here is a few hundred bytes.
 GRAPH_MAX_RESPONSE_BYTES: Final = 256 * 1024
@@ -72,6 +82,28 @@ class GraphError(ProblemError):
         self.step = step
         self.status = status
         self.meta_code = meta_code
+
+    @property
+    def token_dead(self) -> bool:
+        """Meta no longer accepts the business token: only a new signup brings it back."""
+        return self.status == 401 or self.meta_code == TOKEN_EXPIRED_CODE
+
+
+#: Meta's error code for an expired or invalidated access token.
+TOKEN_EXPIRED_CODE: Final = 190
+
+
+def token_refused(status: int, body: Any) -> bool:
+    """`GraphError.token_dead` for an answer read outside `_call` (an in-call send)."""
+    return status == 401 or _meta_code(body) == TOKEN_EXPIRED_CODE
+
+
+@dataclass(frozen=True, slots=True)
+class TokenInfo:
+    """What Meta says about one business token. `expires_at` None means no expiry stated."""
+
+    valid: bool
+    expires_at: datetime | None
 
 
 @dataclass(frozen=True, slots=True)
@@ -134,7 +166,7 @@ async def _call(
 
 
 async def exchange_code(*, app_id: str, app_secret: str, code: str) -> str:
-    """The client's business token for the signup code. Must run within 30 seconds."""
+    """The client's business token for the signup code, which lives 5 minutes."""
     answer = await _call(
         "code_exchange",
         "GET",
@@ -145,6 +177,32 @@ async def exchange_code(*, app_id: str, app_secret: str, code: str) -> str:
     if not isinstance(token, str) or not token.strip() or len(token) > 4096:
         raise GraphError("code_exchange", status=200, meta_code=None)
     return token.strip()
+
+
+async def token_info(*, app_id: str, app_secret: str, token: str) -> TokenInfo:
+    """Meta's own reading of a business token: whether it works and when it stops.
+
+    An `expires_at` of 0 or absent is read as "no expiry stated": the reference does not say
+    what a never-expiring token returns, so nothing is inferred from it beyond that.
+    """
+    answer = await _call(
+        "token_read",
+        "GET",
+        "/debug_token",
+        # The documented form: the app token as the `access_token` parameter, server to
+        # server only (facebook-login/guides/access-tokens). `httpx` logs no URLs here
+        # (`core/logging` holds it at WARNING) and `_call` logs only the step.
+        query={"input_token": token, "access_token": f"{app_id}|{app_secret}"},
+    )
+    data = answer.get("data") if isinstance(answer, dict) else None
+    data = data if isinstance(data, dict) else {}
+    expires = data.get("expires_at")
+    stamp = (
+        datetime.fromtimestamp(expires, UTC)
+        if isinstance(expires, int) and not isinstance(expires, bool) and expires > 0
+        else None
+    )
+    return TokenInfo(valid=data.get("is_valid") is True, expires_at=stamp)
 
 
 async def subscribe_app(*, waba_id: str, token: str) -> None:
@@ -257,8 +315,10 @@ def dumps(value: Any) -> str:
 
 __all__ = [
     "GRAPH_BASE",
+    "TOKEN_EXPIRED_CODE",
     "GraphError",
     "PhoneInfo",
+    "TokenInfo",
     "create_template",
     "dumps",
     "exchange_code",
@@ -267,4 +327,6 @@ __all__ = [
     "register_number",
     "subscribe_app",
     "template_status",
+    "token_info",
+    "token_refused",
 ]

@@ -18180,6 +18180,8 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /** Last Delivered At */
+            last_delivered_at: string | null;
             /** Last Event At */
             last_event_at: string | null;
             /** Last Send Error */
@@ -18202,6 +18204,10 @@ export interface components {
             templates_pending: number;
             /** Templates Rejected */
             templates_rejected: number;
+            /** Token Expires At */
+            token_expires_at: string | null;
+            /** Token State */
+            token_state: string;
             /** Verified Name */
             verified_name: string | null;
         };
@@ -18231,6 +18237,13 @@ export interface components {
             coexistence: boolean;
             /** Configured */
             configured: boolean;
+            /** Graph Version */
+            graph_version: string;
+            /**
+             * Graph Version Expires
+             * Format: date
+             */
+            graph_version_expires: string;
             /** Last Event At */
             last_event_at: string | null;
             /** Verify Token Set */
@@ -45609,6 +45622,8 @@ export interface components {
         WhatsAppAccountOut: {
             /** Account Alert */
             account_alert: string | null;
+            /** Account Alert At */
+            account_alert_at: string | null;
             /** Connected At */
             connected_at: string | null;
             /** Display Phone Number */
@@ -45618,10 +45633,14 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /** Last Delivered At */
+            last_delivered_at: string | null;
             /** Last Event At */
             last_event_at: string | null;
             /** Last Send Error */
             last_send_error: string | null;
+            /** Last Send Error At */
+            last_send_error_at: string | null;
             /** Messaging Limit */
             messaging_limit: string | null;
             /** Name Status */
@@ -45638,6 +45657,13 @@ export interface components {
             status: string;
             /** Templates Submitted */
             templates_submitted: boolean;
+            /** Token Expires At */
+            token_expires_at: string | null;
+            /**
+             * Token State
+             * @enum {string}
+             */
+            token_state: "ok" | "expiring" | "invalid";
             /** Verified Name */
             verified_name: string | null;
             /** Webhooks Subscribed */
@@ -45735,7 +45761,7 @@ export interface components {
              * Choice
              * @enum {string}
              */
-            choice: "new" | "business_app" | "grant_access";
+            choice: "new" | "business_app" | "grant_access" | "reconnect";
         };
         /** WhatsAppSignupOut */
         WhatsAppSignupOut: {

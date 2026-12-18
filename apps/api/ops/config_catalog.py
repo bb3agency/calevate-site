@@ -1811,6 +1811,12 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         details="Off until Meta allows it. Waits on Meta confirming coexistence for Indian "
         "numbers.",
     ),
+    "whatsapp_reconnect_warning_days": _m(
+        "integrations",
+        "client_whatsapp",
+        "Days of warning before a WhatsApp key expires",
+        "The owner is asked to reconnect this many days before Meta's key stops working.",
+    ),
     "hubspot_oauth_redirect_uri": _m(
         "integrations",
         "crm",
@@ -1963,7 +1969,7 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "notifications",
         "whatsapp",
         "Meta Graph API version",
-        "The pinned Graph API version, such as v22.0.",
+        "The pinned Graph API version, such as v25.0.",
     ),
     "whatsapp_template_healer_page": _m(
         "notifications",
@@ -2812,7 +2818,7 @@ CONTROL_HINTS: Final[dict[str, ControlHint]] = {
     "exotel_flow_id": ControlHint(help="Digits only, from the flow's address in Exotel."),
     "tls_origin_address": ControlHint(placeholder="api.whybvoice.com:443", help="host:port"),
     "google_cloud_project_number": ControlHint(help="Digits only, from the Google Cloud console."),
-    "whatsapp_cloud_graph_version": ControlHint(placeholder="v22.0"),
+    "whatsapp_cloud_graph_version": ControlHint(placeholder="v25.0"),
     "whatsapp_template_locale": ControlHint(placeholder="en"),
 }
 

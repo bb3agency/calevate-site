@@ -48,6 +48,9 @@ INGEST_JOB: Final = "ingest_whatsapp_event"
 INBOX_PROVIDER: Final = "meta_whatsapp"
 #: Activity pings are coalesced per WABA per minute: they only move "last heard from Meta".
 ACTIVITY_BUCKET_S: Final = 60
+#: The event kinds coalesced that way: a change we do not act on, and a delivered or read
+#: status, which only moves "last delivered".
+BUCKETED_KINDS: Final = frozenset({"activity", "delivered"})
 
 
 class WhatsAppHookAckOut(BaseModel):
@@ -130,11 +133,13 @@ async def whatsapp_events(request: Request) -> WhatsAppHookAckOut:
     unqueued: UUID | None = None
     try:
         for event in events:
-            if event.kind == "activity":
+            if event.kind in BUCKETED_KINDS:
+                # Each only moves a "last heard" time: one job per account and bucket is
+                # the whole of it, so no inbox row per message status.
                 await enqueue(
                     INGEST_JOB,
                     {"event": event.payload()},
-                    job_id=f"wa-activity:{event.waba_id}:{bucket}",
+                    job_id=f"wa-{event.kind}:{event.waba_id}:{bucket}",
                 )
                 accepted += 1
                 continue

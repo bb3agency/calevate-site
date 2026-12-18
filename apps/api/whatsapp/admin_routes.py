@@ -9,13 +9,14 @@ candidate list is every live client; one with no account is left out.
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from typing import Annotated, Final
 from uuid import UUID
 
 from fastapi import APIRouter, Depends
 from sqlalchemy import text
 
+from apps.api.actions.whatsapp import META_GRAPH_VERSION, META_GRAPH_VERSION_EXPIRES
 from apps.api.core.auth import requires
 from apps.api.core.context import Principal
 from apps.api.core.rbac import permission_meta
@@ -46,6 +47,9 @@ class AdminWhatsAppAccountOut(Strict):
     setup_error: str | None
     account_alert: str | None
     last_send_error: str | None
+    last_delivered_at: datetime | None
+    token_state: str
+    token_expires_at: datetime | None
     last_event_at: datetime | None
     connected_at: datetime | None
     templates_approved: int
@@ -70,6 +74,9 @@ class AdminWhatsAppOut(Strict):
     #: When Meta last delivered anything for any client's account.
     last_event_at: datetime | None
     callback_path: str
+    #: The Graph API version WHYB Voice is pinned to, and the day Meta stops serving it.
+    graph_version: str
+    graph_version_expires: date
     clients: list[AdminWhatsAppClientOut]
 
 
@@ -126,6 +133,9 @@ async def whatsapp_admin(_: Operator) -> AdminWhatsAppOut:
                     setup_error=a.setup_error,
                     account_alert=a.account_alert,
                     last_send_error=a.last_send_error,
+                    last_delivered_at=a.last_delivered_at,
+                    token_state=a.token_state(),
+                    token_expires_at=a.token_expires_at,
                     last_event_at=a.last_event_at,
                     connected_at=a.connected_at,
                     templates_approved=tally.get("approved", 0),
@@ -160,6 +170,8 @@ async def whatsapp_admin(_: Operator) -> AdminWhatsAppOut:
         weekly_limit=setup.weekly_limit,
         last_event_at=latest,
         callback_path="/hooks/v1/meta/whatsapp",
+        graph_version=META_GRAPH_VERSION,
+        graph_version_expires=META_GRAPH_VERSION_EXPIRES,
         clients=clients,
     )
 

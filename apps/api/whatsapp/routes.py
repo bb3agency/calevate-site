@@ -28,7 +28,7 @@ from apps.api.core.errors import ProblemError
 from apps.api.core.rbac import permission_meta
 from apps.api.core.schemas import Strict
 from apps.api.whatsapp import accounts, signup, templates
-from apps.api.whatsapp.signup import CONNECTED_ACTION
+from apps.api.whatsapp.signup import CONNECTED_ACTION, RECONNECTED_ACTION
 
 router = APIRouter(prefix="/v1/whatsapp", tags=["whatsapp"])
 Session = Annotated[AsyncSession, Depends(db)]
@@ -64,9 +64,15 @@ class WhatsAppAccountOut(Strict):
     setup_error: str | None
     templates_submitted: bool
     account_alert: str | None
+    account_alert_at: datetime | None
     last_send_error: str | None
+    last_send_error_at: datetime | None
+    last_delivered_at: datetime | None
     last_event_at: datetime | None
     connected_at: datetime | None
+    #: `ok`, `expiring` (reconnect before `token_expires_at`) or `invalid` (reconnect now).
+    token_state: Literal["ok", "expiring", "invalid"]
+    token_expires_at: datetime | None
 
 
 class WhatsAppOverviewOut(Strict):
@@ -75,7 +81,8 @@ class WhatsAppOverviewOut(Strict):
 
 
 class WhatsAppSignupIn(Strict):
-    choice: Literal["new", "business_app", "grant_access"]
+    #: `reconnect` signs in again for a number already connected, when Meta refuses its key.
+    choice: Literal["new", "business_app", "grant_access", "reconnect"]
 
 
 class WhatsAppSignupOut(Strict):
@@ -149,9 +156,14 @@ def _account_out(a: accounts.Account) -> WhatsAppAccountOut:
         setup_error=a.setup_error,
         templates_submitted=a.templates_seeded_at is not None,
         account_alert=a.account_alert,
+        account_alert_at=a.account_alert_at,
         last_send_error=a.last_send_error,
+        last_send_error_at=a.last_send_error_at,
+        last_delivered_at=a.last_delivered_at,
         last_event_at=a.last_event_at,
         connected_at=a.connected_at,
+        token_state=a.token_state(),
+        token_expires_at=a.token_expires_at,
     )
 
 
@@ -216,7 +228,9 @@ async def begin_signup(
     principal: Principal = Depends(requires("org:manage")),
 ) -> WhatsAppSignupOut:
     tenant_id, user_id = _owner(principal)
-    setup, state = await signup.start(session, tenant_id=tenant_id, user_id=user_id)
+    setup, state = await signup.start(
+        session, tenant_id=tenant_id, user_id=user_id, reconnect=payload.choice == "reconnect"
+    )
     if payload.choice == "business_app" and not setup.coexistence:
         raise ProblemError.business_rule(
             "whatsapp_coexistence_off",
@@ -263,7 +277,7 @@ async def connect(
     taken_up = await reconnect(session, kind="meta_cloud", credential_id=account.credential_id)
     await write_audit(
         session,
-        action=CONNECTED_ACTION,
+        action=RECONNECTED_ACTION if outcome.reconnected else CONNECTED_ACTION,
         actor=principal,
         tenant_id=tenant_id,
         object_type="whatsapp_account",
@@ -426,6 +440,13 @@ async def create_template(
             {"a": account.id},
         )
     ).scalar_one()
+    await templates.refuse_duplicate(
+        session,
+        account_id=account.id,
+        name=payload.name,
+        language=payload.language,
+        body=payload.body,
+    )
     if count >= templates.MAX_TEMPLATES_PER_ACCOUNT:
         raise ProblemError.business_rule(
             "whatsapp_template_limit",

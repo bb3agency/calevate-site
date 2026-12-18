@@ -111,6 +111,14 @@ class WhatsAppAccount(PKMixin, TimestampMixin, Base):
     #: The latest failed-delivery error code Meta reported for a message we sent.
     last_send_error: Mapped[str | None] = mapped_column(String(64))
     last_send_error_at: Mapped[datetime | None] = mapped_column()
+    #: The last `delivered` or `read` status Meta reported for a message from this number.
+    last_delivered_at: Mapped[datetime | None] = mapped_column()
+    #: When Meta says the business token stops working; NULL when it states no expiry.
+    token_expires_at: Mapped[datetime | None] = mapped_column()
+    #: When `token_expires_at` was last read from Meta (NULL: never read).
+    token_checked_at: Mapped[datetime | None] = mapped_column()
+    #: When Meta refused the token. Set, only a new signup (Reconnect) brings it back.
+    token_invalid_at: Mapped[datetime | None] = mapped_column()
     connected_at: Mapped[datetime | None] = mapped_column()
     disconnected_at: Mapped[datetime | None] = mapped_column()
 

@@ -7,7 +7,7 @@
  * Connecting is three calls: `POST /v1/whatsapp/signup` hands back what Meta's window needs
  * (and a single-use state), Meta's window runs in the browser (`lib/facebookSignup.ts`), and
  * `POST /v1/whatsapp/connect` sends Meta's code to the server, which must exchange it within
- * 30 seconds. The PIN in the connect answer is shown once: WHYB Voice never stores it.
+ * 5 minutes. The PIN in the connect answer is shown once: WHYB Voice never stores it.
  */
 
 import { useMutation, useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
@@ -84,12 +84,101 @@ export const PURPOSE_LABELS: Record<string, string> = {
 export const REJECTION_REASONS: Record<string, string> = {
   INVALID_FORMAT: "Put words before the first blank and after the last, and number the blanks 1, 2, 3.",
   TAG_CONTENT_MISMATCH: "The type or language does not match the message. Pick the right one.",
+  INCORRECT_CATEGORY: "Meta says the type is wrong. If it sells something, pick Marketing.",
+  PROMOTIONAL: "Meta read it as an advert. Pick Marketing, or take out the offer.",
   ABUSIVE_CONTENT: "Meta says it breaks their rules. Change the wording.",
+  SCAM: "Meta says it breaks their rules. Change the wording.",
 };
 
-/** Why Meta turned a template down, in the owner's words; never the raw code. */
+/**
+ * Why Meta paused or turned off a template, from `other_info.title` on Meta's template
+ * webhook (webhooks/reference/message_template_status_update, read 18 Dec 2026).
+ */
+export const PAUSE_REASONS: Record<string, string> = {
+  FIRST_PAUSE: "Customers blocked or reported it, so Meta paused it for now.",
+  SECOND_PAUSE: "Customers blocked or reported it again, so Meta paused it for now.",
+  RATE_LIMITING_PAUSE: "Meta paused it for now. Too many were sent at once.",
+  DISABLED: "Meta turned it off for good after repeated pauses. Write a new one.",
+};
+
+/** Why Meta turned a template down, paused or turned it off, in the owner's words; never the raw code. */
 export function rejectionReason(code: string | null): string {
-  return (code ? lookup(REJECTION_REASONS, code) : undefined) ?? "Meta gave no reason we can show. Change the wording and send it again.";
+  return (
+    (code ? (lookup(REJECTION_REASONS, code) ?? lookup(PAUSE_REASONS, code)) : undefined) ??
+    "Meta gave no reason we can show. Change the wording and send it again."
+  );
+}
+
+/**
+ * Meta's error code on a message that did not arrive, as the owner reads it. The codes and
+ * their meanings are Meta's error-code reference (whatsapp/support/error-codes, read
+ * 18 Dec 2026); any other code gets the plain fallback.
+ */
+export const SEND_ERRORS: Record<string, string> = {
+  "131026": "The person is not on WhatsApp, or their app is too old.",
+  "131042": "Meta could not charge your card. Check it in WhatsApp Manager.",
+  "131047": "More than 24 hours since they wrote. Only a template can go.",
+  "131048": "Meta is limiting your number after blocks or spam reports.",
+  "131049": "Meta held back a marketing message to that person.",
+  "131050": "The person stopped marketing messages from you.",
+  "131031": "Meta has restricted your account. Check WhatsApp Manager.",
+  "132001": "The template is not approved in that language.",
+  "132015": "Meta paused the template after reports from customers.",
+  "132016": "Meta turned the template off for good. Write a new one.",
+  "130429": "Too many messages at once. Meta will take more shortly.",
+  "131000": "Meta could not send it. Try again later.",
+};
+
+export function sendErrorWords(code: string | null): string {
+  return (code ? lookup(SEND_ERRORS, code) : undefined) ?? "Meta did not deliver it.";
+}
+
+/**
+ * Meta's account events (`account_update`, read 18 Dec 2026) that change what the owner
+ * should do. Anything unlisted is not shown: most events are routine.
+ */
+export const ACCOUNT_ALERTS: Record<string, string> = {
+  DISABLE: "Meta has turned off your WhatsApp account.",
+  DISABLED_UPDATE: "Meta has changed your account's status.",
+  SCHEDULE_FOR_DISABLE: "Meta plans to turn off your WhatsApp account.",
+  ACCOUNT_VIOLATION: "Meta says your account broke their rules.",
+  ACCOUNT_RESTRICTION: "Meta has restricted your WhatsApp account.",
+  RESTRICTED_BIZ_INITIATED_MESSAGING: "Meta has stopped your number starting chats for now.",
+  RESTRICTED_CUSTOMER_INITIATED_MESSAGING: "Meta has stopped your number replying for now.",
+  ACCOUNT_DELETED: "This WhatsApp account was deleted in Meta.",
+  ACCOUNT_OFFBOARDED: "Your number was moved off this account in Meta.",
+  BUSINESS_VERIFICATION_REJECTED: "Meta did not verify your business.",
+};
+
+export function accountAlertWords(code: string | null): string | null {
+  return code ? (lookup(ACCOUNT_ALERTS, code) ?? null) : null;
+}
+
+/** Meta's quality rating on the number, as a word and a tone. */
+export function qualityLabel(rating: string | null): { text: string; tone: "ok" | "warn" | "stop" } | null {
+  switch ((rating ?? "").toUpperCase()) {
+    case "GREEN":
+      return { text: "Quality high", tone: "ok" };
+    case "YELLOW":
+      return { text: "Quality medium", tone: "warn" };
+    case "RED":
+      return { text: "Quality low", tone: "stop" };
+    default:
+      return null;
+  }
+}
+
+/**
+ * Meta's messaging limit (`TIER_250`, `TIER_2K`, `TIER_UNLIMITED`) as a number of people a
+ * day, read from the tier's own name so a tier Meta adds needs no change here.
+ */
+export function limitLabel(tier: string | null): string | null {
+  const word = (tier ?? "").toUpperCase();
+  if (word === "TIER_UNLIMITED") return "No daily limit";
+  const match = /^TIER_(\d+)(K?)$/.exec(word);
+  if (!match) return null;
+  const people = Number(match[1]) * (match[2] ? 1000 : 1);
+  return `Up to ${people.toLocaleString("en-IN")} new chats a day`;
 }
 
 /** A template's state as the owner reads it, and how loud it is. */

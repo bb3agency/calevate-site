@@ -25,6 +25,7 @@ import {
   SECONDARY_BUTTON_SM,
   Skeleton,
 } from "@/components/ui";
+import { Why } from "@/components/why";
 import { useAgentLanguages } from "@/lib/api/agentLanguages";
 import type { Session } from "@/lib/api/client";
 import { lookup } from "@/lib/lookup";
@@ -172,6 +173,20 @@ export function Templates({
                     </button>
                   </span>
                 </div>
+                {(t.status === "rejected" || t.status === "paused" || t.status === "disabled") && (
+                  <p className={`mt-1 text-meta ${t.status === "paused" ? "text-ink" : "text-danger"}`}>
+                    {rejectionReason(t.rejection_code)}
+                  </p>
+                )}
+                {t.category_changed_to && (
+                  <p className="mt-1 text-meta text-ink-muted">
+                    Meta now counts this as {t.category_changed_to.toLowerCase()}.{" "}
+                    <Why inline>
+                      Meta decides each template&rsquo;s type from its words and charges by type.
+                      You can ask Meta to look again in WhatsApp Manager.
+                    </Why>
+                  </p>
+                )}
                 {t.status === "submit_failed" && !sentBySetup(t) && (
                   <SendAgain session={session} template={t} canWrite={canWrite && account.status === "connected"} />
                 )}
@@ -186,15 +201,6 @@ export function Templates({
                     {t.variables.length > 0 && (
                       <p className="text-meta text-ink-muted">
                         Blanks: {t.variables.map((v, i) => `${i + 1} ${v.label}`).join(" · ")}
-                      </p>
-                    )}
-                    {t.status === "rejected" && (
-                      <p className="text-meta text-danger">{rejectionReason(t.rejection_code)}</p>
-                    )}
-                    {t.category_changed_to && (
-                      <p className="text-meta text-ink-muted">
-                        Meta moved this to {t.category_changed_to.toLowerCase()}, which Meta charges at a
-                        different rate.
                       </p>
                     )}
                   </div>

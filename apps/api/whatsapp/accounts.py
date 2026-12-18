@@ -7,8 +7,8 @@ only through `actions/credentials.resolve_credential`, in memory, for one Graph 
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime
-from typing import Any, Final
+from datetime import UTC, datetime, timedelta
+from typing import Any, Final, Literal
 from uuid import UUID
 
 from sqlalchemy import text
@@ -16,6 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.actions import credentials as creds
 from apps.api.core.errors import ProblemError
+from apps.api.core.settings import get_settings
 from apps.api.whatsapp import signup
 
 #: A client with more numbers than this is not a voice-agent SMB.
@@ -26,8 +27,13 @@ _COLUMNS: Final = (
     "verified_name, name_status, quality_rating, messaging_limit, onboarding, status, "
     "registered, webhooks_subscribed, setup_error, templates_seeded_at, last_event_at, "
     "account_alert, account_alert_at, last_send_error, last_send_error_at, connected_at, "
-    "disconnected_at, created_at"
+    "disconnected_at, created_at, last_delivered_at, token_expires_at, token_checked_at, "
+    "token_invalid_at"
 )
+
+#: The owner's next step about the business token: nothing, reconnect before it expires, or
+#: reconnect now because Meta refuses it.
+TokenState = Literal["ok", "expiring", "invalid"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -56,6 +62,20 @@ class Account:
     connected_at: datetime | None
     disconnected_at: datetime | None
     created_at: datetime
+    last_delivered_at: datetime | None = None
+    token_expires_at: datetime | None = None
+    token_checked_at: datetime | None = None
+    token_invalid_at: datetime | None = None
+
+    def token_state(self, *, now: datetime | None = None) -> TokenState:
+        if self.token_invalid_at is not None:
+            return "invalid"
+        if self.token_expires_at is None:
+            return "ok"
+        warning = timedelta(days=get_settings().whatsapp_reconnect_warning_days)
+        if self.token_expires_at <= (now or datetime.now(UTC)) + warning:
+            return "expiring"
+        return "ok"
 
 
 def _account(row: Any) -> Account:
@@ -84,6 +104,10 @@ def _account(row: Any) -> Account:
         connected_at=row[21],
         disconnected_at=row[22],
         created_at=row[23],
+        last_delivered_at=row[24],
+        token_expires_at=row[25],
+        token_checked_at=row[26],
+        token_invalid_at=row[27],
     )
 
 
@@ -114,8 +138,9 @@ async def get_account(session: AsyncSession, account_id: UUID) -> Account:
 
 
 async def account_token(session: AsyncSession, *, tenant_id: UUID, account: Account) -> str:
-    """The business token, in memory, for one call. Refused when the credential is gone."""
-    if account.credential_id is None:
+    """The business token, in memory, for one call. Refused when the credential is gone or
+    Meta has already refused the token: calling again with it only collects another 190."""
+    if account.credential_id is None or account.token_invalid_at is not None:
         raise _reconnect()
     try:
         resolved = await creds.resolve_credential(
@@ -132,7 +157,7 @@ def _reconnect() -> ProblemError:
     return ProblemError.business_rule(
         "whatsapp_reconnect_needed",
         "WHYB Voice can no longer reach this WhatsApp account.",
-        remediation="Disconnect it here, then press Connect WhatsApp again.",
+        remediation="Press Reconnect WhatsApp and pick the same number in Meta's window.",
     )
 
 
@@ -185,6 +210,7 @@ async def disconnect(session: AsyncSession, *, account_id: UUID) -> Account:
 __all__ = [
     "MAX_ACCOUNTS_PER_TENANT",
     "Account",
+    "TokenState",
     "account_token",
     "disconnect",
     "finish_setup",
