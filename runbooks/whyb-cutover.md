@@ -90,8 +90,6 @@ What each answer decides:
 ```sh
 S=$(date +%Y%m%d-%H%M)
 sudo install -d -m 0700 /root/pre-whyb
-sudo -u postgres pg_dump -Fc -d calevate -f /var/backups/calevate/pre-whyb-$S.dump
-sudo -u postgres pg_restore -l /var/backups/calevate/pre-whyb-$S.dump | wc -l
 sudo cp -a /etc/nginx /etc/sudoers.d /etc/calevate /etc/wal-g /usr/local/sbin /root/pre-whyb/
 sudo cp -a /etc/systemd/system /root/pre-whyb/systemd
 sudo cp -a /var/www/calevate/.env /root/pre-whyb/app.env
@@ -103,8 +101,7 @@ sudo -u calevate cat /var/www/calevate/.deploy-state/deployed-sha | sudo tee /ro
 sudo -u postgres psql -d calevate -Atc "SELECT version_num FROM alembic_version" | sudo tee /root/pre-whyb/alembic-head
 ```
 
-The `pg_restore` line must print a count well over a thousand. This dump is the last way back
-across the rename (see "Going back").
+The database dump comes at the end of step 3, once nothing writes to it any more.
 
 ## 3. Stop everything that uses the old names
 
@@ -118,8 +115,10 @@ docker exec calevate-redis-1 redis-cli -n 0 --scan --pattern 'arq:in-progress:*'
 
 Go on when the second line reads 0 (a scheduled job's mark stays a minute after it ends) and `due`
 is 0 or close to it. `later` counts jobs booked for a later time; they are copied with the data in
-step 7 and run under the new release, so they need not reach 0, only be few. A queued job holds
-plain text and numbers, nothing that names the old product.
+step 7 and run under the new release, so they need not reach 0, only be few. The queue stores a
+job's arguments with Python's pickle; the jobs we queue pass text, numbers and plain mappings, but
+that has not been proved for every one. If a job fails after the switch with `No module named
+'calevate_shared'`, it was one that did not, and it is queued again by hand.
 
 Then stop:
 
@@ -127,12 +126,23 @@ Then stop:
 sudo systemctl stop calevate-autodeploy.timer calevate-hygiene.timer calevate-backup-health.timer calevate-basebackup.timer
 systemctl list-unit-files calevate-dump-offsite.timer >/dev/null && sudo systemctl stop calevate-dump-offsite.timer
 sudo bash -c 'cd /home/calevate/actions-runner-calevate && ./svc.sh status && ./svc.sh stop && ./svc.sh uninstall'
-sudo -iu calevate pm2 kill
+sudo systemctl stop pm2-calevate.service; sudo -iu calevate pm2 kill
 cd /var/www/calevate && sudo -u calevate docker compose -p calevate -f compose.prod.yml stop
 test -f .env.voice && sudo -u calevate docker compose -p calevate-voice -f compose.voice.yml --profile '*' stop
 docker ps
 pgrep -u calevate -a
 ```
+
+When `pgrep` prints nothing, the dump. This is the last way back across the rename (see "Going
+back"):
+
+```sh
+S=$(date +%Y%m%d-%H%M)
+sudo -u postgres pg_dump -Fc -d calevate -f /var/backups/calevate/pre-whyb-$S.dump
+sudo -u postgres pg_restore -l /var/backups/calevate/pre-whyb-$S.dump | wc -l
+```
+
+The `pg_restore` line must print a count well over a thousand.
 
 Run the runner line only if step 1 found a runner, with the folder name it printed. `svc.sh
 uninstall` removes only the systemd unit: the registration and the folder stay, and step 10
@@ -176,12 +186,16 @@ sudo install -d -o postgres -g postgres -m 0700 /var/backups/whyb
 sudo cp -a /etc/calevate /etc/whyb
 sudo install -d -o whyb -g whyb -m 0755 /opt/whyb-python
 sudo grep -nE 'calevate|CALEVATE' /home/whyb/.profile
-sudo sed -i 's#/opt/calevate-python#/opt/whyb-python#; s/CALEVATE_/WHYB_/g' /home/whyb/.profile
+sudo sed -i 's#/opt/calevate-python#/opt/whyb-python#; s/CALEVATE_/WHYB_/g; s#/home/calevate#/home/whyb#g; s#/var/www/calevate#/var/www/whyb#g' /home/whyb/.profile
+sudo grep -rn /home/calevate /home/whyb/.ssh/config /home/whyb/.npmrc /home/whyb/.bashrc /var/www/whyb/node_modules/.modules.yaml 2>/dev/null
 sudo test -f /var/spool/cron/crontabs/calevate && sudo mv /var/spool/cron/crontabs/calevate /var/spool/cron/crontabs/whyb
 sudo crontab -u whyb -l 2>/dev/null | grep -niE 'calevate'
 ```
 
-`id whyb` must still list `docker`. The link keeps anything that still says `/var/www/calevate`
+`id whyb` must still list `docker`. A file the second `grep` lists in `.ssh` or a dotfile is fixed
+with Claude, line by line. If it lists `node_modules/.modules.yaml`, remove the installed packages
+(they hold no data and step 9 installs them again):
+`sudo rm -rf /var/www/whyb/node_modules /var/www/whyb/apps/web/node_modules`. The link keeps anything that still says `/var/www/calevate`
 working until step 12. A crontab line the last command prints is changed with Claude in
 `sudo crontab -u whyb -e`, one line at a time.
 
@@ -191,11 +205,11 @@ working until step 12. A crontab line the last command prints is changed with Cl
 sudo -u whyb sed -i -E 's#(postgresql[^@]*//)calevate_app:#\1whyb_app:#; s#(postgresql[^@]*//)calevate:#\1whyb:#; s#(^(ALEMBIC_)?DATABASE_URL=.*)/calevate(\?|$)#\1/whyb\3#' /var/www/whyb/.env
 sudo -u whyb sed -i 's/calevate\.tech/whybvoice.com/g; s/^CALEVATE_/WHYB_/' /var/www/whyb/.env /var/www/whyb/apps/web/.env.local
 sudo -u whyb grep -niE 'calevate' /var/www/whyb/.env /var/www/whyb/apps/web/.env.local | grep -oE '^[^:]+:[0-9]+:[A-Za-z_]+='
-sudo grep -niE 'calevate' /etc/whyb/*.env | grep -oE '^[^:]+:[0-9]+:[A-Za-z_]+='
-sudo sed -i 's/calevate\.tech/whybvoice.com/g; s/^CALEVATE_/WHYB_/; s#/etc/calevate#/etc/whyb#g; s#/var/www/calevate#/var/www/whyb#g' /etc/whyb/*.env
-sudo grep -niE 'calevate' /etc/whyb/*.env | grep -oE '^[^:]+:[0-9]+:[A-Za-z_]+='
+sudo sh -c "grep -niE 'calevate' /etc/whyb/*.env" | grep -oE '^[^:]+:[0-9]+:[A-Za-z_]+='
+sudo sh -c "sed -i 's/calevate\.tech/whybvoice.com/g; s/^CALEVATE_/WHYB_/; s#/etc/calevate#/etc/whyb#g; s#/var/www/calevate#/var/www/whyb#g' /etc/whyb/*.env"
+sudo sh -c "grep -niE 'calevate' /etc/whyb/*.env" | grep -oE '^[^:]+:[0-9]+:[A-Za-z_]+='
 test -f /var/www/whyb/.env.voice && sudo -u whyb sed -i 's/calevate\.tech/whybvoice.com/g' /var/www/whyb/.env.voice
-test -f /etc/whyb/rclone.conf && sudo grep -n '^\[' /etc/whyb/rclone.conf && sudo sed -i 's/^\[calevate-offsite\]$/[whyb-offsite]/' /etc/whyb/rclone.conf && sudo grep -n '^\[' /etc/whyb/rclone.conf
+sudo test -f /etc/whyb/rclone.conf && sudo grep -n '^\[' /etc/whyb/rclone.conf && sudo sed -i 's/^\[calevate-offsite\]$/[whyb-offsite]/' /etc/whyb/rclone.conf && sudo grep -n '^\[' /etc/whyb/rclone.conf
 ```
 
 The third line may name only the storage bucket: a bucket cannot be renamed, so it keeps its
@@ -240,7 +254,7 @@ cd /var/www/whyb && sudo -u whyb git pull --ff-only && sudo -u whyb git rev-pars
 sudo -iu whyb bash -lc 'cd /var/www/whyb && uv python install 3.12 && rm -rf .venv && uv sync --frozen --all-packages'
 sudo -u postgres /var/www/whyb/.venv/bin/python -c "import whyb_shared; print('ok')"
 sudo install -o root -g root -m 0755 infra/privileged/sbin/whyb-nginx-apply infra/privileged/sbin/whyb-predeploy-backup /usr/local/sbin/
-sudo install -o root -g root -m 0440 infra/privileged/sudoers.d/whyb-deploy /etc/sudoers.d/whyb-deploy
+sudo visudo -cf infra/privileged/sudoers.d/whyb-deploy && sudo install -o root -g root -m 0440 infra/privileged/sudoers.d/whyb-deploy /etc/sudoers.d/whyb-deploy
 sudo visudo -c && sudo -l -U whyb
 sudo rm /etc/sudoers.d/calevate-deploy
 test -f /etc/nginx/certs/calevate-origin-pull-ca.pem && sudo cp -a /etc/nginx/certs/calevate-origin-pull-ca.pem /etc/nginx/certs/whyb-origin-pull-ca.pem; ls -l /etc/nginx/certs
@@ -267,7 +281,7 @@ Claude, in the Cloudflare dashboard:
 1. On `calevate.tech`, DNS > Records: note the address the `app` record points at, and whether the
    zone has AAAA records.
 2. On `whybvoice.com`, DNS > Records > Add record, once for each of `@`, `www`, `app`, `admin`,
-   `api`, `hooks`, `status`, `voice`: type A, that address, Proxied (orange cloud). The same with
+   `api`, `hooks`, `voice`: type A, that address, Proxied (orange cloud). The same with
    type AAAA if `calevate.tech` has them.
 3. On `whybvoice.com`, SSL/TLS > Origin Server > Create Certificate: RSA, hostnames
    `whybvoice.com` and `*.whybvoice.com`, 15 years. Claude leaves the page showing the certificate
@@ -330,7 +344,7 @@ The old drop-in folders first, printed before they are copied:
 
 ```sh
 cd /etc/systemd/system && for d in $(ls -d calevate-*.d 2>/dev/null); do echo "$d -> whyb-${d#calevate-}"; done
-cd /etc/systemd/system && for d in $(ls -d calevate-*.d 2>/dev/null); do n=whyb-${d#calevate-}; sudo cp -a "$d" "$n" && sudo sed -i 's/CALEVATE_/WHYB_/g; s#/etc/calevate#/etc/whyb#g; s#/var/www/calevate#/var/www/whyb#g' "$n"/*.conf; done
+cd /etc/systemd/system && for d in $(ls -d calevate-*.d 2>/dev/null); do n=whyb-${d#calevate-}; sudo cp -a "$d" "$n" && sudo sed -i 's/CALEVATE_/WHYB_/g; s#/etc/calevate#/etc/whyb#g; s#/var/www/calevate#/var/www/whyb#g; s/calevate-\(basebackup\|backup-health\|dump-offsite\)\.timer/whyb-\1.timer/g; s/calevate-offsite:/whyb-offsite:/g' "$n"/*.conf; done
 sudo grep -rniE 'calevate' /etc/systemd/system/whyb-*.d 2>/dev/null
 ```
 
@@ -384,7 +398,7 @@ open: it shows the download address and a token that lasts one hour. Then:
 
 ```sh
 sudo -iu whyb bash -lc 'mkdir -p ~/actions-runner-whyb && cd ~/actions-runner-whyb && curl -o runner.tar.gz -L <download address from the page> && tar xzf runner.tar.gz && rm runner.tar.gz'
-sudo -iu whyb bash -lc 'cd ~/actions-runner-whyb && ./config.sh --url $(git -C /var/www/whyb remote get-url origin | sed "s/\.git$//") --token <token from the page> --name whyb-vps --labels self-hosted,whyb-vps --unattended --replace'
+sudo -iu whyb bash -lc 'cd ~/actions-runner-whyb && ./config.sh --url <the https://github.com/... address shown on the page> --token <token from the page> --name whyb-vps --labels self-hosted,whyb-vps --unattended --replace'
 sudo bash -c 'cd /home/whyb/actions-runner-whyb && ./svc.sh install whyb && ./svc.sh start && ./svc.sh status'
 systemctl is-enabled actions.runner.*.service
 ```
@@ -408,13 +422,19 @@ The pull timer stays off on this path, and its pause file can stay.
 If step 1 found no runner, resume the pull timer instead:
 
 ```sh
+sudo install -d -m 0755 /etc/systemd/system/whyb-autodeploy.service.d
+printf '[Service]\nEnvironment=CF_ORIGIN_PULL=%s\n' '<the mode step 1 found>' | sudo tee /etc/systemd/system/whyb-autodeploy.service.d/origin-pull.conf
+sudo systemctl daemon-reload && systemctl show whyb-autodeploy.service -p Environment --no-pager
 sudo rm -f /var/www/whyb/.deploy-state/autodeploy.paused && sudo systemctl enable --now whyb-autodeploy.timer
 ```
+
+Skip the first three lines if the mode is `off`, or if a drop-in copied above already sets
+`CF_ORIGIN_PULL`: the deploy reads `off` when nothing says otherwise.
 
 ## 11. Check
 
 ```sh
-for h in "" www. app. admin. status.; do curl -s -o /dev/null -w "https://${h}whybvoice.com %{http_code}\n" https://${h}whybvoice.com/; done
+for h in "" www. app. admin.; do curl -s -o /dev/null -w "https://${h}whybvoice.com %{http_code}\n" https://${h}whybvoice.com/; done
 curl -s https://api.whybvoice.com/healthz/ready; echo; curl -s https://hooks.whybvoice.com/healthz/ready
 sudo ss -tlnp | grep -v 127.0.0.1
 sudo -u postgres psql -d whyb -c "SELECT version_num FROM alembic_version" -c "SELECT count(*) FROM pg_proc WHERE proname LIKE 'calevate%'"
@@ -453,7 +473,7 @@ Gmail filter that sorts them.
 ## 11b. Stored settings, then Plivo
 
 ```sh
-sudo -u postgres psql -d whyb -c "SELECT key, value FROM platform_settings WHERE value::text ILIKE '%calevate%' ORDER BY key"
+sudo -u postgres psql -d whyb -c "SELECT key, value FROM platform_settings WHERE value::text ILIKE '%calevate%' ORDER BY key" | sudo tee /root/pre-whyb/settings-before.txt
 ```
 
 Every key listed is changed in the admin console (Ops > Config) before anyone is told the new
@@ -500,9 +520,10 @@ no data. In this order:
    sets `VPS_DEPLOY_ENABLED` to `false` in GitHub (step 0's click path). Then Claude, from the PC,
    puts `production` back on the old commit (`git push --force-with-lease origin <live-sha>:production`,
    the commit in `/root/pre-whyb/live-sha`), so no deployer can bring the rename back.
-2. If Plivo was already given the new address, put the console addresses of step 11b back to
-   `calevate.tech` and run the Plivo command again, while the new release is still up.
-3. Claude removes the two Worker routes of step 11a on `calevate.tech`.
+2. If step 11b was started, put every setting listed in `/root/pre-whyb/settings-before.txt` back
+   to the value shown there (the cleared senders too), then run the Plivo command again, while the
+   new release is still up.
+3. Claude removes the Worker routes of step 11a on `calevate.tech`.
 4. Stop everything under the new names, printed first:
 
 ```sh
@@ -516,17 +537,25 @@ docker ps; pgrep -u whyb -a
 ```
 
 5. Undo the migrations while the new image is still here, down to the value step 2 recorded, then
-   the database names:
+   the database names. The second command runs only if the first line printed two different
+   values (step 9 migrated); if they are the same, skip it. If step 4 never ran, skip this whole
+   step: the database still has its old name.
 
 ```sh
-sudo cat /root/pre-whyb/alembic-head
-cd /var/www/whyb && sudo -u whyb docker compose -p whyb -f compose.prod.yml run --rm --no-deps --entrypoint alembic migrate downgrade "$(sudo cat /root/pre-whyb/alembic-head)"
+sudo cat /root/pre-whyb/alembic-head; sudo -u postgres psql -d whyb -Atc "SELECT version_num FROM alembic_version"
+cd /var/www/whyb && sudo -u whyb env WHYB_IMAGE_TAG="$(sudo -u whyb git rev-parse HEAD | cut -c1-12)" docker compose -p whyb -f compose.prod.yml run --rm --no-deps --no-build --entrypoint alembic migrate downgrade "$(sudo cat /root/pre-whyb/alembic-head)"
 sudo -u postgres psql -v ON_ERROR_STOP=1 -c "ALTER DATABASE whyb RENAME TO calevate" -c "ALTER ROLE whyb RENAME TO calevate" -c "ALTER ROLE whyb_app RENAME TO calevate_app"
 sudo sed -i 's/"PGDATABASE": *"whyb"/"PGDATABASE": "calevate"/' /etc/wal-g/walg.json && sudo grep -n PGDATABASE /etc/wal-g/walg.json
 ```
 
 6. Redis back to the old volume, keeping a copy of what that volume held, then the keys back to
-   `calevate:` (step 7 the other way; `-n <number>` as there):
+   `calevate:` (step 7 the other way; `-n <number>` as there). Only if the new release ran:
+
+```sh
+docker ps -a --format '{{.Names}}' | grep -x whyb-redis-1 && echo "the new release ran: do this step" || echo "the new release never started: skip this step"
+```
+
+   If it never started, the old volume still holds everything and nothing below is run:
 
 ```sh
 docker volume create calevate_redis-pre-back
@@ -569,12 +598,14 @@ sudo -u postgres /var/www/calevate/.venv/bin/python -c "import calevate_shared; 
 10. Deploy the old commit with the old values step 1 recorded (`ROOT_DOMAIN=calevate.tech`, the
     `/etc/ssl/calevate` paths, the same `CF_ORIGIN_PULL`), as in step 9 with
     `--expected-sha <live-sha>`. Then `sudo systemctl daemon-reload`, `sudo systemctl enable
-    pm2-calevate.service`, and `sudo systemctl enable --now` each `calevate-*` timer step 1 listed.
+    pm2-calevate.service`, `sudo crontab -u calevate /root/pre-whyb/crontab`, and `sudo systemctl
+    enable --now` each `calevate-*` timer step 1 listed. Last, if the pull timer was the deployer:
+    `sudo -u calevate rm -f /var/www/calevate/.deploy-state/autodeploy.paused`.
     If a runner deployed before, it is registered again as DEPLOYMENT §3a on the old commit says
     (folder `actions-runner-calevate`, label `calevate-vps`) and the old GitHub values are put back;
     until then deploys are by hand.
 
-The step 2 dump is for the case where even that fails; restoring it loses what was written since
+The step 3 dump is for the case where even that fails; restoring it loses what was written since
 step 3, so the checks here come before anyone is told the new address.
 
 ## 12. A week later, if all is quiet
