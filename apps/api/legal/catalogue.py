@@ -132,7 +132,7 @@ class LegalDocumentSpec:
     revisions: tuple[Revision, ...]
     #: The date the document starts binding, ISO-8601, or None while it has none.
     #:
-    #: 2 September 2026 for every document — the day the set was published. It must be
+    #: 18 December 2026 for every document — the day the set took the WHYB Voice name. It must be
     #: the same day the bundle's `{{EFFECTIVE_DATE}}` placeholder prints in the page
     #: header, in that placeholder's prose spelling; a date here that the published page
     #: does not show would be a claim nobody can check (hard rule 11).
@@ -503,7 +503,7 @@ DOCUMENTS: tuple[LegalDocumentSpec, ...] = (
                 "contracts with, and how to reach them, are named differently.",
             ),
         ),
-        effective_date="2026-09-02",
+        effective_date="2026-12-18",
     ),
     LegalDocumentSpec(
         slug="terms",
@@ -703,7 +703,7 @@ DOCUMENTS: tuple[LegalDocumentSpec, ...] = (
                 "contracts with, and how to reach them, are named differently.",
             ),
         ),
-        effective_date="2026-09-02",
+        effective_date="2026-12-18",
     ),
     LegalDocumentSpec(
         slug="acceptable-use",
@@ -778,7 +778,7 @@ DOCUMENTS: tuple[LegalDocumentSpec, ...] = (
                 "contracts with, and how to reach them, are named differently.",
             ),
         ),
-        effective_date="2026-09-02",
+        effective_date="2026-12-18",
     ),
     LegalDocumentSpec(
         slug="dpa",
@@ -985,7 +985,7 @@ DOCUMENTS: tuple[LegalDocumentSpec, ...] = (
                 "contracts with, and how to reach them, are named differently.",
             ),
         ),
-        effective_date="2026-09-02",
+        effective_date="2026-12-18",
     ),
     LegalDocumentSpec(
         slug="subprocessors",
@@ -1271,7 +1271,7 @@ DOCUMENTS: tuple[LegalDocumentSpec, ...] = (
                 "receive before.",
             ),
         ),
-        effective_date="2026-09-02",
+        effective_date="2026-12-18",
     ),
     LegalDocumentSpec(
         slug="refunds",
@@ -1338,7 +1338,7 @@ DOCUMENTS: tuple[LegalDocumentSpec, ...] = (
                 "mailbox on the new domain. NOT MATERIAL: no term about money changes.",
             ),
         ),
-        effective_date="2026-09-02",
+        effective_date="2026-12-18",
     ),
     LegalDocumentSpec(
         slug="grievance",
@@ -1374,7 +1374,7 @@ DOCUMENTS: tuple[LegalDocumentSpec, ...] = (
                 "address.",
             ),
         ),
-        effective_date="2026-09-02",
+        effective_date="2026-12-18",
     ),
     LegalDocumentSpec(
         slug="cookies",
@@ -1432,7 +1432,7 @@ DOCUMENTS: tuple[LegalDocumentSpec, ...] = (
                 "under new names.",
             ),
         ),
-        effective_date="2026-09-02",
+        effective_date="2026-12-18",
     ),
 )
 

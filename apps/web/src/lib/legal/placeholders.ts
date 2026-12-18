@@ -130,7 +130,7 @@ export const PLACEHOLDERS: Readonly<Record<string, Placeholder>> = {
       "PRIMARY SOURCE — the Udyam Registration Certificate, printed from " +
       "udyamregistration.gov.in on 18 Dec 2026 and read the same day (registration date " +
       "18/12/2026; enterprise type Micro; NIC 62013; incorporation and commencement " +
-      "24/08/2026). It replaces UDYAM-AP-04-0146106, the registration in the earlier " +
+      "24/08/2026). It replaces the registration in the earlier " +
       "name, cancelled on 18 Dec 2026.",
     value: "UDYAM-AP-04-0159986",
   },
@@ -317,9 +317,9 @@ export const PLACEHOLDERS: Readonly<Record<string, Placeholder>> = {
       "`apps/api/legal/catalogue.py` carry the machine form of the same day, and the " +
       "docs-drift guard holds those two equal.",
     source:
-      "The publication decision: the founder's instruction of 2 Sep 2026, given after a " +
-      "lawyer's review of the set, to take the documents out of draft.",
-    value: "2 September 2026",
+      "The rename: the founder's instruction of 18 Dec 2026 to move the site to WHYB " +
+      "Voice that day. The set was first published on 2 Sep 2026.",
+    value: "18 December 2026",
   },
   PRIMARY_HOSTING_LOCATION: {
     describes:

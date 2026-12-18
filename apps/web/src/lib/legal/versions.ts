@@ -94,7 +94,7 @@ export interface LegalVersionEntry {
   /**
    * The date the document starts binding, ISO-8601, or null while it has none.
    *
-   * 2 September 2026 everywhere: the day the set was published. The prose spelling of
+   * 18 December 2026 everywhere: the day the set took the WHYB Voice name. The prose spelling of
    * the same day is the `{{EFFECTIVE_DATE}}` placeholder, which the page header renders
    * under "In force from"; this is the machine form, and `catalogue.py` carries the same
    * string or CI says so.
@@ -404,7 +404,7 @@ export const LEGAL_VERSIONS: Readonly<Record<string, LegalVersionEntry>> = {
         contentHash: "sha256:084b7f584a43cedc20eade193cfc6cc9121852cde3e269597777ea65de6b76ee",
       },
     ],
-    effectiveDate: "2026-09-02",
+    effectiveDate: "2026-12-18",
   },
   terms: {
     title: "Terms of Service",
@@ -577,7 +577,7 @@ export const LEGAL_VERSIONS: Readonly<Record<string, LegalVersionEntry>> = {
         contentHash: "sha256:f375bf4c0f4c9d93cb822cf34c96ca8ca1f39949b2d2f18d94db67ccb6cbda92",
       },
     ],
-    effectiveDate: "2026-09-02",
+    effectiveDate: "2026-12-18",
   },
   "acceptable-use": {
     title: "Acceptable Use",
@@ -652,7 +652,7 @@ export const LEGAL_VERSIONS: Readonly<Record<string, LegalVersionEntry>> = {
         contentHash: "sha256:298d69186d20e8417d3522f343a4d3dad7b24e8104cbb8af9b7321978ad1317f",
       },
     ],
-    effectiveDate: "2026-09-02",
+    effectiveDate: "2026-12-18",
   },
   dpa: {
     title: "Data Processing Addendum",
@@ -826,7 +826,7 @@ export const LEGAL_VERSIONS: Readonly<Record<string, LegalVersionEntry>> = {
         contentHash: "sha256:0bd742dd89254f4977864784d80c1806403ec8050736de593dac1830f288d307",
       },
     ],
-    effectiveDate: "2026-09-02",
+    effectiveDate: "2026-12-18",
   },
   subprocessors: {
     title: "Sub-processors",
@@ -1106,7 +1106,7 @@ export const LEGAL_VERSIONS: Readonly<Record<string, LegalVersionEntry>> = {
         contentHash: "sha256:40b3e690d2df7dfe2426b54b68fb0e8bf593ce306236049596a6302b0f8c1f8f",
       },
     ],
-    effectiveDate: "2026-09-02",
+    effectiveDate: "2026-12-18",
   },
   refunds: {
     title: "Refunds & Cancellation",
@@ -1162,7 +1162,7 @@ export const LEGAL_VERSIONS: Readonly<Record<string, LegalVersionEntry>> = {
         contentHash: "sha256:fe40f13c9186c37ade63d4beaecaa134a86a0a221839fdaf00cf4812768dd212",
       },
     ],
-    effectiveDate: "2026-09-02",
+    effectiveDate: "2026-12-18",
   },
   grievance: {
     title: "Grievance Redressal",
@@ -1184,7 +1184,7 @@ export const LEGAL_VERSIONS: Readonly<Record<string, LegalVersionEntry>> = {
         contentHash: "sha256:718fdab5dd85aa74d98538d5978b7e8ff3f0aa91333a9b1edd8d360147b43a39",
       },
     ],
-    effectiveDate: "2026-09-02",
+    effectiveDate: "2026-12-18",
   },
   cookies: {
     title: "Cookies & Tracking",
@@ -1236,7 +1236,7 @@ export const LEGAL_VERSIONS: Readonly<Record<string, LegalVersionEntry>> = {
         contentHash: "sha256:512b95403b2eefd81303d4ff15b5db9ae55903a5d968d766ac2bdd7922d0dfa5",
       },
     ],
-    effectiveDate: "2026-09-02",
+    effectiveDate: "2026-12-18",
   },
 };
 
