@@ -194,7 +194,7 @@ export function TaskSteps({
             <li
               key={row.id}
               aria-current={row.status === "active" ? "step" : undefined}
-              className={md ? "flex min-h-9 flex-wrap items-center gap-x-3 py-1" : "flex h-7 items-center gap-2.5 px-1"}
+              className={md ? "flex min-h-9 flex-wrap items-center gap-x-3 py-1" : "flex min-h-7 items-center gap-2.5 px-1 py-1"}
             >
               <span className="relative grid size-4 shrink-0 place-items-center">
                 <AnimatePresence initial={false}>
@@ -262,8 +262,8 @@ export function TaskSteps({
               {/* A still label: the arc beside it already says the step is working, and a
                   shimmer sweeping the words forever only made them harder to read. */}
               <span
-                className={`min-w-0 flex-1 transition-colors duration-200 ${
-                  md ? "text-body [overflow-wrap:anywhere]" : "truncate text-[12.5px]"
+                className={`min-w-0 flex-1 [overflow-wrap:anywhere] transition-colors duration-200 ${
+                  md ? "text-body" : "text-[12.5px]"
                 } ${tone}`}
               >
                 {row.label}

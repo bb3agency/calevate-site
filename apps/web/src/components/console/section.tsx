@@ -77,7 +77,7 @@ export function Section({
             </InfoTip>
           ) : null}
         </div>
-        {action ? <div className={`flex shrink-0 items-center gap-3 ${panel ? PANEL_ACTION : ""}`}>{action}</div> : null}
+        {action ? <div className={`flex max-w-full shrink-0 items-center gap-4 ${panel ? PANEL_ACTION : ""}`}>{action}</div> : null}
       </div>
       {description ? (
         <p className="mt-1 hidden max-w-prose text-body text-ink-muted [text-wrap:pretty] sm:block">{description}</p>

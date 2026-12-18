@@ -81,7 +81,7 @@ export function CallCard({ className = "", turns = 2 }: { className?: string; tu
       <span className="mt-3 flex items-center gap-3">
         <span className="flex min-w-0 flex-1 flex-col">
           <MaskedPhone />
-          <span className="truncate text-[12px] font-medium text-ink">{SAMPLE_BUSINESS} · Front desk</span>
+          <span className="break-words text-[12px] font-medium text-ink">{SAMPLE_BUSINESS} · Front desk</span>
         </span>
         <span className="font-mono text-[12px] font-semibold text-ink-muted">01:12</span>
       </span>
@@ -121,7 +121,7 @@ export function LeadCapturedCard({ className = "" }: { className?: string }) {
         {fields.map(([label, value]) => (
           <span key={label} className="flex items-center justify-between gap-4 px-3 py-1.5">
             <span className="text-[11px] text-ink-muted">{label}</span>
-            <span className="truncate text-[12px] font-semibold text-ink">{value}</span>
+            <span className="break-words text-[12px] font-semibold text-ink">{value}</span>
           </span>
         ))}
       </span>
@@ -172,7 +172,7 @@ export function SampleLeadRow({
       <span className="flex w-36 shrink-0 items-center gap-2">
         <Avatar name={lead.name} tone={highlight ? "brand" : "base"} className="h-6 w-6" />
         <span className="flex min-w-0 flex-col">
-          <span className="truncate font-semibold text-ink">{lead.name}</span>
+          <span className="break-words font-semibold text-ink">{lead.name}</span>
           <span className="text-[11px] leading-snug text-ink-muted">
             {lead.source} · {lead.when}
           </span>
@@ -181,8 +181,8 @@ export function SampleLeadRow({
       <span className="w-20 shrink-0">
         <StatusPill status={lead.status} />
       </span>
-      <span className="min-w-0 flex-1 truncate text-ink">{lead.course}</span>
-      <span className="hidden w-28 shrink-0 truncate text-ink-muted md:block">{lead.year}</span>
+      <span className="min-w-0 flex-1 break-words text-ink">{lead.course}</span>
+      <span className="hidden w-28 shrink-0 break-words text-ink-muted md:block">{lead.year}</span>
     </span>
   );
 }

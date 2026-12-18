@@ -174,7 +174,7 @@ export function DoNotCallMock() {
       <span className="mk-rise mk-s1 flex flex-col gap-2 rounded-lg border border-line bg-surface p-3 shadow-card">
         <span className="text-[12px] font-semibold text-ink">Check a number</span>
         <span className="flex items-center gap-2">
-          <span className="min-w-0 flex-1 truncate rounded-md border border-line px-2 py-1">
+          <span className="min-w-0 flex-1 break-words rounded-md border border-line px-2 py-1">
             <MaskedPhone />
           </span>
           <span className="rounded-full bg-brand-strong px-3 py-1 text-[11px] font-semibold text-white">
@@ -238,7 +238,7 @@ export function OpeningNoticesMock() {
         >
           <span className="flex min-w-0 flex-1 flex-col gap-0.5">
             <span className="text-[12px] font-medium text-ink">{label}</span>
-            <span className="truncate text-[11px] text-ink-muted italic">“{quote}”</span>
+            <span className="break-words text-[11px] text-ink-muted italic">“{quote}”</span>
           </span>
           <span
             className={`flex h-5 w-9 shrink-0 items-center rounded-full p-0.5 ${
@@ -320,7 +320,7 @@ export function RolesMock() {
           key={name}
           className={`mk-rise mk-s${i + 1} flex items-center gap-2.5 border-b border-line px-4 py-2.5 text-[12px]`}
         >
-          <span className="min-w-0 truncate font-medium text-ink">{name}</span>
+          <span className="min-w-0 break-words font-medium text-ink">{name}</span>
           {you && <span className="text-[11px] text-ink-muted">(you)</span>}
           <span className="ml-auto">
             <Tag tone={role === "Owner" ? "brand" : "slate"}>{role}</Tag>

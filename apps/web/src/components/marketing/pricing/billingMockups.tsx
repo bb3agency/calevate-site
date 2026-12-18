@@ -191,10 +191,10 @@ export function CreditHistoryMock() {
       {entries.map((entry, i) => (
         <span
           key={`${entry.when}-${i}`}
-          className="flex items-center gap-2 border-b border-line/60 py-2.5 text-[12px] last:border-b-0 sm:gap-3"
+          className="flex flex-wrap items-center justify-end gap-x-2 border-b border-line/60 py-2.5 text-[12px] last:border-b-0 sm:flex-nowrap sm:gap-3"
         >
           <span className="w-14 shrink-0 text-ink-muted">{entry.when}</span>
-          <span className="min-w-0 flex-1 truncate text-ink">{entry.what}</span>
+          <span className="min-w-0 flex-1 basis-24 break-words text-ink sm:basis-0">{entry.what}</span>
           <span className="flex w-20 shrink-0 items-baseline justify-end gap-0.5 text-ink">
             {entry.sign}
             <MaskedAmount />

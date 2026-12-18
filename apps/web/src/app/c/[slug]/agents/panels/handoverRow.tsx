@@ -32,7 +32,7 @@ export function HandoverRow({
       <div className="flex items-start gap-3">
         <span className="mt-0.5 text-xs font-semibold text-ink-faint">{index + 1}</span>
         <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-medium text-ink" title={name}>
+          <p className="text-sm font-medium text-ink [overflow-wrap:anywhere]">
             {name}
           </p>
           {contact && (

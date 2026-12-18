@@ -85,7 +85,7 @@ export function AnsweringMock() {
               {after && <span className="text-[10px] font-medium text-brand-strong dark:text-brand-bright">after hours</span>}
             </span>
             <MaskedPhone tail={tail} className="hidden w-28 shrink-0 sm:block" />
-            <span className="min-w-0 flex-1 truncate text-ink">{summary}</span>
+            <span className="min-w-0 flex-1 break-words text-ink">{summary}</span>
             <span className="hidden w-28 shrink-0 min-[480px]:block">
               <Tag tone={outcome === "resolved" ? "brand" : "amber"}>{outcome}</Tag>
             </span>
@@ -237,13 +237,13 @@ export function QualificationMock() {
           >
             <span className="flex min-w-0 flex-1 items-center gap-2 sm:w-36 sm:flex-none">
               <Avatar name={row.name} className="h-6 w-6" tone={i === 0 ? "brand" : "base"} />
-              <span className="truncate font-semibold text-ink">{row.name}</span>
+              <span className="break-words font-semibold text-ink">{row.name}</span>
             </span>
             <span className="w-20 shrink-0">
               <StatusPill status={row.status} />
             </span>
             <span className="hidden w-24 shrink-0 text-ink tabular-nums min-[480px]:block">{row.budget}</span>
-            <span className="hidden min-w-0 flex-1 truncate text-ink sm:block">{row.area}</span>
+            <span className="hidden min-w-0 flex-1 break-words text-ink sm:block">{row.area}</span>
             <span className="hidden w-14 shrink-0 text-ink-muted md:block">{row.bhk}</span>
             <span className="hidden w-16 shrink-0 text-ink-muted xl:block">{row.visit}</span>
           </span>
@@ -271,7 +271,7 @@ export function QualificationMock() {
           <span className="h-2 w-2 shrink-0 rounded-full bg-chart-warn" />
           <span className="flex min-w-0 flex-1 flex-col">
             <span className="text-[12px] font-semibold text-ink">Hot lead · Kiran Reddy</span>
-            <span className="truncate text-[11px] text-ink-muted">Wants to buy this month, site visit Saturday</span>
+            <span className="break-words text-[11px] text-ink-muted">Wants to buy this month, site visit Saturday</span>
           </span>
           <StatusPill status="hot" />
         </Panel>
@@ -346,7 +346,7 @@ export function AppointmentsMock() {
               }`}
             >
               {kind === "new" && <Check aria-hidden className="h-3.5 w-3.5 shrink-0 text-brand-strong dark:text-brand-bright" strokeWidth={2.5} />}
-              <span className="truncate">{label}</span>
+              <span className="break-words">{label}</span>
             </span>
           </span>
         ))}
@@ -378,7 +378,7 @@ export function DeliveryMock() {
         <Panel elevation="raised" className="mk-rise mk-s1 flex flex-col gap-3 p-4">
           <CardTitle>Your endpoints</CardTitle>
           <span className="flex flex-col gap-2 rounded-lg border border-line px-3 py-2.5">
-            <span className="truncate font-mono text-[12px] text-ink">https://your-crm.example/leads</span>
+            <span className="break-words font-mono text-[12px] text-ink">https://your-crm.example/leads</span>
             <span className="flex flex-wrap gap-1.5">
               <Chip>lead.created</Chip>
               <Chip>call.completed</Chip>
@@ -392,33 +392,33 @@ export function DeliveryMock() {
             </span>
           </span>
         </Panel>
-        <Panel elevation="raised" className="mk-rise mk-s2 flex items-center gap-3 p-4">
-          <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <Panel elevation="raised" className="mk-rise mk-s2 flex flex-wrap items-center gap-3 p-4">
+          <span className="flex min-w-0 flex-1 basis-40 flex-col gap-0.5">
             <span className="text-[13px] font-semibold text-ink">Send events to a Google Sheet</span>
-            <span className="truncate text-[11px] text-ink-muted">Leads tab · Showroom enquiries</span>
+            <span className="break-words text-[11px] text-ink-muted">Leads tab · Showroom enquiries</span>
           </span>
           <Tag tone="emerald">Google connection ready</Tag>
         </Panel>
       </span>
 
       <Window title="Delivery log" actions={<Chip>Export this view as CSV</Chip>}>
-        <span className="flex items-center gap-3 border-b border-line bg-app/60 px-4 py-2 text-[11px] font-semibold text-ink-muted">
+        <span className="flex items-center gap-2 sm:gap-3 border-b border-line bg-app/60 px-4 py-2 text-[11px] font-semibold text-ink-muted">
           <span className="min-w-0 flex-1">Event</span>
           <span className="w-20 shrink-0">Result</span>
           <span className="hidden w-10 shrink-0 min-[420px]:block">Tries</span>
-          <span className="w-16 shrink-0 text-right">When</span>
+          <span className="w-14 shrink-0 sm:w-16 text-right">When</span>
         </span>
         {log.map(({ event, result, tries, when }, i) => (
           <span
             key={`${event}-${when}-${tries}`}
-            className={`mk-rise mk-s${i + 1} flex items-center gap-3 border-b border-line px-4 py-2.5 text-[12px] last:border-b-0`}
+            className={`mk-rise mk-s${i + 1} flex items-center gap-2 sm:gap-3 border-b border-line px-4 py-2.5 text-[12px] last:border-b-0`}
           >
-            <span className="min-w-0 flex-1 truncate font-mono text-[11px] text-ink">{event}</span>
+            <span className="min-w-0 flex-1 break-words font-mono text-[11px] text-ink">{event}</span>
             <span className="w-20 shrink-0">
               <Tag tone={result === "delivered" ? "emerald" : "amber"}>{result}</Tag>
             </span>
             <span className="hidden w-10 shrink-0 text-ink-muted tabular-nums min-[420px]:block">{tries}</span>
-            <span className="w-16 shrink-0 text-right text-[11px] text-ink-muted">{when}</span>
+            <span className="w-14 shrink-0 sm:w-16 text-right text-[11px] text-ink-muted">{when}</span>
           </span>
         ))}
       </Window>
@@ -478,7 +478,7 @@ export function AnswersMock() {
           <span className="text-[11px] font-semibold text-ink-muted">Files</span>
           <span className="mk-rise mk-s4 flex items-center gap-3 rounded-lg border border-line bg-surface px-3 py-2">
             <FileText aria-hidden className="h-4 w-4 shrink-0 text-ink-muted" />
-            <span className="min-w-0 flex-1 truncate text-[12px] font-medium text-ink">Price list.docx</span>
+            <span className="min-w-0 flex-1 break-words text-[12px] font-medium text-ink">Price list.docx</span>
             <Tag tone="sky">Being read</Tag>
           </span>
         </span>

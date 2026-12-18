@@ -136,6 +136,7 @@ function NoteRow({
                 maxLength={MAX_NAME}
                 editLabel={() => "Rename note"}
                 textClassName="text-sm font-medium"
+                wrap
                 className="min-w-0 max-w-full"
               />
             ) : (

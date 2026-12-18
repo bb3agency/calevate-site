@@ -71,18 +71,18 @@ export function ClientTopHeader({ slug, onMenuToggle }: { slug: string; onMenuTo
     // `SHELL_RAIL_CLASS`. Padding is unchanged and was never the defect.
     <header className={`sticky top-0 z-header flex ${look ? "h-14" : "h-[72px]"} shrink-0 items-center border-b border-line bg-surface px-3 sm:px-4 lg:px-8`}>
       <div className={`${SHELL_RAIL_CLASS} flex items-center justify-between gap-2 sm:gap-3`}>
-        <div className="flex min-w-0 items-center gap-1.5 sm:gap-3">
+        <div className={`flex items-center gap-1.5 sm:gap-3 ${look ? "min-w-0" : "min-w-0 sm:shrink-0"}`}>
           <button
             type="button"
             onClick={onMenuToggle}
             aria-label="Open navigation"
-            className="press flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-ink-muted hover:bg-ink/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 touch:h-11 touch:w-11 lg:hidden dark:hover:bg-white/5"
+            className={`press flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-ink-muted hover:bg-ink/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 touch:h-11 touch:w-11 lg:hidden dark:hover:bg-white/5 ${look ? "" : "max-sm:hidden"}`}
           >
             <Menu className="h-5 w-5" />
           </button>
-          {/* A step down on a phone, where the menu button and the header buttons leave about
-              150px, and allowed a second line there: one line cut "What your agents know"
-              to "What your age…". Two lines of either size fit the 72px bar. */}
+          {/* A step down on a phone, and allowed a second line there. The bar's buttons had left
+              the title no width at all, so on a phone the menu button gives way (the bar at the
+              bottom has the same menu under "More"). */}
           {look ? (
             <ClientFind slug={slug} compact />
           ) : (
@@ -90,18 +90,18 @@ export function ClientTopHeader({ slug, onMenuToggle }: { slug: string; onMenuTo
           )}
         </div>
 
-        <div className="flex shrink-0 items-center gap-0.5 sm:gap-2 lg:gap-3">
+        <div className={`flex items-center gap-0.5 sm:gap-2 ${look ? "shrink-0 lg:gap-3" : "shrink-0 sm:min-w-0 sm:shrink lg:gap-1 xl:gap-3 *:shrink-0"}`}>
           {/* Find a person, call or screen (W7.4): Ctrl/Cmd+K, an icon on a phone. */}
-          {look ? null : <ClientFind slug={slug} />}
+          {look ? null : <ClientFind slug={slug} compact />}
           {/* Calls in progress now, from the existing 20-second call poll. Renders
               nothing unless at least one call is live. */}
-          <LiveCallsPill slug={slug} compact={look !== undefined} />
+          <LiveCallsPill slug={slug} compact />
           {/* While a trial runs (or a test-calls trial has run out unpaid) the trial chip
               stands in for the credit chip: the trial is what the balance means then. */}
           <TrialChip slug={slug} />
           <CreditChip slug={slug} />
           {/* Wide or Mobile, from 1024px up only (global rule 13). */}
-          <ViewSwitch compact={look !== undefined} />
+          <ViewSwitch compact />
           {/* Help (W12.3): from `sm` up; on a phone the same help is a row in the menu. */}
           <span className="hidden sm:flex">
             <HelpMenu slug={slug} />
@@ -234,9 +234,9 @@ function CreditChip({ slug }: { slug: string }) {
   const live = useCalls(session, { status: LIVE_STATUS, limit: LIVE_PAGE });
   const billing = useWriteAccess(session, "billing:read", "see what calls cost").allowed;
   // On a phone the whole phrase stood on top of Find, so a converted screen has the figure there and
-  // the words in the menu (`BalanceRow`). Campaigns keep the bar they have.
+  // the words in the menu (`BalanceRow`). The campaigns bar holds the page's title instead.
   const look = useLook() !== undefined;
-  const width = look ? "max-sm:gap-1 max-sm:px-1.5" : "hidden sm:inline-flex";
+  const width = look ? "max-sm:gap-1 max-sm:px-1.5" : "max-sm:hidden";
   if (!wallet.data) return null;
   if (trialView(wallet.data) !== null) return null;
   const state = walletState(wallet.data);
@@ -248,10 +248,10 @@ function CreditChip({ slug }: { slug: string }) {
     return (
       <Link
         href={href(`/c/${slug}/billing?tab=credits`)}
-        aria-label={look ? minutes : undefined}
+        aria-label={minutes}
         className={`${BAR_STATUS} ${width} text-ink`}
       >
-        {look ? <ShortOnPhone words={minutes} short={shortBalance(wallet.data)} /> : minutes}
+        <ShortWhenTight titled={!look} words={minutes} short={shortBalance(wallet.data)} />
       </Link>
     );
   }
@@ -260,11 +260,11 @@ function CreditChip({ slug }: { slug: string }) {
   return (
     <Link
       href={href(`/c/${slug}/billing?tab=credits`)}
-      aria-label={look ? `${text}. Add credit` : undefined}
+      aria-label={`${text}. Add credit`}
       className={`${BAR_STATUS} ${width} text-ink`}
     >
       <span aria-hidden className={`h-2 w-2 shrink-0 rounded-full ${NOTICE_DOT[state === "stopped" ? "stop" : "warn"]}`} />
-      {look ? <ShortOnPhone words={text} short={short} /> : text}
+      <ShortWhenTight titled={!look} words={text} short={short} />
       <span className={`text-brand-strong ${look ? "max-sm:hidden" : ""}`}>Add credit</span>
     </Link>
   );
@@ -278,11 +278,16 @@ function shortBalance(wallet: Wallet): string {
   return `${formatCount(least)}${Math.max(...counts) > least ? "+" : ""} min`;
 }
 
-function ShortOnPhone({ words, short }: { words: string; short: string }) {
+/**
+ * The figure alone where the whole phrase has no room: on a phone, and up to 1536px in a bar
+ * that also holds the page's title (`titled`), where the phrase pushed the bell and Pip off
+ * the screen's edge.
+ */
+function ShortWhenTight({ words, short, titled }: { words: string; short: string; titled: boolean }) {
   return (
     <>
-      <span className="max-sm:hidden">{words}</span>
-      <span className="sm:hidden">{short}</span>
+      <span className={titled ? "max-2xl:hidden" : "max-sm:hidden"}>{words}</span>
+      <span className={titled ? "2xl:hidden" : "sm:hidden"}>{short}</span>
     </>
   );
 }

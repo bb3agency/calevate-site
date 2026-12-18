@@ -293,7 +293,7 @@ export function IndustryCallMock({ id }: { id: string }) {
             {call.captured.map(([label, value]) => (
               <span key={label} className="flex items-center justify-between gap-3 px-3 py-1.5 text-[12px]">
                 <span className="shrink-0 text-ink-muted">{label}</span>
-                <span className="truncate font-semibold text-ink">{value}</span>
+                <span className="break-words font-semibold text-ink">{value}</span>
               </span>
             ))}
           </span>

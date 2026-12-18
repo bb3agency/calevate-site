@@ -245,7 +245,7 @@ export function LiveActivity({
     <div
       role="region"
       aria-label={label}
-      className={`pointer-events-none flex justify-center ${className}`}
+      className={`pointer-events-none flex justify-center [container-type:inline-size] ${className}`}
     >
       <AnimatePresence initial={false}>
         {activity ? (
@@ -286,10 +286,10 @@ export function LiveActivity({
             }
             style={{
               transformOrigin: "50% 0%",
-              // Cap the rendered width to the viewport so the expanded pod never
+              // Cap the rendered width to the room this sits in so the expanded pod never
               // overflows a narrow screen. `width` (the prop) is preserved as the
               // measured/target width; this only clamps what actually paints.
-              maxWidth: `min(${width}px, calc(100vw - 24px))`,
+              maxWidth: `min(${width}px, 100cqw)`,
             }}
             // FOCUSABLE ITSELF, so a keyboard can open it. The compact face holds no
             // control, and a face that turns `inert` once expanded cannot hold the focus
@@ -344,7 +344,7 @@ export function LiveActivity({
               initial={false}
               animate={{ opacity: expanded ? 1 : 0 }}
               transition={reduced ? INSTANT : CROSSFADE}
-              style={{ width: `min(${width}px, calc(100vw - 24px))` }}
+              style={{ width: `min(${width}px, 100cqw)` }}
               className={`absolute left-0 top-0 px-3.5 py-3 ${face(expanded)}`}
             >
               <div className="flex items-center gap-2">
@@ -383,7 +383,7 @@ export function LiveActivity({
               </div>
 
               {activity.detail ? (
-                <p className="mt-1 truncate pl-[26px] text-[11.5px] text-ink-muted">
+                <p className="mt-1 [overflow-wrap:anywhere] pl-[26px] text-[11.5px] text-ink-muted">
                   {activity.detail}
                 </p>
               ) : null}

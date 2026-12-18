@@ -119,6 +119,7 @@ function PinnedCard({
             label="Card name"
             maxLength={80}
             textClassName="text-body font-semibold"
+            wrap
             status={renameFeedback.status}
             errorMessage={problemToast(rename.error, "That name did not save").description}
             onSave={(title) => renameFeedback.run({ id: pin.id, title })}

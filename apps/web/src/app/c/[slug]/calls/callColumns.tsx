@@ -309,7 +309,7 @@ export function callColumns({
       // made every row as tall.
       call.agent_name ? (
         <span title={call.agent_name} className="block min-w-24 max-w-40">
-          <AgentName id={call.agent_id} name={call.agent_name} className="[&>span:last-child]:truncate" />
+          <AgentName id={call.agent_id} name={call.agent_name} />
         </span>
       ) : (
         <span className="text-ink-faint">—</span>

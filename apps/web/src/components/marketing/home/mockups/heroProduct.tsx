@@ -68,7 +68,7 @@ export function HeroProduct() {
               <Chip tone="brand">All</Chip>
               <Chip>new</Chip>
               <Chip>hot</Chip>
-              <Chip className="hidden md:inline-flex">interested</Chip>
+              <Chip className="max-md:hidden">interested</Chip>
             </span>
             <span className="ml-auto text-[11px] text-ink-muted">126 leads</span>
           </span>
