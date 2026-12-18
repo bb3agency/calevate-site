@@ -180,7 +180,7 @@ def test_admin_navigation_opens_only_sidebar_screens_the_role_may_open() -> None
 
 
 def test_the_admin_inventory_matches_the_admin_sidebar() -> None:
-    """`adminNav.ts` is the source of truth; every href and label it lists is here, in order."""
+    """`adminNav.ts` is the source of truth; every href, label and group is here, in order."""
     import re
     from pathlib import Path
 
@@ -191,3 +191,13 @@ def test_the_admin_inventory_matches_the_admin_sidebar() -> None:
     labels = re.findall(r'label: "([^"]+)"', source)
     assert [screen.route for screen in admin_screens.ADMIN_SCREENS] == hrefs
     assert [screen.name for screen in admin_screens.ADMIN_SCREENS] == labels
+
+    # Pip tells an operator "under <group> in the left sidebar", so the group must be real too.
+    groups: list[str | None] = []
+    heading: str | None = None
+    for name, href in re.findall(r'heading: (null|"[^"]+"),|href: "([^"]+)"', source):
+        if href:
+            groups.append(heading)
+        else:
+            heading = None if name == "null" else name.strip('"')
+    assert [screen.group for screen in admin_screens.ADMIN_SCREENS] == groups

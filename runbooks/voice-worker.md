@@ -378,7 +378,7 @@ turns that reached it: n, median, 90th percentile (nearest rank), least and most
 **What it cannot measure** (also printed): the phone company's own path, the caller's phone and
 network and Plivo's media servers, both ways; a real caller's voice and line; several calls at once;
 a client's own script and facts (compare input tokens per request with a real call's). The first real
-calls store the same timing: Platform, **Voice response time** (`/admin/ops/reply-times`) across
+calls store the same timing: Running the platform, **Voice response time** (`/admin/ops/reply-times`) across
 calls, step by step, and **How the call went** on one call's page when an operator views the call as
 the client. Those are timed inside the loop too. The phone company's share shows only at the caller's
 end: record a test call on the calling handset, measure the quiet from the end of your words to the
