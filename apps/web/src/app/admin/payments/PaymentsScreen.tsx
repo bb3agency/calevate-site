@@ -2,6 +2,7 @@
 
 import { ServiceLogo } from "@/components/console/serviceLogo";
 import Link from "next/link";
+import { ChevronDown } from "lucide-react";
 import { Fragment, useEffect, useState } from "react";
 
 import { useAdminAccess } from "@/app/admin/access";
@@ -93,6 +94,14 @@ export function PaymentsScreen() {
 
   if (access.refused) return <RestrictionNote reason={access.reason} />;
 
+  const setUpDone =
+    status.data !== undefined &&
+    status.data.online_payments_available &&
+    status.data.key_id_set &&
+    status.data.key_secret_set &&
+    status.data.webhook_secret_set &&
+    status.data.provider_orders_available &&
+    (!status.data.mode || !status.data.key_id_mode || status.data.mode === status.data.key_id_mode);
   const owed = (disputes.data ?? []).filter(
     (d) => d.status === "open" || (d.status === "under_review" && d.action_required),
   );
@@ -162,6 +171,18 @@ export function PaymentsScreen() {
                 <p>The key id belongs to {status.data.key_id_mode} mode, not {status.data.mode}.</p>
               )}
             </NoticeBox>
+            {/* Read once, while setting Razorpay up. It opens by itself while a piece is missing. */}
+            <details className="group/setup" open={!setUpDone}>
+              <summary
+                className={`${TEXT_ACTION} cursor-pointer list-none [&::-webkit-details-marker]:hidden`}
+              >
+                Keys and webhook
+                <ChevronDown
+                  aria-hidden
+                  className="h-4 w-4 group-open/setup:rotate-180 motion-safe:transition-transform"
+                />
+              </summary>
+              <div className="mt-3 space-y-4">
             <dl className="grid grid-cols-2 gap-x-4 gap-y-3">
               <Fact label="Key id">
                 {status.data.key_id_set ? `Set (${status.data.key_id_mode ?? "unknown mode"})` : "Not set"}
@@ -185,6 +206,8 @@ export function PaymentsScreen() {
                 Events to tick in the Razorpay dashboard
               </summary>
               <p className="mt-2 font-mono text-meta text-ink-muted">{status.data.subscribed_events.join(", ")}</p>
+            </details>
+              </div>
             </details>
           </div>
         ) : (
@@ -241,7 +264,7 @@ export function PaymentsScreen() {
                 {status.data.alarms.map((alarm) => (
                   <li
                     key={`${alarm.code}-${alarm.last_seen_at}`}
-                    className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-2.5 text-meta"
+                    className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-2.5 text-meta last:pb-0"
                   >
                     <span className="font-mono text-ink">{alarm.code}</span>
                     <span className="text-ink-muted">
