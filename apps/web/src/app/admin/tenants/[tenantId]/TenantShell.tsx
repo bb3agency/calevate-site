@@ -182,7 +182,7 @@ function TenantHeader({ tenant }: { tenant: TenantSummary }) {
 /**
  * The section menu (founder, 12 Nov 2026: the twenty pages wrapped into four unlabeled rows).
  * Two levels, the way a settings area with many pages is usually navigated: one row of the
- * nine groups, underlined like the console's tabs, and under it the pages of the open group
+ * groups, underlined like the console's tabs, and under it the pages of the open group
  * when it has more than one. A group's tab opens the page already open in it, else its
  * first. Every page is two clicks away at most, and the command palette still lists all.
  *
