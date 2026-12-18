@@ -671,3 +671,34 @@ async def test_a_second_save_on_a_call_updates_its_row_in_a_long_sheet(public_dn
         )
     assert result.status == "row_updated"
     assert len(wrote) == 1 and wrote[0].endswith("values:batchUpdate")
+
+
+async def test_a_sheet_connected_before_the_rename_keeps_its_key_column(public_dns: None) -> None:
+    """FAILS IF: a second key column is added, leaving earlier rows unmatched."""
+    ref = f"call-{uuid.uuid4()}"
+    wrote: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.method == "POST":
+            wrote.append(request.content.decode())
+            return httpx.Response(200, json={})
+        if request.url.path.endswith("1:1"):
+            return httpx.Response(200, json={"values": [["Calevate call", "Plan"]]})
+        return httpx.Response(200, json={"values": [["Calevate call"], [ref]]})
+
+    config = SheetsConfig(
+        operation="record",
+        spreadsheet_id="a" * 44,
+        worksheet="Calls",
+        columns=[{"header": "Plan", "param": "plan"}],
+    )
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        result = await execution._sheet_record(
+            config,
+            values={"plan": "Gold"},
+            token="t",
+            client=client,
+            call=execution.CallFacts(call_ref=ref, caller_e164=CALLER),
+        )
+    assert result.status == "row_updated"
+    assert len(wrote) == 1 and "WHYB Voice call" not in wrote[0]

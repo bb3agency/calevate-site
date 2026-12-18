@@ -361,7 +361,8 @@ class BolnaActions:
             return None
         telephony = _mapping(row.get("telephony_data"))
         sent = _mapping(_mapping(row.get("context_details")).get("recipient_data"))
-        reference = sent.get("whyb_call_id")
+        # A call placed before the rename names it under the old key.
+        reference = sent.get("whyb_call_id") or sent.get("calevate_call_id")
         reference = reference if isinstance(reference, str) and reference else None
         direction = telephony.get("call_type")
         if direction not in ("inbound", "outbound"):

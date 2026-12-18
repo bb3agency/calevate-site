@@ -426,22 +426,29 @@ certificate or origin pulls), and that is settled before anything on the host is
 ## 11a. The old addresses keep arriving
 
 Lead-source addresses clients pasted into forms and portals, Meta lead-ad subscriptions, and
-Razorpay, KYC, Bolna and Plivo callbacks still name `calevate.tech`. A redirect does not carry a
-POST, so a Worker on the old zone forwards them unchanged (`infra/cloudflare/legacy-hooks-worker.js`).
+Razorpay, KYC, Bolna and Plivo callbacks, and public-API integrations still name `calevate.tech`.
+A redirect does not carry a POST, so a Worker on the old zone forwards them unchanged
+(`infra/cloudflare/legacy-hooks-worker.js`). The same Worker answers the old consoles' `sw.js` with
+one that switches off old phone-alert subscriptions, so nobody gets every alert twice.
 
 Claude, in the Cloudflare dashboard: Workers & Pages > Create > Worker, named `legacy-hooks`, with
-that file as its code > Deploy. Then on `calevate.tech`: Workers Routes > Add route, twice:
-`hooks.calevate.tech/*` and `api.calevate.tech/hooks/*`, each to `legacy-hooks`.
+that file as its code > Deploy. Then on `calevate.tech`: Workers Routes > Add route, five times,
+each to `legacy-hooks`: `hooks.calevate.tech/*`, `api.calevate.tech/hooks/*`,
+`api.calevate.tech/api/v1/*`, `app.calevate.tech/sw.js` and `admin.calevate.tech/sw.js`.
 
 ```sh
 curl -s -o /dev/null -w '%{http_code} %{content_type}\n' -X POST -H 'Content-Type: application/json' -d '{}' https://api.calevate.tech/hooks/v1/ingest/00000000-0000-7000-8000-000000000000
 curl -s https://hooks.calevate.tech/healthz/ready; echo
+curl -s https://app.calevate.tech/sw.js | head -3
 ```
 
 Wanted: `application/problem+json` on the first line (our own answer about an unknown lead
 source), not an HTML page from Cloudflare, and the second the same as `hooks.whybvoice.com` gave in
-step 11. The browser redirect for the rest of the old domain (`MANUAL-TASKS.md` E1) leaves these two
-routes out.
+step 11, and the third the start of the small worker that unsubscribes. The browser redirect for
+the rest of the old domain (`MANUAL-TASKS.md` E1) leaves these five routes out.
+
+Mail filters: alert emails now start `[whyb/` and `[WHYB Voice` instead of `[calevate/`. Change any
+Gmail filter that sorts them.
 
 ## 11b. Stored settings, then Plivo
 

@@ -1038,7 +1038,12 @@ async def _sheet_record(
         return _sheet_failure(response)
     rows = gsheets.rows_of(_json(response))
     headers = rows[0] if rows else []
-    wanted = [gsheets.CALL_COLUMN_HEADER, *(c.header for c in config.columns)]
+    key_header = (
+        gsheets.LEGACY_CALL_COLUMN_HEADER
+        if _header_index(headers, gsheets.LEGACY_CALL_COLUMN_HEADER) is not None
+        else gsheets.CALL_COLUMN_HEADER
+    )
+    wanted = [key_header, *(c.header for c in config.columns)]
     added = [h for h in wanted if _header_index(headers, h) is None]
     if added:
         start = len(headers)
@@ -1053,7 +1058,7 @@ async def _sheet_record(
         if not _ok(response):
             return _sheet_failure(response)
         headers = [*headers, *added]
-    key_col = _header_index(headers, gsheets.CALL_COLUMN_HEADER)
+    key_col = _header_index(headers, key_header)
     assert key_col is not None
     letter = gsheets.column_letter(key_col)
     response = await _send(

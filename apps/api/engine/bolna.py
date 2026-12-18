@@ -570,7 +570,8 @@ def _listing_moment(moment: datetime, *, upper: bool) -> str:
 
 def _our_call_id(document: bytes | None) -> str | None:
     """Our `calls.id` in a call's record, which came back in its `context_details`."""
-    found = re.search(rb'"whyb_call_id":"([0-9a-f-]{36})"', document or b"")
+    # A call placed before the rename names it under the old key.
+    found = re.search(rb'"(?:whyb|calevate)_call_id":"([0-9a-f-]{36})"', document or b"")
     return found.group(1).decode() if found else None
 
 

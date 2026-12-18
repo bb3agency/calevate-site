@@ -38,6 +38,9 @@ from apps.workers.sheets_sync import VALUE_INPUT_OPTION
 
 #: The column of OUR call reference, the key a second write on the same call updates by.
 CALL_COLUMN_HEADER: Final = "WHYB Voice call"
+#: The same column in a sheet connected before the rename. It stays the key there: a second
+#: key column would leave every earlier row unmatched and write the next call twice.
+LEGACY_CALL_COLUMN_HEADER: Final = "Calevate call"
 
 #: How many rows a lookup reads. A phone-call lookup in a sheet bigger than this belongs in
 #: a CRM; past it the answer is "not found", never a guess.
@@ -133,6 +136,7 @@ def find_row(rows: list[list[str]], *, column: int, phone_e164: str) -> int | No
 
 __all__ = [
     "CALL_COLUMN_HEADER",
+    "LEGACY_CALL_COLUMN_HEADER",
     "LOOKUP_MAX_ROWS",
     "a1_sheet",
     "append_row",

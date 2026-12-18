@@ -48,6 +48,9 @@ systemctl status whyb-backup-health.timer whyb-basebackup.timer
 journalctl -t whyb.alert -t whyb.backup --since '-3h' --no-pager
 ```
 
+In the first week after the rename add `-t calevate.alert -t calevate.backup`: entries
+written before the switch carry the old tags.
+
 - `Unit ... not found` / `masked` / `inactive` → cause 3. `systemctl enable --now` the
   timer, then find out who stopped it (a deploy that rewrote `/etc/systemd/system` is the
   usual answer — see `infra/backup/README.md` §5).
@@ -83,7 +86,8 @@ secret, and nothing else.
 - [ ] Confirm the vendor check has gone back to green — an alarm you silenced by fixing
       the SYMPTOM (e.g. pausing the check) is worse than the outage.
 - [ ] If the cause was cause 1 or 2: was a nightly base backup or offsite dump missed?
-      `journalctl -t whyb.backup --since '-2d'`. A missed night is not automatically
+      `journalctl -t whyb.backup --since '-2d'` (in the week after the rename, add
+      `-t calevate.backup`). A missed night is not automatically
       re-run by `Persistent=true` unless the host was off at the scheduled time — check,
       and run `scripts/backup/basebackup.sh` by hand if the night was simply lost.
 - [ ] If the silence lasted longer than the grace time by much, say so in the ops review:

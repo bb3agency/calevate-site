@@ -66,3 +66,12 @@ def test_a_stored_acceptance_still_names_the_words_it_recorded() -> None:
     assert "Calevate" not in statements.statement_for("2+pre-review")
     assert statements.statement_for("1") == statements.statement_for("2")
     assert statements.statement_for(statements.statement_version()) == statements.statement_text()
+
+
+def test_a_bolna_call_placed_before_the_rename_is_still_ours() -> None:
+    """FAILS IF: a call dialled just before the switch stops matching its row."""
+    from apps.api.engine import bolna
+
+    ours = str(uuid.uuid4())
+    assert bolna._our_call_id(f'{{"calevate_call_id":"{ours}"}}'.encode()) == ours
+    assert bolna._our_call_id(f'{{"whyb_call_id":"{ours}"}}'.encode()) == ours

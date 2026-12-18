@@ -180,16 +180,19 @@ deploy, the checks and the way back. Claude reads each output before the next bl
 ## E. Afterwards
 
 - [ ] **E1. Cloudflare**: on the old zone, one redirect rule from every `calevate.tech` host to the
-      same host and path on `whybvoice.com`, for people's browsers only. It must leave out
-      `hooks.calevate.tech` (all of it) and `api.calevate.tech/hooks/` (that path and below): those
-      two stay on the forwarder of runbook step 11a, because a redirect breaks every lead form and
-      callback that still points at the old address. Claude writes the rule.
+      same host and path on `whybvoice.com`, for people's browsers only. It must leave out the five
+      routes of the forwarder in runbook step 11a (`hooks.calevate.tech`, `api.calevate.tech/hooks/`,
+      `api.calevate.tech/api/v1/`, and `sw.js` on `app.` and `admin.`), because a redirect breaks
+      every lead form, callback and API integration that still points at the old address. Claude
+      writes the rule.
 - [ ] **E2. Old mailboxes** forward for a year.
 - [ ] **E3. Remove** the old callback addresses from Google, Zoho, HubSpot and Meta.
 - [ ] **E4. Tell** every client and tester: new name, new address, same login. Also:
       - Everyone signs in again once, at the new address.
       - Phone alerts must be switched on again at the new address: the old switch belonged to the
-        old site.
+        old site, and the old one switches itself off.
+      - Anyone using our API with a key: the old address keeps working for now; change it to
+        `https://api.whybvoice.com`.
       - Lead-form and portal addresses they pasted keep working, but the app now shows new ones;
         paste the new ones when convenient.
       - For anyone whose own system receives our webhooks: we now send `X-Whyb-*` headers, and the
