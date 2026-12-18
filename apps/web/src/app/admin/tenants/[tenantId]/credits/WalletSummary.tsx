@@ -5,11 +5,12 @@ import { NoticeBox, formatCount, formatINRExact, formatIST } from "@/components/
 import { InfoTip } from "@/components/console/infoTip";
 import { Metric, MetricRow } from "@/components/console/metric";
 import { Panel } from "@/components/console/panel";
-import { Section } from "@/components/console/section";
 import { Why } from "@/components/why";
 import type { TenantSummary } from "@/lib/api/admin";
 import type { Credits } from "@/lib/api/credits";
 import { isZeroMoney } from "@/lib/api/spend";
+
+import { FoldedPanel } from "../FoldedPanel";
 
 /**
  * THE WALLET AT A GLANCE: the balance as the SERVER computed it (never re-derived from the
@@ -125,7 +126,8 @@ export function LedgerUnreadable() {
 
 /**
  * WHICH remedy, for which mistake — named where an operator looks for it, which is after
- * the mistake. Visible on every branch (it depends on no read) and word for word: the
+ * the mistake. On every branch (it depends on no read), word for word, with the rule itself on the
+ * closed panel and the three cases behind it: the
  * instinct on finding a wrong credit is to look for an edit or a delete, there is none
  * (`scripts/check_ledger_immutability.py`), and it carries the guarded credit-stop
  * sentence. The duplicate case belongs to the reconciliation script, because a duplicate is
@@ -133,17 +135,15 @@ export function LedgerUnreadable() {
  */
 export function CorrectionCard() {
   return (
-    <Section
-      panel
-      headingLevel={3}
-      title="If a credit was wrong"
-      info={
-        <p>
-          Entries cannot be edited or deleted. The wrong one stays as the record.
-        </p>
-      }
-    >
-      <p className="text-body text-ink-muted">Never edit or delete. Add one opposite entry.</p>
+    <FoldedPanel title="If a credit was wrong" subtitle="Never edit or delete. Add one opposite entry.">
+      <p className="text-body text-ink-muted">
+        The wrong one stays as the record.{" "}
+        <InfoTip label="If a credit was wrong">
+          <p>
+            Entries cannot be edited or deleted. The wrong one stays as the record.
+          </p>
+        </InfoTip>
+      </p>
       <ul className="mt-3 max-w-[80ch] space-y-3 text-body text-ink-muted">
         <li>
           <span className="font-semibold text-ink">TOO MUCH was credited.</span> Use{" "}
@@ -174,6 +174,6 @@ export function CorrectionCard() {
       <p className="mt-3 text-meta text-ink-muted">
         Full list: the top-up payments runbook, &ldquo;What NOT to do&rdquo;.
       </p>
-    </Section>
+    </FoldedPanel>
   );
 }

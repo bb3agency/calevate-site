@@ -5,6 +5,7 @@ import { useState } from "react";
 import { useActionFeedback } from "@/components/arc/feedback";
 import { Section } from "@/components/console/section";
 import {
+  Disclosure,
   NoticeBox,
   ProblemNotice,
   SECONDARY_BUTTON_SM,
@@ -206,9 +207,9 @@ function TrialFacts({ state }: { state: TrialStatus }) {
         at our supplier rates. This figure is never shown to the client.
       </p>
       {state.cost_breakdown && (
-        <div className="mt-2">
+        <Disclosure variant="inline" headingLevel={4} title="What it was spent on" className="-mb-2 mt-1">
           <CostBreakdownList breakdown={state.cost_breakdown} />
-        </div>
+        </Disclosure>
       )}
       {state.erase_after && !state.active && (
         <p className="mt-2 text-meta">
