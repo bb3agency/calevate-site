@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { AgentMark, AgentName, AgentRoster } from "@/components/console/agentMark";
@@ -127,6 +127,18 @@ it("says a result in words, with a tick only when it is finished for good", () =
 });
 
 describe("FoldPanel", () => {
+  it("opens when a link on the same page names it", async () => {
+    render(<FoldPanel id="prices" title="Prices" defaultOpen={false}>Inside</FoldPanel>);
+    expect(screen.getByRole("button", { name: "Prices" }).getAttribute("aria-expanded")).toBe("false");
+    act(() => {
+      window.location.hash = "#prices";
+      window.dispatchEvent(new HashChangeEvent("hashchange"));
+    });
+    expect(screen.getByRole("button", { name: "Prices" }).getAttribute("aria-expanded")).toBe("true");
+    window.location.hash = "";
+  });
+
+
   it("folds without losing what was typed, and is remembered", () => {
     const page = <FoldPanels><FoldPanel title="Prices"><input aria-label="Price" /></FoldPanel></FoldPanels>;
     const { unmount } = render(page);

@@ -115,13 +115,19 @@ export function FoldPanel({
   // After mount, not in useState: the server has no storage to read. The panel is drawn only
   // once its data is in, so the browser's own jump to `#id` found nothing; do it here.
   useEffect(() => {
-    if (id !== undefined && window.location.hash.slice(1) === id) {
+    const landed = () => {
+      if (id === undefined || window.location.hash.slice(1) !== id) return false;
       setOpenState(true);
       box.current?.scrollIntoView?.({ block: "start" });
-      return;
+      return true;
+    };
+    if (!landed()) {
+      const saved = readFold(storageKey);
+      if (saved !== null) setOpenState(saved);
     }
-    const saved = readFold(storageKey);
-    if (saved !== null) setOpenState(saved);
+    // A link on the same page changes the hash without mounting anything.
+    window.addEventListener("hashchange", landed);
+    return () => window.removeEventListener("hashchange", landed);
   }, [storageKey, id]);
   useEffect(() => {
     if (reveal > 0) setOpen(true);
@@ -139,7 +145,7 @@ export function FoldPanel({
             folds, while a link in the hint and the ⓘ stay their own controls above it. */}
         <div className="relative flex items-center gap-3">
           <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-3 gap-y-0.5">
-            <h2 className="min-w-0 touch:-my-2.5">
+            <h2 className="min-w-0">
               <button
                 type="button"
                 aria-expanded={open}
@@ -148,7 +154,7 @@ export function FoldPanel({
                   keepInView(event.currentTarget);
                   setOpen(!open);
                 }}
-                className="flex min-w-0 flex-row-reverse items-center justify-end gap-2 text-left text-heading text-ink after:absolute after:-inset-1.5 after:rounded-md after:content-[''] focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-brand touch:min-h-11"
+                className="flex min-w-0 flex-row-reverse items-center justify-end gap-2 text-left text-heading text-ink after:absolute after:-inset-1.5 after:rounded-md after:content-[''] focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-brand touch:after:-inset-y-2.5"
               >
                 {/* The name comes first and the row is reversed: a flex row takes its baseline from
                     its first item, and from the arrow the hint beside it hung 4px low. */}

@@ -66,7 +66,8 @@ export const STATE_COPY: Record<
     label: "Active",
     tone: "stop",
     what:
-      "Client portals are closed. Callers hear the maintenance message. Nothing is deleted.",
+      "Client portals are closed. Inbound calls are still answered, with the maintenance message. " +
+      "Nothing is deleted.",
   },
   completed: { label: "Finished", tone: "done", what: "Everything is back." },
   cancelled: { label: "Called off", tone: "quiet", what: "The window never opened." },
