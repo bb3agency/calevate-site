@@ -192,9 +192,10 @@ export function CallMistakesScreen() {
           type="button"
           className={SECONDARY_BUTTON_SM}
           onClick={() => setFixing(row)}
-          aria-label={`Mark fixed: ${row.label}`}
+          aria-label={`${row.state === "fixed" ? "Record another fix" : "Mark fixed"}: ${row.label}`}
         >
-          Mark fixed
+          {/* A row already Fixed records a further change; "Mark fixed" beside "Fixed" read as a no-op. */}
+          {row.state === "fixed" ? "Record another fix" : "Mark fixed"}
         </button>
       ),
     },
