@@ -91,7 +91,7 @@ export const PE_STATUS_COPY: Record<PeStatus, StatusCopy> = {
 export const TM_LINK_COPY: Record<TmLinkStatus, StatusCopy> = {
   not_linked: {
     label: "Not authorised",
-    next: "Name WHYB Voice as your telemarketer on the registrar's portal.",
+    next: "You have not named WHYB Voice on the registrar's portal.",
   },
   pending: {
     label: "Awaiting approval",

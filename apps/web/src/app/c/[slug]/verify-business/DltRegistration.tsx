@@ -53,7 +53,7 @@ export function DltDetails({ registration }: { registration: PeRegistration }) {
               {/* `term="registrar"` attaches the glossary's explanation to a word already in the
                   sentence, without adding copy. */}
               <p className="text-meta text-ink-muted">
-                Read from the <Term id="dlt" term="registrar" />. We can&apos;t change it.
+                We record what the <Term id="dlt" term="registrar" /> says. We can&apos;t change it.
               </p>
             </div>
           </Disclosure>
@@ -120,8 +120,8 @@ function WhybTelemarketerId({ registration }: { registration: PeRegistration }) 
   if (id === "") {
     return (
       <dd className="mt-1 text-ink-muted">
-        Our <Term id="tm" term="telemarketer" /> number isn&apos;t issued yet. Nothing to
-        authorise for now. Outgoing calls don&apos;t need it.
+        We don&apos;t hold a <Term id="tm" term="telemarketer" /> registration, so there is
+        nothing to authorise. Outgoing calls don&apos;t need it.
       </dd>
     );
   }

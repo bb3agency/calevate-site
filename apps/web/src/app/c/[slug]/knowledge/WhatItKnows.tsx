@@ -407,7 +407,7 @@ function PinnedFacts({
       headingLevel={3}
       info={
         <p>
-          Every agent uses these on every call. Keep them short:{" "}
+          Every agent uses these on every call, over anything else. Keep them short:{" "}
           {topics}.
         </p>
       }

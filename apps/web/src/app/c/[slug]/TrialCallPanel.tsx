@@ -420,7 +420,7 @@ export function TrialCallCard({
               tone="neutral"
               title={TRIAL.goLive}
               action={<RowLink href={creditsHref}>{TRIAL.goLiveAction}</RowLink>}
-              info="Ends the trial. Unlocks your number, incoming calls and campaigns."
+              info="Ends the trial. Opens verification, your number, incoming calls and campaigns."
             />
           </div>
         </div>

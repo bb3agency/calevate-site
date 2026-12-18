@@ -202,7 +202,7 @@ const SIGN_IN_COPY: Record<string, string> = {
     "This setup link cannot be used. It was used or has expired.",
   [AUTHN_CODES.alreadyBootstrapped]: "This account already has a password. Sign in instead.",
   [AUTHN_CODES.invitationExistingAccountPassword]:
-    "You already have an account with this email. Enter its password to join.",
+    "You already have an account with this email. Enter its password to join, or reset it from sign-in and open this invitation again.",
   [AUTHN_CODES.invitationUseGoogle]:
     "This email already signs in with Google. Choose Accept with Google.",
   [AUTHN_CODES.invitationInvalid]:

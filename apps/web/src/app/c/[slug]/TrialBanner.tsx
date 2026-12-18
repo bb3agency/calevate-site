@@ -297,7 +297,7 @@ export function TrialChipView({
         <p className="text-ink-muted">
           {!running.testCallsOnly
             ? "Free until then. Your credit isn't used."
-            : "Add credit to unlock everything."}
+            : "Add credit to open your number, incoming calls, campaigns and verification."}
         </p>
         {asksForCredit && (
           <Link href={creditsHref} className={`${PRIMARY_BUTTON} w-full justify-center`}>
