@@ -13,6 +13,7 @@ import { PipMark } from "@/components/illustration/pip";
 import { ActionButton, useActionFeedback, type FeedbackStatus } from "@/components/arc/feedback";
 import { ConfirmDialog } from "@/components/confirmDialog";
 import { EmptyState } from "@/components/console/emptyState";
+import { FoldPanel } from "@/components/console/foldPanel";
 import { InfoTip } from "@/components/console/infoTip";
 import { Metric } from "@/components/console/metric";
 import { PageTop } from "@/components/console/pageTop";
@@ -556,7 +557,8 @@ function StatusPost() {
   const [title, setTitle] = useState("");
   const [component, setComponent] = useState<StatusComponentKey>("calls");
   return (
-    <Section panel title="Post on the status page">
+    // Used a few times a year, so it is one line beside the problems until somebody needs it.
+    <FoldPanel title="Post on the status page" defaultOpen={false}>
       <form
         noValidate
         className="space-y-3"
@@ -607,13 +609,20 @@ function StatusPost() {
           Post
         </ActionButton>
       </form>
-    </Section>
+    </FoldPanel>
   );
 }
 
 function Playbooks({ data }: { data: HealerOverview }) {
+  const off = data.playbooks.filter((p) => p.automatic && p.paused).length;
   return (
-    <Section panel title={`What ${ASSISTANT_NAME} can fix on its own`}>
+    <FoldPanel
+      title={`What ${ASSISTANT_NAME} can fix on its own`}
+      aside={
+        off > 0 ? <StatusPill tone="warn">{off} switched off</StatusPill> : data.playbooks.length
+      }
+      defaultOpen={false}
+    >
       <ul className="divide-y divide-line">
         {data.playbooks.map((p) => (
           <li key={p.key} className="space-y-1 py-3 first:pt-0 last:pb-0">
@@ -657,14 +666,26 @@ function Playbooks({ data }: { data: HealerOverview }) {
           </li>
         ))}
       </ul>
-    </Section>
+    </FoldPanel>
   );
 }
 
 function Ledger({ titles }: { titles: Record<string, string> }) {
   const actions = useHealerActions(null);
   return (
-    <Section panel title={`What ${ASSISTANT_NAME} did`}>
+    <FoldPanel
+      // Keyed on the outcome, so a read that fails opens the fold: an error is never hidden.
+      key={actions.error == null ? "log" : "failed"}
+      title={`What ${ASSISTANT_NAME} did`}
+      aside={
+        actions.error != null ? (
+          <StatusPill tone="stop">Could not be read</StatusPill>
+        ) : actions.data && actions.data.items.length > 0 ? (
+          `${actions.data.items.length}${actions.data.more ? "+" : ""}`
+        ) : undefined
+      }
+      defaultOpen={actions.error != null}
+    >
       {actions.error != null && (
         <ProblemNotice error={actions.error} onRetry={() => actions.refetch()} />
       )}
@@ -701,6 +722,6 @@ function Ledger({ titles }: { titles: Record<string, string> }) {
           Showing the {HEALER_LIST_LIMIT} most recent; older ones are not listed.
         </p>
       )}
-    </Section>
+    </FoldPanel>
   );
 }
