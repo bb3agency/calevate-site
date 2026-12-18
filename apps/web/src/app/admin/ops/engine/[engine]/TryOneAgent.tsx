@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useState } from "react";
 
-import { HAIRLINE_LIST } from "@/components/admin/kit";
 import { Combobox } from "@/components/arc/combobox";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { TEXT_ACTION } from "@/components/console/section";
@@ -42,7 +41,7 @@ export function TryOneAgent({
             ? "Wait for the switch under way to finish."
             : engine.ready
               ? `Its calls run on ${engineInSentence(engine.label)}. Every other agent stays on ${engineInSentence(inUse.label)}. Choose one of ours, not a client's.`
-              : "Finish the steps above first."}
+              : "Finish the set-up steps first."}
         </p>
       </div>
       {here.error !== null && (
@@ -78,7 +77,7 @@ function Trying({
   const shown = all ? agents : agents.slice(0, FIRST_SHOWN);
   return (
     <div className="space-y-3">
-      <ul aria-label={`Agents on ${engineInSentence(engine.label)}`} className={HAIRLINE_LIST}>
+      <ul aria-label={`Agents on ${engineInSentence(engine.label)}`} className="divide-y divide-line">
         {shown.map((agent) => (
           <li
             key={agent.agent_id}

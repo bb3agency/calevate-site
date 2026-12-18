@@ -245,9 +245,9 @@ export function EngineMinutePricePanel({
               </h3>
             )}
             <p className="text-meta text-ink-muted">{stepSentence(group.rows)}</p>
-            <ul className="divide-y divide-line border-y border-line">
+            <ul className="divide-y divide-line">
             {group.rows.map((row) => (
-              <li key={rowId(row)} className="px-3 py-2.5 text-body">
+              <li key={rowId(row)} className="py-2.5 text-body">
                 <div className="flex flex-col items-start gap-3 sm:flex-row">
                 <div className="min-w-0 flex-1">
                   <p className="font-medium text-ink">{rateLabel(row)}</p>
@@ -411,9 +411,9 @@ function CostInputs({
   return (
     <div className="space-y-3 border-t border-line pt-4">
       <p className="text-body font-medium text-ink">Fees and number rent</p>
-      <ul className="divide-y divide-line border-y border-line">
+      <ul className="divide-y divide-line">
         {costs.map((cost) => (
-          <li key={cost.subject} className="flex flex-col items-start gap-3 px-3 py-2.5 text-body sm:flex-row">
+          <li key={cost.subject} className="flex flex-col items-start gap-3 py-2.5 text-body sm:flex-row">
             <div className="min-w-0 flex-1">
               <p className="font-medium text-ink">{cost.label}</p>
               {cost.value ? (

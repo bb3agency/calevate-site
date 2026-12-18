@@ -1,25 +1,35 @@
 "use client";
 
+import type { ReactNode } from "react";
+
 import type { AdminAccess } from "@/app/admin/access";
 import { EngineMinutePricePanel } from "@/app/admin/ops/EngineMinutePricePanel";
 import { ModelPriceForCalls } from "@/app/admin/ops/ModelPricingPanel";
 import { InCallDataUsePanel } from "@/app/admin/ops/InCallDataUsePanel";
 import { SecretRow } from "@/app/admin/ops/SecretsPanel";
 import { ConfigRow } from "@/app/admin/ops/config/ConfigRow";
-import { HAIRLINE_LIST, StatusPill } from "@/components/admin/kit";
+import { StatusPill } from "@/components/console/statusPill";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { CopyButton } from "@/components/interior/copy-button";
-import { ProblemNotice, Skeleton, formatIST } from "@/components/ui";
+import { Disclosure, ProblemNotice, Skeleton, formatIST } from "@/components/ui";
 import {
   useAnswerAddress,
   useCarrierBalance,
   type CarrierBalance as Balance,
 } from "@/lib/api/engineSetup";
 import type { EngineName, SwitchCheck } from "@/lib/api/engineSwitch";
-import { useOpsConfig } from "@/lib/api/opsConfig";
+import { useOpsConfig, type ConfigField } from "@/lib/api/opsConfig";
 import { useSecrets } from "@/lib/api/opsSecrets";
 
 import { SetupVoices } from "./SetupVoices";
+import { RUNS_ON, WhereCallsRun } from "./WhereCallsRun";
+
+/** Settings a step works without: when to warn and what difference to accept. They wait behind a fold. */
+const ALARMS: readonly string[] = [
+  "plivo_balance_warning",
+  "plivo_balance_critical",
+  "carrier_charge_tolerance_pct",
+];
 
 /**
  * What finishes one step, in place. The key and setting rows are the configuration screen's
@@ -54,19 +64,56 @@ export function SetupStep({
       </p>
     );
   }
+  if (check.settings.includes(RUNS_ON)) {
+    return (
+      <StepFields keys={check.settings}>
+        {(fields) => (
+          <WhereCallsRun
+            fields={fields}
+            credentials={check.credentials}
+            settings={settings}
+            keyRows={(keys) => <KeyRows keys={keys} access={secrets} />}
+          />
+        )}
+      </StepFields>
+    );
+  }
+  const needed = check.settings.filter((key) => !ALARMS.includes(key));
+  const alarms = check.settings.filter((key) => ALARMS.includes(key));
   return (
     <div className="space-y-5">
-      {check.settings.length > 0 && <SettingRows keys={check.settings} access={settings} />}
-      {check.credentials.length > 0 && <KeyRows keys={check.credentials} access={secrets} />}
+      {(needed.length > 0 || check.credentials.length > 0) && (
+        <div className="divide-y divide-line">
+          {needed.length > 0 && <SettingRows keys={needed} access={settings} />}
+          {check.credentials.length > 0 && <KeyRows keys={check.credentials} access={secrets} />}
+        </div>
+      )}
       {check.gives_address && <AnswerAddress engine={engine} />}
       {check.code === "carrier" && check.credentials.includes("plivo_auth_token") && (
         <CarrierBalance engine={engine} />
+      )}
+      {alarms.length > 0 && (
+        <Disclosure
+          variant="inline"
+          headingLevel={3}
+          title="When to warn us"
+          subtitle="Balance and price alarms. They work with their defaults."
+        >
+          <SettingRows keys={alarms} access={settings} />
+        </Disclosure>
       )}
     </div>
   );
 }
 
-function SettingRows({ keys, access }: { keys: readonly string[]; access: AdminAccess }) {
+/** A step's settings, read once for the whole page, in the order the step names them. */
+function StepFields({
+  keys,
+  children,
+}: {
+  keys: readonly string[];
+  children: (fields: readonly ConfigField[]) => ReactNode;
+}) {
   const config = useOpsConfig();
   // Once read, a later failed read keeps the rows: one of them may be open and half typed.
   if (config.error !== null && !config.data) {
@@ -74,19 +121,25 @@ function SettingRows({ keys, access }: { keys: readonly string[]; access: AdminA
   }
   if (!config.data) return <Skeleton rows={keys.length} label="Reading the settings" />;
   const held = config.data.fields;
+  return children(keys.flatMap((key) => held.filter((field) => field.key === key)));
+}
+
+function SettingRows({ keys, access }: { keys: readonly string[]; access: AdminAccess }) {
   return (
-    <div className={HAIRLINE_LIST}>
-      {keys
-        .flatMap((key) => held.filter((field) => field.key === key))
-        .map((field) => (
-          // It is for this engine by being on its page, so "only for…" is not repeated per row.
-          <ConfigRow
-            key={field.key}
-            field={{ ...field, used_by_current_engine: true }}
-            access={access}
-          />
-        ))}
-    </div>
+    <StepFields keys={keys}>
+      {(fields) => (
+        <div className="divide-y divide-line">
+          {fields.map((field) => (
+            // It is for this engine by being on its page, so "only for…" is not repeated per row.
+            <ConfigRow
+              key={field.key}
+              field={{ ...field, used_by_current_engine: true }}
+              access={access}
+            />
+          ))}
+        </div>
+      )}
+    </StepFields>
   );
 }
 
@@ -101,8 +154,7 @@ function KeyRows({ keys, access }: { keys: readonly string[]; access: AdminAcces
   if (!held.data) return <Skeleton rows={keys.length} label="Reading which keys are saved" />;
   const saved = held.data.secrets;
   return (
-    // The row pads itself for the wider credentials screen; here it lines up with the settings.
-    <ul className={`${HAIRLINE_LIST} sm:[&>li>div]:px-0`}>
+    <ul className="divide-y divide-line">
       {keys
         .flatMap((key) => saved.filter((secret) => secret.key === key))
         .map((secret) => (
@@ -223,7 +275,7 @@ function CarrierBalance({ engine }: { engine: EngineName }) {
       {held.failures > 0 && (
         <p className="text-meta text-warn">
           The last {held.failures === 1 ? "reading" : `${held.failures} readings`} failed
-          {held.tried_at ? ` (${formatIST(held.tried_at)} IST)` : ""}. Press Check now below.
+          {held.tried_at ? ` (${formatIST(held.tried_at)} IST)` : ""}. Press Check now.
         </p>
       )}
       <p className="max-w-prose text-meta text-ink-muted">

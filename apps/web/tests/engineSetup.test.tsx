@@ -162,6 +162,101 @@ describe("the engine set-up page", () => {
     expect(within(group).getByText("Not read")).toBeTruthy();
   });
 
+  it("asks where calls run as one question, and opens each value that choice needs filled in", async () => {
+    const field = (key: string, label: string, value: string | null, more: object = {}) => ({
+      key,
+      label,
+      value,
+      env_var: key.toUpperCase(),
+      source: "default",
+      default: value,
+      has_default: true,
+      kind: "str",
+      options: [],
+      nullable: value === null,
+      control: { kind: "text", minimum_exclusive: false, multiple: false, risk: "low", placeholder: null },
+      description: `${label}.`,
+      details: null,
+      section: "voice-engine",
+      subsection: "where-it-runs",
+      engine_scope: null,
+      used_by_current_engine: true,
+      editable: true,
+      applies: "live",
+      caveat: null,
+      etag: '"0"',
+      updated_by: null,
+      updated_at: null,
+      note: null,
+      ...more,
+    });
+    const gateway = "wss://region.gateway.test";
+    const where = {
+      ...NOT_READY,
+      engines: NOT_READY.engines.map((engine) =>
+        engine.engine === "pipecat"
+          ? {
+              ...engine,
+              checks: [
+                {
+                  ...engine.checks[0]!,
+                  code: "stream_address" as const,
+                  label: "Where our call loop runs",
+                  credentials: ["pipecat_cloud_private_key"],
+                  settings: [
+                    "voice_worker_runs_on",
+                    "voice_worker_stream_url",
+                    "voice_worker_service_host",
+                    "pipecat_cloud_env_set",
+                  ],
+                },
+              ],
+            }
+          : engine,
+      ),
+    };
+    await open({
+      "/v1/ops/engine-switch": where,
+      [`${BASE}/agents`]: { agents: [] },
+      "/v1/ops/secrets": { secrets: [{ ...SHARED_SECRET, key: "pipecat_cloud_private_key" }] },
+      "/v1/ops/config": {
+        sections: [],
+        version: 1,
+        stale: false,
+        fields: [
+          field("voice_worker_runs_on", "Where the call loop runs", "own_server", {
+            control: { kind: "segmented", minimum_exclusive: false, multiple: false, risk: "low" },
+            options: [
+              { value: "own_server", label: "Our own server", hint: null },
+              { value: "pipecat_cloud", label: "Pipecat Cloud", hint: null },
+            ],
+          }),
+          field("voice_worker_stream_url", "Address of our call loop", "wss://ours.test", {
+            control: { kind: "text", minimum_exclusive: false, multiple: false, risk: "low", placeholder: gateway },
+          }),
+          field("voice_worker_service_host", "Pipecat Cloud name of our call loop", null),
+          field("pipecat_cloud_env_set", "Pipecat Cloud secret set of the call loop", "our-secrets"),
+        ],
+      },
+    });
+    const question = await screen.findByRole("group", { name: "Where calls run" });
+    expect(within(question).getByRole("radio", { name: /Our own server/ })).toHaveProperty("checked", true);
+    expect(screen.queryByText(new RegExp(gateway))).toBeNull();
+
+    fireEvent.click(within(question).getByRole("radio", { name: /Pipecat Cloud/ }));
+    expect(screen.getByText(`This choice needs ${gateway}. Change has it filled in.`)).toBeTruthy();
+    // The look-alike of the cloud name waits behind a fold, so a value cannot land in it.
+    const name = screen.getByText("Pipecat Cloud name of our call loop");
+    const secretSet = screen.getByText("Pipecat Cloud secret set of the call loop");
+    expect(name.closest("details")?.getAttribute("data-slot")).toBe("disclosure-row");
+    expect(secretSet.closest("details")?.querySelector("summary")?.textContent).toContain("Advanced");
+
+    fireEvent.click(screen.getByRole("button", { name: "Change Address of our call loop" }));
+    const drawer = await screen.findByRole("dialog", { name: "Change Address of our call loop" });
+    expect(within(drawer).getByDisplayValue(gateway)).toBeTruthy();
+    expect(within(drawer).getByRole("button", { name: "Save change" })).toHaveProperty("disabled", true);
+  });
+
   it("puts a voice on offer from the step that needs one", async () => {
     const { calls } = await open({
       "/v1/ops/engine-switch": NOT_READY,
@@ -213,7 +308,7 @@ describe("the engine set-up page", () => {
       [`${BASE}/voices`]: SETUP_VOICES,
       [`${BASE}/agents`]: { agents: [] },
     });
-    expect(await screen.findByText("Finish the steps above first.")).toBeTruthy();
+    expect(await screen.findByText("Finish the set-up steps first.")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Move this agent" })).toBeNull();
     expect(screen.queryByRole("button", { name: /^Switch to/ })).toBeNull();
   });

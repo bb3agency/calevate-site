@@ -118,13 +118,20 @@ export function differsFromDefault(field: ConfigField): boolean {
   return JSON.stringify(field.value) !== JSON.stringify(field.default);
 }
 
+/** Nothing is stored and there is no default to fall back on, so the value in force is none. */
+export function isUnset(field: ConfigField): boolean {
+  return field.value === null || field.value === "";
+}
+
 export interface ConfigFilter {
   query: string;
   changedOnly: boolean;
+  /** Only the settings the engine in use reads that have no value in force. */
+  unsetOnly?: boolean;
 }
 
 export function isFiltering(filter: ConfigFilter): boolean {
-  return filter.query.trim() !== "" || filter.changedOnly;
+  return filter.query.trim() !== "" || filter.changedOnly || filter.unsetOnly === true;
 }
 
 /** Every word of the query must appear in the field's name, key, variable, text or value. */
@@ -134,6 +141,7 @@ export function matchesFilter(
   sectionLabel: string,
 ): boolean {
   if (filter.changedOnly && !differsFromDefault(field)) return false;
+  if (filter.unsetOnly && !(isUnset(field) && field.used_by_current_engine)) return false;
   const words = filter.query.toLowerCase().split(/\s+/).filter(Boolean);
   if (words.length === 0) return true;
   const haystack = [
@@ -200,6 +208,11 @@ export function credentialAnchor(key: string): string {
 /** The DOM id of a section's content. */
 export function sectionAnchor(section: string): string {
   return `config-section-${section}`;
+}
+
+/** The DOM id of one group of settings, also the name its open or closed state is kept under. */
+export function groupAnchor(section: string, group: string): string {
+  return `config-group-${section}-${group}`;
 }
 
 /** The DOM id of one setting's row. */

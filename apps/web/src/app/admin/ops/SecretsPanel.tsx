@@ -7,6 +7,7 @@ import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 
 import { StatusPill } from "@/components/admin/kit";
 import { Section, TEXT_ACTION } from "@/components/console/section";
+import { FoldPanel, FoldPanels } from "@/components/console/foldPanel";
 import { SettingRow, SettingRows } from "@/components/console/settingRow";
 
 import { WriteFailure } from "@/app/admin/writeFailure";
@@ -31,6 +32,7 @@ import {
   MonoValue,
   TestOutcome,
 } from "@/app/admin/ops/opsLanguage";
+import { groupCredentials } from "@/app/admin/ops/credentialGroups";
 import { credentialAnchor } from "@/app/admin/ops/config/configSections";
 import {
   useKekState,
@@ -148,37 +150,79 @@ export function SecretsPanel({
   }
 
   return (
-    <Section
-      title="Vendor credentials"
-      description="The vendor keys this platform holds, shown only by their last four characters."
-      info="You can install a key here and test it with the vendor, but this screen can never show you a stored key. If you need the value itself, get it from your vendor's dashboard — it is never kept anywhere you can read it back."
-    >
-      <div className="space-y-4">
+    <>
+      <Section
+        panel
+        title="Vendor credentials"
+        action={
+          listed && (
+            <span className="text-meta tabular-nums text-ink-muted">
+              {listed.filter(inForce).length} of {listed.length} set
+            </span>
+          )
+        }
+        description="The vendor keys this platform holds, shown only by their last four characters."
+        info="You can install a key here and test it with the vendor, but this screen can never show you a stored key. If you need the value itself, get it from your vendor's dashboard — it is never kept anywhere you can read it back."
+      >
+        <div className="space-y-4 empty:hidden">
+          {query.error && <ProblemNotice error={query.error} onRetry={() => query.refetch()} />}
+          {state.status === "loading" && <Skeleton rows={3} />}
 
-        {query.error && <ProblemNotice error={query.error} onRetry={() => query.refetch()} />}
-        {state.status === "loading" && <Skeleton rows={3} />}
+          {state.status === "unreadable" && (
+            <NoticeBox
+              tone="warn"
+              title="We could not read which credentials are installed"
+            >
+              <p>Do not install a key over one that may be working. The error above says why.</p>
+            </NoticeBox>
+          )}
 
-        {state.status === "unreadable" && (
-          <NoticeBox
-            tone="warn"
-            title="We could not read which credentials are installed"
-          >
-            <p>Do not install a key over one that may be working. The error above says why.</p>
-          </NoticeBox>
-        )}
-
-        {listed && (
-          <ul className="divide-y divide-line border-y border-line">
-            {listed.map((secret) => (
-              <li key={secret.key} id={credentialAnchor(secret.key)} className="scroll-mt-4 rounded-md">
-                <SecretRow secret={secret} access={access} />
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
-    </Section>
+        </div>
+      </Section>
+      {listed && (
+        <FoldPanels>
+          {groupCredentials(listed).map(({ title, held }) => (
+            <FoldPanel
+              key={title}
+              title={title}
+              aside={`${held.filter(inForce).length} of ${held.length} set`}
+              hint={missing(held)}
+              defaultOpen={listed.length <= SHORT_LIST}
+            >
+              <ul className="divide-y divide-line [&>li:first-child>div]:pt-0 [&>li:last-child>div]:pb-0">
+                {held.map((secret) => (
+                  <li
+                    key={secret.key}
+                    id={credentialAnchor(secret.key)}
+                    className="scroll-mt-4 data-[search-hit]:rounded-md"
+                  >
+                    <SecretRow secret={secret} access={access} />
+                  </li>
+                ))}
+              </ul>
+            </FoldPanel>
+          ))}
+        </FoldPanels>
+      )}
+    </>
   );
+}
+
+/** With this many credentials or fewer, every group opens. */
+const SHORT_LIST = 8;
+/** Missing keys named on a folded group before "and N more". */
+const NAMED = 3;
+
+/** A value saved here or on the server itself is the one in force. */
+function inForce(secret: PlatformSecret): boolean {
+  return secret.installed || secret.shadowed_by_env;
+}
+
+function missing(held: readonly PlatformSecret[]): string | undefined {
+  const names = held.filter((secret) => !inForce(secret)).map((secret) => credentialLabel(secret.key));
+  if (names.length === 0) return undefined;
+  const more = names.length - NAMED;
+  return `Not set: ${names.slice(0, NAMED).join(", ")}${more > 0 ? ` and ${more} more` : ""}`;
 }
 
 /**
@@ -216,7 +260,7 @@ export function SecretRow({
   const [removedRow, setRemovedRow] = useState<PlatformSecret | null>(null);
 
   return (
-    <div className="py-3.5 sm:px-2">
+    <div className="py-3.5">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
           {/* The plain vendor name first, then the machine key. `break-all` on the key:
@@ -748,6 +792,7 @@ export function KeyManagementPanel({
 
   return (
     <Section
+      panel
       title="Key management"
       description="Which master key locks the stored keys, and how many still use an older one."
       info={

@@ -2688,8 +2688,8 @@ describe("the platform configuration panel", () => {
 
     await screen.findByText("Active voice engine");
     const heading = screen.getByRole("heading", { name: "Not used by the current engine" });
-    const disclosure = heading.closest("details");
-    expect(disclosure?.open).toBe(false);
+    const disclosure = heading.closest("section");
+    expect(within(heading).getByRole("button").getAttribute("aria-expanded")).toBe("false");
     // The closed state carries the fact: how many, and which engine is in force.
     expect(disclosure?.textContent).toContain("1 setting only another engine reads");
     expect(disclosure?.textContent).toContain("The engine in force is Test engine");
@@ -2735,8 +2735,8 @@ describe("the platform configuration panel", () => {
 
     await waitFor(() =>
       expect(
-        screen.getByRole("heading", { name: "Not used by the current engine" }).closest("details")?.open,
-      ).toBe(true),
+        screen.getByRole("button", { name: "Not used by the current engine" }).getAttribute("aria-expanded"),
+      ).toBe("true"),
     );
   });
 

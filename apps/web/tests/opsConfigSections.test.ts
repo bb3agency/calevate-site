@@ -11,6 +11,7 @@ import {
   servedSections,
   suggestedSection,
 } from "@/app/admin/ops/config/configSections";
+import { groupCredentials } from "@/app/admin/ops/credentialGroups";
 import type { ConfigField, ConfigList } from "@/lib/api/opsConfig";
 
 import { OPS_CONFIG_SECTIONS, SELF_SERVE_PRICE_META, placed } from "./fixtures/opsConfig";
@@ -158,5 +159,28 @@ describe("search beyond the settings rows", () => {
     expect(find("zzzz")).toEqual([]);
     expect(suggestedSection(list([field()]), "zzzz").id).toBe("voice-engine");
     expect(suggestedSection(list([field()]), "billing thing").id).toBe("billing");
+  });
+});
+
+describe("settings with no value", () => {
+  it("finds the ones the engine in use reads, and not another engine's", () => {
+    const filter = { query: "", changedOnly: false, unsetOnly: true };
+    expect(matchesFilter(field({ value: null }), filter, "Billing")).toBe(true);
+    expect(matchesFilter(field({ value: "" }), filter, "Billing")).toBe(true);
+    expect(matchesFilter(field(), filter, "Billing")).toBe(false);
+    expect(matchesFilter(field({ value: null, used_by_current_engine: false }), filter, "Billing")).toBe(false);
+  });
+});
+
+describe("credential groups", () => {
+  it("lists every credential once, one it does not know under Other keys", () => {
+    const held = ["cartesia_api_key", "a_key_made_next_year", "plivo_auth_token"].map((key) => ({ key }));
+    const groups = groupCredentials(held);
+    expect(groups.map((group) => group.title)).toEqual([
+      "Phone and call loop",
+      "Speech and models",
+      "Other keys",
+    ]);
+    expect(groups.flatMap((group) => group.held)).toHaveLength(held.length);
   });
 });

@@ -4,6 +4,7 @@ import { useState } from "react";
 
 import { useActionFeedback } from "@/components/arc/feedback";
 import { GiveUpDialog } from "@/components/admin/giveUpDialog";
+import { Panel } from "@/components/console/panel";
 import { SECONDARY_BUTTON, formatCountOf } from "@/components/ui";
 import { useEngineGone, useLeftOnEngine, type EngineLeft } from "@/lib/api/engineSetup";
 import type { SwitchEngine } from "@/lib/api/engineSwitch";
@@ -35,47 +36,49 @@ export function EngineGone({ engine, moving }: { engine: SwitchEngine; moving: b
   if (!held || held.working + held.routes + held.numbers === 0) return null;
   const inUse = held.working > 0;
   return (
-    <section className="space-y-3" aria-labelledby="engine-gone">
-      <div>
-        <h2 id="engine-gone" className="text-heading text-ink">
-          Still recorded here
-        </h2>
-        <p className="mt-0.5 max-w-prose text-body text-ink-muted">
-          {inUse
-            ? `Agents still work on ${engineInSentence(engine.label)}. If it has stopped for good, move them first.`
-            : `${listed(held)}. If ${engineInSentence(engine.label)} has stopped for good, close them.`}
-        </p>
-      </div>
-      <button
-        type="button"
-        className={SECONDARY_BUTTON}
-        disabled={inUse || moving}
-        onClick={() => setAsking(true)}
-      >
-        This engine is gone
-      </button>
-      {asking && (
-        <GiveUpDialog
-          title={`Is ${engineInSentence(engine.label)} gone for good?`}
-          confirmLabel="Close its records"
-          anywayLabel="Close them anyway"
-          pendingLabel="Closing…"
-          status={feedback.status}
-          error={gone.error}
-          onCancel={() => setAsking(false)}
-          onConfirm={(knowingly) => gone.mutate(knowingly, { onSuccess: () => setAsking(false) })}
+    <Panel>
+      <section className="space-y-3" aria-labelledby="engine-gone">
+        <div>
+          <h2 id="engine-gone" className="text-heading text-ink">
+            Still recorded here
+          </h2>
+          <p className="mt-0.5 max-w-prose text-body text-ink-muted">
+            {inUse
+              ? `Agents still work on ${engineInSentence(engine.label)}. If it has stopped for good, move them first.`
+              : `${listed(held)}. If ${engineInSentence(engine.label)} has stopped for good, close them.`}
+          </p>
+        </div>
+        <button
+          type="button"
+          className={SECONDARY_BUTTON}
+          disabled={inUse || moving}
+          onClick={() => setAsking(true)}
         >
-          <p className="text-ink">
-            We close {listed(held)} in our records. This cannot be undone.
-          </p>
-          {held.numbers > 0 && <p>Clients stop paying for those numbers today.</p>}
-          <p>
-            {engine.label} is not told. If it still rents us a number, give that up in its own
-            console.
-          </p>
-          <p>Our checks stop asking it.</p>
-        </GiveUpDialog>
-      )}
-    </section>
+          This engine is gone
+        </button>
+        {asking && (
+          <GiveUpDialog
+            title={`Is ${engineInSentence(engine.label)} gone for good?`}
+            confirmLabel="Close its records"
+            anywayLabel="Close them anyway"
+            pendingLabel="Closing…"
+            status={feedback.status}
+            error={gone.error}
+            onCancel={() => setAsking(false)}
+            onConfirm={(knowingly) => gone.mutate(knowingly, { onSuccess: () => setAsking(false) })}
+          >
+            <p className="text-ink">
+              We close {listed(held)} in our records. This cannot be undone.
+            </p>
+            {held.numbers > 0 && <p>Clients stop paying for those numbers today.</p>}
+            <p>
+              {engine.label} is not told. If it still rents us a number, give that up in its own
+              console.
+            </p>
+            <p>Our checks stop asking it.</p>
+          </GiveUpDialog>
+        )}
+      </section>
+    </Panel>
   );
 }

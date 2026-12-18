@@ -331,7 +331,7 @@ function ModelPriceRow({
         : "text-ink-faint";
 
   return (
-    <div className="py-3.5 sm:px-2">
+    <div className="py-3.5">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <p className="text-body text-ink">
@@ -359,7 +359,7 @@ function ModelPriceRow({
         </p>
       )}
 
-      <dl className="mt-2 grid grid-cols-[minmax(0,auto)_minmax(0,1fr)] gap-x-4 gap-y-0.5 text-meta">
+      <dl className="mt-2 grid grid-cols-1 gap-x-4 gap-y-0.5 text-meta max-sm:[&>dd]:mb-1.5 sm:grid-cols-[minmax(0,auto)_minmax(0,1fr)]">
         <dt className="text-ink-muted">Input price (US$ per million tokens)</dt>
         <dd className="text-ink">
           {/* The confirmed figure as an exact string; the recorded price greyed when
@@ -658,7 +658,7 @@ function EmbeddingPricesSection({
           </p>
         </NoticeBox>
       ) : (
-        <ul className="divide-y divide-line border-t border-line">
+        <ul className="divide-y divide-line border-t border-line [&>li:last-child>div]:pb-0">
           {rows.map((row) => (
             <li key={row.model}>
               <EmbeddingPriceRow price={row} access={access} />
@@ -695,7 +695,7 @@ function EmbeddingPriceRow({
   const v = embeddingVerdict(price);
 
   return (
-    <div className="py-3.5 sm:px-2">
+    <div className="py-3.5">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <p className="text-body text-ink">
@@ -719,7 +719,7 @@ function EmbeddingPriceRow({
         </span>
       </div>
 
-      <dl className="mt-2 grid grid-cols-[minmax(0,auto)_minmax(0,1fr)] gap-x-4 gap-y-0.5 text-meta">
+      <dl className="mt-2 grid grid-cols-1 gap-x-4 gap-y-0.5 text-meta max-sm:[&>dd]:mb-1.5 sm:grid-cols-[minmax(0,auto)_minmax(0,1fr)]">
         <dt className="text-ink-muted">Used for</dt>
         <dd className="text-ink">{price.used_for}</dd>
         <dt className="text-ink-muted">Input price (US$ per million tokens)</dt>
@@ -981,7 +981,7 @@ function TtsPriceRow({
   const v = ttsVerdict(price);
 
   return (
-    <div className="py-3.5 sm:px-2">
+    <div className="py-3.5">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           {/* VENDOR, then the tier the client reads, then the synthesizer model. Three
@@ -1008,7 +1008,7 @@ function TtsPriceRow({
         </span>
       </div>
 
-      <dl className="mt-2 grid grid-cols-[minmax(0,auto)_minmax(0,1fr)] gap-x-4 gap-y-0.5 text-meta">
+      <dl className="mt-2 grid grid-cols-1 gap-x-4 gap-y-0.5 text-meta max-sm:[&>dd]:mb-1.5 sm:grid-cols-[minmax(0,auto)_minmax(0,1fr)]">
         <dt className="text-ink-muted">Price (₹ per 1,000 characters)</dt>
         <dd className="text-ink">
           {price.inr_per_1k_chars ? (
@@ -1261,7 +1261,7 @@ function InrLlmPriceRow({
   const label = lookup(INR_MODEL_LABELS, price.model);
 
   return (
-    <div className="py-3.5 sm:px-2">
+    <div className="py-3.5">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <p className="text-body text-ink">{label ?? <MonoValue>{price.model}</MonoValue>}</p>
@@ -1285,7 +1285,7 @@ function InrLlmPriceRow({
         </span>
       </div>
 
-      <dl className="mt-2 grid grid-cols-[minmax(0,auto)_minmax(0,1fr)] gap-x-4 gap-y-0.5 text-meta">
+      <dl className="mt-2 grid grid-cols-1 gap-x-4 gap-y-0.5 text-meta max-sm:[&>dd]:mb-1.5 sm:grid-cols-[minmax(0,auto)_minmax(0,1fr)]">
         <dt className="text-ink-muted">Input (₹ per million tokens)</dt>
         <dd className="text-ink">
           <InrFigure attested={price.in_inr_per_mtok} reference={price.reference_in_inr_per_mtok} />

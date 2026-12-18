@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 
-import { HAIRLINE_LIST } from "@/components/admin/kit";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import {
   FIELD,
@@ -106,7 +105,7 @@ function VoicesByLanguage({ engine, voices }: { engine: EngineName; voices: Voic
           </p>
           <ul
             aria-label={`${name} voices`}
-            className={`${HAIRLINE_LIST} max-h-96 overflow-x-hidden overflow-y-auto overscroll-contain`}
+            className={`divide-y divide-line border-y border-line max-h-96 overflow-x-hidden overflow-y-auto overscroll-contain`}
           >
             {shown.map((voice) => {
               const saving = offer.isPending && offer.variables.voiceId === voice.voice_id;

@@ -51,7 +51,16 @@ type Access = { allowed: boolean; reason: string | null };
  * A setting the current engine does not read is drawn quieter, with its meta line naming
  * the engine it is for. It stays editable: an operator prepares an engine switch here.
  */
-export function ConfigRow({ field, access }: { field: ConfigField; access: Access }) {
+export function ConfigRow({
+  field,
+  access,
+  suggested,
+}: {
+  field: ConfigField;
+  access: Access;
+  /** What this setting should hold for the choice being set up: the form opens with it filled in. */
+  suggested?: ConfigValue;
+}) {
   const recessive = !field.used_by_current_engine;
   const [open, setOpen] = useState(false);
   const [resetting, setResetting] = useState(false);
@@ -62,16 +71,16 @@ export function ConfigRow({ field, access }: { field: ConfigField; access: Acces
 
   return (
     // The id is what a `?setting=` deep link scrolls to and outlines (`settingAnchor`).
-    <div id={settingAnchor(field.key)} className="scroll-mt-4 rounded-md py-3.5">
+    <div id={settingAnchor(field.key)} className="scroll-mt-4 py-3.5 data-[search-hit]:rounded-md">
       <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
         <p
           className={`min-w-0 flex-1 basis-48 text-body font-medium [overflow-wrap:anywhere] ${recessive ? "text-ink-muted" : "text-ink"}`}
         >
           {field.label}
         </p>
-        <div className="ml-auto flex min-w-0 max-w-full flex-wrap items-baseline justify-end gap-x-4 gap-y-1 sm:max-w-[60%]">
+        <div className="flex w-full min-w-0 flex-wrap items-baseline justify-between gap-x-4 gap-y-1 sm:ml-auto sm:w-auto sm:max-w-[60%] sm:justify-end">
           <p
-            className={`min-w-0 text-right text-body tabular-nums [overflow-wrap:anywhere] ${notSet || recessive ? "text-ink-muted" : "text-ink"}`}
+            className={`min-w-0 text-body tabular-nums sm:text-right [overflow-wrap:anywhere] ${notSet || recessive ? "text-ink-muted" : "text-ink"}`}
           >
             {shown(field.value)}
           </p>
@@ -94,7 +103,18 @@ export function ConfigRow({ field, access }: { field: ConfigField; access: Acces
       </div>
 
       <p className="mt-0.5 max-w-prose text-meta text-ink-muted [text-wrap:pretty]">{field.description}</p>
-      <MetaLine field={field} recessive={recessive} />
+      {/* Opened, the details take the whole row under the state. */}
+      <div className="flex flex-wrap items-baseline gap-x-4">
+        <MetaLine field={field} recessive={recessive} />
+        <Disclosure
+          variant="inline"
+          headingLevel={3}
+          title="Details"
+          className="border-b-0! [&>summary]:w-fit [&>summary]:gap-1.5 [&>summary]:py-0.5 [&>summary_h3]:text-meta [&>summary_h3]:text-ink-muted [&>div]:pb-1 [&[open]]:basis-full"
+        >
+          <TechnicalDetails field={field} recessive={recessive} />
+        </Disclosure>
+      </div>
       {field.source === "db" && field.note && (
         <p className="mt-0.5 truncate text-meta text-ink-muted" title={field.note}>
           &ldquo;{field.note}&rdquo;
@@ -108,6 +128,12 @@ export function ConfigRow({ field, access }: { field: ConfigField; access: Acces
         <p className="mt-1 max-w-prose text-meta text-ink-muted">
           Can&apos;t edit: this screen and the platform are on different versions. Reload once
           both are updated.
+        </p>
+      )}
+
+      {suggested !== undefined && suggested !== field.value && (
+        <p className="mt-1 max-w-prose text-meta text-warn [overflow-wrap:anywhere]">
+          This choice needs {shown(suggested)}. Change has it filled in.
         </p>
       )}
 
@@ -127,15 +153,6 @@ export function ConfigRow({ field, access }: { field: ConfigField; access: Acces
         />
       )}
 
-      <Disclosure
-        variant="inline"
-        headingLevel={4}
-        title="Details"
-        className="mt-0.5 border-b-0! [&>summary]:w-fit [&>summary]:py-1 [&>summary_h4]:text-meta [&>summary_h4]:text-ink-muted [&>div]:pb-1"
-      >
-        <TechnicalDetails field={field} recessive={recessive} />
-      </Disclosure>
-
       {/* Re-read on EVERY render: a refetch that turns the key env-pinned takes the form
           away, because the write it would send is one the API now refuses. */}
       <Drawer
@@ -149,6 +166,7 @@ export function ConfigRow({ field, access }: { field: ConfigField; access: Acces
           <ConfigForm
             field={field}
             basis={tag}
+            start={suggested}
             onDone={() => setOpen(false)}
             onWritten={(write) => {
               setReceipt(write);

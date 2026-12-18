@@ -59,7 +59,7 @@ export function InCallDataUsePanel({
         {query.error != null && <ProblemNotice error={query.error} onRetry={() => void query.refetch()} />}
         {query.error == null && !query.data && <Skeleton rows={2} label="Reading the in-call attestation" />}
         {query.data && (
-          <ul className="divide-y divide-line border-y border-line">
+          <ul className="divide-y divide-line">
             {query.data.providers.map((row) => (
               <li key={row.provider}>
                 <InCallRow row={row} statement={query.data.statement} access={access} />
@@ -81,7 +81,7 @@ function InCallRow({ row, statement, access }: { row: InCallDataUse; statement: 
   const attested = row.attested_at !== null;
 
   return (
-    <div className="py-3.5 sm:px-2">
+    <div className="py-3.5">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <p className="text-body text-ink">{providerLabel(row.provider)}</p>

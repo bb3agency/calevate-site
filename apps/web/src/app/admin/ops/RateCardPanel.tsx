@@ -739,7 +739,7 @@ function ScheduledCards({
           Nothing is scheduled. The card above prices every new purchase.
         </p>
       ) : (
-        <ul className="divide-y divide-line border-y border-line">
+        <ul className="divide-y divide-line">
           {scheduled.map((pending) => (
             <li key={pending.effective_from}>
               <ScheduledCard pending={pending} inForce={card} access={access} />
@@ -762,7 +762,7 @@ function ScheduledCard({
 }) {
   const [open, setOpen] = useState(false);
   return (
-    <div className="py-3.5 sm:px-2">
+    <div className="py-3.5">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <p className="text-body text-ink">
           <CalendarClock aria-hidden className="mr-1 inline h-3.5 w-3.5" />
