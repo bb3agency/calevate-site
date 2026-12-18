@@ -11,10 +11,12 @@
  * and there is no admin-realm spelling of it.
  */
 
+import type { components } from "@/lib/api/schema";
 import { clientConsoleUrl } from "@/lib/consoleOrigin";
 
 import { nextFromLocation } from "./nextPath";
 import { createRealmAuthn } from "./realm";
+import { rememberSession } from "./signedOutNotice";
 import { authnRequest } from "./transport";
 
 /** The client realm's session. One instance, module-scoped, never re-created. */
@@ -78,6 +80,28 @@ export async function acceptInvitation(input: {
  */
 export function clientSignedInDestination(): string {
   return clientConsoleUrl(nextFromLocation(CLIENT_CONSOLE_PATH) ?? CLIENT_CONSOLE_PATH);
+}
+
+type SessionStatus = components["schemas"]["SessionStatusOut"];
+
+/**
+ * Whether this visitor holds a usable client session: the public pages' question.
+ *
+ * Not `restore`: `GET /session` answers a visitor with no session 401, and the browser
+ * prints every 401 as a console error that no script can silence, so every anonymous
+ * visit to a public page logged one. `GET /session/status` runs the same checks and
+ * answers 200 with a boolean. It goes through `clientAuthn.request`, so it waits behind a
+ * rotation like every other reader of the cookie.
+ *
+ * A yes leaves the same tab mark a restore that answered `ready` leaves
+ * (`signedOutNotice.ts`), so the cookie notice's account of the home page stays true.
+ */
+export async function readClientSignedIn(signal?: AbortSignal): Promise<boolean> {
+  const { signed_in } = await clientAuthn.request<SessionStatus>("/session/status", {
+    signal,
+  });
+  if (signed_in) rememberSession(clientAuthn.realm);
+  return signed_in;
 }
 
 // ─────────────────────── self-serve account and Google sign-in (D-703) ───────────────

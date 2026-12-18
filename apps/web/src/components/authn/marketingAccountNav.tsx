@@ -23,22 +23,23 @@
  * this page sees the signed-out header, which is correct — they have no client session,
  * and the door it offers is not theirs.
  *
- * THE `"guest"` AUDIENCE, for §5.4's reason: the console and the guest pages keep separate
- * `blocked` flags, so a failed restore here cannot convince the console that restore is
- * impossible — nor the sign-in page, whose whole job is to fix that.
+ * NOT A SESSION RESTORE. The header needs a yes or no, and most visitors here have no
+ * session, so it asks `readClientSignedIn`, which answers a stranger 200 rather than the
+ * 401 a restore gets (and the browser prints as an error on every load). It touches none
+ * of the realm's restore state, so it cannot convince the console or the sign-in page of
+ * anything either.
  */
 
 import { ArrowRight, LayoutDashboard } from "lucide-react";
 import Link from "next/link";
-import { createContext, useContext, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 
 import {
   CLIENT_ACCOUNT_PATH,
   CLIENT_CONSOLE_PATH,
   CLIENT_SIGN_IN_PATH,
-  clientAuthn,
+  readClientSignedIn,
 } from "@/lib/authn/clientAuthn";
-import { useRealmSession } from "@/lib/authn/useRealmSession";
 import { clientConsoleUrl } from "@/lib/consoleOrigin";
 
 // Absolute for the same reason as the console link: this header renders on the apex, and
@@ -75,12 +76,22 @@ const SignedIn = createContext(false);
  * menu's account item. Two hooks would be two restore round trips on a marketing page.
  */
 export function MarketingAccountProvider({ children }: { children: ReactNode }) {
-  const { status, session } = useRealmSession(clientAuthn, "guest");
-  // SIGNED IN ONLY WHEN THE SERVER SAID SO. `restoring` and every failure render the
-  // signed-out header: a marketing page that hid its sign-in link because a request was
-  // in flight would strand somebody whose session had in fact expired, on the one page
-  // that can send them to fix it.
-  return <SignedIn.Provider value={status === "ready" && session !== null}>{children}</SignedIn.Provider>;
+  const [signedIn, setSignedIn] = useState(false);
+  useEffect(() => {
+    const abandoned = new AbortController();
+    readClientSignedIn(abandoned.signal).then(
+      (yes) => {
+        if (!abandoned.signal.aborted) setSignedIn(yes);
+      },
+      // SIGNED IN ONLY WHEN THE SERVER SAID SO. A failed or pending answer keeps the
+      // signed-out header: a marketing page that hid its sign-in link because a request
+      // failed would strand somebody whose session had in fact expired, on the one page
+      // that can send them to fix it.
+      () => undefined,
+    );
+    return () => abandoned.abort();
+  }, []);
+  return <SignedIn.Provider value={signedIn}>{children}</SignedIn.Provider>;
 }
 
 /**

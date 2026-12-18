@@ -253,6 +253,14 @@ class InviteAcceptWithPasswordIn(BaseModel):
     name: str | None = Field(default=None, max_length=200)
 
 
+class SessionStatusOut(BaseModel):
+    """Whether the caller holds a usable client session, and nothing else."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    signed_in: bool
+
+
 class InviteAcceptWithPasswordOut(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -500,6 +508,44 @@ def _realm_router(realm: str) -> APIRouter:
             mfa_complete=verified.mfa_verified_at is not None,
             policy=verified.policy,
         )
+
+    if realm != bootstrap.ADMIN_REALM:
+
+        @router.get(
+            "/session/status",
+            response_model=SessionStatusOut,
+            summary="Whether this visitor is signed in, for the public pages' header",
+        )
+        async def session_status(request: Request) -> SessionStatusOut:
+            """`GET /session` for a page where being signed out is the normal case.
+
+            The marketing header only needs a yes or no, and most of its visitors have no
+            session. `GET /session` answers them 401, which is right for the console's
+            bootstrap but which every browser prints as a console error on every public
+            page load, and a script cannot silence it. So the same checks run here and every
+            refusal becomes `signed_in: false` with a 200.
+
+            Only the `auth` refusals are folded in: a session that is absent, dead, waiting
+            on its second factor, or whose account went away. Anything else (the database
+            down, a rate limit) still fails, so the header keeps its signed-out default
+            rather than being told something false. Client realm only: an operator's state
+            has no business on a public page (`MarketingAccountNav`).
+            """
+            if not get_settings().first_party_auth_enabled or not read_token(request, realm):
+                return SessionStatusOut(signed_in=False)
+            try:
+                verified = await _authenticated(request, realm)
+                await _session_out(
+                    realm,
+                    verified.subject_id,
+                    mfa_complete=verified.mfa_verified_at is not None,
+                    policy=verified.policy,
+                )
+            except ProblemError as refusal:
+                if refusal.kind != "auth":
+                    raise
+                return SessionStatusOut(signed_in=False)
+            return SessionStatusOut(signed_in=True)
 
     @router.post(
         "/session/refresh",

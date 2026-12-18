@@ -62701,6 +62701,21 @@
         "title": "SessionOut",
         "type": "object"
       },
+      "SessionStatusOut": {
+        "additionalProperties": false,
+        "description": "Whether the caller holds a usable client session, and nothing else.",
+        "properties": {
+          "signed_in": {
+            "title": "Signed In",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "signed_in"
+        ],
+        "title": "SessionStatusOut",
+        "type": "object"
+      },
       "SetCallCapIn": {
         "additionalProperties": false,
         "description": "`null` clears the override and restores the platform default. It is NOT\nunlimited \u2014 there is no way to express an uncapped agent, by design.",
@@ -98491,6 +98506,34 @@
           }
         },
         "summary": "Exchange a live session for a fresh token, keeping its lifetime",
+        "tags": [
+          "auth-client"
+        ]
+      }
+    },
+    "/v1/auth/client/session/status": {
+      "get": {
+        "description": "`GET /session` for a page where being signed out is the normal case.\n\nThe marketing header only needs a yes or no, and most of its visitors have no\nsession. `GET /session` answers them 401, which is right for the console's\nbootstrap but which every browser prints as a console error on every public\npage load, and a script cannot silence it. So the same checks run here and every\nrefusal becomes `signed_in: false` with a 200.\n\nOnly the `auth` refusals are folded in: a session that is absent, dead, waiting\non its second factor, or whose account went away. Anything else (the database\ndown, a rate limit) still fails, so the header keeps its signed-out default\nrather than being told something false. Client realm only: an operator's state\nhas no business on a public page (`MarketingAccountNav`).",
+        "operationId": "session_status_v1_auth_client_session_status_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionStatusOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Whether this visitor is signed in, for the public pages' header",
         "tags": [
           "auth-client"
         ]
