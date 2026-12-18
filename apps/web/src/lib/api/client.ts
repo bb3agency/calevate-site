@@ -304,7 +304,7 @@ export class TransportProblem extends ApiProblem {
           ? "Stay on this page and try again."
           : "Try again in a moment. If it keeps happening, contact us."
         : interrupted
-          ? "Check whether it did before you try again."
+          ? "Check whether it did before you try again. Stay on this page until it finishes."
           : "Check whether it did before you try again. If it keeps happening, contact us.",
       retryable: true,
       // `ProblemNotice` renders this as the support reference for `transient`, and it is

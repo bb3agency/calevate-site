@@ -334,6 +334,11 @@ export const UNSWEPT_SCREENS: Record<string, string> = {
     "under jsdom `redirect()` throws `NEXT_REDIRECT`. What it redirects TO is swept. " +
     "CLOSED BY: deleting the file, a decision about old links."
   ),
+  "login/page.tsx": (
+    "a server redirect into auth/sign-in for the address people and old links guess — it " +
+    "renders no markup to scan, and under jsdom `permanentRedirect()` throws. What it " +
+    "redirects TO is swept. CLOSED BY: deleting the file, a decision about old links."
+  ),
   "c/[slug]/setup/page.tsx": (
     "a server redirect into c/[slug]/settings/business?mode=steps: Business setup is the " +
     "business profile asked one question at a time, a mode of that screen — it renders no " +
