@@ -13,7 +13,7 @@ Updated 14 Dec 2026. Claude's reminders are set for 16 and 23 Dec at 10:00.
 
 | By | Step | Why |
 |---|---|---|
-| now | A4: file the new Udyam registration as WHYB Voice | Plivo's KYC needs the new certificate |
+| now | C1: send Plivo's business KYC with the new certificate, UDYAM-AP-04-0159986 | No agent can answer on Plivo without it |
 | now | A1: search the name | Before money is spent on the name |
 | the day the new certificate arrives | C1: send Plivo's business KYC with it | No agent can answer on Plivo without it |
 | 23 Dec | Ask Plivo where the KYC stands, if it is not approved | Eight days left |
@@ -39,16 +39,12 @@ Updated 14 Dec 2026. Claude's reminders are set for 16 and 23 Dec at 10:00.
 
 - [ ] **A3. Keep `calevate.tech` renewed** for at least 12 months after the switch. Old emails,
       bookmarks and registered callbacks point at it.
-- [ ] **A4. Udyam: a new registration as WHYB Voice.** On 14 Dec 2026 Umesh submitted the
-      cancellation of `UDYAM-AP-04-0146106`; Umesh confirmed on 18 Dec 2026 that it is cancelled.
-      1. (Done) The old registration is cancelled.
-      2. File the new registration with the enterprise name `WHYB Voice`, and download the certificate.
-         NOT KNOWN: whether the same PAN is accepted straight after a cancellation, and how long the
-         cancellation takes. Ask the Udyam helpline, +91 8308809334, Monday to Friday, 10:00 to 18:00.
-      3. Tell Claude the name, number, date, type, NIC code and city as printed. The website refuses to
-         build for the live server until this is done, because the legal pages name the enterprise.
-         Claude then enters the details and sets the pages' "In force from" date, which still says
-         2 September 2026, to launch day.
+- [x] **A4. Udyam: done, 18 Dec 2026.** The Calevate registration (`UDYAM-AP-04-0146106`) was
+      cancelled, and the new one is **`UDYAM-AP-04-0159986`**, enterprise WHYB VOICE, Micro, Services,
+      NIC 62013, incorporation and commencement 24/08/2026, registered 18/12/2026, same Guntur
+      address. The PDF is `D:\Agency\calevate\WHYB Voice Udyam Registration Certificate.pdf`
+      (keep a copy somewhere safe; never commit it). The legal pages now print the new number
+      (commit f43335633); their "In force from" date is set on launch day.
 - [ ] **A5. Social handles and the Google Business profile** in the new name, if wanted.
 - [x] **A6. Artwork.** Chosen 14 Dec 2026 and in place everywhere the code shows a logo. For the
       accounts below (Google, Meta, Razorpay, Zoho, HubSpot, social), upload
