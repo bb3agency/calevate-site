@@ -130,6 +130,7 @@ const CONVERTED: readonly LookRoute[] = [
   { path: "/admin/ops/config" },
   { path: "/admin/ops/engine" },
   { path: "/admin/ops/voices" },
+  { path: "/admin/ops", exact: true },
 ];
 
 /** Never converted (founder, 14 Dec 2026: campaigns stay exactly as they are). Wins over any entry above. */

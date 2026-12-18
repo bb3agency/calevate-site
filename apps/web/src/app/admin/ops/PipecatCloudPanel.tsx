@@ -2,9 +2,8 @@
 
 import { useState } from "react";
 
-import { HAIRLINE_LIST } from "@/components/admin/kit";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
-import { Section } from "@/components/console/section";
+import { StatusPill } from "@/components/console/statusPill";
 import {
   FIELD,
   FIELD_LABEL,
@@ -28,6 +27,7 @@ import {
 } from "@/lib/api/pipecatCloud";
 
 import type { OpsAccess } from "./opsAccess";
+import { ToolFold } from "./ToolFold";
 
 /**
  * OUR CALL LOOP ON PIPECAT CLOUD. Primary job: *is it up, how full is it, and fix the two things
@@ -46,11 +46,26 @@ export function PipecatCloudPanel({
 }) {
   const overview = usePipecatCloud(access.allowed);
   if (!access.allowed) return null;
+  const hostedHere = overview.data?.runs_on === "pipecat_cloud";
   return (
-    <Section
+    <ToolFold
+      id="pipecat-cloud"
       title="Call loop on Pipecat Cloud"
       headingLevel={headingLevel}
       description="Instances, live calls, secret and warm-instance cost."
+      read={overview.error ? "failed" : overview.data ? "read" : "reading"}
+      owed={hostedHere && overview.data?.connected === true && !overview.data.agent?.available}
+      state={
+        !overview.data ? null : !hostedHere ? (
+          "Our own server"
+        ) : !overview.data.connected ? (
+          "Not connected"
+        ) : (
+          <StatusPill tone={overview.data.agent?.available ? "ok" : "stop"}>
+            {overview.data.agent ? (overview.data.agent.available ? "Takes calls" : "Not taking calls") : "No agent yet"}
+          </StatusPill>
+        )
+      }
     >
       {overview.error ? (
         <ProblemNotice error={overview.error} onRetry={() => void overview.refetch()} />
@@ -67,7 +82,7 @@ export function PipecatCloudPanel({
       ) : (
         <Hosted data={overview.data} />
       )}
-    </Section>
+    </ToolFold>
   );
 }
 
@@ -181,9 +196,9 @@ function ActiveSessions({ data }: { data: PipecatCloudOverview }) {
   const active = data.active ?? [];
   if (active.length === 0) return <p className="text-meta text-ink-muted">No call is on.</p>;
   return (
-    <ul className={HAIRLINE_LIST} aria-label="Pipecat Cloud sessions">
+    <ul className="divide-y divide-line" aria-label="Pipecat Cloud sessions">
       {active.map((row) => (
-        <li key={row.session_id} className="py-3">
+        <li key={row.session_id} className="py-3 first:pt-0 last:pb-0">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
             <p className="min-w-0 flex-1 font-mono text-meta [overflow-wrap:anywhere]">
               {row.session_id}
@@ -213,7 +228,7 @@ function SessionDetail({ sessionId }: { sessionId: string }) {
   if (!seen.data) return <Skeleton rows={1} />;
   const row = seen.data;
   return (
-    <div className="mt-3 space-y-3 rounded-md border border-line p-3">
+    <div className="mt-3 space-y-3 border-l-2 border-line pl-3">
       <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-meta">
         <dt className="text-ink-muted">Start</dt>
         <dd>
@@ -373,7 +388,7 @@ function Logs() {
   if (logs.error) return <ProblemNotice error={logs.error} onRetry={() => void logs.refetch()} />;
   if (!logs.data) return <Skeleton rows={2} />;
   return (
-    <ul className={HAIRLINE_LIST} aria-label="Pipecat Cloud log lines">
+    <ul className="divide-y divide-line" aria-label="Pipecat Cloud log lines">
       {logs.data.lines.map((line, index) => (
         <li key={index} className="py-1 font-mono text-meta [overflow-wrap:anywhere]">
           {line.at ? `${formatIST(line.at)} ` : ""}

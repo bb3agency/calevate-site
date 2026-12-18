@@ -149,7 +149,7 @@ export function EngineDriftPanel({ drift }: { drift: EngineDriftState }) {
               </tr>
               <tr>
                 <td className="py-0.5 text-ink-muted">Oldest check</td>
-                <td className="py-0.5 text-right">
+                <td className="whitespace-nowrap py-0.5 text-right">
                   {swept ? formatIST(read.oldest_checked_at) : "never"}
                 </td>
               </tr>

@@ -1,6 +1,6 @@
 "use client";
 
-import { Section } from "@/components/console/section";
+import { StatusPill } from "@/components/console/statusPill";
 import { useState } from "react";
 import { CheckCircle2, Lock, TriangleAlert } from "lucide-react";
 
@@ -27,6 +27,7 @@ import { Term } from "@/lib/glossary";
 import { tmStatusCopy } from "@/app/admin/ops/opsLanguage";
 
 import type { OpsAccess } from "./opsAccess";
+import { ToolFold } from "./ToolFold";
 
 // The five statuses in the order they are offered. The human label and one-line
 // explanation for each come from `tmStatusCopy` (opsLanguage), so the select, the status
@@ -101,21 +102,11 @@ export function TmRegistrationPanel({
   const ready = confirm === confirmWord;
 
   return (
-    <Section
+    // No gate reads it, so it is a record to look up rather than something to watch.
+    <ToolFold
+      id="registration"
       title="Our telemarketer registration"
-      action={
-        editing ? undefined : (
-          <button
-            type="button"
-            onClick={() => setEditing(true)}
-            disabled={!access.allowed}
-            title={access.reason ?? undefined}
-            className={SECONDARY_BUTTON_SM}
-          >
-            Record a change
-          </button>
-        )
-      }
+      state={<StatusPill tone={live ? "ok" : "neutral"}>{live ? "Live" : "Not required"}</StatusPill>}
     >
       <div className="space-y-4">
         <p className="text-body text-ink-muted">
@@ -170,6 +161,18 @@ export function TmRegistrationPanel({
               . No outbound gate reads it.
             </span>
           </p>
+        )}
+
+        {!editing && (
+          <button
+            type="button"
+            onClick={() => setEditing(true)}
+            disabled={!access.allowed}
+            title={access.reason ?? undefined}
+            className={SECONDARY_BUTTON_SM}
+          >
+            Record a change
+          </button>
         )}
 
         {!editing && !access.allowed && access.reason && (
@@ -306,7 +309,7 @@ export function TmRegistrationPanel({
         </form>
         )}
       </div>
-    </Section>
+    </ToolFold>
   );
 }
 

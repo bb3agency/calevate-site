@@ -125,6 +125,7 @@ export function LoadShedPanel({ state, access }: { state: PlatformState; access:
 
   return (
     <Section
+      panel
       title="Protective slowdown"
       info={
         <p>

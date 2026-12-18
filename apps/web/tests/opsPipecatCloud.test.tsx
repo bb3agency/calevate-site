@@ -115,6 +115,9 @@ describe("PipecatCloudPanel", () => {
       },
       [`POST ${PIPECAT_CLOUD_PATH}/secrets/sync`]: { queued: true },
     });
+    // Taking calls, so it stands folded with that on its row.
+    expect(await screen.findByText("Takes calls", { selector: "span" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Call loop on Pipecat Cloud" }));
     fireEvent.click(await screen.findByRole("button", { name: "Save instances" }));
     await waitFor(() => expect(calls.some((c) => c.method === "PUT")).toBe(true));
     expect(calls.find((c) => c.method === "PUT")?.headers["X-Confirm-Action"]).toBe(

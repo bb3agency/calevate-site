@@ -40,14 +40,14 @@ export function EngineHealthPanel() {
   const title = "Is the voice platform answering?";
   if (health.isLoading) {
     return (
-      <Section title={title}>
+      <Section panel title={title}>
         <Skeleton rows={2} />
       </Section>
     );
   }
   if (health.error || !health.data) {
     return (
-      <Section title={title}>
+      <Section panel title={title}>
         <ProblemNotice error={health.error} onRetry={() => void health.refetch()} />
       </Section>
     );
@@ -55,6 +55,7 @@ export function EngineHealthPanel() {
   const data = health.data;
   return (
     <Section
+      panel
       title={title}
       info={
         <p>
@@ -78,7 +79,7 @@ export function EngineHealthPanel() {
           Answering
         </p>
       )}
-      <dl className="mt-3 grid grid-cols-1 gap-x-6 gap-y-2 text-body sm:grid-cols-[max-content_1fr]">
+      <dl className="mt-3 grid grid-cols-[minmax(0,10rem)_minmax(0,1fr)] gap-x-4 gap-y-2 text-body">
         <dt className="text-ink-muted">Failed in a row</dt>
         <dd className="text-ink tabular-nums">{data.consecutive_failures}</dd>
         <dt className="text-ink-muted">Last failure</dt>
