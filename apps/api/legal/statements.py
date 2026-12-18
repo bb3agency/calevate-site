@@ -44,15 +44,28 @@ versions are published.
 
 from __future__ import annotations
 
-from apps.api.legal.catalogue import PENDING_LEGAL_REVIEW, version_of
+from apps.api.legal.catalogue import PENDING_LEGAL_REVIEW, _split, version_of
 
 #: Bump WITH the text, never separately — two deployments whose `acceptance-v1` says
 #: different things is the one failure `statement_version` exists to prevent. The review
 #: state is carried by `version_of`, exactly as it is for a document, so a stored row says
 #: which of the two statements below the person actually read.
-_STATEMENT_REVISION = "1"
+_STATEMENT_REVISION = "2"
 
 PROVISIONAL_STATEMENT = (
+    "I accept the Terms of Service, the Privacy Policy, the Data Processing Addendum and "
+    "the Acceptable Use Policy on behalf of this business, and I confirm I am authorised "
+    "to do so. I understand that these are drafts: they have not been reviewed by a "
+    "lawyer, and some of the facts they need are still blank and are shown as markers on "
+    "the page. I understand that I will be asked to accept these documents again when the "
+    "reviewed versions are published."
+)
+
+#: Revision 1, before the rename (D-1127), which named the old product. Kept because stored
+#: acceptances recorded `1` and `1+pre-review`, and a recorded version is evidence only while
+#: the words it names can still be produced. Revision 1's reviewed statement is
+#: `REVIEWED_STATEMENT`, unchanged.
+PROVISIONAL_STATEMENT_V1 = (
     "I accept the Terms of Service, the Privacy Policy, the Data Processing Addendum and "
     "the Acceptable Use Policy on behalf of this business, and I confirm I am authorised "
     "to do so. I understand that these are drafts: they have not been reviewed by a "
@@ -84,6 +97,16 @@ def statement_text() -> str:
     return PROVISIONAL_STATEMENT if PENDING_LEGAL_REVIEW else REVIEWED_STATEMENT
 
 
+def statement_for(version: str) -> str:
+    """The words a stored `statement_version` names."""
+    revision, provisional = _split(version)
+    if revision not in ("1", _STATEMENT_REVISION):
+        raise ValueError(f"no statement revision {revision!r}")
+    if not provisional:
+        return REVIEWED_STATEMENT
+    return PROVISIONAL_STATEMENT_V1 if revision == "1" else PROVISIONAL_STATEMENT
+
+
 def statement_version() -> str:
     """The version a row records for the wording in force."""
     return version_of(_STATEMENT_REVISION)
@@ -92,7 +115,9 @@ def statement_version() -> str:
 __all__ = [
     "PROVISIONAL_NOTICE",
     "PROVISIONAL_STATEMENT",
+    "PROVISIONAL_STATEMENT_V1",
     "REVIEWED_STATEMENT",
+    "statement_for",
     "statement_text",
     "statement_version",
 ]

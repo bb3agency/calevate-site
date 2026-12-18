@@ -42,6 +42,7 @@ KEEP = re.compile(
     # Spellings older payments, receivers and databases still use (rename_compatibility_test).
     r"|calevate_(?:tenant_id|pack_id|app)\b|\"calevate_\"|[Xx]-[Cc]alevate-|Calevate-Version"
     r"|current_database\(\) = 'calevate'"
+    r"|that Calevate will ask me to accept"
     r"|(?:docs/research/[^`\n]*?/)Calevate[^`\n/]*"
     r"|project calevate-prod"
     # The founder's own words, quoted.

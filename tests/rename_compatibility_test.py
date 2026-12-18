@@ -56,3 +56,13 @@ async def test_a_delivery_carries_both_header_spellings(monkeypatch: pytest.Monk
     assert result.delivered
     for suffix in ("Signature", "Timestamp", "Event", "Delivery"):
         assert seen[f"x-calevate-{suffix.lower()}"] == seen[f"x-whyb-{suffix.lower()}"]
+
+
+def test_a_stored_acceptance_still_names_the_words_it_recorded() -> None:
+    """FAILS IF: changing the provisional statement erased what earlier acceptances read."""
+    from apps.api.legal import statements
+
+    assert "Calevate will ask me" in statements.statement_for("1+pre-review")
+    assert "Calevate" not in statements.statement_for("2+pre-review")
+    assert statements.statement_for("1") == statements.statement_for("2")
+    assert statements.statement_for(statements.statement_version()) == statements.statement_text()
