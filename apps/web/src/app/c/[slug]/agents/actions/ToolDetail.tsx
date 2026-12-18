@@ -14,7 +14,7 @@ import { ConfirmDialog } from "@/components/confirmDialog";
 import { TEXT_ACTION, TEXT_ACTION_DANGER } from "@/components/console/section";
 import { ServiceLogo } from "@/components/console/serviceLogo";
 import { SettingRow, SettingRows } from "@/components/console/settingRow";
-import { Disclosure, ProblemNotice, RestrictionNote, ToggleSwitch } from "@/components/ui";
+import { Disclosure, ProblemNotice, RestrictionNote, SECONDARY_BUTTON_SM, ToggleSwitch } from "@/components/ui";
 import {
   useCredentials,
   useDeleteAction,
@@ -29,6 +29,14 @@ import { toolLogo, toolProblem, toolSummary } from "./jobs";
 import { KINDS } from "./params";
 import { RunsPanel, TestPanel } from "./ToolRow";
 import { useSwitchOnWithheld } from "./viewAsWithheld";
+
+/** The one press that fixes each `toolProblem`: every one is fixed in the action's own form. */
+const FIX_LABEL: Record<string, string> = {
+  "Not connected": "Choose an account",
+  "WhatsApp not connected": "Choose an account",
+  "Needs a template": "Add a template",
+  "Needs an address": "Add the address",
+};
 
 export function ToolDetail({
   tool,
@@ -116,9 +124,14 @@ export function ToolDetail({
           <SettingRow label="What your agent is told" value={tool.description} action={change} />
         </SettingRows>
         {problem ? (
-          <p className="mt-3 text-meta text-warn">
-            {problem}. It won&apos;t work until fixed.
-          </p>
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+            <p className="text-meta text-warn">{problem}. It won&apos;t work until fixed.</p>
+            {editableKind ? (
+              <button type="button" className={SECONDARY_BUTTON_SM} onClick={() => setChanging(true)}>
+                {FIX_LABEL[problem] ?? "Fix it"}
+              </button>
+            ) : null}
+          </div>
         ) : null}
       </div>
 

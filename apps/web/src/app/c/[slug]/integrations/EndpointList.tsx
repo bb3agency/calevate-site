@@ -115,6 +115,7 @@ export function EndpointList({
       id: "action",
       header: "Action",
       align: "right",
+      card: "block",
       cell: (endpoint) =>
         endpoint.active ? (
           // These open a dialog; while a stop or a new secret is being sent, the dialog's own

@@ -115,7 +115,10 @@ const CARD_TITLE =
 // draw its column's name from `data-label`, a label with nothing beside it.
 const CARD_FIELD =
   "max-sm:flex max-sm:items-baseline max-sm:justify-between max-sm:gap-4 max-sm:p-0 max-sm:py-0.5 max-sm:text-right max-sm:before:shrink-0 max-sm:before:text-left max-sm:before:text-[12px] max-sm:before:text-ink-faint max-sm:before:content-[attr(data-label)] max-sm:empty:hidden";
-const CARD_BLOCK = "max-sm:block max-sm:p-0 max-sm:pt-1.5 max-sm:text-left max-sm:empty:hidden";
+// `*:justify-start`: a row of buttons is right-aligned on the desktop row (`justify-end`);
+// in a card it starts at the card's left edge with the text above it, never ragged-right.
+const CARD_BLOCK =
+  "max-sm:block max-sm:p-0 max-sm:pt-1.5 max-sm:text-left max-sm:empty:hidden max-sm:*:justify-start";
 
 /**
  * The same phone-card layout for a table that cannot be a `DataTable` (one with a

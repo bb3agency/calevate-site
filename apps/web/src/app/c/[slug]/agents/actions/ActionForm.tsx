@@ -18,6 +18,7 @@ import { Section, TEXT_ACTION } from "@/components/console/section";
 import { ServiceLogo } from "@/components/console/serviceLogo";
 import { SettingRows } from "@/components/console/settingRow";
 import { useFormValidation } from "@/components/formValidation";
+import { Why } from "@/components/why";
 import { Disclosure, FIELD, FIELD_HINT, FIELD_LABEL, ProblemNotice } from "@/components/ui";
 import {
   useCreateAction,
@@ -122,6 +123,24 @@ export function ActionForm({
     .filter(Boolean)
     .join(" · ");
 
+  // The server refuses a save with no account where one is required
+  // (`action_credential_required`), so the button waits for one instead of failing.
+  const accountOptional = kind === "custom_api" || provider === "api";
+  const accountMissing =
+    credentialKind !== null &&
+    !accountOptional &&
+    !(credentialKind === "google_sheets" ? draft.sheet_credential : credentialId);
+  const whatsappMissing = kind === "payment_link" && !draft.msg_credential_id;
+  const waitingFor =
+    accountMissing || whatsappMissing ? (
+      <>
+        {whatsappMissing && !accountMissing ? "Choose a WhatsApp account first." : "Choose an account first."}{" "}
+        <Why inline>
+          Your agent uses this account to do the job. Connect one on Integrations if none is listed.
+        </Why>
+      </>
+    ) : null;
+
   function buildBody(): ActionToolInput {
     const needsProvider = kind !== "custom_api" && kind !== "sheets";
     return {
@@ -158,12 +177,16 @@ export function ActionForm({
       >
         <div className="space-y-4">
           {choices ? (
-            <label className="block max-w-sm">
+            <label className="block">
               <span className={FIELD_LABEL}>{kind === "caller_lookup" ? "Look the caller up in" : "Using"}</span>
-              <span className="mt-1 flex items-center gap-2">
-              <ServiceLogo service={provider} className="h-5 w-5" />
+              {/* The logo sits inside the field, so this select spans the form like the fields under it. */}
+              <span className="relative mt-1 block">
+              <ServiceLogo
+                service={provider}
+                className="pointer-events-none absolute top-1/2 left-2.5 h-5 w-5 -translate-y-1/2"
+              />
               <select
-                className={`${FIELD} mt-0`}
+                className={`${FIELD} mt-0 pl-9`}
                 value={provider}
                 onChange={(e) => {
                   const next = e.target.value as Provider;
@@ -195,7 +218,7 @@ export function ActionForm({
                 value={credentialId}
                 onChange={pickCredential}
                 session={session}
-                optional={kind === "custom_api" || provider === "api"}
+                optional={accountOptional}
               />
             </SettingRows>
           ) : null}
@@ -263,11 +286,17 @@ export function ActionForm({
             <ProblemNotice error={save.error} />
           </div>
         ) : null}
-        <div className="mt-6 flex flex-wrap items-center justify-end gap-x-5 gap-y-3">
+        {/* The button's waiting reason (its sibling <p>) takes a line of its own under the pair. */}
+        <div className="mt-6 flex flex-wrap items-center justify-end gap-x-5 gap-y-2 [&>p]:basis-full [&>p]:text-right">
           <button type="button" className={TEXT_ACTION} onClick={onDone}>
             Cancel
           </button>
-          <ActionButton type="submit" status={saveStatus} successLabel={existing ? "Saved" : "Turned on"}>
+          <ActionButton
+            type="submit"
+            status={saveStatus}
+            successLabel={existing ? "Saved" : "Turned on"}
+            waitingFor={waitingFor}
+          >
             {existing ? "Save changes" : "Turn it on"}
           </ActionButton>
         </div>

@@ -22,7 +22,7 @@ import { AuthCard, AuthHeading, AuthPageFrame } from "@/components/authPage";
 import { PRIMARY_BUTTON, Skeleton } from "@/components/ui";
 import { clientConsoleUrl } from "@/lib/consoleOrigin";
 
-import { noteOAuthReturn } from "../../../c/[slug]/integrations/oauthReturn";
+import { noteOAuthReturn, oauthStartedFrom } from "../../../c/[slug]/integrations/oauthReturn";
 
 export default function OAuthCallbackPage({ params }: { params: Promise<{ provider: string }> }) {
   const [problem, setProblem] = useState<string | null>(null);
@@ -30,6 +30,8 @@ export default function OAuthCallbackPage({ params }: { params: Promise<{ provid
   // the way back, rather than loading the console inside the small window.
   const [leftOpen, setLeftOpen] = useState<string | null>(null);
   const [inPopup, setInPopup] = useState(false);
+  // The Integrations screen that started this connection, when this browser knows it.
+  const [restart, setRestart] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -43,13 +45,14 @@ export default function OAuthCallbackPage({ params }: { params: Promise<{ provid
       // The code is single-use and short-lived; it still leaves the address bar at once.
       window.history.replaceState(null, "", url.pathname);
       setInPopup(Boolean(window.opener));
+      setRestart(oauthStartedFrom());
       if (refused || !code || !state) {
-        setProblem("Cancelled before it finished. Start again from Integrations.");
+        setProblem("Cancelled before it finished.");
         return;
       }
       const route = noteOAuthReturn(provider, { code, state, accountsServer });
       if (!route) {
-        setProblem("This link expired or came from another browser. Start again from Integrations.");
+        setProblem("This link expired or came from another browser.");
         return;
       }
       if (!route.popup) {
@@ -72,10 +75,20 @@ export default function OAuthCallbackPage({ params }: { params: Promise<{ provid
         <AuthCard>
           {problem ? (
             <div className="space-y-4">
-              <AuthHeading title="Not connected" lead={problem} />
-              {/* The sentence sends them to Integrations, so the screen must offer the way
+              {/* The sentence names where to start again and the one button goes exactly
                   there. A popup is closed (its opener still shows Integrations); a full-page
-                  return has no slug here, so it goes through the `/c` junction. */}
+                  return goes to the Integrations screen that started it, or, when this
+                  browser has no record of one, through the `/c` junction. */}
+              <AuthHeading
+                title="Not connected"
+                lead={`${problem} ${
+                  inPopup
+                    ? "Close this window and start again on Integrations."
+                    : restart
+                      ? "Start again from Integrations."
+                      : "Start again from your console."
+                }`}
+              />
               {inPopup ? (
                 <button
                   type="button"
@@ -84,6 +97,10 @@ export default function OAuthCallbackPage({ params }: { params: Promise<{ provid
                 >
                   Close this window
                 </button>
+              ) : restart ? (
+                <Link href={restart} className={`${PRIMARY_BUTTON} w-full justify-center`}>
+                  Open Integrations
+                </Link>
               ) : (
                 <Link href={clientConsoleUrl("/c")} className={`${PRIMARY_BUTTON} w-full justify-center`}>
                   Open your console
