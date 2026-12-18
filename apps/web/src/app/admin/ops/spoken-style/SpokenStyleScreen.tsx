@@ -6,6 +6,7 @@ import { CheckCircle2, CircleAlert } from "lucide-react";
 import { useAdminAccess } from "@/app/admin/access";
 import { WriteFailure } from "@/app/admin/writeFailure";
 import { ActionButton, useActionFeedback, type FeedbackStatus } from "@/components/arc/feedback";
+import { FoldPanel } from "@/components/console/foldPanel";
 import { PageTop } from "@/components/console/pageTop";
 import { PageColumns, PageStack, Panel } from "@/components/console/panel";
 import { Section } from "@/components/console/section";
@@ -36,6 +37,7 @@ import {
   type StyleValue,
 } from "@/lib/api/spokenStyle";
 import { StatusPill } from "@/components/console/statusPill";
+import { SegmentedControl } from "@/components/interior/segmented-control";
 import type { NoticeTone } from "@/components/ui";
 
 /** Which call an opening starts (`whyb_shared.spoken_style.OPENING_KEYS`). */
@@ -448,6 +450,10 @@ function LanguageReview({ view }: { view: LanguageStyle }) {
   });
   const [editing, setEditing] = useState<string | null>(null);
   const [adding, setAdding] = useState<EntryKind | null>(null);
+  // Opens on what is left to review, and on every entry once nothing is.
+  const waiting = view.entries.filter((entry) => entry.status === "needs_review").length;
+  const [picked, setPicked] = useState<"review" | "all" | null>(null);
+  const show = picked ?? (waiting > 0 ? "review" : "all");
   const busy = change.isPending;
   const stamp = reviewStamp(view);
   const statusOf = (kind: EntryKind, action: ChangeAction, key: string | null): FeedbackStatus => {
@@ -470,9 +476,8 @@ function LanguageReview({ view }: { view: LanguageStyle }) {
 
   return (
     // Publishing reaches every live agent in the language, so it stands beside the entries,
-    // where it is seen whatever kind is being read.
+    // where it is seen whatever kind is being read; on a phone it follows them, as it is done after.
     <PageColumns
-      sideFirst
       side={
         <>
       <NoticeBox
@@ -502,9 +507,30 @@ function LanguageReview({ view }: { view: LanguageStyle }) {
         </Panel>
       ) : null}
 
+      <SegmentedControl
+        label="Show"
+        value={show}
+        onValueChange={(value) => setPicked(value === "all" ? "all" : "review")}
+        options={[
+          { value: "review", label: `Needs review (${waiting})` },
+          // No figure: a retired entry is listed here and is not in the "of N" the page counts.
+          { value: "all", label: "All entries" },
+        ]}
+      />
+      {show === "review" && waiting === 0 ? (
+        <Panel>
+          <p className="text-body text-ink-muted">Nothing needs review.</p>
+        </Panel>
+      ) : null}
+
       {KIND_ORDER.map((kind) => {
-        const entries = view.entries.filter((entry) => entry.kind === kind);
-        if (entries.length === 0 && !ADDABLE_KINDS.has(kind)) return null;
+        const entries = view.entries.filter(
+          (entry) =>
+            entry.kind === kind &&
+            // An entry being written stays, whatever is shown next.
+            (show === "all" || entry.status === "needs_review" || editing === `${entry.kind}:${entry.key}`),
+        );
+        if (entries.length === 0 && (show === "review" ? adding !== kind : !ADDABLE_KINDS.has(kind))) return null;
         const label = lookup(KIND_LABELS, kind);
         return (
           <Section
@@ -570,7 +596,7 @@ function LanguageReview({ view }: { view: LanguageStyle }) {
       })}
 
       {view.history.length > 0 && (
-        <Section panel title="Published before">
+        <FoldPanel title="Published before" aside={view.history.length} defaultOpen={false}>
           <ul className="space-y-1 text-body text-ink-muted">
             {view.history.map((item) => (
               <li key={item.published_at}>
@@ -579,7 +605,7 @@ function LanguageReview({ view }: { view: LanguageStyle }) {
               </li>
             ))}
           </ul>
-        </Section>
+        </FoldPanel>
       )}
     </PageColumns>
   );
