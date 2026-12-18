@@ -7,6 +7,7 @@ import { StatusPill } from "@/components/admin/kit";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { EmptyState } from "@/components/console/emptyState";
 import { PageTop } from "@/components/console/pageTop";
+import { FoldPanel } from "@/components/console/foldPanel";
 import { PageStack } from "@/components/console/panel";
 import { Section } from "@/components/console/section";
 import { SettingRow, SettingRows } from "@/components/console/settingRow";
@@ -53,7 +54,7 @@ function dueTone(complaint: AdminComplaint, now: number): NoticeTone {
 
 /**
  * Call complaints: what a phone company forwarded about a client's calls (TRAI's UCC process).
- * Proof owed comes first, soonest deadline first. Each complaint opens to the consent we recorded
+ * The ones that owe proof are the page, soonest deadline first; the answered ones fold under them. Each complaint opens to the consent we recorded
  * for the complainant at that business and the proof upload. We never write the proof: a person
  * makes it from the client's own record of the opt-in.
  */
@@ -71,6 +72,7 @@ export function CallComplaintsScreen() {
   if (access.refused) return <RestrictionNote reason={access.reason} />;
 
   const owed = (complaints.data ?? []).filter((c) => AWAITING_PROOF.has(c.status));
+  const answered = (complaints.data ?? []).filter((c) => !AWAITING_PROOF.has(c.status));
   const firstDue = owed.reduce<string | null>(
     (soonest, c) => (soonest === null || Date.parse(c.proof_due_at) < Date.parse(soonest) ? c.proof_due_at : soonest),
     null,
@@ -100,18 +102,28 @@ export function CallComplaintsScreen() {
       <Section panel title="Complaints">
         {complaints.isLoading ? (
           <Skeleton rows={4} label="Loading complaints" />
-        ) : complaints.data && complaints.data.length > 0 ? (
+        ) : owed.length > 0 ? (
           <ul aria-label="Call complaints" className="divide-y divide-line">
-            {complaints.data.map((c) => (
+            {owed.map((c) => (
               <ComplaintRow key={c.id} complaint={c} now={now} />
             ))}
           </ul>
         ) : complaints.data ? (
-          <EmptyState message="No complaints." />
+          <EmptyState message={answered.length > 0 ? "No complaint needs proof." : "No complaints."} />
         ) : (
           <ProblemNotice error={complaints.error} onRetry={() => void complaints.refetch()} />
         )}
       </Section>
+
+      {answered.length > 0 && (
+        <FoldPanel id="answered" title="Answered" aside={answered.length} hint="Proof sent, or closed." defaultOpen={false}>
+          <ul aria-label="Answered complaints" className="divide-y divide-line">
+            {answered.map((c) => (
+              <ComplaintRow key={c.id} complaint={c} now={now} />
+            ))}
+          </ul>
+        </FoldPanel>
+      )}
 
       {setUp.allowed && <CallbackAddress />}
     </PageStack>
@@ -141,7 +153,7 @@ function ComplaintRow({ complaint, now }: { complaint: AdminComplaint; now: numb
             {complaint.call_date ? ` · called ${formatISTDate(complaint.call_date) ?? complaint.call_date}` : ""}
           </p>
           {complaint.rejection_reason && (
-            <p className="mt-1 text-meta text-stop">Refused: {complaint.rejection_reason}</p>
+            <p className="mt-1 text-meta text-danger">Refused: {complaint.rejection_reason}</p>
           )}
         </div>
         <button
@@ -235,10 +247,12 @@ function CallbackAddress() {
   const feedback = useActionFeedback(show, { errorDisplay: "inline" });
   const address = show.data?.address;
   return (
-    <Section
-      panel
+    // Done once for a carrier, so it stays folded under the work.
+    <FoldPanel
+      id="set-up"
       title="Set up"
-      description="Paste this on the phone company's complaints dashboard."
+      hint="Paste this on the phone company's complaints dashboard."
+      defaultOpen={false}
     >
       {address ? (
         <SettingRows>
@@ -255,6 +269,6 @@ function CallbackAddress() {
         </ActionButton>
       )}
       {show.error ? <ProblemNotice error={show.error} /> : null}
-    </Section>
+    </FoldPanel>
   );
 }
