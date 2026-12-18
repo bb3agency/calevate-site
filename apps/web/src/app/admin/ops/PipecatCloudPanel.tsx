@@ -36,12 +36,20 @@ import type { OpsAccess } from "./opsAccess";
  * Shown only to `ops:manage`. While the console says the loop runs on our own server the API
  * asks Pipecat Cloud nothing, and this says so in one line.
  */
-export function PipecatCloudPanel({ access }: { access: OpsAccess }) {
+export function PipecatCloudPanel({
+  access,
+  headingLevel = 2,
+}: {
+  access: OpsAccess;
+  /** 3 inside a set-up step, whose own name is the `h2`. */
+  headingLevel?: 2 | 3;
+}) {
   const overview = usePipecatCloud(access.allowed);
   if (!access.allowed) return null;
   return (
     <Section
       title="Call loop on Pipecat Cloud"
+      headingLevel={headingLevel}
       description="Instances, live calls, secret and warm-instance cost."
     >
       {overview.error ? (
@@ -68,8 +76,11 @@ function Hosted({ data }: { data: PipecatCloudOverview }) {
     <div className="space-y-6">
       {data.agent ? <Agent agent={data.agent} data={data} /> : <CreateAgent />}
       <SecretSet data={data} />
-      <Account />
-      <Logs />
+      {/* Two buttons side by side until one is opened; then it takes a line of its own. */}
+      <div className="flex flex-wrap gap-3 [&>:not(button)]:basis-full">
+        <Account />
+        <Logs />
+      </div>
     </div>
   );
 }

@@ -70,12 +70,15 @@ const REASON_PILL_OFF = "border-line text-ink-muted hover:bg-ink/[0.04] hover:te
 export function ConfigForm({
   field,
   basis,
+  start,
   onDone,
   onWritten,
 }: {
   field: ConfigField;
   /** The token this form opened against — non-null by construction (see `ConfigRow`). */
   basis: string;
+  /** The value to open with, when it is not the one in force. Nothing is saved until Save. */
+  start?: ConfigValue;
   onDone: () => void;
   onWritten: (write: ConfigWrite) => void;
 }) {
@@ -90,7 +93,7 @@ export function ConfigForm({
   const reasonId = `${ids}-reason`;
 
   const [mode, setMode] = useState<"set" | "revert">("set");
-  const [draft, setDraft] = useState(draftOf(field, field.value));
+  const [draft, setDraft] = useState(draftOf(field, start ?? field.value));
   const [reason, setReason] = useState(() => firstReason(field));
   const [confirm, setConfirm] = useState("");
   const [triedSave, setTriedSave] = useState(false);

@@ -92,7 +92,12 @@ SECTIONS: Final[tuple[Section, ...]] = (
         (
             Subsection("engine", "Active engine"),
             Subsection("bolna", "Bolna"),
+            Subsection("where-it-runs", "Where our call loop runs"),
+            Subsection("carrier", "Phone carrier"),
             Subsection("own-loop", "Our own call loop"),
+            Subsection("hand-over", "Putting a caller through"),
+            Subsection("hearing", "Knowing when the caller has finished"),
+            Subsection("mailbox", "Mailboxes"),
             # The speech models of the two engines above, which run on our own keys.
             Subsection("own-keys", "Speech on our own keys"),
             # How an agent behaves on a call, whichever engine runs it.
@@ -361,7 +366,7 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
     ),
     "voice_worker_stream_url": _m(
         "voice-engine",
-        "own-loop",
+        "where-it-runs",
         "Address of our call loop",
         "The wss:// address the phone carrier streams each call's sound to.",
         _OWN_LOOP,
@@ -370,14 +375,14 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
     ),
     "voice_worker_service_host": _m(
         "voice-engine",
-        "own-loop",
+        "where-it-runs",
         "Pipecat Cloud name of our call loop",
-        "Agent and organisation, like whyb-voice.whyb. Empty on our own server.",
+        "The agent, a dot, the organisation: agent.organisation. Empty on our own server.",
         _OWN_LOOP,
     ),
     "voice_worker_measure_keys": _m(
         "voice-engine",
-        "own-loop",
+        "where-it-runs",
         "Let the delay measure use our provider keys",
         "Lets the delay measure fetch our speech and model keys.",
         _OWN_LOOP,
@@ -387,7 +392,7 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
     ),
     "voice_worker_runs_on": _m(
         "voice-engine",
-        "own-loop",
+        "where-it-runs",
         "Where the call loop runs",
         "Our own server, or Pipecat Cloud.",
         _OWN_LOOP,
@@ -397,7 +402,7 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
     ),
     "pipecat_cloud_env_set": _m(
         "voice-engine",
-        "own-loop",
+        "where-it-runs",
         "Pipecat Cloud secret set of the call loop",
         "Where the loop on Pipecat Cloud reads our API's address and its secret.",
         _OWN_LOOP,
@@ -406,7 +411,7 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
     ),
     "carrier": _m(
         "voice-engine",
-        "own-loop",
+        "carrier",
         "Phone carrier for new numbers",
         "The carrier our call loop searches and rents new numbers on.",
         _OWN_LOOP,
@@ -434,7 +439,7 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
     ),
     "hand_over_max_minutes": _m(
         "voice-engine",
-        "own-loop",
+        "hand-over",
         "Longest conversation after a caller is put through",
         "The carrier ends a transferred call after this long.",
         _OWN_LOOP,
@@ -443,7 +448,7 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
     ),
     "hand_over_tries": _m(
         "voice-engine",
-        "own-loop",
+        "hand-over",
         "Times a caller may be put through in one call",
         "Tries to put a caller through in one call.",
         _OWN_LOOP,
@@ -470,7 +475,7 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
     ),
     "plivo_lookup_on": _m(
         "voice-engine",
-        "own-loop",
+        "carrier",
         "Check which campaign numbers are landlines",
         "Asks Plivo once about each uploaded campaign number. Plivo charges per number.",
         _OWN_LOOP,
@@ -480,21 +485,21 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
     ),
     "plivo_lookup_keep_days": _m(
         "voice-engine",
-        "own-loop",
+        "carrier",
         "Days a checked number is remembered",
         "A number on several lists within this time is checked, and charged, once.",
         _OWN_LOOP,
     ),
     "plivo_price_list_currency": _m(
         "voice-engine",
-        "own-loop",
+        "carrier",
         "Currency of Plivo's price list for our account",
         "Read it off Plivo's console. Until set, Plivo's prices are shown, not compared.",
         _OWN_LOOP,
     ),
     "plivo_price_drift_pct": _m(
         "voice-engine",
-        "own-loop",
+        "carrier",
         "How far Plivo's price may move before an alarm",
         "Change in Plivo's price that raises an alarm.",
         _OWN_LOOP,
@@ -503,7 +508,7 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
     ),
     "hand_over_ring_seconds": _m(
         "voice-engine",
-        "own-loop",
+        "hand-over",
         "How long your team's phone rings",
         "Ring time before the caller returns to the agent.",
         _OWN_LOOP,
@@ -512,7 +517,7 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
     ),
     "warm_hand_over_tenant_ids": _m(
         "voice-engine",
-        "own-loop",
+        "hand-over",
         "Accounts whose callers are put through warm",
         "Their team member hears who is calling and why before taking the call.",
         _OWN_LOOP,
@@ -522,14 +527,14 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
     ),
     "warm_hand_over_accept_key": _m(
         "voice-engine",
-        "own-loop",
+        "hand-over",
         "Key that takes a warm hand-over",
         "The team member presses this after hearing who is calling.",
         _OWN_LOOP,
     ),
     "warm_hand_over_accept_seconds": _m(
         "voice-engine",
-        "own-loop",
+        "hand-over",
         "Time to take a warm hand-over",
         "Time to listen and press the key after ringing.",
         _OWN_LOOP,
@@ -537,7 +542,7 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
     ),
     "warm_hand_over_hold_music_url": _m(
         "voice-engine",
-        "own-loop",
+        "hand-over",
         "Music while a caller waits to be put through",
         "An mp3 or wav address the caller hears on a warm hand-over. Empty is silence.",
         _OWN_LOOP,
@@ -589,7 +594,7 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
     ),
     "plivo_orphan_hang_up": _m(
         "voice-engine",
-        "own-loop",
+        "carrier",
         "Hang up calls the phone company kept open",
         "On: hang them up. Off: only report them.",
         _OWN_LOOP,
@@ -599,7 +604,7 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
     ),
     "plivo_orphan_grace_minutes": _m(
         "voice-engine",
-        "own-loop",
+        "carrier",
         "Wait before hanging up a call the phone company kept open",
         "Minutes such a call is left before hanging up.",
         _OWN_LOOP,
@@ -609,7 +614,7 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
     ),
     "plivo_queued_max_minutes": _m(
         "voice-engine",
-        "own-loop",
+        "carrier",
         "Longest a dial may wait at the phone company",
         "A dial still waiting in the phone company's queue after this long is cancelled.",
         _OWN_LOOP,
@@ -618,7 +623,7 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
     ),
     "own_loop_turn_detection": _m(
         "voice-engine",
-        "own-loop",
+        "hearing",
         "How agents know the caller has finished",
         "Silence ends on a pause. Ear also waits for unfinished sentences.",
         _OWN_LOOP,
@@ -627,7 +632,7 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
     ),
     "own_loop_unfinished_wait_ms": _m(
         "voice-engine",
-        "own-loop",
+        "hearing",
         "Wait for an unfinished sentence",
         "Extra listening when the caller stops mid-sentence.",
         _OWN_LOOP,
@@ -635,35 +640,35 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
     ),
     "own_loop_number_wait_ms": _m(
         "voice-engine",
-        "own-loop",
+        "hearing",
         "Wait for the rest of a phone number",
         "Extra listening after part of a phone number.",
         _OWN_LOOP,
     ),
     "own_loop_noise_wait_ms": _m(
         "voice-engine",
-        "own-loop",
+        "hearing",
         "Noise that does not stop",
         "No new word for this long ends the turn, despite noise.",
         _OWN_LOOP,
     ),
     "own_loop_speech_threshold_percent": _m(
         "voice-engine",
-        "own-loop",
+        "hearing",
         "How sure it must be that a sound is speech",
         "Higher keeps fans and traffic out. Too high misses a quiet caller.",
         _OWN_LOOP,
     ),
     "own_loop_min_speech_ms": _m(
         "voice-engine",
-        "own-loop",
+        "hearing",
         "Shortest sound taken as speech",
         "Higher keeps coughs and clicks out. Too high misses a short yes.",
         _OWN_LOOP,
     ),
     "own_loop_voicemail_hold_opening": _m(
         "voice-engine",
-        "own-loop",
+        "mailbox",
         "Hold the opening until a person answers",
         "The opening waits until a person is heard.",
         _OWN_LOOP,
@@ -673,7 +678,7 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
     ),
     "own_loop_voicemail_quiet_ms": _m(
         "voice-engine",
-        "own-loop",
+        "mailbox",
         "Quiet before deciding person or mailbox",
         "After the other side stops talking, this long before deciding who answered.",
         _OWN_LOOP,
@@ -681,21 +686,21 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
     ),
     "own_loop_voicemail_message": _m(
         "voice-engine",
-        "own-loop",
+        "mailbox",
         "Leave a message on a mailbox",
         "On: leave the opening and a reason. Off: hang up.",
         _OWN_LOOP,
     ),
     "own_loop_voicemail_message_wait_ms": _m(
         "voice-engine",
-        "own-loop",
+        "mailbox",
         "Wait for the tone before the message",
         "The mailbox greeting must be quiet this long before the message starts.",
         _OWN_LOOP,
     ),
     "own_loop_keypad_wait_ms": _m(
         "voice-engine",
-        "own-loop",
+        "hearing",
         "Wait for more keys",
         "Pause after the last key press that ends the answer.",
         _OWN_LOOP,
@@ -703,7 +708,7 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
     ),
     "own_loop_speculation_timeout_ms": _m(
         "voice-engine",
-        "own-loop",
+        "hearing",
         "Longest an early answer is held",
         "An early answer is dropped if the turn runs past this.",
         _OWN_LOOP,
@@ -735,14 +740,14 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
     ),
     "plivo_auth_id": _m(
         "voice-engine",
-        "own-loop",
+        "carrier",
         "Plivo Auth ID",
         "The Auth ID on Plivo's console home page.",
         _OWN_LOOP,
     ),
     "plivo_calls_per_second": _m(
         "voice-engine",
-        "own-loop",
+        "carrier",
         "Plivo calls started per second",
         "Set to your Plivo plan's CPS. Our calls out on Plivo are spaced to it.",
         _OWN_LOOP,
@@ -752,7 +757,7 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
     ),
     "plivo_balance_warning": _m(
         "voice-engine",
-        "own-loop",
+        "carrier",
         "Tell us when the Plivo balance is low",
         "The balance that raises an alarm, read every five minutes. 0 turns it off.",
         _OWN_LOOP,
@@ -763,7 +768,7 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
     ),
     "plivo_balance_critical": _m(
         "voice-engine",
-        "own-loop",
+        "carrier",
         "Page us when the Plivo balance is nearly gone",
         "Below this the alarm is mailed, not only shown. 0 turns it off.",
         _OWN_LOOP,
@@ -772,7 +777,7 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
     ),
     "carrier_charge_tolerance_pct": _m(
         "voice-engine",
-        "own-loop",
+        "carrier",
         "How far Plivo's charges may differ from our line price",
         "Gap between Plivo's charges and our price that alarms.",
         _OWN_LOOP,
@@ -782,7 +787,7 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
     ),
     "provider_count_tolerance_pct": _m(
         "voice-engine",
-        "own-loop",
+        "carrier",
         "How far our call counts may differ from the providers'",
         "Gap in usage counts that raises an alarm.",
         _OWN_LOOP,
@@ -792,7 +797,7 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
     ),
     "plivo_known_applications": _m(
         "voice-engine",
-        "own-loop",
+        "carrier",
         "Plivo applications we accept",
         "Plivo applications on our account that we did not make and know about.",
         _OWN_LOOP,
@@ -801,21 +806,21 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
     ),
     "exotel_account_sid": _m(
         "voice-engine",
-        "own-loop",
+        "carrier",
         "Exotel account SID",
         "The account SID in Exotel's API settings.",
         _OWN_LOOP,
     ),
     "exotel_api_host": _m(
         "voice-engine",
-        "own-loop",
+        "carrier",
         "Exotel API address",
         "The Exotel server for our account's region. Mumbai is api.in.exotel.com.",
         _OWN_LOOP,
     ),
     "exotel_flow_id": _m(
         "voice-engine",
-        "own-loop",
+        "carrier",
         "Exotel flow that answers calls",
         "The Exotel flow that hands calls to us.",
         _OWN_LOOP,
@@ -824,7 +829,7 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
     ),
     "exotel_flow_transfers": _m(
         "voice-engine",
-        "own-loop",
+        "carrier",
         "The Exotel flow can put a caller through",
         "Turn it on once the flow has the Connect step and the second Voicebot step.",
         _OWN_LOOP,

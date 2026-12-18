@@ -2,17 +2,19 @@
 
 import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import { CheckCircle2, TriangleAlert } from "lucide-react";
+import { Check, CheckCircle2, TriangleAlert } from "lucide-react";
 
 import { useAdminAccess } from "@/app/admin/access";
-import { ADMIN_PAGE, HAIRLINE_LIST, StatusPill } from "@/components/admin/kit";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
-import { PageHeader } from "@/components/console/pageHeader";
+import { PageTop } from "@/components/console/pageTop";
+import { PageColumns, PageStack, Panel } from "@/components/console/panel";
+import { StatusPill } from "@/components/console/statusPill";
 import {
   Disclosure,
   PRIMARY_BUTTON,
   ProblemNotice,
   SECONDARY_BUTTON,
+  SECONDARY_BUTTON_SM,
   Skeleton,
   formatCountOf,
 } from "@/components/ui";
@@ -28,8 +30,8 @@ import { TryOneAgent } from "./TryOneAgent";
 const BACK = { href: "/admin/ops/engine", label: "All engines" };
 
 /**
- * Getting one engine ready, top to bottom: each thing it needs is a step holding the very
- * controls that finish it, then trying it with one agent, then the switch.
+ * Getting one engine ready: a numbered list, each step holding the very controls that finish
+ * it. Beside it, asking whether it answers and trying it with one agent; then the switch.
  *
  * The steps, what each is made of and whether it is done are the server's
  * (`ops/engine_switch.readiness`), so nothing here knows one engine from another.
@@ -41,15 +43,20 @@ export function EngineSetupScreen({ name }: { name: string }) {
   const current = query.error === null;
   const engine = state?.engines.find((found) => found.engine === name);
   return (
-    <div className={ADMIN_PAGE}>
+    <PageStack>
       {engine && state ? (
         <>
-          {!current && <ProblemNotice error={query.error} onRetry={() => void query.refetch()} />}
+          {!current && (
+            <Panel>
+              <ProblemNotice error={query.error} onRetry={() => void query.refetch()} />
+            </Panel>
+          )}
           <Setup engine={engine} state={state} current={current} />
         </>
       ) : (
         <>
-          <PageHeader back={BACK} />
+          <PageTop back={BACK} />
+          <Panel>
           {query.error !== null ? (
             <ProblemNotice error={query.error} onRetry={() => void query.refetch()} />
           ) : query.isLoading ? (
@@ -57,9 +64,10 @@ export function EngineSetupScreen({ name }: { name: string }) {
           ) : (
             <p className="text-body text-ink">There is no engine by this name.</p>
           )}
+          </Panel>
         </>
       )}
-    </div>
+    </PageStack>
   );
 }
 
@@ -88,73 +96,124 @@ function Setup({
   const inUse = state.engines.find((other) => other.selected);
   return (
     <>
-      <PageHeader
+      <PageTop
         back={BACK}
         title={engine.label}
         status={
-          <StatusPill tone={engine.ready ? "ok" : "neutral"}>
-            {engine.selected
-              ? "In use"
-              : engine.ready
-                ? "Ready"
-                : `${done} of ${engine.checks.length} done`}
-          </StatusPill>
+          <>
+            {engine.selected && <StatusPill tone="ok">In use</StatusPill>}
+            {engine.ready && !engine.selected ? (
+              <StatusPill tone="ok">Ready</StatusPill>
+            ) : (
+              next && (
+                <StatusPill tone={engine.selected ? "warn" : "neutral"}>
+                  {`${done} of ${engine.checks.length} done`}
+                </StatusPill>
+              )
+            )}
+          </>
         }
-        description={
-          engine.selected
-            ? "What this engine runs on. A change here reaches the next call."
-            : engine.agents > 0
-              ? `${formatCountOf(engine.agents, "agent")} on it. A change here reaches their next call.`
-              : "Nothing here changes a call until you switch to it."
+        summary={
+          <>
+            {next && (
+              <>
+                Next: <b>{next.label}</b>.{" "}
+              </>
+            )}
+            {engine.selected
+              ? "What this engine runs on. A change here reaches the next call."
+              : engine.agents > 0
+                ? `${formatCountOf(engine.agents, "agent")} on it. A change here reaches their next call.`
+                : "Nothing here changes a call until you switch to it."}
+          </>
         }
         actions={
-          !engine.selected &&
-          current &&
-          engine.ready && (
-            <button
-              type="button"
-              className={PRIMARY_BUTTON}
-              onClick={() => setSwitching(true)}
-            >
+          !engine.selected && current && engine.ready ? (
+            <button type="button" className={PRIMARY_BUTTON} onClick={() => setSwitching(true)}>
               Switch to {engineInSentence(engine.label)}
             </button>
+          ) : (
+            next && (
+              <button type="button" className={PRIMARY_BUTTON} onClick={() => goTo(next.code)}>
+                Go to the next step
+              </button>
+            )
           )
         }
       />
 
-      <div className={HAIRLINE_LIST}>
-        {engine.checks.map((check) => (
-          <div key={check.code} id={stepId(check.code)} className="scroll-mt-4">
-            <Disclosure
-              variant="row"
-              title={check.label}
-              subtitle={check.ok ? undefined : check.missing}
-              status={
-                <StatusPill tone={check.ok ? "ok" : "warn"}>{check.ok ? "Done" : "To do"}</StatusPill>
-              }
-              defaultOpen={check.code === firstOpen}
-            >
-              <div className="space-y-5">
-                <SetupStep engine={engine.engine} check={check} settings={settings} secrets={secrets} />
-                {check.ok && next && (
-                  <button type="button" className={SECONDARY_BUTTON} onClick={() => goTo(next.code)}>
-                    Next: {next.label}
-                  </button>
-                )}
-              </div>
-            </Disclosure>
-          </div>
-        ))}
-      </div>
-
-      <CheckNow engine={engine} />
-
-      {!engine.selected && inUse && <TryOneAgent engine={engine} inUse={inUse} moving={moving} />}
-
-      {!engine.selected && <EngineGone engine={engine} moving={moving} />}
+      <PageColumns
+        side={
+          <>
+            <Panel>
+              <CheckNow engine={engine} />
+            </Panel>
+            {!engine.selected && inUse && (
+              <Panel>
+                <TryOneAgent engine={engine} inUse={inUse} moving={moving} />
+              </Panel>
+            )}
+            {!engine.selected && <EngineGone engine={engine} moving={moving} />}
+          </>
+        }
+      >
+        <Panel>
+          <ol aria-label="Set-up steps" className="divide-y divide-line">
+            {engine.checks.map((check, index) => (
+              <li
+                key={check.code}
+                id={stepId(check.code)}
+                className="relative scroll-mt-4 first:-mt-3.5 last:-mb-3.5"
+              >
+                <StepMark number={index + 1} done={check.ok} />
+                {/* The number stands where the chevron would; the button at the end says what a press does. */}
+                <Disclosure
+                  variant="row"
+                  title={check.label}
+                  subtitle={check.ok ? undefined : check.missing}
+                  status={
+                    <span className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1.5">
+                      <StatusPill tone={check.ok ? "ok" : "warn"}>{check.ok ? "Done" : "To do"}</StatusPill>
+                      <span aria-hidden className={`${SECONDARY_BUTTON_SM} pointer-events-none max-sm:hidden`}>
+                        <span className="group-open:hidden">{check.ok ? "Open" : "Set up"}</span>
+                        <span className="hidden group-open:inline">Close</span>
+                      </span>
+                    </span>
+                  }
+                  className="[&>div]:px-0! [&>summary]:-mx-2 [&>summary]:pr-2! [&>summary]:pl-11! [&>summary>svg]:hidden sm:[&>div]:pl-9!"
+                  defaultOpen={check.code === firstOpen}
+                >
+                  <div className="space-y-5">
+                    <SetupStep engine={engine.engine} check={check} settings={settings} secrets={secrets} />
+                    {check.ok && next && (
+                      <button type="button" className={SECONDARY_BUTTON} onClick={() => goTo(next.code)}>
+                        Next: {next.label}
+                      </button>
+                    )}
+                  </div>
+                </Disclosure>
+              </li>
+            ))}
+          </ol>
+        </Panel>
+      </PageColumns>
 
       {switching && <SwitchDrawer engine={engine} onClose={() => setSwitching(false)} />}
     </>
+  );
+}
+
+/** The step's number, or a tick once it is done. The word beside it says the same. */
+function StepMark({ number, done }: { number: number; done: boolean }) {
+  return (
+    <span
+      aria-hidden
+      className={`pointer-events-none absolute left-0 top-3.5 grid size-6 place-items-center rounded-full text-meta font-semibold tabular-nums ${
+        done ? "bg-brand-strong text-white" : "border-[1.5px] border-ink/25 text-ink"
+      }`}
+    >
+      {done ? <Check className="size-3.5" strokeWidth={3} /> : number}
+    </span>
   );
 }
 
@@ -199,16 +258,16 @@ function CheckNow({ engine }: { engine: SwitchEngine }) {
       {check.error !== null && <ProblemNotice error={check.error} />}
       {check.data && (
         <div role="status">
-          <ul className={HAIRLINE_LIST}>
+          <ul className="divide-y divide-line">
             {check.data.results.map((result) => (
-              <li key={result.label} className="flex items-start gap-2.5 py-3 text-body">
+              <li key={result.label} className="flex items-start gap-2.5 py-3 text-body last:pb-0">
                 {result.ok ? (
                   <CheckCircle2 aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-brand-strong" />
                 ) : (
                   <TriangleAlert aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-warn" />
                 )}
                 <span className="min-w-0 text-ink-muted [overflow-wrap:anywhere]">
-                  <span className="font-medium text-ink">{result.label}.</span> {result.said}
+                  <span className="font-semibold text-ink">{result.label}.</span> {result.said}
                 </span>
               </li>
             ))}
