@@ -12,12 +12,13 @@ import { useState } from "react";
 import { useAdminAccess, type AdminAccess } from "@/app/admin/access";
 import { resetIfSettled } from "@/app/admin/resetIfSettled";
 import { GiveUpDialog } from "@/components/admin/giveUpDialog";
-import { ADMIN_PAGE_WIDE, HAIRLINE_LIST, StatusPill } from "@/components/admin/kit";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { ConfirmDialog } from "@/components/confirmDialog";
 import { EmptyState } from "@/components/console/emptyState";
-import { PageHeader } from "@/components/console/pageHeader";
+import { PageTop } from "@/components/console/pageTop";
+import { PageStack, Panel } from "@/components/console/panel";
 import { TEXT_ACTION } from "@/components/console/section";
+import { StatusPill } from "@/components/console/statusPill";
 import { SegmentedControl } from "@/components/interior/segmented-control";
 import {
   PRIMARY_BUTTON_SM,
@@ -95,13 +96,25 @@ export function NewNumbersScreen() {
   const opened = clients?.find((client) => client.tenant_id === open);
 
   return (
-    <div className={ADMIN_PAGE_WIDE}>
-      <PageHeader description="Move each client to its own new number. The old one works until then." />
+    <PageStack>
+      <PageTop
+        summary={
+          <>
+            {clients && clients.length > 0 && places.length > 0 && (
+              <Standing clients={clients} total={board.data?.total ?? clients.length} />
+            )}
+            Move each client to its own new number. The old one works until then.
+          </>
+        }
+      />
       <RestrictionNote reason={write.reason} />
       {accounts.error != null && (
-        <ProblemNotice error={accounts.error} onRetry={() => void accounts.refetch()} />
+        <Panel>
+          <ProblemNotice error={accounts.error} onRetry={() => void accounts.refetch()} />
+        </Panel>
       )}
       {accounts.data && places.length === 0 && (
+        <Panel>
         <EmptyState
           message="No phone-number account is set up yet."
           hint="Set one up before asking clients for papers."
@@ -111,6 +124,7 @@ export function NewNumbersScreen() {
             </Link>
           }
         />
+        </Panel>
       )}
       {places.length > 1 && engine && (
         <div className="max-w-md">
@@ -127,17 +141,23 @@ export function NewNumbersScreen() {
         </div>
       )}
       {board.error != null && (
-        <ProblemNotice error={board.error} onRetry={() => void board.refetch()} />
+        <Panel>
+          <ProblemNotice error={board.error} onRetry={() => void board.refetch()} />
+        </Panel>
       )}
       {board.isLoading ? (
-        <Skeleton rows={5} label="Reading where each client stands" />
+        <Panel>
+          <Skeleton rows={5} label="Reading where each client stands" />
+        </Panel>
       ) : clients && places.length > 0 ? (
         clients.length === 0 ? (
-          <EmptyState message="No client has a number to replace." />
+          <Panel>
+            <EmptyState message="No client has a number to replace." />
+          </Panel>
         ) : (
-          <>
+          <Panel className="space-y-4">
             <TellAll clients={clients} engine={engine} write={write} />
-            <ul aria-label="Clients" className={HAIRLINE_LIST}>
+            <ul aria-label="Clients" className="divide-y divide-line">
               {clients.map((client) => (
                 <Row
                   key={client.tenant_id}
@@ -151,7 +171,7 @@ export function NewNumbersScreen() {
             {board.data && clients.length < board.data.total && (
               <p className="text-meta text-ink-muted">The first {clients.length} are listed.</p>
             )}
-          </>
+          </Panel>
         )
       ) : null}
       {open && engine && (
@@ -163,7 +183,26 @@ export function NewNumbersScreen() {
           onClose={() => setOpen(null)}
         />
       )}
-    </div>
+    </PageStack>
+  );
+}
+
+/** How many have arrived and how many are held up by us, of the clients on this screen. */
+function Standing({ clients, total }: { clients: ClientJourney[]; total: number }) {
+  const done = clients.filter((client) => client.turn === "nobody" && !isSuspended(client)).length;
+  const ours = clients.filter((client) => client.turn === "operator" || isSuspended(client)).length;
+  return (
+    <>
+      <b>
+        {done} of {clients.length < total ? `the first ${clients.length}` : clients.length} clients
+      </b>{" "}
+      {done === 1 ? "is on its" : "are on their"} new number.{" "}
+      {ours > 0 && (
+        <>
+          <b>{ours}</b> {ours === 1 ? "waits" : "wait"} for us.{" "}
+        </>
+      )}
+    </>
   );
 }
 
@@ -249,7 +288,7 @@ function Row({
   const suspended = isSuspended(client);
   const turn = suspended ? TURN.operator : TURN[client.turn];
   return (
-    <li className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 py-4">
+    <li className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 py-4 first:pt-0 last:pb-0">
       <div className="min-w-0 flex-1 basis-64 space-y-1">
         <div className="flex flex-wrap items-center gap-2">
           <Link
@@ -439,7 +478,8 @@ function Tell({
   });
   return (
     <ActionButton
-      variant={client.told_at ? "secondary-sm" : "primary-sm"}
+      // Filled is kept for the rows where the next step is ours.
+      variant="secondary-sm"
       status={feedback.status}
       pendingLabel="Writing…"
       disabled={!write.allowed}
