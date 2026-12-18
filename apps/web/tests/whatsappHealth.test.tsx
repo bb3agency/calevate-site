@@ -235,4 +235,20 @@ describe("Admin > Clients' WhatsApp", () => {
     expect(screen.getByText("Meta Graph API v25.0")).toBeTruthy();
     expect(screen.getByText(/Served until 29 Jul 2028/)).toBeTruthy();
   });
+
+  it("shows each number's quality and daily limit as words, not Meta's codes", async () => {
+    renderAdminPage(<WhatsAppAdminPage />, {
+      "/v1/admin/whatsapp": ADMIN_WHATSAPP,
+      "/v1/admin/me": {
+        user_id: "admin-1",
+        realm: "admin",
+        role: "superadmin",
+        permissions: ["admin:tenants"],
+        impersonating: false,
+      },
+    });
+    expect(await screen.findByText("Up to 250 new chats a day")).toBeTruthy();
+    expect(screen.getByText("Quality high")).toBeTruthy();
+    expect(screen.queryByText(/TIER_/)).toBeNull();
+  });
 });
