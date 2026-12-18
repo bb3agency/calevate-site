@@ -17,8 +17,9 @@ import type { LegalDocument } from "./types";
  * credit note with every refund. Section 34 credits TAX, and we charge none — the
  * supplier is not registered for GST and is not required to be (`docs/legal/
  * LEGAL-OPS-PLAYBOOK.md` §4, and §4.4 at `:135-140` for what is issued instead), so
- * `apps/api/billing/invoice.py` issues a bill of supply with `gst_inr` zero and no tax
- * head at all. A credit note against a document that charged no tax is not a smaller
+ * `apps/api/billing/invoice.py` issues an invoice (not a tax invoice, and not a bill of
+ * supply, which CGST Rule 49 reserves for registered suppliers: D-1131) with `gst_inr` zero
+ * and no tax head at all. A credit note against a document that charged no tax is not a smaller
  * version of the promise, it is a document that cannot exist; the step now says what
  * actually accompanies a refund today and what will accompany one after registration.
  */
@@ -196,8 +197,8 @@ export const REFUND_POLICY: LegalDocument = {
               "money back with your bank or card issuer. Your bank may take longer to show " +
               "it, and that part is outside our control.",
             "You get a document either way. We are {{GST_STATUS}}, so no tax " +
-              "was charged on the original bill of supply and there is no tax to credit " +
-              "back: what you receive is a corrected bill of supply alongside the " +
+              "was charged on the original invoice and there is no tax to credit " +
+              "back: what you receive is a corrected invoice alongside the " +
               "compensating entry described below. If we are GST-registered by the time " +
               "a refund is made, the refund is accompanied instead by a credit note " +
               "under section 34 of the CGST Act referencing the original tax invoice, so " +

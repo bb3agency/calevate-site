@@ -702,8 +702,16 @@ DOCUMENTS: tuple[LegalDocumentSpec, ...] = (
                 "address is the one mailbox on the new domain. MATERIAL: who the client "
                 "contracts with, and how to reach them, are named differently.",
             ),
+            Revision(
+                "22",
+                False,
+                "D-1131: clause 6.2 names the monthly document an invoice, not a bill of "
+                "supply (CGST Rule 49 is for registered suppliers), and drops the address and "
+                "tax-estimate lines the document never printed. NOT MATERIAL: no right, price "
+                "or obligation moves.",
+            ),
         ),
-        effective_date="2026-12-18",
+        effective_date="2026-12-19",
     ),
     LegalDocumentSpec(
         slug="acceptable-use",
@@ -1337,8 +1345,14 @@ DOCUMENTS: tuple[LegalDocumentSpec, ...] = (
                 "D-1127: the product and the supplier are named WHYB Voice, with the one "
                 "mailbox on the new domain. NOT MATERIAL: no term about money changes.",
             ),
+            Revision(
+                "9",
+                False,
+                "D-1131: a refund's corrected document is a corrected invoice, not a bill of "
+                "supply. NOT MATERIAL: no term about money changes.",
+            ),
         ),
-        effective_date="2026-12-18",
+        effective_date="2026-12-19",
     ),
     LegalDocumentSpec(
         slug="grievance",

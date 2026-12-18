@@ -576,8 +576,16 @@ export const LEGAL_VERSIONS: Readonly<Record<string, LegalVersionEntry>> = {
         material: true,
         contentHash: "sha256:f375bf4c0f4c9d93cb822cf34c96ca8ca1f39949b2d2f18d94db67ccb6cbda92",
       },
+      // D-1131: clause 6.2 names the monthly document an invoice, not a bill of supply (CGST
+      // Rule 49 is for registered suppliers), and drops the address and tax-estimate lines the
+      // document never printed. NOT MATERIAL: no right, price or obligation moves.
+      {
+        revision: "22",
+        material: false,
+        contentHash: "sha256:7ff6f377c665c7a48d60b547063bc141fb22646f1dbb8590674cc974761cbd88",
+      },
     ],
-    effectiveDate: "2026-12-18",
+    effectiveDate: "2026-12-19",
   },
   "acceptable-use": {
     title: "Acceptable Use",
@@ -1161,8 +1169,15 @@ export const LEGAL_VERSIONS: Readonly<Record<string, LegalVersionEntry>> = {
         material: false,
         contentHash: "sha256:fe40f13c9186c37ade63d4beaecaa134a86a0a221839fdaf00cf4812768dd212",
       },
+      // D-1131: a refund's corrected document is a corrected invoice, not a bill of supply.
+      // NOT MATERIAL: no term about money changes.
+      {
+        revision: "9",
+        material: false,
+        contentHash: "sha256:dc9658523cd8af464e5532c72552656b9e787406e8bcb36a9a0afdfac7546483",
+      },
     ],
-    effectiveDate: "2026-12-18",
+    effectiveDate: "2026-12-19",
   },
   grievance: {
     title: "Grievance Redressal",

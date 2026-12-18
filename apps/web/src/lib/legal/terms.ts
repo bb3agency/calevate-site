@@ -36,10 +36,11 @@ import type { LegalDocument } from "./types";
  * and have not typed it in". We are not registered and are not required to be
  * (playbook §4, `:105` and `:115`), so the clause states the position and describes the
  * document the code actually issues: `apps/api/billing/invoice.py` emits
- * `document_type: "proforma"` — a bill of supply in substance — with `gst_inr` zero,
- * `tax_components` empty and `BILL_OF_SUPPLY_TAX_NOTE` in words on its face (CGST s.32,
- * CGST Rule 49). The clause describes THAT document, including the `estimated_*` figures
- * the same function emits, which are marked as an estimate and are never due.
+ * `document_type: "invoice"` with `gst_inr` zero, no tax head and `UNREGISTERED_TAX_NOTE` in
+ * words on its face (CGST s.32). It is not called a bill of supply: CGST Rule 49 and
+ * s.31(3)(c) give that document to REGISTERED suppliers of exempt supplies or composition
+ * taxpayers only (D-1131). The clause describes THAT document; it prints no address while
+ * none is configured (D-532) and no tax estimate.
  *
  * Two clauses are deliberately narrower than a template's would be, because the honest
  * version is narrower: clause 12 promises no availability target (nothing in this product
@@ -482,15 +483,11 @@ export const TERMS_OF_SERVICE: LegalDocument = {
             {
               kind: "para",
               text:
-                "What you receive for each billing month is a bill of supply — the " +
-                "document rule 49 of the CGST Rules provides for a supplier who is not " +
-                "registered. It carries our identity and address, your identity, a serial " +
-                "number and date, what was supplied and its value, and a note in words " +
-                "saying that no tax is charged and that no input tax credit is available. " +
-                "Because we expect to register one day, that document may also show what " +
-                "the tax and the total WOULD be at today's rate once we are: it is " +
-                "labelled as an estimate, it is not part of what you owe, and no payment " +
-                "we take includes it.",
+                "What you receive for each billing month is an invoice. While we are not " +
+                "registered for GST it is not a tax invoice: it carries our name, your " +
+                "identity, a serial number and date, what was supplied and its value, and " +
+                "a note in words saying that no tax is charged and that no input tax " +
+                "credit is available.",
             },
             {
               kind: "para",
@@ -514,7 +511,7 @@ export const TERMS_OF_SERVICE: LegalDocument = {
                 "A correction to an issued tax invoice is made by a credit or debit note " +
                 "under section 34 of the CGST Act referencing the original. While we are " +
                 "unregistered there is no tax to credit, so a correction is a corrected " +
-                "bill of supply and a compensating entry in the ledger. Either way the " +
+                "invoice and a compensating entry in the ledger. Either way the " +
                 "document you were given is never silently re-rendered — the Refund and " +
                 "Cancellation Policy explains why.",
             },
