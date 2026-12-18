@@ -177,7 +177,7 @@ export function GoLivePanel({
               </ActionButton>
               <span className="text-meta text-ink-muted">
                 {hasAScript === false
-                  ? "No script yet. Save one in Script first."
+                  ? "No script yet. Save one in Script, or fill in the business profile."
                   : "Publishes only. Make a test call first."}
               </span>
             </div>

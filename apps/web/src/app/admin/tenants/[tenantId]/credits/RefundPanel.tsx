@@ -110,8 +110,8 @@ export function RefundPanel({
           {/* Deliberately NOT the restatement panel's opening clause, which says the same
               thing about the same wallet: two cards leading with one identical sentence
               read as a rendering fault, and a screen reader hears it twice in a row. */}
-          No payments yet, so nothing to refund. Given credit is taken back with a
-          correction.
+          No payments yet, so nothing to refund: a refund cannot create one. Given credit is
+          taken back with a correction.
         </p>
       </div>
     );

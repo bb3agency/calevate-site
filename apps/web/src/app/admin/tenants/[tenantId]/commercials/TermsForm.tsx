@@ -201,7 +201,7 @@ export function TermsForm({
           <Field label="AI model surcharge (₹ / minute)" id="terms-llm-surcharge" hint="Only on a model the client picked. Empty unless agreed.">
             <input id="terms-llm-surcharge" value={draft.llm_model_surcharge_inr} disabled={!write.allowed} onChange={(event) => set("llm_model_surcharge_inr", event.target.value)} inputMode="decimal" className={FIELD} />
           </Field>
-          <Field label="Most campaign calls at once" id="terms-concurrency" hint="Paces campaigns. Also caps incoming calls answered at once.">
+          <Field label="Most campaign calls at once" id="terms-concurrency" hint="Paces campaigns. On our own call loop, also caps incoming calls answered at once.">
             <input id="terms-concurrency" value={draft.concurrency_ceiling} disabled={!write.allowed} onChange={(event) => set("concurrency_ceiling", event.target.value)} inputMode="numeric" className={FIELD} {...countProps("concurrency_ceiling")} />
             {countMessage("concurrency_ceiling")}
           </Field>
@@ -240,7 +240,7 @@ export function TermsForm({
           <NoticeBox tone="warn">
             <p>
               This raises or removes the <span className="font-semibold">{loosened.join(" and ")}</span>.
-              Only a superadmin can do this, and it is confirmed. Tightening a ceiling needs
+              Only a superadmin can do this, and it is confirmed. Tightening a ceiling, or setting a first one, needs
               neither.
             </p>
           </NoticeBox>

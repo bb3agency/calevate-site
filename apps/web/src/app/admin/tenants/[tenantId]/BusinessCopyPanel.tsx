@@ -152,8 +152,8 @@ export function BusinessCopyPanel({ tenantId }: { tenantId: string }) {
   );
 }
 
-/** The AI's reason for a Yes or No, behind a tap. */
-function CapabilityReason({ reason }: { reason: string | null | undefined }) {
+/** The AI's reason for a Yes or No, behind a tap. Exported for the test. */
+export function CapabilityReason({ reason }: { reason: string | null | undefined }) {
   if (!reason) return null;
   return (
     <>

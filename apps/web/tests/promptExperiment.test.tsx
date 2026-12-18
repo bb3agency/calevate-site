@@ -439,8 +439,9 @@ describe("the A/B script test panel", () => {
 
     await screen.findByText(/No difference we can stand behind/);
     expect(container.textContent).toContain(
-      "includes 12 inbound calls not split between versions",
+      "includes 12 inbound calls this version's line answered",
     );
+    expect(container.textContent).toContain("not split between versions");
     // The unmixed arm's rate stays a bare reading — the qualifier is a statement about
     // this arm's data, not a blanket disclaimer bolted onto every row.
     expect(container.textContent).toContain("20.0% (11.2%–33.1%)");

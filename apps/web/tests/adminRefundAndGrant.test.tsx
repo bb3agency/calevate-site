@@ -474,6 +474,7 @@ describe("refunding a payment", () => {
     await openAct("Refund a payment");
     await screen.findByText(/No payments yet, so nothing to refund/);
     expect(screen.queryByLabelText("Payment to refund")).toBeNull();
+    expect(document.body.textContent).toContain("cannot create one");
   });
 });
 

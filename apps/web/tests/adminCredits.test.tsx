@@ -1148,6 +1148,7 @@ describe("restating an under-recorded payment", () => {
     await openAct("A payment was for more than we recorded");
     await screen.findByText(/No payments recorded yet, so nothing to restate/);
     expect(screen.queryByLabelText("Payment to restate")).toBeNull();
+    expect(document.body.textContent).toContain("never creates one");
   });
 
   it("disables the restatement, with its own reason, for a session that may not make it", async () => {

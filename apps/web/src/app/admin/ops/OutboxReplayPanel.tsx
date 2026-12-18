@@ -387,7 +387,7 @@ export function OutboxReplayPanel({
                 This resends stuck messages for EVERY client, not one
               </p>
               <p className="mt-1 text-ink-muted">
-                Some may arrive twice, such as a WhatsApp alert or a CRM lead. This can&apos;t
+                Some may arrive twice, such as a WhatsApp alert or a delivery to a client&apos;s own system. This can&apos;t
                 be undone.
               </p>
               {/* What THIS submission will send, in numbers, immediately above the
