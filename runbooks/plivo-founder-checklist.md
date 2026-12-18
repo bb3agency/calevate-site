@@ -21,6 +21,10 @@ Figures were read in our Plivo console on 11 Dec 2026 (India-region organisation
       **Enable basic auth for recording URLs** > Save settings. We never ask Plivo to record, but any
       recording it holds is otherwise public to anyone with its link.
 - [ ] **Check the region** once: the organisation switcher must say **India region**. It does today.
+- [ ] **India allowed for outbound calls.** Voice > Geo Permissions: India must be switched on. A
+      country switched off there drops every dial to it before it rings, with hangup cause 2030
+      "Destination Country Barred" (Plivo's hangup-causes page, mirrored 2 Dec 2026), which our
+      dashboards report as a refusal of our account, not of the person rung.
 
 ## 2. Our admin console
 
@@ -65,7 +69,9 @@ Figures were read in our Plivo console on 11 Dec 2026 (India-region organisation
 2. In what currency are `cash_credits`, a call's `total_amount`/`TotalCost` and the Pricing API's
    figures on an India account?
 3. Does a call's `total_amount` already include its audio stream's charge? (We add the two.)
-4. Is India billing in 30-second or 60-second steps? Their pages say both.
+4. ~~Is India billing in 30-second or 60-second steps?~~ Answered by Plivo's account-limits page
+   (mirrored 2 Dec 2026): "Calls in the India data region are billed at a 30-second pulse". The
+   calls page's "Minimum charge is 60 seconds" is its general rule.
 5. Must our audio-stream (WebSocket) server itself be in India for media anchoring?
 6. Is a JSON-body callback (stream status) signed over its fields like a form post?
 7. Can `#ct=..&rt=..` timeouts be added to `answer_url` without breaking V3 signatures?
@@ -76,6 +82,9 @@ Figures were read in our Plivo console on 11 Dec 2026 (India-region organisation
 11. For UCC: which time zone and hour end the five-business-day window, and are public holidays
     excluded? What is the UCC API's rate limit?
 12. Does Lookup work for +91 numbers on an India-region account?
-13. Do the 140/160 series have a smaller pool of simultaneous calls of their own?
+13. ~~Do the 140/160 series have a smaller pool of simultaneous calls of their own?~~ Yes, per the
+    account-limits page (mirrored 2 Dec 2026): a separate allocation per series, set by Plivo when
+    the numbers are provisioned; above it a dial is refused `403` "Series Concurrency Limit
+    Breached for 91140/91160". Ask Plivo what ours is when such numbers are rented.
 14. Does Plivo keep a compliance application's documents after we delete it?
 15. A data processing agreement (DPA): none is offered in the console.

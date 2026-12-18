@@ -226,6 +226,13 @@ _PLIVO_CAUSES: Final[dict[str, CallStatus]] = {
     "routing error": "failed",
     "error reaching answer url": "failed",
     "invalid answer xml": "failed",
+    # The raw telephony `HangupCause` a callback also carries, read when it names nothing else
+    # (https://www.plivo.com/docs/voice/xml/overview.md, "Hangup cause values", read 18 Dec 2026).
+    "user_busy": "busy",
+    "call_rejected": "busy",
+    "no_answer": "no_answer",
+    "unallocated_number": "failed",
+    "network_out_of_order": "failed",
 }
 
 
@@ -251,15 +258,42 @@ _PLIVO_ACCOUNT_CAUSES: Final = frozenset(
         "dno caller id",
     }
 )
-#: `HangupCauseCode` for those, read when the name is not sent.
+#: `HangupCauseCode` of every cause named above, read when the name is not sent (the same page).
 _PLIVO_CAUSE_CODES: Final[dict[str, str]] = {
     "1010": "Canceled (Out Of Credits)",
-    "2030": "Destination Country Barred",
-    "3030": "Unknown Caller ID",
-    "3140": "DNO Caller ID",
     "1020": "Canceled (Simultaneous dial limit reached)",
+    "2000": "Invalid Destination Address",
+    "2010": "Destination Out Of Service",
+    "2030": "Destination Country Barred",
+    "2040": "Destination Number Barred",
+    "2050": "Destination Prefix Barred",
+    "2070": "Violates Media Anchoring",
+    "3000": "No Answer",
+    "3010": "Busy Line",
+    "3020": "Rejected",
+    "3030": "Unknown Caller ID",
+    "3050": "Unallocated number",
+    "3100": "Busy everywhere",
+    "3110": "Declined",
+    "3120": "User does not exist anywhere",
+    "3140": "DNO Caller ID",
+    "5000": "Network Error",
+    "5010": "Internal Error",
+    "5020": "Routing Error",
     "5030": "Concurrency Limit Breached",
+    "6010": "Ring Timeout Reached",
+    "7011": "Error Reaching Answer URL",
+    "8011": "Invalid Answer XML",
 }
+
+
+def _plivo_cause(name: object, code: object, raw: object = None) -> str:
+    """Plivo's own cause name, else the name its code stands for, else the raw telephony cause.
+    The raw one comes last: a callback may carry it beside the code, and read first it would
+    hide what the code says (a 5030 is lines full whatever telephony cause came with it)."""
+    return str(
+        name or _PLIVO_CAUSE_CODES.get(str(code if code is not None else "").strip()) or raw or ""
+    )
 
 
 def lines_were_full(carrier: CarrierName | str | None, cause: str | None) -> bool:
@@ -295,10 +329,8 @@ def read_event(carrier: CarrierName, fields: Mapping[str, Any]) -> CarrierEvent 
         call_id = str(fields.get("CallUUID") or fields.get("RequestUUID") or "")
         status = _STATUSES.get(str(fields.get("CallStatus") or "").lower())
         duration = _seconds(fields.get("Duration")) or _seconds(fields.get("BillDuration"))
-        cause = str(
-            fields.get("HangupCauseName")
-            or fields.get("HangupCause")
-            or _PLIVO_CAUSE_CODES.get(str(fields.get("HangupCauseCode") or "").strip(), "")
+        cause = _plivo_cause(
+            fields.get("HangupCauseName"), fields.get("HangupCauseCode"), fields.get("HangupCause")
         )
         if status in _OVER and not duration and not fields.get("AnswerTime"):
             status = _plivo_unanswered(cause, status)
@@ -769,7 +801,7 @@ class PlivoCarrier:
         )
         if record.get("call_uuid"):
             duration = _seconds(record.get("call_duration"))
-            cause = str(record.get("hangup_cause_name") or "")
+            cause = _plivo_cause(record.get("hangup_cause_name"), record.get("hangup_cause_code"))
             answered = _instant(record.get("answer_time")) is not None or bool(duration)
             status: CallStatus = "completed" if answered else _plivo_unanswered(cause, "completed")
             return CarrierEvent(
