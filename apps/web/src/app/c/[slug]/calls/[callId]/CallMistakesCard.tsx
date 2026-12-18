@@ -56,7 +56,7 @@ export function CallMistakesCard({
               key={`${mistake.kind}-${mistake.turn_idx}`}
               className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 py-2.5 first:pt-0"
             >
-              <p className="min-w-0 flex-1 text-body text-ink [overflow-wrap:anywhere]">
+              <p className="min-w-0 flex-1 basis-48 text-body text-ink [overflow-wrap:anywhere]">
                 {mistake.label}
               </p>
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1">

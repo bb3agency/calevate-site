@@ -87,7 +87,8 @@ export function failureCopy(error: unknown): {
   }
 
   return {
-    detail: "This screen stopped. Nothing was changed or lost.",
+    // Every heading above this already says the screen stopped; the detail adds what did not.
+    detail: "Nothing was changed or lost.",
     remediation: "Try again. If it keeps happening, contact us.",
     reference: digest || null,
   };
