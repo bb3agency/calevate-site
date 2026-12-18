@@ -124,7 +124,16 @@ class SubaccountRoutes:
                 for a in self.voice_apps.values()
                 if a["app_name"].startswith(name) and (owner is None or a["subaccount"] == owner)
             ]
-            return httpx.Response(200, json={"meta": {"total_count": len(rows)}, "objects": rows})
+            offset = int(request.url.params.get("offset", 0))
+            limit = int(request.url.params.get("limit", 20))
+            assert limit <= 20, "Maximum 20."
+            return httpx.Response(
+                200,
+                json={
+                    "meta": {"total_count": len(rows), "limit": limit, "offset": offset},
+                    "objects": rows[offset : offset + limit],
+                },
+            )
         if ident not in self.voice_apps:
             return _error(404, "not found")
         if request.method == "DELETE":

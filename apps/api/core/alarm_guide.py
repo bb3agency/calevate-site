@@ -154,7 +154,8 @@ ALARM_SUMMARIES: Final[dict[str, AlarmSummary]] = {
     ),
     "ucc_complaint_received": _s(
         "The phone company forwarded a complaint about a client's call",
-        "That client's calling is blocked for 15 days unless proof is sent within 5 business days.",
+        "That client's calling stops unless proof is accepted within 7 days, and its papers are "
+        "revoked for good if it stays unanswered 15 days after that.",
     ),
     "ucc_complaint_unowned": _s(
         "A complaint names a number no client holds now",
@@ -162,19 +163,21 @@ ALARM_SUMMARIES: Final[dict[str, AlarmSummary]] = {
     ),
     "ucc_proof_rejected": _s(
         "The phone company turned down a complaint's proof",
-        "That client's calling is blocked unless better proof is sent inside the window.",
+        "That client's calling stops unless better proof is accepted inside the same 7 days.",
     ),
     "ucc_proof_due_soon": _s(
         "A complaint's proof is due soon and none has been sent",
-        "That client's calling is blocked for 15 days if the deadline passes.",
+        "That client's calling stops if the deadline passes, and its papers are revoked for good "
+        "15 days later.",
     ),
     "ucc_proof_overdue": _s(
         "A complaint's proof deadline has passed",
-        "That client's calling may already be blocked; valid proof can still lift it.",
+        "That client's calling may already be stopped; accepted proof inside 15 days lifts it, "
+        "after that its papers are revoked for good.",
     ),
     "ucc_complaints_piling_up": _s(
         "Several people complained about one client's calls",
-        "At five in ten days that client's calling is suspended at once.",
+        "Under TRAI's rules many complaints can get that client's calling suspended.",
     ),
     "carrier_numbers_without_credentials": _s(
         "Clients' numbers are on a phone carrier we no longer hold keys for",

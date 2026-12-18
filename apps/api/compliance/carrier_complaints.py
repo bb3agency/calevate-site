@@ -3,14 +3,15 @@
 Under TRAI's TCCCPR a person who received a commercial call they did not agree to complains to
 their own telecom provider; it reaches the carrier renting the calling number, which forwards it
 to us (`engine/carrier_complaints`). The carrier's rules (plivo.com/docs/voice/concepts/
-ucc-management.md, read 11 Dec 2026):
+ucc-management.md, read 18 Dec 2026; until at least August 2026 the same page said five business
+days and a 15-day block):
 
-* proof the person opted in (the business's logo, the opt-in date within six months of the
-  complaint, the complainant's number) is due within FIVE BUSINESS DAYS;
+* proof the person opted in (the business's logo, the opt-in date, the complainant's number) is
+  due by the end of the SEVENTH CALENDAR DAY after Plivo records the complaint;
 * the complainant is taken off calling IMMEDIATELY, whatever becomes of the proof;
-* one complaint with no proof blocks the business's compliance ID for 15 days; five different
-  complainants in a rolling ten days suspend it at once, and a second time blacklists the
-  business across every Indian operator for a year.
+* one complaint with no accepted proof by then suspends the business's compliance ID on day 8,
+  stopping outbound calls from every number under it; one still overdue 15 days after that gets
+  it REVOKED on day 24 and reported to TRAI, for good: the business cannot pass KYC again.
 
 So what this module does with a complaint, every time it is told of one: find the business whose
 number made the call, keep the complaint on that business's account, put the complainant on its
@@ -55,11 +56,16 @@ from apps.api.notifications.preferences import post_bell
 log = get_logger(__name__)
 
 CARRIER: Final = "plivo"
-#: "Submit opt-in proof within 5 business days" (ucc-management.md).
-PROOF_BUSINESS_DAYS: Final = 5
-#: The carrier's rolling window for counting different complainants (the same page).
+#: "Submit opt-in proof within 7 days", calendar days from the day Plivo records the complaint
+#: (ucc-management.md, "UCC Complaint Timeline", read 18 Dec 2026).
+PROOF_DAYS: Final = 7
+#: Different complainants in a rolling ten days: TRAI regulation 25(4)(f)(i) as Plivo's page
+#: quoted it until at least July 2026 (five suspend at once). The 18 Dec 2026 page no longer
+#: states it and the regulation itself is not read here, so it is REPORTED and only pages.
 COMPLAINANT_WINDOW_DAYS: Final = 10
-#: "Must be within 6 months before the complaint date" (plivo.com/docs/numbers/ucc.md).
+#: "Consent acquired more than 6 months before the complaint date will not be accepted": Plivo's
+#: page until at least July 2026. The 18 Dec 2026 pages ask only for the opt-in date, so a grant
+#: inside it is marked as the safer proof, not as the only one Plivo takes.
 OPT_IN_VALID_DAYS: Final = 183
 #: Why the complainant is on the do-not-call list: an instruction from the telecom side naming
 #: the number, which the business cannot lift (`dnc.SOURCES`, `dnc.GLOBAL_SOURCES`).
@@ -76,17 +82,11 @@ CONSENT_SHOWN: Final = 100
 def proof_due_at(registered_at: datetime) -> datetime:
     """When the proof window closes, counted conservatively.
 
-    Business days are Monday to Friday. Public holidays are not known to us, so every weekday
-    counts as one, which can only bring the deadline earlier. Neither carrier page says which
-    clock or which hour ends the day, so the window is taken to close as the fifth business day
-    after the day of registration BEGINS in IST: a day early on any reading of it.
+    Plivo's day 0 is the day it records the complaint and proof must be accepted by the end of
+    day 7. The page names no clock, so the window is taken to close as day 7 BEGINS in IST, which
+    starts before UTC's: a day early on any reading of it, and a day for the review to land.
     """
-    day = registered_at.astimezone(IST).date()
-    counted = 0
-    while counted < PROOF_BUSINESS_DAYS:
-        day += timedelta(days=1)
-        if day.weekday() < 5:
-            counted += 1
+    day = registered_at.astimezone(IST).date() + timedelta(days=PROOF_DAYS)
     return datetime.combine(day, time(0, 0), IST).astimezone(UTC)
 
 
@@ -262,8 +262,8 @@ def _page(recorded: Recorded, reference_id: str) -> None:
         alert(
             "CORE_LOGIC",
             "ucc_complaint_received",
-            detail=f"complaint {reference_id}: proof of the person's opt-in is due within five "
-            "business days; the person is on the business's do-not-call list",
+            detail=f"complaint {reference_id}: proof of the person's opt-in is due within seven "
+            "days; the person is on the business's do-not-call list",
             episode=f"ucc_complaint_received:{reference_id}",
             tenant_id=str(recorded.tenant_id),
         )
@@ -323,7 +323,8 @@ async def _count_complainants(session: AsyncSession, tenant_id: UUID) -> None:
             "CORE_LOGIC",
             "ucc_complaints_piling_up",
             detail=f"{people} different people complained about one business in "
-            f"{COMPLAINANT_WINDOW_DAYS} days; at five its calling is suspended",
+            f"{COMPLAINANT_WINDOW_DAYS} days; under TRAI's rules many complaints can suspend "
+            "its calling",
             episode=f"ucc_complaints_piling_up:{tenant_id}",
             tenant_id=str(tenant_id),
         )

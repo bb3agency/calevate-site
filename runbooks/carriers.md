@@ -370,14 +370,19 @@ the phone company to delete, once the number is gone.
 
 Under TRAI's rules a person who got a commercial call they did not agree to complains to their own
 telecom provider, and Plivo forwards it to us (plivo.com/docs/voice/concepts/ucc-management.md and
-plivo.com/docs/numbers/ucc.md, read 11 Dec 2026). What Plivo requires:
+plivo.com/docs/numbers/ucc.md, read 18 Dec 2026). What Plivo requires:
 
-- **Proof within 5 business days**: one PDF, PNG or JPEG (at most 10 MB) showing the client's logo,
-  the date the person opted in (within 6 months before the complaint) and the person's number.
+- **Proof within 7 days** of the day Plivo records the complaint: one PDF, PNG or JPEG (at most
+  10 MB) showing the client's logo, the date the person opted in and the person's number. Plivo's
+  page asked for an opt-in within 6 months before the complaint until at least July 2026; it no
+  longer says so, and a grant inside it is still the safer proof.
 - **The person is taken off calling at once**, whatever becomes of the proof.
-- Escalation is per compliance ID: one complaint with no proof blocks it for 15 days; five different
-  complainants in a rolling 10 days suspend it at once; a second time is a year's blacklisting across
-  every Indian operator.
+- Escalation is per compliance ID: one complaint with no accepted proof by the end of day 7
+  suspends it on day 8, and every number under it stops calling out; Plivo reinstates it once no
+  complaint on it is overdue. One still overdue at the end of the 15th day after the suspension gets
+  it revoked on day 24 and reported to TRAI, for good: the business cannot pass KYC again. Until at
+  least July 2026 Plivo also quoted TRAI's five complainants in a rolling 10 days (suspension at once,
+  a second time a year's blacklisting across every Indian operator); the current page does not.
 
 **Set up once.** In the admin console open **Call complaints** and press **Show the callback
 address** (it asks you to confirm, and the showing is audited: the address carries our callback key).
@@ -391,9 +396,8 @@ complainant goes on that client's do-not-call list (source `regulator`, which th
 remove), you are paged (`ucc_complaint_received`) and the owner gets a bell item and an email that
 names no provider. A sweep at 06:41 IST reads every complaint Plivo registered in the last 30 days,
 in case a callback was lost; every hour at :23 complaints whose proof is nearly due page
-(`ucc_proof_due_soon`, then `ucc_proof_overdue`). Our deadline counts weekdays in IST and closes as the
-fifth business day begins: public holidays are not known to us, so it is earlier than Plivo's, never
-later. A complaint about a number no client holds puts the person on the platform-wide list and pages
+(`ucc_proof_due_soon`, then `ucc_proof_overdue`). Our deadline counts calendar days in IST and closes as
+day 7 begins, a day earlier than Plivo's, never later. A complaint about a number no client holds puts the person on the platform-wide list and pages
 `ucc_complaint_unowned`: answer that one on Plivo's dashboard.
 
 **Answering one.** On **Call complaints**, open the complaint. It lists the consent we recorded for that

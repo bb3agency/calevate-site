@@ -14,9 +14,9 @@ errors; `https://www.plivo.com/docs/voice/concepts/account-limits.md`, concurren
   a number rented on the account.
 * `... cannot place calls as its compliance application is not in 'accepted' status`.
 * `... cannot place calls as its compliance application is 'suspended'`: the business's
-  compliance id is barred after UCC complaints (`voice/concepts/ucc-management`). A second
-  suspension is TRAI blacklisting for a year, so the business dials nothing more from its own
-  numbers on this carrier until an operator clears it.
+  compliance id is barred after UCC complaints (`voice/concepts/ucc-management`, read 18 Dec
+  2026: suspended on day 8, revoked for good on day 24 if still unanswered), so the business
+  dials nothing more from its own numbers on this carrier until an operator clears it.
 
 None of the three 400s is the person's doing, so none spends a campaign contact's attempt
 (`agents.service.DIAL_NOT_PLACED_CODES`). The sentence is matched, never stored or logged: it

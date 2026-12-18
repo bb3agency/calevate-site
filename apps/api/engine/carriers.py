@@ -1005,20 +1005,32 @@ class PlivoCarrier:
     async def application_named(
         self, name: str, *, subaccount: str | None = None
     ) -> Mapping[str, Any] | None:
-        """The application `name` of the main account, or of `subaccount`."""
+        """The application `name` of the main account, or of `subaccount`.
+
+        Every page is read: `app_name` filters by prefix and a page holds at most 20
+        (`account/api/application`, List, read 18 Dec 2026), and the main account's list may
+        also hold each client sub-account's application of the same name. Stopping at the first
+        page would miss ours behind them, and `_application` would then make another."""
         params: dict[str, Any] = {"app_name": name, "limit": 20}
         if subaccount is not None:
             params["subaccount"] = subaccount
-        page = await self.request("GET", "/Application/", route="/Application/", params=params)
-        for row in page.get("objects") or ():
-            if (
-                isinstance(row, dict)
-                and row.get("app_name") == name
-                and row.get("app_id")
-                and subaccount_of(row) == subaccount
-            ):
-                return row
-        return None
+        offset = 0
+        while True:
+            page = await self.request(
+                "GET", "/Application/", route="/Application/", params={**params, "offset": offset}
+            )
+            rows = [row for row in page.get("objects") or () if isinstance(row, dict)]
+            for row in rows:
+                if (
+                    row.get("app_name") == name
+                    and row.get("app_id")
+                    and subaccount_of(row) == subaccount
+                ):
+                    return row
+            offset += len(rows)
+            total = (page.get("meta") or {}).get("total_count")
+            if not rows or not isinstance(total, int) or offset >= total:
+                return None
 
     async def save_application(
         self, name: str, *, answer_url: str, app_id: str | None, subaccount: str | None = None
