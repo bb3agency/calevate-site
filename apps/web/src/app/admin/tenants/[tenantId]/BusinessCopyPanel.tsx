@@ -23,6 +23,8 @@ import {
 } from "@/lib/api/businessCopy";
 import { lookup } from "@/lib/lookup";
 
+import { FoldedPanel } from "./FoldedPanel";
+
 const TRIGGER: Record<string, string> = {
   signup: "account created",
   refresh: "the owner asked",
@@ -59,11 +61,21 @@ export function BusinessCopyPanel({ tenantId }: { tenantId: string }) {
       </Section>
     );
   const data = copy.data;
+  const learning = !data.refreshing && !profileJudged(data);
   return (
-    <Section panel headingLevel={3} title="Business examples">
+    <FoldedPanel
+      title="Business examples"
+      subtitle={
+        data.stop_reason
+          ? "The last try wrote nothing."
+          : "What the AI worked out about this business, and what we set by hand."
+      }
+      // Nothing is judged yet, so there is something here for us to press.
+      defaultOpen={learning}
+    >
       {/* Every account is re-judged once when the copy prompt changes; until then no
           capability is judged, and the rows below would be six unexplained blanks. */}
-      {!data.refreshing && !profileJudged(data) && (
+      {learning && (
         <NoticeBox
           tone="info"
           role="status"
@@ -148,7 +160,7 @@ export function BusinessCopyPanel({ tenantId }: { tenantId: string }) {
       </SettingRows>
       <ProblemNotice error={refresh.error} />
       <ProblemNotice error={setCapability.error} />
-    </Section>
+    </FoldedPanel>
   );
 }
 
