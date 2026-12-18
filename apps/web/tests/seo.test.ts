@@ -359,7 +359,7 @@ describe("the site's JSON-LD", () => {
     expect(org.legalName).toBe("WHYB Voice");
     // The Udyam number, the city-level address, the published phone and the published
     // mailbox — all four come from `lib/legal/placeholders.ts`, whose source is the Udyam
-    // certificate the founder read on 25 Aug 2026.
+    // certificate read on 18 Dec 2026.
     expect(JSON.stringify(org)).toContain(PLACEHOLDERS.ENTITY_REGISTRATION_NUMBER.value);
     expect(org.address).toBe("Guntur, Andhra Pradesh, India");
     expect(org.telephone).toBe("+91 80198 57559");

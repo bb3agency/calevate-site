@@ -40,7 +40,7 @@ import { SITE_NAME } from "./metadata";
  *    (D-11) and the self-serve rates are FETCHED from `GET /v1/public/rate-card` at render
  *    time, never typed into this bundle. A price in a static JSON-LD blob would be a
  *    fourth spelling of money that no rate-card change can reach.
- *  - **`foundingDate`** — the Udyam registration date (25/08/2026) is the date of a
+ *  - **`foundingDate`** — the Udyam registration date (18/12/2026) is the date of a
  *    REGISTRATION, not of a founding, and nothing in this tree records the latter.
  *  - **`sameAs`** — social profiles. This repository knows of no verified account on any
  *    platform; `sameAs` pointing at a handle nobody has proved we control is how an

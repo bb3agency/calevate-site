@@ -401,7 +401,7 @@ export const LEGAL_VERSIONS: Readonly<Record<string, LegalVersionEntry>> = {
       {
         revision: "30",
         material: true,
-        contentHash: "sha256:22f3e0392fd171aeba8eb182fb17c0342ec004a25fd2e12a5879ae03a76f4bbc",
+        contentHash: "sha256:084b7f584a43cedc20eade193cfc6cc9121852cde3e269597777ea65de6b76ee",
       },
     ],
     effectiveDate: "2026-09-02",
@@ -574,7 +574,7 @@ export const LEGAL_VERSIONS: Readonly<Record<string, LegalVersionEntry>> = {
       {
         revision: "21",
         material: true,
-        contentHash: "sha256:98c443f6483ac203e02c2a7f36a0877deebe45ba20167e7591fd448e525b2192",
+        contentHash: "sha256:f375bf4c0f4c9d93cb822cf34c96ca8ca1f39949b2d2f18d94db67ccb6cbda92",
       },
     ],
     effectiveDate: "2026-09-02",
@@ -823,7 +823,7 @@ export const LEGAL_VERSIONS: Readonly<Record<string, LegalVersionEntry>> = {
       {
         revision: "20",
         material: true,
-        contentHash: "sha256:c246213bcec235dc2160d0746b2bc7c7f37ca441e0449cf1d75d8691eb584504",
+        contentHash: "sha256:0bd742dd89254f4977864784d80c1806403ec8050736de593dac1830f288d307",
       },
     ],
     effectiveDate: "2026-09-02",
@@ -1159,7 +1159,7 @@ export const LEGAL_VERSIONS: Readonly<Record<string, LegalVersionEntry>> = {
       {
         revision: "8",
         material: false,
-        contentHash: "sha256:18f516050083e5007b199bf7babb9bcccc8ae551c6d1d0af1aecd860bd63456b",
+        contentHash: "sha256:fe40f13c9186c37ade63d4beaecaa134a86a0a221839fdaf00cf4812768dd212",
       },
     ],
     effectiveDate: "2026-09-02",
@@ -1181,7 +1181,7 @@ export const LEGAL_VERSIONS: Readonly<Record<string, LegalVersionEntry>> = {
       {
         revision: "4",
         material: false,
-        contentHash: "sha256:6bc8fe0201cac82e2dd881e206d66abd08e8c960beb4fb3e80bfcd4e6ef73e8a",
+        contentHash: "sha256:718fdab5dd85aa74d98538d5978b7e8ff3f0aa91333a9b1edd8d360147b43a39",
       },
     ],
     effectiveDate: "2026-09-02",

@@ -72,14 +72,15 @@ export const PENDING_LEGAL_REVIEW = false;
  * Does the Udyam certificate show the enterprise name and number the documents publish?
  *
  * The documents identify the supplier by that name AND that number, so publishing them while
- * the register says something else names a supplier that does not exist. Turn it to `true`
- * only with the updated certificate in hand, after checking `LEGAL_ENTITY_NAME`,
- * `ENTITY_REGISTRATION_NUMBER` and `REGISTERED_ADDRESS` against it, and after moving the
- * effective date to the day these revisions go live: here in `EFFECTIVE_DATE`, in
- * `versions.ts` and in `apps/api/legal/catalogue.py`. `next.config.ts` refuses a deploy
- * build while it is false.
+ * the register says something else names a supplier that does not exist. True since the
+ * WHYB Voice certificate (UDYAM-AP-04-0159986, 18 Dec 2026) was checked against
+ * `LEGAL_ENTITY_NAME`, `ENTITY_REGISTRATION_NUMBER` and `REGISTERED_ADDRESS`.
+ *
+ * A deploy build still refuses until `EFFECTIVE_DATE` names the day these revisions go
+ * live (with the machine form in `versions.ts` and `apps/api/legal/catalogue.py`):
+ * `next.config.ts` checks both.
  */
-export const ENTITY_REGISTRATION_CONFIRMED = false;
+export const ENTITY_REGISTRATION_CONFIRMED = true;
 
 /** The literal marker, so the banner text and the source grep for it agree. */
 export const PENDING_LEGAL_REVIEW_MARKER = "{{PENDING LEGAL REVIEW}}";
@@ -107,10 +108,10 @@ export const PLACEHOLDERS: Readonly<Record<string, Placeholder>> = {
       "supplier's legal form, and none is required of them (see " +
       "`ENTITY_REGISTRATION_NUMBER` for the display obligation that is real).",
     source:
-      "The founder's decision, 12 Dec 2026 (D-1127). The registration in the earlier name " +
-      "was cancelled on 18 Dec 2026 and a new one as WHYB Voice is still to be filed, " +
-      "which is why `ENTITY_REGISTRATION_CONFIRMED` below is false and a deploy build " +
-      "refuses.",
+      "The founder's decision, 12 Dec 2026 (D-1127), and PRIMARY SOURCE the Udyam " +
+      "Registration Certificate UDYAM-AP-04-0159986, printed from udyamregistration.gov.in " +
+      "on 18 Dec 2026 and read the same day, which names the enterprise \"WHYB VOICE\" " +
+      "(the portal prints every name in capitals).",
     value: "WHYB Voice",
   },
   ENTITY_REGISTRATION_NUMBER: {
@@ -126,10 +127,12 @@ export const PLACEHOLDERS: Readonly<Record<string, Placeholder>> = {
       "documents: RBI KYC for a current account in the trade name wants two proofs, " +
       "and Udyam is usually the first of them.",
     source:
-      "NOT CURRENT. This is the registration in the earlier name, cancelled on 18 Dec 2026 " +
-      "(founder). Replace it with the number on the new WHYB Voice certificate; " +
-      "`next.config.ts` refuses a deploy build while it is still this one.",
-    value: "UDYAM-AP-04-0146106",
+      "PRIMARY SOURCE — the Udyam Registration Certificate, printed from " +
+      "udyamregistration.gov.in on 18 Dec 2026 and read the same day (registration date " +
+      "18/12/2026; enterprise type Micro; NIC 62013; incorporation and commencement " +
+      "24/08/2026). It replaces UDYAM-AP-04-0146106, the registration in the earlier " +
+      "name, cancelled on 18 Dec 2026.",
+    value: "UDYAM-AP-04-0159986",
   },
   GST_STATUS: {
     describes:
@@ -194,7 +197,8 @@ export const PLACEHOLDERS: Readonly<Record<string, Placeholder>> = {
       "the founder (see D-532), and this value moves the day one exists.",
     source:
       "PRIMARY SOURCE for the value — the Udyam Registration Certificate, printed from " +
-      "udyamregistration.gov.in on 25 Aug 2026 and read by the founder: the city, " +
+      "udyamregistration.gov.in on 25 Aug 2026 and read by the founder, and the same on " +
+      "the WHYB Voice certificate of 18 Dec 2026: the city, " +
       "state and country fields of its address, and nothing else from them. The " +
       "founder confirmed the reduction to city level, and that \"Guntur is fine\", on " +
       "4 Sep 2026.\n" +
@@ -216,7 +220,8 @@ export const PLACEHOLDERS: Readonly<Record<string, Placeholder>> = {
       "dials it; E.164 (+918019857559) is what a machine field would take.",
     source:
       "PRIMARY SOURCE — the mobile number on the Udyam Registration Certificate, " +
-      "printed from udyamregistration.gov.in on 25 Aug 2026 and read by the founder.",
+      "printed from udyamregistration.gov.in on 25 Aug 2026 and read by the founder; the " +
+      "WHYB Voice certificate of 18 Dec 2026 carries the same number.",
     value: "+91 80198 57559",
   },
   SUPPORT_EMAIL: {
