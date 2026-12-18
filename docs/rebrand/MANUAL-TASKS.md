@@ -7,6 +7,10 @@ number's document into a chat; type secrets into the console or the server yours
 The new web address is `whybvoice.com` (founder, 12 Dec 2026), with the same hosts as today:
 `app.` `admin.` `api.` `hooks.` `status.` `voice.` `www.` and the bare domain.
 
+**Rename day was 18 Dec 2026.** The site, the server and the consoles run as WHYB Voice at
+`whybvoice.com`; `runbooks/whyb-cutover.md`, "Record of the 18 Dec 2026 run", says what was done,
+what differed from the plan and what is still open. The open items below are unticked.
+
 ## Do these first: they have dates
 
 Updated 14 Dec 2026. Claude's reminders are set for 16 and 23 Dec at 10:00.
@@ -62,14 +66,17 @@ Updated 14 Dec 2026. Claude's reminders are set for 16 and 23 Dec at 10:00.
       reaches the server before rename day. Left for rename day: the proxied A records for the apex,
       `www` `app` `admin` `api` `hooks` `status` and `voice`, the origin certificate (B2), and the
       Access policy if it is on by then: all in runbook step 8a.
-- [ ] **B2. Server**: the new origin certificate and key, on rename day (runbook step 8a). Claude
-      makes the certificate in Cloudflare and gives the commands; you paste it into the server.
+- [x] **B2. Server: done 18 Dec 2026.** Cloudflare origin certificate (RSA, `*.whybvoice.com` and
+      `whybvoice.com`, valid to 2041) in `/etc/ssl/whyb/origin.pem` and `.key`, and as
+      `/etc/ssl/whyb/live/fullchain.pem` and `privkey.pem`.
 - [x] **B2a. Phone traffic past Cloudflare's checks.** Done: the new zone's rule **Machine traffic -
       never challenge** covers `hooks.` and `voice.`.
 - [ ] **B3. One mailbox: `support@whybvoice.com`.** It is the sender, the reply address and the
       contact on every legal page (support, grievance, security, data protection). It replaces
       `calevate.voice@gmail.com`.
-      Forwarding is ON (18 Dec 2026): mail to it arrives in calevate.voice@gmail.com. Left: set Gmail to send as `support@whybvoice.com`, so replies do not show the Gmail address.
+      Forwarding is ON (18 Dec 2026, Cloudflare Email Routing on `whybvoice.com`): mail to
+      `support@`, `founder@` and `umesh@whybvoice.com` arrives in calevate.voice@gmail.com; the
+      catch-all is off, so any other address bounces. Left: set Gmail to send as `support@whybvoice.com`, so replies do not show the Gmail address.
       Test both ways: a mail in, and a reply out.
 - [x] **B4. Resend: `whybvoice.com` added and Verified (Claude, 18 Dec 2026).** Tokyo region and
       return path `send`, as the old domain; its records are in Cloudflare. Resend's inbound mail
@@ -161,11 +168,16 @@ until E3.
 `runbooks/whyb-cutover.md` is the whole server part: the backup, the move to the new names, the
 deploy, the checks and the way back. Claude reads each output before the next block.
 
-- [ ] **D1. Pause the automatic deploy before the rename is pushed** (runbook step 0). Without this
+- [x] **D1. (18 Dec 2026) Pause the automatic deploy before the rename is pushed** (runbook step 0). Without this
       the server would try the new release by itself within two minutes. If GitHub deploys the
       server, also set `VPS_DEPLOY_ENABLED` to `false` there (the runbook shows where).
-- [ ] **D2. Run the runbook**, steps 1 to 11b.
-- [ ] **D3. Our admin console** (Ops > Config). First, if an operator signs in with an
+- [x] **D2. Run the runbook**, steps 1 to 11b. Done 18 Dec 2026; the record is at the end of the
+      runbook.
+- [ ] **D3. Our admin console** (Ops > Config). Done by Claude on 18 Dec 2026, except: the supplier
+      address (left unset: the Udyam address is a home address; it waits on a business address,
+      D-532), the operator alert email (still calevate.voice@gmail.com, which is the inbox that
+      reads them), and the Plivo command (no client has a number yet). Secrets are yours: see the
+      runbook record, "Still open". First, if an operator signs in with an
       `@calevate.tech` address, change it to one that will still receive mail: the sign-in codes go
       there. Then set each of these (runbook step 11b lists every setting that still says
       `calevate`; each one gets fixed):
@@ -203,7 +215,7 @@ deploy, the checks and the way back. Claude reads each output before the next bl
 
 ## E. Afterwards
 
-- [ ] **E1. Cloudflare**: on the old zone, one redirect rule from every `calevate.tech` host to the
+- [x] **E1. (18 Dec 2026, rule `old-domain-to-whybvoice`) Cloudflare**: on the old zone, one redirect rule from every `calevate.tech` host to the
       same host and path on `whybvoice.com`, for people's browsers only. It must leave out the five
       routes of the forwarder in runbook step 11a (`hooks.calevate.tech`, `api.calevate.tech/hooks/`,
       `api.calevate.tech/api/v1/`, and `sw.js` on `app.` and `admin.`), because a redirect breaks

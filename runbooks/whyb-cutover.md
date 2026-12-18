@@ -5,6 +5,9 @@ commands as `d_user`; Claude reads each output before the next block. **Stop at 
 that does not match** and paste it. Nothing here deletes data: old folders, the old Redis volume
 and the old dumps stay until step 12.
 
+**This was run on 18 Dec 2026.** What it left, and where it differed from these steps, is in
+"Record of the 18 Dec 2026 run" at the end.
+
 The host facts below come from this repository and from what was pasted on 28-29 Oct 2026.
 Step 1 checks them. Anything that differs is settled there, before the first change.
 
@@ -622,3 +625,92 @@ If step 3 found files in the `calevate-voice_recordings-a` or `-b` volume, Claud
 they belong to and whether those calls have a recording, before either volume is removed.
 Keep `/var/backups/calevate` and `/root/pre-whyb`. The Worker of step 11a stays for as long as
 `calevate.tech` is renewed (`MANUAL-TASKS.md` A3).
+
+## Record of the 18 Dec 2026 run
+
+The switch was made on 18 Dec 2026, before any client was live. Read this before touching the host:
+it is the state the steps above left, and where the run did not follow them.
+
+**Live:** commit `84416235b` on `main` and `production`, image `whyb/app`, database `whyb` at
+`d1f7b3e95a20`. The host runs as user `whyb` from `/var/www/whyb` (`/var/www/calevate` is a link to
+it until step 12); containers `whyb-*`, the web app under pm2 as `whyb-web` (`pm2-whyb.service`),
+timers `whyb-*` only, Redis volume `whyb_redis-data`. From outside: `whybvoice.com` 200, `www` 301,
+`app` and `admin` 302 to sign-in, `api.whybvoice.com/healthz` 200. `/healthz/ready` answers 503
+until the call-loop keys under "Still open" are in.
+
+### Where the run differed from the steps
+
+- **Step 0.** The release that drops the retired engine's tables (migration `b09d73b61bbc`) was
+  NOT shipped first. Nothing was live, so ThinnestAI was switched off outright instead: `.env` has
+  `ENGINE=pipecat` and no `THINNEST_API_KEY`, and the platform setting `closed_engines` is
+  `thinnest`. That release still has to be put on top of the rename: its migration re-pointed at
+  `d1f7b3e95a20`, the full suite and the ratchet run, then deployed. B9 (our WhatsApp templates)
+  was not done: it waits on the WhatsApp number being added to the Meta app.
+- **Step 5.** After the account rename the links in `/home/whyb/.local/bin` still pointed into
+  `/home/calevate`, so `uv` was "not found". `uv`, `uvx`, `pc` and `pipecat` were re-pointed into
+  `/home/whyb`, `python3.12` at `/opt/whyb-python`, and `.venv` was rebuilt (Python 3.12.14).
+  `~/.ssh/config` now names `/home/whyb/.ssh/id_whyb_deploy`; the key files were renamed to match.
+- **Step 6.** `/etc/whyb/alerts.env` kept the old Resend key, which may only send from
+  `calevate.tech`, and every alarm mail failed with `email_sender_rejected`. Its `RESEND_API_KEY`
+  line was copied from `/var/www/whyb/.env`. Check: both files give the same key fingerprint, and
+  a test alert arrived as "WHYB Voice Ops [whyb/prod/api]". **Whenever the Resend key changes,
+  change it in both files.**
+- **Step 8a.** On `whybvoice.com`: proxied A records for `@`, `www`, `app`, `admin`, `api`, `hooks`
+  and `voice`, all to the server. SSL Full (strict). The rule "Machine traffic - never challenge"
+  covers `hooks.` and `voice.`. On `calevate.tech` a proxied `voice` record was added and the same
+  rule there covers `voice.calevate.tech`.
+- **Step 9.** The first deploy stopped at the 13 `sudo install` lines for nginx. They were run by
+  hand, `nginx -t` passed, and the second deploy finished.
+- **Step 10.** The GitHub runner is `whyb-vps` (label `whyb-vps`, folder
+  `/home/whyb/actions-runner-whyb`). Its registration token came from
+  `gh api -X POST repos/bb3agency/calevate-site/actions/runners/registration-token --jq .token`
+  rather than the web page. The old runner `calevate-vps` was deleted from GitHub. GitHub
+  variables: `ROOT_DOMAIN=whybvoice.com`, `TLS_LIVE_DIR=/etc/ssl/whyb/live`,
+  `ORIGIN_CERT_PATH=/etc/ssl/whyb/origin.pem`, `ORIGIN_KEY_PATH=/etc/ssl/whyb/origin.key`,
+  `VPS_DEPLOY_ENABLED=true`; secret `VPS_CLIENT_PATH=/var/www/whyb`. A push to `production`
+  deploys again. The final dump is `/var/backups/whyb/pre-whyb-*.dump`; base backup and backup
+  health ran green under the `whyb-*` units.
+- **Step 11a.** Worker `legacy-hooks` (the file in `infra/cloudflare/`, pasted as is) with the five
+  routes the step names. Then E1, the browser redirect on `calevate.tech`: Rules > Redirect Rules,
+  rule `old-domain-to-whybvoice`, dynamic, 301, query string kept by the target itself:
+
+  ```
+  (http.host in {"calevate.tech" "www.calevate.tech" "app.calevate.tech" "admin.calevate.tech" "api.calevate.tech"}
+   and not starts_with(http.request.uri.path, "/hooks/")
+   and not starts_with(http.request.uri.path, "/api/v1/")
+   and http.request.uri.path ne "/sw.js")
+  target: wildcard_replace(http.request.full_uri, "http*://*calevate.tech/*", "https://${2}whybvoice.com/${3}")
+  ```
+
+  Checked: `calevate.tech/pricing?x=1` goes to `whybvoice.com/pricing?x=1`; `www`, `app`, `admin`
+  and `api` each go to the same host on `whybvoice.com`; a POST to `api.calevate.tech/hooks/...`
+  still gets our own `application/problem+json`; `sw.js` serves the unsubscribing worker.
+- **Step 11b.** Changed in the admin console by Claude: Webhook base URL
+  (`https://hooks.whybvoice.com`), In-call actions base URL (`https://api.whybvoice.com`), the
+  Google OAuth and sign-in return addresses, the Zoho and HubSpot return addresses
+  (`https://app.whybvoice.com/oauth/callback/zoho` and `/hubspot`), Zoho and HubSpot client IDs,
+  Meta app ID `2421617778451023`, Embedded Signup configuration `3363034750548253`, Phone alerts
+  contact `mailto:support@whybvoice.com`, Supplier legal name `WHYB Voice`, and (Ops > Switch
+  engine > our own call loop) Address of our call loop `wss://voice.whybvoice.com`. The senders
+  were already `support@whybvoice.com`. Left on purpose: Operator alert email
+  (calevate.voice@gmail.com is the inbox that reads alerts; `founder@whybvoice.com` forwards there
+  if a whybvoice address is wanted) and the two storage buckets (`calevate-call-recordings`,
+  `calevate-pip-uploads`; E8). `refresh_plivo_addresses` was not run: no account has a number yet.
+
+### Still open
+
+- Supplier registered address: unset. The Udyam address is a home address; it waits on a business
+  address (D-532).
+- Secrets the founder types in Ops > Config > Credentials and keys: `zoho_oauth_client_secret`,
+  `hubspot_oauth_client_secret`, `meta_app_secret`, `whatsapp_webhook_verify_token` (the same
+  value goes into the Meta app's webhook). Until then the Zoho, HubSpot and WhatsApp connect
+  buttons say the service is not available.
+- Call-loop keys (Ops > Switch engine > our own call loop): Plivo Auth ID and Auth Token (after the
+  Plivo KYC, C1), Sarvam voice key, Gemini key, the voice worker token, the per-minute price and
+  the Clear voices. `/healthz/ready` stays 503 until they are in.
+- D4 callbacks held by others (Razorpay, Meta WhatsApp, Plivo). The step 11a Worker carries them
+  until then.
+- The retired-engine drop release, re-chained onto `d1f7b3e95a20` (Step 0 above).
+- Step 12, after a quiet week: the leftovers listed there and the old runner folder; keep
+  `/root/pre-whyb`. Leave `.deploy-state/autodeploy.paused` in place: it stops only the
+  pull timer (`scripts/deploy/auto-deploy.sh`), and the runner is the deployer now.
