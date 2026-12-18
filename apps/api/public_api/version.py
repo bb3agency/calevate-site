@@ -14,6 +14,9 @@ from typing import Final
 from apps.api.core.errors import ProblemError
 
 VERSION_HEADER: Final = "Whyb-Version"
+#: The name integrations written before the rename send. Read as well as the new one, and
+#: answered in both, so a caller that pinned a version keeps it.
+LEGACY_VERSION_HEADER: Final = "Calevate-Version"
 CURRENT_VERSION: Final = "2026-12-01"
 #: Every version this API still answers in, oldest first.
 SUPPORTED_VERSIONS: Final[tuple[str, ...]] = (CURRENT_VERSION,)
@@ -39,4 +42,10 @@ def effective_version(requested: str | None, *, pinned: str) -> str:
     return value
 
 
-__all__ = ["CURRENT_VERSION", "SUPPORTED_VERSIONS", "VERSION_HEADER", "effective_version"]
+__all__ = [
+    "CURRENT_VERSION",
+    "LEGACY_VERSION_HEADER",
+    "SUPPORTED_VERSIONS",
+    "VERSION_HEADER",
+    "effective_version",
+]

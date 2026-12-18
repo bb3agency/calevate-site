@@ -50,6 +50,7 @@ from apps.api.billing.payments import (
     extract_captured_payment,
     extract_refund,
     find_topup,
+    note,
     payment_attempt_ids,
     payment_order_id,
     release_refund_claim,
@@ -110,7 +111,7 @@ def _entity(envelope: Any, name: str) -> dict[str, Any] | None:
 
 def _notes_tenant(entity: dict[str, Any] | None) -> UUID | None:
     notes = entity.get("notes") if entity else None
-    raw = notes.get(NOTES_TENANT_KEY) if isinstance(notes, dict) else None
+    raw = note(notes, NOTES_TENANT_KEY)
     try:
         return UUID(str(raw)) if raw else None
     except ValueError:

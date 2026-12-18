@@ -260,6 +260,12 @@ TIMESTAMP_HEADER = "X-Whyb-Timestamp"
 EVENT_HEADER = "X-Whyb-Event"
 DELIVERY_HEADER = "X-Whyb-Delivery"
 
+#: The same four headers under the names receivers built before the rename check. Sent
+#: beside the new ones so no receiver starts refusing our deliveries on rename day; they go
+#: once every client has said their receiver reads the new names
+#: (`docs/rebrand/MANUAL-TASKS.md` E4).
+LEGACY_HEADER_PREFIX = "X-Calevate-"
+
 # Receivers are third-party endpoints on Indian SMB infrastructure; slow is normal,
 # hanging is not. The retry ladder is ARQ's, so the exhaustion threshold MUST be
 # ARQ's budget — a local number larger than the real one means the last try does not
@@ -1661,6 +1667,8 @@ async def deliver(
         DELIVERY_HEADER: str(envelope["id"]),
         "User-Agent": "Whyb-Webhooks/1",
     }
+    for name in (SIGNATURE_HEADER, TIMESTAMP_HEADER, EVENT_HEADER, DELIVERY_HEADER):
+        headers[LEGACY_HEADER_PREFIX + name.removeprefix("X-Whyb-")] = headers[name]
     owns_client = client is None
     http = client or egress_client(timeout=DELIVERY_TIMEOUT_S, follow_redirects=False)
     # `vetted.url`, not `url`: the guard parsed and judged the trimmed string, and
@@ -2102,6 +2110,7 @@ __all__ = [
     "EVENT_TYPES",
     "FIELDS_KEY",
     "INBOUND_REFUSAL_ALERTS",
+    "LEGACY_HEADER_PREFIX",
     "MAX_ATTEMPTS",
     "ONCE_PER_CALL_EVENTS",
     "RAW_TRANSCRIPT_INCLUDED_ACTION",

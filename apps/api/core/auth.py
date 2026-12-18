@@ -105,7 +105,11 @@ from apps.api.core.rbac import (
 from apps.api.core.redis import get_redis
 from apps.api.core.settings import get_settings
 from apps.api.db.session import admin_session, user_session
-from apps.api.public_api.version import VERSION_HEADER, effective_version
+from apps.api.public_api.version import (
+    LEGACY_VERSION_HEADER,
+    VERSION_HEADER,
+    effective_version,
+)
 
 log = get_logger(__name__)
 
@@ -1361,7 +1365,10 @@ async def current_api_key(request: Request) -> ApiKeyCall:
             detail="This key is limited to certain addresses, and this came from another.",
             remediation="Call from an allowed address, or change the key's allowed addresses.",
         )
-    version = effective_version(request.headers.get(VERSION_HEADER), pinned=key.api_version)
+    version = effective_version(
+        request.headers.get(VERSION_HEADER) or request.headers.get(LEGACY_VERSION_HEADER),
+        pinned=key.api_version,
+    )
     principal = Principal(
         realm="client",
         user_id=key.created_by,

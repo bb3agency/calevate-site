@@ -80,7 +80,7 @@ def _rename(old: str, new: str) -> None:
             "WHERE conname = 'ck_whatsapp_templates_origin_enum'"
         )
     )
-    if f"'{old}'" in check:
+    if check is not None and f"'{old}'" in check:
         op.execute("ALTER TABLE whatsapp_templates DROP CONSTRAINT ck_whatsapp_templates_origin_enum")
         # FORCE RLS applies to the owner too, and no tenant is set here, so without this the
         # update would match no row and the new CHECK would then refuse the old ones.
@@ -99,8 +99,17 @@ def _rename(old: str, new: str) -> None:
 
 def upgrade() -> None:
     if not is_offline():
-        moved = op.get_bind().scalar(sa.text("SELECT 1 FROM pg_roles WHERE rolname = 'whyb_app'"))
-        if moved is None:
+        # Roles belong to the cluster, not the database, so `whyb_app` existing alone does not
+        # prove this database moved: a fresh database elsewhere on the same server creates it.
+        # The old role still existing, or this database keeping its old name, means not moved.
+        moved = op.get_bind().scalar(
+            sa.text(
+                "SELECT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'whyb_app') "
+                "AND NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'calevate_app') "
+                "AND current_database() <> 'calevate'"
+            )
+        )
+        if not moved:
             raise RuntimeError(
                 "This database still uses the role calevate_app, so the host has not been moved "
                 "to the new names. Nothing was changed. Follow runbooks/whyb-cutover.md from "

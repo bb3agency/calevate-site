@@ -23,7 +23,7 @@ KEEP_PATHS = re.compile(
     r"^(docs/evidence/|docs/vendor/|docs/research/|docs/rebrand/|docs/REBRAND-MAP\.md|"
     r"docs/BUILD-LOG\.md|docs/ux-audit/|docs/legal/comet-|docs/legal/phone-number-research|"
     r"own-loop-findings/|bolna-findings/|CHANGELOG\.md|incident_report\.md|"
-    r"runbooks/call-loop-progress\.md|scripts/rebrand_|uv\.lock|apps/voice-worker/uv\.lock|pnpm-lock\.yaml)"
+    r"runbooks/call-loop-progress\.md|infra/cloudflare/legacy-hooks-worker\.js|scripts/rebrand_|uv\.lock|apps/voice-worker/uv\.lock|pnpm-lock\.yaml)"
 )
 
 #: Inputs to a key or a hash already stored (every password, invite, session and remembered
@@ -39,6 +39,9 @@ KEEP = re.compile(
     # Names our code finds its own things by at Plivo and Bolna.
     r"|calevate-(?:calls|hold|placed|<(?:tenant|client) id>|\{tenant)"
     r"|outpero-vs-calevate-[0-9-]*"
+    # Spellings older payments, receivers and databases still use (rename_compatibility_test).
+    r"|calevate_(?:tenant_id|pack_id|app)\b|\"calevate_\"|[Xx]-[Cc]alevate-|Calevate-Version"
+    r"|current_database\(\) <> 'calevate'"
     r"|(?:docs/research/[^`\n]*?/)Calevate[^`\n/]*"
     r"|project calevate-prod"
     # The founder's own words, quoted.

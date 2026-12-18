@@ -40,8 +40,12 @@ async def test_every_answer_says_its_version_and_its_limits() -> None:
     async with _client() as http:
         response = await http.get("/api/v1/me", headers=key)
         unknown = await http.get("/api/v1/me", headers={**key, "Whyb-Version": "1999-01-01"})
+        # An integration written before the rename names the version in the old header.
+        legacy = await http.get("/api/v1/me", headers={**key, "Calevate-Version": "1999-01-01"})
     assert response.status_code == 200, response.text
     assert response.headers["Whyb-Version"] == CURRENT_VERSION
+    assert response.headers["Calevate-Version"] == CURRENT_VERSION
+    assert legacy.status_code == 400 and legacy.json()["type"].endswith("api_version_unknown")
     assert response.headers["RateLimit-Policy"].startswith('"per-key";q=')
     assert response.headers["RateLimit"].startswith('"per-key";r=')
     assert "no-store" in response.headers["Cache-Control"]

@@ -95,12 +95,19 @@ async def test_the_rename_goes_both_ways_and_carries_the_rows() -> None:
             assert origin == prefix
 
 
-def test_a_host_still_on_the_old_names_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
-    """FAILS IF: an early automatic deploy could rename the database under the live release."""
+@pytest.mark.parametrize("answer", [None, False])
+def test_a_host_still_on_the_old_names_is_refused(
+    monkeypatch: pytest.MonkeyPatch, answer: bool | None
+) -> None:
+    """FAILS IF: an early automatic deploy could rename the database under the live release.
+
+    `False` is the server where another database already created `whyb_app` while this one
+    still runs as `calevate_app`.
+    """
 
     class _NoRole:
-        def scalar(self, *_: object) -> None:
-            return None
+        def scalar(self, *_: object) -> bool | None:
+            return answer
 
     monkeypatch.setattr(REVISION, "is_offline", lambda: False)
     monkeypatch.setattr(REVISION.op, "get_bind", lambda: _NoRole())

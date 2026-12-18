@@ -205,6 +205,22 @@ NOTES_TENANT_KEY: Final = "whyb_tenant_id"
 # else. Optional: a plain top-up (no pack) carries no such note and grants no bonus.
 NOTES_PACK_KEY: Final = "whyb_pack_id"
 
+#: Orders, refunds and mandates made before the rename carry these keys with the old
+#: prefix, and Razorpay repeats a mandate's notes on every later charge against it, so a
+#: reader that only knew the new keys would leave those payments without an account.
+LEGACY_NOTES_PREFIX: Final = "calevate_"
+
+
+def note(notes: object, key: str) -> Any:
+    """`notes[key]`, or the same key under the prefix used before the rename."""
+    if not isinstance(notes, dict):
+        return None
+    value = notes.get(key)
+    if value is None:
+        value = notes.get(LEGACY_NOTES_PREFIX + key.removeprefix("whyb_"))
+    return value
+
+
 # The ledger is INR (hard rule 7). A payment in any other currency is refused rather
 # than converted: an fx rate applied at credit time is a number nobody can reproduce.
 SUPPORTED_CURRENCY: Final = "INR"
@@ -1085,11 +1101,11 @@ def extract_captured_payment(envelope: Any, *, tenant_hint: UUID | None = None) 
     # The payment's own notes first (Checkout passes ours), then the order's, which we set
     # server-side and `order.paid` carries beside the payment. `notes` is `[]` when empty.
     notes = entity.get("notes")
-    if not (isinstance(notes, dict) and notes.get(NOTES_TENANT_KEY)):
+    if not note(notes, NOTES_TENANT_KEY):
         order_notes = _order_entity_notes(envelope)
         if order_notes is not None:
             notes = order_notes
-    raw_tenant = notes.get(NOTES_TENANT_KEY) if isinstance(notes, dict) else None
+    raw_tenant = note(notes, NOTES_TENANT_KEY)
     if raw_tenant is None and tenant_hint is not None:
         raw_tenant = str(tenant_hint)
     try:
@@ -1110,7 +1126,7 @@ def extract_captured_payment(envelope: Any, *, tenant_hint: UUID | None = None) 
     # The pack id is OPTIONAL and never fatal: a plain top-up carries none, and a value we
     # cannot read (or one this build no longer offers) simply grants no bonus — it must not
     # refuse a real payment. Only the tenant is load-bearing enough to refuse on.
-    raw_pack = notes.get(NOTES_PACK_KEY) if isinstance(notes, dict) else None
+    raw_pack = note(notes, NOTES_PACK_KEY)
     pack_id = raw_pack.strip() if isinstance(raw_pack, str) and raw_pack.strip() else None
 
     order_id = entity.get("order_id")
@@ -1462,8 +1478,7 @@ def extract_refund(envelope: Any) -> RefundEvent:
 
     amount_inr = paise_to_inr(entity.get("amount"))
 
-    notes = entity.get("notes")
-    raw_tenant = notes.get(NOTES_TENANT_KEY) if isinstance(notes, dict) else None
+    raw_tenant = note(entity.get("notes"), NOTES_TENANT_KEY)
     try:
         tenant_id = UUID(str(raw_tenant))
     except (TypeError, ValueError) as exc:
@@ -2306,8 +2321,7 @@ def payment_attempt_ids(
         # (tenant, order id) and nothing else, because that is the only identifier our own
         # row holds before money arrives.
         return None
-    notes = entity.get("notes")
-    raw_tenant = notes.get(NOTES_TENANT_KEY) if isinstance(notes, dict) else None
+    raw_tenant = note(entity.get("notes"), NOTES_TENANT_KEY)
     if raw_tenant is None and tenant_hint is not None:
         raw_tenant = str(tenant_hint)
     try:
@@ -2334,6 +2348,7 @@ __all__ = [
     "EVENT_ID_HEADER",
     "INTENT_REPLAY_WINDOW",
     "KEY_ID_PREFIX",
+    "LEGACY_NOTES_PREFIX",
     "MODE_MISMATCH_REASON",
     "NOTES_PACK_KEY",
     "NOTES_TENANT_KEY",
@@ -2383,6 +2398,7 @@ __all__ = [
     "find_topup",
     "inr_to_paise",
     "issue_refund",
+    "note",
     "online_payments_available",
     "paise_to_inr",
     "payment_attempt_ids",

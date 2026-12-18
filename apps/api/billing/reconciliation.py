@@ -31,12 +31,14 @@ from uuid import UUID
 from apps.api.billing.payment_events import apply_captured
 from apps.api.billing.payment_objects import route_for
 from apps.api.billing.payments import (
+    NOTES_PACK_KEY,
     NOTES_TENANT_KEY,
     SUPPORTED_CURRENCY,
     CapturedPayment,
     RefundEvent,
     claim_of_failed_refund,
     credit_refund,
+    note,
     paise_to_inr,
     release_refund_claim,
 )
@@ -72,7 +74,7 @@ class ReconciliationReport:
 
 def _tenant_of_notes(notes: dict[str, str]) -> UUID | None:
     try:
-        raw = notes.get(NOTES_TENANT_KEY)
+        raw = note(notes, NOTES_TENANT_KEY)
         return UUID(raw) if raw else None
     except ValueError:
         return None
@@ -223,7 +225,7 @@ async def _check_payment(
         tenant_id=tenant_id,
         amount_inr=paise_to_inr(payment.amount_paise),
         currency=SUPPORTED_CURRENCY,
-        pack_id=payment.notes.get("whyb_pack_id"),
+        pack_id=note(payment.notes, NOTES_PACK_KEY),
         order_id=payment.order_id,
         international=payment.international,
         token_id=payment.token_id,

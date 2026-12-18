@@ -107,10 +107,10 @@ export const PLACEHOLDERS: Readonly<Record<string, Placeholder>> = {
       "supplier's legal form, and none is required of them (see " +
       "`ENTITY_REGISTRATION_NUMBER` for the display obligation that is real).",
     source:
-      "The founder's decision, 12 Dec 2026 (D-1127). THE CERTIFICATE STILL CARRIES THE " +
-      "EARLIER NAME, CALEVATE (printed from udyamregistration.gov.in on 25 Aug 2026), " +
-      "until the registration is updated, which is why `ENTITY_REGISTRATION_CONFIRMED` " +
-      "below is false and a deploy build refuses.",
+      "The founder's decision, 12 Dec 2026 (D-1127). The registration in the earlier name " +
+      "was cancelled on 18 Dec 2026 and a new one as WHYB Voice is still to be filed, " +
+      "which is why `ENTITY_REGISTRATION_CONFIRMED` below is false and a deploy build " +
+      "refuses.",
     value: "WHYB Voice",
   },
   ENTITY_REGISTRATION_NUMBER: {
@@ -126,9 +126,9 @@ export const PLACEHOLDERS: Readonly<Record<string, Placeholder>> = {
       "documents: RBI KYC for a current account in the trade name wants two proofs, " +
       "and Udyam is usually the first of them.",
     source:
-      "PRIMARY SOURCE — the Udyam Registration Certificate, printed from " +
-      "udyamregistration.gov.in on 25 Aug 2026 and read by the founder " +
-      "(registration date 25/08/2026; enterprise type Micro; NIC 62013).",
+      "NOT CURRENT. This is the registration in the earlier name, cancelled on 18 Dec 2026 " +
+      "(founder). Replace it with the number on the new WHYB Voice certificate; " +
+      "`next.config.ts` refuses a deploy build while it is still this one.",
     value: "UDYAM-AP-04-0146106",
   },
   GST_STATUS: {

@@ -5,6 +5,7 @@ import robots from "@/app/robots";
 import sitemap from "@/app/sitemap";
 import { generateMetadata as legalDocumentMetadata } from "@/app/legal/[slug]/page";
 import { metadata as homeMetadata } from "@/app/page";
+import { PLACEHOLDERS } from "@/lib/legal/placeholders";
 import { metadata as industriesMetadata } from "@/app/industries/page";
 import { metadata as legalIndexMetadata } from "@/app/legal/page";
 import { metadata as pricingMetadata } from "@/app/pricing/page";
@@ -359,7 +360,7 @@ describe("the site's JSON-LD", () => {
     // The Udyam number, the city-level address, the published phone and the published
     // mailbox — all four come from `lib/legal/placeholders.ts`, whose source is the Udyam
     // certificate the founder read on 25 Aug 2026.
-    expect(JSON.stringify(org)).toContain("UDYAM-AP-04-0146106");
+    expect(JSON.stringify(org)).toContain(PLACEHOLDERS.ENTITY_REGISTRATION_NUMBER.value);
     expect(org.address).toBe("Guntur, Andhra Pradesh, India");
     expect(org.telephone).toBe("+91 80198 57559");
     expect(org.email).toBe("support@whybvoice.com");

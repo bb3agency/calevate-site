@@ -29,7 +29,11 @@ from apps.api.core.middleware import CORRELATION_HEADER
 from apps.api.core.ratelimit import Decision, limit_fields
 from apps.api.public_api import activity
 from apps.api.public_api.deps import DAILY_DECISION, DAILY_POLICY
-from apps.api.public_api.version import CURRENT_VERSION, VERSION_HEADER
+from apps.api.public_api.version import (
+    CURRENT_VERSION,
+    LEGACY_VERSION_HEADER,
+    VERSION_HEADER,
+)
 
 #: How much of a problem document is read to find its `type` and `remediation`.
 _PROBLEM_READ_MAX: Final = 16 * 1024
@@ -74,6 +78,7 @@ class PublicApiMiddleware:
                 call = facts.get(API_KEY_CALL, scope.get(API_KEY_CALL))
                 version = call.api_version if isinstance(call, ApiKeyCall) else CURRENT_VERSION
                 headers[VERSION_HEADER] = version
+                headers[LEGACY_VERSION_HEADER] = version
                 if facts.get("idempotent_replayed"):
                     headers["Idempotent-Replayed"] = "true"
                 policies: list[tuple[str, int, Decision]] = []
