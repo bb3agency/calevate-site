@@ -24,6 +24,33 @@ end.
 
 ---
 
+## Where WHYB Voice stands (18 Dec 2026)
+
+Done in the founder's Meta login. IDs are not secrets; the app secret and every token are, and
+live only in our console.
+
+| Item | Value |
+|---|---|
+| Business portfolio | WHYB Voice, id `2380717429413816`, admin Umesh J |
+| Meta app | WHYB Voice, App ID `2421617778451023`, use case "Connect with customers through WhatsApp", contact calevate.voice@gmail.com |
+| App settings > Basic | app domain `app.whybvoice.com`; privacy, terms and data-deletion URL `https://whybvoice.com/legal/privacy` / `/legal/terms`; category Business and pages. Icon NOT set: the upload did not take |
+| Facebook Login for Business > Settings | Client OAuth, Web OAuth, Enforce HTTPS, Strict mode, Embedded browser OAuth and Login with the JavaScript SDK on. Redirect URIs and JS SDK allowed domains: `https://app.whybvoice.com/`, `https://app.calevate.tech/` (drop the second once the old address is retired) |
+| Tech Provider | Onboarding started as Independent Tech Provider (step 1 of this runbook) |
+| Embedded Signup configuration | ID `3363034750548253`, from Meta's "WhatsApp Embedded Signup Configuration With 60 Expiration Token" template, the one Meta's v4 implementation page names. Meta's Facebook Login for Business page says business integration system user tokens default to never expiring; it does not say what this template does to the exchanged token, and `apps/api/whatsapp/signup.py` has no refresh path. UNKNOWN until gate W-4: check the token's expiry on the first test connection |
+| Business verification (gate W-1) | Submitted 18 Dec 2026 as a registered sole proprietorship, India: UDYAM-AP-04-0159986, WHYB VOICE (trade name WHYB Voice), the address, phone and email exactly as on the Udyam certificate, https://whybvoice.com, Udyam certificate uploaded. Meta: "about two working days". Status: In review |
+| WHYB Voice's own WhatsApp number (gate H-1) | +91 8331003628, chosen by the founder 18 Dec 2026, being added under Production setup |
+
+Still to do:
+
+1. Founder: drag `whyb-logo/whyb-app-icon-square.png` (1024 x 1024) into App settings > Basic > App icon.
+2. Founder: press Continue on Use cases > Customize > Production setup (it accepts Meta's WhatsApp terms), then add
+   +91 8331003628 with display name WHYB Voice and type the code Meta sends. The number must not
+   be registered on WhatsApp or WhatsApp Business, or that account must be deleted first.
+3. Founder: in the admin console, the values of step 7 below (app ID and configuration ID above;
+   app secret and verify token typed by the founder).
+4. Then: webhook (step 6), templates (OPERATIONS H-1, F-8; `docs/rebrand/MANUAL-TASKS.md` B9),
+   recordings and App Review (step 4) once verification is approved, then access verification (step 5).
+
 ## 1. Create the Meta app with the WhatsApp use case
 
 1. Go to developers.facebook.com > My Apps > **Create app**. Choose the use case for

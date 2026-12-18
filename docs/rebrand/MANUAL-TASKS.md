@@ -113,10 +113,11 @@ until E3.
 
       Then connect a test Zoho and a test HubSpot account once from a client's Integrations screen.
       OPERATIONS gate A-3 (which HubSpot token address the app answers on) is checked by that test.
-- [ ] **B7. Meta**: business name and verification with the new papers, app name and icon. Add
-      `app.whybvoice.com` to the app domains and to the allowed domains for the JavaScript SDK, and
-      `https://app.whybvoice.com/` to the valid OAuth redirect addresses: clients connect WhatsApp
-      from that page. WhatsApp display name (Meta approves it).
+- [ ] **B7. Meta**: mostly done 18 Dec 2026; the full record and what is left are in
+      `runbooks/whatsapp-tech-provider.md`, "Where WHYB Voice stands". Left for the founder: the
+      app icon, the WhatsApp terms on Production setup, the code for WHYB Voice's own number,
+      the console values and secrets, and Meta's verification answer (submitted 18 Dec, "about
+      two working days").
 - [ ] **B8. Lawyer** reads the revised legal pages once, with the new enterprise on them.
 - [ ] **B9. WhatsApp templates on our own account, before rename day.** The new version uses new
       template names, starting `whyb_` instead of `calevate_`. Meta must approve each new name
