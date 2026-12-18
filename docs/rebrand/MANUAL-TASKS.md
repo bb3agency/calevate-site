@@ -14,7 +14,8 @@ Updated 14 Dec 2026. Claude's reminders are set for 16 and 23 Dec at 10:00.
 | By | Step | Why |
 |---|---|---|
 | now | A4: wait for the Udyam portal to confirm the cancellation, then register as WHYB Voice | Plivo's KYC needs the new certificate |
-| now | A1 and A2: search the name, then buy `whybvoice.com` | The name is not ours until it is bought |
+| within 15 days of 17 Dec | Namecheap: click the link in the contact-check email (A2) | Namecheap suspends a domain whose contact email is not confirmed |
+| now | A1: search the name | Before money is spent on the name |
 | the day the new certificate arrives | C1: send Plivo's business KYC with it | No agent can answer on Plivo without it |
 | 16 Dec | If the portal still has not confirmed, phone the Udyam helpline (A4) | Fifteen days left |
 | 23 Dec | Ask Plivo where the KYC stands, if it is not approved | Eight days left |
@@ -25,7 +26,10 @@ Updated 14 Dec 2026. Claude's reminders are set for 16 and 23 Dec at 10:00.
 - [ ] **A1. Trademark search** for `WHYB` and `WHYB VOICE` at ipindia.gov.in, classes 9
       (software), 38 (telecoms), 42 (software service) and 35 (business service). Then ask the
       lawyer whether to file.
-- [ ] **A2. Buy `whybvoice.com`**, and `whybvoice.in` to protect the name. Read from the registries on 12 Dec 2026 (confirm at the registrar):
+- [x] **A2. `whybvoice.com` bought at Namecheap, 17 Dec 2026** (renews 18 Dec 2027, auto-renew on, privacy on).
+      Still to do: confirm the contact email (Namecheap shows ALERT until the link in the email to
+      calevate.voice@gmail.com is clicked), and check the owner name on the contacts, which reads
+      "Ramu Ja". Optional: and `whybvoice.in` to protect the name. Read from the registries on 12 Dec 2026 (confirm at the registrar):
 
       | Address | State |
       |---|---|
@@ -57,23 +61,22 @@ Updated 14 Dec 2026. Claude's reminders are set for 16 and 23 Dec at 10:00.
 
 ## B. Set up beside the old name (nothing a client sees changes yet)
 
-- [ ] **B0. Umesh's own plan (12 Dec 2026):** after buying the domain, add it to the same Cloudflare
-      account as `calevate.tech` (Free plan), put Cloudflare's two nameservers at the registrar, and
-      wait for **Active**. Then tell Claude. Until the rename release is live, do NOT point the new
-      domain at the server, do not change anything on `calevate.tech`, and do not edit the domain in
-      the server's `.env` or nginx files: the live site still runs on the old one.
-- [ ] **B1. Cloudflare**: add `whybvoice.com`, move its name servers, proxied DNS for every host above,
-      SSL Full (strict), a new origin certificate, and the same 5 custom rules, rate-limit rule and
-      Access policy as the old zone.
+- [x] **B0 and B1, done by Claude on 18 Dec 2026 at Umesh's request.** `whybvoice.com` is on the
+      same Cloudflare account (Free plan) and Active; Namecheap points at `lola.ns.cloudflare.com`
+      and `ricardo.ns.cloudflare.com`. Copied from `calevate.tech`: every zone setting (SSL Full
+      (strict), TLS 1.2 minimum, Always Use HTTPS, and the rest), the three custom rules, the rate-limit
+      rule, and the bot and AI-crawler settings. DMARC copied (`p=none`).
+      **Not done on purpose:** no address records for the hosts yet, so nothing on the new domain
+      reaches the server before rename day. Left for rename day: the proxied A records for the apex,
+      `www` `app` `admin` `api` `hooks` `status` and `voice`, the origin certificate (B2), and the
+      Access policy if it is on by then.
 - [ ] **B2. Server**: put the new origin certificate and key in place. Claude gives the commands.
-- [ ] **B2a. Phone traffic past Cloudflare's checks**, on the new zone: the rule **Machine traffic -
-      never challenge** must cover the same hosts as the old
-      zone's rule, `voice.` included.
+- [x] **B2a. Phone traffic past Cloudflare's checks.** Done: the new zone's rule **Machine traffic -
+      never challenge** covers `hooks.` and `voice.`.
 - [ ] **B3. One mailbox: `support@whybvoice.com`.** It is the sender, the reply address and the
       contact on every legal page (support, grievance, security, data protection). It replaces
       `calevate.voice@gmail.com`.
-      Umesh reads it in Gmail (12 Dec 2026): Cloudflare Email Routing forwards it, set up after B1.
-      Then set Gmail to send as `support@whybvoice.com`, so replies do not show the Gmail address.
+      Forwarding is ON (18 Dec 2026): mail to it arrives in calevate.voice@gmail.com. Left: set Gmail to send as `support@whybvoice.com`, so replies do not show the Gmail address.
       Test both ways: a mail in, and a reply out.
 - [ ] **B4. Resend**: add `whybvoice.com`, add its SPF, DKIM and DMARC records in Cloudflare, wait for
       Verified.
