@@ -8,6 +8,14 @@ that need a real account say so.
 
 ## Where it runs
 
+**Production is set up for our own server**: on 18 Dec 2026 the console's "Address of our call
+loop" was set to `wss://voice.whybvoice.com`, `voice.whybvoice.com` was added in Cloudflare as a
+proxied record covered by the rule "Machine traffic - never challenge", and `.env.voice` was placed
+in `/var/www/whyb` (`whyb-cutover.md`, record, steps 8a and 11b; `call-loop-progress.md`). Starting
+the loop there is `call-loop-progress.md` step 4, not ticked on 18 Dec 2026. Pipecat Cloud is the
+alternative and is not set up: there is no account, and `pcc-deploy.toml` has never been applied
+(gates P-1..P-11 in `docs/OPERATIONS.md`).
+
 | | Our own server | Pipecat Cloud, Mumbai |
 |---|---|---|
 | Files | `compose.voice.yml`, `infra/nginx/voice.conf.template`, image target `server` | `apps/voice-worker/pcc-deploy.toml`, image target `cloud` |
@@ -23,6 +31,20 @@ Both read two values: `WORKER_API_BASE_URL` (our API, `https://api.whybvoice.com
 the two is three console settings changed together (where it runs, its address, its name), and it
 takes effect on the next call. While it says our own server, nothing in WHYB Voice calls Pipecat
 Cloud.
+
+### What the loop is given, and from where
+
+| Value | Held in | Reaches a running loop |
+|---|---|---|
+| `WORKER_API_BASE_URL`, `WORKER_API_TOKEN` | `/var/www/whyb/.env.voice` (mode 600, never in git or an image), made by step 2; the token's twin is the console's `voice_worker_api_token` | Only by a deploy of `voice-worker` after the file is changed: a container reads it when it is created. Our API takes only the current token, so change both sides between calls |
+| `VOICE_MAX_CALLS` (10), `VOICE_DRAIN_SECONDS` (600), `VOICE_MEM_LIMIT` (512m), `VOICE_STOP_GRACE` (1380s) | `/var/www/whyb/.env`, read by `compose.voice.yml`; the defaults are in brackets | The next deploy of `voice-worker` |
+| Sarvam, Google and Cartesia keys, the recording's upload address | Not on the loop: our API sends them with each call (`whyb_shared.voice_session`), from Credentials and keys | The next call |
+| Plivo's Auth Token | Not on the loop: the loop passes Plivo's signature headers to our API, which checks them | Our API, within a minute (`reliability/carrier_signing`) |
+
+The image holds none of these (`.dockerignore` keeps `.env*` out of the build, and the Dockerfile
+copies named folders only). Its logs are JSON lines holding ids only (`voice_worker/logs.py`; the
+one plain line before them is Pipecat's version banner), in Docker's `json-file` on the server, ten
+files of 10 MB.
 
 ## Start it on our own server
 
@@ -92,6 +114,63 @@ sudo -u whyb docker compose -f compose.voice.yml kill -s SIGTERM voice-a voice-b
 sudo rm /etc/nginx/conf.d/whyb-voice.conf && sudo nginx -t && sudo systemctl reload nginx
 sudo -u whyb mv .env.voice .env.voice.off
 ```
+
+## Before the first real call
+
+Prove each layer from the bottom, on the server as `d_user`, and fix a layer before looking at the
+next. The path a call takes: Plivo, Cloudflare's edge (its public certificate), the origin
+certificate on nginx, `voice.conf`, then `voice-a` on 8200 or `voice-b` on 8201.
+
+1. **Cloudflare**, in its dashboard (nothing on the server can read these):
+   - `voice` is **Proxied**. Never make it DNS only: the server's certificate is a Cloudflare
+     Origin certificate, which only Cloudflare trusts, so Plivo would refuse it.
+   - Network: **WebSockets** on.
+   - Security, Bots: **Bot Fight Mode off**. On our Free plan no rule can skip it ("Skip, Bypass,
+     and Allow actions have no effect", developers.cloudflare.com/bots/get-started/bot-fight-mode,
+     modified 3 Aug 2026), so with it on a carrier's connection can be challenged. The zone copied
+     `calevate.tech`'s bot settings, where it was off on 28 Oct 2026; read it on `whybvoice.com`.
+   - The rule **Machine traffic - never challenge** names `voice.whybvoice.com`.
+2. **DNS**: `getent ahosts voice.whybvoice.com` lists Cloudflare's addresses, not the server's.
+3. **Certificates.** At the edge, this prints `200 verify=0`:
+   ```
+   curl -sS -o /dev/null -w '%{http_code} verify=%{ssl_verify_result}\n' https://voice.whybvoice.com/healthz
+   ```
+   On the server, this prints `does match certificate`:
+   ```
+   sudo openssl x509 -checkhost voice.whybvoice.com -noout -in /etc/ssl/whyb/live/fullchain.pem
+   ```
+4. **The WebSocket opening**, through Cloudflare and nginx to the loop. It prints `101`, then curl
+   gives up after 4 seconds with exit 28, which is expected; the loop logs `not_a_call` for it:
+   ```
+   curl -sS -o /dev/null -w '%{http_code}\n' --http1.1 --max-time 4 -H 'Connection: Upgrade' -H 'Upgrade: websocket' -H 'Sec-WebSocket-Version: 13' -H 'Sec-WebSocket-Key: d2h5Yi12b2ljZS1jaGVjaw==' https://voice.whybvoice.com/ws/plivo
+   ```
+5. **Everything above and the loop itself.** The last line must be `Nothing is missing.`:
+   ```
+   cd /var/www/whyb && sudo -u whyb scripts/voice-loop-check.sh
+   ```
+6. **Room.** What the loop takes on this server has not been measured (the figures in
+   `docs/VOICE-WORKER.md`, "How many calls", are from a laptop). Read it idle now and again during
+   the first calls:
+   ```
+   free -m && sudo -u whyb docker stats --no-stream whyb-voice-voice-a-1 whyb-voice-voice-b-1
+   ```
+7. **A measured call with no carrier**: "Measure the delay" below, steps 1 to 4. It runs the real
+   call in the loop's own container with our real keys, and spends on them.
+8. **The console**: Switch engine, our own call loop, **Check now** says "It is running: 0 of 10
+   calls in use."
+
+**What only a real Plivo call shows**, so the first one is listened to with these in mind:
+
+- Plivo's connection passes Cloudflare (no challenge) and its `X-Plivo-Signature-V3*` headers
+  arrive whole. If not, every call logs `call_refused` with reason `carrier_unsigned`.
+- Plivo streams through silence. Stay quiet for 25 seconds: a call that ends `stream_lost` means it
+  does not, and the loop's 20 seconds (`manners.STREAM_LOST_S`) ends quiet calls.
+- The audio ends in India (Plivo's hang-up cause 2070 if not, `carriers.md`).
+- The delay at the caller's ear, which the measure cannot see.
+- A call of several minutes is not cut. Cloudflare may restart its servers when it releases code,
+  which ends WebSockets (developers.cloudflare.com/network/websockets, modified 14 Aug 2026); a
+  Plivo caller whose stream is cut is connected to the agent once more (D-1122).
+- The CPU a call takes on this server's one shared CPU (step 6, during the call).
 
 ## Start it on Pipecat Cloud
 

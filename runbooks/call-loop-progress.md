@@ -44,11 +44,18 @@ Commands run on the server, logged in as `d_user`. Each is safe to run again.
       cd /var/www/whyb && sudo -u whyb env ROOT_DOMAIN=whybvoice.com TLS_LIVE_DIR=/etc/ssl/whyb/live ORIGIN_CERT_PATH=/etc/ssl/whyb/origin.pem ORIGIN_KEY_PATH=/etc/ssl/whyb/origin.key CF_ORIGIN_PULL=$(grep -om1 'origin-pull-[a-z]*' /etc/nginx/conf.d/whyb-site.conf | cut -d- -f3) scripts/vps-deploy.sh --no-pull nginx
       ```
 
-      Then check everything. The last line must say `Nothing is missing.`
+      Then check everything. The last line must say `Nothing is missing.` It also opens a
+      call's WebSocket at `wss://voice.whybvoice.com/ws/plivo` through Cloudflare and nginx, and
+      says which of the two refuses it if one does.
 
       ```
       cd /var/www/whyb && sudo -u whyb scripts/voice-loop-check.sh
       ```
+
+- [ ] **5b. Prove each layer.** `voice-worker.md`, "Before the first real call", steps 1 to 8: the
+      Cloudflare settings nothing on the server can read (Bot Fight Mode off, WebSockets on), then
+      DNS, certificates, the WebSocket opening, the loop, its room, and one measured call with no
+      carrier. That section also lists what only the first real Plivo call can show.
 
 - [ ] **6. The admin console.** Ops, Switch engine, **Set up** beside Our own call loop: set "Address of
       our call loop" to `wss://voice.whybvoice.com` (set on 18 Dec 2026), fill in the keys and prices it lists (the Plivo ones
@@ -79,8 +86,7 @@ ThinnestAI's tables (migration `b09d73b61bbc`), is still to ship (`whyb-cutover.
 
 ## If something is in doubt
 
-The check in step 5 changes nothing, never prints the secret, and names what is missing. Ignore its
-"Next:" line for nginx on 0.11.0: it leaves out the settings, so use the command in step 5.
+The check in step 5 changes nothing, never prints the secret, and names what is missing.
 
 Never send the secret to anybody. If it is seen, make a new one with the command in `voice-worker.md`,
 step 2. Before any call uses the loop that costs nothing.

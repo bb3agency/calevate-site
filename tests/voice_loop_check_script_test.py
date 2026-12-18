@@ -89,6 +89,7 @@ def ready(tmp_path: Path) -> Server:
         "https://api.example.com/v1/worker/voice": "200",
         "127.0.0.1:8200/healthz": TAKING_CALLS,
         "https://voice.example.com/healthz": TAKING_CALLS,
+        "https://voice.example.com/ws/plivo": "101",
     }
     return server
 
@@ -180,3 +181,36 @@ def test_a_loop_the_outside_cannot_reach_is_missing(ready: Server) -> None:
     code, said = ready.check()
     assert code == 1
     assert "MISSING  https://voice.example.com/healthz does not answer" in said
+
+
+THROUGH_NGINX = "voice.example.com:443:127.0.0.1"
+
+
+def _websocket(ready: Server, *, public: str, here: str) -> None:
+    # The opening through nginx alone first: its arguments hold the public address too, and a
+    # stubbed `case` pattern cannot hold a space.
+    del ready.answers["https://voice.example.com/ws/plivo"]
+    ready.answers = {
+        THROUGH_NGINX: here,
+        **ready.answers,
+        "https://voice.example.com/ws/plivo": public,
+    }
+
+
+def test_a_websocket_cloudflare_refuses_names_cloudflare(ready: Server) -> None:
+    _websocket(ready, public="403", here="101")
+    code, said = ready.check()
+    assert code == 1
+    assert (
+        "MISSING  wss://voice.example.com/ws/plivo does not open through Cloudflare (HTTP 403); "
+        "through nginx here it does" in said
+    )
+    assert "Bot Fight Mode off" in said.splitlines()[-1]
+
+
+def test_a_websocket_nginx_does_not_pass_names_nginx(ready: Server) -> None:
+    _websocket(ready, public="400", here="400")
+    code, said = ready.check()
+    assert code == 1
+    assert "nor through nginx here (HTTP 400)" in said
+    assert said.splitlines()[-1].startswith("Next: sudo nginx -t")
