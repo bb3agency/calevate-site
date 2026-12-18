@@ -289,7 +289,7 @@ describe("refunding a payment", () => {
       expect(document.body.textContent).toContain("accepted by the provider");
     });
     expect(document.body.textContent).toContain("Do not issue it again");
-    expect(document.body.textContent).toContain("has not settled yet");
+    expect(document.body.textContent).toContain("appears by itself when it settles");
     expect(document.body.textContent).not.toContain("did not");
   });
 
@@ -302,7 +302,7 @@ describe("refunding a payment", () => {
     await waitFor(() => {
       expect(document.body.textContent).toContain("refunded to Sri Traders");
     });
-    expect(document.body.textContent).toContain("matching entry is on this wallet");
+    expect(document.body.textContent).toContain("Done, and on this wallet");
     expect(document.body.textContent).toContain("rfnd_QK9xLm77");
   });
 
@@ -318,7 +318,7 @@ describe("refunding a payment", () => {
       expect(document.body.textContent).toContain("refunded to Sri Traders");
     });
     // The balance fell by more than the refund; the sentence is what says why.
-    expect(document.body.textContent).toContain("₹150.00 of the pack's bonus credit was taken back");
+    expect(document.body.textContent).toContain("₹150.00 of the pack's bonus was taken back");
   });
 
   it("does not mention a bonus on a refund of a payment that carried none", async () => {
@@ -346,7 +346,7 @@ describe("refunding a payment", () => {
     await waitFor(() => {
       expect(document.body.textContent).toContain("refunded to Sri Traders");
     });
-    expect(document.body.textContent).toContain("balance was not reported with this answer");
+    expect(document.body.textContent).toContain("See the history below for the balance");
     expect(document.body.textContent).not.toContain("Balance is now ₹0.00");
   });
 
@@ -392,7 +392,7 @@ describe("refunding a payment", () => {
     fireEvent.change(await screen.findByLabelText("Payment to refund"), {
       target: { value: REF },
     });
-    expect(document.body.textContent).toContain("At most ₹600.00 can be refunded");
+    expect(document.body.textContent).toContain("Up to ₹600.00");
     fireEvent.change(screen.getByLabelText(/How much to refund/), {
       target: { value: "601" },
     });
@@ -446,8 +446,8 @@ describe("refunding a payment", () => {
 
     await openAct("Refund a payment");
     await screen.findByText("Only a payment the provider captured");
-    expect(document.body.textContent).toContain("has never seen");
-    expect(document.body.textContent).toContain("compensating adjustment");
+    expect(document.body.textContent).toContain("Bank transfers cannot be refunded here");
+    expect(document.body.textContent).toContain("record a");
   });
 
   it("renders the provider's own refusal when the refund is rejected", async () => {
@@ -472,9 +472,8 @@ describe("refunding a payment", () => {
     });
 
     await openAct("Refund a payment");
-    await screen.findByText(/There is nothing here to refund/);
+    await screen.findByText(/No payments yet, so nothing to refund/);
     expect(screen.queryByLabelText("Payment to refund")).toBeNull();
-    expect(document.body.textContent).toContain("it cannot create one");
   });
 });
 
@@ -568,7 +567,7 @@ describe("granting credit out of nothing", () => {
     await waitFor(() => {
       expect(document.body.textContent).toContain("already on this wallet");
     });
-    expect(document.body.textContent).toContain("has not been credited a second time");
+    expect(document.body.textContent).toContain("was not credited twice");
   });
 
   it("says a grant is not a payment, on the panel itself", async () => {

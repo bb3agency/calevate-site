@@ -121,8 +121,7 @@ export function AmendWindowDrawer({
             className={FIELD}
           />
           <span className={FIELD_HINT}>
-            Shown verbatim in the email and on the page a locked-out client sees. Changing it
-            re-notifies every client.
+            Shown as written in the email and lockout page. Changing it emails clients again.
           </span>
         </label>
         {movable && (
@@ -130,7 +129,7 @@ export function AmendWindowDrawer({
             label="Opens at"
             value={draft.startsAt}
             onChange={(startsAt) => set({ startsAt })}
-            hint="Movable until the window opens. After that it is history — end it instead."
+            hint="Movable until the window opens. After that, end it instead."
           />
         )}
         <IstDateTimeField
@@ -142,7 +141,7 @@ export function AmendWindowDrawer({
         <DrainField
           value={draft.drain}
           onChange={(drain) => set({ drain })}
-          hint="How long to wait for in-flight work before activating anyway. Editable while it drains."
+          hint="Wait for running work before activating anyway. Editable while draining."
         />
         {current.announced && (
           <NoticeBox
@@ -150,9 +149,7 @@ export function AmendWindowDrawer({
             title="Clients have already been told about this window"
           >
             <p className="mt-1">
-              Changing the time or the wording emails every client again with the window as it
-              now is. That is the point. A client holding an old time is worse than a second
-              email, but it is not a silent edit.
+              Changing the time or wording emails every client again.
             </p>
           </NoticeBox>
         )}

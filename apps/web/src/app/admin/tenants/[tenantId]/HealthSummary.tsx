@@ -210,7 +210,7 @@ export function WrongNow({ tenant }: { tenant: TenantSummary }) {
                 label={outboundStopped ? "Credit used up" : "Credit is low"}
                 detail={
                   outboundStopped
-                    ? "Outgoing calls are refused and incoming calls get an apology until credit is added."
+                    ? "Outgoing calls refused; callers hear an apology until credit is added."
                     : "Below the low-balance line. Calls stop when it reaches zero."
                 }
                 href={`/admin/tenants/${tenant.id}/credits`}
@@ -221,7 +221,7 @@ export function WrongNow({ tenant }: { tenant: TenantSummary }) {
               <ProblemRow
                 tone="warn"
                 label="Credit could not be read"
-                detail="So this summary cannot say whether the wallet is low."
+                detail="Cannot tell if the wallet is low."
                 href={`/admin/tenants/${tenant.id}/credits`}
                 cta="Open credits"
               />
@@ -230,7 +230,7 @@ export function WrongNow({ tenant }: { tenant: TenantSummary }) {
               <ProblemRow
                 tone="warn"
                 label="Recent calls could not be read"
-                detail="So this summary cannot say whether any failed."
+                detail="Cannot tell if any failed."
                 href={viewAsHref(tenant.slug, "/calls")}
                 cta="Open calls as the client"
               />
@@ -239,7 +239,7 @@ export function WrongNow({ tenant }: { tenant: TenantSummary }) {
               <ProblemRow
                 tone="warn"
                 label="Line problems could not be read"
-                detail="So this summary cannot say whether the auto-healer has recorded any."
+                detail="Cannot tell if the auto-healer found any."
                 href="/admin/ops/healer"
                 cta="Open the auto-healer"
               />
@@ -358,7 +358,7 @@ export function QuickActions({ tenant }: { tenant: TenantSummary }) {
         panel
         headingLevel={3}
         title="Quick actions"
-        description="Each opens the screen that does it, with its own confirmation."
+        description="Each asks before it acts."
       >
         <div className="flex flex-wrap gap-x-6 gap-y-1">
           <a href={viewAsHref(tenant.slug)} className={TEXT_ACTION}>
@@ -419,7 +419,7 @@ function SignalRow({ signal, tenant }: { signal: HealthSignal; tenant: TenantSum
         status={signalStatus(signal)}
         // A signal this build cannot name still shows, as itself.
         label={copy?.label ?? signal.rule}
-        detail={detail || "This console does not know this signal. The account is flagged by it all the same."}
+        detail={detail || "Unknown signal. It still flags the account."}
         href={copy ? elsewhere(copy.screen(tenant.id, tenant.slug), tenant) : null}
         cta={copy?.cta ?? "Open the account"}
       />

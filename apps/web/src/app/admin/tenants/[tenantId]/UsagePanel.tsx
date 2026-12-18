@@ -36,7 +36,7 @@ export function UsagePanel({ tenantId }: { tenantId: string }) {
     <Section
       panel
       headingLevel={3}
-      title={`Usage · ${formatBillingMonth(month)}`}
+      title={`Usage for ${formatBillingMonth(month)}`}
       info="What this client used this month and what it cost us at our supplier rates, including the AI we absorb. Never shown to the client."
       action={
         <Link href={`/admin/tenants/${tenantId}/spend`} className={TEXT_ACTION}>

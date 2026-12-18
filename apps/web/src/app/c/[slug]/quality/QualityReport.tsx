@@ -146,38 +146,29 @@ export function QualityReport({ report }: { report: QaReport }) {
         <FoldPanel title={COPY.defectTitle} hint={COPY.defectSubtitle} defaultOpen={false}>
           <ul className="max-w-prose list-disc space-y-1 pl-5 text-body text-ink-muted">
             <li>
-              a caller&apos;s detail was recorded <strong>wrongly</strong> — a callback number
-              that dials someone else is worse than a blank one;
+              A detail saved <strong>wrong</strong>, like a wrong number
             </li>
             <li>
-              a detail was <strong>invented</strong> that the caller never gave;
+              A detail <strong>made up</strong> the caller never gave
             </li>
             <li>
-              the <strong>recording and AI notice</strong> was not spoken, or an opt-out was not
-              honoured;
+              <strong>Recording or AI notice</strong> missed, or a no-calls request ignored
             </li>
             <li>
-              something identifying was <strong>left in a transcript</strong> that should have
-              been masked.
+              Personal details <strong>left showing</strong> in a transcript
             </li>
           </ul>
-          <p className="mt-3 text-body text-ink-muted">
-            None of them is acceptable at any price point.
-          </p>
         </FoldPanel>
         <FoldPanel title={COPY.notTitle} hint={COPY.notSubtitle} defaultOpen={false}>
           <ul className="max-w-prose list-disc space-y-2 pl-5 text-body text-ink-muted">
             <li>
-              <strong>Not your live calls.</strong> A fixed set of practice calls, replayed. Your
-              dashboard shows your real calls.
+              <strong>Not your live calls.</strong> Your dashboard shows those.
             </li>
             <li>
-              <strong>Nothing from a real call.</strong> We write the practice calls; the callers
-              are invented.
+              <strong>Nothing from a real call.</strong> We write the practice callers.
             </li>
             <li>
-              <strong>Not a trend yet.</strong> A comparison appears once there are two
-              reports.
+              <strong>Not a trend yet.</strong> Needs two reports to compare.
             </li>
           </ul>
         </FoldPanel>

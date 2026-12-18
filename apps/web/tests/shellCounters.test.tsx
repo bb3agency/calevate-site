@@ -129,7 +129,7 @@ describe("the admin shell's bell (held accounts and identity checks)", () => {
     // The mark is PRESENT and named. Its absence — the old `?? 0` behaviour — is exactly
     // what a healthy, empty queue looks like, so "no badge" proves nothing either way.
     const link = await screen.findByLabelText(
-      "Waiting on us: we could not read every queue",
+      "Waiting on us: some lists did not load",
     );
     expect(link.querySelector("[data-testid=attention-unchecked]")).toBeTruthy();
   });

@@ -94,7 +94,7 @@ export function AddVoicesDrawer({ onClose }: { onClose: () => void }) {
       open
       onClose={onClose}
       title="Add voices"
-      description="Voices the platform lists that clients could be offered. Added voices arrive switched off."
+      description="Voices you can offer clients. Added voices start switched off."
       width="lg"
       dirty={count > 0 && !busy}
       footer={

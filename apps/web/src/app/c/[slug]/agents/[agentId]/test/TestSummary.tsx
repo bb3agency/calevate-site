@@ -219,7 +219,7 @@ export function Stopped({
   const why =
     run.error_code === "stalled"
       ? "It stopped answering, so we stopped it."
-      : "A problem on our side stopped it. Nothing was judged.";
+      : "A problem on our side stopped it.";
   return (
     <NoticeBox
       tone="warn"

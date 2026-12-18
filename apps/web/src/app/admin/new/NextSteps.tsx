@@ -3,6 +3,7 @@
 import Link from "next/link";
 
 import { Section } from "@/components/console/section";
+import { Why } from "@/components/why";
 import { viewAsHref } from "@/lib/api/session";
 import { Term } from "@/lib/glossary";
 
@@ -20,26 +21,28 @@ export function NextSteps({ created }: { created: { id: string; slug: string } }
           <li className="flex gap-3">
             <Place n={1} />
             <span>
-              Their free trial has started on the new-account terms, and they make their first
-              agent themselves.{" "}
+              Free trial started.{" "}
               <Link
                 href={`/admin/tenants/${created.id}/credits`}
                 className="rounded-sm font-medium text-brand-strong hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2"
               >
                 Set different trial terms
               </Link>{" "}
-              — they replace the ones it started with
+              <Why inline>
+                The trial started on the new-account terms, and the owner makes their first
+                agent themselves. Terms you set here replace the ones it started with.
+              </Why>
             </span>
           </li>
           <li className="flex gap-3">
             <Place n={2} />
             <span>
-              The owner fills in their business profile after they join. You can help from{" "}
+              Owner fills in their business.{" "}
               <a
                 href={viewAsHref(created.slug, "/settings/business")}
                 className="rounded-sm font-medium text-brand-strong hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2"
               >
-                view as client
+                Help as client
               </a>
             </span>
           </li>
@@ -50,9 +53,9 @@ export function NextSteps({ created }: { created: { id: string; slug: string } }
                 href={`/admin/tenants/${created.id}/kyc`}
                 className="rounded-sm font-medium text-brand-strong hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2"
               >
-                Record their identity verification
+                Record their identity check
               </Link>{" "}
-              — number provisioning and outbound stay held until it is on file
+              <Why inline>Numbers and calls out stay held until it is on file.</Why>
             </span>
           </li>
           <li className="flex gap-3">
@@ -64,7 +67,7 @@ export function NextSteps({ created }: { created: { id: string; slug: string } }
               >
                 Set their commercial terms
               </Link>{" "}
-              — nothing can be billed until the agreement is recorded
+              <Why inline>Nothing can be billed until the agreement is recorded.</Why>
             </span>
           </li>
           <li className="flex gap-3">
@@ -72,14 +75,16 @@ export function NextSteps({ created }: { created: { id: string; slug: string } }
             {/* D-692: outbound needs verified KYC and the owner's no-cold-calls pledge, and no
                 DLT registration; D-693: the owner buys the number in their business's name. */}
             <span>
-              The owner gets their own phone number from Go live once their business is verified,
-              and accepts the no-cold-calls pledge before calling out. No{" "}
-              <Term id="dlt" /> registration is needed
+              Owner gets a number from Go live.{" "}
+              <Why inline>
+                Once their business is verified, and they accept the no-cold-calls pledge before
+                calling out. No <Term id="dlt" /> registration is needed.
+              </Why>
             </span>
           </li>
           <li className="flex gap-3">
             <Place n={6} />
-            <span>A test call signed off before the agent goes live — still done by hand</span>
+            <span>Sign off a test call before going live (by hand)</span>
           </li>
         </ol>
       </Section>

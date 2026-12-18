@@ -5,21 +5,21 @@
 export const QUALITY_COPY = {
   description: "Practice calls we run on your agent. No real calls.",
   descriptionTip:
-    "Before any change to your agent, we replay a fixed set of practice calls and check what it did. Nothing comes from a real call.",
+    "Before each change, we replay practice calls and check the agent.",
   monthPicker: "Choose a month",
   loading: "Loading your quality reports",
   failed: "Your quality reports could not be loaded",
   failedBody: "This does not mean there are none.",
   retry: "Try again",
   emptyTitle: "No quality report yet",
-  emptyBody: "It appears after our first test run.",
+  emptyBody: "Comes after our first practice calls.",
 
-  fixing: "We are fixing these. The report will be reissued.",
-  problems: "Defects found",
+  fixing: "We are fixing these. A new report follows.",
+  problems: "Problems found",
   captured: "Everything captured",
   blank: "Detail left blank",
   blankHint: "Missed, not wrong",
-  blankTip: "A blank field is a detail the agent did not pick up, listed below. Nothing was recorded wrongly.",
+  blankTip: "The agent missed it. Nothing was saved wrong.",
   sinceLast: "Since last month:",
   noChange: "no change to report.",
 
@@ -39,16 +39,16 @@ export const QUALITY_COPY = {
   colMissed: "Missed in",
   limitsLabel: "Details the agent does not yet reliably pick up",
 
-  defectTitle: "What counts as a defect",
-  defectSubtitle: "Wrong, invented or exposed details; a missed notice.",
+  defectTitle: "What counts as a problem",
+  defectSubtitle: "Wrong or made-up details, missed notices",
   notTitle: "What this report does not tell you",
   notSubtitle: "Not your live calls. No real call data. No trend yet.",
 } as const;
 
 export const verdictLine = (problems: number, total: number): string =>
   problems === 0
-    ? `No defects found across ${total} practice calls`
-    : `${problems} of ${total} practice calls found a defect`;
+    ? `No problems found across ${total} practice calls`
+    : `${problems} of ${total} practice calls had a problem`;
 
 export const monthEnding = (day: string): string => `For the month ending ${day}`;
 

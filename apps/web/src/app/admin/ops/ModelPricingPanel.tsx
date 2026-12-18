@@ -126,7 +126,7 @@ export function ModelPricingPanel({
         title="Model prices"
         reason={
           state.said ??
-          "The API refused this read: your admin account may not manage platform configuration."
+          "Your admin role cannot manage platform configuration."
         }
         subject="This panel would list every model, its provider and the per-million-token price billing uses."
       />
@@ -164,7 +164,7 @@ export function ModelPricingPanel({
             title="We could not read the model prices"
           >
             <p className="mt-1">
-              Nothing is shown rather than a guess. The error above says why.
+              No figures shown. See the error above.
             </p>
           </NoticeBox>
         )}
@@ -429,8 +429,8 @@ function ModelPriceRow({
         !price.price_attested && (
           <p className="mt-2 text-meta text-ink-muted">
             {price.reference_verified
-              ? "This model already has a recorded price from the vendor, so confirming it yourself is optional."
-              : "This model becomes available to customers only once you confirm a price. The recorded price above is unverified — check it against your vendor invoice first."}
+              ? "Vendor price on record. Confirming is optional."
+              : "Not offered to customers until you confirm a price. Check your invoice first."}
           </p>
         )
       )}
@@ -526,8 +526,8 @@ function AttestForm({
         {valid.error("inputUsd")}
         <span className={FIELD_HINT}>
           {price.reference_verified
-            ? "This recorded price came directly from the vendor."
-            : "This recorded price is unverified — the vendor's page can't be reached from here."}
+            ? "Recorded price is from the vendor."
+            : "Recorded price is unverified."}
         </span>
       </label>
 
@@ -558,8 +558,7 @@ function AttestForm({
           className={`${FIELD} font-mono`}
         />
         <span className={FIELD_HINT}>
-          The invoice line for input served from the vendor&apos;s prompt cache. Leave it
-          empty if there is none, and cached input is billed at the input price.
+          From the invoice&apos;s cached input line. Empty: billed at the input price.
         </span>
       </label>
 
@@ -576,8 +575,7 @@ function AttestForm({
         />
         {valid.error("sourceNote")}
         <span className={FIELD_HINT}>
-          Where you read this figure. Saved with your confirmed price, so a
-          later reader knows who read it and from where.
+          Saved with the price, so others can check it.
         </span>
       </label>
 
@@ -587,7 +585,7 @@ function AttestForm({
         phrase={word}
         value={confirm}
         onChange={setConfirm}
-        hint="A correction is added as a new entry — nothing is overwritten — so a re-issued invoice can always resolve the price that was live in its month."
+        hint="A correction is a new entry. Nothing is overwritten."
       />
 
       <div className="flex gap-2">
@@ -642,10 +640,7 @@ function EmbeddingPricesSection({
       <div>
         <h3 className="text-body font-semibold text-ink">Knowledge indexing prices</h3>
         <p className="text-meta text-ink-muted">
-          What it costs us to turn a client&apos;s uploaded documents into something an
-          agent can search by meaning, in US dollars per million tokens. There is no
-          output price on these — they return a list of numbers, not words, and the vendor
-          charges only for what is sent.
+          What indexing client documents costs us, in US$ per million tokens.
         </p>
       </div>
 
@@ -659,8 +654,7 @@ function EmbeddingPricesSection({
           title="This deployment did not send any indexing prices"
         >
           <p className="mt-1">
-            Nothing is shown rather than a table of guessed figures. Treat this as unknown,
-            not as free.
+            Treat this as unknown, not free.
           </p>
         </NoticeBox>
       ) : (
@@ -765,11 +759,10 @@ function EmbeddingPriceRow({
             Uploads are being indexed by word-matching only
           </p>
           <p className="mt-1 text-meta leading-relaxed text-ink-muted">
-            Until this is confirmed we buy nothing and charge nothing for it, and{" "}
-            {price.used_for} stays off. A question typed in a different script than the
-            document it should find will usually not find it.
+            Until confirmed, {price.used_for} stays off. Searches in another script
+            usually miss.
             {!price.reference_verified &&
-              " The recorded price above is unverified — the vendor's page can't be reached from here, so check it against your invoice."}
+              " The recorded price is unverified; check your invoice."}
           </p>
         </div>
       )}
@@ -851,8 +844,7 @@ function EmbeddingAttestForm({
         {/* NO OUTPUT FIELD, and the sentence says why rather than leaving a gap that reads
             as an unfinished form. */}
         <span className={FIELD_HINT}>
-          There is no output price to enter: this model returns a list of numbers, not
-          words, so the vendor charges only for what we send it.
+          No output price: this model returns numbers, not words.
         </span>
       </label>
 
@@ -869,8 +861,7 @@ function EmbeddingAttestForm({
         />
         {valid.error("embeddingSourceNote")}
         <span className={FIELD_HINT}>
-          Where you read this figure. Saved with your confirmed price, so a later reader
-          knows who read it and from where.
+          Saved with the price, so others can check it.
         </span>
       </label>
 
@@ -935,9 +926,8 @@ function TtsPricesSection({
       <div>
         <h3 className="text-body font-semibold text-ink">Voice prices</h3>
         <p className="text-meta text-ink-muted">
-          What 1,000 spoken characters cost us on each voice, in rupees. On a monthly plan
-          this is the plan&apos;s marginal rate — the committed spend divided by the
-          characters it buys — which only you, holding the invoice, can work out.
+          What 1,000 spoken characters cost us per voice, in rupees. On a monthly plan,
+          divide the plan price by the characters it buys.
         </p>
       </div>
 
@@ -954,9 +944,7 @@ function TtsPricesSection({
           title="This deployment did not send any voice prices"
         >
           <p className="mt-1">
-            Nothing is shown rather than a table of guessed figures. A voice whose price is
-            not confirmed cannot be sold at all. Every minute on it would meter as costing
-            nothing, so treat this as unknown, not as free.
+            A voice with no confirmed price cannot be sold. Treat it as unknown, not free.
           </p>
         </NoticeBox>
       ) : (
@@ -1060,10 +1048,8 @@ function TtsPriceRow({
             This voice cannot be sold until its price is confirmed
           </p>
           <p className="mt-1 text-meta leading-relaxed text-ink-muted">
-            We pay {providerLabel(price.provider)} directly for this voice, so the call
-            platform reports its cost as ₹0. Without your figure every minute on it would be
-            metered as free and the margin board would show a profit that is not there —
-            which is why the voice picker refuses the tier by name instead.
+            We pay {providerLabel(price.provider)} directly, so the platform reports ₹0.
+            Without your figure, its minutes would meter as free.
           </p>
         </div>
       ) : null}
@@ -1212,7 +1198,7 @@ function InrLlmPricesSection({
       {isForbidden(query.error) ? (
         <p className="text-meta text-ink-muted">
           {forbiddenReason(query.error) ??
-            "The API refused this read: your admin account may not manage platform configuration."}
+            "Your admin role cannot manage platform configuration."}
         </p>
       ) : query.error ? (
         <ProblemNotice error={query.error} onRetry={() => query.refetch()} />

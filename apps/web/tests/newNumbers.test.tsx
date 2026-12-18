@@ -137,7 +137,7 @@ describe("the operator's list of new numbers", () => {
       <NewNumbersPage />,
       board([done], { [`POST ${NEW_NUMBERS_PATH}/t7/application/check`]: done }),
     );
-    const row = await screen.findByText(/its calls out are held/);
+    const row = await screen.findByText(/calls out are held/);
     const item = row.closest("li")!;
     expect(within(item).getByText("Our turn")).toBeTruthy();
     expect(within(item).getByRole("button", { name: "Documents: Om Foods" })).toBeTruthy();

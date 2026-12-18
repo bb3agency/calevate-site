@@ -134,7 +134,7 @@ describe("the client health board", () => {
     await screen.findByText("Sri Traders");
     expect(container.textContent).toContain("a_signal_added_after_this_build");
     expect(container.textContent).toContain(
-      "This console does not know this signal",
+      "Unknown check. Open the account.",
     );
     expect(
       screen.getByRole("link", { name: "Open the account" }),
@@ -221,9 +221,9 @@ describe("the client health board", () => {
       }),
     });
 
-    await screen.findByText(/could not be read/);
+    await screen.findByText(/Health board did not load/);
     expect(container.textContent).toContain(
-      "we cannot say whether any client is in trouble",
+      "Client status is unknown until it loads",
     );
     // The one sentence that must never appear on a failed load.
     expect(container.textContent).not.toContain("Every client looks healthy");
@@ -246,7 +246,7 @@ describe("the client health board", () => {
       }),
     });
 
-    await screen.findByText(/could not be read/);
+    await screen.findByText(/Health board did not load/);
     expect(container.textContent).not.toContain("need attention");
     expect(container.textContent).not.toContain("broken now");
   });
@@ -534,7 +534,7 @@ describe("the client health board", () => {
 
     // The server WOULD have answered with a broken client. Nobody asked it.
     expect(container.textContent).not.toContain("Every client looks healthy");
-    expect(container.textContent).toContain("The board could not be read");
-    expect(container.textContent).toContain("This is not a healthy estate");
+    expect(container.textContent).toContain("Health board did not load");
+    expect(container.textContent).toContain("Client status is unknown until it loads");
   });
 });

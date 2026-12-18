@@ -200,7 +200,7 @@ function showUpdatingNotice(): void {
     zIndex: "2147483647",
   });
   const text = document.createElement("p");
-  text.textContent = "Updating WHYB Voice… This page reloads by itself in a moment.";
+  text.textContent = "Updating WHYB Voice…";
   const button = document.createElement("button");
   button.type = "button";
   button.textContent = "Reload now";
@@ -310,8 +310,8 @@ export function UpdateWatcher() {
     >
       <span>
         {countdown != null
-          ? `A new version of WHYB Voice is ready (v${newer.version}). Updating in ${Math.max(countdown, 0)} s…`
-          : `A new version of WHYB Voice is ready (v${newer.version}). Save what you are typing, then update.`}
+          ? `New version ready (v${newer.version}). Updating in ${Math.max(countdown, 0)} s…`
+          : `New version ready (v${newer.version}). Save your work, then update.`}
       </span>
       <button
         type="button"

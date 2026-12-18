@@ -361,7 +361,7 @@ async def test_a_refused_run_records_why_and_a_clean_run_clears_it(
     assert row[1] == "answer_unusable"
     assert row[2] == ["capabilities.sells.reason: string_too_long"]
     shown = await _admin(tenant_id)
-    assert shown["last_problems"] == ["What the business does, sells: too long"]
+    assert shown["last_problems"] == ["What the business does (selling): too long"]
     assert shown["last_trigger"] == "operator"
     # Nothing was written: no write trigger is claimed.
     assert shown["generated_trigger"] is None
@@ -471,9 +471,22 @@ async def test_an_operators_decision_shows_on_a_copy_written_before_the_profile(
         (business_copy.EMPTY_REPAIR, "The answer: the second try came back empty or cut off"),
         (
             f"{business_copy.LEFT_OUT}objections.0.caller_says: numbers in words",
-            "Left out: Caller push-back 1 (caller says) (numbers in words)",
+            "Left out: Caller push-back 1 (caller says), numbers in words",
         ),
     ],
 )
 def test_a_recorded_problem_reads_in_plain_words(recorded: str, said: str) -> None:
     assert business_copy.explain_problem(recorded) == said
+
+
+def test_the_capabilities_kept_unknown_read_as_one_line() -> None:
+    """FAILS IF: each verdict kept unknown gets its own line, repeating one reason per row."""
+    unknown = [
+        f"{business_copy.LEFT_OUT}capabilities.{key}.applies: the owner's details do not say"
+        for key in ("quotes_prices", "has_premises")
+    ]
+    pushback = f"{business_copy.LEFT_OUT}objections.0.caller_says: numbers in words"
+    assert business_copy.explain_problems([pushback, *unknown, unknown[0]]) == [
+        "Left out: Caller push-back 1 (caller says), numbers in words",
+        "Not known yet: prices, place to visit",
+    ]

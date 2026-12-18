@@ -149,10 +149,9 @@ function ConfigFrame({
           Each change needs a reason. Stored keys are never shown.
           <InfoTip label="Platform configuration">
             <p>
-              These are the settings you can change without logging into the server, and the
-              vendor keys the platform signs in with. A change reaches the whole platform within
-              a few seconds, live agents included; a setting that needs a restart or another step is the exception, and
-              each row says which it is. A stored key can only be replaced, never shown back.
+              Settings and vendor keys you can change without the server. Most changes reach
+              every live agent within seconds; a row that needs a restart says so. Keys can be
+              replaced, never shown.
             </p>
           </InfoTip>
         </p>
@@ -226,12 +225,12 @@ function SectionContent({
             <WithheldPanel
               title="Vendor credentials"
               reason={why}
-              subject="This panel would list the key names this deployment holds and the last four characters of each."
+              subject="Key names and their last four characters."
             />
             <WithheldPanel
               title="Key management"
               reason={why}
-              subject="This panel would show which key-encryption key is active and how many stored versions are still wrapped under an older one."
+              subject="The active master key and how many keys still use an older one."
             />
           </>
         ) : (
@@ -255,9 +254,9 @@ function SectionContent({
           title="Platform configuration"
           reason={
             state.said ??
-            "The API refused this read: your admin account may not see the platform configuration."
+            "Your admin role cannot see platform configuration."
           }
-          subject="This panel would list every setting this deployment can change without logging into the server, and the value in force for each."
+          subject="Every setting you can change here, with its current value."
         />
       ) : state.status === "unreadable" ? (
         <>

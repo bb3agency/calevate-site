@@ -296,14 +296,14 @@ describe("the operator's lines", () => {
   it("says why it is still learning after a refused run", () => {
     expect(learningLine({ ...admin, stop_reason: "answer_unusable" })).toMatch(/did not pass our checks/);
     expect(learningLine({ ...admin, stop_reason: "provider_unavailable" })).toMatch(/did not finish/);
-    expect(learningLine({ ...admin, generated_at: null })).toBe("Screens use neutral wording until it is worked out.");
-    expect(learningLine(admin)).toMatch(/^Nothing in its details shows what it does with callers yet/);
+    expect(learningLine({ ...admin, generated_at: null })).toBe("Not worked out yet.");
+    expect(learningLine(admin)).toBe("The owner's details do not say yet.");
   });
 
   it("shows each capability as judged, and says when it is not judged yet", () => {
-    expect(capabilityLine({ applies: true, reason: "Callers order oil." })).toBe("Yes: Callers order oil.");
-    expect(capabilityLine({ applies: false, reason: "The app is free." })).toBe("No: The app is free.");
-    expect(capabilityLine(admin.capabilities.sells)).toBe("Not judged yet");
-    expect(capabilityLine(admin.capabilities.sells, true)).toBe("Unknown: nothing in its details shows it");
+    expect(capabilityLine({ applies: true, reason: "Callers order oil." })).toBe("Yes");
+    expect(capabilityLine({ applies: false, reason: "The app is free." })).toBe("No");
+    expect(capabilityLine(admin.capabilities.sells)).toBe("Not checked yet");
+    expect(capabilityLine(admin.capabilities.sells, true)).toBe("Not known yet");
   });
 });

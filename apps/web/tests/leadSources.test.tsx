@@ -503,7 +503,7 @@ describe("the leads we could not read", () => {
     // the only durable handle on a lead we never read.
     await screen.findByText("900000000000123");
     expect(document.body.textContent).toContain("900000000000127");
-    expect(screen.getAllByText(/Recoverable — use/)).toHaveLength(1);
+    expect(screen.getAllByText(/Can be fetched\. Use/)).toHaveLength(1);
   });
 
   it("is disabled for a viewer who lacks the permission the route requires", async () => {
@@ -669,7 +669,7 @@ describe("the dry run", () => {
       ],
     });
 
-    await screen.findByText("A real submission like this WOULD get a call.");
+    await screen.findByText("A lead like this would get a call.");
     const posted = calls.filter((c) => c.path === TEST_PATH);
     expect(posted).toHaveLength(1);
     expect(posted[0].method).toBe("POST");
@@ -696,18 +696,18 @@ describe("the dry run", () => {
     });
 
     await screen.findByText(
-      "A real submission like this would NOT get a call.",
+      "A lead like this would not get a call.",
     );
-    expect(document.body.textContent).not.toContain("WOULD get a call");
+    expect(document.body.textContent).not.toContain("would get a call");
     // Which rule refused is what tells the client where to look.
     expect(document.body.textContent).toContain("rule: dnc");
     // …and the verdict is scoped to now: the gate re-reads the list at the real dial.
-    expect(document.body.textContent).toContain("That is the answer right now.");
+    expect(document.body.textContent).toContain("Right now. Real leads are checked again.");
   });
 
   it("does not send anything when the sample is not valid JSON", async () => {
     const { calls } = await runTest({ would_call: true, steps: [] });
-    await screen.findByText("A real submission like this WOULD get a call.");
+    await screen.findByText("A lead like this would get a call.");
 
     fireEvent.change(screen.getByLabelText("Sample lead payload (JSON)"), {
       target: { value: "{ phone_number: " },
@@ -721,7 +721,7 @@ describe("the dry run", () => {
 
   it("shapes the sample from the source's own field names", async () => {
     const { calls } = await runTest({ would_call: true, steps: [] });
-    await screen.findByText("A real submission like this WOULD get a call.");
+    await screen.findByText("A lead like this would get a call.");
     const body = JSON.parse(calls.find((c) => c.path === TEST_PATH)?.body ?? "{}");
     // The fixture maps phone to `phone_number`; an unmapped name falls back to `name`.
     expect(body.payload).toEqual({ phone_number: "9876543210", name: "Priya" });
@@ -736,8 +736,8 @@ describe("the dry run", () => {
     );
 
     expect(await screen.findByRole("alert")).toBeTruthy();
-    expect(document.body.textContent).not.toContain("WOULD get a call");
-    expect(document.body.textContent).not.toContain("would NOT get a call");
+    expect(document.body.textContent).not.toContain("would get a call");
+    expect(document.body.textContent).not.toContain("would not get a call");
   });
 
   /**
@@ -762,13 +762,13 @@ describe("the dry run", () => {
         },
       ],
     });
-    await screen.findByText("A real submission like this WOULD get a call.");
+    await screen.findByText("A lead like this would get a call.");
 
     fireEvent.change(screen.getByLabelText("Sample lead payload (JSON)"), {
       target: { value: '{"phone_number":"9000000000"}' },
     });
 
-    expect(document.body.textContent).not.toContain("WOULD get a call");
+    expect(document.body.textContent).not.toContain("would get a call");
   });
 
   it("retracts the verdict when the test is closed", async () => {
@@ -782,11 +782,11 @@ describe("the dry run", () => {
         },
       ],
     });
-    await screen.findByText("A real submission like this WOULD get a call.");
+    await screen.findByText("A lead like this would get a call.");
 
     fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Close" }));
 
-    expect(document.body.textContent).not.toContain("WOULD get a call");
+    expect(document.body.textContent).not.toContain("would get a call");
   });
 
   it("retracts a REFUSAL on edit too — it is a verdict about that sample as well", async () => {

@@ -123,7 +123,7 @@ export function adminAccess(
     return {
       allowed: false,
       refused: false,
-      reason: `We could not check whether you may ${action}. Reload the page to try again.`,
+      reason: `Could not check whether you may ${action}. Reload the page.`,
     };
   }
   if (!me.data) return { allowed: false, refused: false, reason: null };

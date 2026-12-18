@@ -130,7 +130,7 @@ function AdminSessionBody() {
           signInPath={ADMIN_SIGN_IN_PATH}
           lifetime={sessionLifetime(session)}
           everywhereHint="Use it if a laptop or phone has gone missing."
-          everywhereConsequence="Every operator session on this account ends, on every device, including this one. You will need your password and an emailed code to sign in again."
+          everywhereConsequence="Signs you out on every device, this one too. Sign in again with your password and a code."
         />
       </div>
     </>

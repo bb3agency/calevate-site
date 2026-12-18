@@ -76,7 +76,7 @@ export default function AgreementsPage() {
           error={
             readiness.error ??
             new Error(
-              "Your agreements did not load, so we cannot say where this account stands.",
+              "Your agreements did not load.",
             )
           }
           onRetry={() => void readiness.refetch()}

@@ -87,11 +87,8 @@ export function failureCopy(error: unknown): {
   }
 
   return {
-    detail:
-      "This screen stopped before it could finish. Nothing you were looking at has been " +
-      "changed or lost.",
-    remediation:
-      "Try again. If it keeps happening, open another screen and contact us.",
+    detail: "This screen stopped. Nothing was changed or lost.",
+    remediation: "Try again. If it keeps happening, contact us.",
     reference: digest || null,
   };
 }

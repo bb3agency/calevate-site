@@ -176,8 +176,8 @@ describe("the account's default model tier", () => {
     await renderClientPage(settingsPage, settingsRoutes());
 
     for (const [name, rest] of [
-      ["Usage tab of Credits & billing", "What you are actually billed for the month"],
-      ["Agents", "One agent can be put on a different tier"],
+      ["Usage tab of Credits & billing", "What you paid this month"],
+      ["Agents", "Want one agent on a different model?"],
     ] as const) {
       const link = await screen.findByRole("link", { name });
       const wrapper = link.parentElement;

@@ -245,14 +245,13 @@ function DigiLockerCard({ tenantId, record, access }: { tenantId: string; record
   return (
     <Section title="Require DigiLocker">
       <p className="text-body text-ink">
-        Requiring DigiLocker pauses this client&apos;s OUTGOING calls until they complete a DigiLocker verification;
-        incoming calls are not affected.
+        Pauses outgoing calls until they finish DigiLocker. Incoming calls carry on.
       </p>
       {record.digilocker_required ? (
         <div className="mt-3 space-y-2">
           <p className="text-body text-ink">
             Required{record.digilocker_required_reason ? `: ${record.digilocker_required_reason}` : ""}.{" "}
-            {record.digilocker_outstanding ? "Not completed yet — outbound is paused." : "Completed."}
+            {record.digilocker_outstanding ? "Not done yet. Outgoing calls paused." : "Completed."}
           </p>
           <ActionButton
             variant="secondary"

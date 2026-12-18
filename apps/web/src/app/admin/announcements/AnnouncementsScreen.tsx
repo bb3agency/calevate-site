@@ -188,7 +188,7 @@ export function AnnouncementsScreen() {
           view === "current" ? (
             <EmptyState
               message="Nothing is being shown to clients."
-              hint="An announcement appears in the strip above every client's top bar."
+              hint="It shows at the top of every client page."
               illustration={<EmptySketch rows={[{ title: "xxxxxxxxxxxxxxxxxxxxxxxx", meta: "xxxxxxxxxxxxx", pill: "xxxxxxx", tone: "brand" }]} />}
               action={
                 write.allowed ? (

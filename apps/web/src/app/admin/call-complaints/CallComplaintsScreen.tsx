@@ -91,7 +91,7 @@ export function CallComplaintsScreen() {
                   The first is due <b>{formatIST(firstDue)}</b>.{" "}
                 </>
               ) : null}
-              Complaints the phone company forwarded about a client&apos;s calls. Proof is due within five business days.
+              Phone company complaints about client calls. Proof due in 5 business days.
             </>
           )
         }
@@ -238,13 +238,13 @@ function CallbackAddress() {
     <Section
       panel
       title="Set up"
-      description="Set this address as the UCC callback URL on the phone company's complaints dashboard."
+      description="Paste this on the phone company's complaints dashboard."
     >
       {address ? (
         <SettingRows>
           <SettingRow
             label="Callback address"
-            info="It holds our callback key. Paste it on the dashboard and nowhere else."
+            info="It holds our callback key. Paste it on the phone company's complaints dashboard as the UCC callback URL, and nowhere else."
             value={<MonoValue>{address}</MonoValue>}
             action={<CopyButton value={address} label="Copy callback address" />}
           />

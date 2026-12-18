@@ -7,6 +7,7 @@ import { UserPlus } from "lucide-react";
 import { WithheldPanel, forbiddenReason, isForbidden } from "@/app/admin/withheld";
 import { EmptyState } from "@/components/console/emptyState";
 import { InfoTip } from "@/components/console/infoTip";
+import { Why } from "@/components/why";
 import { PageTop } from "@/components/console/pageTop";
 import { PageStack, Panel } from "@/components/console/panel";
 import { NoticeBox, PRIMARY_BUTTON, ProblemNotice, Skeleton, formatCount } from "@/components/ui";
@@ -104,7 +105,7 @@ export function OperatorsScreen({
           title="Admin accounts"
           reason={
             forbiddenReason(list.error) ??
-            "The API refused this read: your admin account may not see who may use this console."
+            "Your admin role cannot see who may use this console."
           }
           subject="This screen would list who may sign in to this console and in which tier."
         />
@@ -150,7 +151,7 @@ export function OperatorsScreen({
           title="We could not check what you may do here"
         >
           <p>{restriction}</p>
-          <p>The controls below stay closed until we know. Only a super admin may use them anyway.</p>
+          <p>Controls stay closed until we know.</p>
         </NoticeBox>
       )}
 
@@ -159,11 +160,13 @@ export function OperatorsScreen({
           tone="ok"
           title={`Setup link sent to ${added.email ?? operatorLabel(added)}`}
         >
-          <p>They sign in after following it and choosing a password. It works once, for an hour.</p>
-          <p className="text-meta">
-            Not arrived? Use <span className="font-semibold">Resend setup link</span> on their row
-            below. We cannot show or forward the link: only its fingerprint is stored.
-          </p>
+          <p>It works once, for an hour.</p>
+          <Why label="Not arrived?" className="mt-1">
+            <p>
+              Use <span className="font-semibold">Resend setup link</span> on their row below. We
+              cannot show or forward the link: only its fingerprint is stored.
+            </p>
+          </Why>
         </NoticeBox>
       )}
 
@@ -189,11 +192,13 @@ export function OperatorsScreen({
         {list.error != null && (
           <div className="space-y-2">
             <ProblemNotice error={list.error} onRetry={() => void list.refetch()} />
-            <p className="text-meta text-ink-muted">
-              No accounts are listed while that read is failing, including any this screen had
-              already shown: a list that is thirty seconds stale would tell you somebody still
-              has access after another super admin has taken it away.
-            </p>
+            <Why label="Why is the list hidden?">
+              <p>
+                No accounts are listed while that read is failing, including any this screen had
+                already shown: a list that is thirty seconds stale would tell you somebody still
+                has access after another super admin has taken it away.
+              </p>
+            </Why>
           </div>
         )}
 
@@ -214,15 +219,8 @@ export function OperatorsScreen({
           </ul>
         ) : (
           <EmptyState
-            message={
-              <>
-                No admin accounts are listed
-                <span className="mt-1 block text-meta text-ink-muted">
-                  That cannot be right — you are signed in to this console, so at least your own
-                  account exists. Reload the page, and treat it as an incident if it stays empty.
-                </span>
-              </>
-            }
+            message="No admin accounts are listed"
+            hint="Reload the page. If still empty, treat it as an incident."
           />
         )}
       </section>

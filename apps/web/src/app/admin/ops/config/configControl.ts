@@ -463,7 +463,7 @@ export function engineOnlyLabel(scope: string | null): string | null {
 /** Why this setting cannot be changed here, in one sentence. */
 export function lockedReason(field: ConfigField): string {
   if (field.source === "env") {
-    return "It is set in the server's environment. The environment always wins over the console, so it can only be changed there.";
+    return "Set in the server's environment, which overrides the console. Change it there.";
   }
   return appliesCopy(field).sentence;
 }

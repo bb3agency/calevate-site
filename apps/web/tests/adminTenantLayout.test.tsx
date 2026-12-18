@@ -211,7 +211,7 @@ describe("an erased client", () => {
       [ERASURE_PATH]: [CERTIFICATE],
     });
     await screen.findByRole("heading", { level: 1, name: "Erased client" });
-    await screen.findByText(/This client's data was erased on/);
+    await screen.findByText(/Data erased on/);
     // Every other section 404s for an erased client, so the menu is not offered.
     expect(screen.queryByRole("navigation", { name: "Client sections" })).toBeNull();
     expect(container.textContent).not.toContain("View as client");
@@ -238,7 +238,7 @@ describe("an erased client", () => {
     await screen.findByRole("alert");
     expect(container.textContent).toContain("Service unavailable.");
     expect(container.textContent).not.toContain("Erased client");
-    expect(container.textContent).not.toContain("This client's data was erased on");
+    expect(container.textContent).not.toContain("Data erased on");
   });
 
   it("shows the closure read's own 404 for an id that never existed, and claims no erasure", async () => {

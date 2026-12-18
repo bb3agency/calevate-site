@@ -119,7 +119,7 @@ const RESULT_WORDS: Record<string, string> = {
   "not_sent:whatsapp_not_connected": "Not sent: WhatsApp not connected",
   "not_sent:whatsapp_reconnect_needed": "Not sent: connect WhatsApp again",
   "not_sent:whatsapp_template_not_approved": "Not sent: message not approved",
-  "not_sent:whatsapp_values_mismatch": "Not sent: a blank had nothing to fill it",
+  "not_sent:whatsapp_values_mismatch": "Not sent: a detail in it was missing",
   "not_sent:whatsapp_unanswered": "WhatsApp did not answer: check the chat",
   "not_sent:idempotent_request_in_doubt": "It may have been sent: check the chat",
   "not_sent:idempotent_request_in_flight": "It may have been sent: check the chat",
@@ -132,7 +132,7 @@ const RESULT_WORDS: Record<string, string> = {
   no_date: "No date on file",
   "failed:action_off": "The action is turned off",
   // An outside action that may have run before a restart is never repeated.
-  "failed:unconfirmed": "Not repeated: it may already have run",
+  "failed:unconfirmed": "Not repeated: it may already be done",
 };
 
 /** A run event's short result code, as words. `branch:interested` → "Went: Interested". */

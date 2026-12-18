@@ -113,9 +113,7 @@ export function OperatorRow({
           ) : (
             target === null && (
               <p className="mt-2 text-meta text-ink-muted">
-                This console does not recognise the tier{" "}
-                <span className="font-mono">{operator.role}</span>, so it will not guess which way
-                a change would move them. Revoking still works.
+                Unknown tier <span className="font-mono">{operator.role}</span>. Only revoking works.
               </p>
             )
           )}

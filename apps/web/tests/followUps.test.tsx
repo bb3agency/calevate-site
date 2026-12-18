@@ -282,7 +282,7 @@ describe("the step tree", () => {
     expect(resultWords("date_passed")).toBe("That date has passed");
     expect(resultWords("no_date")).toBe("No date on file");
     expect(resultWords("failed:action_off")).toBe("The action is turned off");
-    expect(resultWords("failed:unconfirmed")).toBe("Not repeated: it may already have run");
+    expect(resultWords("failed:unconfirmed")).toBe("Not repeated: it may already be done");
     expect(resultWords("not_sent:no_call")).toBe("Not sent: no call yet");
     expect(resultWords("not_sent:no_address")).toBe("Not sent: nobody to tell");
     expect(resultWords("not_sent:no_lead")).toBe("Not sent: no lead yet");

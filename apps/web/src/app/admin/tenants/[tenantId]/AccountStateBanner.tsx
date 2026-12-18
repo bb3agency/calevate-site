@@ -37,8 +37,7 @@ export function AccountStateBanner({ tenantId, status }: { tenantId: string; sta
         action={<RowLink href={`/admin/tenants/${tenantId}/lifecycle`}>Account state</RowLink>}
         info="Reactivating is one click on Account state, where the reason for the suspension is recorded."
       >
-        Its outbound dialling is refused, campaigns included. Inbound answering is deliberately
-        untouched.
+        Outgoing calls and campaigns are stopped. Incoming calls are still answered.
       </NoticeBox>
       </Panel>
     );

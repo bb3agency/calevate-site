@@ -74,7 +74,7 @@ export function CampaignSetup({ tenantId, slug }: { tenantId: string; slug: stri
     <div className="max-w-3xl space-y-10">
       <PageHeader
         title="Campaign setup"
-        description="DLT records, for clients who registered. None is needed to call out: a campaign launches once identity is verified and the no-cold-calls pledge accepted."
+        description="DLT records, for clients who registered. Not needed to call out."
       />
 
       {/* THE FOURTH PREREQUISITE, NOT RECORDED HERE: a promotional campaign is also held by
@@ -83,7 +83,7 @@ export function CampaignSetup({ tenantId, slug }: { tenantId: string; slug: stri
           an open launch gate. */}
       <p className="max-w-prose text-body text-ink-muted">
         A <span className="font-medium text-ink">promotional</span> campaign also needs a
-        current national DND scrub, recorded per campaign on{" "}
+        current DND scrub, on{" "}
         <Link href={`/admin/tenants/${tenantId}/dnd-scrub`} className={LINK}>
           DND scrub
         </Link>
@@ -94,7 +94,7 @@ export function CampaignSetup({ tenantId, slug }: { tenantId: string; slug: stri
 
       <Section
         title="Numbers"
-        description="Marking a number registered records what the registrar decided. Recording a new number, and choosing which agent answers it, is on the numbers screen."
+        description="Record what the registrar decided for each number."
         action={
           <Link href={`/admin/tenants/${tenantId}/numbers`} className={TEXT_ACTION}>
             Record a number, or choose which agent answers it

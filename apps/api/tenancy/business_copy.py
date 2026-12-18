@@ -30,6 +30,7 @@ AI's earlier text; nothing a person typed is ever in this row to be replaced.
 from __future__ import annotations
 
 import re
+from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
@@ -751,10 +752,63 @@ _TYPE_WORDS: Final[dict[str, str]] = {
 }
 
 
+#: Each capability in a word or two, for the one "Not known yet" line.
+_CAPABILITY_WORDS: Final[dict[str, str]] = {
+    "takes_bookings": "bookings",
+    "takes_orders": "orders",
+    "quotes_prices": "prices",
+    "has_premises": "place to visit",
+    "sells": "selling",
+    "health_business": "health",
+}
+#: The start of the line naming the capabilities a run kept unknown.
+NOT_KNOWN_YET: Final = "Not known yet: "
+
+
+def _capability_word(key: str) -> str:
+    return _CAPABILITY_WORDS.get(key, key.replace("_", " "))
+
+
+def _unknown_capability(problem: str) -> str | None:
+    """The capability word of a verdict a run kept unknown (`left out capabilities.X.applies`),
+    else None. The rule half is not read, so rows recorded under an older wording of
+    `UNGROUNDED_RULE` read the same."""
+    if not problem.startswith(LEFT_OUT):
+        return None
+    parts = problem.removeprefix(LEFT_OUT).partition(": ")[0].split(".")
+    if len(parts) == 3 and parts[0] == "capabilities" and parts[2] == "applies":
+        return _capability_word(parts[1])
+    return None
+
+
+def explain_problems(problems: Iterable[str]) -> list[str]:
+    """The recorded problems in an operator's words, with the capabilities kept unknown merged
+    into one "Not known yet: prices, place to visit" line where the first of them stood: four
+    verdicts with one reason read as one line, not four."""
+    lines: list[str] = []
+    unknown: list[str] = []
+    at: int | None = None
+    for problem in problems:
+        word = _unknown_capability(problem)
+        if word is None:
+            lines.append(explain_problem(problem))
+            continue
+        if at is None:
+            at = len(lines)
+        if word not in unknown:
+            unknown.append(word)
+    if at is not None:
+        lines.insert(at, NOT_KNOWN_YET + ", ".join(unknown))
+    return lines
+
+
 def explain_problem(problem: str) -> str:
     """One recorded problem (`path: rule`) in an operator's words: "Ready-made answering
     agent, line 3: numbers in words, no digits, rupee signs or slashes". Admin screens only;
     the rule half is ours and already plain, so only the path is translated."""
+    word = _unknown_capability(problem)
+    if word is not None:
+        return NOT_KNOWN_YET + word
     left_out = problem.startswith(LEFT_OUT)
     body = problem.removeprefix(LEFT_OUT) if left_out else problem
     path, _, rule = body.partition(": ")
@@ -765,7 +819,7 @@ def explain_problem(problem: str) -> str:
         if len(parts) > 2 and parts[2].isdigit():
             where += f", line {int(parts[2]) + 1}"
     elif head == "capabilities" and len(parts) > 1:
-        where = f"{_PART_NAMES[head]}, {parts[1].replace('_', ' ')}"
+        where = f"{_PART_NAMES[head]} ({_capability_word(parts[1])})"
     elif len(parts) > 1 and parts[1].isdigit():
         where = f"{_PART_NAMES.get(head, head)} {int(parts[1]) + 1}"
         if len(parts) > 2:
@@ -777,7 +831,7 @@ def explain_problem(problem: str) -> str:
     where = where[:1].upper() + where[1:]
     said = _TYPE_WORDS.get(rule, rule)
     if left_out:
-        return f"Left out: {where}" + (f" ({said})" if said else "")
+        return f"Left out: {where}" + (f", {said}" if said else "")
     return f"{where}: {said}" if said else where
 
 
@@ -930,6 +984,7 @@ __all__ = [
     "MAX_PIP_QUESTIONS",
     "MAX_PROBLEMS",
     "MESSAGE_BLANK",
+    "NOT_KNOWN_YET",
     "PLACEHOLDER_KEYS",
     "REFRESH_EVERY",
     "RETIRED_PLACEHOLDERS",
@@ -960,6 +1015,7 @@ __all__ = [
     "copy_for",
     "copy_problems",
     "explain_problem",
+    "explain_problems",
     "health_allowed",
     "health_business_for",
     "health_words_problem",

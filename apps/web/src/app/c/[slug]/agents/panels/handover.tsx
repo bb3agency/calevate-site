@@ -334,10 +334,10 @@ export function Handover({ agent }: { agent: Agent }) {
 
       <HowItWorks
         items={[
-          "The first available person is rung. If they miss it, the agent books a call-back.",
+          "The first free person is rung. If they miss it, the agent books a call-back.",
           "Callers go straight through. Your team member is not briefed first.",
-          "Switch someone off while they are away. They keep their place in the order.",
-          "To pass callers to another of your agents, add its number to your business profile.",
+          "Away? Switch them off. They keep their place.",
+          "To pass to another agent, add its number to your profile.",
         ]}
       />
 

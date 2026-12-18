@@ -278,7 +278,7 @@ function MarkFixedDialog({ mistake, onClose }: { mistake: PlatformMistake; onClo
   return (
     <ModalDialog
       title={`Mark fixed: ${mistake.label}`}
-      description="Say what changed in the platform rule. From now on, a call showing this mistake counts as it coming back."
+      description="Say what you changed. If it shows again, it counts as back."
       onClose={onClose}
       initialFocus="first-tabbable"
       actions={

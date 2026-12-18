@@ -110,9 +110,8 @@ export function RefundPanel({
           {/* Deliberately NOT the restatement panel's opening clause, which says the same
               thing about the same wallet: two cards leading with one identical sentence
               read as a rendering fault, and a screen reader hears it twice in a row. */}
-          There is nothing here to refund — no payment has reached this wallet. A refund
-          always names a payment we already hold; it cannot create one. Credit given as a
-          gesture is taken back with a compensating adjustment instead.
+          No payments yet, so nothing to refund. Given credit is taken back with a
+          correction.
         </p>
       </div>
     );
@@ -128,10 +127,8 @@ export function RefundPanel({
   return (
     <div>
       <p className="text-meta text-ink-muted">
-        Sends money back to {clientName} at the payment provider AND records the matching
-        entry on this wallet, so the ledger and the bank keep agreeing.{" "}
-        <span className="font-semibold">This cannot be undone</span> — the money leaves,
-        and the ledger is append-only.
+        Sends money back to {clientName} and records it on this wallet.{" "}
+        <span className="font-semibold">This cannot be undone.</span>
       </p>
 
       <NoticeBox
@@ -140,8 +137,8 @@ export function RefundPanel({
         className="mt-3"
       >
         <p className="text-meta">
-          The provider has never seen a bank-transfer reference and refuses the refund. Send
-          that money back by bank transfer and record a compensating adjustment instead.
+          Bank transfers cannot be refunded here. Send it back by bank transfer and record a
+          correction.
         </p>
       </NoticeBox>
 
@@ -169,7 +166,7 @@ export function RefundPanel({
         <Field
           label="Payment to refund"
           id="refund-payment"
-          hint="One line per payment, with what it has credited so far. Chosen from the wallet, never typed."
+          hint="One line per payment, with what it credited."
           error={null}
         >
           <select
@@ -202,12 +199,10 @@ export function RefundPanel({
           id="refund-amount"
           hint={
             payment
-              ? `At most ${formatINRExact(payment.refundable_inr)} can be refunded: credit that was used or has lapsed is not refundable. ${
-                  payment.refundable_inr === payment.credited_inr
-                    ? `Leave empty to refund the whole ${formatINRExact(payment.credited_inr)}. `
-                    : ""
-                }Digits only — no commas, no ₹ sign.`
-              : "Leave empty to refund the whole payment; digits only for part of it."
+              ? `Up to ${formatINRExact(payment.refundable_inr)}. ${
+                  payment.refundable_inr === payment.credited_inr ? "Empty refunds it all. " : ""
+                }Digits only.`
+              : "Empty refunds it all. Digits only."
           }
           error={null}
         >
@@ -229,7 +224,8 @@ export function RefundPanel({
         <Field
           label="Why"
           id="refund-reason"
-          hint="Your own words, up to 280 characters. It is what a later review of money leaving is looking for."
+          hint="Your own words, up to 280 characters."
+          why="A later review of money leaving reads this."
           error={null}
         >
           <textarea
@@ -252,8 +248,8 @@ export function RefundPanel({
           id="refund-confirm"
           hint={
             payment
-              ? `Type ${confirmWord}. Money leaves when you press the button and it cannot be recalled.`
-              : "Choose a payment above first; this field confirms that payment."
+              ? `Type ${confirmWord}. Money leaves at once, for good.`
+              : "Choose a payment above first."
           }
           error={null}
         >
@@ -311,17 +307,17 @@ function Refunded({ result, clientName }: { result: RefundResult; clientName: st
           className="mt-4"
         >
           <p className="mt-1 text-meta opacity-90">
-            The provider has processed it and the matching entry is on this wallet.
+            Done, and on this wallet.
             {result.balance_inr !== null
               ? ` Balance is now ${formatINRExact(result.balance_inr)}.`
               : // A STATED ABSENCE, never ₹0.00: the route returns a balance only when
                 // the ledger entry was written in this request, and "we did not derive
                 // it" is a different fact from "the wallet is empty".
-                " The wallet balance was not reported with this answer. The ledger below is the figure to read."}
+                " See the history below for the balance."}
             {bonusBack !== null &&
-              ` ${formatINRExact(bonusBack)} of the pack's bonus credit was taken back with it, in proportion to the amount refunded.`}{" "}
-            Their bank typically shows it within {result.processing_days} days. Nothing
-            further to do; do not issue it again.
+              ` ${formatINRExact(bonusBack)} of the pack's bonus was taken back too.`}{" "}
+            Their bank shows it within about {result.processing_days} days. Do not issue it
+            again.
           </p>
           <p className="mt-2 text-meta opacity-90">
             Provider reference <span className="font-mono">{result.refund_id}</span>.
@@ -339,15 +335,13 @@ function Refunded({ result, clientName }: { result: RefundResult; clientName: st
             {/* THE SENTENCE THIS WHOLE PANEL IS ARRANGED AROUND. It is not a failure and
                 it is not a partial success: the refund is issued and in flight, and the
                 wallet entry is written automatically when the provider confirms it. */}
-            The refund is issued and on its way. It has not settled yet, so this wallet
-            does not show it. The entry appears by itself when the provider confirms,
+            Issued and on its way. The wallet entry appears by itself when it settles,
             usually within {result.processing_days} days.{" "}
-            <span className="font-semibold">Do not issue it again</span>: a second refund
-            is a second amount out of our account for the same payment.
+            <span className="font-semibold">Do not issue it again</span>: that would pay
+            twice.
           </p>
           <p className="mt-2 text-meta opacity-90">
-            Provider reference <span className="font-mono">{result.refund_id}</span>. Quote
-            it if you have to ask them where the money is.
+            Provider reference <span className="font-mono">{result.refund_id}</span>.
           </p>
         </NoticeBox>
       );

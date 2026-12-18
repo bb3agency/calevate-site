@@ -171,7 +171,7 @@ export function NewClientScreen() {
   return (
     <PageStack>
       <PageTop
-        summary="Creates the account and invites its owner, together. The owner fills in their business after they join."
+        summary="Creates the account and invites the owner."
         back={created ? { href: "/admin", label: "Back to clients" } : undefined}
         actions={
           created ? (
@@ -191,8 +191,8 @@ export function NewClientScreen() {
           >
             <p className="mt-1">
               Live at <MonoValue className="font-semibold">/c/{created.slug}</MonoValue>, status{" "}
-              <span className="font-semibold">{sentenceCase(created.status)}</span>. The invitation is on its
-              way to <MonoValue>{created.email}</MonoValue>; the link is never shown here.
+              <span className="font-semibold">{sentenceCase(created.status)}</span>. Invite sent to{" "}
+              <MonoValue>{created.email}</MonoValue>.
             </p>
           </NoticeBox>
           </Panel>
@@ -293,8 +293,7 @@ export function NewClientScreen() {
               <legend className={`${FIELD_LABEL} flex items-center gap-1`}>
                 Business type
                 <InfoTip label="business type" align="start">
-                  Sets up the lead fields the agent collects, which become this client&apos;s
-                  lead columns.
+                  Sets which lead details the agent collects.
                 </InfoTip>
               </legend>
               {businessTypes.error || !typeChoices ? (

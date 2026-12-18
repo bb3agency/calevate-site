@@ -106,7 +106,7 @@ export default function TenantCallHandlingPage({
   return (
     <PageStack>
       <PageTop
-        summary="Defaults for every agent without its own. A change reaches live agents from their next call."
+        summary="Defaults for agents without their own. Applies from the next call."
       />
       {state.error != null && (
         <Panel>

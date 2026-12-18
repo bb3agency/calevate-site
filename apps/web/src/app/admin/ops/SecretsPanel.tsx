@@ -141,7 +141,7 @@ export function SecretsPanel({
     return (
       <WithheldPanel
         title="Vendor credentials"
-        reason={state.said ?? "The API refused this read: your admin account may not see installed credentials."}
+        reason={state.said ?? "Your admin role cannot see installed credentials."}
         subject="This panel would list the key names this deployment holds and the last four characters of each."
       />
     );
@@ -252,9 +252,8 @@ export function SecretRow({
             <p className="mt-1 flex items-start gap-1.5 text-meta text-warn">
               <TriangleAlert aria-hidden className="mt-0.5 h-3 w-3 shrink-0" />
               <span>
-                Set in the server environment; remove it there. It is set as{" "}
-                <MonoValue>{secret.env_var}</MonoValue>, and the server&apos;s own setting
-                always wins, so rotating or removing it on this screen would change nothing.
+                Set in the server environment as <MonoValue>{secret.env_var}</MonoValue>,
+                which overrides this screen. Change or remove it there.
               </span>
             </p>
           )}
@@ -380,9 +379,8 @@ function RemoveSecretDialog({
     >
       <p className="text-ink">{removalConsequence(secret.key)}</p>
       <p>
-        The key ending <MonoValue>…{secret.last_four}</MonoValue> stops being used here. Earlier
-        versions stay in the history, and the vendor still holds the key: revoke it in their
-        dashboard to stop it everywhere.
+        The key ending <MonoValue>…{secret.last_four}</MonoValue> stops being used here. Revoke
+        it in the vendor&apos;s dashboard too.
       </p>
       {remove.error && <WriteFailure error={remove.error} actionLabel="Remove" />}
       <TypedConfirmation
@@ -613,8 +611,7 @@ function SecretForm({
       {secret.testable && value.length > 0 && !test.data && !test.isPending && (
         <p className="flex items-start gap-1.5 text-meta text-warn">
           <TriangleAlert aria-hidden className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-          This key has not been checked with the vendor. Test it first — a wrong key stored
-          here is not refused; it is discovered when a call drops.
+          Not tested yet. A wrong key shows up only when a call drops.
         </p>
       )}
       {!secret.testable && !ours && (
@@ -657,8 +654,7 @@ function SecretForm({
       </div>
 
       <p className="text-meta text-ink-muted">
-        Saving sends an alert, because an installed credential is what an attacker with an
-        admin session would replace.
+        Saving sends a security alert.
       </p>
     </form>
   );
@@ -743,7 +739,7 @@ export function KeyManagementPanel({
         title="Key management"
         reason={
           forbiddenReason(query.error) ??
-          "The API refused this read: your admin account may not see key-management state."
+          "Your admin role cannot see key-management state."
         }
         subject="This panel would show which master key is active and how many stored keys are still locked with an older one."
       />
@@ -779,9 +775,8 @@ export function KeyManagementPanel({
             title="We could not read the key-management state"
           >
             <p>
-              The count is unknown, so do not remove the previous master key (<MonoValue>PLATFORM_KEK_RETIRED</MonoValue>)
-              on the strength of this screen. The re-lock below still works and reports its own
-              counts.
+              Count unknown. Do not remove <MonoValue>PLATFORM_KEK_RETIRED</MonoValue> yet. The
+              re-lock below still works.
             </p>
           </NoticeBox>
         )}
@@ -806,14 +801,13 @@ export function KeyManagementPanel({
                 title="We could not count every client's saved keys in time"
               >
                 <p className="mt-1">
-                  At least {formatCount(totals.pending)} stored keys are still locked with a
-                  previous master key, and there may be more.{" "}
+                  At least {formatCount(totals.pending)} stored keys still use a previous
+                  master key.{" "}
                   <span className="font-semibold">
                     Do not remove the previous master key (
                     <MonoValue>PLATFORM_KEK_RETIRED</MonoValue>) from the server yet.
                   </span>{" "}
-                  Run the re-lock below until it reports every client counted, then check
-                  this number again.
+                  Run the re-lock below until every client is counted.
                 </p>
               </NoticeBox>
             ) : totals.pending > 0 ? (
@@ -826,9 +820,7 @@ export function KeyManagementPanel({
                     Do not remove the previous master key (
                     <MonoValue>PLATFORM_KEK_RETIRED</MonoValue>) from the server yet.
                   </span>{" "}
-                  These keys can only be unlocked with it, so removing it would make them
-                  permanently unreadable. Run the re-lock below, then check this number
-                  again.
+                  Removing it makes these keys unreadable. Run the re-lock below first.
                 </p>
               </NoticeBox>
             ) : (
@@ -837,9 +829,8 @@ export function KeyManagementPanel({
                 title="Every stored key is locked with the current master key"
               >
                 <p className="mt-1">
-                  A rotation is complete, so the previous master key (
-                  <MonoValue>PLATFORM_KEK_RETIRED</MonoValue>) can be removed from the server
-                  at the next deploy.
+                  The previous master key (<MonoValue>PLATFORM_KEK_RETIRED</MonoValue>) can be
+                  removed at the next deploy.
                 </p>
               </NoticeBox>
             )}
@@ -859,10 +850,9 @@ export function KeyManagementPanel({
                   master key the server has.
                 </p>
                 <p className="mt-1">
-                  These will be lost if the previous master key is removed. They were locked
-                  with a master key this server no longer has. Find it and set it as the
-                  previous master key (<MonoValue>PLATFORM_KEK_RETIRED</MonoValue>) before
-                  doing anything else.
+                  Find the master key they were locked with and set it as{" "}
+                  <MonoValue>PLATFORM_KEK_RETIRED</MonoValue> before anything else, or they
+                  are lost.
                 </p>
                 <ul className="mt-2 space-y-0.5 text-meta">
                   {relocked.unreadable.map((entry) => (
@@ -881,8 +871,7 @@ export function KeyManagementPanel({
             )}
             {!relocked.complete && (
               <p className="mt-1 font-semibold">
-                It ran out of time before reaching every client&apos;s saved keys. Run it
-                again until this message no longer appears.
+                Not finished. Run it again until this line goes.
               </p>
             )}
           </NoticeBox>

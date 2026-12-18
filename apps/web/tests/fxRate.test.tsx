@@ -138,7 +138,7 @@ describe("the exchange rate panel", () => {
         .length,
     ).toBeGreaterThan(0);
     // The ceiling the SERVER sent, so the screen cannot disagree with the metering path.
-    expect(screen.queryAllByText(/more than 5 days/).length).toBeGreaterThan(0);
+    expect(screen.queryAllByText(/over 5 days old/).length).toBeGreaterThan(0);
     // The published rate is still the one in force, not the manual one.
     expect(screen.queryAllByText(/\(not in use\)/).length).toBeGreaterThan(0);
   });

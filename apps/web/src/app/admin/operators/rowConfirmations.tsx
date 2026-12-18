@@ -116,7 +116,7 @@ function ConfirmBlock({
           id-bound string (hard rule 6 keeps mailboxes out of headers). */}
       <TypedConfirmation
         phrase={confirmPhrase}
-        hint="This names the account you are acting on, so a phrase typed for somebody else cannot be used here."
+        hint="The phrase names this account."
         value={typed}
         onChange={setTyped}
       />

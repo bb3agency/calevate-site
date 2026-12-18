@@ -64,8 +64,7 @@ export function CallCapPanel({
   return (
     <div>
       <p className="max-w-prose text-body text-ink-muted">
-        Applies immediately — a live agent is re-published with it, so there is nothing to
-        apply. Clearing the box restores the platform default; it never means unlimited.
+        Applies at once. Empty means the platform default, never unlimited.
       </p>
       <div className="mt-4 space-y-5">
         <RestrictionNote reason={write.reason} />
@@ -143,8 +142,7 @@ export function CallCapPanel({
                 because the server is the enforcement and blocking the field would stop
                 work the operator can still legitimately do. */}
             {lanes.isError
-              ? " The allowed range could not be read, so this box is unbounded here; the" +
-                " server still enforces it."
+              ? " The allowed range could not be read; the server still checks it."
               : lanes.data
                 ? ` Allowed ${lanes.data.call_cap_min_s}–${lanes.data.call_cap_max_s}s; default ${lanes.data.call_cap_default_s}s.`
                 : ""}
@@ -156,8 +154,8 @@ export function CallCapPanel({
             Saved — {save.data.effective_call_cap_s}s per call
             {save.data.is_platform_default ? " (platform default)" : ""}.
             {save.data.engine_synced
-              ? " The voice platform has it."
-              : " The agent is switched off, so no caller hears it yet."}
+              ? " Callers get it now."
+              : " The agent is off, so no caller hears it yet."}
           </p>
         )}
       </div>

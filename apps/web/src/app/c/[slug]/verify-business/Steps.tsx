@@ -498,7 +498,7 @@ function KycFileDrop({
 function certificateStatus(record: KycRecord): string {
   if (record.is_verified) return "Verified";
   if (inReview(record)) return "With our review team";
-  if (record.status === "rejected") return "Not accepted — see our note at the top";
+  if (record.status === "rejected") return "Not accepted. See the note at the top.";
   return "Not sent for review yet";
 }
 

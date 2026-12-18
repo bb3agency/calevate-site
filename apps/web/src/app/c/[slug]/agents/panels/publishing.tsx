@@ -130,7 +130,7 @@ export function VoiceNow({
           !engineVoice && !voice.live && !noneSet ? (
             <p>
               {published
-                ? "We can't tell which voice is on its calls. Choose one below to settle it."
+                ? "We can't tell which voice it uses. Pick one below."
                 : "It is not on calls yet, so no caller hears a voice."}
             </p>
           ) : undefined
@@ -159,10 +159,10 @@ export function VoiceNow({
           info={
             <p>
               {tier.inr_per_min === null
-                ? "No credit left, so no rate yet. The credit pack you buy sets it."
+                ? "Your next credit pack sets the rate."
                 : tier.further_open_lots === 0
-                  ? "A minute on this voice, at your current credit's rate."
-                  : `A minute on this voice, at your oldest credit's rate. You have ${tier.further_open_lots} later purchase${tier.further_open_lots === 1 ? "" : "s"} behind it, each at its own rate.`}
+                  ? "One minute on this voice, at your credit's rate."
+                  : `One minute, at your oldest credit's rate. ${tier.further_open_lots} later ${tier.further_open_lots === 1 ? "pack keeps its" : "packs keep their"} own rate.`}
             </p>
           }
           value={
@@ -198,8 +198,8 @@ export function WorstCaseCost({ state }: { state: PendingState }) {
       info={
         <p>
           {state.worst_case_call_cost_inr === null
-            ? "No rate on your account yet, so no figure. The credit pack you buy sets the rate."
-            : "A call that runs the full limit, at the dearest per-minute rate your account can be charged."}
+            ? "Your next credit pack sets the rate."
+            : "A call that runs the full limit, at your highest rate."}
         </p>
       }
       /* Null is "we cannot say", NOT zero. The figure stays a string: `formatINR` formats

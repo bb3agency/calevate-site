@@ -78,9 +78,9 @@ export function fxReason(rate: FxRate): string {
     case "published":
       return `Published rate for ${date}, in force now.`;
     case "stale_published":
-      return `Last published rate, for ${date}. Stale: no source has published for more than ${rate.max_age_days} days.`;
+      return `Last published rate, for ${date}. Stale: over ${rate.max_age_days} days old.`;
     case "manual_override":
-      return "Your manual rate. The override is on, so the published rate is not used.";
+      return "Your manual rate. The override is on.";
     case "manual_no_quote":
       return "Your manual rate. No rate has been published yet.";
   }
@@ -103,19 +103,19 @@ export function fxHeadline(rate: FxRate): {
       return {
         tone: "warn",
         title: "The published rate is out of date",
-        body: `Costs keep converting at the last published rate, from ${rate.published_as_of ?? "an unknown date"}, until a source publishes again. Check the last-checked time below: if it is old, the rate pull is not running.`,
+        body: `Still using the rate from ${rate.published_as_of ?? "an unknown date"}. If the last check below is old, the rate pull is not running.`,
       };
     case "manual_override":
       return {
         tone: "warn",
         title: "Costs are converting at your manual rate",
-        body: "The manual override is on in Platform configuration. Switch it off to return to the published rate.",
+        body: "Switch the override off in Platform configuration to use the published rate.",
       };
     case "manual_no_quote":
       return {
         tone: "warn",
         title: "No rate has been published yet",
-        body: "Costs are converting at your manual rate. This is normal for the first few minutes after a deploy; if it persists, the rate pull is not running.",
+        body: "Using your manual rate. Normal just after a deploy; if it lasts, the rate pull is not running.",
       };
   }
 }
@@ -130,7 +130,7 @@ export function FxRatePanel() {
         title="Exchange rate"
         reason={
           state.said ??
-          "The API refused this read: your admin account may not manage platform configuration."
+          "Your admin role cannot manage platform configuration."
         }
         subject="This panel would show the US dollar to rupee rate vendor costs are converted at, and how fresh it is."
       />
@@ -166,7 +166,7 @@ export function FxRatePanel() {
             title="We could not read the exchange rate"
           >
             <p className="mt-1">
-              Nothing is shown rather than a guess. Billing keeps the last rate it had.
+              Billing keeps the last rate it had.
             </p>
           </NoticeBox>
         )}
@@ -272,9 +272,7 @@ function FxRateBody({ rate }: { rate: FxRate }) {
         <div>
           <p className="text-body font-medium text-ink">Recent publications</p>
           <p className="mt-1 text-body text-ink-muted">
-            One row per publication stored, with the time it was first seen. A
-            check that finds the same publication again adds no row, so these
-            times do not show how recently the rate was checked.
+            When each rate was first seen, not when it was last checked.
           </p>
           <ul className="mt-2 space-y-2 text-body">
             {rate.history.map((observation) => (

@@ -111,8 +111,7 @@ export function AddOperatorDrawer({
           </label>
         </div>
         <p className={FIELD_HINT}>
-          The setup link is mailed to that address and nowhere else — we cannot show it to you,
-          and there is no password to pass on.
+          We email them a setup link. It is never shown here.
         </p>
 
         <label className="block">
@@ -174,13 +173,13 @@ export function AddOperatorDrawer({
           />
           {valid.error("reason")}
           <span className={FIELD_HINT}>
-            Write it so someone reading it in a year can tell whether it still holds.
+            Write it so it still makes sense in a year.
           </span>
         </label>
 
         <TypedConfirmation
           phrase={confirmPhrase}
-          hint="Naming the tier is the confirmation: change the tier and this phrase changes with it, so a phrase typed to add an admin cannot add a super admin."
+          hint="The phrase names the tier you picked."
           value={typed}
           onChange={(next) => {
             setTyped(next);

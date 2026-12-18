@@ -65,8 +65,8 @@ export function AcceptChargeDialog({
             {quota.month}.
           </p>
           <p>
-            Anything you do not use is not refunded and does not carry into next month.
-            You can add this once per month.
+            Unused help is not refunded and does not carry into next month. Once a month
+            only.
           </p>
           <p className="font-medium text-ink">Nothing has been charged yet.</p>
         </>
@@ -109,7 +109,7 @@ export function AcceptChargeDialog({
 export function extraUnavailableSentence(quota: AiQuota): string {
   switch (quota.extra_unavailable_reason) {
     case "not_prepaid":
-      return "More AI help cannot be bought for this account yet — talk to us.";
+      return "More AI help is not available for this account yet. Talk to us.";
     case "already_purchased":
       return "You have already added extra AI help this month.";
     case "not_at_ceiling":
@@ -118,8 +118,8 @@ export function extraUnavailableSentence(quota: AiQuota): string {
     // nothing left to sell: the server refuses the purchase (`ai_extra_month_ending`)
     // and this is that refusal said BEFORE the click rather than after it.
     case "month_ending":
-      return "This month is nearly over, so there is nothing worth adding to it — your included AI help comes back within the hour, and it is larger than what you would be buying.";
+      return "This month is nearly over. Your AI help comes back within the hour.";
     default:
-      return "More AI help cannot be added from here right now — talk to us.";
+      return "More AI help cannot be added right now. Talk to us.";
   }
 }

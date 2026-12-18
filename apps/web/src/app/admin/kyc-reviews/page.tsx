@@ -78,7 +78,7 @@ export default function KycReviewsPage() {
                   </b>{" "}
                 </>
               ) : null}
-              Identity checks waiting for a reviewer, oldest first. Open one to see the files and decide.
+              Identity checks to review, oldest first.
             </>
           )
         }
@@ -90,7 +90,7 @@ export default function KycReviewsPage() {
           <ProblemNotice
             error={queue.error ?? new Error("The review queue did not load.")}
             what="The review queue did not load."
-            note="This does not mean nobody is waiting."
+            note="Someone may still be waiting."
             onRetry={() => void queue.refetch()}
           />
         ) : (

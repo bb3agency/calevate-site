@@ -394,8 +394,7 @@ function TypedInput({
       </div>
       {kind === "unknown" && (
         <span className={FIELD_HINT}>
-          This console does not know how to draw this kind of setting yet, so it is shown as
-          text. The platform still checks what you enter.
+          Shown as text. The platform still checks what you enter.
         </span>
       )}
       {lines.length > 0 && <span className={FIELD_HINT}>{lines.join(" ")}</span>}
@@ -417,7 +416,6 @@ function EntityPicker(props: ConfigInputProps) {
       return (
         <NoticeBox tone="warn" title="This console cannot list these choices yet">
           <p className="mt-1">
-            The platform asks for a choice from a list this build does not know how to read.
             Reload once the console is updated.
           </p>
         </NoticeBox>
@@ -460,12 +458,12 @@ const NUMBER_WORDS = {
   trial: {
     legend: "Choose the number trial calls ring from",
     none: { title: "No trial number", detail: "Trial test calls are switched off." },
-    lost: "Set now, but not a free number in our account. Trial calls fail until one is chosen.",
+    lost: "No longer a free number. Trial calls fail until you choose one.",
   },
   other: {
     legend: "Choose a number",
     none: { title: "No number", detail: "Nothing rings from it." },
-    lost: "Set now, but not a free number in our account. Choose another.",
+    lost: "No longer a free number. Choose another.",
   },
 } as const;
 
@@ -507,14 +505,14 @@ function TrialNumberPicker({ field, draft, onChange }: ConfigInputProps) {
       {!data.engine_uses_it && (
         <NoticeBox tone="neutral" title="Not used by the current engine">
           <p className="mt-1">
-            The engine in use places no calls, so there are no numbers to choose from.
+            No numbers to choose from.
           </p>
         </NoticeBox>
       )}
       {data.engine_uses_it && data.candidates.length === 0 && (
         <NoticeBox tone="warn" title={`No free number in our ${data.platform} account`}>
           <p className="mt-1">
-            Rent one there, give it to no agent or client, then refresh this list.
+            Rent one there, leave it unassigned, then refresh.
           </p>
         </NoticeBox>
       )}

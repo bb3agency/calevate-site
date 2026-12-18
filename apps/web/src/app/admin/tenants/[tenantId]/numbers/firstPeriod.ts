@@ -18,7 +18,7 @@ export function firstPeriodPhrase(period: FirstPeriod | undefined, inrPerMonth: 
     case "invoiced":
       return `${monthly} a month, first month invoiced.`;
     case "trial":
-      return `${monthly} a month, free during the trial; charging starts at the first renewal after it.`;
+      return `${monthly} a month, free during the trial, then charged monthly.`;
     case "closed":
       return "Account closed: nothing charged.";
     case "covered":

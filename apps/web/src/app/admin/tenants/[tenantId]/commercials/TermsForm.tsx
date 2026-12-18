@@ -198,27 +198,27 @@ export function TermsForm({
         <RestrictionNote reason={write.reason} />
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <Field label="AI model surcharge (₹ / minute)" id="terms-llm-surcharge" hint="Added only for minutes this client's own model choice upgraded, never for the platform default. Leave empty unless a number has been decided.">
+          <Field label="AI model surcharge (₹ / minute)" id="terms-llm-surcharge" hint="Only on a model the client picked. Empty unless agreed.">
             <input id="terms-llm-surcharge" value={draft.llm_model_surcharge_inr} disabled={!write.allowed} onChange={(event) => set("llm_model_surcharge_inr", event.target.value)} inputMode="decimal" className={FIELD} />
           </Field>
-          <Field label="Most campaign calls at once" id="terms-concurrency" hint="Paces campaigns; Calls at once on Numbers caps them. On our own call loop it also limits how many people who ring in are answered at once.">
+          <Field label="Most campaign calls at once" id="terms-concurrency" hint="Paces campaigns. Also caps incoming calls answered at once.">
             <input id="terms-concurrency" value={draft.concurrency_ceiling} disabled={!write.allowed} onChange={(event) => set("concurrency_ceiling", event.target.value)} inputMode="numeric" className={FIELD} {...countProps("concurrency_ceiling")} />
             {countMessage("concurrency_ceiling")}
           </Field>
           <MoneyInput
             label="Spend ceiling (₹ / month)"
-            hint="OUR ceiling. Empty means no ceiling — their dialling is unlimited."
+            hint="Our ceiling. Empty means no limit."
             value={draft.hard_cap_spend_inr}
             onChange={(next) => set("hard_cap_spend_inr", next)}
             disabled={!write.allowed}
           />
-          <Field label="Minute ceiling (/ month)" id="terms-cap-min" hint="OUR ceiling. Empty means no ceiling.">
+          <Field label="Minute ceiling (/ month)" id="terms-cap-min" hint="Our ceiling. Empty means no limit.">
             <input id="terms-cap-min" value={draft.hard_cap_minutes} disabled={!write.allowed} onChange={(event) => set("hard_cap_minutes", event.target.value)} inputMode="numeric" className={FIELD} {...countProps("hard_cap_minutes")} />
             {countMessage("hard_cap_minutes")}
           </Field>
           <IstDateTimeField
             label="In effect from"
-            hint="Indian Standard Time, whatever this machine's clock is set to. Empty = now, and since forever for anything already billed."
+            hint="India time. Empty means now."
             value={draft.effective_from}
             onChange={(next) => set("effective_from", next)}
             clearable
@@ -226,7 +226,7 @@ export function TermsForm({
           />
           <IstDateTimeField
             label="Until"
-            hint="Indian Standard Time, whatever this machine's clock is set to. Empty = until further notice. An end date with no successor leaves the account with no rate and no ceiling from that instant."
+            hint="India time. Empty means no end. With no next agreement, an end date leaves no rate or ceiling."
             value={draft.effective_to}
             onChange={(next) => set("effective_to", next)}
             clearable
@@ -240,9 +240,8 @@ export function TermsForm({
           <NoticeBox tone="warn">
             <p>
               This raises or removes the <span className="font-semibold">{loosened.join(" and ")}</span>.
-              That is a superadmin action and it is confirmed explicitly. This console
-              sends the confirmation with the request. Tightening a ceiling, or setting a
-              first one, needs neither.
+              Only a superadmin can do this, and it is confirmed. Tightening a ceiling needs
+              neither.
             </p>
           </NoticeBox>
         )}

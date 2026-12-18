@@ -228,7 +228,7 @@ describe("closing a client account", () => {
     expect(container.textContent).toContain("13 days");
     expect(container.textContent).toContain("Not renewing after the pilot.");
     // The disclosure the client's own notice makes, made here too.
-    expect(container.textContent).toContain("numbers were disconnected from the agents");
+    expect(container.textContent).toContain("Numbers are unhooked from the agents");
     expect(container.textContent).toContain("The numbers are not released");
     expect(
       screen.queryByRole("button", { name: /Close this account/ }),
@@ -265,7 +265,7 @@ describe("closing a client account", () => {
       [CLOSURE_PATH]: { ...OPEN, status: "churned" },
     });
 
-    await screen.findByText(/ended before closures carried an erasure date/);
+    await screen.findByText(/Closed before closures had an erasure date/);
     expect(
       screen.queryByRole("button", { name: /Close this account/ }),
     ).toBeNull();
@@ -359,10 +359,11 @@ describe("the erasure panel", () => {
       "Data erasure",
     );
     expect(container.textContent).toContain(
-      "we cannot tell you whether this client's data has already",
+      "Erase is hidden until this loads.",
     );
+    fireEvent.click(screen.getByRole("button", { name: "Why?" }));
     expect(container.textContent).toContain(
-      "Filing a second one would start a destructive job",
+      "a second erasure would run on top of the first",
     );
     expect(screen.queryByRole("button", ERASE_BUTTON)).toBeNull();
   });
@@ -410,7 +411,7 @@ describe("the erasure panel", () => {
     });
 
     await screen.findByText(
-      /An erasure has been filed for this client and is running/,
+      /Erasing now/,
     );
     expect(screen.queryByRole("button", ERASE_BUTTON)).toBeNull();
   });
@@ -437,7 +438,7 @@ describe("the erasure panel", () => {
         [ERASURE_PATH]: [ERASED],
       });
 
-      await screen.findByText(/This client's data was erased on/);
+      await screen.findByText(/Data erased on/);
       // 19 Aug 20:00Z is 20 Aug 01:30 IST — and 19 Aug 16:00 in New York.
       expect(container.textContent).toContain("erased on 20 Aug, 01:30 am");
       // 15 Nov 18:45Z is 16 Nov 00:15 IST — a retention deadline off by a day is a
@@ -464,7 +465,7 @@ describe("the erasure panel", () => {
       ],
     });
 
-    await screen.findByText(/This client's data was erased on/);
+    await screen.findByText(/Data erased on/);
     expect(container.textContent).toContain(
       "Voice platform copies: deletion of the account's agents, space and contacts requested",
     );
@@ -538,7 +539,7 @@ describe("correcting a client's business record", () => {
     expect(container.textContent).toContain("/c/sri-traders");
     // Not an input at all — a frozen field rendered as one is a field somebody types into.
     expect(screen.queryByLabelText(/Web address/)).toBeNull();
-    expect(container.textContent).toContain("bookmarked");
+    expect(container.textContent).toContain("It is in every saved link");
   });
 
   it("sends only the fields that moved, and no confirmation for a name change", async () => {

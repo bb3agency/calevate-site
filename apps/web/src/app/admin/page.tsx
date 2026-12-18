@@ -111,8 +111,7 @@ function createAccess(
     return {
       allowed: false,
       reason:
-        "Creating a client is off: the directory could not be read, so duplicates cannot " +
-        "be checked.",
+        "Can't add clients until the list loads.",
     };
   }
   if (query.isLoading) return { allowed: false, reason: null };
@@ -377,7 +376,7 @@ export default function AdminClientsPage() {
       {tenants.error && (
         <ProblemNotice
           error={tenants.error}
-          what="The client directory could not be read, so this is not a list of your clients."
+          what="Client list did not load."
           onRetry={() => void tenants.refetch()}
         />
       )}
@@ -389,7 +388,7 @@ export default function AdminClientsPage() {
           /* Deliberately NOT the empty state: "there are no clients" is a claim about the
              world that a parked read is not evidence for. */
           <p className="text-body text-ink-muted">
-            The client directory could not be read, so this is not a list of your clients.
+            Client list did not load.
           </p>
         ) : rows.length === 0 ? (
           /* Two empty states, two facts: "nothing matched" is about the search; "no
@@ -411,7 +410,7 @@ export default function AdminClientsPage() {
           ) : (
             <EmptyState
               message="No clients yet."
-              hint="Each business you create appears here with its plan, state and credit."
+              hint="New clients show up here."
               illustration={
                 <EmptySketch kind="leads" />
               }
@@ -545,7 +544,7 @@ function ClientRow({ tenant }: { tenant: TenantSummary }) {
           <Link
             key={rule}
             href="/admin/holds"
-            title="Held for a human decision — see the work list"
+            title="On hold. Open the holds list"
             className="rounded-[7px] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 touch:inline-flex touch:min-h-11 touch:items-center"
           >
             <StatusPill tone="warn">{holdRule(rule)?.label ?? rule}</StatusPill>

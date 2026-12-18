@@ -125,7 +125,7 @@ export function PaymentsScreen() {
                 {firstDue ? <> by {formatIST(firstDue)}</> : null}.{" "}
               </>
             ) : null}
-            Is Razorpay taking payments, and what needs an answer. Refunds are on each client&apos;s Credits page.
+            Refunds are on each client&apos;s Credits page.
           </>
         }
       />
@@ -195,7 +195,7 @@ export function PaymentsScreen() {
         panel
         title="Reconciliation"
         info="Runs daily. Compares Razorpay's payments and refunds with the ledger, credits a payment whose webhook was lost, and raises an alarm for anything it cannot explain."
-        description="Matches Razorpay against our ledger every day."
+        description="Checks Razorpay against our records daily."
         action={
           <ActionButton
             variant="secondary-sm"
@@ -262,7 +262,7 @@ export function PaymentsScreen() {
       <Section
         panel
         title="Disputes"
-        description="Chargebacks on any client's payment. Answer before the respond-by date or the bank decides without us."
+        description="Chargebacks. Answer by the due date, or the bank decides alone."
         action={
           <label className="flex items-center gap-2 text-meta text-ink-muted touch:min-h-11">
             <input type="checkbox" checked={showClosed} onChange={(e) => setShowClosed(e.target.checked)} />

@@ -127,9 +127,8 @@ export function ModelsScreen({ slug }: { slug: string }) {
             {/* Negative margin: the 44px touch target must not stretch the line it sits in. */}
             <InfoTip label="AI model" align="end" className="touch:-my-2.5">
               <p>
-                Your plan may add a per-minute charge for choosing one. Each option below says
-                exactly what it adds to your bill, and &ldquo;no extra charge&rdquo; means it adds
-                nothing.
+                Some models add a per-minute charge. Each option shows it. &ldquo;No extra
+                charge&rdquo; means nothing is added.
               </p>
             </InfoTip>
           </>

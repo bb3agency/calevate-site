@@ -97,8 +97,7 @@ export function RestatementForm({
     // A restatement always names a payment we have already recorded — it cannot create one.
     return (
       <p className="text-body text-ink-muted">
-        No payment has been recorded on this wallet, so there is none to restate. This
-        repairs a payment we entered for too little; it never creates one.
+        No payments recorded yet, so nothing to restate.
       </p>
     );
   }
@@ -106,9 +105,8 @@ export function RestatementForm({
   return (
     <div>
       <p className="text-meta text-ink-muted">
-        For a bank transfer entered for less than it actually moved — ₹5,000 typed for a
-        ₹50,000 UTR. The difference is credited against the SAME reference, so the wallet
-        still shows one payment and the ledger still matches the statement.
+        For a bank transfer recorded for too little, like ₹5,000 for ₹50,000. The
+        difference is added under the same reference.
       </p>
 
       <form
@@ -126,7 +124,8 @@ export function RestatementForm({
         <Field
           label="Payment to restate"
           id="restate-payment"
-          hint="One line per bank transfer, with what it has credited so far. Chosen from the wallet, never typed — this repairs a payment we already recorded and cannot invent one."
+          hint="One line per recorded bank transfer."
+          why="This repairs a payment we already recorded. It cannot invent one."
           error={null}
         >
           <select
@@ -173,7 +172,8 @@ export function RestatementForm({
           <Field
             label="Total the bank moved (₹)"
             id="restate-total"
-            hint="The whole amount on the statement line — 50000.00, not the 45000.00 that is missing. Digits only; it reaches the API as the exact string you type."
+            hint="The full statement amount, like 50000.00."
+            why="The whole amount on the statement line, not only the part that is missing. Digits only, saved exactly as typed."
             error={totalProblem}
           >
             <input
@@ -192,10 +192,11 @@ export function RestatementForm({
           <Field
             label="Type the total again"
             id="restate-total-confirm"
-            hint="Typed twice because this figure decides how much money appears on the client's wallet, and it also travels in the confirmation the API demands."
+            hint="Type the total again."
+            why="This figure decides how much money lands on the client's wallet."
             error={
               draft.confirm.trim() !== "" && totalReady && !confirmed
-                ? "These two do not match. Read the total off the statement rather than pasting one into the other."
+                ? "These do not match. Check the statement; do not paste."
                 : null
             }
           >
@@ -218,7 +219,7 @@ export function RestatementForm({
         <Field
           label="Why this was under-recorded (required)"
           id="restate-reason"
-          hint="Required. Stored on the entry. Say why this credit is on the client's wallet."
+          hint="Required. Say why the client is owed this."
           error={
             draft.reason.trim() !== "" && !reasonReady
               ? "Say why in at least a few words."
@@ -251,19 +252,12 @@ export function RestatementForm({
                 : `This puts more real money on ${clientName}'s wallet`}
             </p>
             <p className="mt-1 text-ink-muted">
-              The difference between the total you type and what the payment credits today
-              is credited as a second entry against the same reference. It is spendable on
-              their very next call.
+              The difference is added as a second entry. They can spend it on their next
+              call.
             </p>
             <p className="mt-1 text-ink-muted">
-              <span className="font-semibold">This one cannot be undone either.</span> If
-              you type the DIFFERENCE instead of the total, or overshoot, the ledger keeps
-              the entry — the repair is to take the excess back with “Correct a wrong
-              entry” under Fix or adjust, which is bounded by what this entry put in.
-            </p>
-            <p className="mt-1 text-meta text-ink-muted">
-              The confirmation carries the exact total, so it cannot be reused for a different
-              one.
+              <span className="font-semibold">This cannot be undone.</span> Type the total, not
+              the difference. Too much is taken back with “Correct a wrong entry”.
             </p>
           </div>
         </div>
@@ -292,11 +286,11 @@ export function RestatementForm({
           <p className="flex items-start gap-2 text-meta text-ink-muted">
             <Lock aria-hidden className="mt-0.5 h-3.5 w-3.5 shrink-0" />
             {!payment
-              ? "Pick the payment that was under-recorded — a restatement always names one bank transfer."
+              ? "Pick the under-recorded payment first."
               : !totalReady
                 ? "Enter the TOTAL the bank moved, not the difference."
                 : !confirmed
-                  ? "Type the total a second time to confirm. The two have to match exactly."
+                  ? "Type the total again to confirm."
                   : !reasonReady
                     ? "Say why. It is stored on the entry."
                     : "Ready. This cannot be taken back once it is written."}
@@ -326,17 +320,14 @@ function RestatementOutcome({
       >
         <p className="mt-1">
           <span className="font-mono">{result.payment_ref}</span> was already restated to{" "}
-          {formatINRExact(result.credited_inr)}, so no second entry was written and the balance
-          did not move. It stands at {formatINRExact(result.balance_inr)}.{" "}
-          <span className="font-semibold">
-            This client has not been credited twice. This is the restatement&apos;s own
-            reference doing its job.
-          </span>
+          {formatINRExact(result.credited_inr)}. Nothing moved; the balance is{" "}
+          {formatINRExact(result.balance_inr)}.{" "}
+          <span className="font-semibold">The client was not credited twice.</span>
         </p>
         <p className="mt-2 text-meta">
           The entry that already existed:{" "}
-          <span className="font-mono">{result.entry_id}</span>. If the statement shows
-          MORE again, restate it to that higher total; the amounts never add up twice.
+          <span className="font-mono">{result.entry_id}</span>. If the statement shows more,
+          restate to the higher total.
         </p>
       </NoticeBox>
     );

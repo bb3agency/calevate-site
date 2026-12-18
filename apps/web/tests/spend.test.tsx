@@ -569,7 +569,7 @@ describe("the client's spend screen", () => {
     // The server's own subtraction, printed — not one this screen performed.
     expect(container.textContent).toContain("₹50.1");
     expect(container.textContent).toContain(
-      "nothing to split this month's charge across",
+      "No charged minutes yet",
     );
   });
 
@@ -1144,7 +1144,7 @@ describe("the operator's half", () => {
     expect(text).toContain(TTS_UNMEASURED.reason);
     // The band is printed as an ASSUMPTION, and none of the measured-state figures leak
     // in from the null fields or from a placeholder.
-    expect(text).toContain("assumption and not a reading");
+    expect(text).toContain("Until then we assume");
     expect(text).toContain("360–540 chars/min");
     expect(text).not.toContain("437.1429");
     expect(text).not.toContain("₹1.1803");
@@ -1223,7 +1223,7 @@ describe("the voice vendors' bill on the money board", () => {
     });
     await screen.findByText("Voice vendors — plan spend against attributed");
     const text = container.textContent ?? "";
-    expect(text).toContain("did not publish what the voice vendors billed");
+    expect(text).toContain("Vendor bills not published yet");
     expect(text).not.toContain("Cartesia · Studio");
   });
 
@@ -1254,7 +1254,7 @@ describe("the voice vendors' bill on the money board", () => {
     });
     await screen.findByText("Voice vendors — plan spend against attributed");
     expect(container.textContent).toContain(
-      "its calls attribute no cost at all",
+      "these calls count as ₹0",
     );
   });
 

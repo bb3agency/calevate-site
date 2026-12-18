@@ -117,7 +117,7 @@ describe("business verification verdict", () => {
     expect(container.textContent).toContain("Incoming calls still work.");
     // The not-verified branch says calls are paused and explains what that affects.
     expect(
-      screen.queryByText("What this affects while it is outstanding"),
+      screen.queryByText("What waits until you're verified"),
     ).not.toBeNull();
     expect(screen.queryByText("Outgoing calls are paused")).not.toBeNull();
 
@@ -156,7 +156,7 @@ describe("business verification verdict", () => {
 
     await screen.findByText(SCREEN);
     expect(
-      screen.queryByText("What this affects while it is outstanding"),
+      screen.queryByText("What waits until you're verified"),
     ).toBeNull();
     expect(screen.queryByText("Outgoing calls are open")).not.toBeNull();
     expect(container.textContent).not.toContain("Incoming calls still work.");

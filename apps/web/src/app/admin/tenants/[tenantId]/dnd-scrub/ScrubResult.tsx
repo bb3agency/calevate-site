@@ -23,20 +23,18 @@ export function ScrubResult({ result }: { result: PreferenceScrubOut }) {
             evidence. */}
         {result.recorded
           ? "This run is now on file."
-          : "That provider and reference were already on file, so nothing new was written. The suppression was re-applied to be sure."}{" "}
+          : "Already on file, so nothing new was written. Blocks re-applied."}{" "}
         {result.is_current ? (
           <>
             Valid until <span className="font-semibold">{formatIST(result.expires_at)}</span>,
-            midnight IST. The campaign keeps dialling past that moment, so a run recorded
-            today does not cover tomorrow&apos;s dialling, and the dispatch tick will hold it
-            again in the morning.
+            midnight IST. It does not cover tomorrow&apos;s dialling; the campaign is held again in
+            the morning.
           </>
         ) : (
           <>
-            It was run on <span className="font-semibold">{formatIST(result.scrubbed_at)}</span>{" "}
-            and expired at <span className="font-semibold">{formatIST(result.expires_at)}</span>.
-            It is kept as the historical record it is, and the campaign stays held: ask the
-            provider for a scrub run TODAY and record that one.
+            Run on <span className="font-semibold">{formatIST(result.scrubbed_at)}</span>, expired{" "}
+            <span className="font-semibold">{formatIST(result.expires_at)}</span>. Kept on record;
+            the campaign stays held. Ask the provider for a scrub run TODAY and record that one.
           </>
         )}
       </p>

@@ -110,8 +110,7 @@ export function MovePanel({
               className={FIELD}
             />
             <span className={FIELD_HINT}>
-              Required. Somebody will have to answer &quot;why is this account stopped&quot;
-              later.
+              Required. Others will ask why it was stopped.
             </span>
           </div>
         )}

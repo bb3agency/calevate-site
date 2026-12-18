@@ -192,17 +192,16 @@ function Overview({ data }: { data: HealerOverview }) {
                 ? "WhatsApp sending is switched off in configuration."
                 : !paging.founder_number_set
                   ? "No founder WhatsApp number is set."
-                  : "The founder WhatsApp number came from the server environment, not the console, so there is no record of it being chosen here; set it in configuration."}
-            {!paging.email_set && " No alert email address is set either, so pages reach nobody."}
+                  : "The WhatsApp number is set only in the server environment. Set it in configuration."}
+            {!paging.email_set && " No alert email is set either: pages reach nobody."}
           </p>
         </NoticeBox>
       )}
       {data.line_forwarding === "best_effort" && (
         <NoticeBox tone="warn" title="A held line is passed on by the agent itself">
           <p>
-            On Bolna, numbers of our own Plivo account are forwarded to the client&apos;s backup
-            phone by Plivo. Every other number reaches the agent, told to hand each caller over at
-            once; a badly broken agent may not, and those callers stay with it.
+            Only our own Plivo numbers on Bolna forward to the backup phone. Others rely on the
+            agent handing callers over, which a broken agent may not do.
           </p>
         </NoticeBox>
       )}

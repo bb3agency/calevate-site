@@ -119,11 +119,11 @@ export function ReplySpeedScreen() {
             {data ? (
               <>
                 <b>{formatCount(data.clients)} clients had calls.</b>{" "}
-                {data.public_page_enabled ? null : "Nothing public shows these figures. The console flag is off. "}
+                {data.public_page_enabled ? null : "Not shown publicly (console flag off). "}
                 {data.complete ? null : "Only the newest 100,000 calls were read. "}
               </>
             ) : null}
-            Every client&apos;s calls per week and language: how fast the agent answered, and how many calls were answered.
+            How fast agents answered, and how many calls, per client, week and language.
           </>
         }
         actions={

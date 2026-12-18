@@ -36,7 +36,7 @@ export function InCallDataUsePanel({
         title="In-call data use"
         reason={
           forbiddenReason(query.error) ??
-          "The API refused this read: your admin account may not manage platform configuration."
+          "Your admin role cannot manage platform configuration."
         }
         subject="This panel would show whether callers' speech may go through our own model's key, and the latest data-use attestation for it."
       />
@@ -102,8 +102,7 @@ function InCallRow({ row, statement, access }: { row: InCallDataUse; statement: 
       {attested && !row.permits && (
         <NoticeBox tone="warn" title="Attested, but not on terms that allow caller speech">
           <p className="mt-1">
-            The latest attestation says the account is not on the paid tier, or opts content into
-            the free-tier terms. Our own model stays off until a later attestation confirms both.
+            Not paid tier, or content opted in. Our own model stays off.
           </p>
         </NoticeBox>
       )}
@@ -132,8 +131,7 @@ function InCallRow({ row, statement, access }: { row: InCallDataUse; statement: 
         </dl>
       ) : (
         <p className="mt-2 text-meta text-ink-muted">
-          Nobody has attested this for calls yet. An attestation for the dashboard assistant does
-          not count here: it is about a different kind of content.
+          Not attested for calls yet. The dashboard one does not count here.
         </p>
       )}
 

@@ -1136,7 +1136,7 @@ describe("the payment window", () => {
       "no credit has been added to your account",
     );
     expect(alert.textContent).toContain(
-      "try again with the same or a different payment method",
+      "Try again with the same or a different payment method",
     );
     // The vendor's sentence and its error code are a third party's wording rendered to a
     // client of a client — the same judgement the server makes about `reason` codes.
@@ -1221,7 +1221,7 @@ describe("the payment window", () => {
 
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toContain(
-      "The secure payment window did not load in this browser",
+      "The payment window did not open",
     );
     expect(alert.textContent).toContain("nothing has been charged");
     // The way through that does not depend on this browser at all.

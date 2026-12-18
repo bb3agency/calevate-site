@@ -20,6 +20,7 @@ import {
 import { DataTable, type DataColumn } from "@/components/console/dataTable";
 import { EmptyState } from "@/components/console/emptyState";
 import { InfoTip } from "@/components/console/infoTip";
+import { Why } from "@/components/why";
 import { Metric } from "@/components/console/metric";
 import { PageTop } from "@/components/console/pageTop";
 import { planLabel } from "@/lib/api/admin";
@@ -403,16 +404,20 @@ export function UnpricedNotice({ count }: { count: number }) {
   return (
     <NoticeBox tone="warn" title={`${formatCount(count)} usage ${count === 1 ? "row has" : "rows have"} no cost this month`}>
       <p>
-        A rate or fee was not recorded, so the costs above are floors and the margins are
-        ceilings. Record the missing figure under{" "}
+        Costs shown are too low until fixed.{" "}
         <Link
           href={configHref("voice-engine", { panel: "engine_minute_price" })}
           className="font-semibold text-ink underline underline-offset-2"
         >
-          Per-minute rates in Platform configuration
+          Add the missing rate
         </Link>
-        .
       </p>
+      <Why className="mt-1">
+        <p>
+          A rate or fee was not recorded, so the costs above are floors and the margins are
+          ceilings. The rate goes under Per-minute rates in Platform configuration.
+        </p>
+      </Why>
     </NoticeBox>
   );
 }
@@ -424,7 +429,7 @@ function UndecidableCard({ board }: { board: FleetSpend }) {
     <Section
       panel
       title={`${formatCount(rows.length)} ${rows.length === 1 ? "client is" : "clients are"} not in the totals above`}
-      description={<>Their month could not be priced from the ledger. Every other client&rsquo;s figures above are complete.</>}
+      description="Their month could not be priced. All other figures are complete."
     >
       <ul className="divide-y divide-line">
         {rows.map((row) => (

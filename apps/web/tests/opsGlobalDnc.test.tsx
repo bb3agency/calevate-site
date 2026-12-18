@@ -509,7 +509,7 @@ describe("the platform-wide do-not-call list", () => {
 
     await waitFor(() => {
       expect(document.body.textContent).toContain(
-        "Refused: this console's confirmation is not the one the API expects",
+        "Not saved: this page is out of date",
       );
     });
     // The console DID send the header, so "you forgot to confirm" is impossible here and

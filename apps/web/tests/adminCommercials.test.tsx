@@ -308,7 +308,7 @@ describe("the commercials screen", () => {
     fireEvent.change(cap, { target: { value: "90000.00" } });
 
     await waitFor(() => {
-      expect(document.body.textContent).toContain("superadmin action");
+      expect(document.body.textContent).toContain("Only a superadmin can do this");
     });
     expect(document.body.textContent).toContain("spend ceiling");
 
@@ -338,7 +338,7 @@ describe("the commercials screen", () => {
     fireEvent.change(cap, { target: { value: "" } });
 
     await waitFor(() => {
-      expect(document.body.textContent).toContain("superadmin action");
+      expect(document.body.textContent).toContain("Only a superadmin can do this");
     });
   });
 
@@ -431,7 +431,7 @@ describe("the commercials screen", () => {
     // The doctrine in `components/ui.tsx` is explicit that the label is part of the
     // contract: a field quietly meaning something other than the machine's clock, with
     // nothing on screen saying so, is worse than the bug it fixes.
-    expect(document.body.textContent).toContain("Indian Standard Time");
+    expect(document.body.textContent).toContain("India time");
   });
 
   it("disables the write, with its reason, for a session that may not make it", async () => {

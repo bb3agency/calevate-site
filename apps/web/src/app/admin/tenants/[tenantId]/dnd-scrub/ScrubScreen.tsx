@@ -106,8 +106,7 @@ export function ScrubScreen({ tenantId }: { tenantId: string }) {
           title="Cannot list this client's campaigns"
         >
           <p className="mt-1 text-meta opacity-90">
-            We could not read them, which is not the same as there being none. Retry the read
-            above; the picker comes back with it.
+            This is not the same as having none. Retry above.
           </p>
         </NoticeBox>
         </Panel>
@@ -119,8 +118,8 @@ export function ScrubScreen({ tenantId }: { tenantId: string }) {
               <span className="block font-semibold text-ink">No campaign here needs a scrub</span>
               <span className="mt-1 block">
                 {campaigns.data.length === 0
-                  ? "This client has not built a campaign yet. A promotional one will appear here the moment they do."
-                  : "Every campaign on this account is transactional or service traffic, which the preference register does not scope — or has already finished dialling. Nothing is being held up."}
+                  ? "No campaigns yet. Promotional ones appear here."
+                  : "All are transactional or service traffic, or finished. Nothing is held."}
               </span>
             </>
           }
@@ -148,7 +147,7 @@ export function ScrubScreen({ tenantId }: { tenantId: string }) {
               ))}
             </select>
             <span id="scrub-campaign-hint" className={FIELD_HINT}>
-              A scrub is recorded against ONE campaign&apos;s list — the list the provider saw.
+              A scrub covers one campaign&apos;s list, the one the provider saw.
             </span>
           </Panel>
           {/* Keyed by campaign: switching campaigns must not carry a half-typed reference
@@ -191,8 +190,7 @@ function ScrubForCampaign({
           title="Cannot read this campaign's launch gate"
         >
           <p className="text-meta">
-            Whether the gate is open is unknown. Recording a scrub still works. Retry the read
-            above.
+            Unknown right now. You can still record a scrub. Retry above.
           </p>
         </NoticeBox>
       ) : blocker ? (
@@ -214,11 +212,10 @@ function ScrubForCampaign({
           title="The preference-register gate is open for this campaign"
         >
           <p className="text-meta">
-            It stops being current at midnight IST, so a run recorded today does not cover
-            tomorrow&apos;s dialling.{" "}
+            It stops being current at midnight IST.{" "}
             {check.data.ready
-              ? "Nothing else is holding this campaign either."
-              : "Other launch blockers remain; they are on the client's own campaign screen."}
+              ? "Nothing else is holding this campaign."
+              : "Other blockers remain, on the client's campaign screen."}
           </p>
         </NoticeBox>
       )}

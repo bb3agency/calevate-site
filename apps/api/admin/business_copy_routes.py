@@ -74,7 +74,7 @@ def _admin_out(state: service.CopyState | None, overrides: dict[str, bool]) -> A
         last_attempt_at=state.last_attempt_at if state is not None else None,
         generated_trigger=state.generated_trigger if state is not None and has_copy else None,
         last_problems=(
-            [service.explain_problem(p) for p in state.last_problems[: service.MAX_PROBLEMS]]
+            service.explain_problems(state.last_problems[: service.MAX_PROBLEMS])
             if state is not None
             else []
         ),

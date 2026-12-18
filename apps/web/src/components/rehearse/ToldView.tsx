@@ -17,7 +17,7 @@ export function ToldView({ session, holder, script }: { session: Session; holder
   return (
     <div className="space-y-3">
       <p className="text-meta text-ink-muted">
-        Your script, as the agent reads it. Our own call rules are added around it and are not shown.
+        Your script as the agent reads it. Our safety lines are added but not shown.
       </p>
       {told.data.told ? (
         <ScrollRegion

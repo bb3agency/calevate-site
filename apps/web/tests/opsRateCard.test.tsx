@@ -638,7 +638,7 @@ describe("the rate card an operator is about to date", () => {
     // floor (6.84%), where the retired ₹4.3639 best case read 27.27%.
     await screen.findByText(/2 of 2 rungs earn less than 20%/);
     expect(container.textContent).toContain("still covers what each extra minute costs");
-    expect(container.textContent).toContain("a decision, not a fault");
+    expect(container.textContent).toContain("Nothing is blocked");
 
     // NOT A REFUSAL. None of the refusal sentences may appear anywhere on the screen for a
     // card whose only fault is thinness.
@@ -752,7 +752,7 @@ describe("the voice price that decides whether a tier can be sold", () => {
     );
     // The CONSEQUENCE, in the words that make it actionable: a blank price is not "no data",
     // it is a leg that would meter every minute as free.
-    expect(container.textContent).toContain("metered as free");
+    expect(container.textContent).toContain("meter as free");
     expect(container.textContent).toContain(
       "Blocked — needs a confirmed price",
     );
@@ -822,7 +822,7 @@ describe("the voice price that decides whether a tier can be sold", () => {
 
     await screen.findByText("This deployment did not send any voice prices");
     expect(container.textContent).toContain(
-      "treat this as unknown, not as free",
+      "Treat it as unknown, not free",
     );
     // The rate card above names the same two words for a different fact, so the tell that
     // no voice ROW rendered is the synthesizer model and the row's own verdict.
@@ -877,7 +877,7 @@ describe("the encoder price that decides whether an upload is indexed at all", (
       screen.getAllByRole("button", { name: /Confirm price/ }).slice(-1)[0],
     );
     // The form that just opened is the ENCODER's — found by the hint no other form has.
-    const hint = await screen.findByText(/There is no output price to enter/);
+    const hint = await screen.findByText(/No output price: this model returns numbers/);
     const form = hint.closest("form") as HTMLFormElement;
     expect(form).toBeTruthy();
     expect(
@@ -905,7 +905,7 @@ describe("the encoder price that decides whether an upload is indexed at all", (
     fireEvent.click(
       screen.getAllByRole("button", { name: /Confirm price/ }).slice(-1)[0],
     );
-    const hint = await screen.findByText(/There is no output price to enter/);
+    const hint = await screen.findByText(/No output price: this model returns numbers/);
     const form = hint.closest("form") as HTMLFormElement;
     const price = form.querySelector(
       "input[inputmode='decimal']",
@@ -993,7 +993,7 @@ describe("the encoder price that decides whether an upload is indexed at all", (
     expect(container.textContent).toContain(
       "This deployment did not send any indexing prices",
     );
-    expect(container.textContent).toContain("not as free");
+    expect(container.textContent).toContain("unknown, not free");
   });
 });
 
@@ -1288,7 +1288,7 @@ describe("a flat card (founder, 9 Nov 2026)", () => {
     await screen.findByText("17.60%");
     expect(container.textContent).toContain("at ~200 Studio min/mo");
     expect(container.textContent).toContain("in 30.00 of 30 days");
-    expect(container.textContent).toContain("not a recorded invoice");
+    expect(container.textContent).toContain("List price, not this month");
   });
 });
 
@@ -1503,7 +1503,7 @@ describe("recording the next rate card", () => {
     // The client-side floor and the sentence under it are one answer, and the server is
     // still the real gate — see `earliestPickableDate`.
     expect(
-      screen.getByText(/earliest day this deployment accepts is 2026-10-09/),
+      screen.getByText(/earliest day is 2026-10-09/),
     ).toBeTruthy();
   });
 });

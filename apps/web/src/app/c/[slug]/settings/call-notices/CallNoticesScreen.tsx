@@ -138,10 +138,9 @@ export function CallNoticesScreen() {
                   <p>{splitPromise(notices.data.truthful_answer_rule).rest}</p>
                 )}
                 <p>
-                  Each call says a notice that is on in its opening, in its own words: a call
-                  your agent answers and a call it makes each say it their own way. When you
-                  switch one, Pip rewrites the openings. Until then a short set sentence is said
-                  with the opening, so no call goes out without it.
+                  A notice that is on is said in each call&apos;s opening line, in its own
+                  words. When you switch one, Pip rewrites the openings. Until then a set
+                  sentence is said with the opening, so no call goes without it.
                 </p>
                 <p>
                   Calls are still recorded — the recording switch only stops the announcement.

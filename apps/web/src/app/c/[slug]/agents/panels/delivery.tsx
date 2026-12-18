@@ -156,10 +156,8 @@ export function CallCapChoice({ agentId, state }: { agentId: string; state: Pend
         }
         info={
           <p>
-            A safety limit on one call. It never changes what the agent says. Leave it empty
-            for the standard limit
-            {lanes.data ? ` (${formatCallCap(lanes.data.call_cap_default_s)})` : ""}. No call
-            can be unlimited.
+            A safety limit. It never changes what the agent says. Empty means the standard
+            limit{lanes.data ? ` (${formatCallCap(lanes.data.call_cap_default_s)})` : ""}.
           </p>
         }
         value={formatCallCap(state.effective_call_cap_s)}

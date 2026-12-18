@@ -843,7 +843,7 @@ describe("the big red switch", () => {
       ),
     );
 
-    await screen.findByText("Outbound calling is HALTED for every client");
+    await screen.findByText("Outbound calling is halted for every client");
     expect(container.textContent).toContain(
       "registrar suspension — do not lift without Sri",
     );
@@ -862,7 +862,7 @@ describe("the big red switch", () => {
       routes(platform({ outbound_halted: true, halt_reason: null })),
     );
 
-    await screen.findByText("Outbound calling is HALTED for every client");
+    await screen.findByText("Outbound calling is halted for every client");
     expect(container.textContent).toContain("none was recorded with this halt");
   });
 
@@ -1039,7 +1039,7 @@ describe("the load-shed mode", () => {
     // working, so an operator cannot shed themselves out of the switch that undoes it.
     expect(container.textContent).toContain("Client screens go dark");
     expect(container.textContent).toContain(
-      "you can always bring the platform back",
+      "this console keep working",
     );
 
     fireEvent.change(screen.getByPlaceholderText(/database under heavy load/), {
@@ -1077,7 +1077,7 @@ describe("the load-shed mode", () => {
     fireEvent.change(screen.getByLabelText("Change the mode to"), {
       target: { value: "emergency" },
     });
-    expect(container.textContent).toContain("Pauses exactly what");
+    expect(container.textContent).toContain("Same pause as Reduced");
   });
 });
 
@@ -1221,7 +1221,7 @@ describe("the outbox dead-letter replay", () => {
     expect(container.textContent).toContain(
       "This resends stuck messages for EVERY client, not one",
     );
-    expect(container.textContent).toContain("sent a second time");
+    expect(container.textContent).toContain("may arrive twice");
 
     // A near-miss must not do it, even once the session is known to be allowed.
     // `find`, not `get`: the panel renders its button immediately and its scope select
@@ -1234,7 +1234,7 @@ describe("the outbox dead-letter replay", () => {
       target: { value: "replay" },
     });
     await waitFor(() =>
-      expect(container.textContent).toContain("triggered from outside this form"),
+      expect(container.textContent).toContain("sent with the request"),
     );
     expect(button.disabled).toBe(true);
     fireEvent.click(button);
@@ -1303,7 +1303,7 @@ describe("the outbox dead-letter replay", () => {
     fireEvent.click(await armReplay());
 
     await screen.findByText(
-      "Refused: this console's confirmation is not the one the API expects",
+      "Not saved: this page is out of date",
     );
     // The two things a generic error cannot say: nothing happened, and what to do next.
     expect(container.textContent).toContain("Nothing was changed");
@@ -1528,7 +1528,7 @@ describe("the dead-letter depth, before the click", () => {
         SUPERADMIN,
       ),
     );
-    await screen.findByText("Sent, but no run of it succeeded");
+    await screen.findByText("Never ran successfully");
     expect(container.textContent).toContain("4 messages wait for a newer release");
     expect(container.textContent).toContain("2 messages wait for the bulk worker");
   });
@@ -2124,7 +2124,7 @@ describe("our own telemarketer registration", () => {
     // D-692: the server's is_live wins over a reassuring status, and not live is no
     // longer a launch blocker.
     await screen.findByText("Not required for outbound");
-    expect(screen.queryByText("LIVE. On record")).toBeNull();
+    expect(screen.queryByText("Live and on record")).toBeNull();
   });
 
   it("keeps the registration form dead while the session lacks the permission", async () => {
@@ -2304,7 +2304,7 @@ describe("the platform configuration panel", () => {
     // …and the refusal names the variable, so they know where to go instead.
     expect(container.textContent).toContain("OBJECT_STORE_BUCKET");
     expect(container.textContent).toContain("Locked by the server");
-    expect(container.textContent).toContain("set in the server's environment");
+    expect(container.textContent).toContain("in the server's environment");
   });
 
   it("sends the confirmation bound to the key it is changing", async () => {
@@ -2421,7 +2421,7 @@ describe("the platform configuration panel", () => {
       "This process has never read the configuration store",
     );
     expect(container.textContent).toContain(
-      "console changes are not in force here",
+      "Console changes are not in force",
     );
   });
 
@@ -2436,7 +2436,7 @@ describe("the platform configuration panel", () => {
     await screen.findByText("The last refresh of the configuration failed");
     // The values are REAL, just possibly behind — the opposite reading from `never_loaded`,
     // and the operator's next move differs.
-    expect(container.textContent).toContain("last ones read successfully");
+    expect(container.textContent).toContain("Showing the last good read");
     expect(
       screen.queryByText("This process has never read the configuration store"),
     ).toBeNull();
@@ -2468,7 +2468,7 @@ describe("the platform configuration panel", () => {
     await screen.findByText("db_pool_size");
     // A field that quietly does nothing until a restart says so in its details; the
     // collapsed row no longer carries a timing badge.
-    expect(container.textContent).toContain("stays in force until every server restarts");
+    expect(container.textContent).toContain("stays until every server restarts");
   });
 
   /**
@@ -2501,7 +2501,7 @@ describe("the platform configuration panel", () => {
     // subject line, which no other withheld card shares.
     await screen.findAllByText(/does not have permission to/);
     screen.getByText(
-      /This panel would list every setting this deployment can change/,
+      /Every setting you can change here/,
     );
     // Not a disabled control — no control, and no field name to hang one on.
     expect(screen.queryAllByRole("button", { name: /Change/ })).toEqual([]);
@@ -2928,7 +2928,7 @@ describe("the credentials panel", () => {
     // A rejection is the vendor actively refusing, so it reads as definitive — and the
     // help points at the fix. (The "indicative, not confirmed" epistemics apply to an
     // unverified ACCEPTANCE, which opsHardening.test.tsx owns.)
-    expect(container.textContent).toContain("Check you copied the whole key");
+    expect(container.textContent).toContain("Check it is complete");
   });
 
   it("refuses to report 'not installed' from a read that failed", async () => {
@@ -2962,7 +2962,7 @@ describe("the credentials panel", () => {
     await screen.findByText("sarvam_api_key");
     expect(container.textContent).toContain("SARVAM_API_KEY");
     expect(container.textContent).toContain(
-      "the server's own setting always wins",
+      "which overrides this screen",
     );
   });
 
@@ -3128,7 +3128,7 @@ describe("the key-management panel", () => {
     // A row nobody can open is the one that will be LOST, so it is named.
     expect(container.textContent).toContain("sarvam_api_key#1");
     expect(container.textContent).toContain(
-      "will be lost if the previous master key is removed",
+      "before anything else, or they",
     );
   });
 
@@ -3257,7 +3257,7 @@ describe("a model withheld on merit says so, instead of asking for a price", () 
     );
     await screen.findByText("gpt-5.6-luna");
     expect(view.container.textContent).not.toContain(
-      "becomes available to customers only once you confirm a price",
+      "Not offered to customers until you confirm a price",
     );
   });
 
@@ -3374,7 +3374,7 @@ describe("a model withheld on merit says so, instead of asking for a price", () 
     );
     await screen.findByText("gpt-5.4-mini");
     expect(view.container.textContent).toContain(
-      "becomes available to customers only once you confirm a price",
+      "Not offered to customers until you confirm a price",
     );
   });
 });
@@ -3494,7 +3494,7 @@ describe("removing a credential", () => {
     );
     await screen.findByText("gemini_api_key");
     expect(screen.queryByRole("button", { name: /^Remove/ })).toBeNull();
-    expect(container.textContent).toContain("Set in the server environment; remove it there.");
+    expect(container.textContent).toContain("Change or remove it there.");
   });
 
   it("says a removed key was removed, by whom and at which version, rather than never installed", async () => {

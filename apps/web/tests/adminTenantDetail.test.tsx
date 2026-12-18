@@ -506,7 +506,7 @@ describe("the client detail screen", () => {
       [`${TENANT_PATH}/trial`]: trial,
     });
 
-    const card = (await screen.findByText(`Usage · ${formatBillingMonth(currentISTMonth())}`)).closest("section");
+    const card = (await screen.findByText(`Usage for ${formatBillingMonth(currentISTMonth())}`)).closest("section");
     expect(card).not.toBeNull();
     const text = await waitFor(() => {
       const value = card?.textContent ?? "";
@@ -555,8 +555,8 @@ describe("the client detail screen", () => {
 
     const title = await screen.findByText("This account is suspended.");
     // The half nobody guesses: outbound stops, inbound deliberately does not.
-    expect(container.textContent).toContain("outbound dialling is refused");
-    expect(container.textContent).toContain("Inbound answering is deliberately untouched");
+    expect(container.textContent).toContain("Outgoing calls and campaigns are stopped");
+    expect(container.textContent).toContain("Incoming calls are still answered");
     // Scoped to the banner. The nav above carries a link of the same name to the same
     // screen, and an unscoped query would pass on the nav alone — which is the wiring
     // this case exists to prove is NOT what is being asserted.

@@ -242,7 +242,7 @@ function windowLabel(days: number): string {
 }
 
 const PARTIAL_NOTE =
-  "More alarms happened in this window than fit on one page — the list below is the most recent and the loudest.";
+  "Too many alarms for one page. Showing the latest and loudest.";
 
 /** The board, given a report that arrived — it cannot see `undefined`, so cannot claim from it. */
 function Board({ report }: { report: AlertReport }) {
@@ -490,8 +490,8 @@ function RecopyActions({ targets }: { targets: RecopyTarget[] }) {
       </h3>
       <p className="text-meta text-ink-muted">
         {one
-          ? "Every hourly check asks for this call's recording again by itself. Copy it now if you have fixed what stopped it."
-          : "Every hourly check asks for these recordings again by itself, the soonest to be deleted first. Copy one now if you have fixed what stopped it."}
+          ? "Retried every hour. Copy it now if you fixed the cause."
+          : "Retried every hour, soonest deleted first. Copy one now if you fixed the cause."}
       </p>
       <ul className="divide-y divide-line">
         {targets.map((target) => (

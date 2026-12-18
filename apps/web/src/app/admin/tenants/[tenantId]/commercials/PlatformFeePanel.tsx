@@ -43,7 +43,7 @@ export function PlatformFeePanel({ tenantId }: { tenantId: string }) {
       panel
       headingLevel={3}
       title="Monthly platform fee"
-      info="Switched on or off, with its amount, for every client at once in the ops console (Billing, Prices). It is paid separately from calling credit; unpaid past its grace period, the client's outgoing calls pause and incoming calls carry on."
+      info="Set for all clients in Billing, Prices. Paid apart from calling credit. Unpaid past its grace period, outgoing calls pause; incoming calls carry on."
     >
       {fee.isLoading ? (
         <Skeleton rows={3} />
@@ -61,17 +61,16 @@ function FeeDetail({ tenantId, fee }: { tenantId: string; fee: AdminPlatformFee 
     <div className="space-y-5">
       {fee.outbound_paused && (
         <NoticeBox tone="stop" title="Outgoing calls are paused for an unpaid fee">
-          Incoming calls are unaffected. Recording the payment, or waiving the fee, lifts the
-          pause at the next dial.
+          Incoming calls are unaffected. Record the payment or waive the fee to lift it.
         </NoticeBox>
       )}
       <p className="text-body text-ink-muted">
         {fee.enabled && fee.amount_inr
           ? `On for the platform: ${formatINRExact(fee.amount_inr)} a month, ${fee.grace_days} days to pay.`
           : fee.enabled
-            ? "Switched on with no amount set, so no fee is being raised for anybody."
-            : "Switched off for the platform. No client is raised a fee."}
-        {fee.exemption === "trial" && " This client is on a free trial, so it is not charged."}
+            ? "On, but no amount set, so nobody is charged."
+            : "Off for every client."}
+        {fee.exemption === "trial" && " Not charged: on a free trial."}
       </p>
       <WaiverForm tenantId={tenantId} fee={fee} />
       {fee.charges.length > 0 && (
@@ -84,8 +83,8 @@ function FeeDetail({ tenantId, fee }: { tenantId: string; fee: AdminPlatformFee 
       {/* History, so it stands last: it changes nothing about what is owed today. */}
       {fee.moved_to_credits_at && (
         <NoticeBox tone="neutral" title="Moved from an invoiced retainer to credits">
-          On {formatIST(fee.moved_to_credits_at)}. Invoices issued before then stay
-          on record and are honoured; no new retainer invoice is raised.
+          On {formatIST(fee.moved_to_credits_at)}. Earlier invoices still stand; no new ones
+          are raised.
         </NoticeBox>
       )}
     </div>

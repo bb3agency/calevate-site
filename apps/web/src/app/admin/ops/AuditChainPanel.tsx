@@ -63,8 +63,8 @@ function WeaklyAttestedNote({ count }: { count: number }) {
         {formatCount(count)} {count === 1 ? "entry" : "entries"} verified under a retired
         signing key.
       </span>{" "}
-      Intact, but weaker evidence: signed before this deployment had a private key. Say
-      where that period ends when exporting for a dispute or audit.
+      Intact, but weaker evidence: signed before we had a private key. Note this in any
+      audit export.
     </p>
   );
 }
@@ -134,8 +134,7 @@ export function AuditChainPanel({ access }: { access: OpsAccess }) {
               <p className="mt-2">
                 Only the first {formatCount(verify.data.breaks.length)} are listed;{" "}
                 {formatCount(verify.data.breaks_found - verify.data.breaks.length)} more
-                were found. At this scale the count matters more than the individual rows.
-                Query the activity log directly.
+                were found. Query the activity log for the rest.
               </p>
             )}
             <p>
@@ -189,7 +188,7 @@ export function AuditChainPanel({ access }: { access: OpsAccess }) {
             Run the tamper check
           </ActionButton>
           <p className="mt-2 text-meta text-ink-muted">
-            This only reads and reports — it changes nothing.
+            Read only. Changes nothing.
           </p>
           {!access.allowed && access.reason && (
             <p className="mt-2 flex items-start gap-2 text-meta text-ink-muted">

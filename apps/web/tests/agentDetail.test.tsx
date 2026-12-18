@@ -557,7 +557,7 @@ describe("which voice callers are actually hearing", () => {
     // The rate is on screen; how it is struck is one tap away, behind the ⓘ.
     fireEvent.click(screen.getByRole("button", { name: "About Voice quality and rate" }));
     expect(
-      await screen.findByText("You have 1 later purchase behind it, each at its own rate.", { exact: false }),
+      await screen.findByText("1 later pack keeps its own rate.", { exact: false }),
     ).toBeTruthy();
     expect(container.textContent).not.toMatch(/sarvam|cartesia/i);
   });
@@ -796,7 +796,7 @@ describe("the numbers come from the server", () => {
     expect(container.textContent).toContain("₹70");
     fireEvent.click(screen.getByRole("button", { name: "About Most one call can cost you" }));
     expect(
-      await screen.findByText(/at the dearest per-minute rate your account can be charged/),
+      await screen.findByText(/full limit, at your highest rate/),
     ).toBeTruthy();
     expect(container.textContent).not.toContain("your plan's per-minute rate");
     expect(container.textContent).not.toContain("Your plan does not quote");
@@ -834,7 +834,7 @@ describe("the numbers come from the server", () => {
     // The fix is a button on the row, to Billing.
     expect(screen.getByRole("link", { name: "Add credit" }).getAttribute("href")).toBe("/c/acme/billing");
     fireEvent.click(screen.getByRole("button", { name: "About Voice quality" }));
-    expect(await screen.findByText(/The credit pack you buy sets it/)).toBeTruthy();
+    expect(await screen.findByText(/Your next credit pack sets the rate/)).toBeTruthy();
     expect(container.textContent).not.toContain(
       "We cannot put a per-minute price on this voice for your account right now.",
     );

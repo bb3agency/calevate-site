@@ -108,7 +108,7 @@ function ImproveTop() {
                 Best: {best.name}, <b>{percent(best.goal_rate)}</b> reach the goal.{" "}
               </>
             ) : null}
-            What would make your results better, across all your campaigns and lines.
+            Ideas to get better results.
           </>
         )
       }

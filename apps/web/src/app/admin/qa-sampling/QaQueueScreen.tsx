@@ -159,11 +159,8 @@ export function QaQueueScreen() {
                neither loading nor error with no data — and "every call reviewed" off a
                request nobody made is the sentence this branch exists to refuse. */
         queue.error || !data ? (
-          <NoticeBox tone="warn" title="The sampling queue could not be read">
-            <p>
-              So we cannot say whether anything is waiting for review. This is not an empty
-              queue.
-            </p>
+          <NoticeBox tone="warn" title="Call check list did not load">
+            <p>Calls may still be waiting for review.</p>
           </NoticeBox>
         ) : data.total === 0 ? (
           <Panel>
@@ -242,7 +239,7 @@ function WorkBand({
           <b>
           {waitingHere === undefined
             ? failed
-              ? "The queue could not be read"
+              ? "List did not load"
               : "Checking the queue…"
             : waitingHere === 0
               ? "Nothing waiting for review"
@@ -328,7 +325,7 @@ function Filters({
             update({ verdict: (event.target.value || null) as QaVerdict | null })
           }
         >
-          <option value="">{filters.status === "waiting" ? "Not reviewed yet" : "Any verdict"}</option>
+          <option value="">{filters.status === "waiting" ? "Not reviewed yet" : "Any result"}</option>
           {(Object.keys(VERDICTS) as QaVerdict[]).map((verdict) => (
             <option key={verdict} value={verdict}>
               {VERDICTS[verdict].label}
@@ -382,7 +379,7 @@ function Empty({
   return (
     <EmptyState
       message="Every picked call has been reviewed"
-      hint="On Monday at 07:20 IST the next calls are picked: about 5% of each client's finished calls from the week that just ended. They will be listed here."
+      hint="New calls are picked Monday at 07:20 IST."
     />
   );
 }

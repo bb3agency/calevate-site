@@ -74,8 +74,7 @@ export function SettingsTab({
                   description={`When ${agent.name} tells you and your team about a call.`}
                   info={
                     <p>
-                      Who hears is set once, on Settings, Alerts. Which calls alert afterwards is set on each campaign
-                      and Inbound line.
+                      Who hears: Settings, Alerts. Which calls: each campaign and Inbound line.
                     </p>
                   }
                 >

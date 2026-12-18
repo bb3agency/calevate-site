@@ -15,7 +15,7 @@ export function ModelPanel({ tenantId }: { tenantId: string }) {
         The model that writes what this agent says. A change applies from its next call.
       </p>
       <p className="text-body text-ink-muted">
-        This voice platform runs WHYB Voice&apos;s own models, which are not chosen for one agent.{" "}
+        Set for the whole account, not per agent.{" "}
         <Link
           href={`/admin/tenants/${tenantId}/llm-model`}
           className="font-medium underline underline-offset-2 hover:text-ink"

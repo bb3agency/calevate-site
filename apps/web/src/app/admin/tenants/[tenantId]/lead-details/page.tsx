@@ -127,8 +127,7 @@ export default function TenantLeadDetailsPage({
         summary={
           <>
             {LEAD_DETAILS_LINE} {fields.data ? <JobCount data={fields.data} /> : null}
-            What every call of this client writes down, one list per campaign and line. Nothing already
-            captured is rewritten.
+            What calls write down, per campaign and line. Past details stay as they are.
           </>
         }
       />

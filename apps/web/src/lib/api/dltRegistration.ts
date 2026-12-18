@@ -71,39 +71,39 @@ export interface StatusCopy {
 export const PE_STATUS_COPY: Record<PeStatus, StatusCopy> = {
   not_started: {
     label: "Not started",
-    next: "We have not filed your Principal Entity registration with the DLT registrar yet. Ask us to start it.",
+    next: "Not filed yet. Ask us to start it.",
   },
   submitted: {
     label: "With the registrar",
-    next: "Your registration has been filed and the registrar has not approved it yet.",
+    next: "Filed. Waiting for the registrar to approve it.",
   },
-  active: { label: "Active", next: "The registrar has approved your business as a Principal Entity." },
+  active: { label: "Active", next: "Approved by the registrar." },
   suspended: {
     label: "Suspended",
-    next: "The registrar has suspended this registration. Ask us what the registrar asked for.",
+    next: "Suspended by the registrar. Ask us what they need.",
   },
   rejected: {
     label: "Rejected",
-    next: "The registrar refused this registration. It has to be re-filed — ask us.",
+    next: "Refused by the registrar. Ask us to file it again.",
   },
 };
 
 export const TM_LINK_COPY: Record<TmLinkStatus, StatusCopy> = {
   not_linked: {
     label: "Not authorised",
-    next: "Your Principal Entity has not yet named WHYB Voice as a telemarketer permitted to dial for you. That authorisation is made by you on the registrar's portal.",
+    next: "Name WHYB Voice as your telemarketer on the registrar's portal.",
   },
   pending: {
     label: "Awaiting approval",
-    next: "The authorisation naming WHYB Voice as your telemarketer is filed and awaiting the registrar's approval.",
+    next: "Filed. Waiting for the registrar to approve it.",
   },
   active: {
     label: "Active",
-    next: "Your Principal Entity authorises WHYB Voice to place calls on your behalf.",
+    next: "WHYB Voice may place calls for you.",
   },
   revoked: {
     label: "Withdrawn",
-    next: "The authorisation naming WHYB Voice as your telemarketer has been withdrawn. You can re-authorise us on the registrar's portal.",
+    next: "Withdrawn. Name us again on the registrar's portal.",
   },
 };
 

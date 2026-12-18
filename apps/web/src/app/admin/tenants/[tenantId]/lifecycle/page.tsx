@@ -90,7 +90,7 @@ export default function LifecyclePage({
     <PageStack>
       <PageTop
         status={<StatusPill tone={lookup(TENANT_STATUS_TONE, tenant.status) ?? "neutral"}>{sentenceCase(tenant.status)}</StatusPill>}
-        summary="Suspending stops outbound at the next dial. Inbound answering is never affected."
+        summary="Suspending stops outgoing calls. Incoming calls still answered."
       />
 
       {tenant.status === "churned" ? (
@@ -109,7 +109,7 @@ export default function LifecyclePage({
             <Link href={`/admin/tenants/${tenantId}/closure`} className={LINK}>
               Closing the account
             </Link>
-            , which tells the client, sets the date their records go, and can be undone.
+            . It tells the client, sets an erasure date, and can be undone.
           </p>
         </>
       )}
@@ -126,8 +126,8 @@ export default function LifecyclePage({
         >
           <p>
             {move.data.changed
-              ? `This account is now ${move.data.status}. The dial gate reads it from the next request.`
-              : `This account was already ${move.data.status}. Nothing changed.`}
+              ? `Now ${move.data.status}, from the next call.`
+              : `Already ${move.data.status}. Nothing changed.`}
           </p>
         </NoticeBox>
         </Panel>

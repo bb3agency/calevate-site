@@ -122,7 +122,7 @@ function ClientAccountBody() {
           signInPath={CLIENT_SIGN_IN_PATH}
           lifetime="Ends after 12 hours idle, or 14 days at most."
           everywhereHint="Your phone, other browsers, and this one."
-          everywhereConsequence="Every session on this account ends, on every device, including this one. You will need your password to sign in again."
+          everywhereConsequence="Signs you out on every device, this one too. Sign in again with your password."
         />
 
         <Section panel title="Account">

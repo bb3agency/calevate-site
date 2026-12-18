@@ -44,12 +44,12 @@ export default function OAuthCallbackPage({ params }: { params: Promise<{ provid
       window.history.replaceState(null, "", url.pathname);
       setInPopup(Boolean(window.opener));
       if (refused || !code || !state) {
-        setProblem("The connection was cancelled or did not complete. Start it again from Integrations.");
+        setProblem("Cancelled before it finished. Start again from Integrations.");
         return;
       }
       const route = noteOAuthReturn(provider, { code, state, accountsServer });
       if (!route) {
-        setProblem("This connection was not started from this browser, or it took too long. Start it again from Integrations.");
+        setProblem("This link expired or came from another browser. Start again from Integrations.");
         return;
       }
       if (!route.popup) {
@@ -90,12 +90,10 @@ export default function OAuthCallbackPage({ params }: { params: Promise<{ provid
           </div>
         ) : leftOpen ? (
           <NoticeBox tone="ok" title="Connected">
-            You can close this window; the Integrations screen finishes the connection. If it
-            is no longer open,{" "}
+            You can close this window.{" "}
             <Link className="font-medium underline underline-offset-2" href={leftOpen}>
-              go back to Integrations
+              Back to Integrations
             </Link>
-            .
           </NoticeBox>
         ) : (
           <Skeleton rows={2} label="Finishing the connection…" />

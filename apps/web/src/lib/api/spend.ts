@@ -183,7 +183,7 @@ export function useTtsSpeakingRate(): UseQueryResult<TtsSpeakingRate> {
 export const CHARGE_BASIS_COPY: Record<string, { label: string; hint: string }> = {
   wallet_debit: {
     label: "What each call took off your balance",
-    hint: "Your account is prepaid, so each call is charged as it ends and the figure beside it is the exact amount that came off your balance.",
+    hint: "Prepaid: each call is charged when it ends. This is the exact amount.",
   },
   allocated: {
     label: "Each call's share of this month",
@@ -194,7 +194,7 @@ export const CHARGE_BASIS_COPY: Record<string, { label: string; hint: string }> 
     // upgrade. A hint that still said "by how long each one ran, at your own rate" would
     // leave an owner unable to explain why one agent's calls carry more than another's of
     // the same length — the exact question this screen exists to answer.
-    hint: "Your plan prices the month as a whole, so we split this month's calling charge across your calls — by how long each one ran, and at the rate those minutes carried. An agent you put on a dearer AI model carries its extra per-minute charge here, so the share lands on the agent that ran it.",
+    hint: "Your monthly charge, shared across calls by length and rate. Agents on a dearer AI model carry their extra.",
   },
 };
 
@@ -215,10 +215,10 @@ export const RESIDUAL_REASON_COPY: Record<string, string> = {
   // can check this against). What is left over is per-call rounding plus anything charged
   // to the account this month that was not charged call by call.
   prepaid_wallet_vs_panel:
-    "Each call below shows exactly what it took off your balance, so the rows are not rounded to make them add up. The difference is that rounding, plus anything charged to your account this month that was not charged call by call — your invoice itemises those.",
+    "Rows show exact amounts, so they may not add up. The gap is rounding plus other charges this month, listed on your invoice.",
   // The managed basis with no weight to divide by: nothing can carry a share, so the
   // whole charge is published as the residual rather than spread over calls that did not
   // earn it.
   no_billable_minutes:
-    "None of this month's calls carry billable minutes yet, so there is nothing to split this month's charge across. The charge above is right; the breakdown fills in as calls are metered.",
+    "No charged minutes yet. The breakdown fills in as calls are counted.",
 };

@@ -52,14 +52,14 @@ export function KycScreen({ tenantId }: { tenantId: string }) {
           </>
         }
         status={record.data && <OurPill record={record.data} />}
-        description="Our identity check gates a phone number."
+        description="Needed before they get a number."
       />
 
       <KycReviewPanel tenantId={tenantId} access={write} />
 
       <Section
         title="Our identity check"
-        description="Verified opens numbers on every tier and outbound on self-serve and trial. Inbound is never gated."
+        description="Verified unlocks numbers, and outgoing calls on self-serve and trial."
         info={
           <p>
             Saving records or updates the check — re-recording is what happens on every
@@ -153,8 +153,7 @@ function OnFile({ record }: { record: KycRecord }) {
       <div>
         <SubHeading>Nothing on file</SubHeading>
         <p className="text-body text-ink-muted">
-          Normal for a new account; the dial gate reads it as unverified. Their telecom
-          operator asks for the same documents before giving them a connection.
+          Normal for a new account. Calls treat it as unverified.
         </p>
       </div>
     );

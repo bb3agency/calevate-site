@@ -303,8 +303,7 @@ export function KindFields({
             <span className={FIELD_HINT}>
               Must answer in a few seconds.{" "}
               <Why inline label="What it sees">
-                Anything that looks like a phone number, email or card number in the answer is hidden
-                from the agent.
+                Phone numbers, emails and card numbers are hidden from it.
               </Why>
             </span>
           )}

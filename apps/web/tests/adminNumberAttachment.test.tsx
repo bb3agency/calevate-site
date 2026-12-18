@@ -155,7 +155,7 @@ describe("a number nobody answers says so, and the fix is on the row", () => {
     // The consequence, not just the state — this is the sentence whose absence let a
     // publish report success over a phone that does not ring.
     expect(
-      screen.getByText(/publishing an agent will report success/),
+      screen.getByText(/even if a publish says success/),
     ).toBeTruthy();
   });
 
@@ -280,7 +280,7 @@ describe("a number nobody answers says so, and the fix is on the row", () => {
     });
 
     expect(
-      await screen.findByText(/the voice platform refused the routing/),
+      await screen.findByText(/the voice platform refused it/),
     ).toBeTruthy();
   });
 });
@@ -433,7 +433,7 @@ describe("a number from our own account", () => {
   it("says when a number is held where calls no longer run", async () => {
     await render(healthy([number({ provider: "plivo", held_by: "Our Plivo account", usable_now: false })]));
     expect(await screen.findByText("Held by Our Plivo account")).toBeTruthy();
-    expect(screen.getByText(/nobody can call out from it/)).toBeTruthy();
+    expect(screen.getByText(/Not usable for outgoing calls/)).toBeTruthy();
   });
 });
 

@@ -265,7 +265,7 @@ export function providerLabel(provider: string): string {
 
 /** The operator's fallback for a model marked unavailable with no reason. */
 export const MODEL_UNAVAILABLE_FALLBACK =
-  "it is not set up to run here yet — either no provider credential is installed for it, or its price has not been attested — so a call would run a different model.";
+  "not set up yet (no key installed or no price set).";
 
 /**
  * Why this model cannot be chosen, or `null` when it can. `=== false`, never a truthiness

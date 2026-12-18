@@ -116,8 +116,7 @@ function ErasedClientShell({ tenantId, children }: { tenantId: string; children:
         </div>
         {erased && (
           <p className="mt-1 text-body text-ink-muted">
-            This client&apos;s records were erased. Only the closing record and its erasure
-            certificate remain.
+            Records erased. Only the closing record and certificate remain.
           </p>
         )}
       </header>
@@ -290,7 +289,7 @@ function OnboardingNote({ tenantId }: { tenantId: string }) {
   return (
     <p className="mt-0.5 text-meta text-ink-muted">
       {left.length === 0
-        ? "Setup is finished. The account moves to Active on its next business profile save, or set it on Account state."
+        ? "Setup is finished. Turns Active on the next profile save, or set it on Account state."
         : `Onboarding until: ${left.join("; ")}.`}
     </p>
   );

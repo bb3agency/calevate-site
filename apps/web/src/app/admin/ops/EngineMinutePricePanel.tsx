@@ -122,9 +122,9 @@ export function EngineMinutePricePanel({
         title="Per-minute rates"
         reason={
           forbiddenReason(prices.error) ??
-          "The API refused this read: your admin account may not see platform prices."
+          "Your admin role cannot see platform prices."
         }
-        subject="This panel would show the per-minute rate attested for each voice platform that reports no call cost."
+        subject="Per-minute rates for each voice platform."
       />
     );
   }
@@ -222,8 +222,7 @@ export function EngineMinutePricePanel({
     <PanelFrame title={engine === undefined ? "Per-minute rates" : null}>
         {engine === undefined && (
         <p className="text-body text-ink-muted">
-          What a minute costs us on each engine. Add up the parts listed under each rate, or type
-          the figure from your invoice. Record an engine&apos;s rates before you switch to it.
+          What a minute costs us on each engine. Record them before you switch.
         </p>
         )}
 

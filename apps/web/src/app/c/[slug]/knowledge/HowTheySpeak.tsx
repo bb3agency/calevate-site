@@ -108,7 +108,7 @@ function Overview({ data, canWrite, refusal }: Props) {
 
   return (
     <FoldPanel id="training-overview" title="About the business" hint={OVERVIEW_HINT}
-      info="Write it in your own words, as much as you like: what you sell, who your customers are, how you talk to people. Pip rewrites the training from it, and from everything on this page, whenever it changes."
+      info="What you sell, who buys, how you talk. Pip updates the training from it."
     >
       {editing ? (
         <>
@@ -222,7 +222,7 @@ function Training({ data, canWrite, refusal }: Props) {
       title="Training"
      
       hint={TRAINING_HINT}
-      info="Each Inbound line and campaign keeps its own script on top of this. Where a script says something different, the script wins on its own calls. Pip writes this by itself from your business details and knowledge, rewrites it when they change, and keeps your own edits."
+      info="Each line and campaign script adds to this. A script wins on its own calls. Pip writes this and keeps your edits."
       aside={data.version > 0 ? `Version ${data.version}` : undefined}
     >
       {save.error != null && (

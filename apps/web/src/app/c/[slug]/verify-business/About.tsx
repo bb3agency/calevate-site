@@ -26,7 +26,7 @@ export function AboutVerification({ record, outgoingOpen }: { record: KycRecord 
   if (!outgoingOpen) {
     items.push({
       id: "affects",
-      title: "What this affects while it is outstanding",
+      title: "What waits until you're verified",
       subtitle: "Incoming calls keep working.",
       content: <WhatItAffects />,
     });
@@ -48,7 +48,7 @@ export function AboutVerification({ record, outgoingOpen }: { record: KycRecord 
     },
     {
       id: "keep",
-      title: "What we keep, and what we never ask for",
+      title: "What we keep",
       subtitle: "A certificate and a masked ID. No Aadhaar copy.",
       content: <WhatWeKeep />,
     },
@@ -65,25 +65,21 @@ function WhatWeKeep() {
   return (
     <ul className={LIST}>
       <li>
-        <span className={LEAD_IN}>Your business certificate.</span> The GST certificate, or
-        the Certificate of Incorporation or Udyam certificate, encrypted, for as long as the
-        account is open. It is deleted when the account is closed.
+        <span className={LEAD_IN}>Your business certificate.</span> GST, Incorporation or
+        Udyam. Kept locked while your account is open, deleted when it closes.
       </li>
       <li>
-        <span className={LEAD_IN}>Only a masked owner ID.</span> If you upload the
-        owner&apos;s PAN card, the file is deleted as soon as our review is done, or after 30
-        days if it is not reviewed. We keep the PAN masked, as XXXXX1234X. We do not accept
-        a copy of an Aadhaar card, and we never take a full Aadhaar number.
+        <span className={LEAD_IN}>Only a masked owner ID.</span> A PAN card file is deleted
+        after our review, or after 30 days. We keep only XXXXX1234X. We do not accept a copy
+        of an Aadhaar card, and we never take a full Aadhaar number.
       </li>
       <li>
-        <span className={LEAD_IN}>Nothing from DigiLocker but the result.</span> If you
-        verify through DigiLocker, we receive whether it succeeded, the name on the record and
-        a masked number. The document itself is never sent to us or stored.
+        <span className={LEAD_IN}>Only the DigiLocker result.</span> Pass or fail, the name
+        and a masked number. The document itself is never sent to us or stored.
       </li>
       <li>
-        <span className={LEAD_IN}>Verification is ours to do, not yours to declare.</span>{" "}
-        There is no control anywhere that sets your own status: our review, or the
-        DigiLocker result, decides it.
+        <span className={LEAD_IN}>Only our check sets your status.</span> Our review or
+        DigiLocker decides it.
       </li>
     </ul>
   );
@@ -98,14 +94,14 @@ function WhatWeKeep() {
 function WhatItAffects() {
   return (
     <ul className={LIST}>
-      <Affected icon={PhoneIncoming} tone="ok" claim="Incoming calls: unaffected, on every plan.">
-        The check only runs before we dial out.
+      <Affected icon={PhoneIncoming} tone="ok" claim="Incoming calls keep working.">
+        On every plan.
       </Affected>
-      <Affected icon={PhoneOutgoing} claim="Outgoing calls: stopped, on every plan.">
-        Campaigns and one-off calls wait until this and the no-cold-calls pledge are done.
+      <Affected icon={PhoneOutgoing} claim="Outgoing calls wait.">
+        Until this and the no-cold-calls pledge are done.
       </Affected>
-      <Affected icon={PhoneOff} claim="A new phone number: blocked on every account, without exception.">
-        The rule applies to every connection. Numbers you already have keep working.
+      <Affected icon={PhoneOff} claim="No new phone number yet.">
+        Numbers you already have keep working.
       </Affected>
     </ul>
   );
@@ -142,19 +138,19 @@ function PhoneNumbers({ verified }: { verified: boolean }) {
   return (
     <div className="space-y-3">
       <p className="text-body text-ink-muted">
-        Your number is registered to your business, not to us. You buy it from us once your
-        business is verified and your business details are approved.
+        Your number is registered to your business, not to us. You can buy one once you&apos;re
+        verified and your details are approved.
       </p>
       <ul className={LIST}>
         <li>
           <span className={LEAD_IN}>
             First, pass our business verification (<Term id="kyc" />).
           </span>{" "}
-          Indian telecom rules require it for every calling number.
+          The law needs it for every number.
         </li>
         <li>
-          <span className={LEAD_IN}>Then keep your business details accurate.</span> If your
-          business name, address or signatory changes, tell us.
+          <span className={LEAD_IN}>Then keep your business details accurate.</span> Name,
+          address or signatory changed? Tell us.
         </li>
       </ul>
       <a className={SECONDARY_BUTTON_SM} href={`mailto:${resolvePlaceholders("{{SUPPORT_EMAIL}}")}?subject=${encodeURIComponent("Our business details changed")}`}>
@@ -162,8 +158,7 @@ function PhoneNumbers({ verified }: { verified: boolean }) {
       </a>
       {!verified && (
         <p className="text-body text-ink-muted">
-          Your verification is still outstanding. Existing numbers and incoming calls keep
-          working.
+          Your verification is still outstanding. Your numbers and incoming calls still work.
         </p>
       )}
     </div>
@@ -210,7 +205,7 @@ function OnFile({ record }: { record: KycRecord }) {
         ))}
       </dl>
       <p className="mt-3 text-xs text-ink-faint">
-        That is the whole record. There is nothing else stored about your identity.
+        That is the whole record. Nothing else about you is stored.
       </p>
     </div>
   );

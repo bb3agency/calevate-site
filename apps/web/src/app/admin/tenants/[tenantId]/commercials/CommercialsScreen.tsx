@@ -70,7 +70,7 @@ export function CommercialsScreen({ tenantId }: { tenantId: string }) {
   return (
     <PageStack>
       <PageTop
-        summary="This client's platform fee, ceilings and model surcharge. Credits are prepaid at list price; every change is a new dated agreement."
+        summary="Fee, ceilings and model surcharge. Each change is a new dated agreement."
         actions={
           terms.data ? (
             <button type="button" className={PRIMARY_BUTTON} onClick={() => {
@@ -107,9 +107,7 @@ export function CommercialsScreen({ tenantId }: { tenantId: string }) {
           title="Cannot record terms while the current agreement is unreadable"
         >
           <p className="mt-1 text-meta opacity-90">
-            We could not read what is in effect for this client. Recording new terms now
-            would supersede an agreement nobody can see, possibly including a spend
-            ceiling. Retry the read above; the form comes back with it.
+            New terms would replace an agreement nobody can see. Retry above.
           </p>
         </NoticeBox>
         </Panel>
@@ -217,7 +215,7 @@ function InEffect({ row, state }: { row: PlanRow | null; state: string }) {
       panel
       headingLevel={3}
       title="In effect now"
-      info="Unset fields are absent rather than zero: a rate of ₹0 is free minutes, an unset rate is a plan that quotes none."
+      info="Unset is not zero: ₹0 means free minutes, unset means no rate quoted."
     >
       <StateBanner state={state} />
       <dl className="mt-5 grid grid-cols-[repeat(auto-fit,minmax(8.5rem,1fr))] gap-x-4 gap-y-4 sm:grid-cols-[repeat(auto-fit,minmax(11rem,1fr))]">
@@ -269,7 +267,7 @@ function History({ rows, inEffectId }: { rows: PlanRow[]; inEffectId: string | n
       panel
       headingLevel={3}
       title="Every agreement, newest first"
-      info="Nothing here is editable, and that is the point: an invoice is re-derived from these rows every time anyone opens it, so a change to one would rewrite a statement the client has already paid."
+      info="Read-only. Invoices are rebuilt from these rows, so editing one would rewrite a paid statement."
     >
       <DataTable
         rows={rows}

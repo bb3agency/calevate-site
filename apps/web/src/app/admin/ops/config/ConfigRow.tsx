@@ -106,9 +106,8 @@ export function ConfigRow({ field, access }: { field: ConfigField; access: Acces
       )}
       {field.editable && tag === null && (
         <p className="mt-1 max-w-prose text-meta text-ink-muted">
-          The platform did not send a version tag for this setting, and it refuses a change
-          that does not name the value it replaces. The platform and this screen are on
-          different versions; reload once both are updated.
+          Can&apos;t edit: this screen and the platform are on different versions. Reload once
+          both are updated.
         </p>
       )}
 
@@ -446,7 +445,7 @@ function WriteReceipt({
           <span className="min-w-0 break-words">
             No change: {field.label} was already{" "}
             <span className="font-semibold">{shown(write.field.value)}</span>,
-            so nothing was saved or recorded.
+            so nothing was saved.
           </span>
         )}
       </p>
@@ -459,8 +458,8 @@ function WriteReceipt({
           title="This screen has not picked up the change yet"
         >
           <p className="mt-1">
-            It still shows {shown(field.value)}. Reload this page; if it stays, the
-            configuration store is not being reached.
+            It still shows {shown(field.value)}. Reload; if it stays, the settings store is
+            not reachable.
           </p>
         </NoticeBox>
       )}

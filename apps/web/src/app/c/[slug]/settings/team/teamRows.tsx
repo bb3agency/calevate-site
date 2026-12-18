@@ -69,7 +69,7 @@ export function IssuedInvite({ invitation }: { invitation: CreatedInvitation }) 
     <NoticeBox
       tone="ok"
       title={`Invitation sent to ${invitation.email}`}
-      info="Sending again mails a new link, and the one in the earlier email stops working."
+      info="Sending again makes a new link. The old one stops working."
       infoLabel="sending an invitation again"
     >
       <p>Works once, until {formatIST(invitation.expires_at)}.</p>

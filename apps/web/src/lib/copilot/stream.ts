@@ -144,7 +144,7 @@ export class StreamDroppedProblem extends ApiProblem {
       title: "The answer stopped part-way",
       detail: `The connection closed before ${ASSISTANT_NAME} finished answering.`,
       remediation:
-        "Anything it already filled in is still on the form and can still be undone. Ask again if the answer looks incomplete.",
+        "What it filled in stays and can be undone. Ask again if it looks incomplete.",
       retryable: true,
     });
     this.name = "StreamDroppedProblem";

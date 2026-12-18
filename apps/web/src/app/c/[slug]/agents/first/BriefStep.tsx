@@ -162,7 +162,7 @@ export function BriefStep({
         hint={
           <>
             {FIRST.briefHint}{" "}
-            <Why inline>Use your own words. Pip trains your agents from this and writes the script for your first calls.</Why>
+            <Why inline>Pip trains your agents from this and writes their first script.</Why>
           </>
         }
         primary={

@@ -56,9 +56,7 @@ export function ConfigPanel({ id, access, config }: { id: string; access: Access
       title="This console cannot show one of this section's panels"
     >
       <p className="mt-1">
-        The platform placed a panel <MonoValue>{id}</MonoValue> here that this build of the
-        console does not know. Nothing about it is shown rather than a guess; reload after the
-        console is updated.
+        Unknown panel <MonoValue>{id}</MonoValue>. Reload after the console is updated.
       </p>
     </NoticeBox>
   );
@@ -75,27 +73,27 @@ export function WithheldSettings({ reason }: { reason: string | null }) {
       <WithheldPanel
         title="Platform configuration"
         reason={why}
-        subject="This panel would list every setting this deployment can change without logging into the server, and the value in force for each."
+        subject="Every setting you can change here, with its current value."
       />
       <WithheldPanel
         title="Model prices"
         reason={why}
-        subject="This panel would list every model, who provides it, and the price per million tokens that billing uses."
+        subject="Each model, its provider and its price per million tokens."
       />
       <WithheldPanel
         title="In-call data use"
         reason={why}
-        subject="This panel would show whether callers' speech may go through our own model's key, and the latest data-use attestation for it."
+        subject="Whether call speech may use our own model key, and its data-use record."
       />
       <WithheldPanel
         title="Dashboard AI data-use"
         reason={why}
-        subject="This panel would list every LLM provider Pip, the in-app AI assistant, could run on, whether it may today, and the latest data-use attestation for each."
+        subject="The models Pip may run on, and each one's data-use record."
       />
       <WithheldPanel
         title="Exchange rate"
         reason={why}
-        subject="This panel would show the US dollar to rupee rate vendor costs are converted at, and how fresh it is."
+        subject="The dollar-to-rupee rate for vendor costs, and its age."
       />
     </>
   );

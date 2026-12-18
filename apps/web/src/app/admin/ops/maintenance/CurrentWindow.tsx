@@ -79,10 +79,9 @@ function InFlightPanel({
           title="These numbers are a floor, not a total"
         >
           <p>
-            The check could not reach {inFlight.tenants_unreached} client
-            {inFlight.tenants_unreached === 1 ? "" : "s"} before its time budget ran out, so
-            each of them may be holding a call this count does not include. The window will
-            not activate on an incomplete check.
+            {inFlight.tenants_unreached} client
+            {inFlight.tenants_unreached === 1 ? "" : "s"} not checked in time and may hold
+            more calls. The window waits for a complete check.
           </p>
         </NoticeBox>
       )}

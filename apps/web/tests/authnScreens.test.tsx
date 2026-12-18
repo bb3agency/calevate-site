@@ -488,7 +488,7 @@ describe("§5.3 — which refusals may clear a session", () => {
 
   it("an invitation for an existing account asks for that account's proof", () => {
     const wrong = problemFor(AUTHN_CODES.invitationExistingAccountPassword);
-    expect(signInMessage(wrong)).toMatch(/enter the password you sign in with/i);
+    expect(signInMessage(wrong)).toMatch(/enter its password to join/i);
     expect(isSessionGone(wrong)).toBe(false);
     expect(signInMessage(problemFor(AUTHN_CODES.invitationUseGoogle))).toMatch(
       /accept with google/i,

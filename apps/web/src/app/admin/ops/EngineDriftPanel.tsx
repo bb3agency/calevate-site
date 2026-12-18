@@ -57,9 +57,8 @@ export function EngineDriftPanel({ drift }: { drift: EngineDriftState }) {
         </h3>
         <InfoTip label="Configuration drift">
           <p>
-            Every half hour a sweep reads every engine agent (one per live inbound line, running campaign, test copy and script test arm) back off the voice platform and
-            compares them with what we published. It only ever reads &mdash; whatever a live
-            agent is running now, it is still running after the sweep.
+            Every half hour we read each live agent back from the voice platform and compare it
+            with what we published. The check only reads; it changes nothing.
           </p>
         </InfoTip>
       </div>
@@ -74,7 +73,7 @@ export function EngineDriftPanel({ drift }: { drift: EngineDriftState }) {
             tone="warn"
             title="We do not know what the voice platform is running"
           >
-            <p>Sync is unknown, not confirmed. The error above says why.</p>
+            <p>See the error above.</p>
           </NoticeBox>
         )}
 
@@ -83,7 +82,7 @@ export function EngineDriftPanel({ drift }: { drift: EngineDriftState }) {
             tone="warn"
             title="No agent has been checked yet"
           >
-            <p>The counts below are not evidence yet. After half an hour, the check has stopped running.</p>
+            <p>Counts below are not checked yet. Still empty after half an hour means the check has stopped.</p>
           </NoticeBox>
         )}
 
@@ -94,11 +93,10 @@ export function EngineDriftPanel({ drift }: { drift: EngineDriftState }) {
           >
             <p className="mt-1">
               Oldest divergence: <span className="font-semibold">{formatIST(read.oldest_drift_at)}</span>.
-              Open the agent a line or campaign speaks for and check the voice platform now to see which differs and how.{" "}
+              Compare the agent with the voice platform.{" "}
               <InfoTip label="a drifted agent">
-                These agents answer with a script, greeting or voice other than the one we
-                published. Publishing again from here would overwrite what is live, which may be
-                a deliberate emergency change made while our side was down.
+                Their script, greeting or voice differs from ours. Publishing again overwrites it,
+                and it may be a deliberate emergency change.
               </InfoTip>
             </p>
           </NoticeBox>
@@ -111,7 +109,7 @@ export function EngineDriftPanel({ drift }: { drift: EngineDriftState }) {
           >
             <p className="mt-1">
               {read.undetermined > 0
-                ? `${formatCount(read.undetermined)} could not be read back and will be retried on the next sweep. If it persists, check the supplier.`
+                ? `${formatCount(read.undetermined)} could not be read. Retried next check.`
                 : "No divergence found."}
             </p>
           </NoticeBox>

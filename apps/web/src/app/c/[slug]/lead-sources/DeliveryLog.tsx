@@ -73,7 +73,7 @@ export function DeliveryLog({ activity }: { activity: ReturnType<typeof useInges
           {item.recoverable && (
             <p className="flex items-center gap-1 text-meta text-ink-muted">
               <RotateCcw className="h-3 w-3 shrink-0" aria-hidden />
-              Recoverable — use “Recover unread leads” in Meta setup
+              Can be fetched. Use “Recover unread leads” in Meta setup.
             </p>
           )}
         </div>

@@ -183,7 +183,7 @@ describe("D1-05/06 the new-client success box says the status in words and the n
     expect(text).toContain("status Onboarding.");
     expect(text).not.toContain("status onboarding");
     expect(text).not.toMatch(/registering with/);
-    expect(text).toContain("no-cold-calls pledge");
+    expect(text).toContain("Owner gets a number from Go live");
   });
 });
 
@@ -192,7 +192,7 @@ describe("D1-07 a failed holds queue says so once", () => {
     const { container } = renderAdminPage(<HeldAccountsPage />, {
       [HOLDS_PATH]: problem(503, { title: "Unavailable", status: 503, retryable: true }),
     });
-    await screen.findByText(/could not be read/);
+    await screen.findByText(/Hold queue did not load/);
     expect(container.querySelectorAll("[data-notice]").length).toBe(1);
     expect(screen.getByRole("button", { name: /try again/i })).toBeTruthy();
   });

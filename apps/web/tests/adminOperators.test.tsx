@@ -407,7 +407,7 @@ describe("the account you are signed in as", () => {
     );
 
     await screen.findByText("Asha Rao");
-    expect(container.textContent).toContain("does not recognise the tier");
+    expect(container.textContent).toContain("Unknown tier");
     // In the row menu the tier change is shown but refused, with its reason, and cannot
     // be chosen; revoking needs no opinion about which tier they are in, so it stays — and
     // the row still renders the wire value rather than hiding an account it cannot classify.

@@ -43,13 +43,13 @@ export function saveConsequence(pending: PendingState | undefined): string {
   const stages = savesStage(pending);
   if (stages === undefined) return "Every save is a new version.";
   return stages
-    ? "Every save is a new version, staged: callers keep hearing the live one until someone presses Apply to live calls."
-    : "This agent is not taking calls, so every save is a new version it uses straight away. Once it takes calls, saves wait for Apply to live calls.";
+    ? "Each save waits for Apply to live calls."
+    : "Not taking calls, so each save is used at once.";
 }
 
 /** The rollback consequence, said in the list and again in the confirmation. */
 const ROLLBACK_RULE =
-  "Rolling back creates a NEW version with that content — history is never rewritten — and it applies IMMEDIATELY, because a rollback is how you recover from a bad change, so it does not wait behind Apply.";
+  "Rolling back makes a new version and applies it at once.";
 
 /**
  * THE SCRIPT SECTION: write the next version, and the history it joins.
@@ -163,9 +163,9 @@ export function ScriptSection({
                 the agent's state rather than assuming it is taking calls. */}
             <p className="text-meta text-ink-muted">
               {savesStage(pending) === false
-                ? "This agent is not taking calls, so saving makes this the version it uses."
+                ? "Not taking calls, so this is used at once."
                 : savesStage(pending)
-                  ? "Saving stages the version. Callers keep hearing the live one until you press Apply to live calls, in Live."
+                  ? "Callers keep the live version until Apply to live calls."
                   : "Saving makes a new version."}
             </p>
           </div>

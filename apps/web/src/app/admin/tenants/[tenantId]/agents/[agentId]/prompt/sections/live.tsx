@@ -121,8 +121,7 @@ export function GoLivePanel({
         ) : !pending ? (
           !readFailed && (
             <p className="text-meta text-ink-muted">
-              We could not read whether this agent is on the voice platform, so there is
-              nothing to act on here yet.
+              Could not check whether this agent is published.
             </p>
           )
         ) : !pending.engine_verification.publishable ? (
@@ -147,8 +146,8 @@ export function GoLivePanel({
             {/* Only a `live` agent stages a save (`prompts.py::write_prompt_version`); a
                 ready or paused one is re-sent with each save. */}
             {pending.agent_status === "live"
-              ? `This agent is on ${on}. Script changes reach it through Apply to live calls.`
-              : `This agent is on ${on} and not taking calls. Each saved script is sent to it straight away; nothing waits for Apply.`}
+              ? `On ${on}. Script changes go out with Apply to live calls.`
+              : `On ${on}, not taking calls. Each saved script goes out at once.`}
           </p>
         ) : (
           <>
@@ -157,9 +156,7 @@ export function GoLivePanel({
               title="This agent has never reached the voice platform"
             >
               <p className="mt-0.5">
-                Nothing dials it and nothing answers on it. Publishing makes it ready, and
-                its live inbound lines and running campaigns then answer and call in its
-                voice.
+                Nothing calls or answers with it until it is published.
               </p>
             </NoticeBox>
             <div className="flex flex-wrap items-center gap-2">
@@ -180,8 +177,8 @@ export function GoLivePanel({
               </ActionButton>
               <span className="text-meta text-ink-muted">
                 {hasAScript === false
-                  ? "This agent has no script yet — the client's business profile, or a version saved in Script, gives it one."
-                  : "A test call and a re-check of the standard scripts are meant to happen before this. Neither is automated here yet, so this button only publishes the agent — it does not sign anything off."}
+                  ? "No script yet. Save one in Script first."
+                  : "Publishes only. Make a test call first."}
               </span>
             </div>
           </>
@@ -205,7 +202,7 @@ export function GoLivePanel({
               </p>
             ) : (
               <p className="text-meta text-ink-muted">
-                Published. Its live inbound lines and running campaigns carry it to callers.
+                Published. Its live lines and campaigns now use it.
               </p>
             )}
           </div>
@@ -312,13 +309,13 @@ export function PublishingPanel({
               <span className="text-meta text-ink-muted">
                 {pending.published
                   ? "Apply pushes this script to the voice platform now."
-                  : "This agent is not on the voice platform yet, so Apply moves our pointer only."}
+                  : "Not published yet, so callers hear no change."}
               </span>
             </div>
           </>
         ) : (
           <p className="text-body text-ink-muted">
-            Nothing staged. The live script is what the client&apos;s dashboard describes.
+            No changes waiting.
           </p>
         )}
 
@@ -329,15 +326,15 @@ export function PublishingPanel({
             {!apply.data.applied
               ? `Nothing to apply — v${apply.data.live_version} was already live.`
               : apply.data.engine_synced
-                ? `Applied — callers now hear v${apply.data.live_version}. The voice platform has it.`
-                : `Applied — v${apply.data.live_version} is now the version in use. The agent is switched off, so no caller hears it yet.`}
+                ? `Applied. Callers now hear v${apply.data.live_version}.`
+                : `Applied v${apply.data.live_version}. The agent is off, so no caller hears it yet.`}
           </p>
         )}
         {undo.data && (
           <p className="text-meta text-ink-muted">
             {undo.data.undone
-              ? `Discarded v${undo.data.discarded_version}. The draft is back to v${undo.data.live_version ?? "—"}; the discarded version stays in the history.`
-              : "Nothing was staged, so nothing was discarded."}
+              ? `Discarded v${undo.data.discarded_version}. Back to v${undo.data.live_version ?? "—"}.`
+              : "Nothing was waiting, so nothing was discarded."}
           </p>
         )}
 
@@ -423,8 +420,7 @@ function LiveConfirmation({
            publish panel: an operator who scrolls straight to this card must not read
            "nothing confirmed" as a publish that went wrong. */
         <p className="mt-2 text-meta text-ink-muted">
-          Publishing is not available on this voice platform, so there is nothing to
-          confirm.
+          Nothing to confirm: this voice platform cannot publish.
         </p>
       )}
 
@@ -433,8 +429,7 @@ function LiveConfirmation({
            every other angle: the agent says `live`, the version list says the right
            number, and nobody has established that a caller hears any of it. */
         <p className="mt-2 text-meta text-warn">
-          Nothing here is wrong yet — it is unconfirmed. Publish again, or check now, to
-          find out which.
+          Not confirmed yet. Publish again, or check now.
         </p>
       )}
 

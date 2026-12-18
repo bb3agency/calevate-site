@@ -126,8 +126,8 @@ describe("who holds a client account", () => {
     await screen.findByText("Anitha Kumar");
     // The client's own picker HIDES deactivated people; this must not, because their
     // membership still counts toward the last-owner rule and is still what has to go.
-    expect(container.textContent).toContain("deactivated platform-wide");
-    expect(container.textContent).toContain("never been verified");
+    expect(container.textContent).toContain("Deactivated platform-wide");
+    expect(container.textContent).toContain("Email not verified");
   });
 
   it("sends the role the row was showing as the CAS guard, and no confirmation header", async () => {
@@ -167,7 +167,7 @@ describe("who holds a client account", () => {
     fireEvent.click((await screen.findAllByRole("button", { name: /Remove access/ }))[1]!);
 
     // The cost is stated BEFORE the decision, not after it.
-    expect(screen.getByText(/9 leads assigned to them stay assigned/)).toBeTruthy();
+    expect(screen.getByText(/Their 9 leads stay assigned to them/)).toBeTruthy();
     expect(screen.getByText(/no undo on our side/)).toBeTruthy();
 
     const submit = screen.getByRole("button", {

@@ -168,7 +168,7 @@ describe("the client's DLT registration on Verify your business", () => {
       "Your business is registered on DLT.",
     );
     expect(container.textContent).toContain(
-      "Not needed for outgoing calls, which depend on your verified business and the no-cold-calls pledge. Kept here for the record.",
+      "Kept for the record. Outgoing calls don't need it.",
     );
   });
 

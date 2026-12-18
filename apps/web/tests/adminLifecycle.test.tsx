@@ -105,10 +105,10 @@ describe("the account state screen", () => {
 
     await screen.findByRole("button", { name: /Suspend/ });
     expect(container.textContent).toContain(
-      "Outbound dialling stops at the next dial",
+      "Stops outgoing calls and campaigns",
     );
     expect(container.textContent).toContain(
-      "Inbound answering is deliberately unaffected",
+      "Incoming calls are still answered",
     );
   });
 
@@ -222,7 +222,7 @@ describe("the account state screen", () => {
     fireEvent.click(screen.getByRole("button", { name: /Suspend/ }));
 
     await waitFor(() => {
-      expect(container.textContent).toContain("was already suspended");
+      expect(container.textContent).toContain("Already suspended");
     });
     expect(container.textContent).toContain("Nothing changed.");
   });

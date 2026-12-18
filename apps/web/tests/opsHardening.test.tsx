@@ -808,7 +808,7 @@ describe("two operators, one key", () => {
     expect(screen.queryByRole("button", { name: /Change/ })).toBeNull();
     expect(screen.queryByLabelText(/New value/)).toBeNull();
     expect(
-      screen.getByText(/did not send a version tag/, { exact: false }),
+      screen.getByText(/on different versions/, { exact: false }),
     ).toBeTruthy();
   });
 });
@@ -844,7 +844,7 @@ describe("what saving will actually do, said before the save", () => {
     const form = saveButton().closest("form");
     expect(form).not.toBeNull();
     expect(form?.textContent).toContain("Applies after a restart");
-    expect(form?.textContent).toContain("the old value stays in force");
+    expect(form?.textContent).toContain("old value stays until every server restarts");
     expect(form?.textContent).toContain("SQLAlchemy engine is built once per process");
   });
 
@@ -954,10 +954,10 @@ describe("what saving will actually do, said before the save", () => {
 
     await screen.findByText("self_serve_inr_per_min");
     expect(container.textContent).toContain(
-      "doesn't record when a change to this setting takes effect",
+      "When a change takes effect is not recorded",
     );
     expect(container.textContent).not.toContain(
-      "The environment always wins over the console",
+      "which overrides the console",
     );
     expect(screen.queryByRole("button", { name: /Change/ })).toBeNull();
   });
@@ -988,7 +988,7 @@ describe("what saving will actually do, said before the save", () => {
     await screen.findByText("db_pool_size");
     // ONCE. The row's own applies line and the read-only reason are the same sentence,
     // and a screen that prints a warning twice teaches an operator to read neither.
-    expectTextCount(container, "A value saved here would never be read", 1);
+    expectTextCount(container, "Never read from here", 1);
     expect(container.textContent).toContain("DB_POOL_SIZE");
     // The distinction the API's own comment insists on: `on_restart` PROMISES a restart
     // is enough, and this one does not. Rendering them the same would send an operator to
@@ -1204,7 +1204,7 @@ describe("a write the server did not perform", () => {
 
     const receipt = await findReceipt();
     expect(receipt.textContent).toContain("No change");
-    expect(receipt.textContent).toContain("nothing was saved or recorded");
+    expect(receipt.textContent).toContain("so nothing was saved");
     // The word that would be a lie: nothing was stored by this request.
     expect(receipt.textContent).not.toContain("Saved.");
   });
@@ -1290,7 +1290,7 @@ describe("a key the environment pins", () => {
     expect(screen.queryByLabelText(/New value/)).toBeNull();
     expect(container.textContent).toContain("OBJECT_STORE_BUCKET");
     expect(container.textContent).toContain(
-      "The environment always wins over the console",
+      "which overrides the console",
     );
 
     // The deployment's environment changed and the process reloaded. Still no form.
@@ -1322,7 +1322,7 @@ describe("a key the environment pins", () => {
       expect(screen.queryByLabelText(/New value/)).toBeNull(),
     );
     expect(container.textContent).toContain(
-      "The environment always wins over the console",
+      "which overrides the console",
     );
   });
 });
@@ -1395,7 +1395,7 @@ describe("a credential verdict belongs to one candidate", () => {
     expectTextCount(container, "…cdef", 0);
     // …and the operator is told the candidate in the box is unchecked.
     expect(container.textContent).toContain(
-      "has not been checked with the vendor",
+      "Not tested yet",
     );
   });
 
@@ -1446,7 +1446,7 @@ describe("the four outcomes of a test, kept apart", () => {
 
     const title = await screen.findByText(ACCEPTED_UNCONFIRMED);
     expect(container.textContent).toContain(
-      "Treat it as a good sign, not a guarantee",
+      "A good sign, not a guarantee",
     );
     // The green box is what a hurried operator reads instead of the words, so the tone is
     // asserted on THIS box — the key-management panel has a legitimate green one on the
@@ -1494,7 +1494,7 @@ describe("the four outcomes of a test, kept apart", () => {
     // would be the caveat repeating itself.
     await screen.findByText("We can't test this type of key yet");
     expect(container.textContent).not.toContain("indicative");
-    expect(container.textContent).not.toContain("Treat it as a good sign");
+    expect(container.textContent).not.toContain("A good sign");
   });
 
   it("says a build with no probe has no probe, in text a keyboard can reach", async () => {
@@ -1712,7 +1712,7 @@ describe("the rewrap", () => {
         "Every stored key is locked with the current master key",
       ),
     ).toBeNull();
-    expect(container.textContent).toContain("do not remove");
+    expect(container.textContent).toContain("Do not remove");
     // The rewrap stays offered: it is the recovery action and it reports its own counts.
     expect(
       screen.getByRole("button", { name: /Re-lock every key/ }),

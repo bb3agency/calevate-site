@@ -125,7 +125,7 @@ export function NumbersScreen({ tenantId }: { tenantId: string }) {
       ) : held.data.length === 0 ? (
         <EmptyState
           // No button here: the header already carries the one filled action.
-          message="No numbers on this account. Nothing can make their phone ring until one is on file."
+          message="No numbers yet. Their phone cannot ring until one is added."
           illustration={<EmptySketch kind="numbers" />}
         />
       ) : (

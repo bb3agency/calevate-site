@@ -198,7 +198,8 @@ export function GrantPanel({
         <Field
           label="Why"
           id="grant-reason"
-          hint="Your own words, saved on the ledger entry. This is the field a later review of an unexplained credit is looking for."
+          hint="Your own words, kept on the entry."
+          why="A later review of an unexplained credit reads this."
           error={null}
         >
           <textarea
@@ -226,9 +227,9 @@ export function GrantPanel({
           hint={
             amountReady
               ? large
-                ? `Type ${confirmWord}. Above ${formatRupeeRateExact(LARGE_GRANT_INR)} the server checks this too.`
-                : `Type ${confirmWord} — the same figure, to two decimal places.`
-              : "Enter a valid amount above first; this field confirms that figure."
+                ? `Type ${confirmWord}. Above ${formatRupeeRateExact(LARGE_GRANT_INR)} it is checked twice.`
+                : `Type ${confirmWord}, to two decimal places.`
+              : "Enter the amount above first."
           }
           error={null}
         >
@@ -274,9 +275,7 @@ function Granted({ result, clientName }: { result: GrantResult; clientName: stri
           {/* A REPLAY, AND IT MOVED NOTHING. Rendering it as a fresh grant would have an
               operator believe they had given the money twice; rendering it as a failure
               would have them give it again for real. */}
-          Nothing moved. This is the same grant under the same reference. The balance
-          below is what it already was, and {clientName} has not been credited a second
-          time.
+          Same grant, same reference. Nothing moved; {clientName} was not credited twice.
         </p>
       </NoticeBox>
     );

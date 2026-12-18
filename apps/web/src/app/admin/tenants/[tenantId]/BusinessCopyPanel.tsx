@@ -1,6 +1,7 @@
 "use client";
 
 import { useAdminAccess } from "@/app/admin/access";
+import { Why } from "@/components/why";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { Section } from "@/components/console/section";
 import { SettingRow, SettingRows } from "@/components/console/settingRow";
@@ -28,7 +29,7 @@ const TRIGGER: Record<string, string> = {
   scheduled: "scheduled check",
   operator: "an operator asked",
   first_run: "first setup",
-  changed: "the business's details changed",
+  changed: "details changed",
 };
 
 /**
@@ -76,11 +77,12 @@ export function BusinessCopyPanel({ tenantId }: { tenantId: string }) {
           }
         >
           {learningLine(data)}
+          <Why className="mt-1">Until then, screens use neutral wording.</Why>
         </NoticeBox>
       )}
       <SettingRows>
         <SettingRow
-          label="Last written"
+          label="Written"
           value={writtenLine(data)}
           action={
             access.allowed ? (
@@ -97,26 +99,39 @@ export function BusinessCopyPanel({ tenantId }: { tenantId: string }) {
             ) : null
           }
         />
-        <SettingRow label="Cost of the copy in use" value={costLine(data)} />
-        {lastRunLine(data) ? <SettingRow label="Last run" value={lastRunLine(data)} /> : null}
+        <SettingRow label="Cost" value={costLine(data)} />
+        {lastRunLine(data) ? <SettingRow label="Last try" value={lastRunLine(data)} /> : null}
         {problems(data).length > 0 ? (
           <SettingRow
             label={data.stop_reason ? "What failed" : "Left out"}
             value={
-              <ul className="list-disc space-y-1 pl-5">
-                {problems(data).map((problem) => (
-                  <li key={problem}>{problem}</li>
-                ))}
-              </ul>
+              <>
+                <ul className="list-disc space-y-1 pl-5">
+                  {problems(data).map((problem) => (
+                    <li key={problem}>{problem}</li>
+                  ))}
+                </ul>
+                {!data.stop_reason && hasUnknown(data) ? (
+                  <Why className="mt-1">
+                    The owner&apos;s details do not say. Set each one below, or ask the owner to add it to their
+                    business details.
+                  </Why>
+                ) : null}
+              </>
             }
           />
         ) : null}
-        <SettingRow label="Calls its callers" value={data.caller_noun ?? "Not judged yet"} />
+        <SettingRow label="Calls its callers" value={data.caller_noun ?? NOT_CHECKED} />
         {CAPABILITY_ROWS.map(([key, label]) => (
           <SettingRow
             key={key}
             label={label}
-            value={capabilityLine(data.capabilities?.[key], Boolean(data.generated_at))}
+            value={
+              <>
+                {capabilityLine(data.capabilities?.[key], Boolean(data.generated_at))}
+                <CapabilityReason reason={data.capabilities?.[key]?.reason} />
+              </>
+            }
             hint={lookup(data.capability_overrides ?? {}, key) !== undefined ? "Set by us" : undefined}
             action={
               tenantWrite.allowed ? (
@@ -134,6 +149,17 @@ export function BusinessCopyPanel({ tenantId }: { tenantId: string }) {
       <ProblemNotice error={refresh.error} />
       <ProblemNotice error={setCapability.error} />
     </Section>
+  );
+}
+
+/** The AI's reason for a Yes or No, behind a tap. */
+function CapabilityReason({ reason }: { reason: string | null | undefined }) {
+  if (!reason) return null;
+  return (
+    <>
+      {" "}
+      <Why inline>{reason}</Why>
+    </>
   );
 }
 
@@ -164,7 +190,7 @@ function CapabilityChoice({
         onChoose(next === "ai" ? null : next === "yes");
       }}
     >
-      <option value="ai">AI&apos;s judgement</option>
+      <option value="ai">AI decides</option>
       <option value="yes">Yes</option>
       <option value="no">No</option>
     </select>
@@ -190,16 +216,28 @@ export function profileJudged(data: AdminBusinessCopy): boolean {
   });
 }
 
+const NOT_CHECKED = "Not checked yet";
+
+/** Whether a written copy left any capability unknown: the "Why?" under the list says why. */
+function hasUnknown(data: AdminBusinessCopy): boolean {
+  return (
+    Boolean(data.generated_at) &&
+    CAPABILITY_ROWS.some(([key]) => {
+      const judged = data.capabilities?.[key];
+      return judged?.applies === null || judged?.applies === undefined;
+    })
+  );
+}
+
 /**
- * Exported for the test. `written`: a copy is on file, so a null is the run's own answer
- * (no words of the owner's show it), not a run still to come.
+ * The capability's status in a word; its reason sits behind "Why?" in the row. Exported for
+ * the test. `written`: a copy is on file, so a null is the run's own answer (the owner's
+ * details do not say), not a run still to come.
  */
 export function capabilityLine(judged: Capability | null | undefined, written = false): string {
-  // An API older than this screen sends no profile at all: that is "not judged", not a crash.
-  if (judged?.applies === null || judged?.applies === undefined)
-    return written ? "Unknown: nothing in its details shows it" : "Not judged yet";
-  const verdict = judged.applies ? "Yes" : "No";
-  return judged.reason ? `${verdict}: ${judged.reason}` : verdict;
+  // An API older than this screen sends no profile at all: that is "not checked", not a crash.
+  if (judged?.applies === null || judged?.applies === undefined) return written ? "Not known yet" : NOT_CHECKED;
+  return judged.applies ? "Yes" : "No";
 }
 
 /**
@@ -208,8 +246,8 @@ export function capabilityLine(judged: Capability | null | undefined, written = 
  * refresh as the author of a copy the client paid for. Exported for the test.
  */
 export function writtenLine(data: AdminBusinessCopy): string {
-  if (data.refreshing) return "Being written now";
-  if (!data.generated_at) return "Not yet: the per-trade examples are shown";
+  if (data.refreshing) return "Writing now";
+  if (!data.generated_at) return "Not yet, standard examples shown";
   const why = lookup(TRIGGER, data.generated_trigger);
   return `${formatIST(data.generated_at)}${why ? ` (${why})` : ""}`;
 }
@@ -229,17 +267,14 @@ function problems(data: AdminBusinessCopy): readonly string[] {
 
 /** The banner's sentence: after a refused run, say so rather than "still learning" alone. */
 export function learningLine(data: AdminBusinessCopy): string {
-  if (data.stop_reason === "answer_unusable")
-    return "The last try did not pass our checks; what failed is listed below. Screens use neutral wording until it is worked out.";
-  if (data.stop_reason && data.stop_reason !== "inputs_unchanged")
-    return "The last try did not finish; see Last run below. Screens use neutral wording until it is worked out.";
-  if (data.generated_at)
-    return "Nothing in its details shows what it does with callers yet. Screens use neutral wording until its owner adds it.";
-  return "Screens use neutral wording until it is worked out.";
+  if (data.stop_reason === "answer_unusable") return "Last try did not pass our checks.";
+  if (data.stop_reason && data.stop_reason !== "inputs_unchanged") return "Last try did not finish.";
+  if (data.generated_at) return "The owner's details do not say yet.";
+  return "Not worked out yet.";
 }
 
 /** Exported for the test. */
 export function costLine(data: AdminBusinessCopy): string {
   if (!data.cost_inr) return "—";
-  return `${formatINRExact(data.cost_inr)}, ${data.absorbed ? "paid by us" : "from the client's AI allowance"}${data.model ? ` on ${data.model}` : ""}`;
+  return `${formatINRExact(data.cost_inr)}, ${data.absorbed ? "paid by us" : "from the client's AI allowance"}${data.model ? ` (${data.model})` : ""}`;
 }

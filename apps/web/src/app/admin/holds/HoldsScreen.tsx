@@ -130,13 +130,13 @@ export function HoldsScreen() {
         ) : queue.error ? (
           <ProblemNotice
             error={queue.error}
-            what="The queue could not be read, so we cannot say whether anyone is waiting."
-            note="This is not an empty queue."
+            what="Hold queue did not load"
+            note="Someone may still be waiting."
             onRetry={() => void queue.refetch()}
           />
         ) : !answered ? (
-          <NoticeBox tone="warn" title="The queue could not be read">
-            <p>So we cannot say whether anyone is waiting. This is not an empty queue.</p>
+          <NoticeBox tone="warn" title="Hold queue did not load">
+            <p>Someone may still be waiting.</p>
           </NoticeBox>
         ) : rows.length === 0 ? (
           <EmptyState message="Nobody is waiting on us" />
@@ -220,7 +220,7 @@ function HoldRow({ row, now }: { row: HeldTenant; now: number }) {
               <span className="text-body text-ink">{copy?.label ?? rule}</span>
               <div className="text-ink-muted">
                 {copy?.blocks ??
-                  "This console does not know this rule. The account is held by it all the same — open the account."}
+                  "Unknown hold. Open the account."}
               </div>
             </li>
           );

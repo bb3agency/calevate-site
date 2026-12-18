@@ -315,7 +315,7 @@ function InviteForm({
             className={FIELD}
           />
           <span className={FIELD_HINT}>
-            A live key to this client&apos;s account, so it goes straight to their inbox.
+            The link goes only to this inbox.
           </span>
         </div>
         <div>

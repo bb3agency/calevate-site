@@ -359,8 +359,7 @@ function LotsView({ wallet, onAct }: { wallet: Credits; onAct: (act: Act) => voi
         <div>
           <EmptyState message="No open lots" />
           <p className="text-center text-meta text-ink-muted">
-            Either nothing has been credited yet, or every lot has been spent. A negative
-            balance is overdraft: the next payment repays it before a new lot opens.
+            Nothing credited yet, or all spent. The next payment repays any overdraft first.
           </p>
         </div>
       ) : (

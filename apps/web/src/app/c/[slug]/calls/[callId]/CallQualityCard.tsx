@@ -30,7 +30,7 @@ type Turn = NonNullable<CallDetail["timeline"]>[number];
 const SIGNAL_WORDS: Record<Signal["kind"], string> = {
   slow_reply: "A reply took over 5 seconds",
   no_answer_from_model: "Agent had no answer and said sorry",
-  own_key_failed: "Agent's AI key failed; it said sorry",
+  own_key_failed: "Agent hit a fault and said sorry",
   voice_failed: "Voice dropped; caller may have heard silence",
   lead_captured: "Agent took the caller's details",
   conversation_escalated: "Agent handed over to a person",
@@ -155,7 +155,7 @@ function TurnTable({ turns }: { turns: Turn[] }) {
     <ScrollRegion label="Each turn's wait" className="mt-4">
       <table className="w-full text-meta tabular-nums">
         <caption className="mb-1 text-left text-ink-muted">
-          Each turn, ms after the caller stops. “Est.” is estimated.
+          Reply wait in ms (1000 = 1 second). “Est.” = estimate.
         </caption>
         <thead>
           <tr className="text-left text-ink-muted">

@@ -195,7 +195,7 @@ describe("what the page offers", () => {
     const { container } = await render(VERIFIED);
     await screen.findByText("What we hold about your business");
     expect(container.textContent).toContain(
-      "That is the whole record. There is nothing else stored about your identity.",
+      "That is the whole record. Nothing else about you is stored.",
     );
   });
 });
@@ -220,7 +220,7 @@ describe("the refusals stated on the page", () => {
     const inbound = text.indexOf("Incoming calls still work.");
     expect(inbound).toBeGreaterThan(-1);
     expect(inbound).toBeLessThan(text.indexOf("Steps to open outgoing calls"));
-    expect(text).toContain("Incoming calls: unaffected, on every plan.");
+    expect(text).toContain("Incoming calls keep working.");
   });
 
   it("refuses identity documents in words, not only in the schema", async () => {
@@ -229,7 +229,7 @@ describe("the refusals stated on the page", () => {
     expect(text).toContain("Only a masked owner ID.");
     expect(text).toContain("We do not accept a copy of an Aadhaar card, and we never take a full Aadhaar number.");
     expect(text).toContain("The document itself is never sent to us or stored.");
-    expect(text).toContain("Verification is ours to do, not yours to declare.");
+    expect(text).toContain("Only our check sets your status.");
   });
 
   it("puts the steps above the explanation", async () => {
@@ -238,7 +238,7 @@ describe("the refusals stated on the page", () => {
     const { container } = await unverified();
     const text = container.textContent ?? "";
     const steps = text.indexOf("Steps to open outgoing calls");
-    const consequences = text.indexOf("What this affects while it is outstanding");
+    const consequences = text.indexOf("What waits until you're verified");
     expect(steps).toBeGreaterThan(-1);
     expect(consequences).toBeGreaterThan(steps);
   });

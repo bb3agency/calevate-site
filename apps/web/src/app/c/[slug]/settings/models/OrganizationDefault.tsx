@@ -102,10 +102,8 @@ export function OrganizationDefault({
                 and this is added to it (`plans.llm_model_surcharge`). One span inside the
                 flex <li>, so the link stays inline text rather than its own flex item. */}
               <span>
-                A tier&apos;s figure is ADDED to your plan&apos;s per-minute
-                rate for the minutes your agents run it, as its own line naming
-                the tier; your plan&apos;s own rate does not change. What you are
-                actually billed for the month is on the{" "}
+                A model&apos;s extra charge is added to your per-minute rate, as
+                its own line. What you paid this month is on the{" "}
                 <Link
                   href={href(`/c/${slug}/billing?tab=usage`)}
                   className="font-medium underline underline-offset-2 hover:text-ink touch:py-3.5"
@@ -117,16 +115,14 @@ export function OrganizationDefault({
             </li>
             <li>
               <span>
-                One agent can be put on a different tier from the rest: open it
-                from{" "}
+                Want one agent on a different model? Open it in{" "}
                 <Link
                   href={href(`/c/${slug}/agents`)}
                   className="font-medium underline underline-offset-2 hover:text-ink touch:py-3.5"
                 >
                   Agents
                 </Link>{" "}
-                and choose on its Model section. It then ignores this setting
-                until you put it back on the business default.
+                and pick under Model. It keeps that choice.
               </span>
             </li>
           </ul>

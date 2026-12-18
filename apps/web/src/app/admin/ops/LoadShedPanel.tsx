@@ -54,22 +54,22 @@ const LOAD_SHED: Record<LoadShedMode, LoadShedNote> = {
   normal: {
     now: "Everything is working normally.",
     blast:
-      "Takes the platform out of its protective slowdown: clients can make changes again, and new self-serve sign-ups reopen.",
+      "Clients can make changes again. Self sign-up reopens.",
   },
   reduced: {
-    now: "Clients can’t make changes right now — launching campaigns, saving agents and adding leads are paused. They can still view everything.",
+    now: "Clients can view, but not change, anything.",
     blast:
-      "Clients stop being able to make changes — launching a campaign, saving an agent, adding a lead. They can still view everything, and a campaign that is already running keeps dialling (a running campaign doesn’t depend on the website). New self-serve sign-ups are turned away.",
+      "Clients can view but not change anything. Running campaigns keep dialling. Self sign-up closes.",
   },
   emergency: {
-    now: "Clients can’t make changes right now — launching campaigns, saving agents and adding leads are paused. They can still view everything.",
+    now: "Clients can view, but not change, anything.",
     blast:
-      "Pauses exactly what “Reduced” pauses. Today this is a louder label for the same thing, not a stricter one — choose it to signal how serious the situation is, not because it stops more.",
+      "Same pause as Reduced, with a louder label. It stops nothing more.",
   },
   maintenance: {
-    now: "Planned downtime: clients can’t view or change anything. Only calls, sign-in and this operations console keep working.",
+    now: "Planned downtime. Only calls, sign-in and this console work.",
     blast:
-      "Client screens go dark — a client opening their dashboard sees a “temporarily unavailable” message. Live calls are unaffected, so no lead is lost. This operations console keeps working, so you can always bring the platform back.",
+      "Client screens go dark and show “temporarily unavailable”. Live calls and this console keep working.",
   },
 };
 
@@ -142,8 +142,7 @@ export function LoadShedPanel({ state, access }: { state: PlatformState; access:
           <p className="mt-1">
             {note?.now ?? (
               <>
-                This console has no description for that mode, so treat it as unknown until
-                someone can confirm what it does.
+                This console has no description for that mode. Treat it as unknown.
               </>
             )}
           </p>
@@ -217,8 +216,7 @@ export function LoadShedPanel({ state, access }: { state: PlatformState; access:
               </p>
               <p className="mt-1 text-ink-muted">{LOAD_SHED[target].blast}</p>
               <p className="mt-1 text-meta text-ink-muted">
-                This does not stop a campaign that is already running, and it never affects
-                inbound calls.
+                Running campaigns and inbound calls are not affected.
               </p>
             </div>
           </div>
@@ -238,8 +236,7 @@ export function LoadShedPanel({ state, access }: { state: PlatformState; access:
             />
             {valid.error("reason")}
             <span className={FIELD_HINT}>
-              Whoever finds the platform slowed reads this to decide whether the condition
-              still holds.
+              Helps the next person decide if it still applies.
             </span>
           </label>
 

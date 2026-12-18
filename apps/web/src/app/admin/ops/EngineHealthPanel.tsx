@@ -58,11 +58,10 @@ export function EngineHealthPanel() {
       title={title}
       info={
         <p>
-          {data.hold_after_dial_failures} failed dials in a row hold every dial on the platform
-          (page <code>engine_dial_hold</code>); clients then see &ldquo;calls are paused&rdquo; and
-          their test calls are paused. A read probe every 30 seconds lifts it. Separately,{" "}
-          {data.outage_after_failures} failed requests of any kind in a row is an outage run: saved
-          changes wait it out instead of giving up.
+          {data.hold_after_dial_failures} failed dials in a row pause all dialling (page{" "}
+          <code>engine_dial_hold</code>) and clients see &ldquo;calls are paused&rdquo;. A check
+          every 30 seconds lifts it. {data.outage_after_failures} failed requests in a row is an
+          outage: saved changes wait instead of failing.
         </p>
       }
     >

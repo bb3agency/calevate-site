@@ -62,8 +62,8 @@ export function ReplyLengthPanel({
       </h3>
       <p className="max-w-prose text-body text-ink-muted">
         {inherited
-          ? `Replies are held to ${String(data.effective)} tokens, the platform setting.`
-          : `Replies are held to ${String(data.effective)} tokens, set for this agent. The platform setting is ${String(data.default)}.`}
+          ? `Longest reply: ${String(data.effective)} tokens, the platform setting.`
+          : `Longest reply: ${String(data.effective)} tokens, for this agent (platform: ${String(data.default)}).`}
       </p>
       <RestrictionNote reason={write.reason} />
       <form
@@ -76,7 +76,7 @@ export function ReplyLengthPanel({
       >
         <NumberField
           label="Longest reply, in tokens"
-          hint={`${String(data.min)} to ${String(data.max)}. A reply that reaches it is cut off mid-sentence. Empty uses the platform setting.`}
+          hint={`${String(data.min)} to ${String(data.max)}. Longer replies are cut off. Empty uses the platform setting.`}
           value={draft}
           onChange={(next) => {
             setSaved(false);

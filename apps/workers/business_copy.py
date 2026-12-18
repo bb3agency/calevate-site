@@ -470,7 +470,7 @@ _TYPE_LINE: Final = "Business type:"
 #: The only capabilities the type line may ground (`ground_capabilities`).
 _TYPE_GROUNDS: Final = frozenset({"health_business"})
 #: Why a verdict was kept as unknown, for the admin panel (`tenancy.explain_problem`).
-UNGROUNDED_RULE: Final = "no words of the owner's show it, so it stays unknown"
+UNGROUNDED_RULE: Final = "the owner's details do not say"
 
 
 def evidence_of(description: str) -> str:

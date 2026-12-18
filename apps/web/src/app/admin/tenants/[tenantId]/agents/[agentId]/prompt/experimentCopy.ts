@@ -34,16 +34,16 @@ export function concludeMessage(data: ConcludeExperimentOut): string {
   if (!data.changed) {
     return (
       `This test had already ended, promoting variant ${data.promoted_label}. ` +
-      "Nothing was published again — reload to see the version it produced."
+      "Reload to see it."
     );
   }
   return (
     `Promoted variant ${data.promoted_label} as v${data.new_version}.` +
     (data.applied
       ? data.engine_synced
-        ? " The voice platform has it."
-        : " The agent is switched off, so no caller hears it yet."
-      : " It is STAGED — press Apply to live calls, in Live, to put it on live calls.")
+        ? " Callers hear it now."
+        : " The agent is off, so no caller hears it yet."
+      : " It waits for Apply to live calls, in Live.")
   );
 }
 
@@ -66,9 +66,8 @@ export function rateReading(variant: ExperimentVariant): string {
   const reading = `${pct(variant.rate)} (${pct(variant.rate_low)}–${pct(variant.rate_high)})`;
   if (variant.inbound_completed === 0) return reading;
   return (
-    `${reading} · includes ${variant.inbound_completed} inbound call` +
-    `${variant.inbound_completed === 1 ? "" : "s"} this arm's line answered, which were ` +
-    `not split between the arms`
+    `${reading}, includes ${variant.inbound_completed} inbound call` +
+    `${variant.inbound_completed === 1 ? "" : "s"} not split between versions`
   );
 }
 

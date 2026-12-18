@@ -129,12 +129,12 @@ export function TmRegistrationPanel({
             and no consequence has to remember the rule; reading it here, they do not. */}
         <NoticeBox
           tone={live ? "ok" : "warn"}
-          title={live ? "LIVE. On record" : "Not required for outbound"}
+          title={live ? "Live and on record" : "Not required for outbound"}
         >
           <p className="mt-1">
             {live
               ? "Kept on record. No outbound gate asks for this registration."
-              : "WHYB Voice does not register as a telemarketer and no outbound gate asks for this. Outbound needs each client's verified KYC and accepted no-cold-calls pledge instead."}
+              : "Outbound needs each client's verified KYC and no-cold-calls pledge instead."}
           </p>
         </NoticeBox>
 

@@ -65,4 +65,4 @@ export function workedMonthRows(
 
 /** Said beside every worked month: it illustrates the card and promises nothing. */
 export const WORKED_MONTH_CAVEAT =
-  "An example, not a quote: you pay for the minutes your agents actually talk, and a call nobody answers costs nothing.";
+  "An example, not a quote. You pay for talk time only; unanswered calls are free.";

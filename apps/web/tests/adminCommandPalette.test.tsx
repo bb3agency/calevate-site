@@ -134,7 +134,7 @@ describe("the admin command palette", () => {
   it("says when clients could not be searched, and keeps pages working", async () => {
     await mount({ "/v1/admin/tenants": problem(503, { title: "Unavailable", retryable: true }) });
     await openWithButton();
-    expect(await screen.findByText(/Clients could not be searched right now/)).toBeTruthy();
+    expect(await screen.findByText(/Client search is down/)).toBeTruthy();
     expect(screen.getByRole("option", { name: /Client health/ })).toBeTruthy();
   });
 

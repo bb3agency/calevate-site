@@ -46,17 +46,14 @@ export function DltDetails({ registration }: { registration: PeRegistration }) {
           <Disclosure variant="inline" headingLevel={3} title="Details" showLabel="Open" hideLabel="Close">
             <div className="space-y-3 pt-2">
               <p className="text-body text-ink-muted">
-                {registration.is_active
-                  ? "Kept on record. Outgoing calls do not depend on it."
-                  : "Not needed for outgoing calls, which depend on your verified business and the no-cold-calls pledge. Kept here for the record."}
+                Kept for the record. Outgoing calls don&apos;t need it.
               </p>
               <DltStatuses registration={registration} />
               <DltOnFile registration={registration} />
               {/* `term="registrar"` attaches the glossary's explanation to a word already in the
                   sentence, without adding copy. */}
               <p className="text-meta text-ink-muted">
-                We record this against the <Term id="dlt" term="registrar" /> on your behalf and
-                cannot change what it says. There is no control here that sets your own status.
+                Read from the <Term id="dlt" term="registrar" />. We can&apos;t change it.
               </p>
             </div>
           </Disclosure>
@@ -81,7 +78,7 @@ function DltStatuses({ registration }: { registration: PeRegistration }) {
           {entity?.next ??
             (registration.recorded
               ? "Ask us what this state means for your campaigns."
-              : "Nothing has been filed with the registrar for your business yet. Ask us to start it.")}
+              : "Not filed yet. Ask us to start it.")}
         </dd>
       </div>
       <div>
@@ -93,7 +90,7 @@ function DltStatuses({ registration }: { registration: PeRegistration }) {
           {link?.next ??
             (registration.recorded
               ? "Ask us where this authorisation stands."
-              : "This authorisation follows the registration above; there is nothing to authorise until that exists.")}
+              : "Comes after the registration above.")}
         </dd>
         <WhybTelemarketerId registration={registration} />
       </div>
@@ -123,19 +120,17 @@ function WhybTelemarketerId({ registration }: { registration: PeRegistration }) 
   if (id === "") {
     return (
       <dd className="mt-1 text-ink-muted">
-        We do not hold a <Term id="tm" term="telemarketer" /> registration, so there is
-        nothing for you to authorise against on the registrar&apos;s portal. Outgoing calls do
-        not depend on it: they need your verified business and the no-cold-calls pledge.
+        Our <Term id="tm" term="telemarketer" /> number isn&apos;t issued yet. Nothing to
+        authorise for now. Outgoing calls don&apos;t need it.
       </dd>
     );
   }
   return (
     <dd className="mt-1 text-ink-muted">
-      The registrar asks for the telemarketer&apos;s registration number when you make that
-      authorisation. Ours is <span className="font-mono text-ink">{id}</span>
+      The registrar asks for our telemarketer number. It is <span className="font-mono text-ink">{id}</span>
       {registration.whyb_tm_active
         ? "."
-        : " — though our registration is not active yet, so the authorisation cannot complete until it is."}
+        : ". It is not active yet, so this can't finish yet."}
     </dd>
   );
 }

@@ -51,7 +51,7 @@ export function MarginPanel({ tenantId }: { tenantId: string }) {
   const trialCost = !isZeroMoney(data.trial_cost_inr);
 
   return (
-    <Section panel headingLevel={3} title={`Margin · ${formatBillingMonth(data.month)}`} info={info}>
+    <Section panel headingLevel={3} title={`Margin for ${formatBillingMonth(data.month)}`} info={info}>
       <MetricRow className="border-b-0 pb-0">
         <Metric label="Revenue" value={formatINRExact(data.revenue_inr)} />
         <Metric
@@ -62,7 +62,7 @@ export function MarginPanel({ tenantId }: { tenantId: string }) {
           <Metric
             label="Trial calls we cover"
             value={formatINRExact(data.trial_cost_inr)}
-            hint="Free trial calls: an acquisition cost, not in the margin."
+            hint="Free trial calls, not in the margin."
           />
         )}
         <Metric

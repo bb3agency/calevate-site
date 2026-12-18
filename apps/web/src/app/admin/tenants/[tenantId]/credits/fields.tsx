@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 
 import { FIELD_HINT, FIELD_LABEL } from "@/components/ui";
+import { Why } from "@/components/why";
 
 /**
  * The labelled field the credits screens share.
@@ -29,12 +30,15 @@ export function Field({
   label,
   id,
   hint,
+  why,
   error,
   children,
 }: {
   label: string;
   id: string;
   hint: string;
+  /** The reasoning behind the hint, opened by a "Why?" tap so the hint stays one line. */
+  why?: string;
   error: string | null;
   children: ReactNode;
 }) {
@@ -50,6 +54,12 @@ export function Field({
       <div className="mt-1">{children}</div>
       <span id={`${id}-hint`} className={FIELD_HINT}>
         {hint}
+        {why ? (
+          <>
+            {" "}
+            <Why inline>{why}</Why>
+          </>
+        ) : null}
       </span>
       {error && (
         <span

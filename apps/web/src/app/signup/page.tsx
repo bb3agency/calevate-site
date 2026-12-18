@@ -673,7 +673,7 @@ function SignupForm() {
           ) : null}
           {showSlug && mustChooseSlug ? (
             <p className="-mt-3 text-meta text-ink-muted">
-              Choose a web address: 3-40 characters of a-z, 0-9 and -.
+              Use 3 to 40 small letters, numbers or hyphens.
             </p>
           ) : null}
 

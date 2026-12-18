@@ -142,11 +142,11 @@ export function FollowUpsScreen() {
       <PageTop
         summary={
           <>
-            Steps each lead goes through on its own: calls, waits, messages.
+            Automatic calls and messages for each lead.
             {rows?.length ? (
               <>
                 {" "}
-                <b>{formatCount(on)} on</b>, {formatCount(running)} running now, {formatCount(reached)} reached the goal in 30 days.
+                <b>{formatCount(on)} on</b>, {formatCount(running)} going now, {formatCount(reached)} reached the goal (30 days).
               </>
             ) : null}
           </>

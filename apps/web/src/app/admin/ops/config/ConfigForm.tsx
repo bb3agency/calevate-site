@@ -203,8 +203,7 @@ export function ConfigForm({
           title="The rate card was refused. Nothing was saved"
         >
           <p className="mt-1">
-            WHYB Voice will not record a card that sells a minute for less than it costs, or one
-            whose rates stop falling as the packs get bigger.
+            A minute can&apos;t sell below cost, and bigger packs must cost less a minute.
           </p>
           <ul className="mt-2 list-disc space-y-1 pl-5">
             {cardRefusals.map((sentence) => (
@@ -434,8 +433,8 @@ function ValueMoved({
     >
       <p className="mt-1">
         {refused
-          ? "Someone else changed this setting between the value you were shown and the moment you pressed Save."
-          : "Someone else changed this setting since you opened this form. Nothing you chose has been sent."}
+          ? "It changed after you opened it."
+          : "Nothing you chose has been sent."}
       </p>
       {refused && serverSaid && <p className="mt-1">The server said: {serverSaid}</p>}
       <p className="mt-2">

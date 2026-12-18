@@ -145,7 +145,7 @@ export function useEndpointOptions(session: Session): UseQueryResult<EndpointOpt
           title: "The integration options could not be read",
           detail: "The list of events did not arrive in a shape we understand.",
           remediation:
-            "Reload the page. If it keeps happening, tell us — this console may be out of step with the API.",
+            "Reload the page. If it keeps happening, contact us.",
           retryable: false,
         });
       }

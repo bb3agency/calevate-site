@@ -71,7 +71,7 @@ const PLACE: Record<JourneyStep, string> = {
 
 /** Its calls out are held (`engine/carrier_refusals`), and the daily reading never lifts that. */
 const SUSPENDED =
-  "Its documents are suspended, so its calls out are held. Once the phone company lifts it, press Check now.";
+  "Suspended: calls out are held. Once the phone company lifts it, press Check now.";
 
 function isSuspended(client: ClientJourney): boolean {
   return client.application?.status === "suspended";
@@ -96,7 +96,7 @@ export function NewNumbersScreen() {
 
   return (
     <div className={ADMIN_PAGE_WIDE}>
-      <PageHeader description="Each client needs a number of its own where calls will run. Its old one works until then." />
+      <PageHeader description="Move each client to its own new number. The old one works until then." />
       <RestrictionNote reason={write.reason} />
       {accounts.error != null && (
         <ProblemNotice error={accounts.error} onRetry={() => void accounts.refetch()} />
@@ -104,7 +104,7 @@ export function NewNumbersScreen() {
       {accounts.data && places.length === 0 && (
         <EmptyState
           message="No phone-number account is set up yet."
-          hint="Set up the next engine first. Clients can be asked for their papers after that."
+          hint="Set one up before asking clients for papers."
           action={
             <Link href="/admin/ops/engine" className={PRIMARY_BUTTON_SM}>
               Set up an engine

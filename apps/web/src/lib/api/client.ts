@@ -304,7 +304,7 @@ export class TransportProblem extends ApiProblem {
           ? "Stay on this page and try again."
           : "Try again in a moment. If it keeps happening, contact us."
         : interrupted
-          ? "Check whether it did before you try again, and stay on this page until it finishes."
+          ? "Check whether it did before you try again."
           : "Check whether it did before you try again. If it keeps happening, contact us.",
       retryable: true,
       // `ProblemNotice` renders this as the support reference for `transient`, and it is
@@ -390,7 +390,7 @@ export class TimeoutProblem extends ApiProblem {
       // report rather than as an explanation.
       detail: `No answer after ${Math.max(1, Math.round(timeoutMs / 1000))} seconds, so we stopped waiting.`,
       // Not "nothing happened": we stopped listening, not the server (see above).
-      remediation: "Check your internet connection and try again. If you were saving something, check whether it went through first.",
+      remediation: "Check your internet connection and try again. If you were saving, check it first.",
       retryable: true,
     });
     this.name = "TimeoutProblem";

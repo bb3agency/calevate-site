@@ -264,8 +264,7 @@ export function OpsSurface() {
     <div className="max-w-3xl space-y-10 pb-12">
       <div className="space-y-4">
         <p className="text-body text-ink-muted">
-          Platform-wide switches. Every one applies to every client at once and needs
-          a reason.
+          Platform-wide switches. Each affects every client and needs a reason.
         </p>
 
         <OpsStatusStrip platform={platform} deadLetters={deadLetters} engineDrift={engineDrift} />
@@ -327,8 +326,8 @@ export function OpsSurface() {
           title="What the voice platform is running"
           info={
             <p>
-              A sweep reads every engine agent (one per live inbound line, running campaign, test copy and script test arm) back off the voice platform and compare them with what
-              we published. They only ever read; nothing here re-publishes.
+              Each engine agent (per live line, running campaign, test copy and script test) is
+              read back from the voice platform and compared with what we published. Read only.
             </p>
           }
         >

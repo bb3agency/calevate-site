@@ -189,7 +189,7 @@ export function OverrideForm({
         onChange={(next) => setDraft((was) => ({ ...was, confirm: next }))}
         placeholder={chosen ? chosen.lot_id : "choose a lot first"}
         disabled={chosen === null}
-        hint="The id of the lot above, typed out. It is different every time, so it cannot become muscle memory the way a fixed word would."
+        hint="Type the lot's id from above."
       />
 
       {!write.allowed && <RestrictionNote reason={write.reason} />}

@@ -200,7 +200,7 @@ function ChangeIt({ scriptHref, speakHref, callHref }: { scriptHref: string; spe
       <h3 id="first-call-change" className="text-heading text-ink">
         Want it to say something different?
       </h3>
-      <Why>What it says belongs to this work. How every agent speaks is your company training.</Why>
+      <Why>Its words are set per job. How all agents speak is company training.</Why>
       <div className="mt-2 flex flex-wrap gap-2">
         <Link href={scriptHref} className={SECONDARY_BUTTON}>
           <PencilLine aria-hidden className="h-4 w-4" />
@@ -304,7 +304,7 @@ export function TeamStep({
               </span>
               <div className="min-w-0 flex-1">
                 <p className="text-body font-semibold text-ink">{FIRST.leadForm}</p>
-                <Why>New enquiries reach {agent.name} in minutes, so it can ring them while they care.</Why>
+                <Why>New enquiries reach {agent.name} in minutes, so it calls while they are keen.</Why>
               </div>
               <Link href={href(`/c/${session.orgSlug}/lead-sources`)} className={`${SECONDARY_BUTTON_SM} shrink-0`}>
                 Connect

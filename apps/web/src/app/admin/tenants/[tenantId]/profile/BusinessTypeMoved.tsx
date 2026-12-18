@@ -42,8 +42,7 @@ export function BusinessTypeMoved({
   if (!option.has_standard_set) {
     return (
       <p className="mt-2">
-        Its campaigns and lines keep the lists they have. This business type has no standard set,
-        so change them by hand on{" "}
+        Lists stay as they are. This type has no standard set, so change them on{" "}
         <Link href={leadDetails} className="font-semibold text-brand-strong hover:underline">
           Lead details
         </Link>

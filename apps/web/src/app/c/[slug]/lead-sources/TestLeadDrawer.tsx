@@ -73,10 +73,10 @@ export function TestLeadDrawer({
             >
               <p className="font-medium">
                 {result.would_call
-                  ? "A real submission like this WOULD get a call."
-                  : "A real submission like this would NOT get a call."}
+                  ? "A lead like this would get a call."
+                  : "A lead like this would not get a call."}
               </p>
-              <p className="mt-1">That is the answer right now. Real leads are checked again.</p>
+              <p className="mt-1">Right now. Real leads are checked again.</p>
             </div>
             <ul className="divide-y divide-line">
               {result.steps.map((step) => (

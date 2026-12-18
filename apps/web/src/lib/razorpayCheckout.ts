@@ -135,12 +135,9 @@ export function checkoutUnavailableProblem(): ApiProblem {
     kind: "transient",
     type: "urn:whyb:browser/checkout_unavailable",
     title: "We could not open the payment window",
-    detail:
-      "The secure payment window did not load in this browser, so nothing has been charged.",
+    detail: "The payment window did not open, so nothing has been charged.",
     remediation:
-      "Check your connection and try again. A browser extension or an office network that " +
-      "blocks payment scripts will also cause this — another browser usually works. You can " +
-      "always pay by bank transfer instead: ask us for the details.",
+      "Try again, or use another browser. You can also pay by bank transfer: ask us.",
     retryable: true,
   });
 }
@@ -166,8 +163,8 @@ export function paymentFailedProblem(): ApiProblem {
     title: "The payment did not go through",
     detail: "The payment was not completed, so no credit has been added to your account.",
     remediation:
-      "You can try again with the same or a different payment method. If your bank shows " +
-      "the amount debited, send us the reference on this page and we will trace it.",
+      "Try again with the same or a different payment method. Money taken by your bank? " +
+      "Send us the reference on this page.",
     retryable: true,
   });
 }

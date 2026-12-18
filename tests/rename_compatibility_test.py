@@ -68,6 +68,14 @@ def test_a_stored_acceptance_still_names_the_words_it_recorded() -> None:
     assert statements.statement_for(statements.statement_version()) == statements.statement_text()
 
 
+def test_a_statement_revision_never_written_is_refused() -> None:
+    """FAILS IF: a stored version naming no known revision quietly reads as today's words."""
+    from apps.api.legal import statements
+
+    with pytest.raises(ValueError, match="no statement revision"):
+        statements.statement_for("9+pre-review")
+
+
 def test_a_bolna_call_placed_before_the_rename_is_still_ours() -> None:
     """FAILS IF: a call dialled just before the switch stops matching its row."""
     from apps.api.engine import bolna

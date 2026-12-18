@@ -183,9 +183,8 @@ function SentStep({ row }: { row: VendorDeletion }) {
     >
       {row.email_unconfirmed && (
         <p className="text-meta text-ink-muted">
-          We started emailing this request and could not tell whether it went. Check the sent
-          mail for reference {row.task_id}. If it went, record it as sent; if not, send it
-          yourself first. It is not emailed again by itself.
+          Not sure this email went. Check sent mail for {row.task_id}; if missing, send it
+          yourself. It is not emailed again by itself.
         </p>
       )}
       <label className="block">

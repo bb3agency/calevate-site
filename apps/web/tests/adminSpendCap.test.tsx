@@ -378,7 +378,7 @@ describe("which flag the panel believes", () => {
       "Not capped. The spend cap is not stopping this client",
     );
     expect(container.textContent).toContain(
-      "The client directory shows this account as capped",
+      "The client directory says capped",
     );
     expect(container.textContent).toContain("closed month");
   });

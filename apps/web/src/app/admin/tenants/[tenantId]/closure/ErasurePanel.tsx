@@ -1,6 +1,7 @@
 "use client";
 
 import { Section } from "@/components/console/section";
+import { Why } from "@/components/why";
 import { useState } from "react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
@@ -67,9 +68,11 @@ export function ErasurePanel({
       <Section panel headingLevel={3} title="Data erasure" className="border-danger-line!">
         <ProblemNotice error={filed.error} onRetry={() => void filed.refetch()} />
         <p className="mt-3 text-body text-ink-muted">
-          Until this reads, we cannot tell you whether this client&apos;s data has already
-          been erased — so the erasure form stays closed. Filing a second one would start a
-          destructive job over the top of a running one.
+          Erase is hidden until this loads.{" "}
+          <Why inline>
+            We cannot tell yet whether their data is already erased, and a second erasure would run
+            on top of the first.
+          </Why>
         </p>
       </Section>
     );
@@ -82,10 +85,10 @@ export function ErasurePanel({
       <Section panel headingLevel={3} title="Data erasure" className="border-danger-line!">
         <p className="text-body text-ink-muted">
           {existing.status === "completed"
-            ? `This client's data was erased on ${formatIST(existing.completed_at ?? existing.requested_at)}. The certificate below is the record.`
-            : "An erasure has been filed for this client and is running. It cannot be cancelled."}
+            ? `Data erased on ${formatIST(existing.completed_at ?? existing.requested_at)}.`
+            : "Erasing now. This cannot be cancelled."}
         </p>
-        <p className="mt-2 text-meta text-ink-muted">Reason recorded: {existing.reason}</p>
+        <p className="mt-2 text-meta text-ink-muted">Reason: {existing.reason}</p>
         {existing.proof && (
           <ul className="mt-3 space-y-1 text-meta text-ink-muted">
             <li>Calls stripped: {existing.proof.scope.calls_erased ?? "not recorded"}</li>
@@ -130,13 +133,15 @@ export function ErasurePanel({
         <RestrictionNote reason={access.reason} />
         <NoticeBox tone="stop">
           <p>
-            This destroys every caller record {tenantName} holds (call numbers, summaries,
-            transcripts, extracted fields, CRM leads, the records we sent to their CRM and
-            the audio past its 90-day legal retention floor) and marks the client deleted.
-            It cannot be undone. Export their data first: nothing here produces the bundle.
-            Billing ledgers, consent records, do-not-call entries and the knowledge base are
-            kept, and the certificate says so.
+            Deletes every caller record {tenantName} holds. It cannot be undone. Export their data
+            first.
           </p>
+          <Why label="What is deleted and kept" className="mt-1">
+            Deleted: call numbers, summaries, transcripts, captured details, CRM leads, the records
+            we sent to their CRM, and audio past its 90-day legal hold. The client is marked
+            deleted. Kept: billing records, consent records, do-not-call entries and the knowledge
+            base; the certificate says so. Nothing here makes the export.
+          </Why>
         </NoticeBox>
 
         <div>

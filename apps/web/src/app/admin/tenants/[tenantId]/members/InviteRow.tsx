@@ -149,8 +149,8 @@ export function InviteRow({
       >
         <div className="space-y-4">
           <p className="text-body text-ink-muted">
-            Sends this invitation to a DIFFERENT address, for a mistyped or dead mailbox.
-            The new address is your assertion: using the link does not verify it.
+            Sends it to a different address, for a mistyped or dead mailbox. Using the link does
+            not verify the new address.
           </p>
           <div>
             <label htmlFor={`resend-email-${invite.id}`} className={FIELD_LABEL}>

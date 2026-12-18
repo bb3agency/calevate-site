@@ -89,7 +89,7 @@ export function OwnerInvitePanel({ created }: { created: { id: string; slug: str
       panel
       headingLevel={3}
       title="Invite the owner"
-      description="We send the owner a single-use link that is valid for 72 hours. We only keep a fingerprint of it, so it is never shown here and cannot be recovered."
+      description="A one-time link, valid for 72 hours. It is never shown here."
     >
         <div className="space-y-4">
 

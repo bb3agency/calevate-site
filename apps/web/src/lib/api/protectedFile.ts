@@ -4,7 +4,7 @@ import { apiRequest, type Session } from "./client";
 export class ViewerBlockedError extends Error {
   constructor() {
     super(
-      "Your browser blocked the new tab, so the file was not opened. Allow pop-ups for this site, then try again.",
+      "Your browser blocked the new tab. Allow pop-ups for this site, then try again.",
     );
     this.name = "ViewerBlockedError";
   }

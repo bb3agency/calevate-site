@@ -90,8 +90,7 @@ export function AnnouncementForm({
           )}
         </div>
         <p className="text-meta text-ink-muted">
-          Clients see it above their top bar on every page until it ends or they dismiss it. A
-          phone shows the same strip, wrapped.
+          Shows on every client page until it ends or is closed.
         </p>
       </section>
 
@@ -246,7 +245,7 @@ function TenantPicker({
     <Combobox
       label="Client"
       hint="Type part of the business name or its address."
-      error={error ?? (tenants.error ? "Clients could not be searched. Try again in a moment." : null)}
+      error={error ?? (tenants.error ? "Client search failed. Try again." : null)}
       options={options}
       value={value}
       disabled={disabled}

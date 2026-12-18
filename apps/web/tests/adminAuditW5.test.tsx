@@ -115,7 +115,7 @@ describe("admin wire codes shown as the console's own words", () => {
       [ADMIN_ME_PATH]: ME,
       [`/v1/admin/tenants/${TENANT}/margin`]: MARGIN,
     });
-    expect(await screen.findByText("Margin · August 2026")).toBeTruthy();
+    expect(await screen.findByText("Margin for August 2026")).toBeTruthy();
     expect(screen.queryByText(/2026-08/)).toBeNull();
   });
 

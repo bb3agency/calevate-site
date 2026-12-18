@@ -76,7 +76,7 @@ export function ExperimentPanel({
     <Section
       title="Script test"
       headingLevel={3}
-      info="Two published scripts against comparable outbound traffic. Which arm a call ran is recorded on the call, so the attribution never changes when the split does."
+      info="Two scripts tried on similar outbound calls. Each call records which script it used, so results stay right if the split changes."
     >
       <div className="space-y-4">
         <RestrictionNote reason={write.reason} />
@@ -92,7 +92,7 @@ export function ExperimentPanel({
              else. A Start form here would be a control built on rules we never read. */
           state.error == null && (
             <p className="text-meta text-ink-muted">
-              Script-test state is unavailable for this agent.
+              Could not load this agent&apos;s script test.
             </p>
           )
         ) : (
@@ -134,8 +134,7 @@ export function ExperimentPanel({
                   Stop, keep the control
                 </ActionButton>
                 <span className="text-meta text-ink-muted">
-                  Promoting saves the winning script as a new version and applies it — the
-                  same Apply to live calls as the Live section.
+                  Promoting saves the winner and applies it.
                 </span>
               </div>
             ) : (

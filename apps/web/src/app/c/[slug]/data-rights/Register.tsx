@@ -310,10 +310,10 @@ function Certificate({ proof, requestId }: { proof: ErasureProof; requestId: str
           needs to be able to say when, not merely that. */}
       <p className="mt-2 text-meta text-ink-muted">
         {proof.scope.recordings_within_trai_floor === null
-          ? "This erasure ran before we started counting recordings inside the retention floor, so that figure is not on this certificate."
+          ? "Recordings held by law were not counted for erasures this old."
           : `${formatCount(proof.scope.recordings_within_trai_floor)} of these calls still had audio inside the mandatory retention period.`}
         {proof.scope.recording_hold_until !== null &&
-          ` That audio is not kept: the last of it is destroyed on ${formatIST(proof.scope.recording_hold_until)}.`}
+          ` The last of that audio is destroyed on ${formatIST(proof.scope.recording_hold_until)}.`}
       </p>
 
       <h4 className="mt-3 text-meta font-semibold text-ink">{COPY.erased}</h4>

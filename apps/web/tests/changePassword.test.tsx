@@ -205,7 +205,7 @@ describe("the client realm's account screen", () => {
 
     await waitFor(() =>
       expect(fieldMessage("New password")).toContain(
-        "That is the password you already have",
+        "That is your current password",
       ),
     );
     expect(screen.queryByText(AUTH)).toBeNull();
@@ -270,7 +270,7 @@ describe("the client realm's account screen", () => {
     expect(await screen.findByText(AUTH)).toBeTruthy();
     expect(
       screen.getByText(
-        "Too many attempts. Wait a few minutes before trying again.",
+        "Too many attempts. Wait a few minutes, then try again.",
       ),
     ).toBeTruthy();
   });

@@ -82,11 +82,9 @@ export function ScrubForm({
         }}
       >
         <p className="max-w-prose text-body text-ink-muted">
-          Files the provider&apos;s verdict, suppresses the numbers they blocked, and opens
-          this campaign&apos;s launch gate until midnight IST. It does not run a scrub.{" "}
-          <span className="font-semibold text-ink">
-            The record cannot be edited or removed afterwards.
-          </span>
+          Records the provider&apos;s result, blocks the numbers they flagged, and lets this
+          campaign launch until midnight IST. It does not run a scrub.{" "}
+          <span className="font-semibold text-ink">It cannot be edited or removed later.</span>
         </p>
 
         <RestrictionNote reason={write.reason} />
@@ -131,8 +129,7 @@ export function ScrubForm({
             className={`${FIELD} font-mono`}
           />
           <span id="scrub-ref-hint" className={FIELD_HINT}>
-            Makes this record checkable against their portal later. The same provider and
-            reference twice files nothing new.
+            Lets us check it on their portal later. Entered twice, it files nothing new.
           </span>
         </div>
         </div>
@@ -142,7 +139,7 @@ export function ScrubForm({
           value={draft.scrubbedAtInput}
           disabled={!write.allowed}
           onChange={(next) => set("scrubbedAtInput", next)}
-          hint="As their report states it, in Indian time, not your machine’s clock. The validity window ends at midnight IST on this date, so recording yesterday’s run does not open the gate today."
+          hint="As on their report, in India time. Good until midnight that day."
         />
 
         <div>
@@ -163,12 +160,10 @@ export function ScrubForm({
                 AND the survivors, and pasting the survivors suppresses everyone the scrub
                 cleared. By the time the counts come back it is done. */}
             <span className="font-semibold text-ink">
-              Paste the BLOCKED list — the numbers to take out of this campaign, not the ones
-              that survived.
+              Paste the BLOCKED list, not the numbers that survived.
             </span>{" "}
-            One per line or comma-separated; {formatWholeCount(String(pasted.length))} read so
-            far, up to {formatWholeCount(String(MAX_BLOCKED_NUMBERS))}. A clean scrub that
-            blocked nobody is a legitimate run: leave this empty.
+            One per line or commas. {formatWholeCount(String(pasted.length))} of up to{" "}
+            {formatWholeCount(String(MAX_BLOCKED_NUMBERS))} read. Leave empty if nobody was blocked.
           </span>
         </div>
 

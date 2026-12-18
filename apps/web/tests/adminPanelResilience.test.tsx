@@ -40,8 +40,8 @@ describe("a client overview panel", () => {
       [`/v1/admin/tenants/${TENANT}/business-copy`]: older,
     });
     expect(await screen.findByText("Takes bookings")).toBeTruthy();
-    expect(screen.getAllByText("Not judged yet").length).toBeGreaterThan(0);
-    expect(capabilityLine(undefined)).toBe("Not judged yet");
+    expect(screen.getAllByText("Not checked yet").length).toBeGreaterThan(0);
+    expect(capabilityLine(undefined)).toBe("Not checked yet");
     // The fixture the field was dropped from did carry one.
     expect(capabilities).toBeDefined();
   });
@@ -115,7 +115,7 @@ describe("a client overview panel", () => {
     });
     expect(await screen.findByText("What failed")).toBeTruthy();
     expect(screen.getByText("What the business does 'sells reason': too long")).toBeTruthy();
-    expect(screen.getByText(/did not pass our checks; what failed is listed below/)).toBeTruthy();
+    expect(screen.getByText("Last try did not pass our checks.")).toBeTruthy();
     expect(screen.getByText(/\(an operator asked\): Not refreshed/)).toBeTruthy();
   });
 

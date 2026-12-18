@@ -265,7 +265,7 @@ export function CallWordsScreen() {
                 what to add. Until then those checks miss what is not listed.{" "}
               </>
             ) : null}
-            The words each call check listens for, in every language. A save is used on calls within a minute.
+            The words each call check listens for, per language. Saves apply within a minute.
           </>
         }
       />

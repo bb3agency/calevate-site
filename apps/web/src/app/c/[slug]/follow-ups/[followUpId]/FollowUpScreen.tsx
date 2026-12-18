@@ -141,7 +141,7 @@ export function FollowUpScreen({ followUpId }: { followUpId: string }) {
                 <span>Published {formatIST(data.live_version.published_at)}</span>.{" "}
               </>
             ) : null}
-            <b>{formatCount(running)}</b> running now, <b>{formatCount(data.counts.goal_30d)}</b> reached the goal in 30 days.
+            <b>{formatCount(running)}</b> going now, <b>{formatCount(data.counts.goal_30d)}</b> reached the goal (30 days).
           </>
         }
         actions={

@@ -245,7 +245,7 @@ describe("the trial control on the credits screen", () => {
       target: { value: "140" },
     });
     expect(startButton().disabled).toBe(true);
-    expect(screen.getByText(/These two do not match/)).toBeTruthy();
+    expect(screen.getByText(/These do not match/)).toBeTruthy();
 
     // Free minutes start at the new-account default of 15 (D-853), so matching days is the
     // last step.

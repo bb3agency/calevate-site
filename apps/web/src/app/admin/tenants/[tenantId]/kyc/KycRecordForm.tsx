@@ -224,7 +224,7 @@ export function KycRecordForm({
         hint={
           draft.document_kind
             ? DOCUMENT_KINDS[draft.document_kind].hint
-            : "The register the business was checked against. Entity registers only, never a personal ID."
+            : "Business registers only, never a personal ID."
         }
       >
         <select
@@ -246,7 +246,7 @@ export function KycRecordForm({
       <Field
         label="Registry number"
         htmlFor="kyc-doc-ref"
-        hint="The register's public number. Never an Aadhaar or a person's PAN: the database refuses one."
+        hint="Never an Aadhaar or a personal PAN."
       >
         <input
           id="kyc-doc-ref"
@@ -266,7 +266,7 @@ export function KycRecordForm({
       <Field
         label="Signatory"
         htmlFor="kyc-signatory"
-        hint="A name only. Their ID stays with the licensee's CAF, never here."
+        hint="A name only, never their ID."
       >
         <input
           id="kyc-signatory"
@@ -282,7 +282,7 @@ export function KycRecordForm({
       <Field
         label="Evidence reference"
         htmlFor="kyc-evidence"
-        hint="A ticket id or object key for the verification pack, never the document."
+        hint="Where the papers are kept, never the papers."
       >
         <input
           id="kyc-evidence"
@@ -358,14 +358,14 @@ function WillRecord({ draft, tenantName }: { draft: KycRecordIn; tenantName: str
           <span className="text-ink-muted">Outcome</span> —{" "}
           {KYC_STATUS_COPY[draft.status].label.toLowerCase()}
           {verified
-            ? ", which clears the identity gate on every tier and opens outbound dialling on self-serve and trial accounts."
+            ? ". Unlocks numbers, and outgoing calls on self-serve and trial."
             : ". Any verification date and verifier on file are cleared."}
         </li>
         <li>
           <span className="text-ink-muted">Checked against</span> —{" "}
           {draft.document_kind
             ? `${DOCUMENT_KINDS[draft.document_kind].label} ${(draft.document_ref ?? "").trim() || "(no reference yet)"}.`
-            : "nothing named yet; blank leaves whatever is already filed."}
+            : "nothing yet; blank keeps what is on file."}
         </li>
         <li>
           <span className="text-ink-muted">Verified by</span> — your admin account, from your

@@ -90,13 +90,12 @@ export function MaintenanceBanner() {
               Planned maintenance {formatIST(window.data?.starts_at)} to{" "}
               {formatIST(window.data?.ends_at)}.
             </span>{" "}
-            The dashboard is closed then. Your phone numbers keep ringing, and callers are
-            told when to call back.
+            The dashboard closes. Your phone numbers keep ringing.
           </>
         ) : (
           <>
-            <span className="font-medium">Maintenance is starting. The dashboard closes shortly.</span>{" "}
-            Nothing you have done is affected. Back by {formatIST(window.data?.ends_at)}.
+            <span className="font-medium">Maintenance starts soon.</span> Your work is safe.
+            Back by {formatIST(window.data?.ends_at)}.
           </>
         )}{" "}
         {reason !== "" && <span className="text-ink-muted">{reason}</span>}
@@ -129,19 +128,15 @@ export function MaintenanceGate({ children }: { children: ReactNode }) {
         <p className="mt-2">{shut.detail}</p>
         <p className="mt-3">
           We expect to be back <span className="font-semibold">{backIn(shut.retryAfterSeconds)}</span>.
-          This page will not update itself. Reload it then.
+          Reload this page then.
         </p>
         <ul className="mt-3 list-disc space-y-1 pl-5">
           <li>
-            <span className="font-semibold">Your phone numbers are still ringing.</span>{" "}
-            Callers are answered and told we are briefly closed and when to call back,
-            rather than getting a failed call.
+            <span className="font-semibold">Your phone numbers keep ringing.</span> Callers
+            hear when to call back.
           </li>
-          <li>
-            Any campaign that was running has been paused and will resume by itself, from
-            exactly where it stopped.
-          </li>
-          <li>Nothing is deleted. Your calls, recordings, leads and settings are untouched.</li>
+          <li>A running campaign pauses and will resume by itself.</li>
+          <li>Nothing is deleted.</li>
         </ul>
       </NoticeBox>
     </div>

@@ -309,7 +309,7 @@ export function IntegrationsScreen() {
           <p>
             <strong className="font-semibold text-ink">This cannot be undone here.</strong>
             {/* Only a webhook has a signing secret; a sheet or LeadSquared has none to renew. */}
-            {stopping.kind === "webhook" ? " Adding it again gives a NEW signing secret for your CRM." : " You can add it again."}
+            {stopping.kind === "webhook" ? " Adding it again gives your CRM a new secret." : " You can add it again."}
           </p>
         </ConfirmDialog>
       )}

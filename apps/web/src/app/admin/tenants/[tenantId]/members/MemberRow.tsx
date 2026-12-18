@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Why } from "@/components/why";
 import { UserMinus } from "lucide-react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
@@ -95,22 +96,22 @@ export function MemberRow({
             {member.email}
           </p>
           <p className="mt-0.5 text-meta text-ink-muted">
-            Joined {formatIST(member.joined_at)} ·{" "}
+            Joined {formatIST(member.joined_at)},{" "}
             {member.leads_assigned === 0
               ? "no leads assigned"
               : `${member.leads_assigned} lead${member.leads_assigned === 1 ? "" : "s"} assigned`}
           </p>
           {!member.email_verified && (
             <p className="mt-0.5 max-w-prose text-meta text-ink-muted">
-              This address has never been verified by them — our notices may not be reaching
-              it.
+              Email not verified. Our notices may not reach it.
             </p>
           )}
           {member.deactivated && (
             <p className="mt-0.5 max-w-prose text-meta text-ink-muted">
-              This person is deactivated platform-wide, so they are refused at sign-in. They
-              still hold a membership here until it is removed, but they never count as the
-              owner who keeps this account manageable.
+              Deactivated platform-wide, so they cannot sign in.{" "}
+              <Why inline>
+                They stay a member here until removed, but never count as the account&apos;s owner.
+              </Why>
             </p>
           )}
         </div>
@@ -183,24 +184,21 @@ export function MemberRow({
           ) : remove.data != null ? (
             <NoticeBox tone="ok">
               <p>
-                Their access to this account is gone.{" "}
+                Access removed.{" "}
                 {remove.data.leads_still_assigned === 0
-                  ? "They were carrying no leads."
-                  : `${remove.data.leads_still_assigned} lead${remove.data.leads_still_assigned === 1 ? " is" : "s are"} still assigned to them and will show as owned by somebody no longer on the account. Reassign from the client's own leads screen.`}
+                  ? "They had no leads."
+                  : `${remove.data.leads_still_assigned} lead${remove.data.leads_still_assigned === 1 ? " is" : "s are"} still assigned to them. Reassign on the client's leads screen.`}
               </p>
             </NoticeBox>
           ) : (
             <>
               <p className="text-body text-ink-muted">
-                They stop being able to sign in to this account on their very next request.
-                Their user account, their leads and every timeline entry naming them all
-                survive —{" "}
+                They lose access at once.{" "}
                 {member.leads_assigned === 0
-                  ? "they are carrying no leads"
-                  : `the ${member.leads_assigned} lead${member.leads_assigned === 1 ? "" : "s"} assigned to them stay${member.leads_assigned === 1 ? "s" : ""} assigned to them, and will show as owned by somebody no longer on the account`}
-                . <span className="font-semibold text-ink">There is no undo on our side:</span>{" "}
-                to give the access back you issue a fresh invitation, which only they can
-                redeem.
+                  ? "They have no leads."
+                  : `Their ${member.leads_assigned} lead${member.leads_assigned === 1 ? " stays" : "s stay"} assigned to them.`}{" "}
+                <span className="font-semibold text-ink">There is no undo on our side:</span> to give
+                access back, send a new invitation.
               </p>
               <TypedConfirmation
                 phrase="REMOVE"

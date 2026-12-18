@@ -220,7 +220,7 @@ function EditForm({
     : nameTooShort
       ? "A business name needs at least two characters."
       : emailCleared
-        ? "This account would be left with nowhere to send its notices. Correct the address rather than clearing it."
+        ? "It would have nowhere to send its notices. Correct the address instead of clearing it."
         : emailMalformed
           ? "That does not look like an email address."
           : confirmMissing
@@ -276,7 +276,7 @@ function EditForm({
               they ring somebody about. A database trigger enforces it regardless. */}
           <SettingRow
             label="Web address"
-            hint="Fixed: it is in every link the client has bookmarked, and the database refuses a change. A new one needs a new account."
+            hint="Fixed. It is in every saved link; a new one needs a new account."
             value={
               <span className="inline-flex items-center gap-2">
                 <Lock className="h-3.5 w-3.5 text-ink-muted" aria-hidden />
@@ -333,7 +333,7 @@ function EditForm({
         {emailChanged && (
           <TypedConfirmation
             phrase="CHANGE ADDRESS"
-            hint={`Bound to ${profile.name}. Every notice this account is owed — the invoice, the hot-lead alert, the closure notice and its erasure date — is addressed from this field, and the address being replaced is told that it changed.`}
+            hint={`For ${profile.name}. Invoices, alerts and closure notices go here; the old address is told.`}
             value={typed}
             onChange={(value) => {
               setTyped(value);

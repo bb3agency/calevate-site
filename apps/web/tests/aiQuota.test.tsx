@@ -250,7 +250,7 @@ describe("at the ceiling", () => {
       }),
     });
 
-    await screen.findByText(/cannot be bought for this account yet/);
+    await screen.findByText(/not available for this account yet/);
     expect(
       screen.queryByRole("button", { name: /what more AI help costs/i }),
     ).toBeNull();

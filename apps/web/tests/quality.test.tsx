@@ -73,7 +73,7 @@ describe("the client's quality report", () => {
       "/v1/quality/reports": [],
     });
     await screen.findByText("No quality report yet");
-    expect(container.textContent).not.toContain("No defects found");
+    expect(container.textContent).not.toContain("No problems found");
     expect(container.textContent).not.toContain("0 scenarios");
   });
 
@@ -85,7 +85,7 @@ describe("the client's quality report", () => {
     await screen.findByText("Your quality reports could not be loaded");
     // The distinction the whole branch exists for: a failure is not an absence.
     expect(container.textContent).not.toContain("No quality report yet");
-    expect(container.textContent).not.toContain("No defects found");
+    expect(container.textContent).not.toContain("No problems found");
   });
 
   it("leads with the defect count and prints the report's own figures", async () => {
@@ -93,7 +93,7 @@ describe("the client's quality report", () => {
       "/v1/me": ME,
       "/v1/quality/reports": [report()],
     });
-    await screen.findByText("No defects found across 58 practice calls");
+    await screen.findByText("No problems found across 58 practice calls");
     expect(container.textContent).toContain(
       renderMeasurement(report().everything_captured),
     );
@@ -108,8 +108,8 @@ describe("the client's quality report", () => {
       "/v1/me": ME,
       "/v1/quality/reports": [report({ defects: 3 })],
     });
-    await screen.findByText("3 of 58 practice calls found a defect");
-    expect(container.textContent).toContain("reissued");
+    await screen.findByText("3 of 58 practice calls had a problem");
+    expect(container.textContent).toContain("A new report follows");
   });
 
   it("prints the count and NOT a percentage when the basis does not earn one", async () => {
@@ -145,7 +145,7 @@ describe("the client's quality report", () => {
       ],
     });
     // Newest first by default — the server's order, kept.
-    await screen.findByText("No defects found across 58 practice calls");
+    await screen.findByText("No problems found across 58 practice calls");
     // A SegmentedControl since the round-2 redesign (D-655: each month is a complete
     // report and the reader picks one), so the picker is a radiogroup of radios.
     expect(screen.getByRole("radiogroup", { name: "Choose a month" })).toBeTruthy();
@@ -178,7 +178,7 @@ describe("the client's quality report", () => {
           report({ as_of: "2026-08-01", defects: 2 }),
         ],
       });
-      await screen.findByText("No defects found across 58 practice calls");
+      await screen.findByText("No problems found across 58 practice calls");
       expect(
         screen.getByRole("radio", { name: "September 2026" }),
       ).toBeTruthy();

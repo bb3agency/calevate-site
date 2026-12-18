@@ -161,30 +161,22 @@ export function isRateLimited(error: unknown): boolean {
  */
 const SIGN_IN_COPY: Record<string, string> = {
   [AUTHN_CODES.invalidCredentials]:
-    "That email address and password did not match. Check both and try again.",
-  [AUTHN_CODES.invalidSecondFactor]:
-    "That code did not match. Check the latest email and try again, or send a new code.",
-  [AUTHN_CODES.invalidCode]:
-    "That code did not match. Check the latest email and try again, or send a new code.",
-  [AUTHN_CODES.codeExpired]:
-    "That code has expired. Send a new code and enter the one from the latest email.",
-  [AUTHN_CODES.resendTooSoon]:
-    "We sent a code moments ago. Use the one in your latest email, or send another when the timer ends.",
-  [AUTHN_CODES.tooManyAttempts]:
-    "Too many attempts. Wait a few minutes before trying again.",
-  [AUTHN_CODES.rateLimited]: "Too many tries. Wait a moment and try again.",
+    "That email address and password did not match. Try again.",
+  [AUTHN_CODES.invalidSecondFactor]: "That code did not match. Check your latest email.",
+  [AUTHN_CODES.invalidCode]: "That code did not match. Check your latest email.",
+  [AUTHN_CODES.codeExpired]: "That code has expired. Send a new one.",
+  [AUTHN_CODES.resendTooSoon]: "We sent a code moments ago. Check your latest email.",
+  [AUTHN_CODES.tooManyAttempts]: "Too many attempts. Wait a few minutes, then try again.",
+  [AUTHN_CODES.rateLimited]: "Too many tries. Wait a moment, then try again.",
   [AUTHN_CODES.googleSignInUnavailable]:
-    "Signing in with Google is not switched on yet. Use your email address and password.",
-  [AUTHN_CODES.googleUnreachable]: "Google did not answer just now. Try again in a moment.",
-  [AUTHN_CODES.disabled]:
-    "Sign-in is switched off. Contact whoever operates this service.",
+    "Google sign-in is not on yet. Use your email and password.",
+  [AUTHN_CODES.googleUnreachable]: "Google did not answer. Try again.",
+  [AUTHN_CODES.disabled]: "Sign-in is turned off for now.",
   [AUTHN_CODES.crossSiteRequest]:
-    "We blocked this because it did not come from a WHYB Voice page. Open WHYB Voice directly, not through a link or a page that embeds it.",
-  [AUTHN_CODES.unauthorized]: "You are signed out. Sign in again to continue.",
-  [AUTHN_CODES.secondFactorRequired]:
-    "This sign-in still needs its emailed code.",
-  [AUTHN_CODES.passwordLength]:
-    "That password is not an accepted length. See the requirement under the field.",
+    "Blocked for your safety. Open WHYB Voice directly and try again.",
+  [AUTHN_CODES.unauthorized]: "You are signed out. Sign in again.",
+  [AUTHN_CODES.secondFactorRequired]: "This sign-in still needs its emailed code.",
+  [AUTHN_CODES.passwordLength]: "That password is the wrong length. See the rule below.",
   // The blocklist (NIST SP 800-63B-4 §3.1.1.2, `apps/api/authn/policy.py`). The server
   // sends the SPECIFIC reason in `fields[0].message` — that it is the service name, or a
   // keyboard run — and `passwordFieldMessage` below is what pulls it out, so
@@ -193,7 +185,7 @@ const SIGN_IN_COPY: Record<string, string> = {
   // rather than what was wrong, because §3.1.1.2 requires guidance here and because
   // "that one is too weak" on its own is the advice that produces `Password1!`.
   [AUTHN_CODES.passwordUnacceptable]:
-    "That password is too easy to guess. Three or four unrelated words is the easiest way to a strong one.",
+    "That password is too easy to guess. Try three or four unrelated words.",
   // The two refusals of the signed-in change (`POST /password/change`). Both are shown AT
   // THE FIELD they are about by `PasswordRow` (components/authn/passwordRow.tsx) — the
   // current-password input and the new-password input respectively — rather than only in
@@ -201,28 +193,26 @@ const SIGN_IN_COPY: Record<string, string> = {
   // copy lives here, with every other authentication sentence, so the form does not
   // become a second place that decides what a code means.
   [AUTHN_CODES.invalidCurrentPassword]:
-    "That is not the current password on this account. Check it and try again — nothing has been changed.",
-  [AUTHN_CODES.passwordUnchanged]:
-    "That is the password you already have. Choose a different one — three or four unrelated words is the easiest way there.",
+    "That is not the current password on this account. Nothing changed.",
+  [AUTHN_CODES.passwordUnchanged]: "That is your current password. Choose a new one.",
   [AUTHN_CODES.mobileNumberInvalid]: MOBILE_NUMBER_INVALID,
   [AUTHN_CODES.invalidResetToken]:
-    "This reset link cannot be used. Reset links work once and expire an hour after they are sent — request a new one.",
+    "This reset link cannot be used. It was used or has expired. Request a new one.",
   [AUTHN_CODES.invalidBootstrapToken]:
-    "This setup link cannot be used. Setup links work once and expire an hour after they are sent.",
-  [AUTHN_CODES.alreadyBootstrapped]:
-    "This account already has a password, so the setup link no longer opens anything. Sign in instead.",
+    "This setup link cannot be used. It was used or has expired.",
+  [AUTHN_CODES.alreadyBootstrapped]: "This account already has a password. Sign in instead.",
   [AUTHN_CODES.invitationExistingAccountPassword]:
-    "You already have a WHYB Voice account with this email address. Enter the password you sign in with to join — or reset it from the sign-in page, then open this invitation again.",
+    "You already have an account with this email. Enter its password to join.",
   [AUTHN_CODES.invitationUseGoogle]:
-    "You already have a WHYB Voice account with this email address, and it signs in with Google. Choose Accept with Google above.",
+    "This email already signs in with Google. Choose Accept with Google.",
   [AUTHN_CODES.invitationInvalid]:
-    "This invitation cannot be used. Invitations work once and expire 72 hours after they are created — ask whoever invited you for a fresh link.",
+    "This invitation cannot be used. Ask whoever invited you for a new link.",
   // NOT the server's `detail`, which prints the two curl calls that clear it — correct for
   // an operator reading a log, wrong on a screen where the button is what does it. The
   // sentence says the session is intact, because the failure mode this copy exists to
   // prevent is an operator reading a step-up prompt as a logout and abandoning the action.
   [AUTHN_CODES.reauthenticationRequired]:
-    "This action needs you to confirm it is still you. Your session is fine — send yourself a code and enter it, then try the action again.",
+    "Confirm it is you to continue. You are still signed in.",
 };
 
 /**
@@ -243,7 +233,7 @@ export function signInMessage(error: unknown): string | null {
   // this browser can actually vouch for (`lib/api/client.ts`).
   if (error instanceof TimeoutProblem) return null;
   if (isUnreachable(error)) {
-    return "We could not reach WHYB Voice. Check your connection and try again — nothing was submitted.";
+    return "Could not connect, so nothing was submitted. Check your connection and try again.";
   }
   // `lookup`, not `SIGN_IN_COPY[code]`: the key is a WIRE STRING the server chose, and a
   // bare index walks the prototype chain — a refusal carrying `code: "constructor"` would

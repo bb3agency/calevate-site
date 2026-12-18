@@ -155,7 +155,7 @@ export default function FeatureFlagsPage({
   return (
     <PageStack>
       <PageTop
-        summary="Betas and debug views, for this client only. A change applies on their next request."
+        summary="Betas and debug views for this client. Applies the next time they use it."
       />
 
       {/* VISIBLE AND VERBATIM: the person most likely to look for such a switch is the
@@ -211,15 +211,17 @@ export default function FeatureFlagsPage({
           title="Cannot change a flag while the current state is unreadable"
         >
           <p className="mt-1 text-meta opacity-90">
-            We could not read where this client stands. A change replaces whatever is on
-            file, so making one now could undo a colleague&apos;s without anyone seeing it
-            happen. Retry the read above; the controls come back with it.
+            Retry above; the controls come back with it.{" "}
+            <InfoTip label="the withheld flag change">
+              A change replaces what is on file, so making one blind could undo a
+              colleague&apos;s unseen.
+            </InfoTip>
           </p>
         </NoticeBox>
         </Panel>
       ) : flags.data.items.length === 0 ? (
         <Panel>
-          <EmptyState message="This build has no feature flags, so there is nothing to configure here." />
+          <EmptyState message="No feature flags to set." />
         </Panel>
       ) : (
         <ul aria-label="Feature flags" className="flex flex-col gap-(--panel-gap,1.25rem)">
@@ -295,18 +297,16 @@ function FlagRow({
         <div className="-mt-1.5">
           <p className="max-w-prose text-body text-ink-muted">
             {flag.description ??
-              "This build no longer declares this flag, so nothing describes it and nothing reads it."}
+              "No longer used."}
           </p>
           {!flag.declared && (
             <p className="mt-1 text-meta text-ink-muted">
-              This row is stored but no code reads it, so it changes nothing. Clearing it is
-              safe and is how these are tidied up.
+              Changes nothing. Safe to clear.
             </p>
           )}
           {flag.declared && flag.consumed_by === null && (
             <p className="mt-1 text-meta text-warn">
-              The switch is real and the setting is stored, but no code consults it in this
-              build — so turning it on changes nothing a client would notice.
+              Turning it on changes nothing yet.
             </p>
           )}
         </div>
@@ -480,16 +480,16 @@ const POSITIONS: { value: boolean | null; label: string; effect: string }[] = [
   {
     value: true,
     label: "On for this client",
-    effect: "An explicit override. Stays on even if the platform default changes.",
+    effect: "Stays on even if the default changes.",
   },
   {
     value: false,
     label: "Off for this client",
-    effect: "An explicit override. Stays off even if the platform default changes.",
+    effect: "Stays off even if the default changes.",
   },
   {
     value: null,
     label: "Follow the platform default",
-    effect: "Clears the override, so a future change to the default reaches this client.",
+    effect: "Follows any later change to the default.",
   },
 ];

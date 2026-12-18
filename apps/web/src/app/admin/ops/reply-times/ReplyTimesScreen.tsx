@@ -145,8 +145,7 @@ export function ReplyTimesScreen() {
         summary={
           <>
             {data && !data.empty_reason ? <OverTargetSummary report={data} /> : null}
-            How long callers waited for the first word of an answer, as the voice platform
-            measured it on each call, and where each turn&rsquo;s wait went.{" "}
+            How long callers waited for an answer, and where the wait went.{" "}
             <InfoTip label="What these figures are">
               <p>{ANSWER_NOTE}</p>
               <p>

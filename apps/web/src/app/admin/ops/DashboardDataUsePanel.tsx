@@ -107,7 +107,7 @@ export function DashboardDataUsePanel({
         title="Dashboard AI data-use"
         reason={
           state.said ??
-          "The API refused this read: your admin account may not manage platform configuration."
+          "Your admin role cannot manage platform configuration."
         }
         subject="This panel would list every LLM provider Pip, the in-app AI assistant, could run on, whether it may today, and the latest data-use attestation for each."
       />
@@ -145,7 +145,7 @@ export function DashboardDataUsePanel({
             title="We could not read the data-use attestations"
           >
             <p className="mt-1">
-              Nothing is shown rather than a guess. The error above says why.
+              No figures shown. See the error above.
             </p>
           </NoticeBox>
         )}
@@ -241,8 +241,7 @@ function DataUseRow({
           title="Pip may run on this leg"
         >
           <p className="mt-1">
-            Both are true: this data-use position is attested, and this platform can build a
-            dashboard request for the provider.
+            Attested, and ready to use.
           </p>
         </NoticeBox>
       )}
@@ -273,9 +272,7 @@ function DataUseRow({
         </dl>
       ) : (
         <p className="mt-2 text-meta text-ink-muted">
-          Nobody has looked yet. Recording that a leg is NOT on the paid tier, or HAS opted
-          its content in, is worth as much as recording that it is clean — it is a different
-          and more useful state than an unanswered one.
+          Not checked yet. A &quot;no&quot; is worth recording too.
         </p>
       )}
 
@@ -406,9 +403,7 @@ export function AttestForm({
         />
         {valid.error("vendorAccountRef")}
         <span className={FIELD_HINT}>
-          The project or account our API key for this provider belongs to. Required — it is
-          what lets this claim be re-checked later rather than only re-made. For Google, it is
-          the project shown on the AI Studio Projects page.
+          The project our key belongs to. For Google, see AI Studio, Projects.
         </span>
       </label>
 
@@ -422,8 +417,7 @@ export function AttestForm({
         <span className="text-body text-ink">
           This project is on the vendor&apos;s paid tier
           <span className={`${FIELD_HINT} block`}>
-            For Google, the &quot;Billing Tier&quot; column on the AI Studio Projects page
-            shows the project linked to an open billing account.
+            For Google, see the Billing Tier column in AI Studio, Projects.
           </span>
         </span>
       </label>
@@ -438,8 +432,7 @@ export function AttestForm({
         <span className="text-body text-ink">
           Nothing on this project opts our content into the vendor&apos;s free-tier data terms
           <span className={`${FIELD_HINT} block`}>
-            For Google, Gemini API Logs and Datasets sharing is OFF. Leave this unticked if you
-            found it ON — a negative answer is worth recording.
+            For Google: Logs and Datasets sharing is off. If on, leave unticked.
           </span>
         </span>
       </label>
@@ -457,8 +450,7 @@ export function AttestForm({
         />
         {valid.error("sourceNote")}
         <span className={FIELD_HINT}>
-          Where you read this, in your own words. Saved with the attestation, so a later reader
-          knows who looked and where.
+          Where you read this. Saved with the attestation.
         </span>
       </label>
 
@@ -468,7 +460,7 @@ export function AttestForm({
         phrase={word}
         value={confirm}
         onChange={setConfirm}
-        hint="A correction is added as a new dated entry — nothing is overwritten — so what was believed when a client's content reached this vendor stays answerable."
+        hint="A correction is a new dated entry. Nothing is overwritten."
       />
 
       <div className="flex gap-2">

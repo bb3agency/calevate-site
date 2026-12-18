@@ -96,7 +96,7 @@ describe("the operator's screen", () => {
     expect(view.container.textContent).toContain("Drain deadline");
     // And the state is explained in the operator's terms, not as a status word alone.
     expect(view.container.textContent).toContain(
-      "Client portals are still OPEN",
+      "Client portals are still open",
     );
   });
 

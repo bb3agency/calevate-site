@@ -439,9 +439,8 @@ describe("the A/B script test panel", () => {
 
     await screen.findByText(/No difference we can stand behind/);
     expect(container.textContent).toContain(
-      "includes 12 inbound calls this arm's line answered",
+      "includes 12 inbound calls not split between versions",
     );
-    expect(container.textContent).toContain("not split between the arms");
     // The unmixed arm's rate stays a bare reading — the qualifier is a statement about
     // this arm's data, not a blanket disclaimer bolted onto every row.
     expect(container.textContent).toContain("20.0% (11.2%–33.1%)");
@@ -572,7 +571,7 @@ describe("the A/B script test panel", () => {
     );
 
     await screen.findByText(/Promoted variant B as v3\./);
-    expect(screen.getByText(/The voice platform has it\./)).toBeTruthy();
+    expect(screen.getByText(/Callers hear it now\./)).toBeTruthy();
   });
 
   it("does not report a promotion for a conclude that ended nothing", async () => {
@@ -608,7 +607,7 @@ describe("the A/B script test panel", () => {
     expect(container.textContent).not.toContain("vnull");
     // The success branch's staged-change sentence, which would send this operator to
     // press Apply for a version that does not exist.
-    expect(container.textContent).not.toContain("It is STAGED");
+    expect(container.textContent).not.toContain("It waits for Apply");
   });
 });
 

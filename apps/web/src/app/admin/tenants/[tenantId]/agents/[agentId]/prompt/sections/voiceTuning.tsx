@@ -163,8 +163,8 @@ export function VoiceTuningPanel({
       </h3>
       <p className="max-w-prose text-body text-ink-muted">
         {studio
-          ? "For this agent alone. Empty leaves the voice as it is. The voice treats these as guidance, so listen before relying on a value."
-          : "For this agent alone. On a Clear voice only the speed applies; the rest is for a Studio voice. There is no sample at a chosen speed: the next call uses it."}
+          ? "For this agent only. Empty keeps the voice as it is. Listen before relying on a value."
+          : "For this agent only. Clear voices use speed only. The next call uses it."}
       </p>
       <form
         className="grid grid-cols-1 max-w-xl gap-3 sm:grid-cols-2"
@@ -178,8 +178,8 @@ export function VoiceTuningPanel({
           label="Speed"
           hint={
             studio
-              ? `${range(options.speed_min, options.speed_max)}; 1 is the voice's own pace. A Cartesia voice cloned from a long recording (a Professional Voice Clone) keeps its own.`
-              : `${range(options.speed_min, options.speed_max)} in steps of ${String(tuningNumber(options.speed_step))}; 1 is the voice's own pace. Every Clear voice follows it.`
+              ? `${range(options.speed_min, options.speed_max)}; 1 is normal. A voice cloned from a long recording keeps its own.`
+              : `${range(options.speed_min, options.speed_max)} in steps of ${String(tuningNumber(options.speed_step))}; 1 is normal.`
           }
           value={form.speed}
           onChange={(speed) => set({ speed })}
@@ -232,7 +232,7 @@ export function VoiceTuningPanel({
               hint={
                 oldModel
                   ? `${options.old_model} takes no speed, volume or emotion: clear them to save.`
-                  : "For this agent alone."
+                  : "For this agent only."
               }
             >
               {(props) => (

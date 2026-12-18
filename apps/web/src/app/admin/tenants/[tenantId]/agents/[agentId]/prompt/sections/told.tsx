@@ -322,7 +322,7 @@ export function PromptLayersPanel({ tenantId, agentId }: { tenantId: string; age
       <EmptyState
         align="start"
         message="Nothing of this agent's is on the voice platform yet."
-        hint="Each campaign, Inbound line and test copy gets its own copy on the voice platform when it is published, and appears here."
+        hint="Each campaign, line and test copy shows here once published."
       />
     );
   }
@@ -331,8 +331,7 @@ export function PromptLayersPanel({ tenantId, agentId }: { tenantId: string; age
     // The settings layout's own heading names this section.
     <div className="space-y-6">
       <p className="max-w-prose text-body text-ink-muted">
-        Each campaign, Inbound line and test copy has its own copy on the voice platform, built
-        from its own script and settings. Pick one to see what a publish sends now.
+        Each campaign, line and test copy has its own copy. Pick one to see what a publish sends.
       </p>
       {holders.length > 1 && (
         <HolderPicker holders={holders} selected={holderKey(selected)} onSelect={setPicked} />

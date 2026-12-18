@@ -9,6 +9,7 @@ import {
   formatINRExact,
   formatRupeeRateExact,
 } from "@/components/ui";
+import { Why } from "@/components/why";
 import {
   useTtsSpeakingRate,
   type FleetSpend,
@@ -76,12 +77,16 @@ function TtsPlanSection({ board }: { board: FleetSpend | undefined }) {
       </h3>
       {rows === null ? (
         // "No plan spend was published" is not "the voices cost us nothing".
-        <p className="text-body text-ink-muted">
-          This deployment did not publish what the voice vendors billed, so
-          nothing is shown rather than a zero. The client figures above are
-          unaffected — they are what the calls were charged; this card is what
-          we paid the vendor for the month.
-        </p>
+        <div>
+          <p className="text-body text-ink-muted">Vendor bills not published yet.</p>
+          <Why>
+            <p>
+              Nothing is shown rather than a zero. The client figures above are
+              unaffected: they are what the calls were charged. This card is what
+              we paid the vendor for the month.
+            </p>
+          </Why>
+        </div>
       ) : (
         <ul className="divide-y divide-line">
           {rows.map((row) => (
@@ -127,7 +132,7 @@ function TtsPlanRow({ row }: { row: TtsPlanSpend }) {
       <p className="mt-2 text-meta text-ink-muted">
         {row.inr_per_1k_chars
           ? `Attributed at the confirmed ${formatRupeeRateExact(row.inr_per_1k_chars)} per 1,000 characters, counted from our own transcripts.`
-          : "No price is confirmed for this vendor, so its calls attribute no cost at all — confirm the price on the ops model-prices panel before reading this row as a margin."}
+          : "No confirmed price, so these calls count as ₹0. Confirm it on the ops model-prices panel."}
       </p>
     </div>
   );
@@ -213,12 +218,11 @@ function SpeakingRate({ rate }: { rate: TtsSpeakingRate }) {
       {/* Whether a voice has a confirmed price is not a measurement and does not wait on one. */}
       <SpeakingRateByVendor rate={rate} />
       <p>
-        Until then the cost floor rests on the assumed{" "}
+        Until then we assume{" "}
         {trimRate(rate.assumed_low.chars_per_minute)}–
         {trimRate(rate.assumed_high.chars_per_minute)} chars/min (
         {formatRupeeRateExact(rate.assumed_low.tts_inr_per_minute)}–
-        {formatRupeeRateExact(rate.assumed_high.tts_inr_per_minute)}/min), which
-        is an assumption and not a reading.
+        {formatRupeeRateExact(rate.assumed_high.tts_inr_per_minute)}/min).
       </p>
       <FleetFloorLine rate={rate} />
     </div>
@@ -241,8 +245,7 @@ function FleetFloorLine({ rate }: { rate: TtsSpeakingRate }) {
       is refused below {formatRupeeRateExact(fleet.refusal_floor_inr_per_min)}.{" "}
       {fleet.floor_above_refusal ? (
         <span className="font-semibold text-danger">
-          The measured cost is ABOVE that bound — some rungs may be under water
-          and still recordable. That is a pricing decision.
+          Measured cost is above that floor: some prices may lose money.
         </span>
       ) : null}
     </p>
@@ -273,8 +276,7 @@ function VendorRateLine({ row }: { row: SpeakingRateByProvider }) {
     return (
       <>
         <span className="font-semibold text-ink">{vendor}</span>: no confirmed
-        price, so the characters above meter at nothing and this voice cannot be
-        sold. Confirm it on the ops model-prices panel.
+        price, so it cannot be sold. Confirm it on the ops model-prices panel.
       </>
     );
   }

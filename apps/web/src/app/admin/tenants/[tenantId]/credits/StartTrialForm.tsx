@@ -14,6 +14,7 @@ import {
 import { WriteFailure } from "@/app/admin/writeFailure";
 import { useAdminAccess } from "@/app/admin/access";
 import { Term } from "@/lib/glossary";
+import { Why } from "@/components/why";
 import {
   DEFAULT_ERASURE_GRACE_DAYS,
   MAX_ERASURE_GRACE_DAYS,
@@ -145,7 +146,8 @@ export function StartTrialForm({
         <Field
           label="Days on us"
           id="trial-days"
-          hint={`Between ${MIN_TRIAL_DAYS} and ${MAX_TRIAL_DAYS}. There is no spend ceiling on a trial, so this number is the only bound on what it can cost us.`}
+          hint={`${MIN_TRIAL_DAYS} to ${MAX_TRIAL_DAYS} days. A trial has no spend ceiling.`}
+          why="So the days are the only limit on what it costs us."
           error={daysProblem}
         >
           <input
@@ -164,10 +166,11 @@ export function StartTrialForm({
         <Field
           label="Type the number of days again"
           id="trial-days-confirm"
-          hint="Typed twice because it is the whole bound on this arrangement, and it travels in the confirmation the API demands. 14 and 140 are one keystroke apart."
+          hint="Type the days again."
+          why="The days are the only limit on this trial, and 14 and 140 are one keystroke apart."
           error={
             draft.confirm.trim() !== "" && daysReady && !confirmed
-              ? "These two do not match. Read the number off the agreement rather than pasting one into the other."
+              ? "These do not match. Check the agreement; do not paste."
               : null
           }
         >
@@ -190,7 +193,8 @@ export function StartTrialForm({
       <Field
         label="Free test-call minutes"
         id="trial-minutes"
-        hint={`Between ${MIN_FREE_MINUTES} and ${MAX_FREE_MINUTES}. The trial ends when these are used or on its last day, whichever comes first, and at once when the client adds credit.`}
+        hint={`${MIN_FREE_MINUTES} to ${MAX_FREE_MINUTES} minutes.`}
+        why="The trial ends when these are used or on its last day, whichever comes first, and at once when the client adds credit."
         error={minutesProblem}
       >
         <input
@@ -209,7 +213,7 @@ export function StartTrialForm({
       <Field
         label="Why this client is being carried (required)"
         id="trial-reason"
-        hint="Required. Say who agreed to carry this account for a month, and why."
+        hint="Required. Say who agreed to this, and why."
         error={
           draft.reason.trim() !== "" && !reasonReady ? "Say why in at least a few words." : null
         }
@@ -229,7 +233,8 @@ export function StartTrialForm({
       <Field
         label="If they do not buy, erase their data after (days)"
         id="trial-grace"
-        hint={`Counted from the day the trial ends. Frozen onto this trial when you press the button, so a change to the platform default of ${DEFAULT_ERASURE_GRACE_DAYS} days later cannot move the date for a client already inside their window. A client who CONVERTS keeps everything, for good.`}
+        hint="Counted from the trial's end. A client who buys keeps everything."
+        why={`Fixed when you press the button, so a later change to the default of ${DEFAULT_ERASURE_GRACE_DAYS} days cannot move it.`}
         error={graceProblem}
       >
         <input
@@ -257,22 +262,26 @@ export function StartTrialForm({
               : `This carries ${clientName} for ${formatCountOf(days, "day")}, starting the moment you press it`}
           </p>
           <p className="mt-1 text-ink-muted">
+            Test calls only, until their first top-up. Every minute is still metered.
+          </p>
+          <Why label="What they can do" className="mt-1 text-ink-muted">
             A client that has not paid builds agents and places outbound test calls from the
             shared trial number, nothing else: no inbound, campaigns, numbers,{" "}
             <Term id="kyc" audience="operator" /> or live calling until their first top-up,
             which also ends the trial. The trial ends on its last day or when the free
-            minutes are used, whichever comes first. Every minute is still metered at what
-            it costs US; the days are typed twice because they and the minutes are the only
-            bounds. What it has cost appears above while it runs.
-          </p>
+            minutes are used, whichever comes first. What it has cost appears above while it
+            runs.
+          </Why>
           <p className="mt-1 text-ink-muted">
-            <span className="font-semibold">A trial is a billing state, not a licence.</span>{" "}
+            <span className="font-semibold">A trial is a billing state, not a licence.</span>
+          </p>
+          <Why label="What still applies" className="mt-1 text-ink-muted">
             The no-cold-calls pledge, the signed agreements, this client&apos;s own spend
             cap, do-not-call, consent and the AI disclosure still apply to every test call,
             and so do calling hours unless the owner ticks that the number is their own. A
             client that has already paid keeps everything it had, and a
             trial only puts its calls on us.
-          </p>
+          </Why>
           {replacing && (
             <p className="mt-1 font-semibold text-ink">
               It replaces the trial running now. The days and minutes you enter start
@@ -280,8 +289,8 @@ export function StartTrialForm({
             </p>
           )}
           <p className="mt-1 text-meta text-ink-muted">
-            Their agents are told straight away, so a client whose line stopped for an empty wallet starts answering again
-            without anyone republishing anything.
+            Their agents are told at once, so a line stopped for an empty wallet starts
+            answering again.
           </p>
         </div>
       </div>
@@ -295,8 +304,7 @@ export function StartTrialForm({
           title={`On us for ${formatCountOf(start.data.days, "day")}, until ${formatIST(start.data.ends_at)}`}
         >
           <p className="mt-1">
-            Nothing was credited to their wallet and no ledger entry was written: a trial is
-            not money, it is a period we agreed to fund.
+            Nothing was credited to their wallet. A trial is a period we fund, not money.
           </p>
         </NoticeBox>
       )}
@@ -319,7 +327,7 @@ export function StartTrialForm({
           {!daysReady
             ? "Enter how many days this client was promised."
             : !confirmed
-              ? "Type the number of days a second time to confirm. The two have to match exactly."
+              ? "Type the days again to confirm."
               : !reasonReady
                 ? "Say why."
                 : !graceReady

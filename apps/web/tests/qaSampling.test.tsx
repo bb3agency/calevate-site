@@ -233,10 +233,10 @@ describe("the QA sampling queue", () => {
     const { container } = await renderAdminRoute(<QaSamplingPage />, {
       [QUEUE]: problem(401, { title: "Unauthorized" }),
     });
-    await screen.findByText("The sampling queue could not be read");
+    await screen.findByText("Call check list did not load");
     expect(container.textContent).not.toContain("Every picked call has been reviewed");
     // The headline says so too, rather than going on checking.
-    expect(container.textContent).toContain("The queue could not be read");
+    expect(container.textContent).toContain("List did not load");
     expect(container.textContent).not.toContain("Checking the queue");
   });
 
@@ -290,7 +290,7 @@ describe("the QA sampling queue", () => {
     browserOffline();
     const { container } = await renderAdminRoute(<QaSamplingPage />, { [QUEUE]: page([SAMPLE]) });
     expect(container.textContent).not.toContain("Every picked call has been reviewed");
-    expect(container.textContent).toContain("The sampling queue could not be read");
+    expect(container.textContent).toContain("Call check list did not load");
   });
 });
 
@@ -317,7 +317,7 @@ describe("reviewing a sampled call", () => {
     const { container } = await open();
     await screen.findByText("Namaskaram, Sri Clinic.");
     expect(container.textContent).toContain("[phone ••10]");
-    expect(container.textContent).toContain("are hidden in this transcript");
+    expect(container.textContent).toContain("birth dates are hidden here");
     // Founder, 15 Oct 2026: no audit notices in the UI. The read is still audited server-side.
     expect(container.textContent).not.toMatch(/audit log|against your name/);
   });
@@ -454,7 +454,7 @@ describe("reviewing a sampled call", () => {
       <QaSampleReviewPage params={routeParams({ sampleId: "s1" })} />,
       { "/v1/admin/qa-samples/s1": problem(503, { title: "Service unavailable" }) },
     );
-    await screen.findByText(/could not be read, so it cannot be reviewed/);
+    await screen.findByText(/This call did not load/);
     // No verdicts under a call nobody could read.
     expect(screen.queryByRole("radio")).toBeNull();
     expect(container.textContent).not.toContain("Namaskaram");

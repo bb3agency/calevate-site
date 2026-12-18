@@ -68,7 +68,7 @@ describe("the hold queue", () => {
     // the unfamiliar name can go and find out what it is.
     expect(container.textContent).toContain("a_gate_added_after_this_build");
     expect(container.textContent).toContain(
-      "This console does not know this rule",
+      "Unknown hold. Open the account.",
     );
     // No invented remedy: the fallback is the account itself, never a guessed screen.
     expect(
@@ -105,9 +105,9 @@ describe("the hold queue", () => {
       }),
     });
 
-    await screen.findByText(/could not be read/);
+    await screen.findByText(/Hold queue did not load/);
     expect(container.textContent).toContain(
-      "we cannot say whether anyone is waiting",
+      "Someone may still be waiting",
     );
     // The one sentence that must never appear on a failed load.
     expect(container.textContent).not.toContain("Nobody is waiting on us");
@@ -130,7 +130,7 @@ describe("the hold queue", () => {
       }),
     });
 
-    await screen.findByText(/could not be read/);
+    await screen.findByText(/Hold queue did not load/);
     expect(container.textContent).not.toContain("accounts waiting");
     expect(container.textContent).not.toContain("waiting over a week");
     expect(container.textContent).not.toContain("Longest wait");
@@ -247,7 +247,7 @@ describe("the hold queue", () => {
 
     // An account IS waiting. The screen must not say otherwise on no evidence.
     expect(container.textContent).not.toContain("Nobody is waiting on us");
-    expect(container.textContent).toContain("The queue could not be read");
-    expect(container.textContent).toContain("This is not an empty queue");
+    expect(container.textContent).toContain("Hold queue did not load");
+    expect(container.textContent).toContain("Someone may still be waiting");
   });
 });

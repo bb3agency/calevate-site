@@ -31,6 +31,6 @@ describe("turn detection for one agent", () => {
 
   it("says the pause in force beside the mode", async () => {
     await opened({ turn_detection_effective: "timer_v2" });
-    expect(screen.getByText(/^Silence \+ check · pause 0\.25 s/)).toBeTruthy();
+    expect(screen.getByText(/^Silence \+ check, pause 0\.25 s/)).toBeTruthy();
   });
 });

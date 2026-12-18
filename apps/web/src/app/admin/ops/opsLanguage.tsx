@@ -87,32 +87,32 @@ type TimingCopy = { label: string; help: string; tone: NoticeTone };
 const TIMING: Record<ConfigApplies, TimingCopy> = {
   live: {
     label: "Applies immediately",
-    help: "Every part of the platform uses the new value within a few seconds. There's nothing else to do.",
+    help: "Takes effect within seconds. Nothing else to do.",
     tone: "ok",
   },
   live_agents: {
     label: "Applies to live agents now",
-    help: "Saving it updates every live agent straight away; a call in progress finishes first. Nobody needs to switch an agent off and on.",
+    help: "Live agents update now. Calls in progress finish first.",
     tone: "ok",
   },
   operator_step: {
     label: "Needs one more step",
-    help: "Saving it is not enough: the note below names the step that makes it reach calls.",
+    help: "Saving is not enough. The note below names the next step.",
     tone: "warn",
   },
   on_restart: {
     label: "Applies after a restart",
-    help: "The platform reads this value once when it starts, so the old value stays in force until every server restarts.",
+    help: "The old value stays until every server restarts.",
     tone: "warn",
   },
   env_only: {
     label: "Can only be changed on the server",
-    help: "A value saved here would never be read: it is set in the server's environment, followed by a restart.",
+    help: "Never read from here. Set it in the server's environment, then restart.",
     tone: "neutral",
   },
   unclassified: {
     label: "Timing not known",
-    help: "This release doesn't record when a change to this setting takes effect, so it is not offered here.",
+    help: "When a change takes effect is not recorded, so it can't be changed here.",
     tone: "neutral",
   },
 };
@@ -127,7 +127,7 @@ export function timingCopy(applies: string): TimingCopy {
   return (
     lookup(TIMING, applies) ?? {
       label: "Timing not known",
-      help: `This build reports a timing ("${applies}") this screen doesn't recognise. Check the change took effect before relying on it.`,
+      help: `Unknown timing ("${applies}"). Check the change worked before relying on it.`,
       tone: "neutral",
     }
   );
@@ -172,7 +172,7 @@ const PROVENANCE: Record<ConfigSource, ProvenanceCopy> = {
   },
   env: {
     label: "Locked by the server",
-    help: "This value is set in the server's environment, which always wins over this screen, so it can only be changed there.",
+    help: "Set in the server's environment, which overrides this screen.",
   },
   default: {
     label: "Default",
@@ -184,7 +184,7 @@ export function provenanceCopy(source: string): ProvenanceCopy {
   return (
     lookup(PROVENANCE, source) ?? {
       label: "Source not known",
-      help: `This build reports a source ("${source}") this screen doesn't recognise.`,
+      help: `Unknown source ("${source}").`,
     }
   );
 }
@@ -209,12 +209,12 @@ const TEST_OUTCOME: Record<SecretTestOutcome, OutcomeCopy> = {
   },
   rejected: {
     title: "The vendor rejected this key",
-    help: "Check you copied the whole key and that it hasn't been revoked or expired on the vendor's dashboard.",
+    help: "Check it is complete, and not revoked or expired.",
     tone: "stop",
   },
   unreachable: {
     title: "We couldn't reach the vendor to check",
-    help: "This doesn't mean the key is wrong — we just couldn't reach the vendor right now. Try again in a moment.",
+    help: "The key may be fine. Try again in a moment.",
     tone: "warn",
   },
   incomplete: {
@@ -224,7 +224,7 @@ const TEST_OUTCOME: Record<SecretTestOutcome, OutcomeCopy> = {
   },
   no_probe: {
     title: "We can't test this type of key yet",
-    help: "There's no automatic check for this vendor. Save it, and it'll show up as working the first time the platform uses it.",
+    help: "No automatic check. It shows as working once it is used.",
     tone: "neutral",
   },
 };
@@ -239,13 +239,13 @@ export function testOutcomeCopy(outcome: string, verified = true): OutcomeCopy {
     lookup(TEST_OUTCOME, outcome) ??
     ({
       title: "We couldn't read the test result",
-      help: "The check returned something this screen doesn't recognise. Try again, or confirm the key the next time it's used.",
+      help: "Unexpected result. Try again, or check it when it is next used.",
       tone: "neutral",
     } satisfies OutcomeCopy);
   if (outcome === "accepted" && !verified) {
     return {
       title: "This key looks right",
-      help: "The vendor didn't reject it — but we can't fully confirm this type of key from here. Treat it as a good sign, not a guarantee.",
+      help: "Not rejected, but this key type can't be fully confirmed. A good sign, not a guarantee.",
       tone: "neutral",
     };
   }
@@ -364,11 +364,11 @@ export type DncSource = "regulator" | "platform_block";
 const DNC_SOURCE: Record<DncSource, ProvenanceCopy> = {
   regulator: {
     label: "A regulator, telecom operator or registrar told us to",
-    help: "Put the escalation or ticket reference in the reason — a year from now, that's what answers 'on whose instruction'.",
+    help: "Put the ticket or escalation reference in the reason.",
   },
   platform_block: {
     label: "Our own decision never to call it",
-    help: "No outside instruction. The reason you write is the whole record of why — write it for someone who wasn't here.",
+    help: "Write the reason for someone who wasn't here.",
   },
 };
 

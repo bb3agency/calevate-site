@@ -123,7 +123,7 @@ export function TrialPanel({
       }
     >
       <p className="text-meta text-ink-muted">
-        Free days and test-call minutes. Every minute is still metered and paid by us.
+        Free days and test-call minutes, paid by us.
       </p>
 
       {state === null ? (

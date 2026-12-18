@@ -3,6 +3,7 @@
 
 import { Section } from "@/components/console/section";
 import { NoticeBox } from "@/components/ui";
+import { Why } from "@/components/why";
 import { ApiProblem } from "@/lib/api/client";
 
 /**
@@ -59,10 +60,9 @@ export function WithheldPanel({
         title="Your admin account cannot see this"
       >
         <p className="mt-1">{reason}</p>
-        <p className="mt-2">
-          {subject} Nothing was read to fill it in, so nothing here says what is or is not
-          in place.
-        </p>
+        <Why label="What is hidden?" className="mt-1">
+          <p>{subject}</p>
+        </Why>
       </NoticeBox>
     </Section>
   );

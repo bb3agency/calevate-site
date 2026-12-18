@@ -147,7 +147,7 @@ export function CreditsScreen({ tenantId }: { tenantId: string }) {
                 .{" "}
               </>
             ) : null}
-            Every line is permanent: a mistake is fixed by adding an entry, never by changing one.
+            Every line is permanent. Fix a mistake by adding an entry.
           </>
         }
         actions={

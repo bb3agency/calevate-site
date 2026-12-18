@@ -108,8 +108,7 @@ export function CorrectionForm({
     // you make up".
     return (
       <p className="text-body text-ink-muted">
-        Nothing has been written to this ledger, so there is nothing to correct. A
-        correction always names the entry it cancels.
+        No entries yet, so nothing to correct.
       </p>
     );
   }
@@ -117,15 +116,13 @@ export function CorrectionForm({
   return (
     <div>
       <p className="text-meta text-ink-muted">
-        For an entry that should not have been made — a payment credited to the wrong
-        client, or for more than arrived. The entry stays on the ledger; a new one with
-        the opposite sign cancels it.
+        For a wrong entry: the wrong client, or more than arrived. A new opposite entry
+        cancels it.
       </p>
 
       {options.length === 0 ? (
         <p className="mt-4 text-body text-ink-muted">
-          Every entry on this wallet has already been taken back in full, so there is
-          nothing left to correct here.
+          Every entry is already taken back in full.
         </p>
       ) : (
         <form
@@ -145,7 +142,8 @@ export function CorrectionForm({
           <Field
             label="Entry to correct"
             id="adjust-entry"
-            hint="Chosen from the ledger below, never typed — an entry is identified by a uuid, and a mistyped one is a correction made against nothing. Only entries with something left to take back are listed."
+            hint="Only entries with credit left to take back."
+            why="Picked, never typed, so a typo cannot correct the wrong entry."
             error={null}
           >
             <select
@@ -185,8 +183,7 @@ export function CorrectionForm({
                 {debit
                   ? "takes credit off this wallet"
                   : "puts credit back on this wallet"}.{" "}
-                The direction comes from the entry, so there is no sign for you to get
-                right.
+                The entry sets the direction.
               </p>
             </NoticeBox>
           )}
@@ -195,7 +192,8 @@ export function CorrectionForm({
             <Field
               label="Amount to take back (₹)"
               id="adjust-amount"
-              hint="Rupees and paise, as digits — 50000.00. Never more than what is left of the entry, and never signed. It reaches the API as the exact string you type."
+              hint="Rupees and paise, as digits, like 50000.00."
+              why="Never more than what is left of the entry, and no minus sign. It is saved exactly as typed."
               error={amountProblem}
             >
               <input
@@ -214,10 +212,11 @@ export function CorrectionForm({
             <Field
               label="Type the amount again"
               id="adjust-amount-confirm"
-              hint="Typed twice because this is the field that decides how much money moves, and no entry on this ledger can be taken back."
+              hint="Type the amount again."
+              why="This decides how much money moves, and no entry can be taken back."
               error={
                 draft.confirm.trim() !== "" && amountReady && !confirmed
-                  ? "These two do not match. Read the amount off the entry above rather than pasting one into the other."
+                  ? "These do not match. Read it off the entry; do not paste."
                   : null
               }
             >
@@ -240,7 +239,7 @@ export function CorrectionForm({
           <Field
             label="Why (required)"
             id="adjust-reason"
-            hint="Required. Stored on the entry. Say who took this off the client, and why."
+            hint="Required. Say who asked for this, and why."
             error={
               draft.reason.trim() !== "" && !reasonReady
                 ? "Say why in at least a few words."
@@ -278,26 +277,20 @@ export function CorrectionForm({
                     : `This puts ${amountReady ? formatINRExact(amount) : "credit"} back on ${clientName}'s wallet`}
               </p>
               <p className="mt-1 text-ink-muted">
-                <span className="font-semibold">There is no undo, here either.</span> The
-                correction is a new line on the same append-only ledger — the entry it
-                cancels stays where it is, because it is the evidence, and correcting the
-                correction is another line again.
+                <span className="font-semibold">There is no undo.</span> The wrong entry stays
+                as the record; the correction is a new line.
               </p>
               {/* Every client (D-707: one pricing model), and both directions; `prepaid` is the default tier
                   and is in `PREPAID_TIERS`, and inbound answering stops too (D-551).
                   Guarded by `tests/credit_stop_copy_test.py`. */}
               <p className="mt-1 text-ink-muted">
                 A correction may take the balance <span className="font-semibold">below
-                zero</span> — a wrong credit that has already been spent cannot be fully
-                taken back any other way. That stops the client&apos;s
-                outgoing calls immediately and stops their agents answering incoming
-                ones, exactly as an empty wallet does, until you add credit back. The
-                answer comes back with the result rather than being guessed here.
+                zero</span>. That stops their outgoing calls and their agents stop answering
+                incoming ones, until you add credit back.
               </p>
               {debit && (
                 <p className="mt-1 text-meta text-ink-muted">
-                  Taking credit away also sends the confirmation header the route demands for this
-                  direction.
+                  Taking credit away sends an extra confirmation.
                 </p>
               )}
             </div>
@@ -329,11 +322,11 @@ export function CorrectionForm({
             <p className="flex items-start gap-2 text-meta text-ink-muted">
               <Lock aria-hidden className="mt-0.5 h-3.5 w-3.5 shrink-0" />
               {!entry
-                ? "Pick the entry that was wrong — a correction always cancels a specific line."
+                ? "Pick the wrong entry first."
                 : !amountReady
                   ? "Enter how much of that entry to take back."
                   : !confirmed
-                    ? "Type the amount a second time to confirm. The two have to match exactly."
+                    ? "Type the amount again to confirm."
                     : !reasonReady
                       ? "Say why. It is stored on the entry."
                       : "Ready. This cannot be taken back once it is written."}
@@ -386,15 +379,9 @@ function CorrectionOutcome({
           </>
         ) : (
           <p className="mt-1">
-            A correction of exactly this amount against this entry was already on the
-            ledger (<span className="font-mono">{result.entry_id}</span>), so no second
-            one was written and the balance did not move. It stands at{" "}
-            {formatINRExact(result.balance_inr)}.{" "}
-            <span className="font-semibold">
-              This client has not been debited twice. This is the correction&apos;s own
-              reference doing its job.
-            </span>{" "}
-            If a FURTHER correction is genuinely needed, it is for a different amount.
+            This correction was already made (<span className="font-mono">{result.entry_id}</span>).
+            Nothing moved; the balance is {formatINRExact(result.balance_inr)}.{" "}
+            <span className="font-semibold">The client was not charged twice.</span>
           </p>
         )}
       </NoticeBox>
@@ -410,9 +397,8 @@ function CorrectionOutcome({
               at the engine and callers hear a short apology
               (`agents/service.py::reconcile_inbound_answering`, D-551). */}
           <p>
-            At zero or below, the compliance gate refuses every outbound call and their
-            agents have stopped answering incoming ones. If the credit was theirs, record the
-            payment and both start again straight away.
+            Outgoing calls are refused and their agents stopped answering incoming ones. If
+            the credit was theirs, record the payment and both start again.
           </p>
         </NoticeBox>
       )}

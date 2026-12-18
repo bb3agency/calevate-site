@@ -142,9 +142,7 @@ def test_an_ungrounded_verdict_is_recorded_for_the_operator_and_the_copy_is_kept
     assert recorded == [
         f"{business_copy.LEFT_OUT}capabilities.has_premises.applies: {worker.UNGROUNDED_RULE}"
     ]
-    assert business_copy.explain_problem(recorded[0]) == (
-        f"Left out: What the business does, has premises ({worker.UNGROUNDED_RULE})"
-    )
+    assert business_copy.explain_problem(recorded[0]) == "Not known yet: place to visit"
 
 
 def test_a_guessed_health_verdict_cannot_license_medical_words() -> None:

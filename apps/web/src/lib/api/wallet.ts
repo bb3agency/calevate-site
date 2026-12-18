@@ -288,16 +288,16 @@ export function runwaySentence(runway: Runway): string {
   switch (runway.basis) {
     case "projected":
       return runway.days === null
-        ? "We cannot work out how long this lasts yet"
+        ? "No estimate yet"
         : `About ${runway.days.toLocaleString("en-IN")} ${
             runway.days === 1 ? "day" : "days"
           } of calling left at your recent pace`;
     case "no_burn":
-      return "You have not spent anything recently, so there is nothing to work a pace from";
+      return "No recent spending, so no estimate yet";
     case "too_new":
-      return `We need about ${runway.min_history_days} days of calling to work out how long your credit lasts — we have ${runway.history_days} so far`;
+      return `Estimate ready after ${runway.min_history_days} days of calling (${runway.history_days} so far)`;
     case "empty":
-      return "There is no credit left to work a pace from";
+      return "No credit left";
     default:
       // A basis this build has no word for still says something true rather than
       // rendering blank — the direction `creditReasonLabel` takes for an unknown reason.

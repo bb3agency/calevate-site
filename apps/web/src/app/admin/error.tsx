@@ -37,7 +37,7 @@ export default function AdminError({
 
   return (
     <FailureScreen
-      heading="This operator screen stopped."
+      heading="This screen stopped working."
       error={error}
       reset={reset}
       exits={[{ href: "/admin", label: "Back to clients" }]}

@@ -320,7 +320,7 @@ describe("the admin nav, once the console knows who it is", () => {
       }),
     );
 
-    await waitFor(() => expect(screen.getByText("Admin realm")).toBeDefined());
+    await waitFor(() => expect(screen.getByText("Admin console")).toBeDefined());
     expect(container.querySelector('a[href="/admin/ops"]')).not.toBeNull();
     // And no invented refusal: "we could not ask" is not "you may not".
     expect(container.textContent).not.toContain("does not have permission to");
@@ -389,7 +389,7 @@ describe("the admin nav, once the console knows who it is", () => {
         }),
       }),
     );
-    await waitFor(() => expect(blank.textContent).toContain("Admin realm"));
+    await waitFor(() => expect(blank.textContent).toContain("Admin console"));
     const fallback = [...blank.querySelectorAll("span")]
       .map((el) => el.textContent ?? "")
       .find((text) => /^[A-Z][a-z]+ clients?$/.test(text));
@@ -464,7 +464,7 @@ describe("the client directory's create gate", () => {
       }),
     });
 
-    await screen.findByText(/the directory could not be read/);
+    await screen.findByText(/Can't add clients until the list loads/);
     expect(screen.queryByRole("link", { name: /New client/ })).toBeNull();
     // …and it must not read as a refusal aimed at the operator.
     expect(container.textContent).not.toContain("does not have permission to");

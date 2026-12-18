@@ -49,9 +49,9 @@ export function TtsPlanFeePanel({ access }: { access: Access }) {
         title="Voice plan fee"
         reason={
           forbiddenReason(fees.error) ??
-          "The API refused this read: your admin account may not change platform pricing."
+          "Your admin role cannot change platform pricing."
         }
-        subject="This panel would show what each voice vendor on a monthly plan billed us for a month, and the invoice it was read from."
+        subject="Monthly plan bills from voice vendors."
       />
     );
   }
@@ -64,8 +64,7 @@ export function TtsPlanFeePanel({ access }: { access: Access }) {
       description="A voice vendor's monthly plan bill, from its invoice."
       info={
         <p>
-          What a voice vendor on a monthly plan billed us for a month, from its invoice. The
-          spend board compares it with what our calls used.
+          The spend board compares this bill with what our calls used.
         </p>
       }
     >

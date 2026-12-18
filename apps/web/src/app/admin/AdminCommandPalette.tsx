@@ -171,7 +171,7 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
 
   // A failed read and one parked offline are both "could not", never "no clients".
   const footer = directory.error || (!directory.data && !directory.isLoading)
-    ? "Clients could not be searched right now. Pages and actions still work."
+    ? "Client search is down. Pages still work."
     : term && directory.isFetching
       ? "Searching clients…"
       : null;
@@ -180,7 +180,7 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
     <CommandPalette
       label="Search clients and pages"
       placeholder="Search clients, pages and actions"
-      emptyLabel="Nothing matches. Clients are searched by name and slug."
+      emptyLabel="Nothing matches. Try a client name or slug."
       items={items}
       groups={groups}
       query={query}

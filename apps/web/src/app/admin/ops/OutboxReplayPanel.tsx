@@ -29,7 +29,7 @@ const EVERY_JOB = "*";
 
 /** Why a dead letter never did its work (`ops/outbox_view.dead_letter_cause`). */
 const CAUSE_COPY: Record<NonNullable<DeadLetterQueue["by_job"][number]["cause"]>, string> = {
-  never_ran: "Sent, but no run of it succeeded",
+  never_ran: "Never ran successfully",
   earlier_run_failed: "An earlier run failed. Resend after an hour",
 };
 
@@ -118,7 +118,7 @@ export function OutboxReplayPanel({
   const deadReason = !access.allowed
     ? access.reason
     : queue.status === "loading"
-      ? "Checking how many messages are stuck. The button unlocks once we know the size of the resend."
+      ? "Counting stuck messages first."
       : sized !== null && sized.depth === 0
         ? // THE ALL-CLEAR LIVES IN TWO PLACES, and only one of them was fixed first: the
           // green box above became conditional on `deferred` while this sentence — the one
@@ -127,10 +127,10 @@ export function OutboxReplayPanel({
           // `apps/web/tests/ops.test.tsx`, and worth the note: a panel with two voices needs
           // both of them changed, and the one beside the control is the one that counts.
           sized.deferred > 0
-          ? `Nothing has failed, so there is nothing to resend. ${formatCount(sized.deferred)} ` +
-            "are retrying on their own (shown above)."
+          ? `Nothing failed, so there is nothing to resend. ${formatCount(sized.deferred)} ` +
+            "are retrying on their own."
           : stalled
-            ? "Nothing has failed, so there is nothing to resend. The waiting ones are shown above."
+            ? "Nothing failed, so there is nothing to resend. Waiting ones are above."
             : "Nothing is stuck, so there is nothing to resend."
         : !scopeChosen
           ? "Choose what to resend first. There is no default."
@@ -206,8 +206,7 @@ export function OutboxReplayPanel({
             title={`${formatCount(sized.held_for_release)} messages wait for a newer release`}
           >
             <p>
-              A migration queued them for code this release does not have. Finish the deploy
-              that queued them. Resending does nothing for these.
+              Finish the deploy that queued them. Resending does nothing here.
             </p>
           </NoticeBox>
         )}
@@ -217,8 +216,7 @@ export function OutboxReplayPanel({
             title={`${formatCount(sized.held_for_bulk_worker)} messages wait for the bulk worker`}
           >
             <p>
-              No running bulk worker handles these jobs. Start or update the bulk worker.
-              Resending does nothing for these.
+              Start or update the bulk worker. Resending does nothing here.
             </p>
           </NoticeBox>
         )}
@@ -377,9 +375,7 @@ export function OutboxReplayPanel({
                 ))}
               </select>
               <span className={FIELD_HINT}>
-                Choosing a type limits what gets resent. It does not limit WHOSE — every
-                type covers all clients at once, because these messages aren&apos;t split
-                by client.
+                A type still covers every client.
               </span>
             </label>
           )}
@@ -391,9 +387,8 @@ export function OutboxReplayPanel({
                 This resends stuck messages for EVERY client, not one
               </p>
               <p className="mt-1 text-ink-muted">
-                A message that actually reached its destination before it got stuck will be
-                sent a second time — a duplicate WhatsApp alert, or a duplicate delivery to
-                a client&apos;s own system. This can&apos;t be undone from here.
+                Some may arrive twice, such as a WhatsApp alert or a CRM lead. This can&apos;t
+                be undone.
               </p>
               {/* What THIS submission will send, in numbers, immediately above the
                   confirmation it is asking for. */}
@@ -410,8 +405,7 @@ export function OutboxReplayPanel({
                 </p>
               )}
               <p className="mt-1 text-meta text-ink-muted">
-                The word you type below is also sent to confirm this exact action, so it
-                can&apos;t be triggered from outside this form.
+                The word you type is sent with the request.
               </p>
             </div>
           </div>

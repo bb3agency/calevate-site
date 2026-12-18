@@ -6,6 +6,7 @@ import { InfoTip } from "@/components/console/infoTip";
 import { Metric, MetricRow } from "@/components/console/metric";
 import { Panel } from "@/components/console/panel";
 import { Section } from "@/components/console/section";
+import { Why } from "@/components/why";
 import type { TenantSummary } from "@/lib/api/admin";
 import type { Credits } from "@/lib/api/credits";
 import { isZeroMoney } from "@/lib/api/spend";
@@ -64,7 +65,7 @@ export function WalletSummary({
             hint={
               newest
                 ? `Newest entry ${formatIST(newest.occurred_at)}`
-                : "No entry has ever been written to this ledger."
+                : "No entries yet."
             }
           />
           <Metric label="Paid for, lifetime" value={formatINRExact(wallet.paid_inr)} />
@@ -79,7 +80,7 @@ export function WalletSummary({
         <NoticeBox
           tone="warn"
           title={`Below the low-balance line of ${formatINRExact(wallet.low_balance_threshold_inr)}`}
-          info="Every client pays from a wallet. Callers hear a short apology that gives no reason. A client inside a trial period is on us and is stopped by neither, however empty this wallet is."
+          info="Callers hear a short apology with no reason. A client on a trial is not stopped."
           infoLabel="the low-balance line"
         >
           At zero or below, outgoing calls are refused and the agents stop answering incoming
@@ -106,8 +107,7 @@ export function LedgerUnreadable() {
       title="We could not read this wallet, so nothing can be credited to it here"
     >
       <p>
-        The balance and the ledger are unknown, not zero. Retry the read above and the form
-        comes back with it.{" "}
+        The balance is unknown, not zero. Retry above.{" "}
         <InfoTip label="Why the forms are withheld">
           The form is withheld rather than merely blank on purpose. A top-up recorded
           against a ledger nobody can see is a top-up recorded without the one check that
@@ -116,8 +116,7 @@ export function LedgerUnreadable() {
         </InfoTip>
       </p>
       <p className="mt-2 text-meta">
-        If a client is blocked on credit and this will not load, the top-up payments
-        runbook has the steps to record it by hand.
+        Client blocked and this will not load? Use the top-up payments runbook.
       </p>
     </NoticeBox>
     </Panel>
@@ -140,55 +139,40 @@ export function CorrectionCard() {
       title="If a credit was wrong"
       info={
         <p>
-          The database refuses any edit or deletion on this ledger. The wrong entry stays as
-          evidence that it happened.
+          Entries cannot be edited or deleted. The wrong one stays as the record.
         </p>
       }
     >
-      <p className="text-body text-ink-muted">
-        Never edit or delete: add ONE opposite entry that cancels it.
-      </p>
+      <p className="text-body text-ink-muted">Never edit or delete. Add one opposite entry.</p>
       <ul className="mt-3 max-w-[80ch] space-y-3 text-body text-ink-muted">
         <li>
-          <span className="font-semibold text-ink">
-            TOO MUCH was credited — the wrong client, or more than arrived.
-          </span>{" "}
-          Use <span className="font-semibold">Correct a wrong entry</span> above. It
-          names the entry it cancels, takes back at most what that entry put in, derives
-          the direction from it, and is keyed so that clicking twice corrects once. The
-          balance may end below zero — that stops the client&apos;s
-          outgoing calls and stops their agents answering incoming ones until you add
-          credit back, and the result says so.
+          <span className="font-semibold text-ink">TOO MUCH was credited.</span> Use{" "}
+          <span className="font-semibold">Correct a wrong entry</span> above. The balance may go below
+          zero: outgoing calls stop and their agents stop answering incoming ones until you add credit
+          back.{" "}
+          <Why inline>
+            It cancels at most what that entry put in, sets the direction itself, and clicking twice
+            corrects once.
+          </Why>
         </li>
         <li>
-          <span className="font-semibold text-ink">
-            TOO LITTLE was credited — ₹5,000 recorded for a ₹50,000 UTR.
-          </span>{" "}
-          Use <span className="font-semibold">
-            A payment was for more than we recorded
-          </span>{" "}
-          above. Re-recording the reference is refused as a conflict, and that refusal is
-          doing its job — it is what stops one bank transfer being credited twice. Never
-          work around it by recording the difference under an invented reference like{" "}
-          <span className="font-mono">UTR-123-part2</span>: the wallet would then show two
-          payments where the bank shows one, and the reference is the thing reconciliation
-          keys on. Type the TOTAL the bank moved; the difference is worked out for you and
-          credited against the same reference.
+          <span className="font-semibold text-ink">TOO LITTLE was credited.</span> Use{" "}
+          <span className="font-semibold">A payment was for more than we recorded</span> above and type
+          the total the bank moved. Never add the difference under a made-up reference like{" "}
+          <span className="font-mono">UTR-123-part2</span>: the wallet would show two payments where the
+          bank shows one.
         </li>
         <li>
-          <span className="font-semibold text-ink">
-            The same payment credited twice.
-          </span>{" "}
-          This one is not fixed from this screen. A duplicate is found and cancelled by our
-          reconciliation tool, which matches on a fingerprint of the exact rows involved —
-          not something anyone can retype into a form. Ask engineering to run it against
-          this client; it checks before it changes anything and deletes nothing.
+          <span className="font-semibold text-ink">The same payment credited twice.</span> Ask
+          engineering to run the reconciliation tool for this client.{" "}
+          <Why inline>
+            It finds the duplicate by the exact rows involved, checks before it changes anything, and
+            deletes nothing.
+          </Why>
         </li>
       </ul>
       <p className="mt-3 text-meta text-ink-muted">
-        The top-up payments runbook, under &ldquo;What NOT to do&rdquo;, is the full list —
-        including why a payment is never credited by hand while a signature failure is
-        unexplained.
+        Full list: the top-up payments runbook, &ldquo;What NOT to do&rdquo;.
       </p>
     </Section>
   );

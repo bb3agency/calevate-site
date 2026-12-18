@@ -41,8 +41,7 @@ export function VoicePanel({
     <div>
       <div className="flex max-w-prose items-start gap-1 text-body text-ink-muted">
         <span>
-          A price as well as a persona: each quality bills at its own rate. Callers hear a new
-          voice from their next call.
+          Each voice quality has its own price. Callers hear a change from their next call.
         </span>
         <InfoTip label="How a voice change lands">
           Two voice qualities, Clear and Studio, at two different per-minute rates. A call in
@@ -135,8 +134,7 @@ function VoiceInForce({
            I act" is a question only the server can answer (an unpublished agent has two
            different values and no problem). */
         <p className="mt-2 text-meta text-warn">
-          Publishing this agent is what moves the voice callers hear. Nothing else on this
-          screen does it.
+          Publish this agent to change the voice callers hear.
         </p>
       )}
     </div>

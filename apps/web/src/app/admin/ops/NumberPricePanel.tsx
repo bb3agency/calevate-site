@@ -64,9 +64,9 @@ export function NumberPricePanel() {
         title="Phone number price"
         reason={
           forbiddenReason(price.error) ??
-          "The API refused this read: your admin account may not manage client pricing."
+          "Your admin role cannot manage client pricing."
         }
-        subject="This panel would show what a client pays each month for a phone number, and the document that figure was read from."
+        subject="What a client pays a month for a number."
       />
     );
   }
@@ -93,7 +93,7 @@ export function NumberPricePanel() {
     >
       <div className="space-y-4">
         <p className="text-body text-ink-muted">
-          What a client is charged each month for a phone number they buy from their console.
+          What a client pays a month for each number.
         </p>
 
         {price.error && <ProblemNotice error={price.error} onRetry={() => price.refetch()} />}
@@ -104,10 +104,7 @@ export function NumberPricePanel() {
             tone="warn"
             title="No price recorded. Clients cannot buy a number"
           >
-            <p className="mt-1">
-              A client&apos;s Buy button stays refused until a price read from the carrier&apos;s
-              order form or invoice is recorded here.
-            </p>
+            <p className="mt-1">Record the carrier&apos;s price to turn on Buy.</p>
           </NoticeBox>
         )}
 
@@ -211,8 +208,8 @@ export function NumberPricePanel() {
             <div className="flex gap-3 border-l-2 border-danger py-1 pl-4 text-body">
               <Phone aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-ink-muted" />
               <p className="text-ink-muted">
-                Charged from calling credit on purchase and each monthly renewal. Not during a
-                trial or after closure. Numbers already bought keep their price.
+                Taken from calling credit at purchase and each month. Not on trial or after
+                closure. Bought numbers keep their price.
               </p>
             </div>
 

@@ -112,16 +112,16 @@ export function SpendCapPanel({
           >
             <p className="mt-1">
               {data.capped
-                ? "Every outbound call is refused. Inbound calls are unaffected."
-                : "The spend cap is not refusing their calls. Any other blocker on this account is under Compliance, on Before their first call."}
+                ? "Outgoing calls are refused. Incoming calls carry on."
+                : "Other blockers are under Compliance, on Before their first call."}
             </p>
             {/* The two flags come from different predicates and CAN disagree; when they
                 do, the reason is almost always a row still stamped with a closed billing
                 month. Saying so turns a confusing screen into a diagnosis. */}
             {directoryCapped !== data.capped && (
               <p>
-                The client directory shows this account as {directoryCapped ? "capped" : "not capped"},
-                which disagrees. A row left from a closed month is the usual cause.{" "}
+                The client directory says {directoryCapped ? "capped" : "not capped"}, which disagrees.
+                Usually a row left from a closed month.{" "}
                 <InfoTip label="the directory badge">
                   The badge reads the flag without checking its billing month; this panel applies
                   the gate&apos;s month test. The recompute below writes nothing for such a row.

@@ -259,7 +259,7 @@ describe("recording a national DND scrub", () => {
     await waitFor(() => {
       expect(container.textContent).toContain("does NOT open the gate");
     });
-    expect(container.textContent).toContain("ask the provider for a scrub run TODAY");
+    expect(container.textContent).toContain("Ask the provider for a scrub run TODAY");
     expect(container.textContent).not.toContain("This campaign may launch");
   });
 
@@ -286,7 +286,7 @@ describe("recording a national DND scrub", () => {
     fireEvent.click(submitButton());
 
     await waitFor(() => {
-      expect(container.textContent).toContain("were already on file");
+      expect(container.textContent).toContain("Already on file");
     });
     // It still opened the gate, so it is not rendered as a refusal.
     expect(container.textContent).toContain("This campaign may launch");
@@ -380,7 +380,7 @@ describe("recording a national DND scrub", () => {
     });
 
     await screen.findByText("No campaign here needs a scrub");
-    expect(container.textContent).toContain("transactional or service traffic");
+    expect(container.textContent).toContain("transactional or service traffic, or finished");
     expect(screen.queryByRole("button", SUBMIT)).toBeNull();
   });
 
@@ -404,7 +404,7 @@ describe("recording a national DND scrub", () => {
     await screen.findByText("Cannot list this client's campaigns");
     // "Nothing needs a scrub" is also a REAL state; rendering it over a failed read tells
     // an operator there is nothing to unblock on the screen they came to unblock it on.
-    expect(container.textContent).toContain("not the same as there being none");
+    expect(container.textContent).toContain("not the same as having none");
     expect(screen.queryByText("No campaign here needs a scrub")).toBeNull();
   });
 

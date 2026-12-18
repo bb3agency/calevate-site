@@ -58,7 +58,7 @@ export function OutboundHaltPanel({ state, access }: { state: PlatformState; acc
           tone={halted ? "stop" : "ok"}
           title={
             halted
-              ? "Outbound calling is HALTED for every client"
+              ? "Outbound calling is halted for every client"
               : "Outbound calling is running"
           }
         >
@@ -111,8 +111,8 @@ export function OutboundHaltPanel({ state, access }: { state: PlatformState; acc
               </p>
               <p className="mt-1 text-ink-muted">
                 {halted
-                  ? "Paused campaigns pick up again within a minute or so. Every campaign's own compliance gate still applies — this only releases the platform-wide stop, nothing else."
-                  : "Running campaigns stop within a minute or so and no new outbound call is placed for any client. Inbound calls are unaffected — the caller started those, and refusing them would silently break the receptionist your clients pay for."}
+                  ? "Paused campaigns restart within a minute. Each campaign's compliance gate still applies."
+                  : "Running campaigns stop within a minute. Inbound calls are unaffected."}
               </p>
             </div>
           </div>
@@ -143,8 +143,7 @@ export function OutboundHaltPanel({ state, access }: { state: PlatformState; acc
             />
             {valid.error("reason")}
             <span className={FIELD_HINT}>
-              Shown here, so whoever finds calling stopped can tell whether the reason
-              still holds.
+              Shown here so others can tell if it still holds.
             </span>
           </label>
 

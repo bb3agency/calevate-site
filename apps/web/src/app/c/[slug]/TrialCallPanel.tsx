@@ -402,7 +402,7 @@ export function TrialCallCard({
               </p>
               <Why label={TRIAL.howItWorks}>
                 <p>
-                  Pick an agent, type an Indian number. It rings from a shared number with its usual greeting.
+                  Pick an agent, type an Indian number. It rings from a shared number.
                 </p>
                 {trial.ends_at ? <p>Your trial ends {formatIST(trial.ends_at)} IST.</p> : null}
                 <p>
@@ -420,7 +420,7 @@ export function TrialCallCard({
               tone="neutral"
               title={TRIAL.goLive}
               action={<RowLink href={creditsHref}>{TRIAL.goLiveAction}</RowLink>}
-              info="Ends the trial. Opens verification, your number, calls in and campaigns."
+              info="Ends the trial. Unlocks your number, incoming calls and campaigns."
             />
           </div>
         </div>

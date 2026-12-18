@@ -43,11 +43,11 @@ type Choice = TurnDetection | typeof FOLLOW;
 
 const MODE_INFO: Record<TurnDetection, string> = {
   timer: "Silence ends the caller's turn after the pause above.",
-  ear: "Ear listens live and waits when the caller stopped in the middle of a sentence.",
+  ear: "Ear waits when the caller stops mid-sentence.",
   smart: "Smart lets a model judge, and replies start later.",
-  timer_v2: "Silence + check asks a quick AI check whether the caller has finished.",
+  timer_v2: "Silence + check asks AI whether the caller has finished.",
 };
-const INFO = "Set one here to try it on this agent alone. Every other agent keeps the console's mode.";
+const INFO = "Set one here to try it on this agent only.";
 
 export function TurnDetectionRow({
   tenantId,
@@ -92,7 +92,7 @@ export function TurnDetectionRow({
             : `This agent only; the console is on ${consoleMode}`
         }
         info={<p>{[...data.modes.map((mode) => MODE_INFO[mode]), INFO].join(" ")}</p>}
-        value={`${TURN_DETECTION_LABELS[data.turn_detection_effective]} · ${pauseInForce(data)}`}
+        value={`${TURN_DETECTION_LABELS[data.turn_detection_effective]}, ${pauseInForce(data)}`}
         action={
           editing || !write.allowed ? undefined : (
             <button

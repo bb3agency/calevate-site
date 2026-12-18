@@ -165,9 +165,9 @@ export function RecordForm({
   const outstanding = !write.allowed
     ? null
     : !referenceReady
-      ? "Type the bank's reference for this payment first — it is what stops the same payment being credited twice."
+      ? "Type the bank's reference first."
       : !confirmed
-        ? "Type the reference a second time to confirm. The two have to match exactly."
+        ? "Type the reference again to confirm."
         : !amountReady
           ? "Enter the amount to credit."
           : null;
@@ -175,8 +175,7 @@ export function RecordForm({
   return (
     <div>
       <p className="text-meta text-ink-muted">
-        For money that has already arrived — a NEFT or UPI transfer read off the bank
-        statement. This does not take a payment; it records one.
+        For a NEFT or UPI transfer already on the bank statement.
       </p>
 
       <form
@@ -203,7 +202,8 @@ export function RecordForm({
           <Field
             label="Bank reference (UTR / RRN)"
             id="topup-ref"
-            hint="Exactly as the statement prints it. This is what the ledger keys on: the same reference twice credits nothing, and the same reference for a different amount is refused."
+            hint="Exactly as the statement prints it."
+            why="The same reference twice credits nothing. The same reference with a different amount is refused."
             error={referenceIssue}
           >
             <input
@@ -223,10 +223,11 @@ export function RecordForm({
           <Field
             label="Type the reference again"
             id="topup-ref-confirm"
-            hint="Typed twice because it is transcribed by hand: a reference entered wrongly is credited anyway, and the correct one is then credited on top of it."
+            hint="Type the reference again."
+            why="A wrong reference is credited anyway, and the right one later lands on top of it."
             error={
               draft.confirm.trim() !== "" && !confirmed
-                ? "These two do not match. Compare them against the statement rather than pasting one into the other."
+                ? "These do not match. Check the statement; do not paste."
                 : null
             }
           >
@@ -249,7 +250,8 @@ export function RecordForm({
           <Field
             label="Amount received (₹)"
             id="topup-amount"
-            hint="Rupees and paise, as digits — 2500.10. Never rounded and never parsed on the way out: it reaches the API as the exact string you type."
+            hint="Rupees and paise, as digits, like 2500.10."
+            why="Never rounded. It is saved exactly as typed."
             error={amountProblem}
           >
             <input
@@ -268,7 +270,8 @@ export function RecordForm({
           <Field
             label="Note (optional)"
             id="topup-note"
-            hint="Stored on the entry. The statement date, or which of two transfers this was — whatever the next person reading this ledger will wish you had written."
+            hint="The statement date, or which transfer this was."
+            why="Kept on the entry for the next person who reads this wallet."
             error={null}
           >
             <input
@@ -296,10 +299,8 @@ export function RecordForm({
           >
             <p className="mt-1">
               It credited {formatINRExact(alreadyOnLedger.delta_inr)} on{" "}
-              {formatIST(alreadyOnLedger.occurred_at)}. Sending it again credits nothing.
-              The server returns the entry that already exists. If this is a second,
-              genuine payment it has its own reference; reusing this one for a different
-              amount is refused as a conflict.
+              {formatIST(alreadyOnLedger.occurred_at)}. Sending it again credits nothing. A
+              second real payment has its own reference.
             </p>
           </NoticeBox>
         )}
@@ -316,16 +317,12 @@ export function RecordForm({
                 : `This puts real money on ${clientName}'s wallet`}
             </p>
             <p className="mt-1 text-ink-muted">
-              It is spendable on their very next call. It is not a quote, a reservation or
-              an invoice line — it is the balance their dialling is checked against.
+              They can spend it on their next call.
             </p>
             <p className="mt-1 text-ink-muted">
-              <span className="font-semibold">There is no undo.</span> This ledger only
-              ever grows — the database refuses any edit or deletion — so a credit to the
-              wrong client or for the wrong amount is corrected by ADDING a compensating
-              entry — “Correct a wrong entry”, under Fix or adjust. That is a repair, not an undo: both
-              lines stay on the ledger for ever, and the client may already have spent the
-              money.
+              <span className="font-semibold">There is no undo.</span> A mistake is fixed with
+              “Correct a wrong entry”, under Fix or adjust, and the client may have spent it by
+              then.
             </p>
           </div>
         </div>
@@ -371,17 +368,14 @@ function Outcome({ result }: { result: TopUpResult }) {
       >
         <p className="mt-1">
           <span className="font-mono">{result.payment_ref}</span> was already on this
-          wallet for {formatINRExact(result.amount_inr)}, so no second entry was written and
-          the balance did not move. It stands at {formatINRExact(result.balance_inr)}.{" "}
-          <span className="font-semibold">
-            This client has not been credited twice. This is the reference doing its job.
-          </span>
+          wallet for {formatINRExact(result.amount_inr)}. Nothing moved; the balance is{" "}
+          {formatINRExact(result.balance_inr)}.{" "}
+          <span className="font-semibold">The client was not credited twice.</span>
         </p>
         <p className="mt-2 text-meta">
           The entry that already existed:{" "}
-          <span className="font-mono">{result.entry_id}</span>. If you expected a NEW
-          payment here, the two transfers share a reference on your statement. Check it
-          before recording anything else.
+          <span className="font-mono">{result.entry_id}</span>. Expected a new payment? Check
+          the statement before recording more.
         </p>
       </NoticeBox>
     );

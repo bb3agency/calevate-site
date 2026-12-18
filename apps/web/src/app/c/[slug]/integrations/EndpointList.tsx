@@ -98,7 +98,7 @@ export function EndpointList({
             : endpoint.kind === SHEET_KIND
             ? endpoint.secret_fingerprint
               ? "Google connection ready"
-              : "Not connected to Google yet — deliveries fail"
+              : "Not connected to Google. Sends fail."
             : `key ···${endpoint.secret_fingerprint ?? "—"}`}
           {endpoint.previous_secret_expires_at && (
             <span className="block">

@@ -361,7 +361,7 @@ describe("the voice panel", () => {
     expect(container.textContent).toContain("Lehara (sonic-3.5)");
     // And who closes the gap: only a publish does.
     expect(container.textContent).toContain(
-      "Publishing this agent is what moves the voice callers hear.",
+      "Publish this agent to change the voice callers hear.",
     );
   });
 
@@ -399,7 +399,7 @@ describe("the voice panel", () => {
     await screen.findByText(/not on the voice platform yet; publishing it will use Lehara/);
     expect(container.textContent).toContain("Nothing — not on the voice platform yet");
     expect(container.textContent).not.toContain(
-      "Publishing this agent is what moves the voice callers hear.",
+      "Publish this agent to change the voice callers hear.",
     );
   });
 
@@ -450,7 +450,7 @@ describe("how a Studio voice sounds (operators only)", () => {
 
   it("offers the speed alone on an agent that speaks no Studio voice (D-884)", async () => {
     const { calls } = await render();
-    await screen.findByText(/only the speed applies/);
+    await screen.findByText(/Clear voices use speed only/);
     expect(screen.getByRole("button", { name: "Save settings" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Hear it" })).toBeNull();
     expect(screen.queryByRole("combobox", { name: "Voice model" })).toBeNull();

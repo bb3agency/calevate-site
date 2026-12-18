@@ -179,7 +179,7 @@ export function WhatsAppAdminScreen() {
           <Section
             panel
             title="New clients this week"
-            description="Meta limits how many new businesses a Tech Provider connects in any 7 days."
+            description="Meta's limit on new businesses in any 7 days."
           >
             {/* The bar's own label is cut to one line; here it has room to wrap whole. */}
           <div className="space-y-2 [&_.truncate]:whitespace-normal">
@@ -195,7 +195,7 @@ export function WhatsAppAdminScreen() {
               </p>
               <p className="text-meta text-ink-muted">
                 {data.weekly_limit <= 10
-                  ? "Meta raises this to 200 after business verification, app review and access verification."
+                  ? "Rises to 200 after Meta's verifications and app review."
                   : "Meta's raised limit is in use."}
               </p>
             </div>

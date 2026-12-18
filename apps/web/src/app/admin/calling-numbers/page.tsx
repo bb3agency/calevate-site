@@ -32,7 +32,7 @@ import { useFilingBoard, useMarkFiled, type ClientFiling } from "@/lib/api/calli
 export default function CallingNumbersPage() {
   const board = useFilingBoard();
   const write = useAdminAccess("admin:tenants", "mark calling numbers filed");
-  const description = "Numbers clients authorised us to register. File them, then mark them filed.";
+  const description = "Numbers clients asked us to register.";
   if (board.isLoading) {
     return (
       <PageStack>
@@ -80,7 +80,7 @@ export default function CallingNumbersPage() {
       />
       {alarm && late && (
         <NoticeBox tone="warn" title={`Register these before ${formatDateLong(enforced_from)}`}>
-          Clients&apos; calls keep going, but unfiled numbers break the rule from that day.
+          Calls keep going, but unfiled numbers break the rule.
         </NoticeBox>
       )}
       {clients.length === 0 ? (
@@ -206,7 +206,7 @@ function MarkFiled({ client, write }: { client: ClientFiling; write: AdminAccess
             onChange={(event) => setReference(event.target.value)}
             className={FIELD}
           />
-          <span className={FIELD_HINT}>What the filing gave back.</span>
+          <span className={FIELD_HINT}>From the filing receipt.</span>
         </div>
       </div>
       <ActionButton

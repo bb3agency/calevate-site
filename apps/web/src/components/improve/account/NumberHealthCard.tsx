@@ -28,7 +28,7 @@ export function NumberHealthCard({ slug }: AccountCardProps) {
       headingLevel={2}
       title={NUMBER_HEALTH_TITLE}
       hint="How often people pick up each of your numbers."
-      info="A sharp drop against a number's own weeks before often means carriers show it as possible spam."
+      info="A sudden drop often means phones are flagging the number as spam."
     >
       <WithAccountImprove label="Reading how often your numbers are answered">
         {({ numbers }) => {

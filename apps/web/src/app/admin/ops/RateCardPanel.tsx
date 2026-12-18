@@ -318,8 +318,11 @@ function RateCardTable({ card }: { card: RateCard }) {
       </ScrollRegion>
       {groups.length < rungs(card).length ? (
         <p className="text-meta text-ink-muted">
-          Packs with the same rates are shown once: every pack sells a minute at the same price,
-          and the payment fee is a share of that price, so a bigger pack earns the same margin.
+          Packs with the same rates are shown once.{" "}
+          <InfoTip label="packs shown once">
+            Every pack sells a minute at the same price, and the payment fee is a share of that
+            price, so a bigger pack earns the same margin.
+          </InfoTip>
         </p>
       ) : null}
 
@@ -338,9 +341,7 @@ function RateCardTable({ card }: { card: RateCard }) {
           }
         >
           <p className="mt-1">
-            Every one of them still covers what each extra minute costs, so the card can be
-            recorded and is what we sell today. Read the numbers before you commit a new card —
-            a thinner rung is a decision, not a fault, and nothing here is blocked by it.
+            Each still covers what each extra minute costs. Nothing is blocked.
           </p>
           <ul className="mt-2 list-disc space-y-1 pl-5">
             {thin.map(({ cell, packs }) => (
@@ -369,8 +370,7 @@ function RateCardTable({ card }: { card: RateCard }) {
           }
         >
           <p className="mt-1">
-            Nothing is blocked: each covers what an extra minute costs, not yet the monthly
-            plan fee. The break-even column shows the Studio minutes a month it needs.
+            Nothing is blocked. Break-even shows the Studio minutes a month needed.
           </p>
           <ul className="mt-2 list-disc space-y-1 pl-5">
             {underAtVolume.map(({ cell, packs }) => (
@@ -396,8 +396,7 @@ function RateCardTable({ card }: { card: RateCard }) {
       {under.length > 0 && (
         <MarginVerdict tone="stop" title="Some rungs sell a minute for less than it costs">
           <p className="mt-1">
-            The server refuses to record a card in this state, so the form below will not
-            save until these rungs are raised above what their minute costs.
+            The server refuses to record a card in this state. Raise these above cost to save.
           </p>
           <ul className="mt-2 list-disc space-y-1 pl-5">
             {under.map(({ cell, packs }) => (
@@ -476,8 +475,7 @@ function CartesiaVolumeNotice({ volume }: { volume: CartesiaVolume }) {
         {volume.month_days_elapsed} of {volume.month_days} days.{" "}
         {volume.projected_call_minutes === null ? (
           <>
-            Nothing was spoken, so there is no average minute to state — the plan is still
-            owed.
+            Nothing spoken yet. The plan is still owed.
           </>
         ) : (
           <>
@@ -503,8 +501,7 @@ function CartesiaVolumeNotice({ volume }: { volume: CartesiaVolume }) {
         <p className="text-ink-faint">The plan bill is the invoice recorded for this month.</p>
       ) : (
         <p className="font-medium text-warn">
-          The plan bill is Cartesia&apos;s list price, not a recorded invoice: any GST or card
-          currency charge is not in it. Record this month&apos;s invoice under Voice plan fee.
+          List price, not this month&apos;s invoice. Record it under Voice plan fee.
         </p>
       )}
 
@@ -654,8 +651,7 @@ function SpeakingRateNotice({ rate, engine }: { rate: SpeakingRate; engine: stri
         minute.{" "}
         {rate.floor_above_refusal ? (
           <span className="font-semibold text-danger">
-            The measured cost is ABOVE that bound: some rungs may be under water and still
-            recordable. That is a pricing decision, not a screen problem.
+            Measured cost is above that bound: some rungs may lose money.
           </span>
         ) : null}
       </p>
@@ -740,8 +736,7 @@ function ScheduledCards({
       </h4>
       {scheduled.length === 0 ? (
         <p className="text-meta text-ink-muted">
-          Nothing is scheduled. The card above is what every new purchase is priced at, and
-          will stay so until a card recorded below takes effect.
+          Nothing is scheduled. The card above prices every new purchase.
         </p>
       ) : (
         <ul className="divide-y divide-line border-y border-line">
@@ -850,8 +845,7 @@ function WithdrawForm({ pending, onDone }: { pending: PendingCard; onDone: () =>
         />
         {valid.error("withdrawReason")}
         <span className={FIELD_HINT}>
-          Saved with the withdrawal. The card itself stays in the history (nothing is
-          deleted), so both remain readable later.
+          Saved with the withdrawal. The card stays in the history.
         </span>
       </label>
 
@@ -861,7 +855,7 @@ function WithdrawForm({ pending, onDone }: { pending: PendingCard; onDone: () =>
         phrase={word}
         value={confirm}
         onChange={setConfirm}
-        hint="Clients who were told about this change are not told again automatically. If it has already been announced, tell them yourself."
+        hint="Clients already told are not told again. Tell them yourself."
       />
 
       <div className="flex gap-2">
@@ -1150,10 +1144,10 @@ function RecordCardForm({ card, onDone }: { card: RateCard; onDone: () => void }
         }}
         hint={
           earliestDay === null
-            ? "Clients are given notice before their rates move, so a card cannot start immediately. The server refuses a date that is too soon."
+            ? "Clients get notice first, so a card cannot start today."
             : `Clients are given ${
                 days === null ? "notice" : `${days} days' notice`
-              } before their rates move, so the earliest day this deployment accepts is ${earliestDay}. Rates start at midnight IST on the day you pick.`
+              }, so the earliest day is ${earliestDay}. Starts at midnight IST.`
         }
       />
 
@@ -1170,8 +1164,7 @@ function RecordCardForm({ card, onDone }: { card: RateCard; onDone: () => void }
         />
         {valid.error("reason")}
         <span className={FIELD_HINT}>
-          Saved on the card, so whoever reads these rates next year knows what they were
-          answering.
+          Saved on the card for later readers.
         </span>
       </label>
 
@@ -1190,12 +1183,11 @@ function RecordCardForm({ card, onDone }: { card: RateCard; onDone: () => void }
       >
         <p className="mt-1">
           {recipients === null
-            ? "This deployment's API did not say how many clients are on a wallet, so no number is shown rather than a guessed one. Every client the new rates would price is still emailed when the card is recorded."
-            : "Everyone on a wallet is told the new rates and the day they start, as soon as the card is recorded. Not on the day itself."}
+            ? "Count not sent, so no number is shown rather than a guessed one. Every affected client is still emailed."
+            : "They hear the new rates and start day as soon as you record."}
         </p>
         <p>
-          Credit already bought is not repriced. This card prices purchases from the day you
-          pick.
+          Credit already bought is not repriced.
         </p>
       </NoticeBox>
 
@@ -1205,7 +1197,7 @@ function RecordCardForm({ card, onDone }: { card: RateCard; onDone: () => void }
         phrase={word}
         value={confirm}
         onChange={setConfirm}
-        hint="Rate history is append-only. A recorded card can be withdrawn before its date, but it cannot be edited, and the email goes out straight away."
+        hint="A recorded card can't be edited, only withdrawn before its date. The email goes out at once."
       />
 
       <div className="flex gap-2">

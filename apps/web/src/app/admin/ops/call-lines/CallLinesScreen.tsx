@@ -288,7 +288,7 @@ export function CallLinesScreen() {
                 <span>{`${waitingByLanguage(list.data)}.`}</span>{" "}
               </>
             ) : null}
-            The fixed sentences callers hear, in every language. Write any of them in your own words.
+            Fixed sentences callers hear, per language. Rewrite any of them.
           </>
         }
       />

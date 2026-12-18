@@ -42,7 +42,7 @@ export function PipecatCloudPanel({ access }: { access: OpsAccess }) {
   return (
     <Section
       title="Call loop on Pipecat Cloud"
-      description="Its instances, the calls on it, its secret and what its warm instances cost."
+      description="Instances, live calls, secret and warm-instance cost."
     >
       {overview.error ? (
         <ProblemNotice error={overview.error} onRetry={() => void overview.refetch()} />
@@ -244,7 +244,7 @@ function CreateAgent() {
       }}
     >
       <p className="text-body text-ink-muted">
-        The agent is not made yet. Give the id of a successful cloud build.
+        No agent yet. Enter a successful build id.
       </p>
       <label className="block space-y-1">
         <span className={FIELD_LABEL}>Build id</span>
@@ -278,7 +278,7 @@ function SecretSet({ data }: { data: PipecatCloudOverview }) {
       </p>
       {held?.error && <p className="text-meta text-ink-muted">{held.error}</p>}
       <p className="text-meta text-ink-muted">
-        Syncing redeploys the loop. A call on it during the sync cannot report: sync between calls.
+        Syncing redeploys the loop. Sync between calls.
       </p>
       {sync.error != null && <ProblemNotice error={sync.error} />}
       <ActionButton

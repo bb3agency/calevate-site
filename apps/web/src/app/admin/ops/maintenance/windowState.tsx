@@ -59,16 +59,14 @@ export const STATE_COPY: Record<
     label: "Draining",
     tone: "warn",
     what:
-      "The platform has stopped starting new work and is waiting for what is already " +
-      "running. Client portals are still OPEN. Inbound callers hear the maintenance " +
-      "message; campaigns are paused.",
+      "No new work starts; waiting for running work. Client portals are still open. " +
+      "Campaigns paused; callers hear the maintenance message.",
   },
   active: {
     label: "Active",
     tone: "stop",
     what:
-      "Client portals are closed. Inbound calls are still answered, with the maintenance " +
-      "message. Nothing has been deleted.",
+      "Client portals are closed. Callers hear the maintenance message. Nothing is deleted.",
   },
   completed: { label: "Finished", tone: "done", what: "Everything is back." },
   cancelled: { label: "Called off", tone: "quiet", what: "The window never opened." },

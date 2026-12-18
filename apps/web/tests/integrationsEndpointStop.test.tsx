@@ -147,7 +147,7 @@ describe("stopping an endpoint is confirmed, named and explained", () => {
     expect(within(dialog).getByText(URL_A)).toBeTruthy();
     // Consequence, both halves — the feed stops, and coming back costs a new secret.
     expect(dialog.textContent).toContain("stop receiving leads");
-    expect(dialog.textContent).toContain("NEW signing secret");
+    expect(dialog.textContent).toContain("gives your CRM a new secret");
     expect(dialog.textContent).toContain("cannot be undone here");
   });
 

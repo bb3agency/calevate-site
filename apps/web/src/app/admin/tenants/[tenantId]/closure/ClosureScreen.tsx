@@ -21,6 +21,7 @@ import {
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { EmptyState } from "@/components/console/emptyState";
 import { InfoTip } from "@/components/console/infoTip";
+import { Why } from "@/components/why";
 import { PageTop } from "@/components/console/pageTop";
 import { PageStack, Panel } from "@/components/console/panel";
 import { useAdminAccess } from "@/app/admin/access";
@@ -175,10 +176,7 @@ export function ClosureScreen({ tenantId }: { tenantId: string }) {
       {restore.data != null && restore.data.closed_at == null && record.closed_at == null && (
         <Panel>
           <NoticeBox tone="ok">
-            <p>
-              This account is active again and the scheduled erasure is cancelled. The client
-              has been emailed.
-            </p>
+            <p>Active again. Erasure cancelled, and the client emailed.</p>
           </NoticeBox>
         </Panel>
       )}
@@ -194,8 +192,7 @@ export function ClosureScreen({ tenantId }: { tenantId: string }) {
           {reopenable && (
             <Panel className="space-y-3">
               <p className="text-body text-ink-muted">
-                Reopening puts the account back to active, cancels the scheduled erasure and
-                emails the client.{" "}
+                Reopening makes it active, cancels the erasure and emails the client.{" "}
                 <InfoTip label="reopening">
                   <p>
                     One click and no confirmation, deliberately: reopening destroys nothing,
@@ -216,8 +213,7 @@ export function ClosureScreen({ tenantId }: { tenantId: string }) {
         <>
           <Panel>
             <p className="max-w-prose text-body text-ink-muted">
-              This account was ended before closures carried an erasure date. It is already
-              stopped and nobody can sign in to it.
+              Closed before closures had an erasure date. Already stopped; nobody can sign in.
             </p>
           </Panel>
           <ErasurePanel tenantId={tenantId} tenantName={name} access={erase} />
@@ -302,8 +298,8 @@ function ClosedPanel({ record }: { record: Closure }) {
         </div>
       </dl>
       <p className="mt-2 text-meta">
-        Their numbers were disconnected from the agents. The numbers are not released: release or port them
-        only on the client&apos;s instruction.
+        Numbers are unhooked from the agents. The numbers are not released: only release or port
+        them if the client asks.
       </p>
     </NoticeBox>
     </Panel>
@@ -348,21 +344,26 @@ function CloseForm({
           close.mutate({ reason: reason.trim(), graceDays: null });
         }}
       >
-        <p className="text-body text-ink">
-          Closing stops the account at once — nobody at the client can sign in, no outbound
-          call or campaign runs, no agent can be published and no invitation can be issued
-          or redeemed — and sets the date their call records, transcripts and leads are
-          permanently erased. The client is emailed, and messaged on WhatsApp where they
-          have opted in. Nothing is deleted on the day you close: until that date it can be
-          undone from this screen.
-        </p>
+        <div>
+          <p className="text-body text-ink">
+            Stops the account now. Calls, transcripts and leads are erased on a set date; undo here
+            until then.
+          </p>
+          <Why label="What closing does" className="mt-1">
+            Nobody at the client can sign in, no outgoing call or campaign runs, no agent can be
+            published and no invitation can be sent or used. The client is emailed, and messaged on
+            WhatsApp if they opted in. Nothing is deleted on the day you close.
+          </Why>
+        </div>
 
         <NoticeBox tone={hasNonZeroDigit(forfeitedInr) ? "warn" : "neutral"}>
           <p className="text-body">
-            Unused credit on this account: <strong>{formatINRExact(forfeitedInr)}</strong>. It is
-            forfeited on closure and not refunded, as the Terms and the Refund Policy say. Use
-            the credits page first if any of it is owed back for a charge made in error.
+            Unused credit: <strong>{formatINRExact(forfeitedInr)}</strong>. Lost on closing, not refunded.
           </p>
+          <Why className="mt-1">
+            The Terms and the Refund Policy say so. If any of it is owed back for a charge made in
+            error, refund it on the credits page first.
+          </Why>
         </NoticeBox>
 
         <RestrictionNote reason={write.reason} />
@@ -386,14 +387,13 @@ function CloseForm({
             className={FIELD}
           />
           <span id="closure-reason-hint" className={FIELD_HINT}>
-            Required, and quoted in the email the client receives. Write it as something they can read: it is the only answer their notice
-            gives to the only question it raises.
+            Required. The client&apos;s email quotes it, so write it for them.
           </span>
         </div>
 
         <TypedConfirmation
           phrase="CLOSE"
-          hint={`Bound to ${tenantName}. Closing sets the date their records are destroyed; it is undoable until that date and not after it.`}
+          hint={`For ${tenantName}. Undo is possible until the erasure date.`}
           value={typed}
           onChange={(value) => {
             setTyped(value);

@@ -130,8 +130,7 @@ export function WhatsAppAlertsPanel({ tenantId }: { tenantId: string }) {
               className={FIELD}
             />
             <span className="mt-1 block text-meta text-ink-muted">
-              A reference, never the document itself. A grant without one is refused by the
-              service and by the database.
+              Required. A reference, never the document itself.
             </span>
           </label>
 

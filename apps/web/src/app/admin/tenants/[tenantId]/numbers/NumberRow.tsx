@@ -89,9 +89,9 @@ export function NumberRow({
         <span className="text-meta text-ink-muted">
           {number.engine_owned ? "we bought it" : "the client's own connection"}
           {number.engine_owned && number.monthly_rental_usd
-            ? ` · ${carrierRent(number.monthly_rental_usd, number.rent_currency)} / month`
+            ? `, ${carrierRent(number.monthly_rental_usd, number.rent_currency)} a month`
             : ""}
-          {number.released ? " · released — no longer charged" : ""}
+          {number.released ? ", released and no longer charged" : ""}
         </span>
         {!number.released && number.held_by && !number.usable_now && (
           <StatusPill tone="warn">Held by {number.held_by}</StatusPill>
@@ -132,19 +132,17 @@ export function NumberRow({
               ? `Answered by ${number.agent_name}${number.line_name ? ` on the line ${number.line_name}` : ""}.`
               : number.agent_name
                 ? (number.silent_reason ?? `Set to ${number.agent_name}, but nothing answers it.`)
-                : "No agent answers this number. A call to it reaches nobody — publishing an agent will report success and this phone will not ring."}
+                : "No agent answers this number. Calls reach nobody, even if a publish says success."}
           </p>
           {number.held_by && !number.usable_now && (
             <p className="text-meta text-ink-muted">
-              Calls run elsewhere now, so nobody can call out from it. It rings only while{" "}
-              {number.held_by} answers it.
+              Not usable for outgoing calls. Rings only while {number.held_by} answers it.
             </p>
           )}
           {attach.error && <ProblemNotice error={attach.error} />}
           {agentsFailed ? (
             <p className="text-meta text-ink-muted">
-              We could not read this client&apos;s agents, so the choice cannot be offered
-              right now. Reload the page to try again.
+              Could not load their agents. Reload the page to try again.
             </p>
           ) : answering === undefined ? (
             <p className="text-meta text-ink-muted">Reading this client&apos;s agents…</p>
@@ -187,9 +185,8 @@ export function NumberRow({
       {!number.engine_linked && !number.released && (
         <div className="max-w-xl space-y-2 border-l-2 border-warn pl-3">
           <p className="text-meta text-ink-muted">
-            The voice platform has no handle for this number, so no agent can answer it —
-            publishing one will report success and the phone will not ring. Paste the
-            identifier from the voice platform&apos;s own number list.
+            Not linked to the voice platform, so it cannot ring. Paste its id from the
+            platform&apos;s number list.
           </p>
           {link.error && <ProblemNotice error={link.error} />}
           <div className="flex flex-wrap gap-2">
@@ -215,7 +212,7 @@ export function NumberRow({
           {link.data && (
             <p className="text-meta text-ink-muted">
               {link.data.failed > 0
-                ? "Recorded, but the voice platform refused the routing — the number is not answering yet."
+                ? "Saved, but the voice platform refused it. Not answering yet."
                 : link.data.bound > 0
                   ? "Recorded, and the agent is now set to answer it."
                   : "Recorded. It will start answering when the agent is published."}
@@ -232,7 +229,7 @@ type Attached = components["schemas"]["NumberAgentOut"];
 /** What the platform was told, from the server's binding counts (D-576). */
 function attachedSentence(data: Attached): string {
   if (data.failed > 0) {
-    return "Saved, but the voice platform refused the routing — this number is not answering yet.";
+    return "Saved, but the voice platform refused it. Not answering yet.";
   }
   if (data.bound > 0) return "Saved, and the voice platform now answers this number with that agent.";
   if (data.released > 0) return "Saved, and the voice platform no longer answers this number.";

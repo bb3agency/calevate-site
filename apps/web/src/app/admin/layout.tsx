@@ -37,6 +37,7 @@ import {
   SHELL_RAIL_CLASS,
   SkipLink,
 } from "@/components/ui";
+import { Why } from "@/components/why";
 import { useHeldTenants, useTenant } from "@/lib/api/admin";
 import { callLinesPagePath, useOpenCallLineRequests } from "@/lib/api/callLines";
 import { useKycReviewQueue } from "@/lib/api/kycReview";
@@ -352,7 +353,7 @@ function IdentityFooter({ isCollapsed }: { isCollapsed: boolean }) {
             a `<p>` inside one is invalid markup the parser silently unnests. */}
         <SidebarLabel isCollapsed={isCollapsed}>
           <span className="block truncate text-sm font-semibold">
-            Admin realm
+            Admin console
           </span>
           {/* SHORT ENOUGH TO READ, rather than long and cut. This said `${role} · signed
               in across every client`, which is 42 characters in a label that has ~171px
@@ -435,13 +436,13 @@ function AttentionBell() {
       heading="Waiting on us"
       label={
         failed
-          ? "Waiting on us: we could not read every queue"
+          ? "Waiting on us: some lists did not load"
           : settled && total > 0
             ? `Waiting on us: ${total}`
             : "Waiting on us"
       }
       state={allFailed ? "error" : answered || failed ? "ready" : "loading"}
-      errorText="We could not read the queues."
+      errorText="These lists did not load."
       onRetry={() => {
         void held.refetch();
         void lineRequests.refetch();
@@ -675,11 +676,13 @@ function AdminMfaGate({ children }: { children: React.ReactNode }) {
       >
         <p className="mt-1">{problem.message}</p>
         {problem.remediation && <p className="mt-2">{problem.remediation}</p>}
-        <p className="mt-2 text-meta">
-          The operator console holds cross-client data and the platform
-          controls, so this is required of every admin account. It is not
-          something this screen can waive.
-        </p>
+        <Why className="mt-1">
+          <p className="text-meta">
+            The operator console holds cross-client data and the platform
+            controls, so this is required of every admin account. It is not
+            something this screen can waive.
+          </p>
+        </Why>
       </NoticeBox>
     </div>
   );

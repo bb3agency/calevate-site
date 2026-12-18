@@ -392,8 +392,8 @@ describe("the credits screen", () => {
     submit();
 
     await screen.findByText("Already recorded. Nothing was credited");
-    expect(document.body.textContent).toContain("no second entry was written");
-    expect(document.body.textContent).toContain("has not been credited twice");
+    expect(document.body.textContent).toContain("Nothing moved");
+    expect(document.body.textContent).toContain("was not credited twice");
     // NOT a failure: no refusal panel anywhere on the screen.
     expect(screen.queryByRole("alert")).toBeNull();
     // And NOT a fresh credit. This is the belief that causes the damage — the money is
@@ -461,14 +461,14 @@ describe("the credits screen", () => {
     const button = () =>
       screen.getByRole("button", { name: /^Credit / }) as HTMLButtonElement;
     expect(button().disabled).toBe(true);
-    expect(screen.getByText(/Type the reference a second time/)).toBeDefined();
+    expect(screen.getByText(/Type the reference again to confirm/)).toBeDefined();
 
     // A near miss — the transposition this control exists to catch.
     fireEvent.change(screen.getByLabelText("Type the reference again"), {
       target: { value: "UTR-900024" },
     });
     expect(button().disabled).toBe(true);
-    expect(screen.getByText(/These two do not match/)).toBeDefined();
+    expect(screen.getByText(/These do not match/)).toBeDefined();
 
     fireEvent.change(screen.getByLabelText("Type the reference again"), {
       target: { value: "UTR-900042" },
@@ -563,7 +563,7 @@ describe("the credits screen", () => {
     // DETECTED, and its correction is keyed on a fingerprint of the rows it cancels — not
     // something an operator can type into a form.
     expect(document.body.textContent).toContain(
-      "cancelled by our reconciliation tool",
+      "run the reconciliation tool",
     );
     // …and the sentence this slice deleted. The console HAS a control for the wrong
     // client and the wrong amount now, so the card must not still send people away.
@@ -732,8 +732,8 @@ describe("correcting a wrong entry", () => {
     fireEvent.click(correctButton());
 
     await screen.findByText("Already corrected. Nothing moved");
-    expect(document.body.textContent).toContain("no second one was written");
-    expect(document.body.textContent).toContain("has not been debited twice");
+    expect(document.body.textContent).toContain("Nothing moved");
+    expect(document.body.textContent).toContain("was not charged twice");
     // NOT a failure, and NOT a fresh debit — the belief that causes the damage.
     expect(screen.queryByRole("alert")).toBeNull();
     expect(document.body.textContent).not.toContain("Corrected: -₹");
@@ -756,7 +756,7 @@ describe("correcting a wrong entry", () => {
     // ⚠ THIS USED TO ASSERT "Inbound calls are unaffected". D-551 made that false: at or
     // below zero the agents are silenced at the engine too, and an operator who believes
     // the old sentence declines to chase a payment that is holding a phone line down.
-    expect(document.body.textContent).toContain("refuses every outbound call");
+    expect(document.body.textContent).toContain("Outgoing calls are refused");
     expect(document.body.textContent).toContain("answering incoming ones");
     expect(document.body.textContent).not.toContain("Inbound calls are unaffected");
   });
@@ -767,11 +767,11 @@ describe("correcting a wrong entry", () => {
     // The consequences are stated before anything is chosen — above the control, not
     // revealed by filling it in.
     await openAct("Correct a wrong entry");
-    const upfront = await screen.findByText(/There is no undo, here either/);
+    const upfront = await screen.findByText(/There is no undo\./);
     expect(upfront).toBeDefined();
 
     expect(correctButton().disabled).toBe(true);
-    expect(screen.getByText(/Pick the entry that was wrong/)).toBeDefined();
+    expect(screen.getByText(/Pick the wrong entry first/)).toBeDefined();
 
     fireEvent.change(screen.getByLabelText("Entry to correct"), {
       target: { value: ENTRY },
@@ -785,14 +785,14 @@ describe("correcting a wrong entry", () => {
       target: { value: "2500.00" },
     });
     expect(correctButton().disabled).toBe(true);
-    expect(screen.getByText(/Type the amount a second time/)).toBeDefined();
+    expect(screen.getByText(/Type the amount again to confirm/)).toBeDefined();
 
     // A near miss — the transposition double keying exists to catch.
     fireEvent.change(screen.getByLabelText("Type the amount again"), {
       target: { value: "2500.10" },
     });
     expect(correctButton().disabled).toBe(true);
-    expect(screen.getByText(/These two do not match/)).toBeDefined();
+    expect(screen.getByText(/These do not match/)).toBeDefined();
 
     fireEvent.change(screen.getByLabelText("Type the amount again"), {
       target: { value: "2500.00" },
@@ -854,7 +854,7 @@ describe("correcting a wrong entry", () => {
 
     await openAct("Correct a wrong entry");
     await screen.findByText(
-      /Every entry on this wallet has already been taken back in full/,
+      /Every entry is already taken back in full/,
     );
     expect(screen.queryByLabelText("Entry to correct")).toBeNull();
     expect(document.body.textContent).not.toContain("Correct this entry");
@@ -1004,7 +1004,7 @@ describe("restating an under-recorded payment", () => {
     await screen.findByText("Restated: ₹47,500.00 credited to Sri Traders");
     // The assertion the whole slice exists for, in the sentence an operator reads.
     expect(document.body.textContent).toContain("now credits ₹50,000.00");
-    expect(document.body.textContent).toContain("one bank transfer");
+    expect(document.body.textContent).toContain("One bank transfer");
   });
 
   it("shows what the payment credits TODAY, so the total is not mistaken for the difference", async () => {
@@ -1026,7 +1026,7 @@ describe("restating an under-recorded payment", () => {
     const said = document.body.textContent?.replace(/\s+/g, " ") ?? "";
     expect(said).toContain("total the bank moved, not the difference");
     expect(said).toContain("Total the bank moved (₹)");
-    expect(said).toContain("not the 45000.00 that is missing");
+    expect(said).toContain("The full statement amount");
   });
 
   it("reads a repeated restatement as ALREADY RESTATED, not as a second credit", async () => {
@@ -1038,8 +1038,8 @@ describe("restating an under-recorded payment", () => {
     fireEvent.click(restateButton());
 
     await screen.findByText("Already restated. Nothing was credited");
-    expect(document.body.textContent).toContain("no second entry was written");
-    expect(document.body.textContent).toContain("has not been credited twice");
+    expect(document.body.textContent).toContain("Nothing moved");
+    expect(document.body.textContent).toContain("was not credited twice");
     // NOT a failure, and NOT a fresh credit — the belief that causes the damage.
     expect(screen.queryByRole("alert")).toBeNull();
     expect(document.body.textContent).not.toContain("Restated: ₹");
@@ -1051,11 +1051,11 @@ describe("restating an under-recorded payment", () => {
     await openAct("A payment was for more than we recorded");
     // The consequences are stated before anything is chosen, not revealed by filling in.
     expect(
-      await screen.findByText(/This one cannot be undone either/),
+      await screen.findByText(/Type the total, not\s+the difference/),
     ).toBeDefined();
     expect(restateButton().disabled).toBe(true);
     expect(
-      screen.getByText(/Pick the payment that was under-recorded/),
+      screen.getByText(/Pick the under-recorded payment first/),
     ).toBeDefined();
 
     fireEvent.change(screen.getByLabelText("Payment to restate"), {
@@ -1070,14 +1070,14 @@ describe("restating an under-recorded payment", () => {
       target: { value: "50000.00" },
     });
     expect(restateButton().disabled).toBe(true);
-    expect(screen.getByText(/Type the total a second time/)).toBeDefined();
+    expect(screen.getByText(/Type the total again to confirm/)).toBeDefined();
 
     // A near miss — a dropped zero, which on this field is ₹45,000 of real money.
     fireEvent.change(screen.getByLabelText("Type the total again"), {
       target: { value: "5000.00" },
     });
     expect(restateButton().disabled).toBe(true);
-    expect(screen.getByText(/These two do not match/)).toBeDefined();
+    expect(screen.getByText(/These do not match/)).toBeDefined();
 
     fireEvent.change(screen.getByLabelText("Type the total again"), {
       target: { value: "50000.00" },
@@ -1146,9 +1146,8 @@ describe("restating an under-recorded payment", () => {
     });
 
     await openAct("A payment was for more than we recorded");
-    await screen.findByText(/No payment has been recorded on this wallet/);
+    await screen.findByText(/No payments recorded yet, so nothing to restate/);
     expect(screen.queryByLabelText("Payment to restate")).toBeNull();
-    expect(document.body.textContent).toContain("it never creates one");
   });
 
   it("disables the restatement, with its own reason, for a session that may not make it", async () => {

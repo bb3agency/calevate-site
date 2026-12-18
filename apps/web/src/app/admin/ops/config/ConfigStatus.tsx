@@ -39,8 +39,7 @@ function StoreHealth({ config }: { config: ConfigList }) {
         title="This process has never read the configuration store"
       >
         <p className="mt-1">
-          It runs on environment variables and code defaults; console changes are not in
-          force here. Check the database is reachable.
+          Console changes are not in force. Check the database is reachable.
         </p>
       </NoticeBox>
     );
@@ -52,7 +51,7 @@ function StoreHealth({ config }: { config: ConfigList }) {
         title="The last refresh of the configuration failed"
       >
         <p className="mt-1">
-          Showing the last ones read successfully. A recent change may not be in force yet.
+          Showing the last good read. A recent change may not be in force.
         </p>
       </NoticeBox>
     );
@@ -68,7 +67,7 @@ export function ConfigUnreadable() {
       title="We could not read the platform configuration"
     >
       <p className="mt-1">
-        Nothing is shown rather than a guess. The settings in force are unaffected.
+        The settings in force are unaffected.
       </p>
     </NoticeBox>
   );
@@ -87,8 +86,7 @@ export function EnvOnlyKeys({ keys }: { keys: ConfigList["bootstrap"] }) {
       <div>
         <h3 className="text-body font-semibold text-ink">Set outside this console</h3>
         <p className="text-meta text-ink-muted">
-          Real settings this deployment uses that can never be stored here. Each row says
-          why, and where the value goes instead. Values are never shown.
+          Each row says why, and where to set it. Values are never shown.
         </p>
       </div>
       <ul className="divide-y divide-line border-y border-line">

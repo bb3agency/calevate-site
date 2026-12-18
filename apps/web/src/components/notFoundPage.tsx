@@ -58,11 +58,7 @@ export function NotFoundPage() {
     <>
       <LookMarker anywhere />
       <NotFoundScreen
-        detail={
-          "The address you followed does not exist here — it may have been mistyped, or the " +
-          "page may have moved since the link was made. Nothing is broken, and nothing has " +
-          "been lost."
-        }
+        detail="The address is wrong, or the page has moved. Nothing is lost."
         exits={exitsFor(usePathname())}
       />
     </>

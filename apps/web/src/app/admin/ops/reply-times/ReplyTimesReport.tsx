@@ -502,7 +502,7 @@ export function ReplyTimesReport({ report }: { report: ReplyTimeReport }) {
       {!report.complete && (
         <NoticeBox tone="warn" title="These figures cover only the most recent calls">
           <p>
-            This window held more calls than one report reads. Narrow the window for a complete answer.
+            Too many calls for one report. Narrow the window.
           </p>
         </NoticeBox>
       )}

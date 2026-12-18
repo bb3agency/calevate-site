@@ -34,6 +34,7 @@ import {
 } from "@/lib/api/clientHealth";
 import { useCopilotSurface } from "@/lib/copilot/registry";
 import { noFill } from "@/lib/copilot/types";
+import { Why } from "@/components/why";
 
 /**
  * The client health overview: which account is about to churn or break, this week.
@@ -186,26 +187,23 @@ export default function ClientHealthPage() {
              world, and a failed read is not evidence for it. */
           <ProblemNotice
             error={board.error}
-            what="The board could not be read"
-            note="So we cannot say whether any client is in trouble. This is not a healthy estate."
+            what="Health board did not load"
+            note="Client status is unknown until it loads."
             onRetry={() => void board.refetch()}
           />
         ) : !board.data ? (
           /* A query PAUSED offline reports no error and no data: not the empty state either. */
-          <NoticeBox tone="warn" title="The board could not be read">
-            <p>
-              So we cannot say whether any client is in trouble. This is not a healthy
-              estate.
-            </p>
+          <NoticeBox tone="warn" title="Health board did not load">
+            <p>Client status is unknown until it loads.</p>
           </NoticeBox>
         ) : rows.length === 0 ? (
           <EmptyState
-            message={
-              <>
-                <span className="block font-semibold text-ink">Every client looks healthy</span>
+            message="Every client looks healthy"
+            hint={
+              <Why inline label="What is checked?">
                 No account is silent, blocked, near its cap, failing deliveries, or waiting on
                 us to approve knowledge. This list fills up on its own.
-              </>
+              </Why>
             }
           />
         ) : (
@@ -366,8 +364,7 @@ function SignalCell({ signal, row }: { signal: HealthSignal; row: ClientHealth }
       {/* The unknown signal's sentence stays visible: it is the instruction, not help. */}
       {!copy && (
         <p className="mt-0.5 pl-3.5 text-ink-muted">
-          This console does not know this signal. The account is flagged by it all the same,
-          so open the account.
+          Unknown check. Open the account.
         </p>
       )}
       {spend && <div className="mt-0.5 pl-3.5 tabular-nums text-ink-muted">{spend}</div>}

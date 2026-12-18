@@ -198,7 +198,7 @@ describe("putting an agent on the voice platform for the first time", () => {
 
       expect(
         await screen.findByText(
-          "Published. Its live inbound lines and running campaigns carry it to callers.",
+          "Published. Its live lines and campaigns now use it.",
         ),
       ).toBeTruthy();
       expect(container.textContent).not.toContain("holds this agent as");
@@ -227,7 +227,7 @@ describe("putting an agent on the voice platform for the first time", () => {
     );
     // And no claim about the read having failed either — it has not.
     expect(container.textContent).not.toContain(
-      "We could not read whether this agent",
+      "Could not check whether this agent",
     );
   });
 
@@ -293,7 +293,7 @@ describe("putting an agent on the voice platform for the first time", () => {
       [PENDING_PATH]: pending({ published: true, agent_status: "live" }),
     });
 
-    await screen.findByText(/This agent is on the voice platform/);
+    await screen.findByText(/^On the voice platform\./);
     expect(
       screen.queryByRole("button", { name: /Publish to the voice platform/ }),
     ).toBeNull();
@@ -367,7 +367,7 @@ describe("putting an agent on the voice platform for the first time", () => {
       expect((await publishButton()).hasAttribute("disabled")).toBe(true),
     );
     await screen.findByText(
-      /This agent has no script yet — the client's business profile/,
+      "No script yet. Save one in Script first.",
     );
   });
 });
@@ -386,14 +386,14 @@ describe("reply length", () => {
       [`PATCH ${REPLY_PATH}`]: { ...agentReplyLength(AGENT), max_reply_tokens: 500, effective: 500 },
     });
 
-    await screen.findByText("Replies are held to 300 tokens, the platform setting.");
+    await screen.findByText("Longest reply: 300 tokens, the platform setting.");
     const tokens = screen.getByLabelText("Longest reply, in tokens");
     fireEvent.change(tokens, { target: { value: "500" } });
     // The kit's number box applies typing when it is left, as a person tabbing on does.
     fireEvent.blur(tokens);
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
-    await screen.findByText(/set for this agent\. The platform setting is 300\./);
+    await screen.findByText(/for this agent \(platform: 300\)\./);
     const patch = calls.find((c) => c.method === "PATCH" && c.path === REPLY_PATH);
     expect(JSON.parse(patch?.body ?? "{}")).toEqual({ max_reply_tokens: 500 });
   });
@@ -447,11 +447,11 @@ describe("what saving does, said for this agent's state", () => {
     nav.params = new URLSearchParams("section=script");
     const { container } = await render();
 
-    await screen.findByText(/not taking calls, so every save is a new version it uses straight away/);
+    await screen.findByText("Not taking calls, so each save is used at once.");
     expect(container.textContent).not.toContain("staged until someone presses Apply");
     await screen.findByText("In use");
     expect(
-      screen.getByText("This agent is not taking calls, so saving makes this the version it uses."),
+      screen.getByText("Not taking calls, so this is used at once."),
     ).toBeTruthy();
   });
 
@@ -467,17 +467,17 @@ describe("what saving does, said for this agent's state", () => {
       }),
     });
 
-    await screen.findByText(/staged: callers keep hearing the live one until someone presses Apply/);
+    await screen.findByText("Each save waits for Apply to live calls.");
     await screen.findByText("Staged");
-    expect(screen.getByText(/Saving stages the version/)).toBeTruthy();
+    expect(screen.getByText("Callers keep the live version until Apply to live calls.")).toBeTruthy();
     expect(screen.queryByText("In use")).toBeNull();
   });
 
   it("tells a published agent not taking calls that saves reach it without Apply", async () => {
     await render({ [PENDING_PATH]: pending({ agent_status: "paused", published: true }) });
 
-    await screen.findByText(/on the voice platform and not taking calls\. Each saved script is sent/);
-    expect(screen.queryByText(/Script changes reach it through Apply/)).toBeNull();
+    await screen.findByText(/^On the voice platform, not taking calls\. Each saved script goes out at once/);
+    expect(screen.queryByText(/Script changes go out with Apply/)).toBeNull();
   });
 
   it("does not say callers hear an applied version the voice platform was never sent", async () => {
@@ -495,7 +495,7 @@ describe("what saving does, said for this agent's state", () => {
 
     fireEvent.click(await screen.findByRole("button", { name: "Apply to live calls" }));
 
-    await screen.findByText(/v2 is now the version in use.*no caller hears it yet/);
+    await screen.findByText(/Applied v2\. The agent is off, so no caller hears it yet/);
     expect(screen.queryByText(/callers now hear/)).toBeNull();
   });
 });

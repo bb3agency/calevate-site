@@ -245,8 +245,8 @@ function MakePaidForm({
             {trial === "none"
               ? "Paid-only features open."
               : "Their trial is converted and nothing of theirs is erased."}{" "}
-            It is recorded as complimentary, never as money received, and cannot be undone
-            here. {clientName} and every super admin are emailed.
+            Recorded as complimentary, not money received. It cannot be undone here.{" "}
+            {clientName} and every super admin are emailed.
           </p>
         </div>
       </div>

@@ -50,13 +50,13 @@ const CERTIFICATE: Record<CertificateKind, string> = {
 };
 const STATE: Record<NonNullable<ClientJourney["application"]>["status"], string> = {
   none: "Not sent.",
-  sending: "Sent, and the answer did not arrive. Check it before you send again.",
+  sending: "Sent, no answer yet. Check before resending.",
   submitted: "Being checked.",
   accepted: "Accepted.",
   rejected: "Turned down.",
-  suspended: "Suspended. It is lifted at the phone company, not by sending again.",
+  suspended: "Suspended. Only the phone company can lift it.",
   expired: "Lapsed. Send it again.",
-  unknown: "In a state we do not know. Look at it there.",
+  unknown: "Unknown state. Check at the phone company.",
 };
 
 export function PapersDrawer({
@@ -226,7 +226,7 @@ function Standing({
 
 const ACCOUNT_STATE: Record<NonNullable<JourneyDetail["carrier_account"]>["status"], string> = {
   active: "In use",
-  missing: "Gone at the phone company. It is made again with the next filing.",
+  missing: "Missing. Made again with the next filing.",
   closed: "Closed with the client's account",
 };
 

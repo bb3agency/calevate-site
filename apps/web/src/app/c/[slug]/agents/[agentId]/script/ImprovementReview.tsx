@@ -224,7 +224,7 @@ export function ImprovementReview({
       <HowItWorks
         className="mt-0"
         items={[
-          "Script fixes wait as a draft on the Inbound line or campaign. Callers hear them only once you keep them there and put it live.",
+          "Fixes wait as a draft. Callers hear them once it is live.",
           ...(improvement.tested ? [] : ["Not tested yet. Test again once the draft is live."]),
           ...(facts.length > 0 ? ["Facts you keep are live for every agent at once."] : []),
         ]}

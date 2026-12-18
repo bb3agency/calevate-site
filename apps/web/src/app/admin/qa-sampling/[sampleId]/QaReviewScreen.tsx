@@ -169,8 +169,7 @@ export function QaReviewScreen({ sampleId }: { sampleId: string }) {
         <Panel className="space-y-3">
           <ProblemNotice error={detail.error} onRetry={() => void detail.refetch()} />
           <p className="text-body text-ink-muted">
-            This call could not be read, so it cannot be reviewed. Nothing has been recorded
-            against it.
+            This call did not load. Nothing was recorded.
           </p>
         </Panel>
       ) : (
@@ -244,8 +243,7 @@ function Review({
             </InfoTip>
           </p>
           <NoticeBox tone="neutral">
-            Personal details (phone numbers, account numbers, dates of birth) are hidden in
-            this transcript, and there is no way to see them in full on this screen.
+            Phone numbers, account numbers and birth dates are hidden here.
           </NoticeBox>
         </Panel>
 

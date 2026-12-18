@@ -88,7 +88,7 @@ SECTIONS: Final[tuple[Section, ...]] = (
     Section(
         "voice-engine",
         "Voice engine",
-        "Which platform runs each conversation, and the addresses it uses to reach us.",
+        "Which platform runs calls, and how it reaches us.",
         (
             Subsection("engine", "Active engine"),
             Subsection("bolna", "Bolna"),
@@ -105,20 +105,19 @@ SECTIONS: Final[tuple[Section, ...]] = (
     Section(
         "telephony",
         "Telephony",
-        "Who may sell us numbers on an engine that rents none of its own.",
+        "Who sells us numbers when the engine rents none.",
         (Subsection("numbers", "Phone numbers"),),
     ),
     Section(
         "calling-limits",
         "Calling limits and pacing",
-        "How fast outbound calls start and how many lines they may use at once.",
+        "Call pace, and lines in use at once.",
         (Subsection("limits", "Limits"), Subsection("trial", "Free trials")),
     ),
     Section(
         "language-models",
         "Language models and tiers",
-        "Which model answers each client tier, the platform default, and the Azure "
-        "deployments behind them.",
+        "Models per client tier, the default, and Azure.",
         (
             Subsection("tiers", "Client tiers"),
             Subsection("assistant", "In-app assistant"),
@@ -130,8 +129,7 @@ SECTIONS: Final[tuple[Section, ...]] = (
     Section(
         "speech",
         "Speech",
-        "How callers are transcribed, how many agents may use the Studio voice, which "
-        "languages clients may give an agent, and the agent a new account starts with.",
+        "Hearing callers, Studio voices, languages, first agent.",
         (
             Subsection("stt", "Speech-to-text (STT)"),
             Subsection("tts", "Text-to-speech (TTS)"),
@@ -142,7 +140,7 @@ SECTIONS: Final[tuple[Section, ...]] = (
     Section(
         "knowledge",
         "Knowledge search",
-        "Which store answers knowledge-base lookups outside a call, and any shadow comparison.",
+        "Where knowledge searches outside a call are answered.",
         (
             Subsection("store", "Store"),
             Subsection("shadow", "Shadow comparison"),
@@ -151,7 +149,7 @@ SECTIONS: Final[tuple[Section, ...]] = (
     Section(
         "billing",
         "Billing and pricing",
-        "What a minute sells for, the exchange-rate fallback, payments and invoice identity.",
+        "Minute prices, exchange rate, payments and invoices.",
         (
             Subsection("prices", "Prices"),
             Subsection("payments", "Payments"),
@@ -163,7 +161,7 @@ SECTIONS: Final[tuple[Section, ...]] = (
     Section(
         "compliance",
         "Compliance",
-        "How long consent and registration checks stay valid, and who verifies identity.",
+        "How long checks stay valid, and identity checks.",
         (Subsection("checks", "Checks"),),
     ),
     Section(
@@ -180,7 +178,7 @@ SECTIONS: Final[tuple[Section, ...]] = (
     Section(
         "notifications",
         "Notifications",
-        "Where client email, hot-lead alerts and operator alarms are sent from and to.",
+        "Senders and recipients of mail, alerts and alarms.",
         (
             Subsection("email", "Email"),
             Subsection("alerts", "Operator alerts and notices"),
@@ -191,7 +189,7 @@ SECTIONS: Final[tuple[Section, ...]] = (
     Section(
         "healer",
         "Auto-healer",
-        "The automatic repairs, their kill switches, and where alarm pages go.",
+        "Automatic repairs, their off switches and alarm pages.",
         (
             Subsection("switches", "Kill switches"),
             Subsection("paging", "Paging"),
@@ -206,13 +204,13 @@ SECTIONS: Final[tuple[Section, ...]] = (
     Section(
         "security",
         "Security and access",
-        "The switch over all sign-in, and whether new clients can sign themselves up.",
+        "The sign-in switch, and self sign-up.",
         (Subsection("access", "Access"),),
     ),
     Section(
         "infrastructure",
         "Infrastructure",
-        "Database, storage, and the settings only the server's environment can hold.",
+        "Database, storage and server-only settings.",
         (
             Subsection("database", "Database"),
             Subsection("storage", "Object storage"),
@@ -222,7 +220,7 @@ SECTIONS: Final[tuple[Section, ...]] = (
     Section(
         "observability",
         "Observability",
-        "Tracing, the release name on error reports, and certificate monitoring.",
+        "Tracing, release names on errors, certificate checks.",
         (
             Subsection("tracing", "Tracing"),
             Subsection("monitoring", "Monitoring"),
@@ -231,7 +229,7 @@ SECTIONS: Final[tuple[Section, ...]] = (
     Section(
         OTHER_SECTION,
         "Other",
-        "Settings this release has not filed under a section yet. Editable like any other.",
+        "Settings not yet filed under a section.",
         (Subsection("other", "Other"),),
     ),
 )
@@ -309,30 +307,31 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "voice-engine",
         "bolna",
         "Simultaneous calls on the Bolna account",
-        "Calls at once across every client. Set what Bolna's console shows as total concurrency.",
+        "Calls at once across every client.",
         _BOLNA,
-        details="10 on a paid account to start with, rising with use (Bolna's concurrency page, "
-        "2 Dec 2026). Bolna queues what is above its own limit.",
+        details="Set what Bolna's console shows as total concurrency. 10 on a paid account to "
+        "start with, rising with use (Bolna's concurrency page, 2 Dec 2026). Bolna queues what is "
+        "above its own limit.",
     ),
     "bolna_low_wallet_usd": _m(
         "voice-engine",
         "bolna",
         "Tell us when the Bolna wallet is low",
-        "Dollars left in the Bolna wallet that raise an alarm, checked every hour. 0 turns it off.",
+        "Dollars left in the Bolna wallet that raise an alarm.",
         _BOLNA,
-        details="With nothing left, Bolna places no call and answers none. Set it to a few days of "
-        "calls, so there is time to add money.",
+        details="Checked every hour. 0 turns it off. With nothing left, Bolna places no call and "
+        "answers none. Set it to a few days of calls, so there is time to add money.",
     ),
     "bolna_trial_line_answers": _m(
         "voice-engine",
         "bolna",
         "Answer callers who ring our test numbers back",
-        "A caller ringing a test number back on Bolna hears it only places test calls, "
-        "then it ends.",
+        "Callers who ring a test number back hear a short note.",
         _BOLNA,
-        details="Covers the shared trial number and the forwarding test's second number. Every "
-        "call answered costs Bolna's per-minute fee and the phone line, plus our speech and "
-        "model keys, and no client pays for it. Off, nothing answers those numbers on Bolna.",
+        details="On Bolna they hear that the number only places test calls, then the call ends. "
+        "Covers the shared trial number and the forwarding test's second number. Every call "
+        "answered costs Bolna's per-minute fee and the phone line, plus our speech and model "
+        "keys, and no client pays for it. Off, nothing answers those numbers on Bolna.",
     ),
     "bolna_webhook_source_ips": _m(
         "voice-engine",
@@ -380,9 +379,10 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "voice-engine",
         "own-loop",
         "Let the delay measure use our provider keys",
-        "On, the call loop's delay measure can fetch our Sarvam, Google and Cartesia keys.",
+        "Lets the delay measure fetch our speech and model keys.",
         _OWN_LOOP,
-        details="Turn it on just before running the measure (runbook: voice-worker, Measure the "
+        details="On, the call loop's delay measure can fetch our Sarvam, Google and Cartesia "
+        "keys. Turn it on just before running the measure (runbook: voice-worker, Measure the "
         "delay) and off again after. Off, the loop gets a key only with a real call.",
     ),
     "voice_worker_runs_on": _m(
@@ -418,8 +418,9 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "voice-engine",
         "own-loop",
         "Simultaneous calls on our call loop",
-        "Calls at once across every client. Keep it within the carrier's and the loop's limit.",
+        "Calls at once across every client.",
         _OWN_LOOP,
+        details="Keep it within the carrier's and the loop's limit.",
     ),
     "own_loop_places_per_business_pct": _m(
         "voice-engine",
@@ -444,11 +445,11 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "voice-engine",
         "own-loop",
         "Times a caller may be put through in one call",
-        "When nobody picks up, the caller comes back to the agent, which may try again up to this "
-        "many times.",
+        "Tries to put a caller through in one call.",
         _OWN_LOOP,
-        details="Each try rings for as long as the person being put through to is rung, and the "
-        "caller waits. On Exotel it is always one.",
+        details="When nobody picks up, the caller comes back to the agent, which may try again up "
+        "to this many times. Each try rings for as long as the person being put through to is "
+        "rung, and the caller waits. On Exotel it is always one.",
     ),
     "own_loop_ring_seconds": _m(
         "voice-engine",
@@ -485,16 +486,19 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "voice-engine",
         "own-loop",
         "How far Plivo's price may move before an alarm",
-        "Compared each day with the call rate and number rent you recorded, in percent of "
-        "your figure.",
+        "Change in Plivo's price that raises an alarm.",
         _OWN_LOOP,
+        details="Compared each day with the call rate and number rent you recorded, in percent of "
+        "your figure.",
     ),
     "hand_over_ring_seconds": _m(
         "voice-engine",
         "own-loop",
         "How long your team's phone rings",
-        "When a caller is put through and nobody picks up by then, they come back to the agent.",
+        "Ring time before the caller returns to the agent.",
         _OWN_LOOP,
+        details="When a caller is put through and nobody picks up by then, they come back to the "
+        "agent.",
     ),
     "warm_hand_over_tenant_ids": _m(
         "voice-engine",
@@ -517,8 +521,9 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "voice-engine",
         "own-loop",
         "Time to take a warm hand-over",
-        "Past the ringing, to listen and press the key. Then the caller goes back to the agent.",
+        "Time to listen and press the key after ringing.",
         _OWN_LOOP,
+        details="Then the caller goes back to the agent.",
     ),
     "warm_hand_over_hold_music_url": _m(
         "voice-engine",
@@ -553,9 +558,10 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "voice-engine",
         "own-loop",
         "Finish up before the time limit",
-        "This long before a call's longest time, the agent is told to finish and say goodbye.",
+        "How early the agent is told to wrap up.",
         _OWN_LOOP,
-        details="A call too short to hold it twice is not told.",
+        details="This long before a call's longest time, the agent is told to finish and say "
+        "goodbye. A call too short to hold it twice is not told.",
     ),
     "stopped_agent_call_seconds": _m(
         "voice-engine",
@@ -575,20 +581,21 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "voice-engine",
         "own-loop",
         "Hang up calls the phone company kept open",
-        "Hangs up a call still live there that our records closed or cannot explain. Off, it is "
-        "reported.",
+        "On: hang them up. Off: only report them.",
         _OWN_LOOP,
-        details="Each such call holds one of the account's calls at once and is charged by the "
+        details="Covers a call still live at the phone company that our records closed or cannot "
+        "explain. Each such call holds one of the account's calls at once and is charged by the "
         "minute. A call our records say is still going is never hung up (runbook: carriers).",
     ),
     "plivo_orphan_grace_minutes": _m(
         "voice-engine",
         "own-loop",
         "Wait before hanging up a call the phone company kept open",
-        "How long such a call is left, from when our records closed it or it was first seen.",
+        "Minutes such a call is left before hanging up.",
         _OWN_LOOP,
-        details="A call on one of our numbers with no record of ours gets four hours on top, the "
-        "longest a call can last, because it may be one our call service never saw.",
+        details="Counted from when our records closed it or it was first seen. A call on one of "
+        "our numbers with no record of ours gets four hours on top, the longest a call can last, "
+        "because it may be one our call service never saw.",
     ),
     "plivo_queued_max_minutes": _m(
         "voice-engine",
@@ -603,7 +610,7 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "voice-engine",
         "own-loop",
         "How agents know the caller has finished",
-        "Silence: the pause alone ends the turn. Ear: an unfinished sentence is waited for too.",
+        "Silence ends on a pause. Ear also waits for unfinished sentences.",
         _OWN_LOOP,
         details="Ear waits for the rest of a phone number as well. One agent can be put on another "
         "way on its own page.",
@@ -612,7 +619,7 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "voice-engine",
         "own-loop",
         "Wait for an unfinished sentence",
-        "How much longer an agent listens when the caller stopped in the middle of a sentence.",
+        "Extra listening when the caller stops mid-sentence.",
         _OWN_LOOP,
         details="The words a sentence cannot end on are under Ops, Call words.",
     ),
@@ -620,15 +627,14 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "voice-engine",
         "own-loop",
         "Wait for the rest of a phone number",
-        "How much longer an agent listens when the caller has said part of a mobile number.",
+        "Extra listening after part of a phone number.",
         _OWN_LOOP,
     ),
     "own_loop_noise_wait_ms": _m(
         "voice-engine",
         "own-loop",
         "Noise that does not stop",
-        "With no new word for this long, the caller has finished, whatever still sounds behind "
-        "them.",
+        "No new word for this long ends the turn, despite noise.",
         _OWN_LOOP,
     ),
     "own_loop_speech_threshold_percent": _m(
@@ -649,10 +655,11 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "voice-engine",
         "own-loop",
         "Hold the opening until a person answers",
-        "On calls we place to a mailbox-checking agent, the opening waits until a person is heard.",
+        "The opening waits until a person is heard.",
         _OWN_LOOP,
-        details="Off, the opening plays at once and the agent's model alone hangs up on a "
-        "mailbox, after the opening and its notices have been recorded on it.",
+        details="Applies to calls we place with an agent that checks for a mailbox. Off, the "
+        "opening plays at once and the agent's model alone hangs up on a mailbox, after the "
+        "opening and its notices have been recorded on it.",
     ),
     "own_loop_voicemail_quiet_ms": _m(
         "voice-engine",
@@ -666,7 +673,7 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "voice-engine",
         "own-loop",
         "Leave a message on a mailbox",
-        "On, the agent says its opening and a short reason for calling. Off, it hangs up.",
+        "On: leave the opening and a reason. Off: hang up.",
         _OWN_LOOP,
     ),
     "own_loop_voicemail_message_wait_ms": _m(
@@ -680,14 +687,15 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "voice-engine",
         "own-loop",
         "Wait for more keys",
-        "Keys pressed on the phone are one answer once no key comes for this long, or at #.",
+        "Pause after the last key press that ends the answer.",
         _OWN_LOOP,
+        details="A # also ends it.",
     ),
     "own_loop_speculation_timeout_ms": _m(
         "voice-engine",
         "own-loop",
         "Longest an early answer is held",
-        "An answer started before the caller finished is dropped if the turn is not over by then.",
+        "An early answer is dropped if the turn runs past this.",
         _OWN_LOOP,
     ),
     "own_loop_idle_seconds": _m(
@@ -702,17 +710,18 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "voice-engine",
         "own-loop",
         "Report a stalled call",
-        "A call whose audio processing stops for this long is logged as stalled. 0 never.",
+        "Audio stopped this long marks the call as stalled.",
         _OWN_LOOP,
+        details="It is logged. 0 turns it off.",
     ),
     "own_loop_voice_failover": _m(
         "voice-engine",
         "own-loop",
         "Stand in for a failed Studio voice",
-        "On, a Studio voice that stops working is replaced by a standard voice for the rest of "
-        "the call.",
+        "Swap a failed Studio voice for a standard one.",
         _OWN_LOOP,
-        details="Off, the call ends with a short apology when the Studio voice fails.",
+        details="On, a Studio voice that stops working is replaced by a standard voice for the "
+        "rest of the call. Off, the call ends with a short apology when the Studio voice fails.",
     ),
     "plivo_auth_id": _m(
         "voice-engine",
@@ -755,20 +764,21 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "voice-engine",
         "own-loop",
         "How far Plivo's charges may differ from our line price",
-        "Yesterday's Plivo charges against our attested line price. A bigger gap raises an alarm.",
+        "Gap between Plivo's charges and our price that alarms.",
         _OWN_LOOP,
-        details="Checked each morning: Plivo's own charges for yesterday's calls are added up and "
-        "compared with what the attested line minute makes of the same calls.",
+        details="Yesterday's Plivo charges are compared with our attested line price. Checked "
+        "each morning: Plivo's own charges for yesterday's calls are added up and compared with "
+        "what the attested line minute makes of the same calls.",
     ),
     "provider_count_tolerance_pct": _m(
         "voice-engine",
         "own-loop",
         "How far our call counts may differ from the providers'",
-        "Each call's tokens, characters and audio against the provider's count. "
-        "More raises an alarm.",
+        "Gap in usage counts that raises an alarm.",
         _OWN_LOOP,
-        details="Checked as each call is reported. A call's cost is worked out from our count, "
-        "so a gap means one of the two missed some of it.",
+        details="Each call's tokens, characters and audio are compared with the provider's count. "
+        "Checked as each call is reported. A call's cost is worked out from our count, so a gap "
+        "means one of the two missed some of it.",
     ),
     "plivo_known_applications": _m(
         "voice-engine",
@@ -797,10 +807,10 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "voice-engine",
         "own-loop",
         "Exotel flow that answers calls",
-        "The number of the Exotel flow that hands a call to us. Made once in Exotel's console.",
+        "The Exotel flow that hands calls to us.",
         _OWN_LOOP,
-        details="The flow has one Voicebot step whose address is our webhook base followed by "
-        "/hooks/v1/carrier/exotel/answer (runbook: carriers).",
+        details="Made once in Exotel's console. The flow has one Voicebot step whose address is "
+        "our webhook base followed by /hooks/v1/carrier/exotel/answer (runbook: carriers).",
     ),
     "exotel_flow_transfers": _m(
         "voice-engine",
@@ -822,15 +832,16 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "voice-engine",
         "own-keys",
         "Earlier calls an agent remembers",
-        "How many earlier calls with a caller an agent that remembers callers is told about.",
+        "Earlier calls with a caller the agent is told about.",
         _OWN_KEYS,
-        details="Each is the call's short summary, read on every turn.",
+        details="Only for agents that remember callers. Each is the call's short summary, read on "
+        "every turn.",
     ),
     "in_call_knowledge_passages": _m(
         "voice-engine",
         "own-keys",
         "Passages an agent reads for one question",
-        "The most passages of a business's knowledge one search gives back during a call.",
+        "Most passages one knowledge search returns in a call.",
         _OWN_KEYS,
     ),
     "in_call_knowledge_chars": _m(
@@ -860,7 +871,8 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "voice-engine",
         "engine",
         "In-call actions base URL",
-        "Public https address of our API that agents use during a call, to book or look up.",
+        "Our API address agents use to book or look up.",
+        details="The public https address of our API, used during a call.",
     ),
     "in_call_model_default": _m(
         "voice-engine",
@@ -877,8 +889,9 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "voice-engine",
         "call-settings",
         "Longest agent reply, in tokens",
-        "Longest reply, 100 to 800 tokens, for agents with no length of their own. Keep it high.",
-        details="A reply that reaches it is cut off mid-sentence. 800 by default.",
+        "Longest reply, 100 to 800 tokens. Keep it high.",
+        details="For agents with no length of their own. A reply that reaches it is cut off "
+        "mid-sentence. 800 by default.",
     ),
     "call_opening_wait_ms": _m(
         "voice-engine",
@@ -891,15 +904,15 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "voice-engine",
         "call-settings",
         "Quiet before asking if the caller is still there",
-        "Seconds of silence before an agent asks, unless the agent or account sets its own.",
+        "Silence before an agent asks if the caller is there.",
+        details="An agent or account can set its own.",
     ),
     "call_turn_silence_ms": _m(
         "voice-engine",
         "call-settings",
         "Pause before an agent replies",
-        "Quiet after the caller's last words that ends their turn, unless the agent or account "
-        "sets its own.",
-        details="Longer suits callers reading out numbers.",
+        "Quiet after the caller's last words that ends their turn.",
+        details="An agent or account can set its own. Longer suits callers reading out numbers.",
     ),
     "call_nudge_count": _m(
         "voice-engine",
@@ -911,17 +924,17 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "voice-engine",
         "call-settings",
         "Silence before an agent hangs up",
-        "Seconds of caller silence before the agent ends the call, unless the agent or account "
-        "sets its own.",
+        "Seconds of caller silence before the agent hangs up.",
+        details="An agent or account can set its own.",
     ),
     "call_reask_after_ms": _m(
         "voice-engine",
         "call-settings",
         "Wait before asking an unanswered question again",
-        "How long an agent waits for an answer before asking again, unless the agent or account "
-        "sets its own.",
+        "Wait for an answer before asking again.",
         _NOT_BOLNA,
-        details="An agent or account may choose never; the platform level always asks again.",
+        details="An agent or account can set its own. An agent or account may choose never; the "
+        "platform level always asks again.",
     ),
     "call_acknowledgements": _m(
         "voice-engine",
@@ -937,11 +950,12 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "voice-engine",
         "call-settings",
         "Agents start replying before the caller has finished",
-        "On: replies start before the caller has finished. Off: they wait till the caller is done.",
+        "On: replies start before the caller finishes.",
         _NOT_BOLNA,
         details=(
-            "A reply dropped because the caller kept talking is still billed to our Google key, "
-            "and our own loop counts it in the call's usage."
+            "Off: agents wait till the caller is done. A reply dropped because the caller "
+            "kept talking is still billed to our Google key, and our own loop counts it in "
+            "the call's usage."
         ),
     ),
     "call_interrupt_words": _m(
@@ -955,15 +969,16 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "voice-engine",
         "call-settings",
         "How adventurous agents' wording is",
-        "In tenths, 0 to 20. Lower keeps replies closer to the script; higher varies them.",
-        details="Every agent's temperature, on whichever model answers.",
+        "0 to 20. Lower stays closer to the script.",
+        details="In tenths. Higher varies the wording more. Every agent's temperature, on "
+        "whichever model answers.",
     ),
     "call_thinking_delay_ms": _m(
         "voice-engine",
         "call-settings",
         "Quiet before a filler line",
-        "How long a slow reply waits before a short filler, unless the agent or account sets its "
-        "own.",
+        "Wait on a slow reply before a short filler line.",
+        details="An agent or account can set its own.",
     ),
     "call_thinking_repeat_ms": _m(
         "voice-engine",
@@ -1021,20 +1036,21 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "calling-limits",
         "limits",
         "Calls to one person per day",
-        "How many calls one account may place to one number in any 24 hours, from every way it "
-        "calls.",
+        "Calls one account may place to one number a day.",
         details=(
-            "Campaigns, new-lead calls, call-backs, follow-ups and Make a call all count. A test "
-            "call to the owner's own number does not; the trial's daily cap bounds those."
+            "Counted over any 24 hours, across every way the account calls. Campaigns, "
+            "new-lead calls, call-backs, follow-ups and Make a call all count. A test call to the "
+            "owner's own number does not; the trial's daily cap bounds those."
         ),
     ),
     "trial_caller_number": _m(
         "calling-limits",
         "trial",
         "Shared trial number",
-        "The number free-trial test calls ring from, held in our own account on the engine in use.",
-        details="A caller ringing back hears that it only places test calls on Bolna while "
-        "Answer callers who ring our test numbers back is on.",
+        "The number free-trial test calls ring from.",
+        details="Held in our own account on the engine in use. A caller ringing back hears that "
+        "it only places test calls on Bolna while Answer callers who ring our test numbers back "
+        "is on.",
     ),
     "trial_daily_call_cap": _m(
         "calling-limits",
@@ -1059,8 +1075,9 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "calling-limits",
         "limits",
         "API calls a day, trial account",
-        "Calls one free-trial account's API keys may place in a day (India time). 0 allows none.",
-        details="We pay for trial minutes. Calls from the console do not count.",
+        "API calls a trial account may place a day. 0: none.",
+        details="Counted per India-time day, across the account's API keys. We pay for trial "
+        "minutes. Calls from the console do not count.",
     ),
     "api_daily_calls_paid": _m(
         "calling-limits",
@@ -1094,85 +1111,91 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "calling-limits",
         "trial",
         "Longest paid test call from the client's own number",
-        "A paying client's test call from its own number ends after this long, 1 to 20 minutes.",
+        "Longest test call from a paying client's own number.",
         details=(
-            "The agent's own longest-call setting applies when it is shorter. Never shorter "
-            "than the longest trial test call. Test calls on the shared trial line keep that "
-            "limit."
+            "1 to 20 minutes. The agent's own longest-call setting applies when it is "
+            "shorter. Never shorter than the longest trial test call. Test calls on the shared "
+            "trial line keep that limit."
         ),
     ),
     "staged_agent_languages_enabled": _m(
         "speech",
         "languages",
         "Extra agent languages offered to clients",
-        "Offers Tamil, Kannada, Malayalam and Marathi to clients, each saying what it still needs.",
-        details="Each stays hidden until it is reviewed and test-called.",
+        "Offers the extra agent languages to clients.",
+        details="Tamil, Kannada, Malayalam and Marathi, each saying what it still needs. Each "
+        "stays hidden until it is reviewed and test-called.",
     ),
     "staged_language_test_tenant_ids": _m(
         "speech",
         "languages",
         "Test accounts for the extra languages",
-        "Our own test accounts, offered an extra language for its test call. Never a client.",
-        details="Offered once that language's sentences are reviewed.",
+        "Our own test accounts that may try an extra language.",
+        details="Never a client. Offered once that language's sentences are reviewed.",
     ),
     "default_agent_name": _m(
         "speech",
         "default-agent",
         "Name of the first agent",
-        "The name a new account's first agent is given: the free trial's and paid plans' starter.",
-        details="Agents already made keep their own name. The owner can rename theirs.",
+        "The name of a new account's first agent.",
+        details="Used for the free trial's and paid plans' starter agent. Agents already made "
+        "keep their own name. The owner can rename theirs.",
     ),
     "default_agent_language": _m(
         "speech",
         "languages",
         "Starting language for new agents",
-        "The language a new agent starts in when its business names none; first in every picker.",
+        "Language a new agent starts in, if none is set.",
         details=(
-            "Only a language every client is offered can be chosen. A business profile that "
-            "names its languages still decides its own agents; agents already made keep theirs."
+            "Used when its business names none. Shown first in every picker. Only a language "
+            "every client is offered can be chosen. A business profile that names its languages "
+            "still decides its own agents; agents already made keep theirs."
         ),
     ),
     "default_agent_voice_id": _m(
         "speech",
         "default-agent",
         "Voice of the first agent",
-        "The voice a new account's first agent starts with, from the voices enabled for clients.",
+        "The voice a new account's first agent starts with.",
         details=(
-            "Not set, it is the best woman's voice for the agent's language, Studio first. When "
-            "an account cannot use the chosen voice (Studio not open to it, or the voice does not "
-            "speak its language) it gets that best voice instead."
+            "Chosen from the voices enabled for clients. Not set, it is the best woman's "
+            "voice for the agent's language, Studio first. When an account cannot use the chosen "
+            "voice (Studio not open to it, or the voice does not speak its language) it gets that "
+            "best voice instead."
         ),
     ),
     "forwarding_test_second_number": _m(
         "calling-limits",
         "trial",
         "Second number for forwarding tests",
-        "A number we rent that rings with the trial number in a forwarding test. Unset: one call.",
+        "A rented number that rings with the trial number.",
         details=(
-            "The test rings the client's number from both at once, to check two callers get "
-            "through."
+            "Used in a forwarding test. Unset: one call. The test rings the client's number "
+            "from both at once, to check two callers get through."
         ),
     ),
     "forwarding_test_daily_cap": _m(
         "calling-limits",
         "trial",
         "Forwarding tests per client per day",
-        "How many forwarding tests one client may run in an IST day. Each test is a short "
-        "call we pay for.",
+        "Forwarding tests one client may run a day.",
+        details="Counted per IST day. Each test is a short call we pay for.",
     ),
     "self_serve_trial_days": _m(
         "calling-limits",
         "trial",
         "Free trial days for a new account",
-        "Free trial days every new account starts with. A trial you set for a client replaces it.",
-        details="Applies whether the business signed itself up or was invited.",
+        "Free trial days for every new account.",
+        details="A trial you set for a client replaces it. Applies whether the business signed "
+        "itself up or was invited.",
     ),
     "self_serve_trial_free_minutes": _m(
         "calling-limits",
         "trial",
         "Free trial minutes for a new account",
-        "Free test-call minutes every new account starts with. A trial you set replaces it.",
-        details="Applies whether the business signed itself up or was invited.",
+        "Free test-call minutes for every new account.",
+        details="A trial you set for a client replaces it. Applies whether the business signed "
+        "itself up or was invited.",
     ),
     "agent_engine_retirement_sweep": _m(
         "voice-engine",
@@ -1185,11 +1208,11 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "voice-engine",
         "engine",
         "Agents hold an engine agent of their own",
-        "On: each published agent gets its own engine agent. Off: only lines and campaigns "
-        "hold one.",
+        "On: each published agent gets its own engine agent.",
         details=(
-            "Off: only live inbound lines and running campaigns hold an engine agent. An agent "
-            "that already holds one keeps it until it is handed to its line or campaign."
+            "Off: only live inbound lines and running "
+            "campaigns hold an engine agent. An agent that already holds one keeps it until it is "
+            "handed to its line or campaign."
         ),
     ),
     "inbound_reserved_lines": _m(
@@ -1284,9 +1307,11 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "language-models",
         "assistant",
         "Assistant: retries on an unchecked number",
-        "Times Pip answers again when its answer gives a number nothing in the conversation shows.",
-        details="After the last one the answer is shown with a line saying a number was not "
-        "checked. 0 shows it with that line at once. Each retry uses the client's AI allowance.",
+        "Retries when Pip gives a number it cannot back up.",
+        details="Times Pip answers again when its answer gives a number nothing in the "
+        "conversation shows. After the last one the answer is shown with a line saying a number "
+        "was not checked. 0 shows it with that line at once. Each retry uses the client's AI "
+        "allowance.",
     ),
     "copilot_number_check_floor": _m(
         "language-models",
@@ -1299,24 +1324,25 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "language-models",
         "assistant",
         "Weekly note: repairs",
-        "Times the weekly note is written again when it gives a number the week's figures do "
-        "not hold.",
-        details="After the last one a plainer note our own code writes from the figures is "
+        "Rewrites when the weekly note gives a wrong number.",
+        details="Times the weekly note is written again when it gives a number the week's figures "
+        "do not hold. After the last one a plainer note our own code writes from the figures is "
         "used. Each repair is a metered request.",
     ),
     "campaign_best_false_chance": _m(
         "language-models",
         "assistant",
         "Chance of naming the wrong best campaign",
-        "How sure the improve page must be before it names one campaign or line as doing best.",
-        details="Shared among the campaigns compared: at 5%, two need 97.5% certainty and five "
-        "99%. Lower names a best less often; 'Use what works' copies the one named.",
+        "How sure we must be before naming a best campaign.",
+        details="The improve page names one campaign or line as doing best only past this. Shared "
+        "among the campaigns compared: at 5%, two need 97.5% certainty and five 99%. Lower names "
+        "a best less often; 'Use what works' copies the one named.",
     ),
     "business_copy_change_settle_seconds": _m(
         "language-models",
         "assistant",
         "Business examples: wait after a change",
-        "How long a change to what a business says waits before its examples are written again.",
+        "Wait after a business change before examples are rewritten.",
         details="A change to the profile, facts, overview or knowledge. A burst of edits inside "
         "it is written from once.",
     ),
@@ -1330,17 +1356,19 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "language-models",
         "assistant",
         "Assistant: use Azure when Gemini is not set up",
-        "With Gemini not set up, the assistant answers on Azure instead of the basic fallback.",
+        "Use Azure when Gemini is not set up.",
         details=(
-            "Not set up means no key, price or data-use approval. A Gemini failure mid-question "
-            "still uses the basic fallback."
+            "Off, the assistant answers on the basic fallback instead. Not set up means no "
+            "key, price or data-use approval. A Gemini failure mid-question still uses the basic "
+            "fallback."
         ),
     ),
     "copilot_daily_message_cap": _m(
         "language-models",
         "assistant",
         "Assistant: questions per account per day",
-        "The fair-use cap. Past it, the assistant tells the client and an alarm is raised.",
+        "Fair-use cap on questions per account a day.",
+        details="Past it, the assistant tells the client and an alarm is raised.",
     ),
     "copilot_daily_ktok_cap": _m(
         "language-models",
@@ -1352,8 +1380,8 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "language-models",
         "assistant",
         "Assistant: notes on its own",
-        "Pip leaves short notes in its panel about things it noticed in an account. Off stops "
-        "new notes.",
+        "Pip leaves short notes on what it notices.",
+        details="Notes appear in its panel. Off stops new notes.",
     ),
     "pip_notes_daily_cap": _m(
         "language-models",
@@ -1371,21 +1399,22 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "language-models",
         "assistant",
         "Assistant: days of credit left before a note",
-        "Credit expected to run out within this many days at the account's own spending gets "
-        "a note.",
+        "Days of credit left that bring a note.",
+        details="Worked out at the account's own spending.",
     ),
     "pip_notes_gap_repeat_calls": _m(
         "language-models",
         "assistant",
         "Assistant: calls before an unanswered question is noted",
-        "One question the agents could not answer, asked on this many calls in a week, gets "
-        "a note.",
+        "Calls with the same unanswered question before a note.",
+        details="Counted over a week.",
     ),
     "pip_notes_good_week_percent": _m(
         "language-models",
         "assistant",
         "Assistant: rise that makes a good week",
-        "Calls and new leads both up by at least this much on the week before gets a note.",
+        "Rise in calls and new leads that earns a note.",
+        details="Both must be up by at least this much on the week before.",
     ),
     "platform_llm_model": _m(
         "language-models",
@@ -1409,8 +1438,8 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "language-models",
         "azure",
         "Model behind the Azure deployment",
-        "Which model the deployment above was made from. Prices the leg; move it with the "
-        "deployment.",
+        "The model the Azure deployment was made from.",
+        details="Prices the leg; move it with the deployment.",
     ),
     # ---- speech ----------------------------------------------------------------------
     "sarvam_stt_model": _m(
@@ -1443,8 +1472,8 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "knowledge",
         "shadow",
         "Shadow comparison store",
-        "A second store asked the same question in the background; clients are always "
-        "served by the main one.",
+        "A second store asked the same question quietly.",
+        details="It runs in the background; clients are always served by the main one.",
     ),
     "retrieval_shadow_tenant_ids": _m(
         "knowledge",
@@ -1457,8 +1486,9 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "billing",
         "prices",
         "Prompt size assumed for a cost floor",
-        "Characters of agent instructions a model cost floor assumes before any agent is live.",
-        details="Once agents are live or calls are measured, those figures replace it.",
+        "Prompt size a cost floor assumes before agents go live.",
+        details="Characters of agent instructions assumed before any agent is live. Once agents "
+        "are live or calls are measured, those figures replace it.",
     ),
     "self_serve_inr_per_min": _m(
         "billing",
@@ -1478,52 +1508,53 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "billing",
         "payments",
         "Largest top-up",
-        "The most a client may add in one self-serve top-up. A typo guard, not a spending cap.",
-        details="Must not be below the smallest top-up.",
+        "The most a client may add in one top-up.",
+        details="A typo guard, not a spending cap. Must not be below the smallest top-up.",
     ),
     "wallet_low_balance_default_inr": _m(
         "billing",
         "payments",
         "Low-credit warning below",
-        "Clients are warned when credit falls below this, unless they chose their own line.",
-        details="A warning only: calls stop when credit runs out.",
+        "Credit below which clients are warned.",
+        details="Unless they chose their own line. A warning only: calls stop when credit runs "
+        "out.",
     ),
     "credit_pack_expiry_months": _m(
         "billing",
         "prices",
         "Credit expires after (months)",
-        "Months after purchase that pack credit lapses. Empty: new credit does not lapse.",
+        "Months until pack credit lapses. Empty: never.",
         details="The Terms promise 12, so fewer is refused.",
     ),
     "platform_fee_enabled": _m(
         "billing",
         "prices",
         "Monthly platform fee",
-        "On: clients not on a trial or a waiver pay the amount below each month. Off: nobody does.",
-        details="Charged separately from calling credit.",
+        "On: clients pay the monthly fee below.",
+        details="Clients on a trial or a waiver do not. Off: nobody does. Charged separately from "
+        "calling credit.",
     ),
     "platform_fee_inr": _m(
         "billing",
         "prices",
         "Monthly platform fee amount",
-        "What each client pays per month while the fee is on. A fee already raised keeps "
-        "its amount.",
+        "Monthly fee per client while it is on.",
+        details="A fee already raised keeps its amount.",
     ),
     "partner_referral_reward_inr": _m(
         "billing",
         "prices",
         "Partner referral reward",
-        "Credit a partner gets when a business it referred first pays. Empty: none is paid or "
-        "shown.",
-        details="The partner page shows this amount; until it is set it says rewards are being "
-        "finalised.",
+        "Credit a partner gets when its referral first pays.",
+        details="Empty: none is paid or shown. The partner page shows this amount; until it is "
+        "set it says rewards are being finalised.",
     ),
     "ai_overage_block_inr": _m(
         "billing",
         "prices",
         "Extra AI help block",
-        "What a client pays from calling credit for one more block of AI help in a month.",
-        details="A block already bought keeps its amount.",
+        "Price of one more block of AI help in a month.",
+        details="Paid from calling credit. A block already bought keeps its amount.",
     ),
     "extra_call_line_inr_per_month": _m(
         "billing",
@@ -1577,9 +1608,10 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "billing",
         "payments",
         "Days below zero before numbers are held",
-        "Days below zero before a client's rented numbers are held and no rent is charged.",
+        "Days below zero before a client's numbers are held.",
         details=(
-            "Calls to them stop, and each is given up before it renews unless the client tops up."
+            "No rent is charged while they are held. Calls to them stop, and each is given up "
+            "before it renews unless the client tops up."
         ),
     ),
     "razorpay_reconciliation_days": _m(
@@ -1604,7 +1636,8 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "billing",
         "invoices",
         "Supplier GSTIN",
-        "Unset while we are not GST-registered; documents then render as a bill of supply.",
+        "Our GSTIN. Unset while we are not GST-registered.",
+        details="Unset, documents render as a bill of supply.",
     ),
     "gst_supply_sac": _m(
         "billing",
@@ -1617,29 +1650,31 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "compliance",
         "checks",
         "Maximum consent age for a campaign",
-        "A campaign over a list whose consent is older than this is refused. 0 turns the "
-        "age check off.",
+        "Oldest consent a campaign list may have.",
+        details="A campaign over older consent is refused. 0 turns the age check off.",
     ),
     "campaign_delete_started": _m(
         "compliance",
         "checks",
         "Delete campaigns that already called",
-        "On lets a client delete an archived campaign that made calls. For the build phase only.",
-        details="Its calls, recordings and charges are kept; its list of people and its "
-        "materials are deleted. Turn this off before launch.",
+        "Lets clients delete archived campaigns that called.",
+        details="For the build phase only. Its calls, recordings and charges are kept; its list "
+        "of people and its materials are deleted. Turn this off before launch.",
     ),
     "engine_recording_keep_days": _m(
         "compliance",
         "checks",
         "Days the voice platform keeps a call's recording",
-        "A call whose recording we have not copied is flagged as at risk before this many days.",
-        details="The platform does not publish this. Set it from its written answer.",
+        "Days before an uncopied recording is flagged at risk.",
+        details="The voice platform keeps a call's recording this long. The platform does not "
+        "publish this. Set it from its written answer.",
     ),
     "pe_verification_max_age_days": _m(
         "compliance",
         "checks",
         "How long a DLT PE verification stays valid",
-        "After this, a principal-entity registration must be re-verified. 0 turns the check off.",
+        "Days a DLT PE registration stays verified.",
+        details="After this it must be re-verified. 0 turns the check off.",
     ),
     "ucc_proof_warn_hours": _m(
         "compliance",
@@ -1651,14 +1686,16 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "compliance",
         "checks",
         "Complaints that page you about one business",
-        "Different people complaining about one business in ten days. At five its calls stop.",
+        "Complainants about one business that page you.",
+        details="Different people within ten days. At five, its calls stop.",
     ),
     "a2p_declaration_enforced_from": _m(
         "compliance",
         "checks",
         "Calling numbers must be confirmed from",
-        "From this day (IST), a call from a number the client has not confirmed is refused.",
-        details="Before it, clients are only asked to confirm.",
+        "Date unconfirmed calling numbers start being refused.",
+        details="In IST. A call from a number the client has not confirmed is refused. Before it, "
+        "clients are only asked to confirm.",
     ),
     "kyc_verification_provider": _m(
         "compliance",
@@ -1671,8 +1708,9 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "compliance",
         "checks",
         "KYC provider client ID",
-        "The DigiLocker provider's API client ID. With the secret, DigiLocker is offered.",
-        details="Absent, clients see DigiLocker as not available yet.",
+        "The DigiLocker provider's API client ID.",
+        details="With the secret, DigiLocker is offered. Absent, clients see DigiLocker as not "
+        "available yet.",
     ),
     "kyc_verification_environment": _m(
         "compliance",
@@ -1734,13 +1772,15 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "integrations",
         "crm",
         "Zoho accounts server",
-        "The Zoho data centre the app is registered in, such as https://accounts.zoho.in.",
+        "The Zoho data centre the app is registered in.",
+        details="For example https://accounts.zoho.in.",
     ),
     "hubspot_oauth_client_id": _m(
         "integrations",
         "crm",
         "HubSpot OAuth client ID",
-        "The platform's HubSpot app that a client's HubSpot connection authorises against.",
+        "Our HubSpot app that client connections use.",
+        details="The platform's HubSpot app that a client's HubSpot connection authorises against.",
     ),
     "meta_app_id": _m(
         "integrations",
@@ -1767,8 +1807,9 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "integrations",
         "client_whatsapp",
         "Offer WhatsApp Business app users coexistence",
-        "Lets clients keep using the WhatsApp Business app beside us. Off until Meta allows it.",
-        details="Waits on Meta confirming coexistence for Indian numbers.",
+        "Clients keep the WhatsApp Business app beside us.",
+        details="Off until Meta allows it. Waits on Meta confirming coexistence for Indian "
+        "numbers.",
     ),
     "hubspot_oauth_redirect_uri": _m(
         "integrations",
@@ -1811,8 +1852,9 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "notifications",
         "support",
         "Support number",
-        "Clients reach a person on it from Help, by WhatsApp or a call. Unset: Help offers none.",
-        details="Shown only once the hours are set too.",
+        "Number clients use to reach a person from Help.",
+        details="By WhatsApp or a call. Unset: Help offers none. Shown only once the hours are "
+        "set too.",
     ),
     "support_contact_hours": _m(
         "notifications",
@@ -1824,13 +1866,15 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "notifications",
         "email",
         "Send mail from",
-        "The sender address. Its domain must be verified with the provider or mail stops.",
+        "Sender address. Its domain must be verified.",
+        details="Verified with the email provider; otherwise mail stops.",
     ),
     "notifications_reply_to": _m(
         "notifications",
         "email",
         "Replies go to",
-        "The Reply-To address: a mailbox a person reads. Unset sends replies to the sender.",
+        "A mailbox a person reads.",
+        details="The Reply-To address. Unset sends replies to the sender.",
     ),
     "sender_security": _m(
         "notifications",
@@ -1872,14 +1916,16 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "notifications",
         "whatsapp",
         "Cost of one WhatsApp we send",
-        "What one message from our WhatsApp account costs us, in rupees, from Meta's rate card.",
-        details="Records the cost of the save-our-number message, which we absorb.",
+        "Our cost of one WhatsApp message, in rupees.",
+        details="From Meta's rate card. Records the cost of the save-our-number message, which we "
+        "absorb.",
     ),
     "whatsapp_enabled": _m(
         "notifications",
         "whatsapp",
         "WhatsApp hot-lead alerts",
-        "Send hot-lead alerts on WhatsApp. Keep off until the business checklist is done.",
+        "Send hot-lead alerts on WhatsApp.",
+        details="Keep off until the business checklist is done.",
     ),
     "whatsapp_provider": _m(
         "notifications",
@@ -1897,8 +1943,9 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "notifications",
         "alerts",
         "Phone alerts contact",
-        "A mailto: or https: contact sent with each phone alert. Phone alerts are off until set.",
-        details="Phone alerts also need the vapid_private_key credential.",
+        "Contact sent with each phone alert.",
+        details="A mailto: or https: address. Phone alerts are off until set. Phone alerts also "
+        "need the vapid_private_key credential.",
     ),
     "whatsapp_template_locale": _m(
         "notifications",
@@ -1940,7 +1987,8 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "notifications",
         "whatsapp",
         "New number step template name",
-        "Approved template telling an owner the next step for a new number. Empty: not sent.",
+        "Template telling an owner a new number's next step.",
+        details="Must be approved. Empty: not sent.",
     ),
     "whatsapp_template_line_restored": _m(
         "notifications",
@@ -1960,13 +2008,15 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "healer",
         "switches",
         "Paused playbooks",
-        "Comma-separated playbook keys the healer must not run. The healer page lists them.",
+        "Playbooks the healer must not run.",
+        details="Comma-separated playbook keys. The healer page lists them.",
     ),
     "healer_founder_whatsapp": _m(
         "healer",
         "paging",
         "WhatsApp number for alarm pages",
-        "Receives alarm pages on WhatsApp; write it with +91. Empty sends pages by email only.",
+        "WhatsApp number for alarm pages, with +91.",
+        details="Empty sends pages by email only.",
     ),
     "call_mistake_fix_max_attempts": _m(
         "healer",
@@ -1979,7 +2029,9 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "healer",
         "script-fixes",
         "Minutes between looks while a fix waits",
-        "A fix waits while its line or campaign has a Pip draft open, or no AI allowance left.",
+        "Minutes between checks while a fix waits.",
+        details="A fix waits while its line or campaign has a Pip draft open, or no AI allowance "
+        "left.",
     ),
     "call_mistake_fix_max_waits": _m(
         "healer",
@@ -1991,10 +2043,11 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "healer",
         "speech-habits",
         "Calls a habit shows on before it is fixed",
-        "A speech habit seen on this many of an agent's calls is written into its call rules.",
-        details="Counted since the agent's last block went in. Habits: the same opening or "
-        "ending words, a line said twice, textbook words, words in brackets, a greeting "
-        "mid-call, long turns.",
+        "Calls a habit must show on before it is fixed.",
+        details="A speech habit seen on this many of an agent's calls is written into its call "
+        "rules. Counted since the agent's last block went in. Habits: the same opening or ending "
+        "words, a line said twice, textbook words, words in brackets, a greeting mid-call, long "
+        "turns.",
     ),
     "speech_heal_watch_calls": _m(
         "healer",
@@ -2006,14 +2059,15 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "healer",
         "speech-habits",
         "Calls a fixed habit may still show on",
-        "Most watched calls a fixed habit may still show on. Above this, it goes to our team.",
+        "Calls a fixed habit may still show on.",
+        details="Counted over watched calls. Above this, it goes to our team.",
     ),
     "speech_heal_worse_per_100_calls": _m(
         "healer",
         "speech-habits",
         "Rise in other mistakes that puts a block back",
-        "If the agent's other mistakes rise by more than this per 100 calls, the block is put "
-        "back.",
+        "Rise in other mistakes that undoes a block.",
+        details="Per 100 calls. If the agent's other mistakes rise by more, the block is put back.",
     ),
     "speech_heal_block_max_chars": _m(
         "healer",
@@ -2064,7 +2118,8 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "healer",
         "voice-fallback",
         "Clean calls that prove a voice is back",
-        "Clean calls other agents on the failed Clear voice take before it counts as back.",
+        "Clean calls that prove a Clear voice is back.",
+        details="Taken by other agents on the failed voice.",
     ),
     "healer_voice_clear_blind_restore_minutes": _m(
         "healer",
@@ -2088,7 +2143,8 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "healer",
         "voice-fallback",
         "Agents switched before it stops",
-        "More agents switched than this within the window below stops switching and pages.",
+        "Agents switched in the window before switching stops.",
+        details="Past this, switching stops and you are paged.",
     ),
     "healer_voice_breaker_minutes": _m(
         "healer",
@@ -2106,7 +2162,8 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "healer",
         "paging",
         "Window for repeated failures",
-        "Failures callers heard inside this many minutes are counted together for a page.",
+        "Minutes in which repeated failures count together.",
+        details="Failures callers heard inside this window make one page.",
     ),
     "healer_page_spread_agents": _m(
         "healer",
@@ -2136,7 +2193,8 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "healer",
         "call-checks",
         "Caller rings back within",
-        "The same caller ringing again this soon after a short or silent call is counted.",
+        "Minutes in which a ring-back counts.",
+        details="The same caller ringing again this soon after a short or silent call.",
     ),
     "healer_repeat_call_count": _m(
         "healer",
@@ -2154,7 +2212,8 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "healer",
         "call-checks",
         "Agents that make a shared failure",
-        "Agents on one voice or voice provider failing together make one incident and page.",
+        "Agents failing together that make one incident.",
+        details="On one voice or voice provider. An incident pages.",
     ),
     "healer_domain_window_minutes": _m(
         "healer",
@@ -2172,7 +2231,8 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "healer",
         "slo",
         "Fast burn rate that pages",
-        "How fast the error budget may burn before it pages, in tenths (144 is 14.4 times).",
+        "Error-budget burn rate that pages, in tenths.",
+        details="144 is 14.4 times.",
     ),
     "healer_slo_fast_long_minutes": _m(
         "healer",
@@ -2220,13 +2280,14 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "healer",
         "switches",
         "Days a new playbook only records",
-        "A newly shipped playbook records without acting for this many days; 0 lets it act.",
+        "Days a new playbook only records. 0 lets it act.",
     ),
     "healer_action_breaker_count": _m(
         "healer",
         "switches",
         "Automatic actions before it stops",
-        "More automatic actions than this within the window below stops them all and pages.",
+        "Automatic actions in the window before all stop.",
+        details="Past this, they all stop and you are paged.",
     ),
     "healer_action_breaker_minutes": _m(
         "healer",
@@ -2238,7 +2299,8 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "healer",
         "publish-watch",
         "Calls watched after a publish",
-        "An agent's first calls after a script or voice change, compared with its usual ones.",
+        "Calls watched after a script or voice change.",
+        details="An agent's first calls after the change, compared with its usual ones.",
     ),
     "healer_publish_watch_hours": _m(
         "healer",
@@ -2250,7 +2312,8 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "healer",
         "publish-watch",
         "Drop that suggests going back",
-        "A score this many points below the agent's usual one suggests undoing the change.",
+        "Score drop that suggests undoing a change.",
+        details="Points below the agent's usual score.",
     ),
     "healer_summary_hours": _m(
         "healer",
@@ -2276,14 +2339,15 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "infrastructure",
         "database",
         "Database connection pool size",
-        "Connections each process keeps open. Read from the environment at start-up only.",
+        "Connections each process keeps open.",
+        details="Read from the environment at start-up only.",
     ),
     "worker_max_jobs": _m(
         "infrastructure",
         "database",
         "Background jobs at once",
-        "Jobs the background worker runs at the same time, kept below its connection pool.",
-        details="Read from the environment at start-up only.",
+        "Jobs the background worker runs at once.",
+        details="Kept below its connection pool. Read from the environment at start-up only.",
     ),
     "db_statement_timeout_ms": _m(
         "infrastructure",
@@ -2313,8 +2377,8 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "infrastructure",
         "storage",
         "Pip uploads access key ID",
-        "The ID of the R2 token scoped to the Pip uploads bucket only. Its secret is set "
-        "under credentials.",
+        "ID of the R2 token for the Pip uploads bucket.",
+        details="The token is scoped to that bucket only. Its secret is set under credentials.",
     ),
     # ---- observability ---------------------------------------------------------------
     "otel_exporter_otlp_endpoint": _m(
@@ -2327,7 +2391,8 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "observability",
         "tracing",
         "Trace sampling ratio",
-        "The share of root traces kept, from 0 to 1; a sampled call is traced end to end.",
+        "Share of traces kept, from 0 to 1.",
+        details="A sampled call is traced end to end.",
     ),
     "release_version": _m(
         "observability",

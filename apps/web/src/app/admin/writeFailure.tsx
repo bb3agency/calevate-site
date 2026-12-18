@@ -105,12 +105,12 @@ function ReauthenticationRefusal({
       <div role="status">
         <NoticeBox
           tone="ok"
-          title="Confirmed. It is still you"
+          title="Confirmed"
           info="The earlier attempt rolled back, and proving who you are does not re-send it. The second factor holds for the next few minutes."
           infoLabel="the confirmed factor"
         >
           Nothing has been applied yet. Press <span className="font-semibold">{actionLabel}</span>{" "}
-          again to apply the change.
+          again.
         </NoticeBox>
       </div>
     );
@@ -144,7 +144,7 @@ function ReauthenticationRefusal({
           </button>
         }
       >
-        Nothing was changed. This action needs a second factor from the last few minutes.
+        Nothing was changed. Confirm with a code first.
       </NoticeBox>
     </div>
   );
@@ -186,7 +186,7 @@ export function WriteFailure({
     <div role="alert">
       <NoticeBox
         tone="stop"
-        title="Refused: this console's confirmation is not the one the API expects"
+        title="Not saved: this page is out of date"
       >
         <p>
           Nothing was changed. <span className="font-semibold">Reload this page first.</span>{" "}

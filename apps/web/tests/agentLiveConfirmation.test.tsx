@@ -164,7 +164,7 @@ describe("what the agent screen claims about being live", () => {
     expect(await screen.findByText(CONFIRMED.headline)).toBeTruthy();
     expect(screen.getByText(/Confirmed /)).toBeTruthy();
     // No amber warning, because this one WAS confirmed.
-    expect(screen.queryByText(/Nothing here is wrong yet/)).toBeNull();
+    expect(screen.queryByText(/Not confirmed yet/)).toBeNull();
   });
 
   it("says an unconfirmed publish is unconfirmed rather than rounding it up", async () => {
@@ -172,7 +172,7 @@ describe("what the agent screen claims about being live", () => {
 
     expect(await screen.findByText(UNREACHABLE.headline)).toBeTruthy();
     expect(
-      screen.getByText(/Nothing here is wrong yet — it is unconfirmed/),
+      screen.getByText(/Not confirmed yet\. Publish again, or check now/),
     ).toBeTruthy();
     // The confirmation TIMESTAMP is the thing that must not appear: a screen that shows
     // "Confirmed 2 minutes ago" over an answer nobody could read is the exact defect.
@@ -186,7 +186,7 @@ describe("what the agent screen claims about being live", () => {
 
     expect(await screen.findByText(UNREACHABLE.headline)).toBeTruthy();
     expect(screen.queryByText(CONFIRMED.headline)).toBeNull();
-    expect(screen.getByText(/Nothing here is wrong yet — it is unconfirmed/)).toBeTruthy();
+    expect(screen.getByText(/Not confirmed yet\. Publish again, or check now/)).toBeTruthy();
     expect(screen.queryByText(/Confirmed /)).toBeNull();
   });
 

@@ -141,7 +141,7 @@ export default function LlmModelPage({
   return (
     <PageStack>
       <PageTop
-        summary="Which model this client's agents think with, and what it costs them and us. Speech is unchanged."
+        summary="Which model this client's agents use, and what it costs."
       />
       {defaults.error && (
         <Panel>
@@ -240,8 +240,8 @@ function ChosenElsewhere({
       <div className="space-y-3">
         <p className="max-w-prose text-body text-ink">
           {everyAgent
-            ? "Every agent answers with one model, set for the engine in use. It adds nothing to this client's bill."
-            : "The model is chosen on each agent's page. It adds nothing to this client's bill."}
+            ? "One model for every agent, set on the engine. No extra charge."
+            : "Chosen on each agent's page. No extra charge."}
         </p>
         <Link
           className={SECONDARY_BUTTON}
@@ -335,7 +335,7 @@ function Resolution({ defaults }: { defaults: OrganizationLlmDefaults }) {
           className="mt-4"
         >
           <p className="text-meta">
-            Move them onto an offered model, or clear the choice to use the platform default.
+            Pick an offered model, or follow the platform default.
           </p>
         </NoticeBox>
       )}
@@ -576,14 +576,12 @@ function ChoiceForm({
       info={
         <>
           <p>
-            Each row shows what the model ADDS to this client&apos;s bill per minute (their
-            plan&apos;s model surcharge) and, separately, what a minute of a five-minute call
-            costs US to run. Comparisons are against what they are on today.
+            Each row shows what the model adds to this client&apos;s bill per minute, and what
+            a minute of a five-minute call costs us. Both compare with today&apos;s model.
           </p>
           <p>
-            One agent can be put on a different model from the rest. That choice lives on the
-            agent and belongs to the client, and it is not made from here — this page sets
-            the account-wide default that every agent without a choice of its own follows.
+            This sets the account default. The client can give one agent its own model on
+            that agent&apos;s page.
           </p>
         </>
       }
@@ -652,8 +650,8 @@ function ChoiceForm({
                 <span className="font-semibold text-ink">Follow the platform default</span>
                 <span className="mt-0.5 block text-ink-muted">
                   {platform === undefined
-                    ? "Clears this client's own choice. This build names no platform default, so nothing here can say what they would fall back to."
-                    : `Clears this client's own choice and puts them on ${platform.model} at no extra charge to them — following the platform default is never surcharged — and a future change to that default reaches them.`}
+                    ? "Clears their own choice. No platform default is set."
+                    : `Puts them on ${platform.model}, no extra charge. Later default changes reach them.`}
                 </span>
               </span>
             </label>
@@ -671,17 +669,17 @@ function ChoiceForm({
             <li>
               <span className="text-ink-muted">Their agents run on</span> —{" "}
               {projected === null
-                ? "nothing this screen can name; there is no platform default to fall back to."
+                ? "unknown, no platform default is set."
                 : `${projected}, ${
                     draft.default_llm_model === null
-                      ? "from the platform default, because their own choice is being cleared."
-                      : "as their own choice, so a future change to the platform default does not reach them."
+                      ? "the platform default."
+                      : "their own choice. Later default changes skip them."
                   }`}
             </li>
             <li>
               <span className="text-ink-muted">They are charged extra</span> —{" "}
               {projectedSurcharge === undefined
-                ? "a charge this screen cannot state; that model is not in the priced list."
+                ? "unknown, this model has no price."
                 : compareRates(projectedSurcharge, "0") === "same"
                   ? `nothing per minute${surchargeChange === null ? "" : `, ${surchargeChange}`}.`
                   : `${formatRupeeRateExact(projectedSurcharge)} per minute${surchargeChange === null ? "" : `, ${surchargeChange}`}.`}
@@ -689,17 +687,14 @@ function ChoiceForm({
             <li>
               <span className="text-ink-muted">It costs us</span> —{" "}
               {projectedOption === undefined
-                ? "a cost this screen cannot state; that model is not in the priced list."
+                ? "unknown, this model has no price."
                 : `${formatRupeeRateExact(projectedOption.platform_cost_inr_per_minute)} per minute of a five-minute call${costChange === null ? "" : `, ${costChange}`}.`}
             </li>
             <li>
-              <span className="text-ink-muted">Scope</span> — every agent on this account
-              that has not been given a model of its own. An agent with its own choice keeps
-              it.
+              <span className="text-ink-muted">Scope</span> — every agent without its own model.
             </li>
             <li>
-              <span className="text-ink-muted">Undo</span> — there is none; putting it back
-              is another change.
+              <span className="text-ink-muted">Undo</span> — none; change it back instead.
             </li>
           </ul>
         </div>

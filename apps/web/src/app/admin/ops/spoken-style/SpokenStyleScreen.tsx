@@ -391,7 +391,7 @@ function PublishForm({ view }: { view: LanguageStyle }) {
       <p className="text-body text-ink-muted">
         {nothing
           ? "Nothing changed since the last publish."
-          : `${view.unpublished_changes} change${view.unpublished_changes === 1 ? "" : "s"} not published yet. Publishing puts them in every live agent in this language, within minutes, without switching anything off.`}
+          : `${view.unpublished_changes} change${view.unpublished_changes === 1 ? "" : "s"} not published. Publishing updates every live agent in this language within minutes.`}
       </p>
       <div className="grid grid-cols-1 gap-3">
         <label className="block" htmlFor="style-reviewer">
@@ -616,7 +616,7 @@ export function SpokenStyleScreen() {
                 .{" "}
               </>
             ) : null}
-            The words, numbers and example calls agents and the script writer use, per language. Review, then publish.
+            Words, numbers and sample calls agents use, per language. Review, then publish.
           </>
         }
         actions={

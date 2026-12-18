@@ -209,13 +209,13 @@ export const LIFECYCLE_COPY: Record<LifecycleStatus, LifecycleCopy> = {
   active: {
     action: "Reactivate",
     consequence:
-      "Outbound dialling resumes at the next dial: campaigns, the call-this-lead button and lead callbacks all start placing calls again.",
+      "Outgoing calls start again: campaigns, lead calls and callbacks.",
     needsReason: false,
   },
   suspended: {
     action: "Suspend",
     consequence:
-      "Outbound dialling stops at the next dial — campaigns included. Inbound answering is deliberately unaffected: their own customers still get through. Reversible from this screen.",
+      "Stops outgoing calls and campaigns. Incoming calls are still answered. Undo here.",
     needsReason: true,
   },
 };

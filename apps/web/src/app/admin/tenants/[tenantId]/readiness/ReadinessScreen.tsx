@@ -41,7 +41,7 @@ const ACTOR_COPY = {
     heading: "Not available yet",
     tone: "neutral",
     blurb:
-      "Neither we nor the client can clear these today. The national do-not-call check needs a registered telemarketer, and WHYB Voice is not one: an open legal question.",
+      "Nobody can clear these yet. The national do-not-call check needs a registered telemarketer, which we are not.",
   },
 } as const satisfies Record<ReadinessActor, { heading: string; tone: NoticeTone; blurb: string }>;
 
@@ -168,16 +168,14 @@ export function ReadinessScreen({
       ) : readiness.data?.may_operate ? (
         <Panel>
           <NoticeBox tone="ok" title="Nothing is in the way">
-            Every account-level gate is clear, so this client&apos;s outgoing calls are not
-            being refused for any reason this screen can see. A campaign of theirs may still
-            have its own blockers.
+            No account blocker. A campaign may still have its own.
           </NoticeBox>
         </Panel>
       ) : rows.length === 0 ? (
         /* Unreachable by construction (`may_operate` is `not rows` on the server), and
            rendered rather than ignored so the screen is never blank under a blocked verdict. */
         <EmptyState
-          message="This account is blocked, but nothing was listed. That is a disagreement inside the readiness answer itself — report it before telling the client anything."
+          message="Blocked, but no reason was listed. Report this before telling the client."
         />
       ) : (
         groups.map(([actor, group]) =>

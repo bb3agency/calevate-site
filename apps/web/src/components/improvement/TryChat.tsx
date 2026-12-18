@@ -114,8 +114,8 @@ export function TryChat({
           <p>Type what a caller would say. The agent answers from what your business knows, with no job&apos;s script.</p>
         ) : (
           <p>
-            Type what a caller would say. The agent answers from the script and knowledge it has been put live with. A
-            change you have not put live is not in this chat yet.
+            Type what a caller would say. The agent answers with what is live. Changes not yet live
+            are not here.
           </p>
         )
       }

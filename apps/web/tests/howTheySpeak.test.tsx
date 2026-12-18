@@ -259,8 +259,8 @@ describe("Company training", () => {
       [PATH]: training({ overview: "We build flats.", training: "Address people as sir or madam.", version: 3 }),
     });
     fireEvent.click(await screen.findByRole("button", { name: "About training" }));
-    const tip = await screen.findByText(/keeps its own script on top of this/);
-    expect(tip.textContent).toMatch(/^Each Inbound line and campaign keeps/);
+    const tip = await screen.findByText(/script adds to this/);
+    expect(tip.textContent).toMatch(/^Each line and campaign script adds/);
     expect(tip.textContent).not.toMatch(/agent/i);
   });
 });

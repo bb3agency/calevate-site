@@ -73,7 +73,8 @@ export function EndTrialForm({
       <Field
         label="How it ended"
         id="trial-outcome"
-        hint="“Expired” is not on this list: that is the clock's own verdict, and recording a trial we stopped as one that ran its course is a different fact about the same client."
+        hint="“Expired” is set by the clock, not here."
+        why="A trial we stopped is a different fact from one that ran its course."
         error={null}
       >
         <select
@@ -123,16 +124,14 @@ export function EndTrialForm({
             This ends {clientName}&apos;s trial now and starts a fresh counting period
           </p>
           <p className="mt-1 text-ink-muted">
-            Their usage figures restart from zero, as on the 1st. Nothing is deleted. With
-            an empty wallet, outgoing calls and answering stop from the next call, so record
-            any payment first.
+            Usage restarts from zero. Nothing is deleted. With an empty wallet, outgoing calls
+            and answering stop from the next call, so record any payment first.
           </p>
           <p className="mt-1 text-ink-muted">
             <span className="font-semibold">Converted</span> keeps this client&apos;s
             leads, calls and transcripts for good.{" "}
-            <span className="font-semibold">Stopped</span> schedules a tenant erasure for
-            the end of the grace period agreed when the trial was opened, unless this client
-            has already paid.
+            <span className="font-semibold">Stopped</span> erases their data after the agreed
+            grace period, unless they have paid before.
           </p>
         </div>
       </div>

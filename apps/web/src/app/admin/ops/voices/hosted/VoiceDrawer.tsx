@@ -93,7 +93,7 @@ export function VoiceDrawer({ voice, onClose }: { voice: HostedVoice; onClose: (
       <div className="space-y-8">
         {voice.withdrawn_at !== null && (
           <NoticeBox tone="stop">
-            The voice platform no longer lists this voice, so it is not offered whatever its state.
+            No longer on the voice platform, so not offered.
           </NoticeBox>
         )}
         <ListenSection voice={voice} />
@@ -611,7 +611,7 @@ function CloneSection({ voice }: { voice: HostedVoice }) {
       <SectionTitle>Cloned voice of a real person</SectionTitle>
       <ToggleSwitch
         label="A cloned voice of a real person"
-        hint="Clients see it under the name above. Note the speaker's consent once, and it is kept on file."
+        hint="Clients see the name above. Record the speaker's consent once."
         checked={voice.person_clone || recording}
         disabled={markFeedback.status === "pending"}
         onChange={(on) => {
