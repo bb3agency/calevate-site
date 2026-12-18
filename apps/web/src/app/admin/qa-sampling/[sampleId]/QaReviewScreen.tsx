@@ -227,32 +227,16 @@ function Review({
         </aside>
       }
     >
-        <Panel className="space-y-3">
-          <p className="flex flex-wrap items-center gap-1 text-meta text-ink-muted">
-            Pick #{sample.selection_rank} of {sample.target} from the{" "}
-            {calls(sample.population)} this client finished in the week of{" "}
-            {weekLabel(sample.week_start)}.
-            <InfoTip label="How this call was picked">
-              <p>
-                Its place in the pick is fixed by this seed: re-run the pick and this call
-                comes back in the same place.
-              </p>
-              <p>
-                Seed <MonoValue className="break-all text-ink">{sample.selection_seed}</MonoValue>
-              </p>
-            </InfoTip>
-          </p>
-          <NoticeBox tone="neutral">
-            Phone numbers, account numbers and birth dates are hidden here.
-          </NoticeBox>
-        </Panel>
-
         {call.summary && (
           <Section panel title="Summary">
             <p className="max-w-prose text-body text-ink">{call.summary}</p>
           </Section>
         )}
         <Section panel title="Transcript">
+          <div className="space-y-4">
+          <NoticeBox tone="neutral">
+            Phone numbers, account numbers and birth dates are hidden here.
+          </NoticeBox>
           {call.transcript?.length ? (
             <ol className="space-y-4">
               {call.transcript.map((turn) => {
@@ -282,6 +266,21 @@ function Review({
               }
             />
           )}
+          <p className="flex flex-wrap items-center gap-1 border-t border-line pt-3 text-meta text-ink-muted">
+            Pick #{sample.selection_rank} of {sample.target} from the{" "}
+            {calls(sample.population)} this client finished in the week of{" "}
+            {weekLabel(sample.week_start)}.
+            <InfoTip label="How this call was picked">
+              <p>
+                Its place in the pick is fixed by this seed: re-run the pick and this call
+                comes back in the same place.
+              </p>
+              <p>
+                Seed <MonoValue className="break-all text-ink">{sample.selection_seed}</MonoValue>
+              </p>
+            </InfoTip>
+          </p>
+          </div>
         </Section>
     </PageColumns>
   );
