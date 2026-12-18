@@ -137,8 +137,12 @@ class Hearing(_SharedTls, SarvamRealtimeSTTService):
             yield frame
 
     async def _send_audio_chunk(self, chunk: bytes) -> None:
+        # Pipecat sends nothing, and says nothing, to a socket that closed since `run_stt` looked;
+        # nothing awaits between this and its own look, so the two agree.
+        sent = self._is_websocket_open()
         await super()._send_audio_chunk(chunk)
-        self._ledger.spend.heard_seconds += len(chunk) / BYTES_PER_SECOND
+        if sent:
+            self._ledger.spend.heard_seconds += len(chunk) / BYTES_PER_SECOND
 
 
 def build_hearing(
@@ -486,7 +490,11 @@ class SarvamVoice(_SharedTls, _Accounted, SarvamTTSService):
             await self.cancel_task(self._receive_task)
             self._receive_task = None
         await self._cancel_keepalive_task()
-        # Clearing it aborts the connection, with no closing handshake to wait for.
+        # Clearing it aborts the connection, with no closing handshake to wait for: Pipecat's
+        # `_websocket` setter does that to an open client connection it lets go of
+        # (`pipecat/services/websocket_service.py:252-262` in 1.18.0). The close is what tells
+        # Sarvam to stop making the speech (`sarvam/text-to-speech_web-socket.md`, "Voice agent
+        # barge-in").
         self._websocket = None
         self._reopening = self.create_task(self._connect(), "reopen")
 

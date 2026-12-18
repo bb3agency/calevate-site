@@ -7,6 +7,7 @@ import json
 import logging
 import re
 import wave
+from contextlib import suppress
 from pathlib import Path
 from typing import IO, Any, Literal, cast
 
@@ -14,7 +15,10 @@ import httpx
 import numpy as np
 import pytest
 from loguru import logger
+from pipecat.frames.frames import InterruptionFrame
 from pipecat.processors.aggregators.llm_context import LLMContext
+from pipecat.processors.frame_processor import FrameDirection
+from pipecat.services.tts_service import TTSService
 from voice_worker import api_client, logs, providers
 from voice_worker import recorder as recorder_module
 from voice_worker.carrier import read_claim
@@ -24,6 +28,10 @@ from voice_worker.lines import line_for, stand_in_voice
 from voice_worker.manners import HAND_OVER_S, Conductor
 from voice_worker.providers import CartesiaVoice, SarvamVoice, build_hearing, build_voice
 from voice_worker.recorder import Recorder, start_recording
+from websockets.asyncio.client import connect
+from websockets.asyncio.server import ServerConnection, serve
+from websockets.exceptions import ConnectionClosed
+from websockets.protocol import State
 from whyb_shared import voice_lines
 from whyb_shared.engine import (
     CLIENT_SCRIPT_CLOSE,
@@ -510,6 +518,28 @@ async def test_sarvam_is_asked_to_decide_the_turns_at_the_phones_own_rate(
     assert (query["sample_rate"], json.loads(query["keyterms"])) == (8000, ["Varsha"])
 
 
+async def test_audio_the_hearing_did_not_send_is_not_counted_as_heard() -> None:
+    sent: list[str] = []
+
+    class Socket:
+        state = State.CLOSED
+
+        async def send(self, message: str) -> None:
+            sent.append(message)
+
+    heard = HearingConfig(model="saaras:v4", language="te-IN", silence_ms=250)
+    ledger = a_ledger()
+    hearing = build_hearing(worker_settings("http://x"), heard, "k", ledger)
+    hearing._websocket = Socket()
+    chunk = bytes(800)
+    await hearing._send_audio_chunk(chunk)
+    assert (sent, ledger.spend.heard_seconds) == ([], 0)
+    Socket.state = State.OPEN
+    await hearing._send_audio_chunk(chunk)
+    hearing._websocket = None
+    assert (len(sent), ledger.spend.heard_seconds) == (1, 0.05)
+
+
 PAGES = Path(__file__).parents[3] / "own-loop-findings/2026-12-02"
 #: The languages a client can have or is next to get (`whyb_shared.languages`).
 OFFERED = sorted({*offered_language_tags(), *staged_language_tags()})
@@ -566,6 +596,38 @@ async def test_the_language_reaches_both_voices_sockets_as_it_is_set() -> None:
     voice._websocket = None
     data = json.loads(sent[0])["data"]
     assert (data["language_code"], data["pace"]) == ("od-IN", 2.0)
+
+
+async def test_a_sarvam_voice_cut_off_closes_the_socket_it_was_speaking_on(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Sarvam stops making speech when its socket closes, and has no other way to be told
+    (`sarvam/text-to-speech_web-socket.md`, "Voice agent barge-in"). The voice only clears its
+    socket, and relies on Pipecat's setter to abort it; a release that stopped doing so would leave
+    it open for as long as anything else holds it."""
+    closed = asyncio.Event()
+
+    async def sarvam(socket: ServerConnection) -> None:
+        with suppress(ConnectionClosed):
+            async for _ in socket:
+                pass
+        closed.set()
+
+    async def nothing(*_: Any) -> None:
+        return None
+
+    monkeypatch.setattr(TTSService, "_handle_interruption", nothing)
+    voice = build_voice(worker_settings("http://x"), a_session("te-IN", "sarvam"), a_ledger())
+    assert isinstance(voice, SarvamVoice)
+    monkeypatch.setattr(voice, "_connect", nothing)
+    monkeypatch.setattr(voice, "create_task", lambda work, _name: asyncio.create_task(work))
+    async with serve(sarvam, "127.0.0.1", 0) as server:
+        port = next(iter(server.sockets)).getsockname()[1]
+        async with connect(f"ws://127.0.0.1:{port}") as speaking:
+            voice._websocket, voice._bot_speaking = speaking, True
+            await voice._handle_interruption(InterruptionFrame(), FrameDirection.DOWNSTREAM)
+            await asyncio.wait_for(closed.wait(), 2)
+    assert voice._websocket is None
 
 
 def test_a_token_that_is_too_short_is_refused_without_being_quoted() -> None:

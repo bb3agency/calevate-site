@@ -10,8 +10,9 @@ from typing import Any
 
 import pytest
 from loguru import logger
-from pipecat.frames.frames import ErrorFrame
+from pipecat.frames.frames import ErrorFrame, Frame, InterruptionFrame
 from pipecat.processors.aggregators.llm_context import LLMContext
+from pipecat.processors.frame_processor import FrameDirection
 from pipecat.turns.user_stop import ExternalUserTurnStopStrategy
 from pipecat.utils.errors import ErrorCategory
 from voice_worker import logs
@@ -22,6 +23,7 @@ from voice_worker.ledger import STAND_IN_VOICE, CallLedger
 from voice_worker.lines import stand_in_voice
 from voice_worker.manners import Conductor
 from voice_worker.providers import CartesiaVoice, build_voice, stand_in_behind
+from voice_worker.stages import Ear
 from whyb_shared.voice_session import LoopTuning, VoiceSession
 
 from voice_worker_tests.conftest import (
@@ -121,6 +123,30 @@ async def test_a_mailbox_hears_nothing_and_the_line_closes(stand: Stand) -> None
     asked = call.machine_asked[0]["contents"][0]["parts"][0]["text"]
     assert GREETING in asked
     assert report["spend"]["input_tokens"] >= 300, "the check is counted with the call"
+
+
+async def test_a_mailbox_hears_nothing_of_an_opening_still_being_made(
+    stand: Stand, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A short greeting is judged while the voice is still making the opening, which it goes on
+    sending until the verdict's interruption reaches it. Here that takes as long as a loaded
+    machine can make it."""
+    passed_on = Ear.process_frame
+
+    async def slowly(ear: Ear, frame: Frame, direction: FrameDirection) -> None:
+        if isinstance(frame, InterruptionFrame):
+            await asyncio.sleep(0.5)
+        await passed_on(ear, frame, direction)
+
+    monkeypatch.setattr(Ear, "process_frame", slowly)
+    key, call = stand.call(words=("leave a message",), **PLACED)
+    call.machine.append("voicemail")
+    phone = await stand.phone(key)
+    phone.say(0.4)
+    await asyncio.wait_for(phone.closed.wait(), 10)
+    report = await report_of(call)
+    assert report["answered_by"] == "machine"
+    assert phone.heard_seconds == 0, "not a word of the opening reached the mailbox"
 
 
 async def test_a_person_hears_the_whole_opening_once_the_check_is_done(stand: Stand) -> None:
