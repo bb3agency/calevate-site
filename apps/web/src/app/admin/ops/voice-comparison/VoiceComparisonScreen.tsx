@@ -5,6 +5,7 @@ import { Download, Pause, Play } from "lucide-react";
 
 import { ActionButton, useActionFeedback, useAsyncAction } from "@/components/arc/feedback";
 import { PageColumns } from "@/components/console/panel";
+import { FoldPanel } from "@/components/console/foldPanel";
 import { Section } from "@/components/console/section";
 import {
   FIELD,
@@ -52,6 +53,7 @@ const SCORES = [1, 2, 3, 4, 5] as const;
 
 export function VoiceComparisonScreen({ enabled }: { enabled: boolean }) {
   const [roundId, setRoundId] = useState<string | null>(null);
+  const first = useComparisonRounds(enabled).data?.rounds.length === 0;
   return (
     // The set-up is two yes-or-no lines: it stands beside the work, not above it.
     <PageColumns side={<SetupCard enabled={enabled} />}>
@@ -59,8 +61,15 @@ export function VoiceComparisonScreen({ enabled }: { enabled: boolean }) {
         <RoundPanel roundId={roundId} onClose={() => setRoundId(null)} />
       ) : (
         <>
-          <NewRoundCard enabled={enabled} onStarted={setRoundId} />
+          {/* A round in hand comes before starting another. */}
           <RoundsCard enabled={enabled} onOpen={setRoundId} />
+          <NewRoundCard
+            // Keyed, so it opens by itself once the list arrives with no round in it.
+            key={first ? "first" : "another"}
+            enabled={enabled}
+            defaultOpen={first}
+            onStarted={setRoundId}
+          />
         </>
       )}
     </PageColumns>
@@ -157,9 +166,11 @@ function VoicePicks({
 
 function NewRoundCard({
   enabled,
+  defaultOpen,
   onStarted,
 }: {
   enabled: boolean;
+  defaultOpen: boolean;
   onStarted: (id: string) => void;
 }) {
   const voices = useComparisonVoices(enabled);
@@ -170,7 +181,7 @@ function NewRoundCard({
   const defaults = useComparisonSentences(enabled, language);
 
   return (
-    <Section panel title="New round">
+    <FoldPanel title="New round" defaultOpen={defaultOpen}>
       <label className="mb-5 block max-w-xs">
         <span className={FIELD_LABEL}>Language</span>
         <select className={FIELD} value={language} onChange={(event) => setLanguage(event.target.value)}>
@@ -203,7 +214,7 @@ function NewRoundCard({
           onStarted={onStarted}
         />
       )}
-    </Section>
+    </FoldPanel>
   );
 }
 
