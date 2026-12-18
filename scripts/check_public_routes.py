@@ -311,6 +311,15 @@ UNAUTHENTICATED_ROUTES: dict[str, PublicRoute] = {
         ),
         credential="verify_session",
     ),
+    "GET /v1/auth/client/session/status": PublicRoute(
+        why=(
+            "One boolean, signed in or not, for the public site's header. It runs the same "
+            "`verify_session` as `/session` but answers 200 either way, so a signed-out visitor "
+            "is not a 401 in the console; it names no user, tenant or session. Client realm "
+            "only."
+        ),
+        credential="verify_session",
+    ),
     "POST /v1/auth/admin/session/refresh": PublicRoute(
         why=(
             "Rotates the session token. The cookie is the credential and the rotation is "

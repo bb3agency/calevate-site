@@ -257,8 +257,12 @@ class TestWiring:
 
         RAISED 67 -> 68 for `POST /hooks/v1/resend` (D-1130): Resend's bounce, complaint and
         suppression reports. The Svix signature is verified over the raw bytes before parsing,
-        an unset secret refuses, it takes no tenant and only queues the event."""
-        assert len(exempt) <= 68, sorted(exempt)
+        an unset secret refuses, it takes no tenant and only queues the event.
+
+        RAISED 68 -> 69 for `GET /v1/auth/client/session/status`: the public site's header
+        asks whether a visitor is signed in without a 401 for every stranger. One boolean,
+        the same `verify_session` as `/session`, client realm only."""
+        assert len(exempt) <= 69, sorted(exempt)
 
 
 # --- detection ----------------------------------------------------------------
