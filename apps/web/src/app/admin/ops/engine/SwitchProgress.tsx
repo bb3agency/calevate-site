@@ -3,8 +3,7 @@
 import Link from "next/link";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
-import { HAIRLINE_LIST, StatusPill } from "@/components/admin/kit";
-import { TEXT_ACTION } from "@/components/console/section";
+import { StatusPill } from "@/components/console/statusPill";
 import { ProgressBar } from "@/components/interior/progress-bar";
 import { ProblemNotice, SECONDARY_BUTTON, formatCountOf, formatCount, formatIST } from "@/components/ui";
 import {
@@ -15,8 +14,8 @@ import {
 } from "@/lib/api/engineSwitch";
 import { engineInSentence } from "@/lib/engineLabel";
 
-const STATE: Record<SwitchRun["status"], { label: string; tone: "neutral" | "warn" | "ok" }> = {
-  running: { label: "Moving agents", tone: "neutral" },
+const STATE: Record<SwitchRun["status"], { label: string; tone: "neutral" | "info" | "warn" | "ok" }> = {
+  running: { label: "Moving agents", tone: "info" },
   paused: { label: "Paused", tone: "warn" },
   done: { label: "Finished", tone: "ok" },
   cancelled: { label: "Called off", tone: "neutral" },
@@ -96,7 +95,7 @@ export function SwitchProgress({
       </div>
       {goBack && run.status !== "cancelled" && !goBack.ready && (
         <p className="text-meta text-ink-muted">
-          {goBack.label} is not ready. What it needs is listed below.
+          {goBack.label} is not ready. What it needs is listed under Other engines.
         </p>
       )}
       {pause.error !== null && <ProblemNotice error={pause.error} />}
@@ -133,17 +132,17 @@ function NotMoved({ failures }: { failures: SwitchRun["failures"] }) {
         )}
       </div>
       {retry.error !== null && <ProblemNotice error={retry.error} />}
-      <ul className={HAIRLINE_LIST}>
+      <ul className="divide-y divide-line">
         {failures.map((failure) => (
           <li
             key={failure.agent_id}
-            className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 py-3"
+            className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 py-3 last:pb-0"
           >
             <div className="min-w-0 flex-1 space-y-1">
               <p className="text-body text-ink-muted [overflow-wrap:anywhere]">
                 <Link
                   href={`/admin/tenants/${failure.tenant_id}/agents/${failure.agent_id}/prompt`}
-                  className={TEXT_ACTION}
+                  className="font-semibold text-brand-strong underline-offset-4 hover:underline"
                 >
                   {failure.agent ?? "An agent"}
                 </Link>
