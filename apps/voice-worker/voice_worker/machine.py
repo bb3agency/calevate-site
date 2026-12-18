@@ -7,7 +7,7 @@ AI and recording notices in it included, as soon as the verdict is in (hard rule
 never records it. The model's own `voicemail_reached` tool stays as the backstop for a mailbox the
 detector took for a person: its verdict is final (`voicemail.md`, "The verdict is final").
 
-    hearing -> Marks -> VoicemailDetector -> Unmarks -> Ear ...  voice -> TTSGate -> carrier
+    hearing -> Marks -> VoicemailDetector -> Unmarks -> Ear ...  voice -> Gate -> carrier
 
 The detector times its verdict by the turn's start and end (`UserStarted/StoppedSpeakingFrame`).
 Ours are taken only once the opening has been heard, which is what the detector holds back, so
@@ -15,6 +15,12 @@ Ours are taken only once the opening has been heard, which is what the detector 
 again before anything else sees them. After a mailbox verdict they still time the message: the
 detector starts its wait over each time the greeting goes quiet again, so a greeting that pauses
 is not spoken over before its tone.
+
+The gate is ours and not Pipecat's `TTSGate`, which opens at a mailbox verdict
+(`pipecat/extensions/voicemail/voicemail_detector.py:149-152` in 1.18.0) and so lets through
+whatever the voice still sends of the opening until the verdict's interruption has travelled up to
+it. Ours stays shut to a mailbox until its greeting is over, and opens only to a person or for the
+message left after the tone.
 
 Its `on_voicemail_detected` fires only once a greeting has gone quiet, for a message to be left
 after the tone. The verdict itself is the interruption it sends at once (`voicemail.md`, "the held
@@ -26,7 +32,7 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Awaitable, Callable, Mapping, Sequence
-from typing import Any, Final
+from typing import Any, Final, Literal
 
 from pipecat.classifiers.base_classifier import (
     ClassifierError,
@@ -35,12 +41,16 @@ from pipecat.classifiers.base_classifier import (
     ClassifierResult,
 )
 from pipecat.classifiers.llm.classifier import LLMClassifier
-from pipecat.extensions.voicemail.voicemail_detector import TTSGate, VoicemailDetector
+from pipecat.extensions.voicemail.voicemail_detector import VoicemailDetector
 from pipecat.frames.frames import (
     Frame,
     InterruptionFrame,
     ProposedUserStartedSpeakingFrame,
     ProposedUserStoppedSpeakingFrame,
+    TTSAudioRawFrame,
+    TTSStartedFrame,
+    TTSStoppedFrame,
+    TTSTextFrame,
     UserStartedSpeakingFrame,
     UserStoppedSpeakingFrame,
 )
@@ -60,6 +70,8 @@ _NUDGE_SLACK_S: Final = 1.0
 
 Event = Callable[[], Awaitable[None]]
 Verdict = Callable[[], None]
+#: What the voice makes, as `TTSGate` holds it.
+_SPEECH: Final = (TTSStartedFrame, TTSStoppedFrame, TTSTextFrame, TTSAudioRawFrame)
 
 
 class _Speaking(UserStartedSpeakingFrame):
@@ -112,6 +124,39 @@ class _Unmarks(FrameProcessor):
                 self._marks.deciding = False
                 self._on_machine()
         await self.push_frame(frame, direction)
+
+
+class _Gate(FrameProcessor):
+    """Right after the voice: its speech held until the verdict, then let through to a person and
+    dropped for a mailbox until the greeting is over."""
+
+    def __init__(self) -> None:
+        super().__init__(name="machine-gate")
+        self._held: list[tuple[Frame, FrameDirection]] = []
+        self._state: Literal["checking", "open", "shut"] = "checking"
+
+    async def process_frame(self, frame: Frame, direction: FrameDirection) -> None:
+        await super().process_frame(frame, direction)
+        if not isinstance(frame, _SPEECH) or self._state == "open":
+            await self.push_frame(frame, direction)
+        elif self._state == "checking":
+            self._held.append((frame, direction))
+
+    async def open(self) -> None:
+        """A person: what was held is played, in order."""
+        self._state = "open"
+        held, self._held = self._held, []
+        for frame, direction in held:
+            await self.push_frame(frame, direction)
+
+    def shut(self) -> None:
+        """A mailbox: what was held, and whatever the voice still sends of it, is dropped."""
+        self._state = "shut"
+        self._held.clear()
+
+    def open_for_the_message(self) -> None:
+        """The greeting is over, and the speech that was cut off with it long gone."""
+        self._state = "open"
 
 
 class _OnOurModel(LLMClassifier):
@@ -172,6 +217,7 @@ class MachineCheck:
         on_greeting_over: Event,
     ) -> None:
         self._marks = _Marks()
+        self._gate = _Gate()
         self._quiet_s = manners.voicemail_quiet_ms / 1000
         self._detector = VoicemailDetector(
             classifier=_OnOurModel(model),
@@ -182,14 +228,20 @@ class MachineCheck:
         @self._detector.event_handler("on_conversation_detected")
         async def person(_detector: Any) -> None:
             self._marks.deciding = self._marks.marking = False
+            await self._gate.open()
             await on_person()
 
         @self._detector.event_handler("on_voicemail_detected")
         async def greeting_over(_detector: Any) -> None:
             self._marks.marking = False
+            self._gate.open_for_the_message()
             await on_greeting_over()
 
-        self._unmarks = _Unmarks(self._marks, on_machine)
+        def machine() -> None:
+            self._gate.shut()
+            on_machine()
+
+        self._unmarks = _Unmarks(self._marks, machine)
 
     @property
     def listening(self) -> list[FrameProcessor]:
@@ -197,9 +249,9 @@ class MachineCheck:
         return [self._marks, self._detector, self._unmarks]
 
     @property
-    def gate(self) -> TTSGate:
+    def gate(self) -> FrameProcessor:
         """Right after the voice."""
-        return self._detector.gate()
+        return self._gate
 
     @property
     def nudge_every_s(self) -> float:
