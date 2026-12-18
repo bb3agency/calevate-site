@@ -14,14 +14,23 @@ Everything runs on the event loop's own thread, so nothing here is locked.
 
 from __future__ import annotations
 
+import asyncio
+import json
 import time
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any, Final, Literal
 
 from pipecat.processors.aggregators.llm_context import LLMContext
 from whyb_shared.events import Speaker
-from whyb_shared.voice_session import CallSpend, ReportedTurn, TurnTiming
+from whyb_shared.voice_session import (
+    TOOL_ANSWER_MAX,
+    CallSpend,
+    ReportedTurn,
+    ToolRun,
+    TurnTiming,
+)
 
 from voice_worker.settings import BYTES_PER_SECOND
 
@@ -76,6 +85,10 @@ class CallLedger:
     side_spend: CallSpend = field(default_factory=CallSpend)
     interruptions: int = 0
     timings: list[TurnTiming] = field(default_factory=list)
+    tool_runs: list[ToolRun] = field(default_factory=list)
+    #: Set when a turn of either side is over or a tool has answered: what the call has come to is
+    #: worth keeping now (`call.Call._keep_so_far`).
+    progressed: asyncio.Event = field(default_factory=asyncio.Event)
     _began: float = field(default_factory=time.monotonic)
     _speech: dict[str, Utterance] = field(default_factory=dict)
     _playing: str = ""
@@ -108,6 +121,13 @@ class CallLedger:
         start = self._speech_began_ms if self._speech_began_ms is not None else ended_ms
         self._speech_began_ms = None
         self._heard.append(_Heard(text, max(0, min(start, ended_ms)), max(0, ended_ms)))
+        self.progressed.set()
+
+    def tool_ran(self, name: str, answer: Mapping[str, Any]) -> None:
+        """A business tool answered. Cut to `TOOL_ANSWER_MAX` as text; the model had all of it."""
+        text = json.dumps(answer, ensure_ascii=False, default=str)[:TOOL_ANSWER_MAX]
+        self.tool_runs.append(ToolRun(name=name[:64], at_ms=self.now_ms(), answer=text))
+        self.progressed.set()
 
     # -- one reply's delay --------------------------------------------------
 
@@ -237,6 +257,8 @@ class CallLedger:
         said.over = True
         self._measured_chars += len(said.text)
         self._measured_seconds += said.played / BYTES_PER_SECOND
+        if said.kind != "filler":
+            self.progressed.set()
 
     def last_line(self) -> str:
         """The last thing the agent said, or is saying."""
@@ -279,6 +301,8 @@ class CallLedger:
             self._trim(said)
             if said.text and said.text != whole:
                 self.interruptions += 1
+            if said.text and said.kind != "filler":
+                self.progressed.set()
 
     def close(self) -> None:
         """The line closed: whatever was playing is trimmed the same way, and no one

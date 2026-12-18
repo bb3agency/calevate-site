@@ -316,7 +316,7 @@ class CallFacts(BaseModel):
     #: A stream that closes without our loop's word is connected again, so its closing is not the
     #: call's end until the phone company says so.
     may_return: bool = False
-    #: When the address that connected them again was written; 0 until one was.
+    #: When the newest address that connected them again was written; 0 until one was.
     again_at: int = 0
     #: When the business's own phone was rung, because our loop lost them and could not have them
     #: back. Nothing after it is an agent's time.
@@ -333,6 +333,11 @@ class CallFacts(BaseModel):
     def transfers(self) -> int:
         """How many times they were put through and came back."""
         return sum(not part.dropped for part in self.parts)
+
+    @property
+    def drops(self) -> int:
+        """How many times their stream broke and they were connected again."""
+        return sum(part.dropped for part in self.parts)
 
     @property
     def phone_was_rung(self) -> bool:

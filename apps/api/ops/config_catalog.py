@@ -451,6 +451,16 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "to this many times. Each try rings for as long as the person being put through to is "
         "rung, and the caller waits. On Exotel it is always one.",
     ),
+    "own_loop_reconnects": _m(
+        "voice-engine",
+        "own-loop",
+        "Times a broken line is connected again in one call",
+        "A caller whose line to the agent broke is put back this many times.",
+        _OWN_LOOP,
+        details="Each time the caller hears about two seconds of silence, then the agent says "
+        "sorry and carries on from where the call was. After this many the business's own phone "
+        "is rung, or the caller hears that the call cannot go on. 0 puts nobody back.",
+    ),
     "own_loop_ring_seconds": _m(
         "voice-engine",
         "own-loop",
@@ -2708,6 +2718,7 @@ CONTROL_HINTS: Final[dict[str, ControlHint]] = {
     "own_loop_places_per_business_pct": ControlHint(unit="percent"),
     "hand_over_max_minutes": ControlHint(unit="minutes"),
     "hand_over_tries": ControlHint(unit="per call"),
+    "own_loop_reconnects": ControlHint(unit="per call", help="0 to 3."),
     "own_loop_ring_seconds": ControlHint(kind="duration", unit="seconds", help="15 to 60."),
     "plivo_calls_per_second": ControlHint(unit="calls a second", help="1 to 100."),
     "plivo_lookup_keep_days": ControlHint(unit="days", help="7 to 730."),

@@ -8,7 +8,7 @@ of the report are decided here, from our own rows:
   its row already; a call that came in is found by the number it rang.
 * `keep_so_far`: what has been said, while the call goes on. A loop that dies leaves this.
 * `leaving`: the loop is about to close a stream itself. One that closes without this has lost its
-  caller, who is connected again once (`reliability/held_callers`).
+  caller, who is connected again up to `own_loop_reconnects` times (`reliability/held_callers`).
 * `record_report`: the loop's one account of the call. Repeats change nothing.
 * `hand_over`: put the caller through to whoever is on duty this minute.
 
@@ -85,7 +85,6 @@ from apps.api.engine.vendor_http import (
 )
 from apps.api.engine.voice_parts import (
     earlier_report,
-    earlier_turns,
     one_report,
 )
 from apps.api.engine.voice_records import CallFacts, CallRow, HeldAgent
@@ -634,7 +633,7 @@ async def _take(
         facts = facts.model_copy(
             update={
                 "may_return": request.announces
-                and not facts.again_at
+                and facts.drops < get_settings().own_loop_reconnects
                 and carrier(row.carrier).returns_callers
             }
         )
@@ -696,14 +695,15 @@ async def _take(
 async def _connected_again(
     session: AsyncSession, row: CallRow, claim: CallClaim, ids: dict[str, str]
 ) -> CallRow:
-    """The caller whose stream broke, on a new one. Once a call: the address that did it may be
-    used again for an answer lost on the way, and no other."""
+    """The caller whose stream broke, on a new one, as often as `own_loop_reconnects` allowed when
+    the stream before it opened. The newest address that did it may be used again for an answer
+    lost on the way; an older one never."""
     facts = row.facts()
     if facts.again_at == claim.written_at:
         return row
     if (
         not (facts.may_return or facts.phoned_at)
-        or facts.again_at
+        or claim.written_at < facts.again_at
         or row.handed_over_at is not None
     ):
         raise _RefusedError("call_over", **ids)
@@ -779,8 +779,10 @@ def _so_far(row: CallRow, facts: CallFacts, *, recorded: bool) -> CameBack:
         if recorded
         else None
     )
+    before = earlier_report(facts.parts)
     return CameBack(
-        turns=earlier_turns(facts.parts),
+        turns=before.turns if before is not None else [],
+        tool_runs=before.tool_runs if before is not None else [],
         note=LINE_BROKE_SAY if facts.parts[-1].dropped else HANDOFF_CAME_BACK_SAY,
         began_ms=facts.began_ms,
         recording_so_far=SecretStr(link) if link else None,

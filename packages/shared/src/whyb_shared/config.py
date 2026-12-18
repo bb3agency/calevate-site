@@ -595,6 +595,11 @@ class Settings(BaseSettings):
     #: How many times one caller may be put through. After one that nobody picks up the caller
     #: comes back to the agent, and each try is half a minute of ringing to them.
     hand_over_tries: int = Field(default=1, ge=1, le=3)
+    #: How many times one caller whose line to our loop broke is connected to it again. Each time
+    #: they hear about two seconds of silence and the agent's sorry; a stream that cannot stay up
+    #: is given up after this many, and the business's own phone is rung or the call ends. 0
+    #: connects nobody again.
+    own_loop_reconnects: int = Field(default=2, ge=0, le=3)
     #: How long a phone our own loop dials rings before the call counts as unanswered, and how
     #: long the person a caller is put through to is rung before the caller comes back.
     own_loop_ring_seconds: int = Field(default=30, ge=15, le=60)

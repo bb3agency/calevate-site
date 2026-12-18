@@ -333,6 +333,9 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
     # Read per dial (`engine/pipecat`) and per transfer (voice-runtime's `carrier_routes`).
     "hand_over_max_minutes": AppliesRule(LIVE),
     "hand_over_tries": AppliesRule(LIVE),
+    # Read per stream that closes (voice-runtime's `carrier_routes`) and per call opened again
+    # (`worker/voice_service`).
+    "own_loop_reconnects": AppliesRule(LIVE),
     "own_loop_ring_seconds": AppliesRule(LIVE),
     # Read by each lookup job and by the daily price check (`workers/plivo_reads`).
     "plivo_lookup_on": AppliesRule(LIVE),

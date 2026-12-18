@@ -17,15 +17,25 @@ from apps.api.core.settings import get_settings
 from apps.api.db.session import tenant_session
 from apps.api.engine import reset_engine_cache
 from apps.api.engine import voice_records as records
+from apps.api.worker import voice_service as service
 from apps.workers.storage import recording_key
 from sqlalchemy import text
 from tests.conftest import FakeS3
 from tests.own_call_loop_test import (
+    _ENDED,
     Place,
+    _asks,
+    _comes_in,
+    _drops,
     _file,
+    _has,
+    _path,
+    _so_far,
+    _turn,
     callback,
     carrier,
     dial,
+    hooks,
     ingests,
     loop,
     open_placed,
@@ -38,7 +48,7 @@ from tests.own_loop_fakes import FakeCarrier
 from whyb_shared.engine import CONFIDENTIALITY_MARKER, TRUTHFUL_ANSWER_MARKER
 from whyb_shared.voice_session import VoiceSession
 
-__all__ = ["carrier", "clean_prices", "loop", "place"]
+__all__ = ["carrier", "clean_prices", "hooks", "loop", "place"]
 
 #: What this file attests for a minute of our loop on a Clear voice, and for the phone line.
 CLEAR_COST, LINE_COST = Decimal("3.90"), Decimal("0.38")
@@ -224,3 +234,45 @@ async def test_a_call_live_when_the_engine_is_switched_is_finished_on_our_loop(
     assert (filed["call"].status, filed["call"].duration_s) == ("completed", 42)
     assert len(filed["turns"]) == 2
     _metered(filed, 42)
+
+
+async def test_a_call_whose_line_broke_twice_is_one_call_billed_once_for_all_of_it(
+    priced: None,
+    place: Place,
+    loop: httpx.AsyncClient,
+    hooks: httpx.AsyncClient,
+    s3: FakeS3,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Three loops had the caller in turn. The client pays for the call once, from its first answer
+    to its end, and each part's spend is counted once."""
+    await _studio_route(place)
+    monkeypatch.setattr(service, "PART_REPORT_WAIT_S", -2.0)
+    opened = await _has(loop, place)
+    handle, call = opened["engine_call_id"], opened["_carrier_call_id"]
+    live = {**_comes_in(place, call), "CallStatus": "in-progress"}
+    await _so_far(loop, handle)
+    given, _ = await _drops(hooks, loop, _asks("plivo/stream-over"), live)
+    await _so_far(loop, handle, part=1, turns=[_turn("agent", "Sorry, the line broke.", 200)])
+    given, last = await _drops(hooks, loop, _path(given.findtext("Redirect")), live)
+    assert last["part"] == 2
+
+    _uploaded(s3, handle)
+    # Its own clock says 42 seconds; the call has lasted as long as the three parts together.
+    await report(loop, handle, part=2, end_reason="agent_finished")
+    await callback(handle, {"CallUUID": call, **_ENDED})
+    assert await ingests(handle) == 1
+    await _file(handle)
+    filed = await _filed(place.tenant, handle)
+    row = await records.read_call(handle)
+    assert row.answered_at is not None and row.ended_at is not None
+    whole = round((row.ended_at - row.answered_at).total_seconds())
+    assert 2 <= whole < 42 and filed["call"].duration_s == whole
+    assert [said for _, said in filed["turns"]][:3] == [
+        "Namaskaram.",
+        "Appointment kavali.",
+        "Sorry, the line broke.",
+    ]
+    _metered(filed, whole)
+    await _file(handle)
+    assert await _filed(place.tenant, handle) == filed

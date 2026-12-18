@@ -558,22 +558,26 @@ async def plivo_answer(request: Request, ref: _RefParam = "") -> Response:
     return _measure(Response(document, media_type=_XML), started)
 
 
-def _stream_over_address(ref: str = "", *, again: bool = False) -> str:
-    """`ref` for a call we placed, whose person is nobody's caller. `again`: the stream before it is
-    the second chance, and there is no third."""
-    more = {"again": "1"} if again else {}
+def _stream_over_address(ref: str = "", *, again: int = 0) -> str:
+    """`ref` for a call we placed, whose person is nobody's caller. `again`: how many times this
+    call's caller has been connected again, this stream included."""
+    more = {"again": str(again)} if again else {}
     return callback_address(
         get_settings().webhook_base_url, "plivo", "stream-over", ref=ref, **more
     )
 
 
+#: The count in the address, written by `_stream_over_address`.
+_AgainParam = Annotated[str, Query(pattern=r"^\d?$")]
+
+
 @router.api_route("/plivo/stream-over", methods=["GET", "POST"], include_in_schema=False)
 async def plivo_stream_over(
-    request: Request, tasks: BackgroundTasks, ref: _RefParam = "", again: str = ""
+    request: Request, tasks: BackgroundTasks, ref: _RefParam = "", again: _AgainParam = ""
 ) -> Response:
     """A stream has closed and the person is still there. Our loop said it was leaving them: the
-    call is finished. It lost them: they are connected again, once. It never had them: it was gone,
-    had no room, or our API would not open the call."""
+    call is finished. It lost them: they are connected again, up to `own_loop_reconnects` times. It
+    never had them: it was gone, had no room, or our API would not open the call."""
     started = time.perf_counter()
     await _admit(request, "plivo")
     fields = await carrier_fields(request)
@@ -581,29 +585,36 @@ async def plivo_stream_over(
     document = _OVER
     if call_id and _word(fields, "CallStatus").lower() != _GONE:
         document = await _after_stream(
-            fields, call_id, _known_ref(ref), again=bool(again), tasks=tasks
+            fields, call_id, _known_ref(ref), made=int(again or 0), tasks=tasks
         )
     return _measure(Response(document, media_type=_XML), started)
 
 
 async def _after_stream(
-    fields: dict[str, Any], call_id: str, ours: str, *, again: bool, tasks: BackgroundTasks
+    fields: dict[str, Any], call_id: str, ours: str, *, made: int, tasks: BackgroundTasks
 ) -> str:
+    """`made`: the times this caller was connected again before. It is counted here, in the address
+    the phone company is given, and not only by our API, because a stream that dies before our API
+    has opened it is counted by nobody else: a loop that takes callers and drops each at once would
+    otherwise be handed the same one for ever."""
     lost = await held(call_id)
     if lost is None and (ours or await _was_ours(call_id)):
         return _OVER
-    if lost is not None and lost.again and not again and await _loop_stands() == "takes_calls":
+    allowed = get_settings().own_loop_reconnects
+    if lost is not None and (not lost.again or made >= allowed):
+        _reconnects_used_up(allowed)
+    elif lost is not None and await _loop_stands() == "takes_calls":
         try:
             claim = again_claim(lost.ref, carrier_call_id=call_id)
             document = plivo_stream_document(
                 stream_address(get_settings(), "plivo", claim=claim),
-                then=_stream_over_address(ours, again=True),
+                then=_stream_over_address(ours, again=made + 1),
                 after_a_moment=True,
             )
         except (ProblemError, ValueError) as exc:
             log.warning("caller_not_connected_again", extra={"error": type(exc).__name__})
         else:
-            log.info("caller_connected_again")
+            log.info("caller_connected_again", extra={"times": made + 1})
             return document
     if ours:
         # Somebody we rang: the business's own phone is for its callers.
@@ -616,6 +627,19 @@ async def _after_stream(
         tasks.add_task(_note_phoned, "plivo", call_id, lost)
     return await _ring_the_phone(
         found, call_id, picked_up=True, ref=lost.ref if lost is not None else ""
+    )
+
+
+def _reconnects_used_up(allowed: int) -> None:
+    alert(
+        "ROUTE_HANDLER",
+        "voice_reconnects_used_up",
+        detail=f"a caller's line to our call service broke again after being connected again "
+        f"{allowed} time(s), the most the console allows in one call, so they were put through to "
+        "their business's phone or told the call cannot go on. Several of these together mean the "
+        "call service keeps losing calls: check its health and its restarts.",
+        episode="voice_reconnects_used_up",
+        carrier="plivo",
     )
 
 

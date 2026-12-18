@@ -11,16 +11,17 @@ from __future__ import annotations
 import asyncio
 import hashlib
 from collections.abc import Callable
+from contextlib import suppress
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any, Final
+from typing import Any, Final, cast
 
 from fastapi import WebSocket, WebSocketDisconnect
 from fastapi.websockets import WebSocketState
 from loguru import logger
 from pipecat.pipeline.pipeline import Pipeline
 from pipecat.pipeline.worker import PipelineParams, PipelineWorker
-from pipecat.processors.aggregators.llm_context import LLMContext
+from pipecat.processors.aggregators.llm_context import LLMContext, LLMContextMessage
 from pipecat.processors.aggregators.llm_response_universal import (
     LLMContextAggregatorPair,
     LLMUserAggregatorParams,
@@ -73,8 +74,15 @@ from voice_worker.turn_taking import CallerWords, FinishedTurn
 _PIECES_S: Final = 0.2
 #: A turn that began on a sound and never became words is given up after this.
 _WORDLESS_TURN_S: Final = 3.0
-#: Between two keepings of what has been said so far.
+#: Between two keepings of what has been said so far when no turn has ended: a long reply, or
+#: what has been spent. A turn that ends, or a tool that answers, is kept sooner (`so_far_gap_s`).
 _SO_FAR_EVERY_S: Final = 10.0
+#: The keepings all of this process's calls may make in a minute between them: half of what our API
+#: lets the loop's one secret make (`apps/api/core/ratelimit.py`, `worker_api`, 600 a minute), so
+#: the opens, reports and hand-overs that share it keep the other half.
+_SO_FAR_SHARE_PER_MIN: Final = 300
+#: However few calls there are, one call's keepings are never closer together than this.
+_SO_FAR_GAP_MIN_S: Final = 1.0
 #: A provider that cannot be reached holds the pipeline back this long and no longer.
 _SETUP_S: Final = 8.0
 _TEARDOWN_S: Final = 5.0
@@ -85,6 +93,26 @@ _STALL_EVERY_S: Final = 60.0
 RECORDING_PATIENCE_S: Final = 300.0
 #: The longest `settle` takes, which a process that is stopping waits out (`serve.py`).
 SETTLE_BUDGET_S: Final = RECORDING_PATIENCE_S + REPORT_BUDGET_S
+
+
+def so_far_gap_s(max_calls: int) -> float:
+    """The least time between two keepings of one call, with every place of the process taken."""
+    return max(_SO_FAR_GAP_MIN_S, 60.0 * max_calls / _SO_FAR_SHARE_PER_MIN)
+
+
+def _earlier(back: CameBack) -> list[LLMContextMessage]:
+    """The conversation so far, for the model of a call that goes on: what each side said and what
+    each tool found, in the order it happened."""
+    told: list[tuple[int, str, str]] = [
+        (turn.start_ms, "user" if turn.speaker == "caller" else "assistant", turn.text)
+        for turn in back.turns
+    ]
+    told += [
+        (run.at_ms, "developer", f"Earlier in this call the {run.name} tool answered: {run.answer}")
+        for run in back.tool_runs
+    ]
+    told.sort(key=lambda each: each[0])
+    return [cast("LLMContextMessage", {"role": role, "content": text}) for _, role, text in told]
 
 
 def early_stop(loop: LoopTuning) -> EagerUserTurnStopStrategy:
@@ -116,11 +144,8 @@ class Call:
         self._cfg = cfg
         self._api = api
         self._context = LLMContext()
-        for turn in session.came_back.turns if session.came_back else ():
-            if turn.speaker == "caller":
-                self._context.add_message({"role": "user", "content": turn.text})
-            else:
-                self._context.add_message({"role": "assistant", "content": turn.text})
+        for message in _earlier(session.came_back) if session.came_back else ():
+            self._context.add_message(message)
         self.ledger = CallLedger(self._context)
         self._recorder = start_recording() if session.recording_url is not None else None
         self.conductor = Conductor(
@@ -393,18 +418,27 @@ class Call:
 
     async def _keep_so_far(self) -> None:
         """Have our API hold what has been said, so a process that dies does not take it along: the
-        caller is connected to another, which goes on from there."""
-        kept, wait = 0, 1.0
+        caller is connected to another, which goes on from there. Kept when a turn ends or a tool
+        answers, and every `_SO_FAR_EVERY_S` while anything else changes; never closer together
+        than `so_far_gap_s`, so a quick exchange is kept as one."""
+        progressed, clock = self.ledger.progressed, asyncio.get_running_loop()
+        gap = so_far_gap_s(self._cfg.max_calls)
+        kept: tuple[int, int] | None = None
+        last = float("-inf")
         while True:
-            await asyncio.sleep(wait)
+            with suppress(TimeoutError):
+                await asyncio.wait_for(progressed.wait(), _SO_FAR_EVERY_S)
+            await asyncio.sleep(max(0.0, last + gap - clock.time()))
+            progressed.clear()
             try:
                 turns = self.ledger.turns()
-                heard = sum(len(turn.text) for turn in turns)
-                if heard == kept:
+                said = (sum(len(turn.text) for turn in turns), len(self.ledger.tool_runs))
+                if said == kept:
                     continue
+                last = clock.time()
                 if not await self._api.so_far(self._account(turns, recorded=False)):
                     return
-                kept, wait = heard, _SO_FAR_EVERY_S
+                kept = said
             except Exception as exc:
                 logger.opt(exception=exc).warning("so_far_failed")
 
@@ -443,6 +477,7 @@ class Call:
             ended_at=self._ended_at or datetime.now(UTC),
             prompt_sha256=hashlib.sha256(self._prompt.encode("utf-8")).hexdigest(),
             turns=turns,
+            tool_runs=self.ledger.tool_runs[:200],
             timings=self.ledger.timings[:2000],
             spend=self.ledger.spend,
             interruptions=self.ledger.interruptions,

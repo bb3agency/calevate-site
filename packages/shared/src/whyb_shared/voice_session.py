@@ -279,6 +279,24 @@ class ReportedTurn(BaseModel):
     end_ms: int | None = None
 
 
+#: What one tool answer is kept to: whole for a booking or a lookup, bounded for one that returned
+#: a page.
+TOOL_ANSWER_MAX: Final = 4000
+
+
+class ToolRun(BaseModel):
+    """A business tool the agent used and what it answered, as the model was given it. Kept with
+    the turns so a conversation that goes on in another process knows what was already done."""
+
+    model_config = _STRICT
+
+    name: str = Field(max_length=64)
+    #: When the answer came, on the part's own clock like the turns.
+    at_ms: int = Field(ge=0)
+    #: The answer as JSON text.
+    answer: str = Field(max_length=TOOL_ANSWER_MAX)
+
+
 class CameBack(BaseModel):
     """The caller was put through and nobody picked up, or the line between them and the loop broke:
     the call goes on where it was."""
@@ -287,6 +305,8 @@ class CameBack(BaseModel):
 
     #: What was said before, on the call's clock.
     turns: list[ReportedTurn] = Field(default_factory=list, max_length=2000)
+    #: The tools used before, on the call's clock.
+    tool_runs: list[ToolRun] = Field(default_factory=list, max_length=200)
     #: What the model is told happened, and what to do about it.
     note: str
     #: How far into the call this part begins.
@@ -430,6 +450,7 @@ class CallReport(BaseModel):
     ended_at: datetime
     prompt_sha256: str
     turns: list[ReportedTurn] = Field(default_factory=list, max_length=2000)
+    tool_runs: list[ToolRun] = Field(default_factory=list, max_length=200)
     timings: list[TurnTiming] = Field(default_factory=list, max_length=2000)
     spend: CallSpend = Field(default_factory=CallSpend)
     interruptions: int = Field(default=0, ge=0)
@@ -468,6 +489,7 @@ __all__ = [
     "MAX_HAND_OVER_REASON",
     "MEASURE_PATH",
     "SESSIONS_PATH",
+    "TOOL_ANSWER_MAX",
     "VOICEMAIL",
     "CallManners",
     "CallReport",
@@ -490,6 +512,7 @@ __all__ = [
     "SpeakingConfig",
     "SpeechProvider",
     "ThinkingConfig",
+    "ToolRun",
     "TurnTaking",
     "TurnTiming",
     "VoiceSession",

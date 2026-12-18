@@ -210,14 +210,28 @@ Redis until then (`apps/api/reliability/held_callers.py`). When a stream has clo
 | Held | What the caller gets |
 |---|---|
 | No | The call ends |
-| Yes, the first time | Two seconds of quiet, then a new stream to whichever process has room |
-| Yes, and that stream was not taken, or broke too | The business's own phone, else one sentence and the end |
+| Yes, put back fewer times than `own_loop_reconnects` allows (2 unless changed, 0 to 3) | Two seconds of quiet, then a new stream to whichever process has room |
+| Yes, and put back that many times already | The business's own phone, else one sentence and the end; `voice_reconnects_used_up` |
 
 A caller who hung up is never asked about: the carrier ends that call. The new stream is the same call:
 the next part of it, one row, one lead, one length, one recording, as after a transfer. The agent is told
-the line broke and what was said. That comes from the report of the process that had them, if it is alive,
-else from what it had sent so far (`POST …/so-far`, every ten seconds in which something was said). If the
-agent had not said a word yet, its opening is said, with the notices in it.
+the line broke, what was said and what each business tool answered (`CameBack.tool_runs`), and says
+sorry in one sentence of its own before going on. That comes from the report of the process that had
+them, if it is alive, else from what it had sent so far (`POST …/so-far`): sent when either side's turn
+ends or a tool answers, and every ten seconds while anything else changes, but never more often than
+`max_calls` × 60 / 300 seconds apart on one call (4 s at 20 calls), so the whole process stays inside
+half of the 600 requests a minute our API allows the loop's secret. What a process that dies takes with
+it is what was said since its last keeping: the caller's unfinished sentence, the end of a reply still
+playing, and at most that gap of finished turns. If the agent had not said a word yet, its opening is
+said, with the notices in it.
+
+How many times is counted twice: our API counts the breaks it opened again, and the address the phone
+company is given counts the streams handed out, so a stream that dies before any process opened it is
+counted too and a loop that drops every caller at once cannot keep one going round. The recording is one
+file: each part puts the audio before it in front of its own. A part whose process died leaves silence
+in its place, since its audio was only on that process's disk; and a part whose line broke while its
+process lived uploads its audio a few seconds after the break, so a next part shorter than that may be
+joined to the audio before it without it.
 
 The loop cannot tell a caller who hung up from a line that broke. Its report says the stream was `cut_off`,
 and such a call is settled when the carrier says it is over, or two minutes later by the sweep.
