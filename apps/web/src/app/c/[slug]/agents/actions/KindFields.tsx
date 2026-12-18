@@ -476,10 +476,11 @@ export function KindFields({
               </select>
             </label>
           </div>
-          <Field label="Template" value={draft.msg_template} onChange={set("msg_template")} />
           {draft.msg_provider === "meta_cloud" ? (
-            <Field label="Phone number ID" value={draft.msg_phone_number_id} onChange={set("msg_phone_number_id")} />
-          ) : null}
+            <PaymentTemplatePicker session={session} draft={draft} onChange={onChange} />
+          ) : (
+            <Field label="Template" value={draft.msg_template} onChange={set("msg_template")} />
+          )}
         </div>
         <Field
           label="Template blanks, in order"
@@ -656,6 +657,88 @@ function MetaTemplateFields({
       ) : (
         <p className={FIELD_HINT}>Only approved messages are listed. Add more on Integrations.</p>
       )}
+      <button type="button" className={TEXT_ACTION} onClick={() => setTyping(true)}>
+        Type a template name instead
+      </button>
+    </div>
+  );
+}
+
+/**
+ * The blanks of WHYB Voice's own payment-link template, in its order (`whatsapp/templates.
+ * STANDARD`, purpose `payment_link`: what it is for, the amount, the link), as the action's
+ * `body_values` name them.
+ */
+const PAYMENT_TEMPLATE_BLANKS = "description, amount, link";
+
+/**
+ * The payment link's WhatsApp message, picked from the account's APPROVED templates when the
+ * WhatsApp is connected through Meta (D-784). Picking WHYB Voice's payment-link template also
+ * fills its blanks; the owner's own template keeps the blanks they type. A key pasted from
+ * Meta (no connected account) keeps the typed name and phone number id.
+ */
+function PaymentTemplatePicker({
+  session,
+  draft,
+  onChange,
+}: {
+  session: Session;
+  draft: KindDraft;
+  onChange: (next: KindDraft) => void;
+}) {
+  const set = (key: string) => (value: string) => onChange({ ...draft, [key]: value });
+  const whatsapp = useWhatsApp(session);
+  const connected = whatsapp.data?.accounts.some((a) => a.status === "connected") === true;
+  const templates = useWhatsAppTemplates(session, connected);
+  const [typing, setTyping] = useState(false);
+
+  if (whatsapp.isPending || (connected && templates.isPending)) return <Skeleton rows={1} />;
+  if (!connected || typing || templates.error || !templates.data) {
+    return (
+      <>
+        <Field label="Template" value={draft.msg_template} onChange={set("msg_template")} />
+        <Field label="Template language" value={draft.msg_language} onChange={set("msg_language")} />
+        {!connected ? (
+          <Field label="Phone number ID" value={draft.msg_phone_number_id} onChange={set("msg_phone_number_id")} />
+        ) : (
+          <button type="button" className={TEXT_ACTION} onClick={() => setTyping(false)}>
+            Choose from your approved messages
+          </button>
+        )}
+      </>
+    );
+  }
+  const approved = templates.data.filter((t) => t.status === "approved");
+  // WHYB Voice's payment-link template first: it is the one written for this.
+  approved.sort((a, b) => Number(b.purpose === "payment_link") - Number(a.purpose === "payment_link"));
+  const chosen = approved.find((t) => t.name === draft.msg_template && t.language === draft.msg_language);
+  return (
+    <div className="flex-1 space-y-1 sm:min-w-[12rem]">
+      <label className="block">
+        <span className={FIELD_LABEL}>Message</span>
+        <select
+          className={FIELD}
+          value={chosen ? `${chosen.name}|${chosen.language}` : ""}
+          onChange={(e) => {
+            const picked = approved.find((t) => `${t.name}|${t.language}` === e.target.value);
+            onChange({
+              ...draft,
+              msg_template: picked?.name ?? "",
+              msg_language: picked?.language ?? "en",
+              msg_phone_number_id: "",
+              msg_body_values:
+                picked?.purpose === "payment_link" ? PAYMENT_TEMPLATE_BLANKS : draft.msg_body_values,
+            });
+          }}
+        >
+          <option value="">{approved.length ? "Choose an approved message" : "No approved messages yet"}</option>
+          {approved.map((t) => (
+            <option key={t.id} value={`${t.name}|${t.language}`}>
+              {lookup(PURPOSE_LABELS, t.purpose) ?? plainWords(t.name)} · {templateLanguageLabel(t.language)}
+            </option>
+          ))}
+        </select>
+      </label>
       <button type="button" className={TEXT_ACTION} onClick={() => setTyping(true)}>
         Type a template name instead
       </button>

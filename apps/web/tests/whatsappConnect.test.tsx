@@ -289,7 +289,7 @@ describe("Integrations > WhatsApp", () => {
   });
 
   it("shows the PIN when the set-up step after connecting is what registered the number", async () => {
-    const stuck = { ...ACCOUNT, status: "needs_attention", registered: false };
+    const stuck = { ...ACCOUNT, status: "needs_attention", registered: false, setup_error: "whatsapp_register_failed" };
     let step: string | null = "register";
     await renderClientPage(
       <IntegrationsPage />,

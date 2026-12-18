@@ -40,9 +40,14 @@ export const ACCOUNT: WhatsAppAccount = {
   setup_error: null,
   templates_submitted: true,
   account_alert: null,
+  account_alert_at: null,
   last_send_error: null,
+  last_send_error_at: null,
+  last_delivered_at: "2026-10-15T05:00:00Z",
   last_event_at: "2026-10-15T05:00:00Z",
   connected_at: "2026-10-15T04:00:00Z",
+  token_state: "ok",
+  token_expires_at: null,
 };
 
 export const WHATSAPP_CONNECTED: WhatsAppOverview = { ...WHATSAPP_READY, accounts: [ACCOUNT] };
@@ -95,6 +100,8 @@ export const ADMIN_WHATSAPP: AdminWhatsApp = {
   weekly_limit: 10,
   last_event_at: "2026-10-15T05:00:00Z",
   callback_path: "/hooks/v1/meta/whatsapp",
+  graph_version: "v25.0",
+  graph_version_expires: "2028-07-29",
   clients: [
     {
       tenant_id: "t1",
@@ -113,6 +120,9 @@ export const ADMIN_WHATSAPP: AdminWhatsApp = {
           setup_error: null,
           account_alert: null,
           last_send_error: null,
+          last_delivered_at: "2026-10-15T05:00:00Z",
+          token_state: "ok",
+          token_expires_at: null,
           last_event_at: "2026-10-15T05:00:00Z",
           connected_at: "2026-10-15T04:00:00Z",
           templates_approved: 12,

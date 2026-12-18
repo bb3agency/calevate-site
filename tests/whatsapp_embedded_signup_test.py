@@ -88,7 +88,12 @@ def fake_graph(monkeypatch: pytest.MonkeyPatch) -> dict[str, list[Any]]:
     monkeypatch.setattr(graph, "subscribe_app", subscribe)
     monkeypatch.setattr(graph, "register_number", register)
     monkeypatch.setattr(graph, "phone_info", info)
+
+    async def token(**kw: Any) -> graph.TokenInfo:
+        return graph.TokenInfo(valid=True, expires_at=None)
+
     monkeypatch.setattr(graph, "create_template", create)
+    monkeypatch.setattr(graph, "token_info", token)
     return calls
 
 

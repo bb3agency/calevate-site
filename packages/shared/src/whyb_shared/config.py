@@ -1201,6 +1201,9 @@ class Settings(BaseSettings):
     #: Offer clients on the WhatsApp Business app Meta's coexistence signup (send-only).
     #: Off until Meta confirms it is available for Indian numbers (OPERATIONS gate W-6).
     whatsapp_coexistence_enabled: bool = False
+    #: How many days before Meta's stated expiry of a client's business token the owner is
+    #: asked to reconnect, and the operator alarmed (`workers/whatsapp_meta.check_whatsapp_token`).
+    whatsapp_reconnect_warning_days: int = Field(default=14, ge=1, le=60)
 
     # The DEPLOYMENT id — what the API actually addresses, and NOT the model name.
     #
@@ -1896,8 +1899,13 @@ class Settings(BaseSettings):
     # rejected alternative was a bare `max_length`: it admits every one of those values,
     # and each of them fails as an opaque 4xx from Meta mid-send instead of as a sentence
     # while somebody is typing.
+    #
+    # The default is the version clients' own WhatsApp is pinned to
+    # (`actions/whatsapp.META_GRAPH_VERSION`): Meta serves v25.0 until 29 July 2028 and
+    # stops v22.0 on 20 May 2027 (developers.facebook.com/docs/graph-api/changelog/versions,
+    # read 18 Dec 2026).
     whatsapp_cloud_graph_version: str = Field(
-        default="v22.0", max_length=8, pattern=r"^v[0-9]{1,3}\.[0-9]{1,2}$"
+        default="v25.0", max_length=8, pattern=r"^v[0-9]{1,3}\.[0-9]{1,2}$"
     )
 
     # Google Sheets delivery for outbound CRM sync (D-23, `outbound_webhooks.kind =

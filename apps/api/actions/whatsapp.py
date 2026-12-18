@@ -66,6 +66,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
+from datetime import date
 from typing import Any, Final, Literal
 from uuid import UUID
 
@@ -140,10 +141,13 @@ def spoken_consent_from_args(
     )
 
 
-#: The Graph API version of the Cloud API reference examples (send-messages.md, read
-#: 9 Oct 2026). Graph v26.0 exists (developers.facebook.com/docs/graph-api/changelog); the
-#: messaging reference has not moved to it, so neither do we.
+#: The Graph API version every WhatsApp call is pinned to. Meta's versions table lists v25.0
+#: (released 18 Feb 2026) as available until 29 July 2028; v27.0 (4 Nov 2026) is the newest
+#: (developers.facebook.com/docs/graph-api/changelog/versions and the v27 announcement, read
+#: 18 Dec 2026, VERIFIED-VENDOR-DOCS). A move is a tested change of its own, not a chase of
+#: the newest number; `META_GRAPH_VERSION_EXPIRES` is what the admin WhatsApp screen warns on.
 META_GRAPH_VERSION = "v25.0"
+META_GRAPH_VERSION_EXPIRES = date(2028, 7, 29)
 
 
 class WhatsAppBlockedError(ProblemError):

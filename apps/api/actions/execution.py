@@ -607,6 +607,23 @@ async def _recipient_name(
     return None
 
 
+async def _note_refused_meta_token(
+    session: AsyncSession, *, credential_id: UUID, response: httpx.Response
+) -> None:
+    """A WhatsApp connected through Meta whose token Meta refused asks its owner to reconnect
+    now, rather than at the next set-up step. A key pasted by hand has no account to mark."""
+    from apps.api.whatsapp import graph, token_health
+
+    try:
+        body: Any = response.json()
+    except ValueError:
+        body = None
+    if graph.token_refused(response.status_code, body):
+        await token_health.mark_token_invalid_for_credential(
+            session, credential_id=credential_id, cause="send"
+        )
+
+
 async def _send_template(
     session: AsyncSession,
     *,
@@ -665,6 +682,8 @@ async def _send_template(
     response = await _send(request, client=client)
     if _ok(response):
         return ExecutionResult(ok=True, payload={"status": "sent"}, status="delivered")
+    if provider == "meta_cloud" and credential_id is not None:
+        await _note_refused_meta_token(session, credential_id=credential_id, response=response)
     return ExecutionResult(
         ok=False,
         payload={"error": "send_failed", "status_code": response.status_code},

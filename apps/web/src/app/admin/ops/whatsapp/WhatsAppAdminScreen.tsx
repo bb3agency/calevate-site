@@ -19,7 +19,7 @@ import { CopyButton } from "@/components/interior/copy-button";
 import { Section } from "@/components/console/section";
 import { StatusPill } from "@/components/console/statusPill";
 import { ProgressBar } from "@/components/interior/progress-bar";
-import { ProblemNotice, RestrictionNote, Skeleton, formatIST } from "@/components/ui";
+import { ProblemNotice, RestrictionNote, Skeleton, formatIST, formatISTDate } from "@/components/ui";
 import { identityAnswerPending, useAdminAccess, useAdminMe } from "@/app/admin/access";
 import { useAdminWhatsApp, type AdminWhatsApp } from "@/lib/api/whatsapp";
 import { useCopilotSurface } from "@/lib/copilot/registry";
@@ -31,6 +31,14 @@ const QUIET_HOURS = 24;
 function hoursSince(at: string | null | undefined): number | null {
   if (!at) return null;
   return (Date.now() - new Date(at).getTime()) / 3_600_000;
+}
+
+/** Days before Meta stops serving the pinned Graph version when the row asks for a move. */
+const VERSION_WARNING_DAYS = 180;
+
+function versionEnding(expires: string): boolean {
+  const left = (new Date(expires).getTime() - Date.now()) / 86_400_000;
+  return Number.isFinite(left) && left < VERSION_WARNING_DAYS;
 }
 
 function setupRows(data: AdminWhatsApp): ChecklistRow[] {
@@ -55,6 +63,13 @@ function setupRows(data: AdminWhatsApp): ChecklistRow[] {
       status: data.verify_token_set ? "done" : "not_started",
       statusText: data.verify_token_set ? "Saved" : "Not saved",
       info: `Platform configuration > Credentials and keys, then the same string in Meta with the callback URL ${API_BASE}${data.callback_path}.`,
+    },
+    {
+      id: "graph",
+      label: `Meta Graph API ${data.graph_version}`,
+      status: versionEnding(data.graph_version_expires) ? "waiting" : "done",
+      statusText: `Served until ${formatISTDate(data.graph_version_expires) ?? data.graph_version_expires}`,
+      info: "Every WhatsApp call uses this version. Move to a newer one, with its tests, well before this date.",
     },
     {
       id: "coexistence",
@@ -237,6 +252,21 @@ const COLUMNS: DataColumn<AccountRow>[] = [
   },
   { id: "quality", header: "Quality", width: "fit", cell: ({ account: a }) => a.quality_rating?.toLowerCase() ?? "unknown" },
   { id: "limit", header: "Limit", width: "fit", cell: ({ account: a }) => a.messaging_limit ?? "unknown" },
+  {
+    id: "key",
+    header: "Meta key",
+    width: "fit",
+    cell: ({ account: a }) =>
+      a.token_state === "invalid" ? (
+        <StatusPill tone="stop">Reconnect needed</StatusPill>
+      ) : a.token_state === "expiring" ? (
+        <StatusPill tone="warn">{`Ends ${formatISTDate(a.token_expires_at) ?? "soon"}`}</StatusPill>
+      ) : a.token_expires_at ? (
+        `Until ${formatISTDate(a.token_expires_at)}`
+      ) : (
+        "No end date from Meta"
+      ),
+  },
   {
     id: "templates",
     header: "Templates",

@@ -461,6 +461,7 @@ from apps.workers.weekly_summary import (
 from apps.workers.whatsapp import escalate_campaign_contact, notify_hot_lead_whatsapp
 from apps.workers.whatsapp_meta import (
     check_whatsapp_template,
+    check_whatsapp_token,
     ingest_whatsapp_event,
     seed_whatsapp_templates,
 )
@@ -498,6 +499,8 @@ FUNCTIONS: list[Any] = [
         seed_whatsapp_templates,
         # A pending template's verdict read from Meta once review should be over.
         check_whatsapp_template,
+        # A business token's expiry: the owner asked to reconnect before it, then marked.
+        check_whatsapp_token,
         # An assistant background job (D-694), from the outbox (`copilot/jobs.create_job`).
         run_copilot_job,
         # An approved Pip plan (D-893), from the outbox (`copilot/plans.approve`).

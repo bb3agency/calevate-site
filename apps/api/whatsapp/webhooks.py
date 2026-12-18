@@ -42,6 +42,26 @@ MESSAGES: Final = "messages"
 
 #: The kinds whose `detail` names one message, which is what makes two of them differ.
 _HAS_MESSAGE_ID: Final = frozenset({"reply", "send_failed"})
+#: Message statuses that prove a message reached the person. `sent` only means Meta took it.
+DELIVERED_STATUSES: Final = frozenset({"delivered", "read"})
+
+
+def _account_code(event: str | None, value: dict[str, Any]) -> str | None:
+    """The most specific code in an `account_update`: the ban state of a `DISABLED_UPDATE`
+    (`DISABLE`, `SCHEDULE_FOR_DISABLE`, `REINSTATE`) and the first restriction of an
+    `ACCOUNT_RESTRICTION` (`RESTRICTED_BIZ_INITIATED_MESSAGING`, …), because the event name
+    alone cannot tell a ban from a reinstatement (webhooks/reference/account_update.md, read
+    18 Dec 2026)."""
+    if event == "DISABLED_UPDATE":
+        ban = value.get("ban_info")
+        state = _s(ban.get("waba_ban_state"), 64) if isinstance(ban, dict) else None
+        return state or event
+    if event == "ACCOUNT_RESTRICTION":
+        found = value.get("restriction_info")
+        first = found[0] if isinstance(found, list) and found else None
+        kind = _s(first.get("restriction_type"), 64) if isinstance(first, dict) else None
+        return kind or event
+    return event
 
 
 @dataclass(frozen=True, slots=True)
@@ -101,10 +121,14 @@ def _detail(**values: Any) -> dict[str, str]:
 
 def _from_change(waba_id: str, name: str, value: dict[str, Any]) -> list[WabaEvent]:
     if name == TEMPLATE_STATUS:
-        rejection = value.get("rejection_info")
-        reason = _s(value.get("reason")) or (
-            _s(rejection.get("reason")) if isinstance(rejection, dict) else None
-        )
+        # `reason` is Meta's code (`INVALID_FORMAT`, `PROMOTIONAL`, …) and `NONE` on a pause,
+        # whose kind is `other_info.title` (`FIRST_PAUSE`, `SECOND_PAUSE`, `DISABLED`, …).
+        # `rejection_info.reason` is free text about the template's words and is not kept.
+        # (webhooks/reference/message_template_status_update.md, read 18 Dec 2026.)
+        other = value.get("other_info")
+        reason = _s(value.get("reason"), 64)
+        if reason is None or reason.upper() == "NONE":
+            reason = _s(other.get("title"), 64) if isinstance(other, dict) else None
         return [
             WabaEvent(
                 waba_id,
@@ -120,12 +144,16 @@ def _from_change(waba_id: str, name: str, value: dict[str, Any]) -> list[WabaEve
             )
         ]
     if name == TEMPLATE_CATEGORY:
+        # Meta warns a day ahead with `correct_category` (what it will become) beside
+        # `new_category` (what it still is), then sends `new_category` with
+        # `previous_category` once applied (templates/template-categorization.md, read
+        # 18 Dec 2026). Either way the category the template ends in is the one kept.
         return [
             WabaEvent(
                 waba_id,
                 "template_category",
                 name,
-                _s(value.get("new_category"), 32),
+                _s(value.get("correct_category"), 32) or _s(value.get("new_category"), 32),
                 _detail(
                     template_id=_id(value.get("message_template_id")),
                     name=_s(value.get("message_template_name"), 512),
@@ -149,20 +177,21 @@ def _from_change(waba_id: str, name: str, value: dict[str, Any]) -> list[WabaEve
             )
         ]
     if name in ACCOUNT_FIELDS:
-        code = (
+        event = (
             _s(value.get("event"), 64)
             or _s(value.get("alert_type"), 64)
             or _s(value.get("decision"), 64)
         )
-        return [WabaEvent(waba_id, "account", name, code)]
+        return [WabaEvent(waba_id, "account", name, _account_code(event, value))]
     if name == PHONE_QUALITY:
+        # `max_daily_conversations_per_business` replaces `current_limit`, which Meta marks
+        # for removal (webhooks/reference/phone_number_quality_update.md, read 18 Dec 2026).
+        limit = _s(value.get("max_daily_conversations_per_business"), 32) or _s(
+            value.get("current_limit"), 32
+        )
         return [
             WabaEvent(
-                waba_id,
-                "phone_quality",
-                name,
-                _s(value.get("event"), 32),
-                _detail(limit=_s(value.get("current_limit"), 32)),
+                waba_id, "phone_quality", name, _s(value.get("event"), 32), _detail(limit=limit)
             )
         ]
     if name == PHONE_NAME:
@@ -187,7 +216,12 @@ def _from_change(waba_id: str, name: str, value: dict[str, Any]) -> list[WabaEve
             )
         statuses = value.get("statuses")
         for status in statuses if isinstance(statuses, list) else []:
-            if not isinstance(status, dict) or _s(status.get("status"), 16) != "failed":
+            word = _s(status.get("status"), 16) if isinstance(status, dict) else None
+            if word in DELIVERED_STATUSES:
+                # Only that a message from the number reached someone: no id, no recipient.
+                events.append(WabaEvent(waba_id, "delivered", name, word))
+                continue
+            if not isinstance(status, dict) or word != "failed":
                 continue
             errors = status.get("errors")
             first = errors[0] if isinstance(errors, list) and errors else {}

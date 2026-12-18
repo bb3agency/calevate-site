@@ -1018,6 +1018,7 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
     "whatsapp_webhook_verify_token": AppliesRule(LIVE),
     "whatsapp_onboarding_weekly_limit": AppliesRule(LIVE),
     "whatsapp_coexistence_enabled": AppliesRule(LIVE),
+    "whatsapp_reconnect_warning_days": AppliesRule(LIVE),
 }
 
 #: The classification a field with no entry gets. Fail-safe by construction.
