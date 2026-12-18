@@ -434,7 +434,9 @@ function FlagRow({
             <p>Restating what is already on file changes nothing.</p>
           </InfoTip>
         </div>
-        {blocked && <p className="text-meta text-warn">{blocked}</p>}
+        {/* Untouched, it is why the button is off, not a mistake: amber on a form nobody
+            has typed in read as an error on arrival. */}
+        {blocked && <p className={`text-meta ${dirty ? "text-warn" : "text-ink-muted"}`}>{blocked}</p>}
       </form>
       </div>
       <div className="space-y-3 not-empty:mt-4">

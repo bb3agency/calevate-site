@@ -203,7 +203,14 @@ describe("the feature-flag screen", () => {
       await screen.findByRole("radio", { name: /On for this client/ }),
     );
     expect(saveButton().disabled).toBe(true);
-    await screen.findByText(/Say why/);
+    expect((await screen.findByText(/Say why/)).className).toContain("text-warn");
+  });
+
+  it("explains the closed button quietly on a form nobody has touched yet", async () => {
+    await render();
+    const why = await screen.findByText(/Say why/);
+    expect(why.className).toContain("text-ink-muted");
+    expect(why.className).not.toContain("text-warn");
   });
 
   it("refuses to send a position that is already on file", async () => {
