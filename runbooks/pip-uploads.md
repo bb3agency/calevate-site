@@ -18,7 +18,9 @@ Nothing below prints a file name, a key or a file's contents.
 
 Cloudflare dashboard → R2 → Create bucket.
 
-- Name: anything not reused, e.g. `calevate-pip-uploads`. It holds no secret.
+- Name: anything not reused, e.g. `whyb-pip-uploads`. It holds no secret. A bucket cannot be
+  renamed, so a deployment set up before the WHYB Voice rename keeps its `calevate-pip-uploads`
+  bucket and its console setting as they are.
 - Location: the same hint as the main bucket (Asia-Pacific). R2 fixes placement at the first
   create for a name (`infra/README.md` §5 item 2), so choose before creating.
 - Public access: leave OFF. Do not add a custom domain or an `r2.dev` URL: nothing should
