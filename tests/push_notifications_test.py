@@ -98,6 +98,27 @@ def test_the_vapid_header_follows_rfc_8292() -> None:
     assert 0 < claims["exp"] - now.timestamp() <= 24 * 3600
 
 
+def test_a_vapid_token_is_reused_within_the_hour_and_minted_again_later() -> None:
+    """FAILS IF: every message signs a fresh token, which Apple's push service asks senders
+    not to do more than once an hour."""
+    vapid = push.vapid_from(_vapid_settings())
+    assert vapid is not None
+    now = datetime.now(UTC)
+    first = push.vapid_authorization(ENDPOINT, vapid, now=now)
+    assert push.vapid_authorization(ENDPOINT, vapid, now=now + timedelta(minutes=59)) == first
+    other_service = "https://updates.push.services.mozilla.com/wpush/v2/x"
+    assert push.vapid_authorization(other_service, vapid, now=now) != first
+    later = now + timedelta(seconds=push.VAPID_REUSE_SECONDS)
+    renewed = push.vapid_authorization(ENDPOINT, vapid, now=later)
+    assert renewed != first
+    claims = jwt.decode(
+        renewed.removeprefix("vapid t=").split(", k=")[0],
+        options={"verify_signature": False},
+    )
+    assert claims["exp"] - int(later.timestamp()) == push.VAPID_TOKEN_SECONDS
+    assert push.VAPID_TOKEN_SECONDS - push.VAPID_REUSE_SECONDS >= 3600
+
+
 def test_phone_alerts_are_off_without_a_key_or_a_contact() -> None:
     assert push.vapid_from(get_settings().model_copy(update={"vapid_private_key": None})) is None
     assert push.vapid_from(_vapid_settings().model_copy(update={"vapid_subject": None})) is None

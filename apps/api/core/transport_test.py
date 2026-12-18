@@ -580,3 +580,24 @@ def test_the_console_sink_logs_the_text_and_flags_the_branded_part() -> None:
     (record,) = [r for r in records if r.msg == "email_console"]
     assert _extra(record, "has_html") is True
     assert _logging.getLevelName(record.levelno) == "INFO"
+
+
+def test_a_keyed_send_carries_an_idempotency_key_and_an_unkeyed_one_does_not(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """resend.com/docs/dashboard/emails/idempotency-keys (18 Dec 2026): the `Idempotency-Key`
+    header, 1 to 256 characters; the same key with a different body is a 409."""
+    calls = _install(monkeypatch, _Response(200, {"id": "x"}))
+    transport = ResendTransport(api_key="re_k", sender="support@whybvoice.com")
+
+    assert transport.send(to=RECIPIENT, subject="s", body="b") is True
+    assert "Idempotency-Key" not in calls[0]["headers"]
+
+    scope = "hot-lead/" + "x" * 400
+    transport.send(to=RECIPIENT, subject="s", body="b", idempotency_key=scope)
+    transport.send(to=RECIPIENT, subject="s", body="b", idempotency_key=scope)
+    transport.send(to=RECIPIENT, subject="s", body="changed", idempotency_key=scope)
+    first, again, changed = (call["headers"]["Idempotency-Key"] for call in calls[1:])
+    assert first == again, "a retry of the same email is the same key"
+    assert changed != first, "a changed email is a new key, never Resend's 409"
+    assert first.startswith("hot-lead/x") and 1 <= len(first) <= 256

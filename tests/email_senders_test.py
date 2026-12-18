@@ -170,6 +170,26 @@ def test_the_transport_sends_from_the_purpose_and_keeps_the_reply_to(
     assert billing._reply_to == security._reply_to == "reply@example.test"
 
 
+def test_a_reply_to_equal_to_the_sender_is_left_off(monkeypatch: pytest.MonkeyPatch) -> None:
+    """FAILS IF: the shipped defaults (both `support@`) write a Reply-To beside its own From,
+    while a purpose sending from elsewhere keeps the reply address."""
+    settings = get_settings()
+    monkeypatch.setattr(settings, "app_env", "staging")
+    monkeypatch.setattr(settings, "email_provider", "resend")
+    monkeypatch.setattr(settings, "resend_api_key", "re_test_not_a_key")
+    monkeypatch.setattr(settings, "notifications_from", "support@example.test")
+    monkeypatch.setattr(settings, "notifications_reply_to", "Support@Example.test")
+    monkeypatch.setattr(settings, "sender_billing", "billing@example.test")
+    monkeypatch.setattr(settings, "sender_security", None)
+
+    security = transport_module.get_transport(EmailPurpose.SECURITY)
+    billing = transport_module.get_transport(EmailPurpose.BILLING)
+    assert isinstance(security, transport_module.ResendTransport)
+    assert isinstance(billing, transport_module.ResendTransport)
+    assert security._reply_to is None
+    assert billing._reply_to == "Support@Example.test"
+
+
 @pytest.mark.parametrize("provider", ["resend", "smtp"])
 @pytest.mark.parametrize(
     ("purpose", "name"),

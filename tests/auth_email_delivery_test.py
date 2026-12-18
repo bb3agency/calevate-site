@@ -113,7 +113,15 @@ class _Transport:
         self.sent: list[tuple[str, str, str]] = []
         self.sent_html: list[str | None] = []
 
-    def send(self, *, to: str, subject: str, body: str, html: str | None = None) -> bool:
+    def send(
+        self,
+        *,
+        to: str,
+        subject: str,
+        body: str,
+        html: str | None = None,
+        idempotency_key: str | None = None,
+    ) -> bool:
         # `html` is recorded, not ignored. The double exists so the guard below can prove
         # it implements the real Protocol; a parameter it accepted and dropped would keep
         # that guard green while hiding whether the branded part was ever passed.
