@@ -433,7 +433,7 @@ function DisputeRow({ dispute, canAct }: { dispute: Dispute; canAct: boolean }) 
           </p>
           <p className="mt-0.5 text-meta text-ink-muted">
             Payment <span className="font-mono">{dispute.payment_id}</span> · held {formatINRExact(dispute.hold_inr)} ·
-            reason {dispute.reason_code ?? "not given"}
+            reason {dispute.reason_code?.replace(/_/g, " ") ?? "not given"}
             {dispute.respond_by ? ` · respond by ${formatIST(dispute.respond_by)}` : ""}
           </p>
         </div>
