@@ -9,7 +9,6 @@ import { ActionButton, useActionFeedback, type FeedbackStatus } from "@/componen
 import { ConfirmDialog } from "@/components/confirmDialog";
 import { PageTop } from "@/components/console/pageTop";
 import { PageStack, Panel } from "@/components/console/panel";
-import { Section } from "@/components/console/section";
 import { ApplyToJobs, appliedSentence, useJobPicks } from "@/components/leadFields/ApplyToJobs";
 import { LEAD_DETAILS_LINE, LeadDetailsView } from "@/components/leadFields/LeadDetailsView";
 import { FIELD, FIELD_LABEL, ProblemNotice, Skeleton } from "@/components/ui";
@@ -36,6 +35,8 @@ import { useCopilotSurface } from "@/lib/copilot/registry";
 import { noFill } from "@/lib/copilot/types";
 import { resetIfSettled } from "@/app/admin/resetIfSettled";
 import { examplesFor } from "@/lib/verticalExamples";
+
+import { FoldedPanel } from "../FoldedPanel";
 
 /**
  * One client's lead details, for an operator (founder decision 15; per campaign and line since
@@ -199,11 +200,9 @@ function ReplaceWithType({
   if (offered.length === 0) return null;
   const label = businessTypeLabel(types, type).toLowerCase();
   return (
-    <Section
-      panel
-      headingLevel={3}
+    <FoldedPanel
       title="Move campaigns and lines to a standard set"
-      description="For an account set up on the wrong business type. Change the type under Business details first."
+      subtitle="For an account set up on the wrong business type. Change the type under Business details first."
     >
       <div className="space-y-4">
         <label className="block min-w-0">
@@ -259,7 +258,7 @@ function ReplaceWithType({
           <p>Answers already captured stay on their leads and calls, under their old names.</p>
         </ConfirmDialog>
       )}
-    </Section>
+    </FoldedPanel>
   );
 }
 
