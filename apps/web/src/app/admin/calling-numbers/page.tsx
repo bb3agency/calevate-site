@@ -8,6 +8,7 @@ import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { formatDateLong, todayIST } from "@/components/arc/ist-dates";
 import { EmptyState } from "@/components/console/emptyState";
 import { PageTop } from "@/components/console/pageTop";
+import { FoldPanel } from "@/components/console/foldPanel";
 import { PageStack, Panel } from "@/components/console/panel";
 import {
   FIELD,
@@ -61,6 +62,8 @@ export default function CallingNumbersPage() {
   const late = clients.some((client) => client.unfiled > 0);
   const toFile = clients.reduce((sum, client) => sum + client.unfiled, 0);
   const lateClients = clients.filter((client) => client.unfiled > 0).length;
+  const open = clients.filter((client) => client.unfiled > 0);
+  const filed = clients.filter((client) => client.unfiled === 0);
   return (
     <PageStack>
       <PageTop
@@ -88,25 +91,55 @@ export default function CallingNumbersPage() {
           <EmptyState message="No client has authorised numbers yet." />
         </Panel>
       ) : (
-        <ul aria-label="Clients' calling numbers" className="flex flex-col gap-(--panel-gap,1.25rem)">
-          {clients.map((client) => (
-            <li key={client.tenant_id}>
-              <Panel className="@container">
-                <ClientRow client={client} write={write} />
-              </Panel>
-            </li>
-          ))}
-        </ul>
+        <>
+          {open.length > 0 ? (
+            <ul aria-label="Clients' calling numbers" className="flex flex-col gap-(--panel-gap,1.25rem)">
+              {open.map((client) => (
+                <li key={client.tenant_id}>
+                  <Panel className="@container">
+                    <ClientRow client={client} write={write} />
+                  </Panel>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          {/* Nothing left to do for these, so they are one line until somebody looks one up. */}
+          {filed.length > 0 ? (
+            <FoldPanel
+              id="all-filed"
+              title="Every number filed"
+              aside={`${filed.length} ${filed.length === 1 ? "client" : "clients"}`}
+              defaultOpen={false}
+            >
+              <ul aria-label="Clients with every number filed" className="divide-y divide-line">
+                {filed.map((client) => (
+                  <li key={client.tenant_id} className="py-(--panel-y,1.125rem) first:pt-0 last:pb-0">
+                    <ClientRow client={client} write={write} headingLevel={3} />
+                  </li>
+                ))}
+              </ul>
+            </FoldPanel>
+          ) : null}
+        </>
       )}
     </PageStack>
   );
 }
 
-function ClientRow({ client, write }: { client: ClientFiling; write: AdminAccess }) {
+function ClientRow({
+  client,
+  write,
+  headingLevel = 2,
+}: {
+  client: ClientFiling;
+  write: AdminAccess;
+  headingLevel?: 2 | 3;
+}) {
+  const Heading = headingLevel === 3 ? "h3" : "h2";
   return (
     <>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <h2 className="min-w-0 text-heading text-ink [overflow-wrap:anywhere]">{client.name}</h2>
+        <Heading className="min-w-0 text-heading text-ink [overflow-wrap:anywhere]">{client.name}</Heading>
         {client.unfiled > 0 ? (
           <StatusPill tone="warn">{client.unfiled} to file</StatusPill>
         ) : (
