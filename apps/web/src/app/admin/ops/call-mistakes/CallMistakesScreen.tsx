@@ -169,19 +169,11 @@ export function CallMistakesScreen() {
       header: "Action",
       width: "fit",
       card: "block",
-      // The latest call sits under the button rather than in a column of its own: nine
-      // columns scrolled sideways at 1440px.
+      // The latest call sits over the button rather than in a column of its own: nine
+      // columns scrolled sideways at 1440px. The button stays last, so a phone's card ends
+      // on it as before.
       cell: (row) => (
         <span className="flex flex-col items-start gap-1">
-          <button
-            type="button"
-            className={SECONDARY_BUTTON_SM}
-            onClick={() => setFixing(row)}
-            aria-label={`${row.state === "fixed" ? "Record another fix" : "Mark fixed"}: ${row.label}`}
-          >
-            {/* A row already Fixed records a further change; "Mark fixed" beside "Fixed" read as a no-op. */}
-            {row.state === "fixed" ? "Record another fix" : "Mark fixed"}
-          </button>
           {row.last_call_id && row.last_client_slug ? (
             <a
               href={viewAsHref(row.last_client_slug, `/calls/${row.last_call_id}`)}
@@ -191,6 +183,15 @@ export function CallMistakesScreen() {
               Open the call
             </a>
           ) : null}
+          <button
+            type="button"
+            className={SECONDARY_BUTTON_SM}
+            onClick={() => setFixing(row)}
+            aria-label={`${row.state === "fixed" ? "Record another fix" : "Mark fixed"}: ${row.label}`}
+          >
+            {/* A row already Fixed records a further change; "Mark fixed" beside "Fixed" read as a no-op. */}
+            {row.state === "fixed" ? "Record another fix" : "Mark fixed"}
+          </button>
         </span>
       ),
     },
