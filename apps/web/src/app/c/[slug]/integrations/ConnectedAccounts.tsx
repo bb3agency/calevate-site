@@ -70,12 +70,19 @@ const CRM_WHY = [
   "After each call we add a note with its summary.",
 ];
 
-const SIGN_IN: { kind: OAuthKind; label: string; what: string; why?: string[] }[] = [
-  { kind: "google_calendar", label: "Google Calendar", what: "Book callers into free times." },
+/** `why` is one line (shown inline after `what`) or several (shown as a block). */
+const SIGN_IN: { kind: OAuthKind; label: string; what: string; why?: string | string[] }[] = [
+  {
+    kind: "google_calendar",
+    label: "Google Calendar",
+    what: "Book callers into free times.",
+    why: "We only read when you are free and add bookings. We never change or delete your events.",
+  },
   {
     kind: "google_sheets",
     label: "Google Sheets",
     what: "Write calls and leads into your sheets.",
+    why: "We open only the sheets you pick in Google's file picker, nothing else in your Drive.",
   },
   { kind: "zoho_crm", label: "Zoho CRM", what: "Find callers and save them as leads.", why: CRM_WHY },
   { kind: "hubspot", label: "HubSpot", what: "Find callers and save them as contacts.", why: CRM_WHY },
@@ -296,13 +303,28 @@ export function ConnectedAccounts({
                             <StatusPill>{unavailable ? "Not available yet" : "Not connected"}</StatusPill>
                           )}
                         </p>
-                        <p className="text-meta text-ink-muted">{s.what}</p>
-                        {s.why ? (
+                        <p className="text-meta text-ink-muted">
+                          {s.what}
+                          {typeof s.why === "string" ? (
+                            <>
+                              {" "}
+                              <Why inline>{s.why}</Why>
+                            </>
+                          ) : null}
+                        </p>
+                        {Array.isArray(s.why) ? (
                           <Why>
                             {s.why.map((line) => (
                               <p key={line}>{line}</p>
                             ))}
                           </Why>
+                        ) : null}
+                        {unavailable ? (
+                          <p className="text-meta text-ink-muted">
+                            <Why inline label="Why not yet?">
+                              We have not switched this on yet.
+                            </Why>
+                          </p>
                         ) : null}
                       </div>
                     </div>
@@ -359,7 +381,6 @@ export function ConnectedAccounts({
               </NoticeBox>
             )
           ) : null}
-          <p className="mt-4 border-t border-line pt-3 text-meta text-ink-muted">We open only the sheets you pick.</p>
         </Section>
       </PageColumns>
 

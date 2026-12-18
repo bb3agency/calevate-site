@@ -373,7 +373,9 @@ export const RUN_STATUS_LABELS: Record<string, string> = {
   lookup_failed: "Look-up did not work",
   sheet_error: "Sheet could not be updated",
   sheet_column_missing: "A column is missing from the sheet",
-  sheet_too_large: "The sheet is too big to look callers up in",
+  sheet_too_large: "The sheet is too big to use",
+  sheet_busy: "Sheet was busy, trying again",
+  calendar_busy: "Calendar was busy, try again",
   misconfigured: "Action set up incompletely",
   missing_template_value: "A message detail is missing",
   no_amount: "No amount given",
@@ -385,6 +387,30 @@ export const RUN_STATUS_LABELS: Record<string, string> = {
   unreadable_time: "Time not understood",
   time_in_past: "That time has passed",
   outside_hours: "Outside your booking hours",
+};
+
+/** The one thing to do about an outcome the owner can fix, under its label. */
+export const RUN_STATUS_NEXT: Record<string, string> = {
+  no_credential: "Connect the account on Integrations, then choose it here.",
+  credential_unusable: "Disconnect the account on Integrations and connect it again.",
+  auth_failed: "Disconnect the account on Integrations and connect it again.",
+  auth_unavailable: "Run the test again in a minute.",
+  sheet_not_shared: "Choose the spreadsheet again in Google's file picker.",
+  sheet_column_missing: "Add the column to row 1 of the sheet, spelled as here.",
+  sheet_too_large: "Use a smaller sheet, or move older rows to another tab.",
+  sheet_busy: "Run the test again in a minute.",
+  calendar_busy: "Run the test again in a minute.",
+  calendar_error: "Check the calendar ID, and that this Google account can edit it.",
+  booking_failed: "Check that this Google account can edit the calendar.",
+  link_not_created: "Check your Razorpay keys on Integrations.",
+  trial_payment_links: "Payment links work once your plan is paid.",
+  amount_outside_rules: "Try an amount inside your limits, or change the limits.",
+  outside_hours: "Try a time inside your booking hours.",
+  time_in_past: "Try a time in the future.",
+  unreadable_time: "Give the date and time as YYYY-MM-DDTHH:MM.",
+  timeout: "It took too long to answer. Check the address answers quickly.",
+  misconfigured: "Open Change and fill in what is missing.",
+  no_caller_number: "Give a test number above.",
 };
 
 export const RUN_SOURCE_LABELS: Record<string, string> = {

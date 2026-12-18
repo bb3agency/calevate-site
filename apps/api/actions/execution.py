@@ -29,9 +29,12 @@ audit summary carries ids, the kind/provider, the outcome and the duration — n
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import json
+import secrets
 import time
-from collections.abc import Callable
+from collections.abc import AsyncIterator, Callable
+from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from datetime import time as clock
@@ -75,6 +78,7 @@ from apps.api.compliance.trial_access import restricting_trial
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.core.queue import enqueue
+from apps.api.core.redis import get_redis, release_lease
 from apps.api.integrations.egress_guard import (
     EgressRefusedError,
     assert_public_http_url,
@@ -263,6 +267,8 @@ async def _send(
         timeout=REQUEST_TIMEOUT_S,
     )
     capped = await read_capped(client, req, max_bytes=max_bytes, deadline_s=SEND_DEADLINE_S)
+    if capped.response.status_code == 401:
+        _forget_access_token(request.headers or {})
     return capped.response
 
 
@@ -430,6 +436,59 @@ _ACCESS_SKEW_S: Final = 60.0
 
 def reset_access_cache() -> None:
     _ACCESS.clear()
+
+
+def _forget_access_token(headers: dict[str, str]) -> None:
+    """Drop a cached access token the provider has just refused. Without this a token revoked
+    before its expiry is sent, and refused, until the cache times it out (up to an hour), and
+    no run refreshes to learn whether the connection itself still holds."""
+    scheme, _, token = (headers.get("Authorization") or "").partition(" ")
+    if not token or scheme not in ("Bearer", "Zoho-oauthtoken"):
+        return
+    for key in [key for key, held in _ACCESS.items() if held[0] == token]:
+        del _ACCESS[key]
+
+
+#: How long a booking may hold its calendar between reading it free and writing the event:
+#: longer than those requests together, short enough that a crashed holder frees it.
+CALENDAR_LEASE_S: Final = 15
+#: How long a booking waits for another booking on the same calendar: inside the in-call
+#: budget, with room left for the requests themselves.
+CALENDAR_LEASE_WAIT_S: Final = 2.0
+#: How long a sheet save holds the call's row: one save is at most four requests.
+SHEET_LEASE_S: Final = 60
+_LEASE_POLL_S: Final = 0.2
+
+
+@asynccontextmanager
+async def _lease(name: str, *, ttl_s: int, wait_s: float = 0.0) -> AsyncIterator[bool | None]:
+    """Hold `name` across processes while the body runs: True when held, False when another
+    holder kept it past `wait_s`, None when Redis could not say, in which case the body runs
+    unguarded rather than every action being refused while Redis is down."""
+    key = f"actions:lease:{hashlib.sha256(name.encode()).hexdigest()}"
+    token = secrets.token_hex(16)
+    deadline = time.monotonic() + wait_s
+    held: bool | None = False
+    while True:
+        try:
+            if await get_redis().set(key, token, nx=True, ex=ttl_s):
+                held = True
+                break
+        except Exception as exc:
+            log.warning("action_lease_unavailable", extra={"error": type(exc).__name__})
+            held = None
+            break
+        if time.monotonic() >= deadline:
+            break
+        await asyncio.sleep(_LEASE_POLL_S)
+    try:
+        yield held
+    finally:
+        if held:
+            try:
+                await release_lease(get_redis(), key, token)
+            except Exception as exc:
+                log.warning("action_lease_not_released", extra={"error": type(exc).__name__})
 
 
 class TokenRefreshUnavailableError(Exception):
@@ -929,6 +988,60 @@ async def _run_calendar(
         return _refused("auth_failed")
     token = access[0]
 
+    if config.operation == "book":
+        # One booking of a calendar at a time, across every call: two callers asking for the
+        # same slot at once would otherwise both read it free and both be booked into it.
+        async with _lease(
+            f"calendar:{tool.tenant_id}:{config.calendar_id}",
+            ttl_s=CALENDAR_LEASE_S,
+            wait_s=CALENDAR_LEASE_WAIT_S,
+        ) as held:
+            if held is False:
+                return _refused("calendar_busy")
+            return await _book(
+                config,
+                tool=tool,
+                values=values,
+                client=client,
+                call=call,
+                token=token,
+                start_at=start_at,
+                end_at=end_at,
+                language=language,
+            )
+
+    busy = await _read_busy(config, client=client, token=token, start_at=start_at, end_at=end_at)
+    if isinstance(busy, ExecutionResult):
+        return busy
+    slots = free_slots(
+        window_start=start_at,
+        window_end=end_at,
+        minutes=minutes,
+        busy=busy,
+        allowed=lambda start, end: within_booking_hours(config, start, end),
+    )
+    return ExecutionResult(
+        ok=True,
+        payload={
+            "available": bool(slots) and slots[0] == start_at,
+            "booking_hours": booking_hours_text(config, language),
+            "free_slots": [
+                {"start": s.astimezone(IST).isoformat(), "say": spoken_time(s, language)}
+                for s in slots
+            ],
+        },
+        status="checked",
+    )
+
+
+async def _read_busy(
+    config: CalendarConfig,
+    *,
+    client: httpx.AsyncClient,
+    token: str,
+    start_at: datetime,
+    end_at: datetime,
+) -> list[tuple[datetime, datetime]] | ExecutionResult:
     response = await _send(
         gcal.build_freebusy(
             calendar_id=config.calendar_id,
@@ -941,30 +1054,58 @@ async def _run_calendar(
     busy = _busy(_json(response), config.calendar_id) if response.status_code == 200 else None
     if busy is None:
         return _refused("calendar_error", status_code=response.status_code)
+    return busy
 
-    if config.operation == "check":
-        slots = free_slots(
-            window_start=start_at,
-            window_end=end_at,
-            minutes=minutes,
-            busy=busy,
-            allowed=lambda start, end: within_booking_hours(config, start, end),
-        )
-        return ExecutionResult(
-            ok=True,
-            payload={
-                "available": bool(slots) and slots[0] == start_at,
-                "booking_hours": booking_hours_text(config, language),
-                "free_slots": [
-                    {"start": s.astimezone(IST).isoformat(), "say": spoken_time(s, language)}
-                    for s in slots
-                ],
-            },
-            status="checked",
-        )
 
-    # book: the slot must be free in the diary at this moment, not when the caller asked.
+async def _booked_already(
+    config: CalendarConfig, *, event_id: str, client: httpx.AsyncClient, token: str
+) -> bool:
+    """Is the event this call's booking is created under already in the calendar?"""
+    response = await _send(
+        gcal.build_get_event(calendar_id=config.calendar_id, event_id=event_id, access_token=token),
+        client=client,
+    )
+    body = _json(response) if response.status_code == 200 else None
+    return isinstance(body, dict) and body.get("status") != "cancelled"
+
+
+async def _book(
+    config: CalendarConfig,
+    *,
+    tool: LoadedTool,
+    values: dict[str, Any],
+    client: httpx.AsyncClient,
+    call: CallFacts,
+    token: str,
+    start_at: datetime,
+    end_at: datetime,
+    language: str | None,
+) -> ExecutionResult:
+    """Book the slot if the diary has it free at this moment, not when the caller asked.
+
+    Without a call (the Test button off a call) Google names the event; on a call it is named
+    by `gcal.booking_event_id`, so asking again finds the booking already made."""
+    event_id = (
+        gcal.booking_event_id(tool.id, call.call_ref, start_at, end_at) if call.call_ref else None
+    )
+    booked = ExecutionResult(
+        ok=True,
+        payload={
+            "status": "booked",
+            "event_id": event_id or "",
+            "say": spoken_time(start_at, language),
+        },
+        status="booked",
+    )
+    busy = await _read_busy(config, client=client, token=token, start_at=start_at, end_at=end_at)
+    if isinstance(busy, ExecutionResult):
+        return busy
     if any(start_at < end and end_at > start for start, end in busy):
+        # The slot may be busy with this very booking, made by an earlier ask on this call.
+        if event_id and await _booked_already(
+            config, event_id=event_id, client=client, token=token
+        ):
+            return booked
         return ExecutionResult(
             ok=False, payload={"error": "slot_taken", "available": False}, status="slot_taken"
         )
@@ -984,20 +1125,21 @@ async def _run_calendar(
             summary=summary[:200],
             description=description,
             access_token=token,
+            event_id=event_id,
         ),
         client=client,
     )
+    if response.status_code == 409 and event_id:
+        # Our id is taken: the event exists unless it was made and then deleted.
+        if await _booked_already(config, event_id=event_id, client=client, token=token):
+            return booked
+        return _refused("booking_failed", status_code=response.status_code)
     if not _ok(response):
         return _refused("booking_failed", status_code=response.status_code)
     body = _json(response)
+    made = str(body.get("id") or "") if isinstance(body, dict) else ""
     return ExecutionResult(
-        ok=True,
-        payload={
-            "status": "booked",
-            "event_id": str(body.get("id") or "") if isinstance(body, dict) else "",
-            "say": spoken_time(start_at, language),
-        },
-        status="booked",
+        ok=True, payload={**booked.payload, "event_id": made or event_id or ""}, status="booked"
     )
 
 
@@ -1047,7 +1189,14 @@ async def _run_sheets(
         )
     if not call.call_ref:
         return _refused("no_call")
-    return await _sheet_record(config, values=values, token=token, client=client, call=call)
+    # One save of a call's row at a time: two at once (an in-call save and a repeat of it, or
+    # the after-call save) would each find no row and each append one.
+    async with _lease(
+        f"sheet:{config.spreadsheet_id}:{config.worksheet}:{call.call_ref}", ttl_s=SHEET_LEASE_S
+    ) as held:
+        if held is False:
+            return _refused("sheet_busy")
+        return await _sheet_record(config, values=values, token=token, client=client, call=call)
 
 
 def _sheet_failure(response: httpx.Response) -> ExecutionResult:
@@ -1107,7 +1256,12 @@ async def _sheet_record(
     )
     if response.status_code != 200:
         return _sheet_failure(response)
-    keys = [row[0] if row else "" for row in gsheets.rows_of(_json(response))]
+    body = _json(response)
+    if body is None:
+        # Past the cap the column is unreadable, and reading it as empty would append a
+        # second row for a call that already has one.
+        return _refused("sheet_too_large")
+    keys = [row[0] if row else "" for row in gsheets.rows_of(body)]
     cells: dict[int, str] = {key_col: call.call_ref or ""}
     for column in config.columns:
         value = values.get(column.param)

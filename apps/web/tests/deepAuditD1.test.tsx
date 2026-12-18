@@ -343,7 +343,7 @@ describe("D1-09 a view-as operator is not offered the owner's acts on do-not-cal
     const add = (await screen.findByRole("button", { name: "Add a key" })) as HTMLButtonElement;
     await waitFor(() => expect(add.disabled).toBe(true));
     expect((screen.getByRole("button", { name: "Disconnect AiSensy key" }) as HTMLButtonElement).disabled).toBe(true);
-    expect((screen.getByRole("button", { name: "Check AiSensy key" }) as HTMLButtonElement).disabled).toBe(false);
+    expect((screen.getByRole("button", { name: "Test AiSensy key" }) as HTMLButtonElement).disabled).toBe(false);
     expect(screen.getByText(/cannot connect or remove an account from a view-as session/)).toBeTruthy();
   });
 });

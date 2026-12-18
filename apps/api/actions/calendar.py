@@ -19,6 +19,13 @@ VERIFIED-VENDOR-DOCS, read 9 Oct 2026:
   * Book: `POST …/calendars/{calendarId}/events`, `start`/`end` each with `dateTime`
     (RFC 3339, offset required unless `timeZone` is given) and `timeZone` (IANA name);
     `sendUpdates` is `all`, `externalOnly` or `none` (…/reference/events/insert).
+  * An event's `id` may be chosen by us when it is created: base32hex characters (`a-v`,
+    `0-9`), 5 to 1024 long, unique per calendar (…/reference/events/insert, read 18 Dec
+    2026). A second insert under a taken id answers 409 `duplicate`, "The requested
+    identifier already exists" (…/calendar/api/guides/errors, read 18 Dec 2026).
+  * `GET …/calendars/{calendarId}/events/{eventId}` reads one event; `get` "always returns"
+    a deleted one, with `status: cancelled` (…/v3/reference/events, read 18 Dec 2026), and
+    `calendar.events` is among the scopes it accepts (…/reference/events/get, same day).
 
 EXTERNAL BLOCKER: nothing here is live until `GOOGLE_OAUTH_CLIENT_ID/SECRET/REDIRECT_URI`
 are set (OPERATIONS gate A-1). `calendar_configured()` gates every route so it refuses
@@ -27,7 +34,12 @@ cleanly rather than half-working.
 
 from __future__ import annotations
 
+import base64
+import hashlib
+from datetime import datetime
 from typing import Final
+from urllib.parse import quote
+from uuid import UUID
 
 from apps.api.actions import oauth
 from apps.api.actions.schema import PreparedRequest
@@ -81,12 +93,11 @@ def build_book(
     summary: str,
     access_token: str,
     description: str | None = None,
+    event_id: str | None = None,
 ) -> PreparedRequest:
     """Insert an event (events/insert). `start.dateTime` carries an offset and `timeZone`
     is the IANA name, so Google stores it in India time; `sendUpdates=none` because the
     event has no attendees we could invite — the caller is confirmed on the call."""
-    from urllib.parse import quote
-
     body: dict[str, object] = {
         "summary": summary,
         "start": {"dateTime": start, "timeZone": CALENDAR_TIME_ZONE},
@@ -94,6 +105,8 @@ def build_book(
     }
     if description:
         body["description"] = description
+    if event_id:
+        body["id"] = event_id
     return PreparedRequest(
         method="POST",
         url=f"{_API_BASE}/calendars/{quote(calendar_id, safe='')}/events?sendUpdates=none",
@@ -102,10 +115,33 @@ def build_book(
     )
 
 
+def booking_event_id(tool_id: UUID, call_ref: str, start: datetime, end: datetime) -> str:
+    """The id one call's booking of one slot is created under, the same every time it is
+    asked for. A repeat of the booking (the model asking again in other words, a lost answer)
+    then finds its own event instead of reading its own slot as taken by someone else, and an
+    insert that did land the first time cannot land twice."""
+    key = f"{tool_id}\x00{call_ref}\x00{start.timestamp():.0f}\x00{end.timestamp():.0f}"
+    digest = hashlib.sha256(key.encode()).digest()
+    return base64.b32hexencode(digest).decode().rstrip("=").lower()
+
+
+def build_get_event(*, calendar_id: str, event_id: str, access_token: str) -> PreparedRequest:
+    """Read one event (events/get), to recognise a booking this call already made."""
+    return PreparedRequest(
+        method="GET",
+        url=(
+            f"{_API_BASE}/calendars/{quote(calendar_id, safe='')}/events/{quote(event_id, safe='')}"
+        ),
+        headers={"Authorization": f"Bearer {access_token}"},
+    )
+
+
 __all__ = [
     "CALENDAR_SCOPES",
     "CALENDAR_TIME_ZONE",
+    "booking_event_id",
     "build_book",
     "build_freebusy",
+    "build_get_event",
     "calendar_configured",
 ]

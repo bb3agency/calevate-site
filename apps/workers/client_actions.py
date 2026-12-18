@@ -50,6 +50,8 @@ RETRY_BACKOFF_S: Final[tuple[float, ...]] = (10.0, 60.0)
 #: a connection that could not be made or was dropped mid-exchange, or a full pool.
 _TRANSIENT_PREFIXES: Final = (
     "http_5",
+    # Another save of the same call's sheet row was still running.
+    "sheet_busy",
     "timeout",
     "unreachable",
     "ReadTimeout",
