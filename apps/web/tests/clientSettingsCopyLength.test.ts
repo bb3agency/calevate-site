@@ -32,7 +32,7 @@ const SKIP_FILES = ["src/app/c/[slug]/verify-business/copilot.ts"];
 
 const HIDDEN: Hidden = {
   /** Elements whose CHILDREN are shown only after a tap. Their own props still count. */
-  elements: new Set(["InfoTip", "Disclosure", "ConfirmDialog", "Popover"]),
+  elements: new Set(["InfoTip", "Disclosure", "ConfirmDialog", "Popover", "Why"]),
   /** Props that are explanations behind an ⓘ, never shown by default. */
   attrs: /^(info|infoLabel|aria-label|why)$/,
   calls: new Set(["useCopilotSurface"]),

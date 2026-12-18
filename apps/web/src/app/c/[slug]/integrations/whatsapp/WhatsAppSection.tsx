@@ -298,11 +298,14 @@ function ConnectFlow({
       </button>
 
       {isReconnect ? (
-        <ol className="list-decimal space-y-1 pl-5 text-body text-ink">
-          <li>In Meta&rsquo;s window, sign in with your Facebook login.</li>
-          <li>Pick the same business and the same number.</li>
-          <li>Back here, your number sends again. Your templates and actions stay.</li>
-        </ol>
+        <>
+          <ol className="list-decimal space-y-1 pl-5 text-body text-ink">
+            <li>In Meta&rsquo;s window, sign in with your Facebook login.</li>
+            <li>Pick the same business and the same number.</li>
+            <li>Back here, your number sends again.</li>
+          </ol>
+          <p className="text-meta text-ink-muted">Your templates and actions stay.</p>
+        </>
       ) : (
         <ConnectSteps choice={choice} pricingUrl={pricingUrl} />
       )}

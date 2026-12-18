@@ -8,7 +8,7 @@ import { useClientSession } from "@/lib/api/session";
 
 const WHY: Record<BouncingAddress["reason"], string> = {
   bounced: "The mailbox refused our emails, so we stopped sending to it.",
-  spam: "Our emails to it were marked as spam, so we stopped sending to it.",
+  spam: "Our emails there were marked as spam, so we stopped.",
   blocked: "Earlier emails to it failed, so we stopped sending to it.",
 };
 

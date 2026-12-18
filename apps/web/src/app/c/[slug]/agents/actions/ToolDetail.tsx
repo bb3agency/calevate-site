@@ -22,6 +22,7 @@ import {
   type ActionTool,
 } from "@/lib/api/actions";
 import type { Session } from "@/lib/api/client";
+import { lookup } from "@/lib/lookup";
 
 import { ActionForm } from "./ActionForm";
 import { AfterCallMove } from "./AfterCallMove";
@@ -128,7 +129,7 @@ export function ToolDetail({
             <p className="text-meta text-warn">{problem}. It won&apos;t work until fixed.</p>
             {editableKind ? (
               <button type="button" className={SECONDARY_BUTTON_SM} onClick={() => setChanging(true)}>
-                {FIX_LABEL[problem] ?? "Fix it"}
+                {lookup(FIX_LABEL, problem) ?? "Fix it"}
               </button>
             ) : null}
           </div>

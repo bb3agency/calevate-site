@@ -28,6 +28,8 @@
 
 import type { ReactNode } from "react";
 
+import { lookup } from "@/lib/lookup";
+
 const HTML_ESCAPES: Record<string, string> = {
   "&": "&amp;",
   "<": "&lt;",
@@ -37,7 +39,7 @@ const HTML_ESCAPES: Record<string, string> = {
 };
 
 function escapeHtml(value: string): string {
-  return value.replace(/[&<>"']/g, (char) => HTML_ESCAPES[char] ?? char);
+  return value.replace(/[&<>"']/g, (char) => lookup(HTML_ESCAPES, char) ?? char);
 }
 
 /** The markup inside the island. Exported for the tests, which read it as the proxy would. */
