@@ -52,7 +52,7 @@ so it is not a URL a downstream fetcher can be handed the way Bolna's signed S3 
 | `failed` | `failed` | yes |
 | `cancelled` | `failed` | **yes** |
 
-`cancelled` has no equivalent in `calevate_shared.events.CallStatus`, and `failed` is the
+`cancelled` has no equivalent in `whyb_shared.events.CallStatus`, and `failed` is the
 right landing place: it is terminal and it is not billable-as-success. The defect this
 finding closed was not the mapping (an unmapped status already degraded to `failed`) but
 the TERMINALITY — `cancelled` was not in `_TERMINAL_RAW`, so a cancelled call stayed

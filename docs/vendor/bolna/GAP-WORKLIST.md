@@ -45,7 +45,7 @@ Their index says, of `providers/llm-model/azure-openai.md`:
 > Use **GPT-5.4-mini, GPT-5.4, GPT-4.1, or GPT-4o** through Azure OpenAI for enterprise
 > data residency and compliance.
 
-Ours (`packages/shared/src/calevate_shared/engine.py:391`):
+Ours (`packages/shared/src/whyb_shared/engine.py:391`):
 
 ```python
 AzureOpenAIModel = Literal["gpt-4o-mini", "gpt-4.1-mini"]

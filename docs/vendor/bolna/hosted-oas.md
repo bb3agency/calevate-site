@@ -132,7 +132,7 @@ From the same repo at the same commit, `references/` and the SKILL.md set:
 
 - **Webhook source IP is a single address, `13.203.39.153`** (`bolna-core.md`,
   `setup-webhook/SKILL.md`, `execution-payload.md`). Matches
-  `calevate_shared.config.DEFAULT_BOLNA_SOURCE_IPS` exactly.
+  `whyb_shared.config.DEFAULT_BOLNA_SOURCE_IPS` exactly.
 - **Webhooks are retried on non-2xx**, and fire once per status transition
   (`execution-payload.md` §"Webhook delivery"). This CONTRADICTS the repo's long-standing
   "at-most-once, no retry" claim, which came from the OSS framework's one-shot `aiohttp`

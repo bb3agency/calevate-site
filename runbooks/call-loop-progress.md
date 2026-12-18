@@ -20,35 +20,35 @@ Commands run on the server, logged in as `d_user`. Each is safe to run again.
 - [ ] **1. Plivo.** Business KYC, then upgrade, add credit and set the balance emails
       (`plivo-founder-checklist.md`, section 1). Nothing below has to wait for it until step 6.
 
-- [ ] **2. The address, in Cloudflare.** DNS, Records, Add record: same type and content as the `api`
+- [x] **2. The address, in Cloudflare.** DNS, Records, Add record: same type and content as the `api`
       record, name `voice`, **Proxied**. Change no other record.
 
-- [ ] **3. Let phone traffic past Cloudflare's checks.** Security rules, the rule
-      **Machine traffic - never challenge**: add `or (http.host eq "voice.calevate.tech")` to its
+- [x] **3. Let phone traffic past Cloudflare's checks.** Security rules, the rule
+      **Machine traffic - never challenge**: add `or (http.host eq "voice.whybvoice.com")` to its
       expression. A phone company cannot answer a browser challenge, so without this a call could be
       cut off before it starts.
 
 - [ ] **4. Start the loop.** It builds for some minutes.
 
       ```
-      cd /var/www/calevate && sudo -u calevate scripts/vps-deploy.sh --no-pull voice-worker
+      cd /var/www/whyb && sudo -u whyb scripts/vps-deploy.sh --no-pull voice-worker
       ```
 
 - [ ] **5. Open its address.** The first run stops and prints `sudo install` lines for the new nginx file. Run the
       lines it prints, then this same command again.
 
       ```
-      cd /var/www/calevate && sudo -u calevate env ROOT_DOMAIN=calevate.tech TLS_LIVE_DIR=/etc/ssl/calevate/live ORIGIN_CERT_PATH=/etc/ssl/calevate/origin.pem ORIGIN_KEY_PATH=/etc/ssl/calevate/origin.key CF_ORIGIN_PULL=$(grep -om1 'origin-pull-[a-z]*' /etc/nginx/conf.d/calevate-site.conf | cut -d- -f3) scripts/vps-deploy.sh --no-pull nginx
+      cd /var/www/whyb && sudo -u whyb env ROOT_DOMAIN=whybvoice.com TLS_LIVE_DIR=/etc/ssl/whyb/live ORIGIN_CERT_PATH=/etc/ssl/whyb/origin.pem ORIGIN_KEY_PATH=/etc/ssl/whyb/origin.key CF_ORIGIN_PULL=$(grep -om1 'origin-pull-[a-z]*' /etc/nginx/conf.d/whyb-site.conf | cut -d- -f3) scripts/vps-deploy.sh --no-pull nginx
       ```
 
       Then check everything. The last line must say `Nothing is missing.`
 
       ```
-      cd /var/www/calevate && sudo -u calevate scripts/voice-loop-check.sh
+      cd /var/www/whyb && sudo -u whyb scripts/voice-loop-check.sh
       ```
 
 - [ ] **6. The admin console.** Ops, Switch engine, **Set up** beside Our own call loop: set "Address of
-      our call loop" to `wss://voice.calevate.tech`, fill in the keys and prices it lists (the Plivo ones
+      our call loop" to `wss://voice.whybvoice.com` (set on 18 Dec 2026), fill in the keys and prices it lists (the Plivo ones
       are in `plivo-founder-checklist.md`, section 2), then press **Check now**. Leave
       "Pipecat Cloud name of our call loop" empty: with it filled in, Check now ticks the loop without
       asking it. Leave "Simultaneous calls on our call loop" at 10, which is what this server takes.
