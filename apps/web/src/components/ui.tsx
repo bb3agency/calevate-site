@@ -952,6 +952,12 @@ export const REFERENCE_KINDS: ReadonlySet<string> = new Set(["dependency", "tran
  * host. One 300-character token with no space in it walked a 320px card off the screen,
  * and `overflow-wrap` does not inherit past a child that sets its own.
  */
+/** "Not found" and "Not found." are one sentence: a title its detail repeats is not printed twice. */
+function sameSentence(a: string, b: string): boolean {
+  const bare = (text: string) => text.trim().replace(/[.!]+$/, "").toLowerCase();
+  return bare(a) === bare(b);
+}
+
 export function ProblemNotice({
   error,
   onRetry,
@@ -1005,7 +1011,7 @@ export function ProblemNotice({
   // (`status: 0`: no reply, a timeout, a local auth refusal) restate their title in their
   // detail, and printing both would say the same thing twice.
   const headline =
-    problem !== null && problem.status > 0 && problem.title && problem.title !== title
+    problem !== null && problem.status > 0 && problem.title && !sameSentence(problem.title, title)
       ? problem.title
       : null;
   return (

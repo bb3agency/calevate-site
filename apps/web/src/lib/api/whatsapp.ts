@@ -170,7 +170,10 @@ export function qualityLabel(rating: string | null): { text: string; tone: "ok" 
 
 /**
  * Meta's messaging limit (`TIER_250`, `TIER_2K`, `TIER_UNLIMITED`) as a number of people a
- * day, read from the tier's own name so a tier Meta adds needs no change here.
+ * day, read from the tier's own name so a tier Meta adds needs no change here. Meta counts
+ * unique people messaged outside a customer service window in a moving 24 hours, and the
+ * limit is shared by every number in the business portfolio
+ * (developers.facebook.com/docs/whatsapp/messaging-limits, read 18 Dec 2026).
  */
 export function limitLabel(tier: string | null): string | null {
   const word = (tier ?? "").toUpperCase();

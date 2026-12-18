@@ -567,7 +567,10 @@ function TopHeader({ onMenuToggle }: { onMenuToggle: () => void }) {
           {tenantId ? (
             <TenantCrumb tenantId={tenantId} />
           ) : look ? null : (
-            <h1 className="truncate text-title text-ink">
+            // Two lines rather than an ellipsis: beside the menu, search and bell a 375px
+            // header cut "Platform configuration" to "Platform configur…"; at 320px one word of it
+            // is wider than the title gets at the title size, hence the smaller size there.
+            <h1 className="line-clamp-2 min-w-0 text-heading leading-tight text-ink sm:text-title">
               {currentItem(pathname)?.label ?? "Clients"}
             </h1>
           )}

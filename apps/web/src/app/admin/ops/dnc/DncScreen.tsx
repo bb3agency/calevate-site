@@ -183,9 +183,12 @@ export function DncScreen() {
                 </b>{" "}
                 never called for any client.{" "}
               </>
-            ) : null}
-            Numbers WHYB Voice never dials for any client. Checked before every call, above each
-            client&apos;s own list; no client can add or remove one.
+            ) : (
+              // Said once: with the count above it, this sentence repeated it.
+              "Numbers WHYB Voice never dials for any client. "
+            )}
+            Checked before every call, above each client&apos;s own list; no client can add or
+            remove one.
           </>
         }
         actions={

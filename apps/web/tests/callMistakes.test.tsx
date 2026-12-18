@@ -468,6 +468,17 @@ describe("Ops > Call mistakes", () => {
     expect(open?.textContent).toContain("No platform rule traced yet");
   });
 
+  it("offers a row already fixed another fix, not \"Mark fixed\" beside \"Fixed\"", async () => {
+    renderAdminPage(
+      <CallMistakesPage />,
+      adminRoutes({
+        [PLATFORM_MISTAKES_PATH]: { window_days: 30, items: [row({ state: "fixed", fixed_at: "2026-10-20T10:00:00Z", fix_note: "Rule added." })] },
+      }),
+    );
+    expect(await screen.findByRole("button", { name: "Record another fix: Said the same line again" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^Mark fixed:/ })).toBeNull();
+  });
+
   it("names where the fix goes and opens the latest call as that client", async () => {
     renderAdminPage(<CallMistakesPage />, adminRoutes());
     const table = await screen.findByRole("table", { name: "Call mistakes by kind" });

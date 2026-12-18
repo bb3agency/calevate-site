@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useState, type ReactNode } from "react";
+import { useCallback, useState, type CSSProperties, type ReactNode } from "react";
 import { ChevronDown, PanelLeftClose, PanelLeftOpen, X } from "lucide-react";
 
 import { BrandIcon } from "@/components/brand";
@@ -283,8 +283,19 @@ export function SidebarBrand({
     >
       <BrandIcon size={36} className={isCollapsed ? "lg:hidden" : ""} />
       <SidebarLabel isCollapsed={isCollapsed}>
-        <span className="block text-[17px] font-bold leading-none tracking-tight text-ink">
-          {title}
+        {/* The title shrinks to fit rather than truncating: the panel is a fixed 255px, so
+            beside the mark and the toggle the label has ~130px, and "WHYB Voice admin" at
+            17px bold needs ~148px. The size is the label's width (`cqi`) shared out over
+            the title's characters at the face's average advance (~0.55em per character in
+            bold, plus a little room for a fallback face), capped at 17px, so a short title
+            keeps the full size and a longer one loses only what it must. */}
+        <span className="@container block">
+          <span
+            className="block whitespace-nowrap text-[length:min(17px,calc(100cqi/var(--title-ems)))] font-bold leading-none tracking-tight text-ink"
+            style={{ "--title-ems": (title.length * 0.57).toFixed(2) } as CSSProperties}
+          >
+            {title}
+          </span>
         </span>
         <span className="block text-[11px] font-medium text-ink-muted">{subtitle}</span>
       </SidebarLabel>

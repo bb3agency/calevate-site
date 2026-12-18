@@ -241,6 +241,12 @@ describe("the platform-wide do-not-call list", () => {
     expect(document.body.textContent).not.toContain(SUBMITTED_NUMBER);
   });
 
+  it("says once that the listed numbers are never dialled", async () => {
+    const { container } = renderAdminPage(<GlobalDncPage />, routes());
+    await screen.findByText(/never called for any client/);
+    expect(container.textContent).not.toContain("Numbers WHYB Voice never dials for any client");
+  });
+
   it("offers Release on a row the CLIENT surface calls unremovable", async () => {
     renderAdminPage(<GlobalDncPage />, routes());
     // `removable: false` is `is_removable()`'s answer about clients. If this control ever

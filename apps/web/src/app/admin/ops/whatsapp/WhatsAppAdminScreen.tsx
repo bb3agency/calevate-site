@@ -21,7 +21,7 @@ import { StatusPill } from "@/components/console/statusPill";
 import { ProgressBar } from "@/components/interior/progress-bar";
 import { ProblemNotice, RestrictionNote, Skeleton, formatIST, formatISTDate } from "@/components/ui";
 import { identityAnswerPending, useAdminAccess, useAdminMe } from "@/app/admin/access";
-import { useAdminWhatsApp, type AdminWhatsApp } from "@/lib/api/whatsapp";
+import { limitLabel, qualityLabel, useAdminWhatsApp, type AdminWhatsApp } from "@/lib/api/whatsapp";
 import { useCopilotSurface } from "@/lib/copilot/registry";
 import { API_BASE } from "@/lib/api/client";
 
@@ -142,43 +142,8 @@ export function WhatsAppAdminScreen() {
           <ProblemNotice error={report.error} what="Clients' WhatsApp could not be read." onRetry={() => void report.refetch()} />
         </Panel>
       ) : data ? (
-        <PageColumns
-          side={
-            <>
-              <Panel>
-                <ChecklistRows heading="WHYB Voice's Meta set-up" headingLevel={2} rows={setupRows(data)} />
-              </Panel>
-
-              <Section
-                panel
-                title="Webhooks"
-                description="Meta tells us about template reviews, account problems and failed messages."
-              >
-                <div className="space-y-2">
-                  <StatusPill
-                    tone={
-                      data.last_event_at === null
-                        ? connected > 0
-                          ? "warn"
-                          : "neutral"
-                        : quietFor !== null && quietFor > QUIET_HOURS && connected > 0
-                          ? "warn"
-                          : "ok"
-                    }
-                  >
-                    {data.last_event_at === null ? "Nothing received yet" : `Last heard ${formatIST(data.last_event_at)}`}
-                  </StatusPill>
-                  <div className="flex items-start gap-2">
-                    <span className="min-w-0 flex-1 text-meta text-ink-muted [overflow-wrap:anywhere]">
-                      Callback {callback}
-                    </span>
-                    <CopyButton value={callback} label="Copy callback URL" />
-                  </div>
-                </div>
-              </Section>
-            </>
-          }
-        >
+        <>
+          {/* Full width: six columns squeezed beside the set-up panel scrolled sideways. */}
           <Section panel title="Clients" description="Every client with a WhatsApp number connected through Meta.">
             {rows.length === 0 ? (
               <p className="text-body text-ink-muted">No client has connected WhatsApp through Meta yet.</p>
@@ -191,32 +156,70 @@ export function WhatsAppAdminScreen() {
               />
             )}
           </Section>
-          <Section
-            panel
-            title="New clients this week"
-            description="Meta's limit on new businesses in any 7 days."
-          >
-            {/* The bar's own label is cut to one line; here it has room to wrap whole. */}
-          <div className="space-y-2 [&_.truncate]:whitespace-normal">
-              <ProgressBar
-                value={data.week_count}
-                max={data.weekly_limit}
-                label="New WhatsApp connections in the last 7 days"
-                completeLabel="Limit reached"
-              />
-              <p className="text-body text-ink">
-                <span className="text-figure tabular-nums">{data.week_count}</span>
-                <span className="text-ink-muted"> of {data.weekly_limit} used</span>
-              </p>
-              <p className="text-meta text-ink-muted">
-                {data.weekly_limit <= 10
-                  ? "Rises to 200 after Meta's verifications and app review."
-                  : "Meta's raised limit is in use."}
-              </p>
-            </div>
-          </Section>
+          <PageColumns
+            side={
+              <>
+                <Panel>
+                  <ChecklistRows heading="WHYB Voice's Meta set-up" headingLevel={2} rows={setupRows(data)} />
+                </Panel>
 
-        </PageColumns>
+                <Section
+                  panel
+                  title="Webhooks"
+                  description="Meta tells us about template reviews, account problems and failed messages."
+                >
+                  <div className="space-y-2">
+                    <StatusPill
+                      tone={
+                        data.last_event_at === null
+                          ? connected > 0
+                            ? "warn"
+                            : "neutral"
+                          : quietFor !== null && quietFor > QUIET_HOURS && connected > 0
+                            ? "warn"
+                            : "ok"
+                      }
+                    >
+                      {data.last_event_at === null ? "Nothing received yet" : `Last heard ${formatIST(data.last_event_at)}`}
+                    </StatusPill>
+                    <div className="flex items-start gap-2">
+                      <span className="min-w-0 flex-1 text-meta text-ink-muted [overflow-wrap:anywhere]">
+                        Callback {callback}
+                      </span>
+                      <CopyButton value={callback} label="Copy callback URL" />
+                    </div>
+                  </div>
+                </Section>
+              </>
+            }
+          >
+            <Section
+              panel
+              title="New clients this week"
+              description="Meta's limit on new businesses in any 7 days."
+            >
+              {/* The bar's own label is cut to one line; here it has room to wrap whole. */}
+            <div className="space-y-2 [&_.truncate]:whitespace-normal">
+                <ProgressBar
+                  value={data.week_count}
+                  max={data.weekly_limit}
+                  label="New WhatsApp connections in the last 7 days"
+                  completeLabel="Limit reached"
+                />
+                <p className="text-body text-ink">
+                  <span className="text-figure tabular-nums">{data.week_count}</span>
+                  <span className="text-ink-muted"> of {data.weekly_limit} used</span>
+                </p>
+                <p className="text-meta text-ink-muted">
+                  {data.weekly_limit <= 10
+                    ? "Rises to 200 after Meta's verifications and app review."
+                    : "Meta's raised limit is in use."}
+                </p>
+              </div>
+            </Section>
+
+          </PageColumns>
+        </>
       ) : null}
     </PageStack>
   );
@@ -250,8 +253,22 @@ const COLUMNS: DataColumn<AccountRow>[] = [
       </div>
     ),
   },
-  { id: "quality", header: "Quality", width: "fit", cell: ({ account: a }) => a.quality_rating?.toLowerCase() ?? "unknown" },
-  { id: "limit", header: "Limit", width: "fit", cell: ({ account: a }) => a.messaging_limit ?? "unknown" },
+  {
+    id: "quality",
+    header: "Quality",
+    width: "fit",
+    cell: ({ account: a }) => {
+      const quality = qualityLabel(a.quality_rating);
+      return quality ? <StatusPill tone={quality.tone}>{quality.text}</StatusPill> : (a.quality_rating ?? "Not rated yet");
+    },
+  },
+  {
+    id: "limit",
+    header: "Daily limit",
+    width: "fit",
+    // A tier Meta adds that `limitLabel` cannot read is shown as Meta sent it, not hidden.
+    cell: ({ account: a }) => limitLabel(a.messaging_limit) ?? a.messaging_limit ?? "Not set by Meta yet",
+  },
   {
     id: "key",
     header: "Meta key",

@@ -317,8 +317,10 @@ function Filters({
       </div>
       <label className="col-span-2 block sm:col-span-1">
         <span className={FIELD_LABEL}>Verdict</span>
+        {/* The same 36px as the client box and the switch beside them; disabled while
+            "Waiting" is shown, and it looks it. */}
         <select
-          className={FIELD}
+          className={`${FIELD} min-h-9 disabled:cursor-not-allowed disabled:opacity-60`}
           value={filters.verdict ?? ""}
           disabled={filters.status === "waiting"}
           onChange={(event) =>
@@ -336,7 +338,7 @@ function Filters({
       <label className="col-span-2 block sm:col-span-1">
         <span className={FIELD_LABEL}>Week picked</span>
         <select
-          className={FIELD}
+          className={`${FIELD} min-h-9`}
           value={filters.week ?? ""}
           onChange={(event) => update({ week: event.target.value || null })}
         >

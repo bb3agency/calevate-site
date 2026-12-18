@@ -1,6 +1,7 @@
 "use client";
 
 import { ServiceLogo } from "@/components/console/serviceLogo";
+import Link from "next/link";
 import { Fragment, useEffect, useState } from "react";
 
 import { useAdminAccess } from "@/app/admin/access";
@@ -316,9 +317,20 @@ export function PaymentsScreen() {
                     >
                       <span className="font-mono text-ink">{p.payment_id}</span>
                       <span className="text-ink-muted">
-                        {p.status} · {formatINRExact(p.amount_inr)} · {p.method ?? "?"}
+                        {sentenceCase(p.status)} · {formatINRExact(p.amount_inr)} · {p.method ?? "method not given"}
                         {p.international ? " · international" : ""} ·{" "}
-                        {p.tenant_id ? `client ${p.tenant_id}` : "no order record"}
+                        {/* Razorpay's row carries our order's client id and no name; the id was
+                            printed raw, so it links to the client instead. */}
+                        {p.tenant_id ? (
+                          <Link
+                            href={`/admin/tenants/${encodeURIComponent(p.tenant_id)}`}
+                            className="rounded-sm text-brand-strong underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand dark:text-brand-bright"
+                          >
+                            Open client
+                          </Link>
+                        ) : (
+                          "no order record"
+                        )}
                       </span>
                     </li>
                   ))}
@@ -421,7 +433,7 @@ function DisputeRow({ dispute, canAct }: { dispute: Dispute; canAct: boolean }) 
           </p>
           <p className="mt-0.5 text-meta text-ink-muted">
             Payment <span className="font-mono">{dispute.payment_id}</span> · held {formatINRExact(dispute.hold_inr)} ·
-            reason {dispute.reason_code ?? "not given"}
+            reason {dispute.reason_code?.replace(/_/g, " ") ?? "not given"}
             {dispute.respond_by ? ` · respond by ${formatIST(dispute.respond_by)}` : ""}
           </p>
         </div>
