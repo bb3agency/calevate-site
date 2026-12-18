@@ -186,6 +186,9 @@ describe("the QA sampling queue", () => {
       [nextWaitingPath({ client: "t1", week: "2026-08-03" })]: page([]),
     });
     await screen.findByText("Defect");
+    // By role, so it is on screen: a link that carries a verdict or a week opens "More filters".
+    expect(await screen.findByRole("combobox", { name: "Verdict" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "More filters (2 on)" })).toBeTruthy();
     expect(calls.map((call) => call.path)).toContain(filtered);
     expect(filtered).toContain("tenant_id=t1");
     expect(filtered).toContain("verdict=defect");
@@ -194,6 +197,27 @@ describe("the QA sampling queue", () => {
       expect(calls.map((call) => call.path)).toContain(nextWaitingPath({ client: "t1", week: "2026-08-03" })),
     );
     expect(screen.queryByRole("link", { name: /Start reviewing/ })).toBeNull();
+  });
+
+  it("keeps verdict and week behind one button until they are asked for", async () => {
+    await renderAdminRoute(<QaSamplingPage />, { [QUEUE]: page([SAMPLE]) });
+    await screen.findByText("1 call waiting for review");
+    expect(screen.queryByRole("combobox", { name: "Week picked" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "More filters" }));
+    expect(screen.getByRole("combobox", { name: "Week picked" })).toBeTruthy();
+    expect(screen.getByRole("combobox", { name: "Verdict" })).toBeTruthy();
+  });
+
+  it("opens the verdict filter when reviewed calls are shown", async () => {
+    await renderAdminRoute(<QaSamplingPage />, {
+      [QUEUE]: page([SAMPLE]),
+      [queuePath({ ...DEFAULT_FILTERS, status: "reviewed" })]: page([]),
+      [NEXT]: page([SAMPLE]),
+    });
+    await screen.findByText("1 call waiting for review");
+    fireEvent.click(screen.getByRole("radio", { name: "Reviewed" }));
+    const verdict = await screen.findByRole("combobox", { name: "Verdict" });
+    expect(verdict.matches(":disabled")).toBe(false);
   });
 
   it("pages on the server and says how many there are", async () => {
