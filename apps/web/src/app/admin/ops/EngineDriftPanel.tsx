@@ -109,7 +109,7 @@ export function EngineDriftPanel({ drift }: { drift: EngineDriftState }) {
           >
             <p className="mt-1">
               {read.undetermined > 0
-                ? `${formatCount(read.undetermined)} could not be read. Retried next check.`
+                ? `${formatCount(read.undetermined)} could not be read. Retried next check; if it persists, check the voice platform.`
                 : "No divergence found."}
             </p>
           </NoticeBox>

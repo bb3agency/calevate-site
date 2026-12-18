@@ -282,7 +282,7 @@ export function KycRecordForm({
       <Field
         label="Evidence reference"
         htmlFor="kyc-evidence"
-        hint="Where the papers are kept, never the papers."
+        hint="A ticket id or storage key for the papers, never the papers."
       >
         <input
           id="kyc-evidence"

@@ -67,7 +67,7 @@ export function rateReading(variant: ExperimentVariant): string {
   if (variant.inbound_completed === 0) return reading;
   return (
     `${reading}, includes ${variant.inbound_completed} inbound call` +
-    `${variant.inbound_completed === 1 ? "" : "s"} not split between versions`
+    `${variant.inbound_completed === 1 ? "" : "s"} this version's line answered, not split between versions`
   );
 }
 

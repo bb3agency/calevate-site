@@ -82,8 +82,8 @@ export function ScrubForm({
         }}
       >
         <p className="max-w-prose text-body text-ink-muted">
-          Records the provider&apos;s result, blocks the numbers they flagged, and lets this
-          campaign launch until midnight IST. It does not run a scrub.{" "}
+          Records the provider&apos;s result, blocks the numbers they flagged, and clears this
+          campaign&apos;s scrub check until midnight IST. It does not run a scrub.{" "}
           <span className="font-semibold text-ink">It cannot be edited or removed later.</span>
         </p>
 

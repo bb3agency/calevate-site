@@ -97,7 +97,7 @@ export function RestatementForm({
     // A restatement always names a payment we have already recorded — it cannot create one.
     return (
       <p className="text-body text-ink-muted">
-        No payments recorded yet, so nothing to restate.
+        No payments recorded yet, so nothing to restate. A restatement never creates one.
       </p>
     );
   }

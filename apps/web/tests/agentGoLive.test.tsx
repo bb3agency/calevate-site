@@ -367,7 +367,7 @@ describe("putting an agent on the voice platform for the first time", () => {
       expect((await publishButton()).hasAttribute("disabled")).toBe(true),
     );
     await screen.findByText(
-      "No script yet. Save one in Script first.",
+      "No script yet. Save one in Script, or fill in the business profile.",
     );
   });
 });

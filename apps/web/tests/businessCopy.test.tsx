@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { BusinessCopySection, NEEDS_DETAILS, REFRESH_REQUEST, lastRefreshed, notJudged } from "@/app/c/[slug]/settings/business/BusinessCopySection";
 import { TeachBox, exampleSentences } from "@/app/c/[slug]/knowledge/TeachBox";
 import {
+  CapabilityReason,
   capabilityLine,
   costLine,
   lastRunLine,
@@ -305,5 +306,12 @@ describe("the operator's lines", () => {
     expect(capabilityLine({ applies: false, reason: "The app is free." })).toBe("No");
     expect(capabilityLine(admin.capabilities.sells)).toBe("Not checked yet");
     expect(capabilityLine(admin.capabilities.sells, true)).toBe("Not known yet");
+  });
+
+  it("keeps the reason for a Yes or No one tap away", () => {
+    render(<CapabilityReason reason="Callers order oil." />);
+    expect(screen.queryByText("Callers order oil.")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Why?" }));
+    expect(screen.getByText("Callers order oil.")).toBeDefined();
   });
 });

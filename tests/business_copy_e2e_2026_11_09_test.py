@@ -490,3 +490,47 @@ def test_the_capabilities_kept_unknown_read_as_one_line() -> None:
         "Left out: Caller push-back 1 (caller says), numbers in words",
         "Not known yet: prices, place to visit",
     ]
+
+
+_UNKNOWN = f"{business_copy.LEFT_OUT}capabilities.{{}}.applies: {worker.UNGROUNDED_RULE}"
+_PUSHBACK = f"{business_copy.LEFT_OUT}objections.0.caller_says: numbers in words"
+
+
+@pytest.mark.parametrize(
+    ("recorded", "shown"),
+    [
+        ([], []),
+        (
+            [_UNKNOWN.format("takes_orders"), _UNKNOWN.format("sells")],
+            ["Not known yet: orders, selling"],
+        ),
+        # The merged line stands where the first unknown stood, ahead of a later problem.
+        (
+            [_UNKNOWN.format("sells"), _PUSHBACK, _UNKNOWN.format("takes_bookings")],
+            [
+                "Not known yet: selling, bookings",
+                "Left out: Caller push-back 1 (caller says), numbers in words",
+            ],
+        ),
+        # A capability this release has no word for still reads, rather than vanishing.
+        ([_UNKNOWN.format("delivers_home")], ["Not known yet: delivers home"]),
+        # Rows written under the earlier wording of the reason read the same.
+        (
+            [
+                f"{business_copy.LEFT_OUT}capabilities.sells.applies: "
+                "no words of the owner's show it, so it stays unknown"
+            ],
+            ["Not known yet: selling"],
+        ),
+        # A refused run's capability problem is a fault to fix, not an unknown to merge.
+        (
+            ["capabilities.sells.applies: bool_type", _UNKNOWN.format("sells")],
+            ["What the business does (selling): not a yes or no", "Not known yet: selling"],
+        ),
+    ],
+)
+def test_recorded_problems_merge_only_the_capabilities_kept_unknown(
+    recorded: list[str], shown: list[str]
+) -> None:
+    """FAILS IF: the merge drops, reorders or repeats a line, or folds in a non-unknown."""
+    assert business_copy.explain_problems(recorded) == shown

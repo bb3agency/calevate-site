@@ -42,7 +42,7 @@ export function NextSteps({ created }: { created: { id: string; slug: string } }
                 href={viewAsHref(created.slug, "/settings/business")}
                 className="rounded-sm font-medium text-brand-strong hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2"
               >
-                Help as client
+                View as client
               </a>
             </span>
           </li>
