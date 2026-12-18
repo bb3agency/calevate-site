@@ -1114,13 +1114,9 @@ one.
 ### 4e. Our own call loop (`voice-worker`)
 
 Used when `ENGINE=pipecat`, the production engine (D-1125), and the loop runs on our server.
-**Production is set up for this host**: the console's call-loop address is
-`wss://voice.whybvoice.com`, the `voice` record and its Cloudflare rule are in place and
-`.env.voice` is in `/var/www/whyb` (`runbooks/whyb-cutover.md`, record of 18 Dec 2026). The other
-place for it is Pipecat Cloud (§4f), not set up: no account, `pcc-deploy.toml` never applied.
-D-1125 left the choice open; moving is a change of address in the console. The steps for both are
-in `runbooks/voice-worker.md`, and what proves each layer before the first real call is its
-section "Before the first real call".
+**Production does not use this section**: the loop runs on Pipecat Cloud (D-1133, §4f). This host was
+prepared on 18 Dec 2026 (`runbooks/whyb-cutover.md`) and the loop was never started on it; it stays the
+alternative, three console settings away. The steps for both are in `runbooks/voice-worker.md`.
 
 - **A server runs it when `.env.voice` is in the checkout.** Only a human places that file; it holds
   `WORKER_API_BASE_URL` and `WORKER_API_TOKEN`. Without it every deploy is as it was: the component is

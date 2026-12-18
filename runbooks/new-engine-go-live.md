@@ -49,13 +49,8 @@ Plivo sub-accounts: papers and numbers are filed on the main account, and work t
   (`own-loop-findings/2026-12-02/plivo/voice-agents_audio-streaming_concepts_audio-streaming-guide.md`).
   Whether the account needs anything else switched on is not established: the first call in step 4
   shows it.
-- **Where the loop runs.** Production is set up for **our own server** (`whyb-cutover.md`, record of
-  18 Dec 2026: the console's address is `wss://voice.whybvoice.com`); what is left there is
-  `call-loop-progress.md`, steps 4 to 6, then `voice-worker.md`, "Before the first real call". Today's
-  server takes 10 calls at once beside everything else on it; a CPU of its own takes 20
-  (`VOICE_MAX_CALLS`). **Pipecat Cloud** in Mumbai (`ap-south`) stays the alternative and is not set
-  up: it needs our account there, and the deploy script cannot deploy it (`voice-worker.md`, "Start it
-  on Pipecat Cloud"). The loop can move there later with a change of address in the console.
+- **Where the loop runs.** On **Pipecat Cloud** in Mumbai (`ap-south`, D-1133): `voice-worker.md`, "Start it on
+  Pipecat Cloud". Our own server is the alternative; today's takes 10 calls at once beside everything else.
 
   Either way the audio must end in India: Plivo refuses a call whose sound ends elsewhere (hang-up cause
   2070 on the Voice API, `carriers.md`). This says what is still missing on our own server, at any point:

@@ -17,7 +17,7 @@ it. What only a real account can prove is OPERATIONS §2's E-series.
 
 | | `pipecat` (production) | `bolna` (backup) |
 |---|---|---|
-| Runs the call | `apps/voice-worker`, on Plivo (`Settings.carrier`, Exotel where Plivo cannot serve a client): a paying client's numbers in its own sub-account, trial test calls from our shared number; on our server or Pipecat Cloud | Bolna, on its numbers or our carrier account |
+| Runs the call | `apps/voice-worker`, on Plivo (`Settings.carrier`, Exotel where Plivo cannot serve a client): a paying client's numbers in its own sub-account, trial test calls from our shared number; on Pipecat Cloud in Mumbai (D-1133), or our server | Bolna, on its numbers or our carrier account |
 | **Clear** | Sarvam hears and speaks, our Gemini answers | The same |
 | **Studio** | Sarvam hears, our Gemini answers, our Cartesia speaks | The same |
 | Knowledge in a call | Our own store, by a lookup tool | The same |

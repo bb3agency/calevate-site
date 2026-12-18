@@ -8,13 +8,11 @@ that need a real account say so.
 
 ## Where it runs
 
-**Production is set up for our own server**: on 18 Dec 2026 the console's "Address of our call
-loop" was set to `wss://voice.whybvoice.com`, `voice.whybvoice.com` was added in Cloudflare as a
-proxied record covered by the rule "Machine traffic - never challenge", and `.env.voice` was placed
-in `/var/www/whyb` (`whyb-cutover.md`, record, steps 8a and 11b; `call-loop-progress.md`). Starting
-the loop there is `call-loop-progress.md` step 4, not ticked on 18 Dec 2026. Pipecat Cloud is the
-alternative and is not set up: there is no account, and `pcc-deploy.toml` has never been applied
-(gates P-1..P-11 in `docs/OPERATIONS.md`).
+**Production runs on Pipecat Cloud, Mumbai (D-1133, founder, 19 Dec 2026).** The organisation is `whyb-voice`,
+its default region is Mumbai, and the console's three settings were set that day. Nothing is deployed there
+yet: "Start it on Pipecat Cloud" below, in the order of `founder-go-live.md`. Our own server is the
+alternative: its Cloudflare record and rule are in place, and the loop was never started there. Keep
+`.env.voice` out of `/var/www/whyb` (rename it `.env.voice.off`), or a deploy starts a second loop.
 
 | | Our own server | Pipecat Cloud, Mumbai |
 |---|---|---|
