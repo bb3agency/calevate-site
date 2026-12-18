@@ -36,9 +36,7 @@ Nothing infers a transport from the presence of a credential.
 
 ## What we know about the Resend API, and how well — read this before trusting it
 
-**`resend.com` is refused by this environment's egress proxy** (WebFetch →
-EGRESS_BLOCKED, tried 16 Aug 2026), so nobody here has read their documentation pages.
-The contract below therefore uses the three-rung evidence ladder
+The contract below uses the evidence ladder
 `apps/api/billing/payments.py` established, cited per fact:
 
 * **READ AT SOURCE** — from Resend's own published repositories, fetched 16 Aug 2026:
@@ -64,14 +62,17 @@ The contract below therefore uses the three-rung evidence ladder
     header. Our volume is a handful of messages a day and the transport never bursts, so
     this shapes nothing below except the decision NOT to sleep-and-retry inside a daemon
     thread (the callers already have retry ladders);
-  - an **unverified sender domain is a 403** whose `name` is `validation_error` and whose
-    `message` quotes the domain. This is the failure mode that would otherwise be silent,
-    and `_refuse()` below is written around it;
-  - an `Idempotency-Key` request header is honoured for 24 hours. NOT USED — see the
-    note on `send()`.
-* **UNVERIFIED** — **no request has ever been made to `api.resend.com` from this
-  repository**, no Resend account exists, and no status code below has been observed
-  against the live service. `RESEND_API_CONTRACT_VERIFIED` is the greppable form of that
+* **READ AT resend.com/docs** (18 Dec 2026): `send-email` and `idempotency-keys`. An
+  `Idempotency-Key` header of 1 to 256 characters makes a repeat within 24 hours return
+  the first response without sending again; the same key with a different payload is a
+  409 `invalid_idempotent_request`, and one still in progress a 409
+  `concurrent_idempotent_requests`. An **unverified sender domain is a 403**
+  `validation_error` whose message quotes the domain (`api-reference/errors`), the failure
+  that would otherwise be silent and that `_refuse()` is written around.
+* **UNVERIFIED** — no status code below has been observed against the live service from
+  this repository. (`whybvoice.com` publishes Resend's DKIM key at `resend._domainkey` and
+  a `send.` return path, seen in DNS 18 Dec 2026, so an account exists; a send has not
+  been recorded here.) `RESEND_API_CONTRACT_VERIFIED` is the greppable form of that
   sentence.
 
 ## Hard rule 6 applies at the boundary, and one rung harder here than for SMTP
@@ -86,6 +87,8 @@ the same doctrine `apps/api/ops/secret_probes.py` holds to for the same reason.
 
 from __future__ import annotations
 
+import hashlib
+import json
 import smtplib
 from collections.abc import Mapping
 from email.message import EmailMessage
@@ -177,7 +180,18 @@ class Transport(Protocol):
     #: transport that received html and dropped the text would be sending a message some
     #: readers cannot open. None for a letter that is plain text by choice
     #: (`workers/engine_erasure_requests`).
-    def send(self, *, to: str, subject: str, body: str, html: str | None = None) -> bool: ...
+    #: `idempotency_key` names THIS email for the caller ("hot-lead/<lead>/<call>"), so a
+    #: retry after a lost response does not send it twice. Only the caller knows what "the
+    #: same email" means; a transport without the feature ignores it.
+    def send(
+        self,
+        *,
+        to: str,
+        subject: str,
+        body: str,
+        html: str | None = None,
+        idempotency_key: str | None = None,
+    ) -> bool: ...
 
 
 def _domain(address: str) -> str:
@@ -204,6 +218,24 @@ def _message_id(decoded: Any) -> str | None:
     return value[:64] if isinstance(value, str) and value else None
 
 
+#: Room left in Resend's 256-character key for the payload digest and its separator.
+_IDEMPOTENCY_SCOPE_MAX: Final = 200
+
+
+def resend_idempotency_key(scope: str, payload: Mapping[str, Any]) -> str:
+    """The caller's name for the email plus a digest of what is sent.
+
+    The digest is what keeps a retry from meeting Resend's 409 `invalid_idempotent_request`:
+    a hot lead re-read between attempts can carry a summary that arrived in the meantime, and
+    a changed message is a new email rather than a refused one. An unchanged one is the same
+    key and is sent once.
+    """
+    digest = hashlib.sha256(
+        json.dumps(payload, sort_keys=True, ensure_ascii=False).encode()
+    ).hexdigest()[:32]
+    return f"{scope[:_IDEMPOTENCY_SCOPE_MAX]}/{digest}"
+
+
 class ResendTransport:
     """One `POST` per message. No SDK, no client reuse, no retry.
 
@@ -228,7 +260,15 @@ class ResendTransport:
         self._from = _from_header(sender, sender_name)
         self._reply_to = reply_to
 
-    def send(self, *, to: str, subject: str, body: str, html: str | None = None) -> bool:
+    def send(
+        self,
+        *,
+        to: str,
+        subject: str,
+        body: str,
+        html: str | None = None,
+        idempotency_key: str | None = None,
+    ) -> bool:
         # IMPORTED HERE, NOT AT MODULE SCOPE, and it is load-bearing rather than a style
         # choice. `alerting._deliver` imports this module on a daemon thread inside
         # `apps/voice-runtime`, whose ack budget is 500ms and whose import surface is
@@ -263,6 +303,8 @@ class ResendTransport:
             "Content-Type": "application/json",
             "Accept": "application/json",
         }
+        if idempotency_key:
+            headers["Idempotency-Key"] = resend_idempotency_key(idempotency_key, payload)
         timeout = httpx.Timeout(
             connect=RESEND_CONNECT_TIMEOUT_S,
             write=RESEND_WRITE_TIMEOUT_S,
@@ -342,8 +384,8 @@ class ResendTransport:
             # THE LOUD FAILURE. An unverified sender domain is otherwise the quietest
             # possible outage — every message refused, nothing in an inbox, nothing
             # obviously wrong — so it gets ERROR, its own event name, and the domain that
-            # has to be verified. (REPORTED, NOT READ: 403 + `validation_error` for an
-            # unverified `from` domain; READ AT SOURCE: 403 + `invalid_api_key`.)
+            # has to be verified. Resend's 403s: an unverified `from` domain, and a
+            # suspended or inactive key (resend.com/docs/api-reference/errors, 18 Dec 2026).
             log.error(
                 "email_sender_rejected",
                 extra={
@@ -440,7 +482,16 @@ class SmtpTransport:
         self._use_tls = use_tls
         self._reply_to = reply_to
 
-    def send(self, *, to: str, subject: str, body: str, html: str | None = None) -> bool:
+    def send(
+        self,
+        *,
+        to: str,
+        subject: str,
+        body: str,
+        html: str | None = None,
+        idempotency_key: str | None = None,
+    ) -> bool:
+        del idempotency_key  # no provider-side deduplication on this transport
         message = EmailMessage()
         message["From"] = self._from
         if self._reply_to:
@@ -517,7 +568,16 @@ class ConsoleTransport:
 
     name = "console"
 
-    def send(self, *, to: str, subject: str, body: str, html: str | None = None) -> bool:
+    def send(
+        self,
+        *,
+        to: str,
+        subject: str,
+        body: str,
+        html: str | None = None,
+        idempotency_key: str | None = None,
+    ) -> bool:
+        del idempotency_key  # no provider-side deduplication on this transport
         extra: dict[str, Any] = {
             "recipient_domain": _domain(to),
             "subject": subject,
@@ -554,7 +614,16 @@ class NullTransport:
     def __init__(self, reason: str = "unconfigured") -> None:
         self.reason = reason
 
-    def send(self, *, to: str, subject: str, body: str, html: str | None = None) -> bool:
+    def send(
+        self,
+        *,
+        to: str,
+        subject: str,
+        body: str,
+        html: str | None = None,
+        idempotency_key: str | None = None,
+    ) -> bool:
+        del idempotency_key  # no provider-side deduplication on this transport
         log.warning(
             "email_no_transport",
             extra={"recipient_domain": _domain(to), "reason": self.reason},
@@ -571,17 +640,10 @@ def get_transport(purpose: EmailPurpose = EmailPurpose.NOTIFICATIONS) -> Transpo
     the resolver, never this — which is why `init_observability`'s boot warning cannot
     drift away from what actually gets built.
 
-    IDEMPOTENCY IS NOT WIRED, and the omission is deliberate rather than overlooked.
-    Resend honours an `Idempotency-Key` header for 24 hours (REPORTED, NOT READ), which
-    would collapse the double-send that a read timeout plus a retry can produce. It is not
-    added because only the CALLER knows what "the same email" means: a key derived here
-    from the message content would give two genuinely separate alerts with identical text
-    the same key, silently stretching `alerting.ALERT_REPEAT_INTERVAL_S` from fifteen
-    minutes to twenty-four hours — a worse defect than the one it fixes. Wiring it means
-    `Transport.send` growing a caller-supplied key, `notifications` passing
-    `lead+call`, and `alerting` minting one per notice. That is a change to both
-    consumers' contracts, and the double-send it prevents is a property SMTP had too, so
-    this migration neither introduces it nor is the moment to fix it.
+    IDEMPOTENCY IS THE CALLER'S KEY, never one derived here from the content alone: two
+    genuinely separate alerts with identical text would otherwise share a key, stretching
+    `alerting.ALERT_REPEAT_INTERVAL_S` from fifteen minutes to Resend's twenty-four hours.
+    A caller with a retry ladder passes `idempotency_key` to `send`.
 
     `purpose` picks the From address (`whyb_shared.config.email_sender`, D-933) and the
     display name beside it (`SENDER_NAMES`). Every
@@ -603,6 +665,10 @@ def get_transport(purpose: EmailPurpose = EmailPurpose.NOTIFICATIONS) -> Transpo
     # Not defaulted to `sender`: see `notifications_reply_to` in config.py for why an
     # unset value must stay unset rather than echo the From address.
     reply_to = (settings.notifications_reply_to or "").strip() or None
+    # The shipped defaults make both `support@`: a Reply-To equal to From is the header D-518
+    # keeps absent, so it is dropped per purpose rather than written beside its own From.
+    if reply_to and (parseaddr(reply_to)[1] or reply_to).lower() == sender.lower():
+        reply_to = None
 
     if provider == EMAIL_PROVIDER_RESEND:
         api_key = settings.resend_api_key
@@ -643,4 +709,5 @@ __all__ = [
     "SmtpTransport",
     "Transport",
     "get_transport",
+    "resend_idempotency_key",
 ]

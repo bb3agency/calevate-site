@@ -153,10 +153,20 @@ class _EmailTransport:
     def __init__(self, delivered: bool) -> None:
         self.delivered = delivered
         self.attempts = 0
+        self.keys: list[str | None] = []
         self.bodies: list[str] = []
         self.htmls: list[str | None] = []
 
-    def send(self, *, to: str, subject: str, body: str, html: str | None = None) -> bool:
+    def send(
+        self,
+        *,
+        to: str,
+        subject: str,
+        body: str,
+        html: str | None = None,
+        idempotency_key: str | None = None,
+    ) -> bool:
+        self.keys.append(idempotency_key)
         # `html` accepted because `transport.Transport` declares it (the branded
         # alternative, `workers/email_render`). A double whose signature has drifted from
         # the Protocol stops being evidence about the real call — which is what

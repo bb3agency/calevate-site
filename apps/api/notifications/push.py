@@ -117,14 +117,26 @@ def vapid_from(settings: Settings) -> Vapid | None:
     return Vapid(private_key=key, public_key=b64url(point), subject=settings.vapid_subject)
 
 
+#: Signed tokens per (push service origin, contact, public key): the token and when it was
+#: minted. Apple's push service asks for a JWT to be refreshed no more than once an hour
+#: ("Sending web push notifications in web apps and browsers", developer.apple.com, read
+#: 18 Dec 2026), so a token is reused for this long rather than signed again per message.
+VAPID_REUSE_SECONDS: Final = 6 * 60 * 60
+_vapid_tokens: dict[tuple[str, str, str], tuple[str, int]] = {}
+
+
 def vapid_authorization(endpoint: str, vapid: Vapid, *, now: datetime) -> str:
     parts = urlsplit(endpoint)
-    claims = {
-        "aud": f"{parts.scheme}://{parts.netloc}",
-        "exp": int(now.timestamp()) + VAPID_TOKEN_SECONDS,
-        "sub": vapid.subject,
-    }
-    token = jwt.encode(claims, vapid.private_key, algorithm="ES256")
+    aud = f"{parts.scheme}://{parts.netloc}"
+    at = int(now.timestamp())
+    cache_key = (aud, vapid.subject, vapid.public_key)
+    cached = _vapid_tokens.get(cache_key)
+    if cached is not None and 0 <= at - cached[1] < VAPID_REUSE_SECONDS:
+        token = cached[0]
+    else:
+        claims = {"aud": aud, "exp": at + VAPID_TOKEN_SECONDS, "sub": vapid.subject}
+        token = jwt.encode(claims, vapid.private_key, algorithm="ES256")
+        _vapid_tokens[cache_key] = (token, at)
     return f"vapid t={token}, k={vapid.public_key}"
 
 

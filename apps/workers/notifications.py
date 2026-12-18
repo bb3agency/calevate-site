@@ -242,7 +242,11 @@ async def notify_hot_lead(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
             # What it used to cost was the event loop, which is every job in the process.
             # Those are not the same order of problem, and `to_thread` closes the one
             # that is.
-            delivered = await _send_email(billing_email, message)
+            # Keyed per lead and call: an attempt whose response was lost and the retry that
+            # follows it are one email at the provider.
+            delivered = await _send_email(
+                billing_email, message, idempotency_key=f"hot-lead/{lead_id}/{call_id}"
+            )
         else:
             # Nothing to attempt: `_send_email` would only report the same thing back.
             delivered = False
@@ -544,7 +548,7 @@ def _without_blank_lines(value: str) -> str:
     return "\n".join(line for line in value.splitlines() if line.strip())
 
 
-async def _send_email(to: str, message: Email) -> bool:
+async def _send_email(to: str, message: Email, *, idempotency_key: str | None = None) -> bool:
     """Delivery goes through the configured transport (`core/transport.py`).
 
     Returns whether it landed; the CALLER decides what a failure costs, because only
@@ -567,7 +571,13 @@ async def _send_email(to: str, message: Email) -> bool:
     """
     transport = get_transport(EmailPurpose.ALERTS)
     return await asyncio.to_thread(
-        lambda: transport.send(to=to, subject=message.subject, body=message.text, html=message.html)
+        lambda: transport.send(
+            to=to,
+            subject=message.subject,
+            body=message.text,
+            html=message.html,
+            idempotency_key=idempotency_key,
+        )
     )
 
 

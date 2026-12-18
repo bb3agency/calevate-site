@@ -273,8 +273,18 @@ class _Transport:
     def __init__(self, delivered: bool) -> None:
         self.delivered = delivered
         self.attempts = 0
+        self.keys: list[str | None] = []
 
-    def send(self, *, to: str, subject: str, body: str, html: str | None = None) -> bool:
+    def send(
+        self,
+        *,
+        to: str,
+        subject: str,
+        body: str,
+        html: str | None = None,
+        idempotency_key: str | None = None,
+    ) -> bool:
+        self.keys.append(idempotency_key)
         # `html` accepted because `transport.Transport` declares it (the branded
         # alternative, `workers/email_render`). A double whose signature has drifted from
         # the Protocol stops being evidence about the real call — which is what
@@ -360,6 +370,9 @@ async def test_a_retry_actually_re_sends_instead_of_being_deduped_away(
 
     assert result == "sent"
     assert succeeding.attempts == 1, "the retry must reach the transport again"
+    # The provider collapses an attempt whose response was lost and its retry into one email.
+    expected_key = f"hot-lead/{payload['lead_id']}/{payload['call_id']}"
+    assert failing.keys == succeeding.keys == [expected_key]
     events = await _notification_events(payload)
     assert len(events) == 1, "one notification per lead+call, whatever it took to deliver"
     assert events[0]["delivered"] is True
