@@ -6381,6 +6381,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/auth/client/session/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Whether this visitor is signed in, for the public pages' header
+         * @description `GET /session` for a page where being signed out is the normal case.
+         *
+         *     The marketing header only needs a yes or no, and most of its visitors have no
+         *     session. `GET /session` answers them 401, which is right for the console's
+         *     bootstrap but which every browser prints as a console error on every public
+         *     page load, and a script cannot silence it. So the same checks run here and every
+         *     refusal becomes `signed_in: false` with a 200.
+         *
+         *     Only the `auth` refusals are folded in: a session that is absent, dead, waiting
+         *     on its second factor, or whose account went away. Anything else (the database
+         *     down, a rate limit) still fails, so the header keeps its signed-out default
+         *     rather than being told something false. Client realm only: an operator's state
+         *     has no business on a public page (`MarketingAccountNav`).
+         */
+        get: operations["session_status_v1_auth_client_session_status_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/auth/client/sign-in-options": {
         parameters: {
             query?: never;
@@ -39699,6 +39731,14 @@ export interface components {
             subject_id: string;
         };
         /**
+         * SessionStatusOut
+         * @description Whether the caller holds a usable client session, and nothing else.
+         */
+        SessionStatusOut: {
+            /** Signed In */
+            signed_in: boolean;
+        };
+        /**
          * SetCallCapIn
          * @description `null` clears the override and restores the platform default. It is NOT
          *     unlimited — there is no way to express an uncapped agent, by design.
@@ -57802,6 +57842,35 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SessionOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    session_status_v1_auth_client_session_status_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionStatusOut"];
                 };
             };
             /** @description RFC-9457 problem+json */

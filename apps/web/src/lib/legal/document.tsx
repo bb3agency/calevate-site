@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 
+import { withEmailLinks } from "@/components/emailLink";
 import { CopyLinkButton } from "@/components/legal/copyLink";
 import { LegalContents } from "@/components/legal/contents";
 import { BackToTop, PrintButton } from "@/components/legal/readerControls";
@@ -73,7 +74,7 @@ function withPlaceholders(source: string): ReactNode[] {
   const pattern = new RegExp(PLACEHOLDER_PATTERN.source, "g");
   for (const match of text.matchAll(pattern)) {
     const at = match.index;
-    if (at > cursor) out.push(text.slice(cursor, at));
+    if (at > cursor) out.push(...prose(text.slice(cursor, at), cursor));
     out.push(
       <mark
         key={`${at}-${match[0]}`}
@@ -84,8 +85,17 @@ function withPlaceholders(source: string): ReactNode[] {
     );
     cursor = at + match[0].length;
   }
-  if (cursor < text.length) out.push(text.slice(cursor));
+  if (cursor < text.length) out.push(...prose(text.slice(cursor), cursor));
   return out;
+}
+
+/** Inline links in the documents' running text, the same treatment as the page's others. */
+const PROSE_LINK =
+  "text-ink underline decoration-line underline-offset-4 hover:decoration-brand";
+
+/** Plain text, with every address in it a `mailto:` link that survives the CDN (`EmailLink`). */
+function prose(text: string, offset: number): ReactNode[] {
+  return withEmailLinks(text, { className: PROSE_LINK, keyPrefix: `${offset}-` });
 }
 
 function Prose({ text }: { text: string }) {

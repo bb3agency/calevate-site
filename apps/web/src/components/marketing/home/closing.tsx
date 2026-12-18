@@ -2,6 +2,7 @@ import Link from "next/link";
 
 import { ArrowRight, ArrowUpRight } from "lucide-react";
 
+import { EmailLink } from "@/components/emailLink";
 import { Reveal } from "@/components/marketing/motion";
 import {
   CARD,
@@ -133,12 +134,10 @@ export function Closing({ devSlug }: { devSlug?: string }) {
             {!SIGNUP_OPEN && SIGNUP_CONTACT_EMAIL && (
               <p className="mt-4 text-base text-ink-muted">
                 Or write to{" "}
-                <a
+                <EmailLink
+                  address={SIGNUP_CONTACT_EMAIL}
                   className="font-semibold text-brand-strong underline underline-offset-2 dark:text-brand-bright"
-                  href={`mailto:${SIGNUP_CONTACT_EMAIL}`}
-                >
-                  {SIGNUP_CONTACT_EMAIL}
-                </a>
+                />
                 .
               </p>
             )}

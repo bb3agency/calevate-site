@@ -96,3 +96,26 @@ describe("the signed-in account links, on the apex", () => {
     expect(text).not.toMatch(/href="\/c"/);
   });
 });
+
+describe("asking whether the visitor is signed in", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    sessionStorage.clear();
+  });
+
+  it("asks the status route, never the restore a stranger is answered 401 by", async () => {
+    const calls = stubApi({ "GET /v1/auth/client/session/status": { signed_in: false } });
+    render(NAV);
+    await vi.waitFor(() => expect(calls.map((c) => c.path)).toContain("/v1/auth/client/session/status"));
+    expect(calls.map((c) => c.path)).not.toContain("/v1/auth/client/session");
+    expect(screen.getAllByRole("link", { name: "Sign in" }).length).toBeGreaterThan(0);
+    expect(sessionStorage.getItem("whyb.authn.had-session.client")).toBeNull();
+  });
+
+  it("leaves the same tab mark a restore did, as the cookie notice says", async () => {
+    stubApi({ "GET /v1/auth/client/session/status": { signed_in: true } });
+    render(NAV);
+    await screen.findByRole("link", { name: /Go to your console/ });
+    expect(sessionStorage.getItem("whyb.authn.had-session.client")).toBe("1");
+  });
+});
