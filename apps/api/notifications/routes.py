@@ -13,7 +13,8 @@ from typing import Annotated, Final, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query, Request
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.compliance.audit import write_audit
@@ -23,7 +24,7 @@ from apps.api.core.deps import db
 from apps.api.core.errors import ProblemError
 from apps.api.core.rbac import permission_meta, role_has
 from apps.api.core.settings import get_settings
-from apps.api.notifications import daily_summary, preferences, service
+from apps.api.notifications import daily_summary, email_events, preferences, service
 from apps.api.notifications.preferences import AlertPreferencesIn, AlertPreferencesOut
 from apps.api.notifications.service import NotificationFeedOut, SeenIn, SeenOut
 from apps.api.reliability.service import enqueue_outbox_once
@@ -33,6 +34,11 @@ from apps.workers.whatsapp import resolve_destination
 #: The audit action the switch writes, here and from Pip's `account_switch_set`.
 DAILY_SUMMARY_AUDIT: Final = "organization.daily_summary_set"
 ALERT_PREFERENCES_AUDIT: Final = "notification.preferences_set"
+#: The owner asked us to send to an address our email provider had stopped delivering to.
+EMAIL_RETRY_AUDIT: Final = "notification.email_retry"
+#: The account's own addresses: the billing inbox, its owners, its team (at most
+#: `team_alerts/service.MAX_CONTACTS`) and the reader. Read with this LIMIT whatever it holds.
+MAX_EMAIL_HEALTH_ADDRESSES: Final = 50
 #: The worker job a "Send me a sample" queues (`apps/workers/notifications.send_alert_sample`).
 SAMPLE_JOB: Final = "send_alert_sample"
 #: One sample per person per channel in this many minutes; a second press is answered
@@ -272,4 +278,127 @@ async def set_daily_summary(
     return await _daily_summary_out(session, principal.tenant_id)
 
 
-__all__ = ["ALERT_PREFERENCES_AUDIT", "DAILY_SUMMARY_AUDIT", "SAMPLE_JOB", "router"]
+# --- addresses our email provider stopped delivering to (D-1130) --------------------------
+
+_ACCOUNT_ADDRESSES = text(
+    "SELECT o.billing_email FROM organizations o WHERE o.id = :tid "
+    "UNION SELECT u.email FROM memberships m JOIN users u ON u.id = m.user_id "
+    "WHERE m.tenant_id = :tid AND m.role = 'owner' AND u.deactivated_at IS NULL "
+    "UNION SELECT c.address FROM team_alert_contacts c WHERE c.tenant_id = :tid "
+    "AND c.channel = 'email' AND c.verified_at IS NOT NULL "
+    "UNION SELECT u.email FROM users u WHERE u.id = :uid "
+    f"LIMIT {MAX_EMAIL_HEALTH_ADDRESSES}"
+)
+
+#: Our words for the provider's states; the client never sees a provider's vocabulary.
+_REASONS: Final[dict[str, Literal["bounced", "spam", "blocked"]]] = {
+    "hard_bounce": "bounced",
+    "complaint": "spam",
+    "suppressed": "blocked",
+}
+
+
+class BouncingAddressOut(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    address: str
+    #: `bounced`: the receiving server refused it. `spam`: its owner marked our email as
+    #: spam. `blocked`: our email service will not send to it after earlier failures.
+    reason: Literal["bounced", "spam", "blocked"]
+    since: datetime | None
+
+
+class EmailHealthOut(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    bouncing: list[BouncingAddressOut] = Field(max_length=MAX_EMAIL_HEALTH_ADDRESSES)
+
+
+class EmailRetryIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    address: str = Field(min_length=3, max_length=320)
+
+
+async def _account_addresses(session: AsyncSession, principal: Principal) -> list[str]:
+    assert principal.tenant_id is not None
+    rows = (
+        await session.execute(
+            _ACCOUNT_ADDRESSES,
+            {"tid": principal.tenant_id, "uid": principal.client_user_id},
+        )
+    ).all()
+    return [str(r[0]) for r in rows if r[0]]
+
+
+async def _email_health(session: AsyncSession, principal: Principal) -> EmailHealthOut:
+    blocked = await email_events.blocked_among(
+        session, await _account_addresses(session, principal)
+    )
+    return EmailHealthOut(
+        bouncing=[
+            BouncingAddressOut(address=b.address, reason=_REASONS[b.state], since=b.since)
+            for b in blocked
+            if b.state in _REASONS
+        ]
+    )
+
+
+@router.get(
+    "/email-health",
+    response_model=EmailHealthOut,
+    openapi_extra=permission_meta("org:read"),
+    summary="This account's email addresses that our email service has stopped delivering to",
+)
+async def get_email_health(
+    session: Session, principal: Annotated[Principal, Depends(requires("org:read"))]
+) -> EmailHealthOut:
+    return await _email_health(session, principal)
+
+
+@router.post(
+    "/email-health/retry",
+    response_model=EmailHealthOut,
+    openapi_extra=permission_meta("org:manage"),
+    summary="Send to a bouncing address again, once its owner says the mailbox works",
+    description=(
+        "Only an address this account uses (`email_address_unknown` otherwise). If our email "
+        "service still refuses it, it is reported again and shows here again."
+    ),
+)
+async def retry_email(
+    payload: EmailRetryIn,
+    session: Session,
+    request: Request,
+    principal: Annotated[Principal, Depends(requires("org:manage"))],
+) -> EmailHealthOut:
+    assert principal.tenant_id is not None
+    wanted = (payload.address or "").strip().lower()
+    known = {a.strip().lower() for a in await _account_addresses(session, principal)}
+    if wanted not in known:
+        raise ProblemError(
+            kind="not_found",
+            code="email_address_unknown",
+            title="Not one of this account's addresses",
+            detail="Only an address this account sends to can be tried again.",
+        )
+    if await email_events.clear_by_owner(session, wanted):
+        await write_audit(
+            session,
+            action=EMAIL_RETRY_AUDIT,
+            actor=principal,
+            tenant_id=principal.tenant_id,
+            object_type="email_address",
+            object_id=wanted.rpartition("@")[2],
+            ip=client_request_ip(request),
+        )
+    return await _email_health(session, principal)
+
+
+__all__ = [
+    "ALERT_PREFERENCES_AUDIT",
+    "DAILY_SUMMARY_AUDIT",
+    "EMAIL_RETRY_AUDIT",
+    "SAMPLE_JOB",
+    "router",
+]

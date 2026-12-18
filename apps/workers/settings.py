@@ -229,6 +229,7 @@ from apps.workers.dispatcher import (
     sweep_expired,
 )
 from apps.workers.dnc_recall import recall_dials_for_dnc
+from apps.workers.email_events import record_email_event
 from apps.workers.engine_erasure_requests import send_engine_erasure_request
 from apps.workers.engine_reconciliation import SWEEP_MINUTES, sweep_engine_drift
 from apps.workers.engine_switch import (
@@ -497,6 +498,8 @@ FUNCTIONS: list[Any] = [
         # standard templates submitted to a newly connected account (from the outbox).
         ingest_whatsapp_event,
         seed_whatsapp_templates,
+        # Resend's bounce, complaint and suppression reports, per address (D-1130).
+        record_email_event,
         # A pending template's verdict read from Meta once review should be over.
         check_whatsapp_template,
         # A business token's expiry: the owner asked to reconnect before it, then marked.

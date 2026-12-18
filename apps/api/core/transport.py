@@ -254,11 +254,13 @@ class ResendTransport:
         sender: str,
         reply_to: str | None = None,
         sender_name: str | None = None,
+        honour_suppressions: bool = False,
     ) -> None:
         self._api_key = api_key
         self._sender = sender
         self._from = _from_header(sender, sender_name)
         self._reply_to = reply_to
+        self._honour_suppressions = honour_suppressions
 
     def send(
         self,
@@ -277,6 +279,25 @@ class ResendTransport:
         # today — measured, not assumed. At module scope they would join it in every
         # deployment, including the ones that never send an email. Deferred, they land
         # once, on the delivery thread, the first time a message is actually sent.
+        if self._honour_suppressions:
+            # Deferred for the `httpx` import's reason below: the alerting thread in
+            # voice-runtime imports this module and never takes this branch.
+            from apps.api.core.email_suppression import blocked_state
+
+            state = blocked_state(to)
+            if state is not None:
+                # Resend would accept this send and then suppress it, so a True here would be
+                # a delivery recorded that never happens (D-1130).
+                log.warning(
+                    "email_recipient_suppressed",
+                    extra={
+                        "transport": self.name,
+                        "recipient_domain": _domain(to),
+                        "suppression": state,
+                    },
+                )
+                return False
+
         import httpx
 
         # `to` as a one-element ARRAY rather than a bare string. Both are schema-valid
@@ -674,8 +695,14 @@ def get_transport(purpose: EmailPurpose = EmailPurpose.NOTIFICATIONS) -> Transpo
         api_key = settings.resend_api_key
         if api_key is None:  # unreachable; the resolver already refused it by this name
             return NullTransport(reason=NO_RESEND_API_KEY_REASON)
+        # Every purpose but OPERATOR skips an address Resend has suppressed. Operator alarms
+        # do not, because that path must not depend on the database it may be reporting on.
         return ResendTransport(
-            api_key=api_key, sender=sender, reply_to=reply_to, sender_name=sender_name
+            api_key=api_key,
+            sender=sender,
+            reply_to=reply_to,
+            sender_name=sender_name,
+            honour_suppressions=purpose is not EmailPurpose.OPERATOR,
         )
 
     if provider == EMAIL_PROVIDER_SMTP:

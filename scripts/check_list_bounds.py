@@ -130,6 +130,13 @@ _TEAM_CONTACTS = BoundedByConstruction(
         "past it and read with that LIMIT), and its own WhatsApp connections, read with LIMIT 20."
     )
 )
+_EMAIL_HEALTH = BoundedByConstruction(
+    by=(
+        "the account's own addresses that bounce: its billing inbox, its owners, its team "
+        "(at most `team_alerts/service.MAX_CONTACTS`) and the reader, read with LIMIT "
+        "`notifications/routes.MAX_EMAIL_HEALTH_ADDRESSES` (D-1130)."
+    )
+)
 _TEAM_AGENT = BoundedByConstruction(
     by=(
         "ONE agent's in-call switch and its open campaigns and lines, read with LIMIT "
@@ -416,6 +423,8 @@ BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
             "each with at most `definition.MAX_STEPS` steps."
         )
     ),
+    "GET /v1/notifications/email-health": _EMAIL_HEALTH,
+    "POST /v1/notifications/email-health/retry": _EMAIL_HEALTH,
     "GET /v1/team-alerts/contacts": _TEAM_CONTACTS,
     "POST /v1/team-alerts/contacts": _TEAM_CONTACTS,
     "POST /v1/team-alerts/contacts/{contact_id}/code": _TEAM_CONTACTS,

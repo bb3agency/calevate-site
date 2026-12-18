@@ -357,6 +357,15 @@ ALARM_SUMMARIES: Final[dict[str, AlarmSummary]] = {
         "A sign-in email could not be delivered",
         "Someone cannot sign in, reset a password or accept an invitation.",
     ),
+    "email_address_bouncing": _s(
+        "Emails to one address are bouncing",
+        "Whoever uses that address (an owner, a team member or a billing inbox) stops getting "
+        "our emails until it is fixed. Their account screen asks them to check it.",
+    ),
+    "resend_webhook_not_configured": _s(
+        "Email bounce reports are being refused",
+        "Every client: we cannot tell when an owner's email bounces, so it looks delivered.",
+    ),
     "job_function_not_registered": _s(
         "A background job was dropped",
         "Whatever that job does silently did not happen.",

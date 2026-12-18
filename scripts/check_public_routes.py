@@ -205,6 +205,15 @@ UNAUTHENTICATED_ROUTES: dict[str, PublicRoute] = {
         ),
         credential="verify_signature",
     ),
+    "POST /hooks/v1/resend": PublicRoute(
+        why=(
+            "Resend's bounce, complaint and suppression reports (D-1130). Body bounded, then "
+            "the Svix signature verified over the raw bytes with the console's "
+            "resend_webhook_secret before anything is parsed; an unset secret refuses every "
+            "delivery. It takes no tenant and only queues the event."
+        ),
+        credential="verify",
+    ),
     "POST /hooks/v1/kyc/{provider}": PublicRoute(
         why=(
             "Client identity-verification outcome from a licensed aggregator (D-635). The "

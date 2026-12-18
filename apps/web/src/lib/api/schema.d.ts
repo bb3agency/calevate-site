@@ -679,6 +679,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/hooks/v1/resend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Resend's email delivery outcomes (bounces, complaints, suppressions), Svix-signed */
+        post: operations["resend_events_hooks_v1_resend_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/announcements": {
         parameters: {
             query?: never;
@@ -14283,6 +14300,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/notifications/email-health": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** This account's email addresses that our email service has stopped delivering to */
+        get: operations["get_email_health_v1_notifications_email_health_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/notifications/email-health/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send to a bouncing address again, once its owner says the mailbox works
+         * @description Only an address this account uses (`email_address_unknown` otherwise). If our email service still refuses it, it is reported again and shows here again.
+         */
+        post: operations["retry_email_v1_notifications_email_health_retry_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/notifications/preferences": {
         parameters: {
             query?: never;
@@ -20235,6 +20289,18 @@ export interface components {
             provider: string | null;
             /** Purchase Price Usd */
             purchase_price_usd: string | null;
+        };
+        /** BouncingAddressOut */
+        BouncingAddressOut: {
+            /** Address */
+            address: string;
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "bounced" | "spam" | "blocked";
+            /** Since */
+            since: string | null;
         };
         /** Branch */
         Branch: {
@@ -27093,6 +27159,16 @@ export interface components {
              * Format: uuid
              */
             tenant_id: string;
+        };
+        /** EmailHealthOut */
+        EmailHealthOut: {
+            /** Bouncing */
+            bouncing: components["schemas"]["BouncingAddressOut"][];
+        };
+        /** EmailRetryIn */
+        EmailRetryIn: {
+            /** Address */
+            address: string;
         };
         /**
          * EmbeddingPriceAttestIn
@@ -38503,6 +38579,13 @@ export interface components {
             /** Worst Calls */
             worst_calls: components["schemas"]["SlowCall"][];
         };
+        /** ResendHookAckOut */
+        ResendHookAckOut: {
+            /** Accepted */
+            accepted: boolean;
+            /** Duplicate */
+            duplicate: boolean;
+        };
         /** ResendInviteIn */
         ResendInviteIn: {
             /** Attestation */
@@ -47463,6 +47546,35 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WebhookAck"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    resend_events_hooks_v1_resend_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResendHookAckOut"];
                 };
             };
             /** @description RFC-9457 problem+json */
@@ -72793,6 +72905,68 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DailySummaryOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    get_email_health_v1_notifications_email_health_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailHealthOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    retry_email_v1_notifications_email_health_retry_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmailRetryIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailHealthOut"];
                 };
             };
             /** @description RFC-9457 problem+json */

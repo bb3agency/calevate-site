@@ -5,6 +5,7 @@ import Link from "next/link";
 import { AlertTable } from "./AlertTable";
 import { DailySummary } from "./DailySummary";
 import { DesktopAlerts } from "./DesktopAlerts";
+import { EmailBouncing } from "./EmailBouncing";
 import { JobAlertsList } from "./JobAlertsList";
 import { PhoneAlerts } from "./PhoneAlerts";
 import { TeamList } from "./TeamList";
@@ -154,6 +155,8 @@ export function AlertsScreen() {
       />
 
       <RestrictionNote reason={write.reason} />
+
+      <EmailBouncing canWrite={write.allowed} reason={write.reason} />
 
       <PageColumns
         mixed
