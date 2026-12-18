@@ -173,7 +173,7 @@ export function SampleLeadRow({
         <Avatar name={lead.name} tone={highlight ? "brand" : "base"} className="h-6 w-6" />
         <span className="flex min-w-0 flex-col">
           <span className="truncate font-semibold text-ink">{lead.name}</span>
-          <span className="truncate text-[11px] text-ink-muted">
+          <span className="text-[11px] leading-snug text-ink-muted">
             {lead.source} · {lead.when}
           </span>
         </span>

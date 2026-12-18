@@ -112,7 +112,7 @@ export function CallDetailMock() {
             {moments.map(({ at, label, ai }) => (
               <span key={at} className="flex items-center gap-2 text-[12px]">
                 <span className="w-10 shrink-0 font-mono text-[11px] text-brand-strong dark:text-brand-bright">{at}</span>
-                <span className="min-w-0 flex-1 truncate text-ink">{label}</span>
+                <span className="min-w-0 flex-1 text-ink">{label}</span>
                 {ai && <span className="shrink-0 text-[10px] text-ink-faint">Suggested</span>}
               </span>
             ))}

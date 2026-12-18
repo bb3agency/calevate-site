@@ -108,14 +108,14 @@ export function DialRulesMock() {
         {contacts.map(({ who, state, tone }, i) => (
           <span
             key={state}
-            className={`mk-rise mk-s${i + 1} flex items-center gap-2.5 rounded-lg border border-line bg-surface px-3 py-2 text-[12px]`}
+            className={`mk-rise mk-s${i + 1} flex flex-wrap items-center gap-x-2.5 gap-y-1 rounded-lg border border-line bg-surface px-3 py-2 text-[12px]`}
           >
             {who ? (
               <span className="min-w-0 flex-1 truncate font-semibold text-ink">{who}</span>
             ) : (
-              <span className="flex min-w-0 flex-1 items-center gap-1.5">
+              <span className="flex flex-1 items-center gap-1.5">
                 <PhoneOff className="h-3 w-3 shrink-0 text-ink-muted" />
-                <MaskedPhone tail="640" className="truncate" />
+                <MaskedPhone tail="640" />
               </span>
             )}
             <Tag tone={tone}>{state}</Tag>
