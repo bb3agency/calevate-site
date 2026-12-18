@@ -40,7 +40,7 @@ KEEP = re.compile(
     r"|calevate-(?:calls|hold|placed|<(?:tenant|client) id>|\{tenant)"
     r"|outpero-vs-calevate-[0-9-]*"
     # Spellings older payments, receivers and databases still use (rename_compatibility_test).
-    r"|calevate_(?:tenant_id|pack_id|app)\b|\"calevate_\"|[Xx]-[Cc]alevate-|Calevate-Version"
+    r"|calevate_(?:tenant_id|pack_id|app)\b|\"calevate_\"|\"X-Calevate-\"|x-calevate-\{|Calevate-Version"
     r"|current_database\(\) = 'calevate'"
     r"|that Calevate will ask me to accept"
     r"|X-Calevate-(?:Signature|Timestamp|Event|Delivery)|pg_has_role\('whyb_app', 'calevate_app'"
