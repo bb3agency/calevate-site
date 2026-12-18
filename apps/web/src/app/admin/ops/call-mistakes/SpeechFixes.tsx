@@ -2,7 +2,6 @@
 
 import { AgentMark } from "@/components/console/agentMark";
 import { DataTable, type DataColumn } from "@/components/console/dataTable";
-import { Section } from "@/components/console/section";
 import { StatusPill } from "@/components/console/statusPill";
 import { ProblemNotice, Skeleton, formatCount, formatIST, type NoticeTone } from "@/components/ui";
 import {
@@ -12,6 +11,8 @@ import {
   useFleetSpeechHeals,
   type FleetSpeechHeal,
 } from "@/lib/api/callMistakes";
+
+import { FixLogFold } from "./FixLogFold";
 
 const TONES: Record<FleetSpeechHeal["state"], NoticeTone> = {
   watching: "neutral",
@@ -81,10 +82,13 @@ export function SpeechFixes() {
       sort: { value: (row) => row.applied_at, kind: "time", first: "desc" },
     },
   ];
+  const takenOut = heals.data?.items.filter((row) => row.state === "rolled_back").length ?? 0;
   return (
-    <Section
-      panel
+    <FixLogFold
       title="Speech-habit fixes"
+      error={heals.error}
+      data={heals.data}
+      owed={takenOut > 0 ? <StatusPill tone="warn">{formatCount(takenOut)} taken out</StatusPill> : null}
       info={
         <p>
           Habits no script line causes, such as the same opening words or a line said twice,
@@ -104,6 +108,7 @@ export function SpeechFixes() {
             columns={columns}
             getRowId={(row) => row.id}
             label="Speech-habit fixes by agent"
+            className={heals.data.more ? "" : "-mb-2"}
             empty="No speech-habit fixes yet."
           />
           {heals.data.more && (
@@ -114,6 +119,6 @@ export function SpeechFixes() {
           )}
         </>
       )}
-    </Section>
+    </FixLogFold>
   );
 }

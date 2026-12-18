@@ -1,14 +1,16 @@
 "use client";
 
 import { useState } from "react";
-import { Plus, RefreshCw } from "lucide-react";
+import { ChevronDown, Plus, RefreshCw } from "lucide-react";
 
 import { sentenceCase } from "@/components/admin/kit";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { FilterToolbar, type ActiveFilter } from "@/components/arc/filter-toolbar";
 import { SearchField } from "@/components/arc/search-field";
 import { InfoTip } from "@/components/console/infoTip";
-import { PageHeader } from "@/components/console/pageHeader";
+import { PageTop } from "@/components/console/pageTop";
+import { PageStack } from "@/components/console/panel";
+import { Section, TEXT_ACTION } from "@/components/console/section";
 import {
   NoticeBox,
   PRIMARY_BUTTON,
@@ -65,6 +67,7 @@ export function HostedVoicesScreen({ added }: { added: HostedVoices }) {
   const [adding, setAdding] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
   const [filters, setFilters] = useState<VoiceFilters>(NO_FILTERS);
+  const [more, setMore] = useState(false);
   const refresh = useRefreshVoiceCatalogue();
   const refreshFeedback = useActionFeedback(refresh, { errorDisplay: "inline" });
 
@@ -77,18 +80,33 @@ export function HostedVoicesScreen({ added }: { added: HostedVoices }) {
   const open = openId ? voices.find((v) => v.voice_id === openId) : undefined;
   const set = (patch: Partial<VoiceFilters>) => setFilters((f) => ({ ...f, ...patch }));
   const openAdd = () => setAdding(true);
+  const silent = voices.filter((v) => v.state !== "archived" && !v.preview_available).length;
 
   return (
-    <div className="max-w-5xl space-y-10 pb-12">
-      <PageHeader
-        description="Clients choose only from the voices offered here, and can listen to each one first."
+    <PageStack>
+      <PageTop
+        summary={
+          <>
+            Clients can choose{" "}
+            <b>
+              {formatCount(added.offered)} {added.offered === 1 ? "voice" : "voices"}
+            </b>
+            .{" "}
+            {silent > 0 ? (
+              <>
+                <b>{formatCount(silent)} added</b> {silent === 1 ? "voice has" : "voices have"} no preview.{" "}
+              </>
+            ) : null}
+            Clients choose only from the voices offered here, and can listen to each one first.
+          </>
+        }
         actions={
           <>
             <div className="flex items-center gap-0.5">
               <ActionButton
                 variant="secondary"
                 status={refreshFeedback.status}
-                pendingLabel="Reading the voice platform…"
+                pendingLabel="Reading…"
                 successLabel="Refreshed"
                 onClick={() => refreshFeedback.run()}
               >
@@ -116,18 +134,21 @@ export function HostedVoicesScreen({ added }: { added: HostedVoices }) {
       )}
       {refresh.error != null && <ProblemNotice error={refresh.error} />}
 
-      <section aria-labelledby="hosted-voices" className="space-y-4">
-        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-          <h2 id="hosted-voices" className="text-heading text-ink">
-            Offered voices
-          </h2>
+      {/* Studio's steps lead while one is left to do, and follow the list once it is ready. */}
+      {added.studio_ready ? null : <StudioVoicesCard />}
+
+      <Section
+        panel
+        title="Offered voices"
+        action={
           <p className="text-meta tabular-nums text-ink-muted">
             {formatCount(added.offered)} offered{" · "}
             {formatCount(voices.length)} added{" · "}
             {formatCount(added.cached)} on the platform
           </p>
-        </div>
-
+        }
+      >
+        <div className="space-y-3">
         {voices.length > 0 && (
           <FilterToolbar
             search={
@@ -146,6 +167,19 @@ export function HostedVoicesScreen({ added }: { added: HostedVoices }) {
             filters={
               <>
               <TierChips value={filters.tier} onChange={(tier) => set({ tier })} countOf={tierCount} />
+              {/* The rarer four stay one press away; one in use still shows as a chip below. A
+                  phone already folds every filter behind "Filters", so there they all open at once. */}
+              <button
+                type="button"
+                className={`${TEXT_ACTION} max-sm:hidden sm:mx-0`}
+                aria-expanded={more}
+                aria-controls="voices-more-filters"
+                onClick={() => setMore((was) => !was)}
+              >
+                More filters
+                <ChevronDown aria-hidden className={`h-4 w-4 motion-safe:transition-transform ${more ? "rotate-180" : ""}`} />
+              </button>
+              <div id="voices-more-filters" className={more ? "contents" : "contents sm:hidden"}>
               <FilterSelect
                 label="State"
                 value={filters.state}
@@ -174,6 +208,7 @@ export function HostedVoicesScreen({ added }: { added: HostedVoices }) {
                   onChange={(gender) => set({ gender })}
                 />
               )}
+              </div>
               </>
             }
           />
@@ -198,15 +233,16 @@ export function HostedVoicesScreen({ added }: { added: HostedVoices }) {
             ) : undefined
           }
         />
-      </section>
+        </div>
+      </Section>
 
-      <StudioVoicesCard />
+      {added.studio_ready ? <StudioVoicesCard /> : null}
 
       {adding && <AddVoicesDrawer onClose={() => setAdding(false)} />}
       {open && (
         <VoiceDrawer voice={open} onClose={() => setOpenId(null)} />
       )}
-    </div>
+    </PageStack>
   );
 }
 

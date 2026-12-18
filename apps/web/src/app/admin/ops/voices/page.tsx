@@ -1,7 +1,8 @@
 "use client";
 
 import { identityAnswerPending, useAdminAccess, useAdminMe } from "@/app/admin/access";
-import { PageHeader } from "@/components/console/pageHeader";
+import { PageTop } from "@/components/console/pageTop";
+import { PageStack, Panel } from "@/components/console/panel";
 import { NoticeBox, ProblemNotice, RestrictionNote, Skeleton } from "@/components/ui";
 import { useHostedVoices, type HostedVoices } from "@/lib/api/opsHostedVoices";
 import { useCopilotSurface } from "@/lib/copilot/registry";
@@ -43,21 +44,25 @@ export default function VoicesPage() {
   if (data?.available) return <HostedVoicesScreen added={data} />;
 
   return (
-    <div className="max-w-5xl space-y-10 pb-12">
-      <PageHeader description="Clients choose only from the voices offered here." />
+    <PageStack>
+      <PageTop summary="Clients choose only from the voices offered here." />
       {access.refused ? (
         // The refusal INSTEAD of the screen: a permission working as designed, not an outage.
         <RestrictionNote reason={access.reason} />
       ) : hosted.error != null ? (
-        <ProblemNotice error={hosted.error} onRetry={() => void hosted.refetch()} />
+        <Panel>
+          <ProblemNotice error={hosted.error} onRetry={() => void hosted.refetch()} />
+        </Panel>
       ) : !data ? (
-        <Skeleton rows={8} label="Loading the voices this platform offers" />
+        <Panel>
+          <Skeleton rows={8} label="Loading the voices this platform offers" />
+        </Panel>
       ) : (
         <NoticeBox tone="neutral" title="No voices to manage here">
           <p className="mt-1">{data.note}</p>
         </NoticeBox>
       )}
-    </div>
+    </PageStack>
   );
 }
 

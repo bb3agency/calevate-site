@@ -2,11 +2,10 @@
 
 import { useState } from "react";
 
-import { HAIRLINE_LIST, StatusPill, sentenceCase } from "@/components/admin/kit";
+import { StatusPill, sentenceCase } from "@/components/admin/kit";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { RadioGroup } from "@/components/arc/radio-group";
 import { Drawer } from "@/components/console/drawer";
-import { Section } from "@/components/console/section";
 import { CopyButton } from "@/components/interior/copy-button";
 import {
   Disclosure,
@@ -28,6 +27,7 @@ import {
 } from "@/lib/api/vendorDeletions";
 
 import type { OpsAccess } from "./opsAccess";
+import { ToolFold } from "./ToolFold";
 
 /**
  * COPIES ONLY A VENDOR CAN DELETE. Primary job: *ask for each one, then record the answer.*
@@ -44,8 +44,18 @@ export function VendorDeletionsPanel({ access }: { access: OpsAccess }) {
   const waiting = board.data?.waiting ?? [];
   const open = waiting.find((row) => row.task_id === openId);
   return (
-    <Section
+    <ToolFold
+      id="vendor-deletions"
       title="Deletions to ask for"
+      read={board.error ? "failed" : board.data ? "read" : "reading"}
+      owed={waiting.length > 0}
+      state={
+        board.data ? (
+          <StatusPill tone={waiting.some((row) => stateOf(row).tone === "stop") ? "stop" : waiting.length > 0 ? "warn" : "ok"}>
+            {waiting.length} waiting
+          </StatusPill>
+        ) : null
+      }
       description="Copies only the vendor can delete. Ask in writing, then record the answer."
       info={
         <p>
@@ -63,11 +73,11 @@ export function VendorDeletionsPanel({ access }: { access: OpsAccess }) {
           {waiting.length === 0 ? (
             <p className="text-body text-ink-muted">Nothing to ask for.</p>
           ) : (
-            <ul className={HAIRLINE_LIST} aria-label="Deletions to ask for">
+            <ul className="divide-y divide-line" aria-label="Deletions to ask for">
               {waiting.map((row) => (
-                <li key={row.task_id} className="flex flex-wrap items-center gap-x-3 gap-y-2 py-3">
+                <li key={row.task_id} className="flex flex-wrap items-center gap-x-3 gap-y-2 py-3 first:pt-0 last:pb-0">
                   <div className="min-w-0 basis-full sm:flex-1 sm:basis-60">
-                    <p className="text-body font-medium text-ink">{row.holder}</p>
+                    <p className="text-body font-semibold text-ink">{row.holder}</p>
                     <p className="text-meta text-ink-muted [overflow-wrap:anywhere]">
                       {sentenceCase(scopeWords(row))}. Erased here {formatISTDate(row.opened_at)}.
                     </p>
@@ -91,7 +101,7 @@ export function VendorDeletionsPanel({ access }: { access: OpsAccess }) {
               headingLevel={3}
               title={`Answered in the last ${board.data.answered_shown_days} days (${board.data.answered.length})`}
             >
-              <ul className={`${HAIRLINE_LIST} mt-2`}>
+              <ul className="mt-2 divide-y divide-line">
                 {board.data.answered.map((row) => (
                   <li key={row.task_id} className="space-y-1 py-3">
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -114,7 +124,7 @@ export function VendorDeletionsPanel({ access }: { access: OpsAccess }) {
         </div>
       )}
       {open && <DeletionDrawer key={open.task_id} row={open} onClose={() => setOpenId(null)} />}
-    </Section>
+    </ToolFold>
   );
 }
 

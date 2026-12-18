@@ -1,5 +1,5 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { ADMIN_ME_PATH, type AdminMe } from "@/app/admin/access";
 import VoiceComparisonPage from "@/app/admin/ops/voice-comparison/page";
@@ -117,12 +117,20 @@ function routes(extra: Record<string, unknown> = {}) {
 }
 
 let restore: (() => void) | null = null;
+// A fold remembers how it was left, so each test starts from a browser that has none saved.
+beforeEach(() => window.localStorage.clear());
 afterEach(() => {
   restore?.();
   restore = null;
 });
 
 describe("Ops > Voice comparison", () => {
+  it("opens on the new round while there is none to go on with", async () => {
+    renderAdminPage(<VoiceComparisonPage />, routes({ [COMPARISON_ROUNDS_PATH]: { ...COMPARISON_ROUNDS, rounds: [] } }));
+    expect(await screen.findByText("No rounds yet.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "New round" }).getAttribute("aria-expanded")).toBe("true");
+  });
+
   it("names no voice and no provider on a pair before the round is finished", async () => {
     renderAdminPage(<VoiceComparisonPage />, routes());
     fireEvent.click(await screen.findByRole("button", { name: "Open" }));
@@ -218,6 +226,7 @@ describe("Ops > Voice comparison", () => {
 
   it("starts a round with the picked voices and the default sentences", async () => {
     const page = renderAdminPage(<VoiceComparisonPage />, routes());
+    fireEvent.click(await screen.findByRole("button", { name: "New round" }));
     fireEvent.click(await screen.findByLabelText(/Priya Studio/));
     fireEvent.click(screen.getByLabelText(/Anushka/));
     await screen.findByText("2 pairs to rate.");
@@ -243,6 +252,7 @@ describe("Ops > Voice comparison", () => {
 
   it("holds a round whose sentences the API would refuse, and says which limit", async () => {
     const page = renderAdminPage(<VoiceComparisonPage />, routes());
+    fireEvent.click(await screen.findByRole("button", { name: "New round" }));
     fireEvent.click(await screen.findByLabelText(/Priya Studio/));
     fireEvent.click(screen.getByLabelText(/Anushka/));
     const box = screen.getByLabelText(/Sentences, one per line/);

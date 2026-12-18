@@ -38,6 +38,7 @@
  */
 
 import { StatusPill } from "@/components/admin/kit";
+import { Panel } from "@/components/console/panel";
 import clsx from "clsx";
 import { Eye, EyeOff, Lock } from "lucide-react";
 import { useState, type ReactNode } from "react";
@@ -554,13 +555,13 @@ export function DangerZone({
   children: ReactNode;
 }) {
   return (
-    <section className="border-t-2 border-danger pt-4">
+    <Panel as="section" className="border-t-2 border-t-danger">
       <h2 className="flex items-center gap-2 text-heading text-danger">
         <Lock className="h-4 w-4 shrink-0" aria-hidden />
         {title}
       </h2>
-      <div className="mt-4">{children}</div>
-    </section>
+      <div className="mt-3">{children}</div>
+    </Panel>
   );
 }
 

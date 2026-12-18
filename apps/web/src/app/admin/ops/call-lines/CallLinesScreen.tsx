@@ -9,6 +9,7 @@ import { PageTop } from "@/components/console/pageTop";
 import { PageStack, Panel } from "@/components/console/panel";
 import { Section } from "@/components/console/section";
 import { StatusPill } from "@/components/console/statusPill";
+import { SegmentedControl } from "@/components/interior/segmented-control";
 import {
   FIELD,
   FIELD_HINT,
@@ -61,6 +62,8 @@ const KINDS: readonly { said_by: VoiceLineGroup["said_by"]; title: string; descr
     description: "A saved line is said on the next call.",
   },
 ];
+
+type Show = "asked" | "all";
 
 /** What is said until the founder writes the line. */
 function meanwhile(row: VoiceLine): string | null {
@@ -257,9 +260,17 @@ export function CallLinesScreen() {
   const access = useAdminAccess("ops:manage", "change the fixed lines callers hear");
   const list = useVoiceLines(!access.refused);
   const editing = useOpenRows();
+  // Opens on the lines waiting for words, as Call words does, and on every line once none waits.
+  const [picked, setPicked] = useState<Show | null>(null);
+  const show: Show = picked ?? (list.data && list.data.waiting > 0 ? "asked" : "all");
 
+  const shown = (group: VoiceLineGroup) =>
+    group.languages.filter(
+      // A line being written stays, whatever is shown next.
+      (row) => show === "all" || row.waiting || editing.has(`${group.line}.${row.language}`),
+    );
   const rows = (group: VoiceLineGroup, offered: boolean, maxChars: number) =>
-    group.languages
+    shown(group)
       .filter((row) => row.offered === offered)
       .map((row) => {
         const key = `${group.line}.${row.language}`;
@@ -304,11 +315,27 @@ export function CallLinesScreen() {
         </Panel>
       ) : (
         <>
-          {KINDS.map((kind) => (
+          <SegmentedControl
+            label="Show"
+            value={show}
+            onValueChange={(value) => setPicked(value === "all" ? "all" : "asked")}
+            options={[
+              { value: "asked", label: `Needs your words (${list.data.waiting})` },
+              { value: "all", label: `All lines (${list.data.lines.reduce((total, group) => total + group.languages.length, 0)})` },
+            ]}
+          />
+          {list.data.lines.every((group) => shown(group).length === 0) ? (
+            <Panel>
+              <p className="text-body text-ink-muted">No line is waiting for your words.</p>
+            </Panel>
+          ) : null}
+          {KINDS.filter((kind) =>
+            list.data.lines.some((group) => group.said_by === kind.said_by && shown(group).length > 0),
+          ).map((kind) => (
             <Section key={kind.said_by} title={kind.title} description={kind.description}>
               <div className="flex flex-col gap-(--panel-gap,1.25rem)">
                 {list.data.lines
-                  .filter((group) => group.said_by === kind.said_by)
+                  .filter((group) => group.said_by === kind.said_by && shown(group).length > 0)
                   .map((group) => {
                     const later = rows(group, false, list.data.max_chars);
                     return (

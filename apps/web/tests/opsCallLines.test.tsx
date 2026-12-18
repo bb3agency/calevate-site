@@ -52,6 +52,9 @@ describe("Ops > Call lines", () => {
     expect(screen.getAllByText("Needs your words")).toHaveLength(2);
     expect(screen.getByText(/callers hear this draft, written by a machine/)).toBeTruthy();
     expect(screen.getByText("No Hindi line yet. Callers hear the English one.")).toBeTruthy();
+    // Opens on what waits; the rest are one press away.
+    expect(screen.queryByText("Your words")).toBeNull();
+    fireEvent.click(await screen.findByRole("radio", { name: /^All lines/ }));
     expect(screen.getByText("Your words")).toBeTruthy();
     // A language no client can choose is shown and never asked for.
     expect(screen.getByText("Languages clients cannot choose yet (1)")).toBeTruthy();
@@ -77,6 +80,7 @@ describe("Ops > Call lines", () => {
 
   it("starts an agents' line from its draft, says so, and shows who asks meanwhile", async () => {
     const { calls } = renderAdminPage(<CallLinesPage />, routes());
+    fireEvent.click(await screen.findByRole("radio", { name: /^All lines/ }));
     expect(await screen.findByText("What agents say")).toBeTruthy();
     expect(screen.getByText(/The voice platform asks in its own words/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Edit: Are you still on the line?, Hindi" }));
@@ -93,6 +97,7 @@ describe("Ops > Call lines", () => {
     renderAdminPage(<CallLinesPage />, routes());
     fireEvent.click(await screen.findByRole("button", { name: "Write: The answer did not come, Hindi" }));
     fireEvent.change(screen.getByRole("textbox", { name: /Hindi line/ }), { target: { value: "Half a li" } });
+    fireEvent.click(await screen.findByRole("radio", { name: /^All lines/ }));
     fireEvent.click(screen.getByRole("button", { name: "Edit: The call cannot go on, Telugu" }));
     expect(screen.getByRole("textbox", { name: /Telugu line/ })).toBeTruthy();
     expect(screen.getByRole("textbox", { name: /Hindi line/ })).toHaveProperty("value", "Half a li");
@@ -100,6 +105,7 @@ describe("Ops > Call lines", () => {
 
   it("puts the shipped line back only where he wrote one", async () => {
     const { calls } = renderAdminPage(<CallLinesPage />, routes());
+    fireEvent.click(await screen.findByRole("radio", { name: /^All lines/ }));
     fireEvent.click(await screen.findByRole("button", { name: "Edit: The call cannot go on, Telugu" }));
     fireEvent.click(screen.getByRole("button", { name: "Use the shipped line" }));
     await waitFor(() => expect(calls.some((c) => c.method === "PUT")).toBe(true));

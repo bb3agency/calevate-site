@@ -1,9 +1,14 @@
 "use client";
 
+import { useCallback, useState } from "react";
+
 import { useAdminAccess } from "@/app/admin/access";
+import { FoldPanels } from "@/components/console/foldPanel";
+import { PageTop } from "@/components/console/pageTop";
+import { InOrder, PageColumns, PageStack, Panel } from "@/components/console/panel";
 import { Section } from "@/components/console/section";
-import { ProblemNotice, Skeleton } from "@/components/ui";
-import { usePlatformState } from "@/lib/api/admin";
+import { ProblemNotice, Skeleton, formatCountOf } from "@/components/ui";
+import { usePlatformState, type PlatformState } from "@/lib/api/admin";
 import { useCopilotSurface } from "@/lib/copilot/registry";
 import { noFill } from "@/lib/copilot/types";
 
@@ -13,14 +18,20 @@ import { EngineDriftPanel } from "./EngineDriftPanel";
 import { EngineHealthPanel } from "./EngineHealthPanel";
 import { LoadShedPanel } from "./LoadShedPanel";
 import { OutboundHaltPanel } from "./OutboundHaltPanel";
-import { OpsStatusStrip } from "./OpsStatusStrip";
+import { OpsStatusStrip, stuckFact } from "./OpsStatusStrip";
 import { PipecatCloudPanel } from "./PipecatCloudPanel";
 import { OutboxReplayPanel } from "./OutboxReplayPanel";
 import { TmRegistrationPanel } from "./TmRegistrationPanel";
 import { UnknownStatePanel } from "./UnknownStatePanel";
 import { VendorDeletionsPanel } from "./VendorDeletionsPanel";
 import { opsAccess } from "./opsAccess";
-import { deadLetterState, engineDriftState } from "./opsSurfaceState";
+import {
+  deadLetterState,
+  engineDriftState,
+  type DeadLetterState,
+  type EngineDriftState,
+} from "./opsSurfaceState";
+import { OpsJumps } from "./ToolFold";
 
 /**
  * The operations surface — the big red switch, the load-shed mode, the one legal fact
@@ -162,6 +173,8 @@ import { deadLetterState, engineDriftState } from "./opsSurfaceState";
 
 export function OpsSurface() {
   const state = usePlatformState();
+  const [jumps, setJumps] = useState<Readonly<Record<string, number>>>({});
+  const jump = useCallback((id: string) => setJumps((was) => ({ ...was, [id]: (was[id] ?? 0) + 1 })), []);
   const mayManage = useAdminAccess("ops:manage", "change platform-wide switches");
   // The SAME permission — every route on `/v1/ops` is `ops:manage` — asked with a second
   // sentence, because the refusal is read beside the control and "you cannot change
@@ -261,79 +274,125 @@ export function OpsSurface() {
   });
 
   return (
-    <div className="max-w-3xl space-y-10 pb-12">
-      <div className="space-y-4">
-        <p className="text-body text-ink-muted">
-          Platform-wide switches. Each affects every client and needs a reason.
-        </p>
-
-        <OpsStatusStrip platform={platform} deadLetters={deadLetters} engineDrift={engineDrift} />
-      </div>
-
-      {state.error && <ProblemNotice error={state.error} onRetry={() => state.refetch()} />}
-
-      {/* Whether the voice platform is answering: the first thing to read in an outage. */}
-      <div id="engine-health" className="scroll-mt-4">
-        <EngineHealthPanel />
-      </div>
-
-      {state.isLoading ? (
-        <Skeleton rows={4} />
-      ) : platform ? (
-        <>
-          {/* THE PRIMARY SURFACE: the big red switch, first under the facts. */}
-          <div id="outbound" className="scroll-mt-4">
-            <OutboundHaltPanel state={platform} access={access} />
-          </div>
-          <div id="slowdown" className="scroll-mt-4">
-            <LoadShedPanel state={platform} access={access} />
-          </div>
-          <div id="registration" className="scroll-mt-4">
-            <TmRegistrationPanel registration={platform.tm_registration} access={access} />
-          </div>
-        </>
-      ) : (
-        <UnknownStatePanel reason={access.reason} />
+    <PageStack>
+      <PageTop
+        summaryPending={state.isLoading}
+        summary={
+          <>
+            {platform ? <NowSentence platform={platform} deadLetters={deadLetters} engineDrift={engineDrift} /> : null}
+            Platform-wide switches. Each affects every client and needs a reason.
+          </>
+        }
+      />
+      {state.error && (
+        <Panel>
+          <ProblemNotice error={state.error} onRetry={() => state.refetch()} />
+        </Panel>
       )}
+      <OpsStatusStrip platform={platform} deadLetters={deadLetters} engineDrift={engineDrift} onJump={jump} />
 
-      {/* Gated on the permission and NOT on `access`: neither recovery tool acts on the
-          platform row, so an unreadable row is no reason to withhold them — and the
-          tamper check is the control an operator most wants when things look strange. */}
-      <div id="stuck" className="scroll-mt-4">
-        <OutboxReplayPanel access={mayRecover} queue={deadLetters} />
-      </div>
-      <AuditChainPanel access={mayRecover} />
+      {/* The switches are never folded: in an incident they must be one glance away. On a phone
+          whether the platform answers is read first, and what it is running last. */}
+      <PageColumns
+        mixed
+        side={
+          <>
+            <InOrder place={1}>
+              <div id="engine-health" className="scroll-mt-4">
+                <EngineHealthPanel />
+              </div>
+            </InOrder>
+            {/* READ-ONLY: the sweep re-publishes nothing, and the repair a drift invites starts on
+                the agent's own screen (D-121/D-123). */}
+            <InOrder place={4}>
+              <div id="drift" className="scroll-mt-4">
+                <Section
+                  panel
+                  title="What the voice platform is running"
+                  info={
+                    <p>
+                      Each engine agent (per live line, running campaign, test copy and script test) is
+                      read back from the voice platform and compared with what we published. Read only.
+                    </p>
+                  }
+                >
+                  <EngineDriftPanel drift={engineDrift} />
+                </Section>
+              </div>
+            </InOrder>
+          </>
+        }
+      >
+        {state.isLoading ? (
+          <InOrder place={2}>
+            <Panel>
+              <Skeleton rows={4} />
+            </Panel>
+          </InOrder>
+        ) : platform ? (
+          <>
+            <InOrder place={2}>
+              <div id="outbound" className="scroll-mt-4">
+                <OutboundHaltPanel state={platform} access={access} />
+              </div>
+            </InOrder>
+            <InOrder place={3}>
+              <div id="slowdown" className="scroll-mt-4">
+                <LoadShedPanel state={platform} access={access} />
+              </div>
+            </InOrder>
+          </>
+        ) : (
+          <InOrder place={2}>
+            <UnknownStatePanel reason={access.reason} />
+          </InOrder>
+        )}
+      </PageColumns>
 
-      {/* What an erasure leaves for a person to ask a vendor for (D-1097). */}
-      <div id="vendor-deletions" className="scroll-mt-4">
-        <VendorDeletionsPanel access={mayRecover} />
-      </div>
+      {/* Gated on the permission and NOT on `access`: none of these but the registration acts on
+          the platform row, so an unreadable row is no reason to withhold them. */}
+      <OpsJumps.Provider value={jumps}>
+        <FoldPanels header={<h2 className="text-heading text-ink">Recovery and records</h2>}>
+          <OutboxReplayPanel access={mayRecover} queue={deadLetters} />
+          {/* What an erasure leaves for a person to ask a vendor for (D-1097). */}
+          <VendorDeletionsPanel access={mayRecover} />
+          {/* Recordings the phone company holds, which we never ask it to make (WP5). */}
+          <CarrierRecordingsPanel access={mayRecover} />
+          {/* Our call loop on Pipecat Cloud: instances, calls, secret set, logs. */}
+          <PipecatCloudPanel access={mayRecover} />
+          <AuditChainPanel access={mayRecover} />
+          {platform ? <TmRegistrationPanel registration={platform.tm_registration} access={access} /> : null}
+        </FoldPanels>
+      </OpsJumps.Provider>
+    </PageStack>
+  );
+}
 
-      {/* Recordings the phone company holds, which we never ask it to make (WP5). */}
-      <div id="carrier-recordings" className="scroll-mt-4">
-        <CarrierRecordingsPanel access={mayRecover} />
-      </div>
-
-      {/* Our call loop on Pipecat Cloud: instances, calls, secret set, logs. */}
-      <div id="pipecat-cloud" className="scroll-mt-4">
-        <PipecatCloudPanel access={mayRecover} />
-      </div>
-
-      {/* READ-ONLY: the sweep re-publishes nothing, and the repair a drift invites starts on
-          the agent's own screen (D-121/D-123). */}
-      <div id="drift" className="scroll-mt-4">
-        <Section
-          title="What the voice platform is running"
-          info={
-            <p>
-              Each engine agent (per live line, running campaign, test copy and script test) is
-              read back from the voice platform and compared with what we published. Read only.
-            </p>
-          }
-        >
-          <EngineDriftPanel drift={engineDrift} />
-        </Section>
-      </div>
-    </div>
+/** What needs somebody now, from the same facts as the strip, so the two cannot disagree. */
+function NowSentence({
+  platform,
+  deadLetters,
+  engineDrift,
+}: {
+  platform: PlatformState;
+  deadLetters: DeadLetterState;
+  engineDrift: EngineDriftState;
+}) {
+  const stuck = deadLetters.status === "read" ? stuckFact(deadLetters.queue) : null;
+  const drifted = engineDrift.status === "read" ? engineDrift.drift.out_of_sync : 0;
+  const owed = [
+    stuck?.tone === "warn" ? <b key="stuck">{stuck.value} stuck messages</b> : null,
+    drifted > 0 ? <b key="drift">{formatCountOf(drifted, "drifted agent")}</b> : null,
+  ].filter((part) => part !== null);
+  return (
+    <>
+      Outbound calling is <b>{platform.outbound_halted ? "halted" : "running"}</b>.{" "}
+      {owed.length > 0 ? (
+        <>
+          To look at: {owed[0]}
+          {owed.length > 1 ? <> and {owed[1]}</> : null}.{" "}
+        </>
+      ) : null}
+    </>
   );
 }

@@ -49,6 +49,9 @@ describe("Ops > Spoken style", () => {
     renderAdminPage(<SpokenStylePage />, routes());
     expect((await screen.findAllByText(/Reviewed by Sri on 11 Oct 2026/)).length).toBe(2);
     expect(screen.getByText(/2 of 6 entries approved/)).toBeTruthy();
+    // Opens on what still needs review; the rest are one press away.
+    expect(screen.queryByText("Retired")).toBeNull();
+    fireEvent.click(await screen.findByRole("radio", { name: /^All entries/ }));
     expect(screen.getByText("ధన్యవాదాలు → thanks అండి", { exact: false })).toBeTruthy();
     expect(screen.getByText("Formal word, and what people say")).toBeTruthy();
     expect(screen.getByText("Example exchanges")).toBeTruthy();
@@ -74,6 +77,7 @@ describe("Ops > Spoken style", () => {
 
   it("edits a swap's spoken word and keeps its formal word as the key", async () => {
     const page = renderAdminPage(<SpokenStylePage />, routes());
+    fireEvent.click(await screen.findByRole("radio", { name: /^All entries/ }));
     fireEvent.click(await screen.findByRole("button", { name: /^Edit: ధన్యవాదాలు/ }));
     fireEvent.change(screen.getByLabelText(/^What people say/), { target: { value: "thank you అండి" } });
     fireEvent.click(screen.getByRole("button", { name: "Save and approve" }));

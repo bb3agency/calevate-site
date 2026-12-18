@@ -67,6 +67,12 @@ const NUMBER_PRICE: NumberPrice = {
   attested_at: "2026-10-01T06:30:00Z",
 };
 
+/** A tool with nothing to do stands folded under the switches. */
+async function openFold(title: string): Promise<void> {
+  const fold = await screen.findByRole("button", { name: title });
+  if (fold.getAttribute("aria-expanded") === "false") fireEvent.click(fold);
+}
+
 /*
  * The configuration screen is a settings layout (D-661): one section is mounted at a time,
  * chosen by `?section=`. Each test opens the section that owns its subject; the default is
@@ -92,6 +98,8 @@ function openSection(id: string) {
   nav.params = new URLSearchParams(`section=${id}`);
 }
 beforeEach(() => {
+  // A fold remembers how it was left.
+  window.localStorage.clear();
   nav.params = new URLSearchParams();
 });
 
@@ -1441,6 +1449,7 @@ describe("the dead-letter depth, before the click", () => {
     );
 
     await screen.findByText("Nothing is stuck");
+    await openFold("Stuck outbound messages");
     const button = (await screen.findByRole("button", {
       name: /Resend stuck messages/,
     })) as HTMLButtonElement;
@@ -1773,6 +1782,7 @@ describe("what the voice platform is running", () => {
 
 /** Same reason as `armReplay`: wait for the identity verdict, not for the first paint. */
 async function armVerify(): Promise<HTMLButtonElement> {
+  await openFold("Activity-log tamper check");
   const button = (await screen.findByRole("button", {
     name: /Run the tamper check/,
   })) as HTMLButtonElement;
@@ -1820,6 +1830,7 @@ describe("the audit chain verification", () => {
       }),
     );
 
+    await openFold("Activity-log tamper check");
     const button = await screen.findByRole("button", {
       name: /Run the tamper check/,
     });
@@ -2182,6 +2193,7 @@ describe("our own telemarketer registration", () => {
       // READ. 2026-01-04T06:30:00Z is 12:00 IST — what the letter says — and 01:30 in the
       // browser's own zone, which is what the field used to show.
       // The registration form opens on request; its verdict and facts are always shown.
+    await openFold("Our telemarketer registration");
     fireEvent.click(await screen.findByRole("button", { name: "Record a change" }));
     const time = (await screen.findByDisplayValue("12:00")) as HTMLInputElement;
       expect(time.type).toBe("time");

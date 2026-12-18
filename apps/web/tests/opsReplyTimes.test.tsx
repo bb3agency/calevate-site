@@ -45,9 +45,19 @@ describe("the voice response time report", () => {
     expect(container.textContent).toContain("2,460 ms");
   });
 
+  it("opens a folded part from its jump", async () => {
+    renderAdminPage(<ReplyTimesPage />, routes());
+
+    const day = await screen.findByRole("button", { name: "By day" });
+    expect(day.getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(screen.getByRole("link", { name: "By day" }));
+    expect(day.getAttribute("aria-expanded")).toBe("true");
+  });
+
   it("splits the figures by the settings each call ran on", async () => {
     renderAdminPage(<ReplyTimesPage />, routes());
 
+    fireEvent.click(await screen.findByRole("button", { name: "By call setting" }));
     const table = await screen.findByRole("table", { name: "Reply times by call setting" });
     expect(table.textContent).toContain("Turn detection");
     expect(table.textContent).toContain("Ear");
@@ -68,6 +78,7 @@ describe("the voice response time report", () => {
   it("splits each turn's wait by turn detection, overall and per agent", async () => {
     renderAdminPage(<ReplyTimesPage />, routes());
 
+    fireEvent.click(await screen.findByRole("button", { name: "Where the wait goes" }));
     const modes = await screen.findByRole("table", { name: "Where the wait goes, by turn detection" });
     const ear = rowOf(modes, "Ear");
     expect(ear).toContain("310 ms");
@@ -171,6 +182,7 @@ describe("the voice response time report", () => {
       routes({ [WINDOW_PATH(7)]: replyTimeReport({ complete: false, agents_total: 80 }) }),
     );
 
+    fireEvent.click(await screen.findByRole("button", { name: "By agent" }));
     await screen.findByRole("table", { name: "Reply times by agent" });
     expect(container.textContent).toContain("These figures cover only the most recent calls");
     expect(container.textContent).toContain("of 80");

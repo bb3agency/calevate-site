@@ -5,7 +5,8 @@ import Link from "next/link";
 import { StatusPill } from "@/components/admin/kit";
 import { Checklist, type ChecklistItem } from "@/components/console/checklist";
 import { InfoTip } from "@/components/console/infoTip";
-import { TEXT_ACTION } from "@/components/console/section";
+import { Panel } from "@/components/console/panel";
+import { Section, TEXT_ACTION } from "@/components/console/section";
 import { configHref } from "@/app/admin/ops/config/configSections";
 import {
   PRIMARY_BUTTON_SM,
@@ -73,15 +74,18 @@ export function StudioVoicesCard() {
 
   if (studio.error != null) {
     return (
-      <section aria-labelledby="studio-setup" className="space-y-3">
-        <h2 id="studio-setup" className="text-heading text-ink">
-          Studio voices
-        </h2>
+      <Section panel title="Studio voices">
         <ProblemNotice error={studio.error} onRetry={() => void studio.refetch()} />
-      </section>
+      </Section>
     );
   }
-  if (!studio.data) return <Skeleton rows={2} label="Reading whether Studio voices are ready" />;
+  if (!studio.data) {
+    return (
+      <Panel>
+        <Skeleton rows={2} label="Reading whether Studio voices are ready" />
+      </Panel>
+    );
+  }
 
   const data = studio.data;
   const steps = studioSteps(data);
@@ -100,11 +104,9 @@ export function StudioVoicesCard() {
   }));
 
   return (
-    <section aria-labelledby="studio-setup" className="space-y-4">
+    <Panel as="section" className="space-y-4">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <h2 id="studio-setup" className="text-heading text-ink">
-          Studio voices
-        </h2>
+        <h2 className="text-heading text-ink">Studio voices</h2>
         <StatusPill tone={data.ready ? "ok" : "warn"}>{data.ready ? "Ready" : "Not ready"}</StatusPill>
         <InfoTip label="Studio voices">{data.explanation}</InfoTip>
         <p className="w-full text-meta tabular-nums text-ink-muted sm:ml-auto sm:w-auto">
@@ -119,6 +121,6 @@ export function StudioVoicesCard() {
         collapsible
         defaultOpen={!data.ready}
       />
-    </section>
+    </Panel>
   );
 }

@@ -2,9 +2,8 @@
 
 import { useState } from "react";
 
-import { HAIRLINE_LIST } from "@/components/admin/kit";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
-import { Section } from "@/components/console/section";
+import { StatusPill } from "@/components/console/statusPill";
 import { ProblemNotice, SECONDARY_BUTTON_SM, Skeleton, formatIST } from "@/components/ui";
 import {
   useCarrierRecording,
@@ -14,6 +13,7 @@ import {
 } from "@/lib/api/carrierRecordings";
 
 import type { OpsAccess } from "./opsAccess";
+import { ToolFold } from "./ToolFold";
 
 /**
  * RECORDINGS AT THE PHONE COMPANY. Primary job: *look at one, then delete it.*
@@ -28,9 +28,19 @@ export function CarrierRecordingsPanel({ access }: { access: OpsAccess }) {
   if (!access.allowed) return null;
   const rows = list.data?.recordings ?? [];
   return (
-    <Section
+    <ToolFold
+      id="carrier-recordings"
       title="Carrier recordings"
       description="Recordings Plivo holds from the last 29 days. We never ask it to record."
+      read={list.error ? "failed" : list.data ? "read" : "reading"}
+      owed={rows.length > 0}
+      state={
+        !list.data ? null : !list.data.connected ? (
+          "Not connected"
+        ) : (
+          <StatusPill tone={list.data.total > 0 ? "warn" : "ok"}>{list.data.total} held</StatusPill>
+        )
+      }
     >
       {list.error ? (
         <ProblemNotice error={list.error} onRetry={() => void list.refetch()} />
@@ -47,9 +57,9 @@ export function CarrierRecordingsPanel({ access }: { access: OpsAccess }) {
               Showing {rows.length} of {list.data.total}.
             </p>
           )}
-          <ul className={HAIRLINE_LIST} aria-label="Carrier recordings">
+          <ul className="divide-y divide-line" aria-label="Carrier recordings">
             {rows.map((row) => (
-              <li key={row.recording_id} className="py-3">
+              <li key={row.recording_id} className="py-3 first:pt-0 last:pb-0">
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
                   <p className="min-w-0 flex-1 text-body text-ink [overflow-wrap:anywhere]">
                     {describe(row)}
@@ -71,7 +81,7 @@ export function CarrierRecordingsPanel({ access }: { access: OpsAccess }) {
           </ul>
         </div>
       )}
-    </Section>
+    </ToolFold>
   );
 }
 
@@ -93,7 +103,7 @@ function Recording({ recordingId }: { recordingId: string }) {
   if (!seen.data) return <Skeleton rows={1} />;
   const row = seen.data;
   return (
-    <div className="mt-3 space-y-3 rounded-md border border-line p-3">
+    <div className="mt-3 space-y-3 border-l-2 border-line pl-3">
       <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-meta">
         <dt className="text-ink-muted">Recording</dt>
         <dd className="font-mono [overflow-wrap:anywhere]">{row.recording_id}</dd>

@@ -1,30 +1,20 @@
 import type { ReactNode } from "react";
 
+import { Panel } from "@/components/console/panel";
+import { StatusPill } from "@/components/console/statusPill";
 import { loadShedModeCopy } from "@/app/admin/ops/opsLanguage";
-import { formatCount } from "@/components/ui";
+import { formatCount, type NoticeTone } from "@/components/ui";
 import type { DeadLetterQueue, EngineDrift, PlatformState } from "@/lib/api/admin";
 
 import type { DeadLetterState, EngineDriftState } from "./opsSurfaceState";
 
 type Tone = "ok" | "warn" | "danger" | "unknown";
 
-const TONE_TEXT: Record<Tone, string> = {
-  ok: "text-ink",
-  warn: "text-warn",
-  danger: "text-danger",
-  unknown: "text-ink-muted",
-};
-
-const TONE_DOT: Record<Tone, string> = {
-  ok: "bg-brand",
-  warn: "bg-warn",
-  danger: "bg-danger",
-  unknown: "bg-ink-faint",
-};
+const PILL: Record<Tone, NoticeTone> = { ok: "ok", warn: "warn", danger: "stop", unknown: "neutral" };
 
 /**
  * The platform at a glance, above the switches: five facts, each the SERVER's value and
- * each a link to the panel that owns it.
+ * each a link to the panel that owns it (`onJump` opens the ones that fold).
  *
  * There is no default state here either: a platform row that did not arrive renders every
  * fact as "Unknown", never as "Running" — the one line this screen must not get wrong is
@@ -34,10 +24,12 @@ export function OpsStatusStrip({
   platform,
   deadLetters,
   engineDrift,
+  onJump,
 }: {
   platform: PlatformState | undefined;
   deadLetters: DeadLetterState;
   engineDrift: EngineDriftState;
+  onJump: (id: string) => void;
 }) {
   const unknown = { value: "Unknown", tone: "unknown" as const };
   const outbound = platform
@@ -62,13 +54,15 @@ export function OpsStatusStrip({
   const drift = engineDrift.status === "read" ? driftFact(engineDrift.drift) : unknown;
 
   return (
-    <dl className="grid grid-cols-2 gap-x-6 gap-y-4 border-y border-line py-4 sm:grid-cols-3 lg:grid-cols-5">
-      <Fact href="#outbound" label="Outbound calling" {...outbound} />
-      <Fact href="#slowdown" label="Protective slowdown" {...slowdown} />
-      <Fact href="#registration" label="Telemarketer registration" {...registration} />
-      <Fact href="#stuck" label="Stuck messages" {...stuck} />
-      <Fact href="#drift" label="Engine agents" {...drift} />
-    </dl>
+    <Panel>
+      <dl className="grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-3 lg:grid-cols-5">
+        <Fact id="outbound" label="Outbound calling" onJump={onJump} {...outbound} />
+        <Fact id="slowdown" label="Protective slowdown" onJump={onJump} {...slowdown} />
+        <Fact id="registration" label="Telemarketer registration" onJump={onJump} {...registration} />
+        <Fact id="stuck" label="Stuck messages" onJump={onJump} {...stuck} />
+        <Fact id="drift" label="Engine agents" onJump={onJump} {...drift} />
+      </dl>
+    </Panel>
   );
 }
 
@@ -102,12 +96,14 @@ export function driftFact(drift: EngineDrift): FactValue {
 }
 
 function Fact({
-  href,
+  id,
   label,
   value,
   tone,
+  onJump,
 }: {
-  href: string;
+  id: string;
+  onJump: (id: string) => void;
   label: string;
   value: ReactNode;
   tone: Tone;
@@ -115,13 +111,15 @@ function Fact({
   return (
     <div className="min-w-0">
       <dt className="text-meta text-ink-muted">{label}</dt>
-      <dd className="mt-0.5">
+      <dd className="mt-1">
         <a
-          href={href}
-          className={`inline-flex items-center gap-1.5 rounded-sm text-body font-semibold hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11 ${TONE_TEXT[tone]}`}
+          href={`#${id}`}
+          onClick={() => onJump(id)}
+          className="inline-flex max-w-full items-center rounded-sm hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11"
         >
-          <span aria-hidden className={`h-2 w-2 shrink-0 rounded-full ${TONE_DOT[tone]}`} />
-          {value}
+          <StatusPill tone={PILL[tone]} wrap>
+            {value}
+          </StatusPill>
         </a>
       </dd>
     </div>

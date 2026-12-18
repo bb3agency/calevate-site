@@ -5,6 +5,7 @@ import { useState } from "react";
 import { useAdminAccess } from "@/app/admin/access";
 import { DataTable, type DataColumn } from "@/components/console/dataTable";
 import { EmptyState } from "@/components/console/emptyState";
+import { FoldPanel } from "@/components/console/foldPanel";
 import { InfoTip } from "@/components/console/infoTip";
 import { Metric, MetricRow } from "@/components/console/metric";
 import { PageTop } from "@/components/console/pageTop";
@@ -12,7 +13,7 @@ import { PageStack, Panel, PanelSections } from "@/components/console/panel";
 import { Section } from "@/components/console/section";
 import { StatusPill } from "@/components/console/statusPill";
 import { SegmentedControl } from "@/components/interior/segmented-control";
-import { ProblemNotice, RestrictionNote, Skeleton, formatCount } from "@/components/ui";
+import { ProblemNotice, RestrictionNote, Skeleton, formatCount, formatCountOf } from "@/components/ui";
 import {
   LOW_LABELS,
   PIP_DEFAULT_WINDOW_DAYS,
@@ -294,6 +295,7 @@ export function PipQualityReportView({ report }: { report: PipQualityReport }) {
       .filter((row) => row.figures.low.length > 0)
       .map((row) => ({ name: row.tool, figures: row.figures })),
   ];
+  const lowTools = report.by_tool.filter((row) => row.figures.low.length > 0).length;
   const attempts = overall.actions_done + overall.actions_undone + overall.actions_failed;
   return (
     <>
@@ -352,40 +354,7 @@ export function PipQualityReportView({ report }: { report: PipQualityReport }) {
       </PanelSections>
       </Panel>
 
-      <Section
-        panel
-        title="By area"
-        description={`Low: at least ${formatShare(report.thumbs_down_low_share)} thumbs down over ${report.min_votes} votes, or ${formatShare(report.action_failure_low_share)} of actions failing over ${report.min_attempts}.`}
-      >
-        <DataTable
-          rows={report.by_area}
-          columns={AREA_COLUMNS}
-          getRowId={(row) => row.area}
-          label="Pip's scores by area"
-        />
-      </Section>
-
-      <Section panel title="By tool">
-        <DataTable
-          rows={report.by_tool}
-          columns={TOOL_COLUMNS}
-          getRowId={(row) => row.tool}
-          label="Pip's scores by tool"
-        />
-      </Section>
-
-      {overall.reasons.length > 0 && (
-        <Section panel title="Why people rated answers down">
-          <ul className="space-y-1 text-body text-ink">
-            {overall.reasons.map((row) => (
-              <li key={row.reason}>
-                {reasonLabel(row.reason)}: {formatCount(row.count)}
-              </li>
-            ))}
-          </ul>
-        </Section>
-      )}
-
+      {/* What to open next comes straight after the score; the tables behind it follow. */}
       <Section
         panel
         title="Answers to review"
@@ -415,6 +384,51 @@ export function PipQualityReportView({ report }: { report: PipQualityReport }) {
           </div>
         )}
       </Section>
+
+      <Section
+        panel
+        title="By area"
+        description={`Low: at least ${formatShare(report.thumbs_down_low_share)} thumbs down over ${report.min_votes} votes, or ${formatShare(report.action_failure_low_share)} of actions failing over ${report.min_attempts}.`}
+      >
+        <DataTable
+          rows={report.by_area}
+          columns={AREA_COLUMNS}
+          getRowId={(row) => row.area}
+          label="Pip's scores by area"
+        />
+      </Section>
+
+      <FoldPanel
+        title="By tool"
+        aside={
+          lowTools > 0 ? <StatusPill tone="warn">{lowTools} low</StatusPill> : formatCountOf(report.by_tool.length, "tool")
+        }
+        defaultOpen={false}
+      >
+        <DataTable
+          rows={report.by_tool}
+          columns={TOOL_COLUMNS}
+          getRowId={(row) => row.tool}
+          label="Pip's scores by tool"
+          className="-mb-2"
+        />
+      </FoldPanel>
+
+      {overall.reasons.length > 0 && (
+        <FoldPanel
+          title="Why people rated answers down"
+          aside={formatCountOf(overall.reasons.length, "reason")}
+          defaultOpen={false}
+        >
+          <ul className="space-y-1 text-body text-ink">
+            {overall.reasons.map((row) => (
+              <li key={row.reason}>
+                {reasonLabel(row.reason)}: {formatCount(row.count)}
+              </li>
+            ))}
+          </ul>
+        </FoldPanel>
+      )}
     </>
   );
 }

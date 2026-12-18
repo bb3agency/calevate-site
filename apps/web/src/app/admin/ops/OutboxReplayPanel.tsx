@@ -1,7 +1,7 @@
 "use client";
 
 import { InfoTip } from "@/components/console/infoTip";
-import { Section } from "@/components/console/section";
+import { StatusPill } from "@/components/console/statusPill";
 import { useState } from "react";
 import { Lock, RefreshCw, TriangleAlert } from "lucide-react";
 
@@ -21,7 +21,9 @@ import { TypedConfirmation } from "@/components/typedConfirmation";
 import { useReplayOutbox, type DeadLetterQueue } from "@/lib/api/admin";
 
 import type { OpsAccess } from "./opsAccess";
+import { stuckFact } from "./OpsStatusStrip";
 import type { DeadLetterState } from "./opsSurfaceState";
+import { ToolFold } from "./ToolFold";
 
 /** `""` = the operator has not chosen yet; `"*"` = every job. Neither can collide with a
  *  real job name, which the API bounds to `^[a-z][a-z0-9_]*$`. */
@@ -136,9 +138,25 @@ export function OutboxReplayPanel({
           ? "Choose what to resend first. There is no default."
           : null;
 
+  const stuck = sized === null ? null : stuckFact(sized);
+
   return (
-    <Section
+    <ToolFold
+      id="stuck"
       title="Stuck outbound messages"
+      read={queue.status === "loading" ? "reading" : queue.status === "read" ? "read" : "failed"}
+      owed={
+        stuck?.tone === "warn" ||
+        (sized !== null &&
+          sized.deferred + (sized.held_for_release ?? 0) + (sized.held_for_bulk_worker ?? 0) > 0)
+      }
+      state={
+        stuck === null ? null : (
+          <StatusPill tone={stuck.tone === "warn" ? "warn" : stuck.tone === "ok" ? "ok" : "neutral"}>
+            {stuck.value} stuck
+          </StatusPill>
+        )
+      }
       description="Resending retries them for every client at once, oldest first, up to 100 at a time."
       info={
         <p>
@@ -439,6 +457,6 @@ export function OutboxReplayPanel({
           )}
         </form>
       </div>
-    </Section>
+    </ToolFold>
   );
 }
