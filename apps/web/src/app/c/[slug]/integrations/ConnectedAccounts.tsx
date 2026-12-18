@@ -55,6 +55,7 @@ import {
 } from "@/lib/api/actions";
 import type { Session } from "@/lib/api/client";
 import { WHATSAPP_ANCHOR } from "@/lib/api/whatsapp";
+import { Why } from "@/components/why";
 
 import type { KeyKind } from "../agents/actions/params";
 import { useAccountSignIn } from "./useAccountSignIn";
@@ -62,12 +63,18 @@ import { WhatsAppSection } from "./whatsapp/WhatsAppSection";
 import { wordsFor } from "@/lib/plainWords";
 import { useScrollToHash } from "@/lib/scrollToHash";
 
-const SIGN_IN: { kind: OAuthKind; label: string; what: string }[] = [
-  { kind: "google_calendar", label: "Google Calendar", what: "Book callers into free times." },
+const SIGN_IN: { kind: OAuthKind; label: string; what: string; why?: string }[] = [
+  {
+    kind: "google_calendar",
+    label: "Google Calendar",
+    what: "Book callers into free times.",
+    why: "We only read when you are free and add bookings. We never change or delete your events.",
+  },
   {
     kind: "google_sheets",
     label: "Google Sheets",
     what: "Write calls and leads into your sheets.",
+    why: "We open only the sheets you pick in Google's file picker, nothing else in your Drive.",
   },
   { kind: "zoho_crm", label: "Zoho CRM", what: "Save callers as leads." },
   { kind: "hubspot", label: "HubSpot", what: "Save callers as contacts." },
@@ -260,7 +267,22 @@ export function ConnectedAccounts({
                             <StatusPill>{unavailable ? "Not available yet" : "Not connected"}</StatusPill>
                           )}
                         </p>
-                        <p className="text-meta text-ink-muted">{s.what}</p>
+                        <p className="text-meta text-ink-muted">
+                          {s.what}
+                          {s.why ? (
+                            <>
+                              {" "}
+                              <Why inline>{s.why}</Why>
+                            </>
+                          ) : null}
+                        </p>
+                        {unavailable ? (
+                          <p className="text-meta text-ink-muted">
+                            <Why inline label="Why not yet?">
+                              We have not switched this on yet.
+                            </Why>
+                          </p>
+                        ) : null}
                       </div>
                     </div>
                     <div className="min-w-0 space-y-1.5 empty:hidden sm:text-right">
@@ -308,7 +330,6 @@ export function ConnectedAccounts({
               {complete.data.label} is connected. Choose it on an agent&rsquo;s Actions.
             </NoticeBox>
           ) : null}
-          <p className="mt-4 border-t border-line pt-3 text-meta text-ink-muted">We open only the sheets you pick.</p>
         </Section>
       </PageColumns>
 

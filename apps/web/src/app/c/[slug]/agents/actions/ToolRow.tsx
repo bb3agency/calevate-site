@@ -15,6 +15,7 @@ import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { JsonViewer } from "@/components/arc/json-viewer";
 import { ConfirmDialog } from "@/components/confirmDialog";
 import { TEXT_ACTION, TEXT_ACTION_DANGER } from "@/components/console/section";
+import { Why } from "@/components/why";
 import {
   FIELD,
   FIELD_HINT,
@@ -32,6 +33,7 @@ import {
   PROVIDER_LABELS,
   RUN_SOURCE_LABELS,
   RUN_STATUS_LABELS,
+  RUN_STATUS_NEXT,
   useActionLog,
   useDeleteAction,
   useSetActionEnabled,
@@ -293,7 +295,12 @@ export function TestPanel({
           tone={test.data.ok ? "ok" : "warn"}
           title={lookup(RUN_STATUS_LABELS, test.data.status) ?? `Result: ${test.data.status}`}
         >
-          <JsonViewer value={test.data.payload} label="Test result" className="max-h-64 overflow-y-auto" />
+          {test.data.ok ? null : lookup(RUN_STATUS_NEXT, test.data.status) ? (
+            <p>{lookup(RUN_STATUS_NEXT, test.data.status)}</p>
+          ) : null}
+          <Why label="Details">
+            <JsonViewer value={test.data.payload} label="Test result" className="max-h-64 overflow-y-auto" />
+          </Why>
         </NoticeBox>
       ) : null}
     </div>
