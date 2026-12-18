@@ -13,11 +13,9 @@ Updated 14 Dec 2026. Claude's reminders are set for 16 and 23 Dec at 10:00.
 
 | By | Step | Why |
 |---|---|---|
-| now | A4: wait for the Udyam portal to confirm the cancellation, then register as WHYB Voice | Plivo's KYC needs the new certificate |
-| within 15 days of 17 Dec | Namecheap: click the link in the contact-check email (A2) | Namecheap suspends a domain whose contact email is not confirmed |
+| now | A4: file the new Udyam registration as WHYB Voice | Plivo's KYC needs the new certificate |
 | now | A1: search the name | Before money is spent on the name |
 | the day the new certificate arrives | C1: send Plivo's business KYC with it | No agent can answer on Plivo without it |
-| 16 Dec | If the portal still has not confirmed, phone the Udyam helpline (A4) | Fifteen days left |
 | 23 Dec | Ask Plivo where the KYC stands, if it is not approved | Eight days left |
 | 31 Dec | Every agent moved to Plivo (`runbooks/call-loop-progress.md`) | ThinnestAI switches off; an agent still on it answers nobody |
 
@@ -27,9 +25,8 @@ Updated 14 Dec 2026. Claude's reminders are set for 16 and 23 Dec at 10:00.
       (software), 38 (telecoms), 42 (software service) and 35 (business service). Then ask the
       lawyer whether to file.
 - [x] **A2. `whybvoice.com` bought at Namecheap, 17 Dec 2026** (renews 18 Dec 2027, auto-renew on, privacy on).
-      Still to do: confirm the contact email (Namecheap shows ALERT until the link in the email to
-      calevate.voice@gmail.com is clicked), and check the owner name on the contacts, which reads
-      "Ramu Ja". Optional: and `whybvoice.in` to protect the name. Read from the registries on 12 Dec 2026 (confirm at the registrar):
+      Contact email confirmed by Umesh on 18 Dec 2026. The registrant is a friend of Umesh's, by his
+      choice. Optional: and `whybvoice.in` to protect the name. Read from the registries on 12 Dec 2026 (confirm at the registrar):
 
       | Address | State |
       |---|---|
@@ -42,10 +39,8 @@ Updated 14 Dec 2026. Claude's reminders are set for 16 and 23 Dec at 10:00.
 - [ ] **A3. Keep `calevate.tech` renewed** for at least 12 months after the switch. Old emails,
       bookmarks and registered callbacks point at it.
 - [ ] **A4. Udyam: a new registration as WHYB Voice.** On 14 Dec 2026 Umesh submitted the
-      cancellation of `UDYAM-AP-04-0146106`. The portal accepted the request; it has NOT yet confirmed
-      that the cancellation is complete.
-      1. Wait for the portal's message that it is cancelled. Do not file before it: the portal says
-         "No enterprise shall file more than one Udyam Registration", and the new one uses the same PAN.
+      cancellation of `UDYAM-AP-04-0146106`; Umesh confirmed on 18 Dec 2026 that it is cancelled.
+      1. (Done) The old registration is cancelled.
       2. File the new registration with the enterprise name `WHYB Voice`, and download the certificate.
          NOT KNOWN: whether the same PAN is accepted straight after a cancellation, and how long the
          cancellation takes. Ask the Udyam helpline, +91 8308809334, Monday to Friday, 10:00 to 18:00.
