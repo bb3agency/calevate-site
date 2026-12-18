@@ -882,6 +882,8 @@ describe("complaints about the business's calls", () => {
     expect(await screen.findByText("Complaints about your calls")).toBeTruthy();
     expect(screen.getByText("Proof needed")).toBeTruthy();
     expect(screen.getByText("Closed")).toBeTruthy();
+    // Grouped like the numbers on the list below it, never the raw E.164.
+    expect(screen.getByText("+91 98765 43210")).toBeTruthy();
     expect(screen.getByText(/^By /)).toBeTruthy();
     const send = await screen.findByRole("link", { name: "Send proof" });
     expect(send.getAttribute("href")).toBe("https://wa.me/919999900000");

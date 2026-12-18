@@ -114,6 +114,16 @@ export function noteOAuthReturn(
   return { back: `/c/${encodeURIComponent(start.slug)}/integrations`, popup: start.popup === true };
 }
 
+/**
+ * Called by the callback page when the connection did not finish: the Integrations screen
+ * of the account that started it, so "start again" can lead straight there. Null when no
+ * connection was started in this browser. It reads, and drops nothing.
+ */
+export function oauthStartedFrom(): string | null {
+  const start = read<Start>(OAUTH_START_KEY);
+  return start?.slug ? `/c/${encodeURIComponent(start.slug)}/integrations` : null;
+}
+
 /** Called by the screen: the result waiting for this account, taken once. */
 export function takeOAuthReturn(slug: string): OAuthResult | null {
   const back = read<OAuthResult & { slug: string; at: number }>(OAUTH_RETURN_KEY);

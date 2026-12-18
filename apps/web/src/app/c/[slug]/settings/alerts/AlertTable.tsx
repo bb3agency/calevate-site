@@ -178,7 +178,8 @@ function AlertForm({ prefs }: { prefs: AlertPreferences }) {
       </ActionButton>
 
       <div className="flex flex-wrap items-center gap-3 border-t border-line pt-4">
-        <span className="text-meta text-ink-muted">Try it:</span>
+        {/* Its own line on a phone, so the buttons wrap under one another instead of under the label. */}
+        <span className="text-meta text-ink-muted max-sm:basis-full">Try it:</span>
         <SampleButton channel="email">Send me a sample email</SampleButton>
         {prefs.governs_account ? <SampleButton channel="whatsapp">Send me a sample WhatsApp</SampleButton> : null}
       </div>

@@ -3,7 +3,14 @@
 import { Panel } from "@/components/console/panel";
 import { Section } from "@/components/console/section";
 import { StatusPill } from "@/components/console/statusPill";
-import { type NoticeTone, ProblemNotice, SECONDARY_BUTTON_SM, formatISTDate } from "@/components/ui";
+import {
+  MonoValue,
+  type NoticeTone,
+  ProblemNotice,
+  SECONDARY_BUTTON_SM,
+  formatISTDate,
+  formatPhone,
+} from "@/components/ui";
 import { AWAITING_PROOF, useOwnComplaints } from "@/lib/api/callComplaints";
 import { type Session } from "@/lib/api/client";
 import { useSupportContact, whatsAppHref } from "@/lib/api/helpContact";
@@ -73,7 +80,7 @@ export function Complaints({ session }: { session: Session }) {
           return (
             <li key={c.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 py-3 first:pt-0 last:pb-0">
               <div className="flex min-w-0 flex-1 basis-48 flex-wrap items-center gap-x-2 gap-y-1">
-                <span className="font-mono text-body text-ink">{c.to_number}</span>
+                <MonoValue className="tabular-nums text-ink">{formatPhone(c.to_number)}</MonoValue>
                 <StatusPill tone={status.tone}>{status.label}</StatusPill>
                 {AWAITING_PROOF.has(c.status) && due && (
                   <span className="text-meta text-ink-muted">{`By ${due}`}</span>
