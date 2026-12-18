@@ -10,6 +10,7 @@ import { Section, TEXT_ACTION } from "@/components/console/section";
 import { StatusPill } from "@/components/console/statusPill";
 import { SettingRow, SettingRows } from "@/components/console/settingRow";
 import {
+  Disclosure,
   FIELD,
   FIELD_LABEL,
   NoticeBox,
@@ -132,7 +133,7 @@ export function SpendCapPanel({
 
           {/* MONEY AS STRINGS. Every rupee field here is an exact decimal the API sent as
               text (hard rule 7); `formatINRExact` groups the digits and never parses them. */}
-          <SettingRows className="border-y border-line">
+          <SettingRows>
             <CapFact
               label={`Spent · ${formatBillingMonth(data.month)}`}
               value={formatINRExact(data.spend_used_inr)}
@@ -206,6 +207,14 @@ export function SpendCapPanel({
             </NoticeBox>
           )}
 
+          <Disclosure
+            variant="inline"
+            headingLevel={4}
+            title="Recompute the cap"
+            // Open where it can be the next step: a client this stops, or two flags that disagree.
+            defaultOpen={data.capped || directoryCapped !== data.capped}
+            className="border-t border-line pt-1"
+          >
           <form
             className="space-y-4"
             // A typed confirmation is the only gate and it is not a rule about an answer,
@@ -221,9 +230,9 @@ export function SpendCapPanel({
                 what stops this being read as an "un-cap" button. */}
             <div className="text-body">
               <div className="min-w-0">
-                <h3 className="text-body font-semibold text-ink">
+                <p className="text-body font-semibold text-ink">
                   This client only — it re-derives the flag, it does not lift the cap
-                </h3>
+                </p>
                 <p className="mt-1 text-ink-muted">
                   Re-checks this month&apos;s metered usage against today&apos;s ceiling; a
                   client still over it stays stopped, so raise the ceiling first. Never moves
@@ -258,6 +267,7 @@ export function SpendCapPanel({
 
             <RestrictionNote reason={write.reason} />
           </form>
+          </Disclosure>
         </div>
       )}
     </Section>

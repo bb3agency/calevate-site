@@ -3,7 +3,7 @@
 import { EmptySketch } from "@/components/console/emptySketch";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Plus } from "lucide-react";
+import { ChevronDown, Plus } from "lucide-react";
 
 import { useAdminAccess, type AdminAccess } from "@/app/admin/access";
 import { CreditLeft } from "@/components/admin/credit";
@@ -18,6 +18,7 @@ import {
 import { EmptyState } from "@/components/console/emptyState";
 import { PageTop } from "@/components/console/pageTop";
 import { PageStack, Panel } from "@/components/console/panel";
+import { TEXT_ACTION } from "@/components/console/section";
 import { PinnedCards } from "@/components/copilot/PinnedCards";
 import { adminSession } from "@/lib/api/admin";
 import { RowMenu } from "@/components/arc/menu";
@@ -159,6 +160,7 @@ export default function AdminClientsPage() {
   const [planTier, setPlanTier] = useState("");
   const [sort, setSort] = useState<DirectorySort>("recent");
   const [offset, setOffset] = useState(0);
+  const [more, setMore] = useState(false);
 
   const query: TenantDirectoryQuery = { q: term, status, planTier, sort, offset };
   const tenants = useTenants(query);
@@ -307,15 +309,10 @@ export default function AdminClientsPage() {
         <NoOwnerAccounts />
       </PanelBoundary>
 
-      {/* The charts operators kept from the assistant (D-934); nothing until one is pinned. */}
-      <PanelBoundary title="Pinned charts">
-        <PinnedCards session={adminSession()} realm="admin" canEdit />
-      </PanelBoundary>
-
       <Panel className="space-y-4">
       {/* THE SEARCH AND THE FILTERS ARE THE SERVER'S: the roster is paged, so a filter over
           the loaded page would narrow 25 accounts and claim to have searched the platform. */}
-      <div className="space-y-3">
+      <div className="flex min-w-0 flex-col gap-3">
         <div className="flex flex-wrap items-center gap-2">
           <SearchField
             label="Search clients by name or slug"
@@ -342,35 +339,49 @@ export default function AdminClientsPage() {
             </select>
           </label>
         </div>
-        {/* State and billing are two questions, so each keeps its own group: side by side where
-            there is room, one under the other where there is not. On a phone they are one row
-            that scrolls behind an edge shadow, the only cue a hidden scrollbar leaves. */}
-        <ScrollRegion label="Filter clients" className="-mx-1 px-1 [scrollbar-width:none] max-sm:scroll-shadow-x">
-          <div className="flex w-max items-center gap-x-6 gap-y-2 sm:w-auto sm:flex-wrap">
-          <div className="flex items-center gap-1.5">
-            <FilterChip label="Any state" active={!status} onClick={() => narrow(() => setStatus(""))} />
-            {STATUS_FILTERS.map((value) => (
-              <FilterChip
-                key={value}
-                label={sentenceCase(value)}
-                active={status === value}
-                onClick={() => narrow(() => setStatus(status === value ? "" : value))}
-              />
-            ))}
-          </div>
-          <div className="flex items-center gap-1.5">
-            <FilterChip label="Any account type" active={!planTier} onClick={() => narrow(() => setPlanTier(""))} />
-            {PLAN_FILTERS.map((value) => (
-              <FilterChip
-                key={value}
-                label={planLabel(value)}
-                active={planTier === value}
-                onClick={() => narrow(() => setPlanTier(planTier === value ? "" : value))}
-              />
-            ))}
-          </div>
-          </div>
-        </ScrollRegion>
+        {/* State is what a list of clients is narrowed by; the account type waits behind a press,
+            and the button says when it is on. Each row scrolls behind an edge shadow on a phone,
+            the only cue a hidden scrollbar leaves. */}
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <ScrollRegion label="Filter clients" className="-mx-1 min-w-0 px-1 [scrollbar-width:none] max-sm:scroll-shadow-x">
+            <div className="flex w-max items-center gap-1.5 sm:w-auto sm:flex-wrap">
+              <FilterChip label="Any state" active={!status} onClick={() => narrow(() => setStatus(""))} />
+              {STATUS_FILTERS.map((value) => (
+                <FilterChip
+                  key={value}
+                  label={sentenceCase(value)}
+                  active={status === value}
+                  onClick={() => narrow(() => setStatus(status === value ? "" : value))}
+                />
+              ))}
+            </div>
+          </ScrollRegion>
+          <button
+            type="button"
+            className={`${TEXT_ACTION} sm:mx-0`}
+            aria-expanded={more}
+            aria-controls="clients-more-filters"
+            onClick={() => setMore((was) => !was)}
+          >
+            {planTier ? "More filters (1 on)" : "More filters"}
+            <ChevronDown aria-hidden className={`h-4 w-4 motion-safe:transition-transform ${more ? "rotate-180" : ""}`} />
+          </button>
+        </div>
+        <div id="clients-more-filters" hidden={!more}>
+          <ScrollRegion label="Filter by account type" className="-mx-1 px-1 [scrollbar-width:none] max-sm:scroll-shadow-x">
+            <div className="flex w-max items-center gap-1.5 sm:w-auto sm:flex-wrap">
+              <FilterChip label="Any account type" active={!planTier} onClick={() => narrow(() => setPlanTier(""))} />
+              {PLAN_FILTERS.map((value) => (
+                <FilterChip
+                  key={value}
+                  label={planLabel(value)}
+                  active={planTier === value}
+                  onClick={() => narrow(() => setPlanTier(planTier === value ? "" : value))}
+                />
+              ))}
+            </div>
+          </ScrollRegion>
+        </div>
       </div>
 
       {tenants.error && (
@@ -457,6 +468,12 @@ export default function AdminClientsPage() {
         />
       )}
       </Panel>
+
+      {/* The charts operators kept from the assistant (D-934); nothing until one is pinned. After
+          the list: above it, two charts pushed every client under the fold. */}
+      <PanelBoundary title="Pinned charts">
+        <PinnedCards session={adminSession()} realm="admin" canEdit />
+      </PanelBoundary>
     </PageStack>
   );
 }

@@ -2,7 +2,9 @@
 
 import { useState } from "react";
 
-import { PageHeader } from "@/components/console/pageHeader";
+import { AgentMark, AgentRoster } from "@/components/console/agentMark";
+import { PageTop } from "@/components/console/pageTop";
+import { PageStack, Panel } from "@/components/console/panel";
 import { SettingsLayout, type SettingsSection } from "@/components/console/settingsLayout";
 import { ProblemNotice } from "@/components/ui";
 import { useAdminAccess } from "@/app/admin/access";
@@ -63,6 +65,9 @@ export function liveVersionFact(
  * cache hit under the layout) and writes go to admin routes: read as the tenant, write as
  * ourselves (D-22).
  */
+
+/** The panels of one section, as far apart as a page's own. */
+const BLOCKS = "flex min-w-0 flex-col gap-(--panel-gap,1.25rem)";
 
 const SECTIONS_BASE: SettingsSection[] = [
   { id: "live", label: "Live" },
@@ -180,11 +185,14 @@ export function AgentPromptScreen({ tenantId, agentId }: { tenantId: string; age
   );
 
   return (
-    <div className="max-w-4xl space-y-8">
-      <PageHeader
+    <AgentRoster ids={roster.error ? null : roster.data?.map((one) => one.id)}>
+    <PageStack>
+      <PageTop
+        back={{ href: `/admin/tenants/${tenantId}/agents`, label: "All agents" }}
         // The agent's NAME, because a client with four agents makes any generic title
         // ambiguous; it renders once the roster has answered.
         title={agent?.name ?? "Agent"}
+        mark={agent ? <AgentMark id={agent.id} name={agent.name} size="lg" /> : undefined}
         status={
           <>
             {pending.data && (
@@ -198,16 +206,19 @@ export function AgentPromptScreen({ tenantId, agentId }: { tenantId: string; age
             {pending.data?.has_pending && <StatusPill tone="warn">Change staged</StatusPill>}
           </>
         }
-        description={saveConsequence(pending.data)}
+        summary={saveConsequence(pending.data)}
       />
 
-      {tenant.error && <ProblemNotice error={tenant.error} onRetry={() => tenant.refetch()} />}
+      {tenant.error && (
+        <Panel>
+          <ProblemNotice error={tenant.error} onRetry={() => tenant.refetch()} />
+        </Panel>
+      )}
 
       <SettingsLayout
         label="Agent settings"
-        // A row of pills: this page already sits beside the client's own section column,
-        // and a second column would leave the content about 490px wide at 1280.
-        menu="row"
+        // The column, not the row of pills: the client's own pages already stand in two rows
+        // above, and a third made one page read as a wall of tabs.
         sections={sections}
         renderSection={(id) => {
           switch (id) {
@@ -245,7 +256,7 @@ export function AgentPromptScreen({ tenantId, agentId }: { tenantId: string; age
               );
             case "limits":
               return (
-                <>
+                <div className={BLOCKS}>
                   <CallCapPanel
                     tenantId={tenantId}
                     agentId={agentId}
@@ -255,7 +266,7 @@ export function AgentPromptScreen({ tenantId, agentId }: { tenantId: string; age
                   />
                   <CallHandlingPanel tenantId={tenantId} agentId={agentId} slug={slug} write={write} />
                   <ReplyLengthPanel tenantId={tenantId} agentId={agentId} write={write} />
-                </>
+                </div>
               );
             case "test":
               return (
@@ -268,7 +279,7 @@ export function AgentPromptScreen({ tenantId, agentId }: { tenantId: string; age
               );
             default:
               return (
-                <div className="space-y-5">
+                <div className={BLOCKS}>
                   <GoLivePanel
                     tenantId={tenantId}
                     agentId={agentId}
@@ -295,6 +306,7 @@ export function AgentPromptScreen({ tenantId, agentId }: { tenantId: string; age
           }
         }}
       />
-    </div>
+    </PageStack>
+    </AgentRoster>
   );
 }

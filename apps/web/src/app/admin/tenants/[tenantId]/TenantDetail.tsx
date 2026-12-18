@@ -17,8 +17,8 @@ import { NoOwnerBanner } from "./NoOwnerBanner";
 import { accountFacts, useAccountReads } from "./accountFacts";
 import { KnowledgeQueue, unpublishedSources } from "./KnowledgeQueue";
 import { CreditAndActivity, LastCalls, OverviewTop, QuickActions, WrongNow } from "./HealthSummary";
-import { MarginPanel } from "./MarginPanel";
-import { UsagePanel, useUsageFacts } from "./UsagePanel";
+import { MonthMoney } from "./MonthMoney";
+import { useUsageFacts } from "./UsagePanel";
 
 /**
  * One client's overview: is it working, and what is waiting on us.
@@ -183,7 +183,8 @@ export function TenantDetail({ tenantId }: { tenantId: string }) {
   // that mounts the page alone, before its stub answers) paints nothing rather than a guess.
   if (!tenant) return null;
 
-  // Two columns: the account's record on the left, what is wrong and what it costs on the right.
+  // Two columns: the account's record on the left, what is wrong and what to press on the right.
+  // What it costs us and what the AI made of the business are looked up, not watched: folded.
   // `place` is the order on a phone, where what needs somebody comes before any figure.
   return (
     <PageStack>
@@ -209,18 +210,11 @@ export function TenantDetail({ tenantId }: { tenantId: string }) {
             <InOrder place={2}>
               <HoldsBanner tenantId={tenantId} holds={tenant.holds} />
             </InOrder>
-            <InOrder place={7}>
+            <InOrder place={8}>
               <QuickActions tenant={tenant} />
             </InOrder>
-            <InOrder place={8}>
-              <PanelBoundary title="Usage">
-                <UsagePanel tenantId={tenantId} />
-              </PanelBoundary>
-            </InOrder>
             <InOrder place={9}>
-              <PanelBoundary title="Margin">
-                <MarginPanel tenantId={tenantId} />
-              </PanelBoundary>
+              <MonthMoney tenantId={tenantId} />
             </InOrder>
           </>
         }
@@ -243,12 +237,12 @@ export function TenantDetail({ tenantId }: { tenantId: string }) {
             <LastCalls tenant={tenant} />
           </PanelBoundary>
         </InOrder>
-        <InOrder place={10}>
+        <InOrder place={7}>
           <PanelBoundary title="Knowledge">
             <KnowledgeQueue tenantId={tenantId} slug={slug} />
           </PanelBoundary>
         </InOrder>
-        <InOrder place={11}>
+        <InOrder place={10}>
           <PanelBoundary title="Business examples">
             <BusinessCopyPanel tenantId={tenantId} />
           </PanelBoundary>

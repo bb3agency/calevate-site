@@ -29,6 +29,9 @@ import {
 import { useCopilotSurface } from "@/lib/copilot/registry";
 import { noFill } from "@/lib/copilot/types";
 
+import { InfoTip } from "@/components/console/infoTip";
+
+import { FoldedPanel } from "../FoldedPanel";
 import { PlatformFeePanel } from "./PlatformFeePanel";
 import { TermsForm } from "./TermsForm";
 import { money, rate, secondOverageRate } from "./termsFormat";
@@ -263,19 +266,23 @@ function History({ rows, inEffectId }: { rows: PlanRow[]; inEffectId: string | n
     { id: "recorded", header: "Recorded", cell: (row) => <span className="whitespace-nowrap">{formatIST(row.created_at)}</span> },
   ];
   return (
-    <Section
-      panel
-      headingLevel={3}
+    <FoldedPanel
       title="Every agreement, newest first"
-      info="Read-only. Invoices are rebuilt from these rows, so editing one would rewrite a paid statement."
+      subtitle={rows.length === 1 ? "1 agreement" : `${rows.length} agreements, with the rates each one set`}
     >
+      <p className="mb-2 text-meta text-ink-muted">
+        Read-only.{" "}
+        <InfoTip label="Every agreement, newest first">
+          Read-only. Invoices are rebuilt from these rows, so editing one would rewrite a paid statement.
+        </InfoTip>
+      </p>
       <DataTable
         rows={rows}
         columns={columns}
         getRowId={(row) => row.id}
         label="Dated agreements, newest first"
       />
-    </Section>
+    </FoldedPanel>
   );
 }
 

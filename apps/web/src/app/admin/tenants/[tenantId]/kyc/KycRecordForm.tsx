@@ -173,7 +173,7 @@ export function KycRecordForm({
 
   return (
     <form
-      className="max-w-xl space-y-4"
+      className="max-w-xl space-y-4 text-ink"
       // No rule here the browser can refuse beyond `maxLength`; our own refusals are written
       // beside each control, and `noValidate` keeps a later rule out of the browser's words.
       noValidate
@@ -320,7 +320,7 @@ export function KycRecordForm({
       {record.is_verified && draft.status !== "verified" && (
         <NoticeBox tone="warn">
           <p>
-            <span className="font-medium">{tenantName} is verified today.</span> Recording
+            <span className="font-semibold">{tenantName} is verified today.</span> Recording
             this stops outbound dialling on a self-serve or trial account, on every tier.
             Inbound answering is unaffected either way.
           </p>
@@ -332,6 +332,7 @@ export function KycRecordForm({
       <div className="flex flex-wrap items-center gap-3">
         <ActionButton
           type="submit"
+          variant="secondary"
           status={status}
           successLabel="Recorded"
           disabled={blocked !== null || !write.allowed}
@@ -352,7 +353,7 @@ function WillRecord({ draft, tenantName }: { draft: KycRecordIn; tenantName: str
   const verified = draft.status === "verified";
   return (
     <div className="border-l-2 border-line py-1 pl-3 text-meta text-ink-muted">
-      <p className="font-medium text-ink">This will record, against {tenantName}:</p>
+      <p className="font-semibold text-ink">This will record, against {tenantName}:</p>
       <ul className="mt-1.5 space-y-1">
         <li>
           <span className="text-ink-muted">Outcome</span> —{" "}

@@ -106,6 +106,7 @@ import FeatureFlagsPage from "@/app/admin/tenants/[tenantId]/feature-flags/page"
 import LlmModelPage from "@/app/admin/tenants/[tenantId]/llm-model/page";
 import TenantCallHandlingPage from "@/app/admin/tenants/[tenantId]/call-handling/page";
 import TenantInvoicePage from "@/app/admin/tenants/[tenantId]/invoice/page";
+import { PageTopFrame } from "@/components/console/pageTop";
 import TenantKycPage from "@/app/admin/tenants/[tenantId]/kyc/page";
 import PreferenceScrubPage from "@/app/admin/tenants/[tenantId]/dnd-scrub/page";
 import TenantDetailPage from "@/app/admin/tenants/[tenantId]/page";
@@ -5910,7 +5911,12 @@ const ADMIN_SCREENS: Screen[] = [
   {
     file: "admin/tenants/[tenantId]/kyc/page.tsx",
     realm: "admin",
-    element: () => <TenantKycPage params={tenant} />,
+    // In the client shell's page top, which draws this page's own title as the `h2` its panels sit under.
+    element: () => (
+      <PageTopFrame on level={2} title="Identity & approval">
+        <TenantKycPage params={tenant} />
+      </PageTopFrame>
+    ),
     routes: { ...TENANT_ROUTES, "/v1/admin/tenants/t1/kyc": ADMIN_KYC },
   },
   {

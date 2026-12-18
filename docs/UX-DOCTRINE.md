@@ -217,8 +217,8 @@ sit under a `<Disclosure>` whose closed row states what it holds: a step's "More
 Training's practice callers.
 
 **D-661 applies it to the admin console.** Every client's admin pages share one header
-(name, status, one primary action) and a grouped section menu — Overview, Agents, Numbers,
-Money, Compliance, People, Settings, Activity — defined once in the tenant `layout.tsx`;
+(name, status, one primary action) and a grouped section menu of six — Overview, Agents &
+numbers, Campaigns, Money, Compliance, Account — defined once in `tenantSections.ts`;
 ops config is one short section per subject, each with its own save. A Ctrl/Cmd+K palette
 searches clients and pages using existing list endpoints only. Admin copy follows D-657,
 except that warnings on risky actions (money adjustments, kill switches, closures, global

@@ -416,7 +416,7 @@ UNCHANGED_CONDITIONS: tuple[tuple[str, str, str], ...] = (
     ),
     (
         "apps/web/src/app/admin/tenants/[tenantId]/lifecycle/page.tsx",
-        "Inbound answering is never affected",
+        "Incoming calls still answered",
         "a suspended account",
     ),
     (

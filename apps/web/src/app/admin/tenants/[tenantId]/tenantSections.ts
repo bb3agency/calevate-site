@@ -1,10 +1,11 @@
 /**
- * One client's pages, grouped as D-661 sets them out (plus Campaigns, F-10): Overview,
- * Agents, Numbers, Campaigns, Money,
- * Compliance, People, Settings, Activity. Every item is a ROUTE under
- * `/admin/tenants/<id>`, not a search param: each of these pages has its own reads, its own
- * audited writes and often its own unsaved state, so they cannot share one mounted screen
- * the way `SettingsLayout`'s sections do.
+ * One client's pages in six groups: the state of the account, what answers and places its
+ * calls, campaigns, money, what the law asks, and the account's own record. D-661 set them out
+ * as nine; a bar of nine beside a second row of seven was more to read than any page under it.
+ *
+ * Every item is a ROUTE under `/admin/tenants/<id>`, not a search param: each of these pages
+ * has its own reads, its own audited writes and often its own unsaved state, so they cannot
+ * share one mounted screen the way `SettingsLayout`'s sections do.
  *
  * The section menu, the command palette and the tests all read this list, so a page that
  * is added or renamed here is renamed everywhere at once.
@@ -25,8 +26,16 @@ export interface TenantSectionGroup {
 
 export const TENANT_SECTION_GROUPS: readonly TenantSectionGroup[] = [
   { label: "Overview", items: [{ path: "", label: "Overview" }] },
-  { label: "Agents", items: [{ path: "/agents", label: "Agents" }] },
-  { label: "Numbers", items: [{ path: "/numbers", label: "Numbers" }] },
+  {
+    // Everything that decides what a caller hears, and what a call writes down.
+    label: "Agents & numbers",
+    items: [
+      { path: "/agents", label: "Agents" },
+      { path: "/numbers", label: "Numbers" },
+      { path: "/lead-details", label: "Lead details" },
+      { path: "/llm-model", label: "Language model" },
+    ],
+  },
   { label: "Campaigns", items: [{ path: "/campaigns", label: "Campaigns" }] },
   {
     label: "Money",
@@ -49,24 +58,21 @@ export const TENANT_SECTION_GROUPS: readonly TenantSectionGroup[] = [
       { path: "/campaign-setup", label: "Campaign setup" },
     ],
   },
-  // Members and invitations are one page; `/invitations` redirects into it.
   {
-    label: "People",
-    items: [{ path: "/members", label: "People", alsoMatches: ["/invitations"] }],
-  },
-  {
-    label: "Settings",
+    label: "Account",
     items: [
       { path: "/profile", label: "Business details" },
-      { path: "/lead-details", label: "Lead details" },
-      { path: "/feature-flags", label: "Feature flags" },
-      { path: "/llm-model", label: "Language model" },
+      // Members and invitations are one page; `/invitations` redirects into it.
+      { path: "/members", label: "People", alsoMatches: ["/invitations"] },
+      // The whole client's default. Not under Agents: an agent's own page has a Call handling part,
+      // and two links of one name that set different things sat on that page together.
       { path: "/call-handling", label: "Call handling" },
+      { path: "/activity", label: "Activity" },
+      { path: "/feature-flags", label: "Feature flags" },
       { path: "/lifecycle", label: "Account state" },
       { path: "/closure", label: "Closing the account" },
     ],
   },
-  { label: "Activity", items: [{ path: "/activity", label: "Activity" }] },
 ];
 
 export const TENANT_SECTIONS: readonly TenantSection[] = TENANT_SECTION_GROUPS.flatMap(

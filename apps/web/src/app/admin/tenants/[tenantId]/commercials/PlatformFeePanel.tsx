@@ -9,6 +9,7 @@ import {
   FIELD,
   FIELD_HINT,
   FIELD_LABEL,
+  Disclosure,
   NoticeBox,
   ProblemNotice,
   RestrictionNote,
@@ -57,6 +58,9 @@ export function PlatformFeePanel({ tenantId }: { tenantId: string }) {
 }
 
 function FeeDetail({ tenantId, fee }: { tenantId: string; fee: AdminPlatformFee }) {
+  // In view: this month's charge and every one still owed. A settled older month is looked up.
+  const current = fee.charges.filter((charge, index) => index === 0 || isOwed(charge));
+  const earlier = fee.charges.filter((charge) => !current.includes(charge));
   return (
     <div className="space-y-5">
       {fee.outbound_paused && (
@@ -72,14 +76,34 @@ function FeeDetail({ tenantId, fee }: { tenantId: string; fee: AdminPlatformFee 
             : "Off for every client."}
         {fee.exemption === "trial" && " Not charged: on a free trial."}
       </p>
-      <WaiverForm tenantId={tenantId} fee={fee} />
-      {fee.charges.length > 0 && (
+      {fee.waiver && <WaiverForm tenantId={tenantId} fee={fee} />}
+      {current.length > 0 && (
         <ul className="divide-y divide-line border-t border-line">
-          {fee.charges.map((charge) => (
+          {current.map((charge) => (
             <ChargeRow key={charge.id} tenantId={tenantId} charge={charge} />
           ))}
         </ul>
       )}
+      <div className="border-t border-line empty:hidden">
+        {earlier.length > 0 && (
+          <Disclosure
+            variant="inline"
+            headingLevel={4}
+            title={earlier.length === 1 ? "1 earlier month" : `${earlier.length} earlier months`}
+          >
+            <ul className="divide-y divide-line">
+              {earlier.map((charge) => (
+                <ChargeRow key={charge.id} tenantId={tenantId} charge={charge} />
+              ))}
+            </ul>
+          </Disclosure>
+        )}
+        {!fee.waiver && (
+          <Disclosure variant="inline" headingLevel={4} title="Waive the fee">
+            <WaiverForm tenantId={tenantId} fee={fee} />
+          </Disclosure>
+        )}
+      </div>
       {/* History, so it stands last: it changes nothing about what is owed today. */}
       {fee.moved_to_credits_at && (
         <NoticeBox tone="neutral" title="Moved from an invoiced retainer to credits">
@@ -89,6 +113,11 @@ function FeeDetail({ tenantId, fee }: { tenantId: string; fee: AdminPlatformFee 
       )}
     </div>
   );
+}
+
+/** Not paid yet, so the row carries the form that records it. */
+function isOwed(charge: PlatformFeeCharge): boolean {
+  return charge.status === "due" || charge.status === "overdue";
 }
 
 function WaiverForm({ tenantId, fee }: { tenantId: string; fee: AdminPlatformFee }) {
@@ -159,7 +188,7 @@ function ChargeRow({ tenantId, charge }: { tenantId: string; charge: PlatformFee
   const write = useAdminAccess("admin:tenants", "record a platform fee payment");
   const [reference, setReference] = useState("");
   const copy = feeStatusCopy(charge.status);
-  const open = charge.status === "due" || charge.status === "overdue";
+  const open = isOwed(charge);
   const inputId = `fee-ref-${charge.id}`;
 
   return (

@@ -21,6 +21,7 @@ import {
 } from "@/lib/api/credits";
 import type { CreditLot } from "@/lib/api/creditLots";
 
+import { FoldedPanel } from "../FoldedPanel";
 import type { Act } from "./acts";
 import { LotOrigin, lotRates } from "./lots";
 import { NoPackLadder } from "./OverrideForm";
@@ -83,9 +84,13 @@ export function WalletHistory({
           <LedgerView wallet={wallet} onAct={onAct} reason={filter === "all" ? null : filter} />
         )}
       </Section>
-      <Section panel headingLevel={3} title="Credit lots — what the balance is made of">
+      {/* Opened to re-price one lot; the balance it adds up to is at the top of the page. */}
+      <FoldedPanel
+        title="Credit lots — what the balance is made of"
+        subtitle={wallet.lots.length === 0 ? "None open" : `${wallet.lots.length} open, the oldest spent first`}
+      >
         <LotsView wallet={wallet} onAct={onAct} />
-      </Section>
+      </FoldedPanel>
     </div>
   );
 }

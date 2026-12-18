@@ -1,6 +1,7 @@
 "use client";
 
 import { InfoTip } from "@/components/console/infoTip";
+import { Panel } from "@/components/console/panel";
 import { TenantEngineVoices } from "@/components/engineCatalogueList";
 import { RestrictionNote, Skeleton } from "@/components/ui";
 import type { useAdminAccess } from "@/app/admin/access";
@@ -38,7 +39,8 @@ export function VoicePanel({
   write: ReturnType<typeof useAdminAccess>;
 }) {
   return (
-    <div>
+    <div className="flex min-w-0 flex-col gap-(--panel-gap,1.25rem)">
+      <Panel>
       <div className="flex max-w-prose items-start gap-1 text-body text-ink-muted">
         <span>
           Each voice quality has its own price. Callers hear a change from their next call.
@@ -66,6 +68,7 @@ export function VoicePanel({
           </>
         )}
       </div>
+      </Panel>
       {!tenantLoading && (
         <VoiceTuningPanel
           tenantId={tenantId}
@@ -102,10 +105,10 @@ function VoiceInForce({
       <p className="text-body text-ink">{state.headline}</p>
       <dl className="mt-2 flex flex-wrap gap-x-8 gap-y-2">
         <div>
-          <dt className="text-meta font-medium text-ink-muted">
+          <dt className="text-meta text-ink-muted">
             Callers hear now
           </dt>
-          <dd className="text-body font-medium text-ink">
+          <dd className="text-body font-semibold text-ink">
             {state.live
               ? voiceName(state.live)
               : published
@@ -114,10 +117,10 @@ function VoiceInForce({
           </dd>
         </div>
         <div>
-          <dt className="text-meta font-medium text-ink-muted">
+          <dt className="text-meta text-ink-muted">
             Configured
           </dt>
-          <dd className="text-body font-medium text-ink">
+          <dd className="text-body font-semibold text-ink">
             {state.configured ? voiceName(state.configured) : "None set"}
           </dd>
         </div>

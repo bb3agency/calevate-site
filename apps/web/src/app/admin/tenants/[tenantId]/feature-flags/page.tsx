@@ -9,6 +9,7 @@ import { PageTop } from "@/components/console/pageTop";
 import { PageStack, Panel } from "@/components/console/panel";
 import { Section } from "@/components/console/section";
 import {
+  Disclosure,
   FIELD,
   FIELD_HINT,
   FIELD_LABEL,
@@ -291,8 +292,7 @@ function FlagRow({
         </span>
       }
     >
-      <div className="@container">
-      <div className="grid gap-x-10 gap-y-5 @3xl:grid-cols-2">
+      <div>
       <div className="space-y-4">
         <div className="-mt-1.5">
           <p className="max-w-prose text-body text-ink-muted">
@@ -351,8 +351,10 @@ function FlagRow({
       </dl>
       </div>
 
+      {/* Folded: most visits ask what a flag is, and every form open at once hid that. */}
+      <Disclosure variant="inline" headingLevel={4} title={`Change ${flag.flag}`} className="mt-4 border-t border-line pt-1">
       <form
-        className="space-y-4"
+        className="max-w-2xl space-y-4"
         // No rule the browser can refuse here (only `maxLength`), and every refusal is
         // already written in our words beside the control.
         noValidate
@@ -438,7 +440,7 @@ function FlagRow({
             has typed in read as an error on arrival. */}
         {blocked && <p className={`text-meta ${dirty ? "text-warn" : "text-ink-muted"}`}>{blocked}</p>}
       </form>
-      </div>
+      </Disclosure>
       <div className="space-y-3 not-empty:mt-4">
 
       {set.error != null && result === null && set.variables?.flag === flag.flag && (

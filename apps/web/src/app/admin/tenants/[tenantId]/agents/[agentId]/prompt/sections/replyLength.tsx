@@ -1,9 +1,11 @@
 "use client";
 
-import { useEffect, useId, useState } from "react";
+import { useEffect, useState } from "react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { NumberField } from "@/components/arc/number-field";
+import { Panel } from "@/components/console/panel";
+import { Section } from "@/components/console/section";
 import { ProblemNotice, RestrictionNote, Skeleton } from "@/components/ui";
 import type { useAdminAccess } from "@/app/admin/access";
 import { useReplyLength, useSetReplyLength } from "@/lib/api/replyLength";
@@ -27,19 +29,25 @@ export function ReplyLengthPanel({
   const saveFeedback = useActionFeedback(save, { errorDisplay: "inline" });
   const [draft, setDraft] = useState<number | null>(null);
   const [saved, setSaved] = useState(false);
-  const id = useId();
 
   useEffect(() => {
     if (held.data) setDraft(held.data.max_reply_tokens ?? null);
   }, [held.data]);
 
-  if (held.isLoading) return <Skeleton rows={1} />;
+  if (held.isLoading)
+    return (
+      <Panel>
+        <Skeleton rows={1} />
+      </Panel>
+    );
   if (held.error || !held.data) {
     return (
-      <ProblemNotice
-        error={held.error ?? new Error("This agent's reply length could not be read just now.")}
-        onRetry={() => void held.refetch()}
-      />
+      <Panel>
+        <ProblemNotice
+          error={held.error ?? new Error("This agent's reply length could not be read just now.")}
+          onRetry={() => void held.refetch()}
+        />
+      </Panel>
     );
   }
   const data = held.data;
@@ -56,10 +64,8 @@ export function ReplyLengthPanel({
   };
 
   return (
-    <section aria-labelledby={`${id}-heading`} className="mt-8 space-y-3">
-      <h3 id={`${id}-heading`} className="text-heading text-ink">
-        Reply length
-      </h3>
+    <Section panel headingLevel={3} title="Reply length">
+      <div className="space-y-3">
       <p className="max-w-prose text-body text-ink-muted">
         {inherited
           ? `Longest reply: ${String(data.effective)} tokens, the platform setting.`
@@ -120,6 +126,7 @@ export function ReplyLengthPanel({
         )}
       </form>
       {save.error && <ProblemNotice error={save.error} />}
-    </section>
+      </div>
+    </Section>
   );
 }

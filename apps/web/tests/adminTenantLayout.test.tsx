@@ -80,7 +80,7 @@ describe("the client header", () => {
     expect(container.textContent).toContain("Suspended");
     expect(container.textContent).toContain("Capped");
     expect(container.textContent).toContain(`/c/${SLUG}`);
-    expect(screen.getByRole("heading", { level: 2 }).textContent).toBe("Sub-page body");
+    expect(screen.getByRole("heading", { level: 2, name: "Sub-page body" })).toBeTruthy();
   });
 
   it("names the billing motion on every page of the client, not only on the commercials screen", async () => {

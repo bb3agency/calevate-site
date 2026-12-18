@@ -4,6 +4,7 @@ import { useState } from "react";
 
 import { Accordion } from "@/components/arc/accordion";
 import { EmptyState } from "@/components/console/emptyState";
+import { Panel } from "@/components/console/panel";
 import { StatusPill } from "@/components/admin/kit";
 import { CopyButton } from "@/components/interior/copy-button";
 import {
@@ -269,7 +270,7 @@ function HolderPicker({
   onSelect: (key: string) => void;
 }) {
   return (
-    <ul aria-label="What holds this agent on the voice platform" className="divide-y divide-line rounded-md border border-line">
+    <ul aria-label="What holds this agent on the voice platform" className="divide-y divide-line border-y border-line">
       {holders.map((holder) => {
         const key = holderKey(holder);
         const live = liveState(holder);
@@ -279,7 +280,7 @@ function HolderPicker({
               type="button"
               aria-pressed={key === selected}
               onClick={() => onSelect(key)}
-              className={`flex min-h-11 w-full flex-wrap items-center justify-between gap-x-4 gap-y-1 px-3 py-2 text-left focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-brand ${
+              className={`flex min-h-11 w-full flex-wrap items-center justify-between gap-x-4 gap-y-1 px-3 py-2.5 text-left focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-brand ${
                 key === selected ? "bg-ink/[0.04]" : "hover:bg-ink/[0.02]"
               }`}
             >
@@ -306,30 +307,39 @@ export function PromptLayersPanel({ tenantId, agentId }: { tenantId: string; age
   const layers = usePromptLayers(tenantId, agentId);
   const [picked, setPicked] = useState<string | null>(null);
 
-  if (layers.isLoading) return <Skeleton rows={4} />;
+  if (layers.isLoading)
+    return (
+      <Panel>
+        <Skeleton rows={4} />
+      </Panel>
+    );
   if (layers.error || !layers.data) {
     return (
-      <ProblemNotice
-        error={layers.error ?? new Error("What this agent is told could not be read just now.")}
-        onRetry={() => void layers.refetch()}
-      />
+      <Panel>
+        <ProblemNotice
+          error={layers.error ?? new Error("What this agent is told could not be read just now.")}
+          onRetry={() => void layers.refetch()}
+        />
+      </Panel>
     );
   }
   const { holders, more_holders: more } = layers.data;
   const selected = holders.find((h) => holderKey(h) === picked) ?? holders[0];
   if (!selected) {
     return (
-      <EmptyState
-        align="start"
-        message="Nothing of this agent's is on the voice platform yet."
-        hint="Each campaign, line and test copy shows here once published."
-      />
+      <Panel>
+        <EmptyState
+          align="start"
+          message="Nothing of this agent's is on the voice platform yet."
+          hint="Each campaign, line and test copy shows here once published."
+        />
+      </Panel>
     );
   }
 
   return (
     // The settings layout's own heading names this section.
-    <div className="space-y-6">
+    <Panel className="space-y-5">
       <p className="max-w-prose text-body text-ink-muted">
         Each campaign, line and test copy has its own copy. Pick one to see what a publish sends.
       </p>
@@ -340,6 +350,6 @@ export function PromptLayersPanel({ tenantId, agentId }: { tenantId: string; age
         <p className="text-meta text-ink-muted">And {formatCount(more)} more not shown.</p>
       )}
       <HolderDetail holder={selected} />
-    </div>
+    </Panel>
   );
 }

@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { NumberField } from "@/components/arc/number-field";
+import { Panel } from "@/components/console/panel";
 import { FIELD, FIELD_HINT, FIELD_LABEL, ProblemNotice, Skeleton } from "@/components/ui";
 import type { useAdminAccess } from "@/app/admin/access";
 import { callsFollow } from "@/lib/api/callHandling";
@@ -15,6 +16,8 @@ import {
   type VoiceTuning,
   type VoiceTuningIn,
 } from "@/lib/api/voiceTuning";
+
+import { FoldedPanel } from "../../../../FoldedPanel";
 
 /** One labelled control with its hint read out with it (`aria-describedby`). */
 function Field({
@@ -127,13 +130,20 @@ export function VoiceTuningPanel({
     if (started) void started.catch(() => undefined);
   }, [src]);
 
-  if (held.isLoading) return <Skeleton rows={2} />;
+  if (held.isLoading)
+    return (
+      <Panel>
+        <Skeleton rows={2} />
+      </Panel>
+    );
   if (held.error || !held.data) {
     return (
-      <ProblemNotice
-        error={held.error ?? new Error("This agent's voice settings could not be read just now.")}
-        onRetry={() => void held.refetch()}
-      />
+      <Panel>
+        <ProblemNotice
+          error={held.error ?? new Error("This agent's voice settings could not be read just now.")}
+          onRetry={() => void held.refetch()}
+        />
+      </Panel>
     );
   }
   const data = held.data;
@@ -157,10 +167,11 @@ export function VoiceTuningPanel({
   const disabled = !write.allowed;
 
   return (
-    <section aria-labelledby="voice-tuning-heading" className="mt-8 space-y-3">
-      <h3 id="voice-tuning-heading" className="text-heading text-ink">
-        How it sounds
-      </h3>
+    <FoldedPanel
+      title="How it sounds"
+      subtitle={Object.values(bodyOf(draftOf(data))).some((value) => value !== null) ? "Set for this agent" : "The voice as it comes"}
+    >
+      <div className="space-y-3">
       <p className="max-w-prose text-body text-ink-muted">
         {studio
           ? "For this agent only. Empty keeps the voice as it is. Listen before relying on a value."
@@ -311,6 +322,7 @@ export function VoiceTuningPanel({
       )}
       {preview.error && <ProblemNotice error={preview.error} />}
       {save.error && <ProblemNotice error={save.error} />}
-    </section>
+      </div>
+    </FoldedPanel>
   );
 }
