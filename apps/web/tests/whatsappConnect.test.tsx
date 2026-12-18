@@ -327,7 +327,8 @@ describe("Admin > Clients' WhatsApp", () => {
     });
     expect(await screen.findByText("of 10 used")).toBeTruthy();
     expect(screen.getByText("3")).toBeTruthy();
-    expect(screen.getByText(/Lakshmi Traders/, { selector: "p" })).toBeTruthy();
+    // The client, then the number's own verified name, each on its own line.
+    expect(screen.getAllByText("Lakshmi Traders", { selector: "p" })).toHaveLength(2);
   });
 
   it("asks nothing it can only be refused when the admin may not read clients' WhatsApp", async () => {

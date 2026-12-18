@@ -16,7 +16,8 @@ import { SHORT_LINE, defaultCopyUnder, longLines, type Hidden } from "./shortCop
  * fails here.
  *
  * Pip's own context (`copilot.ts`) is never shown and is skipped, and so is a request
- * prefilled in Pip's ask box (`*_REQUEST`), which the person edits before sending.
+ * prefilled in Pip's ask box (`*_REQUEST`), which the person edits before sending, and a
+ * reason kept for a "Why?" (`*_WHY`).
  */
 
 const LIMIT = SHORT_LINE;
@@ -27,7 +28,8 @@ const HIDDEN: Hidden = {
   elements: new Set(["InfoTip"]),
   attrs: /^info$/,
   props: new Set(["info"]),
-  constants: /_REQUEST$/,
+  // `*_WHY` holds the lines that open under a "Why?" and nowhere else.
+  constants: /_(REQUEST|WHY)$/,
 };
 
 /**
