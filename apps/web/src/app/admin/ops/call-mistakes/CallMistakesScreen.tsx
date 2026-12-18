@@ -41,6 +41,7 @@ import { useCopilotSurface } from "@/lib/copilot/registry";
 import { noFill } from "@/lib/copilot/types";
 import { lookup } from "@/lib/lookup";
 
+import { FixLogFold } from "./FixLogFold";
 import { SpeechFixes } from "./SpeechFixes";
 
 const STATE_LABELS: Record<PlatformMistakeState, string> = {
@@ -401,10 +402,13 @@ function ScriptFixes() {
       sort: { value: (row) => row.created_at, kind: "time", first: "desc" },
     },
   ];
+  const handed = fixes.data?.items.filter((row) => row.state === "needs_person").length ?? 0;
   return (
-    <Section
-      panel
+    <FixLogFold
       title="Script fixes"
+      error={fixes.error}
+      data={fixes.data}
+      owed={handed > 0 ? <StatusPill tone="stop">{formatCount(handed)} handed to us</StatusPill> : null}
       info={
         <p>
           Mistakes the healer fixed in an agent&apos;s own script: put live, watched on the next
@@ -424,6 +428,7 @@ function ScriptFixes() {
             columns={columns}
             getRowId={(row) => row.id}
             label="Script fixes by agent"
+            className={fixes.data.more ? "" : "-mb-2"}
             empty="No script fixes yet."
           />
           {fixes.data.more && (
@@ -434,6 +439,6 @@ function ScriptFixes() {
           )}
         </>
       )}
-    </Section>
+    </FixLogFold>
   );
 }

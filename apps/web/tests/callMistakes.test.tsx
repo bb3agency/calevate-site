@@ -1,5 +1,5 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 
 import { ADMIN_ME_PATH, type AdminMe } from "@/app/admin/access";
 import CallMistakesPage from "@/app/admin/ops/call-mistakes/page";
@@ -375,6 +375,24 @@ function speechHeal(over: Partial<FleetSpeechHeal> = {}): FleetSpeechHeal {
 }
 
 describe("Ops > Call mistakes", () => {
+  // A fold remembers how it was left, so each test starts from a browser that has none saved.
+  beforeEach(() => window.localStorage.clear());
+
+  it("says on the closed row what the healer handed to us, and opens a log it could not read", async () => {
+    renderAdminPage(
+      <CallMistakesPage />,
+      adminRoutes({
+        [FIXES]: { window_days: 30, items: [fleetFix({ state: "needs_person" })] },
+        [HEALS]: problem(500, { title: "Something went wrong" }),
+      }),
+    );
+    expect(await screen.findByText("1 handed to us")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Script fixes" }).getAttribute("aria-expanded")).toBe("false");
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Speech-habit fixes" }).getAttribute("aria-expanded")).toBe("true"),
+    );
+  });
+
   it("lists every agent's speech-habit fixes with where each stands (D-1089)", async () => {
     renderAdminPage(
       <CallMistakesPage />,
@@ -395,6 +413,7 @@ describe("Ops > Call mistakes", () => {
         },
       }),
     );
+    fireEvent.click(await screen.findByRole("button", { name: "Speech-habit fixes" }));
     const table = await screen.findByRole("table", { name: "Speech-habit fixes by agent" });
     const rows = within(table).getAllByRole("row");
     const watching = rows.find((r) => (r.textContent ?? "").includes("Varsha"));
@@ -425,6 +444,7 @@ describe("Ops > Call mistakes", () => {
         },
       }),
     );
+    fireEvent.click(await screen.findByRole("button", { name: "Script fixes" }));
     const table = await screen.findByRole("table", { name: "Script fixes by agent" });
     const rows = within(table).getAllByRole("row");
     const live = rows.find((r) => (r.textContent ?? "").includes("Varsha"));
@@ -441,6 +461,7 @@ describe("Ops > Call mistakes", () => {
   it("says when the script fixes are more than it shows", async () => {
     const many = Array.from({ length: FLEET_FIXES_LIMIT + 1 }, (_, n) => fleetFix({ id: `fix-${n}` }));
     renderAdminPage(<CallMistakesPage />, adminRoutes({ [FIXES]: { window_days: 30, items: many } }));
+    fireEvent.click(await screen.findByRole("button", { name: "Script fixes" }));
     const table = await screen.findByRole("table", { name: "Script fixes by agent" });
     // The header row plus the shown fixes, never the extra one fetched to detect the cut.
     expect(within(table).getAllByRole("row").length).toBeLessThanOrEqual(FLEET_FIXES_LIMIT + 1);
@@ -449,6 +470,7 @@ describe("Ops > Call mistakes", () => {
 
   it("says nothing about more when every fix is shown", async () => {
     renderAdminPage(<CallMistakesPage />, adminRoutes({ [FIXES]: { window_days: 30, items: [fleetFix()] } }));
+    fireEvent.click(await screen.findByRole("button", { name: "Script fixes" }));
     await screen.findByRole("table", { name: "Script fixes by agent" });
     expect(screen.queryByText(/there are more/)).toBeNull();
   });
