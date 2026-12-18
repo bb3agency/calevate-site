@@ -128,6 +128,7 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
           group: PAGES,
           label: item.label,
           hint: group.heading ?? undefined,
+          keywords: group.heading ?? undefined,
           href: item.href,
         });
       }

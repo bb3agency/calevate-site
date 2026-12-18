@@ -3,12 +3,13 @@
 import { BuildStamp } from "@/components/UpdateWatcher";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useId, useRef, useState, type RefObject } from "react";
 import { ChevronRight, Lock, Menu, ShieldCheck } from "lucide-react";
 
 import { adminAccess, useAdminMe } from "@/app/admin/access";
 import { ADMIN_NAV as NAV, type NavItem } from "@/app/admin/adminNav";
 import { AdminCommandPalette } from "@/app/admin/AdminCommandPalette";
+import { useNavFolds } from "@/app/admin/navFolds";
 import { Providers } from "@/app/providers";
 import { ToastProvider } from "@/components/arc/toast";
 import { NavDrawer } from "@/components/navDrawer";
@@ -18,6 +19,7 @@ import {
   SIDEBAR_ROW_CLASS,
   SidebarBrand,
   SidebarCollapsibleBlock,
+  SidebarGroupBody,
   SidebarGroupHeading,
   SidebarLabel,
   sidebarFadeClass,
@@ -184,6 +186,10 @@ function Sidebar({
   // The SAME entry the header names — see `currentItem`. Identity comparison rather than
   // a second match: two computations cannot disagree if there is only one.
   const current = currentItem(pathname);
+  const folds = useNavFolds();
+  const navId = useId();
+  const navRef = useRef<HTMLElement>(null);
+  useCurrentRowInView(navRef, current?.href);
 
   const renderItem = (item: NavItem) => {
     const active = item === current;
@@ -284,27 +290,77 @@ function Sidebar({
         subtitle="Operator console"
       />
 
-      <nav className={sidebarNavClass}>
-        {NAV.map((group) => (
-          <div
-            key={group.heading ?? "main"}
-            className="mb-6"
-            role={group.heading ? "group" : undefined}
-            aria-label={group.heading ?? undefined}
-          >
-            {group.heading && (
-              <SidebarGroupHeading isCollapsed={isCollapsed}>
-                {group.heading}
-              </SidebarGroupHeading>
-            )}
-            {group.items.map(renderItem)}
-          </div>
-        ))}
+      <nav ref={navRef} className={sidebarNavClass}>
+        {NAV.map((group, index) => {
+          const { heading } = group;
+          const holdsCurrent = current !== undefined && group.items.includes(current);
+          // The current page's group stays open, so its highlight is never folded away. The
+          // collapsed rail has no heading to press, so there every group's icons are shown.
+          // A group this account may use nothing in starts folded: its entries and their
+          // reasons are one press away rather than a column of refusals.
+          const allRefused = group.items.every(
+            (item) => adminAccess(me, item.permission, item.action).refused,
+          );
+          const open =
+            heading === null ||
+            holdsCurrent ||
+            isCollapsed ||
+            (folds.chosen(heading) ?? !(group.startsFolded || allRefused));
+          const bodyId = `${navId}-group-${index}`;
+          return (
+            <div
+              key={heading ?? "main"}
+              className={open ? "mb-3" : "mb-1"}
+              role={heading ? "group" : undefined}
+              aria-label={heading ?? undefined}
+            >
+              {heading && (
+                <SidebarGroupHeading
+                  isCollapsed={isCollapsed}
+                  toggle={
+                    holdsCurrent
+                      ? undefined
+                      : { open, onToggle: () => folds.set(heading, !open), controls: bodyId }
+                  }
+                >
+                  {heading}
+                </SidebarGroupHeading>
+              )}
+              <SidebarGroupBody id={bodyId} open={open}>
+                {group.items.map(renderItem)}
+              </SidebarGroupBody>
+            </div>
+          );
+        })}
       </nav>
 
       <IdentityFooter isCollapsed={isCollapsed} />
     </NavDrawer>
   );
+}
+
+/**
+ * Brings the current page's row into the list when a deep link or the palette lands on one
+ * below its edge. Moves the list's own `scrollTop` rather than calling `scrollIntoView`, which
+ * would also scroll the page sideways to reach a drawer that is closed. Asked again once a group
+ * that had to open for it has finished opening (200ms).
+ */
+function useCurrentRowInView(nav: RefObject<HTMLElement | null>, href: string | undefined) {
+  useEffect(() => {
+    const show = () => {
+      const list = nav.current;
+      const row = list?.querySelector('[aria-current="page"]');
+      if (!list || !row) return;
+      const box = list.getBoundingClientRect();
+      const at = row.getBoundingClientRect();
+      const margin = 8;
+      if (at.bottom > box.bottom - margin) list.scrollTop += at.bottom - box.bottom + margin;
+      else if (at.top < box.top) list.scrollTop -= box.top - at.top + margin;
+    };
+    show();
+    const timer = setTimeout(show, 250);
+    return () => clearTimeout(timer);
+  }, [nav, href]);
 }
 
 /**
