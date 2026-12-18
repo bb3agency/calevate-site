@@ -243,6 +243,19 @@ async def test_a_number_is_bought_into_it_answering_through_its_own_application(
     assert held["application"].endswith(f"/{app['app_id']}/")
 
 
+async def test_our_own_application_is_found_behind_a_full_page_of_client_ones(
+    plivo: PlivoReseller,
+) -> None:
+    carrier = PlivoCarrier(plivo.client())
+    for n in range(21):
+        await carrier._application(plivo.make_subaccount(f"whyb-{n}"))
+    main = await carrier._application()
+    # The main account's list holds every client's `calevate-calls` first, past one page.
+    assert await carrier._application() == main
+    mains = [a for a in plivo.voice_apps.values() if a["subaccount"] is None]
+    assert [a["app_id"] for a in mains] == [main]
+
+
 async def test_papers_filed_for_another_sub_account_are_refused_by_name(
     plivo: PlivoReseller,
 ) -> None:

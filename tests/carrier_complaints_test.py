@@ -1,7 +1,7 @@
 """Complaints the phone company forwards about a client's calls (TRAI's UCC process).
 
 1. The carrier's callback and listing read into our complaint; anything unusable is refused.
-2. The proof window closes conservatively: weekdays only, counted in IST.
+2. The proof window closes conservatively: seven calendar days, counted in IST.
 3. A complaint lands on the business whose number or call it was, the complainant goes on that
    business's do-not-call list in the same transaction, the operator is paged and the owner told.
 4. Unordered deliveries: a later state wins, an earlier one changes nothing.
@@ -347,17 +347,17 @@ def test_with_no_carrier_keys_there_is_no_desk(monkeypatch: pytest.MonkeyPatch) 
 @pytest.mark.parametrize(
     ("registered", "due"),
     [
-        # A Monday: Tuesday to Friday and the next Monday.
+        # A Monday: day 7 is the next Monday, and the window closes as it begins.
         (datetime(2026, 12, 7, 10, 0, tzinfo=IST), datetime(2026, 12, 14, 0, 0, tzinfo=IST)),
-        # A Friday: the weekend does not count.
-        (datetime(2026, 12, 11, 10, 0, tzinfo=IST), datetime(2026, 12, 18, 0, 0, tzinfo=IST)),
-        # A Saturday.
-        (datetime(2026, 12, 12, 10, 0, tzinfo=IST), datetime(2026, 12, 18, 0, 0, tzinfo=IST)),
+        # A Saturday: calendar days, so the weekend counts.
+        (datetime(2026, 12, 12, 10, 0, tzinfo=IST), datetime(2026, 12, 19, 0, 0, tzinfo=IST)),
+        # A Sunday.
+        (datetime(2026, 12, 13, 23, 0, tzinfo=IST), datetime(2026, 12, 20, 0, 0, tzinfo=IST)),
         # Friday 20:00 UTC is already Saturday in IST.
-        (datetime(2026, 12, 11, 20, 0, tzinfo=UTC), datetime(2026, 12, 18, 0, 0, tzinfo=IST)),
+        (datetime(2026, 12, 11, 20, 0, tzinfo=UTC), datetime(2026, 12, 19, 0, 0, tzinfo=IST)),
     ],
 )
-def test_the_window_counts_weekdays_in_ist(registered: datetime, due: datetime) -> None:
+def test_the_window_counts_calendar_days_in_ist(registered: datetime, due: datetime) -> None:
     assert complaints.proof_due_at(registered) == due
 
 

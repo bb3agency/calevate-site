@@ -6,7 +6,7 @@ Three ways in, one path through `record_complaint`:
 * `settle_carrier_complaint`: the carrier's callback, queued by voice-runtime (`ucc_routes`).
 * `sweep_carrier_complaints`: once a day, every complaint the carrier registered lately, because
   "callbacks are the low-latency path, not the only path" and a lost one must not use up the
-  five-business-day window (plivo.com/docs/numbers/ucc.md, read 11 Dec 2026).
+  seven-day window (plivo.com/docs/numbers/ucc.md, read 18 Dec 2026).
 * `check_complaint_deadlines`: hourly, the complaints still owed proof whose deadline is near or
   past, paged until proof is sent.
 """
@@ -49,8 +49,9 @@ from apps.workers.email_render import account_reason, product_email
 log = get_logger(__name__)
 
 ENGINE: Final = "pipecat"
-#: How far back the daily sweep asks: past the 15-day block that follows a missed window, so a
-#: complaint whose callback was lost is still found while it can be answered.
+#: How far back the daily sweep asks: past day 24, when a complaint still unanswered gets the
+#: compliance ID revoked (`compliance/carrier_complaints`), so one whose callback was lost is
+#: still found while answering it can save the business.
 SWEEP_DAYS: Final = 30
 #: The most complaints one sweep reads; past it the operator is told the sweep stopped short.
 SWEEP_MOST: Final = 1000

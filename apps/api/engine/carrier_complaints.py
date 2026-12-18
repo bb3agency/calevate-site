@@ -5,9 +5,9 @@ their own telecom provider; the complaint reaches the carrier that rents the cal
 and the carrier forwards it to us. This module is the only place that knows the carrier's shape
 of one: everything else reads `CarrierComplaint`.
 
-VERIFIED-VENDOR-DOCS, read 11 Dec 2026: plivo.com/docs/numbers/ucc.md (the API, the callback
-and its parameters) and plivo.com/docs/voice/concepts/ucc-management.md (the five-business-day
-proof window, the escalation, "remove the complainant immediately").
+VERIFIED-VENDOR-DOCS, read 18 Dec 2026: plivo.com/docs/numbers/ucc.md (the API, the callback
+and its parameters) and plivo.com/docs/voice/concepts/ucc-management.md (the seven-day proof
+window, the escalation, "remove the complainant immediately").
 """
 
 from __future__ import annotations

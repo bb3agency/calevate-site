@@ -146,7 +146,7 @@ export const ADMIN_NAV: NavGroup[] = [
       },
       {
         // Complaints the phone company forwarded about a client's calls (TRAI's UCC process):
-        // proof is due within five business days.
+        // proof is due within seven days.
         href: "/admin/call-complaints",
         label: "Call complaints",
         icon: ShieldAlert,

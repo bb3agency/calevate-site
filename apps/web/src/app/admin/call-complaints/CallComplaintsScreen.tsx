@@ -91,7 +91,7 @@ export function CallComplaintsScreen() {
                   The first is due <b>{formatIST(firstDue)}</b>.{" "}
                 </>
               ) : null}
-              Phone company complaints about client calls. Proof due in 5 business days.
+              Phone company complaints about client calls. Proof due in 7 days.
             </>
           )
         }

@@ -85,7 +85,7 @@ class ConsentEvidenceOut(Strict):
     captured_at: Instant
     expires_at: Instant | None
     call_id: UUID | None
-    #: A grant inside the six months before the complaint: the only kind the carrier accepts.
+    #: A grant inside the six months before the complaint, the safer proof (`OPT_IN_VALID_DAYS`).
     in_window: bool
 
 
