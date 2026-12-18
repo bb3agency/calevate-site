@@ -20,6 +20,7 @@ import {
 import { CARD } from "@/components/console/dataTable";
 import { EmptySketch } from "@/components/console/emptySketch";
 import { EmptyState } from "@/components/console/emptyState";
+import { Why } from "@/components/why";
 import type { WriteAccess } from "@/lib/api/hooks";
 import {
   DELIVERY_STATUSES,
@@ -355,6 +356,10 @@ export function DeliveryLog({
                     </ActionButton>
                   )}
                   </span>
+                  {/* The reason a row did not arrive, worded by the server for its kind. */}
+                  {delivery.why ? (
+                    <Why className="mt-1 max-sm:text-right">{delivery.why}</Why>
+                  ) : null}
                 </td>
                 <td data-label="Tries" className={`py-3 tabular-nums text-ink-muted ${CARD.field}`}>
                   {delivery.attempts}

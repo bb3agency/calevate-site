@@ -38,8 +38,7 @@ these webhooks share them.
   `Sec-Fetch-Site` is refused), and never with more than their maker's own permissions.
   They expire after 90 days unless renewed.
 
-`api_version` on webhook envelopes (§1.2) carries the same date; it is added by the
-events lane (W2.4) beside the event rows it owns.
+`api_version` on every webhook envelope (§1.2) carries the same date.
 
 ---
 
@@ -66,12 +65,13 @@ All eleven fire. `GET /v1/integrations/events` returns the list you may subscrib
 ### 1.2 The envelope
 
 Every delivery is one JSON object with the same top-level keys, regardless of event
-type: the five below, `event_id` (see the second point after the example), and `"test":
+type: the six below, `event_id` (see the second point after the example), and `"test":
 true` on a test delivery only (§1.5):
 
 ```json
 {
   "id": "0198c9a4-3f0e-7d21-9b4a-8c2e51d0af37",
+  "api_version": "2026-12-01",
   "event": "lead.created",
   "account_id": "0198c2b1-77aa-7b90-8d13-402f9e6c1b55",
   "created_at": "2026-08-11T09:14:03.512345+00:00",
@@ -89,6 +89,8 @@ true` on a test delivery only (§1.5):
   *same* `id`. Deduplicate on `id` and you deduplicate retries — while two genuine
   updates to the same lead keep distinct ids and both get through. Do not deduplicate
   on `data.lead_id`.
+- **`api_version` is the dated version of this shape** (§0). Within a version keys are only
+  added, so ignore keys you do not know.
 - **`event_id` is the event's id**, the same on every endpoint the event is sent to and
   the `id` the events feed serves it under (§1.8). Use it when you take the same events
   by webhook and by the feed, or at two endpoints. Absent only on a delivery queued before

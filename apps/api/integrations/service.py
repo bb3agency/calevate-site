@@ -109,6 +109,7 @@ from apps.api.integrations.egress_guard import (
     egress_client,
 )
 from apps.api.integrations.payload import FIELDS_KEY, event_value
+from apps.api.public_api.version import CURRENT_VERSION
 from apps.api.reliability.service import enqueue_outbox, enqueue_outbox_once
 
 log = get_logger(__name__)
@@ -254,6 +255,10 @@ def subscribed_endpoint_sql(alias: str) -> str:
 #: same name as `OUTBOUND_WEBHOOK_JOB` for its own call site, and the registration guard
 #: is what keeps the two agreeing with `settings.FUNCTIONS`.
 OUTBOUND_WEBHOOK_JOB = "deliver_outbound_webhook"
+
+#: Every webhook body's shape is the public API's current dated version: there is one, and
+#: an endpoint is not pinned to a key that could name an older one.
+WEBHOOK_API_VERSION: Final = CURRENT_VERSION
 
 SIGNATURE_HEADER = "X-Whyb-Signature"
 TIMESTAMP_HEADER = "X-Whyb-Timestamp"
@@ -453,6 +458,9 @@ def build_envelope(
     """
     envelope: dict[str, Any] = {
         "id": str(delivery_id),
+        # The dated version this body's shape belongs to (docs/WEBHOOKS.md §0), the one the
+        # public API answers in.
+        "api_version": WEBHOOK_API_VERSION,
         "event": event,
         "account_id": str(tenant_id),
         "created_at": occurred_at or datetime.now(UTC).isoformat(),
@@ -1243,6 +1251,7 @@ async def deactivate_endpoint(session: AsyncSession, *, endpoint_id: UUID) -> bo
         {"id": endpoint_id},
     )
     if rowcount_of(result) == 1:
+        await _forget_leadsquared_keys(session, endpoint_id=endpoint_id)
         return True
     exists = (
         await session.execute(
@@ -1252,6 +1261,21 @@ async def deactivate_endpoint(session: AsyncSession, *, endpoint_id: UUID) -> bo
     if exists is None:
         raise ProblemError.not_found("Endpoint")
     return False
+
+
+async def _forget_leadsquared_keys(session: AsyncSession, *, endpoint_id: UUID) -> None:
+    """A stopped LeadSquared destination's sealed keys go with it. Nothing re-activates an
+    endpoint (connecting again seals new keys), so keys left behind would be held with no
+    use; kept only while another active destination still sends with them."""
+    await session.execute(
+        text(
+            "DELETE FROM integration_credentials c USING outbound_webhooks w "
+            "WHERE w.id = :id AND w.kind = :kind AND c.id::text = w.secret_ref "
+            "AND NOT EXISTS (SELECT 1 FROM outbound_webhooks o WHERE o.active "
+            "AND o.secret_ref = w.secret_ref AND o.id <> w.id)"
+        ),
+        {"id": endpoint_id, "kind": LEADSQUARED_KIND},
+    )
 
 
 @dataclass(frozen=True, slots=True)

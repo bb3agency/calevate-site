@@ -412,6 +412,52 @@ def _webhook_failure_detail(source: str | None, reason: str | None, attempts: in
     )
 
 
+def delivery_failure_detail(
+    *, kind: str, source: str | None, reason: str | None, attempts: int
+) -> str:
+    """One failed delivery → what the owner can do about it, worded for its kind."""
+    if kind == "google_sheets":
+        return _sheet_failure_detail(reason)
+    if kind == "leadsquared":
+        return LEADSQUARED_FAILURE_REMEDIES.get(
+            str(reason),
+            "LeadSquared did not accept it after several tries. We keep the lead here; "
+            "check that LeadSquared is up, then send it again from the delivery log.",
+        )
+    return _webhook_failure_detail(source, reason, attempts)
+
+
+#: Why a delivery was deliberately not sent (`skipped`) or is being kept (`held`), by the
+#: reason the worker recorded.
+DELIVERY_NOT_SENT_WORDS: dict[str, str] = {
+    "leadsquared_no_phone": LEADSQUARED_FAILURE_REMEDIES["leadsquared_no_phone"],
+    "leadsquared_not_in_this_call": (
+        "This call did not capture any of the details you chose to send to LeadSquared."
+    ),
+    "endpoint_paused": (
+        "This destination is paused after three days of failures. Resume it to send this."
+    ),
+    "recording_opt_in_withdrawn": "You stopped sending recording links to this destination.",
+    "recording_unavailable": "The recording is no longer kept, so there was no link to send.",
+}
+
+
+def delivery_why(
+    *, status: str | None, kind: str, source: str | None, reason: str | None, attempts: int
+) -> str | None:
+    """The delivery log's "Why?" for a row that did not arrive, or None for one that did
+    or is still being tried."""
+    if status == "failed":
+        return delivery_failure_detail(
+            kind=kind, source=source, reason=reason, attempts=max(attempts, 1)
+        )
+    if status in ("skipped", "held"):
+        if reason is None:
+            return "This destination was switched off before it was sent."
+        return DELIVERY_NOT_SENT_WORDS.get(reason)
+    return None
+
+
 async def failed_deliveries(
     session: AsyncSession, *, limit: int = DEFAULT_LIMIT
 ) -> AttentionSource:
@@ -443,21 +489,17 @@ async def failed_deliveries(
     items: list[AttentionItem] = []
     for delivery_id, event_type, attempts, last_at, source, kind, reason, _matched in rows:
         title = delivery_title(str(kind), str(event_type))
+        detail = delivery_failure_detail(
+            kind=str(kind), source=source, reason=reason, attempts=int(attempts or 1)
+        )
+        # `rule` is what the client-facing screens group and filter on. Naming the reason
+        # here is what lets a support person see six identical `sheet_not_shared` rows and
+        # fix one thing.
         if kind == "google_sheets":
-            detail = _sheet_failure_detail(reason)
-            # `rule` is what the client-facing screens group and filter on. Naming the
-            # reason here is what lets a support person see six identical
-            # `sheet_not_shared` rows and fix one thing.
             rule = reason if reason in SHEET_FAILURE_REMEDIES else None
         elif kind == "leadsquared":
-            detail = LEADSQUARED_FAILURE_REMEDIES.get(
-                str(reason),
-                "LeadSquared did not accept it after several tries. We keep the lead here; "
-                "check that LeadSquared is up, then send it again from the delivery log.",
-            )
             rule = reason if reason in LEADSQUARED_FAILURE_REMEDIES else None
         else:
-            detail = _webhook_failure_detail(source, reason, int(attempts or 1))
             rule = None
         items.append(
             AttentionItem(

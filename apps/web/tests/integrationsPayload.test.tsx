@@ -395,3 +395,21 @@ describe("changing what a destination is sent", () => {
     expect(await screen.findByText("Saved")).toBeTruthy();
   });
 });
+
+describe("why a delivery did not arrive", () => {
+  it("is behind a Why? on the row, in the server's words", async () => {
+    const why = "LeadSquared refused your keys. Reconnect it on the Integrations page.";
+    await renderClientPage(page, {
+      ...routes(),
+      "/v1/integrations/deliveries": [
+        delivery({ id: "d2", status: "failed", payload_stored: false, why }),
+        delivery({ id: "d3" }),
+      ],
+    });
+    const log = await screen.findByRole("region", { name: "Delivery log" });
+    const toggles = within(log).getAllByText("Why?");
+    expect(toggles).toHaveLength(1);
+    fireEvent.click(toggles[0]!);
+    expect(within(log).getByText(why)).toBeTruthy();
+  });
+});

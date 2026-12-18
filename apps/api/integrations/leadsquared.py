@@ -13,9 +13,19 @@ VERIFIED-VENDOR-DOCS, read 30 Oct 2026:
   (apidocs.leadsquared.com/capture-lead). An upsert, so a retried delivery updates the
   same lead rather than creating a second one.
 * The host is the account's region (help.leadsquared.com/how-do-i-obtain-api-access-keys-
-  in-leadsquared, updated 10 Apr 2025): `api` (Singapore), `api-us11`, `api-in21` (Mumbai),
-  `api-in22` (Hyderabad), `api-ir31`, `api-ca12`, all `.leadsquared.com`. Keys and host are
-  under My Profile → Settings → API and Webhooks.
+  in-leadsquared, updated 07 Dec 2026): `api` (Singapore), `api-us11`, `api-in21` (Mumbai),
+  `api-in22` (Hyderabad), `api-ir31`, `api-ca12`, `api-me61` (Middle East), all
+  `.leadsquared.com`. Keys and host are under My Profile → Settings → API and Webhooks.
+* `GET https://{host}/v2/LeadManagement.svc/LeadsMetaData.Get?accessKey=…&secretKey=…`
+  lists every lead field as a JSON array of objects carrying `SchemaName`;
+  `excludeOptionSets=1` leaves out dropdown values (apidocs.leadsquared.com/meta-data, read
+  18 Dec 2026). It changes nothing, so connecting reads it to prove the keys and the field
+  names before anything is saved. 401 is bad keys (apidocs.leadsquared.com/get-lead-field-
+  properties).
+* `ProspectActivity.svc/Create` posts an activity, but its page says nothing about
+  duplicates (apidocs.leadsquared.com/post-an-activity-to-lead, read 18 Dec 2026), so a
+  retried post after a lost answer could log the call twice; call results go into lead
+  fields through the Lead.Capture upsert instead.
 * Leads changed through the Update Lead API do not fire update-based webhooks or automations
   unless the call carries `postUpdatedLead=true` (apidocs.leadsquared.com/update-a-lead).
   We write with Lead.Capture, not Lead.Update, and subscribe to nothing but lead create, so
@@ -36,8 +46,12 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
-from typing import Any, Final
+from typing import Any, Final, Literal
+from urllib.parse import urlencode
 
+import httpx
+
+from apps.api.integrations.egress_guard import egress_client, read_capped
 from apps.api.integrations.payload import event_value
 
 #: The documented API hosts. A host outside this set is refused before a key is sent.
@@ -49,8 +63,10 @@ API_HOSTS: Final = frozenset(
         "api-in22.leadsquared.com",
         "api-ir31.leadsquared.com",
         "api-ca12.leadsquared.com",
+        "api-me61.leadsquared.com",
     }
 )
+METADATA_PATH: Final = "/v2/LeadManagement.svc/LeadsMetaData.Get"
 CAPTURE_PATH: Final = "/v2/LeadManagement.svc/Lead.Capture"
 CHANNEL: Final = "leadsquared"
 KIND: Final = "leadsquared"
@@ -69,6 +85,14 @@ SKIPPED_REASONS: Final = frozenset({NO_PHONE_REASON, NOT_IN_THIS_CALL_REASON})
 
 #: A LeadSquared schema name: `FirstName`, `mx_Call_Outcome`.
 _ATTRIBUTE = re.compile(r"^[A-Za-z][A-Za-z0-9_]{0,63}$")
+
+#: The attributes that decide WHICH lead a capture lands on. We send `Phone` and
+#: `SearchBy=Phone` on every capture; a mapped `Phone` would send the attribute twice, a
+#: mapped `SearchBy` would change the match, and with a `ProspectID` beside the email and the
+#: phone LeadSquared ignores `SearchBy` (apidocs.leadsquared.com/capture-lead). Any of them
+#: could turn the retry of one capture into a second lead. `EmailAddress` stays mappable:
+#: the same page says `SearchBy` overrides the email-first order.
+MATCH_ATTRIBUTES: Final = frozenset({"phone", "searchby", "prospectid"})
 
 #: Which of OUR event fields fill which LeadSquared attribute when the client chose none.
 DEFAULT_FIELDS: Final[dict[str, dict[str, str]]] = {
@@ -91,6 +115,11 @@ def host_of(raw: object) -> str | None:
 
 def valid_attribute(name: str) -> bool:
     return bool(_ATTRIBUTE.match(name))
+
+
+def match_attribute(name: str) -> bool:
+    """Whether `name` is one of the attributes the lead is matched on (`MATCH_ATTRIBUTES`)."""
+    return name.lower() in MATCH_ATTRIBUTES
 
 
 def seal_keys(access_key: str, secret_key: str) -> str:
@@ -130,6 +159,8 @@ def capture_body(
         value = event_value(data, ours)
         if value is None or value == "" or not valid_attribute(attribute):
             continue
+        if match_attribute(attribute):
+            continue
         attributes.append({"Attribute": attribute, "Value": str(value)})
     if not attributes and not event.startswith("lead."):
         return None
@@ -144,6 +175,72 @@ def capture_ok(body: object) -> bool:
     return isinstance(body, dict) and body.get("Status") == "Success"
 
 
+#: The connection check's whole budget. The owner is waiting on the Connect button.
+CHECK_TIMEOUT_S: Final = 10.0
+#: The most of the field list read. An account past it still connects; its field names are
+#: then taken as typed, because the list we hold is incomplete.
+METADATA_MAX_BYTES: Final = 4 * 1024 * 1024
+
+
+@dataclass(frozen=True, slots=True)
+class ConnectionCheck:
+    verdict: Literal["ok", "keys_refused", "unreachable"]
+    #: Every lead field, by its lower-case schema name, spelled as LeadSquared spells it.
+    #: None when the list could not be read whole.
+    schema_names: dict[str, str] | None = None
+
+
+def metadata_url(host: str, keys: Keys) -> str:
+    query = urlencode(
+        {"accessKey": keys.access_key, "secretKey": keys.secret_key, "excludeOptionSets": "1"}
+    )
+    return f"https://{host}{METADATA_PATH}?{query}"
+
+
+def _schema_names(body: object) -> dict[str, str] | None:
+    if not isinstance(body, list):
+        return None
+    names = {
+        field["SchemaName"].lower(): field["SchemaName"]
+        for field in body
+        if isinstance(field, dict) and isinstance(field.get("SchemaName"), str)
+    }
+    return names or None
+
+
+async def check_connection(
+    *, host: str, keys: Keys, client: httpx.AsyncClient | None = None
+) -> ConnectionCheck:
+    """Read the account's lead fields: proves the keys against this host and returns the
+    field names, without writing anything to the account. Raises nothing."""
+    owns_client = client is None
+    http = client or egress_client(timeout=CHECK_TIMEOUT_S, follow_redirects=False)
+    try:
+        request = http.build_request("GET", metadata_url(host, keys), timeout=CHECK_TIMEOUT_S)
+        capped = await read_capped(
+            http, request, max_bytes=METADATA_MAX_BYTES, deadline_s=CHECK_TIMEOUT_S
+        )
+    except (httpx.HTTPError, TimeoutError):
+        return ConnectionCheck(verdict="unreachable")
+    finally:
+        if owns_client:
+            await http.aclose()
+    status = capped.response.status_code
+    if status == 401:
+        return ConnectionCheck(verdict="keys_refused")
+    if status != 200:
+        return ConnectionCheck(verdict="unreachable")
+    if capped.overflowed:
+        return ConnectionCheck(verdict="ok")
+    try:
+        names = _schema_names(capped.response.json())
+    except ValueError:
+        return ConnectionCheck(verdict="unreachable")
+    if names is None:
+        return ConnectionCheck(verdict="unreachable")
+    return ConnectionCheck(verdict="ok", schema_names=names)
+
+
 __all__ = [
     "API_HOSTS",
     "AUTH_FAILED_REASON",
@@ -152,16 +249,22 @@ __all__ = [
     "DEFAULT_FIELDS",
     "EVENTS",
     "KIND",
+    "MATCH_ATTRIBUTES",
+    "METADATA_PATH",
     "NOTHING_TO_WRITE_REASON",
     "NOT_IN_THIS_CALL_REASON",
     "NO_CREDENTIAL_REASON",
     "NO_PHONE_REASON",
     "REJECTED_REASON",
     "SKIPPED_REASONS",
+    "ConnectionCheck",
     "Keys",
     "capture_body",
     "capture_ok",
+    "check_connection",
     "host_of",
+    "match_attribute",
+    "metadata_url",
     "open_keys",
     "phone_value",
     "seal_keys",

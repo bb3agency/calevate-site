@@ -48,6 +48,7 @@ from apps.api.core.errors import ProblemError
 from apps.api.core.rbac import permission_meta
 from apps.api.core.schemas import Strict
 from apps.api.core.stepup import ClientActionCode, client_confirmation
+from apps.api.crm.attention import delivery_why
 from apps.api.db.base import uuid7
 from apps.api.integrations import breaker, service
 from apps.api.integrations import events as integration_events
@@ -293,6 +294,9 @@ class DeliveryOut(Strict):
     is_test: bool = False
     # Which destination it was for, so a screen can group or filter by it.
     endpoint_id: UUID | None = None
+    # Why a failed, skipped or held delivery did not arrive, in a sentence the owner can act
+    # on. None for one that arrived or is still being tried.
+    why: str | None = None
 
 
 class DeliveryResendOut(Strict):
@@ -855,6 +859,46 @@ class LeadSquaredEndpointOut(Strict):
     active: bool
 
 
+async def _checked_leadsquared_fields(
+    *, host: str, keys: lsq.Keys, fields: dict[str, str]
+) -> dict[str, str]:
+    """Read the account's field list before anything is saved, so wrong keys or a field
+    LeadSquared does not have are refused at Connect rather than on every lead after it.
+    Returns `fields` with each name spelled as LeadSquared spells it."""
+    check = await lsq.check_connection(host=host, keys=keys)
+    if check.verdict == "keys_refused":
+        raise ProblemError(
+            kind="validation",
+            code="leadsquared_keys_refused",
+            title="LeadSquared did not accept these keys",
+            detail="Nothing was saved. Check the access key, the secret key and the API host.",
+            remediation="In LeadSquared: My Profile → Settings → API and Webhooks.",
+            fields=[{"field": "access_key", "rule": "leadsquared_keys", "message": "Refused"}],
+        )
+    if check.verdict == "unreachable":
+        raise ProblemError(
+            kind="dependency",
+            code="integration_unreachable",
+            title="LeadSquared did not answer",
+            detail="We couldn't check your keys with LeadSquared just now. Nothing was saved.",
+            remediation="Try again in a minute.",
+        )
+    if check.schema_names is None:
+        return fields
+    unknown = [name for name in fields if name.lower() not in check.schema_names]
+    if unknown:
+        raise ProblemError(
+            kind="validation",
+            code="leadsquared_field_unknown",
+            title="Your LeadSquared has no field by that name",
+            detail="Use the field's schema name, like mx_Call_Outcome: " + ", ".join(unknown),
+            fields=[
+                {"field": "fields", "rule": "leadsquared_field", "message": n} for n in unknown
+            ],
+        )
+    return {check.schema_names[name.lower()]: ours for name, ours in fields.items()}
+
+
 @router.post(
     "/endpoints/leadsquared",
     response_model=LeadSquaredEndpointOut,
@@ -866,8 +910,13 @@ class LeadSquaredEndpointOut(Strict):
         "(sealed, never shown again) and sends the chosen events to it: a new lead becomes "
         "or updates a LeadSquared lead matched on the phone number, and a call's result "
         "fills the LeadSquared fields you name. Refused with `leadsquared_host_unknown` for "
-        "a host LeadSquared does not publish, and `leadsquared_call_needs_a_field` when a "
-        "call event is chosen with no field to write it to."
+        "a host LeadSquared does not publish, `leadsquared_call_needs_a_field` when a "
+        "call event is chosen with no field to write it to, `leadsquared_field_reserved` for "
+        "Phone, SearchBy or ProspectID (the lead is matched on them), "
+        "`leadsquared_keys_refused` when LeadSquared does not accept the keys, "
+        "`leadsquared_field_unknown` for a field the account does not have, and 503 "
+        "`integration_unreachable` when LeadSquared did not answer. Nothing is saved on a "
+        "refusal."
     ),
 )
 async def create_leadsquared_endpoint(
@@ -904,6 +953,20 @@ async def create_leadsquared_endpoint(
             detail="Field names are letters, digits and underscores, like mx_Call_Outcome.",
             fields=[{"field": "fields", "rule": "attribute", "message": name} for name in bad],
         )
+    matched_on = [name for name in payload.fields if lsq.match_attribute(name)]
+    if matched_on:
+        raise ProblemError(
+            kind="validation",
+            code="leadsquared_field_reserved",
+            title="We match leads on that field",
+            detail=(
+                "Phone, SearchBy and ProspectID pick which lead is updated. Choose another field."
+            ),
+            fields=[
+                {"field": "fields", "rule": "match_attribute", "message": name}
+                for name in matched_on
+            ],
+        )
     call_events = [event for event in payload.events if event.startswith("call.")]
     if call_events and not payload.fields:
         raise ProblemError(
@@ -915,6 +978,11 @@ async def create_leadsquared_endpoint(
             fields=[{"field": "fields", "rule": "required_for_calls", "message": "none"}],
         )
     service.assert_leadsquared_events(list(payload.events))
+    fields = await _checked_leadsquared_fields(
+        host=host,
+        keys=lsq.Keys(access_key=payload.access_key.strip(), secret_key=payload.secret_key.strip()),
+        fields=dict(payload.fields),
+    )
 
     credential = await creds.create_credential(
         session,
@@ -925,7 +993,7 @@ async def create_leadsquared_endpoint(
         non_secret={"api_host": host},
     )
     endpoint_id = uuid7()
-    mapping = {"api_host": host, "fields": dict(payload.fields)}
+    mapping = {"api_host": host, "fields": fields}
     await session.execute(
         text(
             "INSERT INTO outbound_webhooks (id, tenant_id, kind, url, secret_ref, events, "
@@ -963,7 +1031,7 @@ async def create_leadsquared_endpoint(
         kind=lsq.KIND,
         api_host=host,
         events=list(payload.events),
-        fields=dict(payload.fields),
+        fields=fields,
         active=True,
     )
 
@@ -1233,7 +1301,7 @@ async def list_deliveries(
                 "(d.status = 'failed' AND w.active AND NOT d.is_test "
                 "  AND EXISTS (SELECT 1 FROM outbox_messages m "
                 "  WHERE m.id = d.outbox_message_id AND m.payload <> '{}'::jsonb)), "
-                "d.is_test, d.endpoint_id "
+                "d.is_test, d.endpoint_id, w.kind, d.source, d.reason "
                 "FROM webhook_deliveries d JOIN outbound_webhooks w ON w.id = d.endpoint_id "
                 "WHERE d.direction = 'out' "
                 "AND d.endpoint_id IN (SELECT id FROM outbound_webhooks) "
@@ -1263,6 +1331,9 @@ async def list_deliveries(
             resendable=bool(r[8]),
             is_test=bool(r[9]),
             endpoint_id=r[10],
+            why=delivery_why(
+                status=r[2], kind=str(r[11]), source=r[12], reason=r[13], attempts=int(r[3] or 0)
+            ),
         )
         for r in rows
     ]

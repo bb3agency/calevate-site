@@ -61,6 +61,30 @@ def verify(secret: str, header: str, body: bytes) -> bool:
                         hashlib.sha256).hexdigest().encode()
     return any(hmac.compare_digest(expected, s.encode()) for s in sigs)`;
 
+const ENVELOPE = `{
+  "id": "0198c9a4-3f0e-7d21-9b4a-8c2e51d0af37",
+  "api_version": "${API_VERSION}",
+  "event": "lead.created",
+  "account_id": "0198c2b1-77aa-7b90-8d13-402f9e6c1b55",
+  "created_at": "2026-08-11T09:14:03.512345+00:00",
+  "data": {
+    "lead_id": "0198c9a4-3ef1-7c02-a5d6-1f7b30c88e21",
+    "phone": "[redacted]",
+    "name": "Ravi Kumar",
+    "source": "webhook",
+    "status": "new"
+  },
+  "event_id": "0198c9a4-3ee0-7a11-8c3d-5b9e20f1c7a4"
+}`;
+
+/** Every header a delivery carries (`integrations/service.deliver`). */
+const HEADERS = `Content-Type: application/json
+X-Whyb-Signature: t=1754903643,v1=5f0c…
+X-Whyb-Timestamp: 1754903643
+X-Whyb-Event: lead.created
+X-Whyb-Delivery: 0198c9a4-3f0e-7d21-9b4a-8c2e51d0af37
+User-Agent: Whyb-Webhooks/1`;
+
 const CONVENTIONS: readonly { term: string; detail: string }[] = [
   {
     term: "Keys",
@@ -224,9 +248,17 @@ export default function DevelopersPage() {
                 X-Calevate-* headers for now; move to the X-Whyb-* names.
               </p>
               <Sample label="Checking a signature in Python">{VERIFY}</Sample>
+              <Sample label="Headers on every delivery">{HEADERS}</Sample>
+              <p>
+                The body is one JSON object. api_version names the shape it follows; within a
+                version we only add keys, so ignore ones you do not know. A test delivery also
+                carries &quot;test&quot;: true.
+              </p>
+              <Sample label="A delivery body">{ENVELOPE}</Sample>
               <p>
                 Only a 2xx counts as delivered and redirects are not followed. Deduplicate on the
-                envelope’s id, which stays the same across retries.
+                envelope’s id, which stays the same across retries. Use event_id when you take
+                the same event at two places, or from the events feed too.
               </p>
             </div>
           </div>
