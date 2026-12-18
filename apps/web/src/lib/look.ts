@@ -79,6 +79,7 @@ const CONVERTED: readonly LookRoute[] = [
   { path: "/admin/tenants/*/call-handling" },
   { path: "/admin/tenants/*/llm-model" },
   { path: "/admin/tenants/*/numbers" },
+  { path: "/admin/tenants/*/kyc" },
   { path: "/admin/ops/kit" },
   { path: "/admin/health" },
   { path: "/admin/holds" },

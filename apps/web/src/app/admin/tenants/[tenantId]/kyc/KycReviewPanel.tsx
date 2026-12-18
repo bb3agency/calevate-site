@@ -1,10 +1,12 @@
 "use client";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
+import { PanelSections, Panel } from "@/components/console/panel";
 import { Section } from "@/components/console/section";
-import { useState } from "react";
+import { StatusPill } from "@/components/console/statusPill";
+import { useState, type ReactNode } from "react";
 
-import { FIELD, FIELD_HINT, FIELD_LABEL, NoticeBox, ProblemNotice, SECONDARY_BUTTON, formatIST } from "@/components/ui";
+import { FIELD, FIELD_HINT, FIELD_LABEL, NoticeBox, ProblemNotice, SECONDARY_BUTTON, Skeleton, formatIST } from "@/components/ui";
 import type { AdminAccess } from "@/app/admin/access";
 import { KYC_STATUS_COPY, isKnownKycStatus } from "@/lib/api/kyc";
 import { lookup } from "@/lib/lookup";
@@ -16,6 +18,8 @@ import {
   useSetDigiLockerRequirement,
   type AdminKyc,
 } from "@/lib/api/kycReview";
+
+import { FoldedPanel } from "../FoldedPanel";
 
 const ID_TYPE_LABEL: Record<string, string> = { aadhaar: "Aadhaar", pan: "PAN" };
 const KIND_LABEL: Record<string, string> = {
@@ -37,14 +41,31 @@ export const VERIFY_PAN_URL = "https://eportal.incometax.gov.in/iec/foservices/#
  */
 export function KycReviewPanel({ tenantId, access }: { tenantId: string; access: AdminAccess }) {
   const kyc = useAdminTenantKyc(tenantId);
-  if (kyc.error) return <ProblemNotice error={kyc.error} onRetry={() => void kyc.refetch()} />;
+  if (kyc.error)
+    return (
+      <Panel>
+        <ProblemNotice error={kyc.error} onRetry={() => void kyc.refetch()} />
+      </Panel>
+    );
+  if (!kyc.data)
+    return (
+      <Panel>
+        <Skeleton rows={6} label="Loading the verification review" />
+      </Panel>
+    );
+  return <ReviewCard tenantId={tenantId} record={kyc.data} access={access} />;
+}
+
+/** "Require DigiLocker", beside the review. Says nothing while unread: the review says why. */
+export function DigiLockerPanel({ tenantId, access }: { tenantId: string; access: AdminAccess }) {
+  const kyc = useAdminTenantKyc(tenantId);
   if (!kyc.data) return null;
-  return (
-    <div className="space-y-5">
-      <ReviewCard tenantId={tenantId} record={kyc.data} access={access} />
-      <DigiLockerCard tenantId={tenantId} record={kyc.data} access={access} />
-    </div>
-  );
+  return <DigiLockerCard tenantId={tenantId} record={kyc.data} access={access} />;
+}
+
+/** The client has sent their papers and nobody here has answered. */
+export function awaitsDecision(record: AdminKyc): boolean {
+  return record.status === "submitted" || record.status === "in_review";
 }
 
 /** The status as the KYC page's own pill names it; a status this build does not know, as itself. */
@@ -64,14 +85,19 @@ function ReviewCard({ tenantId, record, access }: { tenantId: string; record: Ad
   const [panChecked, setPanChecked] = useState(false);
   const [opening, setOpening] = useState<string | null>(null);
   const [openError, setOpenError] = useState<unknown>(null);
-  const waiting = record.status === "submitted" || record.status === "in_review";
+  const waiting = awaitsDecision(record);
+  const known = record.status !== null && isKnownKycStatus(record.status) ? KYC_STATUS_COPY[record.status] : null;
   const business = record.documents.find((document) => document.slot === "business");
   const documentReview = record.kyc_path === "manual";
 
   return (
-    <Section title="Verification review">
-      <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-body">
-        <Fact label="Status" value={kycStatusLabel(record.status)} />
+    <Section panel headingLevel={3} title="Verification review">
+      <PanelSections>
+      <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-body sm:grid-cols-3">
+        <Fact
+          label="Status"
+          value={<StatusPill tone={known?.tone ?? "neutral"}>{kycStatusLabel(record.status)}</StatusPill>}
+        />
         <Fact label="Path" value={record.kyc_path === "digilocker" ? "DigiLocker" : record.kyc_path === "manual" ? "Document review" : "—"} />
         <Fact label="Legal name" value={record.legal_business_name ?? "—"} />
         <Fact label="GST" value={record.gst_registered === null ? "—" : record.gst_registered ? `Yes, ${record.gstin ?? ""}` : "No"} />
@@ -95,6 +121,7 @@ function ReviewCard({ tenantId, record, access }: { tenantId: string; record: Ad
         {record.verified_name && (
           <Fact
             label="DigiLocker name"
+            tone={record.name_match === false ? "danger" : undefined}
             value={`${record.verified_name}${record.name_match === false ? " — does not match the owner" : record.name_match ? " — matches" : ""}`}
           />
         )}
@@ -110,7 +137,8 @@ function ReviewCard({ tenantId, record, access }: { tenantId: string; record: Ad
         />
       </dl>
 
-      <h3 className="mt-4 text-body font-semibold text-ink">Files</h3>
+      <div>
+      <h4 className="text-body font-semibold text-ink">Files</h4>
       {record.documents.length === 0 ? (
         <p className="text-body text-ink-muted">No files on record.</p>
       ) : (
@@ -147,9 +175,10 @@ function ReviewCard({ tenantId, record, access }: { tenantId: string; record: Ad
       ) : (
         <ProblemNotice error={openError} />
       )}
+      </div>
 
       {waiting && (
-        <div className="mt-4 space-y-3">
+        <div className="space-y-3">
           {documentReview && (
             <NoticeBox tone="neutral" title="Check the PAN at Income Tax before approving">
               <ol className="mt-1 list-decimal space-y-1 pl-5">
@@ -234,6 +263,7 @@ function ReviewCard({ tenantId, record, access }: { tenantId: string; record: Ad
           <ProblemNotice error={review.error} />
         </div>
       )}
+      </PanelSections>
     </Section>
   );
 }
@@ -243,7 +273,11 @@ function DigiLockerCard({ tenantId, record, access }: { tenantId: string; record
   const setFeedback = useActionFeedback(set, { errorDisplay: "inline" });
   const [reason, setReason] = useState("");
   return (
-    <Section title="Require DigiLocker">
+    <FoldedPanel
+      title="Require DigiLocker"
+      subtitle={!record.digilocker_required ? "Off" : record.digilocker_outstanding ? "On, waiting for the client" : "On, done"}
+      defaultOpen={record.digilocker_required && record.digilocker_outstanding}
+    >
       <p className="text-body text-ink">
         Pauses outgoing calls until they finish DigiLocker. Incoming calls carry on.
       </p>
@@ -270,6 +304,7 @@ function DigiLockerCard({ tenantId, record, access }: { tenantId: string; record
             <input className={FIELD} value={reason} onChange={(event) => setReason(event.target.value)} maxLength={500} />
           </label>
           <ActionButton
+            variant="secondary"
             status={setFeedback.status}
             successLabel="Required"
             disabled={!access.allowed || !reason.trim()}
@@ -280,15 +315,15 @@ function DigiLockerCard({ tenantId, record, access }: { tenantId: string; record
         </div>
       )}
       <ProblemNotice error={set.error} />
-    </Section>
+    </FoldedPanel>
   );
 }
 
-function Fact({ label, value }: { label: string; value: string }) {
+function Fact({ label, value, tone }: { label: string; value: ReactNode; tone?: "danger" }) {
   return (
     <div className="min-w-0">
-      <dt className="text-meta font-medium text-ink-muted">{label}</dt>
-      <dd className="text-ink [overflow-wrap:anywhere]">{value}</dd>
+      <dt className="text-meta text-ink-muted">{label}</dt>
+      <dd className={`mt-0.5 [overflow-wrap:anywhere] ${tone === "danger" ? "font-semibold text-danger" : "text-ink"}`}>{value}</dd>
     </div>
   );
 }

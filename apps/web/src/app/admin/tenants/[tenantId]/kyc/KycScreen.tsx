@@ -3,8 +3,9 @@
 import { useActionFeedback } from "@/components/arc/feedback";
 import { Section } from "@/components/console/section";
 
-import { NoticeBox, ProblemNotice, Skeleton, formatIST } from "@/components/ui";
-import { PageHeader } from "@/components/console/pageHeader";
+import { Disclosure, NoticeBox, ProblemNotice, Skeleton, formatIST } from "@/components/ui";
+import { PageTop } from "@/components/console/pageTop";
+import { PageColumns, PageStack } from "@/components/console/panel";
 import { useAdminAccess } from "@/app/admin/access";
 import { Term } from "@/lib/glossary";
 import { useRecordKyc, useTenant, useTenantKyc } from "@/lib/api/admin";
@@ -15,11 +16,12 @@ import {
   isKnownKycStatus,
   type KycRecord,
 } from "@/lib/api/kyc";
+import { useAdminTenantKyc } from "@/lib/api/kycReview";
 
 import { StatusPill } from "@/components/admin/kit";
 import { FactList, SubHeading } from "./FactList";
 import { KycRecordForm } from "./KycRecordForm";
-import { KycReviewPanel } from "./KycReviewPanel";
+import { DigiLockerPanel, KycReviewPanel, awaitsDecision } from "./KycReviewPanel";
 import { recordStamp } from "./kycDraft";
 
 /**
@@ -29,6 +31,9 @@ import { recordStamp } from "./kycDraft";
  * Read through impersonation, written through the admin surface (D-22): there is no
  * admin-realm read of a tenant's KYC, because `org:read` keeps it visible in a read-only
  * session, and the write is `admin:tenants` with the tenant in the PATH.
+ *
+ * The client's submission and the decision on it are the page; our own record and the DigiLocker
+ * switch stand beside it, each behind the fact it holds today.
  */
 export function KycScreen({ tenantId }: { tenantId: string }) {
   const tenant = useTenant(tenantId).data;
@@ -38,26 +43,37 @@ export function KycScreen({ tenantId }: { tenantId: string }) {
   const save = useRecordKyc(tenantId);
   const saveFeedback = useActionFeedback(save, { errorDisplay: "inline" });
   const record = useTenantKyc(slug);
+  const review = useAdminTenantKyc(tenantId);
   const write = useAdminAccess("admin:tenants", "record an identity verification");
 
   // The tenant layout resolves this before mounting the page.
   if (!tenant) return null;
 
   return (
-    <div className="max-w-3xl space-y-10">
-      <PageHeader
-        title={
-          <>
+    <PageStack>
+      <PageTop
+        title="Identity verification"
+        // Not a plain title: the term explains itself on hover.
+        titleControl={
+          <span>
             Identity verification (<Term id="kyc" audience="operator" />)
-          </>
+          </span>
         }
         status={record.data && <OurPill record={record.data} />}
-        description="Needed before they get a number."
+        summary={
+          <>
+            {review.data && awaitsDecision(review.data) ? <b>Their papers wait for your decision. </b> : null}
+            Needed before they get a number.
+          </>
+        }
       />
 
-      <KycReviewPanel tenantId={tenantId} access={write} />
-
+      <PageColumns
+        side={
+          <>
       <Section
+        panel
+        headingLevel={3}
         title="Our identity check"
         description="Verified unlocks numbers, and outgoing calls on self-serve and trial."
         info={
@@ -68,7 +84,7 @@ export function KycScreen({ tenantId }: { tenantId: string }) {
           </p>
         }
       >
-        <div className="space-y-5">
+        <div className="space-y-4">
           {record.error && <ProblemNotice error={record.error} onRetry={() => record.refetch()} />}
 
           {record.isLoading ? (
@@ -91,8 +107,13 @@ export function KycScreen({ tenantId }: { tenantId: string }) {
           ) : (
             <>
               <OnFile record={record.data} />
-              <div>
-                <SubHeading>Record a verification</SubHeading>
+              <Disclosure
+                variant="inline"
+                headingLevel={4}
+                title="Record a verification"
+                defaultOpen={!record.data.recorded}
+                className="border-t border-line pt-1"
+              >
                 {/* Remounted only when the STORED record changes, so an identical refetch
                     leaves a half-typed form alone (react.dev, "you might not need an
                     effect"). */}
@@ -104,13 +125,13 @@ export function KycScreen({ tenantId }: { tenantId: string }) {
                   record={record.data}
                   write={write}
                 />
-              </div>
+              </Disclosure>
               {save.error != null && <ProblemNotice error={save.error} />}
               {save.data && (
                 <NoticeBox tone="ok">
                   <p>
                     Recorded as{" "}
-                    <span className="font-medium">
+                    <span className="font-semibold">
                       {/* `status` is a plain string on the wire, so an unnameable member
                           prints as sent rather than blanking the confirmation. */}
                       {isKnownKycStatus(save.data.status)
@@ -126,7 +147,13 @@ export function KycScreen({ tenantId }: { tenantId: string }) {
           )}
         </div>
       </Section>
-    </div>
+            <DigiLockerPanel tenantId={tenantId} access={write} />
+          </>
+        }
+      >
+        <KycReviewPanel tenantId={tenantId} access={write} />
+      </PageColumns>
+    </PageStack>
   );
 }
 
