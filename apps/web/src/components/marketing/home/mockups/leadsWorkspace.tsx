@@ -77,7 +77,7 @@ export function LeadsWorkspace() {
         }
       >
         <span className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-3">
-          <span className="flex min-w-0 flex-1 items-center gap-2 rounded-md bg-surface px-2.5 py-1 text-[12px] ring-1 ring-line sm:max-w-xs">
+          <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 rounded-md bg-surface px-2.5 py-1 text-[12px] ring-1 ring-line sm:max-w-xs">
             <Search className="h-3.5 w-3.5 shrink-0 text-ink-faint" />
             <span className="shrink-0 text-ink-faint">What did they ask for?</span>
             <span className="break-words font-medium text-ink">3BHK near Benz Circle</span>

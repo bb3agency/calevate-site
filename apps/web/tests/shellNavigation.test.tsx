@@ -344,29 +344,20 @@ describe("currentNavItem", () => {
  * whether it exists is not.
  */
 /**
- * A TRUNCATED VALUE NOBODY CAN READ IS NOT INFORMATION THE SCREEN IS SHOWING.
- *
  * The client shell's identity block names the account you are signed into, inside a fixed
- * 255px panel with `truncate` and — until 9 Sep 2026 — no `title`, no tooltip and no
- * expanded view. A real Indian SMB name ("Sri Lakshmi Multispeciality Dental Clinic") is
- * cut, and on the one line in the console that answers "whose data am I about to change"
- * there was no way to find out.
- *
- * The truncation itself STAYS, and deliberately: the panel width is fixed and no honest
- * short form of an arbitrary business name exists. What changed is that the full value is
- * reachable, which is the minimum this defect class demands.
+ * 255px panel. A real business name ("Sri Lakshmi Multispeciality Dental Clinic") does not fit
+ * one line, and this is the one line in the console that answers "whose data am I about to
+ * change", so it wraps instead of being cut.
  */
 describe("the account name is readable, not merely present", () => {
-  it("puts the whole organisation name within reach when the panel clips it", async () => {
+  it("wraps the whole organisation name instead of cutting it", async () => {
     const container = await renderClientShell("/c/acme");
     const named = [...container.querySelectorAll<HTMLElement>("[title]")].find(
       (el) => el.getAttribute("title") === "Acme",
     );
-    expect(
-      named,
-      "the sidebar's account name is truncated with no way to read it",
-    ).toBeTruthy();
-    expect(named?.className).toContain("truncate");
+    expect(named, "the sidebar does not name the account").toBeTruthy();
+    expect(named?.className).not.toContain("truncate");
+    expect(named?.className).toContain("whitespace-normal");
   });
 });
 

@@ -78,14 +78,21 @@ export function StatementsView({ session, allowed }: { session: Session; allowed
       header: "Spent",
       align: "right",
       hideBelow: "sm",
-      cell: (row) => <span className="tabular-nums text-ink-muted">{formatINRExact(row.wallet_spent_inr)}</span>,
+      cell: (row) => (
+        <span className="tabular-nums text-ink-muted">
+          {formatINRExact(row.wallet_spent_inr)}
+          <span className="hidden text-meta md:block 2xl:hidden">{formatINRExact(row.credit_expired_inr)} expired</span>
+        </span>
+      ),
     },
     {
-      // Lapsed credit left the balance but was not spent, so it is its own column.
+      // Lapsed credit left the balance but was not spent, so it is its own column. Beside the
+      // calling-credit card that column pushed each row's Open button out of the panel, so
+      // until there is room for it the figure stands under "Spent".
       id: "expired",
       header: "Credit expired",
       align: "right",
-      hideBelow: "md",
+      hideBelow: "2xl",
       cell: (row) => <span className="tabular-nums text-ink-muted">{formatINRExact(row.credit_expired_inr)}</span>,
     },
     {
