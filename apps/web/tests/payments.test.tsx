@@ -335,6 +335,10 @@ describe("payments page", () => {
     });
     fireEvent.click(await screen.findByRole("button", { name: "Load the last three days" }));
     expect(await screen.findByText(/The newest 50 are shown/)).toBeTruthy();
+    // The client is a link to its page, not its raw id.
+    expect(screen.getAllByRole("link", { name: "Open client" })[0]?.getAttribute("href")).toBe("/admin/tenants/t1");
+    expect(screen.queryByText(/client t1/)).toBeNull();
+    expect(screen.getAllByText(/^Captured ·/).length).toBeGreaterThan(0);
   });
 
   it("takes at most five evidence files and says so before anything is uploaded", async () => {
