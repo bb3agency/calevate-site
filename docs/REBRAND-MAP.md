@@ -17,14 +17,14 @@
 Because only test accounts exist, no dual-read period or dual-sent header is needed. The keys in
 §2C marked NEVER still stay.
 
-**STATUS, 12 Dec 2026: the repository half is done on branch `whyb/rename`** (§2A to §2D): names,
-domain, legal revisions, one database migration, the new logo, docs. What stays `calevate` on
-purpose: the labels marked NEVER in §2C, the bucket names, the wording old consents name, decision
-rows before D-1127, and the dated records. To bring in newer work, merge its branch
-here, list what still says the old name (`git grep -il calevate`), and run
-`scripts/rebrand_apply.py` on just the files that should not. The two `scripts/rebrand_*` are
-deleted once this has merged. Left: the
-host (`runbooks/whyb-cutover.md`) and Umesh's list.
+**STATUS, 18 Dec 2026: done and live.** The rename shipped as `84416235b` and the server moved to
+the new names the same day (`runbooks/whyb-cutover.md`, "Record of the 18 Dec 2026 run", which
+also lists what is still open). What stays `calevate` on purpose: the labels marked NEVER in §2C,
+the bucket names, the names at Plivo and Bolna below, the old headers and spellings still
+accepted beside the new ones (`tests/rename_compatibility_test.py`), the wording old consents
+name, decision rows before D-1127, and the dated records. The two `scripts/rebrand_*` helpers
+are deleted now that the rename has merged; `git show 84416235b:scripts/rebrand_apply.py` has the
+last copy. Umesh's remaining steps are in `docs/rebrand/MANUAL-TASKS.md`.
 
 **Order of releases:** 0.12.0 ships first, then the release that drops the retired engine's tables
 (branch `w2/drop`, migration `b09d73b61bbc`; never the older `thin/drop`), then the rename, branched from whatever is pushed by then. 
@@ -60,8 +60,8 @@ the tables below:
 | Webhook headers clients build against | `X-Calevate-Signature` (`integrations/service.py:258`), `Calevate-Version` | rename outright: no client has built against them |
 
 The rest of this file was prepared 29 Oct 2026 at commit `1746978e` (tag
-`checkpoint-pre-rename-2026-10-29`). Its counts are from that commit; re-run
-`scripts/rebrand_inventory.sh` on the day.
+`checkpoint-pre-rename-2026-10-29`), and its counts are from that commit. It is the plan the
+rename followed, kept as the record of what was decided and why.
 
 **The size of it:** 7,774 occurrences in 1,632 files, 590 distinct internal names. The work
 splits into four kinds, each changed differently (§2).
@@ -74,7 +74,7 @@ data only; after launch each one carries the production risks listed in §2C.
 
 | File | What it holds |
 |---|---|
-| `INVENTORY.md` + `inventory.tsv` | every occurrence, file and line, by kind and area; every distinct internal name; every image. Regenerate with `scripts/rebrand_inventory.sh` on the day |
+| `INVENTORY.md` + `inventory.tsv` | every occurrence, file and line, by kind and area; every distinct internal name; every image. Generated at `274fb673c` by `scripts/rebrand_inventory.sh` (deleted after the rename) |
 | `VISIBLE-TEXT-AND-LEGAL.md` | every string a person reads, every image with the name in it, every legal clause and field |
 | `DATA-AND-INTEGRATIONS.md` | names stored in the database, Redis and storage, and names sent to or created at outside services |
 | `INFRA-DEPLOY-ENV.md` | build, deploy, CI, the VPS and the local machine, with a cutover runbook |

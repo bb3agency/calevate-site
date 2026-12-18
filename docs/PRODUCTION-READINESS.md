@@ -112,7 +112,7 @@ This is the category that most resembles progress and is not.
 | The object-lifecycle policy | **NEVER RUN** | `runbooks/object-lifecycle.md`, starting with the SQL that produces `--max-tenant-ttl-days`. Must not be guessed. On R2 an Object Read & Write token cannot read or set lifecycle rules, so it is applied in the Cloudflare dashboard or with a short-lived R2 Admin token, running `apply_lifecycle.py` inside the api image on the VPS (runbook §3). |
 | Object store selection | **DECIDED: Cloudflare R2** | Read off the VPS `.env` on 28 Oct 2026: `OBJECT_STORE_ENDPOINT` is an `<account>.r2.cloudflarestorage.com` host and the main bucket is `calevate-call-recordings`, in use. The lifecycle grammar to satisfy is R2's. |
 | The deploy itself | **RUN, by hand from 22 Sep 2026; since 15 Nov 2026 a push to `production` runs it through the Actions runner, backup first, without waiting for CI (D-990, D-991)** | `scripts/vps-deploy.sh` deploys this repository to the VPS from `/var/www/whyb` as the `whyb` account: `sudo -u whyb scripts/vps-deploy.sh --expected-sha <full sha> api voice-runtime workers web`, with a `pg_dump` into `/var/backups/whyb` first whenever a migration ships (DEPLOYMENT §4d, `runbooks/first-deploy.md` "Deploying an update"). The last hand deploy recorded here was `8dcdccae` (28 Oct 2026). **What is proven:** the script resolves a plan from the diff against the deployed sha, runs a plan-scoped preflight, refuses a commit other than `--expected-sha`, and stops with the `sudo install` lines when `infra/nginx/` changed, because `whyb` has no sudo. **What is not:** no migration failure, rollback or restore has been exercised on that host; the rollback has not been drilled (DEPLOYMENT §4d step 7); and a deploy completing is not the pre-launch checklist passing. |
-| Continuous database backups | **NEVER RUN** | On 10 Oct 2026 only `whyb-hygiene.timer` was installed on the VPS: the base-backup and offsite-dump timers are absent, wal-g has never run, and the wal-g bucket `whyb-backups` and the offsite bucket are not created (`runbooks/backup-setup-vps.md`). The hand `pg_dump` files before a migration are the only copies. The restore drill (`runbooks/backup-restore-drill.md`) has never passed, so the 15-minute RPO is a design intent. |
+| Continuous database backups | **RUN; restore NEVER DRILLED** | Since 29 Oct 2026 wal-g archives WAL to the R2 bucket `calevate-db-backups` and a verified base backup runs nightly (one chain, D-927); the 18 Dec 2026 cutover reinstalled the units as `whyb-*` and both ran green (`runbooks/backup-setup-vps.md`, top; `runbooks/whyb-cutover.md`, record, step 10). The restore drill (`runbooks/backup-restore-drill.md`) has never been run, so the 30-minute RPO (D-928) is configured, not proven. |
 | Coverage ratchet on recent pushes | **NOT RUN** | The 20–28 Oct 2026 pushes ran targeted tests and the CI gates; `make coverage-ratchet` was not run locally before them (hard rule 10). Until a run prints a `COVERAGE RATCHET:` line on a migrated, seeded database and an empty Redis, coverage on the guarded surfaces since then is unmeasured. |
 
 ---
@@ -142,11 +142,10 @@ feature by feature):
 Production is deployed (§C), so this is the order for what stands between it and a client
 whose callers are answered. Each step is either unblocked today or names what it waits on.
 
-**Step 1 — backups, because production already holds client data.** Install the
-base-backup and offsite timers, create the `whyb-backups` and offsite buckets, run the
-first wal-g push by hand, then the restore drill (`runbooks/backup-setup-vps.md`,
-`runbooks/backup-restore-drill.md`). The first hand-run `backup-push` is a watched test:
-wal-g against R2 is the largest open premise in the backup chain (DEPLOYMENT §7).
+**Step 1 — prove a restore, because production already holds client data.** The
+backups run (§C); what is missing is the restore drill (`runbooks/backup-restore-drill.md`, on a
+scratch machine, never the production VPS). Until it passes once, OPERATIONS §8 "backups
+verified" cannot be ticked (DEPLOYMENT §7).
 
 **Step 2 — the voice engine's paper and first calls.** The data processing agreements and the
 engine-switch legal draft (E-6), Sarvam's training clause (E-5) and where Indian calls may be

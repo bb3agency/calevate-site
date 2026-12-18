@@ -4,8 +4,13 @@ This turns `infra/backup/README.md` §8 into commands for the production VPS. Re
 README for the design (retention, DPDP, and the risk §3 records). **Production keeps ONE
 chain, wal-g to Cloudflare R2 (D-927, founder 29 Oct 2026).** The offsite dump is not set
 up: skip Phase 0 items 2 and 4 and Phase 6, and install only the units Phase 8 names.
-Nothing here has been run yet. On 10 Oct 2026 the VPS had only `whyb-hygiene.timer`; no backup timer existed,
-so the only backups were manual `pg_dump`s.
+**Where production stands.** Phases 0 to 5 and 7 to 9 were done on 29 Oct 2026: wal-g v3.0.9
+archives to the R2 bucket `calevate-db-backups` (a bucket keeps its name, `docs/rebrand/MANUAL-TASKS.md`
+E8), and the first timer-run base backup and health check passed that night. Phase 6 is skipped
+(D-927). On 18 Dec 2026 the units were reinstalled under their `whyb-*` names and a base backup and
+the health check ran green again (`runbooks/whyb-cutover.md`, "Record of the 18 Dec 2026 run", step
+10). **Phase 10, the restore drill, has not been run**, so OPERATIONS §8 "backups verified" stays
+open. Every phase below is still the procedure for a new server.
 
 **What you end up with**
 

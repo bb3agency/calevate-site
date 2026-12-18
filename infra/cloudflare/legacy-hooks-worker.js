@@ -23,7 +23,8 @@
 // address, so everything arriving this way shares one rate-limit bucket at our nginx and the
 // sender's own address is lost from our logs. Remove the forwarding routes once senders are
 // re-pointed (MANUAL-TASKS E4). Senders that sign the URL itself (Plivo) do not verify after
-// forwarding; their applications are moved on rename day (scripts/refresh_plivo_addresses.py).
+// forwarding; their applications are moved with scripts/refresh_plivo_addresses.py
+// (runbooks/whyb-cutover.md step 11b).
 
 const FORWARD = {
   "hooks.calevate.tech": { to: "hooks.whybvoice.com", paths: ["/"] },

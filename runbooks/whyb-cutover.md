@@ -710,6 +710,8 @@ until the call-loop keys under "Still open" are in.
   the Clear voices. `/healthz/ready` stays 503 until they are in.
 - D4 callbacks held by others (Razorpay, Meta WhatsApp, Plivo). The step 11a Worker carries them
   until then.
+- `scripts.refresh_plivo_addresses` (step 11b, item 2), with the call-loop keys in: Plivo signs the
+  full address, so an application still naming `calevate.tech` may be refused at the new host.
 - The retired-engine drop release, re-chained onto `d1f7b3e95a20` (Step 0 above).
 - Step 12, after a quiet week: the leftovers listed there and the old runner folder; keep
   `/root/pre-whyb`. Leave `.deploy-state/autodeploy.paused` in place: it stops only the

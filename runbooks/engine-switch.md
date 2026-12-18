@@ -118,6 +118,14 @@ with the engine you kept ready.
 
 ## 9. From the server's release to the one without ThinnestAI
 
+**Where this stands.** With no client live, the 18 Dec 2026 rename closed ThinnestAI outright
+instead of steps 3 and 4: `closed_engines` is `thinnest`, and the server's `.env` has
+`ENGINE=pipecat` and no `THINNEST_API_KEY` (`whyb-cutover.md`, "Record of the 18 Dec 2026 run",
+step 0). The record does not say whether the other three lines step 6 names are gone; step 6's
+`grep` answers it before step 7. Production runs the rename
+release, `84416235b`. Step 7, the release with migration `b09d73b61bbc` re-chained onto
+`d1f7b3e95a20`, and step 8 are what is left.
+
 The release with D-1124 has no ThinnestAI engine: a handle ThinnestAI issued resolves to no engine
 there and is left as it is in our records. So it may reach production only once nothing of ours still
 runs on ThinnestAI, and production goes there in **two** deploys. Production runs 0.10.1 (`35401a454`),
