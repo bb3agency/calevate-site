@@ -57,30 +57,40 @@ import { PLACEHOLDERS } from "@/lib/legal/placeholders";
  *
  * ## Why the heading comes off the wire
  *
- * `document_type` decides whether this says TAX INVOICE or BILL OF SUPPLY. The words
- * are never chosen here, because whether this is a lawful tax invoice depends on facts
- * only the server holds (Rule 46's particulars, `billing/gst.py`), and a browser that
- * printed "TAX INVOICE" over a document with no GSTIN would be manufacturing the exact
- * defect this slice removes. An unrecognised value is treated as NOT a tax invoice —
- * failing towards the weaker claim is the only safe direction.
+ * `document_type` decides whether this says TAX INVOICE or INVOICE. The words are never
+ * chosen here, because whether this is a lawful tax invoice depends on facts only the
+ * server holds (Rule 46's particulars, `billing/gst.py`). An unrecognised value is treated
+ * as NOT a tax invoice — failing towards the weaker claim is the only safe direction. It
+ * never says BILL OF SUPPLY: that is a registered exempt or composition supplier's document
+ * (CGST s.31(3)(c), Rule 49), not an unregistered one's.
+ *
+ * ## Issued or not
+ *
+ * An issued month carries its serial and date of issue (D-1131). A month not issued yet
+ * has neither, and says so on its face, so a draft is never mistaken for the document.
  */
 export function InvoiceDocument({ data }: { data: Invoice }) {
   const isTaxInvoice = data.document_type === "tax_invoice";
+  const issued = data.invoice_number !== null && data.issued_at !== null;
 
   return (
     <DocumentSheet className="p-8 shadow">
       <Masthead
-        title={isTaxInvoice ? "TAX INVOICE" : "BILL OF SUPPLY"}
+        title={isTaxInvoice ? "TAX INVOICE" : "INVOICE"}
         numberLabel="Invoice number"
-        number={data.invoice_number}
+        number={data.invoice_number ?? "Not issued yet"}
       />
 
       <MetaRows
         rows={[
           ["Billing month", data.month],
-          ["Generated", formatIST(data.generated_at)],
+          data.issued_at !== null
+            ? ["Date of issue", formatIST(data.issued_at)]
+            : ["Generated", formatIST(data.generated_at)],
         ]}
       />
+
+      {data.invoice_number === null && <NotIssuedYet />}
 
       {!isTaxInvoice && <NotATaxInvoice note={data.tax_note} />}
 
@@ -185,7 +195,7 @@ export function InvoiceDocument({ data }: { data: Invoice }) {
               ? ` (${data.usage.included_minutes} minutes included in plan).`
               : "."}
           </p>
-          {isTaxInvoice && (
+          {isTaxInvoice && issued && (
             // The proviso to Rule 46 (inserted by Notification 74/2018-Central Tax) removes
             // the signature requirement for an electronically issued invoice. Said on the
             // document rather than assumed, so a recipient's accounts team does not send it
@@ -215,6 +225,19 @@ export function InvoiceDocument({ data }: { data: Invoice }) {
         />
       </div>
     </DocumentSheet>
+  );
+}
+
+/** A month whose invoice has not been issued: no number yet, and it may still change. */
+function NotIssuedYet() {
+  return (
+    <div
+      role="note"
+      className="mt-4 rounded border border-slate-200 bg-slate-50 p-3 text-sm text-slate-700"
+    >
+      <p className="font-semibold">Draft. Not issued yet.</p>
+      <p className="mt-1">The invoice gets its number after the month ends.</p>
+    </div>
   );
 }
 

@@ -298,7 +298,7 @@ class StatementSummary:
     month: str
     closed: bool
     document_type: str
-    invoice_number: str
+    invoice_number: str | None
     total_inr: Decimal
     credit_added_inr: Decimal
     wallet_spent_inr: Decimal
@@ -385,13 +385,16 @@ async def statement_page(
                 month=listed,
                 closed=listed < current,
                 document_type=str(invoice["document_type"]),
-                invoice_number=str(invoice["invoice_number"]),
-                total_inr=invoice["total_inr"],
+                invoice_number=(
+                    None if invoice["invoice_number"] is None else str(invoice["invoice_number"])
+                ),
+                # An issued month's document holds its figures as decimal strings.
+                total_inr=_dec(invoice["total_inr"]),
                 credit_added_inr=to_paise(added),
                 wallet_spent_inr=to_paise(spent),
                 credit_expired_inr=to_paise(lapsed),
                 calls=int(invoice["usage"]["calls"]),
-                minutes_used=invoice["usage"]["minutes_used"],
+                minutes_used=_dec(invoice["usage"]["minutes_used"]),
             )
         )
     oldest = months[-1]

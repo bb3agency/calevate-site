@@ -55,7 +55,7 @@ function statementPage(months: string[], next: string | null): StatementList {
     statements: months.map((month) => ({
       month,
       closed: month !== "2026-10",
-      document_type: "bill_of_supply",
+      document_type: "invoice",
       invoice_number: `CAL${month.slice(2, 4)}${month.slice(5)}abcdefghi`,
       total_inr: "0.00",
       credit_added_inr: "1000.00",

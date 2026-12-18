@@ -219,6 +219,9 @@ TENANT_TABLES = [
     # stamps are claimed before each email); the payments are (see APPEND_ONLY_TABLES).
     "monthly_fee_charges",
     "monthly_fee_payments",
+    # Each monthly invoice as issued, with its serial (`billing/invoice_series.py`). Tenant
+    # money and a client's own document. Append-only (see APPEND_ONLY_TABLES).
+    "issued_invoices",
     "spend_state",
     # A refund this platform has committed to asking the provider for, written BEFORE the
     # ask (migration c4b8e91d7a05). Tenant money: which of this client's payments is being
@@ -1320,6 +1323,10 @@ APPEND_ONLY_TABLES = [
     # A paid monthly platform fee (D-707). Append-only for `credit_ledger`'s reason: it is
     # money received, and a correction is a refund handled outside it, never an edit.
     "monthly_fee_payments",
+    # An issued invoice. Append-only because an issued document never changes: a
+    # correction is a new document, and an edit would re-date or re-number one a client
+    # has already filed.
+    "issued_invoices",
     # A withdrawn WhatsApp alert opt-in is a NEW row, never an edit of the grant it
     # supersedes: DPDP §6(6) requires withdrawal to be as easy as consent, not that it
     # erase the evidence of the consent that was live when we sent last month's alerts.

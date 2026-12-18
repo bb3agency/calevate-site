@@ -14,7 +14,7 @@ import re
 from pathlib import Path
 
 from apps.api.billing.gst import GST_STATUS_SENTENCE, SupplierIdentity
-from apps.api.billing.invoice import BILL_OF_SUPPLY_TAX_NOTE
+from apps.api.billing.invoice import UNREGISTERED_TAX_NOTE
 from apps.api.billing.wallet_routes import RECEIPT_NOTE
 
 WEB_CONSTANT = Path(__file__).resolve().parents[1] / "apps/web/src/lib/gstStatus.ts"
@@ -32,7 +32,7 @@ def test_the_console_and_the_server_say_the_same_sentence() -> None:
 
 
 def test_the_documents_a_client_keeps_carry_the_sentence() -> None:
-    assert GST_STATUS_SENTENCE in BILL_OF_SUPPLY_TAX_NOTE
+    assert GST_STATUS_SENTENCE in UNREGISTERED_TAX_NOTE
     assert GST_STATUS_SENTENCE in RECEIPT_NOTE
 
 

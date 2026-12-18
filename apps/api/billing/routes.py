@@ -45,6 +45,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.billing.gst import GST_STATUS_SENTENCE, supplier_identity
 from apps.api.billing.invoice import build_invoice
+from apps.api.billing.invoice_series import issue_blockers
 from apps.api.core.auth import record_admin_tenant_read, requires
 from apps.api.core.context import Principal
 from apps.api.core.deps import db
@@ -150,8 +151,8 @@ class InvoiceTaxComponentOut(Strict):
     which one cannot be claimed. The components always sum to `gst_inr` exactly.
     """
 
-    # "CGST" | "SGST" | "UTGST" | "IGST", or "GST" on a bill of supply with no
-    # classification.
+    # "CGST" | "SGST" | "UTGST" | "IGST", or "GST" on a draft whose supplier GSTIN is not
+    # valid, so no head can be decided (such a document is never issued).
     label: str
     # A RATE (9, 18) — printed as published, never as a rupee amount.
     rate_pct: str
@@ -177,15 +178,17 @@ class InvoiceOut(Strict):
     adds one operator-only field and nothing else, asserted in `tests/invoice_gst_test.py`.
     """
 
-    # Deterministic: WHV{YYMM}{tenant suffix} — one number per tenant-month, exactly
-    # sixteen characters (Rule 46(b)'s length cap, now satisfied). The CONSECUTIVE-series
-    # half of 46(b) is still open and is argued in billing/invoice.py.
-    invoice_number: str
+    # `WHV/26-27/000123` on an issued invoice (one consecutive series per financial year,
+    # `billing/invoice_series.py`); the old `WHV{YYMM}…` number on a month before the series;
+    # null on a month not issued yet.
+    invoice_number: str | None
     # IST billing month, YYYY-MM.
     month: str
     # An ISO-8601 string already when it leaves `build_invoice`, not a datetime.
     generated_at: str
-    # "tax_invoice" | "bill_of_supply". THE FIELD THE HEADING IS RENDERED FROM. A document that
+    # The date of issue (Rule 46(c)), ISO-8601. Null until the month is issued.
+    issued_at: str | None
+    # "tax_invoice" | "invoice". THE FIELD THE HEADING IS RENDERED FROM. A document that
     # looks like a tax invoice and is not is worse than one that admits what it is, so
     # the server decides this and the browser never writes the words itself.
     document_type: str
@@ -196,27 +199,27 @@ class InvoiceOut(Strict):
     # line invites a dispute about nothing, so absence states the absence of a charge.
     line_items: list[InvoiceLineItemOut]
     subtotal_inr: str
-    # The rate APPLIED to this document: "18" on a tax invoice, "0" on a bill of supply.
+    # The rate APPLIED to this document: "18" on a tax invoice, "0" when unregistered.
     gst_rate_pct: str
     gst_inr: str
     # `gst_inr` split across the heads the place of supply puts it under; sums to it
-    # exactly, so no consumer has to add these up and risk disagreeing. Empty on a bill of
-    # supply, which charges no tax.
+    # exactly, so no consumer has to add these up and risk disagreeing. Empty when
+    # unregistered: no tax is charged.
     tax_components: list[InvoiceTaxComponentOut]
     total_inr: str
-    # The words that make an unregistered document a compliant BILL OF SUPPLY — no tax
-    # charged, no input tax credit (CGST s.32, Rule 49). Null on a tax invoice.
+    # On an unregistered invoice: no tax charged, no input tax credit (CGST s.32). Null on
+    # a tax invoice.
     tax_note: str | None
     usage: InvoiceUsageOut
 
 
 class AdminInvoiceOut(InvoiceOut):
-    """The operator's copy: the client's document plus why it is not a tax invoice.
+    """The operator's copy: the client's document plus what stands in its way.
 
-    `document_blockers` names the `GST_SUPPLIER_*` settings a registration would need, as
-    an operator types them. It lives ONLY here (D-659): unset is the normal state while
-    WHYB Voice is below the registration threshold, and a settings name on a client's
-    statement is an internal, not an explanation.
+    `document_blockers`: while unregistered, the `GST_SUPPLIER_*` settings a registration
+    would need, as an operator types them; once a GSTIN is entered, what stops this month's
+    tax invoice being issued (`invoice_series.issue_blockers`). It lives ONLY here (D-659):
+    a settings name on a client's document is an internal, not an explanation.
     """
 
     document_blockers: list[str]
@@ -232,7 +235,7 @@ def _out(invoice: dict[str, Any]) -> InvoiceOut:
     "",
     response_model=AdminInvoiceOut,
     openapi_extra=permission_meta("billing:read"),
-    summary="One tenant's invoice statement for an IST billing month (deterministic number)",
+    summary="One tenant's invoice for an IST billing month",
 )
 async def tenant_invoice(
     tenant_id: UUID,
@@ -247,10 +250,14 @@ async def tenant_invoice(
         await record_admin_tenant_read(
             scoped, request=request, principal=principal, tenant_id=tenant_id
         )
-    return AdminInvoiceOut(
-        **_out(invoice).model_dump(),
-        document_blockers=list(supplier_identity(get_settings()).missing),
-    )
+    supplier = supplier_identity(get_settings())
+    if invoice["issued_at"] is not None:
+        blockers: list[str] = []
+    elif supplier.is_registered:
+        blockers = list(issue_blockers(invoice))
+    else:
+        blockers = list(supplier.missing)
+    return AdminInvoiceOut(**_out(invoice).model_dump(), document_blockers=blockers)
 
 
 @client_router.get(
@@ -259,10 +266,10 @@ async def tenant_invoice(
     openapi_extra=permission_meta("billing:read"),
     summary="This account's own invoice statement for an IST billing month",
     description=(
-        "The same statement the WHYB Voice team sees for this account, recomputed from the "
-        "usage ledger on every request — there is no stored invoice row to go stale. "
-        "Requires `billing:read`, which account owners hold and staff do not. "
-        "`document_type` is `bill_of_supply` (CGST Rules r.49): "
+        "The same invoice the WHYB Voice team sees for this account. A month already "
+        "issued is returned exactly as issued; any other month is derived from the usage "
+        "ledger and has no number yet. Requires `billing:read`, which account owners hold "
+        "and staff do not. `document_type` is `invoice` (no GST charged): "
         f"{GST_STATUS_SENTENCE}"
     ),
 )

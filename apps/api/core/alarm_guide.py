@@ -531,6 +531,10 @@ ALARM_SUMMARIES: Final[dict[str, AlarmSummary]] = {
         "A platform fee payment was not matched",
         "One client has paid and their outbound pause, if any, has not lifted.",
     ),
+    "invoice_issue_blocked": _s(
+        "Monthly tax invoices are not being issued",
+        "Every client's invoice for the month, until the setting it names is filled in.",
+    ),
     "ai_platform_brake_tripped": _s(
         "AI help is paused for everyone",
         "Every client's and the admin console's AI assistant. Calls, campaigns and leads are "

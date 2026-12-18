@@ -786,12 +786,13 @@ const FLEET_SPEND = {
  * One invoice fixture for BOTH realms, because there is one document: the admin screen
  * and the client screen render the same `components/invoiceDocument.tsx`. A configured,
  * GST-registered supply, so the sweep sees the fullest markup — identity block, place of
- * supply, per-line SAC and a tax head — rather than a bill of supply's shorter sheet.
+ * supply, per-line SAC and a tax head — rather than an unregistered invoice's shorter sheet.
  */
 const INVOICE = {
   invoice_number: "WHV-202608-0192f0aa",
   month: IST_MONTH,
   generated_at: "2026-08-13T04:30:00Z",
+  issued_at: null,
   document_type: "tax_invoice",
   document_blockers: [],
   supplier: {

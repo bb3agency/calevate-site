@@ -37,7 +37,7 @@ type Schemas = components["schemas"];
  * The invoice document, from the generated schema.
  *
  * Two fields decide what this document IS rather than what it says. `document_type` is
- * `"tax_invoice"` or `"bill_of_supply"`, and the heading is rendered from it and never from a
+ * `"tax_invoice"` or `"invoice"`, and the heading is rendered from it and never from a
  * literal — CGST s.32 forbids an unregistered person collecting tax, so a document
  * without the Rule 46 identity particulars must not present itself as a tax invoice.
  * Unregistered is the normal state (D-659) and `tax_note` carries the GST sentence. The
@@ -47,10 +47,9 @@ type Schemas = components["schemas"];
  * Those are three separate credit ledgers, so tax charged without naming the head cannot
  * be claimed at all — the split is the difference between a claimable invoice and a
  * decorative one. It sums to `gst_inr` on the server and is never added up in the browser.
- * `invoice_number` is deterministic — WHV-{YYYYMM}-{tenant prefix}, one per
- * tenant-month, and NOT yet Rule 46(b) compliant (19 characters against a 16-character
- * cap, and deterministic rather than consecutive). That conflict with D-46's derived
- * statement is pinned by a server-side test rather than papered over here.
+ * `invoice_number` is `WHV/26-27/000123` on an issued month (one consecutive series per
+ * financial year, D-1131), the old `WHV{YYMM}…` number on a month before that series, and
+ * null on a month not issued yet; `issued_at` is the date of issue, null until then.
  * `line_items` is deliberately empty when nothing was billable; the totals still come
  * back, so the page renders a usage-only statement.
  */

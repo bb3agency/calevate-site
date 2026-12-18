@@ -63,10 +63,14 @@ export function InvoiceScreen({ tenantId }: { tenantId: string }) {
           { key: "client", label: "Client", value: data.organization.name },
           { key: "month", label: "Month", value: data.month },
           { key: "document_type", label: "Document type", value: data.document_type },
-          { key: "invoice_number", label: "Invoice number", value: data.invoice_number },
+          {
+            key: "invoice_number",
+            label: "Invoice number",
+            value: data.invoice_number ?? "not issued yet",
+          },
           {
             key: "document_blockers",
-            label: "Why this is not a tax invoice yet",
+            label: "What stops this being a tax invoice",
             value: data.document_blockers.join("; ") || "nothing is blocking it",
           },
           { key: "subtotal_inr", label: "Subtotal (₹)", value: data.subtotal_inr },
@@ -157,9 +161,9 @@ export function InvoiceScreen({ tenantId }: { tenantId: string }) {
 }
 
 /**
- * Operator-only: what a registration would need before this could be a tax invoice, in the
- * server's own words. A fact, not a fault (D-659), so a plain note rather than a warning, and
- * nothing at all when the list is empty.
+ * Operator-only, in the server's own words: while unregistered, what a registration would
+ * need (a fact, not a fault, D-659); once a GSTIN is set, what stops this month's tax invoice
+ * being issued. Nothing at all when the list is empty.
  */
 function DocumentBlockers({ data }: { data: AdminInvoice }) {
   if (data.document_blockers.length === 0) return null;
@@ -167,7 +171,7 @@ function DocumentBlockers({ data }: { data: AdminInvoice }) {
     <Panel className="print:hidden">
     <section aria-labelledby="invoice-blockers" className="border-l-2 border-chart-warn pl-3 text-body">
       <h3 id="invoice-blockers" className="text-body font-semibold text-ink">
-        Not a tax invoice yet
+        {data.document_type === "tax_invoice" ? "Can't be issued yet" : "Not a tax invoice"}
       </h3>
       <p className="mt-0.5 text-meta text-ink-muted">
         Only you see this. The client&apos;s copy carries the GST note on the sheet below.

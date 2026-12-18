@@ -8,7 +8,7 @@ statement did not reconcile to the credit their calls drew. What is asserted:
 2. the call lines sum to `voice_tier_usage(...).total_inr` — the calling the wallet paid;
 3. the model upgrade carried on a call's debit is its own line;
 4. a managed account gets no such line (its calls take no debit);
-5. still a bill of supply when unregistered (D-659): no tax on these lines either.
+5. still an untaxed invoice when unregistered (D-659): no tax on these lines either.
 """
 
 from __future__ import annotations
@@ -106,7 +106,7 @@ async def test_the_statement_balances_and_charges_no_tax_when_unregistered() -> 
     assert invoice["subtotal_inr"] == sum(
         (line["amount_inr"] for line in invoice["line_items"]), Decimal("0")
     )
-    if invoice["document_type"] == "bill_of_supply":
+    if invoice["document_type"] == "invoice":
         assert invoice["gst_inr"] == Decimal("0.00")
         assert invoice["total_inr"] == invoice["subtotal_inr"]
 

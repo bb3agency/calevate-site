@@ -3464,7 +3464,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** One tenant's invoice statement for an IST billing month (deterministic number) */
+        /** One tenant's invoice for an IST billing month */
         get: operations["tenant_invoice_v1_admin_tenants__tenant_id__invoice_get"];
         put?: never;
         post?: never;
@@ -6719,7 +6719,7 @@ export interface paths {
         };
         /**
          * This account's own invoice statement for an IST billing month
-         * @description The same statement the WHYB Voice team sees for this account, recomputed from the usage ledger on every request — there is no stored invoice row to go stale. Requires `billing:read`, which account owners hold and staff do not. `document_type` is `bill_of_supply` (CGST Rules r.49): WHYB Voice is a sole proprietorship below the GST registration threshold, so it is not registered for GST, charges no GST and does not issue tax invoices.
+         * @description The same invoice the WHYB Voice team sees for this account. A month already issued is returned exactly as issued; any other month is derived from the usage ledger and has no number yet. Requires `billing:read`, which account owners hold and staff do not. `document_type` is `invoice` (no GST charged): WHYB Voice is a sole proprietorship below the GST registration threshold, so it is not registered for GST, charges no GST and does not issue tax invoices.
          */
         get: operations["my_invoice_v1_billing_invoice_get"];
         put?: never;
@@ -18029,12 +18029,12 @@ export interface components {
         };
         /**
          * AdminInvoiceOut
-         * @description The operator's copy: the client's document plus why it is not a tax invoice.
+         * @description The operator's copy: the client's document plus what stands in its way.
          *
-         *     `document_blockers` names the `GST_SUPPLIER_*` settings a registration would need, as
-         *     an operator types them. It lives ONLY here (D-659): unset is the normal state while
-         *     WHYB Voice is below the registration threshold, and a settings name on a client's
-         *     statement is an internal, not an explanation.
+         *     `document_blockers`: while unregistered, the `GST_SUPPLIER_*` settings a registration
+         *     would need, as an operator types them; once a GSTIN is entered, what stops this month's
+         *     tax invoice being issued (`invoice_series.issue_blockers`). It lives ONLY here (D-659):
+         *     a settings name on a client's document is an internal, not an explanation.
          */
         AdminInvoiceOut: {
             /** Document Blockers */
@@ -18048,7 +18048,9 @@ export interface components {
             /** Gst Rate Pct */
             gst_rate_pct: string;
             /** Invoice Number */
-            invoice_number: string;
+            invoice_number: string | null;
+            /** Issued At */
+            issued_at: string | null;
             /** Line Items */
             line_items: components["schemas"]["InvoiceLineItemOut"][];
             /** Month */
@@ -30689,7 +30691,9 @@ export interface components {
             /** Gst Rate Pct */
             gst_rate_pct: string;
             /** Invoice Number */
-            invoice_number: string;
+            invoice_number: string | null;
+            /** Issued At */
+            issued_at: string | null;
             /** Line Items */
             line_items: components["schemas"]["InvoiceLineItemOut"][];
             /** Month */
@@ -40829,7 +40833,7 @@ export interface components {
             /** Document Type */
             document_type: string;
             /** Invoice Number */
-            invoice_number: string;
+            invoice_number: string | null;
             /** Minutes Used */
             minutes_used: string;
             /** Month */

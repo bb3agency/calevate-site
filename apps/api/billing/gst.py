@@ -13,51 +13,38 @@ document. Absent `GST_SUPPLIER_*` settings are therefore the NORMAL state, not a
 the client is told `GST_STATUS_SENTENCE` and nothing else, and only the operator's copy
 of the statement names the settings a registration would need.
 
-## The sources this module is built on (verified Aug 2026, not recalled)
+## The sources this module is built on
 
-- **Rule 46, CGST Rules 2017** — the mandatory particulars of a tax invoice. The ones
-  this module supplies: supplier name/address/GSTIN (46(a)-(b)), recipient
-  name/address/GSTIN (46(e)-(f)), HSN/SAC (46(g)), rate and amount of tax charged
-  **separately as central tax, State tax, integrated tax or Union territory tax**
-  (46(l)-(m)), and **place of supply along with the name of the State** for an
-  inter-State supply (46(n)). A missing particular is what blocks the recipient's
-  input tax credit, which is the whole reason a B2B client wants this document.
-- **Rule 46(b)** also caps the serial number at SIXTEEN CHARACTERS, unique for a
-  financial year. `invoice.py` now emits a sixteen-character number (the length half is
-  fixed); the CONSECUTIVE-series half of 46(b) remains open and is blocked on the stateful
-  issued-invoice registry, per the note there.
-- **Rule 49, CGST Rules 2017** — a supplier who is not registered (or supplies only exempt
-  goods/services) issues a **bill of supply**, NOT a tax invoice: no CGST/SGST/IGST line,
-  and it confers no input tax credit. This is the document `invoice.py` produces while
-  `supplier.is_registered` is false — `gst_inr` is zero, `tax_components` is empty, and a
-  note states in words that no tax is charged (LEGAL-OPS-PLAYBOOK §4.4).
-- **Section 12(2), IGST Act 2017** — place of supply of a service when both parties are
-  in India: to a REGISTERED person it is the location of that person; to anyone else it
-  is the address on record, and the location of the SUPPLIER when there is none.
-- **Sections 8 and 5, CGST/IGST Acts** — same State as the supplier is an intra-State
-  supply (CGST + SGST); different State is inter-State (IGST). The total is 18% either
-  way; WHICH heads it lands under is not cosmetic, because a recipient credits CGST,
-  SGST and IGST to three different ledgers and cannot claim tax charged under the wrong
-  one.
-- **UTGST Act 2017** — in a Union Territory WITHOUT a legislature an intra-UT supply is
-  CGST + UTGST. Delhi, Puducherry and Jammu & Kashmir have legislatures and are treated
-  as States (SGST); Chandigarh, Ladakh, Lakshadweep, Andaman & Nicobar and Dadra & Nagar
-  Haveli and Daman & Diu are not.
-- **Section 32, CGST Act** — prohibition of unauthorised collection of tax: a person who
-  is not registered **shall not collect** tax. This is why the absence of a configured
-  GSTIN cannot be a cosmetic difference: without registration there is no tax invoice to
-  issue and no tax to collect, so the document says so in `document_type`.
-- **Notification 78/2020-Central Tax** — HSN/SAC digits: 4 on B2B invoices at aggregate
-  turnover up to ₹5 crore, 6 above it. Both shapes are accepted here; which one is
-  correct is a fact about our turnover, not about this code.
-- **Notification 74/2018-Central Tax** — inserted the proviso to Rule 46 removing the
-  signature requirement for an electronically issued invoice, which is why this document
-  carries no signature block.
+Read first-hand at taxinformation.cbic.gov.in (CBIC's consolidated CGST Act and Rules, with
+amendment footnotes) on 18 Dec 2026:
 
-Sources consulted: CBIC's Rule 46 text (via secondary mirrors — cbic-gst.gov.in is not
-reachable from this network), the PIB release for Notification 78/2020, and the UTGST
-Act. Where a source could not be opened directly the claim is one that three independent
-secondaries agreed on; anything narrower than that is not asserted here.
+- **s.31 CGST Act** — a REGISTERED person issues a tax invoice (s.31(1)-(2)); a registered
+  person supplying exempt goods/services or paying composition tax under s.10 issues a
+  BILL OF SUPPLY instead (s.31(3)(c)). Nothing in s.31 prescribes a document for a person
+  who is not registered.
+  (`.../acts/2017_CGST_act/active/chapter7/section31_v1.00.html`)
+- **s.32 CGST Act** — "A person who is not a registered person shall not collect" any
+  amount by way of tax. (`.../chapter7/section32_v1.00.html`)
+- **Rule 46, CGST Rules 2017** — the particulars of a tax invoice: supplier name, address
+  and GSTIN (a); the serial number (b); date of issue (c); recipient name, address and
+  GSTIN if registered (d); recipient name and address for an unregistered recipient when the
+  taxable value is fifty thousand rupees or more (e); HSN/SAC (g); description (h); taxable
+  value (k); rate and amount of tax as central, State, integrated or Union territory tax
+  (l)-(m); place of supply with the name of the State on an inter-State supply (n);
+  reverse charge (p); signature (q), which a proviso (Notification 74/2018-CT) waives for
+  an electronic invoice. (`.../rules/cgst_rules/active/chapter6/rule46_v1.00.html`)
+- **Rule 49** — the bill of supply "referred to in clause (c) of sub-section (3) of section
+  31", i.e. the registered exempt/composition supplier's document. It is NOT a document for
+  an unregistered supplier, which is why an unregistered WHYB Voice issues a plain invoice
+  that charges no tax (`invoice.py`). (`.../chapter6/rule49_v1.00.html`)
+- **Rule 46(b) and Rule 49(b)** — "a consecutive serial number not exceeding sixteen
+  characters", letters, digits, '-' and '/', "unique for a financial year"
+  (`invoice_series.py`).
+
+Read secondarily and NOT re-verified here: the IGST Act s.12(2) place-of-supply rule, the
+UTGST Act's list of Union Territories without a legislature, and Notification 78/2020-CT's
+HSN/SAC digit rule. They decide the tax heads on a tax invoice, which no deployment issues
+while no GSTIN is set; they must be re-read before one does.
 """
 
 from __future__ import annotations
@@ -145,11 +132,11 @@ UT_WITHOUT_LEGISLATURE: frozenset[str] = frozenset({"04", "26", "31", "35", "38"
 # THE MOD-36 CHECK DIGIT IS DELIBERATELY NOT VERIFIED HERE, and the reason is the
 # direction of the failure. This predicate decides whether the document may call itself
 # a tax invoice; a checksum implementation transcribed from memory that rejects a VALID
-# GSTIN would take a correctly configured deployment and silently demote every invoice
-# it issues to a bill of supply — a much worse outcome than missing a typo, which the operator
-# meets immediately when the printed number does not match their registration
-# certificate. The structural check already catches wrong length, lower case, a missing
-# 'Z' and a retired or invented state code, which is nearly every realistic typo.
+# GSTIN would stop a correctly configured deployment issuing any invoice at all — a much
+# worse outcome than missing a typo, which the operator meets immediately when the printed
+# number does not match their registration certificate. The structural check already
+# catches wrong length, lower case, a missing 'Z' and a retired or invented state code,
+# which is nearly every realistic typo.
 _GSTIN_RE = re.compile(r"^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][0-9A-Z]Z[0-9A-Z]$")
 
 # 4 or 6 digits (Notification 78/2020-CT — 4 up to ₹5 crore aggregate turnover, 6 above
@@ -196,18 +183,25 @@ def parse_gstin(value: str | None) -> Gstin | None:
 class SupplierIdentity:
     """Who WHYB Voice is, on paper. Every field is a FOUNDER DECISION held in config.
 
-    `is_registered` is the one predicate the rest of the system asks. It is not "did
-    somebody fill in a GSTIN" but "can this deployment lawfully issue a tax invoice",
-    which needs the entity name and address as well (Rule 46(a)-(b)) and the SAC the
-    supply is classified under (Rule 46(g)) — a document missing any of them is not a
-    tax invoice, so treating a lone GSTIN as sufficient would produce exactly the
-    invalid-but-official-looking sheet this slice removes.
+    Two questions, deliberately kept apart:
+
+    - `is_registered` — has the operator declared a GST registration (entered a GSTIN)?
+      That decides what the law makes us issue: a registered person must issue a tax
+      invoice and charge tax (CGST s.31), an unregistered one must not collect tax (s.32).
+      A half-filled identity is therefore NOT treated as unregistered: that would issue
+      tax-free documents for a business that has told us it is registered.
+    - `tax_invoice_blockers` — which Rule 46(a)/(g) particulars a registered deployment
+      still lacks. While any is missing no tax invoice is issued (`invoice_series.py`
+      refuses and alarms) rather than one printed without, say, the supplier's address.
     """
 
     legal_name: str | None
     address: str | None
     gstin: Gstin | None
     sac: str | None
+    #: The GSTIN setting holds SOMETHING, valid or not. A malformed value still declares a
+    #: registration; `gstin` is None for it and `missing` names it.
+    gstin_entered: bool = False
 
     @property
     def missing(self) -> tuple[str, ...]:
@@ -231,20 +225,26 @@ class SupplierIdentity:
 
     @property
     def is_registered(self) -> bool:
-        """May this deployment issue a TAX INVOICE at all? CGST s.32 forbids an
-        unregistered person from collecting tax, so this is the predicate that decides
-        what the document calls itself."""
-        return not self.missing
+        """Has a GST registration been declared? It decides the document: a tax invoice
+        charging tax when true, an invoice charging none when false (CGST s.31, s.32)."""
+        return self.gstin_entered
+
+    @property
+    def tax_invoice_blockers(self) -> tuple[str, ...]:
+        """The settings a registered deployment must still fill before a tax invoice may be
+        issued. Empty when unregistered: no tax invoice is due then."""
+        return self.missing if self.is_registered else ()
 
 
 def supplier_identity(settings: Settings) -> SupplierIdentity:
     """WHYB Voice's own invoicing identity, from config only.
 
-    A malformed GSTIN or SAC is treated as ABSENT rather than accepted: the alternative
-    is printing a number that fails validation on the recipient's side, where it becomes
-    their problem months later. `SupplierIdentity.missing` then names the variable on the
-    operator's copy, so they re-read what they typed rather than wondering which of four
-    values is wrong.
+    A malformed GSTIN or SAC is never printed: the alternative is a number that fails
+    validation on the recipient's side, where it becomes their problem months later. A
+    malformed GSTIN still counts as a declared registration (`gstin_entered`), so it blocks
+    issuance instead of quietly producing a tax-free document. `SupplierIdentity.missing`
+    then names the variable on the operator's copy, so they re-read what they typed rather
+    than wondering which of four values is wrong.
     """
     sac = (settings.gst_supply_sac or "").strip()
     return SupplierIdentity(
@@ -252,6 +252,7 @@ def supplier_identity(settings: Settings) -> SupplierIdentity:
         address=(settings.gst_supplier_address or "").strip() or None,
         gstin=parse_gstin(settings.gst_supplier_gstin),
         sac=sac if _SAC_RE.match(sac) else None,
+        gstin_entered=bool((settings.gst_supplier_gstin or "").strip()),
     )
 
 
@@ -353,9 +354,9 @@ def split_tax(
     hand-checker actually tests. On 18% that is only reachable when the subtotal is an
     odd number of paise, but it is reachable, and "rare" is not a reason to be wrong.
 
-    An `undetermined` supply gets ONE unclassified component. Splitting a rate for a
-    supplier with no registration would be inventing a classification, and this document
-    is a bill of supply precisely because there is no classification to make.
+    An `undetermined` supply (no valid supplier GSTIN, so no supplier State) gets ONE
+    unclassified component: splitting the rate would invent a classification. Such a
+    document is never issued — the missing GSTIN blocks it (`tax_invoice_blockers`).
     """
     total = to_paise(subtotal_inr * rate_pct / Decimal("100"))
     if place.supply_type == "undetermined":

@@ -1620,6 +1620,13 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "Payment reconciliation window",
         "How many days of Razorpay payments and refunds the daily check compares.",
     ),
+    "invoice_issue_delay_days": _m(
+        "billing",
+        "invoices",
+        "Days before a month's invoice is issued",
+        "Days after a month ends before its invoice gets its number.",
+        details="An issued invoice never changes, so late calls settle into the month first.",
+    ),
     "gst_supplier_legal_name": _m(
         "billing",
         "invoices",
@@ -1637,7 +1644,10 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "invoices",
         "Supplier GSTIN",
         "Our GSTIN. Unset while we are not GST-registered.",
-        details="Unset, documents render as a bill of supply.",
+        details=(
+            "Unset, invoices charge no GST. Set, they are tax invoices, and none is issued "
+            "until the legal name, address and SAC are set too."
+        ),
     ),
     "gst_supply_sac": _m(
         "billing",
@@ -2622,6 +2632,7 @@ CONTROL_HINTS: Final[dict[str, ControlHint]] = {
         kind="duration", unit="milliseconds", help="Whole tenths, 1,500 to 10,000."
     ),
     "razorpay_reconciliation_days": ControlHint(unit="days"),
+    "invoice_issue_delay_days": ControlHint(unit="days"),
     "trial_daily_call_cap": ControlHint(unit="calls a day"),
     "person_daily_call_cap": ControlHint(unit="calls in 24 hours"),
     "api_daily_calls_trial": ControlHint(unit="calls a day"),

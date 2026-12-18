@@ -61,6 +61,7 @@ function invoice(over: Partial<Invoice> = {}): Invoice {
     invoice_number: "WHV-202608-0192f0aa",
     month: MONTH,
     generated_at: "2026-08-13T04:30:00Z",
+    issued_at: null,
     document_type: "tax_invoice",
     document_blockers: [],
     tax_note: null,
@@ -208,15 +209,15 @@ describe("the tenant invoice", () => {
     const blocker = "GST_SUPPLIER_GSTIN is not set.";
     await render(
       invoice({
-        document_type: "bill_of_supply",
+        document_type: "invoice",
         document_blockers: [blocker],
         tax_note: "WHYB Voice is not registered for GST.",
       }),
     );
 
-    const note = await screen.findByRole("region", { name: "Not a tax invoice yet" });
+    const note = await screen.findByRole("region", { name: "Not a tax invoice" });
     expect(note.textContent).toContain(blocker);
-    const sheet = screen.getByText("BILL OF SUPPLY").closest("div.rounded-card");
+    const sheet = screen.getByText("INVOICE").closest("div.rounded-card");
     expect(sheet?.textContent).not.toContain(blocker);
   });
 
