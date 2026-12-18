@@ -48,6 +48,7 @@ import { InvoicedAccount } from "./InvoicedAccount";
 import { PlatformFeeCard } from "./PlatformFeeCard";
 import { StatementsView } from "./StatementsView";
 import { TransactionsTab } from "./TransactionsTab";
+import { RefundsOnTheWay } from "./RefundsOnTheWay";
 import { UnfinishedPayments } from "./UnfinishedPayments";
 import { UsageView } from "./UsageView";
 import { WalletHero, WalletNotice } from "./WalletHero";
@@ -457,6 +458,7 @@ export function BillingScreen({ slug }: { slug: string }) {
       {/* What stops calls and what did not finish lead the page, each in its own panel. */}
       {money ? <WalletNotice wallet={money} funded={funded} /> : null}
       {money ? <UnfinishedPayments session={session} onAddCredit={() => setAddingCredit(true)} /> : null}
+      {money ? <RefundsOnTheWay session={session} /> : null}
       <PageColumns
         mixed
         // The balance is read before the views, by a keyboard and a screen reader too.

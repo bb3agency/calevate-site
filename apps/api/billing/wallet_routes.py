@@ -63,6 +63,7 @@ from apps.api.billing.credit_packs import (
 from apps.api.billing.gst import GST_STATUS_SENTENCE, supplier_identity
 from apps.api.billing.lots import read_open_lots
 from apps.api.billing.number_rental import RENTAL_CHARGE_LABEL, RENTAL_CHARGE_META_KIND
+from apps.api.billing.payments import REFUND_PROCESSING_DAYS, refunds_in_flight
 from apps.api.billing.rates import PREPAID_TIERS
 from apps.api.billing.service import (
     PAYMENT_REF_SQL,
@@ -368,6 +369,17 @@ class TopUpAttemptOut(Strict):
     #: with it is safe, and it is an identifier of a payment (hard rule 6's neighbour).
     outcome: str
     started_at: datetime
+
+
+class RefundInFlightOut(Strict):
+    """A refund on its way back to the client: asked for, not yet processed. Once it
+    processes it is a `refund` row on the ledger and leaves this list."""
+
+    amount_inr: Decimal
+    requested_at: datetime
+    #: The upper end of the provider's normal refund time, in working days
+    #: (`payments.REFUND_PROCESSING_DAYS`), so the screen states one promise.
+    reaches_you_within_working_days: int
 
 
 class ReceiptOut(Strict):
@@ -842,6 +854,29 @@ async def read_topup_attempts(principal: WalletRead) -> list[TopUpAttemptOut]:
             started_at=attempt.started_at,
         )
         for attempt in attempts
+    ]
+
+
+@router.get(
+    "/refunds",
+    response_model=list[RefundInFlightOut],
+    openapi_extra=permission_meta("wallet:read"),
+    summary="Refunds on their way back to the client, not yet processed",
+)
+async def read_refunds_in_flight(principal: WalletRead) -> list[RefundInFlightOut]:
+    """Bounded at `ATTEMPT_LIMIT` for `read_topup_attempts`' reason: a "what is happening
+    now" list, not a history; a processed refund is on the ledger."""
+    assert principal.tenant_id is not None
+    tenant_id = principal.tenant_id
+    async with tenant_session(tenant_id) as session:
+        refunds = await refunds_in_flight(session, tenant_id=tenant_id, limit=ATTEMPT_LIMIT)
+    return [
+        RefundInFlightOut(
+            amount_inr=to_paise(refund.amount_inr),
+            requested_at=refund.requested_at,
+            reaches_you_within_working_days=REFUND_PROCESSING_DAYS,
+        )
+        for refund in refunds
     ]
 
 

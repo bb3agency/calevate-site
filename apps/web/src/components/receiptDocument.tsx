@@ -14,6 +14,7 @@ import {
 } from "@/components/billing/documentParts";
 import { formatINRExact, formatIST } from "@/components/ui";
 import type { PaymentReceipt } from "@/lib/api/wallet";
+import { PLACEHOLDERS } from "@/lib/legal/placeholders";
 
 /**
  * THE receipt sheet for one credit payment — a document, not a panel.
@@ -50,7 +51,10 @@ import type { PaymentReceipt } from "@/lib/api/wallet";
  * only repeat the same figure.
  */
 export function ReceiptDocument({ data }: { data: PaymentReceipt }) {
-  const showSupplier = data.supplier_legal_name !== null || data.supplier_address !== null;
+  // Who was paid is always named: the configured legal name, else the registered enterprise
+  // name every legal document uses (`invoiceDocument.tsx` falls back the same way). No
+  // address is invented when none is configured (D-532).
+  const supplierName = data.supplier_legal_name ?? PLACEHOLDERS.LEGAL_ENTITY_NAME!.value;
 
   return (
     <DocumentSheet className="p-6">
@@ -67,23 +71,19 @@ export function ReceiptDocument({ data }: { data: PaymentReceipt }) {
         ]}
       />
 
-      <div className={showSupplier ? "mt-5 grid gap-3 sm:grid-cols-2" : "mt-5"}>
+      <div className="mt-5 grid gap-3 sm:grid-cols-2">
         <PartyCard heading="Paid by">
           <p className="font-medium">{data.organization_name}</p>
           {data.organization_billing_email !== null && (
             <PartyDetail>{data.organization_billing_email}</PartyDetail>
           )}
         </PartyCard>
-        {showSupplier && (
-          <PartyCard heading="Paid to">
-            {data.supplier_legal_name !== null && (
-              <p className="font-medium">{data.supplier_legal_name}</p>
-            )}
-            {data.supplier_address !== null && (
-              <PartyDetail preLine>{data.supplier_address}</PartyDetail>
-            )}
-          </PartyCard>
-        )}
+        <PartyCard heading="Paid to">
+          <p className="font-medium">{supplierName}</p>
+          {data.supplier_address !== null && (
+            <PartyDetail preLine>{data.supplier_address}</PartyDetail>
+          )}
+        </PartyCard>
       </div>
 
       <div className="mt-6 flex flex-col items-end gap-1">

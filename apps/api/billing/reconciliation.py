@@ -148,8 +148,18 @@ async def reconcile(*, now: datetime | None = None) -> ReconciliationReport:
             continue
         tenant_id = _tenant_of_notes(refund.notes)
         if tenant_id is None:
+            # A refund made on the dashboard names no account; its payment does. A refund is
+            # usually days after its payment, so the payment is fetched when the window
+            # above did not list it.
             original = by_id.get(refund.payment_id)
-            tenant_id = None if original is None else await _tenant_of(original)
+            if original is None:
+                try:
+                    original = await api.fetch_payment(refund.payment_id)
+                except ProblemError:
+                    if refund.status == "processed":
+                        report.unexplained.append(f"refund:{refund.refund_id}")
+                    continue
+            tenant_id = await _tenant_of(original)
         if tenant_id is None:
             if refund.status == "processed":
                 report.unexplained.append(f"refund:{refund.refund_id}")

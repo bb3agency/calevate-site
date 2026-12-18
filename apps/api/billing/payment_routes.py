@@ -90,6 +90,7 @@ from apps.api.billing.engine_minutes import (
 )
 from apps.api.billing.list_rates import card_at, card_with_rates, pending_cards
 from apps.api.billing.payment_events import (
+    UNATTRIBUTED_CODE,
     UNKNOWN_TENANT_CODE,
     EventResult,
     EventStatus,
@@ -219,7 +220,7 @@ RefundWrite = Annotated[Principal, Depends(requires("admin:tenants", realm="admi
 _SELF_ALERTING_REFUSALS: Final = frozenset({UNKNOWN_TENANT_CODE})
 #: A signed event naming no account of ours (`payments.extract_captured_payment`,
 #: `payments.extract_refund`): acknowledged with an alarm, never refused.
-UNATTRIBUTED_PAYMENT_CODE: Final = "payment_tenant_unresolved"
+UNATTRIBUTED_PAYMENT_CODE: Final = UNATTRIBUTED_CODE
 #: Refusals about what the event SAYS, which every redelivery says again. A payer sets a
 #: payment's notes in their own browser, so one payment naming another account would otherwise
 #: fail for 24 hours and take the webhook, and every client's payments, down with it. An event

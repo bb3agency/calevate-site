@@ -4294,6 +4294,9 @@ const CLIENT_SCREENS: Screen[] = [
       "/v1/billing/wallet": WALLET_STOPPED,
       "/v1/billing/wallet/ledger?limit=50": WALLET_LEDGER,
       "/v1/billing/wallet/topups": WALLET_ATTEMPTS,
+      "/v1/billing/wallet/refunds": [
+        { amount_inr: "400.00", requested_at: "2026-10-28T06:30:00Z", reaches_you_within_working_days: 7 },
+      ],
       "/v1/billing/topups/capability": {
         online_payments_available: true,
         provider_orders_available: true,

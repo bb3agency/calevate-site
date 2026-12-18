@@ -65,6 +65,8 @@ export type WalletEntry = Schemas["WalletEntryOut"];
 export type WalletPayment = Schemas["WalletPaymentOut"];
 /** A payment that was started, whatever became of it. */
 export type TopUpAttempt = Schemas["TopUpAttemptOut"];
+/** A refund asked for and not yet processed (`GET /v1/billing/wallet/refunds`). */
+export type RefundInFlight = Schemas["RefundInFlightOut"];
 /** A receipt. NOT a tax invoice — `document_type` says so and the screen reads it. */
 export type PaymentReceipt = Schemas["ReceiptOut"];
 
@@ -86,6 +88,10 @@ export function walletLedgerKey(slug: string): readonly unknown[] {
 
 export function walletAttemptsKey(slug: string): readonly unknown[] {
   return ["wallet", slug, "topups"];
+}
+
+export function walletRefundsKey(slug: string): readonly unknown[] {
+  return ["wallet", slug, "refunds"];
 }
 
 /**
@@ -148,6 +154,17 @@ export function useTopUpAttempts(session: Session): UseQueryResult<TopUpAttempt[
 }
 
 const TOPUP_ATTEMPTS_PATH = "/v1/billing/wallet/topups";
+
+/**
+ * Refunds on their way back. A processed refund leaves this list and is a "Refunded to
+ * you" row on the ledger; a failed one leaves it too, and we tell the owner.
+ */
+export function useRefundsInFlight(session: Session): UseQueryResult<RefundInFlight[]> {
+  return useQuery({
+    queryKey: walletRefundsKey(session.orgSlug),
+    queryFn: () => apiRequest<RefundInFlight[]>(session, "/v1/billing/wallet/refunds"),
+  });
+}
 
 /** How often a verified payment's credit is looked for, and for how long at most. */
 export const CREDIT_POLL_MS = 4_000;

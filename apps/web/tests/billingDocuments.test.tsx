@@ -233,11 +233,15 @@ describe("the payment receipt", () => {
     expect(screen.getByText(/recorded in 3 parts; the amount above is the total/)).toBeTruthy();
   });
 
-  it("leaves out the supplier card when no supplier particulars are configured", () => {
-    render(<ReceiptDocument data={receipt({ supplier_legal_name: null, supplier_address: null })} />);
+  it("names WHYB Voice as the payee and prints no address when no supplier particulars are configured", () => {
+    const { container } = render(
+      <ReceiptDocument data={receipt({ supplier_legal_name: null, supplier_address: null })} />,
+    );
 
-    expect(screen.queryByRole("heading", { name: "Paid to" })).toBeNull();
+    const paidTo = screen.getByRole("heading", { name: "Paid to" }).parentElement!;
+    expect(paidTo.textContent).toBe("Paid toWHYB Voice");
     expect(screen.getByRole("heading", { name: "Paid by" })).toBeTruthy();
+    expect(container.textContent).not.toContain("null");
   });
 
   it("has no accessibility violations", async () => {
