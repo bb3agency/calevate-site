@@ -1,16 +1,18 @@
 "use client";
 
+import { useState, type ReactNode } from "react";
 import Link from "next/link";
 
 import { DataTable, type DataColumn } from "@/components/console/dataTable";
 import { EmptyState } from "@/components/console/emptyState";
+import { FoldPanel, FoldPanels } from "@/components/console/foldPanel";
 import { InfoTip } from "@/components/console/infoTip";
 import { Metric, MetricRow } from "@/components/console/metric";
 import { AgentName } from "@/components/console/agentMark";
 import { PageStack, Panel, PanelSections } from "@/components/console/panel";
 import { Section, TEXT_ACTION } from "@/components/console/section";
 import { StatusPill } from "@/components/console/statusPill";
-import { NoticeBox, SECONDARY_BUTTON_SM, formatCount, formatCountOf, formatIST } from "@/components/ui";
+import { Disclosure, NoticeBox, SECONDARY_BUTTON_SM, formatCount, formatCountOf, formatIST } from "@/components/ui";
 import { viewAsHref } from "@/lib/api/session";
 import {
   EMPTY_COPY,
@@ -441,7 +443,6 @@ const CALL_COLUMNS: DataColumn<SlowCall>[] = [
   },
 ];
 
-/** The report, given one that arrived. Every figure is the server's. */
 /**
  * The sentence at the top of the page: calls over target, from the report that arrived. The
  * screen puts it in the page top; the targets it is judged against open the figures panel.
@@ -460,20 +461,27 @@ export function OverTargetSummary({ report }: { report: ReplyTimeReport }) {
   );
 }
 
-const JUMPS = [
-  { id: "reply-split", label: "Where the wait goes" },
-  { id: "reply-day", label: "By day" },
-  { id: "reply-client", label: "By client" },
-  { id: "reply-agent", label: "By agent" },
-  { id: "reply-voice", label: "By voice" },
-  { id: "reply-setting", label: "By call setting" },
-  { id: "reply-slowest", label: "Slowest calls" },
+/**
+ * The breakdowns, in the order they answer "who waited": the clients and calls to open first
+ * stand open, the rest are one press away.
+ */
+const PARTS = [
+  { id: "reply-client", label: "By client", open: true },
+  { id: "reply-slowest", label: "Slowest calls", open: true },
+  { id: "reply-agent", label: "By agent", open: false },
+  { id: "reply-split", label: "Where the wait goes", open: false },
+  { id: "reply-day", label: "By day", open: false },
+  { id: "reply-voice", label: "By voice", open: false },
+  { id: "reply-setting", label: "By call setting", open: false },
 ] as const;
+type PartId = (typeof PARTS)[number]["id"];
 
 /** The report, given one that arrived. Every figure is the server's. */
 export function ReplyTimesReport({ report }: { report: ReplyTimeReport }) {
   const overall = report.overall;
   const empty = report.empty_reason ? lookup(EMPTY_COPY, report.empty_reason) : undefined;
+  // A press on a jump opens the part it goes to; a second press opens it again if it was folded since.
+  const [opened, setOpened] = useState<Partial<Record<PartId, number>>>({});
 
   const targets = (
     <p className="text-meta text-ink-muted">
@@ -514,13 +522,6 @@ export function ReplyTimesReport({ report }: { report: ReplyTimeReport }) {
         </Section>
       ) : (
         <>
-          <nav aria-label="Parts of the report" className="flex flex-wrap gap-2">
-            {JUMPS.map((jump) => (
-              <a key={jump.id} href={`#${jump.id}`} className={SECONDARY_BUTTON_SM}>
-                {jump.label}
-              </a>
-            ))}
-          </nav>
           <Panel className="space-y-4">
           {targets}
           <section aria-label="Across every client">
@@ -542,8 +543,26 @@ export function ReplyTimesReport({ report }: { report: ReplyTimeReport }) {
                   : `Target ${formatMs(report.slow_target_ms)} · nine calls in ten were faster`
               }
             />
+            <Metric
+              label="Replies over 5 s"
+              value={formatCount(overall.slow_reply_problems)}
+              tone={overall.slow_reply_problems > 0 ? "warn" : "default"}
+              hint="Calls the platform flagged live"
+            />
+            <Metric
+              label="Model errors"
+              value={formatCount(overall.model_errors)}
+              tone={overall.model_errors > 0 ? "warn" : "default"}
+              hint={`${formatCountOf(overall.rescues, "turn")} answered by a backup model`}
+            />
           </MetricRow>
-          <MetricRow>
+          <Disclosure
+            variant="inline"
+            headingLevel={3}
+            title="More figures"
+            subtitle="First sound, the model's first word, longest answer, lookups, interruptions and silences."
+          >
+          <MetricRow className="pt-2">
             <Metric
               label="Typical first sound"
               value={formatMs(overall.first_sound_typical_ms)}
@@ -579,18 +598,6 @@ export function ReplyTimesReport({ report }: { report: ReplyTimeReport }) {
               hint="One reply, on one call"
             />
             <Metric
-              label="Replies over 5 s"
-              value={formatCount(overall.slow_reply_problems)}
-              tone={overall.slow_reply_problems > 0 ? "warn" : "default"}
-              hint="Calls the platform flagged live"
-            />
-            <Metric
-              label="Model errors"
-              value={formatCount(overall.model_errors)}
-              tone={overall.model_errors > 0 ? "warn" : "default"}
-              hint={`${formatCountOf(overall.rescues, "turn")} answered by a backup model`}
-            />
-            <Metric
               label="Knowledge lookups"
               value={formatCount(overall.knowledge_turns)}
               hint={`Over ${formatCountOf(overall.turns, "answered turn")}`}
@@ -602,16 +609,66 @@ export function ReplyTimesReport({ report }: { report: ReplyTimeReport }) {
               hint={`Over ${formatCountOf(overall.turns, "answered turn")}`}
             />
           </MetricRow>
+          </Disclosure>
           </PanelSections>
           </section>
           </Panel>
 
-<div id="reply-split" className="scroll-mt-6">
-          <Section
-            panel
-            title="Where the wait goes"
-            description="Medians over every timed turn, by the turn detection each call ran on. Steps overlap, so they do not add up to the answer."
+          <FoldPanels
+            header={
+              <nav aria-label="Parts of the report" className="flex flex-wrap gap-2">
+                {PARTS.map((part) => (
+                  <a
+                    key={part.id}
+                    href={`#${part.id}`}
+                    className={SECONDARY_BUTTON_SM}
+                    onClick={() => setOpened((was) => ({ ...was, [part.id]: (was[part.id] ?? 0) + 1 }))}
+                  >
+                    {part.label}
+                  </a>
+                ))}
+              </nav>
+            }
           >
+          <Part id="reply-client" opened={opened["reply-client"]} hint="Most calls over target first.">
+            <DataTable
+              rows={report.by_client}
+              columns={CLIENT_COLUMNS}
+              getRowId={(row) => row.tenant_id}
+              label="Reply times by client"
+              className="-mb-2"
+            />
+          </Part>
+
+          <Part id="reply-slowest" opened={opened["reply-slowest"]} hint="By each call's slow answer. Opening one views it as the client, with its turns step by step.">
+            {report.worst_calls.length === 0 ? (
+              <EmptyState align="start" message="No measured calls in this window" />
+            ) : (
+              <DataTable
+                rows={report.worst_calls}
+                columns={CALL_COLUMNS}
+                getRowId={(row) => row.call_id}
+                label="Slowest calls"
+                className="-mb-2"
+              />
+            )}
+          </Part>
+
+          <Part id="reply-agent" opened={opened["reply-agent"]} hint={
+              report.agents_total > report.by_agent.length
+                ? `The ${formatCount(report.by_agent.length)} agents with the most calls over target, of ${formatCount(report.agents_total)}.`
+                : "Most calls over target first."
+            }>
+            <DataTable
+              rows={report.by_agent}
+              columns={AGENT_COLUMNS}
+              getRowId={(row) => `${row.tenant_id}:${row.agent_id ?? "none"}`}
+              label="Reply times by agent"
+              className="-mb-2"
+            />
+          </Part>
+
+          <Part id="reply-split" opened={opened["reply-split"]} hint="Medians over every timed turn, by the turn detection each call ran on. Steps overlap, so they do not add up to the answer.">
             {report.split_by_turn_detection.length === 0 ? (
               <EmptyState
                 align="start"
@@ -631,71 +688,34 @@ export function ReplyTimesReport({ report }: { report: ReplyTimeReport }) {
                   columns={AGENT_SPLIT_COLUMNS}
                   getRowId={(row) => `${row.tenant_id}:${row.agent_id ?? "none"}:${row.turn_detection}`}
                   label="Where the wait goes, by agent and turn detection"
+                  className="-mb-2"
                 />
               </div>
             )}
-          </Section>
-</div>
+          </Part>
 
-          <div id="reply-day" className="scroll-mt-6">
-<Section panel title="By day" description="Calls by the IST day they started.">
+          <Part id="reply-day" opened={opened["reply-day"]} hint="Calls by the IST day they started.">
             <DataTable
               rows={report.by_day}
               columns={DAY_COLUMNS}
               getRowId={(row) => row.day}
               label="Reply times by day"
+              className="-mb-2"
               defaultSort={{ id: "day", direction: "desc" }}
             />
-          </Section>
-</div>
+          </Part>
 
-          <div id="reply-client" className="scroll-mt-6">
-<Section panel title="By client" description="Most calls over target first.">
-            <DataTable
-              rows={report.by_client}
-              columns={CLIENT_COLUMNS}
-              getRowId={(row) => row.tenant_id}
-              label="Reply times by client"
-            />
-          </Section>
-</div>
-
-          <div id="reply-agent" className="scroll-mt-6">
-<Section
-            panel
-            title="By agent"
-            description={
-              report.agents_total > report.by_agent.length
-                ? `The ${formatCount(report.by_agent.length)} agents with the most calls over target, of ${formatCount(report.agents_total)}.`
-                : "Most calls over target first."
-            }
-          >
-            <DataTable
-              rows={report.by_agent}
-              columns={AGENT_COLUMNS}
-              getRowId={(row) => `${row.tenant_id}:${row.agent_id ?? "none"}`}
-              label="Reply times by agent"
-            />
-          </Section>
-</div>
-
-          <div id="reply-voice" className="scroll-mt-6">
-<Section panel title="By voice" description="Clear and Studio, by the rung each call was billed on.">
+          <Part id="reply-voice" opened={opened["reply-voice"]} hint="Clear and Studio, by the rung each call was billed on.">
             <DataTable
               rows={report.by_tier}
               columns={TIER_COLUMNS}
               getRowId={(row) => row.tier}
               label="Reply times by voice"
+              className="-mb-2"
             />
-          </Section>
-</div>
+          </Part>
 
-          <div id="reply-setting" className="scroll-mt-6">
-<Section
-            panel
-            title="By call setting"
-            description="Each call is counted under the settings its agent was published with when it began."
-          >
+          <Part id="reply-setting" opened={opened["reply-setting"]} hint="Each call is counted under the settings its agent was published with when it began.">
             {report.by_setting.length === 0 ? (
               <EmptyState align="start" message="No calls in this window" />
             ) : (
@@ -704,31 +724,26 @@ export function ReplyTimesReport({ report }: { report: ReplyTimeReport }) {
                 columns={SETTING_COLUMNS}
                 getRowId={(row) => `${row.setting}:${row.value}`}
                 label="Reply times by call setting"
+                className="-mb-2"
               />
             )}
-          </Section>
-</div>
-
-          <div id="reply-slowest" className="scroll-mt-6">
-<Section
-            panel
-            title="Slowest calls"
-            description="By each call's slow answer. Opening one views it as the client, with its turns step by step."
-          >
-            {report.worst_calls.length === 0 ? (
-              <EmptyState align="start" message="No measured calls in this window" />
-            ) : (
-              <DataTable
-                rows={report.worst_calls}
-                columns={CALL_COLUMNS}
-                getRowId={(row) => row.call_id}
-                label="Slowest calls"
-              />
-            )}
-          </Section>
-</div>
+          </Part>
+          </FoldPanels>
         </>
       )}
     </PageStack>
+  );
+}
+
+/**
+ * One breakdown, named once in `PARTS` for its jump and its own heading. Each table ends its fold
+ * with `-mb-2`: its last row already brings room of its own, and look.css trims it only in a `Section`.
+ */
+function Part({ id, opened, hint, children }: { id: PartId; opened?: number; hint: ReactNode; children: ReactNode }) {
+  const part = PARTS.find((entry) => entry.id === id);
+  return (
+    <FoldPanel id={id} title={part?.label ?? ""} hint={hint} defaultOpen={part?.open} reveal={opened}>
+      {children}
+    </FoldPanel>
   );
 }
