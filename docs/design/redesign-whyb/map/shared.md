@@ -263,7 +263,7 @@ Steps 1-3 go first, by one person, before any screen lane writes code: every lan
 
 ## 9. Founder questions
 None needed. Decided here: campaigns keeps its old menu and bar too; menu icons stay; agents stay under "Agents"; state words become tinted chips (reverses D-771, as his picture shows); refused and missed share red and the rest is grey (replaces eight outcome colours).
-The WHYB name and logo are NOT part of this: branch `whyb/rename` (D-1127) owns them, per rememory. It also touches brand files, so expect merge conflicts in `sidebarCollapse.tsx`, `brand.tsx` and the layouts.
+The WHYB name and logo are NOT part of this: branch `whyb/rename` owns them, per rememory. It also touches brand files, so expect merge conflicts in `sidebarCollapse.tsx`, `brand.tsx` and the layouts.
 
 ## 10. Bugs seen (not fixed)
 - Title cut to "Campa..." at 1440 with live calls and a trial; the bar's right side is wider than the rail at 1024 (computed).
