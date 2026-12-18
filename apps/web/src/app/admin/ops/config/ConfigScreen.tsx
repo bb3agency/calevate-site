@@ -7,6 +7,8 @@ import { identityAnswerPending, useAdminAccess, useAdminMe } from "@/app/admin/a
 import { KeyManagementPanel, SecretsPanel } from "@/app/admin/ops/SecretsPanel";
 import { WithheldPanel } from "@/app/admin/withheld";
 import { InfoTip } from "@/components/console/infoTip";
+import { PageTop } from "@/components/console/pageTop";
+import { PageStack, Panel } from "@/components/console/panel";
 import { SettingsLayout, useActiveSection } from "@/components/console/settingsLayout";
 import { ProblemNotice, Skeleton } from "@/components/ui";
 import { useOpsConfig, type ConfigList } from "@/lib/api/opsConfig";
@@ -25,6 +27,7 @@ import {
   SETTINGS_FALLBACK,
   deepLinkAnchor,
   isFiltering,
+  isUnset,
   screenSections,
   sectionAnchor,
   servedSections,
@@ -143,10 +146,10 @@ function ConfigFrame({
   });
 
   return (
-    <div className="max-w-4xl space-y-8 pb-12">
-      <div className="space-y-3">
-        <p className="flex items-center gap-1 text-body text-ink-muted">
-          Each change needs a reason. Stored keys are never shown.
+    <PageStack>
+      <PageTop
+        summary="Each change needs a reason. Stored keys are never shown."
+        status={
           <InfoTip label="Platform configuration">
             <p>
               Settings and vendor keys you can change without the server. Most changes reach
@@ -154,16 +157,26 @@ function ConfigFrame({
               replaced, never shown.
             </p>
           </InfoTip>
-        </p>
-        {config && <ConfigStatus config={config} />}
-        {config && <LiveApplyStatus />}
-        {config && <ConfigSearchBar filter={filter} onChange={setFilter} />}
-      </div>
+        }
+      />
+      {config && (
+        <Panel className="space-y-3">
+          <ConfigSearchBar
+            filter={filter}
+            unset={config.fields.filter((field) => field.used_by_current_engine && isUnset(field)).length}
+            onChange={setFilter}
+          />
+          <div className="space-y-1.5">
+            <ConfigStatus config={config} />
+            <LiveApplyStatus />
+          </div>
+        </Panel>
+      )}
 
       {waiting ? (
-        <div>
+        <Panel>
           <Skeleton rows={4} label="Loading the platform configuration…" />
-        </div>
+        </Panel>
       ) : filtering && config ? (
         <ConfigSearchResults
           config={config}
@@ -190,7 +203,7 @@ function ConfigFrame({
           )}
         />
       )}
-    </div>
+    </PageStack>
   );
 }
 
@@ -211,14 +224,14 @@ function SectionContent({
   maySecrets: Access;
   problem: ReactNode;
 }) {
-  const lead = hint ? <p className="-mt-2 mb-4 text-body text-ink-muted">{hint}</p> : null;
+  const lead = hint ? <p className="-mt-3 text-body text-ink-muted">{hint}</p> : null;
 
   if (id === CREDENTIALS_SECTION.id) {
     // THE SHARPEST EDGE IN EITHER CONSOLE: the withheld cards say what each panel is for
     // and nothing whatever about what is installed.
     const why = maySecrets.reason ?? "Your admin account cannot install or rotate credentials.";
     return (
-      <div id={sectionAnchor(id)} className="space-y-5">
+      <div id={sectionAnchor(id)} className="flex min-w-0 flex-col gap-(--panel-gap,1.25rem)">
         {lead}
         {maySecrets.refused ? (
           <>
@@ -245,7 +258,7 @@ function SectionContent({
 
   const section = config ? servedSections(config).find((served) => served.id === id) : undefined;
   return (
-    <div id={sectionAnchor(id)} className="space-y-5">
+    <div id={sectionAnchor(id)} className="flex min-w-0 flex-col gap-(--panel-gap,1.25rem)">
       {lead}
       {mayConfigure.refused || state === null ? (
         <WithheldSettings reason={mayConfigure.reason} />
@@ -317,6 +330,14 @@ function useJumpTo(clearSearch: () => void, ready: boolean): (section: string, a
         // A setting only another engine reads is inside a closed fold.
         for (let fold = element.closest("details"); fold; fold = fold.parentElement?.closest("details") ?? null) {
           fold.open = true;
+        }
+        // A folded group hides its rows behind the button that names them.
+        const shut = element.closest<HTMLElement>("[hidden]");
+        const button = shut?.id ? document.querySelector<HTMLElement>(`[aria-controls="${CSS.escape(shut.id)}"]`) : null;
+        if (button) {
+          button.click();
+          frame = requestAnimationFrame(find);
+          return;
         }
         element.scrollIntoView?.({ block: "start", behavior: reduce ? "auto" : "smooth" });
         element.classList.add(...HIGHLIGHT);

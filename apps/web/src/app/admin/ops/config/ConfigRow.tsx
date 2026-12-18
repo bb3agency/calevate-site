@@ -108,9 +108,9 @@ export function ConfigRow({
         <MetaLine field={field} recessive={recessive} />
         <Disclosure
           variant="inline"
-          headingLevel={4}
+          headingLevel={3}
           title="Details"
-          className="border-b-0! [&>summary]:w-fit [&>summary]:gap-1.5 [&>summary]:py-0.5 [&>summary_h4]:text-meta [&>summary_h4]:text-ink-muted [&>div]:pb-1 [&[open]]:basis-full"
+          className="border-b-0! [&>summary]:w-fit [&>summary]:gap-1.5 [&>summary]:py-0.5 [&>summary_h3]:text-meta [&>summary_h3]:text-ink-muted [&>div]:pb-1 [&[open]]:basis-full"
         >
           <TechnicalDetails field={field} recessive={recessive} />
         </Disclosure>

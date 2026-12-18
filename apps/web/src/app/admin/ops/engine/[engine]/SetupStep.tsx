@@ -154,8 +154,7 @@ function KeyRows({ keys, access }: { keys: readonly string[]; access: AdminAcces
   if (!held.data) return <Skeleton rows={keys.length} label="Reading which keys are saved" />;
   const saved = held.data.secrets;
   return (
-    // The row pads itself for the wider credentials screen; here it lines up with the settings.
-    <ul className="divide-y divide-line sm:[&>li>div]:px-0">
+    <ul className="divide-y divide-line">
       {keys
         .flatMap((key) => saved.filter((secret) => secret.key === key))
         .map((secret) => (

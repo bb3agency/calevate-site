@@ -12,6 +12,7 @@ import { RateCardPanel } from "@/app/admin/ops/RateCardPanel";
 import { TtsPlanFeePanel } from "@/app/admin/ops/TtsPlanFeePanel";
 import { WithheldPanel } from "@/app/admin/withheld";
 import { MonoValue } from "@/app/admin/ops/opsLanguage";
+import { Panel } from "@/components/console/panel";
 import { NoticeBox } from "@/components/ui";
 import { lookup } from "@/lib/lookup";
 import type { ConfigList } from "@/lib/api/opsConfig";
@@ -49,7 +50,13 @@ const PANELS: Record<string, (access: Access, config: ConfigList) => ReactNode> 
 export function ConfigPanel({ id, access, config }: { id: string; access: Access; config: ConfigList }) {
   const render = lookup(PANELS, id);
   // The id is what the config search jumps to and highlights (`configSections.panelAnchor`).
-  if (render) return <div id={panelAnchor(id)} className="scroll-mt-4 rounded-md">{render(access, config)}</div>;
+  if (render) {
+    return (
+      <div id={panelAnchor(id)} className="scroll-mt-4 rounded-card">
+        <Panel className="empty:hidden">{render(access, config)}</Panel>
+      </div>
+    );
+  }
   return (
     <NoticeBox
       tone="warn"

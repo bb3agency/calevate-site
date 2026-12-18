@@ -89,9 +89,9 @@ export function EnvOnlyKeys({ keys }: { keys: ConfigList["bootstrap"] }) {
           Each row says why, and where to set it. Values are never shown.
         </p>
       </div>
-      <ul className="divide-y divide-line border-y border-line">
+      <ul className="divide-y divide-line">
         {keys.map((entry) => (
-          <li key={entry.key} className="px-3 py-2.5">
+          <li key={entry.key} className="py-2.5 last:pb-0">
             <div className="flex flex-wrap items-center gap-2">
               <Lock aria-hidden className="h-4 w-4 text-ink-muted" />
               <span className="text-body font-medium text-ink">{entry.label}</span>
