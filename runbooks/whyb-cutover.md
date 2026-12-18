@@ -212,6 +212,11 @@ test -f /var/www/whyb/.env.voice && sudo -u whyb sed -i 's/calevate\.tech/whybvo
 sudo test -f /etc/whyb/rclone.conf && sudo grep -n '^\[' /etc/whyb/rclone.conf && sudo sed -i 's/^\[calevate-offsite\]$/[whyb-offsite]/' /etc/whyb/rclone.conf && sudo grep -n '^\[' /etc/whyb/rclone.conf
 ```
 
+Then the mail key. The old Resend key may only send from `calevate.tech`, so Umesh puts the
+`whyb-vps-prod` key (`MANUAL-TASKS.md` B4) in place of the old one, typing it into the file himself:
+`sudo -u whyb nano /var/www/whyb/.env`, the `RESEND_API_KEY=` line. Nobody pastes it anywhere else.
+Without this every email after the switch is refused.
+
 The third line may name only the storage bucket: a bucket cannot be renamed, so it keeps its
 name. Anything else listed is looked at before going on. The fourth line prints, before the
 change, which settings in `/etc/whyb/*.env` mention the old name, and the sixth what is left after

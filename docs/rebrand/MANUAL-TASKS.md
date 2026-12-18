@@ -75,19 +75,28 @@ Updated 14 Dec 2026. Claude's reminders are set for 16 and 23 Dec at 10:00.
       `calevate.voice@gmail.com`.
       Forwarding is ON (18 Dec 2026): mail to it arrives in calevate.voice@gmail.com. Left: set Gmail to send as `support@whybvoice.com`, so replies do not show the Gmail address.
       Test both ways: a mail in, and a reply out.
-- [ ] **B4. Resend**: add `whybvoice.com`, add its SPF, DKIM and DMARC records in Cloudflare, wait for
-      Verified.
+- [x] **B4. Resend: `whybvoice.com` added and Verified (Claude, 18 Dec 2026).** Tokyo region and
+      return path `send`, as the old domain; its records are in Cloudflare. Resend's inbound mail
+      record was left out on purpose: it would take `support@` mail away from Gmail.
+      **Still yours, on rename day (runbook step 6):** the server's Resend key, `calevate-vps-prod`,
+      may only send from `calevate.tech`. In Resend > API keys > Create API key: name
+      `whyb-vps-prod`, permission Sending access, domain `whybvoice.com`. Put it in the server's
+      `.env` as `RESEND_API_KEY` yourself; never paste it in chat. Delete the old key after E2.
 B5, B6 and B7 must be done BEFORE rename day. From the moment the new version is on the server,
 it sends everyone back to `app.whybvoice.com` after "Sign in with Google" or after connecting
 Zoho, HubSpot or Google Calendar, even before the console is changed. A provider that does not
 know that address yet shows an error instead. Add the new addresses; do not remove the old ones
 until E3.
 
-- [ ] **B5. Google Cloud**: verify `whybvoice.com` in Search Console; OAuth branding (name, logo, home
-      page, privacy and terms links, authorised domain); ADD, without removing the old ones,
-      `https://app.whybvoice.com/oauth/callback/google` and `https://app.whybvoice.com/auth/google/callback`;
-      add the new sites to the browser key's website restriction. A name or logo change can start
-      Google's verification again.
+- [x] **B5. Google Cloud, done by Claude on 18 Dec 2026** (project Calevate, the Google account that
+      owns it): `whybvoice.com` verified in Search Console; `https://app.whybvoice.com` added to the
+      OAuth client's JavaScript origins, and both new return addresses
+      (`.../auth/google/callback`, `.../oauth/callback/google`) beside the old ones;
+      `whybvoice.com` is an authorised domain; the Google Picker key also allows
+      `https://app.whybvoice.com/*`.
+      **Left for rename day (D3):** the consent screen's app name, logo, home page and the privacy and
+      terms links. They show on the live site's Google sign-in, so they change with it. The app is in
+      Testing, so no Google review is triggered.
 - [ ] **B6. Zoho and HubSpot** apps: name, logo, and add `https://app.whybvoice.com/oauth/callback/zoho`
       (Zoho) and `https://app.whybvoice.com/oauth/callback/hubspot` (HubSpot).
 - [ ] **B7. Meta**: business name and verification with the new papers, app name and icon. Add
