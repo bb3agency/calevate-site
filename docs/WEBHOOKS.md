@@ -210,6 +210,10 @@ Ask us to set this up if your CRM needs fixed column names.
 | `X-Whyb-Delivery`  | The delivery id (same as the envelope `id`) |
 | `User-Agent`           | `Whyb-Webhooks/1` |
 
+The four `X-Whyb-*` headers are also sent as `X-Calevate-Signature`, `X-Calevate-Timestamp`,
+`X-Calevate-Event` and `X-Calevate-Delivery`, with the same values, for receivers built before
+the product was renamed. Those copies will stop; read the `X-Whyb-*` names.
+
 ### 1.4 Verifying the signature
 
 The signature is HMAC-SHA256, keyed with your endpoint's secret, over the string

@@ -8,21 +8,28 @@
 //
 // Routes (calevate.tech zone): `hooks.calevate.tech/*` and `api.calevate.tech/hooks/*`.
 // Everything else on the old domain is a browser redirect (docs/rebrand/MANUAL-TASKS.md E1).
+// The host and path are checked here as well, so a wider route added later cannot turn this
+// into a proxy for the rest of the API.
 //
-// Senders that sign the URL itself (Plivo) will not verify after forwarding; their
-// applications are moved to the new address on rename day instead
-// (runbooks/whyb-cutover.md, scripts/refresh_plivo_addresses.py).
+// A bridge, not a home: Cloudflare sends a Worker's requests to another zone from one shared
+// address, so everything arriving this way shares one rate-limit bucket at our nginx and the
+// sender's own address is lost from our logs. Remove the routes once senders are re-pointed
+// (MANUAL-TASKS E4). Senders that sign the URL itself (Plivo) do not verify after forwarding;
+// their applications are moved on rename day instead (scripts/refresh_plivo_addresses.py).
 
-const OLD_ROOT = "calevate.tech";
-const NEW_ROOT = "whybvoice.com";
+const HOSTS = {
+  "hooks.calevate.tech": { to: "hooks.whybvoice.com", path: "/" },
+  "api.calevate.tech": { to: "api.whybvoice.com", path: "/hooks/v1/" },
+};
 
 export default {
   async fetch(request) {
     const url = new URL(request.url);
-    if (!url.hostname.endsWith(OLD_ROOT)) {
+    const route = HOSTS[url.hostname];
+    if (!route || !url.pathname.startsWith(route.path)) {
       return new Response("Not found", { status: 404 });
     }
-    url.hostname = url.hostname.slice(0, -OLD_ROOT.length) + NEW_ROOT;
+    url.hostname = route.to;
     // `redirect: "manual"` so a 3xx from us goes back to the sender as it is, rather than the
     // Worker re-sending a signed body somewhere the sender never named.
     return fetch(new Request(url.toString(), request), { redirect: "manual" });

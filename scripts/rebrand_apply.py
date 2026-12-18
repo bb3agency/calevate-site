@@ -43,6 +43,7 @@ KEEP = re.compile(
     r"|calevate_(?:tenant_id|pack_id|app)\b|\"calevate_\"|[Xx]-[Cc]alevate-|Calevate-Version"
     r"|current_database\(\) = 'calevate'"
     r"|that Calevate will ask me to accept"
+    r"|X-Calevate-(?:Signature|Timestamp|Event|Delivery)|pg_has_role\('whyb_app', 'calevate_app'"
     r"|(?:docs/research/[^`\n]*?/)Calevate[^`\n/]*"
     r"|project calevate-prod"
     # The founder's own words, quoted.

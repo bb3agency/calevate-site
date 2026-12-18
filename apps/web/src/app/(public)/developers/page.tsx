@@ -220,7 +220,8 @@ export default function DevelopersPage() {
                 The X-Whyb-Signature header is an HMAC-SHA256 of the timestamp, a dot and
                 the raw body, keyed with the destination’s secret. Verify it on the bytes you
                 received, reject a timestamp more than five minutes off, and compare in constant
-                time.
+                time. Receivers built before the rename can still read the same values in the
+                X-Calevate-* headers for now; move to the X-Whyb-* names.
               </p>
               <Sample label="Checking a signature in Python">{VERIFY}</Sample>
               <p>

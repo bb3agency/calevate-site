@@ -106,14 +106,20 @@ if (DEPLOY_BUILD) {
   }
   // The registration the documents used to name was cancelled on 18 Dec 2026, and the
   // pages' in-force date predates these revisions; setting the flag must not be enough.
-  const stale = [
-    ["the cancelled Udyam number", /"UDYAM-AP-04-0146106"/],
-    ["the in-force date of the earlier revisions", /"2 September 2026"/],
-  ].filter(([, found]) => (found as RegExp).test(placeholders));
-  if (stale.length > 0) {
+  const inForce = /EFFECTIVE_DATE: \{[\s\S]*?value: "([^"]+)"/.exec(placeholders)?.[1] ?? "";
+  const inForceAt = Date.parse(inForce);
+  const stale: [string, boolean][] = [
+    ["the cancelled Udyam number", /UDYAM-AP-04-0146106/.test(placeholders)],
+    [
+      "an in-force date that is not after the earlier revisions' 2 September 2026",
+      !(inForceAt > Date.parse("2 September 2026")),
+    ],
+  ];
+  const found = stale.filter(([, isStale]) => isStale);
+  if (found.length > 0) {
     throw new Error(
       "This is a deploy build and src/lib/legal/placeholders.ts still holds " +
-        stale.map(([what]) => what).join(" and ") +
+        found.map(([what]) => what).join(" and ") +
         ". Enter the new certificate's details and the launch date (docs/rebrand/" +
         "MANUAL-TASKS.md A4), then rebuild.",
     );

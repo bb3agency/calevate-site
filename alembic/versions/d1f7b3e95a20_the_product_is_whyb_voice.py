@@ -107,6 +107,8 @@ def upgrade() -> None:
             sa.text(
                 "SELECT CASE WHEN current_database() = 'calevate' THEN false "
                 "WHEN NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'whyb_app') THEN false "
+                "WHEN EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'calevate_app') "
+                "AND pg_has_role('whyb_app', 'calevate_app', 'MEMBER') THEN false "
                 "ELSE has_table_privilege('whyb_app', 'public.organizations', 'SELECT') END"
             )
         )
