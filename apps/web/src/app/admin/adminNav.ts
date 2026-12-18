@@ -86,7 +86,7 @@ export interface NavGroup {
  * GROUPED BY WHAT AN OPERATOR SITS DOWN TO DO, and only the two groups opened every day start
  * open: the client work (with the queues where a client waits on us) and the platform's own state.
  * Operations is in the open one because it holds the outbound halt. The other groups start
- * folded, so the open list fits a laptop screen without scrolling.
+ * folded, so the list opens at half its length.
  *
  * `apps/api/copilot/admin_screens.py` repeats this list for Pip ("under <group> in the left
  * sidebar"); its test reads this file, so change the two together.

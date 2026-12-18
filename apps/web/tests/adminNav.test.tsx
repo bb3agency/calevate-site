@@ -73,17 +73,17 @@ const ROUTES = {
 
 const byHref = (a: readonly unknown[], b: readonly unknown[]) => String(a[0]).localeCompare(String(b[0]));
 
-async function renderShell() {
+async function renderShell(me: AdminMe = SUPERADMIN) {
   let result!: ReturnType<typeof renderAdminPage>;
   await act(async () => {
     result = renderAdminPage(
       <AdminLayout>
         <p>screen</p>
       </AdminLayout>,
-      ROUTES,
+      { ...ROUTES, [ADMIN_ME_PATH]: me },
     );
   });
-  await screen.findByRole("link", { name: "Operations" });
+  await screen.findByText(`${me.role} · all clients`);
   return result;
 }
 
@@ -142,6 +142,15 @@ describe("the admin sidebar's groups", () => {
     fireEvent.click(button!);
     expect(heading("How agents speak")?.getAttribute("aria-expanded")).toBe("true");
     expect(reachable("How agents speak")).toContain("Voices");
+  });
+
+  it("start folded where this account may use nothing, with the reasons one press away", async () => {
+    await renderShell({ ...SUPERADMIN, role: "operator", permissions: ["admin:tenants", "org:read"] });
+    const platform = screen.getByRole("group", { name: "Running the platform" });
+    expect(platform.querySelector("[inert]")).not.toBeNull();
+    fireEvent.click(heading("Running the platform")!);
+    expect(platform.querySelector("[inert]")).toBeNull();
+    expect(platform.textContent).toContain("open the operations console. Ask a superadmin.");
   });
 
   it("remember what was opened and what was closed", async () => {
