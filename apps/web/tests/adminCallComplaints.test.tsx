@@ -101,6 +101,7 @@ describe("the call complaints page", () => {
       },
     });
     expect(await screen.findByText("No complaints.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Set up" }));
     fireEvent.click(screen.getByRole("button", { name: "Show the callback address" }));
     expect(await screen.findByText(/carrier\/plivo\/ucc\?callback_key=k/)).toBeTruthy();
     const shown = calls.find((call) => call.method === "POST");
@@ -113,7 +114,8 @@ describe("the call complaints page", () => {
       "/v1/admin/call-complaints": [],
     });
     expect(await screen.findByText("No complaints.")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Show the callback address" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Set up" })).toBeNull();
+    expect(screen.queryByText("Show the callback address")).toBeNull();
   });
 
   it("stays closed to an operator without admin:tenants", async () => {

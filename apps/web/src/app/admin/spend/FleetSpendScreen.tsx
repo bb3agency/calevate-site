@@ -7,12 +7,13 @@ import { useState } from "react";
 
 import { MetricRow, StatusPill } from "@/components/admin/kit";
 import { configHref } from "@/app/admin/ops/config/configSections";
-import { PageStack, Panel } from "@/components/console/panel";
+import { PageStack, Panel, PanelSections } from "@/components/console/panel";
 import { Section } from "@/components/console/section";
 import {
   FIELD_INLINE,
   NoticeBox,
   ProblemNotice,
+  SECONDARY_BUTTON_SM,
   Skeleton,
   formatCount,
   formatINRExact,
@@ -202,8 +203,9 @@ function Totals({ data }: { data: FleetSpend }) {
   const trialCost = !isZeroMoney(data.trial_cost_inr);
   return (
     <Panel>
-    {/* Narrow enough that all seven figures stand on one line at 1440px. */}
-    <MetricRow className="sm:[--figure-min:8.25rem]">
+    <PanelSections>
+    <div>
+    <MetricRow>
       {/* Margin first: it is what the board is for. */}
       <Metric
         label="Margin"
@@ -227,6 +229,13 @@ function Totals({ data }: { data: FleetSpend }) {
         label={trialCost ? "Our cost of paid calls" : "Our cost"}
         value={formatINRExact(data.paid_cost_inr)}
       />
+    </MetricRow>
+    </div>
+    {/* What we pay beside the margin, under its own name: seven equal figures gave the margin no
+        weight, and these must not be added to it. */}
+    <div className="space-y-3">
+    <h2 className="text-body font-semibold text-ink">Outside the margin</h2>
+    <MetricRow>
       {trialCost && (
         <Metric
           label="Trial cost we cover"
@@ -249,11 +258,16 @@ function Totals({ data }: { data: FleetSpend }) {
         />
       )}
     </MetricRow>
+    </div>
+    </PanelSections>
     </Panel>
   );
 }
 
 const num = "whitespace-nowrap tabular-nums";
+
+/** The columns that answer "which client is costing us money"; the rest wait behind a button. */
+const FIRST_COLUMNS: ReadonlySet<string> = new Set(["client", "revenue", "cost", "margin", "pct"]);
 
 /**
  * One row per client, linking to the screen that says WHERE that margin came from. The
@@ -262,6 +276,7 @@ const num = "whitespace-nowrap tabular-nums";
  * the revenue and the margin always stay.
  */
 function ClientTable({ data }: { data: FleetSpend }) {
+  const [every, setEvery] = useState(false);
   if (data.tenants.length === 0) {
     return (
       <Panel>
@@ -379,13 +394,34 @@ function ClientTable({ data }: { data: FleetSpend }) {
       ),
     },
   ];
+  // Asked for, a column shows at every width: the phone's cards have room for all of them, and
+  // where the table scrolls sideways the client stays in view.
+  const shown = every
+    ? columns.map((column) => ({
+        ...column,
+        hideBelow: undefined,
+        pin: column.id === "client" ? ("left-0" as const) : undefined,
+      }))
+    : columns.filter(
+        (column) => FIRST_COLUMNS.has(column.id) || (column.id === "unpriced" && data.unpriced_rows > 0),
+      );
   return (
-    <DataTable
-      rows={data.tenants}
-      columns={columns}
-      getRowId={(tenant) => tenant.tenant_id}
-      label="Every live client's month"
-    />
+    <Section
+      panel
+      title="Each client's month"
+      action={
+        <button type="button" className={SECONDARY_BUTTON_SM} onClick={() => setEvery((was) => !was)}>
+          {every ? "Show fewer columns" : "Show every column"}
+        </button>
+      }
+    >
+      <DataTable
+        rows={data.tenants}
+        columns={shown}
+        getRowId={(tenant) => tenant.tenant_id}
+        label="Every live client's month"
+      />
+    </Section>
   );
 }
 

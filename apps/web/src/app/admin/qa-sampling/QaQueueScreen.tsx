@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { ChevronRight } from "lucide-react";
+import { ChevronDown, ChevronRight } from "lucide-react";
 
 import { EmptyState } from "@/components/console/emptyState";
 import { InfoTip } from "@/components/console/infoTip";
@@ -291,10 +291,21 @@ function Filters({
   const weeks = data?.weeks ?? [];
   const weekOptions = filters.week && !weeks.includes(filters.week) ? [filters.week, ...weeks] : weeks;
 
+  // Neither narrows the everyday view: the verdict is closed while "Waiting", and waiting calls
+  // are worked oldest week first. Looking at reviewed calls, or a link that carries one, opens
+  // them; they then stay, or choosing "All weeks" would take the select from under the keyboard.
+  const narrowed = (filters.verdict ? 1 : 0) + (filters.week ? 1 : 0);
+  const wanted = narrowed > 0 || filters.status !== "waiting";
+  const [more, setMore] = useState(wanted);
+  useEffect(() => {
+    if (wanted) setMore(true);
+  }, [wanted]);
+
   return (
-    <div className="grid grid-cols-2 gap-3 lg:grid-cols-[minmax(0,1.4fr)_auto_minmax(0,1fr)_minmax(0,1fr)] lg:items-start">
+    <div className="flex flex-col gap-3">
+    <div className="flex flex-wrap items-start gap-3">
       <Combobox
-        className="col-span-2 lg:col-span-1"
+        className="w-full sm:w-80"
         label="Client"
         allLabel="All clients"
         placeholder="Type a client's name"
@@ -302,7 +313,7 @@ function Filters({
         value={filters.client}
         onChange={(client) => update({ client })}
       />
-      <div className="col-span-2 lg:col-span-1">
+      <div className="min-w-0">
         <span className={FIELD_LABEL}>
           Show
         </span>
@@ -315,7 +326,20 @@ function Filters({
           />
         </div>
       </div>
-      <label className="col-span-2 block sm:col-span-1">
+      <button
+        type="button"
+        className={`${TEXT_ACTION} h-10 self-end sm:mx-0`}
+        aria-expanded={more}
+        aria-controls="qa-more-filters"
+        onClick={() => setMore((was) => !was)}
+      >
+        {narrowed > 0 ? `More filters (${narrowed} on)` : "More filters"}
+        <ChevronDown aria-hidden className={`h-4 w-4 motion-safe:transition-transform ${more ? "rotate-180" : ""}`} />
+      </button>
+    </div>
+      <div id="qa-more-filters" hidden={!more}>
+        <div className="grid grid-cols-1 gap-3 sm:max-w-2xl sm:grid-cols-2">
+      <label className="block">
         <span className={FIELD_LABEL}>Verdict</span>
         {/* The same 36px as the client box and the switch beside them; disabled while
             "Waiting" is shown, and it looks it. */}
@@ -335,7 +359,7 @@ function Filters({
           ))}
         </select>
       </label>
-      <label className="col-span-2 block sm:col-span-1">
+      <label className="block">
         <span className={FIELD_LABEL}>Week picked</span>
         <select
           className={`${FIELD} min-h-9`}
@@ -350,6 +374,8 @@ function Filters({
           ))}
         </select>
       </label>
+        </div>
+      </div>
     </div>
   );
 }
