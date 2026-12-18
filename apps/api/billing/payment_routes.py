@@ -97,6 +97,7 @@ from apps.api.billing.payment_events import (
     apply_captured,
     apply_dispute,
     apply_payment_state,
+    apply_refund_created,
     apply_refund_failed,
     apply_refund_processed,
     apply_token,
@@ -111,6 +112,7 @@ from apps.api.billing.payments import (
     NOTES_TENANT_KEY,
     PAYMENT_FAILED_EVENT,
     PROVIDER,
+    REFUND_CREATED_EVENT,
     REFUND_FAILED_EVENT,
     REFUND_MAY_HAVE_MOVED_CODES,
     REFUND_PROCESSED_EVENT,
@@ -149,6 +151,7 @@ from apps.api.billing.rates import (
     VoiceTier,
     voice_tier_label,
 )
+from apps.api.billing.refund_hold import claim_hold_key, open_refund_hold
 from apps.api.billing.service import plan_tier_of, refuse_json_float, to_paise
 from apps.api.billing.topup_band import topup_max_inr, topup_min_inr
 from apps.api.billing.wallet import attempt_paid, record_attempt
@@ -517,6 +520,7 @@ class CreditPacksOut(Strict):
 
 class WebhookAck(Strict):
     # `credited` = a payment landed on the wallet; `refunded` = a refund debited it;
+    # `refund_held` = a dashboard refund's credit was set aside until it processes;
     # `duplicate` = we had already applied this event; `failed`/`authorized` = a payment
     # state that moves no money; `refund_failed` = a refund Razorpay could not process;
     # `unattributed` = a payment or refund naming no account of ours, alarmed and left to
@@ -1365,6 +1369,8 @@ async def _dispatch(
     if event == PAYMENT_FAILED_EVENT:
         log.info("razorpay_payment_failed", extra=failed_payment_summary(envelope))
         return await apply_payment_state(envelope, event=event, failed=True)
+    if event == REFUND_CREATED_EVENT:
+        return await apply_refund_created(envelope, event=event, event_id=event_id)
     if event == REFUND_PROCESSED_EVENT:
         return await apply_refund_processed(envelope, event=event, event_id=event_id, ip=ip)
     if event == REFUND_FAILED_EVENT:
@@ -1409,6 +1415,10 @@ class RefundOut(Strict):
     # refund. "0.00" for a payment that carried no bonus; null while the refund is in flight,
     # because the clawback is written with the ledger entry and not before.
     bonus_clawed_back_inr: Decimal | None
+    # The credit held off the client's balance for this refund until it processes, so it
+    # cannot be spent meanwhile (`billing/refund_hold`). Null once the refund is on the
+    # ledger, and for a claim made before refunds were held.
+    set_aside_inr: Decimal | None
     processing_days: int
 
 
@@ -1447,12 +1457,14 @@ async def issue_tenant_refund(
     1. Resolve the amount — a full refund is the top-up recorded for this payment, read
        from the ledger, so an operator need not retype it and cannot fat-finger it.
     2. CLAIM the refund and COMMIT the claim (`claim_refund`), which is where both ceilings
-       (the payment and its unspent credit) are enforced. It has to be a committed row
-       rather than a read, because the act it guards happens after the transaction ends —
-       see below.
+       (the payment and its unspent credit) are enforced, and the refund's credit is set
+       aside in the same transaction so it cannot be spent while the refund processes
+       (`billing/refund_hold`). It has to be a committed row rather than a read, because
+       the act it guards happens after the transaction ends — see below.
     3. `issue_refund` calls the provider OUTSIDE any transaction (BACKEND-PATTERNS §5).
-       If it raises, the claim this request took is RELEASED: no money moved, so nothing
-       may go on counting against what the client can still be refunded.
+       If it raises, the claim this request took is RELEASED and its set-aside credit
+       given back: no money moved, so nothing may go on counting against what the client
+       can still be refunded or spend.
     4. Only if the provider reports the refund already PROCESSED do we write the
        compensating entry now (`credit_refund`, idempotent on the refund id). Otherwise
        the `refund.processed` webhook writes it — same single writer, deduped on the same
@@ -1561,6 +1573,13 @@ async def issue_tenant_refund(
         bonus_clawed_back_inr = to_paise(result.bonus_clawed_back_inr)
 
     async with tenant_session(tenant_id) as session:
+        hold = (
+            None
+            if recorded
+            else await open_refund_hold(
+                session, tenant_id=tenant_id, key=claim_hold_key(claim.refund_key)
+            )
+        )
         await write_audit(
             session,
             action="refund.issued",
@@ -1589,6 +1608,7 @@ async def issue_tenant_refund(
         recorded=recorded,
         balance_inr=balance_inr,
         bonus_clawed_back_inr=bonus_clawed_back_inr,
+        set_aside_inr=None if hold is None else to_paise(hold.amount_inr),
         processing_days=REFUND_PROCESSING_DAYS,
     )
 

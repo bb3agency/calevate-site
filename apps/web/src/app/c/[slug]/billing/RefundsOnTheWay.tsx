@@ -10,9 +10,11 @@ import { useRefundsInFlight } from "@/lib/api/wallet";
 import type { Session } from "@/lib/api/client";
 
 /**
- * Refunds we have asked for that have not reached the client yet. A processed refund is a
- * "Refunded to you" row on the ledger, so it leaves this list; with nothing in flight the
- * panel is not drawn at all, like `UnfinishedPayments`.
+ * Refunds that have not reached the client yet. Their amount is set aside off the balance
+ * the moment the refund is asked for (`set_aside`), so it cannot be spent on calls while
+ * the refund processes. A processed refund is a "Refunded to you" row on the ledger, so it
+ * leaves this list; with nothing in flight the panel is not drawn at all, like
+ * `UnfinishedPayments`.
  */
 export function RefundsOnTheWay({ session }: { session: Session }) {
   const refunds = useRefundsInFlight(session);
@@ -45,6 +47,9 @@ export function RefundsOnTheWay({ session }: { session: Session }) {
               </p>
               <p className="text-meta text-ink-muted">Asked {formatIST(refund.requested_at)}</p>
             </div>
+            {refund.set_aside && (
+              <p className="mt-1 text-ink">Set aside from your balance.</p>
+            )}
             <p className="mt-1 text-ink-muted">
               Reaches you within {refund.reaches_you_within_working_days} working days.
             </p>
@@ -52,10 +57,18 @@ export function RefundsOnTheWay({ session }: { session: Session }) {
         ))}
       </ul>
       <Why label="When does my balance change?">
-        <p>
-          When the refund arrives, it shows in your history as &ldquo;Refunded to you&rdquo; and
-          comes off your balance.
-        </p>
+        {refunds.data.some((refund) => refund.set_aside) && (
+          <p>
+            A set-aside amount left your balance when the refund was asked for, so it cannot
+            be spent on calls. If the refund does not go through, it comes back.
+          </p>
+        )}
+        {refunds.data.some((refund) => !refund.set_aside) && (
+          <p>
+            When the refund arrives, it shows in your history as &ldquo;Refunded to you&rdquo;
+            and comes off your balance.
+          </p>
+        )}
       </Why>
     </Section>
   );

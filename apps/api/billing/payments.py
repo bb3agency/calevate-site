@@ -110,6 +110,17 @@ from apps.api.billing.dispute_hold import OPEN_STATES
 from apps.api.billing.first_payment import alert_payment_reversed, on_payment_credited
 from apps.api.billing.lots import split_meta
 from apps.api.billing.rates import MONEY_Q, ROUNDING
+from apps.api.billing.refund_hold import (
+    OPEN_HOLDS_SQL,
+    OpenRefundHold,
+    claim_hold_key,
+    dashboard_hold_key,
+    hold_ref,
+    hold_refund,
+    open_refund_hold,
+    release_refund_hold,
+    settle_refund_hold,
+)
 from apps.api.billing.service import (
     Balance,
     apply_credit_to_lots,
@@ -162,6 +173,11 @@ PAYMENT_FAILED_EVENT: Final = "payment.failed"
 # `refund.failed` releases the claim it held (`webhooks/refunds.md`, 9 Oct 2026).
 REFUND_PROCESSED_EVENT: Final = "refund.processed"
 REFUND_FAILED_EVENT: Final = "refund.failed"
+# A refund was created ("Triggered when a refund is created", razorpay.com/docs/webhooks/
+# refunds, read 18 Dec 2026). It moves no money; for a refund made on the Razorpay
+# dashboard it is the first we hear of it, so its credit is set aside then
+# (`refund_hold`). A refund we asked for was set aside when it was claimed.
+REFUND_CREATED_EVENT: Final = "refund.created"
 
 # Recurring-payment token states (`api/payments/recurring-payments/webhooks.md`,
 # 9 Oct 2026). Their payload is `payload.token.entity` and carries NO notes, so the
@@ -190,6 +206,7 @@ SUBSCRIBED_EVENTS: Final[tuple[str, ...]] = (
     CAPTURED_EVENT,
     PAYMENT_FAILED_EVENT,
     ORDER_PAID_EVENT,
+    REFUND_CREATED_EVENT,
     REFUND_PROCESSED_EVENT,
     REFUND_FAILED_EVENT,
     *sorted(TOKEN_EVENTS),
@@ -1583,13 +1600,16 @@ _LIVE_CLAIM_SQL: Final = (
     "ORDER BY ri.created_at DESC, ri.id DESC LIMIT 1"
 )
 
-#: Live claims of this payment whose refund is not on the ledger yet. A claim is settled by
-#: the ledger row its bound `refund_ref` names (`credit_refund` binds an unbound one).
+#: Live claims of this payment whose refund is not on the ledger yet and whose credit is
+#: not held. A claim is settled by the ledger row its bound `refund_ref` names
+#: (`credit_refund` binds an unbound one); a held claim's credit is already off the lot.
 _PENDING_CLAIMS_SQL: Final = (
     "SELECT COALESCE(SUM(ri.amount_inr), 0) FROM refund_intents ri "
     "WHERE ri.tenant_id = :tid AND ri.payment_ref = :pid AND ri.failed_at IS NULL "
     "AND NOT EXISTS (SELECT 1 FROM credit_ledger cl WHERE cl.tenant_id = :tid "
-    "AND cl.reason = 'refund' AND cl.ref = ri.refund_ref)"
+    "AND cl.reason = 'refund' AND cl.ref = ri.refund_ref) "
+    "AND NOT EXISTS (SELECT 1 FROM credit_ledger h WHERE h.tenant_id = :tid "
+    f"AND h.reason = 'adjustment' AND h.ref = '{hold_ref(claim_hold_key(''))}' || ri.refund_key)"
 )
 
 #: Processed refunds of this payment that no claim made: one issued from the provider's
@@ -1604,31 +1624,48 @@ _UNCLAIMED_REFUNDS_SQL: Final = (
 
 @dataclass(frozen=True, slots=True)
 class RefundInFlight:
-    """A refund we asked the provider for whose money has not reached the ledger yet."""
+    """A refund whose money has not reached the ledger yet."""
 
     amount_inr: Decimal
     requested_at: datetime
+    #: Whether its credit is held off the balance (`refund_hold`). False only for a claim
+    #: made before refunds were held.
+    set_aside: bool
 
 
 async def refunds_in_flight(
     session: AsyncSession, *, tenant_id: UUID, limit: int
 ) -> list[RefundInFlight]:
-    """The tenant's live refund claims not yet processed, newest first: the client's
-    "refund on its way" rows. A processed refund is a ledger row and a failed one is
-    `failed_at`, so neither appears here."""
+    """The tenant's refunds not yet processed, newest first: the client's "refund on its
+    way" rows. Live claims, and refunds made on the provider's dashboard whose credit is
+    held. A processed refund is a ledger row and a failed one is `failed_at` or a released
+    hold, so neither appears here."""
     rows = (
         await session.execute(
             text(
-                "SELECT ri.amount_inr, ri.created_at FROM refund_intents ri "
+                "SELECT ri.amount_inr, ri.created_at, EXISTS (SELECT 1 FROM credit_ledger h "
+                "WHERE h.tenant_id = :tid AND h.reason = 'adjustment' "
+                "AND h.ref = :claim_prefix || ri.refund_key) "
+                "FROM refund_intents ri "
                 "WHERE ri.tenant_id = :tid AND ri.failed_at IS NULL "
                 "AND NOT EXISTS (SELECT 1 FROM credit_ledger cl WHERE cl.tenant_id = :tid "
                 "AND cl.reason = 'refund' AND cl.ref = ri.refund_ref) "
-                "ORDER BY ri.created_at DESC, ri.id DESC LIMIT :limit"
+                f"UNION ALL SELECT o.amount, o.occurred_at, TRUE FROM ({OPEN_HOLDS_SQL}) o "
+                "WHERE o.hold_key LIKE :dashboard_prefix "
+                "ORDER BY 2 DESC LIMIT :limit"
             ),
-            {"tid": tenant_id, "limit": limit},
+            {
+                "tid": tenant_id,
+                "limit": limit,
+                "claim_prefix": hold_ref(claim_hold_key("")),
+                "dashboard_prefix": dashboard_hold_key("") + "%",
+            },
         )
     ).all()
-    return [RefundInFlight(amount_inr=Decimal(str(r[0])), requested_at=r[1]) for r in rows]
+    return [
+        RefundInFlight(amount_inr=Decimal(str(r[0])), requested_at=r[1], set_aside=bool(r[2]))
+        for r in rows
+    ]
 
 
 async def _scalar_inr(
@@ -1839,6 +1876,18 @@ async def claim_refund(
             "amount": amount_inr,
         },
     )
+    # The credit leaves the client's balance now, under the lock the ceilings were checked
+    # under, rather than when the refund processes days later: in between it could be
+    # spent on calls and then refunded as well (`refund_hold`).
+    await hold_refund(
+        session,
+        tenant_id=tenant_id,
+        key=claim_hold_key(key),
+        amount_inr=amount_inr,
+        payment_id=payment_id,
+        paid_entry_id=topup_entry_id,
+        source=PROVIDER,
+    )
     log.info(
         "razorpay_refund_claimed",
         extra={"tenant_id": str(tenant_id), "payment_ref": payment_id},
@@ -1867,16 +1916,29 @@ async def release_refund_claim(
 
     `only_unbound` leaves a claim the provider already answered with a refund id alone: a
     refusal of a later request under the same key cannot un-make that refund.
+
+    The credit the claim set aside goes back to the client in the same transaction.
     """
-    await session.execute(
-        text(
-            "UPDATE refund_intents SET failed_at = now(), "
-            "refund_ref = COALESCE(refund_ref, CAST(:rid AS text)) "
-            "WHERE tenant_id = :tid AND refund_key = :key AND failed_at IS NULL "
-            "AND (NOT :only_unbound OR refund_ref IS NULL)"
-        ),
-        {"tid": tenant_id, "key": refund_key, "rid": refund_id, "only_unbound": only_unbound},
-    )
+    await lock_tenant_credits(session, tenant_id)
+    failed = (
+        await session.execute(
+            text(
+                "UPDATE refund_intents SET failed_at = now(), "
+                "refund_ref = COALESCE(refund_ref, CAST(:rid AS text)) "
+                "WHERE tenant_id = :tid AND refund_key = :key AND failed_at IS NULL "
+                "AND (NOT :only_unbound OR refund_ref IS NULL) RETURNING payment_ref"
+            ),
+            {"tid": tenant_id, "key": refund_key, "rid": refund_id, "only_unbound": only_unbound},
+        )
+    ).scalar()
+    if failed is not None:
+        await release_refund_hold(
+            session,
+            tenant_id=tenant_id,
+            key=claim_hold_key(refund_key),
+            payment_id=str(failed),
+            source=PROVIDER,
+        )
     log.info(
         "razorpay_refund_claim_released",
         extra={"tenant_id": str(tenant_id)},
@@ -1912,7 +1974,9 @@ async def claim_of_failed_refund(
     A failure already recorded against this refund id is a replay (a redelivered webhook,
     or the same failed refund in the next reconciliation listing), and answers None: the
     unbound claim it would otherwise find belongs to a later attempt of the same amount,
-    which may have moved money."""
+    which may have moved money. So does a refund already on the ledger: processed is a
+    refund's final state (razorpay.com/docs/payments/refunds, read 18 Dec 2026), so a
+    failure arriving after it is a stale delivery and must not give its credit back."""
     row = (
         await session.execute(
             text(
@@ -1921,6 +1985,8 @@ async def claim_of_failed_refund(
                 "AND payment_ref = :pid AND amount_inr = :amount)) "
                 "AND NOT EXISTS (SELECT 1 FROM refund_intents f WHERE f.tenant_id = :tid "
                 "AND f.refund_ref = :rid AND f.failed_at IS NOT NULL) "
+                "AND NOT EXISTS (SELECT 1 FROM credit_ledger cl WHERE cl.tenant_id = :tid "
+                "AND cl.reason = 'refund' AND cl.ref = :rid) "
                 "ORDER BY (refund_ref = :rid) DESC NULLS LAST LIMIT 1"
             ),
             {
@@ -2177,24 +2243,57 @@ async def credit_refund(
             bonus_clawed_back_inr=Decimal("0") if clawback is None else abs(clawback.amount_inr),
         )
 
-    # The lot this refund reverses is the one THIS PAYMENT opened, found through its paid
-    # ledger row. `None` when the wallet has no such row — a refund of a payment recorded
-    # before lots existed, or one that reached us without its top-up — and that is a real
-    # state rather than an error: the credit then comes off the FIFO queue at face value.
-    paid = await find_topup(session, tenant_id=refund.tenant_id, ref=refund.payment_id)
-    removal = await remove_credit_from_lots(
-        session,
-        tenant_id=refund.tenant_id,
-        corrected_entry_id=None if paid is None else paid.entry_id,
-        amount_inr=refund.amount_inr,
-    )
     refund_meta: dict[str, Any] = {
         "source": PROVIDER,
         "currency": refund.currency,
         "payment_ref": refund.payment_id,
     }
-    if removal.splits:
-        refund_meta["lots"] = split_meta(removal.splits)
+    hold_key, hold = await _open_hold_of(session, refund=refund)
+    if hold is not None and hold.amount_inr != refund.amount_inr:
+        # Not the refund that was set aside for (a dashboard refund edited, or a claim bound
+        # to a refund of another amount): the set-aside goes back where it came from and the
+        # refund is taken as if nothing had been held.
+        await release_refund_hold(
+            session,
+            tenant_id=refund.tenant_id,
+            key=hold_key,
+            payment_id=refund.payment_id,
+            source=PROVIDER,
+        )
+        hold = None
+    if hold is not None:
+        # The hold already took this credit off the balance and the lots. It is given back
+        # on the balance alone and the refund row takes it again, so neither moves twice.
+        await settle_refund_hold(
+            session,
+            tenant_id=refund.tenant_id,
+            key=hold_key,
+            hold=hold,
+            refund_id=refund.refund_id,
+            payment_id=refund.payment_id,
+            source=PROVIDER,
+        )
+        if hold.lots:
+            refund_meta["lots"] = hold.lots
+        overdraft_inr = hold.overdraft_inr
+        paired_with_inr = hold.amount_inr
+    else:
+        # The lot this refund reverses is the one THIS PAYMENT opened, found through its
+        # paid ledger row. `None` when the wallet has no such row — a refund of a payment
+        # recorded before lots existed, or one that reached us without its top-up — and
+        # that is a real state rather than an error: the credit then comes off the FIFO
+        # queue at face value.
+        paid = await find_topup(session, tenant_id=refund.tenant_id, ref=refund.payment_id)
+        removal = await remove_credit_from_lots(
+            session,
+            tenant_id=refund.tenant_id,
+            corrected_entry_id=None if paid is None else paid.entry_id,
+            amount_inr=refund.amount_inr,
+        )
+        if removal.splits:
+            refund_meta["lots"] = split_meta(removal.splits)
+        overdraft_inr = removal.overdraft_inr
+        paired_with_inr = removal.expiry_restated_inr
     balance = await record_entry(
         session,
         tenant_id=refund.tenant_id,
@@ -2203,7 +2302,7 @@ async def credit_refund(
         ref=refund.refund_id,
         meta=refund_meta,
         allow_negative=True,
-        paired_with_inr=removal.expiry_restated_inr,
+        paired_with_inr=paired_with_inr,
     )
     written = await find_entry_by_ref(
         session, tenant_id=refund.tenant_id, reason="refund", ref=refund.refund_id
@@ -2227,7 +2326,7 @@ async def credit_refund(
             # What no lot could absorb, because the credit was already spent. It is the
             # wallet overdraft this refund created, and nothing else tells an operator that
             # the client's dialling is about to stop.
-            "lot_overdraft_inr": str(removal.overdraft_inr),
+            "lot_overdraft_inr": str(overdraft_inr),
         },
     )
     log.info(
@@ -2254,6 +2353,71 @@ async def credit_refund(
         balance=balance,
         recorded=True,
         bonus_clawed_back_inr=clawed_back,
+    )
+
+
+async def _open_hold_of(
+    session: AsyncSession, *, refund: RefundEvent
+) -> tuple[str, OpenRefundHold | None]:
+    """The open hold this refund settles, and its key: the hold of the claim bound to it,
+    else the hold a dashboard refund's `refund.created` wrote. The returned key is the
+    claim's when there is a claim, so a release writes under it."""
+    claim_key = (
+        await session.execute(
+            text(
+                "SELECT refund_key FROM refund_intents WHERE tenant_id = :tid "
+                "AND refund_ref = :rid ORDER BY failed_at NULLS FIRST, created_at LIMIT 1"
+            ),
+            {"tid": refund.tenant_id, "rid": refund.refund_id},
+        )
+    ).scalar()
+    keys = [dashboard_hold_key(refund.refund_id)]
+    if claim_key is not None:
+        keys.insert(0, claim_hold_key(str(claim_key)))
+    for key in keys:
+        hold = await open_refund_hold(session, tenant_id=refund.tenant_id, key=key)
+        if hold is not None:
+            return key, hold
+    return keys[0], None
+
+
+async def hold_dashboard_refund(
+    session: AsyncSession, *, refund: RefundEvent, paid_entry_id: UUID
+) -> bool:
+    """Set aside the credit of a refund made on the provider's dashboard that has not
+    processed yet. Nothing when it already processed (the refund row is on the ledger) or
+    already failed (`release_dashboard_refund_hold` marked it)."""
+    await lock_tenant_credits(session, refund.tenant_id)
+    if await find_entry_by_ref(
+        session, tenant_id=refund.tenant_id, reason="refund", ref=refund.refund_id
+    ):
+        return False
+    return await hold_refund(
+        session,
+        tenant_id=refund.tenant_id,
+        key=dashboard_hold_key(refund.refund_id),
+        amount_inr=refund.amount_inr,
+        payment_id=refund.payment_id,
+        paid_entry_id=paid_entry_id,
+        source=PROVIDER,
+    )
+
+
+async def release_dashboard_refund_hold(session: AsyncSession, *, refund: RefundEvent) -> bool:
+    """A dashboard refund failed: give back what its `refund.created` set aside, or, if
+    that event has not arrived, mark the refund so it never sets anything aside."""
+    await lock_tenant_credits(session, refund.tenant_id)
+    if await find_entry_by_ref(
+        session, tenant_id=refund.tenant_id, reason="refund", ref=refund.refund_id
+    ):
+        return False
+    return await release_refund_hold(
+        session,
+        tenant_id=refund.tenant_id,
+        key=dashboard_hold_key(refund.refund_id),
+        payment_id=refund.payment_id,
+        source=PROVIDER,
+        mark_unheld=True,
     )
 
 
@@ -2396,6 +2560,7 @@ __all__ = [
     "PROVIDER_CREATES_ORDERS",
     "PROVIDER_NOT_IMPLEMENTED_REASON",
     "RECEIPT_MAX_LEN",
+    "REFUND_CREATED_EVENT",
     "REFUND_FAILED_EVENT",
     "REFUND_MAY_HAVE_MOVED_CODES",
     "REFUND_PATH_SUFFIX",
@@ -2429,6 +2594,7 @@ __all__ = [
     "extract_refund",
     "failed_payment_summary",
     "find_topup",
+    "hold_dashboard_refund",
     "inr_to_paise",
     "issue_refund",
     "note",
@@ -2445,6 +2611,7 @@ __all__ = [
     "refundable_of_payment",
     "refunded_total_inr",
     "refunds_in_flight",
+    "release_dashboard_refund_hold",
     "release_refund_claim",
     "topup_receipt",
     "unspent_credit_of_payment",

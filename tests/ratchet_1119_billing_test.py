@@ -10,7 +10,7 @@ from typing import Any
 from uuid import UUID
 
 import pytest
-from apps.api.billing import disputes, lots
+from apps.api.billing import credit_hold, lots
 from apps.api.billing.service import get_balance, record_entry
 from apps.api.db.session import tenant_session
 from sqlalchemy import text
@@ -67,9 +67,9 @@ async def test_shares_no_lot_takes_back_stay_with_the_release(
         asked.append((lot_id, credits_inr, sold))
         return False
 
-    monkeypatch.setattr(disputes, "return_credits", _cannot)
+    monkeypatch.setattr(credit_hold, "return_credits", _cannot)
     purchase, later = uuid.uuid4(), uuid.uuid4()
-    returned = await disputes._return_to_held_lots(
+    returned = await credit_hold._return_to_held_lots(
         None,  # type: ignore[arg-type]  # every lot write is the fake above
         lot=SimpleNamespace(lot_id=purchase),  # type: ignore[arg-type]
         lot_restated=Decimal("400"),

@@ -11,7 +11,12 @@ most 100 items a page), and for each:
 - an AUTHORIZED payment of ours older than `UNCAPTURED_AFTER` is unexplained: auto-capture
   should have captured it, so the account's capture setting is wrong (runbook §1).
 - a PROCESSED refund of one of our payments that is not on the ledger is recorded through
-  `payments.credit_refund`, the webhook's own writer.
+  `payments.credit_refund`, the webhook's own writer, which settles any credit set aside
+  for it and takes it off the lots itself when nothing was set aside.
+- a PENDING refund (the state before `processed` or `failed`,
+  razorpay.com/docs/payments/refunds, read 18 Dec 2026) made on the dashboard, whose
+  `refund.created` never reached us, has its
+  credit set aside (`payments.hold_dashboard_refund`), as that event would have.
 
 Anything unexplained raises `razorpay_reconciliation_unexplained` with the ids. Settlements
 (`GET /v1/settlements`) are counted and summed for the report and never acted on.
@@ -38,8 +43,10 @@ from apps.api.billing.payments import (
     RefundEvent,
     claim_of_failed_refund,
     credit_refund,
+    hold_dashboard_refund,
     note,
     paise_to_inr,
+    release_dashboard_refund_hold,
     release_refund_claim,
 )
 from apps.api.billing.razorpay_api import ProviderPayment, ProviderRefundRow, razorpay_api
@@ -67,6 +74,8 @@ class ReconciliationReport:
     refunds_recorded_late: list[str] = field(default_factory=list)
     #: Failed refunds whose claim this pass released (their webhook never arrived).
     refunds_failed_late: list[str] = field(default_factory=list)
+    #: Dashboard refunds still processing whose credit this pass set aside.
+    refunds_held_late: list[str] = field(default_factory=list)
     unexplained: list[str] = field(default_factory=list)
     settlements: int = 0
     settled_inr: Decimal = Decimal("0.00")
@@ -102,14 +111,16 @@ async def _release_failed_refund(
         amount_inr=paise_to_inr(refund.amount_paise),
         currency=SUPPORTED_CURRENCY,
     )
+    ours = _tenant_of_notes(refund.notes) is not None
     async with tenant_session(tenant_id) as session:
         key = await claim_of_failed_refund(
-            session,
-            tenant_id=tenant_id,
-            refund=event,
-            issued_by_us=_tenant_of_notes(refund.notes) is not None,
+            session, tenant_id=tenant_id, refund=event, issued_by_us=ours
         )
         if key is None:
+            if not ours:
+                # A dashboard refund: give back what its `refund.created` set aside. Not
+                # alarmed again: the webhook or an earlier pass already reported it.
+                await release_dashboard_refund_hold(session, refund=event)
             return
         await release_refund_claim(
             session, tenant_id=tenant_id, refund_key=key, refund_id=refund.refund_id
@@ -124,6 +135,26 @@ async def _release_failed_refund(
         tenant_id=str(tenant_id),
         refund_id=refund.refund_id,
     )
+
+
+async def _hold_pending_refund(
+    refund: ProviderRefundRow, *, tenant_id: UUID, report: ReconciliationReport
+) -> None:
+    """A dashboard refund still processing: set its credit aside if `refund.created` did
+    not. A payment with no top-up on this wallet moves no credit."""
+    event = RefundEvent(
+        refund_id=refund.refund_id,
+        payment_id=refund.payment_id,
+        tenant_id=tenant_id,
+        amount_inr=paise_to_inr(refund.amount_paise),
+        currency=SUPPORTED_CURRENCY,
+    )
+    async with tenant_session(tenant_id) as session:
+        paid = await find_topup(session, tenant_id=tenant_id, ref=refund.payment_id)
+        if paid is None:
+            return
+        if await hold_dashboard_refund(session, refund=event, paid_entry_id=paid.entry_id):
+            report.refunds_held_late.append(refund.refund_id)
 
 
 async def reconcile(*, now: datetime | None = None) -> ReconciliationReport:
@@ -144,7 +175,13 @@ async def reconcile(*, now: datetime | None = None) -> ReconciliationReport:
     refunds = await api.list_refunds(since=since, until=until)
     report.refunds_seen = len(refunds)
     for refund in refunds:
-        if refund.status not in ("processed", "failed") or refund.currency != SUPPORTED_CURRENCY:
+        if (
+            refund.status not in ("processed", "failed", "pending")
+            or refund.currency != SUPPORTED_CURRENCY
+        ):
+            continue
+        if refund.status == "pending" and _tenant_of_notes(refund.notes) is not None:
+            # Ours: its credit was set aside when it was claimed.
             continue
         tenant_id = _tenant_of_notes(refund.notes)
         if tenant_id is None:
@@ -166,6 +203,9 @@ async def reconcile(*, now: datetime | None = None) -> ReconciliationReport:
             continue
         if refund.status == "failed":
             await _release_failed_refund(refund, tenant_id=tenant_id, report=report)
+            continue
+        if refund.status == "pending":
+            await _hold_pending_refund(refund, tenant_id=tenant_id, report=report)
             continue
         async with tenant_session(tenant_id) as session:
             if await find_entry_by_ref(
@@ -256,7 +296,7 @@ async def _check_payment(
 
 
 def _raise_alarms(report: ReconciliationReport) -> None:
-    if report.credited_late or report.refunds_recorded_late:
+    if report.credited_late or report.refunds_recorded_late or report.refunds_held_late:
         alert(
             "WORKER_DELIVERY",
             "razorpay_reconciliation_credited",
@@ -264,6 +304,7 @@ def _raise_alarms(report: ReconciliationReport) -> None:
             "Check the webhook URL and events in the Razorpay dashboard.",
             payments=",".join(report.credited_late[:_ID_LIMIT]),
             refunds=",".join(report.refunds_recorded_late[:_ID_LIMIT]),
+            refunds_held=",".join(report.refunds_held_late[:_ID_LIMIT]),
         )
     if report.unexplained:
         alert(

@@ -141,6 +141,7 @@ function refundResult(over: Partial<RefundResult> = {}): RefundResult {
     recorded: true,
     balance_inr: "0.00",
     bonus_clawed_back_inr: "0.00",
+    set_aside_inr: null,
     processing_days: 7,
     ...over,
   };
@@ -279,7 +280,12 @@ describe("refunding a payment", () => {
       // `recorded: false` = the provider took it and the ledger entry lands on the
       // `refund.processed` webhook. THE defect this panel exists to prevent is rendering
       // this as "did not work" and having the operator refund a second time.
-      [`POST ${REFUND_PATH}`]: refundResult({ recorded: false, balance_inr: null }),
+      [`POST ${REFUND_PATH}`]: refundResult({
+        recorded: false,
+        balance_inr: null,
+        bonus_clawed_back_inr: null,
+        set_aside_inr: "2500.00",
+      }),
     });
 
     await fillRefund();
@@ -290,6 +296,8 @@ describe("refunding a payment", () => {
     });
     expect(document.body.textContent).toContain("Do not issue it again");
     expect(document.body.textContent).toContain("appears by itself when it settles");
+    // The credit left the balance with the claim, so the operator knows it cannot be spent.
+    expect(document.body.textContent).toContain("₹2,500.00 is set aside on this wallet now");
     expect(document.body.textContent).not.toContain("did not");
   });
 
