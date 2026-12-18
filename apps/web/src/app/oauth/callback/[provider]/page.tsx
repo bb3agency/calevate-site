@@ -18,8 +18,8 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 
 import { Providers } from "@/app/providers";
-import { AuthPageFrame } from "@/components/authPage";
-import { NoticeBox, PRIMARY_BUTTON, Skeleton } from "@/components/ui";
+import { AuthCard, AuthHeading, AuthPageFrame } from "@/components/authPage";
+import { PRIMARY_BUTTON, Skeleton } from "@/components/ui";
 import { clientConsoleUrl } from "@/lib/consoleOrigin";
 
 import { noteOAuthReturn } from "../../../c/[slug]/integrations/oauthReturn";
@@ -67,37 +67,43 @@ export default function OAuthCallbackPage({ params }: { params: Promise<{ provid
   return (
     <Providers>
       <AuthPageFrame realmLabel="Client console">
-        {/* Every state below is a notice or a skeleton, none a heading; the page still
-            needs its one h1 for a screen reader to land on. */}
-        <h1 className="sr-only">Connecting your account</h1>
-        {problem ? (
-          <div className="space-y-4">
-            <NoticeBox tone="warn" title="Not connected">
-              {problem}
-            </NoticeBox>
-            {/* The sentence sends them to Integrations, so the screen must offer the way
-                there. A popup is closed (its opener still shows Integrations); a full-page
-                return has no slug here, so it goes through the `/c` junction. */}
-            {inPopup ? (
-              <button type="button" onClick={() => window.close()} className={PRIMARY_BUTTON}>
-                Close this window
-              </button>
-            ) : (
-              <Link href={clientConsoleUrl("/c")} className={PRIMARY_BUTTON}>
-                Open your console
+        {/* The same card and heading as the sign-in return beside it: on the public doors'
+            moving ground, text without a card behind it runs over the pattern. */}
+        <AuthCard>
+          {problem ? (
+            <div className="space-y-4">
+              <AuthHeading title="Not connected" lead={problem} />
+              {/* The sentence sends them to Integrations, so the screen must offer the way
+                  there. A popup is closed (its opener still shows Integrations); a full-page
+                  return has no slug here, so it goes through the `/c` junction. */}
+              {inPopup ? (
+                <button
+                  type="button"
+                  onClick={() => window.close()}
+                  className={`${PRIMARY_BUTTON} w-full justify-center`}
+                >
+                  Close this window
+                </button>
+              ) : (
+                <Link href={clientConsoleUrl("/c")} className={`${PRIMARY_BUTTON} w-full justify-center`}>
+                  Open your console
+                </Link>
+              )}
+            </div>
+          ) : leftOpen ? (
+            <div className="space-y-4">
+              <AuthHeading title="Connected" lead="You can close this window." />
+              <Link href={leftOpen} className={`${PRIMARY_BUTTON} w-full justify-center`}>
+                Back to Integrations
               </Link>
-            )}
-          </div>
-        ) : leftOpen ? (
-          <NoticeBox tone="ok" title="Connected">
-            You can close this window.{" "}
-            <Link className="font-medium underline underline-offset-2" href={leftOpen}>
-              Back to Integrations
-            </Link>
-          </NoticeBox>
-        ) : (
-          <Skeleton rows={2} label="Finishing the connection…" />
-        )}
+            </div>
+          ) : (
+            <div className="space-y-4">
+              <AuthHeading title="Connecting your account" />
+              <Skeleton rows={2} label="Finishing the connection…" />
+            </div>
+          )}
+        </AuthCard>
       </AuthPageFrame>
     </Providers>
   );

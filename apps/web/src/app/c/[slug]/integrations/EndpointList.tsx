@@ -36,6 +36,7 @@ export function EndpointList({
   onRotate,
   onEdit,
   onAdd,
+  onRetry,
 }: {
   endpoints: ReturnType<typeof useEndpoints>;
   write: WriteAccess;
@@ -47,6 +48,8 @@ export function EndpointList({
   onEdit: (endpoint: Endpoint) => void;
   /** The empty list's button; absent when this viewer cannot add one. */
   onAdd?: () => void;
+  /** The failed read's retry; defaults to asking for the destinations again. */
+  onRetry?: () => void;
 }) {
   const columns: DataColumn<Endpoint>[] = [
     {
@@ -158,7 +161,7 @@ export function EndpointList({
       ) : endpoints.error || !endpoints.data ? (
         <ProblemNotice
           error={endpoints.error ?? new Error("Your destinations could not be loaded.")}
-          onRetry={() => endpoints.refetch()}
+          onRetry={onRetry ?? (() => void endpoints.refetch())}
         />
       ) : endpoints.data.length ? (
         <DataTable label="Your destinations" rows={endpoints.data} columns={columns} getRowId={(e) => e.id} />

@@ -70,7 +70,7 @@ const CRM_WHY = [
   "After each call we add a note with its summary.",
 ];
 
-/** `why` is one line (shown inline after `what`) or several (shown as a block). */
+/** `why` opens after `what`, one sentence per line. */
 const SIGN_IN: { kind: OAuthKind; label: string; what: string; why?: string | string[] }[] = [
   {
     kind: "google_calendar",
@@ -220,6 +220,13 @@ export function ConnectedAccounts({
         }
       >
         {adding ? <AddKey key={addKind} session={session} initialKind={addKind} onDone={() => setAdding(false)} /> : null}
+        {/* The same read as the accounts list, whose notice carries the retry: here the
+            failure is named, never left as an empty card that reads like "no keys". */}
+        {creds.isPending ? (
+          <Skeleton rows={2} label="Loading your keys…" />
+        ) : creds.isError ? (
+          <p className="text-body text-ink-muted">Your keys did not load.</p>
+        ) : null}
         {creds.data && keys.length === 0 && !adding ? (
           <p className="text-body text-ink-muted">No keys yet.</p>
         ) : null}
@@ -303,29 +310,25 @@ export function ConnectedAccounts({
                             <StatusPill>{unavailable ? "Not available yet" : "Not connected"}</StatusPill>
                           )}
                         </p>
+                        {/* One question per row, after the line it explains: what we do in
+                            the account, or, while it cannot be connected, why not. Two
+                            stacked disclosures read as two problems. */}
                         <p className="text-meta text-ink-muted">
-                          {s.what}
-                          {typeof s.why === "string" ? (
-                            <>
-                              {" "}
-                              <Why inline>{s.why}</Why>
-                            </>
-                          ) : null}
-                        </p>
-                        {Array.isArray(s.why) ? (
-                          <Why>
-                            {s.why.map((line) => (
-                              <p key={line}>{line}</p>
-                            ))}
-                          </Why>
-                        ) : null}
-                        {unavailable ? (
-                          <p className="text-meta text-ink-muted">
+                          {s.what}{" "}
+                          {unavailable ? (
                             <Why inline label="Why not yet?">
                               We have not switched this on yet.
                             </Why>
-                          </p>
-                        ) : null}
+                          ) : s.why ? (
+                            <Why inline>
+                              {(Array.isArray(s.why) ? s.why : [s.why]).map((line) => (
+                                <span key={line} className="block">
+                                  {line}
+                                </span>
+                              ))}
+                            </Why>
+                          ) : null}
+                        </p>
                       </div>
                     </div>
                     <div className="min-w-0 space-y-1.5 empty:hidden sm:text-right">

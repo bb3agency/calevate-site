@@ -199,82 +199,86 @@ export function DeliveryLog({
         </p>
       )}
 
-      <div className="mb-4 flex flex-wrap items-end gap-3">
-        {/* The destinations card above refuses a failed read with its retry; here the
-            filter only steps aside, so the refusal is said once. */}
-        {controls.endpointsRead === "ready" ? (
-          <label className="min-w-40 flex-1">
-            <span className={FIELD_LABEL}>Destination</span>
+      {/* With no destination there is nothing to narrow and nothing to test: the empty
+          log below says what will appear, without three dead filters above it. */}
+      {controls.endpointsRead === "ready" && controls.all?.length === 0 && !controls.filtered ? null : (
+        <div className="mb-4 flex flex-wrap items-end gap-3">
+          {/* The destinations card above refuses a failed read with its retry; here the
+              filter only steps aside, so the refusal is said once. */}
+          {controls.endpointsRead === "ready" ? (
+            <label className="min-w-40 flex-1">
+              <span className={FIELD_LABEL}>Destination</span>
+              <select
+                className={FIELD}
+                value={controls.endpointId}
+                onChange={(e) => controls.setEndpointId(e.target.value)}
+              >
+                <option value={ANY}>All</option>
+                {controls.all?.map((endpoint) => (
+                  <option key={endpoint.id} value={endpoint.id}>
+                    {destinationName(endpoint)}
+                    {endpoint.active ? "" : " (off)"}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : controls.endpointsRead === "loading" ? (
+            <div className="min-w-40 flex-1">
+              <Skeleton rows={1} label="Loading your destinations…" />
+            </div>
+          ) : (
+            <p className="min-w-40 flex-1 text-meta text-ink-muted">Your destinations did not load.</p>
+          )}
+          <label className="min-w-32 flex-1">
+            <span className={FIELD_LABEL}>Result</span>
             <select
               className={FIELD}
-              value={controls.endpointId}
-              onChange={(e) => controls.setEndpointId(e.target.value)}
+              value={controls.status}
+              onChange={(e) => {
+                const next = DELIVERY_STATUSES.find((s) => s === e.target.value);
+                controls.setStatus(next ?? ANY);
+              }}
             >
-              <option value={ANY}>All</option>
-              {controls.all?.map((endpoint) => (
-                <option key={endpoint.id} value={endpoint.id}>
-                  {destinationName(endpoint)}
-                  {endpoint.active ? "" : " (off)"}
+              <option value={ANY}>Any</option>
+              {DELIVERY_STATUSES.map((s) => (
+                <option key={s} value={s}>
+                  {STATUS_WORDS[s]}
                 </option>
               ))}
             </select>
           </label>
-        ) : controls.endpointsRead === "loading" ? (
-          <div className="min-w-40 flex-1">
-            <Skeleton rows={1} label="Loading your destinations…" />
-          </div>
-        ) : (
-          <p className="min-w-40 flex-1 text-meta text-ink-muted">Your destinations did not load.</p>
-        )}
-        <label className="min-w-32 flex-1">
-          <span className={FIELD_LABEL}>Result</span>
-          <select
-            className={FIELD}
-            value={controls.status}
-            onChange={(e) => {
-              const next = DELIVERY_STATUSES.find((s) => s === e.target.value);
-              controls.setStatus(next ?? ANY);
-            }}
-          >
-            <option value={ANY}>Any</option>
-            {DELIVERY_STATUSES.map((s) => (
-              <option key={s} value={s}>
-                {STATUS_WORDS[s]}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="min-w-40 flex-1">
-          <span className={FIELD_LABEL}>Event</span>
-          <select
-            className={FIELD}
-            value={controls.event}
-            onChange={(e) => {
-              const next = e.target.value;
-              controls.setEvent(hasKey(EVENT_LABELS, next) ? next : ANY);
-            }}
-          >
-            <option value={ANY}>Any</option>
-            {Object.entries(EVENT_LABELS).map(([name, label]) => (
-              <option key={name} value={name}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </label>
-        {canResend && controls.chosen?.kind === "webhook" && controls.chosen.active && (
-          <ActionButton
-            variant="secondary-sm"
-            status={controls.testFeedback.status}
-            retryable={controls.testFeedback.retryable}
-            pendingLabel="Sending…"
-            title="Sends one signed delivery with made-up data."
-            onClick={() => controls.chosen && controls.testFeedback.run(controls.chosen.id)}
-          >
-            Send a test
-          </ActionButton>
-        )}
-      </div>
+          <label className="min-w-40 flex-1">
+            <span className={FIELD_LABEL}>Event</span>
+            <select
+              className={FIELD}
+              value={controls.event}
+              onChange={(e) => {
+                const next = e.target.value;
+                controls.setEvent(hasKey(EVENT_LABELS, next) ? next : ANY);
+              }}
+            >
+              <option value={ANY}>Any</option>
+              {Object.entries(EVENT_LABELS).map(([name, label]) => (
+                <option key={name} value={name}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </label>
+          {canResend && controls.chosen?.kind === "webhook" && controls.chosen.active && (
+            <ActionButton
+              variant="secondary-sm"
+              status={controls.testFeedback.status}
+              retryable={controls.testFeedback.retryable}
+              pendingLabel="Sending…"
+              title="Sends one signed delivery with made-up data."
+              onClick={() => controls.chosen && controls.testFeedback.run(controls.chosen.id)}
+            >
+              Send a test
+            </ActionButton>
+          )}
+        </div>
+      )}
       {controls.test.error && <ProblemNotice error={controls.test.error} />}
       {controls.test.isSuccess && (
         <p role="status" className="mb-3 text-meta text-ink-muted">

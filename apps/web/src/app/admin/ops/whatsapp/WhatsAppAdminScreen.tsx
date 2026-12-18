@@ -216,10 +216,10 @@ const COLUMNS: DataColumn<AccountRow>[] = [
     width: "grow",
     cell: ({ client, account: a }) => (
       <div className="min-w-0">
-        <p className="font-semibold text-ink [overflow-wrap:anywhere]">
-          {client}
-          <span className="font-normal text-ink-muted"> · {a.verified_name ?? "name pending"}</span>
-        </p>
+        {/* One fact per line: joined with a separator, the narrow column wrapped right
+            after it. */}
+        <p className="font-semibold text-ink [overflow-wrap:anywhere]">{client}</p>
+        <p className="text-meta text-ink-muted [overflow-wrap:anywhere]">{a.verified_name ?? "name pending"}</p>
         <p className="text-meta text-ink-muted tabular-nums">{a.display_phone_number ?? "number pending"}</p>
         {(a.setup_error || a.account_alert || a.last_send_error) && (
           <p className="mt-0.5 text-meta text-ink">

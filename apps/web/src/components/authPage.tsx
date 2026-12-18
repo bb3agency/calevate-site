@@ -118,8 +118,25 @@ export function AuthCard({ children }: { children: ReactNode }) {
 export function AuthHeading({ title, lead }: { title: string; lead?: ReactNode }) {
   return (
     <div className="mb-6 space-y-1.5">
-      <h1 className="text-balance text-2xl font-semibold tracking-tight text-ink">{title}</h1>
+      <h1 className="text-balance text-2xl font-semibold tracking-tight text-ink">{keepHyphenatedWhole(title)}</h1>
       {lead ? <p className="text-body text-ink-muted">{lead}</p> : null}
     </div>
+  );
+}
+
+/**
+ * A balanced heading breaks at a hyphen when that evens the lines, which on a narrow card
+ * leaves "sign-" on one line and "in" on the next. Each hyphenated word is kept on one
+ * line instead; the heading's text is unchanged.
+ */
+function keepHyphenatedWhole(title: string): ReactNode {
+  return title.split(/(\S+-\S+)/).map((part, i) =>
+    i % 2 === 1 ? (
+      <span key={i} className="whitespace-nowrap">
+        {part}
+      </span>
+    ) : (
+      part
+    ),
   );
 }

@@ -168,7 +168,9 @@ export function IntegrationsScreen() {
         >
           {/* §52: the forms are withheld until the options read answers, and a failed (or
               paused) read is a refusal here rather than four plausible checkboxes. */}
-          {!options.isLoading && (options.error || !options.data) && (
+          {/* When the destinations failed too, their one notice speaks for both reads and
+              its retry asks again for both: two identical refusals read as two faults. */}
+          {!options.isLoading && (options.error || !options.data) && !endpoints.error && (
             <ProblemNotice
               error={options.error ?? new Error("We could not load the list of events you can subscribe to.")}
               onRetry={() => void options.refetch()}
@@ -183,6 +185,10 @@ export function IntegrationsScreen() {
             onRotate={setRotating}
             onEdit={setEditing}
             onAdd={write.allowed && options.data ? () => setAdding(true) : undefined}
+            onRetry={() => {
+              void endpoints.refetch();
+              if (options.error) void options.refetch();
+            }}
           />
           <div className="mt-4 flex flex-wrap gap-x-6 gap-y-1 border-t border-line pt-3 text-meta text-ink-muted">
             <p>Another CRM? Use Zapier, Make or Pabbly.</p>
