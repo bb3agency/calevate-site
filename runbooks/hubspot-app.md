@@ -1,8 +1,11 @@
 # HubSpot app: founder steps to go live (OPERATIONS gate A-3)
 
-HubSpot no longer lets portal 248428361 create a legacy app; apps are now projects uploaded
-with the HubSpot CLI. The project is in this repo at `infra/hubspot/`, so the only work is
-signing the CLI in and uploading it.
+**The app already exists**: created on 18 Dec 2026 in portal 248428361 as project `whyb-voice`, app
+**WHYB Voice** (uid `whyb_voice_app`). Its client ID and redirect URL are in our admin console. Only
+the client secret is left: do step 5, then save the secret in step 6. Steps 1 to 4 are for a later
+change to the app, from a machine whose CLI is not signed in. The source in `infra/hubspot/` carries
+that project name and uid, so an upload updates this app; another name or uid would make a second one
+with a different client ID.
 
 What it declares (`infra/hubspot/src/app/app-hsmeta.json`):
 
@@ -29,8 +32,8 @@ developer-platform/build-apps/app-configuration and …/create-an-app (read 18 D
    (developers.hubspot.com/docs/developer-tooling/local-development/hubspot-cli/
    personal-access-key, read 18 Dec 2026).
 3. `cd infra/hubspot` from the repo root.
-4. `hs project upload`. If it asks whether to create the project in the account, answer yes. It builds and
-   deploys; a red build names the field it refused.
+4. `hs project upload`. It builds and deploys; a red build names the field it refused. If it asks to
+   create a project, stop: it is signed in to another account, or the project name changed.
 5. `hs project open` → the app **WHYB Voice** under Project Components → **Auth** tab.
    Under Client credentials copy the **Client ID** and **Client secret**.
 6. Ops console → Integrations → CRM: save **HubSpot OAuth client ID**, the client secret,

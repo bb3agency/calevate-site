@@ -1,5 +1,7 @@
 # WHYB voice: what Umesh does by hand
 
+**Keys, settings and vendor steps left before going live are in `runbooks/founder-go-live.md`, in order.**
+
 The code side is in `docs/REBRAND-MAP.md`. This is the one list of steps only a person can do,
 in the order to do them. Tick each off with the date. Never paste a key, password or certificate
 number's document into a chat; type secrets into the console or the server yourself.
