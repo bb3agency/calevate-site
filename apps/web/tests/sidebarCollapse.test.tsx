@@ -371,3 +371,24 @@ describe.each([
     ).toContain("lg:hidden");
   });
 });
+
+/**
+ * The admin title ("WHYB Voice admin") is wider at 17px than the ~130px the brand row leaves
+ * beside the mark and the toggle, and was cut to "WHYB Voice adm". The title now scales down
+ * to its container instead: jsdom has no layout, so what is pinned is the shape that makes it
+ * fit — one unwrapped line, sized from its own container's width, capped at 17px.
+ */
+describe("the sidebar's title — admin realm", () => {
+  it("scales to fit its row instead of being cut off", async () => {
+    stubDesktopViewport();
+    const container = await renderAdminShell();
+    const title = [...container.querySelectorAll<HTMLElement>("[data-sidebar-brand] span")].find(
+      (el) => el.childElementCount === 0 && el.textContent === "WHYB Voice admin",
+    );
+    expect(title, "the admin title is gone").toBeTruthy();
+    expect(title?.className).toContain("whitespace-nowrap");
+    expect(title?.className).toContain("text-[length:min(17px,calc(100cqi/var(--title-ems)))]");
+    expect(Number(title?.style.getPropertyValue("--title-ems"))).toBeGreaterThan(0);
+    expect(title?.parentElement?.className).toContain("@container");
+  });
+});
