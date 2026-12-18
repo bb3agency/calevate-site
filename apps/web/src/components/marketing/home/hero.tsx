@@ -1,3 +1,4 @@
+import { AppHostLink } from "@/components/marketing/appHostLink";
 import Link from "next/link";
 
 import { ArrowRight, Check } from "lucide-react";
@@ -94,10 +95,10 @@ export function Hero() {
             centres across Andhra Pradesh and Telangana.
           </p>
           <div className="mk-hero-in mk-h5 mt-9 flex flex-wrap items-center justify-center gap-3">
-            <Link href="/signup" className={CTA_PRIMARY}>
+            <AppHostLink href="/signup" className={CTA_PRIMARY}>
               {CTA_LABEL}
               <ArrowRight aria-hidden className={NUDGE_ARROW} />
-            </Link>
+            </AppHostLink>
             <Link href="#how" className={CTA_SECONDARY}>
               See how it works
             </Link>

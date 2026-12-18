@@ -30,6 +30,7 @@
  * anything either.
  */
 
+import { AppHostLink } from "@/components/marketing/appHostLink";
 import { ArrowRight, LayoutDashboard } from "lucide-react";
 import Link from "next/link";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
@@ -132,10 +133,10 @@ export function MarketingAccountNav({ ctaHref, ctaLabel }: MarketingAccountNavPr
         <Link href={CLIENT_SIGN_IN_PATH} className={LINK_FROM_SM}>
           Sign in
         </Link>
-        <Link href={ctaHref} className={PRIMARY}>
+        <AppHostLink href={ctaHref} className={PRIMARY}>
           {ctaLabel}
           <ArrowRight aria-hidden className="h-3.5 w-3.5" />
-        </Link>
+        </AppHostLink>
       </AccountLayer>
       <AccountLayer shown={signedIn}>
         {/* `/c`, not `/c/<slug>`: this component has a session and no slug, and the junction

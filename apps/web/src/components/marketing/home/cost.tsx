@@ -1,5 +1,5 @@
-import Link from "next/link";
 
+import { AppHostLink } from "@/components/marketing/appHostLink";
 import { ArrowRight, Check } from "lucide-react";
 
 import { Reveal } from "@/components/marketing/motion";
@@ -138,10 +138,10 @@ export function Cost({ rateCard }: { rateCard: PublicRateCard | null }) {
             picks up.
           </p>
           <div className="mt-8 flex flex-wrap items-center gap-3">
-            <Link href="/signup" className={CTA_PRIMARY}>
+            <AppHostLink href="/signup" className={CTA_PRIMARY}>
               {CTA_LABEL}
               <ArrowRight aria-hidden className={NUDGE_ARROW} />
-            </Link>
+            </AppHostLink>
           </div>
           {/* THIS ONE STAYS THREE-UP, and the reason is worth writing down because the
               rest of the page went the other way: it is a CHECKLIST, not a card grid —

@@ -22,6 +22,7 @@
  * problem" rule is about, and the one that falls behind is never the one you are editing.
  */
 
+import { AppHostLink } from "@/components/marketing/appHostLink";
 import type { ReactNode } from "react";
 import Link from "next/link";
 
@@ -193,10 +194,10 @@ export function ClosingCta({ line }: { line: string }) {
             nothing calls a customer until you launch it.
           </p>
           <div className="mt-7 flex flex-wrap items-center gap-3">
-            <Link href="/signup" className={CTA_PRIMARY}>
+            <AppHostLink href="/signup" className={CTA_PRIMARY}>
               {CTA_LABEL}
               <ArrowRight aria-hidden className={NUDGE_ARROW} />
-            </Link>
+            </AppHostLink>
           </div>
         </div>
       </div>

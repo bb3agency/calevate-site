@@ -1,3 +1,4 @@
+import { AppHostLink } from "@/components/marketing/appHostLink";
 import Link from "next/link";
 
 import { ArrowRight, ArrowUpRight } from "lucide-react";
@@ -70,10 +71,10 @@ export function Closing({ devSlug }: { devSlug?: string }) {
             until you launch it.
           </p>
           <div className="mt-10 flex flex-wrap items-center gap-3">
-            <Link href="/signup" className={CTA_PRIMARY}>
+            <AppHostLink href="/signup" className={CTA_PRIMARY}>
               {CTA_LABEL}
               <ArrowRight aria-hidden className={NUDGE_ARROW} />
-            </Link>
+            </AppHostLink>
             {/* Only when there is an address to give — an invented one bounces. */}
             {SIGNUP_CONTACT_EMAIL && (
               <a href={`mailto:${SIGNUP_CONTACT_EMAIL}`} className={CTA_SECONDARY}>
@@ -123,13 +124,13 @@ export function Closing({ devSlug }: { devSlug?: string }) {
                 ? "Set up your first agent. Nothing calls anyone until you say so."
                 : "WHYB Voice does not open accounts online. Every business is set up by hand with you."}
             </p>
-            <Link
+            <AppHostLink
               href="/signup"
               className="press mt-5 inline-flex items-center gap-2 rounded-lg border border-line px-5 py-2.5 text-base font-semibold text-ink hover:border-brand/50 hover:bg-brand-soft/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-strong focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
             >
               {SIGNUP_OPEN ? CTA_LABEL : "How to get one"}
               <ArrowRight aria-hidden className="h-4 w-4" />
-            </Link>
+            </AppHostLink>
             {/* Only when there is an address to give. An invented one bounces. */}
             {!SIGNUP_OPEN && SIGNUP_CONTACT_EMAIL && (
               <p className="mt-4 text-base text-ink-muted">

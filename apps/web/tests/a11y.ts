@@ -356,12 +356,6 @@ export const UNSWEPT_SCREENS: Record<string, string> = {
     "redirects TO is swept under `section=existing`. CLOSED BY: deleting the file, a " +
     "decision about old links."
   ),
-  "login/page.tsx": (
-    "a server redirect to auth/sign-in for the address people guess and the old domain's " +
-    "/login links — it renders no markup to scan, and under jsdom `permanentRedirect()` " +
-    "throws `NEXT_REDIRECT`. What it redirects TO is swept. CLOSED BY: deleting the file " +
-    "once old links no longer arrive."
-  ),
   "c/[slug]/settings/call-handling/page.tsx": (
     "a server redirect into c/[slug]/agents (founder, 27 Oct 2026: call handling is set on " +
     "each agent's Settings, for that agent or all of them) — it renders no markup to scan, " +
