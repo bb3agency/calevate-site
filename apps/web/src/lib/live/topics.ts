@@ -551,7 +551,7 @@ export const TOPIC_FAMILIES: Record<LiveTopic, readonly string[]> = {
 /** Families nothing announces, and why. */
 export const STATIC_FAMILIES: Record<string, string> = {
   "email-health":
-    "addresses our email service stopped delivering to; its webhook writes per address, across accounts, so no account is in scope to announce it",
+    "addresses our email service stopped delivering to; its reports are kept per address, across accounts, so no account is in scope to announce it",
   "admin/ops/pipecat-cloud":
     "our call loop's state as Pipecat Cloud reports it, read from their API when the panel opens and after each change it makes; nothing of ours announces a vendor's state",
   "help-contact": "the support number and hours, two console settings read once a session; nothing announces a setting",
