@@ -7,7 +7,8 @@ import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { ConfirmDialog } from "@/components/confirmDialog";
 import { EmptyState } from "@/components/console/emptyState";
 import { useFormValidation } from "@/components/formValidation";
-import { HAIRLINE_LIST, StatusPill } from "@/components/admin/kit";
+import { StatusPill } from "@/components/admin/kit";
+import { Panel } from "@/components/console/panel";
 import { Section } from "@/components/console/section";
 import {
   FIELD,
@@ -100,8 +101,8 @@ export function ScriptSection({
   const [confirming, setConfirming] = useState<PromptVersion | null>(null);
 
   return (
-    <div className="space-y-10">
-      <Section title="New version" headingLevel={3}>
+    <div className="flex min-w-0 flex-col gap-(--panel-gap,1.25rem)">
+      <Section panel title="New version" headingLevel={3}>
         <RestrictionNote reason={write.reason} />
         {newVersion.error && <ProblemNotice error={newVersion.error} />}
         <form
@@ -172,9 +173,13 @@ export function ScriptSection({
         </form>
       </Section>
 
-      {rollback.error && <ProblemNotice error={rollback.error} />}
+      {rollback.error && (
+        <Panel>
+          <ProblemNotice error={rollback.error} />
+        </Panel>
+      )}
 
-      <Section title="Version history" headingLevel={3} description={ROLLBACK_RULE}>
+      <Section panel title="Version history" headingLevel={3} description={ROLLBACK_RULE}>
         <RestrictionNote reason={write.reason} />
         {history.isLoading ? (
           <Skeleton rows={4} />
@@ -188,9 +193,9 @@ export function ScriptSection({
             onRetry={() => history.refetch()}
           />
         ) : history.data.length ? (
-          <ul className={HAIRLINE_LIST}>
+          <ul className="divide-y divide-line">
             {history.data.map((entry) => (
-              <li key={entry.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2.5 sm:px-2">
+              <li key={entry.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2.5 last:pb-0">
                 <span className="font-mono text-body font-semibold text-ink">v{entry.version}</span>
                 <VersionBadges entry={entry} pending={pending} />
                 <span className="text-meta text-ink-muted">{formatIST(entry.created_at)}</span>

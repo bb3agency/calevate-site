@@ -74,6 +74,7 @@ export function ExperimentPanel({
 
   return (
     <Section
+      panel
       title="Script test"
       headingLevel={3}
       info="Two scripts tried on similar outbound calls. Each call records which script it used, so results stay right if the split changes."

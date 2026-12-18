@@ -58,7 +58,7 @@ const CONVERTED: readonly LookRoute[] = [
   { path: "/c/*/verify-business" },
   { path: "/c/*/billing" },
   { path: "/c/*/settings/lead-details" },
-  { path: "/admin/tenants/*/agents", exact: true },
+  { path: "/admin/tenants/*/agents" },
   { path: "/admin/tenants/*/activity" },
   { path: "/admin/tenants/*/readiness" },
   { path: "/admin", exact: true },

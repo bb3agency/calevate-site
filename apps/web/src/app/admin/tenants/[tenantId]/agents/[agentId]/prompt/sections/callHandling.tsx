@@ -17,6 +17,8 @@ import {
 } from "@/components/callHandlingRows";
 import { AgentVoiceRows, type VoiceRow } from "@/components/callHandlingVoiceRows";
 import { GiveCallersTimeRow } from "@/components/giveCallersTimeRow";
+import { Panel } from "@/components/console/panel";
+import { Section } from "@/components/console/section";
 import { SettingRows } from "@/components/console/settingRow";
 import { ProblemNotice, RestrictionNote, Skeleton } from "@/components/ui";
 import type { useAdminAccess } from "@/app/admin/access";
@@ -53,13 +55,20 @@ export function CallHandlingPanel({
     successToast: "Callers now get time on this agent",
   });
 
-  if (state.isLoading) return <Skeleton rows={2} />;
+  if (state.isLoading)
+    return (
+      <Panel>
+        <Skeleton rows={2} />
+      </Panel>
+    );
   if (state.error || !state.data) {
     return (
-      <ProblemNotice
-        error={state.error ?? new Error("This agent's call settings could not be read just now.")}
-        onRetry={() => void state.refetch()}
-      />
+      <Panel>
+        <ProblemNotice
+          error={state.error ?? new Error("This agent's call settings could not be read just now.")}
+          onRetry={() => void state.refetch()}
+        />
+      </Panel>
     );
   }
   const data = state.data;
@@ -71,10 +80,9 @@ export function CallHandlingPanel({
       ? "Waiting for the other change to save."
       : null;
   return (
-    <div className="mt-8 space-y-2">
-      <h3 className="text-heading text-ink">Call handling</h3>
+    <Section panel headingLevel={3} title="Call handling">
       <RestrictionNote reason={write.reason} />
-      <SettingRows className="border-y border-line">
+      <SettingRows>
         <GiveCallersTimeRow
           preset={data.give_callers_time}
           canChange={write.allowed}
@@ -185,7 +193,7 @@ export function CallHandlingPanel({
           />
         )}
       </SettingRows>
-    </div>
+    </Section>
   );
 }
 

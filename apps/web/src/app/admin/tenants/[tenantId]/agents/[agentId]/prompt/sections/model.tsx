@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 
+import { Panel } from "@/components/console/panel";
+
 /**
  * WHICH LANGUAGE MODEL THIS AGENT RUNS ON, apart from its voice (founder, 11 Oct 2026).
  *
@@ -10,7 +12,7 @@ import Link from "next/link";
  */
 export function ModelPanel({ tenantId }: { tenantId: string }) {
   return (
-    <div className="space-y-4">
+    <Panel className="space-y-4">
       <p className="max-w-prose text-body text-ink-muted">
         The model that writes what this agent says. A change applies from its next call.
       </p>
@@ -18,11 +20,11 @@ export function ModelPanel({ tenantId }: { tenantId: string }) {
         Set for the whole account, not per agent.{" "}
         <Link
           href={`/admin/tenants/${tenantId}/llm-model`}
-          className="font-medium underline underline-offset-2 hover:text-ink"
+          className="font-semibold underline underline-offset-2 hover:text-ink"
         >
           See what it answers with
         </Link>
       </p>
-    </div>
+    </Panel>
   );
 }

@@ -4,6 +4,7 @@ import { useState } from "react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { NumberField } from "@/components/arc/number-field";
+import { Section } from "@/components/console/section";
 import { SettingRow, SettingRows } from "@/components/console/settingRow";
 import {
   ProblemNotice,
@@ -62,16 +63,18 @@ export function CallCapPanel({
   const hasWorstCase = worstCase !== undefined && worstCase !== null;
 
   return (
-    <div>
-      <p className="max-w-prose text-body text-ink-muted">
-        Applies at once. Empty means the platform default, never unlimited.
-      </p>
-      <div className="mt-4 space-y-5">
+    <Section
+      panel
+      headingLevel={3}
+      title="Longest call"
+      description="Applies at once. Empty means the platform default, never unlimited."
+    >
+      <div className="space-y-4">
         <RestrictionNote reason={write.reason} />
         {save.error && <ProblemNotice error={save.error} />}
 
         {pending ? (
-          <SettingRows className="border-y border-line">
+          <SettingRows>
             <SettingRow
               label="In force"
               value={
@@ -159,6 +162,6 @@ export function CallCapPanel({
           </p>
         )}
       </div>
-    </div>
+    </Section>
   );
 }

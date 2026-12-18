@@ -5,6 +5,7 @@ import { useState } from "react";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { SuccessRipple } from "@/components/successRipple";
 import { Section } from "@/components/console/section";
+import { StatusPill } from "@/components/console/statusPill";
 import {
   NoticeBox,
   ProblemNotice,
@@ -111,7 +112,7 @@ export function GoLivePanel({
   const publishFeedback = useActionFeedback(publish, { errorDisplay: "inline" });
 
   return (
-    <Section title="Voice platform" headingLevel={3}>
+    <Section panel title="Voice platform" headingLevel={3}>
       <div className="space-y-4">
         <RestrictionNote reason={write.reason} />
         {publish.error && <ProblemNotice error={publish.error} />}
@@ -256,6 +257,7 @@ export function PublishingPanel({
 
   return (
     <Section
+      panel
       title="Publishing"
       headingLevel={3}
       // The precedence rule §2b asks to be stated in the UI, in the server's own words —
@@ -513,16 +515,12 @@ function LiveConfirmation({
 function PropertyVerdict({ label, verdict }: { label: string; verdict: boolean | null }) {
   const reading =
     verdict === true ? "Matches" : verdict === false ? "Does not match" : "Could not read";
-  const tone =
-    verdict === true
-      ? "text-ink"
-      : verdict === false
-        ? "text-warn"
-        : "text-ink-muted";
   return (
     <div>
-      <dt className="text-meta font-medium text-ink-muted">{label}</dt>
-      <dd className={`text-body font-medium ${tone}`}>{reading}</dd>
+      <dt className="text-meta text-ink-muted">{label}</dt>
+      <dd className="mt-0.5">
+        <StatusPill tone={verdict === true ? "ok" : verdict === false ? "stop" : "neutral"}>{reading}</StatusPill>
+      </dd>
     </div>
   );
 }
