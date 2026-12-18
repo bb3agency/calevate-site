@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 
+import { LookMarker } from "@/components/lookMarker";
 import { SignInOptionsFromServer } from "@/components/authn/googleSignIn";
 import { readSignInOptionsOnServer } from "@/lib/authn/signInOptionsServer";
 import { publicPageMetadata } from "@/lib/seo/metadata";
@@ -42,5 +43,10 @@ export const metadata: Metadata = publicPageMetadata({
  */
 export default async function SignupLayout({ children }: { children: ReactNode }) {
   const options = await readSignInOptionsOnServer();
-  return <SignInOptionsFromServer options={options}>{children}</SignInOptionsFromServer>;
+  return (
+    <SignInOptionsFromServer options={options}>
+      <LookMarker />
+      {children}
+    </SignInOptionsFromServer>
+  );
 }

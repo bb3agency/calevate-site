@@ -20,6 +20,7 @@ from apps.api.engine import reset_engine_cache
 from apps.api.main import app
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
+from tests.call_handling_test import _runs
 from tests.conftest import accept_agreements, business_contact, create_org_with_receptionist
 
 
@@ -92,6 +93,26 @@ async def test_the_roster_round_trips_and_the_order_is_the_order_chosen() -> Non
     assert body["trigger"] is None
     assert body["effective_trigger"] == HANDOFF_TRIGGER_DEFAULT
     assert body["spoken_line"]
+
+
+async def test_a_saved_list_reaches_the_agents_calls_without_a_publish_by_hand() -> None:
+    """An engine that holds the destination itself went on ringing the person just switched
+    off until something else republished the agent."""
+    tenant_id, agent_id, headers = await _account()
+    ravi = await _member(tenant_id, "Ravi", "+919000000001")
+    path = f"/v1/agents/{agent_id}/handoff"
+    async with _client() as client:
+        for status, queued in (("draft", []), ("live", [("agent", agent_id, ["hand_over"])])):
+            async with tenant_session(tenant_id) as session:
+                await session.execute(
+                    text("UPDATE agents SET status = :s WHERE id = :a"),
+                    {"s": status, "a": agent_id},
+                )
+            saved = await client.put(
+                path, json={"enabled": True, "members": [ravi]}, headers=headers
+            )
+            assert saved.status_code == 200, saved.text
+            assert await _runs(tenant_id) == queued
 
 
 async def test_an_agent_may_take_a_subset_of_the_business_roster() -> None:

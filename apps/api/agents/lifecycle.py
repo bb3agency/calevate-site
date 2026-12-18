@@ -71,7 +71,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.config import OWN_KEY_ENGINES
 
-from apps.api.agents.call_handling import opening_waits_default
+from apps.api.agents.call_handling import OPENING_WAITS_DEFAULT
 from apps.api.agents.company_training import schedule_first_write
 from apps.api.agents.engine_choice import require_engine_choice
 from apps.api.agents.languages import (
@@ -420,8 +420,7 @@ async def create_agent(
             "rec_line": recording_line,
             "mem_line": memory_line,
             "cap": max_call_duration_s,
-            # By direction (D-871); the owner changes it on the agent's Settings.
-            "waits": opening_waits_default(direction),
+            "waits": OPENING_WAITS_DEFAULT,
             "purpose": purpose,
             "engine": get_settings().engine,
         },
@@ -466,18 +465,23 @@ async def create_agent(
 async def first_body_from_facts(
     session: AsyncSession, *, tenant_id: UUID, agent_id: UUID, created_by: UUID | None
 ) -> int | None:
-    """Give a new agent with no script its first prompt from the business profile and the
-    published knowledge, as a profile change does for every scriptless agent
+    """Give a new agent with no script its first prompt from the business profile, the pinned
+    facts and the published knowledge, as a profile change does for every scriptless agent
     (`tenancy/profile_service`). Nothing is written when the business has told us nothing, so
     `publish_agent` still refuses an agent that would know nothing (`agent_has_no_script`).
     Returns the version written, or None."""
     # Deferred: `agents/t0` and `kb/service` import `agents/service`, which imports this.
     from apps.api.agents.t0 import recompile_t0
     from apps.api.kb.service import active_knowledge
+    from apps.api.teach.pinned import missing_from
     from apps.api.tenancy.business_profile import profile_fact_lines
 
     knowledge = await active_knowledge(session, tenant_id=tenant_id)
-    if not knowledge and not await profile_fact_lines(session, tenant_id=tenant_id):
+    if (
+        not knowledge
+        and not await profile_fact_lines(session, tenant_id=tenant_id)
+        and not await missing_from(session, None)
+    ):
         return None
     return await recompile_t0(
         session,
@@ -740,6 +744,16 @@ async def update_agent(
     elif name is not None or set_engine_voice_id:
         await _rerender_ai_line(
             session, tenant_id=tenant_id, agent_id=agent_id, old_name=str(row[5]), old_voice=row[2]
+        )
+    if name is not None and name.strip() != str(row[5]).strip():
+        from apps.api.campaigns.agent_move import follow_rename
+
+        await follow_rename(
+            session,
+            tenant_id=tenant_id,
+            agent_id=agent_id,
+            old_name=str(row[5]),
+            new_name=name,
         )
     if republish:
         await publish_agent(session, tenant_id=tenant_id, agent_id=agent_id, take_calls=False)

@@ -189,8 +189,8 @@ class DailySummaryIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     enabled: bool
-    #: `evening` (around 9 pm, the day so far) or `morning` (8 am, the day before). Left out,
-    #: the current choice stays.
+    #: `evening` (around 9 pm, since the evening before) or `morning` (8 am, the day before).
+    #: Left out, the current choice stays.
     slot: daily_summary.Slot | None = None
 
 
@@ -239,9 +239,9 @@ async def get_daily_summary(
     openapi_extra=permission_meta("org:manage"),
     summary="Turn the owner's daily summary on or off",
     description=(
-        "Off for every account until its owner turns it on. Once a day, in the evening (the "
-        "day so far) or the morning (the day before), IST, it sends calls, leads, spend and "
-        "waiting call-backs by email, and by WhatsApp where the owner opted in to WhatsApp "
+        "Off for every account until its owner turns it on. Once a day, in the evening (since "
+        "the evening before) or the morning (the day before), IST, it sends calls, leads, spend "
+        "and waiting call-backs by email, and by WhatsApp where the owner opted in to WhatsApp "
         "alerts."
     ),
 )

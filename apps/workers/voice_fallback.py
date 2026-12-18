@@ -4,7 +4,7 @@ works again.
 
 Opened on the FIRST failure the caller heard, not on a score: the platform's `voice_failed`
 on a live call (`workers/engine_signals`), or a silent answered call the scorer finds in
-the call's own quality figures (`healer/health.SILENT_CALL_SQL`). The health score's floor
+the call's own record (`healer/health.SILENT_CALL_SQL`). The health score's floor
 (`health.BROKEN_MIN_CALLS` calls in two windows) never fires at one small business's volume,
 and a silent call is the one failure a caller cannot wait out.
 
@@ -59,7 +59,7 @@ from apps.api.engine import on_engine
 from apps.api.engine.voice_provider_status import own_voice_provider_status
 from apps.api.healer import incidents, ledger, protection
 from apps.api.healer import voice as voices
-from apps.api.healer.health import HEARD_SQL, SILENT_CALL_SQL, call_check_params
+from apps.api.healer.health import HEARD_SQL, SILENT_CALL_SQL, SPOKE_SQL, call_check_params
 from apps.api.healer.incidents import Incident
 from apps.api.healer.playbooks import (
     AGENT_SILENT_CALL,
@@ -105,7 +105,7 @@ def dedupe_key(agent_id: UUID) -> str:
 
 async def _heard_in_window(session: AsyncSession, agent_id: UUID) -> int:
     """Calls of this agent inside the paging window on which the caller heard a failure."""
-    params = call_check_params(_now())
+    params = call_check_params()
     return int(
         (
             await session.execute(
@@ -608,7 +608,7 @@ async def _heard_since(tenant_id: UUID, agent_id: UUID, since: datetime) -> bool
     neither `created_at` nor the stamp says which voice spoke; `started_at` does. A signal
     counts only for a call no row or earlier signal places before `since`."""
     async with tenant_session(tenant_id) as session:
-        params = call_check_params(_now())
+        params = call_check_params()
         row = (
             await session.execute(
                 text(
@@ -664,12 +664,16 @@ async def _clear_voice_back(switch: Switch) -> tuple[bool, str]:
             row = (
                 await session.execute(
                     text(
-                        "SELECT count(*) FILTER (WHERE NOT " + HEARD_SQL + "), "
+                        "SELECT count(*) FILTER (WHERE "
+                        + SPOKE_SQL
+                        + " AND NOT "
+                        + HEARD_SQL
+                        + "), "
                         "count(*) FILTER (WHERE " + HEARD_SQL + ") FROM calls c "
                         "WHERE c.created_at > :since AND c.status = 'completed' AND "
                         "c.voice_settings ->> 'engine_voice' = :v"
                     ),
-                    {**call_check_params(now), "since": switch.switched_at, "v": switch.from_voice},
+                    {**call_check_params(), "since": switch.switched_at, "v": switch.from_voice},
                 )
             ).one()
         clean, failed = clean + int(row[0]), failed + int(row[1])

@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 
-import { Card, SECONDARY_BUTTON_SM } from "@/components/ui";
+import { Section } from "@/components/console/section";
+import { SECONDARY_BUTTON_SM } from "@/components/ui";
 import { numberStage, useOwnNumbersStatus } from "@/lib/api/ownNumbers";
 import { useClientRealm } from "@/lib/api/session";
 
@@ -28,11 +29,11 @@ export function PhoneNumbersNext() {
             ? "Ready. Numbers are not on sale yet."
             : "Verify your business first.";
   return (
-    <Card title="Phone numbers in your business's name">
+    <Section panel title="Phone numbers in your business's name">
       <p className="text-body text-ink">{sentence}</p>
       <Link href={href(`/c/${session.orgSlug}/phone-number`)} className={`mt-3 ${SECONDARY_BUTTON_SM}`}>
         Go to phone numbers
       </Link>
-    </Card>
+    </Section>
   );
 }

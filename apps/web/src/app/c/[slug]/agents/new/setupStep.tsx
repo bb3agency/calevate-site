@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, type ReactNode } from "react";
 import { ArrowLeft } from "lucide-react";
 
+import { Panel } from "@/components/console/panel";
 import { SECONDARY_BUTTON } from "@/components/ui";
 
 import { StepRail } from "../first/shell";
@@ -61,24 +62,31 @@ export function SetupStep({
   }, [title]);
 
   return (
-    <section aria-labelledby={id} className="min-w-0">
-      {onBack ? (
-        <button
-          type="button"
-          onClick={onBack}
-          className="press -ml-2 mb-2 inline-flex min-h-8 items-center gap-1.5 rounded-md px-2 text-meta font-medium text-ink-muted transition-colors duration-(--duration-fast) hover:bg-ink/[0.04] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11"
+    <Panel>
+      <section aria-labelledby={id} className="min-w-0">
+        {onBack ? (
+          <button
+            type="button"
+            onClick={onBack}
+            className="press -ml-2 mb-2 inline-flex min-h-8 items-center gap-1.5 rounded-md px-2 text-meta font-medium text-ink-muted transition-colors duration-(--duration-fast) hover:bg-ink/[0.04] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11"
+          >
+            <ArrowLeft aria-hidden className="h-3.5 w-3.5" />
+            Back
+          </button>
+        ) : null}
+        <h2
+          id={id}
+          ref={heading}
+          tabIndex={-1}
+          className="text-balance text-title text-ink focus:outline-none"
         >
-          <ArrowLeft aria-hidden className="h-3.5 w-3.5" />
-          Back
-        </button>
-      ) : null}
-      <h2 id={id} ref={heading} tabIndex={-1} className="text-balance text-title text-ink focus:outline-none">
-        {title}
-      </h2>
-      {hint ? <p className="mt-1 max-w-prose text-body text-ink-muted">{hint}</p> : null}
-      {children ? <div className="mt-5 space-y-5">{children}</div> : null}
-      <div className="mt-8 flex flex-wrap items-center gap-3 border-t border-line pt-5">{actions}</div>
-    </section>
+          {title}
+        </h2>
+        {hint ? <p className="mt-1 max-w-prose text-body text-ink-muted">{hint}</p> : null}
+        {children ? <div className="mt-5 space-y-5">{children}</div> : null}
+        <div className="mt-5 flex flex-wrap items-center gap-3 border-t border-line pt-4">{actions}</div>
+      </section>
+    </Panel>
   );
 }
 

@@ -36,13 +36,13 @@ export function MarginPanel({ tenantId }: { tenantId: string }) {
 
   if (margin.error)
     return (
-      <Section title="Margin">
+      <Section panel headingLevel={3} title="Margin">
         <ProblemNotice error={margin.error} onRetry={() => margin.refetch()} />
       </Section>
     );
   if (!data)
     return (
-      <Section title="Margin">
+      <Section panel headingLevel={3} title="Margin">
         <Skeleton rows={2} />
       </Section>
     );
@@ -51,7 +51,7 @@ export function MarginPanel({ tenantId }: { tenantId: string }) {
   const trialCost = !isZeroMoney(data.trial_cost_inr);
 
   return (
-    <Section title={`Margin · ${formatBillingMonth(data.month)}`} info={info}>
+    <Section panel headingLevel={3} title={`Margin · ${formatBillingMonth(data.month)}`} info={info}>
       <MetricRow className="border-b-0 pb-0">
         <Metric label="Revenue" value={formatINRExact(data.revenue_inr)} />
         <Metric

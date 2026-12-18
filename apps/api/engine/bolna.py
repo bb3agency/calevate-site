@@ -114,13 +114,12 @@ from apps.api.engine.capabilities import (
     require_capability,
     require_speech_leg,
 )
+from apps.api.engine.carriers import give_back_to_carrier
 from apps.api.engine.catalogue import (
     HostedVoice,
     HostedVoiceListing,
     OwnVoiceKeyState,
     PreviewAudio,
-    VoiceClone,
-    VoiceCloneSample,
 )
 from apps.api.engine.document import engine_document
 from apps.api.engine.forwarding_probe import (
@@ -128,6 +127,7 @@ from apps.api.engine.forwarding_probe import (
     ForwardingLegReport,
 )
 from apps.api.engine.number_papers import application_not_accepted
+from apps.api.engine.number_shapes import listed_handle
 from apps.api.engine.own_stack import (
     CALL_CLOCK,
     CLEAR_EVERY_LANGUAGE_MODEL,
@@ -1030,8 +1030,7 @@ def parse_quality(
     the transcriber's entries also hold what was recognised, which is never read here.
 
     `answered` stands in for the turns where a record carries no per-turn timings, as Bolna's
-    own example does not (`executions/get_execution.md`): a talked call with no figures at all
-    reads as one the caller heard nothing on (`healer/health.silent_call_sql`)."""
+    own example does not (`executions/get_execution.md`)."""
     backups = [
         _int(_mapping(row.get("usage")).get("turns")) or 0
         for row in _rows(_mapping(usage), "fallback_usage")
@@ -2245,13 +2244,16 @@ class BolnaEngine:
         if self._number_id(number).startswith(_TRUNK_NUMBER):
             # The carrier rents it, not Bolna; taking it off the agent is all there is to do.
             await self.unbind_inbound_number(number)
-            return
-        await self.request(
-            "DELETE",
-            f"/phone-numbers/{self._number_id(number)}",
-            route="/phone-numbers/{id}",
-            absent_is_success=True,
-        )
+        else:
+            await self.request(
+                "DELETE",
+                f"/phone-numbers/{self._number_id(number)}",
+                route="/phone-numbers/{id}",
+                absent_is_success=True,
+            )
+        # "Delete a phone number from your account" (`phone-numbers/delete.md`) is Bolna's: one on
+        # our own carrier account goes on being rented there until it is given up there too.
+        await give_back_to_carrier(number.e164, number.engine_number_ref)
 
     async def list_engine_numbers(self) -> Sequence[ProvisionedNumber]:
         if get_settings().bolna_telephony_provider == "trunk":
@@ -2322,7 +2324,7 @@ class BolnaEngine:
                 "answer it.",
                 remediation="Record the number from the voice platform's list, then try again.",
             )
-        return _number_key(vendor_id(number.engine_number_ref))
+        return _number_key(vendor_id(listed_handle(number.engine_number_ref)))
 
     async def bind_inbound_number(self, ref: EngineAgentRef, number: ProvisionedNumber) -> None:
         raw = self._number_id(number)
@@ -2440,17 +2442,6 @@ class BolnaEngine:
         ready = state.complete and "CARTESIA" in held
         return state.model_copy(update={"complete": ready, "using": "own" if ready else "none"})
 
-    async def install_own_voice_key(
-        self, *, provider: str, api_key: str, model: str | None
-    ) -> None:
-        await self.install_own_keys()
-
-    async def enable_own_voice_key(self) -> OwnVoiceKeyState:
-        return await self.own_key_state()
-
-    async def agent_own_voice_key(self, ref: str) -> bool | None:
-        return (await self.get_agent(ref)).engine_own_voice_key
-
     async def set_agent_own_voice_key(self, ref: str, *, on: bool) -> None:
         """Which voice an agent speaks is decided by its voice alone on this engine."""
 
@@ -2538,7 +2529,8 @@ class BolnaEngine:
     async def list_own_key_voices(self) -> HostedVoiceListing:
         voices: dict[str, HostedVoice] = {}
         complete = True
-        wanted = get_settings().own_stack_studio_tts_model
+        # A dated model is listed under its family's name, as a publish names it.
+        wanted = _studio_model(get_settings().own_stack_studio_tts_model)
         for tag in offered_language_tags():
             found, whole = await self._voices(
                 STUDIO_PROVIDER, language=_base_language(tag, STUDIO_PROVIDER), model=wanted
@@ -2638,15 +2630,6 @@ class BolnaEngine:
 
         speak = cartesia_voices.speak if clear_voice_of(voice_id) is None else sarvam_voices.speak
         return await speak(voice_id=voice_id, text=text, language=language, tuning=tuning)
-
-    async def create_voice_clone(self, sample: VoiceCloneSample) -> VoiceClone:
-        raise engine_lacks("tts", engine=self.name)
-
-    async def find_voice_clone(self, voice_id: str) -> VoiceClone | None:
-        return None
-
-    async def delete_voice_clone(self, clone_id: str) -> int:
-        raise engine_lacks("tts", engine=self.name)
 
     async def list_voices(self) -> EngineVoiceListing:
         raise engine_lacks("tts", engine=self.name)

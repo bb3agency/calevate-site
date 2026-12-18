@@ -13,7 +13,7 @@ import pytest
 from sqlalchemy import text
 from tests.api_security_test import _make_tenant
 
-from apps.api.copilot import service, tools
+from apps.api.copilot import console_actions, service, tools
 from apps.api.copilot.console_reads import CONSOLE_READ_TOOL_NAMES, CONSOLE_READ_TOOLS
 from apps.api.copilot.diagnostics import DIAGNOSE_READS
 from apps.api.db.session import tenant_session
@@ -195,3 +195,24 @@ async def test_a_role_without_the_screens_permission_reads_nothing() -> None:
     for tool in CONSOLE_READ_TOOLS:
         result = await _read(tool.name, tenant_id, role="ghost")
         assert result.startswith("Refused"), tool.name
+
+
+async def test_an_agents_voice_is_read_by_its_name(monkeypatch: pytest.MonkeyPatch) -> None:
+    """An id is taken out of what the person reads, so without the name Pip had no answer."""
+    tenant_id, _slug, _token = await _make_tenant()
+    agent_id = await _first(tenant_id, "agents")
+
+    async def voice(voice_id: str) -> str:
+        async with tenant_session(tenant_id) as session:
+            await session.execute(
+                text("UPDATE agents SET engine_voice_id = :v WHERE id = :a"),
+                {"v": voice_id, "a": agent_id},
+            )
+        return await _read("agent_detail", tenant_id, agent_id=agent_id)
+
+    async def labels(_session: Any, ids: list[str]) -> dict[str, str]:
+        return {"byok:asha": "Asha"} if ids == ["byok:asha"] else {}
+
+    monkeypatch.setattr(console_actions, "voice_labels", labels)
+    assert "Voice: Asha [voice_id byok:asha]." in await voice("byok:asha")
+    assert "Voice: chosen, but its name is not on file." in await voice("byok:nobody")

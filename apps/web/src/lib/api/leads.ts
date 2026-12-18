@@ -41,7 +41,7 @@ import {
 } from "@tanstack/react-query";
 
 import { accountAction, withAccountCode } from "./accountCode";
-import { apiRequest, type Session } from "./client";
+import { ApiProblem, apiRequest, type Session } from "./client";
 import type { components } from "./schema";
 import { saveCsv } from "@/lib/csvDownload";
 
@@ -573,7 +573,19 @@ export function useBulkLeads(session: Session) {
       void client.invalidateQueries({ queryKey: ["lead-facets", session.orgSlug] });
       void client.invalidateQueries({ queryKey: ["dashboard", session.orgSlug] });
     },
+    onError: (error) => rereadMovedLeads(client, session.orgSlug, error),
   });
+}
+
+/**
+ * A set that changed after it was counted is refused with 409, and the count confirmed is
+ * the table's own: until the table is read again, every further try sends the same number
+ * and is refused the same way.
+ */
+export function rereadMovedLeads(client: QueryClient, org: string, error: unknown): void {
+  if (!(error instanceof ApiProblem) || error.status !== 409) return;
+  void client.invalidateQueries({ queryKey: ["leads", org] });
+  void client.invalidateQueries({ queryKey: ["lead-facets", org] });
 }
 
 /**

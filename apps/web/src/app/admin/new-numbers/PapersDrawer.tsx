@@ -6,6 +6,7 @@
  * there, and a place to record what became of it.
  */
 
+import Link from "next/link";
 import { useState } from "react";
 
 import type { AdminAccess } from "@/app/admin/access";
@@ -59,25 +60,34 @@ const STATE: Record<NonNullable<ClientJourney["application"]>["status"], string>
 };
 
 export function PapersDrawer({
-  client,
+  tenantId,
+  name,
   engine,
   write,
   onClose,
 }: {
-  client: ClientJourney;
+  tenantId: string;
+  /** The client's name where the list knows it; a client opened by address is read first. */
+  name: string | undefined;
   engine: NumberEngine | null;
   write: AdminAccess;
   onClose: () => void;
 }) {
-  const detail = useJourneyDetail(client.tenant_id, engine);
+  const detail = useJourneyDetail(tenantId, engine);
+  const client = name ?? detail.data?.journey.client;
   return (
-    <Drawer open onClose={onClose} title="Documents" description={`For ${client.client}.`}>
+    <Drawer open onClose={onClose} title="Documents" description={client && `For ${client}.`}>
       {detail.error && !detail.data ? (
         <ProblemNotice error={detail.error} onRetry={() => void detail.refetch()} />
       ) : !detail.data || !engine ? (
         <Skeleton rows={5} label="Reading the documents" />
       ) : (
-        <Papers detail={detail.data} engine={engine} write={write} onClose={onClose} />
+        <Papers
+          detail={detail.data}
+          engine={detail.data.journey.engine ?? engine}
+          write={write}
+          onClose={onClose}
+        />
       )}
     </Drawer>
   );
@@ -108,6 +118,19 @@ function Papers({
   return (
     <div className="space-y-8">
       {client.application && <Standing application={client.application} to={to} />}
+      {client.application === null && !open && (
+        <NoticeBox
+          tone="warn"
+          title="This business is not verified yet"
+          action={
+            <Link href={`/admin/tenants/${client.tenant_id}/kyc`} className={SECONDARY_BUTTON_SM}>
+              Open its verification
+            </Link>
+          }
+        >
+          <p className="mt-1">Its documents can be sent once it is.</p>
+        </NoticeBox>
+      )}
 
       {detail.carrier_account && <OwnAccount account={detail.carrier_account} to={to} />}
 

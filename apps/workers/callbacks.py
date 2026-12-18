@@ -12,9 +12,11 @@ post-call pipeline. Both write through `apps/api/callbacks/service.book`.
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timedelta
+from typing import Final
 from uuid import UUID
 
+from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.calling_window import ist_wall_clock
 
 from apps.api.agents.dial_through import dial_through, hold_for_dial
@@ -41,6 +43,7 @@ from apps.api.core.logging import get_logger
 from apps.api.db.session import tenant_session
 from apps.api.engine.dial_lines import LINES_BUSY_RULE
 from apps.api.engine.outage import ENGINE_DOWN_CODES
+from apps.api.engine.vendor_http import DialsQueuedError
 from apps.api.follow_ups import runner as follow_up_runner
 from apps.api.ingest.lead_policy import (
     book_retry,
@@ -87,6 +90,10 @@ ENGINE_DOWN_REASON = "The phone system was not answering; we will try again shor
 #: ...and when a call with them was still on the line when it fell due.
 ON_A_CALL_REASON = "They were still on a call with us; we will try again shortly."
 
+#: The code of a dial refused because calls are starting too fast
+#: (`vendor_http.EngineRateLimitedError`, `dial_lines.engine_backoff_refusal`).
+ENGINE_RATE_LIMITED_RULE: Final = "engine_rate_limited"
+
 #: The refusals that waiting lifts rather than that the phone system refused, each with the
 #: sentence the client reads on the deferred call-back: no line was free, the dial reached
 #: the phone system after the calling hours we sent it had closed (D-872), which is deferred
@@ -96,6 +103,8 @@ _WAIT_REFUSALS = {
     LINES_BUSY_RULE: LINES_BUSY_REASON,
     PERSON_ON_A_CALL_RULE: ON_A_CALL_REASON,
     CALL_LINES_BUSY_RULE: ACCOUNT_LINES_BUSY_REASON,
+    # Too many calls starting at once: our own pacing or the carrier's, and the same wait.
+    ENGINE_RATE_LIMITED_RULE: LINES_BUSY_REASON,
     CALLING_HOURS_RULE: CALLING_HOURS_REASON,
     **dict.fromkeys(ENGINE_DOWN_CODES, ENGINE_DOWN_REASON),
 }
@@ -364,7 +373,9 @@ async def dispatch_due_callbacks(tenant_id: UUID, slots: int) -> dict[str, int]:
                     # Left `dialing` on its call, which the reconciliation sweep asks the
                     # engine about by our reference (`pipeline._settle_lost_dial`): adopted,
                     # the call-back settles from the call; closed as never placed, it is
-                    # dialled again (`callbacks.settle_dialled`).
+                    # dialled again (`callbacks.settle_dialled`). The next try is booked as for a
+                    # call that went out: adopted and unanswered, it would otherwise be the last.
+                    await _book_next_try(session, tenant_id, callback, step_call, attempt)
                     dialled += 1
                     continue
                 await callbacks.settle(
@@ -384,7 +395,14 @@ async def dispatch_due_callbacks(tenant_id: UUID, slots: int) -> dict[str, int]:
                 code = exc.code if isinstance(exc, ProblemError) else type(exc).__name__
                 if code in _WAIT_REFUSALS:
                     await callbacks.defer(
-                        session, callback.id, rule=code, reason=_WAIT_REFUSALS[code]
+                        session,
+                        callback.id,
+                        rule=code,
+                        reason=_WAIT_REFUSALS[code],
+                        # Waiting its turn behind other dials of ours: the next tick places it.
+                        wait=timedelta()
+                        if isinstance(exc, DialsQueuedError)
+                        else callbacks.RETRY_AFTER,
                     )
                 else:
                     await callbacks.defer(
@@ -393,30 +411,40 @@ async def dispatch_due_callbacks(tenant_id: UUID, slots: int) -> dict[str, int]:
                 blocked += 1
                 log.warning("callback_dial_failed", extra={"code": code})
                 continue
-            if step_call is not None:
-                # The step's next try, booked in the same transaction as this one.
-                await follow_up_runner.book_next_try(
-                    session,
-                    step_call,
-                    agent_id=callback.agent_id,
-                    lead_id=callback.lead_id,
-                    phone_e164=callback.phone_e164,
-                )
-            elif attempt is not None:
-                # The next try for a new lead booked before D-940.
-                await book_retry(
-                    session,
-                    tenant_id=tenant_id,
-                    plan=await follow_up_runner.new_lead_call_plan(session),
-                    lead_id=callback.lead_id,
-                    agent_id=callback.agent_id,
-                    phone_e164=callback.phone_e164,
-                    attempt=attempt[0],
-                    root=attempt[1],
-                )
+            await _book_next_try(session, tenant_id, callback, step_call, attempt)
             dialled += 1
     await _give_back_after_calls(tenant_id)
     return {"dialled": dialled, "blocked": blocked, "settled": settled}
+
+
+async def _book_next_try(
+    session: AsyncSession,
+    tenant_id: UUID,
+    callback: callbacks.DueCallback,
+    step_call: follow_up_runner.CallbackRef | None,
+    attempt: tuple[int, str] | None,
+) -> None:
+    """The try after this one, for a Follow-up's call step or for a new lead's call booked
+    before D-940; nothing for any other call-back. In the dial's own transaction."""
+    if step_call is not None:
+        await follow_up_runner.book_next_try(
+            session,
+            step_call,
+            agent_id=callback.agent_id,
+            lead_id=callback.lead_id,
+            phone_e164=callback.phone_e164,
+        )
+    elif attempt is not None:
+        await book_retry(
+            session,
+            tenant_id=tenant_id,
+            plan=await follow_up_runner.new_lead_call_plan(session),
+            lead_id=callback.lead_id,
+            agent_id=callback.agent_id,
+            phone_e164=callback.phone_e164,
+            attempt=attempt[0],
+            root=attempt[1],
+        )
 
 
 async def _give_back_after_calls(tenant_id: UUID) -> None:

@@ -1,10 +1,9 @@
 "use client";
 
-import { Section } from "@/components/console/section";
-
 import type { Dispatch, ReactNode, SetStateAction } from "react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
+import { Section } from "@/components/console/section";
 import { ProblemNotice } from "@/components/ui";
 import { ApiProblem } from "@/lib/api/client";
 import {
@@ -28,6 +27,7 @@ export function ProfileSection({
   canWrite,
   onDraft,
   problem,
+  mark,
   render,
 }: {
   step: SectionCopy;
@@ -38,6 +38,8 @@ export function ProfileSection({
    *  section while this one saved is not replaced by the draft as it was at submit. */
   onDraft: Dispatch<SetStateAction<ProfileDraft>>;
   problem: string | null;
+  /** Whether this topic is answered, beside its name. */
+  mark?: ReactNode;
   render: (errorAt: (path: string) => string | undefined) => ReactNode;
 }) {
   const session = useClientSession();
@@ -49,7 +51,7 @@ export function ProfileSection({
   const fields = save.error instanceof ApiProblem ? save.error.fields : undefined;
 
   return (
-    <Section title={step.short} info={step.hint}>
+    <Section panel title={step.short} info={step.hint} action={mark}>
       <form
         noValidate
         onSubmit={(event) => {

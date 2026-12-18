@@ -3,7 +3,7 @@
 import { type ReactNode } from "react";
 
 import { ActionButton } from "@/components/arc/feedback";
-import { InfoTip } from "@/components/console/infoTip";
+import { Section } from "@/components/console/section";
 import { FIELD_INLINE, ProblemNotice } from "@/components/ui";
 import { useFormValidation } from "@/components/formValidation";
 
@@ -30,15 +30,9 @@ export function ConsentLookup({
   const { lookup } = form;
 
   return (
-    <section aria-labelledby="consent-lookup-heading">
-      <div className="flex items-center gap-1.5">
-        <h2 id="consent-lookup-heading" className="text-heading text-ink">
-          {COPY.lookupHeading}
-        </h2>
-        <InfoTip label="About this check">{COPY.lookupTip}</InfoTip>
-      </div>
+    <Section panel title={COPY.lookupHeading} info={COPY.lookupTip}>
       <form
-        className="mt-3 flex flex-wrap items-center gap-2"
+        className="flex flex-wrap items-start gap-2"
         noValidate
         onSubmit={valid.onSubmit(() => {
           form.lookupFeedback.run(form.lookupPhone.trim());
@@ -91,11 +85,11 @@ export function ConsentLookup({
         </div>
       )}
       {lookup.data && (
-        <div className="settings-enter mt-3 space-y-2">
+        <div className="settings-enter mt-4 space-y-3 border-t border-line pt-4">
           <Verdict state={lookup.data} />
           {!lookup.data.messageable && recordAction}
         </div>
       )}
-    </section>
+    </Section>
   );
 }

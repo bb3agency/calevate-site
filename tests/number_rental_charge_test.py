@@ -38,21 +38,15 @@ from apps.api.billing.number_rental import (
 from apps.api.billing.plans import ist_billing_month
 from apps.api.billing.service import get_balance, record_entry
 from apps.api.billing.wallet import read_runway
-from apps.api.campaigns import number_catalog
+from apps.api.campaigns.number_accounts import price_from_today
+from apps.api.campaigns.number_catalog import assert_can_afford
 from apps.api.core.alarm_severity import ALARM_SEVERITY
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
-from apps.api.engine import get_engine
 from apps.workers.number_rental import renew_number_rentals
 from sqlalchemy import text
 from tests.conftest import create_org_with_receptionist, mark_paid_for_tests
-from tests.number_provisioning_flow_test import (  # noqa: F401 - `authorized` is a fixture
-    _attest_price,
-    _pattern,
-    _verify_kyc,
-    _with_holder,
-    authorized,
-)
+from tests.number_provisioning_flow_test import _attest_price, _held
 from tests.number_provisioning_flow_test import _tenant as _purchasing_tenant
 
 # --------------------------------------------------------------- 1. the period arithmetic
@@ -297,49 +291,42 @@ async def _rental_rows(tenant_id: uuid.UUID, number_id: uuid.UUID) -> list[Any]:
 # ------------------------------------------------- 2. the purchase debits the first month
 
 
+async def _given_today(tenant_id: uuid.UUID) -> uuid.UUID:
+    """A number the client holds from today, charged as every purchase charges it."""
+    number_id = await _held(tenant_id)
+    async with tenant_session(tenant_id) as session:
+        await price_from_today(session, tenant_id=tenant_id, number_id=number_id)
+    return number_id
+
+
 @pytest.mark.rls
-@pytest.mark.usefixtures("authorized")
 async def test_a_purchase_debits_the_first_month_from_the_wallet() -> None:
     amount = await _attest_price("1234.50")
     org = await _purchasing_tenant()
     tenant_id = uuid.UUID(str(org["id"]))
-    await _with_holder(tenant_id)
-    await _verify_kyc(tenant_id)
     async with tenant_session(tenant_id) as session:
         before = (await get_balance(session, tenant_id=tenant_id)).amount_inr
-    pattern = _pattern()
-    async with tenant_session(tenant_id) as session:
-        offers = await number_catalog.browse_numbers(session, get_engine(), pattern=pattern)
-        bought = await number_catalog.purchase_number(
-            session, get_engine(), tenant_id=tenant_id, e164=offers[0].e164, pattern=pattern
-        )
+    number_id = await _given_today(tenant_id)
     async with tenant_session(tenant_id) as session:
         after = (await get_balance(session, tenant_id=tenant_id)).amount_inr
     assert before - after == amount
 
-    rows = await _rental_rows(tenant_id, bought.number_id)
+    rows = await _rental_rows(tenant_id, number_id)
     assert len(rows) == 1
     delta, ref, kind, period_start = rows[0]
     assert Decimal(str(delta)) == -amount
     assert kind == RENTAL_CHARGE_META_KIND
-    assert ref == rental_ref(bought.number_id, period_start[:7])
+    assert ref == rental_ref(number_id, period_start[:7])
 
 
 @pytest.mark.rls
-@pytest.mark.usefixtures("authorized")
 async def test_the_renewal_job_does_not_charge_the_purchase_month_again() -> None:
     await _attest_price("999.00")
     org = await _purchasing_tenant()
     tenant_id = uuid.UUID(str(org["id"]))
-    await _with_holder(tenant_id)
-    pattern = _pattern()
-    async with tenant_session(tenant_id) as session:
-        offers = await number_catalog.browse_numbers(session, get_engine(), pattern=pattern)
-        bought = await number_catalog.purchase_number(
-            session, get_engine(), tenant_id=tenant_id, e164=offers[0].e164, pattern=pattern
-        )
+    number_id = await _given_today(tenant_id)
     await renew_number_rentals({})
-    assert len(await _rental_rows(tenant_id, bought.number_id)) == 1
+    assert len(await _rental_rows(tenant_id, number_id)) == 1
 
 
 # ------------------------------------------------------------------ 3. the renewal
@@ -530,7 +517,6 @@ async def test_a_managed_accounts_numbers_at_one_price_share_one_line() -> None:
 
 
 @pytest.mark.rls
-@pytest.mark.usefixtures("authorized")
 async def test_a_managed_purchase_puts_the_first_month_on_the_invoice() -> None:
     amount = await _attest_price("999.00")
     org = await _purchasing_tenant()
@@ -540,19 +526,13 @@ async def test_a_managed_purchase_puts_the_first_month_on_the_invoice() -> None:
             text("UPDATE organizations SET plan_tier = 'managed' WHERE id = :tid"),
             {"tid": tenant_id},
         )
-    await _with_holder(tenant_id)
-    pattern = _pattern()
-    async with tenant_session(tenant_id) as session:
-        offers = await number_catalog.browse_numbers(session, get_engine(), pattern=pattern)
-        bought = await number_catalog.purchase_number(
-            session, get_engine(), tenant_id=tenant_id, e164=offers[0].e164, pattern=pattern
-        )
-    assert await _rental_rows(tenant_id, bought.number_id) == []
-    rows = await _invoiced_rows(tenant_id, bought.number_id)
+    number_id = await _given_today(tenant_id)
+    assert await _rental_rows(tenant_id, number_id) == []
+    rows = await _invoiced_rows(tenant_id, number_id)
     assert len(rows) == 1
     assert Decimal(str(rows[0][1])) == amount
     await renew_number_rentals({})
-    assert len(await _invoiced_rows(tenant_id, bought.number_id)) == 1
+    assert len(await _invoiced_rows(tenant_id, number_id)) == 1
 
 
 # ------------------------------------------------- 5b. closed accounts are not charged
@@ -709,24 +689,19 @@ async def test_a_managed_account_in_a_trial_gets_no_invoice_line() -> None:
 
 
 @pytest.mark.rls
-@pytest.mark.usefixtures("authorized")
 async def test_a_purchase_during_a_trial_debits_nothing_then_or_at_renewal() -> None:
     await _attest_price("999.00")
     org = await _purchasing_tenant()
     tenant_id = uuid.UUID(str(org["id"]))
     await mark_paid_for_tests(tenant_id)  # a paying client given a trial (D-697)
-    await _with_holder(tenant_id)
     await _trial(tenant_id, started_days_ago=1, ends_in_days=13)
     async with tenant_session(tenant_id) as session:
         before = (await get_balance(session, tenant_id=tenant_id)).amount_inr
-    pattern = _pattern()
-    async with tenant_session(tenant_id) as session:
-        offers = await number_catalog.browse_numbers(session, get_engine(), pattern=pattern)
-        bought = await number_catalog.purchase_number(
-            session, get_engine(), tenant_id=tenant_id, e164=offers[0].e164, pattern=pattern
-        )
+        # A free month needs no credit, so a trial is never refused for having too little.
+        await assert_can_afford(session, tenant_id=tenant_id, amount=before + 1)
+    number_id = await _given_today(tenant_id)
     await renew_number_rentals({})
     async with tenant_session(tenant_id) as session:
         after = (await get_balance(session, tenant_id=tenant_id)).amount_inr
     assert after == before
-    assert await _rental_rows(tenant_id, bought.number_id) == []
+    assert await _rental_rows(tenant_id, number_id) == []

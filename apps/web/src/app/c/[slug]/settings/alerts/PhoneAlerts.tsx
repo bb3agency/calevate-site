@@ -4,7 +4,6 @@ import { useState } from "react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { Section } from "@/components/console/section";
-import { SettingRow, SettingRows } from "@/components/console/settingRow";
 import { ProblemNotice, Skeleton, formatIST } from "@/components/ui";
 import {
   usePausePhoneDevice,
@@ -25,6 +24,8 @@ import {
   thisDeviceId,
 } from "@/lib/desktopAlerts";
 
+import { DeviceRow } from "./DeviceRow";
+
 /**
  * PHONE ALERTS (D-1054): the same urgent alerts as the Computer column, on a phone, even with
  * WHYB Voice closed. Which alerts is the Phone column of the table above; this section turns a
@@ -35,7 +36,7 @@ export function PhoneAlerts() {
   const session = useClientSession();
   const status = usePushStatus(session);
   return (
-    <Section title="On your phone" description="Alerts even when WHYB Voice is closed.">
+    <Section panel title="On your phone" description="Alerts even when WHYB Voice is closed.">
       {status.error != null ? (
         <ProblemNotice error={status.error} onRetry={() => void status.refetch()} />
       ) : !status.data ? (
@@ -68,21 +69,18 @@ function PhoneAlertRows({ status }: { status: PushStatus }) {
   else showTurnOn = mine === null;
 
   return (
-    <SettingRows className="border-y border-line">
+    <div className="divide-y divide-line">
       {mine ? (
         <ThisDevice device={mine} hint={kinds} />
       ) : (
-        <SettingRow
-          label="This device"
-          hint={hint}
-          value={showTurnOn ? "Off" : "Not available"}
-          action={showTurnOn && status.public_key ? <TurnOn publicKey={status.public_key} /> : undefined}
-        />
+        <DeviceRow label="This device" hint={hint} state={showTurnOn ? "Off" : "Not available"}>
+          {showTurnOn && status.public_key ? <TurnOn publicKey={status.public_key} /> : null}
+        </DeviceRow>
       )}
       {others.map((device) => (
         <OtherDevice key={device.id} device={device} />
       ))}
-    </SettingRows>
+    </div>
   );
 }
 
@@ -140,14 +138,11 @@ function ThisDevice({ device, hint }: { device: PushDevice; hint: string }) {
   };
 
   return (
-    <div className="space-y-3 py-3.5">
-      <SettingRow
-        className="py-0!"
-        label={`This device · ${device.label ?? "Unnamed"}`}
-        hint={paused ?? hint}
-        value={paused ? "Paused" : "On"}
-      />
-      <div className="flex flex-wrap gap-2">
+    <DeviceRow
+      label={`This device · ${device.label ?? "Unnamed"}`}
+      hint={paused ?? hint}
+      state={paused ? "Paused" : "On"}
+    >
         {paused ? (
           <ActionButton variant="secondary-sm" status={pauseStatus("off")} successLabel="Resumed" onClick={() => runPause("off")}>
             Resume
@@ -168,8 +163,7 @@ function ThisDevice({ device, hint }: { device: PushDevice; hint: string }) {
         <ActionButton variant="text" status={removeFeedback.status} successLabel="Off" onClick={() => removeFeedback.run(device.id)}>
           Turn off
         </ActionButton>
-      </div>
-    </div>
+    </DeviceRow>
   );
 }
 
@@ -179,15 +173,14 @@ function OtherDevice({ device }: { device: PushDevice }) {
   const feedback = useActionFeedback(remove, { errorTitle: "Could not remove the device", successToast: "Device removed" });
   const paused = pausedWords(device);
   return (
-    <SettingRow
+    <DeviceRow
       label={device.label ?? "Another device"}
       hint={paused ?? `Added ${formatIST(device.created_at)}`}
-      value={paused ? "Paused" : "On"}
-      action={
-        <ActionButton variant="text" status={feedback.status} successLabel="Removed" onClick={() => feedback.run(device.id)}>
-          Remove
-        </ActionButton>
-      }
-    />
+      state={paused ? "Paused" : "On"}
+    >
+      <ActionButton variant="text" status={feedback.status} successLabel="Removed" onClick={() => feedback.run(device.id)}>
+        Remove
+      </ActionButton>
+    </DeviceRow>
   );
 }

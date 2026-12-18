@@ -617,6 +617,24 @@ describe("the top-up panel", () => {
     expect(sent?.body).toBe(JSON.stringify({ pack_id: "max" }));
   });
 
+  it("says what the chosen amount costs a minute once a scheduled rate card starts", async () => {
+    const dearer = PACK_CARD.packs.map((pack) =>
+      pack.pack_id === "max" ? { ...pack, clear_inr_per_min: "5.0000", studio_inr_per_min: "6.5000" } : pack,
+    );
+    const { container } = await renderBillingHub(
+      routes({ [PACKS]: { ...PACK_CARD, next_change: { effective_from: "2027-01-31T20:00:00Z", packs: dearer } } }),
+      "Credits",
+    );
+    await screen.findByRole("radio", { name: /^₹50,000/ });
+    // The day is India's: 8pm UTC on the 31st is already the 1st.
+    expect(container.textContent).toContain("Rates change on 1 Feb 2027.");
+    fireEvent.click(screen.getByRole("radio", { name: /^₹50,000/ }));
+    expect(container.textContent).toContain("From 1 Feb 2027: ₹5/min on Clear · ₹6.5/min on Studio");
+    // A pack the new card leaves alone says nothing about it.
+    fireEvent.click(screen.getByRole("radio", { name: /^₹15,000/ }));
+    expect(container.textContent).not.toContain("2027:");
+  });
+
   it("tells a client the voice is theirs to pick, on the screen they pay on", async () => {
     // ⚠ THIS ASSERTED `/tell us/i` AND WAS PINNING AN EXPIRED CLAIM.
     // It cited D-21; **D-586 (11 Sep 2026) supersedes D-21 for the `live` lane** — `PATCH

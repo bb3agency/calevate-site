@@ -1,19 +1,18 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { CircleAlert } from "lucide-react";
 
 import { useAdminAccess } from "@/app/admin/access";
 import { WriteFailure } from "@/app/admin/writeFailure";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
-import { PageHeader } from "@/components/console/pageHeader";
+import { PageTop } from "@/components/console/pageTop";
+import { PageStack, Panel } from "@/components/console/panel";
 import { Section } from "@/components/console/section";
 import { StatusPill } from "@/components/console/statusPill";
 import {
   FIELD,
   FIELD_HINT,
   FIELD_LABEL,
-  NoticeBox,
   ProblemNotice,
   RestrictionNote,
   SECONDARY_BUTTON_SM,
@@ -127,7 +126,7 @@ function LineEditor({
 
   return (
     <form
-      className="space-y-3 border-t border-line pt-3"
+      className="space-y-3 rounded-card bg-surface-muted/60 px-4 py-4"
       noValidate
       onSubmit={(event) => {
         event.preventDefault();
@@ -201,11 +200,11 @@ function LineRow({
   const pill = SOURCE_PILLS[row.source];
   const note = meanwhile(row);
   return (
-    <li className="space-y-2 px-3 py-2.5">
-      <div className="flex flex-wrap items-start gap-3">
+    <li className="space-y-2 py-3 first:pt-0 last:pb-0">
+      <div className="flex flex-wrap items-start gap-3 sm:grid sm:grid-cols-[minmax(0,1fr)_10rem_auto]">
         {/* Full width on a phone, so the pill wraps under the words instead of squeezing them. */}
         <div className="min-w-0 basis-full space-y-1 sm:basis-0 sm:flex-1">
-          <p className="text-body font-medium text-ink">{row.language_name}</p>
+          <p className="text-body font-semibold text-ink">{row.language_name}</p>
           {row.said ? (
             <p
               className="break-words text-body text-ink-muted"
@@ -216,6 +215,7 @@ function LineRow({
           ) : null}
           {note && row.offered ? <p className="text-meta text-ink-muted">{note}</p> : null}
         </div>
+        <div className="flex sm:justify-end">
         {!row.offered && row.source === "missing" ? (
           <StatusPill tone="neutral">English is said</StatusPill>
         ) : !row.offered && row.source === "draft" ? (
@@ -223,6 +223,7 @@ function LineRow({
         ) : (
           <StatusPill tone={pill.tone}>{pill.label}</StatusPill>
         )}
+        </div>
         {!editing ? (
           <button
             type="button"
@@ -276,28 +277,36 @@ export function CallLinesScreen() {
       });
 
   return (
-    <div className="max-w-4xl space-y-8 pb-12">
-      <PageHeader description="The fixed sentences callers hear, in every language. Write any of them in your own words." />
+    <PageStack>
+      <PageTop
+        summaryPending={!access.refused && !list.data && list.error == null}
+        summary={
+          <>
+            {list.data && list.data.waiting > 0 ? (
+              <>
+                <b>{`${list.data.waiting} line${list.data.waiting === 1 ? " needs" : "s need"} your words`}</b>:{" "}
+                <span>{`${waitingByLanguage(list.data)}.`}</span>{" "}
+              </>
+            ) : null}
+            The fixed sentences callers hear, in every language. Write any of them in your own words.
+          </>
+        }
+      />
       {access.refused ? (
         <RestrictionNote reason={access.reason} />
       ) : list.error != null && !list.data ? (
-        <ProblemNotice error={list.error} onRetry={() => void list.refetch()} />
+        <Panel>
+          <ProblemNotice error={list.error} what="The lines could not be read." onRetry={() => void list.refetch()} />
+        </Panel>
       ) : !list.data ? (
-        <Skeleton rows={6} label="Loading the lines" />
+        <Panel>
+          <Skeleton rows={6} label="Loading the lines" />
+        </Panel>
       ) : (
         <>
-          {list.data.waiting > 0 ? (
-            <NoticeBox
-              tone="warn"
-              icon={<CircleAlert aria-hidden className="h-5 w-5" />}
-              title={`${list.data.waiting} line${list.data.waiting === 1 ? " needs" : "s need"} your words`}
-            >
-              <p className="mt-1">{waitingByLanguage(list.data)}.</p>
-            </NoticeBox>
-          ) : null}
           {KINDS.map((kind) => (
             <Section key={kind.said_by} title={kind.title} description={kind.description}>
-              <div className="mt-4 space-y-8">
+              <div className="flex flex-col gap-(--panel-gap,1.25rem)">
                 {list.data.lines
                   .filter((group) => group.said_by === kind.said_by)
                   .map((group) => {
@@ -305,19 +314,20 @@ export function CallLinesScreen() {
                     return (
                       <Section
                         key={group.line}
+                        panel
                         headingLevel={3}
                         title={LINE_NAMES[group.line]}
                         description={group.use}
                       >
-                        <ul className="divide-y divide-line border-y border-line">
+                        <ul className="divide-y divide-line">
                           {rows(group, true, list.data.max_chars)}
                         </ul>
                         {later.length > 0 ? (
                           <details className="mt-3 text-body text-ink-muted">
-                            <summary className="cursor-pointer text-ink">
+                            <summary className="cursor-pointer font-semibold text-ink">
                               Languages clients cannot choose yet ({later.length})
                             </summary>
-                            <ul className="mt-2 divide-y divide-line border-y border-line">{later}</ul>
+                            <ul className="mt-3 divide-y divide-line">{later}</ul>
                           </details>
                         ) : null}
                       </Section>
@@ -328,6 +338,6 @@ export function CallLinesScreen() {
           ))}
         </>
       )}
-    </div>
+    </PageStack>
   );
 }

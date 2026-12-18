@@ -8,6 +8,7 @@ import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { SearchField } from "@/components/arc/search-field";
 import { EmptyState } from "@/components/console/emptyState";
 import { EmptySketch } from "@/components/console/emptySketch";
+import { Panel } from "@/components/console/panel";
 import { Section } from "@/components/console/section";
 import { StatusPill } from "@/components/console/statusPill";
 import {
@@ -38,13 +39,15 @@ import {
 
 import { AgentScripts } from "./AgentScripts";
 import { BusinessBasics, basicsCount, profileBasics } from "./BusinessBasics";
-import { Group, NoMatch } from "./KnowledgeGroup";
+import { Group, NoMatch, ROWS_IN_PANEL } from "./KnowledgeGroup";
 import { NotesList, noteTone } from "./NotesList";
 import { ProfileKnowledge, profileMatchCount } from "./ProfileKnowledge";
 import { factTopics } from "./TeachBox";
 import { UploadRow } from "./UploadList";
 import { uploadState } from "./uploadCopy";
 
+/** One panel a kind, the page's own distance apart. */
+const STACK = "flex flex-col gap-(--panel-gap,1.25rem)";
 
 function matches(query: string, ...values: (string | null | undefined)[]): boolean {
   const q = query.trim().toLocaleLowerCase();
@@ -93,7 +96,13 @@ export function WhatItKnows({
   const allNotes = notesRead.data?.notes ?? [];
   const notes = allNotes.filter((n) => n.state !== "removed");
 
-  if (knows.isLoading) return <Skeleton rows={5} label="Loading what your agents know" />;
+  if (knows.isLoading) {
+    return (
+      <Panel>
+        <Skeleton rows={5} label="Loading what your agents know" />
+      </Panel>
+    );
+  }
   if (!knows.data) {
     return (
       <EmptyState
@@ -124,7 +133,11 @@ export function WhatItKnows({
     pinned.length + other.length + files.length + links.length + notes.length + tally.business > 0;
   // "Nothing yet" is said only when every read answered; a read still out is not empty.
   const empty =
-    !anything && allNotes.length === 0 && Boolean(uploads.data) && Boolean(notesRead.data) && Boolean(profile.data);
+    !anything &&
+    allNotes.length === 0 &&
+    Boolean(uploads.data) &&
+    Boolean(notesRead.data) &&
+    Boolean(profile.data);
   const shown =
     shownPinned.length +
     shownOther.length +
@@ -168,19 +181,25 @@ export function WhatItKnows({
   const uploadsFailed = !uploads.isLoading && !uploads.data;
 
   return (
-    <div className="space-y-10">
+    <div className={STACK}>
       {/* A re-read that failed after the page arrived: what is below was true when read. */}
-      {knows.error ? <ProblemNotice error={knows.error} onRetry={() => void knows.refetch()} /> : null}
-      {uploads.error && uploads.data ? (
-        <ProblemNotice error={uploads.error} onRetry={() => void uploads.refetch()} />
+      {knows.error || (uploads.error && uploads.data) ? (
+        <Panel className="space-y-3">
+          {knows.error ? <ProblemNotice error={knows.error} onRetry={() => void knows.refetch()} /> : null}
+          {uploads.error && uploads.data ? (
+            <ProblemNotice error={uploads.error} onRetry={() => void uploads.refetch()} />
+          ) : null}
+        </Panel>
       ) : null}
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+      <Panel className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
         <div className="min-w-0 space-y-2">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <p className="text-body font-medium text-ink">
+            <p className="text-body font-semibold text-ink">
               {formatCount(tally.total)} {tally.total === 1 ? "thing" : "things"} your agents know
             </p>
-            <NeedsYouTally tones={[...current.map((u) => uploadState(u).tone), ...notes.map((n) => noteTone(n.state))]} />
+            <NeedsYouTally
+              tones={[...current.map((u) => uploadState(u).tone), ...notes.map((n) => noteTone(n.state))]}
+            />
           </div>
           <TallyList tally={tally} />
         </div>
@@ -190,9 +209,9 @@ export function WhatItKnows({
           value={query}
           onValueChange={setQuery}
           placeholder="Search"
-          className="w-full lg:max-w-xs"
+          className="w-full lg:max-w-60"
         />
-      </div>
+      </Panel>
 
       {filtered && shown === 0 ? (
         <NoMatch message="Nothing matches your search." onClear={clearQuery} />
@@ -210,91 +229,93 @@ export function WhatItKnows({
       </div>
 
       {/* Everything the business details tell every agent, together (D-968). */}
-      <div id={ANCHORS.business} className="scroll-mt-24 space-y-10">
+      <div id={ANCHORS.business} className={`scroll-mt-24 ${STACK}`}>
         {profile.data ? <BusinessBasics profile={profile.data} query={query} /> : null}
         <ProfileKnowledge query={query} />
       </div>
 
       <div id={ANCHORS.facts} className="scroll-mt-24">
-      <Group
-        title="Facts and answers"
-        count={other.length}
-        hidden={filtered && shownOther.length === 0}
-        info={<p>Your agents look these up when a caller asks about them.</p>}
-        status={<FactsStatus state={knows.data.facts_state} any={other.length > 0} />}
-      >
-        {other.length === 0 ? (
-          <p className="text-meta text-ink-muted">Facts you write show here.</p>
-        ) : (
-          <ul className="divide-y divide-line border-y border-line">
-            {shownOther.map((fact) => (
-              <FactRow key={fact.id} fact={fact} canWrite={canWrite} />
-            ))}
-          </ul>
-        )}
-      </Group>
+        <Group
+          title="Facts and answers"
+          count={other.length}
+          hidden={filtered && shownOther.length === 0}
+          info={<p>Your agents look these up when a caller asks about them.</p>}
+          status={<FactsStatus state={knows.data.facts_state} any={other.length > 0} />}
+        >
+          {other.length === 0 ? (
+            <p className="text-meta text-ink-muted">Facts you write show here.</p>
+          ) : (
+            <ul className="divide-y divide-line border-y border-line">
+              {shownOther.map((fact) => (
+                <FactRow key={fact.id} fact={fact} canWrite={canWrite} />
+              ))}
+            </ul>
+          )}
+        </Group>
       </div>
 
       {uploadsFailed ? (
-        <ProblemNotice
-          error={uploads.error ?? new Error("We could not load the files and links you sent.")}
-          onRetry={() => void uploads.refetch()}
-        />
+        <Panel>
+          <ProblemNotice
+            error={uploads.error ?? new Error("We could not load the files and links you sent.")}
+            onRetry={() => void uploads.refetch()}
+          />
+        </Panel>
       ) : uploads.isLoading ? (
-        <Skeleton rows={3} label="Loading your files and links" />
+        <Panel>
+          <Skeleton rows={3} label="Loading your files and links" />
+        </Panel>
       ) : (
         <>
           <div id={ANCHORS.files} className="scroll-mt-24">
-          <Group
-            title="Files"
-            count={files.length}
-            hidden={filtered && shownFiles.length === 0}
-            info={<p>Open a file to see what your agents learned from it.</p>}
-          >
-            {files.length === 0 ? (
-              <p className="text-meta text-ink-muted">Files and photos you send show here.</p>
-            ) : (
-              <ul className="divide-y divide-line border-y border-line">
-                {shownFiles.map((upload) => (
-                  <UploadRow key={upload.id} upload={upload} canWrite={canWrite} />
-                ))}
-              </ul>
-            )}
-          </Group>
+            <Group
+              title="Files"
+              count={files.length}
+              hidden={filtered && shownFiles.length === 0}
+              info={<p>Open a file to see what your agents learned from it.</p>}
+            >
+              {files.length === 0 ? (
+                <p className="text-meta text-ink-muted">Files and photos you send show here.</p>
+              ) : (
+                <ul className="divide-y divide-line border-y border-line">
+                  {shownFiles.map((upload) => (
+                    <UploadRow key={upload.id} upload={upload} canWrite={canWrite} />
+                  ))}
+                </ul>
+              )}
+            </Group>
           </div>
 
           {/* Links only once there is one: an empty "Links" group would invite a kind of
               item whose words do not reach the agents yet (D-868). */}
           {links.length > 0 ? (
             <div id={ANCHORS.links} className="scroll-mt-24">
-            <Group title="Links" count={links.length} hidden={filtered && shownLinks.length === 0}>
-              <ul className="divide-y divide-line border-y border-line">
-                {shownLinks.map((upload) => (
-                  <UploadRow key={upload.id} upload={upload} canWrite={canWrite} />
-                ))}
-              </ul>
-            </Group>
+              <Group title="Links" count={links.length} hidden={filtered && shownLinks.length === 0}>
+                <ul className="divide-y divide-line border-y border-line">
+                  {shownLinks.map((upload) => (
+                    <UploadRow key={upload.id} upload={upload} canWrite={canWrite} />
+                  ))}
+                </ul>
+              </Group>
             </div>
           ) : null}
         </>
       )}
 
       {notesRead.isLoading ? (
-        <Skeleton rows={2} label="Loading your notes" />
+        <Panel>
+          <Skeleton rows={2} label="Loading your notes" />
+        </Panel>
       ) : allNotes.length > 0 ? (
         <div id={ANCHORS.notes} className="scroll-mt-24">
-        <Group
-          title="Notes you wrote earlier"
-          count={notes.length}
-          hidden={filtered && !shownAnyNote}
-          info={<p>Longer notes added before you could write facts one by one.</p>}
-        >
-          <NotesList
-            notes={allNotes}
-            canWrite={canWrite}
-            query={(name) => matches(query, name)}
-          />
-        </Group>
+          <Group
+            title="Notes you wrote earlier"
+            count={notes.length}
+            hidden={filtered && !shownAnyNote}
+            info={<p>Longer notes added before you could write facts one by one.</p>}
+          >
+            <NotesList notes={allNotes} canWrite={canWrite} query={(name) => matches(query, name)} />
+          </Group>
         </div>
       ) : null}
 
@@ -381,12 +402,13 @@ function PinnedFacts({
 
   return (
     <Section
+      panel
       title="Pinned facts"
       headingLevel={3}
       info={
         <p>
-          Read by every agent on every call, and they win over anything else it finds. Keep
-          them short: {topics}.
+          Read by every agent on every call, and they win over anything else it finds. Keep them short:{" "}
+          {topics}.
         </p>
       }
       action={
@@ -397,84 +419,89 @@ function PinnedFacts({
         ) : undefined
       }
     >
-      {adding ? <PinnedForm onDone={() => setAdding(false)} /> : null}
-      {reorder.error ? <ProblemNotice error={reorder.error} /> : null}
-      {notYetOn.length > 0 ? (
-        <ul className="space-y-1" aria-label="Agents that do not have these facts yet">
-          {notYetOn.map((entry) => (
-            <li
-              key={entry.agent_id}
-              className={`text-meta ${entry.reason === "on_the_way" ? "text-ink-muted" : "text-warn"}`}
-            >
-              {entry.sentence}
-              {entry.reason !== "on_the_way" ? (
-                <>
-                  {" "}
-                  <Link
-                    href={href(`/c/${session.orgSlug}/agents/${entry.agent_id}`)}
-                    className="underline underline-offset-2 touch:inline-flex touch:min-h-11 touch:items-center"
-                  >
-                    Open {entry.agent_name}
-                  </Link>
-                </>
-              ) : null}
-            </li>
-          ))}
-        </ul>
-      ) : null}
-      {facts.length === 0 && !adding ? (
-        all.length && filtered ? (
-          <NoMatch message="No pinned facts match your search." onClear={onClearFilter} />
+      <div className={ROWS_IN_PANEL}>
+        {adding ? <PinnedForm onDone={() => setAdding(false)} /> : null}
+        {reorder.error ? <ProblemNotice error={reorder.error} /> : null}
+        {notYetOn.length > 0 ? (
+          <ul className="mt-0! space-y-1 pb-2" aria-label="Agents that do not have these facts yet">
+            {notYetOn.map((entry) => (
+              <li
+                key={entry.agent_id}
+                className={`text-meta ${entry.reason === "on_the_way" ? "text-ink-muted" : "text-warn"}`}
+              >
+                {entry.sentence}
+                {entry.reason !== "on_the_way" ? (
+                  <>
+                    {" "}
+                    <Link
+                      href={href(`/c/${session.orgSlug}/agents/${entry.agent_id}`)}
+                      className="underline underline-offset-2 touch:inline-flex touch:min-h-11 touch:items-center"
+                    >
+                      Open {entry.agent_name}
+                    </Link>
+                  </>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        ) : null}
+        {facts.length === 0 && !adding ? (
+          all.length && filtered ? (
+            <NoMatch message="No pinned facts match your search." onClear={onClearFilter} />
+          ) : (
+            <p className="text-meta text-ink-muted">Nothing pinned yet.</p>
+          )
         ) : (
-          <p className="text-meta text-ink-muted">Nothing pinned yet.</p>
-        )
-      ) : (
-        <ul className="divide-y divide-line border-y border-line" aria-label="Pinned facts">
-          {facts.map((fact) => {
-            const index = all.findIndex((f) => f.id === fact.id);
-            return (
-              <FactRow
-                key={fact.id}
-                fact={fact}
-                canWrite={canWrite}
-                ordering={
-                  canWrite && !filtered && all.length > 1 ? (
-                    <span className="flex gap-1">
-                      {/* Icon-only faces (null labels) keep each arrow its own width. */}
-                      <ActionButton
-                        variant="secondary-sm"
-                        aria-label="Move up"
-                        status={arrowStatus(fact.id, -1)}
-                        pendingLabel={null}
-                        successLabel={null}
-                        errorLabel={null}
-                        disabled={index === 0 || (reorder.isPending && arrowStatus(fact.id, -1) !== "pending")}
-                        onClick={() => move(index, -1)}
-                      >
-                        <ArrowUp aria-hidden className="h-3.5 w-3.5" />
-                      </ActionButton>
-                      <ActionButton
-                        variant="secondary-sm"
-                        aria-label="Move down"
-                        status={arrowStatus(fact.id, 1)}
-                        pendingLabel={null}
-                        successLabel={null}
-                        errorLabel={null}
-                        disabled={
-                          index === all.length - 1 || (reorder.isPending && arrowStatus(fact.id, 1) !== "pending")
-                        }
-                        onClick={() => move(index, 1)}
-                      >
-                        <ArrowDown aria-hidden className="h-3.5 w-3.5" />
-                      </ActionButton>
-                    </span>
-                  ) : null
-                }
-              />
-            );
-          })}
-        </ul>
-      )}
+          <ul className="divide-y divide-line border-y border-line" aria-label="Pinned facts">
+            {facts.map((fact) => {
+              const index = all.findIndex((f) => f.id === fact.id);
+              return (
+                <FactRow
+                  key={fact.id}
+                  fact={fact}
+                  canWrite={canWrite}
+                  ordering={
+                    canWrite && !filtered && all.length > 1 ? (
+                      <span className="flex gap-1">
+                        {/* Icon-only faces (null labels) keep each arrow its own width. */}
+                        <ActionButton
+                          variant="secondary-sm"
+                          aria-label="Move up"
+                          status={arrowStatus(fact.id, -1)}
+                          pendingLabel={null}
+                          successLabel={null}
+                          errorLabel={null}
+                          disabled={
+                            index === 0 || (reorder.isPending && arrowStatus(fact.id, -1) !== "pending")
+                          }
+                          onClick={() => move(index, -1)}
+                        >
+                          <ArrowUp aria-hidden className="h-3.5 w-3.5" />
+                        </ActionButton>
+                        <ActionButton
+                          variant="secondary-sm"
+                          aria-label="Move down"
+                          status={arrowStatus(fact.id, 1)}
+                          pendingLabel={null}
+                          successLabel={null}
+                          errorLabel={null}
+                          disabled={
+                            index === all.length - 1 ||
+                            (reorder.isPending && arrowStatus(fact.id, 1) !== "pending")
+                          }
+                          onClick={() => move(index, 1)}
+                        >
+                          <ArrowDown aria-hidden className="h-3.5 w-3.5" />
+                        </ActionButton>
+                      </span>
+                    ) : null
+                  }
+                />
+              );
+            })}
+          </ul>
+        )}
+      </div>
     </Section>
   );
 }
@@ -547,15 +574,7 @@ function PinnedForm({ onDone }: { onDone: () => void }) {
   );
 }
 
-function FactRow({
-  fact,
-  canWrite,
-  ordering,
-}: {
-  fact: Fact;
-  canWrite: boolean;
-  ordering?: ReactNode;
-}) {
+function FactRow({ fact, canWrite, ordering }: { fact: Fact; canWrite: boolean; ordering?: ReactNode }) {
   const session = useClientSession();
   const edit = useEditFact(session);
   const remove = useRemoveFact(session);
@@ -648,7 +667,9 @@ function FactRow({
               </p>
             ) : null}
             <p className="text-sm text-ink [overflow-wrap:anywhere]">
-              {fact.pinned ? <Pin aria-label="Pinned" className="mr-1.5 inline h-3.5 w-3.5 text-brand-strong" /> : null}
+              {fact.pinned ? (
+                <Pin aria-label="Pinned" className="mr-1.5 inline h-3.5 w-3.5 text-brand-strong" />
+              ) : null}
               {fact.text}
             </p>
           </div>
@@ -760,12 +781,19 @@ function TallyList({ tally }: { tally: KnowledgeTally }) {
   if (tally.business > 0) {
     entries.push({ anchor: ANCHORS.business, label: `${formatCount(tally.business)} from business details` });
   }
-  if (tally.pinned > 0) entries.push({ anchor: ANCHORS.pinned, label: `${formatCount(tally.pinned)} pinned` });
+  if (tally.pinned > 0)
+    entries.push({ anchor: ANCHORS.pinned, label: `${formatCount(tally.pinned)} pinned` });
   if (tally.facts > 0) {
-    entries.push({ anchor: ANCHORS.facts, label: formatCountOf(tally.facts, "fact you wrote", "facts you wrote") });
+    entries.push({
+      anchor: ANCHORS.facts,
+      label: formatCountOf(tally.facts, "fact you wrote", "facts you wrote"),
+    });
   }
   if (tally.files > 0) {
-    entries.push({ anchor: ANCHORS.files, label: `${formatCount(tally.learned)} from ${formatCountOf(tally.files, "file")}` });
+    entries.push({
+      anchor: ANCHORS.files,
+      label: `${formatCount(tally.learned)} from ${formatCountOf(tally.files, "file")}`,
+    });
   }
   if (tally.links > 0) entries.push({ anchor: ANCHORS.links, label: formatCountOf(tally.links, "web page") });
   if (tally.notes > 0) entries.push({ anchor: ANCHORS.notes, label: formatCountOf(tally.notes, "note") });

@@ -1,5 +1,6 @@
 "use client";
 
+import { Panel } from "@/components/console/panel";
 import { formatPayableINR } from "@/lib/numberDisplay";
 import { useEffect, useState } from "react";
 import { RefreshCw } from "lucide-react";
@@ -35,6 +36,7 @@ import {
 import { useCreditPacks } from "@/lib/api/billing";
 import { ApiProblem, type Session } from "@/lib/api/client";
 import { useWriteAccess } from "@/lib/api/hooks";
+import { latestFailure } from "@/lib/api/latestOutcome";
 import { rupeeProblem } from "@/lib/api/credits";
 import { openRazorpayCheckout } from "@/lib/razorpayCheckout";
 
@@ -123,35 +125,38 @@ export function AutoRechargePanel({
     setCap(twoPlaces(savedCap));
   }, [savedThreshold, savedAmount, savedCap]);
 
-  if (settings.isLoading) return <Skeleton rows={1} label="Loading auto top-up" />;
-  if (settings.error || !data) {
+  if (settings.isLoading || settings.error || !data) {
     return (
-      <ProblemNotice
-        error={settings.error ?? new Error("Your auto top-up settings did not load.")}
-        onRetry={() => void settings.refetch()}
-      />
+      <Panel>
+        {settings.isLoading ? (
+          <Skeleton rows={1} label="Loading auto top-up" />
+        ) : (
+          <ProblemNotice
+            error={settings.error ?? new Error("Your auto top-up settings did not load.")}
+            onRetry={() => void settings.refetch()}
+          />
+        )}
+      </Panel>
     );
   }
   const confirmed = data.mandate_status === "confirmed";
   const hasApproval = data.mandate_status !== "none";
   if (!available && !hasApproval && !data.enabled) {
     return (
-      <div
-        role="note"
-        aria-label="Auto top-up"
-        className="flex items-start gap-3 rounded-card border border-line bg-surface px-4 py-4 sm:px-6"
-      >
-        <span
-          aria-hidden
-          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-surface-muted text-ink-muted"
-        >
-          <RefreshCw className="h-4 w-4" />
-        </span>
-        <div className="min-w-0">
-          <p className="text-[15px] font-semibold text-ink">Auto top-up</p>
-          <p className="text-meta text-ink-muted">{UNAVAILABLE}</p>
+      <Panel>
+        <div role="note" aria-label="Auto top-up" className="flex items-start gap-3">
+          <span
+            aria-hidden
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-surface-muted text-ink-muted"
+          >
+            <RefreshCw className="h-4 w-4" />
+          </span>
+          <div className="min-w-0">
+            <p className="text-[15px] font-semibold text-ink">Auto top-up</p>
+            <p className="text-meta text-ink-muted">{UNAVAILABLE}</p>
+          </div>
         </div>
-      </div>
+      </Panel>
     );
   }
 
@@ -167,13 +172,15 @@ export function AutoRechargePanel({
       ? startFeedback.status
       : confirmFeedback.status;
 
-  const persist = (enabled: boolean) =>
+  const persist = (enabled: boolean) => {
+    setCheckoutProblem(null);
     saveFeedback.run({
       enabled,
       threshold_inr: threshold,
       amount_inr: amount,
       monthly_cap_inr: cap,
     });
+  };
 
   const approve = async () => {
     setWindowNote(null);
@@ -200,6 +207,7 @@ export function AutoRechargePanel({
   const methodName = data.mandate_method === "card" ? "Card" : "UPI Autopay";
   return (
     <Disclosure
+      narrow
       title="Auto top-up"
       icon={<RefreshCw className="h-4 w-4" />}
       /* Off by the owner's choice is a quiet state; off because a payment failed is one to
@@ -267,7 +275,7 @@ export function AutoRechargePanel({
         </div>
 
         {/* 2. THE THREE AMOUNTS, whole rupees, in the order the rule reads aloud. */}
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(8.5rem,1fr))] gap-4">
           <MoneyInput
             label="When credit falls below"
             paise={false}
@@ -343,7 +351,7 @@ export function AutoRechargePanel({
         </div>
 
         {fieldProblem && <p className="text-meta text-ink-muted">{fieldProblem}</p>}
-        <ProblemNotice error={save.error ?? start.error ?? checkoutProblem ?? confirm.error} />
+        <ProblemNotice error={checkoutProblem ?? latestFailure(save, start, confirm)} />
         {start.error instanceof ApiProblem && start.error.code === NEEDS_CONTACT && (
           // The approval needs the approver's mobile, added on Your account (D-976).
           <Link className={SECONDARY_BUTTON_SM} href={ADD_MOBILE_NUMBER_PATH}>
@@ -362,7 +370,7 @@ export function AutoRechargePanel({
         {charges.data && charges.data.length > 0 && (
           <div>
             <h3 className="text-body font-semibold text-ink">Recent automatic top-ups</h3>
-            <ul className="mt-2 divide-y divide-line border-y border-line text-body">
+            <ul className="mt-2 divide-y divide-line text-body">
               {charges.data.map((charge) => (
                 <li key={charge.created_at} className="flex flex-wrap justify-between gap-x-4 py-2.5">
                   <span className="text-ink-muted">{formatIST(charge.created_at)}</span>

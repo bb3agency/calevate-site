@@ -39,7 +39,8 @@ function remember(view: "wide" | "mobile"): void {
   }
 }
 
-export function ViewSwitch() {
+/** `compact` shows the icons alone under 1280px, where the bar has no room for the words. */
+export function ViewSwitch({ compact = false }: { compact?: boolean } = {}) {
   const [ready, setReady] = useState(false);
   const [framed, setFramed] = useState(false);
   const [view, setView] = useState<"wide" | "mobile">("wide");
@@ -59,12 +60,14 @@ export function ViewSwitch() {
       type="button"
       aria-pressed={view === value}
       onClick={() => choose(value)}
+      aria-label={compact ? label : undefined}
+      title={compact ? label : undefined}
       className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-meta font-medium transition-colors ${
         view === value ? "bg-ink/[0.08] text-ink" : "text-ink-muted hover:text-ink"
       }`}
     >
       <Icon aria-hidden className="h-3.5 w-3.5" />
-      {label}
+      {compact ? <span className="max-xl:hidden">{label}</span> : label}
     </button>
   );
 

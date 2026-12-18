@@ -6,7 +6,9 @@ import { use } from "react";
 
 import { NoticeBox, ProblemNotice } from "@/components/ui";
 import { useActionFeedback } from "@/components/arc/feedback";
-import { PageHeader } from "@/components/console/pageHeader";
+import { StatusPill, sentenceCase } from "@/components/admin/kit";
+import { PageTop } from "@/components/console/pageTop";
+import { PageStack, Panel } from "@/components/console/panel";
 import { adminSession, useTenant } from "@/lib/api/admin";
 import { useClosure } from "@/lib/api/closure";
 import { useSetTenantStatus } from "@/lib/api/commercials";
@@ -14,10 +16,13 @@ import { useCopilotSurface } from "@/lib/copilot/registry";
 import { noFill } from "@/lib/copilot/types";
 
 import { useAdminAccess } from "@/app/admin/access";
+import { lookup } from "@/lib/lookup";
+
+import { TENANT_STATUS_TONE } from "../statePill";
 import { MovePanel } from "./MovePanel";
 
 const LINK =
-  "rounded-sm font-medium text-brand-strong hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2";
+  "rounded-sm font-semibold text-brand-strong hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2";
 
 /**
  * Account state: suspend and reactivate (SURFACES §1).
@@ -82,10 +87,10 @@ export default function LifecyclePage({
   if (!tenant) return null;
 
   return (
-    <div className="max-w-3xl space-y-10">
-      <PageHeader
-        title="Account state"
-        description="Suspending stops outbound at the next dial. Inbound answering is never affected."
+    <PageStack>
+      <PageTop
+        status={<StatusPill tone={lookup(TENANT_STATUS_TONE, tenant.status) ?? "neutral"}>{sentenceCase(tenant.status)}</StatusPill>}
+        summary="Suspending stops outbound at the next dial. Inbound answering is never affected."
       />
 
       {tenant.status === "churned" ? (
@@ -109,8 +114,13 @@ export default function LifecyclePage({
         </>
       )}
 
-      {move.error != null && <ProblemNotice error={move.error} />}
+      {move.error != null && (
+        <Panel>
+          <ProblemNotice error={move.error} />
+        </Panel>
+      )}
       {move.data && (
+        <Panel>
         <NoticeBox
           tone={move.data.changed ? "ok" : "neutral"}
         >
@@ -120,8 +130,9 @@ export default function LifecyclePage({
               : `This account was already ${move.data.status}. Nothing changed.`}
           </p>
         </NoticeBox>
+        </Panel>
       )}
-    </div>
+    </PageStack>
   );
 }
 
@@ -137,6 +148,7 @@ function ClosedNotice({ tenantId }: { tenantId: string }) {
   const closure = useClosure(tenantId);
 
   return (
+    <Panel>
     <NoticeBox
       tone="stop"
       title="This account is closed"
@@ -153,5 +165,6 @@ function ClosedNotice({ tenantId }: { tenantId: string }) {
         </p>
       )}
     </NoticeBox>
+    </Panel>
   );
 }

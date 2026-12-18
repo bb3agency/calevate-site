@@ -54,28 +54,23 @@ export function EndpointList({
       header: "Destination",
       cell: (endpoint) => (
         <div className="flex min-w-0 items-start gap-3">
-        <IconTile service={endpoint.kind === SHEET_KIND ? "google_sheets" : null} icon={Webhook} />
-        <div className="min-w-0 space-y-1">
-          <p className="break-all font-mono text-xs text-ink">{endpoint.url}</p>
-          <div className="flex flex-wrap gap-x-3 gap-y-1">
-            {endpoint.kind === SHEET_KIND && (
-              <span className="text-meta text-ink-muted">
-                Google Sheet
-              </span>
-            )}
-            {endpoint.kind === LEADSQUARED_KIND && (
-              <span className="text-meta text-ink-muted">LeadSquared</span>
-            )}
-            {!endpoint.active && (
-              <StatusPill>Off</StatusPill>
-            )}
-            {/* A sheet with no Google credential fails every delivery. The Key column says so
-                in faint text and is hidden on a phone, so the failure is marked here too. */}
-            {endpoint.active && endpoint.kind === SHEET_KIND && !endpoint.secret_fingerprint && (
-              <StatusPill tone="stop">Not connected</StatusPill>
-            )}
+          <IconTile service={endpoint.kind === SHEET_KIND ? "google_sheets" : null} icon={Webhook} />
+          <div className="min-w-0 space-y-1">
+            <p className="font-mono text-meta text-ink [overflow-wrap:anywhere]">{endpoint.url}</p>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-normal empty:hidden">
+              {endpoint.kind === SHEET_KIND && <span className="text-meta text-ink-muted">Google Sheet</span>}
+              {endpoint.kind === LEADSQUARED_KIND && (
+                <span className="text-meta text-ink-muted">LeadSquared</span>
+              )}
+              {!endpoint.active && <StatusPill>Off</StatusPill>}
+              {/* A sheet with no Google credential fails every delivery. The Key column says so
+                  in faint text and is hidden on a phone, so the failure is marked here too. */}
+              {endpoint.active && endpoint.kind === SHEET_KIND && !endpoint.secret_fingerprint && (
+                <StatusPill tone="stop">Not connected</StatusPill>
+              )}
+              {endpoint.active && endpoint.paused_at ? <StatusPill tone="warn">Paused</StatusPill> : null}
+            </div>
           </div>
-        </div>
         </div>
       ),
     },
@@ -84,7 +79,7 @@ export function EndpointList({
       header: "Sends",
       hideBelow: "md",
       cell: (endpoint) => (
-        <span className="text-xs text-ink-muted">
+        <span className="text-meta text-ink-muted">
           {endpoint.events.map((name) => eventLabel(name) ?? name).join(", ")}
           {endpoint.include_raw_phone && <span className="block">with full phone numbers</span>}
         </span>
@@ -97,7 +92,7 @@ export function EndpointList({
       // The fingerprint answers a different question per kind: WHICH signing secret for a
       // webhook, and only "is a Google credential attached yet" for a sheet.
       cell: (endpoint) => (
-        <span className="text-xs text-ink-faint">
+        <span className="text-meta text-ink-muted">
           {endpoint.kind === LEADSQUARED_KIND
             ? "LeadSquared keys saved"
             : endpoint.kind === SHEET_KIND
@@ -151,13 +146,13 @@ export function EndpointList({
           </div>
         ) : (
           // There is no re-activate route, so a stopped row says how to resume.
-          <span className="text-xs text-ink-faint">Stopped. Add it again to restart.</span>
+          <span className="text-meta text-ink-muted">Stopped. Add it again to restart.</span>
         ),
     },
   ];
 
   return (
-    <div className="border-y border-line">
+    <div>
       {endpoints.isLoading ? (
         <Skeleton rows={2} />
       ) : endpoints.error || !endpoints.data ? (

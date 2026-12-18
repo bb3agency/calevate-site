@@ -1,6 +1,6 @@
 import type { CallScript } from "@/lib/api/script";
 
-import { sectionsOf, type Section } from "./scriptModel";
+import { sectionsOf, withoutBlankOutcomes, type Section } from "./scriptModel";
 import { exampleLanguages, examplesIn } from "./stepExamples";
 
 /**
@@ -177,7 +177,18 @@ function sectionText(section: Section, targets: Map<string, string>): string {
     section.collect,
     section.procedure.map((p) => [spoken(p.action), spoken(p.wait_for)]),
     exampleText(section),
+    byTag(section.scripts ?? {}).map(([tag, line]) => [tag, spoken(line)]),
+    (section.qa ?? []).map((row) => [
+      spoken(row.question),
+      spoken(row.answer),
+      byTag(row.translations ?? {}).map(([tag, said]) => [tag, spoken(said.question ?? ""), spoken(said.answer ?? "")]),
+    ]),
   ]);
+}
+
+/** A per-language map in tag order, so the order two scripts were stored in is no change. */
+function byTag<T>(map: Record<string, T>): [string, T][] {
+  return Object.entries(map).sort(([a], [b]) => a.localeCompare(b));
 }
 
 /** A step's examples as a caller hears them: blank lines (which the server drops) and
@@ -397,7 +408,7 @@ export function applyTraced(
   const exampleTouched = JSON.stringify(edited.example_exchange) !== JSON.stringify(proposal.example_exchange);
   return {
     script: {
-      ...next,
+      ...withoutBlankOutcomes(next),
       stages: sections,
       schema_version: 2,
       raw_override: null,
@@ -407,32 +418,4 @@ export function applyTraced(
     },
     from,
   };
-}
-
-/** One line for the history, from what changed between the live script and the draft. */
-export function changeSummary(live: CallScript, draft: CallScript): string {
-  if (draft.raw_override !== null && live.raw_override === null) return "Switched to a hand-written script";
-  if (draft.raw_override === null && live.raw_override !== null) return "Turned the hand-written script into steps";
-  if (draft.raw_override !== null) return "Edited the hand-written script";
-  const changes = diffScripts(live, draft);
-  if (changes.length === 0) {
-    const order = (x: CallScript) => sectionsOf(x).map((st) => st.id).join(" ");
-    return order(live) === order(draft) ? "Tidied the flow picture" : "Changed the order of the steps";
-  }
-  const words = changes.map((c) =>
-    c.kind === "section-added"
-      ? `added "${c.label}"`
-      : c.kind === "section-removed"
-        ? `removed "${c.label}"`
-        : c.kind === "section-changed"
-          ? renamedOnly(c)
-            ? `renamed "${c.label}" to "${c.after.name.trim()}"`
-            : `changed "${c.label}"`
-          : c.kind === "order"
-            ? "changed the order of the steps"
-            : `changed ${c.label.toLowerCase()}`,
-  );
-  const line = words.slice(0, 3).join(", ") + (words.length > 3 ? ` and ${words.length - 3} more` : "");
-  const sentence = line.charAt(0).toUpperCase() + line.slice(1);
-  return sentence.length > 200 ? `${sentence.slice(0, 197)}...` : sentence;
 }

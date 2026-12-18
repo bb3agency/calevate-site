@@ -446,6 +446,44 @@ async def test_a_complaint_about_a_number_nobody_holds_suppresses_the_person_eve
     assert await _suppressed(None, complaint.to_e164) == "regulator"
 
 
+async def test_a_complaint_stays_with_its_business_after_the_number_moves_on() -> None:
+    """The carrier tells us of one complaint for a month: each change, and the daily sweep. By
+    then the number may have been given back, or rented to somebody else."""
+    first, second = await _tenant(), await _tenant()
+    number = await _holding(first)
+    complaint = _complaint(number)
+    await complaints.record_complaint(complaint)
+    async with tenant_session(first) as session:
+        await session.execute(text("UPDATE phone_numbers SET released_at = now()"))
+
+    with alert_scope() as raised:
+        swept = await complaints.record_complaint(complaint)
+    assert swept is not None and (swept.tenant_id, swept.fresh) == (first, False)
+    assert raised == []
+    assert await _suppressed(None, complaint.to_e164) is None
+
+    async with tenant_session(second) as session:
+        await session.execute(
+            text(
+                "INSERT INTO phone_numbers (id, tenant_id, e164, series, created_at, updated_at) "
+                "VALUES (:id, :t, :e, 'standard', now(), now())"
+            ),
+            {"id": uuid7(), "t": second, "e": number},
+        )
+    moved = await complaints.record_complaint(
+        _complaint(
+            number,
+            ref=complaint.reference_id,
+            status="rejected",
+            changed=complaint.changed_at + timedelta(days=1),  # type: ignore[operator]
+            registered=complaint.registered_at,
+            to_e164=complaint.to_e164,
+        )
+    )
+    assert moved is not None and (moved.tenant_id, moved.status) == (first, "rejected")
+    assert await _suppressed(second, complaint.to_e164) is None
+
+
 async def test_different_people_complaining_about_one_business_page_before_suspension(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -673,15 +711,15 @@ def _client() -> AsyncClient:
     return AsyncClient(transport=ASGITransport(app=app), base_url="http://api")
 
 
-async def _operator() -> dict[str, str]:
+async def _operator(role: str = "superadmin") -> dict[str, str]:
     admin_id = uuid.uuid4()
     async with untenanted_session() as session:
         await session.execute(
             text(
                 "INSERT INTO admin_users (id, name, role, created_at, updated_at) "
-                "VALUES (:id, 'Ops', 'superadmin', now(), now())"
+                "VALUES (:id, 'Ops', :role, now(), now())"
             ),
-            {"id": admin_id},
+            {"id": admin_id, "role": role},
         )
     return {"Authorization": f"Bearer dev:admin:{admin_id}"}
 
@@ -787,6 +825,15 @@ async def test_the_callback_address_is_shown_only_when_confirmed() -> None:
         shown = await http.post(
             path, headers={**headers, "X-Confirm-Action": routes.COMPLAINT_ADDRESS_CONFIRMATION}
         )
+        # It holds the key that proves the phone company's requests: not for every operator.
+        refused = await http.post(
+            path,
+            headers={
+                **await _operator("operator"),
+                "X-Confirm-Action": routes.COMPLAINT_ADDRESS_CONFIRMATION,
+            },
+        )
+    assert refused.status_code == 403, refused.text
     assert shown.status_code == 200, shown.text
     assert shown.json()["address"].startswith(
         "https://hooks.example.test/hooks/v1/carrier/plivo/ucc?callback_key="

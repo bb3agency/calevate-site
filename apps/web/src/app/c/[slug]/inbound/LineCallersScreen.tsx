@@ -17,16 +17,20 @@ import { useState } from "react";
 import { PhoneForwarded } from "lucide-react";
 
 import { ChipGroup } from "@/components/arc/chip-group";
-import { TEXT_ACTION } from "@/components/console/section";
 import { EmptyState } from "@/components/console/emptyState";
 import { InfoTip } from "@/components/console/infoTip";
-import { PageHeader } from "@/components/console/pageHeader";
-import { SECONDARY_BUTTON_SM, Skeleton, formatIST, formatPhone } from "@/components/ui";
+import { ActionRow, ActionRows } from "@/components/console/actionRow";
+import { LiveDot } from "@/components/console/liveCalls";
+import { PageTop } from "@/components/console/pageTop";
+import { PageStack, Panel } from "@/components/console/panel";
+import { ResultChip } from "@/components/console/resultChip";
+import { ProblemNotice, SECONDARY_BUTTON, SECONDARY_BUTTON_SM, Skeleton, formatCountOf, formatIST, formatPhone } from "@/components/ui";
 import { useWriteAccess } from "@/lib/api/hooks";
 import { useInboundLine } from "@/lib/api/inboundLines";
 import { useLineCallers, type OwedCaller } from "@/lib/api/inboundToday";
 import { makeCallHref } from "@/lib/api/oneCall";
 import { useClientRealm } from "@/lib/api/session";
+import { owedFamily } from "@/lib/resultTone";
 
 type Show = "missed" | "asked" | "message";
 
@@ -64,58 +68,72 @@ export function LineCallersScreen({ slug, lineId }: { slug: string; lineId: stri
   const shown = show ? all.filter((c) => kindOf(c) === show) : all;
 
   return (
-    <div className="max-w-3xl space-y-5 pb-12">
-      <PageHeader
+    <PageStack>
+      <PageTop
         back={back}
         title="Call them back"
-        description={
-          <span className="inline-flex items-center gap-1">
-            Callers from the last 7 days who are still waiting.
-            <InfoTip label="who is listed">
-              <p>Anyone reached since, or marked handled, drops off.</p>
-              <p>A caller who hangs up before it answers may be missing.</p>
-            </InfoTip>
-          </span>
+        summaryPending={callers.isLoading}
+        summary={
+          callers.isLoading ? undefined : (
+            <>
+              {all.length > 0 ? (
+                <>
+                  <b>{formatCountOf(all.length, "caller")}</b> from the last 7 days {all.length === 1 ? "is" : "are"} still waiting.
+                </>
+              ) : (
+                "Callers from the last 7 days who are still waiting."
+              )}{" "}
+              <span className="inline-flex align-middle">
+                <InfoTip label="who is listed">
+                  <p>Anyone reached since, or marked handled, drops off.</p>
+                  <p>A caller who hangs up before it answers may be missing.</p>
+                </InfoTip>
+              </span>
+            </>
+          )
+        }
+        actions={
+          <Link href={href(`/c/${slug}/calls?inbound_line_id=${encodeURIComponent(lineId)}`)} className={SECONDARY_BUTTON}>
+            All its calls
+          </Link>
         }
       />
       {callers.isLoading ? (
-        <Skeleton rows={3} label="Loading who is waiting" />
+        <Panel>
+          <Skeleton rows={3} label="Loading who is waiting" />
+        </Panel>
       ) : !callers.data ? (
-        <EmptyState
-          variant="error"
-          message="Who is waiting did not load."
-          error={callers.error}
-          onRetry={() => void callers.refetch()}
-        />
+        <Panel>
+          <ProblemNotice
+            what="Who is waiting did not load."
+            error={callers.error ?? new Error("Who is waiting did not load.")}
+            onRetry={() => void callers.refetch()}
+          />
+        </Panel>
       ) : all.length === 0 ? (
         <EmptyState message="Nobody is waiting for a call back." />
       ) : (
-        <>
+        <Panel className="space-y-4">
           <ChipGroup
             mode="single"
             label="Show callers by why they are waiting"
             allLabel="Everyone"
-            chips={SHOW_CHIPS}
+            chips={SHOW_CHIPS.map((chip) => ({ ...chip, count: all.filter((c) => kindOf(c) === chip.value).length }))}
             value={show}
             onChange={(next) => setShow(initialShow(next))}
           />
           {shown.length === 0 ? (
             <p className="text-body text-ink-muted">Nobody here right now.</p>
           ) : (
-            <ul aria-label="Callers to call back" className="divide-y divide-line border-y border-line">
+            <ActionRows label="Callers to call back">
               {shown.map((caller) => (
                 <CallerRow key={caller.call_id} slug={slug} caller={caller} dial={dial} />
               ))}
-            </ul>
+            </ActionRows>
           )}
-        </>
+        </Panel>
       )}
-      <p>
-        <Link href={href(`/c/${slug}/calls?inbound_line_id=${encodeURIComponent(lineId)}`)} className={TEXT_ACTION}>
-          All its calls
-        </Link>
-      </p>
-    </div>
+    </PageStack>
   );
 }
 
@@ -131,28 +149,31 @@ function CallerRow({
   const { session, href } = useClientRealm();
   const number = formatPhone(caller.phone_e164);
   const who = caller.name ?? number;
-  const tries = caller.tries > 1 ? ` · rang ${caller.tries} times` : "";
+  const tries = caller.tries > 1 ? `rang ${caller.tries} times` : "";
+  const detail = [caller.name ? number : null, tries].filter(Boolean).join(" · ");
   return (
-    <li className="grid grid-cols-1 gap-x-6 gap-y-2 py-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
-      <div className="min-w-0 space-y-0.5">
+    <ActionRow
+      wide
+      lead={<ResultChip family={owedFamily(caller.reason)}>{REASON_WORDS[caller.reason]}</ResultChip>}
+      title={
         <Link
           href={href(`/c/${slug}/calls/${caller.call_id}`)}
-          className="block rounded-sm text-[15px] font-semibold leading-snug text-ink [overflow-wrap:anywhere] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+          className="rounded-sm hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
         >
           {who}
         </Link>
-        {caller.name && <p className="text-meta tabular-nums text-ink-muted">{number}</p>}
-        <p className="text-meta text-ink-muted">
-          {REASON_WORDS[caller.reason]} · <span className="tabular-nums">{formatIST(caller.at)}</span>
-          {tries}
-        </p>
-      </div>
-      <div className="flex sm:justify-end">
-        {caller.calling ? (
-          <p className="text-meta font-medium text-ink">Calling now</p>
+      }
+      detail={detail ? <span className="tabular-nums">{detail}</span> : undefined}
+      when={formatIST(caller.at)}
+      action={
+        caller.calling ? (
+          <p className="inline-flex items-center gap-1.5 text-meta font-semibold text-brand-strong">
+            <LiveDot />
+            Calling now
+          </p>
         ) : caller.call_back_at ? (
           <p className="text-meta text-ink">
-            Call-back booked <span className="tabular-nums">{formatIST(caller.call_back_at)}</span>
+            Call-back booked <span className="whitespace-nowrap tabular-nums">{formatIST(caller.call_back_at)}</span>
           </p>
         ) : dial.allowed ? (
           <Link
@@ -168,8 +189,8 @@ function CallerRow({
             <PhoneForwarded aria-hidden className="h-4 w-4" />
             Call back
           </button>
-        )}
-      </div>
-    </li>
+        )
+      }
+    />
   );
 }

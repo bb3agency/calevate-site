@@ -2,17 +2,19 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { ChevronRight } from "lucide-react";
 
 import { EmptyState } from "@/components/console/emptyState";
 import { InfoTip } from "@/components/console/infoTip";
-import { PageHeader } from "@/components/console/pageHeader";
+import { AgentName } from "@/components/console/agentMark";
+import { PageTop } from "@/components/console/pageTop";
+import { PageStack, Panel } from "@/components/console/panel";
 import { Combobox } from "@/components/arc/combobox";
 import { TEXT_ACTION } from "@/components/console/section";
 import { Pagination } from "@/components/interior/pagination";
 import { SegmentedControl } from "@/components/interior/segmented-control";
-import { ADMIN_PAGE_WIDE, PagedRows, StatusPill } from "@/components/admin/kit";
+import { PagedRows, StatusPill } from "@/components/admin/kit";
 import {
   FIELD,
   FIELD_LABEL,
@@ -115,8 +117,12 @@ export function QaQueueScreen() {
   });
 
   return (
-    <div className={ADMIN_PAGE_WIDE}>
-      <PageHeader
+    <PageStack>
+      <WorkBand
+        data={data}
+        failed={queue.error !== null}
+        filters={filters}
+        search={search}
         description={
           <>
             About 5% of each client&apos;s finished calls, picked every Monday for a person to
@@ -136,34 +142,40 @@ export function QaQueueScreen() {
         }
       />
 
-      <WorkBand data={data} filters={filters} search={search} />
-
       <Filters data={data} filters={filters} update={update} />
 
-      {queue.error && <ProblemNotice error={queue.error} onRetry={() => void queue.refetch()} />}
+      {queue.error && (
+        <Panel>
+          <ProblemNotice error={queue.error} onRetry={() => void queue.refetch()} />
+        </Panel>
+      )}
 
-      <div>
+      <div className="flex flex-col gap-(--panel-gap,1.25rem)">
         {queue.isLoading ? (
-          <Skeleton rows={6} label="Loading the sampling queue" />
+          <Panel>
+            <Skeleton rows={6} label="Loading the sampling queue" />
+          </Panel>
         ) : /* `!data` as well as `error`: an offline browser PAUSES the query, which reports
                neither loading nor error with no data — and "every call reviewed" off a
                request nobody made is the sentence this branch exists to refuse. */
         queue.error || !data ? (
           <NoticeBox tone="warn" title="The sampling queue could not be read">
-            <p className="mt-1">
+            <p>
               So we cannot say whether anything is waiting for review. This is not an empty
               queue.
             </p>
           </NoticeBox>
         ) : data.total === 0 ? (
-          <Empty filters={filters} data={data} onClear={() => update(DEFAULT_FILTERS)} />
+          <Panel>
+            <Empty filters={filters} data={data} onClear={() => update(DEFAULT_FILTERS)} />
+          </Panel>
         ) : (
           <PagedRows busy={queue.isPlaceholderData}>
             <Results data={data} filters={filters} search={search} update={update} />
           </PagedRows>
         )}
       </div>
-    </div>
+    </PageStack>
   );
 }
 
@@ -201,10 +213,15 @@ function useQueueFilters(): [QueueFilters, (change: Partial<QueueFilters>) => vo
 /** The headline and the one action the screen exists for. */
 function WorkBand({
   data,
+  failed,
   filters,
   search,
+  description,
 }: {
   data: QaQueuePage | undefined;
+  description: ReactNode;
+  /** The last read failed: with nothing held, the headline must not go on "checking". */
+  failed: boolean;
   filters: QueueFilters;
   search: string;
 }) {
@@ -218,36 +235,37 @@ function WorkBand({
   const waitingHere = client ? client.waiting : data?.waiting_total;
 
   return (
-    <section
-      aria-label="Calls to review"
-      className="flex flex-col gap-3 rounded-card border border-line bg-surface p-4 sm:flex-row sm:items-center sm:justify-between"
-    >
-      <div className="min-w-0">
-        <p className="text-heading text-ink">
+    // The page's own sentence and its one main action: the page top, not a band of its own.
+    <PageTop
+      summary={
+        <>
+          <b>
           {waitingHere === undefined
-            ? "Checking the queue…"
+            ? failed
+              ? "The queue could not be read"
+              : "Checking the queue…"
             : waitingHere === 0
               ? "Nothing waiting for review"
               : `${calls(waitingHere)} waiting for review`}
-        </p>
-        <p className="mt-0.5 text-meta text-ink-muted">
+          </b>
+          {". "}
           {client
-            ? `${client.tenant_name}: ${client.waiting} of ${client.sampled} picked calls still to review.`
+            ? `${client.tenant_name}: ${client.waiting} of ${client.sampled} picked calls still to review. `
             : data
-              ? `Across ${data.clients.length} ${data.clients.length === 1 ? "client" : "clients"}. Oldest week first.`
-              : " "}
-        </p>
-      </div>
-      {first ? (
-        <Link
-          href={reviewHref(first, search)}
-          className={`${PRIMARY_BUTTON} justify-center sm:shrink-0`}
-        >
-          Start reviewing
-          <ChevronRight aria-hidden className="h-4 w-4" />
-        </Link>
-      ) : null}
-    </section>
+              ? `Across ${data.clients.length} ${data.clients.length === 1 ? "client" : "clients"}. Oldest week first. `
+              : ""}
+          {description}
+        </>
+      }
+      actions={
+        first ? (
+          <Link href={reviewHref(first, search)} className={`${PRIMARY_BUTTON} justify-center`}>
+            Start reviewing
+            <ChevronRight aria-hidden className="h-4 w-4" />
+          </Link>
+        ) : undefined
+      }
+    />
   );
 }
 
@@ -300,7 +318,7 @@ function Filters({
           />
         </div>
       </div>
-      <label className="block">
+      <label className="col-span-2 block sm:col-span-1">
         <span className={FIELD_LABEL}>Verdict</span>
         <select
           className={FIELD}
@@ -318,7 +336,7 @@ function Filters({
           ))}
         </select>
       </label>
-      <label className="block">
+      <label className="col-span-2 block sm:col-span-1">
         <span className={FIELD_LABEL}>Week picked</span>
         <select
           className={FIELD}
@@ -352,7 +370,7 @@ function Empty({
     return (
       <EmptyState
         message="No calls match these filters"
-        hint={data.waiting_total > 0 ? `${calls(data.waiting_total)} are waiting across every client.` : undefined}
+        hint={data.waiting_total > 0 ? `${calls(data.waiting_total)} ${data.waiting_total === 1 ? "is" : "are"} waiting across every client.` : undefined}
         action={
           <button type="button" onClick={onClear} className={TEXT_ACTION}>
             Clear the filters
@@ -438,21 +456,23 @@ function Results({
   }
 
   return (
-    <div className="space-y-8">
-      <p className="text-meta text-ink-muted" aria-live="polite">
+    <div className="flex flex-col gap-(--panel-gap,1.25rem)">
+      <p className="-mb-2 text-meta text-ink-muted" aria-live="polite">
         Showing {from}–{to} of {calls(data.total)}
       </p>
       {weeks.map((week) => (
-        <section key={week.week} aria-labelledby={`qa-week-${week.week}`} className="space-y-3">
-          <h3 id={`qa-week-${week.week}`} className="text-body font-semibold text-ink">
+        <Panel key={week.week}>
+        <section aria-labelledby={`qa-week-${week.week}`} className="space-y-3">
+          <h3 id={`qa-week-${week.week}`} className="text-heading text-ink">
             Week of {weekLabel(week.week)}
           </h3>
-          <div className="divide-y divide-line overflow-hidden rounded-card border border-line bg-surface">
+          <div className="space-y-4">
             {week.clients.map((run) => (
               <ClientBlock key={run.key} run={run} search={search} />
             ))}
           </div>
         </section>
+        </Panel>
       ))}
       {pages > 1 && (
         <div className="flex flex-col items-start gap-2">
@@ -479,7 +499,7 @@ function ClientBlock({ run, search }: { run: ClientRun; search: string }) {
     // One client's calls for one week: a quiet header row, then the calls, inside the
     // week's single list. A card per client would stack a hundred boxes on a busy Monday.
     <div>
-      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 border-b border-line bg-ink/[0.025] px-4 py-2">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 rounded-md bg-surface-muted/70 px-3 py-2">
         <h4 className="min-w-0 text-body font-semibold text-ink [overflow-wrap:anywhere]" title={`/c/${run.rows[0]?.tenant_slug ?? ""}`}>
           {run.name}
         </h4>
@@ -510,10 +530,13 @@ function SampleRow({ row, search }: { row: QaSample; search: string }) {
         aria-label={`${row.tenant_name}, ${row.agent_name}, ${formatIST(row.started_at)}: ${
           verdict ? `reviewed as ${verdict.label}` : "review this call"
         }`}
-        className="group flex items-center gap-3 px-4 py-3 transition-colors duration-(--duration-fast) hover:bg-ink/[0.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand touch:min-h-11"
+        className="group -mx-2 flex items-center gap-3 rounded-md px-2 py-3 transition-colors duration-(--duration-fast) hover:bg-ink/[0.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand touch:min-h-11"
       >
         <span className="min-w-0 flex-1">
-          <span className="block text-body font-medium text-ink [overflow-wrap:anywhere]">{row.agent_name}</span>
+          {/* The queue's rows carry no agent id, so the mark is the neutral one. */}
+          <span className="block text-body font-semibold text-ink">
+            <AgentName id={null} name={row.agent_name} />
+          </span>
           <span className="mt-0.5 block text-meta text-ink-muted">
             {formatIST(row.started_at)} · {directionLabel(row.direction)} ·{" "}
             {formatDuration(row.duration_s)}
@@ -531,7 +554,7 @@ function SampleRow({ row, search }: { row: QaSample; search: string }) {
             <span className="block text-meta text-ink-muted">{formatIST(row.reviewed_at)}</span>
           </span>
         ) : (
-          <span className="inline-flex shrink-0 items-center gap-1 text-meta font-medium text-brand-strong">
+          <span className="inline-flex shrink-0 items-center gap-1 text-meta font-semibold text-brand-strong">
             Review
             <ChevronRight aria-hidden className="h-4 w-4 transition-transform duration-(--duration-fast) group-hover:translate-x-0.5" />
           </span>

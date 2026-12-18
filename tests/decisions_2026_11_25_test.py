@@ -24,7 +24,7 @@ from apps.api.agents import live_apply
 from apps.api.agents import service as agents_service
 from apps.api.agents.call_handling import platform_settings
 from apps.api.agents.script_lint import asks_caller_to_act
-from apps.api.campaigns import learning
+from apps.api.campaigns import learning, workspace
 from apps.api.campaigns.workspace_routes import router as workspace_router
 from apps.api.copilot import write_tools
 from apps.api.core.errors import install_error_handlers
@@ -423,6 +423,25 @@ async def test_a_new_second_opening_counts_only_calls_after_it_was_saved() -> No
     async with tenant_session(account.tenant_id) as session:
         counted = await learning.opening_results(session, campaign_id)
     assert [r.people for r in counted] == [0, 2]
+
+
+async def test_a_rewritten_first_opening_starts_the_test_again() -> None:
+    """FAILS IF: calls that heard the old opening decide for a line nobody has measured."""
+    account = await _account()
+    campaign_id = await _campaign(account)
+    await _with_test(account, campaign_id)
+    await _opening_trial(account, campaign_id, side="a", answered=5, stayed=3, first=0)
+
+    async def people(script: CallScript) -> list[int]:
+        async with tenant_session(account.tenant_id) as session:
+            await workspace.save_script(session, campaign_id, script, author="owner")
+        async with tenant_session(account.tenant_id) as session:
+            return [r.people for r in await learning.opening_results(session, campaign_id)]
+
+    other_words = CallScript(schema_version=2, opening_line=OWN_OPENING, goal="Renew the plan")
+    assert await people(other_words) == [5, 0], "the opening is the one that was measured"
+    rewritten = other_words.model_copy(update={"opening_line": f"{OWN_OPENING} Is now fine?"})
+    assert await people(rewritten) == [0, 0]
 
 
 # --- 5. The WhatsApp follow-up's set-up is the owner's --------------------------------------

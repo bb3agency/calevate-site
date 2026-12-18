@@ -6,7 +6,7 @@ import { useActionFeedback } from "@/components/arc/feedback";
 import { SegmentedControl } from "@/components/interior/segmented-control";
 import { Section } from "@/components/console/section";
 import { StepFlow } from "@/components/console/stepFlow";
-import { FIELD, FIELD_HINT, FIELD_LABEL, ProblemNotice, formatPhone } from "@/components/ui";
+import { FIELD, FIELD_HINT, FIELD_LABEL, ProblemNotice, SECONDARY_BUTTON, formatPhone } from "@/components/ui";
 import type { Session } from "@/lib/api/client";
 import {
   DEFAULT_RING_SECONDS,
@@ -67,8 +67,9 @@ export function ExistingNumberGuide({
 
   if (saved) {
     return (
-      <div className="space-y-10">
+      <div className="flex flex-col gap-(--panel-gap,1.25rem)">
         <Section
+          panel
           title="Set it on your phone"
           description={`Forwarding ${formatPhone(saved.e164)} to ${formatPhone(whybNumber)}. ${modeSummary(saved.mode, saved.ring_seconds)}.`}
         >
@@ -81,11 +82,11 @@ export function ExistingNumberGuide({
             whybNumber={whybNumber}
           />
         </Section>
-        <Section title="Test it">
+        <Section panel title="Test it">
           <TestPanel session={session} line={saved} allowed={allowed} available={testingAvailable} primary />
         </Section>
         {onDone && (
-          <button type="button" className="text-body font-medium text-brand-strong underline-offset-2 hover:underline touch:min-h-11" onClick={onDone}>
+          <button type="button" className={`${SECONDARY_BUTTON} self-start`} onClick={onDone}>
             Done
           </button>
         )}

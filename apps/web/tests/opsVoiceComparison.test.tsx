@@ -241,6 +241,23 @@ describe("Ops > Voice comparison", () => {
     });
   });
 
+  it("holds a round whose sentences the API would refuse, and says which limit", async () => {
+    const page = renderAdminPage(<VoiceComparisonPage />, routes());
+    fireEvent.click(await screen.findByLabelText(/Priya Studio/));
+    fireEvent.click(screen.getByLabelText(/Anushka/));
+    const box = screen.getByLabelText(/Sentences, one per line/);
+
+    fireEvent.change(box, { target: { value: Array.from({ length: 21 }, (_, i) => `Line ${i}`).join("\n") } });
+    expect(await screen.findByText("Keep to 20 sentences: there are 21.")).toBeTruthy();
+    fireEvent.change(box, { target: { value: "x".repeat(201) } });
+    expect(await screen.findByText("1 sentence is over 200 characters.")).toBeTruthy();
+    fireEvent.change(box, { target: { value: `${"x".repeat(201)}\n${"y".repeat(201)}` } });
+    expect(await screen.findByText("2 sentences are over 200 characters.")).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Start the round" }));
+    expect(page.calls.some((c) => c.method === "POST")).toBe(false);
+  });
+
   it("reveals the providers once the round is finished, with the CSV", async () => {
     const finished = {
       ...COMPARISON_ROUND,

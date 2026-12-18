@@ -1,14 +1,14 @@
 "use client";
 
-import type { ReactNode } from "react";
-
 import { minutesLine } from "@/components/admin/credit";
-import { NoticeBox, formatINRExact, formatIST } from "@/components/ui";
+import { NoticeBox, formatCount, formatINRExact, formatIST } from "@/components/ui";
 import { InfoTip } from "@/components/console/infoTip";
-import { Metric } from "@/components/console/metric";
+import { Metric, MetricRow } from "@/components/console/metric";
+import { Panel } from "@/components/console/panel";
 import { Section } from "@/components/console/section";
 import type { TenantSummary } from "@/lib/api/admin";
 import type { Credits } from "@/lib/api/credits";
+import { isZeroMoney } from "@/lib/api/spend";
 
 /**
  * THE WALLET AT A GLANCE: the balance as the SERVER computed it (never re-derived from the
@@ -18,26 +18,39 @@ import type { Credits } from "@/lib/api/credits";
 export function WalletSummary({
   wallet,
   tenant,
-  actions,
 }: {
   wallet: Credits;
   /** The directory row, for the minutes left: credit is stated minutes first (founder,
    * 10 Oct 2026), and the row carries the wallet's own per-quality runway. */
   tenant: TenantSummary;
-  actions: ReactNode;
 }) {
   const newest = wallet.entries.length > 0 ? wallet.entries[0] : null;
   const minutes = minutesLine(tenant);
+  const balance = wallet.balance_inr.trim();
+  const spent = balance.startsWith("-") || isZeroMoney(balance);
   return (
+    <Panel>
     <section aria-label="Wallet" className="space-y-4">
-      {/* Each figure gets a column wide enough to stay on one line, and the columns wrap
-          whole; the buttons sit under them. Squeezed four across beside the buttons, a
-          balance broke mid-number ("₹1,00 / 0.00", founder, 3 Nov 2026). */}
-      <div className="space-y-4">
-        <div className="grid grid-cols-1 gap-x-8 gap-y-4 sm:grid-cols-[repeat(auto-fit,minmax(14rem,1fr))]">
+      {/* A column wide enough for each figure to stay on one line; the columns wrap whole. Squeezed,
+          a balance broke mid-number ("₹1,00 / 0.00", founder, 3 Nov 2026). */}
+      <MetricRow className="sm:[--figure-min:14rem]">
           <Metric
             label="Minutes left"
-            value={minutes ?? (tenant.plan_tier === "managed" ? "Moving to credits" : "—")}
+            value={
+              minutes ? (
+                // One voice to a line: the pair at figure size ran over four.
+                tenant.minutes_left?.map((tier) => (
+                  <span key={tier.voice_tier} className="block whitespace-nowrap text-heading">
+                    {tier.label} {formatCount(tier.minutes)} min
+                  </span>
+                ))
+              ) : tenant.plan_tier === "managed" ? (
+                "Moving to credits"
+              ) : (
+                "—"
+              )
+            }
+            flashValue={minutes}
             hint={
               tenant.minutes_left === null && tenant.credit_inr !== null
                 ? "Not quoted during a trial: the calling is on us."
@@ -47,7 +60,7 @@ export function WalletSummary({
           <Metric
             label="On the wallet now"
             value={formatINRExact(wallet.balance_inr)}
-            tone={wallet.is_low ? "warn" : "default"}
+            tone={spent ? "danger" : wallet.is_low ? "warn" : "default"}
             hint={
               newest
                 ? `Newest entry ${formatIST(newest.occurred_at)}`
@@ -56,9 +69,7 @@ export function WalletSummary({
           />
           <Metric label="Paid for, lifetime" value={formatINRExact(wallet.paid_inr)} />
           <Metric label="Given, lifetime" value={formatINRExact(wallet.granted_inr)} />
-        </div>
-        <div className="flex flex-wrap justify-end gap-2 [&>*]:max-sm:flex-1">{actions}</div>
-      </div>
+      </MetricRow>
 
       {/* `is_low` is the SERVER's verdict (`billing.service.LOW_BALANCE_INR`), displayed and
           never computed here: a console that decided what counts as low would eventually
@@ -72,10 +83,11 @@ export function WalletSummary({
           infoLabel="the low-balance line"
         >
           At zero or below, outgoing calls are refused and the agents stop answering incoming
-          ones. Record the payment below and both start again.
+          ones. Record the payment and both start again.
         </NoticeBox>
       )}
     </section>
+    </Panel>
   );
 }
 
@@ -88,6 +100,7 @@ export function WalletSummary({
  */
 export function LedgerUnreadable() {
   return (
+    <Panel>
     <NoticeBox
       tone="warn"
       title="We could not read this wallet, so nothing can be credited to it here"
@@ -107,6 +120,7 @@ export function LedgerUnreadable() {
         runbook has the steps to record it by hand.
       </p>
     </NoticeBox>
+    </Panel>
   );
 }
 
@@ -121,6 +135,8 @@ export function LedgerUnreadable() {
 export function CorrectionCard() {
   return (
     <Section
+      panel
+      headingLevel={3}
       title="If a credit was wrong"
       info={
         <p>
@@ -132,7 +148,7 @@ export function CorrectionCard() {
       <p className="text-body text-ink-muted">
         Never edit or delete: add ONE opposite entry that cancels it.
       </p>
-      <ul className="mt-3 space-y-3 text-body text-ink-muted">
+      <ul className="mt-3 max-w-[80ch] space-y-3 text-body text-ink-muted">
         <li>
           <span className="font-semibold text-ink">
             TOO MUCH was credited — the wrong client, or more than arrived.

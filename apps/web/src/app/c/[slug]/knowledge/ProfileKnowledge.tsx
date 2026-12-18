@@ -111,7 +111,7 @@ export function ProfileKnowledge({ query }: { query: string }) {
   const detailsLink = (
     <Link
       href={href(`/c/${session.orgSlug}/settings/business`)}
-      className="text-meta text-ink-muted underline underline-offset-2 touch:inline-flex touch:min-h-11 touch:items-center"
+      className="text-meta text-brand-strong underline-offset-2 hover:underline touch:inline-flex touch:min-h-11 touch:items-center"
     >
       Business details
     </Link>
@@ -448,8 +448,8 @@ export function OfferForm({
     );
   };
   return (
-    <form className="max-w-2xl space-y-3" noValidate onSubmit={submit}>
-      <fieldset disabled={disabled} className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+    <form className="@container max-w-2xl space-y-3" noValidate onSubmit={submit}>
+      <fieldset disabled={disabled} className="grid grid-cols-1 gap-3 @md:grid-cols-3">
         <TextField
           label={wording.offer_label}
           value={name}

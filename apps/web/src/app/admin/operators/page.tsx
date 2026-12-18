@@ -2,6 +2,8 @@
 
 import { adminAccess, identityAnswerPending, useAdminMe } from "@/app/admin/access";
 import { WithheldPanel } from "@/app/admin/withheld";
+import { PageStack, Panel } from "@/components/console/panel";
+import { PageTop } from "@/components/console/pageTop";
 import { Skeleton } from "@/components/ui";
 import { useCopilotSurface } from "@/lib/copilot/registry";
 import { noFill } from "@/lib/copilot/types";
@@ -59,21 +61,26 @@ export default function OperatorsPage() {
   // admin, and the operator would watch it populate and then be replaced by a refusal.
   if (pending) {
     return (
-      <div className="max-w-3xl">
-        <Skeleton rows={4} label="Checking whether you may manage admin accounts…" />
-      </div>
+      <PageStack>
+        <PageTop summaryPending />
+        <Panel>
+          <Skeleton rows={4} label="Checking whether you may manage admin accounts…" />
+        </Panel>
+      </PageStack>
     );
   }
 
   if (access.refused) {
     return (
-      <div className="max-w-3xl">
-        <WithheldPanel
-          title="Admin accounts"
-          reason={access.reason ?? "Your admin account cannot manage who may use this console."}
-          subject="This screen would list who may sign in to this console and in which tier."
-        />
-      </div>
+      <PageStack>
+        <Panel>
+          <WithheldPanel
+            title="Admin accounts"
+            reason={access.reason ?? "Your admin account cannot manage who may use this console."}
+            subject="This screen would list who may sign in to this console and in which tier."
+          />
+        </Panel>
+      </PageStack>
     );
   }
 

@@ -1,7 +1,5 @@
 "use client";
 
-import { Section } from "@/components/console/section";
-
 import { useState } from "react";
 import Link from "next/link";
 import { PhoneCall } from "lucide-react";
@@ -10,16 +8,20 @@ import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { Field } from "@/components/arc/field";
 import { ConfirmDialog } from "@/components/confirmDialog";
 import { EmptyState } from "@/components/console/emptyState";
-import { PageHeader } from "@/components/console/pageHeader";
+import { AgentName } from "@/components/console/agentMark";
+import { PageTop } from "@/components/console/pageTop";
+import { PageColumns, PageStack, Panel } from "@/components/console/panel";
+import { Section } from "@/components/console/section";
 import {
   Disclosure,
   FIELD,
-  PRIMARY_BUTTON,
   ProblemNotice,
   RestrictionNote,
+  SECONDARY_BUTTON,
   SECONDARY_BUTTON_SM,
   Skeleton,
   formatCount,
+  formatCountOf,
   formatIST,
 } from "@/components/ui";
 import {
@@ -41,29 +43,63 @@ import { StatusPill } from "@/components/console/statusPill";
 /**
  * What callers get when an agent cannot take calls properly, and what went wrong lately.
  *
- * Three parts, in the order an owner needs them: the backup phone (set it before it is
- * needed), problems with their lines (each in the server's own three sentences: what
- * happened, what we did, what they need to do), and suggested fixes for a struggling
- * agent, which change nothing until approved.
+ * Problems with their lines first (each in the server's own three sentences: what happened,
+ * what we did, what they need to do), then suggested fixes for a struggling agent, which
+ * change nothing until approved. The backup phone stands beside them: it is set once.
  */
 export function LineProtectionScreen() {
   const { session, href } = useClientRealm();
   const slug = session.orgSlug;
   const write = useWriteAccess(session, "org:manage", "change line protection");
+  // The same reads the panels below make, from the cache, for the sentence at the top.
+  const incidents = useLineIncidents(session);
+  const phone = useFallbackPhone(session);
+  // Only from a read that arrived; while it is in flight or failed the sentence says nothing about
+  // the lines, and the problems panel below shows the loading or the refusal.
+  const items = incidents.isSuccess ? incidents.data.items : null;
+  // Lines, not incidents: one agent can have two open problems.
+  const open = items ? new Set(items.filter((item) => item.state === "open").map((item) => item.agent_id ?? item.id)).size : 0;
+  const restorable = items ? items.some((item) => item.can_restore) : false;
   return (
-    <div className="max-w-2xl space-y-6 pb-12">
-      <PageHeader description="Keep callers covered if your agent fails." />
+    <PageStack>
+      <PageTop
+        summary={
+          <>
+            {items ? (
+              <>
+                <b>
+                  {open === 0
+                    ? "No line has a problem now."
+                    : `${formatCountOf(open, "line")} ${open === 1 ? "has" : "have"} a problem now.`}
+                </b>{" "}
+              </>
+            ) : null}
+            {phone.data && !phone.data.phone_e164 ? "No backup phone yet. " : null}
+            Keep callers covered if your agent fails.
+          </>
+        }
+      />
       <RestrictionNote reason={write.reason} />
-      <BackupPhone session={session} allowed={write.allowed} />
-      <Problems session={session} slug={slug} href={href} allowed={write.allowed} />
-      <Suggestions session={session} slug={slug} href={href} allowed={write.allowed} />
-    </div>
+      <PageColumns side={<BackupPhone session={session} allowed={write.allowed} quiet={restorable} />}>
+        <Problems session={session} slug={slug} href={href} allowed={write.allowed} />
+        <Suggestions session={session} slug={slug} href={href} allowed={write.allowed} />
+      </PageColumns>
+    </PageStack>
   );
 }
 
 type Realm = ReturnType<typeof useClientRealm>;
 
-function BackupPhone({ session, allowed }: { session: Realm["session"]; allowed: boolean }) {
+function BackupPhone({
+  session,
+  allowed,
+  quiet,
+}: {
+  session: Realm["session"];
+  allowed: boolean;
+  /** A stopped line can be turned back on: that is the page's one filled button, not this one. */
+  quiet: boolean;
+}) {
   const phone = useFallbackPhone(session);
   const save = useSetFallbackPhone(session);
   const saveFeedback = useActionFeedback(save, { errorDisplay: "inline" });
@@ -75,7 +111,7 @@ function BackupPhone({ session, allowed }: { session: Realm["session"]; allowed:
   const invalid = value.trim() !== "" && !isIndianMobile(normalised);
 
   return (
-    <Section title="Backup phone">
+    <Section panel title="Backup phone">
       {phone.error != null && <ProblemNotice error={phone.error} onRetry={() => phone.refetch()} />}
       {phone.isLoading ? (
         <Skeleton rows={2} label="Loading your backup phone" />
@@ -125,6 +161,7 @@ function BackupPhone({ session, allowed }: { session: Realm["session"]; allowed:
           <div className="flex flex-wrap gap-2">
             <ActionButton
               type="submit"
+              variant={quiet ? "secondary" : "primary"}
               status={pressed === "save" ? saveFeedback.status : "idle"}
               successLabel="Saved"
               disabled={
@@ -176,7 +213,7 @@ function Problems({
   const [confirming, setConfirming] = useState<LineIncident | null>(null);
 
   return (
-    <Section title="Problems with your lines">
+    <Section panel title="Problems with your lines">
       {incidents.error != null && (
         <ProblemNotice error={incidents.error} onRetry={() => incidents.refetch()} />
       )}
@@ -189,12 +226,15 @@ function Problems({
           {incidents.data.items.map((item) => (
             <li key={item.id} className="space-y-2 py-4 first:pt-0 last:pb-0">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3 className="text-body font-semibold text-ink">{item.headline}</h3>
+                <h3 className="min-w-0 text-body font-semibold text-ink [overflow-wrap:anywhere]">{item.headline}</h3>
                 <StatePill open={item.state === "open"} />
               </div>
-              <p className="text-meta text-ink-faint">
-                {item.state === "open" ? "Since" : "From"} {formatIST(item.opened_at)}
-                {item.resolved_at && <> to {formatIST(item.resolved_at)}</>}
+              <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-meta text-ink-muted">
+                {item.agent_name ? <AgentName id={item.agent_id} name={item.agent_name} className="text-ink" /> : null}
+                <span>
+                  {item.state === "open" ? "Since" : "From"} {formatIST(item.opened_at)}
+                  {item.resolved_at && <> to {formatIST(item.resolved_at)}</>}
+                </span>
               </p>
               {/* The server's three sentences: the one the owner acts on stays in view; how
                   it happened and what we did sit behind a tap (progressive disclosure). */}
@@ -226,7 +266,7 @@ function Problems({
               )}
               {item.can_restore && (
                 <ActionButton
-                  className="w-full sm:w-auto"
+                  className="mt-1 w-full sm:w-auto"
                   status={restore.isPending && restore.variables === item.id ? "pending" : "idle"}
                   disabled={!allowed || (restore.isPending && restore.variables !== item.id)}
                   onClick={() => setConfirming(item)}
@@ -271,7 +311,7 @@ function Sentence({ term, text }: { term: string; text: string }) {
 }
 
 function StatePill({ open }: { open: boolean }) {
-  return <StatusPill tone={open ? "warn" : "neutral"}>{open ? "Ongoing" : "Fixed"}</StatusPill>;
+  return <StatusPill tone={open ? "stop" : "ok"}>{open ? "Ongoing" : "Fixed"}</StatusPill>;
 }
 
 function Suggestions({
@@ -297,7 +337,9 @@ function Suggestions({
   const [confirming, setConfirming] = useState<HealerProposal | null>(null);
   if (proposals.error || !proposals.data) {
     return proposals.error ? (
-      <ProblemNotice error={proposals.error} onRetry={() => proposals.refetch()} />
+      <Panel>
+        <ProblemNotice error={proposals.error} onRetry={() => proposals.refetch()} />
+      </Panel>
     ) : null;
   }
   const pending = proposals.data.items.filter((p) => p.status === "pending");
@@ -309,18 +351,23 @@ function Suggestions({
       : href(`/c/${slug}/agents/${p.agent_id}`);
 
   return (
-    <Section title="Suggested fixes" description="Nothing changes until you approve.">
-      <ul className="mt-4 divide-y divide-line">
+    <Section panel title="Suggested fixes" description="Nothing changes until you approve.">
+      <ul className="divide-y divide-line">
         {pending.map((p) => (
           <li key={p.id} className="space-y-2 py-4 first:pt-0 last:pb-0">
             <h3 className="text-body font-semibold text-ink">
               {p.title}
-              {p.agent_name && <span className="font-normal text-ink-muted"> · {p.agent_name}</span>}
             </h3>
+            {p.agent_name && (
+              <p className="text-meta text-ink">
+                <AgentName id={p.agent_id} name={p.agent_name} />
+              </p>
+            )}
             <p className="text-body text-ink-muted">{p.body}</p>
             <div className="flex flex-wrap gap-2">
               {p.can_apply ? (
                 <ActionButton
+                  variant="secondary"
                   status={
                     decide.isPending && decide.variables?.id === p.id && decide.variables.decision === "apply"
                       ? "pending"
@@ -332,12 +379,12 @@ function Suggestions({
                   {p.action_label}
                 </ActionButton>
               ) : (
-                <Link href={screenHref(p)} className={PRIMARY_BUTTON}>
+                <Link href={screenHref(p)} className={SECONDARY_BUTTON}>
                   {p.action_label}
                 </Link>
               )}
               <ActionButton
-                variant="secondary"
+                variant="text"
                 status={deciding === p.id && !confirming ? decideFeedback.status : "idle"}
                 successLabel="Dismissed"
                 disabled={!allowed || (decide.isPending && deciding !== p.id)}

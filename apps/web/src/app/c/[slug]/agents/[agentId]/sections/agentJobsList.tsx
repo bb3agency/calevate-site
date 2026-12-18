@@ -50,17 +50,17 @@ export function AgentJobsList({ agent, slug }: { agent: Agent; slug: string }) {
   const lines = useInboundLines(session, hasLine);
 
   return (
-    <Section headingLevel={3} title="Its jobs" description="What it says on each.">
+    <Section panel headingLevel={3} title="Its jobs" description="What it says on each.">
       {jobs.isPending ? (
         <Skeleton rows={2} label="Finding its campaigns and Inbound lines" />
       ) : jobs.isError ? (
         <ProblemNotice error={jobs.error} onRetry={() => void jobs.refetch()} />
       ) : (
-        <div className="space-y-4">
+        <div>
           {jobs.data.jobs.length === 0 ? (
-            <p className="text-body text-ink-muted">No job yet. It says nothing until it has one.</p>
+            <p className="mb-4 text-body text-ink-muted">No job yet. It says nothing until it has one.</p>
           ) : (
-            <ul aria-label="Its jobs" className="divide-y divide-line border-y border-line">
+            <ul aria-label="Its jobs" className="-mt-2 divide-y divide-line">
               {jobs.data.jobs.map((job) => (
                 <li key={`${job.kind}:${job.id}`}>
                   {job.kind === "inbound_line" ? (
@@ -140,11 +140,11 @@ function JobRow({
   const { href } = useClientRealm();
   const Icon = job.kind === "inbound_line" ? PhoneIncoming : Phone;
   return (
-    <div className="flex flex-col gap-3 py-4 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
+    <div className="flex flex-col gap-3 py-3.5 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
       <div className="min-w-0 space-y-1">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <Icon aria-hidden className="h-4 w-4 shrink-0 text-ink-muted" />
-          <p className="min-w-0 text-body font-medium text-ink [overflow-wrap:anywhere]">{job.name}</p>
+          <p className="min-w-0 text-body font-semibold text-ink [overflow-wrap:anywhere]">{job.name}</p>
           <span className="text-meta text-ink-muted">{kind}</span>
           {state}
         </div>
@@ -184,8 +184,8 @@ function NewJob({ agent, slug, another }: { agent: Agent; slug: string; another:
   const calls = agent.direction !== "inbound";
   const answers = agent.direction !== "outbound";
   return (
-    <div className="space-y-2">
-      <p className="text-meta font-medium text-ink">{another ? "Give it another job" : "Give it a job"}</p>
+    <div className={`space-y-2 ${another ? "border-t border-line pt-3.5" : ""}`}>
+      <p className="text-body font-semibold text-ink">{another ? "Give it another job" : "Give it a job"}</p>
       <div className="flex flex-wrap gap-2">
         {calls && (
           <Link

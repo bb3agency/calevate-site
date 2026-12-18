@@ -183,6 +183,7 @@ from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.core.settings import get_settings
 from apps.api.db.base import uuid7
+from apps.api.tenancy.members import account_is_open
 
 log = get_logger(__name__)
 
@@ -545,7 +546,7 @@ class AiQuota:
     #: The platform-wide brake, which overrides everything below it.
     platform_paused: bool
     #: WHICH MODEL THE "about N assists" ESTIMATE IS FOR (D-410). `read_ai_quota` stamps
-    #: it from `Settings.azure_openai_model`, the live switch, so the count on the screen
+    #: it from `_next_assist_model`, so the count on the screen
     #: describes the model that will serve the NEXT assist rather than the one that
     #: happened to be the shipped default when this module was imported. Required, with no
     #: default, for the reason `assist_nominal_inr` gives: a quota that could be built
@@ -751,6 +752,16 @@ async def read_ai_usage_between(
     )
 
 
+def _next_assist_model() -> str:
+    """The model the next counted assist answers on: our Gemini while one of ours can serve
+    (`agents/assist_leg.google_leg_for`'s order), else the Azure deployment's. Either is priced:
+    a leg that serves holds an attested price."""
+    # Imported here: the leg's module reaches the workers, which import this one.
+    from apps.api.agents.assist_leg import dashboard_gemini_model
+
+    return dashboard_gemini_model() or get_settings().azure_openai_model
+
+
 async def read_ai_quota(
     session: AsyncSession,
     *,
@@ -813,10 +824,7 @@ async def read_ai_quota(
         kb_requests_used=kb_requests,
         extra_purchased_inr=extra,
         platform_paused=await platform_brake_tripped(session, month=period),
-        # THE LIVE SWITCH, read here and nowhere else in this module. It is a `Literal` on
-        # `Settings`, so it is already the closed set `llm_inr_per_ktok` prices — an
-        # unpriced identifier cannot reach this line through the console.
-        assist_model=get_settings().azure_openai_model,
+        assist_model=_next_assist_model(),
         month_ending=month_is_ending(period),
     )
 
@@ -1357,6 +1365,15 @@ async def require_ai_assist(session: AsyncSession, *, tenant_id: UUID) -> AiQuot
     carried in an error. RFC-9457 extensions were the alternative and would have made
     the modal's amount a second source of truth.
     """
+    if not await account_is_open(session, tenant_id):
+        # No screen reaches this, since a closed account cannot be signed in to: it stops the
+        # AI work that was queued before the account closed.
+        raise ProblemError.business_rule(
+            "account_closed",
+            "This account is closed, so AI help is off for it.",
+            remediation="Reopen the account to use AI help again.",
+        )
+
     quota = await read_ai_quota(session, tenant_id=tenant_id)
 
     if quota.platform_paused:

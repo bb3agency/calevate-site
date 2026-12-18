@@ -42,6 +42,7 @@ import {
   type NumberAccount,
 } from "@/lib/api/numbers";
 import { searchDigits } from "@/lib/api/ownNumbers";
+import { carrierRent } from "@/lib/numberDisplay";
 import { configHref } from "@/app/admin/ops/config/configSections";
 import { resetIfSettled } from "@/app/admin/resetIfSettled";
 
@@ -148,6 +149,15 @@ function FromAccount({
   const [direction, setDirection] = useState<Direction>("both");
   return (
     <div className="space-y-6">
+      <p className="text-meta text-ink-muted">
+        An Indian number is rented in the client&apos;s own name.{" "}
+        <Link
+          href={`/admin/new-numbers?client=${tenantId}`}
+          className="font-medium text-ink underline underline-offset-4"
+        >
+          See its documents
+        </Link>
+      </p>
       {!account.in_use && (
         <NoticeBox tone="neutral">
           Calls do not run here yet. The number starts ringing when you switch to it.
@@ -217,8 +227,8 @@ function answeredBy(line: string | null | undefined, direction: Direction): stri
   return line ? `${line} answers it.` : "No inbound line answers it yet.";
 }
 
-function rent(usd: string | null): string | null {
-  return usd === null ? null : `Costs us $${usd} a month`;
+function rent(amount: string | null, account: NumberAccount): string | null {
+  return amount === null ? null : `Costs us ${carrierRent(amount, account.rent_currency)} a month`;
 }
 
 function HeldNumbers({
@@ -238,7 +248,7 @@ function HeldNumbers({
   onDone: () => void;
   onBuy: () => void;
 }) {
-  const held = useHeldNumbers(account.engine);
+  const held = useHeldNumbers(account.engine, tenantId);
   const give = useProvisionNumber(tenantId);
   // The drawer closes on success, so what happened is said in a toast.
   const feedback = useActionFeedback(give, {
@@ -273,7 +283,11 @@ function HeldNumbers({
         options={held.data.map((number) => ({
           value: number.e164,
           label: <span className="tabular-nums">{formatPhone(number.e164)}</span>,
-          hint: [number.series === "standard" ? null : `${number.series} series`, rent(number.monthly_rental_usd)]
+          hint: [
+            number.moves ? `${clientName} has it now. Giving it here moves it` : null,
+            number.series === "standard" ? null : `${number.series} series`,
+            rent(number.monthly_rental_usd, account),
+          ]
             .filter(Boolean)
             .join(" · "),
         }))}
@@ -295,7 +309,7 @@ function HeldNumbers({
           )
         }
       >
-        Give it to {clientName}
+        {picked?.moves ? "Move it here" : `Give it to ${clientName}`}
       </ActionButton>
       {account.buying_blocked && (
         <p className="text-meta text-ink-muted">Need another? {account.buying_blocked}</p>
@@ -367,7 +381,7 @@ function NewNumber({
           options={offers.data.map((offer) => ({
             value: offer.e164,
             label: <span className="tabular-nums">{formatPhone(offer.e164)}</span>,
-            hint: [offer.locality ?? offer.region, rent(offer.monthly_price_usd) ?? "No price given, so it cannot be bought"]
+            hint: [offer.locality ?? offer.region, rent(offer.monthly_price_usd, account) ?? "No price given, so it cannot be bought"]
               .filter(Boolean)
               .join(" · "),
             disabled: offer.monthly_price_usd === null,
@@ -416,8 +430,11 @@ function NewNumber({
                 tone="warn"
                 title="Its documents are not accepted yet"
                 action={
-                  <Link href="/admin/new-numbers" className={SECONDARY_BUTTON_SM}>
-                    Open New numbers
+                  <Link
+                    href={`/admin/new-numbers?client=${tenantId}`}
+                    className={SECONDARY_BUTTON_SM}
+                  >
+                    Open its documents
                   </Link>
                 }
               >
@@ -426,7 +443,7 @@ function NewNumber({
             </div>
           )}
           <p>
-            We pay ${picked.monthly_price_usd} now and every month until the number is given up.
+            We pay {carrierRent(picked.monthly_price_usd ?? "", account.rent_currency)} now and every month until the number is given up.
             If it fails, check this client&apos;s numbers before you try again.
           </p>
         </ConfirmDialog>

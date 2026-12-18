@@ -257,12 +257,24 @@ async def spliced_body(session: AsyncSession, body: str) -> str:
     return splice_quick_facts(body, pairs_of(await list_pinned(session)))
 
 
+async def missing_from(session: AsyncSession, body: str | None) -> bool:
+    """Has the business pinned facts that `body` has no section for? An agent made after they
+    were pinned starts so. A section that is there but out of date is not this: the change
+    that made it so has queued its own recompile."""
+    if _section(body or ""):
+        return False
+    return bool(await list_pinned(session))
+
+
 async def recompile_agent(session: AsyncSession, *, tenant_id: UUID, agent_id: UUID) -> int | None:
     """Re-splice one agent's draft body. Returns the new version, or None if unchanged.
 
     The `recompile_t0` doctrine: a new immutable version, applied (and re-published on a live
     agent) unless a script edit is staged behind "Put it live", in which case it rides with
     that edit rather than publishing it.
+
+    An agent with no body yet is given its first one, as a profile change gives it: its lines
+    and campaigns take the facts they carry from that body (`t0_block.with_knowledge_of`).
     """
     # Local imports: `agents/` imports `teach/` (script saves splice through here).
     from apps.api.agents.models import is_published
@@ -274,14 +286,26 @@ async def recompile_agent(session: AsyncSession, *, tenant_id: UUID, agent_id: U
             text(
                 "SELECT a.status, a.engine_agent_ref, pv.body, pv.compiled_t0_context, "
                 "pv.structured_script, (a.system_prompt_id IS DISTINCT FROM a.live_prompt_id) "
-                "FROM agents a JOIN prompt_versions pv ON pv.id = a.system_prompt_id "
+                "FROM agents a LEFT JOIN prompt_versions pv ON pv.id = a.system_prompt_id "
                 "WHERE a.id = :aid AND a.deleted_at IS NULL FOR UPDATE OF a"
             ),
             {"aid": agent_id},
         )
     ).first()
-    if row is None or not row[2]:
+    if row is None:
         return None
+    if not row[2]:
+        if not await missing_from(session, None):
+            return None
+        from apps.api.agents.t0 import recompile_t0
+        from apps.api.kb.service import active_knowledge
+
+        return await recompile_t0(
+            session,
+            tenant_id=tenant_id,
+            agent_id=agent_id,
+            knowledge=await active_knowledge(session, tenant_id=tenant_id),
+        )
     body = await spliced_body(session, row[2])
     if body == row[2]:
         return None
@@ -405,6 +429,7 @@ __all__ = [
     "assert_room",
     "clean_pinned",
     "list_pinned",
+    "missing_from",
     "not_yet_on",
     "pairs_of",
     "pin_pairs",

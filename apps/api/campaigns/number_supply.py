@@ -67,7 +67,8 @@ from whyb_shared.engine import (
 
 from apps.api.agents import service as agents_service
 from apps.api.agents.models import series_for_e164
-from apps.api.billing.number_rental import record_number_rental
+from apps.api.billing.cost_attestations import attested_cost, number_rent_subject_of
+from apps.api.billing.number_rental import record_engine_number_rental, record_number_rental
 from apps.api.campaigns.last_number import refuse_last_number
 from apps.api.campaigns.provisioning import (
     PURCHASABLE_SERIES,
@@ -79,6 +80,8 @@ from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.crm.performance import IST_ZONE
 from apps.api.engine import acting_on, engine_named, number_holder_in_reach
+from apps.api.engine.carriers import carrier, give_back_to_carrier
+from apps.api.engine.number_shapes import renting_carrier
 from apps.api.engine.plivo_hygiene import label_number
 from apps.api.tenancy.lifecycle import assert_account_open
 
@@ -275,7 +278,8 @@ async def buy_number(
         tenant_id=tenant_id,
         number_id=number_id,
         monthly_rental_usd=monthly_rental_usd,
-        provider=bought.provider or provider,
+        # Who holds it, as its row says: a carrier of our own loop sells under its own name.
+        provider=agents_service.number_holder(bought.provider or provider, ref),
     )
     # So Plivo's console says whose number it is; the daily account sweep labels any missed.
     await label_number(ref, number_id)
@@ -368,6 +372,11 @@ async def release_number(
                 await holder.release_number(spec)
     else:
         log.warning("number_released_in_record_only", extra={"number_id": str(number_id)})
+        renter = renting_carrier(engine_number_ref)
+        if not keep and renter is not None and carrier(renter).ready():
+            # The platform that answered it is out of reach; our own carrier account, which rents
+            # it, is not.
+            await give_back_to_carrier(str(e164), engine_number_ref)
     await session.execute(
         text(
             "UPDATE phone_numbers SET released_at = now(), agent_id = NULL, "
@@ -389,44 +398,53 @@ async def _meter_purchase_month(
     """Record the rental for the month the number was bought in.
 
     The vendor charges a month at purchase, and `workers/number_rental` meters only the
-    numbers held on the 1st: without this, a number bought mid-month never has its first
-    month recorded, and one bought and released inside a month is never recorded at all.
-    The ref is the monthly run's own (`rental_ref(number, month)`), so a purchase on the 1st
-    cannot be recorded twice.
+    numbers still held when it runs: without this, one bought and released the same day is
+    never recorded at all. Same price and same ref (`rental_ref(number, month)`) as that run,
+    whichever comes first: a number one of our engines rents is metered at the operator-attested
+    rent, never at the quote, whose currency the vendor does not say for our account. While none
+    is attested nothing is written here; the daily run alarms it and records the month once one is.
 
     In a savepoint, because the number is already bought: a metering failure (an FX rate we
-    cannot read, say) must not roll back the only record that points at the purchase. It is
-    alarmed instead, naming the month the 1st-of-month pass will never revisit.
+    cannot read, say) must not roll back the only record that points at the purchase.
 
     The month is read off the transaction's own `now()`, the instant the rental row is
     stamped with, rather than off this process's clock: two clocks straddling IST
     midnight on the last day would file one month's ref under the other month's date.
     """
-    month = str(
-        (
-            await session.execute(
-                text(f"SELECT to_char(now() AT TIME ZONE '{IST_ZONE}', 'YYYY-MM')")
-            )
-        ).scalar_one()
-    )
+    at, month = (
+        await session.execute(
+            text(f"SELECT now(), to_char(now() AT TIME ZONE '{IST_ZONE}', 'YYYY-MM')")
+        )
+    ).one()
+    subject = number_rent_subject_of(provider)
     try:
         async with session.begin_nested():
-            await record_number_rental(
-                session,
-                tenant_id=tenant_id,
-                number_id=number_id,
-                month=month,
-                monthly_rental_usd=monthly_rental_usd,
-                provider=provider,
-            )
+            if subject is None:
+                await record_number_rental(
+                    session,
+                    tenant_id=tenant_id,
+                    number_id=number_id,
+                    month=month,
+                    monthly_rental_usd=monthly_rental_usd,
+                    provider=provider,
+                )
+            elif (rent := await attested_cost(session, subject=subject, at=at)) is not None:
+                await record_engine_number_rental(
+                    session,
+                    tenant_id=tenant_id,
+                    number_id=number_id,
+                    month=month,
+                    inr_per_month=rent.value,
+                    provider=str(provider),
+                )
     except Exception as exc:
         alert(
             "CORE_LOGIC",
             "number_purchase_month_unmetered",
             detail=(
                 "a phone number was bought and recorded, but the rental for the month it "
-                "was bought in could not be metered. The monthly pass does not revisit a "
-                "past month, so this cost stays missing until it is recorded by hand."
+                "was bought in could not be metered. The daily pass records it this month if "
+                "the number is still held then, and never revisits a past month."
             ),
             tenant_id=str(tenant_id),
             number_id=str(number_id),

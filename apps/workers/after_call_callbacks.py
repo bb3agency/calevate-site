@@ -69,6 +69,7 @@ from apps.api.ingest.lead_policy import (
     load_plan,
     open_day,
 )
+from apps.api.ingest.service import normalize_phone
 
 log = get_logger(__name__)
 
@@ -230,7 +231,8 @@ async def number_to_ring(
         return None
     if row is not None and row[0]:
         return callback_number(data)
-    return network_number
+    # A withheld or malformed number rings nobody, so no call back is promised to it.
+    return normalize_phone(network_number) if network_number else None
 
 
 async def _campaign_hours(session: AsyncSession, call_id: UUID) -> dict[str, object] | None:

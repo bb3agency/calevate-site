@@ -38,6 +38,8 @@ import { SavedViewBar } from "@/components/console/savedViewBar";
 import { EmptySketch } from "@/components/console/emptySketch";
 import { EmptyState } from "@/components/console/emptyState";
 import { AskAssistant } from "@/components/copilot/AskAssistant";
+import { PageTop } from "@/components/console/pageTop";
+import { PageStack, Panel } from "@/components/console/panel";
 import { LoadMore } from "@/components/interior/load-more";
 import { FIELD, ProblemNotice, SECONDARY_BUTTON_SM, Skeleton, formatCount, istDateStamp } from "@/components/ui";
 import { canDialOut } from "@/lib/agentState";
@@ -85,7 +87,7 @@ import { describeViewDays, endsToday, fromViewDays, toViewDays } from "@/lib/vie
 
 import { CallAgain } from "./CallAgain";
 import { RetentionLine } from "./RetentionLine";
-import { callColumns, liveOf, outcomeRowClass } from "./callColumns";
+import { callColumns, liveOf } from "./callColumns";
 import { CallsPhoneList } from "./CallsPhoneList";
 import { sourcePath } from "./callSource";
 import { endedReads, liveIds, withLive } from "./liveRows";
@@ -265,15 +267,15 @@ export function CallsScreen({ slug }: { slug: string }) {
   const dispatch = useWriteAccess(session, "leads:dispatch", "call people again");
   const filtered = Boolean(
     status ||
-      agentId ||
-      campaignId ||
-      inboundLineId ||
-      outcome ||
-      direction ||
-      dates ||
-      !testCalls ||
-      followUpFilter ||
-      callbackOpen !== undefined,
+    agentId ||
+    campaignId ||
+    inboundLineId ||
+    outcome ||
+    direction ||
+    dates ||
+    !testCalls ||
+    followUpFilter ||
+    callbackOpen !== undefined,
   );
   const phone = useMediaQuery(PHONE);
 
@@ -551,9 +553,70 @@ export function CallsScreen({ slug }: { slug: string }) {
     ...(status ? [{ id: "status", label: `Only ${wordsFor(STATUS_WORDS, status)} calls`, onRemove: () => setStatus(undefined) }] : []),
   ];
 
+  const needYou = rows.filter((call) => call.outcome_tag === "needs_you" && !call.follow_up_state).length;
+  const toCallBack = rows.filter((call) => call.callback?.status === "scheduled").length;
+
   return (
-    <div className="space-y-5 pb-12">
-      <div className="space-y-3">
+    <PageStack>
+      <PageTop
+        summaryPending={calls.isLoading}
+        // The denominator, only once the query has answered. With more pages behind it the loaded
+        // length is a statement about our query, not their business, so it is not called a total.
+        summary={
+          calls.data ? (
+            <span role="status">
+              {calls.hasNextPage ? "Showing the " : ""}
+              <b className="tabular-nums">{formatCount(rows.length)}</b>{" "}
+              {calls.hasNextPage ? "most recent" : rows.length === 1 ? "call" : "calls"}
+              {filtered ? " matching these filters" : ""}.
+              {!calls.hasNextPage && needYou + toCallBack > 0 ? (
+                <>
+                  {" "}
+                  {[
+                    needYou > 0 ? `${formatCount(needYou)} ${needYou === 1 ? "needs" : "need"} you` : null,
+                    toCallBack > 0 ? `${formatCount(toCallBack)} to call back` : null,
+                  ]
+                    .filter(Boolean)
+                    .join(", ")}
+                  .
+                </>
+              ) : null}
+              {phone && rows.length > 0 ? " Swipe a call for quick actions." : ""}
+            </span>
+          ) : undefined
+        }
+        actions={
+          <>
+            <AskAssistant
+              size="md"
+              prompt="Summarise my latest calls: what callers wanted, and what I should follow up."
+            />
+            {exportAccess.allowed && (
+              <ActionButton
+                variant="secondary"
+                status={exporting.status}
+                pendingLabel="Preparing…"
+                successLabel="Downloaded"
+                onClick={() => exporting.run(filters)}
+              >
+                Export CSV
+              </ActionButton>
+            )}
+          </>
+        }
+      />
+      {/* Retrying the unanswered: offered on the views that show them, the Missed filter (D-893 L1)
+          and the dashboard's "missed calls" link, which is the same calls by their status. */}
+      {(outcome === "missed" || status === "missed") && dispatch.allowed ? (
+        <Panel>
+          <CallAgain
+            session={session}
+            dialers={dialers}
+            scope={{ direction, fromDay: dates?.start, toDay: dates?.end, testCalls, agentId, campaignId, inboundLineId }}
+          />
+        </Panel>
+      ) : null}
+      <Panel className="space-y-3">
         <FilterToolbar
           filters={
             <>
@@ -563,7 +626,7 @@ export function CallsScreen({ slug }: { slug: string }) {
                 chips={OUTCOMES.map((o) => ({ value: o.value, label: o.label }))}
                 value={outcome ?? null}
                 onChange={(next) => setOutcome(OUTCOMES.find((o) => o.value === next)?.value)}
-                className="gap-1.5"
+                className="gap-1.5 sm:basis-full"
               />
               <DateRangePicker
                 label="Dates"
@@ -669,22 +732,6 @@ export function CallsScreen({ slug }: { slug: string }) {
               </label>
             </>
           }
-          tools={
-            <>
-              {exportAccess.allowed && (
-                <ActionButton
-                  variant="secondary-sm"
-                  status={exporting.status}
-                  pendingLabel="Preparing…"
-                  successLabel="Downloaded"
-                  onClick={() => exporting.run(filters)}
-                >
-                  Export CSV
-                </ActionButton>
-              )}
-              <AskAssistant prompt="Summarise my latest calls: what callers wanted, and what I should follow up." />
-            </>
-          }
           active={active}
           onClearAll={clearAll}
           removeLabel={(filter) => `Remove the filter: ${filter.label}`}
@@ -708,89 +755,66 @@ export function CallsScreen({ slug }: { slug: string }) {
               : null
           }
         />
-        {/* The denominator, only once the query has answered — a count rendered while
-            loading says 0 and then jumps. With more pages behind it the loaded length is
-            a statement about our query, not their business, so it is not called a total. */}
-        {calls.data ? (
-          <p role="status" className="text-meta text-ink-muted">
-            {calls.hasNextPage ? "Showing the " : ""}
-            <span className="font-semibold tabular-nums text-ink">{formatCount(rows.length)}</span>{" "}
-            {calls.hasNextPage ? "most recent" : rows.length === 1 ? "call" : "calls"}
-            {filtered ? " matching these filters" : ""}
-            {phone && rows.length > 0 ? ". Swipe a call for quick actions." : ""}
-          </p>
-        ) : null}
-        {/* Retrying the unanswered: offered on the view that shows them (D-893 L1). */}
-        {outcome === "missed" && dispatch.allowed ? (
-          <CallAgain
-            session={session}
-            dialers={dialers}
-            scope={{ direction, fromDay: dates?.start, toDay: dates?.end, testCalls, agentId, campaignId, inboundLineId }}
-          />
-        ) : null}
         {live.isError ? (
           <p role="status" className="text-meta text-ink-muted">
             Live status paused. Rows update when calls end.
           </p>
         ) : null}
-      </div>
-
-      {calls.error && <ProblemNotice error={calls.error} onRetry={() => void calls.refetch()} />}
-
-      <div className="border-y border-line max-sm:-mx-4">
+        {calls.error && (
+          <ProblemNotice
+            what={calls.data ? undefined : "Your calls did not load."}
+            error={calls.error}
+            onRetry={() => void calls.refetch()}
+          />
+        )}
         {calls.isLoading ? (
-          <div className="p-4">
-            <Skeleton rows={6} />
-          </div>
+          <Skeleton rows={6} />
         ) : /* A PAUSED query (offline) is neither loading nor failed and has no data;
                `!calls.data` keeps it from printing "No calls yet" (§52). With an error and
                no rows the notice above is the whole answer; rows that survive a failed
                poll are real and stay under it, as on the Leads page. */
-        !calls.data ? (
-          calls.error ? null : (
-            <div className="p-4">
+          !calls.data ? (
+            calls.error ? null : (
               <ProblemNotice error={new Error("Your calls did not load.")} onRetry={() => void calls.refetch()} />
-            </div>
-          )
-        ) : rows.length && phone ? (
-          <CallsPhoneList
-            rows={rows}
-            callHref={(id) => href(`/c/${slug}/calls/${id}`)}
-            readAhead={readAhead}
-            actions={followUp}
-            targetOf={targetOf}
-          />
-        ) : rows.length ? (
-          <DataTable
-            rows={rows}
-            columns={columns}
-            getRowId={(call) => call.id}
-            // `isolate` keeps the live sheen (`LiveSheen`, `z-below`) above the row's own
-            // background and below its content.
-            rowClassName={(call) =>
-              liveOf(call)?.state === "live" ? "isolate bg-brand-soft/40 dark:bg-brand-strong/10" : outcomeRowClass(call)
-            }
-            label="Calls, newest first"
-            partialNote={
-              calls.hasNextPage
-                ? `Sorted within the ${formatCount(rows.length)} calls loaded.`
-                : undefined
-            }
-          />
-        ) : filtered ? (
-          <EmptyState variant="filtered" message="No calls match this filter" onClear={clearAll} clearLabel="Show all calls" />
-        ) : (
-          <EmptyState
-            illustration={<EmptySketch kind="calls" />}
-            message="No calls yet."
-            hint="Calls show here as they happen."
-            action={
-              <Link href={href(`/c/${slug}/agents`)} className={SECONDARY_BUTTON_SM}>
-                Make a test call
-              </Link>
-            }
-          />
-        )}
+            )
+          ) : rows.length && phone ? (
+            <CallsPhoneList
+              rows={rows}
+              callHref={(id) => href(`/c/${slug}/calls/${id}`)}
+              readAhead={readAhead}
+              actions={followUp}
+              targetOf={targetOf}
+            />
+          ) : rows.length ? (
+            <DataTable
+              rows={rows}
+              columns={columns}
+              getRowId={(call) => call.id}
+              // `isolate` keeps the live sheen (`LiveSheen`, `z-below`) above the row's own
+              // background and below its content.
+              rowClassName={(call) => (liveOf(call)?.state === "live" ? "isolate bg-brand-soft/40" : "")}
+              label="Calls, newest first"
+              className={calls.hasNextPage ? "" : "sm:-mb-2"}
+              partialNote={
+                calls.hasNextPage
+                  ? `Sorted within the ${formatCount(rows.length)} calls loaded.`
+                  : undefined
+              }
+            />
+          ) : filtered ? (
+            <EmptyState variant="filtered" message="No calls match this filter" onClear={clearAll} clearLabel="Show all calls" />
+          ) : (
+            <EmptyState
+              illustration={<EmptySketch kind="calls" />}
+              message="No calls yet."
+              hint="Calls show here as they happen."
+              action={
+                <Link href={href(`/c/${slug}/agents`)} className={SECONDARY_BUTTON_SM}>
+                  Make a test call
+                </Link>
+              }
+            />
+          )}
         {/* The way to yesterday. Manual: a log the reader is scanning grows when asked,
             not while their scroll passes a sentinel. */}
         {calls.hasNextPage && rows.length > 0 && (
@@ -803,12 +827,11 @@ export function CallsScreen({ slug }: { slug: string }) {
               if (result.isError) throw result.error;
               return result.hasNextPage;
             }}
-            className="py-1"
           />
         )}
-      </div>
+      </Panel>
       <RetentionLine />
       {followUp.dialogs}
-    </div>
+    </PageStack>
   );
 }

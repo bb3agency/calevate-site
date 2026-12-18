@@ -15,8 +15,12 @@ from __future__ import annotations
 
 from typing import Any, Final, Literal, cast, get_args
 
+from arq import Retry
+from whyb_shared.backoff import ladder_delay_s
+
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
+from apps.api.core.queue import WORKER_MAX_TRIES, job_try
 from apps.api.engine.carriers import PlivoCarrier, carrier
 from apps.api.engine.plivo_mpc import drop_person, end_room
 from apps.api.reliability import warm_hand_over as warm
@@ -27,8 +31,23 @@ Why = Literal["deadline", "person_gone", "caller_left"]
 _WHYS: Final = frozenset(get_args(Why))
 
 
+#: Waits between tries, short because the caller is on hold meanwhile.
+RETRY_BACKOFF_S: Final[tuple[float, ...]] = (2.0, 6.0)
+
+
 async def settle_warm_hand_over(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
-    del ctx
+    """Tried again when the phone company does not answer: the deadline is the last thing that
+    ends a room nobody joined, and a caller left in one holds until they hang up."""
+    attempt = job_try(ctx)
+    try:
+        return await _settle(payload)
+    except ProblemError as exc:
+        if attempt < WORKER_MAX_TRIES:
+            raise Retry(defer=ladder_delay_s(RETRY_BACKOFF_S, attempt)) from exc
+        raise
+
+
+async def _settle(payload: dict[str, Any]) -> str:
     name = str(payload.get("room") or "")
     why = str(payload.get("why") or "")
     line = carrier("plivo")

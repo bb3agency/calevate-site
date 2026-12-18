@@ -284,6 +284,13 @@ async def test_their_refusal_and_their_throttle_are_ours(hosted: Cloud) -> None:
     with pytest.raises(EngineRejectedError) as absent:
         await PipecatCloud(get_settings()).get_service(AGENT)
     assert absent.value.object_absent
+    for code in ("PCC-1002", "PCC-AGENT-AT-CAPACITY"):
+        hosted.answers[f"GET /v1/agents/{AGENT}"] = httpx.Response(
+            400, json={"error": "No.", "code": code}
+        )
+        with pytest.raises(EngineRejectedError) as named:
+            await PipecatCloud(get_settings()).get_service(AGENT)
+        assert named.value.vendor_code == code
     tries = iter([httpx.Response(429, json={"error": "Rate limit exceeded.", "code": "429"})])
 
     def throttled_once(_: httpx.Request) -> httpx.Response:
@@ -562,8 +569,11 @@ async def test_the_ops_page_reads_and_writes_behind_step_up_and_audits(hosted: C
     assert region.status_code == 200 and stopped.json()["status"] == "terminated"
     assert synced.json() == {"queued": True}
     assert await _audited(started) == {
+        "platform.pipecat_cloud_scaling_set_requested": 1,
         "platform.pipecat_cloud_scaling_set": 1,
+        "platform.pipecat_cloud_default_region_set_requested": 1,
         "platform.pipecat_cloud_default_region_set": 1,
+        "platform.pipecat_cloud_session_stopped_requested": 1,
         "platform.pipecat_cloud_session_stopped": 1,
         "platform.pipecat_cloud_secret_synced": 1,
     }

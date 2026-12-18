@@ -266,18 +266,21 @@ export function TeamStep({
     : [];
 
   return (
-    <StepScreen title={`${agent.name} is on your team`} hint={<span className="hidden sm:inline">Ready for its first real callers.</span>}
+    <StepScreen
+      onCanvas
+      title={`${agent.name} is on your team`}
+      hint={<span className="hidden sm:inline">Ready for its first real callers.</span>}
       onBack={onBack}
     >
-      <div className="grid grid-cols-1 gap-4 sm:gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-start lg:gap-6">
-        <section aria-label={`${agent.name}, ready`} className="rounded-card border border-line bg-surface p-4 shadow-card sm:p-5">
+      <div className="grid grid-cols-1 gap-4 sm:gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-start lg:gap-5">
+        <section aria-label={`${agent.name}, ready`} className="rounded-card border border-line bg-surface px-(--panel-x) py-(--panel-y)">
           <div className="flex min-w-0 items-center gap-3">
-            <Monogram name={agent.name} />
+            <Monogram id={agent.id} name={agent.name} />
             <div className="min-w-0 flex-1">
               <p className="break-words text-heading text-ink">{agent.name}</p>
               <p className="text-meta text-ink-muted">{jobsTitle(run.jobs) ?? jobOf(agent)}</p>
             </div>
-            <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-brand-soft px-2.5 py-0.5 text-meta font-medium text-brand-strong">
+            <span className="chip shrink-0 bg-success-soft text-success">
               <Check aria-hidden className="h-3.5 w-3.5" strokeWidth={3} />
               Ready
             </span>
@@ -295,12 +298,12 @@ export function TeamStep({
           <GoLiveCard agentName={agent.name} statusOf={statusOf} held={held} onGo={finishThen} />
           <TrialChips chips={chips} className="flex lg:hidden" />
           {run.jobs.includes("call_new_leads") ? (
-            <section aria-label={FIRST.leadForm} className="flex items-start gap-3 rounded-card border border-line p-4">
+            <section aria-label={FIRST.leadForm} className="flex items-start gap-3 rounded-card border border-line bg-surface px-(--panel-x) py-(--panel-y)">
               <span aria-hidden className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-brand-soft text-brand-strong">
                 <Link2 className="h-4 w-4" />
               </span>
               <div className="min-w-0 flex-1">
-                <p className="text-body font-medium text-ink">{FIRST.leadForm}</p>
+                <p className="text-body font-semibold text-ink">{FIRST.leadForm}</p>
                 <Why>New enquiries reach {agent.name} in minutes, so it can ring them while they care.</Why>
               </div>
               <Link href={href(`/c/${session.orgSlug}/lead-sources`)} className={`${SECONDARY_BUTTON_SM} shrink-0`}>
@@ -337,7 +340,7 @@ function TrialChips({ chips, className }: { chips: readonly string[]; className:
   return (
     <ul className={`flex-wrap gap-2 ${className}`} aria-label="Your free trial">
       {chips.map((chip) => (
-        <li key={chip} className="rounded-full bg-surface-muted px-3 py-1 text-meta font-medium tabular-nums text-ink">
+        <li key={chip} className="chip bg-surface-muted tabular-nums text-ink">
           {chip}
         </li>
       ))}
@@ -403,12 +406,12 @@ function GoLiveCard({
   const guideHref = href(`/c/${session.orgSlug}/go-live`);
   const steps = guide.isError ? goLiveSteps(undefined) : goLiveSteps(guide.data);
   return (
-    <section aria-labelledby="go-live-title" className="overflow-hidden rounded-card border border-brand/30 bg-surface shadow-card">
+    <section aria-labelledby="go-live-title" className="overflow-hidden rounded-card border border-line bg-surface">
       {/* The band IS the picture: one voice talking, across the card. Nothing sits on it. */}
       <div className="relative h-16 overflow-hidden border-b border-line sm:h-[6.5rem]">
         <VoiceWave contained />
       </div>
-      <div className="p-4 sm:p-5">
+      <div className="px-(--panel-x) py-(--panel-y)">
         <h3 id="go-live-title" className="mb-2 text-heading text-ink sm:mb-3">
           Go live
         </h3>
@@ -456,7 +459,7 @@ function StepMark({ state, index }: { state: StepState; index: number }) {
   const current = state !== "waiting";
   return (
     <span
-      className={`grid h-6 w-6 shrink-0 place-items-center rounded-full border text-[12px] font-medium tabular-nums ${
+      className={`grid h-6 w-6 shrink-0 place-items-center rounded-full border text-[12px] font-semibold tabular-nums ${
         current ? "border-brand-strong text-brand-strong" : "border-line text-ink-faint"
       }`}
     >

@@ -9,6 +9,7 @@
  */
 export const DNC_COPY = {
   description: "Numbers your agents never dial.",
+  onListNow: "on your list now.",
   fieldLabel: "Phone numbers",
   fieldTip: "Asks the same question the system asks before it dials. Anyone here can check.",
   fieldHint: "One number, or paste many.",
@@ -20,8 +21,15 @@ export const DNC_COPY = {
   invalid: "That does not look like a phone number.",
   invalidHint: "Use 10 digits, or the full number with +.",
   countAdded: "Added",
+  countAddedHint: "Suppressed from now on.",
   countAlready: "Already on the list",
+  countAlreadyHint: "Nothing to do — they were suppressed already.",
   countMalformed: "Not a usable number",
+  countMalformedHint: "Skipped rather than guessed at.",
+  /** The check's answer in a word, on its chip. */
+  chipOn: "On the list",
+  chipOff: "Not on the list",
+  chipInvalid: "Not a number",
   totalsOnly: "Totals only, to protect privacy.",
   totalsWhy: "A list of who asked us to stop calling is personal data. Check one number to confirm it.",
 

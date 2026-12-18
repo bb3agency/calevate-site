@@ -46,6 +46,7 @@ from whyb_shared.engine import (
     LlmProvider,
     NumberSearch,
     NumberSpec,
+    PhoneLeg,
     ProvisionedNumber,
     RecallOutcome,
     WebhookVerdict,
@@ -53,6 +54,7 @@ from whyb_shared.engine import (
 from whyb_shared.events import (
     TERMINAL_STATUSES,
     CallBackupUsage,
+    CallBilling,
     CallDirection,
     CallEvent,
     CallLlmUsage,
@@ -60,6 +62,7 @@ from whyb_shared.events import (
     CallStatus,
     CallTimeline,
     EngineProblemKind,
+    NotPlacedReason,
     TranscriptTurn,
     TurnTiming,
 )
@@ -71,7 +74,7 @@ from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.core.settings import env_var_for, get_settings
 from apps.api.db.base import uuid7
-from apps.api.db.session import tenant_session
+from apps.api.db.session import joined_tenant_session, tenant_session
 from apps.api.engine import voice_records as records
 from apps.api.engine.business_places import has_room
 from apps.api.engine.capabilities import (
@@ -82,9 +85,11 @@ from apps.api.engine.capabilities import (
     require_speech_leg,
 )
 from apps.api.engine.carrier_refusals import (
+    NUMBER_NOT_ON_ACCOUNT,
     SETUP_REFUSAL_CODES,
     note_setup_refusal,
     papers_hold,
+    setup_refusal,
 )
 from apps.api.engine.carriers import (
     Carrier,
@@ -94,13 +99,12 @@ from apps.api.engine.carriers import (
     lines_were_full,
     number_at,
     number_handle,
+    refused_for_our_account,
 )
 from apps.api.engine.catalogue import (
     HostedVoiceListing,
     OwnVoiceKeyState,
     PreviewAudio,
-    VoiceClone,
-    VoiceCloneSample,
 )
 from apps.api.engine.dial_lines import inbound_line_reserve
 from apps.api.engine.document import engine_document
@@ -125,6 +129,8 @@ from apps.api.engine.own_stack import (
 from apps.api.engine.recording_source import EngineRecordingSource
 from apps.api.engine.vendor_http import (
     REQUEST_TIMEOUT_S,
+    DialsQueuedError,
+    EngineRateLimitedError,
     EngineRejectedError,
     lines_busy_error,
     request_never_sent,
@@ -241,6 +247,56 @@ async def _refuse_without_a_loop() -> None:
         raise outage_hold_error()
 
 
+async def caller_id_held(tenant_id: UUID, caller_id: E164) -> ProblemError | None:
+    """Why no call goes out from this number while the phone company has stopped the business's
+    papers, or None: what a dial asks, for a screen that says a campaign is calling nobody."""
+    line = await _line_of_caller_id(tenant_id, caller_id)
+    return await papers_hold(tenant_id, caller_id) if line.name == "plivo" else None
+
+
+async def _account_to_dial_from(line: Carrier, tenant_id: UUID, caller_id: E164) -> Carrier:
+    """`line_of_number` for a dial: a read made before the phone company is asked to ring, so any
+    failure of it is refused as not placed. Read as "it may have rung", the owner is told so, and
+    a campaign person waits ten minutes on a call nobody made."""
+    # Imported here: `outage` reads the engine in use from this package.
+    from apps.api.engine.outage import counts_as_engine_down, note_dial_failure, outage_hold_error
+
+    try:
+        return await line_of_number(line, caller_id, strict=True)
+    except ProblemError as exc:
+        if isinstance(exc, EngineRejectedError) and exc.object_absent:
+            refused = setup_refusal(NUMBER_NOT_ON_ACCOUNT)
+            await note_setup_refusal(refused, tenant_id=tenant_id, caller_id=caller_id)
+            raise refused from exc
+        if counts_as_engine_down(exc):
+            await note_dial_failure()
+            raise outage_hold_error() from exc
+        if isinstance(exc, EngineRateLimitedError):
+            # A limit on reads, which Plivo counts apart from calls ("The limit applies separately",
+            # `own-loop-findings/2026-12-02/plivo/voice_concepts_account-limits.md`): this dial
+            # waits, and no other is held for it.
+            raise DialsQueuedError(retry_after_s=exc.retry_after_s) from exc
+        if isinstance(exc, EngineRejectedError):
+            raise
+        raise _precondition(
+            "phone company account",
+            detail="The phone company did not answer while the call was being prepared, so "
+            "nobody was called.",
+            remediation="Try again in a minute. If it keeps failing, contact us.",
+        ) from exc
+
+
+def _not_placed_reason(call: Mapping[str, Any], status: CallStatus) -> NotPlacedReason | None:
+    """Why the phone company took this dial and never rang it, when that was not the person's."""
+    if status != "failed":
+        return None
+    if call.get("cause") == records.NEVER_PLACED:
+        return "dial_lost"
+    if lines_were_full(call.get("carrier"), call.get("cause")):
+        return "lines_full"
+    return "refused" if refused_for_our_account(call.get("carrier"), call.get("cause")) else None
+
+
 # --- one call as our own document, and that document as a snapshot ------------------------
 
 
@@ -305,6 +361,9 @@ def call_document(row: CallRow) -> dict[str, Any]:
             "person": facts.person,
             "ours": facts.ours,
             "spokenBy": facts.spoken_by,
+            "turnedAway": facts.turned_away,
+            # Set for a call picked up that our loop never took: the phone line alone was paid for.
+            "lineSeconds": row.carrier_s if row.opened_at is None else None,
             "startedAt": _iso(row.created_at),
             "openedAt": _iso(row.opened_at),
             "answeredAt": _iso(row.answered_at),
@@ -313,6 +372,10 @@ def call_document(row: CallRow) -> dict[str, Any]:
             "recorded": row.recorded,
             **_hand_over_facts(row, facts),
             "agentSeconds": _agent_seconds(row, facts, report),
+            # The business's own phone, rung in our loop's place.
+            "phone": {"lineSeconds": row.carrier_s, "seconds": facts.phone_s}
+            if facts.phone_was_rung and (row.carrier_s or row.opened_at is not None)
+            else None,
             "settledAt": _iso(row.settled_at),
         },
         "report": report.model_dump(mode="json") if report is not None else None,
@@ -540,11 +603,15 @@ def snapshot_of(document: Mapping[str, Any]) -> ExecutionSnapshot:
         else None,
         tts_characters=report.spend.spoken_characters if report else None,
         backup_usage=_stand_in_usage(report),
-        billing=ran_on(call.get("spokenBy")),
+        turned_away=bool(call.get("turnedAway")),
+        billing=CallBilling(keys="llm", carrier_only=True, billed_seconds=call["lineSeconds"])
+        if call.get("lineSeconds")
+        else ran_on(call.get("spokenBy")),
         handoff=_hand_over_leg(call),
-        not_placed_reason="lines_full"
-        if status == "failed" and lines_were_full(call.get("carrier"), call.get("cause"))
+        phone_leg=PhoneLeg(caller_s=phone["lineSeconds"], person_s=phone["seconds"])
+        if (phone := call.get("phone"))
         else None,
+        not_placed_reason=_not_placed_reason(call, status),
         engine=records.ENGINE,
     )
 
@@ -577,7 +644,7 @@ async def _line_of_caller_id(tenant_id: UUID, caller_id: E164) -> Carrier:
     """The carrier that holds the number a dial presents: no other can present it. A number with
     no record here (our own test lines) or none naming its carrier is on the one new numbers are
     bought on."""
-    async with tenant_session(tenant_id) as session:
+    async with joined_tenant_session(tenant_id) as session:
         handle = await session.scalar(
             text(_CALLER_ID_HANDLE_SQL), {"e": caller_id, "provider": records.ENGINE}
         )
@@ -739,7 +806,7 @@ class PipecatEngine:
         self._ready_to_dial(agent.config, line)
         if line.name == "plivo" and (held := await papers_hold(tenant_id, ctx.from_e164)):
             raise held
-        line = await line_of_number(line, ctx.from_e164, strict=True)
+        line = await _account_to_dial_from(line, tenant_id, ctx.from_e164)
         opening = fill_spoken_line(
             ctx.opening or first_words(agent), {**call_variables(to, ctx, opening="")}
         )
@@ -1024,17 +1091,6 @@ class PipecatEngine:
     async def own_key_state(self) -> OwnVoiceKeyState:
         return own_key_state()
 
-    async def install_own_voice_key(
-        self, *, provider: str, api_key: str, model: str | None
-    ) -> None:
-        """Every session carries the key as it is in settings when the call connects."""
-
-    async def enable_own_voice_key(self) -> OwnVoiceKeyState:
-        return own_key_state()
-
-    async def agent_own_voice_key(self, ref: str) -> bool | None:
-        return (await self.get_agent(ref)).engine_own_voice_key
-
     async def set_agent_own_voice_key(self, ref: str, *, on: bool) -> None:
         """Which voice an agent speaks is decided by its voice alone on this engine."""
 
@@ -1061,15 +1117,6 @@ class PipecatEngine:
 
         speak = cartesia_voices.speak if clear_voice_of(voice_id) is None else sarvam_voices.speak
         return await speak(voice_id=voice_id, text=text, language=language, tuning=tuning)
-
-    async def create_voice_clone(self, sample: VoiceCloneSample) -> VoiceClone:
-        raise engine_lacks("tts", engine=self.name)
-
-    async def find_voice_clone(self, voice_id: str) -> VoiceClone | None:
-        return None
-
-    async def delete_voice_clone(self, clone_id: str) -> int:
-        raise engine_lacks("tts", engine=self.name)
 
     async def list_voices(self) -> EngineVoiceListing:
         raise engine_lacks("tts", engine=self.name)
@@ -1136,6 +1183,7 @@ __all__ = [
     "TIME_LIMIT_MARGIN_S",
     "PipecatEngine",
     "call_document",
+    "caller_id_held",
     "needed_keys",
     "number_handle",
     "report_quality",

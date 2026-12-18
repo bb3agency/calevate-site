@@ -103,6 +103,12 @@ def pip_gemini_models() -> tuple[str, ...]:
     return tuple(dict.fromkeys((settings.copilot_fast_model, settings.copilot_planning_model)))
 
 
+def dashboard_gemini_model() -> str | None:
+    """The Gemini model `google_assist_leg` would answer on, or None when none can serve. Says
+    nothing to an operator: it is asked to describe the next assist, not to run one."""
+    return next((m for m in pip_gemini_models() if _google_leg(m).serves_dashboard), None)
+
+
 def google_leg_for(model: str) -> TenantModelLeg:
     """`model` as a Google dashboard leg; else another Pip Gemini model that can serve; else
     `model`'s leg saying why it cannot.

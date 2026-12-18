@@ -2,6 +2,7 @@
 
 import type { ReactNode } from "react";
 
+import { Panel } from "@/components/console/panel";
 import type { CallDetail } from "@/lib/api/client";
 import {
   callOutcome,
@@ -13,6 +14,7 @@ import {
   outcomeAside,
   verdictLead,
 } from "@/lib/callReview";
+import { useLook } from "@/lib/look";
 
 import { OutcomeDot, isLive } from "../callColumns";
 
@@ -43,11 +45,13 @@ export function CallVerdict({
   const warn = needsAttention(detail);
   const heading = lead.heading ?? (isLive(detail) ? "On the line now" : detail.status === "completed" ? "Reading this call" : "No conversation");
   const ended = callOutcome(detail);
-  return (
+  // The coloured label beside the page's name already marks how the call ended (`CallTop`).
+  const look = useLook();
+  const verdict = (
     // The action follows the reason in the DOM, so on a phone it is above the fold and is
     // the first thing a keyboard reaches; from `sm` it is drawn after the summary and the
     // next steps it acts on, where a wide screen has room for all of them.
-    <section aria-labelledby="call-verdict" className="flex flex-col gap-5">
+    <section aria-labelledby="call-verdict" className={`flex flex-col ${look ? "gap-4" : "gap-5"}`}>
       <div>
         <h2
           id="call-verdict"
@@ -55,7 +59,7 @@ export function CallVerdict({
           tabIndex={-1}
           className={`rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand flex items-center gap-2 text-heading ${warn ? "text-warn" : "text-ink"}`}
         >
-          {heading === ended.words && <OutcomeDot kind={ended.kind} />}
+          {!look && heading === ended.words && <OutcomeDot kind={ended.kind} />}
           {heading}
         </h2>
         <p className="mt-1 max-w-prose text-body text-ink-muted [text-wrap:pretty]">{lead.reason}</p>
@@ -63,7 +67,7 @@ export function CallVerdict({
           <p className="mt-1 text-meta text-ink-muted">
             For your business:{" "}
             <span className="inline-flex items-center gap-1.5 align-middle font-medium text-ink">
-              {aside === ended.words && heading !== ended.words && <OutcomeDot kind={ended.kind} />}
+              {!look && aside === ended.words && heading !== ended.words && <OutcomeDot kind={ended.kind} />}
               {aside}
             </span>
           </p>
@@ -81,6 +85,7 @@ export function CallVerdict({
       </div>
     </section>
   );
+  return look ? <Panel>{verdict}</Panel> : verdict;
 }
 
 /**
@@ -91,6 +96,7 @@ export function CallVerdict({
  * shown as "there is none", and "there is none" never as a blank.
  */
 function Summary({ detail }: { detail: CallDetail }) {
+  const look = useLook();
   if (isLive(detail)) {
     return <p className="text-body text-ink-muted">The summary is written when the call ends.</p>;
   }
@@ -129,7 +135,7 @@ function Summary({ detail }: { detail: CallDetail }) {
 
   const showLocal = !detail.summary;
   return (
-    <div className="max-w-prose rounded-md bg-surface-muted px-4 py-3">
+    <div className={`max-w-prose ${look ? "" : "rounded-md bg-surface-muted px-4 py-3"}`}>
       <p className="text-meta text-ink-muted">Summary</p>
       <p
         lang={showLocal ? langAttr(detail.summary_language) : "en"}
@@ -183,6 +189,7 @@ function NextSteps({
   const goal = goalLine(detail.goal);
   const step = nextStepLine(detail);
   const callback = detail.callback ? callbackLine(detail.callback) : null;
+  const look = useLook();
   if (!goal && !step && !callback) return null;
   return (
     <dl className="max-w-2xl divide-y divide-line border-y border-line">
@@ -213,7 +220,7 @@ function NextSteps({
       {callback && (
         <Row term="Call back">
           <span className={`tabular-nums ${callback.overdue ? "font-medium text-warn" : ""}`}>
-            {goalLed && (
+            {goalLed && !look && (
               <span className="mr-1.5 inline-flex align-middle">
                 <OutcomeDot kind="call_back" />
               </span>
@@ -231,8 +238,11 @@ function NextSteps({
 }
 
 function Row({ term, children }: { term: string; children: ReactNode }) {
+  const look = useLook();
   return (
-    <div className="grid grid-cols-1 gap-x-6 gap-y-0.5 py-3 sm:grid-cols-[9rem_minmax(0,1fr)]">
+    <div
+      className={`grid grid-cols-1 gap-y-0.5 py-3 ${look ? "gap-x-4 first:pt-0 last:pb-0 sm:grid-cols-[5.5rem_minmax(0,1fr)]" : "gap-x-6 sm:grid-cols-[9rem_minmax(0,1fr)]"}`}
+    >
       <dt className="text-body text-ink-muted">{term}</dt>
       <dd className="text-body text-ink [text-wrap:pretty]">{children}</dd>
     </div>

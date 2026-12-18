@@ -118,7 +118,6 @@ def test_only_one_vendor_is_plan_billed_because_the_ledger_cannot_tell_two_apart
     is the assertion that says so before the money is wrong."""
     assert len(PLAN_BILLED_TTS_PROVIDERS) == 1
     assert "tts_kchars" in spend_routes._TTS_ATTRIBUTED_SQL
-    assert "provider" not in spend_routes._TTS_ATTRIBUTED_SQL
 
 
 def test_the_table_is_registered_as_append_only_and_platform_scoped() -> None:
@@ -602,7 +601,12 @@ async def test_the_route_refuses_a_vendor_with_no_monthly_plan(
 
 
 async def _tenant_with_cartesia_call(
-    *, chars: int, rate: str, at: datetime, unpriced: bool = False
+    *,
+    chars: int,
+    rate: str,
+    at: datetime,
+    unpriced: bool = False,
+    backup: str | None = None,
 ) -> UUID:
     """One live client with one Cartesia call metered exactly as the pipeline meters it —
     a `tts_kchars` row whose `qty` is the agent's character count in THOUSANDS.
@@ -642,16 +646,25 @@ async def _tenant_with_cartesia_call(
             text(
                 "INSERT INTO usage_events (id, tenant_id, call_id, unit_type, qty, "
                 "unit_cost_paid, occurred_at, meta, created_at) VALUES (:i, :t, :c, "
-                "'tts_kchars', :qty, :cost, :at, CAST(:m AS jsonb), now())"
+                ":unit, :qty, :cost, :at, CAST(:m AS jsonb), now())"
             ),
             {
+                "unit": "tts_kchars" if backup is None else "other",
                 "i": uuid7(),
                 "t": tenant_id,
                 "c": call_id,
                 "qty": Decimal(chars) / Decimal(1000),
                 "cost": None if unpriced else Decimal(rate),
                 "at": at,
-                "m": json.dumps({"engine": "fake"}),
+                "m": json.dumps(
+                    {"engine": "fake"}
+                    if backup is None
+                    else {"kind": "late_report", "unit": "kchars", "paid_for": backup}
+                    if backup.startswith("voice:")
+                    else {"kind": "late_report", "unit": backup, "paid_for": "call"}
+                    if backup == "tts_kchars"
+                    else {"backup_component": "voice", "backup_provider": backup}
+                ),
             },
         )
     return tenant_id
@@ -720,6 +733,23 @@ async def test_the_board_publishes_the_plan_the_attribution_and_the_difference()
     assert row["chars"] == "29000"
     assert row["attributed_inr"] == "100.04"
     assert row["unused_inr"] == "4211.96"
+
+
+async def test_what_the_plans_voice_said_as_a_backup_is_drawn_from_the_same_allotment() -> None:
+    actor, token = await _admin_token()
+    month, moment = _quiet_month()
+    await _tenant_with_cartesia_call(chars=29_000, rate="3.4496", at=moment)
+    await _tenant_with_cartesia_call(chars=1_000, rate="3.4496", at=moment, backup="cartesia")
+    await _tenant_with_cartesia_call(chars=9_000, rate="3.4496", at=moment, backup="sarvam")
+    for late in ("tts_kchars", "voice:cartesia:sonic-3.6"):
+        await _tenant_with_cartesia_call(chars=500, rate="3.4496", at=moment, backup=late)
+    late = "voice:sarvam:bulbul:v3"
+    await _tenant_with_cartesia_call(chars=700, rate="3.4496", at=moment, backup=late)
+    await _attest(actor, month=month, plan_inr="4312.00", effective_from=datetime.now(UTC))
+
+    rows = (await _board(token, month))["tts_plan"]
+    assert isinstance(rows, list)
+    assert (rows[0]["chars"], rows[0]["attributed_inr"]) == ("31000", "106.94")
 
 
 async def test_an_unpriced_metered_row_withholds_the_difference_on_the_live_board() -> None:

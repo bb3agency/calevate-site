@@ -64,6 +64,7 @@ export function StageNamesView({
   };
   return (
     <Section
+      panel
       title="Stage names"
       description="What your team reads for each stage."
       info="Only the name changes. Counts, filters and alerts stay the same."
@@ -85,7 +86,7 @@ export function StageNamesView({
             submit();
           }}
         >
-          <ul className="grid grid-cols-1 gap-x-8 gap-y-4 sm:grid-cols-2">
+          <ul className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,14rem),1fr))] gap-x-8 gap-y-4">
             {data.stages.map((stage) => (
               <li key={stage.key} className="min-w-0">
                 <label className="block">
@@ -125,10 +126,10 @@ export function StageNamesView({
           </div>
         </form>
       ) : (
-        <ul className="grid grid-cols-1 gap-x-4 gap-y-3 min-[26rem]:grid-cols-2 sm:gap-x-8">
+        <ul className="grid grid-cols-[repeat(auto-fit,minmax(11rem,1fr))] gap-x-8 gap-y-3">
           {data.stages.map((stage) => (
             <li key={stage.key} className="flex min-w-0 items-start gap-2">
-              <span className="mt-2">
+              <span className="mt-2 flex">
                 <StageDot stage={stage.key} />
               </span>
               <span className="min-w-0">

@@ -3,7 +3,8 @@
 import { useMemo, useRef } from "react";
 import { Printer } from "lucide-react";
 
-import { PageHeader } from "@/components/console/pageHeader";
+import { PageTop } from "@/components/console/pageTop";
+import { PageColumns, PageStack, Panel } from "@/components/console/panel";
 import { RowMenu } from "@/components/arc/menu";
 import { CopyButton } from "@/components/interior/copy-button";
 import { NoticeDocument, printableClone } from "@/components/noticeDocument";
@@ -13,7 +14,7 @@ import { useMe } from "@/lib/api/hooks";
 import { useClientSession } from "@/lib/api/session";
 import { useCopilotSurface } from "@/lib/copilot/registry";
 import { noFill } from "@/lib/copilot/types";
-import { blankKeys, fill, toPlainText } from "@/lib/noticeDraft/blanks";
+import { blankKeys, fill, toPlainText, valueOf } from "@/lib/noticeDraft/blanks";
 import { parseNotice } from "@/lib/noticeDraft/blocks";
 import { PRINT_FAILED, usePrintDocument } from "@/lib/printDocument";
 
@@ -78,12 +79,18 @@ export default function CallerNoticePage() {
     apply: noFill,
   });
 
-  if (notice.isError) return <ProblemNotice error={notice.error} />;
   if (!notice.data) {
     return (
-      <div className="max-w-[46rem] rounded-sm border border-line bg-surface px-5 py-8 sm:p-8">
-        <Skeleton rows={8} label={COPY.loading} />
-      </div>
+      <PageStack>
+        <PageTop summary={COPY.description} />
+        <Panel>
+          {notice.isError ? (
+            <ProblemNotice error={notice.error} onRetry={() => void notice.refetch()} />
+          ) : (
+            <Skeleton rows={8} label={COPY.loading} />
+          )}
+        </Panel>
+      </PageStack>
     );
   }
   return <Draft notice={notice.data} />;
@@ -106,10 +113,24 @@ function Draft({ notice }: { notice: CallerNotice }) {
     if (sheet.current) printing.print(printableClone(sheet.current, values), { title: COPY.printTitle });
   };
 
+  const done = keys.filter((key) => valueOf(values, key) !== null).length;
+
   return (
-    <div className="space-y-5 pb-12">
-      <PageHeader
-        description={COPY.description}
+    <PageStack>
+      <PageTop
+        summary={
+          <>
+            {COPY.description}
+            {keys.length > 0 ? (
+              <>
+                {" "}
+                <b>
+                  {done} of {keys.length} blanks filled.
+                </b>
+              </>
+            ) : null}
+          </>
+        }
         actions={
           <>
             <CopyButton value={filled} label={COPY.copy} variant="text" />
@@ -134,16 +155,21 @@ function Draft({ notice }: { notice: CallerNotice }) {
         {notice.disclaimer}
       </p>
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_17rem] lg:items-start">
-        <aside aria-label={COPY.panelLabel} className="lg:sticky lg:top-0 lg:col-start-2 lg:row-start-1">
-          <FillPanel notice={notice} keys={keys} values={values} onClear={clear} />
-        </aside>
-        <div className="min-w-0 lg:col-start-1 lg:row-start-1 settings-enter">
+      <PageColumns
+        sideFirst
+        stickySide
+        side={
+          <aside aria-label={COPY.panelLabel} className="flex flex-col gap-(--panel-gap) empty:hidden">
+            <FillPanel notice={notice} keys={keys} values={values} onClear={clear} />
+          </aside>
+        }
+      >
+        <div className="settings-enter">
           <NoticeDocument ref={sheet} blocks={blocks} values={values} onChange={set} />
         </div>
-      </div>
+      </PageColumns>
 
       <ShortNotice session={session} values={values} />
-    </div>
+    </PageStack>
   );
 }

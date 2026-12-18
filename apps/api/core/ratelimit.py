@@ -334,15 +334,12 @@ RULES: tuple[Rule, ...] = (
     Rule("/v1/leads/bulk", "bulk_write", _m("POST")),
     Rule("/v1/campaigns/*/contacts", "bulk_write", _m("POST")),
     # --- cost-weighted: a vendor round trip, an LLM call, or an email --------------
-    Rule("/v1/leads/*/call", "costly", _m("POST")),
     # The other doors that ring a real phone. Each has its own gate (the dial gate, the trial
     # day cap), which bounds how many calls connect but not how fast the gate is asked.
     Rule("/v1/calls/*/callback", "costly", _m("POST")),
     # Make a call: the one form every screen dials through, now or at a booked time.
     Rule("/v1/one-calls", "costly", _m("POST")),
-    # The swipe's "call back later" books a dial, and its WhatsApp follow-up sends a
-    # message on the client's own account (D-869).
-    Rule("/v1/leads/*/callbacks", "costly", _m("POST")),
+    # The swipe's WhatsApp follow-up sends a message on the client's own account (D-869).
     Rule("/v1/leads/*/whatsapp", "costly", _m("POST")),
     Rule("/v1/trial/calls", "costly", _m("POST")),
     Rule("/v1/admin/tenants/*/trial/test-call", "costly", _m("POST")),
@@ -384,6 +381,7 @@ RULES: tuple[Rule, ...] = (
     # 20 MB spooled to disk and stored per request is not a `client_api` rate.
     Rule("/v1/kb/uploads", "upload", _m("POST")),
     Rule("/v1/compliance/kyc/documents", "upload", _m("POST")),
+    Rule("/v1/campaigns/contacts/from-excel", "upload", _m("POST")),
     # The other LLM and engine round trips a client starts with one click. Each is gated on
     # the AI allowance, which bounds the money but not the rate: at `client_api` (240/min)
     # one session could queue a model call every quarter second.
@@ -392,7 +390,6 @@ RULES: tuple[Rule, ...] = (
     Rule("/v1/agents/*/try-chat", "costly", _m("POST")),
     Rule("/v1/campaigns/*/rehearse", "costly", _m("POST")),
     Rule("/v1/inbound-lines/*/rehearse", "costly", _m("POST")),
-    Rule("/v1/agents/*/test-cases/run", "costly", _m("POST")),
     Rule("/v1/kb/teach/upload", "costly", _m("POST")),
     # "Meet your agent" (D-855): each queues speech-to-text or a model call.
     Rule("/v1/first-run/recordings", "costly", _m("POST")),
@@ -462,6 +459,7 @@ RULES: tuple[Rule, ...] = (
     # stronger claim on a weight and was the one without it.
     Rule("/v1/admin/copilot/ask", "costly", _m("POST")),
     Rule("/v1/admin/copilot/uploads", "upload", _m("POST")),
+    Rule("/v1/admin/call-complaints/*/proof", "upload", _m("POST")),
     Rule("/v1/admin/tenants/*/invitations", "costly", _m("POST")),
     # Model calls on the platform's own key, one click each.
     Rule("/v1/admin/tenants/*/business-copy/refresh", "costly", _m("POST")),

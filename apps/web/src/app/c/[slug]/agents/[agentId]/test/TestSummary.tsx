@@ -186,7 +186,7 @@ export function Running({ run, trials }: { run: TestRun | null; trials: number }
   return (
     <section
       aria-labelledby="tests-running-heading"
-      className="space-y-3 rounded-card border border-line p-4"
+      className="space-y-3"
       role="status"
       aria-live="polite"
     >
@@ -219,9 +219,7 @@ export function Stopped({
   const why =
     run.error_code === "stalled"
       ? "It stopped answering, so we stopped it."
-      : run.error_code === "engine_test_call_not_set_up"
-        ? "This agent cannot take calls yet. Contact us to set it up."
-        : "A problem on our side stopped it. Nothing was judged.";
+      : "A problem on our side stopped it. Nothing was judged.";
   return (
     <NoticeBox
       tone="warn"
@@ -318,7 +316,7 @@ export function Verdict(props: NextStepProps) {
   const fixLeads = step === "fix";
 
   return (
-    <section aria-labelledby="tests-summary-heading" className="space-y-4 rounded-card border border-line bg-surface p-4 shadow-card sm:p-5">
+    <section aria-labelledby="tests-summary-heading" className="space-y-4">
       <div className="flex items-center gap-3">
         <Mark aria-hidden className={`size-9 shrink-0 ${HEADLINE_INK[headline.tone]}`} strokeWidth={2} />
         <div className="min-w-0">

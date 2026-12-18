@@ -21,9 +21,9 @@ import { formatCount, formatDuration } from "@/components/ui";
 /**
  * `values` draw the shape. When the server has measured the row exactly (a binned read),
  * pass its `median`, `p90` and `count`: the tick, readout and table then say those figures
- * rather than ones re-derived from the drawn sample.
+ * rather than ones re-derived from the drawn sample. `color` is the row's own (an agent's).
  */
-export type RidgeSeries = { label: string; values: number[]; median?: number; p90?: number; count?: number };
+export type RidgeSeries = { label: string; values: number[]; median?: number; p90?: number; count?: number; color?: string };
 
 export type RidgelineProps = ChartStateProps & {
   title: string;
@@ -149,7 +149,7 @@ export function Ridgeline({
                   {Array.from(r.label).length > 16 ? `${Array.from(r.label).slice(0, 15).join("")}…` : r.label}
                 </text>
                 <line x1={labelW} x2={labelW + plotW} y1={base} y2={base} stroke="var(--line)" strokeWidth={1} />
-                {d ? <path d={d} fill="var(--series-1)" fillOpacity={0.18} stroke="var(--series-1)" strokeWidth={1.5} strokeLinejoin="round" /> : null}
+                {d ? <path d={d} fill={r.color ?? "var(--series-1)"} fillOpacity={0.18} stroke={r.color ?? "var(--series-1)"} strokeWidth={1.5} strokeLinejoin="round" /> : null}
                 {median !== null ? (
                   <line x1={sx(median)} x2={sx(median)} y1={base} y2={base - rowHeight * 0.6} stroke="var(--text)" strokeWidth={1.5} />
                 ) : null}

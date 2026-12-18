@@ -1,10 +1,5 @@
-"""The client's own surface for a phone number it holds: who it is registered to, and which
-agent answers it.
-
-Clients buy numbers in their own business name on `/v1/numbers/own` (D-1097), so the
-routes that let a client browse and buy a number through WHYB Voice (`GET /v1/numbers/available`,
-`POST /v1/numbers/holder`, `POST /v1/numbers/purchase`) are retired; the number service behind
-them keeps its own gate (`campaigns/number_catalog.py`).
+"""The client's own surface for a phone number it holds: which agent answers it. Clients buy
+numbers in their own business name on `/v1/numbers/own` (D-1097).
 
 **KYC GATES ACTIVATION.** A number cannot be given to an agent until its holder is
 verified, and binding to an agent is the only thing that puts a number on a handset in
@@ -22,7 +17,6 @@ from pydantic import BaseModel, ConfigDict
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.campaigns import number_catalog
-from apps.api.campaigns.number_holder import read_holder
 from apps.api.compliance.audit import write_audit
 from apps.api.core.auth import client_request_ip, requires
 from apps.api.core.context import Principal
@@ -35,11 +29,6 @@ Session = Annotated[AsyncSession, Depends(db)]
 # `Annotated` alias rather than a `Depends(...)` default: B008 is waived only for
 # `**/routes.py` and this module is `provisioning_routes.py`.
 NumberManager = Annotated[Principal, Depends(requires("org:manage"))]
-
-# READING the number screens is a READ. Support impersonating a client is deliberately
-# read-only (D-22), so a GET gated on a mutating permission is a screen that support
-# cannot see while the client is on the phone asking about it. Assigning takes `org:manage`.
-NumberViewer = Annotated[Principal, Depends(requires("org:read"))]
 
 
 class HolderOut(BaseModel):
@@ -78,24 +67,6 @@ class AssignOut(BaseModel):
     released: int
     failed: int
     unsupported: int
-
-
-@router.get(
-    "/holder",
-    response_model=HolderOut,
-    openapi_extra=permission_meta("org:read"),
-    summary="Who this account's numbers are registered to, when it was recorded",
-)
-async def get_holder(session: Session, _: NumberViewer) -> HolderOut:
-    holder = await read_holder(session)
-    if holder is None:
-        return HolderOut(recorded=False)
-    return HolderOut(
-        recorded=True,
-        holder_type=holder.holder_type,
-        holder_name=holder.holder_name,
-        holder_email=holder.holder_email,
-    )
 
 
 @router.post(

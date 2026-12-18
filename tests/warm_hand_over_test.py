@@ -24,6 +24,7 @@ from apps.api.reliability import warm_hand_over as warm
 from apps.api.reliability.call_claims import CARRIER_PATH, read_claim
 from apps.api.reliability.engine_intake_keys import engine_callback_secret
 from apps.workers import warm_hand_over as worker
+from arq import Retry
 from main import app as voice_app
 from redis.exceptions import RedisError
 from tests.own_loop_fakes import LOOP_SETTINGS, plivo_holds_the_test_token, sign_as_plivo
@@ -463,6 +464,28 @@ async def test_a_room_nobody_joined_is_ended_with_the_persons_leg(
         ("DELETE", f"/MultiPartyCall/name_{room}/"),
     ]
     assert await warm.unanswered(room)
+
+
+async def test_a_room_the_phone_company_did_not_end_is_ended_on_the_next_try(
+    call: tuple[str, uuid.UUID], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The deadline is the last thing that ends the room: a caller left in it holds for good."""
+    ref, call_id = call
+    down = True
+
+    def answers(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(503, json={}) if down else _accepts(request)
+
+    line = _plivo(answers, [])
+    monkeypatch.setattr(worker, "carrier", lambda name: line)
+    payload = {"room": warm.room_name(call_id, 1), "ref": ref, "why": "deadline"}
+    for attempt in (1, 2):
+        with pytest.raises(Retry):
+            await worker.settle_warm_hand_over({"job_try": attempt}, payload)
+    with pytest.raises(ProblemError):
+        await worker.settle_warm_hand_over({"job_try": 3}, payload)
+    down = False
+    assert await worker.settle_warm_hand_over({"job_try": 2}, payload) == "caller_back"
 
 
 async def test_a_person_who_joined_is_never_touched(

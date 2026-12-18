@@ -50,8 +50,14 @@ from apps.api.core.settings import get_settings
 from apps.api.engine.carrier_refusals import plivo_dial_refusal, plivo_papers_refusal
 from apps.api.engine.dial_pace import take_dial_slot
 from apps.api.engine.number_papers import PLIVO_NUMBER_TYPE, application_not_accepted
+from apps.api.engine.number_shapes import renting_carrier
 from apps.api.engine.plivo_subaccounts import PlivoSubaccounts, subaccount_of
-from apps.api.engine.vendor_http import REQUEST_TIMEOUT_S, EngineRejectedError, vendor_request
+from apps.api.engine.vendor_http import (
+    REQUEST_TIMEOUT_S,
+    EngineRateLimitedError,
+    EngineRejectedError,
+    vendor_request,
+)
 from apps.api.reliability.call_claims import (
     callback_address,
     hand_over_address,
@@ -139,8 +145,10 @@ def _seconds(value: object) -> int | None:
 
 
 def _usd(value: object) -> Decimal | None:
-    """Plivo's `monthly_rental_rate`, "Monthly rental fee in USD" (`plivo/numbers_phone-
-    numbers.md`); None when the row states none."""
+    """Plivo's `monthly_rental_rate` as it states it, "Monthly rental fee in USD"
+    (`plivo/numbers_phone-numbers.md`); None when the row states none. An India account's is in
+    rupees whatever the field is called (`campaigns/number_accounts.rent_currency`), so it is
+    shown and never metered."""
     try:
         return None if value is None else Decimal(str(value))
     except InvalidOperation:
@@ -230,8 +238,25 @@ _PLIVO_CAUSES: Final[dict[str, CallStatus]] = {
 _PLIVO_LINES_FULL_CAUSES: Final = frozenset(
     {"canceled (simultaneous dial limit reached)", "concurrency limit breached"}
 )
+#: Causes of a dial Plivo took and then never placed because of our account there: no balance,
+#: India switched off for it, or a caller ID it will not present (1010, 2030, 3030, 3140 on the
+#: same hang-up causes page). Every dial meets the same refusal until an operator acts, so none
+#: spends a campaign person's attempt. A cause about the number rung stays out: handed back, that
+#: person would be dialled for ever.
+_PLIVO_ACCOUNT_CAUSES: Final = frozenset(
+    {
+        "canceled (out of credits)",
+        "destination country barred",
+        "unknown caller id",
+        "dno caller id",
+    }
+)
 #: `HangupCauseCode` for those, read when the name is not sent.
 _PLIVO_CAUSE_CODES: Final[dict[str, str]] = {
+    "1010": "Canceled (Out Of Credits)",
+    "2030": "Destination Country Barred",
+    "3030": "Unknown Caller ID",
+    "3140": "DNO Caller ID",
     "1020": "Canceled (Simultaneous dial limit reached)",
     "5030": "Concurrency Limit Breached",
 }
@@ -240,6 +265,11 @@ _PLIVO_CAUSE_CODES: Final[dict[str, str]] = {
 def lines_were_full(carrier: CarrierName | str | None, cause: str | None) -> bool:
     """Did the carrier drop this call before it rang because the account's lines were full?"""
     return carrier == "plivo" and (cause or "").strip().lower() in _PLIVO_LINES_FULL_CAUSES
+
+
+def refused_for_our_account(carrier: CarrierName | str | None, cause: str | None) -> bool:
+    """Did the carrier take this dial and then not place it, because of our account there?"""
+    return carrier == "plivo" and (cause or "").strip().lower() in _PLIVO_ACCOUNT_CAUSES
 
 
 def _plivo_unanswered(cause: str, stated: CallStatus) -> CallStatus:
@@ -1044,14 +1074,18 @@ class _SubaccountScope(PlivoCarrier):
 
     async def request(self, method: str, path: str, *, route: str, **kwargs: Any) -> Any:
         assert self.subaccount is not None
-        return await vendor_request(
-            self._http.for_auth(self._BASE, (self.subaccount, self._token)),
-            method,
-            f"/v1/Account/{self.subaccount}{path}",
-            engine="pipecat",
-            route=f"plivo:sub:{route}",
-            **kwargs,
-        )
+        try:
+            return await vendor_request(
+                self._http.for_auth(self._BASE, (self.subaccount, self._token)),
+                method,
+                f"/v1/Account/{self.subaccount}{path}",
+                engine="pipecat",
+                route=f"plivo:sub:{route}",
+                **kwargs,
+            )
+        except EngineRateLimitedError as exc:
+            exc.one_client = True
+            raise
 
     async def acting_as(self, subaccount: str) -> PlivoCarrier:
         raise TypeError("a sub-account acts for no other")
@@ -1312,6 +1346,36 @@ def number_at(handle: str | None) -> tuple[CarrierName, str] | None:
     return head, rest
 
 
+@dataclass(frozen=True, slots=True)
+class OurNumber:
+    """A number our own Plivo account rents."""
+
+    #: The client sub-account it is in (D-1126); None on the main account.
+    account_ref: str | None
+
+
+async def on_our_plivo(e164: E164) -> OurNumber | None:
+    """The number as our Plivo account, or a client's sub-account of it, holds it; None when
+    neither does, or no Plivo account of ours is set up. Raises when Plivo cannot say."""
+    line = carrier("plivo")
+    if not isinstance(line, PlivoCarrier) or not line.ready():
+        return None
+    try:
+        _application, owner = await line.number_record(e164)
+    except EngineRejectedError as exc:
+        if exc.object_absent:
+            return None
+        raise
+    return OurNumber(account_ref=owner)
+
+
+async def give_back_to_carrier(e164: E164, handle: str | None) -> None:
+    """End our rent of a number another engine answers (`number_shapes.renting_carrier`). Taking
+    it off that engine ends nothing at the phone company."""
+    if renting_carrier(handle) == "plivo":
+        await carrier("plivo").release(e164, _digits(e164))
+
+
 def carriers_holding_numbers() -> list[Carrier]:
     """The carrier new numbers are bought on, then every other whose keys we hold. The first is
     always asked, so its missing keys are said rather than read as a carrier holding nothing;
@@ -1343,6 +1407,7 @@ __all__ = [
     "CarrierCharge",
     "CarrierEvent",
     "ExotelCarrier",
+    "OurNumber",
     "PlivoCarrier",
     "account_note",
     "callback_address",
@@ -1353,10 +1418,12 @@ __all__ = [
     "lines_were_full",
     "number_at",
     "number_handle",
+    "on_our_plivo",
     "plus",
     "read_account",
     "read_event",
     "read_plivo_account",
     "read_plivo_charge",
+    "refused_for_our_account",
     "stranded_carrier",
 ]

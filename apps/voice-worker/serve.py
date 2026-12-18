@@ -141,8 +141,15 @@ class Watchdog(threading.Thread):
 
 
 async def _watch_standing(board: Board, client: ApiClient) -> None:
+    """One question our API did not answer is asked again before it is believed: callers are turned
+    away on the strength of it, and a call rides out an API that restarts (`ApiClient.open`)."""
+    missed = False
     while True:
         standing = await client.standing()
+        missed = standing == "unreachable" and board.api == "ok" and not missed
+        if missed:
+            await asyncio.sleep(_STANDING_AGAIN_S)
+            continue
         if standing != board.api:
             log = logger.bind(api=standing)
             (log.info if standing == "ok" else log.warning)("api_standing")

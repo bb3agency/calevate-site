@@ -10,7 +10,9 @@ import { MonoValue, dncSourceCopy } from "@/app/admin/ops/opsLanguage";
 import { DataTable, type DataColumn } from "@/components/console/dataTable";
 import { Drawer } from "@/components/console/drawer";
 import { EmptyState } from "@/components/console/emptyState";
-import { PageHeader } from "@/components/console/pageHeader";
+import { PageTop } from "@/components/console/pageTop";
+import { PageStack } from "@/components/console/panel";
+import { StatusPill } from "@/components/console/statusPill";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { RowMenu } from "@/components/arc/menu";
 import { SearchField } from "@/components/arc/search-field";
@@ -168,10 +170,20 @@ export function DncScreen() {
   );
 
   return (
-    <div className="max-w-3xl space-y-10">
-      <PageHeader
-        description={
+    <PageStack>
+      <PageTop
+        summaryPending={entries.isLoading}
+        summary={
           <>
+            {rows ? (
+              <>
+                <b>
+                  {truncated ? `At least ${formatCount(DNC_LIST_LIMIT)}` : formatCount(rows.length)}{" "}
+                  {!truncated && rows.length === 1 ? "number is" : "numbers are"}
+                </b>{" "}
+                never called for any client.{" "}
+              </>
+            ) : null}
             Numbers WHYB Voice never dials for any client. Checked before every call, above each
             client&apos;s own list; no client can add or remove one.
           </>
@@ -193,6 +205,7 @@ export function DncScreen() {
       <RestrictionNote reason={write.allowed ? null : write.reason} />
 
       <Section
+        panel
         title="Suppressed for every client"
         action={
           // No count until the server has sent one: "0" while the first request is in
@@ -212,7 +225,7 @@ export function DncScreen() {
           </SavedNote>
         )}
         {entries.error != null && (
-          <div className="space-y-2 px-4 pb-4 pt-2">
+          <div className="space-y-2">
             <ProblemNotice error={entries.error} onRetry={() => entries.refetch()} />
             {/* An operator who cannot see the list is the one most likely to assume it is
                 empty, so the refusal says so in this screen's own words. */}
@@ -225,9 +238,7 @@ export function DncScreen() {
         )}
 
         {entries.isLoading ? (
-          <div className="p-4">
-            <Skeleton rows={5} label="Loading the platform-wide list" />
-          </div>
+          <Skeleton rows={5} label="Loading the platform-wide list" />
         ) : !rows || !shown ? null : rows.length === 0 ? (
           <EmptyState
             message={
@@ -241,7 +252,7 @@ export function DncScreen() {
           />
         ) : (
           <>
-            <div className="border-b border-line px-4 pb-3 pt-1">
+            <div className="pb-3">
               <SearchField
                 label="Find a number"
                 hideLabel
@@ -333,7 +344,7 @@ export function DncScreen() {
           />
         )}
       </Drawer>
-    </div>
+    </PageStack>
   );
 }
 
@@ -378,7 +389,12 @@ function buildColumns(
       id: "source",
       header: "Source",
       hideBelow: "sm",
-      cell: (entry) => <span className="text-meta text-ink-muted">{sourceLabel(entry)}</span>,
+      // Told by a regulator is amber, our own decision grey: the first is answerable to someone outside.
+      cell: (entry) => (
+        <StatusPill tone={entry.source === "regulator" ? "warn" : "neutral"} wrap>
+          {sourceLabel(entry)}
+        </StatusPill>
+      ),
     },
     {
       id: "added",

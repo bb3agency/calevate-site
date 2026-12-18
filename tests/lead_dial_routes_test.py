@@ -26,6 +26,7 @@ from __future__ import annotations
 import os
 import uuid
 from datetime import UTC, datetime, timedelta
+from typing import Any
 from unittest import mock
 
 import httpx
@@ -195,7 +196,7 @@ async def _outbound_calls(tenant_id: uuid.UUID) -> list[tuple[str, str]]:
     return [(str(r[0]), str(r[1])) for r in rows]
 
 
-# ------------------------------------------------------- POST /v1/leads/{id}/call
+# ------------------------------------------------------- POST /v1/one-calls on a lead
 
 
 async def test_the_lead_button_places_exactly_one_call_and_records_who_pressed_it() -> None:
@@ -212,15 +213,19 @@ async def test_the_lead_button_places_exactly_one_call_and_records_who_pressed_i
 
     async with _client() as http:
         response = await http.post(
-            f"/v1/leads/{lead_id}/call",
-            json={"agent_id": str(agent_id), "context_note": "Asked about braces"},
+            "/v1/one-calls",
+            json={
+                "lead_id": str(lead_id),
+                "agent_id": str(agent_id),
+                "reason": "Asked about braces",
+            },
             headers={**headers, "Idempotency-Key": f"press-{lead_id}"},
         )
 
     assert response.status_code == 200, response.text
     body = response.json()
     assert body["status"] == "queued", body
-    assert body["call_handle"], "the engine handle is what the UI polls the call by"
+    assert body["call_id"], "the call is what the UI polls"
     assert body["blocked_rule"] is None
     assert await _outbound_calls(tenant_id) == [(phone, "queued")], (
         "one press, one call row, to this lead's own number"
@@ -257,8 +262,8 @@ async def test_a_number_on_the_dnc_list_is_refused_by_the_button_with_the_rule_n
 
     async with _client() as http:
         response = await http.post(
-            f"/v1/leads/{lead_id}/call",
-            json={"agent_id": str(agent_id)},
+            "/v1/one-calls",
+            json={"lead_id": str(lead_id), "agent_id": str(agent_id), "reason": "A follow-up"},
             headers={**headers, "Idempotency-Key": f"press-{lead_id}"},
         )
 
@@ -267,7 +272,7 @@ async def test_a_number_on_the_dnc_list_is_refused_by_the_button_with_the_rule_n
     assert body["status"] == "blocked"
     assert body["blocked_rule"] == "dnc", body
     assert body["blocked_reason"], "a refusal the client cannot read is a silent failure"
-    assert body["call_handle"] is None
+    assert body["call_id"] is None
     assert await _outbound_calls(tenant_id) == [], "a DNC number is not dialled"
 
 
@@ -283,13 +288,13 @@ async def test_two_presses_with_one_idempotency_key_ring_the_customer_once() -> 
 
     async with _client() as http:
         first = await http.post(
-            f"/v1/leads/{lead_id}/call",
-            json={"agent_id": str(agent_id)},
+            "/v1/one-calls",
+            json={"lead_id": str(lead_id), "agent_id": str(agent_id), "reason": "A follow-up"},
             headers={**headers, "Idempotency-Key": key},
         )
         second = await http.post(
-            f"/v1/leads/{lead_id}/call",
-            json={"agent_id": str(agent_id)},
+            "/v1/one-calls",
+            json={"lead_id": str(lead_id), "agent_id": str(agent_id), "reason": "A follow-up"},
             headers={**headers, "Idempotency-Key": key},
         )
 
@@ -297,6 +302,37 @@ async def test_two_presses_with_one_idempotency_key_ring_the_customer_once() -> 
     assert first.json()["status"] == "queued"
     assert second.json() == first.json(), "the replay is the FIRST answer, not a new dial"
     assert await _outbound_calls(tenant_id) == [(phone, "queued")], "one ring, not two"
+
+
+async def test_a_press_whose_pre_checks_fail_releases_its_key_so_the_retry_dials(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A failure before anything could ring hands the key back. Kept, the person's own
+    retry with the same key would be refused as a press still in progress."""
+    tenant_id, agent_id, _slug, headers = await _dialable_tenant()
+    lead_id, phone = await _lead(tenant_id, agent_id)
+    key = f"press-{uuid.uuid4().hex[:12]}"
+    real_check = lead_dial.check_dispatch
+    calls = 0
+
+    async def fails_once(*args: Any, **kwargs: Any) -> Any:
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            raise RuntimeError("compliance read lost")
+        return await real_check(*args, **kwargs)
+
+    monkeypatch.setattr(lead_dial, "check_dispatch", fails_once)
+    body = {"lead_id": str(lead_id), "agent_id": str(agent_id), "reason": "A follow-up"}
+    keyed = {**headers, "Idempotency-Key": key}
+    async with _client() as http:
+        failed = await http.post("/v1/one-calls", json=body, headers=keyed)
+        retry = await http.post("/v1/one-calls", json=body, headers=keyed)
+
+    assert failed.status_code == 500
+    assert retry.status_code == 200, retry.text
+    assert retry.json()["status"] == "queued"
+    assert await _outbound_calls(tenant_id) == [(phone, "queued")]
 
 
 async def test_a_press_without_an_idempotency_key_is_refused_before_anything_rings() -> None:
@@ -313,10 +349,14 @@ async def test_a_press_without_an_idempotency_key_is_refused_before_anything_rin
 
     async with _client() as http:
         first = await http.post(
-            f"/v1/leads/{lead_id}/call", json={"agent_id": str(agent_id)}, headers=headers
+            "/v1/one-calls",
+            json={"lead_id": str(lead_id), "agent_id": str(agent_id), "reason": "A follow-up"},
+            headers=headers,
         )
         second = await http.post(
-            f"/v1/leads/{lead_id}/call", json={"agent_id": str(agent_id)}, headers=headers
+            "/v1/one-calls",
+            json={"lead_id": str(lead_id), "agent_id": str(agent_id), "reason": "A follow-up"},
+            headers=headers,
         )
 
     for response in (first, second):
@@ -338,13 +378,13 @@ async def test_a_blocked_press_is_replayed_as_blocked_rather_than_dialled_on_ret
 
     async with _client() as http:
         first = await http.post(
-            f"/v1/leads/{lead_id}/call",
-            json={"agent_id": str(agent_id)},
+            "/v1/one-calls",
+            json={"lead_id": str(lead_id), "agent_id": str(agent_id), "reason": "A follow-up"},
             headers={**headers, "Idempotency-Key": key},
         )
         second = await http.post(
-            f"/v1/leads/{lead_id}/call",
-            json={"agent_id": str(agent_id)},
+            "/v1/one-calls",
+            json={"lead_id": str(lead_id), "agent_id": str(agent_id), "reason": "A follow-up"},
             headers={**headers, "Idempotency-Key": key},
         )
 
@@ -831,8 +871,8 @@ async def test_a_dial_the_engine_may_have_started_leaves_a_call_row_and_refuses_
     monkeypatch.setattr(FakeEngine, "start_outbound_call", lost_response)
     async with _client() as http:
         response = await http.post(
-            f"/v1/leads/{lead_id}/call",
-            json={"agent_id": str(agent_id)},
+            "/v1/one-calls",
+            json={"lead_id": str(lead_id), "agent_id": str(agent_id), "reason": "A follow-up"},
             headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
         )
 
@@ -864,16 +904,16 @@ async def test_a_retry_of_a_dial_the_engine_may_have_started_does_not_ring_again
     monkeypatch.setattr(FakeEngine, "start_outbound_call", lost_response)
     async with _client() as http:
         await http.post(
-            f"/v1/leads/{lead_id}/call",
-            json={"agent_id": str(agent_id)},
+            "/v1/one-calls",
+            json={"lead_id": str(lead_id), "agent_id": str(agent_id), "reason": "A follow-up"},
             headers={**headers, "Idempotency-Key": key},
         )
         # Restored by hand: `monkeypatch.undo()` would also revert the autouse daytime pin,
         # and the retry would then be refused by the calling-hours gate after 21:00 IST.
         monkeypatch.setattr(FakeEngine, "start_outbound_call", original_dial)
         retry = await http.post(
-            f"/v1/leads/{lead_id}/call",
-            json={"agent_id": str(agent_id)},
+            "/v1/one-calls",
+            json={"lead_id": str(lead_id), "agent_id": str(agent_id), "reason": "A follow-up"},
             headers={**headers, "Idempotency-Key": key},
         )
 
@@ -917,8 +957,8 @@ async def test_an_unconfirmed_dial_is_not_redialled_by_its_key_after_the_lease(
     monkeypatch.setattr(agent_service, "dispatch_call", lost_response)
     async with _no_reraise_client() as http:
         first = await http.post(
-            f"/v1/leads/{lead_id}/call",
-            json={"agent_id": str(agent_id)},
+            "/v1/one-calls",
+            json={"lead_id": str(lead_id), "agent_id": str(agent_id), "reason": "A follow-up"},
             headers={**headers, "Idempotency-Key": key},
         )
     assert first.status_code >= 500, first.text
@@ -928,8 +968,8 @@ async def test_an_unconfirmed_dial_is_not_redialled_by_its_key_after_the_lease(
     await _age_claims_past_the_lease(key)
     async with _no_reraise_client() as http:
         retry = await http.post(
-            f"/v1/leads/{lead_id}/call",
-            json={"agent_id": str(agent_id)},
+            "/v1/one-calls",
+            json={"lead_id": str(lead_id), "agent_id": str(agent_id), "reason": "A follow-up"},
             headers={**headers, "Idempotency-Key": key},
         )
     assert await _outbound_calls(tenant_id) == [(phone, "queued")], (
@@ -956,16 +996,16 @@ async def test_a_retry_after_a_refusal_that_placed_nothing_dials_afresh(
     monkeypatch.setattr(FakeEngine, "start_outbound_call", throttled)
     async with _client() as http:
         refused = await http.post(
-            f"/v1/leads/{lead_id}/call",
-            json={"agent_id": str(agent_id)},
+            "/v1/one-calls",
+            json={"lead_id": str(lead_id), "agent_id": str(agent_id), "reason": "A follow-up"},
             headers={**headers, "Idempotency-Key": key},
         )
         # Restored by hand: `monkeypatch.undo()` would also revert the autouse daytime pin,
         # and the retry would then be refused by the calling-hours gate after 21:00 IST.
         monkeypatch.setattr(FakeEngine, "start_outbound_call", original_dial)
         retry = await http.post(
-            f"/v1/leads/{lead_id}/call",
-            json={"agent_id": str(agent_id)},
+            "/v1/one-calls",
+            json={"lead_id": str(lead_id), "agent_id": str(agent_id), "reason": "A follow-up"},
             headers={**headers, "Idempotency-Key": key},
         )
 
@@ -998,8 +1038,8 @@ async def test_a_failure_inside_the_dial_after_the_vendor_answered_keeps_the_key
     monkeypatch.setattr(agent_service, "dispatch_call", dial_then_fail)
     async with _no_reraise_client() as http:
         first = await http.post(
-            f"/v1/leads/{lead_id}/call",
-            json={"agent_id": str(agent_id)},
+            "/v1/one-calls",
+            json={"lead_id": str(lead_id), "agent_id": str(agent_id), "reason": "A follow-up"},
             headers={**headers, "Idempotency-Key": key},
         )
     assert first.status_code >= 500, first.text
@@ -1009,8 +1049,8 @@ async def test_a_failure_inside_the_dial_after_the_vendor_answered_keeps_the_key
     monkeypatch.setattr(agent_service, "dispatch_call", real_dispatch)
     async with _no_reraise_client() as http:
         retry = await http.post(
-            f"/v1/leads/{lead_id}/call",
-            json={"agent_id": str(agent_id)},
+            "/v1/one-calls",
+            json={"lead_id": str(lead_id), "agent_id": str(agent_id), "reason": "A follow-up"},
             headers={**headers, "Idempotency-Key": key},
         )
     assert retry.status_code == 409, retry.text
@@ -1119,7 +1159,12 @@ async def test_a_press_whose_campaign_could_not_be_held_can_be_pressed_again(
     tenant_id, agent_id, _slug, headers = await _dialable_tenant()
     lead_id, phone = await _lead(tenant_id, agent_id)
     if button == "lead":
-        path, body = f"/v1/leads/{lead_id}/call", {"agent_id": str(agent_id)}
+        path = "/v1/one-calls"
+        body = {
+            "lead_id": str(lead_id),
+            "agent_id": str(agent_id),
+            "reason": "A follow-up",
+        }
         headers = {**headers, "Idempotency-Key": f"press-{lead_id}"}
     else:
         parent = await _finished_call(tenant_id, agent_id, lead_id, phone)
@@ -1235,8 +1280,8 @@ async def test_a_failure_after_the_phone_rang_does_not_let_the_same_key_dial_aga
     # and the test is about what the SERVER is left holding, not about the 500.
     async with _no_reraise_client() as http:
         first = await http.post(
-            f"/v1/leads/{lead_id}/call",
-            json={"agent_id": str(agent_id)},
+            "/v1/one-calls",
+            json={"lead_id": str(lead_id), "agent_id": str(agent_id), "reason": "A follow-up"},
             headers={**headers, "Idempotency-Key": key},
         )
     assert first.status_code >= 500, first.text
@@ -1247,8 +1292,8 @@ async def test_a_failure_after_the_phone_rang_does_not_let_the_same_key_dial_aga
     lead_dial.write_audit = original_write_audit  # type: ignore[assignment]
     async with _client() as http:
         second = await http.post(
-            f"/v1/leads/{lead_id}/call",
-            json={"agent_id": str(agent_id)},
+            "/v1/one-calls",
+            json={"lead_id": str(lead_id), "agent_id": str(agent_id), "reason": "A follow-up"},
             headers={**headers, "Idempotency-Key": key},
         )
     assert second.status_code != 200 or second.json()["status"] != "queued", second.text

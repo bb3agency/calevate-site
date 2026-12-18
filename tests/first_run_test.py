@@ -16,7 +16,7 @@ import httpx
 import pytest
 from apps.api.admin import service as admin_service
 from apps.api.agents import lifecycle
-from apps.api.agents.hosted_voices import HostedVoiceRow, sold_hosted_band
+from apps.api.agents.hosted_voices import HostedVoiceRow
 from apps.api.agents.starters import (
     JOB_DIRECTION,
     JOBS_OF_DIRECTION,
@@ -25,8 +25,10 @@ from apps.api.agents.starters import (
 )
 from apps.api.agents.trial_calls import own_number_ref
 from apps.api.agents.voice_pick import choose_voice, gender_of, rank_voices
+from apps.api.billing.engine_minutes import clear_rate_key
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session, untenanted_session
+from apps.api.engine.acting import acting_engine_name
 from apps.api.first_run import names, questions
 from apps.api.first_run import service as first_run
 from apps.api.first_run.questions import ONE_THING
@@ -959,7 +961,7 @@ def _voice(
         preview_available=True,
         preview_source=None,
         clone_id=None,
-        band=sold_hosted_band() if source == "engine" else None,
+        band=clear_rate_key(acting_engine_name()) if source == "engine" else None,
         gender=gender,
         languages=("te-IN", "hi-IN", "en-IN"),
         person_clone=False,

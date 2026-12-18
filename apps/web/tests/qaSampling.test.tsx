@@ -235,6 +235,17 @@ describe("the QA sampling queue", () => {
     });
     await screen.findByText("The sampling queue could not be read");
     expect(container.textContent).not.toContain("Every picked call has been reviewed");
+    // The headline says so too, rather than going on checking.
+    expect(container.textContent).toContain("The queue could not be read");
+    expect(container.textContent).not.toContain("Checking the queue");
+  });
+
+  it("counts one waiting call in the singular", async () => {
+    window.history.replaceState(null, "", "/admin/qa-sampling?client=t1");
+    await renderAdminRoute(<QaSamplingPage />, {
+      [queuePath({ ...DEFAULT_FILTERS, client: "t1" })]: page([], { waiting_total: 1 }),
+    });
+    expect(await screen.findByText("1 call is waiting across every client.")).toBeTruthy();
   });
 
   it("says an empty queue is the GOOD state, and what happens next", async () => {

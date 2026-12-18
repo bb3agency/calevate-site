@@ -7,3 +7,13 @@ export const AGENT_STATUS_TONE: Record<string, NoticeTone> = {
   paused: "warn",
   archived: "neutral",
 };
+
+/**
+ * A client account's state. `organizations.status` is a bare string on the wire: read it through
+ * `lookup`, so an unknown one keeps a neutral label and still prints itself.
+ */
+export const TENANT_STATUS_TONE: Record<string, NoticeTone> = {
+  active: "ok",
+  suspended: "warn",
+  churned: "stop",
+};

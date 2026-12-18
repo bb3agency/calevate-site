@@ -68,6 +68,7 @@ export function ReplySpeed({ session }: { session: Session }) {
 
   return (
     <Section
+      panel
       title="How fast your agent answered"
       description="Last 4 weeks, not the dates above"
       info={
@@ -105,7 +106,7 @@ function ReplySpeedBody({ weeks }: { weeks: WeekSpeed[] }) {
         <Metric
           label="Usual wait this week"
           value={secondsText(current.reply_typical_ms) ?? "Not measured"}
-          hint={`${formatCount(current.calls_measured)} calls timed`}
+          hint={`${formatCount(current.calls_measured)} ${current.calls_measured === 1 ? "call" : "calls"} timed`}
         />
         <Metric
           label="Slow wait this week"

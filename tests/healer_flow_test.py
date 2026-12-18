@@ -435,6 +435,39 @@ async def test_a_campaign_archived_while_the_line_was_held_is_not_resumed_on_res
     assert restored.campaigns_resumed == 1
 
 
+async def test_a_campaign_whose_agent_was_archived_while_held_is_not_resumed() -> None:
+    tenant_id, agent_id, _ = await _published("gone")
+    campaign_id = uuid7()
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text(
+                "INSERT INTO campaigns (id, tenant_id, agent_id, name, classification, "
+                "status, concurrency, launched_at, created_at, updated_at) VALUES (:id, :t, "
+                ":a, 'Renewals', 'service', 'running', 1, now(), now(), now())"
+            ),
+            {"id": campaign_id, "t": tenant_id, "a": agent_id},
+        )
+    incident_id = await _incident(tenant_id=tenant_id, agent_id=agent_id)
+    async with tenant_session(tenant_id) as session:
+        await protection.protect_agent(
+            session, tenant_id=tenant_id, incident_id=incident_id, agent_id=agent_id
+        )
+        await session.execute(
+            text("UPDATE agents SET status = 'archived', archived_at = now() WHERE id = :a"),
+            {"a": agent_id},
+        )
+    async with tenant_session(tenant_id) as session:
+        restored = await protection.restore_agent(
+            session, tenant_id=tenant_id, incident_id=incident_id, agent_id=agent_id
+        )
+        status = (
+            await session.execute(
+                text("SELECT status FROM campaigns WHERE id = :c"), {"c": campaign_id}
+            )
+        ).scalar()
+    assert (restored.campaigns_resumed, status) == (0, "paused")
+
+
 async def test_the_wallet_does_not_lift_a_healer_hold() -> None:
     tenant_id, agent_id, _ = await _published("wallet")
     incident_id = await _incident(tenant_id=tenant_id, agent_id=agent_id)
@@ -756,3 +789,78 @@ async def test_accounts_whose_notices_wait_do_not_hold_every_slot_of_a_tick(
 
 def _unused(_: Any) -> None:  # pragma: no cover - keeps the import list honest for mypy
     return None
+
+
+async def test_a_line_that_breaks_again_is_shown_held_and_the_owner_is_told_again() -> None:
+    """A line the healer gave back and held again under the same incident left the client's
+    row `resolved`: the screen said it was answering, nobody was told, and the owner could not
+    turn it back on."""
+    from apps.workers import healer
+
+    tenant_id, agent_id, slug = await _published("again")
+    incident_id = await _incident(tenant_id=tenant_id, agent_id=agent_id)
+    async with tenant_session(tenant_id) as session:
+        await protection.protect_agent(
+            session, tenant_id=tenant_id, incident_id=incident_id, agent_id=agent_id
+        )
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text(
+                "UPDATE heal_client_incidents SET notified_at = now(), notified_by = "
+                "'dashboard,email' WHERE incident_id = :i"
+            ),
+            {"i": incident_id},
+        )
+        await protection.restore_agent(
+            session, tenant_id=tenant_id, incident_id=incident_id, agent_id=agent_id
+        )
+        await session.execute(
+            text(
+                "UPDATE heal_client_incidents SET restored_notified_at = now() "
+                "WHERE incident_id = :i"
+            ),
+            {"i": incident_id},
+        )
+    assert tenant_id not in await healer._notice_tenants(None, 100_000)
+
+    async with tenant_session(tenant_id) as session:
+        await protection.protect_agent(
+            session, tenant_id=tenant_id, incident_id=incident_id, agent_id=agent_id
+        )
+    assert tenant_id in await healer._notice_tenants(None, 100_000)
+    headers = {"Authorization": f"Bearer {await _owner(tenant_id)}", "X-Org-Slug": slug}
+    async with _client() as client:
+        listed = (await client.get("/v1/healer/incidents", headers=headers)).json()
+        assert listed["open"] == 1
+        (item,) = listed["items"]
+        assert (item["state"], item["resolved_at"], item["can_restore"]) == ("open", None, True)
+        restored = await client.post(f"/v1/healer/incidents/{item['id']}/restore", headers=headers)
+    assert restored.status_code == 200, restored.text
+    assert await _reason(tenant_id, agent_id) is None
+
+
+async def test_the_client_list_shows_every_kind_of_incident_the_healer_writes() -> None:
+    """A kind the list did not know made the whole Line protection list fail to load: the
+    backup-voice kind was missing."""
+    from typing import get_args
+
+    tenant_id, agent_id, slug = await _org("kinds")
+    kinds = get_args(protection.ClientIncidentKind)
+    for kind in kinds:
+        incident_id = await _incident(tenant_id=tenant_id, agent_id=agent_id)
+        async with tenant_session(tenant_id) as session:
+            await protection.client_incident(
+                session,
+                tenant_id=tenant_id,
+                incident_id=incident_id,
+                agent_id=agent_id,
+                kind=kind,
+            )
+        # Closed, so it does not wait in the healer's shared batch for another test's tick.
+        async with untenanted_session() as session:
+            await incidents.close_by_person(session, incident_id)
+    headers = {"Authorization": f"Bearer {await _owner(tenant_id)}", "X-Org-Slug": slug}
+    async with _client() as client:
+        listed = await client.get("/v1/healer/incidents", headers=headers)
+    assert listed.status_code == 200, listed.text
+    assert {item["kind"] for item in listed.json()["items"]} == set(kinds)

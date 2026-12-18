@@ -34,6 +34,8 @@ export function UsagePanel({ tenantId }: { tenantId: string }) {
 
   return (
     <Section
+      panel
+      headingLevel={3}
       title={`Usage · ${formatBillingMonth(month)}`}
       info="What this client used this month and what it cost us at our supplier rates, including the AI we absorb. Never shown to the client."
       action={

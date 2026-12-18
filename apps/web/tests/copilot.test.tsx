@@ -687,6 +687,50 @@ describe("the panel", () => {
     expect(screen.getAllByText("Add more AI help this month").length).toBe(1);
     expect(screen.getAllByText("Nothing has been charged yet.").length).toBe(1);
   });
+
+  it("asks the refused question again once the help is bought, and drops the notice", async () => {
+    const quota = {
+      month: "2026-08",
+      plan_tier: "growth",
+      state: "ceiling_reached",
+      included_inr: "500.00",
+      used_inr: "500.00",
+      allowance_inr: "500.00",
+      remaining_inr: "0.00",
+      requests_used: 500,
+      requests_included: 500,
+      requests_remaining: 0,
+      extra_purchased_inr: null,
+      extra_block_inr: "250.00",
+      extra_block_requests: 250,
+      extra_available: true,
+      extra_unavailable_reason: null,
+    };
+    const options: Parameters<typeof stubCopilot>[0] = {
+      askStatus: 402,
+      askBody: { type: "urn:whyb:billing/ai_quota_exceeded", title: "No AI help left" },
+      quota,
+      chunks: ['event: text\ndata: {"delta":"Here you go."}\n\n', 'event: done\ndata: {"metered":true}\n\n'],
+    };
+    const { bodies } = stubCopilot(options);
+    render(
+      withQuery(
+        <>
+          <DraftScreen />
+          <PanelMount />
+        </>,
+      ),
+    );
+    await ask("fill it in");
+    fireEvent.click(await screen.findByRole("button", { name: "Add more AI help" }));
+    options.askStatus = undefined;
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: /^Add ₹250/ }));
+    });
+    expect((await screen.findAllByText("Here you go.")).length).toBeGreaterThan(0);
+    expect(bodies.map((b) => JSON.parse(b).question)).toEqual(["fill it in", "fill it in"]);
+    expect(screen.queryByRole("button", { name: "Add more AI help" })).toBeNull();
+  });
 });
 
 describe("redactForWire", () => {
@@ -2259,18 +2303,16 @@ describe("the confirmation door", () => {
     expect(dismiss.hasAttribute("disabled")).toBe(false);
   });
 
-  it("does NOT delay an ORDINARY suggestion, which Undo reaches", async () => {
-    // `lead_set_status` is an everyday edit. Spending 400ms on it would be a tax on the
-    // common case for a risk it does not carry — the same split `CONSEQUENTIAL` already
-    // makes about the button's colour, read from the same table.
+  it("opens late on a card that is not styled as destructive: launching dials people", async () => {
     stubCopilot({
-      chunks: proposalChunks({ ...PROPOSAL, tool: "lead_set_status" }),
+      chunks: proposalChunks({ ...PROPOSAL, tool: "campaign_launch" }),
     });
     renderPanel();
-    await ask("mark that lead as hot");
+    await ask("start the kondapur campaign");
 
     const button = await screen.findByRole("button", { name: /^Confirm — / });
-    expect(button.hasAttribute("disabled")).toBe(false);
+    expect(button.hasAttribute("disabled")).toBe(true);
+    await waitFor(() => expect(button.hasAttribute("disabled")).toBe(false));
   });
 });
 

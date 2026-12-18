@@ -82,13 +82,13 @@ export function AcceptPanel({ readiness }: { readiness: LegalReadiness }) {
   return (
     <form
       noValidate
-      className="mt-5 rounded-card border border-line bg-surface p-4 sm:p-6"
+      className="mt-4 border-t border-line pt-4"
       onSubmit={(event) => {
         event.preventDefault();
         if (ticked && !accept.isPending) void submit();
       }}
     >
-      <h3 className="text-meta font-semibold text-ink-muted">{COPY.agreeHeading}</h3>
+      <h3 className="text-body font-semibold text-ink">{COPY.agreeHeading}</h3>
       {/* The statement is legal text: shown whole, word for word, never shortened. The
           whole sentence is the tap target, not the 20px box beside it, and the box scrolls
           inside itself if a future statement runs long on a phone. */}
@@ -106,7 +106,7 @@ export function AcceptPanel({ readiness }: { readiness: LegalReadiness }) {
           <ProblemNotice error={accept.error} />
         </div>
       ) : null}
-      <div className="mt-4 flex flex-wrap items-center justify-end gap-x-5 gap-y-3 border-t border-line pt-4">
+      <div className="mt-4 flex flex-wrap items-center justify-end gap-x-5 gap-y-3">
         <p className="mr-auto min-w-0 basis-56 grow text-meta text-ink-muted">
           {COPY.recordNote}
         </p>

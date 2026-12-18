@@ -23,7 +23,7 @@ const STATE_BADGE: Record<Exclude<DocumentState, "not_required">, { label: strin
 /** The documents as rows: the title (which opens it) and its state on one line, the facts under it. */
 export function DocumentRows({ docs }: { docs: LegalDocumentState[] }) {
   return (
-    <ul className="divide-y divide-line border-y border-line">
+    <ul className="divide-y divide-line">
       {docs.map((doc) => (
         <DocumentRow key={doc.slug} doc={doc} />
       ))}
@@ -48,14 +48,14 @@ function DocumentRow({ doc }: { doc: LegalDocumentState }) {
   return (
     // The whole row opens the document (the link's ::after covers it), so the tap target is
     // the row's full height rather than the title's line.
-    <li className="relative py-3">
+    <li className="relative py-3 first:pt-0 last:pb-0">
       <div className="flex items-start justify-between gap-3">
         <a
           href={doc.href}
           target="_blank"
           rel="noreferrer"
           aria-label={`Read ${doc.title} (opens in a new tab)`}
-          className="group min-w-0 rounded-sm text-body font-medium text-ink [overflow-wrap:anywhere] after:absolute after:inset-0 after:rounded-sm focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-brand"
+          className="group min-w-0 rounded-sm text-body font-semibold text-ink [overflow-wrap:anywhere] after:absolute after:inset-0 after:rounded-sm focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-brand"
         >
           <span className="underline-offset-2 group-hover:underline">{doc.title}</span>
           <ExternalLink aria-hidden className="ml-1.5 inline h-3.5 w-3.5 -translate-y-px align-middle text-ink-faint" />
@@ -67,7 +67,7 @@ function DocumentRow({ doc }: { doc: LegalDocumentState }) {
         )}
       </div>
       {explains && <p className="mt-0.5 text-meta text-ink-muted">{doc.headline}</p>}
-      <p className="mt-0.5 text-meta text-ink-faint">
+      <p className="mt-0.5 text-meta text-ink-muted">
         {doc.accepted_at && (
           <>
             <span className="text-ink-muted max-sm:block">

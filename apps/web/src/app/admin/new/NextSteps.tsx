@@ -1,28 +1,24 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowLeft, ListChecks, Plus } from "lucide-react";
 
-import { HAIRLINE_LIST } from "@/components/admin/kit";
 import { Section } from "@/components/console/section";
-import { SECONDARY_BUTTON } from "@/components/ui";
 import { viewAsHref } from "@/lib/api/session";
 import { Term } from "@/lib/glossary";
 
 /** What the operator does next for a client just created and invited. */
 export function NextSteps({ created }: { created: { id: string; slug: string } }) {
   return (
-    <div className="space-y-6">
-      <Section title="What happens next">
+      <Section panel title="What happens next">
         {/* The account this wizard just created is immediately HELD on gates that each
             have a working screen — KYC and commercial terms — and this card used to name
             neither, so the account dropped silently into /admin/holds to be discovered
             later from a queue instead of continued now from the flow that created it
             (ux-audit F-7). The links, in the order the holds bite; then the
             genuinely-manual items. */}
-        <ol className={`${HAIRLINE_LIST} text-body text-ink-muted [&>li]:py-2.5`}>
-          <li className="flex gap-2">
-            <ListChecks aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-ink-faint" />
+        <ol className="divide-y divide-line text-body text-ink-muted [&>li]:py-3 [&>li:first-child]:pt-0 [&>li:last-child]:pb-0">
+          <li className="flex gap-3">
+            <Place n={1} />
             <span>
               Their free trial has started on the new-account terms, and they make their first
               agent themselves.{" "}
@@ -35,8 +31,8 @@ export function NextSteps({ created }: { created: { id: string; slug: string } }
               — they replace the ones it started with
             </span>
           </li>
-          <li className="flex gap-2">
-            <ListChecks aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-ink-faint" />
+          <li className="flex gap-3">
+            <Place n={2} />
             <span>
               The owner fills in their business profile after they join. You can help from{" "}
               <a
@@ -47,8 +43,8 @@ export function NextSteps({ created }: { created: { id: string; slug: string } }
               </a>
             </span>
           </li>
-          <li className="flex gap-2">
-            <ListChecks aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-ink-faint" />
+          <li className="flex gap-3">
+            <Place n={3} />
             <span>
               <Link
                 href={`/admin/tenants/${created.id}/kyc`}
@@ -59,8 +55,8 @@ export function NextSteps({ created }: { created: { id: string; slug: string } }
               — number provisioning and outbound stay held until it is on file
             </span>
           </li>
-          <li className="flex gap-2">
-            <ListChecks aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-ink-faint" />
+          <li className="flex gap-3">
+            <Place n={4} />
             <span>
               <Link
                 href={`/admin/tenants/${created.id}/commercials`}
@@ -71,8 +67,8 @@ export function NextSteps({ created }: { created: { id: string; slug: string } }
               — nothing can be billed until the agreement is recorded
             </span>
           </li>
-          <li className="flex gap-2">
-            <ListChecks aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-ink-faint" />
+          <li className="flex gap-3">
+            <Place n={5} />
             {/* D-692: outbound needs verified KYC and the owner's no-cold-calls pledge, and no
                 DLT registration; D-693: the owner buys the number in their business's name. */}
             <span>
@@ -81,22 +77,23 @@ export function NextSteps({ created }: { created: { id: string; slug: string } }
               <Term id="dlt" /> registration is needed
             </span>
           </li>
-          <li className="flex gap-2">
-            <ListChecks aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-ink-faint" />
-            A test call signed off before the agent goes live — still done by hand
+          <li className="flex gap-3">
+            <Place n={6} />
+            <span>A test call signed off before the agent goes live — still done by hand</span>
           </li>
         </ol>
       </Section>
-      <div className="flex flex-wrap gap-2">
-        <Link href={`/admin/tenants/${created.id}`} className={SECONDARY_BUTTON}>
-          <Plus aria-hidden className="h-3.5 w-3.5" />
-          Open client
-        </Link>
-        <Link href="/admin" className={SECONDARY_BUTTON}>
-          <ArrowLeft aria-hidden className="h-3.5 w-3.5" />
-          Back to clients
-        </Link>
-      </div>
-    </div>
+  );
+}
+
+/** The step's place. The screen reader hears it from the list itself. */
+function Place({ n }: { n: number }) {
+  return (
+    <span
+      aria-hidden
+      className="flex size-6 shrink-0 items-center justify-center rounded-full bg-surface-muted text-meta font-semibold tabular-nums text-ink-muted"
+    >
+      {n}
+    </span>
   );
 }

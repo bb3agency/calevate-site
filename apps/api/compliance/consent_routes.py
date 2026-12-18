@@ -33,6 +33,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, Request
 from pydantic import Field
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.compliance import consent
@@ -42,6 +43,7 @@ from apps.api.compliance.dnc_recall import RECALL_CAUSE_CONSENT, enqueue_dnc_rec
 from apps.api.core.auth import client_request_ip, requires
 from apps.api.core.context import Principal
 from apps.api.core.deps import db
+from apps.api.core.errors import ProblemError
 from apps.api.core.rbac import permission_meta
 from apps.api.core.schemas import Instant, Strict
 
@@ -228,6 +230,50 @@ async def lookup(
         await consent.read_messaging_consent(
             session, tenant_id=principal.tenant_id, raw_phone=payload.phone
         )
+    )
+
+
+class LeadCallPermissionOut(Strict):
+    """What the dial gate reads about this person, for their lead's page. Never the number."""
+
+    #: `none`: nobody has recorded an answer.
+    status: ConsentStatus | Literal["none"]
+    captured_at: datetime | None
+    expires_at: datetime | None
+    #: The do-not-call list wins over any permission.
+    do_not_call: bool
+    #: Whether this account calls only people who agreed, so `none` is refused too.
+    permission_needed: bool
+
+
+_LEAD_CALL_PERMISSION: Final = text(
+    "SELECT c.status, c.captured_at, c.expires_at, "
+    "EXISTS (SELECT 1 FROM dnc_list d WHERE d.phone_e164 = l.phone_e164 "
+    "  AND (d.tenant_id = l.tenant_id OR d.tenant_id IS NULL)) AS do_not_call "
+    "FROM leads l LEFT JOIN LATERAL (SELECT status, captured_at, expires_at "
+    "  FROM consent_ledger WHERE tenant_id = l.tenant_id AND phone_e164 = l.phone_e164 "
+    "  AND purpose = 'callback' ORDER BY captured_at DESC, id DESC LIMIT 1) c ON true "
+    "WHERE l.id = :lead AND l.deleted_at IS NULL"
+)
+
+
+@call_router.get(
+    "/leads/{lead_id}",
+    response_model=LeadCallPermissionOut,
+    openapi_extra=permission_meta("leads:read"),
+    summary="Whether this lead said they may be called, and what stops a call to them",
+)
+async def lead_call_permission(lead_id: UUID, session: Session, _: Reader) -> LeadCallPermissionOut:
+    """By the lead and not the number, so no phone number is in an address."""
+    row = (await session.execute(_LEAD_CALL_PERMISSION, {"lead": lead_id})).first()
+    if row is None:
+        raise ProblemError.not_found("Lead")
+    return LeadCallPermissionOut(
+        status=row.status or "none",
+        captured_at=row.captured_at,
+        expires_at=row.expires_at,
+        do_not_call=row.do_not_call,
+        permission_needed=await read_policy(session),
     )
 
 

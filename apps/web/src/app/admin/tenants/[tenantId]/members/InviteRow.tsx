@@ -59,13 +59,13 @@ export function InviteRow({
   const correctionBlocked = correctionMalformed || attestation.trim().length < 3;
 
   return (
-    <li className="space-y-2 py-3.5 sm:px-2">
+    <li className="space-y-2 py-3.5 first:pt-0 last:pb-0">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 flex-1 basis-56">
           {/* Two invitations to one domain are told apart by the local part, which is the
               half a truncation eats — so the address wraps, whole, rather than truncating
               behind a title a phone cannot hover. */}
-          <p className="text-body font-medium text-ink [overflow-wrap:anywhere]">
+          <p className="text-body font-semibold text-ink [overflow-wrap:anywhere]">
             {invite.email}
           </p>
           <p className="mt-0.5 text-meta text-ink-muted">
@@ -80,6 +80,7 @@ export function InviteRow({
         <div className="flex shrink-0 items-center gap-2 max-sm:w-full">
           <ActionButton
             type="button"
+            variant="secondary-sm"
             status={resendFeedback.status}
             disabled={busy || !write.allowed}
             onClick={() => resend.mutate({ tenantId, invitationId: invite.id })}

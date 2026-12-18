@@ -41,6 +41,10 @@ PAGE: Final = 20
 #: Where paging a live or queued list stops whatever it says: four times the account's default
 #: 50 calls at once (`account-limits`), so a list that ignores `offset` cannot loop forever.
 MOST_PAGES: Final = 10
+#: The most pages of records read to find one dial: past them it is not ruled out.
+MOST_RECORD_PAGES: Final = 50
+#: How far Plivo's clock may be behind ours when its record says a dial of ours began.
+CLOCKS_APART: Final = timedelta(seconds=30)
 #: How much wider than the wanted span the record search asks, so that reading the filter in
 #: UTC or in IST (5h30 apart) still returns every record whose `end_time` is inside it.
 FILTER_MARGIN: Final = timedelta(hours=6)
@@ -171,6 +175,63 @@ async def _one(plivo: PlivoCarrier, call_id: str, status: ListedStatus) -> Mappi
     return fields if isinstance(fields, Mapping) and fields.get("call_uuid") else None
 
 
+class DialNotRuledOutError(Exception):
+    """Plivo's lists do not prove it placed no such dial: one was cut short, or a call in it does
+    not say enough to be told apart from ours."""
+
+
+@dataclass(frozen=True, slots=True)
+class FoundDial:
+    call_id: str
+    over: bool
+
+
+async def find_dial(
+    plivo: PlivoCarrier, *, ours: str, person: str, dialled_at: datetime, now: datetime
+) -> FoundDial | None:
+    """The call Plivo holds for a dial whose answer we lost, by its two numbers and when it began;
+    None when it holds none, which proves nobody was rung. `plivo` is the account the dial went
+    out on. Raises `DialNotRuledOutError` when the lists cannot say.
+
+    Asked in the order a call moves, queued, live, over, so one that moves meanwhile is met in the
+    next list. The account rings one person one call at a time (`compliance/pacing.hold_person`),
+    so the two numbers name this dial. The record search is not narrowed by number: whether the
+    filter wants a `+` is not stated, and a filter that matched nothing would read as proof."""
+    wanted = (plus(ours), plus(person))
+    for status in ("queued", "live"):
+        ids = await listed_call_ids(plivo, status)
+        if len(ids) >= PAGE * MOST_PAGES:
+            raise DialNotRuledOutError
+        for call_id in ids:
+            listed = (
+                await queued_call(plivo, call_id)
+                if status == "queued"
+                else await live_call(plivo, call_id)
+            )
+            if listed is None:
+                continue
+            if not listed.from_number or not listed.to_number:
+                raise DialNotRuledOutError
+            if (listed.from_number, listed.to_number) == wanted:
+                return FoundDial(call_id, over=False)
+    offset = 0
+    for _page in range(MOST_RECORD_PAGES):
+        rows, more = await call_records(
+            plivo, ended_from=dialled_at, ended_before=now, offset=offset
+        )
+        for row in rows:
+            if (row.from_number, row.to_number) != wanted:
+                continue
+            if row.initiated_at is None:
+                raise DialNotRuledOutError
+            if row.initiated_at >= dialled_at - CLOCKS_APART:
+                return FoundDial(row.call_id, over=True)
+        if not more:
+            return None
+        offset += len(rows)
+    raise DialNotRuledOutError
+
+
 def _filter_time(moment: datetime) -> str:
     return moment.astimezone(UTC).strftime("%Y-%m-%d %H:%M:%S")
 
@@ -222,9 +283,12 @@ __all__ = [
     "MOST_PAGES",
     "PAGE",
     "CallRecord",
+    "DialNotRuledOutError",
+    "FoundDial",
     "LiveCall",
     "QueuedCall",
     "call_records",
+    "find_dial",
     "listed_call_ids",
     "live_call",
     "queued_call",

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 
+import { AgentMark, AgentName } from "@/components/console/agentMark";
 import { CARD } from "@/components/console/dataTable";
 import { Metric } from "@/components/console/metric";
 import { Section } from "@/components/console/section";
@@ -106,7 +107,7 @@ function SpendBreakdown({ data, slug }: { data: Spend; slug: string }) {
 
   return (
     <div className="space-y-5">
-      <div className="grid grid-cols-2 gap-x-6 gap-y-5 border-b border-line pb-6 xl:grid-cols-4">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] gap-x-6 gap-y-5 border-b border-line pb-5">
         {/* The month's CALLING charge, which is what the rows below itemise. The retainer
             is published separately and on purpose — see the file header. */}
         <Metric
@@ -146,9 +147,9 @@ function SpendBreakdown({ data, slug }: { data: Spend; slug: string }) {
 
       <Residual data={data} />
 
-      <Section title="By agent">
+      <Section headingLevel={3} title="By agent">
         {data.by_agent.length === 0 ? (
-          <div className="p-4 sm:p-6">
+          <div>
             <EmptyState illustration={<EmptySketch kind="deliveries" />}
               message="No calls this month"
               hint="Each agent's share will show here."
@@ -159,10 +160,10 @@ function SpendBreakdown({ data, slug }: { data: Spend; slug: string }) {
             <table className={`w-full text-body sm:min-w-[560px] ${CARD.table}`}>
               <thead className={CARD.head}>
                 <tr className="border-b border-line text-left text-meta text-ink-muted">
-                  <th className="px-4 py-3 font-semibold sm:px-6">Agent</th>
-                  <th className="px-4 py-3 text-right font-semibold sm:px-6">Calls</th>
-                  <th className="px-4 py-3 text-right font-semibold sm:px-6">Minutes</th>
-                  <th className="px-4 py-3 text-right font-semibold sm:px-6">Charge</th>
+                  <th className="px-3 py-2 font-semibold first:pl-0 last:pr-0">Agent</th>
+                  <th className="px-3 py-2 text-right font-semibold first:pl-0 last:pr-0">Calls</th>
+                  <th className="px-3 py-2 text-right font-semibold first:pl-0 last:pr-0">Minutes</th>
+                  <th className="px-3 py-2 text-right font-semibold first:pl-0 last:pr-0">Charge</th>
                 </tr>
               </thead>
               <tbody className={`divide-y divide-line ${CARD.body}`}>
@@ -181,8 +182,8 @@ function SpendBreakdown({ data, slug }: { data: Spend; slug: string }) {
       </Section>
 
       <Section
+        headingLevel={3}
         title="Your costliest calls"
-       
         action={
           data.top_calls_truncated ? (
             <span className="text-meta text-ink-muted">
@@ -193,7 +194,7 @@ function SpendBreakdown({ data, slug }: { data: Spend; slug: string }) {
         }
       >
         {data.top_calls.length === 0 ? (
-          <div className="p-4 sm:p-6">
+          <div>
             <EmptyState illustration={<EmptySketch kind="deliveries" />}
               message="No calls this month"
               hint="Costliest calls will show here first."
@@ -204,11 +205,11 @@ function SpendBreakdown({ data, slug }: { data: Spend; slug: string }) {
             <table className={`w-full text-body sm:min-w-[640px] ${CARD.table}`}>
               <thead className={CARD.head}>
                 <tr className="border-b border-line text-left text-meta text-ink-muted">
-                  <th className="px-4 py-3 font-semibold sm:px-6">When</th>
-                  <th className="px-4 py-3 font-semibold sm:px-6">Agent</th>
-                  <th className="px-4 py-3 font-semibold sm:px-6">Direction</th>
-                  <th className="px-4 py-3 text-right font-semibold sm:px-6">Minutes</th>
-                  <th className="px-4 py-3 text-right font-semibold sm:px-6">Charge</th>
+                  <th className="px-3 py-2 font-semibold first:pl-0 last:pr-0">When</th>
+                  <th className="px-3 py-2 font-semibold first:pl-0 last:pr-0">Agent</th>
+                  <th className="px-3 py-2 font-semibold first:pl-0 last:pr-0">Direction</th>
+                  <th className="px-3 py-2 text-right font-semibold first:pl-0 last:pr-0">Minutes</th>
+                  <th className="px-3 py-2 text-right font-semibold first:pl-0 last:pr-0">Charge</th>
                 </tr>
               </thead>
               <tbody className={`divide-y divide-line ${CARD.body}`}>
@@ -268,24 +269,24 @@ const ROW_LINK =
 function AgentRow({ agent, slug, top }: { agent: AgentCharge; slug: string; top: number }) {
   const { href } = useClientRealm();
   return (
-    <tr className={`relative ${CARD.row}`}>
-      <td className={`px-4 py-3 sm:px-6 ${CARD.title}`}>
+    <tr className={`relative ${CARD.row} max-sm:px-0!`}>
+      <td className={`px-3 py-3 first:pl-0 last:pr-0 ${CARD.title}`}>
         {agent.agent_id ? (
-          <Link
-            href={href(`/c/${slug}/agents/${agent.agent_id}`)}
-            className={ROW_LINK}
-          >
-            {agent.agent_name ?? "Unnamed agent"}
-          </Link>
+          <span className="inline-flex min-w-0 items-center gap-2">
+            <AgentMark id={agent.agent_id} name={agent.agent_name} />
+            <Link href={href(`/c/${slug}/agents/${agent.agent_id}`)} className={ROW_LINK}>
+              {agent.agent_name ?? "Unnamed agent"}
+            </Link>
+          </span>
         ) : (
           <span className="text-ink-muted">Not attributed to an agent</span>
         )}
       </td>
-      <td data-label="Calls" className={`px-4 py-3 text-right tabular-nums sm:px-6 ${CARD.field}`}>{formatCount(agent.calls)}</td>
-      <td data-label="Minutes" className={`px-4 py-3 text-right tabular-nums text-ink-muted sm:px-6 ${CARD.field}`}>
+      <td data-label="Calls" className={`px-3 py-3 first:pl-0 last:pr-0 text-right tabular-nums ${CARD.field}`}>{formatCount(agent.calls)}</td>
+      <td data-label="Minutes" className={`px-3 py-3 first:pl-0 last:pr-0 text-right tabular-nums text-ink-muted ${CARD.field}`}>
         {formatDecimal(agent.minutes)}
       </td>
-      <td data-label="Charge" className={`px-4 py-3 text-right font-semibold tabular-nums sm:px-6 ${CARD.field}`}>
+      <td data-label="Charge" className={`px-3 py-3 first:pl-0 last:pr-0 text-right font-semibold tabular-nums ${CARD.field}`}>
         {formatINR(agent.charged_inr)}
         <ShareBar value={Number(agent.charged_inr) || 0} top={top} />
       </td>
@@ -311,8 +312,8 @@ function ShareBar({ value, top }: { value: number; top: number }) {
 function CallRow({ call, slug }: { call: CallCharge; slug: string }) {
   const { href } = useClientRealm();
   return (
-    <tr className={`relative ${CARD.row}`}>
-      <td className={`px-4 py-3 sm:px-6 ${CARD.title}`}>
+    <tr className={`relative ${CARD.row} max-sm:px-0!`}>
+      <td className={`px-3 py-3 first:pl-0 last:pr-0 ${CARD.title}`}>
         <Link
           href={href(`/c/${slug}/calls/${call.call_id}`)}
           className={ROW_LINK}
@@ -322,10 +323,12 @@ function CallRow({ call, slug }: { call: CallCharge; slug: string }) {
           {formatIST(call.started_at)}
         </Link>
       </td>
-      <td data-label="Agent" className={`px-4 py-3 text-ink-muted sm:px-6 ${CARD.field}`}>{call.agent_name ?? "—"}</td>
-      <td data-label="Direction" className={`px-4 py-3 text-ink-muted sm:px-6 ${CARD.field}`}>{call.direction ?? "—"}</td>
-      <td data-label="Minutes" className={`px-4 py-3 text-right tabular-nums text-ink-muted sm:px-6 ${CARD.field}`}>{formatDecimal(call.minutes)}</td>
-      <td data-label="Charge" className={`px-4 py-3 text-right font-semibold tabular-nums sm:px-6 ${CARD.field}`}>
+      <td data-label="Agent" className={`px-3 py-3 first:pl-0 last:pr-0 text-ink-muted ${CARD.field}`}>
+        {call.agent_name ? <AgentName id={call.agent_id} name={call.agent_name} /> : "—"}
+      </td>
+      <td data-label="Direction" className={`px-3 py-3 first:pl-0 last:pr-0 text-ink-muted ${CARD.field}`}>{call.direction ?? "—"}</td>
+      <td data-label="Minutes" className={`px-3 py-3 first:pl-0 last:pr-0 text-right tabular-nums text-ink-muted ${CARD.field}`}>{formatDecimal(call.minutes)}</td>
+      <td data-label="Charge" className={`px-3 py-3 first:pl-0 last:pr-0 text-right font-semibold tabular-nums ${CARD.field}`}>
         {formatINR(call.charged_inr)}
       </td>
     </tr>

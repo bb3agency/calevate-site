@@ -35,7 +35,7 @@ from apps.api.core.errors import ProblemError
 from apps.api.core.settings import get_settings
 from apps.api.db.session import tenant_session
 from apps.api.engine.bolna import BolnaEngine
-from apps.api.engine.carriers import PlivoCarrier, install_carrier
+from apps.api.engine.carriers import PlivoCarrier, install_carrier, number_handle
 from apps.api.engine.number_papers import (
     BolnaPapers,
     BusinessPapers,
@@ -689,6 +689,50 @@ async def test_a_number_given_before_its_papers_is_put_in_its_name_once_they_are
         plivo.numbers[number[1:]] = {"number": number[1:], "voice_enabled": True}
         assert (await ops.post(check)).json()["in_own_name"] is True
     assert plivo.numbers[number[1:]]["compliance_application_id"] in plivo.applications
+
+
+async def test_a_number_another_carrier_holds_does_not_stop_the_papers_being_accepted(
+    account: Account,
+    engines: dict[str, NamedEngine],
+    plivo: PlivoAccount,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A client's number stays on the carrier that rents it when the carrier setting changes.
+    Plivo cannot link Exotel's number, and refusing over it left the application unaccepted here
+    for good, so the client could never be given a number on Plivo."""
+    await _old_only(account)
+    await _verify(account)
+    elsewhere = _e164()
+    handle = number_handle("exotel", f"SID{uuid.uuid4().hex[:8]}")
+
+    async def listed() -> list[ProvisionedNumber]:
+        return [ProvisionedNumber(e164=elsewhere, provider="exotel", engine_number_ref=handle)]
+
+    async def give() -> None:
+        async with tenant_session(account.tenant_id) as session:
+            await number_accounts.record_held_number(
+                session,
+                tenant_id=account.tenant_id,
+                provider="pipecat",
+                e164=elsewhere,
+                series="standard",
+                direction="inbound",
+                agent_id=None,
+                purpose=None,
+            )
+
+    monkeypatch.setattr(engines["pipecat"], "list_engine_numbers", listed)
+    await give()
+    async with _http(await _headers()) as ops:
+        await _send(ops, account)
+        plivo.decide("accepted")
+        checked = await ops.post(f"{BOARD}/{account.tenant_id}/application/check")
+        assert checked.status_code == 200, checked.text
+        assert checked.json()["application"]["status"] == "accepted"
+    # Nor does it stop the number being recorded once the papers are accepted.
+    async with tenant_session(account.tenant_id) as session:
+        await session.execute(text("DELETE FROM phone_numbers WHERE e164 = :e"), {"e": elsewhere})
+    await give()
 
 
 async def test_one_rent_is_paid_while_a_client_has_both_numbers(

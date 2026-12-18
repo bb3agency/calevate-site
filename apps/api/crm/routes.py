@@ -48,7 +48,7 @@ from apps.api.crm.captured import (
     with_known_name,
     with_list_columns,
 )
-from apps.api.crm.lead_dial import call_back_check, place_call_back, place_lead_call
+from apps.api.crm.lead_dial import call_back_check, place_call_back
 from apps.api.crm.lens import LEAD_ROW_FILTER_FIELDS, LeadRowFilters
 from apps.api.crm.live_calls import MAX_LIVE_IDS, CallLiveOut, read_live_calls
 from apps.api.crm.one_call import OneCallIn, OneCallOut, place_one_call
@@ -60,8 +60,6 @@ from apps.api.crm.schemas import (
     CallbackEligibilityOut,
     CallbackOut,
     CallDetailOut,
-    CallLeadIn,
-    CallLeadOut,
     CallLensIn,
     CallNotesOut,
     CallSavedViewIn,
@@ -237,9 +235,9 @@ async def _require_export_code(
     """A code typed for this export (D-730): the file carries every number in full out of
     the building, so a session left open must not be enough to take it.
 
-    An operator in a view-as session is not asked: entering the account already took a
-    code typed for that entry (`admin/routes.py::mint_impersonation_grant`), within the
-    hour the grant lives, and their session holds no client cookie to prove one against.
+    An operator in a view-as session is not asked: their session holds no client cookie to
+    prove a code against. What bounds them is the admin sign-in's second factor, the grant
+    and its start row (D-791), and the audit row every export writes.
     """
     if principal.impersonating:
         return
@@ -1789,46 +1787,6 @@ async def find(
 
 
 @router.post(
-    "/leads/{lead_id}/call",
-    response_model=CallLeadOut,
-    openapi_extra=permission_meta("leads:dispatch"),
-    summary="Dispatch one AI call to this lead (D-21) — compliance-gated, idempotent",
-)
-async def call_lead(
-    lead_id: UUID,
-    payload: CallLeadIn,
-    session: Session,
-    request: Request,
-    principal: Principal = Depends(requires("leads:dispatch")),
-) -> CallLeadOut:
-    assert principal.tenant_id is not None  # guaranteed by the tenant-scoped session
-
-    # Idempotency: a double-click must not place two calls to a customer, so the key is
-    # REQUIRED rather than honoured when present. An optional key dedupes only the callers
-    # that remember to send one; every other caller's retry is a second phone ringing,
-    # which nothing later can undo. Refused before the gate.
-    idem_key = require_idempotency_key(
-        request.headers.get("Idempotency-Key"),
-        title="Calling a lead needs an Idempotency-Key header",
-        detail=(
-            "Calling a lead rings a real phone, so every attempt names itself and a "
-            "repeat of the same attempt is answered rather than dialled again."
-        ),
-    )
-    # The gate, the claim, the dial and the audit are `crm/lead_dial.place_lead_call`, which
-    # the assistant's `call_place` action calls too — one implementation behind two doors.
-    return await place_lead_call(
-        session,
-        principal=principal,
-        lead_id=lead_id,
-        agent_id=payload.agent_id,
-        context_note=payload.context_note,
-        idempotency_key=idem_key,
-        ip=client_request_ip(request),
-    )
-
-
-@router.post(
     "/one-calls",
     response_model=OneCallOut,
     openapi_extra=permission_meta("leads:dispatch"),
@@ -1842,7 +1800,8 @@ async def make_one_call(
 ) -> OneCallOut:
     """Reaches the person by number, lead or earlier call, then dials through
     `crm/lead_dial` or books through the call-back path (`crm/one_call.py`). The key is
-    required for `POST /v1/leads/{id}/call`'s reason: the attempt rings a real phone."""
+    required rather than honoured when present: an optional one dedupes only the callers
+    that remember to send it, and a repeat rings a real phone."""
     assert principal.tenant_id is not None
     if payload.call_id is None and not (payload.reason or "").strip():
         # Asked of a person here and not of Pip's `call_place`, whose note stays optional.

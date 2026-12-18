@@ -7,6 +7,10 @@
  * and never an empty picker.
  */
 
+import type { ReactNode } from "react";
+
+import { PageColumns, Panel, PanelSections } from "@/components/console/panel";
+import { Section } from "@/components/console/section";
 import { ProblemNotice, Skeleton } from "@/components/ui";
 import { SettingRows } from "@/components/console/settingRow";
 import type { Agent } from "@/lib/api/agents";
@@ -30,37 +34,58 @@ function usePending(agentId: string) {
   return usePendingChanges(session, agentId);
 }
 
-export function VoiceSection({ agent }: { agent: Agent }) {
+/** The voices on the left; beside them how the chosen one sounds, and `children` (its languages). */
+export function VoiceSection({ agent, children }: { agent: Agent; children: ReactNode }) {
   const pending = usePending(agent.id);
   const { session, href } = useClientRealm();
-  if (pending.isLoading) return <Skeleton rows={4} />;
-  if (pending.error || !pending.data) {
+  if (!pending.data || pending.error) {
     return (
-      <ProblemNotice
-        error={pending.error ?? new Error("Couldn't load its voice.")}
-        onRetry={() => void pending.refetch()}
-      />
+      <PageColumns side={children}>
+        <Panel>
+          {pending.isLoading ? (
+            <Skeleton rows={4} />
+          ) : (
+            <ProblemNotice
+              error={pending.error ?? new Error("Couldn't load its voice.")}
+              onRetry={() => void pending.refetch()}
+            />
+          )}
+        </Panel>
+      </PageColumns>
     );
   }
   return (
-    <div className="space-y-6">
-      {/* No top rule: the Voice heading sits directly above this list. */}
-      <SettingRows className="border-b border-line">
-        <VoiceNow
-          state={pending.data}
-          published={agent.published}
-          creditHref={href(`/c/${session.orgSlug}/billing`)}
-        />
-      </SettingRows>
-      <VoiceChoice agentId={agent.id} state={pending.data} />
-      <ClientVoiceTuning agentId={agent.id} voiceId={agent.engine_voice_id ?? null} />
-      <BackgroundSound agentId={agent.id} />
-      <AgentVoiceNotes agentId={agent.id} />
-    </div>
+    <PageColumns
+      side={
+        <>
+          <ClientVoiceTuning agentId={agent.id} voiceId={agent.engine_voice_id ?? null} />
+          <Panel className="empty:hidden">
+            <BackgroundSound agentId={agent.id} />
+          </Panel>
+          <AgentVoiceNotes agentId={agent.id} />
+          {children}
+        </>
+      }
+    >
+      <Panel>
+        <PanelSections>
+          <div>
+            <SettingRows className="-my-2">
+              <VoiceNow
+                state={pending.data}
+                published={agent.published}
+                creditHref={href(`/c/${session.orgSlug}/billing`)}
+              />
+            </SettingRows>
+          </div>
+          <VoiceChoice agentId={agent.id} state={pending.data} />
+        </PanelSections>
+      </Panel>
+    </PageColumns>
   );
 }
 
-export function CallHandlingSection({ agent }: { agent: Agent }) {
+export function CallHandlingSection({ agent, anchor }: { agent: Agent; anchor: string }) {
   const pending = usePending(agent.id);
   const session = useClientSession();
   const handling = useAgentCallHandling(session, agent.id);
@@ -107,28 +132,36 @@ export function CallHandlingSection({ agent }: { agent: Agent }) {
     apply: noFill,
   });
   return (
-    <div className="space-y-8">
-      {/* One list: the call-handling rows continue the call-limit rows, so the two share
-          a single rule between them rather than each drawing its own edge. */}
-      <div>
-        {pending.isLoading ? (
-          <Skeleton rows={2} />
-        ) : pending.error || !pending.data ? (
-          <ProblemNotice
-            error={pending.error ?? new Error("Couldn't load its call limit.")}
-            onRetry={() => void pending.refetch()}
-          />
-        ) : (
-          <SettingRows className="border-t border-line">
-            <CallCapChoice agentId={agent.id} state={pending.data} />
-            <WorstCaseCost state={pending.data} />
-          </SettingRows>
-        )}
-        <AgentCallHandlingRows agentId={agent.id} agentName={agent.name} />
+    <>
+      <div id={anchor} className="scroll-mt-24">
+        <Section
+          panel
+          headingLevel={3}
+          title="How it handles calls"
+          description="Call length, pauses, handing over, memory."
+        >
+          {/* One list: the call-handling rows continue the call-limit rows. */}
+          <div className="-my-2 divide-y divide-line">
+            {pending.isLoading ? (
+              <Skeleton rows={2} />
+            ) : pending.error || !pending.data ? (
+              <ProblemNotice
+                error={pending.error ?? new Error("Couldn't load its call limit.")}
+                onRetry={() => void pending.refetch()}
+              />
+            ) : (
+              <SettingRows>
+                <CallCapChoice agentId={agent.id} state={pending.data} />
+                <WorstCaseCost state={pending.data} />
+              </SettingRows>
+            )}
+            <AgentCallHandlingRows agentId={agent.id} agentName={agent.name} />
+          </div>
+        </Section>
       </div>
       <Handover agent={agent} />
       <CallerContinuity agent={agent} />
       <CallerScreen agent={agent} />
-    </div>
+    </>
   );
 }

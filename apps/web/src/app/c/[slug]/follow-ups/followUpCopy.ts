@@ -23,7 +23,7 @@ export const STATUS_WORDS: Record<FollowUpStatus, string> = {
 export const STATUS_TONES: Record<FollowUpStatus, NoticeTone> = {
   draft: "neutral",
   live: "ok",
-  paused: "warn",
+  paused: "neutral",
   off: "neutral",
 };
 

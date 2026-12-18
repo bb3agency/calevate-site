@@ -132,7 +132,7 @@ crm, analytics, billing, kb, integrations, compliance, audit.
 > `apps/api/engine/bolna.py` are right. What still binds from below is the dashboard AI and first
 > post-call extraction legs of the LLM bullet, which do not run in the engine.
 
-Primary engine: **Bolna** (api.bolna.ai, Bearer auth; agent CRUD under /v2 — legacy
+**Bolna**, the backup engine today and the only one when this was written (api.bolna.ai, Bearer auth; agent CRUD under /v2 — legacy
 unversioned paths are deprecated, never call them; the adapter's typed models are read
 from the vendor's OWN published OpenAPI 3.1 document — `references/openapi.yml` in
 `bolna-ai/skills`, pinned and checksummed in `docs/vendor/bolna/hosted-oas.md` — and no
@@ -312,7 +312,7 @@ Models (per-agent config, BYOK):
   (`kb_chunks.embed_model` / `embed_dim`), so a model change is a re-embed sweep, never a
   crisis.
 
-No fallback engine is designated. Engine risk is carried by the VoiceEngine adapter contract
+Bolna is the backup engine of our own loop (D-1125). Engine risk is carried by the VoiceEngine adapter contract
 itself: normalized schemas and the conformance suite (`bolna`, `pipecat` and `fake`
 adapters) keep a further adapter cheap to add (BRD R-02).
 
@@ -616,7 +616,7 @@ and may change at any moment.
 | Hears, thinks, speaks | Our Sarvam, Gemini, and Sarvam or Cartesia | The same |
 | Phone line | Bolna's, or our Plivo or Exotel account | Our Plivo or Exotel account |
 | Knowledge in a call | Our store, by a lookup tool | Our store, by a lookup tool |
-| Proof an event is theirs | Source address and a secret in our address | A secret in our address, and a signed ticket for each call's audio |
+| Proof an event is theirs | Source address and a secret in our address | A secret in our address, Plivo's own signature (Exotel signs nothing), and a signed ticket for each call's audio |
 | Result of a call | Read back by id | The loop's one report (`voice_session.CallReport`), else the carrier's facts |
 | Cost | Attested minute per rung, in whole minutes | Attested minute per rung, in 30-second steps |
 | Forwarding tests | Yes | Yes |
@@ -650,7 +650,14 @@ class VoiceEngine(Protocol):
     async def start_outbound_call(self, ref, to: E164, ctx: CallContext) -> CallHandle
     async def end_call(self, call_id: str) -> None
     async def transfer(self, call_id: str, to: E164, warm: bool) -> None
+    async def search_numbers(self, query: NumberSearch) -> Sequence[AvailableNumber]
     async def provision_number(self, spec: NumberSpec) -> ProvisionedNumber
+    async def release_number(self, number: ProvisionedNumber) -> None
+    async def list_engine_numbers(self) -> Sequence[ProvisionedNumber]
+    async def bind_inbound_number(self, ref, number: ProvisionedNumber) -> None   # and
+        # unbind_inbound_number: which agent a number answers with
+    async def list_voices(self) -> EngineVoiceListing
+        # No knowledge methods: neither engine holds a copy of a client's knowledge (§6)
     async def attach_kb(self, ref, source: KBSourceRef) -> EngineKBRef   # the ENGINE's own
         # handle for its copy (Bolna: rag_id). Returning it is the whole reason a
         # superseded version can ever be removed — our kb_sources.id addresses nothing on
@@ -680,15 +687,15 @@ class VoiceEngine(Protocol):
 ```
 
 Normalized models (ours, stored): CallEvent{call_id, tenant_id, agent_id, direction,
-status, started_at, ended_at, from, to, recording_url, cost_raw, engine="bolna",
+status, started_at, ended_at, from, to, recording_url, cost_raw, engine,
 engine_payload_ref}; TranscriptTurn{call_id, idx, speaker, text, start_ms, end_ms, lang}.
 Raw vendor payloads are archived to object storage for debugging but NEVER read by app code —
 under `engine-payloads/{tenant}/{call}/…` so a DPDP erasure can enumerate one subject's copies
 (D-126); the reference is committed before the object is written. The post-call pipeline is
 the writer: one document per completed call, carried out of the adapter as opaque bytes so
 "never read by app code" is a property of the TYPE and not a promise (D-157).
-Adapter conformance test suite runs against the `bolna` and `fake` adapters in CI
-(mocked) — the second adapter exists to keep the first one honest.
+The adapter conformance suite (`packages/shared/tests/engine_conformance/`) runs against the
+`bolna`, `pipecat` and `fake` adapters in CI, with the vendors mocked.
 
 **ACCEPTED is not APPLIED, and a publish must score the second.** A 2xx from
 `create_agent`/`update_agent` says the vendor took the bytes; whether the agent is
@@ -879,36 +886,9 @@ scorecard — D-31]:
   retrieval across 100+ languages" (`knowledgebase/create.md:73-77`) and **no page
   enumerates Telugu — Telugu KB quality is a pilot gate**, and the mode is immutable at
   creation (*"cannot be switched … create a new one"*,
-  `getting-started/knowledge-base.md:120-122`). **THE BUILT-IN KB IS DRIVABLE THROUGH OUR
-  PORT AND THE ENGINE DECLARES THE CAPABILITY PRESENT (D-488, which reversed D-354).**
-  D-354's two blockers were real, were RE-CONFIRMED against the vendor's own docs on
-  20 Aug 2026, and are now HANDLED rather than avoided: the multipart upload carries a
-  document the PUBLISHER renders (`KBSourceRef.document`), and the linkage is written on
-  the AGENT, where it lives. The blockers as read:
-  `POST /knowledgebase` is `multipart/form-data` taking a PDF (max 20 MB) OR a `url`,
-  "not both" — never raw text, which is all `KBSourceRef` carries
-  (`knowledgebase/create.md:31-80`) — and the created object has NO
-  agent field (`get_knowledgebase.md:55-118`): an agent references a knowledge base by
-  `vector_id` inside `llm_agent.llm_config.vector_store.provider_config.vector_ids`
-  (`agent/v2/create.md:1302-1319`), not by the `rag_id`
-  this port returned and deleted by. Both of gate 8's questions are therefore answered
-  (the list carries no agent linkage, so `list_kb` reported every agent empty forever).
-  Two things the mirror ADDS: create does not return `vector_id`
-  (`create.md:86-127`), so the built path is create → wait for `processed` → GET the
-  `vector_id` → **PUT** the agent with it added — a PUT rather than a PATCH because
-  `PATCH /v2/agent/{id}` updates a closed attribute list and *"Any other field in the body
-  is ignored"* (`agent/v2/patch_update.md:9,20-31`), so a PATCH carrying `vector_store`
-  answers 200 and changes nothing (D-488);
-  and `DELETE /knowledgebase/{rag_id}` says nothing about the agent's dangling
-  `vector_ids` (`knowledgebase/delete.md:30-47`) where the *dispositions* delete page in
-  the same API explicitly promises to "remove its link to any associated agents"
-  (`dispositions/delete.md:39-41`) — a dangling vector id after an erasure is a DPDP
-  finding, and it is a gate 8 probe rather than an inference. **So in-call retrieval is T0
-  plus the engine's OWN store, which D-488 built and this port now drives** — it is not,
-  and must not become, a retrieval endpoint of ours on the audio path: the `kb_chunks`
-  pgvector store (D-502) serves the dashboard copilot and the CRM paths only, and
-  `tests/kb_tiers_test.py::test_in_call_retrieval_is_not_reimplemented_on_our_side` holds
-  that arm shut by ROUTE INVENTORY. Custom functions follow
+  `getting-started/knowledge-base.md:120-122`). **It is not used (D-1097)**: it takes only
+  files and web addresses, so an agent asks our own store through `search_knowledge`, which Bolna
+  calls as a custom function on the api, and no knowledge of a client's is uploaded there. Custom functions follow
   the OpenAI function-calling schema (bearer/custom-header auth, pre_call_message
   filler line).
 - **BYOK key custody — where the keys actually live.** First, a terminology fix: in this
@@ -1090,6 +1070,12 @@ call, not memory persisting across calls. Two consequences:
 
 ### 6.2 KB integration choice — built-in vs external (Bolna)
 
+> **HISTORY (D-1097).** The external arm is what ships: `search_knowledge` over `kb_chunks`, on both
+> engines. The built-in arm this section chose, and `attach_kb`, `detach_kb`, `list_kb`,
+> `KBSourceRef` and `BOLNA_CAPABILITIES.knowledge_base` with it, are out of the code. Its "latency
+> doctrine" paragraph on in-call retrieval and `scripts/pilot/knowledge.py` are history too. What an
+> in-call lookup takes on a real call is in the call's own timeline.
+
 BYOK covers STT/TTS/LLM. **The KB is not a BYOK slot** — there is no way to plug our own
 vector store into the engine's retrieval pipeline. The two options are different
 architectures, not different keys:
@@ -1195,8 +1181,7 @@ Tier model (unchanged in intent; T1–T3 now provider-backed):
 Ingestion (workers, offline — OURS regardless of provider): parse (LlamaParse for
 messy PDFs) → chunk → **approved on submission for the account's own people (D-658);
 admin approve for anything else** → **English gloss (D-487)** →
-push to BOTH targets (engine KB API for in-call, to every agent of the client; managed
-service for CRM/memory) → version bump → T0 recompilation for every agent of the client.
+write to `kb_chunks`, which the calls, Pip and the CRM all read → version bump → T0 recompilation for every agent of the client.
 
 **The English gloss (D-487), because the query form production produces is the one
 retrieval is worst at.** Sarvam's Saaras STT returns **Tenglish** — Telugu grammar in
@@ -2123,6 +2108,10 @@ uses the wider band. If outbound really lands at ₹1.80, every Bolna figure abo
 ~₹0.45/min and the ₹5/min tier stops working below ~12,000 min/month.
 
 ### 10.5 The orchestrator exit plan — build for the switch, do not build the switch
+
+> **HISTORY.** The switch was built, and not to Cartesia Line: our own loop and Bolna are the two
+> engines and an operator moves between them (§5.0, D-1097, D-1125). There is no Cartesia engine
+> adapter; Cartesia is the Studio voice on both. §10.5 and §10.6 are kept for the comparison they made.
 
 D-31 rents an engine. §10.4a shows a real cost window in which Cartesia Line beats that
 choice. The decision this section records is **not** "switch"; it is **"make switching a

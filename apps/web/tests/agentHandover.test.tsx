@@ -433,6 +433,24 @@ describe("recent handovers and saving the list", () => {
     });
   });
 
+  it("keeps the hours a person already has when the list is saved", async () => {
+    const hours = { mon: { opens: "10:00", closes: "14:00" } };
+    const { calls } = await renderClientPage(
+      page,
+      routes({ [HANDOFF_PATH]: handoff({ members: [member({ hours })] }) }),
+    );
+    await panelHeading();
+    const note = screen.getByRole("textbox", { name: "Note for this agent (optional)" });
+    await waitFor(() => expect(note.matches(":disabled")).toBe(false));
+    fireEvent.change(note, { target: { value: "Mornings" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save the list" }));
+    await waitFor(() => {
+      const put = calls.find((call) => call.method === "PUT" && call.path === HANDOFF_PATH);
+      const body = JSON.parse(put?.body ?? "{}") as { members?: { hours: unknown }[] };
+      expect(body.members?.[0].hours).toEqual(hours);
+    });
+  });
+
   it("gives staff a read-only list rather than an editor the save refuses", async () => {
     // `PUT /v1/agents/{id}/handoff` is `org:manage`, which `staff` does not hold
     // (`core/rbac.ROLE_PERMISSIONS`); the panel itself is readable on `agents:read`.

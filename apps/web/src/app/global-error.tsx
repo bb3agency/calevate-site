@@ -29,6 +29,7 @@
 import { useEffect } from "react";
 
 import { FailureScreen } from "@/components/failureScreen";
+import { LookMarker } from "@/components/lookMarker";
 
 export default function GlobalError({
   error,
@@ -50,8 +51,8 @@ export default function GlobalError({
       <body
         className="min-h-full antialiased"
         style={{
-          background: "var(--app, #fafafa)",
-          color: "var(--text, #171a1c)",
+          background: "var(--app, #f3f7f4)",
+          color: "var(--text, #10201a)",
           fontFamily:
             "var(--font-nilo), ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif",
         }}
@@ -60,6 +61,7 @@ export default function GlobalError({
             an error boundary cannot export its own; React hoists this `<title>` instead
             (nextjs.org/docs/app/api-reference/file-conventions/error, "Global Error"). */}
         <title>Something went wrong — WHYB Voice</title>
+        <LookMarker anywhere />
         <div className="flex min-h-dvh flex-col justify-center">
           <FailureScreen
             heading="WHYB Voice could not finish loading."

@@ -275,6 +275,8 @@ function CandidateRow({ voice, checked, onToggle }: { voice: HostedVoice; checke
 function FoundVoice({ voice, checked, onToggle }: { voice: HostedVoice; checked: boolean; onToggle: () => void }) {
   if (voice.added) return <p className="text-body text-ink-muted">{`${voice.label} is already added.`}</p>;
   if (!voice.sold) return <p className="text-body text-ink-muted">{voice.not_sold_reason ?? `${voice.label} is in a band we do not sell.`}</p>;
+  if (voice.withdrawn_at !== null)
+    return <p className="text-body text-ink-muted">{`${voice.label} is no longer on the platform, so it cannot be added.`}</p>;
   return (
     <ul className="border-y border-line" aria-label="Found voice">
       <CandidateRow voice={voice} checked={checked} onToggle={onToggle} />

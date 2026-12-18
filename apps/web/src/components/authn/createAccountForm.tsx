@@ -18,6 +18,7 @@ import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { AuthField, AuthProblemNotice } from "@/components/authn/fields";
 import { GoogleSignIn } from "@/components/authn/googleSignIn";
 import { OtpInput } from "@/components/interior/otp-input";
+import { latestFailure } from "@/lib/api/latestOutcome";
 import { completeEmailSignup, startEmailSignup } from "@/lib/authn/clientAuthn";
 import { MAX_PASSWORD_CHARS, passwordProblem, passwordRule } from "@/lib/authn/password";
 import { useCountdown } from "@/lib/authn/useCountdown";
@@ -181,7 +182,7 @@ export function CreateAccountForm({ onCreated }: { onCreated: () => void }) {
         value={password}
         onChange={(event) => setPassword(event.target.value)}
       />
-      <AuthProblemNotice error={finish.error ?? resend.error} />
+      <AuthProblemNotice error={latestFailure(finish, resend)} />
       <p role="status" className="min-h-5 text-body text-ink-muted">
         {finish.isPending
           ? "Creating your account…"

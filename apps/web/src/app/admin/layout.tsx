@@ -25,6 +25,8 @@ import {
   sidebarPanelClass,
   useSidebarCollapse,
 } from "@/components/sidebarCollapse";
+import { PageTopFrame } from "@/components/console/pageTop";
+import { LookMarker } from "@/components/lookMarker";
 import { AdminCopilotDock } from "@/components/admin/adminCopilotDock";
 import { OfflineBanner } from "@/components/offline";
 import { ADMIN_REALM_IDENTITY_CLASS } from "@/components/realmChrome";
@@ -40,11 +42,13 @@ import { callLinesPagePath, useOpenCallLineRequests } from "@/lib/api/callLines"
 import { useKycReviewQueue } from "@/lib/api/kycReview";
 import { NotificationCenter } from "@/components/arc/notification-center";
 import { ApiProblem } from "@/lib/api/client";
+import { useLook } from "@/lib/look";
 import { currentNavItem } from "@/lib/nav";
 import { AdminIdleTimeoutModal } from "@/components/authn/adminIdleTimeoutModal";
 import { SidebarSignOut } from "@/components/authn/sidebarSignOut";
 import { StepUpPrompt } from "@/components/authn/stepUpPrompt";
 import { AdminLiveUpdates } from "@/components/admin/adminLiveUpdates";
+import { ViewAsGrantsOwner } from "@/components/admin/viewAsGrantsOwner";
 import { adminAuthn, ADMIN_SIGN_IN_PATH } from "@/lib/authn/adminAuthn";
 import {
   AdminSessionGate,
@@ -499,8 +503,10 @@ function tenantIdOf(pathname: string): string | null {
  */
 function TenantCrumb({ tenantId }: { tenantId: string }) {
   const tenant = useTenant(tenantId);
+  // Under the WHYB look the page's own title is the large one, so this is only the way back.
+  const size = useLook() ? "text-body font-semibold" : "text-title";
   return (
-    <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1.5 text-title">
+    <nav aria-label="Breadcrumb" className={`flex min-w-0 items-center gap-1.5 ${size}`}>
       <Link
         href="/admin"
         className="shrink-0 rounded-sm text-ink-muted hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 touch:min-h-11 touch:inline-flex touch:items-center"
@@ -519,14 +525,29 @@ function TenantCrumb({ tenantId }: { tenantId: string }) {
   );
 }
 
+/**
+ * The page's own name over it, under the WHYB look. Not on one client's pages: there the client's
+ * name is the `h1` and `TenantShell` heads the page under its section menu.
+ */
+function AdminPageTop({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname() ?? "";
+  const on = useLook() !== undefined && tenantIdOf(pathname) === null;
+  return (
+    <PageTopFrame on={on} title={currentItem(pathname)?.label ?? "Clients"}>
+      {children}
+    </PageTopFrame>
+  );
+}
+
 function TopHeader({ onMenuToggle }: { onMenuToggle: () => void }) {
   const pathname = usePathname();
+  const look = useLook();
   const tenantId = tenantIdOf(pathname);
 
   return (
     // Same rail as the client shell's header, for the same reason and in the same place —
     // see `SHELL_RAIL_CLASS`. The strip is the window's; its contents are the page's.
-    <header className="sticky top-0 z-header flex h-[72px] shrink-0 items-center border-b border-line bg-surface px-4 lg:px-8">
+    <header className={`sticky top-0 z-header flex ${look ? "h-14" : "h-[72px]"} shrink-0 items-center border-b border-line bg-surface px-4 lg:px-8`}>
       <div
         className={`${SHELL_RAIL_CLASS} flex items-center justify-between gap-3`}
       >
@@ -544,7 +565,7 @@ function TopHeader({ onMenuToggle }: { onMenuToggle: () => void }) {
               client's pages are the exception — see `TenantCrumb`. */}
           {tenantId ? (
             <TenantCrumb tenantId={tenantId} />
-          ) : (
+          ) : look ? null : (
             <h1 className="truncate text-title text-ink">
               {currentItem(pathname)?.label ?? "Clients"}
             </h1>
@@ -673,9 +694,12 @@ export default function AdminLayout({
 
   return (
     <AdminSessionProvider>
+      {/* Above the gate, so its waiting and refusal screens wear the page's look. */}
+      <LookMarker />
       {/* `landmark`: the gate replaces the entire shell, so it owns the document's
           `main` and its heading while it is on screen. See `SessionGate`. */}
       <AdminSessionGate landmark>
+        <ViewAsGrantsOwner />
         <Providers>
           <AdminIdleWarning />
           {/* Mounted OUTSIDE `AdminMfaGate` and above every screen, because the refusal it
@@ -735,7 +759,9 @@ export default function AdminLayout({
                     tabIndex={-1}
                     className={SHELL_MAIN_CLASS}
                   >
-                    <div className={SHELL_RAIL_CLASS}>{children}</div>
+                    <div className={SHELL_RAIL_CLASS}>
+                      <AdminPageTop>{children}</AdminPageTop>
+                    </div>
                   </main>
                 </div>
               </div>

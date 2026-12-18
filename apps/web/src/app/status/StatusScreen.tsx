@@ -3,7 +3,9 @@
 import { CircleCheck, CircleAlert, CircleX } from "lucide-react";
 
 import { ActionButton } from "@/components/arc/feedback";
-import { formatIST } from "@/components/ui";
+import { Section } from "@/components/console/section";
+import { StatusPill } from "@/components/console/statusPill";
+import { formatIST, type NoticeTone } from "@/components/ui";
 import {
   COMPONENT_STATE_WORDS,
   usePublicStatus,
@@ -17,11 +19,19 @@ const STATE_ICON = {
   outage: CircleX,
 } as const;
 
-const STATE_TONE: Record<StatusComponent["state"], string> = {
-  operational: "text-brand-strong",
-  degraded: "text-warn",
-  outage: "text-danger",
+const STATE_TONE: Record<StatusComponent["state"], NoticeTone> = {
+  operational: "ok",
+  degraded: "warn",
+  outage: "stop",
 };
+
+/** The square before the summary: the answer in one colour, beside the words that say it. */
+const SUMMARY_MARK = {
+  checking: "bg-chart-neutral",
+  ok: "bg-brand",
+  warn: "bg-chart-warn",
+  stop: "bg-chart-danger",
+} as const;
 
 /**
  * Each part of the service with its state in words (colour is the second channel, never
@@ -36,81 +46,85 @@ export function StatusScreen() {
   // something is down.
   const stale = data !== undefined && status.isError;
   const allWell = data?.components.every((c) => c.state === "operational") ?? false;
+  const mark: keyof typeof SUMMARY_MARK = status.isLoading
+    ? "checking"
+    : !data
+      ? "stop"
+      : stale || !allWell
+        ? "warn"
+        : "ok";
   return (
-    <div className="mx-auto w-full max-w-3xl space-y-8 px-5 py-10 sm:px-6 sm:py-16">
-      <header className="space-y-4">
-        <h1 className="text-[2.25rem] leading-[1.08] font-semibold tracking-tight text-balance text-ink sm:text-5xl sm:leading-[1.05]">
-          Service status
-        </h1>
-        <p className="max-w-prose text-lg text-pretty text-ink-muted" aria-live="polite">
-          {status.isLoading
-            ? "Checking…"
-            : !data
-              ? "We could not load the current status."
-              : stale
-                ? `We could not check again just now. Last answer, from ${formatIST(data.updated_at)}:`
-                : allWell
-                ? "Everything is working normally."
-                : "Some parts of the service have problems. Details below."}
-        </p>
+    <div className="mx-auto w-full max-w-3xl px-5 py-10 sm:px-6 sm:py-16">
+      <header className="flex flex-wrap items-start justify-between gap-x-6 gap-y-4">
+        <div className="min-w-0 space-y-4">
+          <h1 className="text-[2.25rem] leading-[1.08] font-semibold tracking-tight text-balance text-ink sm:text-5xl sm:leading-[1.05]">
+            Service status
+          </h1>
+          <p className="flex max-w-prose items-baseline gap-3 text-lg text-pretty text-ink-muted">
+            <span aria-hidden className={`size-3 shrink-0 translate-y-px rounded-[3px] ${SUMMARY_MARK[mark]}`} />
+            <span aria-live="polite">
+              {status.isLoading
+                ? "Checking…"
+                : !data
+                  ? "We could not load the current status."
+                  : stale
+                    ? `We could not check again just now. Last answer, from ${formatIST(data.updated_at)}:`
+                    : allWell
+                    ? "Everything is working normally."
+                    : "Some parts of the service have problems. Details below."}
+            </span>
+          </p>
+        </div>
+
+        {/* Always offered, whatever the server says about `retryable`: this is a public
+            read with nothing to repeat by accident, and the page also re-reads every minute. */}
+        {status.isError && (
+          <ActionButton
+            variant="secondary"
+            status={status.isFetching ? "pending" : "idle"}
+            pendingLabel="Checking…"
+            onClick={() => void status.refetch()}
+          >
+            Try again
+          </ActionButton>
+        )}
       </header>
 
-      {/* Always offered, whatever the server says about `retryable`: this is a public
-          read with nothing to repeat by accident, and the page also re-reads every minute. */}
-      {status.isError && (
-        <ActionButton
-          variant="secondary"
-          status={status.isFetching ? "pending" : "idle"}
-          pendingLabel="Checking…"
-          onClick={() => void status.refetch()}
-        >
-          Try again
-        </ActionButton>
-      )}
-
       {data && (
-        <section aria-labelledby="status-components" className="space-y-3">
-          <h2 id="status-components" className="text-lg font-semibold text-ink">
-            {stale ? "At the last check" : "Right now"}
-          </h2>
-          <ul className="divide-y divide-line rounded-card border border-line bg-surface">
-            {data.components.map((component) => {
-              const Icon = STATE_ICON[component.state];
-              return (
-                <li
-                  key={component.key}
-                  className="flex flex-wrap items-center justify-between gap-2 px-4 py-3"
-                >
-                  <span className="text-sm font-medium text-ink">{component.name}</span>
-                  <span
-                    className={`inline-flex items-center gap-1.5 text-sm font-medium ${STATE_TONE[component.state]}`}
+        <div className="mt-8 flex flex-col gap-(--panel-gap,2rem)">
+          <Section panel title={stale ? "At the last check" : "Right now"}>
+            <ul className="divide-y divide-line">
+              {data.components.map((component) => {
+                const Icon = STATE_ICON[component.state];
+                return (
+                  <li
+                    key={component.key}
+                    className="flex flex-wrap items-center justify-between gap-2 py-3 first:pt-0"
                   >
-                    <Icon aria-hidden className="h-4 w-4" />
-                    {COMPONENT_STATE_WORDS[component.state]}
-                  </span>
-                </li>
-              );
-            })}
-          </ul>
-          <p className="text-xs text-ink-faint">Updated {formatIST(data.updated_at)}</p>
-        </section>
-      )}
-
-      {data && (
-        <section aria-labelledby="status-history" className="space-y-3">
-          <h2 id="status-history" className="text-lg font-semibold text-ink">
-            Recent problems
-          </h2>
-          {data.incidents.length === 0 ? (
-            <p className="text-sm text-ink-muted">Nothing in the last 90 days.</p>
-          ) : (
-            <ul className="space-y-3">
-              {data.incidents.map((incident) => (
-                <IncidentRow key={incident.id} incident={incident} />
-              ))}
+                    <span className="text-body font-semibold text-ink">{component.name}</span>
+                    <StatusPill tone={STATE_TONE[component.state]}>
+                      <Icon aria-hidden className="h-3.5 w-3.5" />
+                      {COMPONENT_STATE_WORDS[component.state]}
+                    </StatusPill>
+                  </li>
+                );
+              })}
             </ul>
-          )}
-        </section>
+            <p className="mt-1 text-meta text-ink-faint">Updated {formatIST(data.updated_at)}</p>
+          </Section>
+
+          <Section panel title="Recent problems">
+            {data.incidents.length === 0 ? (
+              <p className="text-body text-ink-muted">Nothing in the last 90 days.</p>
+            ) : (
+              <ul className="divide-y divide-line">
+                {data.incidents.map((incident) => (
+                  <IncidentRow key={incident.id} incident={incident} />
+                ))}
+              </ul>
+            )}
+          </Section>
+        </div>
       )}
     </div>
   );
@@ -118,14 +132,14 @@ export function StatusScreen() {
 
 function IncidentRow({ incident }: { incident: StatusIncident }) {
   return (
-    <li className="rounded-card border border-line bg-surface px-4 py-3">
+    <li className="py-3 first:pt-0 last:pb-0">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-sm font-medium text-ink">{incident.title}</p>
-        <span className="text-xs font-medium text-ink-muted">
+        <p className="text-body font-semibold text-ink">{incident.title}</p>
+        <StatusPill tone={incident.state === "ongoing" ? "warn" : "neutral"}>
           {incident.state === "ongoing" ? "Ongoing" : "Resolved"}
-        </span>
+        </StatusPill>
       </div>
-      <p className="mt-1 text-xs text-ink-faint">
+      <p className="mt-1 text-meta text-ink-faint">
         Started {formatIST(incident.started_at)}
         {incident.resolved_at && <> · resolved {formatIST(incident.resolved_at)}</>}
       </p>

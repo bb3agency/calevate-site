@@ -2247,6 +2247,7 @@ const INBOUND_LINE: InboundLine = {
   version: 1,
   published_at: "2026-11-16T04:00:00Z",
   live: true,
+  awaits_put_live: false,
   actions_off: [],
   source_ids: ["note-1"],
   numbers: [{ id: "num-1", e164: "+918041234567" }],
@@ -2451,6 +2452,7 @@ const CLIENT_SCREENS: Screen[] = [
       // that carries a sentence and a link rather than a figure alone.
       "/v1/billing/wallet": WALLET_STOPPED,
       "/v1/calls?limit=6": [CALL],
+      "/v1/calls?status=in_progress&limit=20": [CALL],
       // "Your agents" and "This week" read the roster and its activity.
       "/v1/campaigns": [],
       // A held number (D-860), so its notice above the figures is swept.
@@ -2704,6 +2706,13 @@ const CLIENT_SCREENS: Screen[] = [
           },
         ],
         total: 1,
+      },
+      "/v1/compliance/call-consent/leads/lead-a": {
+        status: "none",
+        captured_at: null,
+        expires_at: null,
+        do_not_call: false,
+        permission_needed: true,
       },
       "/v1/leads/lead-a/captured": {
         fields: [
@@ -4171,6 +4180,7 @@ const CLIENT_SCREENS: Screen[] = [
             status: "live",
             starting: false,
             draft: "done",
+            digest: "o1",
             outcomes: [
               {
                 key: "wants_to_buy",

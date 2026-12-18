@@ -4,9 +4,10 @@ import { formatBillingMonth } from "@/lib/billingMonth";
 import { ASSISTANT_NAME } from "@/lib/copilot/assistantName";
 import Link from "next/link";
 import { useState } from "react";
-import { TriangleAlert } from "lucide-react";
 
-import { ADMIN_PAGE_WIDE, HAIRLINE_LIST, MetricRow } from "@/components/admin/kit";
+import { MetricRow, StatusPill } from "@/components/admin/kit";
+import { configHref } from "@/app/admin/ops/config/configSections";
+import { PageStack, Panel } from "@/components/console/panel";
 import { Section } from "@/components/console/section";
 import {
   FIELD_INLINE,
@@ -20,7 +21,7 @@ import { DataTable, type DataColumn } from "@/components/console/dataTable";
 import { EmptyState } from "@/components/console/emptyState";
 import { InfoTip } from "@/components/console/infoTip";
 import { Metric } from "@/components/console/metric";
-import { PageHeader } from "@/components/console/pageHeader";
+import { PageTop } from "@/components/console/pageTop";
 import { planLabel } from "@/lib/api/admin";
 import { currentISTMonth } from "@/lib/api/invoice";
 import {
@@ -122,10 +123,12 @@ export function FleetSpendScreen() {
   });
 
   return (
-    <div className={ADMIN_PAGE_WIDE}>
-      <PageHeader
-        description={
+    <PageStack>
+      <PageTop
+        summaryPending={!data && !board.error}
+        summary={
           <>
+            {data ? <MarginSentence data={data} /> : null}
             Every live client this month, worst margin first.{" "}
             <InfoTip label="Who is on this board">
               Suspended and closed accounts are not included.
@@ -145,11 +148,15 @@ export function FleetSpendScreen() {
         }
       />
 
-      {board.error && <ProblemNotice error={board.error} onRetry={() => void board.refetch()} />}
-
       {/* §52: a skeleton is not a fleet total and a failed walk is not "we made ₹0". */}
-      {!data ? (
-        board.error ? null : <Skeleton rows={6} label="Adding up every client's month" />
+      {board.error ? (
+        <Panel>
+          <ProblemNotice error={board.error} what="The money board could not be read." onRetry={() => void board.refetch()} />
+        </Panel>
+      ) : !data ? (
+        <Panel>
+          <Skeleton rows={6} label="Adding up every client's month" />
+        </Panel>
       ) : (
         <>
           <UnpricedNotice count={data.unpriced_rows} />
@@ -162,7 +169,26 @@ export function FleetSpendScreen() {
       )}
 
       <VoiceCostModel board={data} />
-    </div>
+    </PageStack>
+  );
+}
+
+/** The page's sentence: the margin first, then whether any client is losing money. */
+function MarginSentence({ data }: { data: FleetSpend }) {
+  const losers = data.tenants.filter((tenant) => losing(tenant.paid_margin_inr)).length;
+  return (
+    <>
+      <b>{formatINRExact(data.paid_margin_inr)} margin</b> on {formatINRExact(data.revenue_inr)} revenue in{" "}
+      {formatBillingMonth(data.month)}.{" "}
+      {losers > 0 ? (
+        <>
+          <b>
+            {formatCount(losers)} {losers === 1 ? "client is" : "clients are"}
+          </b>{" "}
+          losing money.{" "}
+        </>
+      ) : null}
+    </>
   );
 }
 
@@ -174,19 +200,10 @@ function Totals({ data }: { data: FleetSpend }) {
   const negative = losing(data.paid_margin_inr);
   const trialCost = !isZeroMoney(data.trial_cost_inr);
   return (
-    <MetricRow>
-      <Metric label={`Revenue · ${formatBillingMonth(data.month)}`} value={formatINRExact(data.revenue_inr)} />
-      <Metric
-        label={trialCost ? "Our cost of paid calls" : "Our cost"}
-        value={formatINRExact(data.paid_cost_inr)}
-      />
-      {trialCost && (
-        <Metric
-          label="Trial cost we cover"
-          value={formatINRExact(data.trial_cost_inr)}
-          hint="Free trial calls: an acquisition cost, not in the margin."
-        />
-      )}
+    <Panel>
+    {/* Narrow enough that all seven figures stand on one line at 1440px. */}
+    <MetricRow className="sm:[--figure-min:8.25rem]">
+      {/* Margin first: it is what the board is for. */}
       <Metric
         label="Margin"
         tone={negative ? "danger" : "default"}
@@ -204,6 +221,18 @@ function Totals({ data }: { data: FleetSpend }) {
         value={data.paid_margin_pct === null ? "not billed yet" : `${data.paid_margin_pct}%`}
         hint={`${formatCount(data.clients)} live ${data.clients === 1 ? "client" : "clients"} walked.`}
       />
+      <Metric label={`Revenue · ${formatBillingMonth(data.month)}`} value={formatINRExact(data.revenue_inr)} />
+      <Metric
+        label={trialCost ? "Our cost of paid calls" : "Our cost"}
+        value={formatINRExact(data.paid_cost_inr)}
+      />
+      {trialCost && (
+        <Metric
+          label="Trial cost we cover"
+          value={formatINRExact(data.trial_cost_inr)}
+          hint="Free trial calls: an acquisition cost, not in the margin."
+        />
+      )}
       {/* Outside the margin: the assistant has no matching revenue (AbsorbedAiSpendOut). */}
       <Metric
         label="AI we absorb"
@@ -219,6 +248,7 @@ function Totals({ data }: { data: FleetSpend }) {
         />
       )}
     </MetricRow>
+    </Panel>
   );
 }
 
@@ -232,7 +262,11 @@ const num = "whitespace-nowrap tabular-nums";
  */
 function ClientTable({ data }: { data: FleetSpend }) {
   if (data.tenants.length === 0) {
-    return <EmptyState message="No live clients this month" />;
+    return (
+      <Panel>
+        <EmptyState message="No live clients this month" />
+      </Panel>
+    );
   }
   const columns: DataColumn<FleetTenant>[] = [
     {
@@ -242,7 +276,7 @@ function ClientTable({ data }: { data: FleetSpend }) {
         <>
           <Link
             href={`/admin/tenants/${tenant.tenant_id}/spend`}
-            className="rounded-sm font-medium text-ink underline-offset-2 after:absolute after:inset-0 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2"
+            className="rounded-sm font-semibold text-ink underline-offset-2 after:absolute after:inset-0 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2"
           >
             {tenant.name}
           </Link>
@@ -271,14 +305,17 @@ function ClientTable({ data }: { data: FleetSpend }) {
       header: "Margin",
       align: "right",
       cell: (tenant) => (
-        <span className={`${num} font-semibold`}>
+        // A losing row keeps its other cells in ink: the margin alone turns red, with a chip.
+        <span className={`${num} inline-flex flex-wrap items-center justify-end gap-x-2 gap-y-1 font-semibold ${losing(tenant.paid_margin_inr) ? "text-danger" : ""}`}>
           {losing(tenant.paid_margin_inr) && (
             <>
-              <TriangleAlert aria-hidden className="mr-1 inline h-3.5 w-3.5" />
+              <span aria-hidden>
+                <StatusPill tone="stop">Losing money</StatusPill>
+              </span>
               <span className="sr-only">Losing money: </span>
             </>
           )}
-          {formatINRExact(tenant.paid_margin_inr)}
+          <span>{formatINRExact(tenant.paid_margin_inr)}</span>
         </span>
       ),
     },
@@ -331,7 +368,7 @@ function ClientTable({ data }: { data: FleetSpend }) {
       cell: (tenant) => (
         <span className={`${num} text-ink-muted`}>
           {tenant.unpriced_rows > 0 ? (
-            <span className="font-medium text-warn">
+            <span className="font-semibold text-warn">
               {formatCount(tenant.unpriced_rows)} not priced
             </span>
           ) : (
@@ -347,7 +384,6 @@ function ClientTable({ data }: { data: FleetSpend }) {
       columns={columns}
       getRowId={(tenant) => tenant.tenant_id}
       label="Every live client's month"
-      rowClassName={(tenant) => (losing(tenant.paid_margin_inr) ? "bg-danger-soft/60 text-danger" : "")}
     />
   );
 }
@@ -366,9 +402,16 @@ export function UnpricedNotice({ count }: { count: number }) {
   if (count === 0) return null;
   return (
     <NoticeBox tone="warn" title={`${formatCount(count)} usage ${count === 1 ? "row has" : "rows have"} no cost this month`}>
-      <p className="mt-1">
+      <p>
         A rate or fee was not recorded, so the costs above are floors and the margins are
-        ceilings. Record the missing figure under Ops → Pricing → Per-minute rates.
+        ceilings. Record the missing figure under{" "}
+        <Link
+          href={configHref("voice-engine", { panel: "engine_minute_price" })}
+          className="font-semibold text-ink underline underline-offset-2"
+        >
+          Per-minute rates in Platform configuration
+        </Link>
+        .
       </p>
     </NoticeBox>
   );
@@ -379,15 +422,16 @@ function UndecidableCard({ board }: { board: FleetSpend }) {
   if (rows.length === 0) return null;
   return (
     <Section
+      panel
       title={`${formatCount(rows.length)} ${rows.length === 1 ? "client is" : "clients are"} not in the totals above`}
       description={<>Their month could not be priced from the ledger. Every other client&rsquo;s figures above are complete.</>}
     >
-      <ul className={HAIRLINE_LIST}>
+      <ul className="divide-y divide-line">
         {rows.map((row) => (
-          <li key={row.tenant_id} className="py-3 sm:px-2">
+          <li key={row.tenant_id} className="py-3 first:pt-0 last:pb-0">
             <Link
               href={`/admin/tenants/${row.tenant_id}/spend`}
-              className="inline-flex max-w-full items-center rounded-sm text-body font-medium text-ink underline-offset-2 [overflow-wrap:anywhere] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 touch:min-h-11"
+              className="inline-flex max-w-full items-center rounded-sm text-body font-semibold text-ink underline-offset-2 [overflow-wrap:anywhere] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 touch:min-h-11"
             >
               {row.name}
             </Link>

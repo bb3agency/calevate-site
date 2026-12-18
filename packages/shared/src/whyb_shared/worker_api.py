@@ -131,7 +131,7 @@ class OptOutToolOut(BaseModel):
     status: Literal["recorded", "not_recorded"]
     say: str
     #: A machine code an operator can grep, never prose for the caller: `caller_number_unknown`
-    #: (with the identity state appended), `not_suppressible`, or `""` on success.
+    #: (with the identity state appended), `caller_number_hidden`, or `""` on success.
     reason: str = ""
 
 

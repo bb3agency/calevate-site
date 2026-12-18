@@ -156,10 +156,10 @@ export function invalidatePaymentCredited(client: QueryClient, tenantId: string)
 }
 
 /**
- * `credit_ledger.reason` — the four values `ck_credit_ledger_reason_enum` allows
+ * `credit_ledger.reason` — the values `ck_credit_ledger_reason_enum` allows
  * (`apps/api/billing/models.py`).
  */
-export type CreditReason = "topup" | "usage" | "adjustment" | "refund";
+export type CreditReason = "topup" | "usage" | "adjustment" | "refund" | "grant" | "bonus";
 
 /** What an entry IS, for the operator reading the ledger. */
 export const CREDIT_REASON_LABEL: Record<CreditReason, string> = {
@@ -167,6 +167,8 @@ export const CREDIT_REASON_LABEL: Record<CreditReason, string> = {
   usage: "Call usage",
   adjustment: "Compensating adjustment",
   refund: "Refund",
+  grant: "Credit we gave",
+  bonus: "Pack bonus",
 };
 
 /**
@@ -229,7 +231,7 @@ export function rupeeProblem(raw: string): string | null {
       return (
         "A top-up has to be more than zero. Taking credit BACK is a compensating " +
         "adjustment against the entry that was wrong — the “Correct a wrong entry” " +
-        "panel below, never a negative top-up."
+        "form under Fix or adjust, never a negative top-up."
       );
     default:
       return null;

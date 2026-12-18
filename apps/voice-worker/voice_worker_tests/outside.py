@@ -352,10 +352,10 @@ class PhoneCompany:
             elif part.tag == "Dial":
                 number = str(part.findtext("Number"))
                 line.rung.append(number)
-                person = self.person(number)
-                await asyncio.sleep(person.rings_s)
-                if person.answers == "yes":
-                    await asyncio.sleep(person.talks_s)
+                told = await self._dials(line, part, number)
+                # "redirect": false, so the result is told and this document goes on.
+                await self._tell(line, str(part.get("action")), told)
+                if told["DialStatus"] == "completed":
                     return None
             elif part.tag == "Speak":
                 line.heard.append(part.text or "")
@@ -375,13 +375,26 @@ class PhoneCompany:
         if dial is None or not number:
             await self.over(line, "completed", "End Of XML Instructions")
             return
+        result = str(dial.get("action"))
+        fields = await self._dials(line, dial, number)
+
+        async def after(line: Line) -> Stream | None:
+            return await self._plivo_does(line, await self._tell(line, result, fields))
+
+        # "Redirect to action URL when complete": what it answers is what the call does next.
+        line.redirected = False
+        await self.connect(line, after)
+
+    async def _dials(self, line: Line, dial: ET.Element, number: str) -> dict[str, Any]:
+        """Ring a second phone, tell its callback what it does, and answer with what the Dial's
+        `action` is told."""
         person = self.person(number)
         legs = {
             "DialALegUUID": line.id,
             "DialBLegUUID": str(uuid.uuid4()),
             "CallStatus": "in-progress",
         }
-        result, heard = str(dial.get("action")), str(dial.get("callbackUrl"))
+        heard = str(dial.get("callbackUrl"))
         await asyncio.sleep(person.rings_s)
         if person.answers == "yes":
             await self._tell(line, heard, {**legs, "DialAction": "answer"})
@@ -391,14 +404,7 @@ class PhoneCompany:
                 line, heard, {**legs, "DialAction": "hangup", "DialBLegDuration": talked}
             )
         status = "completed" if person.answers == "yes" else person.answers
-        fields = {**legs, "DialStatus": status, "DialRingStatus": "true"}
-
-        async def after(line: Line) -> Stream | None:
-            return await self._plivo_does(line, await self._tell(line, result, fields))
-
-        # "Redirect to action URL when complete": what it answers is what the call does next.
-        line.redirected = False
-        await self.connect(line, after)
+        return {**legs, "DialStatus": status, "DialRingStatus": "true"}
 
     # -- Exotel --------------------------------------------------------------------------------
 

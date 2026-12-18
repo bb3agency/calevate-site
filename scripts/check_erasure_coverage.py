@@ -284,23 +284,6 @@ ERASURE_EXEMPT: dict[str, str] = {
         "clearing it would delete the client's record of who takes their calls while "
         "removing nothing of the caller's. Staff numbers end with the ENGAGEMENT."
     ),
-    "admin_copilot_conversation_turns": (
-        "What a WHYB VOICE OPERATOR typed to the admin console assistant, redacted on write. "
-        "It is platform-scoped (no tenant_id, RLS-exempt for that reason) and holds our "
-        "own staff's words about the platform, not a caller's; it expires on the operator's "
-        "own session-run clock."
-    ),
-    "admin_copilot_actions": (
-        "What the ADMIN assistant did on PLATFORM state for a WHYB Voice operator (D-694): a "
-        "tool name, a status and our own sentence, redacted on write. Platform-scoped, no "
-        "tenant_id, and never a caller's record — the only admin action today halts "
-        "outbound calling for everyone."
-    ),
-    "admin_copilot_memories": (
-        "The admin console assistant's distilled notes, platform-scoped and redacted on "
-        "write for the same reason as the turns above. Our operators' words about the "
-        "platform, on their own expiry clock, and never a caller's record."
-    ),
     # ── phone numbers that are not a caller's ──────────────────────────────────────────
     "phone_numbers": (
         "The DIDs the client rents and answers on — the number that RANG, not the number "
@@ -569,6 +552,24 @@ ENTRYPOINT_EXEMPT: dict[str, dict[str, str]] = {
             "It is the record that the erasure request was made and answered, which the "
             "erasure must not destroy any more than it destroys `deletion_requests`; it ends "
             "with the engagement, which `execute_tenant_erasure` covers."
+        ),
+        "admin_copilot_conversation_turns": (
+            "What a WHYB Voice operator asked the console's assistant and its answers, numbers "
+            "redacted on write, so there is no number here for this request to match. It is "
+            "deleted when the operator's last session ends, within eight hours. The tenant "
+            "erasure deletes every turn had while looking at that account."
+        ),
+        "admin_copilot_memories": (
+            "The console assistant's notes of what an operator asked, numbers redacted on "
+            "write, so there is no number here to match: the published 'by name' limitation. "
+            "`workers/copilot_quality` deletes them after 180 days, and the tenant erasure "
+            "deletes every one made while looking at that account."
+        ),
+        "admin_copilot_actions": (
+            "What the console's assistant changed for an operator (D-694): platform switches "
+            "and an account's own settings, never a caller's record. `workers/copilot_quality` "
+            "deletes them after 180 days, and the tenant erasure empties every one made while "
+            "looking at that account."
         ),
         "copilot_plan_targets": (
             "One target of a Pip plan (D-893): a lead id, its order, and OUR OWN sentence for "

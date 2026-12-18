@@ -185,16 +185,6 @@ describe("every screen that uses a term explains it", () => {
       "Same entry, same reason: `verify-business/DltRegistration.tsx` glosses DLT where a " +
       "person reads it, and a `.ts` module producing plain strings for a model cannot hold " +
       "an element.",
-    "src/app/c/[slug]/campaigns/campaignsCopilotSurface.ts:dlt":
-      "Not screen copy: it is the LABEL of a control this screen declares to the " +
-      "assistant, and the screen glosses the term where a person reads it — " +
-      "`campaigns/blockerCopy.tsx`. Same case as " +
-      "`admin/ops/OpsSurface.tsx:tm` above, and a `.ts` data module producing plain " +
-      "strings for a model cannot hold an element anyway.",
-    "src/app/c/[slug]/campaigns/campaignsCopilotSurface.ts:series140":
-      "Same entry, same reason: the string is the assistant's `help` for the " +
-      "classification control, and `campaigns/choices.tsx` glosses the series where the " +
-      "client reads it.",
     "src/app/admin/tenants/[tenantId]/CampaignSetup.tsx:series140":
       "The option label is `140 — promotional`: it explains itself in the two words " +
       "beside it, and an <option> cannot hold an element.",

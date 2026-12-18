@@ -24,7 +24,9 @@ async def _make_tenant(role: str = "owner") -> tuple[uuid.UUID, str, str]:
     tenant_id = uuid.uuid4()
     user_id = uuid.uuid4()
     agent_id = uuid.uuid4()
-    slug = f"t-{tenant_id.hex[:10]}"
+    # The "x" splits the hex so a slug is never ten digits in a row, which the phone
+    # masker would rightly hide (all-digit hex comes up about one run in a hundred).
+    slug = f"t-{tenant_id.hex[:5]}x{tenant_id.hex[5:10]}"
 
     async with untenanted_session() as session:
         await session.execute(

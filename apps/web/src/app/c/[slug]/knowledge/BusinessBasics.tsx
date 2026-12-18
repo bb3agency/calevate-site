@@ -67,7 +67,7 @@ export function BusinessBasics({ profile, query }: { profile: BusinessProfile; q
       status={
         <Link
           href={href(`/c/${session.orgSlug}/settings/business`)}
-          className="text-meta text-ink-muted underline underline-offset-2 touch:inline-flex touch:min-h-11 touch:items-center"
+          className="text-meta text-brand-strong underline-offset-2 hover:underline touch:inline-flex touch:min-h-11 touch:items-center"
         >
           Business details
         </Link>
@@ -80,7 +80,7 @@ export function BusinessBasics({ profile, query }: { profile: BusinessProfile; q
           {shown.map((basic, index) => (
             <div key={`${basic.label}-${index}`} className="grid grid-cols-1 gap-x-4 gap-y-0.5 py-2.5 sm:grid-cols-[10rem_1fr]">
               <dt className="text-meta text-ink-muted">{basic.label}</dt>
-              <dd className="whitespace-pre-line text-sm text-ink tabular-nums [overflow-wrap:anywhere]">
+              <dd className="whitespace-pre-line text-body text-ink tabular-nums [overflow-wrap:anywhere]">
                 {basic.value}
               </dd>
             </div>

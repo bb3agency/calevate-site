@@ -4,6 +4,7 @@ import Link from "next/link";
 
 import { useActionFeedback } from "@/components/arc/feedback";
 import { ModelTierSetting } from "@/components/modelTierSetting";
+import { PageColumns, Panel } from "@/components/console/panel";
 import { Disclosure, NoticeBox, SECONDARY_BUTTON_SM } from "@/components/ui";
 import { resolvePlaceholders } from "@/lib/legal/placeholders";
 import { useWriteAccess } from "@/lib/api/hooks";
@@ -45,8 +46,8 @@ export function OrganizationDefault({
   );
   const platformDefault = platformDefaultTier(defaults.available);
 
-  return (
-    <div className="space-y-10">
+  const choice = (
+    <Panel>
       <ModelTierSetting
         mode="organisation"
         name="organization-llm-default"
@@ -86,13 +87,14 @@ export function OrganizationDefault({
           )
         }
       />
-
-      {/* Nothing to choose and nothing extra to bill where the model is included (D-750). */}
-      {defaults.tier_choosable !== false && (
-        <Disclosure
-          title="How the model is billed"
-          subtitle="Added to your per-minute rate."
-        >
+    </Panel>
+  );
+  // Nothing to choose and nothing extra to bill where the model is included (D-750).
+  if (defaults.tier_choosable === false) return choice;
+  return (
+    <PageColumns
+      side={
+        <Disclosure title="How the model is billed" subtitle="Added to your per-minute rate.">
           <ul className="space-y-2 text-body text-ink-muted">
             <li>Changing the model does not change the voice your callers hear.</li>
             <li>
@@ -129,7 +131,9 @@ export function OrganizationDefault({
             </li>
           </ul>
         </Disclosure>
-      )}
-    </div>
+      }
+    >
+      {choice}
+    </PageColumns>
   );
 }

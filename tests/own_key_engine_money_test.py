@@ -7,6 +7,7 @@ from collections.abc import AsyncIterator
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
+from typing import Any
 from uuid import UUID
 
 import pytest
@@ -14,7 +15,7 @@ from apps.api.agents.engine_limits import refuse_unpriced_engine
 from apps.api.agents.own_model import own_model_on
 from apps.api.agents.roster import AGENT_ROSTER_SQL, agent_out
 from apps.api.billing import own_stack_costs, rates
-from apps.api.billing.cost_attestations import SARVAM_VOICE_SUBJECT, attest_cost
+from apps.api.billing.cost_attestations import SARVAM_VOICE_SUBJECT, AttestedCost, attest_cost
 from apps.api.billing.credit_packs import card_margins
 from apps.api.billing.engine_minutes import (
     PULSE_SECONDS,
@@ -23,6 +24,11 @@ from apps.api.billing.engine_minutes import (
     client_voice_tier,
 )
 from apps.api.billing.rates import cost_floor_inr_per_min, own_model_floor_inr_per_min
+from apps.api.billing.service import (
+    current_billing_month,
+    margin_for_tenant,
+    unpriced_usage_rows,
+)
 from apps.api.billing.tts_speaking_rate import sample_tenant
 from apps.api.core.errors import ProblemError
 from apps.api.core.settings import get_settings
@@ -41,8 +47,8 @@ from tests.llm_model_surcharge_test import OVERAGE_RATE, UPGRADED_MODEL, _plan, 
 from tests.model_pricing_test import _purge_table
 from tests.smoke_pipeline_test import _seed_tenant
 from whyb_shared.config import Settings
-from whyb_shared.engine import ExecutionSnapshot, HandoffLeg
-from whyb_shared.events import CallBackupUsage, CallLlmUsage
+from whyb_shared.engine import ExecutionSnapshot, HandoffLeg, PhoneLeg
+from whyb_shared.events import CallBackupUsage, CallBilling, CallLlmUsage
 
 _NOTE = "own-key-engine-money-test fixture"
 OWN_KEY = ("bolna", "pipecat")
@@ -244,12 +250,159 @@ async def test_a_transferred_call_with_no_line_price_is_unpriced_and_names_it(
     assert Decimal(meta["line_minutes"]) == Decimal("3.5")
 
 
+def _no_tokens(snapshot: ExecutionSnapshot) -> ExecutionSnapshot:
+    """The model's price is its own attestation, and none is recorded here."""
+    return snapshot.model_copy(update={"llm_usage": None})
+
+
+async def _unpriced_rows(tenant_id: UUID) -> int:
+    async with tenant_session(tenant_id) as session:
+        return await unpriced_usage_rows(
+            session, tenant_id=tenant_id, month=current_billing_month()
+        )
+
+
 async def test_an_unattested_minute_is_unpriced_and_never_free(clean_prices: None) -> None:
     tenant_id, call_id, ref = await _call_on("bolna", "studio")
-    await pipeline._meter(tenant_id, call_id, _snapshot("bolna", ref, call_id, 65))
+    await pipeline._meter(tenant_id, call_id, _no_tokens(_snapshot("bolna", ref, call_id, 65)))
     _qty, unit, meta = (await _usage(tenant_id, call_id))["platform_min"]
     assert unit is None
     assert meta["inr_per_min"] is None
+    # One missing rate is one row, not three: the line and the hearing are in the same minute.
+    assert await _unpriced_rows(tenant_id) == 1
+
+
+@pytest.mark.parametrize("engine", OWN_KEY)
+async def test_a_priced_call_leaves_nothing_unpriced_on_the_money_boards(
+    clean_prices: None, engine: str
+) -> None:
+    """The line and the hearing are inside the attested minute, so their rows carry no cost of
+    their own. Counted as unpriced, every call told an operator to record a rate they had."""
+    await _attest(engine, "studio", "3.90")
+    tenant_id, call_id, ref = await _call_on(engine, "studio")
+    snapshot = _no_tokens(_snapshot(engine, ref, call_id, 65))
+    assert await pipeline._meter(tenant_id, call_id, snapshot) > 0
+    rows = await _usage(tenant_id, call_id)
+    assert rows["telephony_s"][1] is None and rows["stt_min"][1] is None
+    assert await _unpriced_rows(tenant_id) == 0
+
+
+# --- callers nobody of the client's answered ------------------------------------------------
+
+
+async def _debits(tenant_id: UUID) -> Decimal:
+    async with tenant_session(tenant_id) as session:
+        spent = await session.scalar(
+            text("SELECT COALESCE(SUM(delta), 0) FROM credit_ledger WHERE reason = 'usage'")
+        )
+    return Decimal(str(spent))
+
+
+@pytest.mark.parametrize("how", ["the engine says so", "the agent was stopped before the call"])
+async def test_a_caller_told_that_the_call_cannot_be_taken_costs_the_client_nothing(
+    clean_prices: None, how: str
+) -> None:
+    """An account out of credit has its callers turned away. Charged for each, it would go
+    deeper into debt with every caller it turns away, without end."""
+    await _attest("bolna", "studio", "3.90")
+    tenant_id, call_id, ref = await _call_on("bolna", "studio")
+    snapshot = _snapshot("bolna", ref, call_id, 12)
+    if how == "the engine says so":
+        snapshot = snapshot.model_copy(update={"turned_away": True})
+    else:
+        async with tenant_session(tenant_id) as session:
+            await session.execute(text("UPDATE calls SET direction = 'inbound'"))
+            await session.execute(
+                text(
+                    "UPDATE agents SET inbound_silenced_at = now() - interval '1 hour', "
+                    "inbound_silence_reason = 'credits'"
+                )
+            )
+    assert await pipeline._meter(tenant_id, call_id, snapshot) > 0
+    assert await _debits(tenant_id) == 0
+    rows = await _usage(tenant_id, call_id)
+    qty, unit, meta = rows["platform_min"]
+    assert unit is not None and (qty * unit).quantize(Decimal("0.01")) == Decimal("3.90")
+    assert meta["turned_away"] is True
+    async with tenant_session(tenant_id) as session:
+        used = (
+            await session.execute(text("SELECT minutes_used, billed_inr FROM spend_state"))
+        ).one()
+    assert tuple(used) == (0, 0)
+
+
+@pytest.mark.parametrize(("engine_says", "charged"), [(None, False), (False, True)])
+async def test_a_caller_told_of_maintenance_costs_the_client_nothing(
+    clean_prices: None, engine_says: bool | None, charged: bool
+) -> None:
+    """Our record of the window places the call only where the engine does not say who answered."""
+    await _attest("bolna", "studio", "3.90")
+    tenant_id, call_id, ref = await _call_on("bolna", "studio")
+    async with tenant_session(tenant_id) as session:
+        await session.execute(text("UPDATE calls SET direction = 'inbound'"))
+    # In a year of its own: the table is the whole platform's.
+    began = datetime(2020, 1, 1, tzinfo=UTC) + timedelta(seconds=uuid.uuid4().int % 31_000_000)
+    window = uuid7()
+    async with untenanted_session() as session:
+        await session.execute(
+            text(
+                "INSERT INTO platform_maintenance_windows (id, reason, starts_at, ends_at, state, "
+                "draining_since, ended_at) "
+                "VALUES (:id, 'test', :from, :to, 'completed', :from, :to)"
+            ),
+            {
+                "id": window,
+                "from": began - timedelta(seconds=1),
+                "to": began + timedelta(seconds=1),
+            },
+        )
+    snapshot = _snapshot("bolna", ref, call_id, 12).model_copy(
+        update={
+            "started_at": began,
+            "ended_at": began + timedelta(seconds=12),
+            "turned_away": engine_says,
+        }
+    )
+    try:
+        assert await pipeline._meter(tenant_id, call_id, snapshot) > 0
+        assert (await _debits(tenant_id) < 0) is charged
+    finally:
+        async with untenanted_session() as session:
+            await session.execute(
+                text("DELETE FROM platform_maintenance_windows WHERE id = :id"), {"id": window}
+            )
+
+
+async def test_a_call_from_before_the_agent_was_stopped_is_charged(clean_prices: None) -> None:
+    await _attest("bolna", "studio", "3.90")
+    tenant_id, call_id, ref = await _call_on("bolna", "studio")
+    async with tenant_session(tenant_id) as session:
+        await session.execute(text("UPDATE calls SET direction = 'inbound'"))
+        await session.execute(
+            text(
+                "UPDATE agents SET inbound_silenced_at = now(), inbound_silence_reason = 'credits'"
+            )
+        )
+    assert await pipeline._meter(tenant_id, call_id, _snapshot("bolna", ref, call_id, 65)) > 0
+    assert await _debits(tenant_id) < 0
+
+
+async def test_a_call_no_agent_of_ours_took_costs_the_phone_line_alone(clean_prices: None) -> None:
+    await _attest("pipecat", "carrier", "0.38")
+    tenant_id, call_id, ref = await _call_on("pipecat", "studio")
+    snapshot = _snapshot("pipecat", ref, call_id, 0).model_copy(
+        update={
+            "duration_s": None,
+            "llm_usage": None,
+            "billing": CallBilling(keys="llm", carrier_only=True, billed_seconds=35),
+        }
+    )
+    assert await pipeline._meter(tenant_id, call_id, snapshot) > 0
+    assert await _debits(tenant_id) == 0
+    async with tenant_session(tenant_id) as session:
+        margin = await margin_for_tenant(session, tenant_id=tenant_id)
+    # 35 seconds is two 30-second steps: one minute.
+    assert margin["cost_inr"] == Decimal("0.38")
 
 
 BACKUPS = [
@@ -545,3 +698,166 @@ async def test_a_model_tier_chosen_before_is_not_charged_where_the_model_is_in_t
     assert agent_out(row).llm_surcharged is False
     # 65 seconds are three 30-second steps at the plan's rate, and nothing else.
     assert Decimal(str(billed)) == Decimal("1.5") * OVERAGE_RATE
+
+
+# --- a report that comes after the call was metered -----------------------------------------
+
+
+async def _late_rows(tenant_id: UUID, call_id: UUID) -> list[tuple[Any, ...]]:
+    async with tenant_session(tenant_id) as session:
+        rows = await session.execute(
+            text(
+                "SELECT meta->>'unit', qty, unit_cost_paid FROM usage_events WHERE call_id = :c "
+                "AND unit_type = 'other' AND meta->>'kind' = 'late_report' ORDER BY 1"
+            ),
+            {"c": call_id},
+        )
+        return [tuple(row) for row in rows.all()]
+
+
+@pytest.mark.parametrize("so_far", [None, (9000, 300, 600, 100)])
+async def test_what_a_late_report_adds_is_our_cost_once_and_never_the_clients(
+    clean_prices: None, monkeypatch: pytest.MonkeyPatch, so_far: tuple[int, int, int, int] | None
+) -> None:
+    """The sweep settled the call on what the loop had said so far, or on nothing."""
+
+    class Price:
+        inr_per_1k_chars = Decimal("4.2")
+
+    async def prices(*_a: object, **_kw: object) -> dict[str, Price]:
+        return {"cartesia": Price()}
+
+    async def stand_in(*_a: object, **_kw: object) -> AttestedCost:
+        now = datetime.now(UTC)
+        return AttestedCost(SARVAM_VOICE_SUBJECT, Decimal("3.25"), now, now, "ops", _NOTE)
+
+    monkeypatch.setattr(pipeline, "attested_tts_prices", prices)
+    monkeypatch.setattr(pipeline, "attested_cost", stand_in)
+    monkeypatch.setattr(pipeline, "llm_price_is_billable", lambda _m: True)
+    monkeypatch.setattr(
+        pipeline, "llm_inr_per_ktok", lambda _m: {"in": Decimal("0.02"), "out": Decimal("0.1")}
+    )
+    await _attest("pipecat", "byok_llm_voice", "3.90")
+    tenant_id, call_id, ref = await _call_on("pipecat", "byok_llm_voice")
+    base = _snapshot("pipecat", ref, call_id, 65)
+
+    def told(counts: tuple[int, int, int, int] | None) -> ExecutionSnapshot:
+        if counts is None:
+            return base.model_copy(update={"llm_usage": None, "tts_characters": None})
+        read, wrote, spoke, stood_in = counts
+        return base.model_copy(
+            update={
+                "llm_usage": CallLlmUsage(input_tokens=read, output_tokens=wrote),
+                "tts_characters": spoke,
+                "backup_usage": [
+                    CallBackupUsage(
+                        component="voice", provider="sarvam", model="m", characters=stood_in
+                    )
+                ],
+            }
+        )
+
+    assert await pipeline._meter(tenant_id, call_id, told(so_far)) > 0
+    charged = await _debits(tenant_id)
+    whole = told((12000, 500, 1000, 300))
+    assert await pipeline._meter(tenant_id, call_id, whole) == 4
+    assert await pipeline._meter(tenant_id, call_id, whole) == 0
+    had = so_far or (0, 0, 0, 0)
+    assert await _late_rows(tenant_id, call_id) == [
+        ("kchars", Decimal(300 - had[3]) / 1000, Decimal("3.25")),
+        ("llm_ktok_in", Decimal(12000 - had[0]) / 1000, Decimal("0.02")),
+        ("llm_ktok_out", Decimal(500 - had[1]) / 1000, Decimal("0.1")),
+        ("tts_kchars", Decimal(1000 - had[2]) / 1000, Decimal("4.2")),
+    ]
+    assert await _debits(tenant_id) == charged
+    async with tenant_session(tenant_id) as session:
+        margin = await margin_for_tenant(session, tenant_id=tenant_id)
+    # 1.5 minutes at 3.90, the tokens, and both voices: the same as one whole report costs.
+    assert margin["cost_inr"] == Decimal("11.32")
+
+
+async def test_a_late_report_of_a_clear_call_adds_no_voice(clean_prices: None) -> None:
+    """Clear's voice is inside the minute, however much of it the report counts."""
+    await _attest("pipecat", "studio", "3.90")
+    tenant_id, call_id, ref = await _call_on("pipecat", "studio")
+    first = _no_tokens(_snapshot("pipecat", ref, call_id, 65))
+    assert await pipeline._meter(tenant_id, call_id, first) > 0
+    more = first.model_copy(update={"tts_characters": 2000})
+    assert await pipeline._meter(tenant_id, call_id, more) == 0
+
+
+# --- the business's own phone, rung in our loop's place -------------------------------------
+
+
+def _not_taken(ref: str, call_id: UUID, phone: PhoneLeg) -> ExecutionSnapshot:
+    return _snapshot("pipecat", ref, call_id, 0).model_copy(
+        update={
+            "duration_s": None,
+            "llm_usage": None,
+            "billing": CallBilling(keys="llm", carrier_only=True, billed_seconds=phone.caller_s),
+            "phone_leg": phone,
+        }
+    )
+
+
+async def _our_cost(tenant_id: UUID) -> Decimal:
+    async with tenant_session(tenant_id) as session:
+        return Decimal((await margin_for_tenant(session, tenant_id=tenant_id))["cost_inr"])
+
+
+async def test_a_phone_rung_for_a_caller_we_never_had_costs_both_legs(clean_prices: None) -> None:
+    """95 seconds is two minutes in steps of 30 and 71 is one and a half."""
+    await _attest("pipecat", "carrier", "0.38")
+    tenant_id, call_id, ref = await _call_on("pipecat", "studio")
+    snapshot = _not_taken(ref, call_id, PhoneLeg(caller_s=95, person_s=71))
+    assert await pipeline._meter(tenant_id, call_id, snapshot) > 0
+    assert await pipeline._meter(tenant_id, call_id, snapshot) == 0
+    assert await _our_cost(tenant_id) == Decimal("1.33")
+    assert await _debits(tenant_id) == 0 and await _unpriced_rows(tenant_id) == 0
+
+
+async def test_a_phone_leg_nobody_told_us_of_is_not_priced_until_it_is(clean_prices: None) -> None:
+    await _attest("pipecat", "carrier", "0.38")
+    tenant_id, call_id, ref = await _call_on("pipecat", "studio")
+    untold = _not_taken(ref, call_id, PhoneLeg(caller_s=95))
+    assert await pipeline._meter(tenant_id, call_id, untold) > 0
+    assert await _our_cost(tenant_id) == Decimal("0.76")
+    assert await _unpriced_rows(tenant_id) == 1
+    told = _not_taken(ref, call_id, PhoneLeg(caller_s=95, person_s=71))
+    assert await pipeline._meter(tenant_id, call_id, told) == 1
+    assert await pipeline._meter(tenant_id, call_id, told) == 0
+    assert await _late_rows(tenant_id, call_id) == [("line_min", Decimal("1.5"), Decimal("0.38"))]
+    assert await _our_cost(tenant_id) == Decimal("1.33") and await _debits(tenant_id) == 0
+
+
+@pytest.mark.parametrize(
+    ("caller_s", "before", "line_minutes"),
+    [
+        # 140 s on the line is 2.5 minutes, of which the agent's minute holds one.
+        (140, None, "3"),
+        # The caller's leg not told of yet: at least as long as the agent and the phone.
+        (None, None, "3"),
+        # Put through once before, 20 s: one more step of 30.
+        (140, 20, "3.5"),
+    ],
+)
+async def test_a_lost_caller_is_charged_for_the_agent_and_we_pay_both_lines(
+    clean_prices: None, caller_s: int | None, before: int | None, line_minutes: str
+) -> None:
+    await _attest("pipecat", "studio", "3.90")
+    await _attest("pipecat", "carrier", "0.38")
+    tenant_id, call_id, ref = await _call_on("pipecat", "studio")
+    leg = HandoffLeg(outcome="connected", raw_status="", duration_s=before, engine_left_after_s=42)
+    snapshot = _no_tokens(_snapshot("pipecat", ref, call_id, 42)).model_copy(
+        update={
+            "phone_leg": PhoneLeg(caller_s=caller_s, person_s=90),
+            "handoff": leg if before is not None else None,
+        }
+    )
+    assert await pipeline._meter(tenant_id, call_id, snapshot) > 0
+    rows = await _usage(tenant_id, call_id)
+    assert rows["telephony_s"][0] == Decimal(42)
+    meta = rows["platform_min"][2]
+    assert Decimal(meta["billed_minutes"]) == 1
+    assert Decimal(meta["line_minutes"]) == Decimal(line_minutes)
+    assert await _unpriced_rows(tenant_id) == 0

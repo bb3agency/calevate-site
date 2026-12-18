@@ -35,8 +35,6 @@ from apps.api.actions import payment_links as rzp
 from apps.api.actions import sheets as gsheets
 from apps.api.actions.calendar import (
     calendar_configured,
-    calendar_state_refused,
-    calendar_unavailable,
 )
 from apps.api.actions.crm import zoho_api_domain
 from apps.api.actions.execution import (
@@ -57,6 +55,7 @@ from apps.api.core.schemas import Strict
 from apps.api.core.settings import get_settings
 from apps.api.core.stepup import ClientActionCode, client_confirmation
 from apps.api.db.base import uuid7
+from apps.api.db.session import tenant_session
 from apps.api.integrations.egress_guard import egress_client
 from apps.api.reliability.engine_actions import sync_client_actions_now
 
@@ -89,6 +88,8 @@ class CreateCredentialIn(Strict):
 class RotateCredentialIn(Strict):
     secret: str = Field(min_length=1, max_length=8192)
     expected_version: int = Field(ge=1)
+    #: The Key ID made with the new secret, for a Razorpay connection.
+    key_id: str | None = Field(default=None, max_length=64)
 
 
 class CredentialOut(Strict):
@@ -138,9 +139,17 @@ def _checked_non_secret(kind: str, non_secret: dict[str, Any] | None) -> dict[st
     return {"key_id": key_id}
 
 
-async def _resync(session: AsyncSession, agent_ids: list[UUID]) -> None:
+async def resync_agents(session: AsyncSession, agent_ids: list[UUID]) -> None:
     for agent_id in agent_ids:
         await sync_client_actions_now(session, agent_id=agent_id)
+
+
+async def reconnect(session: AsyncSession, *, kind: str, credential_id: UUID) -> dict[str, int]:
+    """`service.reconnect_lost`, then the live agents that got an action back. Returns the
+    counts for the connection's audit row."""
+    found = await service.reconnect_lost(session, kind=kind, credential_id=credential_id)
+    await resync_agents(session, list(found.agent_ids))
+    return {"agents_reconnected": len(found.agent_ids), "sheets_reconnected": found.sheets}
 
 
 @router.get(
@@ -182,6 +191,7 @@ async def create_credential(
         secret=payload.secret,
         non_secret=_checked_non_secret(payload.kind, payload.non_secret),
     )
+    taken_up = await reconnect(session, kind=payload.kind, credential_id=record.id)
     await write_audit(
         session,
         action="integration_credential.created",
@@ -190,7 +200,7 @@ async def create_credential(
         object_type="integration_credential",
         object_id=str(record.id),
         ip=client_request_ip(request),
-        summary={"kind": payload.kind, "last_four": record.last_four},
+        summary={"kind": payload.kind, "last_four": record.last_four, **taken_up},
     )
     return _cred_out(record)
 
@@ -212,12 +222,17 @@ async def rotate_credential(
 ) -> CredentialOut:
     await code.require(x_confirm_action, f"rotate_credential:{credential_id}")
     tenant_id = _owner_only(principal)
+    held = next((c for c in await creds.list_credentials(session) if c.id == credential_id), None)
+    if held is None:
+        raise ProblemError.not_found("Credential")
+    paired = _checked_non_secret(held.kind, {"key_id": payload.key_id})
     record = await creds.rotate_credential(
         session,
         tenant_id=tenant_id,
         credential_id=credential_id,
         secret=payload.secret,
         expected_version=payload.expected_version,
+        razorpay_key_id=paired["key_id"] if held.kind == "razorpay" and paired else None,
     )
     await write_audit(
         session,
@@ -232,9 +247,27 @@ async def rotate_credential(
     return _cred_out(record)
 
 
-async def _revoke_at_vendor(resolved: creds.ResolvedCredential | None) -> None:
-    """Withdraw our access at the vendor, best effort: the row is gone either way, and a
-    vendor that did not answer still holds a token nothing of ours can use."""
+async def revocable(
+    session: AsyncSession, resolved: creds.ResolvedCredential | None
+) -> creds.ResolvedCredential | None:
+    """The deleted connection if our access may be withdrawn at its vendor, else None.
+
+    Not while the account keeps another Google connection: Google revokes the person's whole
+    grant to our app, every scope "simultaneously" (developers.google.com/identity/protocols/
+    oauth2/web-server, read 13 Dec 2026), so revoking one would cut off the other."""
+    if resolved is None or resolved.kind not in oauth.OAUTH_KINDS:
+        return None
+    if resolved.kind in oauth.GOOGLE_KINDS and await creds.any_of_kinds(
+        session, oauth.GOOGLE_KINDS
+    ):
+        return None
+    return resolved
+
+
+async def revoke_at_vendor(resolved: creds.ResolvedCredential | None) -> None:
+    """Withdraw our access at the vendor, best effort, once the row is deleted: it is gone
+    either way, and a vendor that did not answer still holds a token nothing of ours can use.
+    Give it what `revocable` answered."""
     if resolved is None or resolved.kind not in oauth.OAUTH_KINDS:
         return
     accounts = resolved.non_secret.get("accounts_server")
@@ -265,41 +298,35 @@ async def _revoke_at_vendor(resolved: creds.ResolvedCredential | None) -> None:
 )
 async def delete_credential(
     credential_id: UUID,
-    session: Session,
     request: Request,
     principal: CredentialOwner,
 ) -> None:
     tenant_id = _owner_only(principal)
-    agents = await service.agents_using_credential(session, credential_id=credential_id)
-    try:
-        resolved = await creds.resolve_credential(
-            session, tenant_id=tenant_id, credential_id=credential_id
+    async with tenant_session(tenant_id) as session:
+        agents = await service.agents_using_credential(session, credential_id=credential_id)
+        try:
+            resolved = await creds.resolve_credential(
+                session, tenant_id=tenant_id, credential_id=credential_id
+            )
+        except creds.CredentialUnusableError:
+            resolved = None
+        if not await creds.delete_credential(session, credential_id=credential_id):
+            raise ProblemError.not_found("Credential")
+        await resync_agents(session, agents)
+        resolved = await revocable(session, resolved)
+        # Last, because it holds the platform's one audit lock to commit, and the vendor is
+        # asked to revoke only once that is let go.
+        await write_audit(
+            session,
+            action="integration_credential.deleted",
+            actor=principal,
+            tenant_id=tenant_id,
+            object_type="integration_credential",
+            object_id=str(credential_id),
+            ip=client_request_ip(request),
+            summary={"agents_resynced": len(agents)},
         )
-    except creds.CredentialUnusableError:
-        resolved = None
-    if not await creds.delete_credential(session, credential_id=credential_id):
-        raise ProblemError.not_found("Credential")
-    await write_audit(
-        session,
-        action="integration_credential.deleted",
-        actor=principal,
-        tenant_id=tenant_id,
-        object_type="integration_credential",
-        object_id=str(credential_id),
-        ip=client_request_ip(request),
-        summary={"agents_resynced": len(agents)},
-    )
-    await _resync(session, agents)
-    if (
-        resolved is not None
-        and resolved.kind in oauth.GOOGLE_KINDS
-        and await creds.any_of_kinds(session, oauth.GOOGLE_KINDS)
-    ):
-        # Google revokes the person's whole grant to our app, every scope "simultaneously"
-        # (developers.google.com/identity/protocols/oauth2/web-server, read 13 Dec 2026), so
-        # revoking here would also cut off the account's other Google connection.
-        return
-    await _revoke_at_vendor(resolved)
+    await revoke_at_vendor(resolved)
 
 
 class CredentialTestOut(Strict):
@@ -487,14 +514,13 @@ async def complete_oauth(
     *,
     kind: oauth.OAuthKind,
     payload: OAuthCallbackIn,
-    refusal: ProblemError | None = None,
 ) -> CredentialOut:
     """Exchange the code and seal the refresh token as this account's connection. The state
     is checked BEFORE the exchange, so a code from a consent this person did not start is
     never redeemed at all."""
     tenant_id = _owner_only(principal)
     assert principal.user_id is not None
-    refused = refusal or oauth.state_refused(kind)
+    refused = oauth.state_refused(kind)
     jti = oauth.verify_state(
         kind,
         payload.state,
@@ -566,6 +592,7 @@ async def complete_oauth(
         secret=refresh_token,
         non_secret=non_secret,
     )
+    taken_up = await reconnect(session, kind=kind, credential_id=record.id)
     await write_audit(
         session,
         action="integration_credential.created",
@@ -574,7 +601,7 @@ async def complete_oauth(
         object_type="integration_credential",
         object_id=str(record.id),
         ip=client_request_ip(request),
-        summary={"kind": kind},
+        summary={"kind": kind, **taken_up},
     )
     return _cred_out(record)
 
@@ -1055,58 +1082,6 @@ async def action_log(
         InvocationOut(at=r[0].isoformat(), source=str(r[1]), status=str(r[2]), duration_ms=r[3])
         for r in rows
     ]
-
-
-# ============================================================= calendar oauth ==
-# The Calendar connection's original routes, kept for the screens that call them; both
-# are the generic OAuth flow above for `google_calendar`.
-
-
-class CalendarConnectOut(Strict):
-    authorize_url: str
-
-
-@router.get(
-    "/actions/calendar/connect",
-    response_model=CalendarConnectOut,
-    openapi_extra=permission_meta("org:manage"),
-    summary="Begin Google Calendar OAuth — returns the consent URL",
-)
-async def calendar_connect(
-    principal: Principal = Depends(requires("org:manage")),
-) -> CalendarConnectOut:
-    if not calendar_configured():
-        raise calendar_unavailable()
-    out = await oauth_connect("google_calendar", principal)
-    return CalendarConnectOut(authorize_url=out.authorize_url)
-
-
-class CalendarCallbackIn(Strict):
-    code: str = Field(min_length=1, max_length=2048)
-    state: str = Field(min_length=1, max_length=2048)
-    label: str = Field(default="Google Calendar", min_length=1, max_length=200)
-
-
-@router.post(
-    "/actions/calendar/callback",
-    response_model=CredentialOut,
-    openapi_extra=permission_meta("org:manage"),
-    summary="Complete Google Calendar OAuth — stores the refresh token as a credential",
-)
-async def calendar_callback(
-    payload: CalendarCallbackIn,
-    session: Session,
-    request: Request,
-    principal: Principal = Depends(requires("org:manage")),
-) -> CredentialOut:
-    return await complete_oauth(
-        session,
-        request,
-        principal,
-        kind="google_calendar",
-        payload=OAuthCallbackIn(code=payload.code, state=payload.state, label=payload.label),
-        refusal=calendar_state_refused(),
-    )
 
 
 __all__ = ["router"]

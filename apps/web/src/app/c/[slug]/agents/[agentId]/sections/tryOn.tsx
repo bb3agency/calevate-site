@@ -47,7 +47,7 @@ export function TryItOn({
   const started = chosen?.kind === "campaign" && chosen.status !== "draft";
 
   return (
-    <div className="mt-2 space-y-3">
+    <div className="space-y-3">
       <RadioGroup label="Try it on" options={options} value={value} onChange={onChange} />
       {jobs.isPending ? <Skeleton rows={1} label="Finding its Inbound lines and campaigns" /> : null}
       {jobs.isError ? <ProblemNotice error={jobs.error} onRetry={() => void jobs.refetch()} /> : null}
@@ -55,7 +55,7 @@ export function TryItOn({
         <p className="text-meta text-ink-muted">No Inbound line or campaign uses it yet.</p>
       ) : null}
       {chosen ? (
-        <div className="flex flex-wrap items-center gap-3 rounded-card border border-line p-4">
+        <div className="flex flex-wrap items-center gap-3 border-t border-line pt-3">
           <p className="text-body text-ink-muted">
             {started ? "This campaign has started. Its calls are on its page." : "It has its own test call."}
           </p>

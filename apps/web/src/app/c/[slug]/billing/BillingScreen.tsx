@@ -4,6 +4,8 @@ import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { Plus } from "lucide-react";
 
+import { PageTop } from "@/components/console/pageTop";
+import { InOrder, PageColumns, PageStack, Panel } from "@/components/console/panel";
 import { SegmentedControl } from "@/components/interior/segmented-control";
 import {
   PRIMARY_BUTTON,
@@ -44,12 +46,11 @@ import {
 } from "./lots";
 import { InvoicedAccount } from "./InvoicedAccount";
 import { PlatformFeeCard } from "./PlatformFeeCard";
-import { LotsPanel } from "./LotsPanel";
 import { StatementsView } from "./StatementsView";
 import { TransactionsTab } from "./TransactionsTab";
 import { UnfinishedPayments } from "./UnfinishedPayments";
 import { UsageView } from "./UsageView";
-import { WalletHero } from "./WalletHero";
+import { WalletHero, WalletNotice } from "./WalletHero";
 import { BILLING_VIEWS, isBillingView, resolveBillingTab, type BillingView } from "./tabs";
 
 /**
@@ -373,7 +374,9 @@ export function BillingScreen({ slug }: { slug: string }) {
   const refused = me.data !== undefined && !me.data.permissions.includes("wallet:read");
   if (refused) {
     return (
-      <RestrictionNote reason="Only the account owner can open billing." />
+      <Panel>
+        <RestrictionNote reason="Only the account owner can open billing." />
+      </Panel>
     );
   }
   const billingRefused = me.data !== undefined && !me.data.permissions.includes("billing:read");
@@ -384,61 +387,35 @@ export function BillingScreen({ slug }: { slug: string }) {
     me.data !== undefined ? !billingRefused : me.isError ? true : null;
 
   /*
-   * The wallet header — §52, all three arms. A skeleton while it is in flight, the server's
+   * The credit and its settings, beside the views — §52, all three arms. A skeleton while it is in flight, the server's
    * own refusal when it failed, and a refusal rather than a blank for the case neither arm
    * catches: TanStack PARKS a query while the browser is offline, reporting no error and no
-   * data. It is scoped to the header, not the screen: a failed balance read must not take
+   * data. It is scoped to this part, not the screen: a failed balance read must not take
    * the statements and the month's figures down with it.
    */
-  const header = () => {
-    if (wallet.isLoading) {
-      // The summary card's own frame, so nothing moves when the figures arrive.
+  const money = wallet.data !== undefined && walletState(wallet.data) !== "not-prepaid" ? wallet.data : undefined;
+  const credit = () => {
+    if (wallet.isLoading || wallet.error || !wallet.data) {
       return (
-        <div className="rounded-card border border-line p-5 sm:p-6">
-          <Skeleton rows={3} label="Loading your balance" />
-        </div>
+        <Panel>
+          {wallet.isLoading ? (
+            <Skeleton rows={3} label="Loading your balance" />
+          ) : (
+            <ProblemNotice
+              error={wallet.error ?? new Error("Your balance did not load.")}
+              onRetry={() => void wallet.refetch()}
+            />
+          )}
+        </Panel>
       );
     }
-    if (wallet.error || !wallet.data) {
-      return <ProblemNotice error={wallet.error ?? new Error("Your balance did not load.")} onRetry={() => void wallet.refetch()} />;
-    }
-    if (walletState(wallet.data) === "not-prepaid") return <InvoicedAccount />;
-    return (
-      <div className="space-y-4">
-        <WalletHero
-          wallet={wallet.data}
-          funded={funded}
-          lots={lots}
-          action={
-            <button
-              type="button"
-              onClick={() => setAddingCredit(true)}
-              className={`${PRIMARY_BUTTON} w-full justify-center sm:w-auto`}
-            >
-              <Plus aria-hidden className="h-4 w-4" />
-              Add credit
-            </button>
-          }
-        />
-        <UnfinishedPayments session={session} onAddCredit={() => setAddingCredit(true)} />
-        {!billingRefused && (
-          <div className="space-y-3">
-            <AutoTopUp session={session} />
-            <LowBalanceAlertPanel session={session} wallet={wallet.data} />
-            {/* D-1055: this account's partner link, owner-only like the panels above. */}
-            <PartnerLinkPanel session={session} />
-          </div>
-        )}
-        {/* D-707: the monthly platform fee, a separate payment from calling credit. */}
-        {!billingRefused && <PlatformFeeCard session={session} />}
-      </div>
-    );
+    return money ? <WalletHero wallet={money} lots={lots} /> : <InvoicedAccount />;
   };
 
   /* The credit lots are the detail behind the balance (which purchase is spent next, at what
      rate), so they open the Usage view rather than sitting between the balance and the
      history. Only for a prepaid wallet that loaded, as when they were in the header. */
-  const showLots = lots !== undefined && wallet.data !== undefined && walletState(wallet.data) !== "not-prepaid";
+  const shownLots = money ? lots : undefined;
 
   const view_ = () => {
     switch (view) {
@@ -448,47 +425,87 @@ export function BillingScreen({ slug }: { slug: string }) {
         return <StatementsView session={session} allowed={billingAllowed} />;
       default:
         return (
-          <div className="space-y-10">
-            {showLots && <LotsPanel lots={lots} />}
-            <UsageView
-              session={session}
-              slug={slug}
-              month={month}
-              onMonthChange={setMonth}
-              billingAllowed={billingAllowed}
-              wallet={wallet.data}
-              card={packs.data}
-              labels={labels}
-            />
-          </div>
+          <UsageView
+            session={session}
+            slug={slug}
+            month={month}
+            onMonthChange={setMonth}
+            billingAllowed={billingAllowed}
+            wallet={wallet.data}
+            lots={shownLots}
+            card={packs.data}
+            labels={labels}
+          />
         );
     }
   };
 
   return (
-    <div className="max-w-4xl space-y-10 pb-12">
-      {header()}
-      {/* D-525 + D-655: three peer views of the account's money under one header. The
-          switch sits close to what it switches, and away from the summary above. */}
-      <div className="space-y-6">
-        <SegmentedControl
-          label="Billing view"
-          fill
-          value={view}
-          onValueChange={selectView}
-          options={BILLING_VIEWS.map((item) => ({ value: item.value, label: item.label }))}
-        />
-        <div key={view} className="settings-enter">
-          {view_()}
-        </div>
-      </div>
+    <PageStack>
+      <PageTop
+        // No figure here: the balance stands at the same height beside it, and first on a phone.
+        summary={money ? "What you have left, where it went, and your statements." : undefined}
+        actions={
+          money ? (
+            <button type="button" onClick={() => setAddingCredit(true)} className={PRIMARY_BUTTON}>
+              <Plus aria-hidden className="h-4 w-4" />
+              Add credit
+            </button>
+          ) : undefined
+        }
+      />
+      {/* What stops calls and what did not finish lead the page, each in its own panel. */}
+      {money ? <WalletNotice wallet={money} funded={funded} /> : null}
+      {money ? <UnfinishedPayments session={session} onAddCredit={() => setAddingCredit(true)} /> : null}
+      <PageColumns
+        mixed
+        // The balance is read before the views, by a keyboard and a screen reader too.
+        sideFirst
+        side={
+          <>
+            <InOrder place={1}>{credit()}</InOrder>
+            {money && !billingRefused ? (
+              <>
+                {/* D-707: the monthly platform fee, a separate payment from calling credit. */}
+                <InOrder place={2}>
+                  <PlatformFeeCard session={session} />
+                </InOrder>
+                <InOrder place={3}>
+                  <div className="flex flex-col gap-3">
+                    <AutoTopUp session={session} />
+                    <LowBalanceAlertPanel session={session} wallet={money} />
+                    {/* D-1055: this account's partner link, owner-only like the panels above. */}
+                    <PartnerLinkPanel session={session} />
+                  </div>
+                </InOrder>
+              </>
+            ) : null}
+          </>
+        }
+      >
+        {/* D-525 + D-655: three peer views of the account's money. */}
+        <InOrder place={4}>
+          <div className="flex flex-col gap-(--panel-gap)">
+            <SegmentedControl
+              label="Billing view"
+              fill
+              value={view}
+              onValueChange={selectView}
+              options={BILLING_VIEWS.map((item) => ({ value: item.value, label: item.label }))}
+            />
+            <div key={view} className="settings-enter">
+              {view_()}
+            </div>
+          </div>
+        </InOrder>
+      </PageColumns>
       <AddCreditDrawer
         session={session}
         open={addingCredit}
         onClose={closeAddCredit}
         billingRefused={billingRefused}
       />
-    </div>
+    </PageStack>
   );
 }
 

@@ -74,13 +74,15 @@ export function Avatar({
  */
 export type LeadStatus = "new" | "contacted" | "interested" | "hot" | "won" | "lost";
 
+// The console's result colours: the goal reached is green, interested blue, lost red,
+// everything still open grey.
 const LEAD_TONE: Record<LeadStatus, NoticeTone> = {
   new: "neutral",
   contacted: "neutral",
-  interested: "ok",
-  hot: "warn",
+  interested: "info",
+  hot: "ok",
   won: "ok",
-  lost: "neutral",
+  lost: "stop",
 };
 
 export function StatusPill({ status, className = "" }: { status: LeadStatus; className?: string }) {
@@ -175,7 +177,8 @@ export function Panel({
 /**
  * An app window: a title strip and a body. The strip names the SCREEN ("Leads",
  * "Campaign") because that is the one word that tells a stranger which part of the
- * product they are looking at; everything else in it is skeleton.
+ * product they are looking at; everything else in it is skeleton. It is drawn as the
+ * console draws a panel (white, one line, no shadow), not as a browser with three dots.
  */
 export function Window({
   title,
@@ -190,15 +193,10 @@ export function Window({
 }) {
   return (
     <div
-      className={`overflow-hidden rounded-2xl border border-line bg-surface shadow-raised ${className}`}
+      className={`overflow-hidden rounded-xl border border-line bg-surface ${className}`}
     >
-      <div className="flex h-10 items-center gap-3 border-b border-line bg-app/70 px-4">
-        <span className="flex gap-1.5">
-          <span className="h-2.5 w-2.5 rounded-full bg-ink/10" />
-          <span className="h-2.5 w-2.5 rounded-full bg-ink/10" />
-          <span className="h-2.5 w-2.5 rounded-full bg-ink/10" />
-        </span>
-        <span className="text-xs font-semibold text-ink-muted">{title}</span>
+      <div className="flex h-10 items-center gap-3 border-b border-line px-4">
+        <span className="text-xs font-semibold text-ink">{title}</span>
         {actions && <span className="ml-auto flex items-center gap-2">{actions}</span>}
       </div>
       {children}

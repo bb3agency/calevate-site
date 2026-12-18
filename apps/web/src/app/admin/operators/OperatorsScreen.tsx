@@ -7,7 +7,8 @@ import { UserPlus } from "lucide-react";
 import { WithheldPanel, forbiddenReason, isForbidden } from "@/app/admin/withheld";
 import { EmptyState } from "@/components/console/emptyState";
 import { InfoTip } from "@/components/console/infoTip";
-import { PageHeader } from "@/components/console/pageHeader";
+import { PageTop } from "@/components/console/pageTop";
+import { PageStack, Panel } from "@/components/console/panel";
 import { NoticeBox, PRIMARY_BUTTON, ProblemNotice, Skeleton, formatCount } from "@/components/ui";
 import {
   ADMIN_ROLES,
@@ -47,6 +48,8 @@ export function OperatorsScreen({
    * reload; the other way costs a wrong belief about who can reach every client's data.
    */
   const operators = list.error ? undefined : list.data?.operators;
+  const supers = operators?.filter((operator) => operator.role === "superadmin").length ?? 0;
+  const waiting = operators?.filter((operator) => !operator.activated).length ?? 0;
 
   // Counts only, never a roster: every row is a named person with an email address, and a
   // map of who holds privileged access is not the assistant's to receive.
@@ -95,7 +98,8 @@ export function OperatorsScreen({
 
   if (isForbidden(list.error)) {
     return (
-      <div className="max-w-3xl">
+      <PageStack>
+        <Panel>
         <WithheldPanel
           title="Admin accounts"
           reason={
@@ -104,14 +108,29 @@ export function OperatorsScreen({
           }
           subject="This screen would list who may sign in to this console and in which tier."
         />
-      </div>
+        </Panel>
+      </PageStack>
     );
   }
 
   return (
-    <div className="max-w-3xl space-y-10 pb-12">
-      <PageHeader
-        description="Who can sign in to this console, and in which tier."
+    <PageStack>
+      <PageTop
+        summaryPending={list.isLoading}
+        summary={
+          <>
+            {operators ? (
+              <>
+                <b>
+                  {formatCount(operators.length)} {operators.length === 1 ? "person" : "people"}
+                </b>{" "}
+                can sign in, {formatCount(supers)} of them {supers === 1 ? "a super admin" : "super admins"}.
+                {waiting > 0 ? ` ${formatCount(waiting)} ${waiting === 1 ? "has" : "have"} not used the setup link.` : ""}{" "}
+              </>
+            ) : null}
+            Who can sign in to this console, and in which tier.
+          </>
+        }
         actions={
           <button
             type="button"
@@ -130,7 +149,7 @@ export function OperatorsScreen({
           tone="warn"
           title="We could not check what you may do here"
         >
-          <p className="mt-1">{restriction}</p>
+          <p>{restriction}</p>
           <p>The controls below stay closed until we know. Only a super admin may use them anyway.</p>
         </NoticeBox>
       )}
@@ -148,7 +167,8 @@ export function OperatorsScreen({
         </NoticeBox>
       )}
 
-      <section aria-labelledby="operators-list" className="space-y-2">
+      <Panel>
+      <section aria-labelledby="operators-list" className="space-y-3">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <h2 id="operators-list" className="text-heading text-ink">
             Admin accounts
@@ -182,7 +202,7 @@ export function OperatorsScreen({
         {list.isLoading ? (
           <Skeleton rows={3} />
         ) : !operators ? null : operators.length ? (
-          <ul className="divide-y divide-line border-y border-line">
+          <ul className="divide-y divide-line">
             {operators.map((operator) => (
               <OperatorRow
                 key={operator.id}
@@ -206,6 +226,7 @@ export function OperatorsScreen({
           />
         )}
       </section>
+      </Panel>
 
       {adding && (
         <AddOperatorDrawer
@@ -216,6 +237,6 @@ export function OperatorsScreen({
           }}
         />
       )}
-    </div>
+    </PageStack>
   );
 }

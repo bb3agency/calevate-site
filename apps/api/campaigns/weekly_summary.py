@@ -179,7 +179,7 @@ async def week_figures(session: AsyncSession, moment: datetime) -> WeekFigures:
     counts = (
         await session.execute(
             text(
-                "SELECT count(*) AS calls, "
+                "SELECT count(*) FILTER (WHERE c.not_placed_reason IS NULL) AS calls, "
                 f"count(*) FILTER (WHERE {ANSWERED_SQL}) AS answered, "
                 "count(*) FILTER (WHERE c.direction = 'outbound' "
                 "AND c.not_placed_reason IS NULL) AS placed_out, "

@@ -162,7 +162,6 @@ export function workspaceFixture(over: Partial<CampaignWorkspace> = {}): Campaig
     source_ids: [],
     proposal: null,
     script: null,
-    script_live_version: null,
     step_outcomes_pending: false,
     step_outcomes_by_owner: false,
     // md5 of nothing: the digest of a campaign with no script yet.

@@ -66,9 +66,9 @@ async def put_through(
     number: int,
     whisper: str,
 ) -> None:
-    """Move the caller into their room, then ring the person into it. Raises only while the caller
-    has not been moved, so a refusal is the plain hand-over's refusal. Once they are moved, a
-    person who cannot be rung ends the room, and the caller goes back to the agent."""
+    """Move the caller into their room, then ring the person into it. Raises only for the move, so a
+    refusal is the plain hand-over's refusal. A move the phone company did not answer for may have
+    been made all the same: whoever finds that it was rings the person with `ring_person`."""
     name = warm.room_name(call_id, number)
     at = warm.addresses(ref, number)
     await warm.keep_whisper(name, whisper)
@@ -81,7 +81,26 @@ async def put_through(
         route="/Call/{id}/",
         json={"legs": "aleg", "aleg_url": at["caller"], "aleg_method": "POST"},
     )
-    await line.stop_streams(safe)
+    await ring_person(
+        line, carrier_call_id, ref=ref, call_id=call_id, to=to, caller_id=caller_id, number=number
+    )
+
+
+async def ring_person(
+    line: PlivoCarrier,
+    carrier_call_id: str,
+    *,
+    ref: str,
+    call_id: UUID,
+    to: E164,
+    caller_id: E164,
+    number: int,
+) -> None:
+    """Ring the person into the room a caller is already waiting in. Never raises for the phone
+    company: a person who cannot be rung ends the room, and the caller goes back to the agent."""
+    name = warm.room_name(call_id, number)
+    at = warm.addresses(ref, number)
+    await line.stop_streams(quote(carrier_call_id, safe=""))
     await _ends_by_itself(name, ref)
     try:
         answered = await line.request(
@@ -179,4 +198,4 @@ async def drop_person(line: PlivoCarrier, name: str) -> None:
         await line.hang_up(leg)
 
 
-__all__ = ["SETTLE_JOB", "drop_person", "end_room", "put_through"]
+__all__ = ["SETTLE_JOB", "drop_person", "end_room", "put_through", "ring_person"]

@@ -25,8 +25,6 @@ from apps.api.engine.catalogue import (
     HostedVoiceListing,
     OwnVoiceKeyState,
     PreviewAudio,
-    VoiceClone,
-    VoiceCloneSample,
 )
 from apps.api.engine.fake import FakeEngine
 from apps.api.main import app
@@ -76,30 +74,10 @@ class OwnKeysEngine(FakeEngine):
             return PreviewAudio(data=WAV, content_type="audio/wav")
         return PreviewAudio(data=MP3, content_type="audio/mpeg")
 
-    async def create_voice_clone(self, sample: VoiceCloneSample) -> VoiceClone:
-        raise NotImplementedError
-
-    async def find_voice_clone(self, voice_id: str) -> VoiceClone | None:
-        return None
-
-    async def delete_voice_clone(self, clone_id: str) -> int:
-        raise NotImplementedError
-
     async def own_key_state(self) -> OwnVoiceKeyState:
         return OwnVoiceKeyState(
             enabled=True, scope="voice", complete=True, using="own", voice_provider="cartesia"
         )
-
-    async def install_own_voice_key(
-        self, *, provider: str, api_key: str, model: str | None
-    ) -> None:
-        return None
-
-    async def enable_own_voice_key(self) -> OwnVoiceKeyState:
-        return await self.own_key_state()
-
-    async def agent_own_voice_key(self, ref: str) -> bool | None:
-        return None
 
     async def set_agent_own_voice_key(self, ref: str, *, on: bool) -> None:
         return None

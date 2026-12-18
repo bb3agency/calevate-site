@@ -148,7 +148,7 @@ export default function SecurityPage() {
               return (
                 <section
                   key={title}
-                  className="flex flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-card"
+                  className="flex flex-col overflow-hidden rounded-xl border border-line bg-surface"
                 >
                   <div className="p-5 sm:p-7">
                     <h3 className={`${HOME.itemTitle} font-semibold text-balance text-ink`}>{title}</h3>
@@ -238,7 +238,7 @@ export default function SecurityPage() {
         <Band id="access" eyebrow="Who can see what" title="Your customers’ data stays yours">
           <div className={`${HOME.contentGap} grid ${HOME.itemGap} lg:grid-cols-[1.1fr_0.9fr] lg:items-start`}>
             <div>
-              <dl className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-surface shadow-card">
+              <dl className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface">
                 {DATA_PROMISES.map(({ term, detail }) => (
                   <div key={term} className="p-5 sm:p-7">
                     <dt className={`${HOME.itemTitle} font-semibold text-balance text-ink`}>{term}</dt>
@@ -293,7 +293,7 @@ export default function SecurityPage() {
             {TESTED_SCENARIOS.map((scenario) => (
               <li
                 key={scenario}
-                className="flex items-center gap-2 rounded-full border border-line bg-app/60 px-4 py-2 text-base font-medium text-ink-muted"
+                className="flex items-center gap-2 rounded-lg border border-line bg-app/60 px-4 py-2 text-base font-medium text-ink-muted"
               >
                 <span aria-hidden className="h-1.5 w-1.5 shrink-0 rounded-full bg-ink/30" />
                 {scenario}

@@ -90,7 +90,6 @@ BULK_JOBS: Final[frozenset[str]] = frozenset(
         # Simulated test conversations and the improvement pass: many model turns each.
         "run_agent_test_conversations",
         "improve_agent_test_run",
-        "run_agent_test_cases",
         # An account's AI-written examples, from a trigger or the daily sweep.
         "generate_business_copy",
         # Walks over every agent of an account, republishing each one it changes.

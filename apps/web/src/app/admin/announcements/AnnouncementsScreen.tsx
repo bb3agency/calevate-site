@@ -2,18 +2,17 @@
 
 import { useId, useState } from "react";
 import { Plus } from "lucide-react";
-import clsx from "clsx";
 
 import { useAdminAccess } from "@/app/admin/access";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { RowMenu } from "@/components/arc/menu";
-import { ADMIN_PAGE_WIDE, HAIRLINE_LIST, StatusPill } from "@/components/admin/kit";
+import { StatusPill } from "@/components/admin/kit";
 import { ConfirmDialog } from "@/components/confirmDialog";
 import { Drawer } from "@/components/console/drawer";
 import { EmptySketch } from "@/components/console/emptySketch";
 import { EmptyState } from "@/components/console/emptyState";
-import { PageHeader } from "@/components/console/pageHeader";
-import { NOTICE_DOT } from "@/components/console/statusPill";
+import { PageTop } from "@/components/console/pageTop";
+import { PageStack, Panel } from "@/components/console/panel";
 import { SegmentedControl } from "@/components/interior/segmented-control";
 import {
   PRIMARY_BUTTON,
@@ -51,11 +50,12 @@ const STATE: Record<AdminAnnouncement["state"], { label: string; tone: NoticeTon
   ended: { label: "Ended early", tone: "neutral" },
 };
 
-const TONE_DOT: Record<AdminAnnouncement["tone"], string> = {
-  info: NOTICE_DOT.neutral,
-  success: NOTICE_DOT.ok,
-  warning: NOTICE_DOT.warn,
-  critical: NOTICE_DOT.stop,
+/** What clients see, so it carries the strip's own colour: blue, green, amber, red. */
+const TONE_PILL: Record<AdminAnnouncement["tone"], NoticeTone> = {
+  info: "info",
+  success: "ok",
+  warning: "warn",
+  critical: "stop",
 };
 
 const TONE_WORD: Record<AdminAnnouncement["tone"], string> = {
@@ -132,16 +132,27 @@ export function AnnouncementsScreen() {
   };
 
   const rows = list.data?.items;
+  const showing = rows?.filter((row) => row.state === "showing").length ?? 0;
+  const scheduled = rows?.filter((row) => row.state === "scheduled").length ?? 0;
   return (
-    <div className={ADMIN_PAGE_WIDE}>
-      <PageHeader
-        description="A one-line message shown across the top of client consoles: news, planned work, or something urgent."
-        meta={
-          list.data ? (
-            <span>
-              {formatCount(list.data.total)} {view === "current" ? "current or scheduled" : "past"}
-            </span>
-          ) : undefined
+    <PageStack>
+      <PageTop
+        summaryPending={list.isLoading}
+        summary={
+          <>
+            {list.data ? (
+              <>
+                <b>
+                  {formatCount(list.data.total)} {view === "current" ? "current or scheduled" : "past"}
+                </b>
+                {view === "current" && list.data.total > 0
+                  ? `: ${formatCount(showing)} showing now, ${formatCount(scheduled)} scheduled`
+                  : ""}
+                .{" "}
+              </>
+            ) : null}
+            A one-line message shown across the top of client consoles: news, planned work, or something urgent.
+          </>
         }
         actions={
           <button
@@ -157,7 +168,7 @@ export function AnnouncementsScreen() {
       />
       <RestrictionNote reason={write.reason} />
 
-      <div className="space-y-4">
+      <Panel className="space-y-4">
         <SegmentedControl
           label="Which announcements"
           value={view}
@@ -191,7 +202,7 @@ export function AnnouncementsScreen() {
             <EmptyState message="No past announcements yet." hint="Announcements move here once they end." />
           )
         ) : (
-          <ul className={HAIRLINE_LIST}>
+          <ul aria-label="Announcements" className="divide-y divide-line">
             {rows.map((row) => (
               <AnnouncementRow
                 key={row.id}
@@ -211,7 +222,7 @@ export function AnnouncementsScreen() {
             The newest {formatCount(rows.length)} of {formatCount(list.data.total)} are shown.
           </p>
         )}
-      </div>
+      </Panel>
 
       <Drawer
         open={editing !== null}
@@ -281,7 +292,7 @@ export function AnnouncementsScreen() {
           </p>
         </ConfirmDialog>
       ) : null}
-    </div>
+    </PageStack>
   );
 }
 
@@ -305,20 +316,15 @@ function AnnouncementRow({
         ? `${formatIST(row.starts_at)} to ${formatIST(row.ends_at)}`
         : `From ${formatIST(row.starts_at)}, until ended`;
   return (
-    <li className="flex items-start gap-3 py-4 sm:px-2">
-      <span
-        aria-hidden
-        className={clsx("mt-2 h-2 w-2 shrink-0 rounded-full", TONE_DOT[row.tone])}
-      />
-      <div className="min-w-0 flex-1 space-y-1">
-        <p className="break-words text-body font-medium text-ink">{row.message}</p>
-        <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-meta text-ink-muted">
-          <StatusPill tone={state.tone}>{state.label}</StatusPill>
-          <span className="min-w-0 break-words">
+    <li className="flex flex-wrap items-start gap-x-4 gap-y-2 py-4 first:pt-0 last:pb-0">
+      <div className="min-w-0 flex-1 basis-72 space-y-1.5">
+        <p className="break-words text-body font-semibold text-ink">{row.message}</p>
+        <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-meta text-ink-muted">
+          <StatusPill tone={TONE_PILL[row.tone]} wrap>
             {TONE_WORD[row.tone]} for {row.audience === "tenant" ? audienceLabel(row) : audienceLabel(row).toLowerCase()}
-          </span>
+          </StatusPill>
+          <span>{span} IST</span>
         </p>
-        <p className="text-meta text-ink-muted">{span} IST</p>
         {row.link_url ? (
           <p className="break-all text-meta text-ink-muted">
             Link: {row.link_label ? `${row.link_label} → ` : ""}
@@ -326,6 +332,8 @@ function AnnouncementRow({
           </p>
         ) : null}
       </div>
+      <div className="flex shrink-0 items-center gap-2">
+      <StatusPill tone={state.tone}>{state.label}</StatusPill>
       {live && canWrite ? (
         <RowMenu
           label={`Actions for the announcement “${row.message.slice(0, 40)}”`}
@@ -335,6 +343,7 @@ function AnnouncementRow({
           ]}
         />
       ) : null}
+      </div>
     </li>
   );
 }

@@ -163,7 +163,7 @@ describe("the call log's live rows", () => {
     expect(screen.queryByText("Call in progress")).toBeNull();
     // The ended row is a link to its call again and carries the outcome's mark.
     await waitFor(() => expect(document.querySelector('a[href*="/calls/live1"]')).not.toBeNull());
-    expect(document.querySelector("[data-kind]")).not.toBeNull();
+    expect(document.querySelector("[data-result]")).not.toBeNull();
     const asked = calls.filter((c) => c.path.startsWith("/v1/calls/live")).length;
     expect(asked).toBe(1);
   });

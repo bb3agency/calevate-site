@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useRef, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 
@@ -78,7 +79,7 @@ export function PaperworkDialog({
   retry?: () => void;
   onClose: () => void;
 }) {
-  const { session } = useClientRealm();
+  const { session, href } = useClientRealm();
   const client = useQueryClient();
   const wants = new Set(kinds);
   const readiness = useAgreementsReadiness(session);
@@ -117,6 +118,13 @@ export function PaperworkDialog({
   const loading =
     readiness.isPending || (wants.has("pledge") && pledge.isPending) || (wants.has("numbers") && numbers.isPending);
   const loadError = readiness.error ?? (wants.has("pledge") ? pledge.error : null) ?? (wants.has("numbers") ? numbers.error : null);
+
+  // Each read that failed, not only the first: the others' refusals are what "Try again" is for.
+  const retryLoad = () => {
+    if (readiness.error) void readiness.refetch();
+    if (wants.has("pledge") && pledge.error) void pledge.refetch();
+    if (wants.has("numbers") && numbers.error) void numbers.refetch();
+  };
 
   const accept = useAsyncAction(
     async () => {
@@ -170,7 +178,7 @@ export function PaperworkDialog({
 
   let body: ReactNode;
   if (loading) body = <Skeleton rows={2} label="Checking what is left to accept" />;
-  else if (loadError) body = <ProblemNotice error={loadError} onRetry={() => void readiness.refetch()} />;
+  else if (loadError) body = <ProblemNotice error={loadError} onRetry={retryLoad} />;
   else if (!canAccept)
     body = (
       <p role="status" className="text-body text-ink">
@@ -204,11 +212,17 @@ export function PaperworkDialog({
               />
             ) : null}
           </ul>
-        ) : blockedNumbers ? (
-          <p className="text-body text-ink">Get a phone number first. Then confirm it.</p>
-        ) : (
+        ) : blockedNumbers ? null : (
           <p className="text-body text-ink">This is already accepted.</p>
         )}
+        {blockedNumbers ? (
+          <div className="space-y-2">
+            <p className="text-body text-ink">Get a phone number first. Then confirm it.</p>
+            <Link href={href(`/c/${session.orgSlug}/phone-number`)} className={SECONDARY_BUTTON} onClick={onClose}>
+              Get a number
+            </Link>
+          </div>
+        ) : null}
         {docs.length > 0 && readiness.data?.acceptance_statement ? (
           <p className="text-meta text-ink-faint">{readiness.data.acceptance_statement}</p>
         ) : null}
@@ -242,7 +256,7 @@ export function PaperworkDialog({
           <button type="button" className={SECONDARY_BUTTON} onClick={onClose}>
             Not now
           </button>
-          {canAccept && !loading && !loadError && !blockedNumbers && (due.length > 0 || retry) ? (
+          {canAccept && !loading && !loadError && (due.length > 0 || (retry && !blockedNumbers)) ? (
             <ActionButton
               status={accept.status}
               retryable={accept.retryable}

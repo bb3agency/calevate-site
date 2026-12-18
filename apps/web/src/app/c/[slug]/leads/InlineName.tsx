@@ -114,7 +114,9 @@ export function InlineName({
   }
 
   return (
-    <span className="block">
+    // A floor under the name: among ten columns the table squeezed "Anjali Reddy" onto two lines
+    // and a long Telugu name onto four.
+    <span className="block min-w-40">
       <span className="flex items-center gap-1.5">
         {/* The lead's own screen, where the timeline lives. The href carries the lead ID
             and never the number — a URL reaches browser history, referrers and access

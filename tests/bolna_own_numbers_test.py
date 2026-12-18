@@ -11,14 +11,16 @@ from __future__ import annotations
 import json
 import uuid
 from collections.abc import Iterator
+from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any
 from uuid import UUID
 
 import httpx
 import pytest
+from apps.api.billing.cost_attestations import AttestedCost
 from apps.api.billing.number_rental import add_months, today_ist
-from apps.api.campaigns import new_number_papers
+from apps.api.campaigns import new_number_papers, number_supply
 from apps.api.campaigns.engine_number_purchase import (
     PurchaseReadiness,
     purchase_engine_number,
@@ -225,6 +227,12 @@ async def test_the_number_is_recorded_at_our_cost_and_its_rent_renews_through_th
     price = await _attested()
     tenant_id = await _client()
     _apply(vendor, "accepted")
+    now = datetime.now(UTC)
+
+    async def rent(*_a: object, **_kw: object) -> AttestedCost:
+        return AttestedCost("bolna_number_month", Decimal("420"), now, now, "ops", "invoice")
+
+    monkeypatch.setattr(number_supply, "attested_cost", rent)
     bought = await _buy(tenant_id, _offered(vendor))
     async with tenant_session(tenant_id) as session:
         row = (
@@ -238,12 +246,13 @@ async def test_the_number_is_recorded_at_our_cost_and_its_rent_renews_through_th
         ).one()
         cost = (
             await session.execute(
-                text("SELECT count(*) FROM usage_events WHERE unit_type = 'number_rental'")
+                text("SELECT unit_cost_paid FROM usage_events WHERE unit_type = 'number_rental'")
             )
-        ).scalar_one()
+        ).scalars()
+        cost = [Decimal(str(value)) for value in cost]
     assert tuple(row[:4]) == ("bolna", True, Decimal("5.0000"), price)
     assert str(row[4]).startswith("bolna:")
-    assert cost == 1, "this month's cost to us is metered at purchase"
+    assert cost == [Decimal("420")], "this month's rent, as attested, metered at purchase"
 
     # The renewal tick runs on the number's next renewal date. Moving `created_at` back
     # instead would move the anchor, and early in a month the period then falls in the

@@ -1,5 +1,7 @@
 "use client";
 
+import { Panel } from "@/components/console/panel";
+import { Section } from "@/components/console/section";
 import { ProblemNotice, Skeleton } from "@/components/ui";
 import type { Session } from "@/lib/api/client";
 import { useLeadCaptured } from "@/lib/api/leadFields";
@@ -21,14 +23,22 @@ import { UNLISTED_NOTE, capturedValue, expectedButUnsaid, unlistedWords } from "
  */
 export function LeadCaptured({ session, leadId }: { session: Session; leadId: string }) {
   const captured = useLeadCaptured(session, leadId);
-  if (captured.isLoading) return <Skeleton rows={2} label="Loading what was captured" />;
+  if (captured.isLoading)
+    return (
+      <Panel>
+        <Skeleton rows={2} label="Loading what was captured" />
+      </Panel>
+    );
   // Asks whether the answer ARRIVED: a paused query (offline) has no error and no data.
   if (captured.error != null || !captured.data) {
     return (
-      <ProblemNotice
-        error={captured.error ?? new Error("What was captured did not load.")}
-        onRetry={() => void captured.refetch()}
-      />
+      <Panel>
+        <ProblemNotice
+          what="What was captured did not load."
+          error={captured.error ?? new Error("What was captured did not load.")}
+          onRetry={() => void captured.refetch()}
+        />
+      </Panel>
     );
   }
   const fields = captured.data.fields;
@@ -37,35 +47,40 @@ export function LeadCaptured({ session, leadId }: { session: Session; leadId: st
   const given = fields.filter((field) => shown(field) !== null);
   const unmentioned = fields.filter((field) => expectedButUnsaid(field, shown(field)));
   return (
-    <div className="space-y-3">
-      {given.length === 0 ? (
-        <p className="text-body text-ink-muted">No details have been given yet.</p>
-      ) : (
-        <dl className="grid grid-cols-1 gap-x-8 border-t border-line pt-1 sm:grid-cols-2">
-          {given.map((field) => (
-            <div key={field.key} className="flex min-w-0 items-baseline justify-between gap-4 border-b border-line py-2.5">
-              <dt className="text-body text-ink-muted">
+    <Section panel title="What they told you">
+      <div className="space-y-3">
+        {given.length === 0 ? (
+          <p className="text-body text-ink-muted">No details have been given yet.</p>
+        ) : (
+          // Each row draws the line above it; the first line falls outside the box and is cut.
+          <div className="overflow-hidden">
+            <dl className="-mt-px grid grid-cols-1 gap-x-8 sm:grid-cols-2">
+              {given.map((field) => (
+                <div key={field.key} className="flex min-w-0 items-baseline justify-between gap-4 border-t border-line py-2.5">
+                  <dt className="text-body text-ink-muted">
+                    {field.label}
+                    {!field.current && <span className="block text-meta text-ink-faint">No longer asked</span>}
+                  </dt>
+                  <dd className="min-w-0 break-words text-right text-body font-semibold text-ink">
+                    {shown(field)}
+                    {unlistedWords(field) && <span className="block text-meta font-normal text-ink-faint">{UNLISTED_NOTE}</span>}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        )}
+        {unmentioned.length > 0 && (
+          <ul aria-label="Not mentioned" className="flex flex-wrap items-center gap-1.5 text-meta">
+            <li className="text-ink-faint">Not mentioned:</li>
+            {unmentioned.map((field) => (
+              <li key={field.key} className="rounded-md bg-surface-muted px-2 py-0.5 text-ink-muted">
                 {field.label}
-                {!field.current && <span className="block text-meta text-ink-faint">No longer asked</span>}
-              </dt>
-              <dd className="min-w-0 break-words text-right text-body font-medium text-ink">
-                {shown(field)}
-                {unlistedWords(field) && <span className="block text-meta font-normal text-ink-faint">{UNLISTED_NOTE}</span>}
-              </dd>
-            </div>
-          ))}
-        </dl>
-      )}
-      {unmentioned.length > 0 && (
-        <ul aria-label="Not mentioned" className="flex flex-wrap items-center gap-1.5 text-meta">
-          <li className="text-ink-faint">Not mentioned:</li>
-          {unmentioned.map((field) => (
-            <li key={field.key} className="rounded-md bg-surface-muted px-2 py-0.5 text-ink-muted">
-              {field.label}
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </Section>
   );
 }

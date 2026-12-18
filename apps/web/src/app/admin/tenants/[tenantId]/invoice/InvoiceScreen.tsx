@@ -5,7 +5,8 @@ import { Printer } from "lucide-react";
 
 import { InvoiceDocument } from "@/components/invoiceDocument";
 import { FIELD_INLINE, PRIMARY_BUTTON, ProblemNotice, Skeleton } from "@/components/ui";
-import { PageHeader } from "@/components/console/pageHeader";
+import { PageTop } from "@/components/console/pageTop";
+import { PageStack, Panel } from "@/components/console/panel";
 import { currentISTMonth, useInvoice, type AdminInvoice } from "@/lib/api/invoice";
 import { useTenant } from "@/lib/api/admin";
 import { useCopilotSurface } from "@/lib/copilot/registry";
@@ -92,12 +93,9 @@ export function InvoiceScreen({ tenantId }: { tenantId: string }) {
   });
 
   return (
-    // A section, so the page header is not a second banner beside the sheet's own header.
-    <section className="space-y-5">
-      <PageHeader
-        className="print:hidden"
-        title="Invoice"
-        description="This client's statement for a billing month."
+    <PageStack>
+      <PageTop
+        summary="This client's statement for a billing month."
         actions={
           <>
             <input
@@ -130,19 +128,31 @@ export function InvoiceScreen({ tenantId }: { tenantId: string }) {
         }
       />
 
-      {invoice.error && <ProblemNotice error={invoice.error} onRetry={() => invoice.refetch()} />}
-
-      {data && <DocumentBlockers data={data} />}
+      {invoice.error && (
+        <Panel>
+          <ProblemNotice error={invoice.error} onRetry={() => invoice.refetch()} />
+        </Panel>
+      )}
 
       {/* A skeleton is not a document and a failure is not a ₹0.00 invoice. */}
       {!data ? (
-        invoice.error ? null : <Skeleton rows={8} />
+        invoice.error ? null : (
+          <Panel>
+            <Skeleton rows={8} />
+          </Panel>
+        )
       ) : (
-        <div ref={sheet} className="max-w-3xl">
-          <InvoiceDocument data={data} />
-        </div>
+        <>
+          <DocumentBlockers data={data} />
+          {/* The sheet stands on the canvas, so a table it scrolls must cover its edges in the paper's white. */}
+          <div className="[--scroll-ground:var(--surface)]">
+            <div ref={sheet} className="max-w-3xl">
+              <InvoiceDocument data={data} />
+            </div>
+          </div>
+        </>
       )}
-    </section>
+    </PageStack>
   );
 }
 
@@ -154,10 +164,8 @@ export function InvoiceScreen({ tenantId }: { tenantId: string }) {
 function DocumentBlockers({ data }: { data: AdminInvoice }) {
   if (data.document_blockers.length === 0) return null;
   return (
-    <section
-      aria-labelledby="invoice-blockers"
-      className="border-l-2 border-line py-1 pl-4 text-body print:hidden"
-    >
+    <Panel className="print:hidden">
+    <section aria-labelledby="invoice-blockers" className="border-l-2 border-chart-warn pl-3 text-body">
       <h3 id="invoice-blockers" className="text-body font-semibold text-ink">
         Not a tax invoice yet
       </h3>
@@ -172,5 +180,6 @@ function DocumentBlockers({ data }: { data: AdminInvoice }) {
         ))}
       </ul>
     </section>
+    </Panel>
   );
 }

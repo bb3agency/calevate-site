@@ -327,6 +327,47 @@ function LineTestCall() {
 }
 
 describe("an inbound line's and a campaign's test call", () => {
+  it("reads again what did not load, so Try again in the dialog does something", async () => {
+    const page = await renderClientPage(<LineTestCall />, {
+      "/v1/me": OWNER_ME,
+      "/v1/inbound-lines/line-1/test-numbers": { numbers: [] },
+      "POST /v1/inbound-lines/line-1/test-call": blocked("outbound_pledge_missing"),
+      "/v1/legal/readiness": LEGAL_READY,
+      "GET /v1/compliance/outbound-pledge": inTurn(
+        problem(500, { title: "Down", detail: "The pledge did not load.", kind: "dependency", retryable: true }),
+        PLEDGE_DUE,
+      ),
+    });
+    fireEvent.change(await screen.findByPlaceholderText("98765 43210"), { target: { value: "9876543210" } });
+    fireEvent.click(screen.getByRole("checkbox", { name: /This number is my own/ }));
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Call me" }));
+    });
+    const dialog = await screen.findByRole("dialog", { name: "Take the no-cold-calls pledge first" });
+    fireEvent.click(await within(dialog).findByRole("button", { name: "Try again" }));
+    expect(await within(dialog).findByText("I take the no-cold-calls pledge")).toBeTruthy();
+    expect(page.calls.filter((c) => c.method === "GET" && c.path === "/v1/compliance/outbound-pledge")).toHaveLength(2);
+  });
+
+  it("offers the way to a number when there is none to confirm yet", async () => {
+    await renderClientPage(<LineTestCall />, {
+      "/v1/me": OWNER_ME,
+      "/v1/inbound-lines/line-1/test-numbers": { numbers: [] },
+      "POST /v1/inbound-lines/line-1/test-call": blocked("a2p_declaration_missing"),
+      "/v1/legal/readiness": LEGAL_READY,
+    });
+    fireEvent.change(await screen.findByPlaceholderText("98765 43210"), { target: { value: "9876543210" } });
+    fireEvent.click(screen.getByRole("checkbox", { name: /This number is my own/ }));
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Call me" }));
+    });
+    const dialog = await screen.findByRole("dialog", { name: "Confirm your calling numbers first" });
+    expect((await within(dialog).findByRole("link", { name: "Get a number" })).getAttribute("href")).toBe(
+      "/c/acme/phone-number",
+    );
+    expect(within(dialog).queryByRole("button", { name: /Accept|Try again/ })).toBeNull();
+  });
+
   it("confirms the calling numbers in place when refused for them, then calls again", async () => {
     const page = await renderClientPage(<LineTestCall />, {
       "/v1/me": OWNER_ME,

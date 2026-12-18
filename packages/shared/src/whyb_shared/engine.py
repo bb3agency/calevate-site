@@ -3414,13 +3414,6 @@ def _how_to_speak(pack: PackChoice | None, cfg: AgentConfig | None = None) -> st
     return guidance
 
 
-#: Said instead of "search before answering" when the script carries facts of its own: the
-#: pinned quick facts and the known facts (`AgentConfig.facts_inline`).
-FACTS_INLINE_GUIDANCE: Final = (
-    "The facts in your script answer what callers ask most: answer from them when they cover it."
-)
-
-
 #: When a search is due besides a business question. A step-by-step call asks none, so an
 #: agent told to search "before answering about the business" never searched (0 of 12 on the
 #: Telugu campaign call of 24 Nov 2026) and, told a menu option was missing, improvised while
@@ -3443,23 +3436,13 @@ def _knowledge_section(cfg: AgentConfig, pack: PackChoice | None = None) -> str:
     before any "I don't know", and the script's quick facts win where the two disagree.
     """
     walks = walks_callers_through(cfg)
-    stuck = f"{STUCK_SEARCH}, " if walks else ""
     stuck_or = f"{STUCK_SEARCH} or " if walks else ""
     tool = f"the {cfg.knowledge_tool} tool" if cfg.knowledge_tool else "your knowledge search"
-    if cfg.facts_inline:
-        # A search is a second model pass before the first word, so with the commonest
-        # facts in the script the model answers from them and searches only what they miss.
-        where = (
-            f"{FACTS_INLINE_GUIDANCE} Search with {tool}, in the caller's words and the plain "
-            f"English name, only for what they do not cover, {stuck}and before saying you do "
-            "not know."
-        )
-    else:
-        where = (
-            f"Search with {tool}, in the caller's words and the plain English name, "
-            f"{stuck_or}before answering about the business beyond the facts here or saying "
-            "you do not know."
-        )
+    where = (
+        f"Search with {tool}, in the caller's words and the plain English name, "
+        f"{stuck_or}before answering about the business beyond the facts here or saying "
+        "you do not know."
+    )
     # Said elsewhere and not here: that the quick facts win (their own `[QUICK FACTS]` lead),
     # and what to say when nothing answers (the cannot-help rules after the script). Never
     # guessing a price or an offer is named here (D-849) beside what the cannot-help rules
@@ -4552,11 +4535,6 @@ class AgentConfig(BaseModel):
     #: too); None, on the engine's own model. Kept off `ModelConfig` for `engine_model_id`'s
     #: reason.
     engine_own_model: str | None = None
-    #: The script carries facts the model should answer from before searching: the pinned
-    #: quick facts and the known facts (`apps/api/agents/hot_facts.py`). Set at publish only
-    #: while the console's `hot_facts_enabled` is on. Excluded from every dump for
-    #: `detect_machines`' reason.
-    facts_inline: bool = Field(default=False, exclude=True)
     webhook_url: str | None = None
     max_call_duration_s: int = 600
     #: The in-call ACTION tools this agent exposes to the LLM (the ACTIONS feature). Empty
@@ -6072,6 +6050,16 @@ class RecallOutcome(StrEnum):
 HandoffLegOutcome = Literal["connected", "unreached", "in_progress", "unknown"]
 
 
+class PhoneLeg(BaseModel):
+    """The second leg of a call put through to the business's own phone because no agent of ours
+    could have it."""
+
+    #: The caller's whole leg, once the phone company has said it is over.
+    caller_s: int | None = None
+    #: The phone's. None: it was rung and the phone company never said for how long.
+    person_s: int | None = None
+
+
 class HandoffLeg(BaseModel):
     """The SECOND call leg — the one the ENGINE placed to a human when the agent handed
     the caller over (D-533).
@@ -6198,6 +6186,11 @@ class ExecutionSnapshot(BaseModel):
     #: Characters the engine sent to the voice to be spoken, cut-off sentences, greeting and
     #: fillers included: what a voice provider bills. None when the engine reported none.
     tts_characters: int | None = None
+    #: The caller reached a message saying the call cannot be taken (the account's credit had run
+    #: out, or the agent is stopped) and not the client's agent, so the client is not charged.
+    #: None from an engine that does not say, whose calls are placed by our own record of when
+    #: the agent was stopped.
+    turned_away: bool | None = None
     #: What the engine billed this call as. None when it reported nothing: a booked call that
     #: has not rung, a listing row from before the engine put billing on its list, an engine
     #: that does not say.
@@ -6261,6 +6254,9 @@ class ExecutionSnapshot(BaseModel):
     #: transfer object — which is every call that was never handed over, and is NOT the
     #: same as a leg that failed (`outcome="unreached"`).
     handoff: HandoffLeg | None = None
+    #: The business's own phone, rung for a caller our loop could not take or lost. Our cost and
+    #: never the client's.
+    phone_leg: PhoneLeg | None = None
 
 
 #: Why an adapter could not promise the listing was the whole window. Values are a
@@ -7051,7 +7047,6 @@ __all__ = [
     "EARLIER_CALLS_VARIABLE",
     "EMBEDDING_MODELS",
     "ENGINE_MEMORY_RULE",
-    "FACTS_INLINE_GUIDANCE",
     "FORWARDED_LINE_RULE",
     "LAYER_SEPARATOR",
     "NAME_LINE",

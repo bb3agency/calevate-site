@@ -7,12 +7,16 @@ import {
   PRIMARY_BUTTON,
   ProblemNotice,
   SECONDARY_BUTTON,
+  formatINRExact,
   Skeleton,
 } from "@/components/ui";
 import { Chooser, ChooserItem } from "@/components/console/chooser";
 import { Drawer } from "@/components/console/drawer";
-import { PageHeader } from "@/components/console/pageHeader";
+import { PageTop } from "@/components/console/pageTop";
+import { InOrder, PageColumns, PageStack, Panel } from "@/components/console/panel";
 import { useAdminAccess } from "@/app/admin/access";
+import { resetIfSettled } from "@/app/admin/resetIfSettled";
+import { minutesLine } from "@/components/admin/credit";
 import { adminSession, useTenant } from "@/lib/api/admin";
 import {
   useCredits,
@@ -32,7 +36,7 @@ import { PaidStatusPanel } from "./PaidStatusPanel";
 import { RecordForm } from "./RecordForm";
 import { RefundPanel } from "./RefundPanel";
 import { RestatementForm } from "./RestatementForm";
-import { TrialPanel } from "./TrialPanel";
+import { TrialCallPanel, TrialPanel } from "./TrialPanel";
 import { WalletHistory } from "./WalletHistory";
 import { CorrectionCard, LedgerUnreadable, WalletSummary } from "./WalletSummary";
 
@@ -76,6 +80,13 @@ export function CreditsScreen({ tenantId }: { tenantId: string }) {
     "sell one of this client's lots at another pack's rates",
   );
   const [act, setAct] = useState<Act | null>(null);
+  /** Opens a write. What the last one answered belongs to it, and would sit above an empty form. */
+  const open = (next: Act) => {
+    resetIfSettled(save);
+    resetIfSettled(correct);
+    resetIfSettled(restate);
+    setAct(next);
+  };
 
   const state = ledgerState(ledger, act !== null);
 
@@ -110,49 +121,83 @@ export function CreditsScreen({ tenantId }: { tenantId: string }) {
   });
 
   // Tests render this page without the tenant layout; the layout owns the real guards.
-  if (!tenant) return <Skeleton rows={6} />;
+  if (!tenant)
+    return (
+      <Panel>
+        <Skeleton rows={6} />
+      </Panel>
+    );
   const clientName = tenant.name;
 
+  const minutes = minutesLine(tenant);
+
   return (
-    <div className="max-w-4xl space-y-10">
-      <PageHeader
-        title="Credits"
-        description="Every line is permanent: a mistake is fixed by adding an entry, never by changing one."
+    <PageStack>
+      <PageTop
+        summary={
+          <>
+            {state.status === "read" ? (
+              <>
+                <b>{formatINRExact(state.wallet.balance_inr)}</b> on the wallet
+                {minutes ? (
+                  <>
+                    , about <b>{minutes}</b>
+                  </>
+                ) : null}
+                .{" "}
+              </>
+            ) : null}
+            Every line is permanent: a mistake is fixed by adding an entry, never by changing one.
+          </>
+        }
+        actions={
+          state.status === "read" ? (
+            <>
+              <button type="button" className={SECONDARY_BUTTON} onClick={() => open({ kind: "choose" })}>
+                Fix or adjust
+              </button>
+              <button type="button" className={PRIMARY_BUTTON} onClick={() => open({ kind: "record" })}>
+                Record a payment
+              </button>
+            </>
+          ) : undefined
+        }
       />
 
-      {ledger.error && <ProblemNotice error={ledger.error} onRetry={() => ledger.refetch()} />}
+      {ledger.error && (
+        <Panel>
+          <ProblemNotice error={ledger.error} onRetry={() => ledger.refetch()} />
+        </Panel>
+      )}
 
       {state.status === "loading" ? (
-        <Skeleton rows={6} />
+        <Panel>
+          <Skeleton rows={6} />
+        </Panel>
       ) : state.status === "unreadable" ? (
         <LedgerUnreadable />
       ) : (
         <>
-          <WalletSummary
-            wallet={state.wallet}
-            tenant={tenant}
-            actions={
-              <>
-                <button
-                  type="button"
-                  className={SECONDARY_BUTTON}
-                  onClick={() => setAct({ kind: "choose" })}
-                >
-                  Fix or adjust
-                </button>
-                <button
-                  type="button"
-                  className={PRIMARY_BUTTON}
-                  onClick={() => setAct({ kind: "record" })}
-                >
-                  Record a payment
-                </button>
-              </>
+          <PageColumns
+            mixed
+            side={
+              <InOrder place={3}>
+                <TrialPanel tenantId={tenantId} clientName={clientName} />
+              </InOrder>
             }
-          />
-          <PaidStatusPanel tenantId={tenantId} clientName={clientName} />
-          <TrialPanel tenantId={tenantId} clientName={clientName} />
-          <WalletHistory wallet={state.wallet} onAct={setAct} />
+          >
+            <InOrder place={1}>
+              <WalletSummary wallet={state.wallet} tenant={tenant} />
+            </InOrder>
+            <InOrder place={2}>
+              <PaidStatusPanel tenantId={tenantId} clientName={clientName} />
+            </InOrder>
+            <InOrder place={4}>
+              <TrialCallPanel tenantId={tenantId} clientName={clientName} />
+            </InOrder>
+          </PageColumns>
+          {/* As broad as the page: seven columns, and a bank reference that must be read whole. */}
+          <WalletHistory wallet={state.wallet} onAct={open} />
 
           <Drawer
             open={act !== null}
@@ -167,7 +212,7 @@ export function CreditsScreen({ tenantId }: { tenantId: string }) {
                 wallet={state.wallet}
                 tenantId={tenantId}
                 clientName={clientName}
-                onAct={setAct}
+                onAct={open}
                 mutations={{ save, correct, restate }}
                 statuses={{
                   save: saveFeedback.status,
@@ -185,7 +230,7 @@ export function CreditsScreen({ tenantId }: { tenantId: string }) {
           the one who has just credited the wrong account and come back to a screen that
           will not load. */}
       <CorrectionCard />
-    </div>
+    </PageStack>
   );
 }
 

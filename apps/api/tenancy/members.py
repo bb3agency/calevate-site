@@ -29,6 +29,8 @@ granted, or a write that records who granted it. The CRUD is incidental.
 6. an invitation replayed after revocation or use — revocation DELETES the row, and the
    burn is already a CAS on `used_at IS NULL` (`admin.service.accept_invitation`).
 7. two owners demoting each other concurrently — `lock_owner_ids`, below.
+8. a removed or demoted owner coming back through an invitation they sent before —
+   `_withdraw_invitations_from`.
 
 ## What is deliberately NOT here
 
@@ -47,6 +49,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.api_keys.service import revoke_keys_made_by
 from apps.api.core.errors import ProblemError
+from apps.api.core.logging import get_logger
 from apps.api.core.rbac import ROLE_PERMISSIONS
 from apps.api.db.result import rowcount_of
 
@@ -57,6 +60,8 @@ from apps.api.tenancy.models import MEMBER_ROLES
 
 if TYPE_CHECKING:
     from apps.api.admin.service import ResentInvitation
+
+log = get_logger(__name__)
 
 __all__ = [
     "MEMBER_ROLES",
@@ -193,6 +198,20 @@ def _assert_an_owner_remains(owner_ids: set[UUID], losing_owner: UUID) -> None:
     )
 
 
+async def account_is_open(session: AsyncSession, tenant_id: UUID) -> bool:
+    """Whether the account still runs: not closed (`churned`, its data waiting out the grace
+    period) and not erased. Nobody can sign in to one that is not, so work queued before it
+    closed has nobody left to do it for."""
+    found = await session.execute(
+        text(
+            "SELECT 1 FROM organizations WHERE id = :tid AND deleted_at IS NULL "
+            "AND status <> 'churned'"
+        ),
+        {"tid": tenant_id},
+    )
+    return found.first() is not None
+
+
 async def acting_member_role(session: AsyncSession, user_id: UUID) -> str | None:
     """The role work queued by this person runs with now, or None if it must not run.
 
@@ -214,6 +233,22 @@ async def acting_member_role(session: AsyncSession, user_id: UUID) -> str | None
         )
     ).scalar_one_or_none()
     return None if role is None else str(role)
+
+
+async def _withdraw_invitations_from(session: AsyncSession, inviter: UUID) -> None:
+    """Delete the unused invitations `inviter` sent, when they stop being someone who may
+    send them. An invitation is a key to the account: one an owner sent to another address of
+    their own would otherwise let them back in, as owner, after they were removed."""
+    withdrawn = rowcount_of(
+        await session.execute(
+            text("DELETE FROM invitations WHERE created_by = :u AND used_at IS NULL"),
+            {"u": inviter},
+        )
+    )
+    if withdrawn:
+        log.info(
+            "member_invitations_withdrawn", extra={"user_id": str(inviter), "count": withdrawn}
+        )
 
 
 async def _member_role(session: AsyncSession, user_id: UUID) -> str:
@@ -315,6 +350,8 @@ async def assign_member_role(
             "This person's role was changed by someone else while you were looking.",
             remediation="Reload the team list and try again.",
         )
+    if "org:manage" not in ROLE_PERMISSIONS[new_role]:
+        await _withdraw_invitations_from(session, target_user_id)
     return current
 
 
@@ -391,6 +428,7 @@ async def remove_member(
     # Their API keys are revoked, not merely suspended by the missing membership: that check
     # lifts if they are invited back, and the keys they hold would work again.
     await revoke_keys_made_by(session, creator=target_user_id, revoked_by=actor_user_id)
+    await _withdraw_invitations_from(session, target_user_id)
     return role, int(still_assigned)
 
 

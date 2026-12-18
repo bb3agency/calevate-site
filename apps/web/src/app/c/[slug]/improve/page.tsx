@@ -11,8 +11,11 @@ import { MistakePatternsCard } from "@/components/improve/account/MistakePattern
 import { NumberHealthCard } from "@/components/improve/account/NumberHealthCard";
 import { PipFixesCard } from "@/components/improve/account/PipFixesCard";
 import { WeeklySummaryCard } from "@/components/improve/account/WeeklySummaryCard";
-import { PageHeader } from "@/components/console/pageHeader";
-import { RestrictionNote } from "@/components/ui";
+import { percent } from "@/components/improve/ImproveCard";
+import { PageTop } from "@/components/console/pageTop";
+import { InOrder, PageColumns, PageStack, Panel } from "@/components/console/panel";
+import { RestrictionNote, formatINR } from "@/components/ui";
+import { useAccountImprove } from "@/lib/api/accountImprove";
 import { useMe } from "@/lib/api/hooks";
 import { useClientRealm } from "@/lib/api/session";
 
@@ -22,8 +25,9 @@ import { useClientRealm } from "@/lib/api/session";
  * broken or blocked. Each card shows a pattern and links down to the campaign or line whose
  * own Improve holds the control; nothing here copies one.
  *
- * Order: the week in a paragraph first, then the comparison that names what works, then the
- * patterns that span holders, then counts that open other pages, then the feed of changes.
+ * The week and the comparison that names what works lead; beside them what is waiting on the
+ * owner: people to ring back, a number fewer people answer, questions to teach. The patterns, the
+ * cost and the feed of changes follow. On a phone the people waiting come straight after the week.
  */
 export default function ImprovePage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = use(params);
@@ -31,22 +35,83 @@ export default function ImprovePage({ params }: { params: Promise<{ slug: string
   const me = useMe(session);
   const refused = me.data !== undefined && !me.data.permissions.includes("leads:read");
   if (refused) {
-    return <RestrictionNote reason="Your role cannot see how your campaigns are doing." />;
+    return (
+      <Panel>
+        <RestrictionNote reason="Your role cannot see how your campaigns are doing." />
+      </Panel>
+    );
   }
   return (
-    <div className="max-w-5xl space-y-5 pb-12">
-      <PageHeader description="What would make your results better, across all your campaigns and lines." />
-      <WeeklySummaryCard />
-      <CompareCard slug={slug} />
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-        <NumberHealthCard slug={slug} />
-        <MistakePatternsCard slug={slug} />
-        <KnowledgeGapsCard slug={slug} />
-        <CostPerResultCard />
-        <FollowUpsCard slug={slug} />
-        <ContactHealthCard slug={slug} />
-      </div>
-      <PipFixesCard slug={slug} />
-    </div>
+    <>
+      <ImproveTop />
+      <PageStack>
+        <PageColumns
+          mixed
+          side={
+            <>
+              <InOrder place={2}>
+                <FollowUpsCard slug={slug} />
+              </InOrder>
+              <InOrder place={4}>
+                <NumberHealthCard slug={slug} />
+              </InOrder>
+              <InOrder place={5}>
+                <KnowledgeGapsCard slug={slug} />
+              </InOrder>
+              <InOrder place={8}>
+                <ContactHealthCard slug={slug} />
+              </InOrder>
+            </>
+          }
+        >
+          <InOrder place={1}>
+            <WeeklySummaryCard />
+          </InOrder>
+          <InOrder place={3}>
+            <CompareCard slug={slug} />
+          </InOrder>
+          <InOrder place={6}>
+            <MistakePatternsCard slug={slug} />
+          </InOrder>
+          <InOrder place={7}>
+            <CostPerResultCard />
+          </InOrder>
+          <InOrder place={9}>
+            <PipFixesCard slug={slug} />
+          </InOrder>
+        </PageColumns>
+      </PageStack>
+    </>
+  );
+}
+
+/** What a result costs and which campaign does best, from the read the cards share. */
+function ImproveTop() {
+  const { session } = useClientRealm();
+  const read = useAccountImprove(session);
+  const compare = read.data?.compare;
+  const best = compare?.holders.find((holder) => holder.id === compare.best_id);
+  const perGoal = compare?.total_cost_per_goal_inr ?? null;
+  return (
+    <PageTop
+      summaryPending={read.isLoading}
+      summary={
+        read.isLoading ? undefined : (
+          <>
+            {perGoal !== null ? (
+              <>
+                <b>{formatINR(perGoal)} per goal</b> in the last {read.data?.window_days} days.{" "}
+              </>
+            ) : null}
+            {best && best.goal_rate !== null ? (
+              <>
+                Best: {best.name}, <b>{percent(best.goal_rate)}</b> reach the goal.{" "}
+              </>
+            ) : null}
+            What would make your results better, across all your campaigns and lines.
+          </>
+        )
+      }
+    />
   );
 }

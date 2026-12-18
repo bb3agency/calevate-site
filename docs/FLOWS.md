@@ -579,7 +579,7 @@ finishes the job on the first attempt, so `max_tries` counts nothing for it.
 
 Client (owner, or staff the owner lets curate) pastes text → chunk → approved on
 submission, with no human step (D-658) → `publish_kb_source` worker job (outbox, same
-transaction as the submission) → version bump → engine KB sync → T0 recompilation → live.
+transaction as the submission) → version bump → our own store (`kb_chunks`) → T0 recompilation → live.
 A document or link takes the same path through `ingest_kb_source`, read first; text a
 model read off a photograph is no longer held for the owner's confirmation. A submission
 nobody in the account made — a view-as operator's, an intake seed, a NEW version the
@@ -599,9 +599,7 @@ Rollback = republish an earlier version (the archived row;
 eligibility is `approved_at IS NOT NULL`, never the current `status`, or the recovery
 path refuses the only rows it exists for).
 
-**Three steps this line used to name are not in it, and each is absent for a different
-reason.** They were removed rather than left as a flow nobody walks — a promised step
-that does not exist is read by the next reader as a step somebody forgot to call.
+**Two steps that are not in it, and why.**
 
 - **"uploads doc / submits URL" and "parse" on the text route.** `kb.service.submit_source`
   chunks the pasted body and nothing else, and a submission naming `kind="url"` or
@@ -609,59 +607,22 @@ that does not exist is read by the next reader as a step somebody forgot to call
   `POST /v1/kb/uploads` stores the bytes and `ingest_kb_source` (`workers/kb_ingest.py`,
   D-534) reads them through the conversion lane (`whyb_shared.document_ingest`,
   `workers/document_text.py`, `workers/document_ocr.py`) before publishing.
-- **"embeddings".** D-28 moved retrieval to a managed API service and D-33 keeps v1's
-  in-call retrieval on the ENGINE's built-in knowledge base, so there is no embedding step
-  of ours to run — `attach_kb` hands the text over and the engine indexes it. Closes (as a
-  real step) only if the D-28 bake-off puts in-call retrieval on the managed provider.
-- **"regression smoke (3 canned questions answered from new content)".** This one cannot
-  be built on our side at all, and the reason is the same one that leaves
-  `kb_retrieval_logs` without a producer (`apps/api/kb/models.py`): **we have no way to
-  ask the engine's knowledge base a question.** Retrieval happens inside the engine's
-  pipeline (D-33); `VoiceEngine` exposes `attach_kb`/`detach_kb`/`list_kb` — ingestion and
-  bookkeeping — and neither `CallEvent` nor `ExecutionSnapshot` carries a retrieval query,
-  tier or score. The only instrument that would answer "is the new content retrievable"
-  is a live PSTN call, which is pilot gate 8's Telugu retrieval probe
-  (`scripts/pilot/knowledge.py::probe_telugu_retrieval`), not a per-publish step. What
-  publish DOES verify is the half it can see: the withdrawal of every superseded copy is
-  confirmed (below), and the T0 recompile mints a new prompt version carrying the newly
-  live facts. `tests/kb_flow_promises_test.py` fails the day this paragraph and the code
-  disagree.
+- **"regression smoke (3 canned questions answered from new content)".** No publish step asks the
+  agent anything. `kb_retrieval_logs` has no producer (`apps/api/kb/models.py`), and an owner checks
+  an answer by typing to the agent or ringing it. `tests/kb_flow_promises_test.py` fails the day this
+  paragraph and the code disagree.
 
-**Engine KB sync is ATTACH-then-detach, and a failed detach aborts the publish (D-41,
-REVERSED BY D-488).** Archiving a row only changes our tables; what the caller hears is
-what the ENGINE holds, so every superseded copy — including this source's own previously
-attached one — is withdrawn as part of the publish, and a withdrawal that is not
-confirmed aborts it. What changed in D-488 is the ORDER and not that rule. D-41 detached
-first and priced the gap at "one request of silence", which was true while `attach_kb` was
-a single call. On a real engine it is an upload plus an indexing wait the vendor publishes
-no bound for (ours allows three minutes), so detaching first would leave the agent with no
-copy of that source — answering T4 "I don't know" — for the whole of it, on every
-republish. The engine references knowledge by a LIST, so an overlap is expressible and a
-gap is not avoidable any other way.
+**No engine keeps a copy (D-1097).** `kb/service.publish_source` archives the previous version of the
+name and activates this one, writes its chunks to `kb_chunks` (`project_chunks`), recompiles the hot
+facts of every agent of the client (`recompile_t0`, which mints a prompt version only where the block
+changed and publishes only an agent already live) and gives each agent the `search_knowledge` action
+while there is something to find. All of it is one transaction, so a call answers from the old version
+or the new one and never from neither. The vectors are written afterwards by
+`workers/kb_embeddings`; until then the store is searched by words. During a call the agent asks it
+through `worker/in_call_knowledge.py`.
 
-**So the window MOVED rather than closed, and it is stated rather than implied: for the
-length of one detach round trip the agent can retrieve from either version.** A stale
-price for one round trip beats no answer for one round trip, and beats no answer for three
-minutes by much more. If the detach fails, the copy the publish just attached is removed
-again and the previously approved version — still attached, still the one a human signed
-off — stays live; the client loses the update and is told so. Publishing over a version we
-could not retract is still the defect, and dropping the old while publishing nothing is
-still an outage.
-
-**A re-publish of unchanged content uploads nothing.** There is no update route on the
-engine's knowledge base, so `attach_kb` is a CREATE that mints a fresh handle every time
-and de-duplicates nothing. The publisher keys on a SHA-256 of the rendered document stored
-beside the handle, so a sweep re-drive, a retry after a timeout and a rollback onto
-the version already live cost nothing instead of stacking a second billed copy that the
-first handle could never name again.
-
-**A file is never refused for its symbols (D-925).** Before the coverage check,
-`kb/pdf_render._drawable` writes an arrow the font lacks as `->`, `<-` or `<->` (so a step
-order survives) and leaves out any other symbol, punctuation mark, format character or
-variation selector the font cannot draw (emoji, menu glyphs, box drawing), in the body and
-the source name. Letters, digits and vowel signs of a script the font lacks are still
-refused, because leaving them out would lose words. The client is never asked to edit
-their own file for a symbol.
+**A file is never refused for its symbols (D-925) or its script.** Nothing is drawn from the words any
+more, so a font has no say in them.
 
 **Retired with the agent's own script (D-997, 16 Nov 2026).** Nothing queues the suggestion
 below any more, and the Knowledge page's "Use in call scripts" is gone: an agent has no

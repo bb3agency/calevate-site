@@ -56,6 +56,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from apps.api.agents import lifecycle
 from apps.api.agents.languages import BUILT_LANGUAGES, LANGUAGE_LABELS, OfferedLanguage
 from apps.api.agents.models import AGENT_DIRECTIONS, AgentDirection
+from apps.api.agents.service import publish_agent
 from apps.api.agents.starters import JOB_DIRECTION, STARTER_JOBS, StarterJob
 from apps.api.campaigns import service as campaigns_service
 from apps.api.copilot.actions import (
@@ -593,6 +594,9 @@ class _AgentPublishArgs(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     agent_id: UUID
+    #: Set by the planner for an agent that is live already: send it to the phone system again,
+    #: which is the fix when what callers reach is not what was saved.
+    again: bool = False
 
 
 async def _plan_agent_publish(
@@ -614,6 +618,20 @@ async def _plan_agent_publish(
     del actor
     parsed = parse_args(_AgentPublishArgs, args)
     name, status = await _agent_name_and_status(session, parsed.agent_id)
+    if status == "live":
+        return Plan(
+            object_id=str(parsed.agent_id),
+            title="Put this agent live again",
+            summary=(
+                f"“{name}” is live already. This sends what you saved to the phone system "
+                "again and checks that it took it."
+            ),
+            current="live",
+            proposed="live, sent again",
+            cost=None,
+            reversal="Nothing you saved changes. You can switch it off from the Agents screen.",
+            args={"agent_id": str(parsed.agent_id), "again": True},
+        )
     return Plan(
         object_id=str(parsed.agent_id),
         title="Put this agent on the phone",
@@ -645,8 +663,25 @@ async def _execute_agent_publish(
     truthful-answer directive. An agent with no script is refused by name
     (`agent_has_no_script`); a closed account is refused before the vendor is touched. This
     module adds nothing to that and takes nothing away.
+
+    An agent that is live already is published again (`publish_agent`): `activate_agent` is a
+    no-op on it, which would leave a drifted line as it is.
     """
     parsed = parse_args(_AgentPublishArgs, args)
+    if parsed.again:
+        _name, status = await _agent_name_and_status(session, parsed.agent_id)
+        if status != "live":
+            raise WriteRefusedError(
+                f"that agent is {status} now, so it was not sent again",
+                plain="That agent was switched off since this was shown.",
+            )
+        await publish_agent(session, tenant_id=actor.tenant_id, agent_id=parsed.agent_id)
+        return Executed(
+            applied=True,
+            detail="That agent was sent to the phone system again, and it took it.",
+            audit_summary={"agent_id": str(parsed.agent_id), "status": "live", "again": True},
+            audit_action="agent.published",
+        )
     result = await lifecycle.activate_agent(
         session, tenant_id=actor.tenant_id, agent_id=parsed.agent_id
     )

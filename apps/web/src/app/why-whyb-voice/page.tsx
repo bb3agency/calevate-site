@@ -158,7 +158,7 @@ export default function WhyWhybPage() {
             {BEYOND.map(({ title, body, figure, span }) => (
               <section
                 key={title}
-                className={`flex min-w-0 flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-card ${HOME.panelLift} ${span}`}
+                className={`flex min-w-0 flex-col overflow-hidden rounded-xl border border-line bg-surface ${HOME.panelLift} ${span}`}
               >
                 <div className="p-5 sm:p-7">
                   <h3 className={`${HOME.itemTitle} font-semibold text-balance text-ink`}>{title}</h3>
@@ -190,7 +190,7 @@ export default function WhyWhybPage() {
                 // Each item spans two rows of the list's grid and shares them (subgrid), so
                 // the three screens get one height per row and the numbered copy beneath
                 // starts on one line instead of wherever its own screen happened to end.
-                className="row-span-2 grid min-w-0 grid-cols-1 grid-rows-subgrid gap-0 overflow-hidden rounded-2xl border border-line bg-app/60 shadow-card"
+                className="row-span-2 grid min-w-0 grid-cols-1 grid-rows-subgrid gap-0 overflow-hidden rounded-xl border border-line bg-app/60"
               >
                 <MockStage className="flex flex-col justify-center border-b border-line p-4 sm:p-6">
                   {figure}

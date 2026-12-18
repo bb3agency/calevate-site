@@ -98,9 +98,29 @@ class Owner:
 
 
 async def owner_of(complaint: CarrierComplaint) -> Owner | None:
-    """The business whose call it was: the call itself when the carrier matched one of our
-    loop's, else whoever holds the number now. A number given back since has no owner we can
-    name, and the caller of this says so to the operator."""
+    """The business whose call it was: the one the complaint is already filed under, else the
+    call itself when the carrier matched one of our loop's, else whoever holds the number now.
+    A number given back since has no owner we can name, and the caller of this says so to the
+    operator.
+
+    The complaint's own row first, because the carrier tells us of one again for a month (each
+    change, and the daily sweep) and the number may have been given back or rented to another
+    business meanwhile."""
+    async with untenanted_session() as session:
+        filed = (
+            await session.execute(
+                text(
+                    "SELECT tenant_id, call_id FROM carrier_complaints "
+                    "WHERE carrier = :carrier AND reference_id = :ref"
+                ),
+                {"carrier": CARRIER, "ref": complaint.reference_id},
+            )
+        ).first()
+    if filed is not None:
+        return Owner(
+            tenant_id=UUID(str(filed[0])),
+            call_id=None if filed[1] is None else UUID(str(filed[1])),
+        )
     if complaint.carrier_call_id:
         async with voice_call_session(complaint.carrier_call_id) as session:
             row = (
@@ -482,7 +502,9 @@ async def note_proof_sent(
     await session.execute(
         text(
             "UPDATE carrier_complaints SET status = 'proof_submitted', proof_sent_at = now(), "
-            "proof_sent_by = :by, rejection_reason = NULL, updated_at = now() WHERE id = :id"
+            "proof_sent_by = :by, rejection_reason = NULL, updated_at = now() "
+            # The carrier's verdict may have landed while the file was going up.
+            "WHERE id = :id AND status IN ('open', 'rejected')"
         ),
         {"id": complaint_id, "by": sent_by},
     )

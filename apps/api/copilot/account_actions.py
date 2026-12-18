@@ -817,7 +817,10 @@ async def _plan_member_remove(
     return Plan(
         object_id=str(parsed.user_id),
         title="Remove a team member",
-        summary=f"{name} loses access to this account at once. Leads they own keep their name.",
+        summary=(
+            f"{name} loses access to this account at once, and invitations they sent that "
+            "nobody has used stop working. Leads they own keep their name."
+        ),
         current=held,
         proposed="Removed",
         cost=None,

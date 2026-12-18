@@ -266,7 +266,7 @@ def _erased(
     if recalled:
         statements.append(
             f"{_plural(recalled, 'booked call')} to this person that had not yet connected "
-            "— the voice platform was asked to call them off before they ring."
+            "— asked to be called off before they ring."
         )
     return statements
 
@@ -351,7 +351,7 @@ def _kb_sentence(matched: int | None) -> str:
     return (
         f"{_plural(matched, 'uploaded knowledge document')} mention this number. They "
         "were not changed by this request: removing the person from them is a manual "
-        "step, in WHYB Voice and on the voice platform's copy of the same source."
+        "step, in WHYB Voice and on any voice platform's copy of the same source."
     )
 
 

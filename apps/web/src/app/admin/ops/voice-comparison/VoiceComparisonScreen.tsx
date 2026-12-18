@@ -4,8 +4,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Download, Pause, Play } from "lucide-react";
 
 import { ActionButton, useActionFeedback, useAsyncAction } from "@/components/arc/feedback";
+import { PageColumns } from "@/components/console/panel";
+import { Section } from "@/components/console/section";
 import {
-  Card,
   FIELD,
   FIELD_HINT,
   FIELD_LABEL,
@@ -19,6 +20,8 @@ import { AGENT_LANGUAGES, LANGUAGE_NAMES, baseOf, languageLabel } from "@/lib/la
 import { lookup } from "@/lib/lookup";
 import {
   MAX_PAIRS,
+  MAX_SENTENCES,
+  MAX_SENTENCE_CHARS,
   MAX_VOICES_PER_PROVIDER,
   downloadRoundCsv,
   pairCount,
@@ -50,8 +53,8 @@ const SCORES = [1, 2, 3, 4, 5] as const;
 export function VoiceComparisonScreen({ enabled }: { enabled: boolean }) {
   const [roundId, setRoundId] = useState<string | null>(null);
   return (
-    <>
-      <SetupCard enabled={enabled} />
+    // The set-up is two yes-or-no lines: it stands beside the work, not above it.
+    <PageColumns side={<SetupCard enabled={enabled} />}>
       {roundId ? (
         <RoundPanel roundId={roundId} onClose={() => setRoundId(null)} />
       ) : (
@@ -60,7 +63,7 @@ export function VoiceComparisonScreen({ enabled }: { enabled: boolean }) {
           <RoundsCard enabled={enabled} onOpen={setRoundId} />
         </>
       )}
-    </>
+    </PageColumns>
   );
 }
 
@@ -70,7 +73,7 @@ function SetupCard({ enabled }: { enabled: boolean }) {
   const setup = useComparisonSetup(enabled);
   const data = setup.data;
   return (
-    <Card title="Set-up">
+    <Section panel title="Set-up">
       {setup.error ? (
         <ProblemNotice
           error={setup.error}
@@ -93,7 +96,7 @@ function SetupCard({ enabled }: { enabled: boolean }) {
           )}
         </div>
       )}
-    </Card>
+    </Section>
   );
 }
 
@@ -167,7 +170,7 @@ function NewRoundCard({
   const defaults = useComparisonSentences(enabled, language);
 
   return (
-    <Card title="New round">
+    <Section panel title="New round">
       <label className="mb-5 block max-w-xs">
         <span className={FIELD_LABEL}>Language</span>
         <select className={FIELD} value={language} onChange={(event) => setLanguage(event.target.value)}>
@@ -200,7 +203,7 @@ function NewRoundCard({
           onStarted={onStarted}
         />
       )}
-    </Card>
+    </Section>
   );
 }
 
@@ -226,7 +229,16 @@ function NewRoundForm({
   const lines = sentenceLines(sentences);
   const pairs = pairCount(cartesia.length, sarvam.length, lines.length);
   const tooMany = pairs > MAX_PAIRS;
+  // Code points, which is what the server counts.
+  const tooLong = lines.filter((line) => [...line].length > MAX_SENTENCE_CHARS).length;
+  const sentenceProblem =
+    lines.length > MAX_SENTENCES
+      ? `Keep to ${MAX_SENTENCES} sentences: there are ${lines.length}.`
+      : tooLong > 0
+        ? `${tooLong} ${tooLong === 1 ? "sentence is" : "sentences are"} over ${MAX_SENTENCE_CHARS} characters.`
+        : null;
   const canStart =
+    sentenceProblem === null &&
     cartesia.length > 0 && sarvam.length > 0 && lines.length > 0 && !tooMany;
 
   return (
@@ -274,8 +286,8 @@ function NewRoundForm({
           <label className="block">
             <span className={FIELD_LABEL}>Sentences, one per line</span>
             <span className={FIELD_HINT}>
-              From our spoken style for {languageLabel(language)}. Up to 20, each at
-              most 200 characters.
+              From our spoken style for {languageLabel(language)}. Up to {MAX_SENTENCES}, each at
+              most {MAX_SENTENCE_CHARS} characters.
             </span>
             <textarea
               className={`${FIELD} min-h-48 resize-y`}
@@ -290,6 +302,9 @@ function NewRoundForm({
               : "."}
           </p>
           {start.error && <ProblemNotice error={start.error} />}
+          {/* In a box of its own: the button's reason line and its spoken status are siblings, and
+              the form's spacing gave the reason a 20px margin under it, a deeper foot than any panel's. */}
+          <div className="flex flex-col items-start gap-1.5">
           <ActionButton
             type="submit"
             status={startFeedback.status}
@@ -298,12 +313,13 @@ function NewRoundForm({
             waitingFor={
               canStart || tooMany
                 ? null
-                : "Choose a voice on each side and at least one sentence."
+                : (sentenceProblem ?? "Choose a voice on each side and at least one sentence.")
             }
             disabled={tooMany}
           >
             Start the round
           </ActionButton>
+          </div>
         </form>
   );
 }
@@ -317,7 +333,7 @@ function RoundsCard({
 }) {
   const rounds = useComparisonRounds(enabled);
   return (
-    <Card title="Rounds">
+    <Section panel title="Rounds">
       {rounds.error ? (
         <ProblemNotice
           error={rounds.error}
@@ -353,7 +369,7 @@ function RoundsCard({
           ))}
         </ul>
       )}
-    </Card>
+    </Section>
   );
 }
 
@@ -455,19 +471,22 @@ function ScoreChoice({
   return (
     <fieldset className="min-w-0">
       <legend className={FIELD_LABEL}>{legend}</legend>
-      <div className="mt-1 flex flex-wrap gap-3">
+      {/* Radios drawn as five buttons: the chosen one green, and still one radio group. */}
+      <div className="mt-1 flex flex-wrap gap-2">
         {SCORES.map((score) => (
-          <label
-            key={score}
-            className="flex items-center gap-1 text-body touch:min-h-11"
-          >
+          <label key={score} className="relative">
             <input
               type="radio"
               name={name}
               checked={value === score}
               onChange={() => onChange(score)}
+              className="peer absolute inset-0 cursor-pointer opacity-0"
             />
-            {score}
+            <span
+              className="flex h-9 min-w-10 items-center justify-center rounded-md border border-line bg-surface px-3 text-body font-semibold tabular-nums text-ink peer-hover:bg-ink/[0.04] peer-checked:border-brand-strong peer-checked:bg-brand-soft peer-checked:text-brand-strong peer-focus-visible:ring-2 peer-focus-visible:ring-brand touch:h-11 touch:min-w-11"
+            >
+              {score}
+            </span>
           </label>
         ))}
       </div>
@@ -607,7 +626,8 @@ function RoundPanel({
   const current = data?.trials[index ?? firstOpen];
 
   return (
-    <Card
+    <Section
+      panel
       title={data?.title ?? "Round"}
       action={
         <button type="button" className={SECONDARY_BUTTON} onClick={onClose}>
@@ -676,7 +696,7 @@ function RoundPanel({
           </ActionButton>
         </div>
       )}
-    </Card>
+    </Section>
   );
 }
 

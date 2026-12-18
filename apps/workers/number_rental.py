@@ -66,16 +66,21 @@ import json
 from collections import Counter
 from datetime import UTC, datetime
 from decimal import Decimal
-from typing import Any, Final
+from typing import Any
 from uuid import UUID
 
 from arq import Retry
 from sqlalchemy import text
 from whyb_shared.backoff import ladder_delay_s
 from whyb_shared.carrier import ENGINE_NUMBER_PROVIDER
+from whyb_shared.engine_scope import engine_of_handle
 
 from apps.api.agents.models import number_on_hold_sql
-from apps.api.billing.cost_attestations import ENGINE_NUMBER_RENT_SUBJECTS, attested_cost
+from apps.api.billing.cost_attestations import (
+    CostSubject,
+    attested_cost,
+    number_rent_subject_of,
+)
 from apps.api.billing.number_rental import (
     collect_number_rental,
     ist_date,
@@ -98,6 +103,7 @@ from apps.api.engine import (
     sweeps_every_engine,
 )
 from apps.api.engine.carriers import stranded_carrier
+from apps.api.engine.number_shapes import digits, listed_handle, renting_carrier
 from apps.workers.fleet_walk import WalkBudget, resumed_walk
 
 log = get_logger(__name__)
@@ -110,23 +116,12 @@ _LIVE_BOUGHT = (
     "FROM phone_numbers WHERE engine_owned AND released_at IS NULL ORDER BY created_at, id"
 )
 
-#: The engine whose account rents each number provider's numbers. Such a number carries no USD
-#: quote, so it is metered at the operator-attested monthly rent (D-840).
-_CONSOLE_ENGINE_OF_PROVIDER: Final[dict[str, str]] = {
-    provider: engine
-    for engine, provider in ENGINE_NUMBER_PROVIDER.items()
-    if engine in ENGINE_NUMBER_RENT_SUBJECTS
-}
 
-
-async def _console_rent(provider: str) -> Decimal | None:
-    """The attested monthly rent of a number an engine rents for us, now; None while it is
-    unattested."""
-    engine = _CONSOLE_ENGINE_OF_PROVIDER[provider]
+async def _console_rent(subject: CostSubject) -> Decimal | None:
+    """The attested monthly rent of a number an engine rents for us (D-840), now; None while it
+    is unattested."""
     async with untenanted_session() as session:
-        rent = await attested_cost(
-            session, subject=ENGINE_NUMBER_RENT_SUBJECTS[engine], at=datetime.now(UTC)
-        )
+        rent = await attested_cost(session, subject=subject, at=datetime.now(UTC))
     return None if rent is None else rent.value
 
 
@@ -154,6 +149,19 @@ async def _bought_numbers() -> list[tuple[UUID, UUID, str | None, Decimal | None
     return estate
 
 
+async def _recorded_digits() -> set[str]:
+    """The digits of every number a client has now, bought through the platform or brought to it:
+    one brought (`engine_owned` false) is in the platform's own list too, and is nobody's leak."""
+    recorded: set[str] = set()
+    for tenant_id in await _directory():
+        async with tenant_session(tenant_id) as scoped:
+            rows = await scoped.scalars(
+                text("SELECT e164 FROM phone_numbers WHERE released_at IS NULL")
+            )
+            recorded.update(digits(str(e164)) for e164 in rows)
+    return recorded
+
+
 async def _directory() -> list[UUID]:
     async with admin_session() as directory:
         return [UUID(str(t)) for t in (await directory.execute(text(_ALL_TENANTS))).scalars()]
@@ -162,10 +170,17 @@ async def _directory() -> list[UUID]:
 async def _tenant_bought(
     tenant_id: UUID,
 ) -> list[tuple[UUID, str | None, Decimal | None, str | None]]:
-    """One tenant's share of the billable estate, read under its own policy."""
+    """One tenant's share of the billable estate, read under its own policy: each number under who
+    RENTS it to us, which for one on our own carrier account is our own loop's provider whichever
+    platform answers it, so its cost is the carrier's rent."""
     async with tenant_session(tenant_id) as scoped:
         return [
-            (UUID(str(row[0])), row[1], row[2], row[3])
+            (
+                UUID(str(row[0])),
+                ENGINE_NUMBER_PROVIDER["pipecat"] if renting_carrier(row[3]) else row[1],
+                row[2],
+                row[3],
+            )
             for row in (await scoped.execute(text(_LIVE_BOUGHT))).all()
         ]
 
@@ -193,10 +208,11 @@ async def meter_number_rentals(ctx: dict[str, Any]) -> str:
             )
             continue
         for number_id, provider, rental_usd, _ref in numbers:
-            console = provider is not None and provider in _CONSOLE_ENGINE_OF_PROVIDER
-            if console and provider is not None and provider not in rents:
-                rents[provider] = await _console_rent(provider)
-            rent = rents.get(provider) if console and provider is not None else None
+            subject = number_rent_subject_of(provider)
+            console = subject is not None
+            if subject is not None and subject not in rents:
+                rents[subject] = await _console_rent(subject)
+            rent = rents[subject] if subject is not None else None
             priced = rent is not None if console else rental_usd is not None and rental_usd > 0
             if not priced:
                 unpriced += 1
@@ -314,13 +330,26 @@ async def reconcile_engine_numbers(ctx: dict[str, Any]) -> str:
         test_lines = {n.engine_number_ref for n in listed if await is_platform_line(glob, n.e164)}
     # Only the numbers the engine being asked holds: another's are not missing from its list.
     here = ENGINE_NUMBER_PROVIDER.get(acting_engine_name())
-    rows = [row for row in await _bought_numbers() if here is None or row[2] == here]
-    ours = {str(row[4]) for row in rows if row[4]}
+    acting = acting_engine_name()
+    rows = [
+        row
+        for row in await _bought_numbers()
+        if here is None
+        or (engine_of_handle(row[4], selected=acting) == acting if row[4] else row[2] == here)
+    ]
+    ours = {listed_handle(str(row[4])) for row in rows if row[4]}
     for number_id, tenant_id, *_rest in rows:
         # One given to a client before a monthly price was set is charged from its next renewal.
         async with tenant_session(tenant_id) as scoped:
             await price_recorded_number(scoped, number_id=number_id)
-    unknown_to_us = {ref for ref in held if ref and ref not in ours and ref not in test_lines}
+    recorded = await _recorded_digits()
+    unknown_to_us = {
+        n.engine_number_ref
+        for n in listed
+        if n.engine_number_ref
+        and digits(n.e164) not in recorded
+        and n.engine_number_ref not in test_lines
+    }
     missing_at_vendor = ours - {ref for ref in held if ref}
     # A carrier of our own loop whose keys were removed is not listed at all, so its numbers are
     # not missing at the vendor: they are out of our reach, and say so in their own words.
@@ -375,7 +404,7 @@ async def reconcile_engine_numbers(ctx: dict[str, Any]) -> str:
 
 #: A tenant's numbers that renew: priced for the client, not given back, and not held. Read
 #: inside the tenant's own session, so the policy answers it. `created_at` is the anchor the
-#: purchase collected its first month on (`number_catalog.purchase_number`).
+#: purchase collected its first month on (`number_accounts.price_from_today`).
 #:
 #: A held number (D-860) is charged nothing: it is released before its next renewal unless
 #: the hold ends first. Skipping it writes nothing, so once a hold ends the next tick asks

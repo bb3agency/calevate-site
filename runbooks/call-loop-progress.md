@@ -38,7 +38,7 @@ Commands run on the server, logged in as `d_user`. Each is safe to run again.
       lines it prints, then this same command again.
 
       ```
-      cd /var/www/calevate && sudo -u calevate env ROOT_DOMAIN=calevate.tech TLS_LIVE_DIR=/etc/ssl/calevate/live ORIGIN_CERT_PATH=/etc/ssl/calevate/origin.pem ORIGIN_KEY_PATH=/etc/ssl/calevate/origin.key scripts/vps-deploy.sh --no-pull nginx
+      cd /var/www/calevate && sudo -u calevate env ROOT_DOMAIN=calevate.tech TLS_LIVE_DIR=/etc/ssl/calevate/live ORIGIN_CERT_PATH=/etc/ssl/calevate/origin.pem ORIGIN_KEY_PATH=/etc/ssl/calevate/origin.key CF_ORIGIN_PULL=$(grep -om1 'origin-pull-[a-z]*' /etc/nginx/conf.d/calevate-site.conf | cut -d- -f3) scripts/vps-deploy.sh --no-pull nginx
       ```
 
       Then check everything. The last line must say `Nothing is missing.`
@@ -49,9 +49,19 @@ Commands run on the server, logged in as `d_user`. Each is safe to run again.
 
 - [ ] **6. The admin console.** Ops, Switch engine, **Set up** beside Our own call loop: set "Address of
       our call loop" to `wss://voice.calevate.tech`, fill in the keys and prices it lists (the Plivo ones
-      are in `plivo-founder-checklist.md`, section 2), then press **Check now**.
+      are in `plivo-founder-checklist.md`, section 2), then press **Check now**. Leave
+      "Pipecat Cloud name of our call loop" empty: with it filled in, Check now ticks the loop without
+      asking it. Leave "Simultaneous calls on our call loop" at 10, which is what this server takes.
 
 - [ ] **7. Numbers.** Admin, New numbers: file the papers for our own number and each client's.
+      - Choose **Our own call loop** under "Get new numbers on" if it offers a choice.
+      - A client with no number yet is not on that list in 0.11.0. Rent its number in Plivo's console and
+        give it from the client's Numbers page, **Add a number**, **One we have**; then it is listed.
+      - Buying inside our console stays shut until the reference of our written permission to supply
+        numbers is saved (Platform configuration, Credentials and keys, Number Resale Authorization). Without one, rent in Plivo's
+        console under the client's application and give it the same way.
+      - 0.11.0 prints Plivo's rupee rent with a dollar sign: "$200 a month" is ₹200. What a number costs
+        us is counted from the rent you record in Per-minute rates, not from this figure.
 
 - [ ] **8. One test agent.** On the Set up page, **Try it with one agent**, using an agent of ours. One
       real call in and one real call out: answered, heard, in good Telugu, and the recording, summary

@@ -105,7 +105,7 @@ export function ActivityHeatmap({
           ))}
           <span />
           {Array.from({ length: 24 }, (_, h) => (
-            <span key={h} className="text-center text-[10px] text-ink-faint">
+            <span key={h} className="whitespace-nowrap text-[10px] text-ink-faint">
               {h % 6 === 0 ? hourWords(h) : ""}
             </span>
           ))}

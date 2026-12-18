@@ -173,7 +173,6 @@ export function useCampaignForm(): CampaignFormState {
     setContacts([]);
     setFromLeads(false);
     leads.clearFilters();
-    leads.setActiveViewId(undefined);
     setConsentSource("");
     setConsentDate("");
   };

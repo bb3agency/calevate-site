@@ -366,6 +366,8 @@ describe("payments page", () => {
     });
     fireEvent.click(await screen.findByRole("button", { name: "Contest" }));
     expect(screen.getByText("Up to 5 files, PDF, JPEG or PNG, 5 MB each.")).toBeTruthy();
+    // The route refuses a longer summary, after the evidence has been uploaded.
+    expect((screen.getByLabelText("Summary for the bank") as HTMLTextAreaElement).maxLength).toBe(1000);
     const six = Array.from(
       { length: 6 },
       (_, i) => new File([new Uint8Array([0x25, 0x50, 0x44, 0x46])], `proof-${i + 1}.pdf`, { type: "application/pdf" }),

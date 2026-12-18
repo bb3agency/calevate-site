@@ -43,7 +43,7 @@ const SAME_QUESTION: readonly { lang: string; label: string; text: string }[] = 
 
 export function LanguageAndTrade() {
   return (
-    <Chapter tone="brand">
+    <Chapter tone="raised">
       <Band
         id="languages"
         eyebrow="Telugu-first"

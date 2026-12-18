@@ -792,7 +792,6 @@ _IDOR_ROUTES: tuple[tuple[str, str, dict[str, object], dict[str, str]], ...] = (
     ("GET", "/v1/agents/{agent_id}", {}, {}),
     ("GET", "/v1/agents/{agent_id}/engine-state", {}, {}),
     ("GET", "/v1/agents/{agent_id}/experiment", {}, {}),
-    ("GET", "/v1/agents/{agent_id}/extraction-schema", {}, {}),
     ("GET", "/v1/agents/{agent_id}/call-mistakes", {}, {}),
     # D-985: the owner's Undo of a script fix. `{kind}` is a mistake kind, not an object.
     ("POST", "/v1/agents/{agent_id}/call-mistakes/{kind}/undo", {}, {}),
@@ -905,12 +904,6 @@ _IDOR_ROUTES: tuple[tuple[str, str, dict[str, object], dict[str, str]], ...] = (
         "POST",
         "/v1/campaigns/{campaign_id}/contacts/from-leads",
         {"lead_ids": ["0192f0aa-5555-7000-8000-000000000001"]},
-        {},
-    ),
-    (
-        "POST",
-        "/v1/campaigns/{campaign_id}/contacts/remove",
-        {"contact_ids": ["0192f0aa-5555-7000-8000-000000000002"]},
         {},
     ),
     # `all` rather than ids: the widest write the route makes, every person on the campaign.
@@ -1119,12 +1112,6 @@ _IDOR_ROUTES: tuple[tuple[str, str, dict[str, object], dict[str, str]], ...] = (
     ),
     ("GET", "/v1/compliance/deletion-requests/{request_id}", {}, {}),
     ("GET", "/v1/kb/sources/{source_id}/preview", {}, {}),
-    (
-        "POST",
-        "/v1/leads/{lead_id}/call",
-        {"agent_id": "{agent_id}"},
-        {"Idempotency-Key": "idor-sweep-call"},
-    ),
     # Make a call names the person in the BODY: a neighbour's lead, or a neighbour's call
     # to follow up. No `{id}` in the path, so the route walk below does not ask for these.
     (
@@ -1145,8 +1132,13 @@ _IDOR_ROUTES: tuple[tuple[str, str, dict[str, object], dict[str, str]], ...] = (
     ("PUT", "/v1/calls/{call_id}/follow-up", {"state": "resolved"}, {}),
     (
         "POST",
-        "/v1/leads/{lead_id}/callbacks",
-        {"at": _TOMORROW_NOON_IST},
+        "/v1/one-calls",
+        {
+            "lead_id": "{lead_id}",
+            "agent_id": "{agent_id}",
+            "reason": "idor sweep",
+            "at": _TOMORROW_NOON_IST,
+        },
         {"Idempotency-Key": "idor-sweep-callback"},
     ),
     ("GET", "/v1/leads/{lead_id}/whatsapp", {}, {}),
@@ -1272,6 +1264,7 @@ _IDOR_ROUTES: tuple[tuple[str, str, dict[str, object], dict[str, str]], ...] = (
     ("PUT", "/v1/agents/{agent_id}/script/opening-line", {"opening_line": "Namaskaram"}, {}),
     # D-715: what a lead's calls captured.
     ("GET", "/v1/leads/{lead_id}/captured", {}, {}),
+    ("GET", "/v1/compliance/call-consent/leads/{lead_id}", {}, {}),
     # W7.2: the team's notes. The lead is read first, so a neighbour's lead is not found
     # whatever note id rides beside it.
     ("POST", "/v1/leads/{lead_id}/notes", {"body": "Call after 6 pm."}, {}),
@@ -1307,7 +1300,6 @@ _IDOR_ROUTES: tuple[tuple[str, str, dict[str, object], dict[str, str]], ...] = (
         {},
     ),
     ("DELETE", "/v1/agents/{agent_id}/test-cases/{case_id}", {}, {}),
-    ("POST", "/v1/agents/{agent_id}/test-cases/run", {}, {}),
     ("GET", "/v1/calls/{call_id}/test-case-draft", {}, {}),
     ("DELETE", "/v1/calls/{call_id}/test-case-draft/pending", {}, {}),
     (
@@ -1650,8 +1642,13 @@ _BODY_REFERENCE_ROUTES: tuple[tuple[str, str, dict[str, object], dict[str, str],
     ),
     (
         "POST",
-        "/v1/leads/{lead_id}/callbacks",
-        {"at": _TOMORROW_NOON_IST, "agent_id": "{agent_id}"},
+        "/v1/one-calls",
+        {
+            "lead_id": "{lead_id}",
+            "agent_id": "{agent_id}",
+            "reason": "Hi",
+            "at": _TOMORROW_NOON_IST,
+        },
         {"Idempotency-Key": "idor-body-callback"},
         "Agent",
     ),

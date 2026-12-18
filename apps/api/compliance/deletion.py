@@ -324,8 +324,9 @@ RECALLED_DIALS_KEY: Final = "booked_dials_recall_requested"
 #: request can locate at all.
 UNIDENTIFIED_OUTCOME: Final = "unidentified_caller_not_matchable"
 
-#: THE VOICE PLATFORM THAT RUNS THE CALL. Our record of the call (call row, turns, outcome)
-#: is in our database and the erasure reaches it. Bolna documents no deletion of one call:
+#: A VOICE PLATFORM THAT RAN THE CALL. Our record of the call (call row, turns, outcome)
+#: is in our database and the erasure reaches it, and a call on our own loop has no other.
+#: Bolna documents no deletion of one call:
 #: its only deletion is a whole agent with "ALL agent data including all batches, all
 #: executions" (`bolna-findings/snapshots/2026-12-02/pages/docs/api-reference/agent/v2/
 #: delete.md`), which would erase every other caller of that agent. So each erasure writes
@@ -354,10 +355,11 @@ PROCESSOR_OUTCOME: Final = "not_reached_no_api"
 #: needs to tell "we hold this deliberately" from "this expires shortly".
 BACKUP_OUTCOME: Final = "expires_with_backup"
 
-#: THE TELEPHONE CARRIER, where the call's audio terminates: the voice platform's, or the
-#: client's own phone company for a number the client brought. We hold no account with it, so no
-#: route of ours deletes what it keeps. Its own word rather than `PROCESSOR_OUTCOME`, which
-#: is the speech and language vendors' single entry.
+#: THE TELEPHONE CARRIER, where the call's audio terminates: the one we rent numbers from
+#: (`engine/carriers`), or the client's own phone company for a number the client brought. The
+#: written request quotes the call ids we hold (`calls.carrier_call_id`, the `telephony` task).
+#: Its own word rather than `PROCESSOR_OUTCOME`, which is the speech and language vendors'
+#: single entry.
 TELEPHONY_OUTCOME: Final = "not_reached_no_carrier_api"
 
 
@@ -458,34 +460,35 @@ ERASURE_LIMITATIONS: tuple[str, ...] = (
     "call like any other. They are not kept indefinitely: they expire on this business's "
     "own retention clock and every one of them is destroyed if the account is closed.",
     "Anything a person at the client TYPED into WHYB Voice's assistant about this caller "
-    "is erased where it names their number, but not where it names them by NAME. The "
-    "assistant stores what was typed with phone numbers already replaced by placeholders, "
-    'and this erasure is keyed on a number — so a question such as "what did this '
-    "caller want?\" asked using the person's name is not something a number can find. "
-    "Nothing here is used to contact anyone, and the assistant's own working notes expire "
-    "on their own schedule whether or not an erasure is requested.",
+    "is erased where it names their number, but not where it names them by NAME. This "
+    'erasure is keyed on a number, so a question such as "what did this caller '
+    "want?\" asked using the person's name is not something a number can find. A file "
+    "attached to the assistant is not searched; it is deleted once the person who attached "
+    "it is signed out everywhere. Nothing here is used to contact anyone, and what the "
+    "assistant keeps expires on its own schedule whether or not an erasure is requested.",
     "Call rows survive with their personal fields cleared rather than being deleted, so "
     "the minutes that were billed stay countable.",
-    "The conversation itself runs on a third-party voice platform. WHYB Voice's own record "
-    "of each call — the call itself, the transcript and the outcome — is in WHYB Voice's "
-    "database and is erased by this request. The voice platform keeps its own record of "
-    "the call and offers no way to delete one call, so a written request naming these calls "
-    "is sent to it; the certificate says so, and the platform's answer is recorded on the "
-    "erasure task.",
-    "Two further processors handle what is said on a call and are not reached by this "
-    "request either: the speech service that turns the call audio into text, and the "
-    "language model that produces the agent's replies. Neither publishes a way for us "
-    "to delete a single person's data, and for one of them no retention period has been "
-    "obtained in writing at all. They are named here because a list of what an erasure "
-    "could not reach that omits a processor holding the conversation would be "
-    "misleading by omission.",
-    "The telephone carrier that connects the call is a fourth processor this request "
-    "does not reach: it handles the caller's number, the number dialled, its own record "
-    "of the call, and the sound of the call in both directions for its whole length. "
-    "WHYB Voice holds no account with that carrier — it is the voice platform's, or the "
-    "business's own phone company for a number the business brought — so WHYB Voice has no "
-    "way to delete what it keeps. Removing it is a written request to whoever holds that "
-    "account, and this certificate does not record one as made: until the carrier "
+    "A call is run either by WHYB Voice's own call program or by a third-party voice platform. "
+    "WHYB Voice's record of each call — the call itself, the transcript and the outcome — is in "
+    "WHYB Voice's database and is erased by this request, and WHYB Voice's own program keeps no "
+    "other copy of what was said. A voice platform keeps its own record of the calls it ran "
+    "and offers no way to delete one call, so where it ran any of these calls a written "
+    "request naming them is sent to it; the certificate says so, and the platform's answer is "
+    "recorded on the erasure task.",
+    "Further processors handle what is said on a call and are not reached by this request "
+    "either: the speech service that turns the call audio into text, the language model that "
+    "produces the agent's replies, and the service that speaks those replies aloud, which is "
+    "sent the words the agent says. None of them gives us a way to delete a single person's "
+    "data, and for the speech service no retention period has been obtained in writing at "
+    "all. They are named here because a list of what an erasure could not reach that omits a "
+    "processor holding the conversation would be misleading by omission.",
+    "The telephone carrier that connects the call is not reached by this request either: it "
+    "carries the sound of the call in both directions for its whole length and keeps its own "
+    "record of the call, with the caller's number and the number dialled. It is the phone "
+    "company WHYB Voice rents numbers from, or the business's own phone company for a number "
+    "the business brought, and neither gives WHYB Voice a way to delete one call's record. "
+    "WHYB Voice does not ask it to record calls. Removing its record is a written request "
+    "naming the call, and this certificate does not record one as made: until the carrier "
     "confirms a deletion in writing, a copy exists.",
     "This request record holds the number only until the erasure runs — the queued "
     "worker has to be able to find the subject — and it is cleared in the same write "
@@ -663,20 +666,21 @@ ERASURE_EXCEPTIONS: tuple[ErasureLimitation, ...] = (
         keyword="assistant",
         outcome="not_reachable_by_number",
         why=(
-            "WHYB Voice's assistant keeps what was typed to it with phone numbers already "
-            "replaced by placeholders, so this erasure — which finds records BY the "
-            "number — removes every place the number appears. It cannot find a sentence "
-            "that named the person instead, because no number appears in it to match. "
-            "None of it is used to contact anyone, and it is deleted on its own schedule "
-            "whether or not an erasure is asked for."
+            "This erasure finds records BY the number, and removes every place in the "
+            "assistant's conversations, notes and activity where the number appears. It "
+            "cannot find a sentence that named the person instead, because no number "
+            "appears in it to match. A file somebody attached to the assistant is not "
+            "searched; it is deleted once the person who attached it is signed out "
+            "everywhere. None of it is used to contact anyone, and it is deleted on its own "
+            "schedule whether or not an erasure is asked for."
         ),
         # D-484 recorded this same limit for the assistant's distilled notes; D-540 kept
         # the raw conversation as well, so ONE entry covers both rather than two entries
         # describing the same gap in a document a data principal reads.
         authority=(
-            "WHYB Voice redacts phone numbers before anything reaches the assistant, so "
-            "the number is not stored there to be found; what remains is ordinary text "
-            "somebody wrote, and it expires on the same clock as the calls it discusses."
+            "WHYB Voice's erasure identifies a person by the number the request is made for, "
+            "and what is left here is ordinary text with no number in it. It expires on this "
+            "business's own retention periods."
         ),
     ),
     ErasureLimitation(
@@ -697,20 +701,21 @@ ERASURE_EXCEPTIONS: tuple[ErasureLimitation, ...] = (
         ),
     ),
     ErasureLimitation(
-        what="Anything kept by the voice platform that runs these calls.",
+        what="Anything kept by a voice platform that ran any of these calls.",
         keyword="voice platform",
         outcome=ENGINE_OUTCOME,
         why=(
-            "The conversation itself runs on a third-party voice platform. WHYB Voice's own "
-            "record of each call — the call itself, the transcript and the outcome — is in "
-            "WHYB Voice's database and was erased by this request. The voice platform keeps "
-            "its own copy of each call: the recording, the transcript and the call's "
-            "details. It offers no way to delete one call; its only deletion removes an "
-            "agent together with every call that agent ever took, which would erase other "
-            "people's calls too. So a written request naming these calls is sent to the "
-            "platform once this request completes, asking it to delete them and confirm in "
-            "writing. Do not tell the data principal that copy is gone until the task for "
-            "this request records the platform's confirmation."
+            "A call is run either by WHYB Voice's own call program or by a third-party voice "
+            "platform. WHYB Voice's record of each call — the call itself, the transcript and "
+            "the outcome — is in WHYB Voice's database and was erased by this request, and "
+            "WHYB Voice's own program keeps no other copy of what was said. A voice platform "
+            "keeps its own copy of each call it ran: the recording, the transcript and the "
+            "call's details. It offers no way to delete one call; its only deletion removes "
+            "an agent together with every call that agent ever took, which would erase other "
+            "people's calls too. So where one ran any of these calls, this certificate says "
+            "how many, and a written request naming them is sent to it, asking it to delete "
+            "them and confirm in writing. Do not tell the data principal that copy is gone "
+            "until the task for this request records the platform's confirmation."
         ),
         # `apps/web/src/lib/legal/subprocessors.ts` is the client-facing copy this entry
         # must agree with. Bolna's deletion: bolna-findings/snapshots/2026-12-02/pages/docs/
@@ -724,20 +729,21 @@ ERASURE_EXCEPTIONS: tuple[ErasureLimitation, ...] = (
         ),
     ),
     ErasureLimitation(
-        what="Copies held by the speech and language processors.",
+        what="Copies held by the speech, language and voice processors.",
         keyword="processors",
         outcome=PROCESSOR_OUTCOME,
         why=(
-            "Two more services handle what is said on a call: the speech service that "
+            "Three more services handle what is said on a call: the speech service that "
             "turns the audio into text and reads the transcript back for the first "
-            "post-call extraction, and the language model that produces the agent's "
-            "replies. Both therefore hold conversation content, and this request reaches "
-            "neither. Neither publishes a way for us to delete one person's data. For "
-            "the speech service no retention period has been obtained in writing at all, "
-            "so the honest statement is that we do not know how long its copy lasts; for "
-            "the language model the copy is a short-lived abuse-monitoring record that "
-            "is best removed by never creating it, which is an approval to be applied "
-            "for rather than a deletion to be requested."
+            "post-call extraction, the language model that produces the agent's replies, and "
+            "the service that speaks those replies aloud, which is sent the words the agent "
+            "says, a caller's name among them where the agent says it. All of them therefore "
+            "handle conversation content, and this request reaches none. None gives us a way "
+            "to delete one person's data. For the speech service no retention period has "
+            "been obtained in writing at all, so the honest statement is that we do not know "
+            "how long its copy lasts; for the language model the copy is a short-lived "
+            "abuse-monitoring record that is best removed by never creating it, which is an "
+            "approval to be applied for rather than a deletion to be requested."
         ),
         # `docs/evidence/subprocessor-erasure-reach.md` §3 is the reading;
         # `docs/LEGAL-SURFACE.md` DP-11 is the missing term; OPERATIONS §2 gate 36 closes
@@ -758,20 +764,20 @@ ERASURE_EXCEPTIONS: tuple[ErasureLimitation, ...] = (
         keyword="telephone carrier",
         outcome=TELEPHONY_OUTCOME,
         why=(
-            "A telephone call reaches the voice platform over a carrier, and the carrier "
-            "is not a wire: it handles the caller's number, the number dialled, its own "
-            "record of the call, and the sound of the call in both directions for its "
-            "whole length. WHYB Voice holds no account with that carrier — it is the voice "
-            "platform's, or the business's own phone company for a number the business "
-            "brought — so WHYB Voice has no way to delete what it keeps. Removing it takes "
-            "a written request to whoever holds that account, and this certificate does "
-            "not record one as made: until the carrier confirms a deletion in writing, "
-            "the honest statement is that this copy exists."
+            "A telephone call reaches WHYB Voice over a carrier, and the carrier is not a "
+            "wire: it carries the sound of the call in both directions for its whole length, "
+            "and keeps its own record of the call, with the caller's number and the number "
+            "dialled. It is the phone company WHYB Voice rents numbers from, or the business's "
+            "own phone company for a number the business brought. WHYB Voice does not ask it to "
+            "record calls, and neither company gives WHYB Voice a way to delete one call's "
+            "record. Removing it takes a written request naming the call, and this "
+            "certificate does not record one as made: until the carrier confirms a deletion "
+            "in writing, the honest statement is that this copy exists."
         ),
         authority=(
-            "DPDP §8(7) storage limitation and §12(3) erasure: the carrier is contracted "
-            "by the voice platform or by the business, not by WHYB Voice, so the deletion "
-            "has to be asked of whoever holds that contract."
+            "DPDP §8(7) storage limitation and §12(3) erasure: the carrier keeps its call "
+            "records under its own telecom obligations and publishes no deletion of one, so "
+            "the deletion has to be asked of it in writing."
         ),
     ),
     ErasureLimitation(

@@ -166,6 +166,8 @@ class Conductor:
         self._written.set()
 
         self._goodbye = False
+        #: The model was asked for the goodbye it hung up without, this turn.
+        self._goodbye_asked = False
         self._warned = False
         self._handing_over: float | None = None
         self._put_through = False
@@ -268,7 +270,7 @@ class Conductor:
     def turn_began(self, caller_stopped_ms: int) -> None:
         self._turn += 1
         self._awaiting = self._now()
-        self._asked_again = self._goodbye = self._spoke = False
+        self._asked_again = self._goodbye = self._goodbye_asked = self._spoke = False
         self._filler_at, self._owed = None, True
         self._ledger.turn_began(caller_stopped_ms)
 
@@ -420,6 +422,12 @@ class Conductor:
 
     def after_goodbye_hang_up(self) -> None:
         self._goodbye = True
+
+    def may_ask_goodbye(self) -> bool:
+        """Once a turn: a model that hangs up again and says nothing would otherwise be asked for
+        ever, to a caller who hears silence."""
+        asked, self._goodbye_asked = self._goodbye_asked, True
+        return not asked
 
     def note(self, text: str) -> None:
         """Tell the model something that is not the caller's words, without asking it to

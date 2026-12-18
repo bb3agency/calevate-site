@@ -239,7 +239,7 @@ export function TermsForm({
              superadmin AND the confirmation header for this write. */
           <NoticeBox tone="warn">
             <p>
-              This raises or removes the <span className="font-medium">{loosened.join(" and ")}</span>.
+              This raises or removes the <span className="font-semibold">{loosened.join(" and ")}</span>.
               That is a superadmin action and it is confirmed explicitly. This console
               sends the confirmation with the request. Tightening a ceiling, or setting a
               first one, needs neither.

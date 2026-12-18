@@ -222,6 +222,28 @@ async def test_numbers_on_both_carriers_after_a_change_raise_no_alarm(
     assert "'missing_at_vendor': 0" in summary and "'stranded': 0" in summary
 
 
+async def test_a_number_brought_to_the_platform_is_not_called_unrecorded(
+    lines: dict[str, Line],
+    reconciling: list[tuple[str, dict[str, Any]]],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The platform lists a number we rent elsewhere beside its own, and the alarm tells an
+    operator to release what it names: never a number a client is answering on."""
+    brought = await make_place()
+    await _on(brought, "plivo", brought.e164.lstrip("+"), owned=False)
+    lines["plivo"].held[brought.e164] = brought.e164.lstrip("+")
+    await _only(monkeypatch, brought.tenant)
+    await number_rental.reconcile_engine_numbers({})
+    assert reconciling == []
+    # One nobody recorded still is.
+    stray = f"+9180{uuid.uuid4().int % 10**8:08d}"
+    lines["plivo"].held[stray] = stray.lstrip("+")
+    await number_rental.reconcile_engine_numbers({})
+    assert [(code, said["count"]) for code, said in reconciling] == [
+        ("number_rented_but_unrecorded", "1")
+    ]
+
+
 async def test_numbers_on_a_carrier_whose_keys_were_removed_say_so_and_not_missing(
     lines: dict[str, Line],
     reconciling: list[tuple[str, dict[str, Any]]],

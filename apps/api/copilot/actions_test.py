@@ -850,6 +850,7 @@ async def test_publishing_an_agent_is_proposed_and_the_card_states_cost_and_reve
     """
     tenant_id, _slug, token = await _make_tenant()
     async with tenant_session(tenant_id) as session:
+        await session.execute(text("UPDATE agents SET status = 'paused'"))
         row = (await session.execute(text("SELECT id, status FROM agents LIMIT 1"))).first()
     assert row is not None
     agent_id, before = UUID(str(row[0])), str(row[1])
@@ -1064,3 +1065,33 @@ async def test_a_model_that_fails_after_a_change_is_not_handed_to_the_standby(
     told = service.interrupted_problem(failure.value, changed=True)
     assert told.detail == service.PART_DONE_DETAIL
     assert "nothing" not in f"{told.detail} {told.remediation}".lower()
+
+
+async def test_a_card_for_one_of_two_changes_says_the_other_was_not_proposed(
+    azure_only: None,  # noqa: F811  (the imported fixture, requested by name)
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """FAILS IF: the answer ends at the first card and nothing tells the person the second
+    change they asked for was never proposed."""
+    tenant_id, _slug, token = await _make_tenant()
+    lead_id = str(await _lead_of(tenant_id))
+    calls = tuple(
+        chat.ToolCall(id=f"c{n}", name=name, arguments=json.dumps(args))
+        for n, (name, args) in enumerate(
+            (
+                ("dnc_add", {"lead_id": lead_id, "reason": "manual"}),
+                ("lead_rename", {"lead_id": lead_id, "name": "Ravi Teja"}),
+            )
+        )
+    )
+    for asked, told in ((calls, True), (calls[:1], False)):
+        _scripted(monkeypatch, [_turn(calls=asked)])
+        events = [
+            event
+            async for event in service.run_copilot(
+                _ask(), principal=_principal(tenant_id, _user_of(token)), seed="p"
+            )
+        ]
+        assert [e.proposal.tool for e in events if e.proposal is not None] == ["dnc_add"]
+        said = "".join(e.text for e in events if e.text)
+        assert (service.MORE_CHANGES_LINE in said) is told

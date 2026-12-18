@@ -4,6 +4,7 @@ import { ArrowDown, ArrowUp, X } from "lucide-react";
 
 import { problemToast, useActionFeedback } from "@/components/arc/feedback";
 import { InlineEdit } from "@/components/arc/inline-edit";
+import { Panel } from "@/components/console/panel";
 import { Section } from "@/components/console/section";
 import { ProblemNotice, QUIET_ICON_BUTTON, Skeleton } from "@/components/ui";
 import type { Session } from "@/lib/api/client";
@@ -18,6 +19,7 @@ import {
 } from "@/lib/api/pins";
 import { ASSISTANT_NAME } from "@/lib/copilot/assistantName";
 import type { ChartRealm } from "@/lib/copilot/charts";
+import { useLook } from "@/lib/look";
 
 import { ChartView } from "./ChartView";
 
@@ -36,6 +38,7 @@ export function PinnedCards({
   realm: ChartRealm;
   canEdit: boolean;
 }) {
+  const look = useLook();
   const pins = usePins(session, realm);
   const reorder = useReorderPins(session, realm);
   const reorderFeedback = useActionFeedback(reorder, { errorTitle: "Could not move this card" });
@@ -43,7 +46,7 @@ export function PinnedCards({
   if (pins.isPending) return null;
   if (pins.isError) {
     return (
-      <Section title="Pinned charts">
+      <Section panel title="Pinned charts">
         <ProblemNotice error={pins.error} onRetry={() => void pins.refetch()} />
       </Section>
     );
@@ -60,7 +63,7 @@ export function PinnedCards({
 
   return (
     <Section title="Pinned charts" description={`Kept here from ${ASSISTANT_NAME}. Always up to date.`}>
-      <ul className="grid grid-cols-1 gap-4 page-lg:grid-cols-2">
+      <ul className={`grid grid-cols-1 page-lg:grid-cols-2 ${look ? "gap-(--panel-gap)" : "gap-4"}`}>
         {list.map((pin, index) => (
           <li key={pin.id}>
             <PinnedCard
@@ -105,9 +108,10 @@ function PinnedCard({
     undo: (_removed, id) => restoreFeedback.run(id),
   });
   const spec = card.data?.spec;
+  const look = useLook();
 
   return (
-    <div className="rounded-card border border-line bg-surface p-4">
+    <Panel className={look ? "h-full" : "rounded-card border border-line bg-surface p-4"}>
       <div className="mb-3 flex items-start justify-between gap-2">
         {canEdit ? (
           <InlineEdit
@@ -123,7 +127,7 @@ function PinnedCard({
           <h3 className="min-w-0 text-body font-semibold text-ink [overflow-wrap:anywhere]">{pin.title}</h3>
         )}
         {canEdit ? (
-          <div className="flex shrink-0 gap-1">
+          <div className={`flex shrink-0 gap-1 ${look ? "-my-1 -mr-2 touch:-my-2.5" : ""}`}>
             <button
               type="button"
               className={QUIET_ICON_BUTTON}
@@ -162,6 +166,6 @@ function PinnedCard({
       ) : (
         <p className="text-body text-ink-muted">{card.data?.refused ?? "This chart is not available."}</p>
       )}
-    </div>
+    </Panel>
   );
 }

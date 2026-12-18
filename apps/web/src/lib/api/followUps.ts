@@ -29,7 +29,7 @@ import {
 } from "@tanstack/react-query";
 
 import { apiRequest, type Session } from "./client";
-import { lensBody, type LeadLens } from "./leads";
+import { lensBody, rereadMovedLeads, type LeadLens } from "./leads";
 import { untilRefused } from "./queryRetry";
 import type { components } from "./schema";
 
@@ -199,6 +199,7 @@ export function useStartFollowUp(
             : { lens: lensBody(request.lens), expected_count: request.expectedCount },
       }),
     onSettled: () => refresh(client, session.orgSlug),
+    onError: (error) => rereadMovedLeads(client, session.orgSlug, error),
   });
 }
 

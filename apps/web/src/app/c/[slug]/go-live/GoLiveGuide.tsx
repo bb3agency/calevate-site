@@ -7,7 +7,11 @@ import { useState } from "react";
 import { ArrowRight, Check } from "lucide-react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
+import { AgentMark } from "@/components/console/agentMark";
 import { EmptyState } from "@/components/console/emptyState";
+import { PageTop } from "@/components/console/pageTop";
+import { PageColumns, PageStack, Panel } from "@/components/console/panel";
+import { StatusPill } from "@/components/console/statusPill";
 import { PRIMARY_BUTTON, ProblemNotice, RestrictionNote, SECONDARY_BUTTON_SM, Skeleton } from "@/components/ui";
 import { isDeleted } from "@/lib/agentState";
 import { useAgentLifecycle, useAgents, type Agent } from "@/lib/api/agents";
@@ -88,9 +92,9 @@ export function GoLiveGuide({ slug }: { slug: string }) {
   const to = (path: string) => href(`/c/${slug}${path}`);
 
   let body: React.ReactNode;
-  if (guide.isError) body = <ProblemNotice error={guide.error} onRetry={() => void guide.refetch()} />;
-  else if (guide.data === undefined || stage === null || write.unknown) body = <Skeleton rows={5} label="Checking where you are…" />;
-  else if (!write.allowed) body = <RestrictionNote reason={write.reason} />;
+  if (guide.isError) body = <Panel><ProblemNotice error={guide.error} onRetry={() => void guide.refetch()} /></Panel>;
+  else if (guide.data === undefined || stage === null || write.unknown) body = <Panel><Skeleton rows={5} label="Checking where you are…" /></Panel>;
+  else if (!write.allowed) body = <Panel><RestrictionNote reason={write.reason} /></Panel>;
   else {
     const data = guide.data;
     switch (stage) {
@@ -105,6 +109,7 @@ export function GoLiveGuide({ slug }: { slug: string }) {
           <SwitchOnStep
             guide={data}
             agentHref={(id) => to(`/agents/${id}`)}
+            lineHref={(id) => (id === null ? to("/inbound") : `${to(`/inbound/${id}`)}#line-numbers`)}
             newAgentHref={to("/agents/new")}
             onBack={() => go("number")}
             onFinished={() => router.push(to(""))}
@@ -114,32 +119,45 @@ export function GoLiveGuide({ slug }: { slug: string }) {
   }
 
   return (
-    <div className="pb-8">
-      <div className="mb-5 flex items-start justify-between gap-4">
-        <div className="min-w-0">
-          <h1 className="text-title text-ink">Go live</h1>
-          <p className="mt-0.5 hidden text-meta text-ink-muted sm:block">{GO_LIVE.subtitle}</p>
-        </div>
-        <ActionButton
-          variant="text"
-          className="shrink-0"
-          onClick={skip}
-          status={dismissFeedback.status}
-          pendingLabel={GO_LIVE.skipping}
+    <>
+      <PageTop
+        summary={
+          stage === null ? (
+            GO_LIVE.subtitle
+          ) : (
+            <>
+              {GO_LIVE.subtitle}. You are on step <b>{step + 1}</b>.
+            </>
+          )
+        }
+        actions={
+          <ActionButton
+            variant="secondary"
+            onClick={skip}
+            status={dismissFeedback.status}
+            pendingLabel={GO_LIVE.skipping}
+          >
+            {GO_LIVE.skip}
+          </ActionButton>
+        }
+      />
+      <PageStack>
+        <PageColumns
+          sideFirst
+          side={
+            <aside className="min-w-0" aria-label="Your progress">
+              <Panel>
+                <StepRail steps={GO_LIVE_STEPS} current={step} onGo={(at) => at < step && go(GO_LIVE_STEPS[at].id)} />
+              </Panel>
+            </aside>
+          }
         >
-          {GO_LIVE.skip}
-        </ActionButton>
-      </div>
-
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[13rem_minmax(0,1fr)] lg:gap-8">
-        <aside className="min-w-0" aria-label="Your progress">
-          <StepRail steps={GO_LIVE_STEPS} current={step} onGo={(at) => at < step && go(GO_LIVE_STEPS[at].id)} />
-        </aside>
-        <section className="min-w-0 max-w-xl space-y-4" aria-label="This step">
-          {body}
-        </section>
-      </div>
-    </div>
+          <section className="min-w-0" aria-label="This step">
+            {body}
+          </section>
+        </PageColumns>
+      </PageStack>
+    </>
   );
 }
 
@@ -225,13 +243,14 @@ function VerifyStep({ guide, to, onNext }: { guide: GoLive; to: (path: string) =
       }
       onSubmit={() => (done ? onNext() : router.push(primaryHref))}
     >
-      <ul className="divide-y divide-line rounded-card border border-line bg-surface">
+      <ul className="divide-y divide-line">
         <ItemRow
           label={VERIFY_ITEMS.business.label}
           done={kycDone}
           state={
             kycDone ? VERIFY_ITEMS.business.done : guide.verify === "in_review" ? VERIFY_ITEMS.business.review : VERIFY_ITEMS.business.todo
           }
+          waiting={guide.verify === "in_review"}
           action={guide.verify === "in_review" ? { href: to("/verify-business"), label: GO_LIVE.seeSent } : null}
         />
         <ItemRow
@@ -256,15 +275,18 @@ function ItemRow({
   label,
   done,
   state,
+  waiting = false,
   action,
 }: {
   label: string;
   done: boolean;
   state: string;
+  /** Somebody else's turn: we are checking it. */
+  waiting?: boolean;
   action: { href: string; label: string } | null;
 }) {
   return (
-    <li className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 p-4">
+    <li className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 py-3.5 first:pt-0 last:pb-0">
       <div className="flex min-w-0 items-start gap-2.5">
         <span
           aria-hidden
@@ -273,8 +295,10 @@ function ItemRow({
           {done ? <Check className="h-3 w-3" strokeWidth={3} /> : null}
         </span>
         <div className="min-w-0">
-          <p className="text-body font-medium text-ink">{label}</p>
-          <p className="text-meta text-ink-muted">{state}</p>
+          <p className="text-body font-semibold text-ink">{label}</p>
+          <StatusPill tone={done ? "ok" : waiting ? "warn" : "neutral"} className="mt-1">
+            {state}
+          </StatusPill>
         </div>
       </div>
       {action ? (
@@ -375,12 +399,15 @@ function NumberStep({
 function SwitchOnStep({
   guide,
   agentHref,
+  lineHref,
   newAgentHref,
   onBack,
   onFinished,
 }: {
   guide: GoLive;
   agentHref: (id: string) => string;
+  /** One line's numbers, or every line (`null`) when there is a choice to make. */
+  lineHref: (id: string | null) => string;
   /** Where an account with no agent makes one. */
   newAgentHref: string;
   onBack: () => void;
@@ -400,6 +427,9 @@ function SwitchOnStep({
   const onNumbers = new Set(
     lines.isSuccess ? lines.data.filter((line) => line.numbers.length > 0).map((line) => line.agent_id) : [],
   );
+  // An account with lines is answered only through them, so a number on none of them (bought to
+  // call out from, or taken off its line) leaves nothing to switch on until it joins one.
+  const numberOffLine = !live && lines.isSuccess && lines.data.length > 0 && onNumbers.size === 0;
   const switches = !lines.isSuccess
     ? []
     : lines.data.length === 0
@@ -416,10 +446,20 @@ function SwitchOnStep({
       onSubmit={() => finish.mutate(undefined, { onSuccess: onFinished })}
     >
       <WaitingLines lines={lines} />
+      {numberOffLine ? (
+        <EmptyState
+          message={GO_LIVE.numberOffLine}
+          action={
+            <Link href={lineHref(lines.data.length === 1 ? lines.data[0].id : null)} className={PRIMARY_BUTTON}>
+              {GO_LIVE.putNumberOnLine}
+            </Link>
+          }
+        />
+      ) : null}
       {agents.isError ? <ProblemNotice error={agents.error} onRetry={() => void agents.refetch()} /> : null}
       {agents.isPending ? <Skeleton rows={2} label="Getting your agents…" /> : null}
       {switches.length > 0 ? (
-        <ul className="divide-y divide-line rounded-card border border-line bg-surface">
+        <ul className="divide-y divide-line">
           {switches.map((agent) => (
             <SwitchRow key={agent.id} agent={agent} agentHref={agentHref(agent.id)} />
           ))}
@@ -428,7 +468,6 @@ function SwitchOnStep({
         // Every agent deleted, or none made yet: the step has nothing to switch on, so it
         // says so and points at the one thing that gives it something.
         <EmptyState
-          className="rounded-card border border-line"
           message={GO_LIVE.noAgent}
           action={
             <Link href={newAgentHref} className={PRIMARY_BUTTON}>
@@ -458,9 +497,9 @@ function WaitingLines({ lines }: { lines: ReturnType<typeof useInboundLines> }) 
       <h3 id="go-live-lines" className="text-heading text-ink">
         {GO_LIVE.linesTitle}
       </h3>
-      <ul className="divide-y divide-line rounded-card border border-line bg-surface">
+      <ul className="divide-y divide-line">
         {waiting.map((line) => (
-          <li key={line.id} className="p-4">
+          <li key={line.id} className="py-3.5 first:pt-0 last:pb-0">
             <PutLineLive line={line} />
           </li>
         ))}
@@ -477,13 +516,22 @@ function SwitchRow({ agent, agentHref }: { agent: Agent; agentHref: string }) {
   const client = useQueryClient();
   const isLive = agent.status === "live";
   return (
-    <li className="space-y-2 p-4">
+    <li className="space-y-2 py-3.5 first:pt-0 last:pb-0">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="min-w-0">
-          <Link href={agentHref} className="block break-words text-body font-medium text-ink hover:underline">
-            {agent.name}
-          </Link>
-          <p className="text-meta text-ink-muted">{isLive ? GO_LIVE.taking : GO_LIVE.off}</p>
+        <div className="flex min-w-0 items-center gap-3">
+          <AgentMark id={agent.id} name={agent.name} size="lg" />
+          <div className="min-w-0">
+            <Link href={agentHref} className="block break-words text-body font-semibold text-ink hover:underline">
+              {agent.name}
+            </Link>
+            {isLive ? (
+              <StatusPill tone="ok" className="mt-0.5">
+                {GO_LIVE.taking}
+              </StatusPill>
+            ) : (
+              <p className="text-meta text-ink-muted">{GO_LIVE.off}</p>
+            )}
+          </div>
         </div>
         {isLive ? null : (
           <ActionButton

@@ -60,9 +60,10 @@ from apps.api.engine.own_stack import hearing_terms, nudge_line
 from apps.api.engine.pipecat import PipecatEngine
 from apps.api.engine.pipecat_actions import PipecatActions
 from apps.api.engine.vendor_http import EngineRejectedError
+from apps.api.forwarding.testing import LookupVerdict
 from apps.api.kb import service as kb_service
 from apps.api.main import app
-from apps.api.reliability import call_claims, loop_reading
+from apps.api.reliability import call_claims, loop_reading, untaken_callers
 from apps.api.reliability.call_claims import (
     came_back_claim,
     forward_claim,
@@ -612,6 +613,24 @@ async def test_a_number_on_a_line_is_answered_as_the_line(
     assert (await records.read_call(opened["engine_call_id"])).engine_agent_ref == ref
 
 
+async def test_a_forwarding_tests_arrival_is_counted_by_the_phone_companys_id(
+    place: Place, loop: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Our loop may ask for one call twice at once, and each asking mints an id of its own: by
+    that id one arrival reads as two, and a line that takes one call at a time is told it takes
+    two."""
+    counted: list[str | None] = []
+
+    async def arrival(_session: Any, *, engine_call_id: str | None, **_: Any) -> LookupVerdict:
+        counted.append(engine_call_id)
+        return LookupVerdict(test_id=None, caller_hidden=False)
+
+    monkeypatch.setattr(service, "record_lookup_arrival", arrival)
+    session = await rings(loop, place.e164)
+    row = await records.read_call(session["engine_call_id"])
+    assert counted == [row.carrier_call_id] and row.carrier_call_id
+
+
 async def test_a_number_our_carrier_holds_goes_on_answering_after_its_agent_moved(
     place: Place, loop: httpx.AsyncClient
 ) -> None:
@@ -720,6 +739,7 @@ async def test_an_account_with_no_credit_answers_with_the_neutral_line(
     assert opened["first_words"].endswith(CREDIT_STOP_MESSAGE)
     assert "Answer questions about the shop." not in opened["system_prompt"]
     assert opened["tools"] == [] and opened["manners"]["end_when_finished"]
+    assert (await PipecatEngine().get_execution(opened["engine_call_id"])).turned_away
 
 
 async def test_a_stopped_agent_says_its_stop_and_nothing_else(
@@ -731,9 +751,12 @@ async def test_a_stopped_agent_says_its_stop_and_nothing_else(
     opened = await rings(loop, place.e164)
     assert opened["first_words"] == "We are closed."
     assert "Say the shop is closed." in opened["system_prompt"]
+    assert (await PipecatEngine().get_execution(opened["engine_call_id"])).turned_away
     # Publishing lifts it.
     await PipecatEngine().update_agent(place.ref, config(place.tenant, place.agent))
-    assert (await rings(loop, place.e164))["first_words"] != "We are closed."
+    again = await rings(loop, place.e164)
+    assert again["first_words"] != "We are closed."
+    assert not (await PipecatEngine().get_execution(again["engine_call_id"])).turned_away
 
 
 # --- who may ask ----------------------------------------------------------------------------
@@ -989,13 +1012,127 @@ async def test_a_business_that_gave_a_phone_has_it_rung_and_pays_nothing(
         "Duration": "95",
         "AnswerTime": "x",
     }
-    await callback(None, over)
+    assert dial[0].get("redirect") == "false" and dial[0].get("action") == dial[0].get(
+        "callbackUrl"
+    )
+    told = str(dial[0].get("callbackUrl")).split("example.test")[-1]
+    assert "/plivo/phone-result?" in told
+    # The record waits for word of that phone, whose leg we pay for.
+    assert await callback(None, over) == "awaiting_phone"
+    with pytest.MonkeyPatch.context() as patch:
+        noted: list[dict[str, Any]] = []
+
+        async def enqueue(job: str, payload: dict[str, Any], *args: Any, **kwargs: Any) -> str:
+            noted.append(payload)
+            return "job"
+
+        patch.setattr(webhook_routes, "enqueue", enqueue)
+        leg = {"DialALegUUID": call, "DialBLegUUID": "b-1", "DialAction": "answer"}
+        await hooks.post(told, data=leg)
+        assert noted == [], "only the end of the leg says how long it was"
+        await hooks.post(told, data={**leg, "DialAction": "hangup", "DialBLegDuration": "71"})
+    assert await voice_calls.settle_carrier_event({}, noted[0]) == "phone:heard"
     assert await _calls_of(place) == [("failed", "loop_down", None)]
+    assert await _phone_of(call) == (95, 71)
+    assert await voice_calls.settle_carrier_event({}, noted[0]) == "phone:known"
 
     # A phone that forwards to us shows our own number: ringing it again would never end.
     again = await hooks.post(_asks("plivo/answer"), data=_comes_in(place, "in-again", place.e164))
     themselves = await hooks.post(_asks("plivo/answer"), data=_comes_in(place, "in-self", STAFF))
     assert "<Dial" not in again.text and "<Dial" not in themselves.text
+
+
+async def _phone_of(call: str) -> tuple[int | None, int | None] | None:
+    found = await records.find_call(call)
+    assert found is not None
+    leg = (await PipecatEngine().get_execution(records.call_ref(*found))).phone_leg
+    return None if leg is None else (leg.caller_s, leg.person_s)
+
+
+async def test_a_phones_leg_told_first_unanswered_or_never(
+    place: Place, hooks: httpx.AsyncClient, carrier: FakeCarrier
+) -> None:
+    await _loop_is("down")
+    await _give_a_phone(place)
+
+    async def rung() -> str:
+        call = f"in-{uuid.uuid4()}"
+        await hooks.post(_asks("plivo/answer"), data=_comes_in(place, call))
+        return call
+
+    def ended(call: str, seconds: int) -> dict[str, str]:
+        answered = {"AnswerTime": "x"} if seconds else {}
+        over = {**_comes_in(place, call), "CallStatus": "completed", "Duration": str(seconds)}
+        return {**over, **answered}
+
+    first = await rung()
+    leg = {"DialALegUUID": first, "DialAction": "hangup"}
+    assert await callback(None, leg, kind="phone") == "phone:untold"
+    told = {**leg, "DialBLegDuration": "33"}
+    assert await callback(None, told, kind="phone") == "phone:kept"
+    assert await callback(None, ended(first, 40)) == "closed"
+    assert await _phone_of(first) == (40, 33)
+
+    nobody = await rung()
+    assert await callback(None, ended(nobody, 0)) == "closed"
+    assert await _phone_of(nobody) is None
+    rang_out = await rung()
+    assert await callback(None, ended(rang_out, 12)) == "awaiting_phone"
+    silent = {"DialALegUUID": rang_out, "DialStatus": "no-answer"}
+    assert await callback(None, silent, kind="phone") == "phone:heard"
+    assert await _phone_of(rang_out) == (12, 0)
+
+    never = await rung()
+    assert await callback(None, ended(never, 50)) == "awaiting_phone"
+    handle = records.call_ref(*(await records.find_call(never) or pytest.fail("no call")))
+    carrier.said[never] = CarrierEvent(
+        carrier="plivo", carrier_call_id=never, status="completed", terminal=True, duration_s=50
+    )
+    await voice_calls.sweep_voice_calls({})
+    assert await ingests(handle) == 0, "it has just ended"
+    await set_call(handle, "carrier_over_at = now() - make_interval(mins => 3)")
+    await voice_calls.sweep_voice_calls({})
+    assert await _phone_of(never) == (50, None) and await ingests(handle) == 1
+    late = {"DialALegUUID": never, "DialAction": "hangup", "DialBLegDuration": "44"}
+    assert await callback(None, late, kind="phone") == "phone:heard"
+    assert await _phone_of(never) == (50, 44) and await ingests(handle) == 2
+
+
+async def test_a_rung_phone_is_still_costed_when_the_note_of_it_is_lost(
+    place: Place, hooks: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Redis does not answer, or not in time: the caller is put through all the same, the call is
+    settled without waiting, and the phone's leg is added when it is told of."""
+    await _loop_is("down")
+    await _give_a_phone(place)
+
+    class NoRedis:
+        async def set(self, *_a: object, **_kw: object) -> None:
+            raise ConnectionError("away")
+
+        async def get(self, *_a: object) -> None:
+            raise ConnectionError("away")
+
+    async def too_slow(_call: str) -> None:
+        raise TimeoutError
+
+    call = f"in-{uuid.uuid4()}"
+    with monkeypatch.context() as away:
+        away.setattr(carrier_routes, "note_phone_rung", too_slow)
+        said = await hooks.post(_asks("plivo/answer"), data=_comes_in(place, call))
+    assert "<Dial" in said.text
+    with monkeypatch.context() as away:
+        away.setattr(untaken_callers, "get_redis", NoRedis)
+        await untaken_callers.note_phone_rung(call)
+        over = {**_rang(place, call), "Duration": "60"}
+        assert await callback(None, over) == "closed"
+    handle = records.call_ref(*(await records.find_call(call) or pytest.fail("no call")))
+    leg = {"DialALegUUID": call, "DialAction": "hangup", "DialBLegDuration": "50"}
+    assert await callback(None, leg, kind="phone") == "phone:heard"
+    assert await _phone_of(call) == (60, 50) and await ingests(handle) == 2
+    # Nothing is written back to a call whose facts have been cleared or erased.
+    await set_call(handle, "dial_sealed = NULL")
+    assert await callback(None, leg, kind="phone") == "unknown"
 
 
 async def test_no_phone_is_rung_for_a_number_whose_agent_is_off(
@@ -1308,6 +1445,39 @@ async def test_when_they_cannot_have_the_agent_back_their_business_is_rung_and_n
     snapshot = await PipecatEngine().get_execution(handle)
     assert snapshot.duration_s is not None and snapshot.duration_s < 60
     assert len(snapshot.transcript) == 2, "what had been said is not lost with the process"
+    assert await _phone_of(call) == (1900, None)
+    told = str(phoned[0].get("callbackUrl"))
+    assert parse_qs(urlsplit(told).query)["ref"] == [handle]
+    leg = {"DialALegUUID": call, "DialAction": "hangup", "DialBLegDuration": "1800"}
+    before = await ingests(handle)
+    assert await callback(handle, leg, kind="phone") == "phone:heard"
+    assert await _phone_of(call) == (1900, 1800) and await ingests(handle) == before + 1
+
+
+async def test_a_lost_caller_on_their_business_phone_settles_once_both_legs_are_told(
+    place: Place, loop: httpx.AsyncClient, hooks: httpx.AsyncClient
+) -> None:
+    """The loop was alive and reported while the caller was still talking to their business."""
+    opened = await _has(loop, place)
+    handle, call = opened["engine_call_id"], opened["_carrier_call_id"]
+    row = await records.read_call(handle)
+    facts = row.facts().model_copy(update={"phoned_at": datetime.now(UTC)})
+    async with tenant_session(place.tenant) as session:
+        await records.save_facts(session, facts, row.id)
+    await report(loop, handle, cut_off=False)
+    assert await ingests(handle) == 0
+    await callback(handle, {"CallUUID": call, **_ENDED, "Duration": "300"})
+    assert await ingests(handle) == 0, "the phone's own leg is still to be told"
+    leg = {"DialALegUUID": call, "DialAction": "hangup", "DialBLegDuration": "250"}
+    assert await callback(handle, leg, kind="phone") == "phone:heard"
+    snapshot = await PipecatEngine().get_execution(handle)
+    assert snapshot.duration_s == 42 and await _phone_of(call) == (300, 250)
+    assert await ingests(handle) == 1
+    # The caller's own leg told only after the call was settled: what it adds is asked for.
+    await set_call(handle, "carrier_s = NULL")
+    over = {"CallUUID": call, **_ENDED, "Duration": "310"}
+    assert await callback(handle, over) == "already_settled"
+    assert await _phone_of(call) == (310, 250) and await ingests(handle) == 2
 
 
 async def test_exotel_rings_the_business_and_gives_the_caller_back_if_it_does_not_answer(
@@ -1631,6 +1801,10 @@ async def test_a_call_picked_up_that_never_reached_our_loop_is_an_outage(place: 
     assert raised == ["voice_loop_did_not_answer"]
     row = await records.read_call(handle)
     assert (row.status, row.cause) == ("failed", "loop_unreachable")
+    # The client was served nothing; the phone company billed us the line all the same.
+    said = await PipecatEngine().get_execution(handle)
+    assert said.duration_s is None and said.billing is not None
+    assert (said.billing.carrier_only, said.billing.billed_seconds) == (True, 6)
 
 
 async def test_a_caller_our_loop_never_saw_is_still_on_the_clients_list(place: Place) -> None:
@@ -2021,6 +2195,43 @@ async def test_a_hand_over_asked_again_while_the_first_is_with_the_phone_company
     assert (await records.read_call(handle)).handed_over_at is None
 
 
+async def test_a_caller_who_hangs_up_on_a_hand_over_that_is_then_refused_is_settled_at_once(
+    place: Place, loop: httpx.AsyncClient, carrier: FakeCarrier, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The phone company refuses to move a caller who has gone. The report and its own word that
+    the call is over came first, and both waited for a person who was never rung."""
+    await _somebody_on_duty(place)
+    opened = await rings(loop, place.e164)
+    handle, call = opened["engine_call_id"], opened["_carrier_call_id"]
+
+    async def gone(*args: Any, **kwargs: Any) -> None:
+        await report(loop, handle)
+        over = {"CallUUID": call, "CallStatus": "completed", "Duration": "42", "AnswerTime": "x"}
+        assert await callback(handle, over) == "awaiting_person"
+        raise EngineRejectedError(status=404)
+
+    monkeypatch.setattr(carrier, "hand_over", gone)
+    assert (await loop.post(f"{SESSIONS_PATH}/{handle}/hand-over")).status_code == 409
+    row = await records.read_call(handle)
+    assert row.settled_at is not None and row.handed_over_at is None
+    assert await ingests(handle) == 1
+
+
+async def test_a_slow_answer_about_the_numbers_account_does_not_use_up_the_callers_wait(
+    place: Place, loop: httpx.AsyncClient, carrier: FakeCarrier, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def never(*args: Any, **kwargs: Any) -> Any:
+        await asyncio.sleep(60)
+
+    monkeypatch.setattr(service, "line_of_number", never)
+    monkeypatch.setattr(service, "LINE_LOOK_S", 0.1)
+    await _somebody_on_duty(place)
+    opened = await rings(loop, place.e164)
+    asked = loop.post(f"{SESSIONS_PATH}/{opened['engine_call_id']}/hand-over")
+    assert (await asyncio.wait_for(asked, 5)).status_code == 200
+    assert len(carrier.handed_over) == 1
+
+
 async def test_nothing_about_the_call_waits_on_the_phone_company_answering_a_hand_over(
     place: Place, loop: httpx.AsyncClient, carrier: FakeCarrier, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -2352,6 +2563,30 @@ async def test_a_tool_reaches_the_call_only_once_it_is_on_and_carries_the_agents
     assert await client.list_actions(place.ref) == []
 
 
+async def test_a_caller_who_shows_no_number_is_told_what_cannot_be_done_for_them(
+    place: Place, loop: httpx.AsyncClient
+) -> None:
+    """The call is known, only not whose: an opt-out reaches a person, and the caller is asked for
+    a number to call back. Answered "this call could not be found", neither happened."""
+    opened = await rings(loop, place.e164, caller="anonymous")
+    headers = {SECRET_HEADER: SECRET, CALL_ID_HEADER: opened["engine_call_id"]}
+
+    async def asks(tool: str, **said: str) -> dict[str, Any]:
+        address = f"/v1/worker/engine-actions/pipecat/{tool}"
+        answer = await loop.post(address, params={"agent": place.ref}, json=said, headers=headers)
+        return dict(answer.json())
+
+    with alert_scope() as raised:
+        assert (await asks("opt-out", reason="stop"))["status"] == "not_recorded"
+    assert raised == ["in_call_optout_unattributable"]
+    off = await asks("callback-cancel")
+    assert (off["status"], "number" in off["say"]) == ("not_cancelled", True)
+    assert (await asks("client/book_visit", day="Friday"))["status"] == "unavailable"
+    await report(loop, opened["engine_call_id"])
+    for tool in ("opt-out", "client/book_visit"):
+        assert (await asks(tool, reason="stop"))["status"] == "caller_not_matched", "it is over"
+
+
 async def test_tools_written_at_once_are_all_kept(place: Place) -> None:
     """A publish and the hourly repair converge one agent's tools together; neither may write
     over what the other just added."""
@@ -2472,6 +2707,9 @@ def test_the_loop_waits_longer_than_we_take_to_give_an_honest_answer() -> None:
     assert waits["TOOL_TIMEOUT_S"] > IN_CALL_BUDGET_S + LIVE_CALL_BUDGET_S
     assert waits["REPLY_WRITTEN_S"] + waits["TOOL_TIMEOUT_S"] < waits["_TOOL_LIMIT_S"]
     assert waits["HAND_OVER_TIMEOUT_S"] > REQUEST_TIMEOUT_S + service.MOVED_LOOK_S
+    # A second asking is still waiting when the slowest first one is settled.
+    longest = service.LINE_LOOK_S + REQUEST_TIMEOUT_S + service.MOVED_LOOK_S
+    assert longest < service._ASKING_S < waits["HAND_OVER_TIMEOUT_S"] * 2
     # It asks twice, and a stream that closes meanwhile waits for both.
     assert waits["HAND_OVER_TIMEOUT_S"] * 2 < waits["PUT_THROUGH_ANSWER_S"] < waits["HAND_OVER_S"]
 
@@ -2829,6 +3067,33 @@ async def _settled_before_its_audio(
     return call, key
 
 
+async def _told(place: Place, call: UUID) -> list[str]:
+    async with tenant_session(place.tenant) as session:
+        found = await session.execute(
+            text("SELECT event_type FROM integration_events WHERE call_id = :c"), {"c": call}
+        )
+        return list(found.scalars())
+
+
+async def test_late_audio_another_run_has_linked_is_not_announced_twice(
+    place: Place, loop: httpx.AsyncClient, s3: FakeS3, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    call, key = await _settled_before_its_audio(place, loop, s3, monkeypatch)
+    await _tenant_sql(place, "DELETE FROM integration_events WHERE call_id = :c", c=call)
+
+    async def _linked_meanwhile(found: str) -> bool:
+        await _tenant_sql(
+            place, "UPDATE calls SET recording_url = :k WHERE id = :c", k=found, c=call
+        )
+        return True
+
+    monkeypatch.setattr(voice_calls, "object_exists", _linked_meanwhile)
+    async with tenant_session(place.tenant) as session:
+        await voice_calls._link_late_audio(session, tenant_id=place.tenant, ids=[call])
+    assert await _pointer(place, call) == key
+    assert await _told(place, call) == []
+
+
 async def _pointer(place: Place, call: UUID) -> str | None:
     async with tenant_session(place.tenant) as session:
         found = await session.execute(
@@ -2843,6 +3108,7 @@ async def test_audio_that_arrives_after_its_call_was_settled_is_put_on_the_call(
     call, key = await _settled_before_its_audio(place, loop, s3, monkeypatch)
     long_ago = "UPDATE voice_calls SET settled_at = now() - make_interval(days => 4) WHERE id = :c"
     await _tenant_sql(place, long_ago, c=call)
+    await _tenant_sql(place, "DELETE FROM integration_events WHERE call_id = :c", c=call)
     s3.objects[key] = b"late"
     s3.fail = True
     with pytest.raises(StorageUnavailableError):
@@ -2850,6 +3116,7 @@ async def test_audio_that_arrives_after_its_call_was_settled_is_put_on_the_call(
     s3.fail = False
     await voice_calls.prune_voice_calls({})
     assert await _pointer(place, call) == key
+    assert await _told(place, call) == ["call.recording_ready"]
     assert (await records.read_call(records.call_ref(place.tenant, call))).dial_sealed is None
 
 

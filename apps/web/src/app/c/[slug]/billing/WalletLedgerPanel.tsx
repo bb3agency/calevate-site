@@ -19,13 +19,13 @@ import {
   formatINR,
   formatIST,
 } from "@/components/ui";
-import { takesCreditAway } from "@/lib/api/credits";
 import {
   WALLET_LEDGER_LIMIT,
   useWalletLedger,
   walletEntryLabel,
   type WalletEntry,
 } from "@/lib/api/wallet";
+import { takesCreditAway } from "@/lib/api/credits";
 import type { Session } from "@/lib/api/client";
 
 import { ReceiptSheet } from "./ReceiptSheet";
@@ -94,7 +94,7 @@ export function WalletLedgerPanel({
   const shown = ledger.data ? ledger.data.entries.filter((entry) => LEDGER_KINDS[kind].reasons.includes(entry.reason) || kind === "all") : [];
 
   return (
-    <Section title="Credit history" action={action}>
+    <Section panel title="Credit history" action={action}>
       {ledger.isLoading && <Skeleton rows={5} label="Loading your credit history" />}
       {ledger.error && (
         <ProblemNotice error={ledger.error} onRetry={() => void ledger.refetch()} />
@@ -194,13 +194,14 @@ function LedgerRow({
 }) {
   // Read off the DIGITS, never `Number()` — `formatINR` keeps a leading minus and so does
   // this, which is the same rule the admin ledger row follows (hard rule 7).
-  const isCredit = !takesCreditAway(entry);
+  // Reversing an entry takes credit away exactly when the entry added it.
+  const isCredit = takesCreditAway(entry);
   const splits = readLotSplits(entry);
   const [open, setOpen] = useState(false);
   const detailId = `${entry.id}-splits`;
   return (
     <>
-      <tr className={`border-b border-line/60 ${CARD.row} max-sm:px-0`}>
+      <tr className={`border-b border-line/60 last:border-b-0 ${CARD.row} max-sm:px-0!`}>
         <td className={`py-3 pr-3 whitespace-nowrap text-ink-muted ${CARD.block} max-sm:pt-0 max-sm:text-meta`}>
           {formatIST(entry.occurred_at)}
         </td>
@@ -223,7 +224,7 @@ function LedgerRow({
             >
               {walletEntryLabel(entry)}{" "}
               <span className="text-ink-muted">
-                ({splits.length === 1 ? "1 purchase" : `${splits.length} purchases`})
+                ({drawnFrom(splits)})
               </span>
             </button>
           )}
@@ -264,7 +265,7 @@ function LedgerRow({
           <td colSpan={5} className="px-3 py-3 max-sm:block max-sm:p-0">
             <ul className="space-y-1 text-meta text-ink-muted">
               {splits.map((split, index) => (
-                <li key={`${split.lot_id}-${index}`} className="tabular-nums">
+                <li key={`${split.lot_id ?? "owed"}-${index}`} className="tabular-nums">
                   {splitSentence(split, labels, entry.label !== null)}
                 </li>
               ))}
@@ -274,6 +275,14 @@ function LedgerRow({
       )}
     </>
   );
+}
+
+/** How many purchases paid for a row, and whether part of it was owed. */
+function drawnFrom(splits: readonly LotSplit[]): string {
+  const paid = splits.filter((split) => split.lot_id !== undefined).length;
+  const purchases = paid === 1 ? "1 purchase" : `${paid} purchases`;
+  if (paid === splits.length) return purchases;
+  return paid === 0 ? "no credit left" : `${purchases}, then no credit left`;
 }
 
 /**
@@ -294,6 +303,9 @@ function splitSentence(
 ): string {
   // A phone number rental draws rupees the way an AI block does, so its splits are
   // `ai_assist` on the wire; the entry's own label is what tells the two apart (D-665).
+  if (split.kind === "ai_assist" && split.lot_id === undefined) {
+    return `${formatINR(split.credits)} with no credit left, owed until the next top-up`;
+  }
   if (split.kind === "ai_assist" && labelled) {
     return `${formatINR(split.credits)} from credit bought earlier`;
   }
@@ -303,5 +315,5 @@ function splitSentence(
   const quality = labels ? ` on ${labels[split.voice_tier]}` : "";
   return `${formatINR(split.credits)} · ${formatDecimal(split.minutes)} min at ${formatINR(
     split.inr_per_min,
-  )}/min${quality}`;
+  )}/min${quality}${split.lot_id === undefined ? ", with no credit left, owed until the next top-up" : ""}`;
 }

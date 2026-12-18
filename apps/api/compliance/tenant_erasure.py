@@ -198,18 +198,19 @@ TENANT_ERASURE_LIMITATIONS: tuple[str, ...] = (
     "request.",
     "Copies held outside WHYB Voice's database by the engine that ran the calls are "
     "reported as 'unconfirmed_pending_vendor_api'. WHYB Voice's own records of the calls are "
-    "erased here, but the calls ran on a third-party voice platform, which keeps its own "
-    "record of them, and this system cannot delete it, so this certificate does not claim "
-    "a deletion it cannot show: confirm the engine-side erasure in writing before telling "
-    "the client their data is gone everywhere. The same holds for three more vendors that "
+    "erased here, and WHYB Voice's own call program keeps no other copy of what was said. "
+    "Calls a third-party voice platform ran are also on that platform's record, which this "
+    "system cannot delete, so this certificate does not claim a deletion it cannot show: "
+    "where one ran any of this client's calls, confirm its erasure in writing before telling "
+    "the client their data is gone everywhere. The same holds for the other vendors that "
     "handled these calls: the telephone carrier, which keeps its own records of every call "
-    "it connected, and the speech and language services, which publish no way to delete "
-    "one customer's data. Each is a written request opened against this erasure, and none "
-    "is recorded here as made. The agents are not deleted and the telephone numbers are not "
-    "released by this erasure: an agent answers on the voice platform until it "
-    "is retired there, releasing the numbers and retiring the agents are manual steps, "
-    "and a call that still reaches us after this certificate is what raises the alarm "
-    "that they are outstanding.",
+    "it connected, and the speech, language and voice services, which give us no way to "
+    "delete one customer's data. The carrier, the speech service and the language model are "
+    "each asked in writing, by a request opened against this erasure, and none is recorded "
+    "here as made. The agents are asked to be removed from the service that ran them once this "
+    "erasure is done, and the telephone numbers are given up by the account's closure; this "
+    "certificate does not confirm either, and a call that still reaches us after it is what "
+    "raises the alarm that one is outstanding.",
     "The knowledge base this client's agents answered from is not erased — the sources "
     "they uploaded, the version currently live, any copy a third-party voice platform "
     "holds, and "
@@ -340,23 +341,24 @@ TENANT_ERASURE_EXCEPTIONS: tuple[ErasureLimitation, ...] = (
         keyword="engine",
         outcome="unconfirmed",
         why=(
-            "WHYB Voice's own records of these calls are erased here, but the calls ran on a "
-            "third-party voice platform, which left a record there. This system cannot "
-            "delete it, so this certificate reports engine-side deletion as "
-            "'unconfirmed_pending_vendor_api' rather than claiming something it cannot "
-            "show; it is a written request, opened against this erasure. So are the copies "
-            "held by the telephone carrier — its records of every call it connected — and "
-            "by the speech and language services, neither of which publishes a way to "
-            "delete one customer's data. None of those requests is recorded here as made. "
-            "The agents are not deleted and the numbers are not released: an agent on the "
-            "voice platform answers until it is retired there. Releasing the numbers with the "
-            "telephony provider is a manual step."
+            "WHYB Voice's own records of these calls are erased here, and WHYB Voice's own call "
+            "program keeps no other copy of what was said. Calls a third-party voice platform "
+            "ran are also on that platform's record. This system cannot delete it, so this "
+            "certificate reports engine-side deletion as 'unconfirmed_pending_vendor_api' "
+            "rather than claiming something it cannot show; it is a written request, opened "
+            "against this erasure where a platform ran any of this client's calls. So are the "
+            "copies held by the telephone carrier — its records of every call it connected — "
+            "and by the speech service and the language model, neither of which publishes a "
+            "way to delete one customer's data. None of those requests is recorded here as "
+            "made. The agents are asked to be removed from the service that ran them once "
+            "this erasure is done, and the telephone numbers are given up by the account's "
+            "closure; this certificate does not confirm either."
         ),
         authority=(
             "SECURITY-COMPLIANCE §4 — the vendor erasure commitment is an open "
-            "contractual item (pilot gate 12(f)). FLOWS §9 puts releasing or porting "
-            "the number in the offboarding flow; it is a telephony-provider action, "
-            "not one this system can perform."
+            "contractual item (pilot gate 12(f)). FLOWS §9 puts retiring the agents and "
+            "giving up the numbers in the offboarding flow, which starts when the account is "
+            "closed."
         ),
     ),
     ErasureLimitation(
@@ -530,10 +532,13 @@ async def assert_erasable(session: AsyncSession, *, tenant_id: UUID) -> None:
     tenant as ABSENT, which is right for every surface that manages a live client and
     wrong for the one surface whose job is to talk about the deletion. A 404 here would
     tell an operator the client never existed.
+
+    The account's row stays locked to commit, so a reopening (`tenancy/closure.restore_account`)
+    cannot land between this answer and the request filed on it.
     """
     row = (
         await session.execute(
-            text("SELECT status, deleted_at FROM organizations WHERE id = :tid"),
+            text("SELECT status, deleted_at FROM organizations WHERE id = :tid FOR NO KEY UPDATE"),
             {"tid": tenant_id},
         )
     ).first()
@@ -664,6 +669,33 @@ async def request_tenant_erasure(
     return _record(inserted, already_open=False)
 
 
+async def withdraw_open_erasure(session: AsyncSession, *, tenant_id: UUID) -> UUID | None:
+    """Take back the erasure filed for this account and not yet run. Does not commit.
+
+    Every reader that asks "is this account being erased" reads the EXISTENCE of a request
+    (`worker/voice_service.answering`, `workers/pipeline`, `workers/recording_watch`), so one
+    left behind by a reopened account keeps its calls unanswered and its transcripts unsaved,
+    and would run unannounced if the account were ever closed again. A completed request is the
+    certificate and is never touched. The caller holds the account's row, in the order the
+    erasure job takes the two."""
+    row = (
+        await session.execute(
+            text(
+                "DELETE FROM tenant_erasure_requests WHERE tenant_id = :tid "
+                "AND completed_at IS NULL RETURNING id"
+            ),
+            {"tid": tenant_id},
+        )
+    ).first()
+    if row is None:
+        return None
+    log.warning(
+        "tenant_erasure_withdrawn",
+        extra={"tenant_id": str(tenant_id), "request_id": str(row[0])},
+    )
+    return UUID(str(row[0]))
+
+
 async def get_tenant_erasure(session: AsyncSession, *, request_id: UUID) -> TenantErasureRecord:
     """One erasure record by id. RLS scopes it, so another tenant's request is not found
     — the same answer a nonexistent id gets, deliberately."""
@@ -787,4 +819,5 @@ __all__ = [
     "list_tenant_erasures",
     "request_tenant_erasure",
     "tenant_erasure_confirmation",
+    "withdraw_open_erasure",
 ]

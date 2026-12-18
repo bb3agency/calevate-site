@@ -9409,50 +9409,6 @@
         "title": "BuyNumberIn",
         "type": "object"
       },
-      "CalendarCallbackIn": {
-        "additionalProperties": false,
-        "properties": {
-          "code": {
-            "maxLength": 2048,
-            "minLength": 1,
-            "title": "Code",
-            "type": "string"
-          },
-          "label": {
-            "default": "Google Calendar",
-            "maxLength": 200,
-            "minLength": 1,
-            "title": "Label",
-            "type": "string"
-          },
-          "state": {
-            "maxLength": 2048,
-            "minLength": 1,
-            "title": "State",
-            "type": "string"
-          }
-        },
-        "required": [
-          "code",
-          "state"
-        ],
-        "title": "CalendarCallbackIn",
-        "type": "object"
-      },
-      "CalendarConnectOut": {
-        "additionalProperties": false,
-        "properties": {
-          "authorize_url": {
-            "title": "Authorize Url",
-            "type": "string"
-          }
-        },
-        "required": [
-          "authorize_url"
-        ],
-        "title": "CalendarConnectOut",
-        "type": "object"
-      },
       "CallBackOut": {
         "additionalProperties": false,
         "description": "A caller who reached the line while it was not working properly.",
@@ -11309,97 +11265,6 @@
         "title": "CallInstructionOut",
         "type": "object"
       },
-      "CallLeadIn": {
-        "additionalProperties": false,
-        "description": "D-21: an owner may dispatch a single AI call from the Leads table, with an\noptional per-call note rendered into the agent's prompt.",
-        "properties": {
-          "agent_id": {
-            "format": "uuid",
-            "title": "Agent Id",
-            "type": "string"
-          },
-          "context_note": {
-            "anyOf": [
-              {
-                "maxLength": 500,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Context Note"
-          }
-        },
-        "required": [
-          "agent_id"
-        ],
-        "title": "CallLeadIn",
-        "type": "object"
-      },
-      "CallLeadOut": {
-        "additionalProperties": false,
-        "properties": {
-          "blocked_reason": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Blocked Reason"
-          },
-          "blocked_rule": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Blocked Rule"
-          },
-          "call_handle": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Call Handle"
-          },
-          "call_id": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Call Id"
-          },
-          "status": {
-            "enum": [
-              "queued",
-              "blocked"
-            ],
-            "title": "Status",
-            "type": "string"
-          }
-        },
-        "required": [
-          "status"
-        ],
-        "title": "CallLeadOut",
-        "type": "object"
-      },
       "CallLineRequestAdminOut": {
         "additionalProperties": false,
         "description": "The client's open request, as the operator raising its lines reads it.",
@@ -12023,6 +11888,10 @@
       "CallOutcomesAgentOut": {
         "additionalProperties": false,
         "properties": {
+          "digest": {
+            "title": "Digest",
+            "type": "string"
+          },
           "direction": {
             "title": "Direction",
             "type": "string"
@@ -12078,7 +11947,8 @@
           "status",
           "outcomes",
           "starting",
-          "draft"
+          "draft",
+          "digest"
         ],
         "title": "CallOutcomesAgentOut",
         "type": "object"
@@ -12086,6 +11956,18 @@
       "CallOutcomesIn": {
         "additionalProperties": false,
         "properties": {
+          "expected_digest": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Digest"
+          },
           "outcomes": {
             "items": {
               "$ref": "#/components/schemas/CallOutcomeIn"
@@ -17996,6 +17878,7 @@
               "script_fix_waiting",
               "script_check_fixed",
               "script_check_waiting",
+              "voice_switched",
               "script_fix_proposed"
             ],
             "title": "Kind",
@@ -29809,42 +29692,6 @@
         "title": "ExtractionField",
         "type": "object"
       },
-      "ExtractionSchemaOut": {
-        "additionalProperties": false,
-        "description": "The stored list after the write, and the version it became.\n\n`changed` is here for the same reason `llm-defaults` carries it: a PUT is idempotent, so\nre-sending the list already on file is a request somebody made and a change nobody made,\nand the screen (and an auditor) needs to tell \"saved, new version\" from \"nothing moved\".",
-        "properties": {
-          "changed": {
-            "title": "Changed",
-            "type": "boolean"
-          },
-          "core_fields": {
-            "items": {
-              "$ref": "#/components/schemas/ExtractionField"
-            },
-            "title": "Core Fields",
-            "type": "array"
-          },
-          "fields": {
-            "items": {
-              "$ref": "#/components/schemas/ExtractionField"
-            },
-            "title": "Fields",
-            "type": "array"
-          },
-          "version": {
-            "title": "Version",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "fields",
-          "core_fields",
-          "version",
-          "changed"
-        ],
-        "title": "ExtractionSchemaOut",
-        "type": "object"
-      },
       "FactIn": {
         "additionalProperties": false,
         "properties": {
@@ -34951,6 +34798,11 @@
             ],
             "title": "Monthly Rental Usd"
           },
+          "moves": {
+            "default": false,
+            "title": "Moves",
+            "type": "boolean"
+          },
           "provider": {
             "anyOf": [
               {
@@ -35174,58 +35026,6 @@
           "status"
         ],
         "title": "HolderMistakeOut",
-        "type": "object"
-      },
-      "HolderOut": {
-        "additionalProperties": false,
-        "description": "The recorded holder, or `recorded: false` before there is one.",
-        "properties": {
-          "holder_email": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Holder Email"
-          },
-          "holder_name": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Holder Name"
-          },
-          "holder_type": {
-            "anyOf": [
-              {
-                "enum": [
-                  "individual",
-                  "business"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Holder Type"
-          },
-          "recorded": {
-            "title": "Recorded",
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "recorded"
-        ],
-        "title": "HolderOut",
         "type": "object"
       },
       "HolderPromptOut": {
@@ -36463,6 +36263,10 @@
             "title": "Agent Name",
             "type": "string"
           },
+          "awaits_put_live": {
+            "title": "Awaits Put Live",
+            "type": "boolean"
+          },
           "call_languages": {
             "items": {
               "type": "string"
@@ -36558,6 +36362,7 @@
           "version",
           "published_at",
           "live",
+          "awaits_put_live",
           "actions_off",
           "source_ids",
           "numbers",
@@ -39858,6 +39663,70 @@
           "unchanged"
         ],
         "title": "LeadBulkOut",
+        "type": "object"
+      },
+      "LeadCallPermissionOut": {
+        "additionalProperties": false,
+        "description": "What the dial gate reads about this person, for their lead's page. Never the number.",
+        "properties": {
+          "captured_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Captured At"
+          },
+          "do_not_call": {
+            "title": "Do Not Call",
+            "type": "boolean"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          },
+          "permission_needed": {
+            "title": "Permission Needed",
+            "type": "boolean"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "granted",
+                  "declined",
+                  "withdrawn"
+                ],
+                "type": "string"
+              },
+              {
+                "const": "none",
+                "type": "string"
+              }
+            ],
+            "title": "Status"
+          }
+        },
+        "required": [
+          "status",
+          "captured_at",
+          "expires_at",
+          "do_not_call",
+          "permission_needed"
+        ],
+        "title": "LeadCallPermissionOut",
         "type": "object"
       },
       "LeadCallingIn": {
@@ -46176,6 +46045,21 @@
           "label": {
             "title": "Label",
             "type": "string"
+          },
+          "rent_currency": {
+            "anyOf": [
+              {
+                "enum": [
+                  "INR",
+                  "USD"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rent Currency"
           }
         },
         "required": [
@@ -48395,158 +48279,6 @@
           "calling"
         ],
         "title": "OwedCallerOut",
-        "type": "object"
-      },
-      "OwnModelOut": {
-        "additionalProperties": false,
-        "properties": {
-          "data_use_attested": {
-            "title": "Data Use Attested",
-            "type": "boolean"
-          },
-          "default_fix": {
-            "anyOf": [
-              {
-                "enum": [
-                  "key",
-                  "price",
-                  "deployment",
-                  "default"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Default Fix"
-          },
-          "default_model": {
-            "title": "Default Model",
-            "type": "string"
-          },
-          "default_offerable": {
-            "title": "Default Offerable",
-            "type": "boolean"
-          },
-          "default_reason": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Default Reason"
-          },
-          "explanation": {
-            "title": "Explanation",
-            "type": "string"
-          },
-          "fleet_cache_calls": {
-            "title": "Fleet Cache Calls",
-            "type": "integer"
-          },
-          "fleet_cache_measured_at": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Fleet Cache Measured At"
-          },
-          "fleet_cache_share": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Fleet Cache Share"
-          },
-          "floor_model_inr_per_min": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Floor Model Inr Per Min"
-          },
-          "floor_prompt_basis": {
-            "title": "Floor Prompt Basis",
-            "type": "string"
-          },
-          "floor_prompt_source": {
-            "enum": [
-              "measured",
-              "published",
-              "ceiling"
-            ],
-            "title": "Floor Prompt Source",
-            "type": "string"
-          },
-          "floor_prompt_tokens": {
-            "title": "Floor Prompt Tokens",
-            "type": "integer"
-          },
-          "google_key_configured": {
-            "title": "Google Key Configured",
-            "type": "boolean"
-          },
-          "missing": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Missing",
-            "type": "array"
-          },
-          "note": {
-            "title": "Note",
-            "type": "string"
-          },
-          "offerable_models": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Offerable Models",
-            "type": "array"
-          },
-          "ready": {
-            "title": "Ready",
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "ready",
-          "default_model",
-          "google_key_configured",
-          "default_offerable",
-          "default_reason",
-          "default_fix",
-          "data_use_attested",
-          "offerable_models",
-          "missing",
-          "floor_prompt_tokens",
-          "floor_prompt_source",
-          "floor_prompt_basis",
-          "floor_model_inr_per_min",
-          "fleet_cache_share",
-          "fleet_cache_calls",
-          "fleet_cache_measured_at",
-          "explanation",
-          "note"
-        ],
-        "title": "OwnModelOut",
         "type": "object"
       },
       "OwnNumberIn": {
@@ -53451,25 +53183,6 @@
           "total"
         ],
         "title": "ProgressOut",
-        "type": "object"
-      },
-      "PromoCheckIn": {
-        "additionalProperties": false,
-        "properties": {
-          "parts": {
-            "items": {
-              "$ref": "#/components/schemas/WordingIn"
-            },
-            "maxItems": 60,
-            "minItems": 1,
-            "title": "Parts",
-            "type": "array"
-          }
-        },
-        "required": [
-          "parts"
-        ],
-        "title": "PromoCheckIn",
         "type": "object"
       },
       "PromoReportOut": {
@@ -59249,40 +58962,6 @@
         "title": "RememberedCallersOut",
         "type": "object"
       },
-      "RemoveContactsIn": {
-        "additionalProperties": false,
-        "properties": {
-          "contact_ids": {
-            "items": {
-              "format": "uuid",
-              "type": "string"
-            },
-            "maxItems": 1000,
-            "minItems": 1,
-            "title": "Contact Ids",
-            "type": "array"
-          }
-        },
-        "required": [
-          "contact_ids"
-        ],
-        "title": "RemoveContactsIn",
-        "type": "object"
-      },
-      "RemoveContactsOut": {
-        "additionalProperties": false,
-        "properties": {
-          "removed": {
-            "title": "Removed",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "removed"
-        ],
-        "title": "RemoveContactsOut",
-        "type": "object"
-      },
       "RenameIn": {
         "additionalProperties": false,
         "properties": {
@@ -60786,6 +60465,18 @@
             "title": "Expected Version",
             "type": "integer"
           },
+          "key_id": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Key Id"
+          },
           "secret": {
             "maxLength": 8192,
             "minLength": 1,
@@ -61579,114 +61270,6 @@
           }
         },
         "title": "ScenarioQaText",
-        "type": "object"
-      },
-      "ScheduleCallbackIn": {
-        "additionalProperties": false,
-        "properties": {
-          "agent_id": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Agent Id"
-          },
-          "at": {
-            "format": "date-time",
-            "title": "At",
-            "type": "string"
-          },
-          "note": {
-            "anyOf": [
-              {
-                "maxLength": 200,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Note"
-          }
-        },
-        "required": [
-          "at"
-        ],
-        "title": "ScheduleCallbackIn",
-        "type": "object"
-      },
-      "ScheduleCallbackOut": {
-        "additionalProperties": false,
-        "properties": {
-          "blocked_reason": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Blocked Reason"
-          },
-          "blocked_rule": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Blocked Rule"
-          },
-          "callback_id": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Callback Id"
-          },
-          "requested_at": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Requested At"
-          },
-          "rescheduled": {
-            "default": false,
-            "title": "Rescheduled",
-            "type": "boolean"
-          },
-          "status": {
-            "enum": [
-              "scheduled",
-              "blocked"
-            ],
-            "title": "Status",
-            "type": "string"
-          }
-        },
-        "required": [
-          "status"
-        ],
-        "title": "ScheduleCallbackOut",
         "type": "object"
       },
       "ScheduleCancelledOut": {
@@ -64730,7 +64313,7 @@
       },
       "SpeakingRateOut": {
         "additionalProperties": false,
-        "description": "**WHAT THE CLEAR COLUMN'S COST IS STRUCK AT, AND WHETHER ANYONE MEASURED IT (D-557).**\n\nThe Studio column's at-volume cost comes from two counts of a month somebody ran and\nneeds no speaking rate at all. The CLEAR column has no such counts \u2014 the engine buys that\nsynthesis and reports a rupee figure with no character count anywhere\n(`rates.ENGINE_REPORTS_TTS_MODEL`) \u2014 so its cost per CALL-MINUTE is characters-per-minute\ntimes a rupee-per-character card, and characters-per-minute was TRD \u00a710.1's unmeasured\n360-540 band. This block is the measurement that replaces it, or the honest statement\nthat there is not one yet.\n\nThe same fields the admin spend board publishes, built from the same two objects\n(`rates.SpeakingRateBasis`, `rates.clear_cost_floor_at`) \u2014 a second SERIALIZATION of one\narithmetic, never a second arithmetic.",
+        "description": "**WHAT THE CLEAR COLUMN'S COST IS STRUCK AT, AND WHETHER ANYONE MEASURED IT (D-557).**\n\nThe Studio column's at-volume cost comes from two counts of a month somebody ran and\nneeds no speaking rate at all. The CLEAR column has no such counts \u2014 the engine buys that\nsynthesis and reports a rupee figure with no character count anywhere\n(`rates.ENGINE_REPORTS_TTS_MODEL`) \u2014 so its cost per CALL-MINUTE is characters-per-minute\ntimes a rupee-per-character card, and characters-per-minute was TRD \u00a710.1's unmeasured\n360-540 band. This block is the measurement that replaces it, or the honest statement\nthat there is not one yet.\n\nThe same fields the admin spend board publishes, built from the same two objects\n(`rates.SpeakingRateBasis`, `rates.engine_clear_floor`) \u2014 a second SERIALIZATION of one\narithmetic, never a second arithmetic.",
         "properties": {
           "basis": {
             "title": "Basis",
@@ -69734,6 +69317,21 @@
             "title": "Released",
             "type": "boolean"
           },
+          "rent_currency": {
+            "anyOf": [
+              {
+                "enum": [
+                  "INR",
+                  "USD"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rent Currency"
+          },
           "series": {
             "title": "Series",
             "type": "string"
@@ -70594,10 +70192,6 @@
             ],
             "title": "Source Call Id"
           },
-          "status": {
-            "title": "Status",
-            "type": "string"
-          },
           "title": {
             "title": "Title",
             "type": "string"
@@ -70611,7 +70205,6 @@
           "short_title",
           "caller_lines",
           "expected",
-          "status",
           "last_result",
           "last_error",
           "last_run_at",
@@ -74139,7 +73732,7 @@
       },
       "TtsPriceOut": {
         "additionalProperties": false,
-        "description": "One VOICE provider's price, as the same panel renders it (D-547).\n\nMONEY IS A STRING END TO END and NO FIELD CARRIES A DEFAULT \u2014 `ModelPriceOut`'s two\nrules, for its two reasons. `null` where nobody has attested, which is a real state the\nconsole renders as \"needs a price\" and is not a zero.\n\nThe field names are the console's own seam\n(`apps/web/src/app/admin/ops/ttsPricing.ts::asTtsPrice`), which validates every one of\nthem and renders a stated absence rather than a default: a `price_billable` this\nresponse failed to send would otherwise read as \"sellable\" on a tier whose every minute\nmeters as free.",
+        "description": "One VOICE provider's price, as the same panel renders it (D-547).\n\nMONEY IS A STRING END TO END and NO FIELD CARRIES A DEFAULT \u2014 `ModelPriceOut`'s two\nrules, for its two reasons. `null` where nobody has attested, which is a real state the\nconsole renders as \"needs a price\" and is not a zero.\n\nThe field names are the console's own seam\n(`apps/web/src/lib/api/opsTtsPricing.ts`), which validates every one of\nthem and renders a stated absence rather than a default: a `price_billable` this\nresponse failed to send would otherwise read as \"sellable\" on a tier whose every minute\nmeters as free.",
         "properties": {
           "attested_at": {
             "anyOf": [
@@ -79792,38 +79385,6 @@
         "title": "WindowOut",
         "type": "object"
       },
-      "WordingIn": {
-        "additionalProperties": false,
-        "properties": {
-          "kind": {
-            "default": "instruction",
-            "enum": [
-              "opening",
-              "instruction",
-              "answer",
-              "template"
-            ],
-            "title": "Kind",
-            "type": "string"
-          },
-          "where": {
-            "default": "Your wording",
-            "maxLength": 120,
-            "title": "Where",
-            "type": "string"
-          },
-          "wording": {
-            "maxLength": 20000,
-            "title": "Wording",
-            "type": "string"
-          }
-        },
-        "required": [
-          "wording"
-        ],
-        "title": "WordingIn",
-        "type": "object"
-      },
       "WorkIn": {
         "additionalProperties": false,
         "description": "\"What first?\": `answer_calls` drafts an inbound line, `call_leads` a campaign.",
@@ -80013,17 +79574,6 @@
             "title": "Script Digest",
             "type": "string"
           },
-          "script_live_version": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Script Live Version"
-          },
           "source_ids": {
             "items": {
               "format": "uuid",
@@ -80053,7 +79603,6 @@
           "status",
           "main_task",
           "script",
-          "script_live_version",
           "proposal",
           "source_ids",
           "script_digest"
@@ -82481,84 +82030,18 @@
         ]
       }
     },
-    "/v1/actions/calendar/callback": {
-      "post": {
-        "operationId": "calendar_callback_v1_actions_calendar_callback_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CalendarCallbackIn"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CredentialOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {}
-            },
-            "description": "RFC-9457 problem+json"
-          }
-        },
-        "summary": "Complete Google Calendar OAuth \u2014 stores the refresh token as a credential",
-        "tags": [
-          "actions"
-        ],
-        "x-whyb-permission": "org:manage"
-      }
-    },
-    "/v1/actions/calendar/connect": {
-      "get": {
-        "operationId": "calendar_connect_v1_actions_calendar_connect_get",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CalendarConnectOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {}
-            },
-            "description": "RFC-9457 problem+json"
-          }
-        },
-        "summary": "Begin Google Calendar OAuth \u2014 returns the consent URL",
-        "tags": [
-          "actions"
-        ],
-        "x-whyb-permission": "org:manage"
-      }
-    },
     "/v1/admin/announcements": {
       "get": {
         "operationId": "list_announcements_v1_admin_announcements_get",
         "parameters": [
           {
-            "description": "Include ended and finished ones.",
+            "description": "Only ended and finished ones.",
             "in": "query",
             "name": "past",
             "required": false,
             "schema": {
               "default": false,
-              "description": "Include ended and finished ones.",
+              "description": "Only ended and finished ones.",
               "title": "Past",
               "type": "boolean"
             }
@@ -82594,7 +82077,7 @@
             "description": "RFC-9457 problem+json"
           }
         },
-        "summary": "Announcements, newest first (scheduled and showing; add past=true for history)",
+        "summary": "Announcements, newest first (scheduled and showing; or past=true for the ended ones)",
         "tags": [
           "admin"
         ],
@@ -82817,7 +82300,7 @@
         "tags": [
           "admin"
         ],
-        "x-whyb-permission": "admin:tenants"
+        "x-whyb-permission": "platform:config"
       }
     },
     "/v1/admin/call-complaints/{complaint_id}": {
@@ -84846,7 +84329,7 @@
     },
     "/v1/admin/numbers/accounts/{engine}/held": {
       "get": {
-        "description": "Read live from the platform. Leaves out every number recorded for a client and the ones WHYB Voice's own test calls ring from.",
+        "description": "Read live from the platform. Leaves out every number recorded for a client and the ones WHYB Voice's own test calls ring from. With `tenant_id`, that client's numbers on our own carrier account that another platform answers are listed too, marked `moves`.",
         "operationId": "read_held_numbers_v1_admin_numbers_accounts__engine__held_get",
         "parameters": [
           {
@@ -84873,6 +84356,25 @@
               "minimum": 1,
               "title": "Limit",
               "type": "integer"
+            }
+          },
+          {
+            "description": "The client a number is wanted for.",
+            "in": "query",
+            "name": "tenant_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The client a number is wanted for.",
+              "title": "Tenant Id"
             }
           }
         ],
@@ -87174,7 +86676,7 @@
     },
     "/v1/admin/tenants/{tenant_id}/agents/{agent_id}/call-handling": {
       "get": {
-        "description": "`turn_silence_ms` is the quiet after the caller's last words that ends their turn, 200-3000 ms; longer suits callers reading out numbers, shorter answers sooner. It is used however turns end: under real-time listening it is the recogniser's end-of-speech silence, under the timer the wait after the final words. `end_call_on_finish` releases the line when the agent has finished; with it off a finished call stays connected, and charged, until the caller hangs up.\n\nIf the caller goes quiet: `nudge_after_seconds` (10-180, or 0 for never) is when the agent asks whether they are still there, `nudge_count` (1-5) how many times, `nudge_phrase` (up to 120 characters, \"\" for the standard question: WHYB Voice's own line in the agent's language for an agent of one language that has one, otherwise the voice platform's in the caller's language) what it says, and `end_after_silence_seconds` (5-180) when it hangs up. `filler_lines` (up to 8 of 60 characters, [] for the standard ones) are said while the agent looks something up. `ambience` is a background sound (`off`, `office`, `office-quiet`) at `ambience_volume_pct` (5-100).\n\n`opening_waits_for_caller` holds the agent's first words until the person who picked up speaks, or `opening_wait_ms` of silence; it is the agent's own (true or false, never inherited), on by default for an agent that places calls. `opening_wait_ms` (500-10000 in steps of 100) inherits like the settings below; it may be set only while `bounds.opening_wait_available`, and an effective null is four seconds (`opening_wait_unavailable` otherwise).\n\n`reask_after_ms` is how long the agent waits, after a question it asked has had no answer, before asking it again: 1500-10000 in steps of 100, or 0 for never. `thinking_delay_ms` (200-5000) is how long a slow reply waits before the agent says a filler line.\n\nEach other setting resolves agent, then the account default, then WHYB Voice's: hang-up on, standard lines and no sound, and the console's values for the rest (each `bounds.platform_*`); `*_source` names the level in force.\n\nA change reaches a live agent straight after the save and applies from its next call; a call in progress finishes as it started. Out-of-range values are refused with `turn_silence_out_of_range` or `call_setting_out_of_range`.",
+        "description": "`turn_silence_ms` is the quiet after the caller's last words that ends their turn, 200-3000 ms; longer suits callers reading out numbers, shorter answers sooner. It is used however turns end: under real-time listening it is the recogniser's end-of-speech silence, under the timer the wait after the final words. `end_call_on_finish` releases the line when the agent has finished; with it off a finished call stays connected, and charged, until the caller hangs up.\n\nIf the caller goes quiet: `nudge_after_seconds` (10-180, or 0 for never) is when the agent asks whether they are still there, `nudge_count` (1-5) how many times, `nudge_phrase` (up to 120 characters, \"\" for the standard question: WHYB Voice's own line in the agent's language for an agent of one language that has one, otherwise the voice platform's in the caller's language) what it says, and `end_after_silence_seconds` (5-180) when it hangs up. `filler_lines` (up to 8 of 60 characters, [] for the standard ones) are said while the agent looks something up. `ambience` is a background sound (`off`, `office`, `office-quiet`) at `ambience_volume_pct` (5-100).\n\n`opening_waits_for_caller` holds the agent's first words until the person who picked up speaks, or `opening_wait_ms` of silence; it is the agent's own (true or false, never inherited), on by default, and only a call the agent places waits. `opening_wait_ms` (500-10000 in steps of 100) inherits like the settings below; it may be set only while `bounds.opening_wait_available`, and an effective null is four seconds (`opening_wait_unavailable` otherwise).\n\n`reask_after_ms` is how long the agent waits, after a question it asked has had no answer, before asking it again: 1500-10000 in steps of 100, or 0 for never. `thinking_delay_ms` (200-5000) is how long a slow reply waits before the agent says a filler line.\n\nEach other setting resolves agent, then the account default, then WHYB Voice's: hang-up on, standard lines and no sound, and the console's values for the rest (each `bounds.platform_*`); `*_source` names the level in force.\n\nA change reaches a live agent straight after the save and applies from its next call; a call in progress finishes as it started. Out-of-range values are refused with `turn_silence_out_of_range` or `call_setting_out_of_range`.",
         "operationId": "admin_get_agent_call_handling_v1_admin_tenants__tenant_id__agents__agent_id__call_handling_get",
         "parameters": [
           {
@@ -87223,7 +86725,7 @@
         "x-whyb-permission": "admin:tenants"
       },
       "patch": {
-        "description": "`turn_silence_ms` is the quiet after the caller's last words that ends their turn, 200-3000 ms; longer suits callers reading out numbers, shorter answers sooner. It is used however turns end: under real-time listening it is the recogniser's end-of-speech silence, under the timer the wait after the final words. `end_call_on_finish` releases the line when the agent has finished; with it off a finished call stays connected, and charged, until the caller hangs up.\n\nIf the caller goes quiet: `nudge_after_seconds` (10-180, or 0 for never) is when the agent asks whether they are still there, `nudge_count` (1-5) how many times, `nudge_phrase` (up to 120 characters, \"\" for the standard question: WHYB Voice's own line in the agent's language for an agent of one language that has one, otherwise the voice platform's in the caller's language) what it says, and `end_after_silence_seconds` (5-180) when it hangs up. `filler_lines` (up to 8 of 60 characters, [] for the standard ones) are said while the agent looks something up. `ambience` is a background sound (`off`, `office`, `office-quiet`) at `ambience_volume_pct` (5-100).\n\n`opening_waits_for_caller` holds the agent's first words until the person who picked up speaks, or `opening_wait_ms` of silence; it is the agent's own (true or false, never inherited), on by default for an agent that places calls. `opening_wait_ms` (500-10000 in steps of 100) inherits like the settings below; it may be set only while `bounds.opening_wait_available`, and an effective null is four seconds (`opening_wait_unavailable` otherwise).\n\n`reask_after_ms` is how long the agent waits, after a question it asked has had no answer, before asking it again: 1500-10000 in steps of 100, or 0 for never. `thinking_delay_ms` (200-5000) is how long a slow reply waits before the agent says a filler line.\n\nEach other setting resolves agent, then the account default, then WHYB Voice's: hang-up on, standard lines and no sound, and the console's values for the rest (each `bounds.platform_*`); `*_source` names the level in force.\n\nA change reaches a live agent straight after the save and applies from its next call; a call in progress finishes as it started. Out-of-range values are refused with `turn_silence_out_of_range` or `call_setting_out_of_range`.",
+        "description": "`turn_silence_ms` is the quiet after the caller's last words that ends their turn, 200-3000 ms; longer suits callers reading out numbers, shorter answers sooner. It is used however turns end: under real-time listening it is the recogniser's end-of-speech silence, under the timer the wait after the final words. `end_call_on_finish` releases the line when the agent has finished; with it off a finished call stays connected, and charged, until the caller hangs up.\n\nIf the caller goes quiet: `nudge_after_seconds` (10-180, or 0 for never) is when the agent asks whether they are still there, `nudge_count` (1-5) how many times, `nudge_phrase` (up to 120 characters, \"\" for the standard question: WHYB Voice's own line in the agent's language for an agent of one language that has one, otherwise the voice platform's in the caller's language) what it says, and `end_after_silence_seconds` (5-180) when it hangs up. `filler_lines` (up to 8 of 60 characters, [] for the standard ones) are said while the agent looks something up. `ambience` is a background sound (`off`, `office`, `office-quiet`) at `ambience_volume_pct` (5-100).\n\n`opening_waits_for_caller` holds the agent's first words until the person who picked up speaks, or `opening_wait_ms` of silence; it is the agent's own (true or false, never inherited), on by default, and only a call the agent places waits. `opening_wait_ms` (500-10000 in steps of 100) inherits like the settings below; it may be set only while `bounds.opening_wait_available`, and an effective null is four seconds (`opening_wait_unavailable` otherwise).\n\n`reask_after_ms` is how long the agent waits, after a question it asked has had no answer, before asking it again: 1500-10000 in steps of 100, or 0 for never. `thinking_delay_ms` (200-5000) is how long a slow reply waits before the agent says a filler line.\n\nEach other setting resolves agent, then the account default, then WHYB Voice's: hang-up on, standard lines and no sound, and the console's values for the rest (each `bounds.platform_*`); `*_source` names the level in force.\n\nA change reaches a live agent straight after the save and applies from its next call; a call in progress finishes as it started. Out-of-range values are refused with `turn_silence_out_of_range` or `call_setting_out_of_range`.",
         "operationId": "admin_set_agent_call_handling_v1_admin_tenants__tenant_id__agents__agent_id__call_handling_patch",
         "parameters": [
           {
@@ -91848,7 +91350,7 @@
     },
     "/v1/admin/tenants/{tenant_id}/numbers": {
       "post": {
-        "description": "Records a telephone number held for this client, so the campaign launch gate can match its series against a campaign's classification. The client opens no operator account and issues no credentials. `dlt_status` starts `pending` and is a separate, deliberate step. A number held in an engine's account must be one that account holds and no other client has, and a rented one is priced from the attested monthly rate with its first month collected.",
+        "description": "Records a telephone number held for this client, so the campaign launch gate can match its series against a campaign's classification. The client opens no operator account and issues no credentials. `dlt_status` starts `pending` and is a separate, deliberate step. A number held in an engine's account must be one that account holds and no other client has, and a rented one is priced from the attested monthly rate with its first month collected. One this client already has on our own carrier account, answered by another platform, is moved to this one instead: same record, line, price and renewal day. Refused with `number_agent_elsewhere` while its agent does not work there.",
         "operationId": "provision_number_v1_admin_tenants__tenant_id__numbers_post",
         "parameters": [
           {
@@ -94090,7 +93592,7 @@
     },
     "/v1/agents/{agent_id}/call-handling": {
       "get": {
-        "description": "`turn_silence_ms` is the quiet after the caller's last words that ends their turn, 200-3000 ms; longer suits callers reading out numbers, shorter answers sooner. It is used however turns end: under real-time listening it is the recogniser's end-of-speech silence, under the timer the wait after the final words. `end_call_on_finish` releases the line when the agent has finished; with it off a finished call stays connected, and charged, until the caller hangs up.\n\nIf the caller goes quiet: `nudge_after_seconds` (10-180, or 0 for never) is when the agent asks whether they are still there, `nudge_count` (1-5) how many times, `nudge_phrase` (up to 120 characters, \"\" for the standard question: WHYB Voice's own line in the agent's language for an agent of one language that has one, otherwise the voice platform's in the caller's language) what it says, and `end_after_silence_seconds` (5-180) when it hangs up. `filler_lines` (up to 8 of 60 characters, [] for the standard ones) are said while the agent looks something up. `ambience` is a background sound (`off`, `office`, `office-quiet`) at `ambience_volume_pct` (5-100).\n\n`opening_waits_for_caller` holds the agent's first words until the person who picked up speaks, or `opening_wait_ms` of silence; it is the agent's own (true or false, never inherited), on by default for an agent that places calls. `opening_wait_ms` (500-10000 in steps of 100) inherits like the settings below; it may be set only while `bounds.opening_wait_available`, and an effective null is four seconds (`opening_wait_unavailable` otherwise).\n\n`reask_after_ms` is how long the agent waits, after a question it asked has had no answer, before asking it again: 1500-10000 in steps of 100, or 0 for never. `thinking_delay_ms` (200-5000) is how long a slow reply waits before the agent says a filler line.\n\nEach other setting resolves agent, then the account default, then WHYB Voice's: hang-up on, standard lines and no sound, and the console's values for the rest (each `bounds.platform_*`); `*_source` names the level in force.\n\nA change reaches a live agent straight after the save and applies from its next call; a call in progress finishes as it started. Out-of-range values are refused with `turn_silence_out_of_range` or `call_setting_out_of_range`.",
+        "description": "`turn_silence_ms` is the quiet after the caller's last words that ends their turn, 200-3000 ms; longer suits callers reading out numbers, shorter answers sooner. It is used however turns end: under real-time listening it is the recogniser's end-of-speech silence, under the timer the wait after the final words. `end_call_on_finish` releases the line when the agent has finished; with it off a finished call stays connected, and charged, until the caller hangs up.\n\nIf the caller goes quiet: `nudge_after_seconds` (10-180, or 0 for never) is when the agent asks whether they are still there, `nudge_count` (1-5) how many times, `nudge_phrase` (up to 120 characters, \"\" for the standard question: WHYB Voice's own line in the agent's language for an agent of one language that has one, otherwise the voice platform's in the caller's language) what it says, and `end_after_silence_seconds` (5-180) when it hangs up. `filler_lines` (up to 8 of 60 characters, [] for the standard ones) are said while the agent looks something up. `ambience` is a background sound (`off`, `office`, `office-quiet`) at `ambience_volume_pct` (5-100).\n\n`opening_waits_for_caller` holds the agent's first words until the person who picked up speaks, or `opening_wait_ms` of silence; it is the agent's own (true or false, never inherited), on by default, and only a call the agent places waits. `opening_wait_ms` (500-10000 in steps of 100) inherits like the settings below; it may be set only while `bounds.opening_wait_available`, and an effective null is four seconds (`opening_wait_unavailable` otherwise).\n\n`reask_after_ms` is how long the agent waits, after a question it asked has had no answer, before asking it again: 1500-10000 in steps of 100, or 0 for never. `thinking_delay_ms` (200-5000) is how long a slow reply waits before the agent says a filler line.\n\nEach other setting resolves agent, then the account default, then WHYB Voice's: hang-up on, standard lines and no sound, and the console's values for the rest (each `bounds.platform_*`); `*_source` names the level in force.\n\nA change reaches a live agent straight after the save and applies from its next call; a call in progress finishes as it started. Out-of-range values are refused with `turn_silence_out_of_range` or `call_setting_out_of_range`.",
         "operationId": "get_agent_call_handling_v1_agents__agent_id__call_handling_get",
         "parameters": [
           {
@@ -94129,7 +93631,7 @@
         "x-whyb-permission": "agents:read"
       },
       "patch": {
-        "description": "`turn_silence_ms` is the quiet after the caller's last words that ends their turn, 200-3000 ms; longer suits callers reading out numbers, shorter answers sooner. It is used however turns end: under real-time listening it is the recogniser's end-of-speech silence, under the timer the wait after the final words. `end_call_on_finish` releases the line when the agent has finished; with it off a finished call stays connected, and charged, until the caller hangs up.\n\nIf the caller goes quiet: `nudge_after_seconds` (10-180, or 0 for never) is when the agent asks whether they are still there, `nudge_count` (1-5) how many times, `nudge_phrase` (up to 120 characters, \"\" for the standard question: WHYB Voice's own line in the agent's language for an agent of one language that has one, otherwise the voice platform's in the caller's language) what it says, and `end_after_silence_seconds` (5-180) when it hangs up. `filler_lines` (up to 8 of 60 characters, [] for the standard ones) are said while the agent looks something up. `ambience` is a background sound (`off`, `office`, `office-quiet`) at `ambience_volume_pct` (5-100).\n\n`opening_waits_for_caller` holds the agent's first words until the person who picked up speaks, or `opening_wait_ms` of silence; it is the agent's own (true or false, never inherited), on by default for an agent that places calls. `opening_wait_ms` (500-10000 in steps of 100) inherits like the settings below; it may be set only while `bounds.opening_wait_available`, and an effective null is four seconds (`opening_wait_unavailable` otherwise).\n\n`reask_after_ms` is how long the agent waits, after a question it asked has had no answer, before asking it again: 1500-10000 in steps of 100, or 0 for never. `thinking_delay_ms` (200-5000) is how long a slow reply waits before the agent says a filler line.\n\nEach other setting resolves agent, then the account default, then WHYB Voice's: hang-up on, standard lines and no sound, and the console's values for the rest (each `bounds.platform_*`); `*_source` names the level in force.\n\nA change reaches a live agent straight after the save and applies from its next call; a call in progress finishes as it started. Out-of-range values are refused with `turn_silence_out_of_range` or `call_setting_out_of_range`.",
+        "description": "`turn_silence_ms` is the quiet after the caller's last words that ends their turn, 200-3000 ms; longer suits callers reading out numbers, shorter answers sooner. It is used however turns end: under real-time listening it is the recogniser's end-of-speech silence, under the timer the wait after the final words. `end_call_on_finish` releases the line when the agent has finished; with it off a finished call stays connected, and charged, until the caller hangs up.\n\nIf the caller goes quiet: `nudge_after_seconds` (10-180, or 0 for never) is when the agent asks whether they are still there, `nudge_count` (1-5) how many times, `nudge_phrase` (up to 120 characters, \"\" for the standard question: WHYB Voice's own line in the agent's language for an agent of one language that has one, otherwise the voice platform's in the caller's language) what it says, and `end_after_silence_seconds` (5-180) when it hangs up. `filler_lines` (up to 8 of 60 characters, [] for the standard ones) are said while the agent looks something up. `ambience` is a background sound (`off`, `office`, `office-quiet`) at `ambience_volume_pct` (5-100).\n\n`opening_waits_for_caller` holds the agent's first words until the person who picked up speaks, or `opening_wait_ms` of silence; it is the agent's own (true or false, never inherited), on by default, and only a call the agent places waits. `opening_wait_ms` (500-10000 in steps of 100) inherits like the settings below; it may be set only while `bounds.opening_wait_available`, and an effective null is four seconds (`opening_wait_unavailable` otherwise).\n\n`reask_after_ms` is how long the agent waits, after a question it asked has had no answer, before asking it again: 1500-10000 in steps of 100, or 0 for never. `thinking_delay_ms` (200-5000) is how long a slow reply waits before the agent says a filler line.\n\nEach other setting resolves agent, then the account default, then WHYB Voice's: hang-up on, standard lines and no sound, and the console's values for the rest (each `bounds.platform_*`); `*_source` names the level in force.\n\nA change reaches a live agent straight after the save and applies from its next call; a call in progress finishes as it started. Out-of-range values are refused with `turn_silence_out_of_range` or `call_setting_out_of_range`.",
         "operationId": "set_agent_call_handling_v1_agents__agent_id__call_handling_patch",
         "parameters": [
           {
@@ -94311,7 +93813,7 @@
     },
     "/v1/agents/{agent_id}/call-outcomes": {
       "put": {
-        "description": "Calls already read keep the outcome and name they were given; the next call is read against this list. A saved list is never replaced by the AI draft.",
+        "description": "Calls already read keep the outcome and name they were given; the next call is read against this list. A saved list is never replaced by the AI draft. Refused (409) when the list changed since `expected_digest` was read.",
         "operationId": "put_call_outcomes_v1_agents__agent_id__call_outcomes_put",
         "parameters": [
           {
@@ -94706,47 +94208,6 @@
           "agents"
         ],
         "x-whyb-permission": "agents:read"
-      }
-    },
-    "/v1/agents/{agent_id}/extraction-schema": {
-      "get": {
-        "description": "The agent's own list of details, kept read-only until it is dropped (D-1028, D-1029): no call reads it and no new campaign or line copies it. What a call notes is its campaign's or line's list (`/v1/campaigns/{id}/notes`, `/v1/inbound-lines/{id}/notes`), and a new one starts from the business's starting set (`/v1/lead-fields`).",
-        "operationId": "get_extraction_schema_v1_agents__agent_id__extraction_schema_get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "agent_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Agent Id",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ExtractionSchemaOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {}
-            },
-            "description": "RFC-9457 problem+json"
-          }
-        },
-        "summary": "The agent's own list of lead details, read-only",
-        "tags": [
-          "agents"
-        ],
-        "x-whyb-permission": "org:read"
       }
     },
     "/v1/agents/{agent_id}/first-words": {
@@ -95780,47 +95241,6 @@
         "x-whyb-permission": "agents:write"
       }
     },
-    "/v1/agents/{agent_id}/test-cases/run": {
-      "post": {
-        "description": "Runs in the background, a few seconds per caller line. Poll `GET /v1/agents/{agent_id}/test-cases` while any test is `queued` or `running`.",
-        "operationId": "run_test_cases_v1_agents__agent_id__test_cases_run_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "agent_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Agent Id",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/TestCasesOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {}
-            },
-            "description": "RFC-9457 problem+json"
-          }
-        },
-        "summary": "Run every saved test against the live agent",
-        "tags": [
-          "teach"
-        ],
-        "x-whyb-permission": "agents:write"
-      }
-    },
     "/v1/agents/{agent_id}/test-cases/{case_id}": {
       "delete": {
         "operationId": "delete_test_case_v1_agents__agent_id__test_cases__case_id__delete",
@@ -95954,7 +95374,7 @@
         "x-whyb-permission": "agents:read"
       },
       "post": {
-        "description": "Every call the agent makes follows its active notes, from the next time each of its agents, campaigns and lines is put live. At most 20; the same words in the same language return the note already held.",
+        "description": "Every call the agent makes follows its active notes, its campaigns' and lines' among them, from the next call. At most 20; the same words in the same language return the note already held.",
         "operationId": "add_voice_note_v1_agents__agent_id__voice_notes_post",
         "parameters": [
           {
@@ -103254,56 +102674,6 @@
         "x-whyb-permission": "leads:dispatch"
       }
     },
-    "/v1/campaigns/{campaign_id}/contacts/remove": {
-      "post": {
-        "operationId": "remove_campaign_contacts_v1_campaigns__campaign_id__contacts_remove_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "campaign_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Campaign Id",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/RemoveContactsIn"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RemoveContactsOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {}
-            },
-            "description": "RFC-9457 problem+json"
-          }
-        },
-        "summary": "Take people never tried off a campaign that has not stopped",
-        "tags": [
-          "campaigns"
-        ],
-        "x-whyb-permission": "leads:dispatch"
-      }
-    },
     "/v1/campaigns/{campaign_id}/cost-estimate": {
       "get": {
         "operationId": "cost_estimate_v1_campaigns__campaign_id__cost_estimate_get",
@@ -106766,6 +106136,47 @@
         "x-whyb-permission": "leads:dispatch"
       }
     },
+    "/v1/compliance/call-consent/leads/{lead_id}": {
+      "get": {
+        "description": "By the lead and not the number, so no phone number is in an address.",
+        "operationId": "lead_call_permission_v1_compliance_call_consent_leads__lead_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "lead_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Lead Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeadCallPermissionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Whether this lead said they may be called, and what stops a call to them",
+        "tags": [
+          "compliance"
+        ],
+        "x-whyb-permission": "leads:read"
+      }
+    },
     "/v1/compliance/call-consent/policy": {
       "get": {
         "operationId": "get_outbound_consent_policy_v1_compliance_call_consent_policy_get",
@@ -107497,44 +106908,6 @@
           "compliance"
         ],
         "x-whyb-permission": "org:manage"
-      }
-    },
-    "/v1/compliance/promo-check": {
-      "post": {
-        "operationId": "promo_check_v1_compliance_promo_check_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/PromoCheckIn"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PromoReportOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {}
-            },
-            "description": "RFC-9457 problem+json"
-          }
-        },
-        "summary": "Check wording for offers and selling before a call says it",
-        "tags": [
-          "compliance"
-        ],
-        "x-whyb-permission": "agents:read"
       }
     },
     "/v1/compliance/promo-check/agents/{agent_id}": {
@@ -118488,106 +117861,6 @@
         "x-whyb-permission": "leads:write"
       }
     },
-    "/v1/leads/{lead_id}/call": {
-      "post": {
-        "operationId": "call_lead_v1_leads__lead_id__call_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "lead_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Lead Id",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CallLeadIn"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CallLeadOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {}
-            },
-            "description": "RFC-9457 problem+json"
-          }
-        },
-        "summary": "Dispatch one AI call to this lead (D-21) \u2014 compliance-gated, idempotent",
-        "tags": [
-          "crm"
-        ],
-        "x-whyb-permission": "leads:dispatch"
-      }
-    },
-    "/v1/leads/{lead_id}/callbacks": {
-      "post": {
-        "operationId": "schedule_callback_v1_leads__lead_id__callbacks_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "lead_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Lead Id",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ScheduleCallbackIn"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ScheduleCallbackOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {}
-            },
-            "description": "RFC-9457 problem+json"
-          }
-        },
-        "summary": "Call this lead back at a chosen time, 09:00-21:00 IST \u2014 gated, idempotent",
-        "tags": [
-          "crm"
-        ],
-        "x-whyb-permission": "leads:dispatch"
-      }
-    },
     "/v1/leads/{lead_id}/captured": {
       "get": {
         "description": "The core every lead carries first (`whyb_shared.lead_fields`), then the\nbusiness fields of the version the lead was captured under, then any value from an\nearlier version \u2014 so a business moved to new fields still reads its old answers.",
@@ -119430,7 +118703,7 @@
         "x-whyb-permission": "org:read"
       },
       "put": {
-        "description": "Off for every account until its owner turns it on. Once a day, in the evening (the day so far) or the morning (the day before), IST, it sends calls, leads, spend and waiting call-backs by email, and by WhatsApp where the owner opted in to WhatsApp alerts.",
+        "description": "Off for every account until its owner turns it on. Once a day, in the evening (since the evening before) or the morning (the day before), IST, it sends calls, leads, spend and waiting call-backs by email, and by WhatsApp where the owner opted in to WhatsApp alerts.",
         "operationId": "set_daily_summary_v1_notifications_daily_summary_put",
         "requestBody": {
           "content": {
@@ -119797,34 +119070,6 @@
         "x-whyb-permission": "leads:write"
       }
     },
-    "/v1/numbers/holder": {
-      "get": {
-        "operationId": "get_holder_v1_numbers_holder_get",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HolderOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {}
-            },
-            "description": "RFC-9457 problem+json"
-          }
-        },
-        "summary": "Who this account's numbers are registered to, when it was recorded",
-        "tags": [
-          "campaigns"
-        ],
-        "x-whyb-permission": "org:read"
-      }
-    },
     "/v1/numbers/own/available": {
       "get": {
         "operationId": "own_numbers_available_v1_numbers_own_available_get",
@@ -120110,7 +119355,7 @@
     },
     "/v1/one-calls": {
       "post": {
-        "description": "Reaches the person by number, lead or earlier call, then dials through\n`crm/lead_dial` or books through the call-back path (`crm/one_call.py`). The key is\nrequired for `POST /v1/leads/{id}/call`'s reason: the attempt rings a real phone.",
+        "description": "Reaches the person by number, lead or earlier call, then dials through\n`crm/lead_dial` or books through the call-back path (`crm/one_call.py`). The key is\nrequired rather than honoured when present: an optional one dedupes only the callers\nthat remember to send it, and a repeat rings a real phone.",
         "operationId": "make_one_call_v1_one_calls_post",
         "requestBody": {
           "content": {
@@ -120568,7 +119813,7 @@
     },
     "/v1/ops/carrier-recordings/{recording_id}": {
       "delete": {
-        "description": "Irreversible. Requires `X-Confirm-Action: delete_carrier_recording:<id>`. The audit row is written in the same transaction before Plivo is asked, so a failed delete leaves no record of one.",
+        "description": "Irreversible. Requires `X-Confirm-Action: delete_carrier_recording:<id>`. The request is on the audit log before Plivo is asked and the deletion once Plivo has answered, so a failed delete reads as a request with no deletion.",
         "operationId": "delete_carrier_recording_v1_ops_carrier_recordings__recording_id__delete",
         "parameters": [
           {
@@ -126270,34 +125515,6 @@
           }
         },
         "summary": "Tag one hosted voice's tone and gender (audited)",
-        "tags": [
-          "ops"
-        ],
-        "x-whyb-permission": "ops:manage"
-      }
-    },
-    "/v1/ops/voices/own-model": {
-      "get": {
-        "operationId": "own_model_status_v1_ops_voices_own_model_get",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/OwnModelOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {}
-            },
-            "description": "RFC-9457 problem+json"
-          }
-        },
-        "summary": "Whether agents can answer on our own model",
         "tags": [
           "ops"
         ],

@@ -1,40 +1,47 @@
 "use client";
 
 import { BarChart } from "@/components/arc/bar-chart";
-import { Section } from "@/components/console/section";
+import { Panel } from "@/components/console/panel";
 import { formatCount } from "@/components/ui";
-import { OUTCOME_ORDER, callOutcome, endingLabel } from "@/lib/callReview";
+import { OUTCOME_ORDER, endingLabel } from "@/lib/callReview";
+import { callResult, type ResultFamily } from "@/lib/resultTone";
 
-import { OUTCOME_DOT } from "./calls/callColumns";
+/** Full class names, so the build keeps them. */
+const FILL: Record<ResultFamily, string> = {
+  won: "bg-(--result-won)",
+  interested: "bg-(--result-interested)",
+  callback: "bg-(--result-callback)",
+  lost: "bg-(--result-lost)",
+  other: "bg-(--result-other)",
+};
 
 /**
- * The call log's dot colour for a call that ended with this key, so both screens agree. A
- * key that is not an outcome tag is a call status (`COALESCE(outcome_tag, status)`).
+ * The result colour of a call that ended with this key (`lib/resultTone`), as its chip has in
+ * "Latest calls". A key that is not an outcome tag is a call status (`COALESCE(outcome_tag, status)`).
  */
 export function outcomeFill(key: string): string {
   const tag = OUTCOME_ORDER.find((known) => known === key);
-  const call: Parameters<typeof callOutcome>[0] = tag
+  const call: Parameters<typeof callResult>[0] = tag
     ? { status: "completed", outcome_tag: tag, summary_state: "ready" }
     : { status: key, outcome_tag: null, summary_state: "ready" };
-  return OUTCOME_DOT[callOutcome(call).kind];
+  return FILL[callResult(call).family];
 }
 
 /**
  * HOW CALLS ENDED, last 7 days — the dashboard's split (founder, REDESIGN-2: one
  * calls-per-day chart and one outcome split). A ranked horizontal bar list, longest first,
  * each bar with its count at the tip, so it reads without a legend. The keys are the
- * server's tags (`call_back_booked`, `missed` …), named and coloured as the call log names
- * and colours them, so "Missed" is the same word and the same red on both screens.
+ * server's tags (`call_back_booked`, `missed` …), named as the call log names them.
  */
 export function OutcomeSplit({ split }: { split: Record<string, number> }) {
   const rows = Object.entries(split)
     .filter(([, count]) => count > 0)
     .sort((a, b) => b[1] - a[1]);
   return (
-    <Section title="How calls ended">
+    <Panel>
       <BarChart
         title="How calls ended"
-        hideTitle
+        heading={2}
         description="Last 7 days"
         orientation="horizontal"
         showValues
@@ -46,6 +53,6 @@ export function OutcomeSplit({ split }: { split: Record<string, number> }) {
         ]}
         empty="No outcomes recorded in the last 7 days yet."
       />
-    </Section>
+    </Panel>
   );
 }

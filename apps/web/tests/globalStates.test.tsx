@@ -233,7 +233,7 @@ describe("global-error, the boundary for the root layout itself", () => {
     const html = markup();
     expect(html).not.toContain("prefers-color-scheme");
     expect(html).not.toContain("localStorage");
-    expect(html).toContain("#fafafa");
+    expect(html).toContain("#f3f7f4");
   });
 
   it("names the tab, since the root layout's metadata went with the root layout", () => {

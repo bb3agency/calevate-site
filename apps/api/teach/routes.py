@@ -21,7 +21,6 @@ from apps.api.agents.script_builder import assert_agent_visible
 from apps.api.agents.script_lint import owner_rules
 from apps.api.agents.test_conversations import readiness
 from apps.api.agents.test_titles import short_title
-from apps.api.billing.ai_quota import require_ai_assist
 from apps.api.compliance.audit import write_audit
 from apps.api.core.auth import assert_view_as_may, client_request_ip, requires
 from apps.api.core.context import Principal
@@ -717,8 +716,6 @@ class TestCaseOut(Strict):
     short_title: str
     caller_lines: list[str]
     expected: str
-    #: `idle` · `queued` · `running`.
-    status: str
     #: What the live agent said to each line on the last run.
     last_result: list[TestTurnOut] | None
     last_error: str | None
@@ -737,7 +734,6 @@ def _case_out(case: test_cases.TestCase) -> TestCaseOut:
         short_title=short_title(case.title),
         caller_lines=case.caller_lines,
         expected=case.expected,
-        status=case.status,
         last_result=(
             [TestTurnOut.model_validate(turn) for turn in case.last_result]
             if case.last_result is not None
@@ -864,32 +860,6 @@ async def delete_test_case(
         ip=client_request_ip(request),
         summary={"agent_id": str(agent_id)},
     )
-
-
-@router.post(
-    "/v1/agents/{agent_id}/test-cases/run",
-    response_model=TestCasesOut,
-    openapi_extra=permission_meta("agents:write"),
-    summary="Run every saved test against the live agent",
-    description=(
-        "Runs in the background, a few seconds per caller line. Poll "
-        "`GET /v1/agents/{agent_id}/test-cases` while any test is `queued` or `running`."
-    ),
-)
-async def run_test_cases(
-    agent_id: UUID,
-    session: Session,
-    principal: Principal = Depends(requires("agents:write")),
-) -> TestCasesOut:
-    assert principal.tenant_id is not None
-    # A run is up to 20 tests of six caller lines each against the live agent, so it
-    # spends the way a try-chat does: withheld from view-as and gated on the AI allowance.
-    # The agent is resolved first so a neighbour's id is a 404, never a quota answer.
-    assert_view_as_may(principal, "billing.ai_assist")
-    await assert_agent_visible(session, agent_id)
-    await require_ai_assist(session, tenant_id=principal.tenant_id)
-    await test_cases.request_run(session, tenant_id=principal.tenant_id, agent_id=agent_id)
-    return await _cases_out(session, agent_id)
 
 
 class PendingCaseOut(Strict):

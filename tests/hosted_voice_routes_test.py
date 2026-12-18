@@ -75,20 +75,14 @@ async def admin() -> AsyncIterator[dict[str, str]]:
 
 @pytest.fixture
 def previews(monkeypatch: pytest.MonkeyPatch) -> dict[str, bytes]:
-    """The object store, in memory: what was stored, and what a vendor link serves."""
+    """The object store, in memory."""
     stored: dict[str, bytes] = {}
 
     async def _store(*, key: str, data: bytes, content_type: str) -> str:
         stored[key] = data
         return key
 
-    async def _fetch(url: str) -> bytes:
-        if "broken" in url:
-            raise storage.RecordingUnavailableError("preview_unusable")
-        return MP3
-
     monkeypatch.setattr(storage, "store_voice_preview", _store)
-    monkeypatch.setattr(storage, "fetch_voice_preview", _fetch)
     return stored
 
 

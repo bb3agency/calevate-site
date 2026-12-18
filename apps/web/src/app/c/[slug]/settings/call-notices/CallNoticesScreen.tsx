@@ -5,8 +5,8 @@ import { TriangleAlert } from "lucide-react";
 import { useId, useState } from "react";
 
 import { useActionFeedback } from "@/components/arc/feedback";
-import { PageHeader } from "@/components/console/pageHeader";
-import { Section } from "@/components/console/section";
+import { PageTop } from "@/components/console/pageTop";
+import { PageStack, Panel } from "@/components/console/panel";
 import {
   Disclosure,
   ProblemNotice,
@@ -60,13 +60,18 @@ export function CallNoticesScreen() {
   const agentName = typeof blocked?.agent_name === "string" ? blocked.agent_name : "";
 
   return (
-    <div className="max-w-2xl space-y-6 pb-12">
-      <PageHeader description="What every call says first, answered or placed." />
+    <PageStack>
+      <PageTop
+        summary={
+          <>
+            {notices.data ? <b>{inForce(notices.data.ai_disclosure_enabled, notices.data.recording_notice_enabled)} </b> : null}
+            What every call says first, answered or placed.{" "}
+            <span>One setting for all your agents, lines and campaigns.</span>
+          </>
+        }
+      />
       <RestrictionNote reason={write.reason} />
-      <Section
-        title="Call notices"
-        description="One setting for all your agents, lines and campaigns."
-      >
+      <Panel>
         {notices.error ? (
           <ProblemNotice error={notices.error} onRetry={() => void notices.refetch()} />
         ) : !notices.data ? (
@@ -103,7 +108,7 @@ export function CallNoticesScreen() {
                 </div>
               )
             )}
-            <div className="mt-3 divide-y divide-line border-y border-line">
+            <div className="mt-2 divide-y divide-line border-y border-line">
               <NoticeToggle
                 label="Say it is an AI assistant"
                 checked={notices.data.ai_disclosure_enabled}
@@ -126,9 +131,9 @@ export function CallNoticesScreen() {
                 onChange={(next) => flip({ recording_notice_enabled: next }, next)}
               />
             </div>
-            <Disclosure variant="inline" headingLevel={3} title="How these work" className="mt-2">
+            <Disclosure variant="inline" headingLevel={3} title="How these work" className="mt-2 border-t border-line pt-1">
               {/* The reasoning, behind a tap; never a control. */}
-              <div className="space-y-2 pb-3 text-sm text-ink-muted">
+              <div className="max-w-prose space-y-2 text-sm text-ink-muted">
                 {splitPromise(notices.data.truthful_answer_rule).rest && (
                   <p>{splitPromise(notices.data.truthful_answer_rule).rest}</p>
                 )}
@@ -149,9 +154,15 @@ export function CallNoticesScreen() {
             </Disclosure>
           </>
         )}
-      </Section>
-    </div>
+      </Panel>
+    </PageStack>
   );
+}
+
+/** Both switches in one sentence, so their state is read before the page is. */
+function inForce(ai: boolean, recording: boolean): string {
+  if (ai === recording) return `Both notices are ${ai ? "on" : "off"}.`;
+  return `AI notice ${ai ? "on" : "off"}, recording notice ${recording ? "on" : "off"}.`;
 }
 
 /**

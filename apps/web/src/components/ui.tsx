@@ -67,6 +67,7 @@ export function Card({
   const compact = density === "compact";
   return (
     <section
+      data-slot="card"
       className={clsx(
         "rounded-card border border-line bg-surface",
         className,
@@ -76,6 +77,7 @@ export function Card({
           pair does not fit on one line — unwrapped, the action was what got squeezed. */}
       {(title || action) && (
         <header
+          data-slot="card-header"
           className={
             compact
               ? "flex flex-wrap items-center justify-between gap-2 px-4 pb-2 pt-3.5"
@@ -100,6 +102,7 @@ export function Card({
       {/* A compact card's header supplies the top padding; without one the body needs its
           own, or the first line sits on the border. */}
       <div
+        data-slot={bodyClassName === undefined ? "card-body" : undefined}
         className={
           bodyClassName ?? (compact ? (title || action ? "px-4 pb-4" : "p-4") : "p-4 sm:p-6")
         }
@@ -327,9 +330,12 @@ export function Disclosure({
   name,
   showLabel = "Show",
   hideLabel = "Hide",
+  narrow = false,
 }: {
   title: string;
   subtitle?: ReactNode;
+  /** It stands in a page's side column: the status goes under the title at every width. */
+  narrow?: boolean;
   /**
    * A short state beside the affordance ("Off", "Below ₹500"), shown open or closed and at
    * every width — unlike `subtitle`, which a phone hides while the panel is closed. For a
@@ -363,6 +369,7 @@ export function Disclosure({
         name={name}
         open={details.initial}
         onToggle={onToggle ? (event) => onToggle(event.currentTarget.open) : undefined}
+        data-slot="disclosure-row"
         className={clsx("group", className)}
       >
         <summary className="flex cursor-pointer list-none items-start gap-3 rounded-card px-4 py-3.5 touch:min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand sm:px-5 [&::-webkit-details-marker]:hidden">
@@ -390,6 +397,7 @@ export function Disclosure({
       name={name}
       open={details.initial}
       onToggle={onToggle ? (event) => onToggle(event.currentTarget.open) : undefined}
+      data-slot={inline ? undefined : "disclosure"}
       className={clsx(
         "group",
         inline
@@ -441,10 +449,12 @@ export function Disclosure({
               title, a status and the affordance on one line squeezed the title to a word a
               line. Only one of the two is displayed, so a screen reader hears it once. */}
           {status !== undefined && status !== null && (
-            <span className="block text-meta tabular-nums text-ink-muted sm:hidden">{status}</span>
+            <span className={clsx("block text-meta tabular-nums text-ink-muted", narrow ? "mt-1.5" : "sm:hidden")}>
+              {status}
+            </span>
           )}
         </span>
-        {status !== undefined && status !== null && (
+        {status !== undefined && status !== null && !narrow && (
           <span className="shrink-0 text-meta tabular-nums text-ink-muted max-sm:hidden">{status}</span>
         )}
         {/* The affordance, in words as well as a chevron: an icon alone is what GOV.UK's
@@ -945,10 +955,20 @@ export const REFERENCE_KINDS: ReadonlySet<string> = new Set(["dependency", "tran
 export function ProblemNotice({
   error,
   onRetry,
+  what,
+  note,
   shownAtField = [],
 }: {
   error: unknown;
   onRetry?: () => void;
+  /**
+   * The screen's own name for what did not load ("Your quality reports could not be loaded"),
+   * above the server's sentence, so one failed read is one notice with one button. With it,
+   * `onRetry` is always offered: a read is safe to repeat whatever the server said of the last one.
+   */
+  what?: string;
+  /** What the failure does not mean ("This does not mean there are none."). */
+  note?: string;
   /** Field names whose message the screen draws beside its control, so it is not said twice. */
   shownAtField?: readonly string[];
 }) {
@@ -975,7 +995,7 @@ export function ProblemNotice({
   // and they are the most retryable failures there are, so the button must not depend
   // on it: without this, a client on a train watches a screen with no way forward
   // except reloading the page.
-  const canRetry = Boolean(onRetry) && (problem === null || problem.retryable);
+  const canRetry = Boolean(onRetry) && (what !== undefined || problem === null || problem.retryable);
   // See the docstring: a reference is for a failure only WE can look into. A 4xx that
   // told the person what it needs is not one, and the id beside it only competes with the
   // instruction.
@@ -990,8 +1010,10 @@ export function ProblemNotice({
       : null;
   return (
     <div role="alert" data-notice="stop" className={clsx(NOTICE_BASE, NOTICE_BAR.stop)}>
-      {headline && <p className="break-words font-semibold text-ink">{headline}</p>}
-      <p className={headline ? "break-words text-ink-muted" : "break-words font-semibold text-ink"}>
+      {what && <p className="break-words font-semibold text-ink">{what}</p>}
+      {note && <p className="break-words text-ink-muted">{note}</p>}
+      {headline && <p className={what ? "break-words text-ink-muted" : "break-words font-semibold text-ink"}>{headline}</p>}
+      <p className={headline || what ? "break-words text-ink-muted" : "break-words font-semibold text-ink"}>
         {title}
       </p>
       {problem?.remediation && (
@@ -1231,10 +1253,10 @@ export const PRIMARY_BUTTON_LG =
 export const PRIMARY_BUTTON_SM =
   "inline-flex items-center justify-center gap-1.5 rounded-md bg-action px-3 py-1.5 text-xs font-semibold text-on-action [&:not(:disabled)]:hover:bg-action-hover disabled:cursor-not-allowed disabled:bg-ink/[0.08] disabled:text-ink-faint touch:min-h-11 touch:min-w-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 press";
 export const SECONDARY_BUTTON_SM =
-  "inline-flex items-center justify-center gap-1.5 rounded-md border border-line bg-surface px-3 py-1.5 text-xs font-medium text-ink [&:not(:disabled)]:hover:bg-ink/[0.05] disabled:cursor-not-allowed disabled:border-line disabled:bg-ink/[0.04] disabled:text-ink-faint dark:[&:not(:disabled)]:hover:bg-white/5 touch:min-h-11 touch:min-w-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 press";
+  "inline-flex items-center justify-center gap-1.5 rounded-md border border-line bg-surface px-3 py-1.5 text-xs font-(--button-weight) text-ink [&:not(:disabled)]:hover:bg-ink/[0.05] disabled:cursor-not-allowed disabled:border-line disabled:bg-ink/[0.04] disabled:text-ink-faint dark:[&:not(:disabled)]:hover:bg-white/5 touch:min-h-11 touch:min-w-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 press";
 // Both sizes label in ink: a muted label reads as disabled beside a primary button (D-771).
 export const SECONDARY_BUTTON =
-  "inline-flex items-center justify-center gap-2 rounded-md border border-line bg-surface px-3 py-1.5 text-sm font-medium text-ink [&:not(:disabled)]:hover:bg-ink/[0.05] disabled:cursor-not-allowed disabled:border-line disabled:bg-ink/[0.04] disabled:text-ink-faint dark:[&:not(:disabled)]:hover:bg-white/5 touch:min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 press";
+  "inline-flex items-center justify-center gap-2 rounded-md border border-line bg-surface px-3 py-1.5 text-sm font-(--button-weight) text-ink [&:not(:disabled)]:hover:bg-ink/[0.05] disabled:cursor-not-allowed disabled:border-line disabled:bg-ink/[0.04] disabled:text-ink-faint dark:[&:not(:disabled)]:hover:bg-white/5 touch:min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 press";
 /**
  * The button that does something a person cannot undo.
  *
@@ -1437,7 +1459,7 @@ export { MAIN_CONTENT_ID };
 export const SHELL_RAIL_CLASS = "mx-auto w-full max-w-(--shell-rail)";
 
 /** The shells' `<main>`: the one scroll container and its gutters. */
-export const SHELL_MAIN_CLASS = "relative flex-1 overflow-y-auto break-words bg-surface px-4 py-4 lg:px-8 lg:py-8";
+export const SHELL_MAIN_CLASS = "relative flex-1 overflow-y-auto break-words bg-(--page) px-4 py-4 lg:px-8 lg:py-8";
 
 /**
  * "Skip to main content" — WCAG 2.4.1 Bypass Blocks, Level A.
@@ -1545,11 +1567,16 @@ export function Skeleton({
  */
 export function FilterChip({
   label,
+  mark,
+  count,
   active,
   onClick,
 }: {
   /** In sentence case, as written: the chip does not change its case. */
   label: string;
+  /** Before the label: an agent's mark (`AgentMark`) where the chip names one. */
+  mark?: ReactNode;
+  count?: number;
   active: boolean;
   onClick: () => void;
 }) {
@@ -1558,14 +1585,18 @@ export function FilterChip({
       type="button"
       onClick={onClick}
       aria-pressed={active}
+      data-slot="filter-chip"
       className={clsx(
         "press rounded-full px-3 py-1.5 text-xs touch:min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2",
         active
           ? "border border-ink bg-ink/[0.06] font-medium text-ink"
           : "border border-line bg-surface font-medium text-ink-muted hover:bg-ink/[0.05] dark:hover:bg-white/5",
+        mark && "inline-flex items-center gap-1.5 py-1! pl-1.5!",
       )}
     >
+      {mark}
       {label}
+      {count !== undefined ? <span className="tabular-nums"> {formatCount(count)}</span> : null}
     </button>
   );
 }

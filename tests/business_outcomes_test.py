@@ -511,6 +511,7 @@ async def test_the_owners_list_wins_over_a_draft_in_flight(monkeypatch: pytest.M
         await call_outcomes.save_outcomes(
             session,
             agent_id=agent_id,
+            expected_digest=None,
             items=[call_outcomes.OutcomeDraft(None, "Booked a pickup", "", "interested")],
         )
     assert await _draft(tenant_id, agent_id) == "kept_own"
@@ -573,6 +574,38 @@ async def test_the_owner_reads_the_starting_set_and_saves_their_own() -> None:
         tenant_id, "SELECT business_outcomes FROM agents WHERE id = :a", a=agent_id
     )
     assert json.loads(json.dumps(stored))[1]["label"] == "Asked price only"
+
+
+async def test_a_save_over_a_list_changed_meanwhile_is_refused() -> None:
+    """FAILS IF: the last of two editors to save drops the other's outcome."""
+    tenant_id, slug, token = await _make_tenant()
+    path = f"/v1/agents/{await _agent_of(tenant_id)}/call-outcomes"
+
+    async def opened() -> str:
+        read = (await _http("GET", "/v1/call-outcomes", token, slug)).json()
+        return str(read["agents"][0]["digest"])
+
+    def names(put: Any) -> list[str]:
+        return [o["label"] for o in put.json()["outcomes"]]
+
+    starting = await opened()
+    mine = {"outcomes": [{"label": "Wants to buy"}], "expected_digest": starting}
+    first = await _http("PUT", path, token, slug, mine)
+    assert first.status_code == 200 and first.json()["digest"] != starting, first.text
+
+    theirs = {"outcomes": [{"label": "Asked price"}], "expected_digest": starting}
+    refused = await _http("PUT", path, token, slug, theirs)
+    assert refused.status_code == 409, refused.text
+    assert refused.json()["type"].endswith("/call_outcomes_changed_elsewhere")
+    # What is already stored loses nobody's change: a retry after a lost answer is a save.
+    assert (await _http("PUT", path, token, slug, mine)).status_code == 200
+    again = await _http("PUT", path, token, slug, {**theirs, "expected_digest": await opened()})
+    assert again.status_code == 200 and names(again) == ["Asked price"]
+
+    # An emptied list is not "no list yet": an editor opened before it is refused too.
+    cleared = {"outcomes": [], "expected_digest": await opened()}
+    assert (await _http("PUT", path, token, slug, cleared)).status_code == 200
+    assert (await _http("PUT", path, token, slug, theirs)).status_code == 409
 
 
 async def test_two_outcomes_with_one_name_are_refused() -> None:

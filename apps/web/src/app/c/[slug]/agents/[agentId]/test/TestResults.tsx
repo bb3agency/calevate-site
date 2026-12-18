@@ -112,7 +112,7 @@ export function Results({ run, actions }: { run: TestRun; actions: RowActions })
   return (
     <div className="space-y-4">
       {failing.length + read.length > 0 && (
-        <ul aria-label="Tests to look at" className="space-y-3">
+        <ul aria-label="Tests to look at" className="divide-y divide-line border-y border-line">
           {failing.map((r) => (
             <TestCard key={r.key} result={r} actions={actions} />
           ))}
@@ -136,7 +136,7 @@ function Folded({ title, rows, actions }: { title: string; rows: TestResult[]; a
         {title}
         <span className="text-meta font-normal text-ink-muted">{count(rows.length)}</span>
       </summary>
-      <ul className="mt-2 space-y-3">
+      <ul className="divide-y divide-line">
         {rows.map((r) => (
           <TestCard key={r.key} result={r} actions={actions} compact />
         ))}
@@ -194,9 +194,9 @@ function TestCard({ result, actions, compact = false }: { result: TestResult; ac
   const hasWhy = !compact || Boolean(result.reason) || cut;
 
   return (
-    <li className="rounded-card border border-line bg-surface p-3 sm:p-4">
+    <li className="py-4">
       <div className="flex items-start justify-between gap-3">
-        <p data-user-text className="min-w-0 text-body font-medium text-ink [overflow-wrap:anywhere]">
+        <p data-user-text className="min-w-0 text-body font-semibold text-ink [overflow-wrap:anywhere]">
           {shown}
         </p>
         {!compact && (

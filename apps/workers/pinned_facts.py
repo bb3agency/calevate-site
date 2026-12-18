@@ -34,7 +34,8 @@ async def recompile_pinned_facts(ctx: dict[str, Any], payload: dict[str, Any]) -
                 await session.execute(
                     text(
                         "SELECT id FROM agents WHERE deleted_at IS NULL "
-                        "AND system_prompt_id IS NOT NULL ORDER BY created_at"
+                        "AND (system_prompt_id IS NOT NULL OR status <> 'archived') "
+                        "ORDER BY created_at"
                     )
                 )
             ).all()

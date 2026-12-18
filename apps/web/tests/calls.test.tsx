@@ -336,7 +336,7 @@ describe("a call row", () => {
     expect(screen.getAllByText("Call-back booked").some((el) => el.tagName === "SPAN")).toBe(true);
   });
 
-  it("shows the outcome AND Needs you on one row, with the outcome's coloured mark", async () => {
+  it("shows the outcome AND Needs you on one row, with the outcome's colour", async () => {
     const { container } = await renderClientPage(
       page,
       routes([
@@ -352,10 +352,8 @@ describe("a call row", () => {
     const outcome = (await screen.findAllByText("Site visit agreed"))[0];
     const row = outcome.closest("tr, li")!;
     expect(row.textContent).toContain("Needs you");
-    const dot = outcome.parentElement!.querySelector('[data-kind="interested"]')!;
-    expect(dot.getAttribute("aria-hidden")).toBe("true");
-    expect(dot.className).toContain("bg-series-2");
-    expect(container.querySelector('[data-kind="neutral"]')).toBeNull();
+    expect(outcome.getAttribute("data-result")).toBe("interested");
+    expect(container.querySelector('[data-result="other"]')).toBeNull();
   });
 
   it("does not repeat Needs you once a person has marked the call", async () => {
@@ -518,12 +516,14 @@ describe("where each call came from (D-1006)", () => {
       routes([call({ campaign: CAMPAIGN }), call({ id: "c2", inbound_line: LINE }), call({ id: "c3" })]),
     );
     await screen.findAllByText("+91 98765 43210");
-    const campaign = screen.getByRole("link", { name: "Campaign: Diwali offer" });
+    // Twice in the document, once on the screen: in a column of its own, and under the caller
+    // where there is no room for one.
+    const [campaign] = screen.getAllByRole("link", { name: "Campaign: Diwali offer" });
     expect(campaign.getAttribute("href")).toBe("/c/acme/campaigns/cmp-1");
-    const line = screen.getByRole("link", { name: "Inbound line: Front desk" });
+    const [line] = screen.getAllByRole("link", { name: "Inbound line: Front desk" });
     expect(line.getAttribute("href")).toBe("/c/acme/inbound/line-1");
     // A call on neither carries no label.
-    expect(screen.getAllByRole("link", { name: /^(Campaign|Inbound line):/ })).toHaveLength(2);
+    expect(screen.getAllByRole("link", { name: /^(Campaign|Inbound line):/ })).toHaveLength(4);
   });
 
   it("opens on one line's calls from its page and names the line in a removable chip", async () => {

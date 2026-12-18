@@ -23,7 +23,6 @@ from apps.api.agents import service as agents_service
 from apps.api.agents.service import InboundRouting
 from apps.api.core.errors import ProblemError
 from apps.api.db.session import tenant_session
-from apps.api.tenancy.closure import close_account
 from apps.workers import moved_engine_agents as jobs
 from sqlalchemy import text
 from tests.agent_lifecycle_test import _move, _tenant
@@ -283,10 +282,10 @@ async def test_a_running_arm_left_on_another_engine_is_made_again_here_and_the_o
     assert await _owed(account.tenant_id, old) == 1
 
 
-# --- closing an account --------------------------------------------------------------------
+# --- erasing an account --------------------------------------------------------------------
 
 
-async def test_closing_an_account_owes_the_deletion_of_each_engine_agent_a_vendor_holds(
+async def test_erasing_an_account_owes_the_deletion_of_each_engine_agent_a_vendor_holds(
     account: Account,  # noqa: F811
     engines: dict[str, NamedEngine],  # noqa: F811
 ) -> None:
@@ -302,11 +301,11 @@ async def test_closing_an_account_owes_the_deletion_of_each_engine_agent_a_vendo
     )
 
     async with tenant_session(account.tenant_id) as session:
-        closed = await close_account(
-            session, tenant_id=account.tenant_id, reason="Closing test", closed_by=None
+        owed = await agents_service.retire_erased_account_agents(
+            session, tenant_id=account.tenant_id
         )
 
-    assert closed.is_closed
+    assert owed == len(set(refs.values()))
     for ref in refs.values():
         assert await _owed(account.tenant_id, ref) == 1, ref
     assert await _owed(account.tenant_id, retired) == 0, "the retired engine's reaches no vendor"

@@ -139,6 +139,18 @@ def test_a_repeated_digit_does_not_end_a_number_read_aloud() -> None:
     assert redact("a double room for two").kinds == []
 
 
+def test_digits_written_one_at_a_time_are_one_number() -> None:
+    """How a recogniser may write a number read out slowly, alone or between digit words."""
+    assert redact("my number is 9 8 7 6 5 4 3 2 1 0").text == "my number is [phone ••10]"
+    assert redact("9, 8, 7, 6, five, four, 3, 2, 1, 0.").text == "[phone ••10]."
+    assert redact("४ ५ ६ ७ ८ ९").text == "[redacted]"
+
+
+def test_figures_that_hold_single_digits_are_not_a_number_read_aloud() -> None:
+    for said in ("6 7 8 9 10 11 12 13", "2.5, 3.5, 4.5", "1:2, 3:4, 5/6/7", "4 or 5 at 6"):
+        assert redact(said).text == said
+
+
 def test_an_ordinary_telugu_count_is_not_a_number() -> None:
     said = "నాకు రెండు కిలోలు, మూడు ప్యాకెట్లు కావాలి"
     assert redact(said).text == said

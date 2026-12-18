@@ -6,9 +6,10 @@ line; a note TAUGHT TO THE AGENT is kept here and every call the agent makes fol
 own, its campaigns' and its inbound lines', because each of those is built from the agent's
 config (`agents/service._to_config`), where `with_voice_notes` adds them to the script.
 
-They take effect the next time each is put live (a publish, a campaign's Start or Test
-call, a line's Put live), the rule the rest of the script follows: a note never changes what
-a live call says until the owner puts it live. Retired, never deleted (`retired_at`).
+Teaching or retiring one queues the agent's live apply, as its speed and its other settings
+do: its lines and campaigns hold nothing of their own to put live, so a note would otherwise
+wait for an unrelated save and read as drift until then. Retired, never deleted
+(`retired_at`).
 """
 
 from __future__ import annotations
@@ -24,6 +25,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.engine import AgentConfig
 
 from apps.api.agents.languages import LANGUAGE_LABELS
+from apps.api.agents.live_apply import queue_live_apply
+from apps.api.agents.models import is_published
 from apps.api.core.errors import ProblemError
 from apps.api.db.base import uuid7
 
@@ -32,6 +35,9 @@ from apps.api.db.base import uuid7
 MAX_ACTIVE_NOTES: Final = 20
 NOTE_MAX_CHARS: Final = 300
 SOURCE_MAX_CHARS: Final = 200
+
+#: What the live apply a note queues is recorded as.
+LIVE_APPLY_REASON: Final = "voice_note"
 
 #: The block the notes are written under, inside the client's script.
 VOICE_NOTES_HEADER: Final = "[HOW YOU SOUND]"
@@ -93,6 +99,20 @@ async def load(session: AsyncSession, *, agent_id: UUID) -> tuple[tuple[str, str
     return tuple((n.language, n.note) for n in await list_notes(session, agent_id=agent_id))
 
 
+async def _reach_calls(session: AsyncSession, *, tenant_id: UUID, agent_id: UUID) -> None:
+    status = (
+        await session.execute(text("SELECT status FROM agents WHERE id = :aid"), {"aid": agent_id})
+    ).scalar_one_or_none()
+    if is_published(status):
+        await queue_live_apply(
+            session,
+            scope="agent",
+            tenant_id=tenant_id,
+            agent_id=agent_id,
+            reason=LIVE_APPLY_REASON,
+        )
+
+
 async def add_note(
     session: AsyncSession,
     *,
@@ -151,10 +171,13 @@ async def add_note(
             },
         )
     ).scalar_one()
+    await _reach_calls(session, tenant_id=tenant_id, agent_id=agent_id)
     return VoiceNote(note_id, language, words, where, created)
 
 
-async def retire_note(session: AsyncSession, *, agent_id: UUID, note_id: UUID) -> bool:
+async def retire_note(
+    session: AsyncSession, *, tenant_id: UUID, agent_id: UUID, note_id: UUID
+) -> bool:
     """Stop the agent following a note; the row stays. False when it was not active."""
     done = (
         await session.execute(
@@ -165,7 +188,10 @@ async def retire_note(session: AsyncSession, *, agent_id: UUID, note_id: UUID) -
             {"id": note_id, "aid": agent_id},
         )
     ).first()
-    return done is not None
+    if done is None:
+        return False
+    await _reach_calls(session, tenant_id=tenant_id, agent_id=agent_id)
+    return True
 
 
 def notes_block(notes: Sequence[tuple[str, str]]) -> str:

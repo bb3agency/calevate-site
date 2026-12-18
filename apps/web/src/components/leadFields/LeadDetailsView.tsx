@@ -57,10 +57,15 @@ import type {
   ReplaceOut,
 } from "@/lib/api/leadFields";
 import { ASSISTANT_NAME } from "@/lib/copilot/assistantName";
+import { InOrder, PageColumns } from "@/components/console/panel";
 import { lookup } from "@/lib/lookup";
 import { Why } from "@/components/why";
 
 import { ApplyToJobs, JobStatusPill, appliedSentence, useJobPicks } from "./ApplyToJobs";
+
+/** A step of its own in the old look; inside a panel the panel is the frame. */
+const OWN_BOX =
+  "rounded-card border border-line p-4 [[data-slot=panel]_&]:rounded-none [[data-slot=panel]_&]:border-0 [[data-slot=panel]_&]:p-0";
 
 /** The core, in the owner's words. The server's labels head each row; these explain them. */
 const CORE_MEANING: Readonly<Record<string, string>> = {
@@ -97,6 +102,8 @@ export function LeadDetailsView({
   writes,
   source,
   links,
+  after,
+  side,
 }: {
   data: LeadFields;
   /** "client" speaks to the owner ("your business"); "operator" names the client. */
@@ -106,25 +113,26 @@ export function LeadDetailsView({
   writes: LeadDetailsWrites;
   source: JobNotesSource;
   links: JobLinks | null;
+  /** Under the lists, on a page of its own. */
+  after?: ReactNode;
+  /** Under "Always captured", beside the lists. Passing it lays the view out in two columns. */
+  side?: ReactNode;
 }) {
   const your = audience === "client" ? "your" : "this client's";
   const campaigns = data.jobs.filter((job) => job.kind === "campaign");
   const lines = data.jobs.filter((job) => job.kind === "line");
-  return (
-    <div className="max-w-3xl space-y-10">
-      <p className="max-w-prose text-body text-ink-muted [text-wrap:pretty]">
-        Every call becomes a lead. These are its columns.
-      </p>
-      {writeReason && <RestrictionNote reason={writeReason} />}
-
-      <CoreFields
-        fields={data.core_fields}
-        defaults={data.core_default_labels}
-        canWrite={canWrite}
-        rename={writes.nameCore}
-      />
-
+  const core = (
+    <CoreFields
+      fields={data.core_fields}
+      defaults={data.core_default_labels}
+      canWrite={canWrite}
+      rename={writes.nameCore}
+    />
+  );
+  const lists = (
+    <>
       <Section
+        panel
         title="New ones start with"
         description={<Origin data={data} your={your} />}
       >
@@ -151,9 +159,43 @@ export function LeadDetailsView({
           audience={audience}
         />
       </JobNotesSourceProvider>
+    </>
+  );
+  const refusal = writeReason ? <RestrictionNote reason={writeReason} /> : null;
+  if (side !== undefined)
+    return (
+      <>
+        {refusal}
+        <PageColumns
+          mixed
+          side={
+            <>
+              <InOrder place={1}>{core}</InOrder>
+              <InOrder place={3}>{side}</InOrder>
+            </>
+          }
+        >
+          <InOrder place={2}>
+            <div className="flex flex-col gap-(--panel-gap)">
+              {lists}
+              {after}
+            </div>
+          </InOrder>
+        </PageColumns>
+      </>
+    );
+  return (
+    <div className="max-w-3xl space-y-10">
+      <p className="max-w-prose text-body text-ink-muted [text-wrap:pretty]">{LEAD_DETAILS_LINE}</p>
+      {refusal}
+      {core}
+      {lists}
     </div>
   );
 }
+
+/** What the screen is for, in one line: at the page's top, or over the view. */
+export const LEAD_DETAILS_LINE = "Every call becomes a lead. These are its columns.";
 
 /** `CoreLabelsIn.labels`' limit (`lead_fields.CORE_LABEL_MAX_CHARS`). */
 const CORE_LABEL_MAX = 40;
@@ -188,6 +230,7 @@ function CoreFields({
   };
   return (
     <Section
+      panel
       title="Always captured"
       description="On every call. Name them in your own words."
       action={
@@ -208,7 +251,7 @@ function CoreFields({
             save();
           }}
         >
-          <ul className="grid grid-cols-1 gap-x-8 gap-y-3 sm:grid-cols-2">
+          <ul className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,14rem),1fr))] gap-x-8 gap-y-3">
             {fields.map((field) => (
               <li key={field.key} className="min-w-0">
                 <label className="block">
@@ -238,7 +281,7 @@ function CoreFields({
           </div>
         </form>
       ) : (
-        <ul className="grid grid-cols-1 gap-x-4 gap-y-3 min-[26rem]:grid-cols-2 sm:gap-x-8">
+        <ul className="grid grid-cols-[repeat(auto-fit,minmax(11rem,1fr))] gap-x-8 gap-y-3">
           {fields.map((field) => (
             <li key={field.key} className="flex min-w-0 items-start gap-2">
               <Lock aria-hidden className="mt-0.5 h-3.5 w-3.5 shrink-0 text-ink-faint" />
@@ -256,6 +299,12 @@ function CoreFields({
   );
 }
 
+/** New campaigns and lines start with what the owner kept of the draft, whatever the type. */
+export function keptDraft(data: Pick<LeadFields, "draft">): boolean {
+  const { draft } = data;
+  return draft?.status === "done" && draft.reviewed && draft.fields.length > 0;
+}
+
 function Origin({ data, your }: { data: LeadFields; your: string }) {
   if (data.draft?.status === "done" && !data.draft.reviewed) {
     return (
@@ -265,7 +314,7 @@ function Origin({ data, your }: { data: LeadFields; your: string }) {
       </>
     );
   }
-  if (data.draft?.status === "done" && data.draft.reviewed && data.draft.fields.length > 0) {
+  if (data.draft && keptDraft(data)) {
     const when = data.draft.completed_at ? ` on ${formatISTStamp(data.draft.completed_at)}` : "";
     return (
       <>
@@ -341,7 +390,7 @@ function DraftOffer({
 }) {
   const failed = data.draft?.status === "failed";
   return (
-    <div className="rounded-card border border-line p-4">
+    <div className={OWN_BOX}>
       <p className="text-sm font-medium text-ink">
         {failed ? "The details could not be drafted last time." : "Nothing here yet."}
       </p>
@@ -407,7 +456,7 @@ function DraftReview({
   const busy = review?.isPending ?? false;
   const keepingNone = review?.variables?.keep.length === 0;
   return (
-    <section aria-labelledby="draft-review-heading" className="space-y-4 rounded-card border border-line p-4">
+    <section aria-labelledby="draft-review-heading" className={`space-y-4 ${OWN_BOX}`}>
       <div>
         <h3 id="draft-review-heading" className="text-body font-semibold text-ink">
           {draft.fields.length === 1 ? "1 drafted detail" : `${draft.fields.length} drafted details`}
@@ -491,7 +540,7 @@ function StartAgain({
   const [open, setOpen] = useState(false);
   const fields = data.starting_fields;
   if (fields.length === 0) {
-    return <p className="text-sm text-ink-muted">Only the details above. Add more on each campaign or line.</p>;
+    return <p className="text-sm text-ink-muted">Only the fixed details. Add more on each campaign or line.</p>;
   }
   return (
     <div className="space-y-4">
@@ -534,7 +583,7 @@ function StartAgainPanel({
   const [confirming, setConfirming] = useState(false);
   const feedback = useActionFeedback(replace, { errorDisplay: "inline" });
   return (
-    <div className="space-y-3 rounded-card border border-line p-4">
+    <div className={`space-y-3 ${OWN_BOX}`}>
       <ApplyToJobs jobs={jobs} picks={picks} disabled={replace.isPending} legend="Replace the list on" />
       {replace.data && !confirming && (
         <p role="status" className="text-sm text-ink-muted">
@@ -610,10 +659,10 @@ function JobList({
 }) {
   const copy = LIST_COPY[kind];
   const offered = data.starting_fields.length
-    ? { label: data.has_standard_set ? `Standard ${data.business_type_label.toLowerCase()} details` : "The starting details", fields: data.starting_fields }
+    ? { label: data.has_standard_set && !keptDraft(data) ? `Standard ${data.business_type_label.toLowerCase()} details` : "The starting details", fields: data.starting_fields }
     : null;
   return (
-    <Section title={copy.title} description={copy.hint}>
+    <Section panel title={copy.title} description={copy.hint}>
       {jobs.length === 0 ? (
         <EmptyState
           align="start"

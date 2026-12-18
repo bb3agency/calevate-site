@@ -3,6 +3,7 @@
 import { Languages } from "lucide-react";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 
+import { AgentMark } from "@/components/console/agentMark";
 import { Section } from "@/components/console/section";
 import { ActionButton } from "@/components/arc/feedback";
 import { SegmentedControl } from "@/components/interior/segmented-control";
@@ -13,6 +14,7 @@ import type { CallDetail } from "@/lib/api/client";
 import type { WriteAccess } from "@/lib/api/hooks";
 import { spokenClock } from "@/lib/callMoments";
 import { activeTurnIdx, groupTurns, isEnglishCall, langAttr, languageName, type PressedLine } from "@/lib/callReview";
+import { useLook } from "@/lib/look";
 import { lookup } from "@/lib/lookup";
 
 import type { CallView } from "./callEnglish";
@@ -60,7 +62,8 @@ export function TranscriptCard({
   contained = false,
   className = "",
 }: {
-  detail: Pick<CallDetail, "status" | "summary_state" | "translation_state" | "language" | "agent_name" | "lead_name">;
+  detail: Pick<CallDetail, "status" | "summary_state" | "translation_state" | "language" | "agent_name" | "lead_name"> &
+    Partial<Pick<CallDetail, "agent_id">>;
   turns: Turn[];
   view: CallView;
   onViewChange: (view: CallView) => void;
@@ -97,6 +100,7 @@ export function TranscriptCard({
     onSeek(ms);
   };
   const listRef = useFollowAlong(active);
+  const look = useLook();
   const englishCall = isEnglishCall(detail.language);
   const showEnglish = view === "english" && !englishCall;
   const missing = showEnglish ? englishMissing(detail.translation_state, turns) : null;
@@ -114,7 +118,7 @@ export function TranscriptCard({
           // Flush under the shell header: the negative offset cancels <main>'s top padding
           // (`SHELL_MAIN_CLASS`), so no strip of transcript scrolls above the player.
           <div
-            className={`sticky -top-4 z-sticky -mx-1 border-b border-line bg-surface px-1 pb-3 pt-3 ${contained ? "lg:top-0" : "lg:-top-8"}`}
+            className={`sticky -top-4 z-sticky border-b border-line bg-surface pb-3 pt-3 ${look && contained ? "-mx-(--panel-x) px-(--panel-x)" : "-mx-1 px-1"} ${contained ? "lg:top-0" : "lg:-top-8"}`}
           >
             {player}
           </div>
@@ -157,7 +161,12 @@ export function TranscriptCard({
               const agent = group.speaker === "agent";
               return (
                 <li key={group.turns[0].idx} className={agent ? "flex items-start gap-2.5" : "flex justify-end"}>
-                  {agent && <AgentMark name={detail.agent_name} />}
+                  {agent &&
+                    (look ? (
+                      <AgentMark id={detail.agent_id} name={detail.agent_name} size="md" className="mt-6" />
+                    ) : (
+                      <AgentInitial name={detail.agent_name} />
+                    ))}
                   <div className={`flex min-w-0 max-w-[85%] flex-col gap-1.5 sm:max-w-[75%] ${agent ? "items-start" : "items-end"}`}>
                     <p className="max-w-full px-1 text-meta font-medium text-ink-muted [overflow-wrap:anywhere]">{speakerName(group.speaker, detail)}</p>
                     {group.turns.map((turn, i) => (
@@ -166,6 +175,7 @@ export function TranscriptCard({
                         turn={turn}
                         agent={agent}
                         first={i === 0}
+                        plain={Boolean(look)}
                         english={showEnglish}
                         seekable={audioLoaded && playFrom(turn) != null}
                         active={active === turn.idx}
@@ -338,7 +348,7 @@ function EnglishUnavailable({
 }
 
 /** The agent's initial in a small circle, once per run of its lines. */
-function AgentMark({ name }: { name: string | null | undefined }) {
+function AgentInitial({ name }: { name: string | null | undefined }) {
   const initial = (name?.trim() || "A").charAt(0).toUpperCase();
   return (
     <span
@@ -380,6 +390,7 @@ function Bubble({
   turn,
   agent,
   first,
+  plain,
   english,
   seekable,
   active,
@@ -389,6 +400,8 @@ function Bubble({
   turn: Turn;
   agent: boolean;
   first: boolean;
+  /** The caller's words on white with a line, not on green: green is how a call went well. */
+  plain: boolean;
   english: boolean;
   seekable: boolean;
   active: boolean;
@@ -404,7 +417,11 @@ function Bubble({
   const shape = [
     "block w-fit max-w-full rounded-2xl px-3.5 py-2 text-left",
     "transition-[background-color,box-shadow] duration-(--duration-fast) ease-out motion-reduce:transition-none",
-    agent ? "bg-ink/[0.045] dark:bg-white/[0.07]" : "bg-brand-soft dark:bg-brand/20",
+    agent
+      ? `bg-ink/[0.045] dark:bg-white/[0.07]${plain ? " border border-transparent" : ""}`
+      : plain
+        ? "border border-line bg-surface"
+        : "bg-brand-soft dark:bg-brand/20",
     first ? (agent ? "rounded-tl-md" : "rounded-tr-md") : "",
     active ? "ring-2 ring-brand" : "",
   ].join(" ");
@@ -430,7 +447,7 @@ function Bubble({
           aria-label={playLabel(turn, from)}
           aria-describedby={wordsId}
           aria-current={active ? "true" : undefined}
-          className={`${shape} scroll-mt-48 ${agent ? "hover:bg-ink/[0.07] dark:hover:bg-white/[0.1]" : "hover:bg-brand-soft/70 dark:hover:bg-brand/30"} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2`}
+          className={`${shape} scroll-mt-48 ${agent ? "hover:bg-ink/[0.07] dark:hover:bg-white/[0.1]" : plain ? "hover:bg-ink/[0.03]" : "hover:bg-brand-soft/70 dark:hover:bg-brand/30"} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2`}
         >
           {body}
         </button>

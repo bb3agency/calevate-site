@@ -20,20 +20,15 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from apps.api.agents.test_conversations import TESTS_UNAVAILABLE, readiness
 from apps.api.agents.test_titles import MAX_TITLE_WORDS, short_title
 from apps.api.core.errors import ProblemError
 from apps.api.db.base import uuid7
-from apps.api.reliability.service import enqueue_outbox
 from apps.api.teach.models import (
     MAX_CASE_EXPECTED_CHARS,
     MAX_CASE_LINE_CHARS,
     MAX_CASE_LINES,
     MAX_CASE_TITLE_CHARS,
 )
-
-#: The worker job (`apps/workers/agent_test_cases.JOB_NAME`).
-RUN_CASES_JOB: Final = "run_agent_test_cases"
 
 #: The most saved tests one agent keeps; each run sends every line of every test.
 MAX_CASES_PER_AGENT: Final = 20
@@ -43,11 +38,6 @@ UNTITLED: Final = "Test from a call"
 #: What Pip's tools say about a title. A strict tool schema takes no length bound, so the
 #: words ask for it and `written_title` holds it.
 TITLE_HINT: Final = f"The caller's need in {MAX_TITLE_WORDS} words or fewer, or null."
-
-#: A test still queued or running this long after its last write lost its job (the worker
-#: runs one test per job, well inside the 300 s job limit, and a timed-out job is not
-#: retried). The next "Run" queues it again instead of reporting the agent busy forever.
-STALE_RUN_MINUTES: Final = 15
 
 
 @dataclass(frozen=True, slots=True)
@@ -69,7 +59,6 @@ class TestCase:
     title: str
     caller_lines: list[str]
     expected: str
-    status: str
     last_result: list[dict[str, Any]] | None
     last_error: str | None
     last_run_at: datetime | None
@@ -78,7 +67,7 @@ class TestCase:
 
 
 _COLUMNS = (
-    "id, agent_id, source_call_id, title, caller_lines, expected, status, last_result, "
+    "id, agent_id, source_call_id, title, caller_lines, expected, last_result, "
     "last_error, last_run_at, last_prompt_version, created_at"
 )
 
@@ -91,7 +80,6 @@ def _case_of(row: Any) -> TestCase:
         title=row.title,
         caller_lines=[str(line) for line in row.caller_lines or []],
         expected=row.expected,
-        status=row.status,
         last_result=list(row.last_result) if row.last_result is not None else None,
         last_error=row.last_error,
         last_run_at=row.last_run_at,
@@ -335,61 +323,9 @@ async def delete_case(session: AsyncSession, *, agent_id: UUID, case_id: UUID) -
         raise ProblemError.not_found("Saved test")
 
 
-async def request_run(session: AsyncSession, *, tenant_id: UUID, agent_id: UUID) -> list[TestCase]:
-    """Queue every saved test of this agent for one run against the live agent."""
-    ready = await readiness(session, agent_id)
-    if not ready.available:
-        raise ProblemError.business_rule(
-            "agent_tests_unavailable", ready.reason or TESTS_UNAVAILABLE
-        )
-    await session.execute(
-        text("SELECT 1 FROM agents WHERE id = :aid FOR UPDATE"), {"aid": agent_id}
-    )
-    queued = (
-        await session.execute(
-            text(
-                "UPDATE agent_test_cases SET status = 'queued', updated_at = now() "
-                "WHERE agent_id = :aid AND (status = 'idle' OR (status IN ('queued', "
-                "'running') AND updated_at < now() - make_interval(mins => :stale))) "
-                "RETURNING id"
-            ),
-            {"aid": agent_id, "stale": STALE_RUN_MINUTES},
-        )
-    ).all()
-    if not queued:
-        busy = (
-            await session.execute(
-                text(
-                    "SELECT 1 FROM agent_test_cases WHERE agent_id = :aid "
-                    "AND status IN ('queued', 'running') LIMIT 1"
-                ),
-                {"aid": agent_id},
-            )
-        ).scalar()
-        if busy is None:
-            raise ProblemError.business_rule(
-                "test_cases_none", "There are no saved tests for this agent yet."
-            )
-    else:
-        await queue_run(session, tenant_id=tenant_id, agent_id=agent_id)
-    return await list_cases(session, agent_id)
-
-
-async def queue_run(
-    session: AsyncSession, *, tenant_id: UUID, agent_id: UUID, chained: bool = False
-) -> None:
-    """The run job for this agent's queued tests, in the caller's transaction. `chained`
-    when the worker queues the next test behind the one it just sent."""
-    payload: dict[str, Any] = {"tenant_id": str(tenant_id), "agent_id": str(agent_id)}
-    if chained:
-        payload["chained"] = True
-    await enqueue_outbox(session, job=RUN_CASES_JOB, payload=payload)
-
-
 __all__ = [
     "MAX_CASES_PER_AGENT",
     "MAX_TITLE_CHARS",
-    "RUN_CASES_JOB",
     "CaseDraft",
     "PendingCase",
     "TestCase",
@@ -401,9 +337,7 @@ __all__ = [
     "discard_pending",
     "draft_from_call",
     "list_cases",
-    "queue_run",
     "read_pending",
-    "request_run",
     "saved_count",
     "write_pending",
 ]

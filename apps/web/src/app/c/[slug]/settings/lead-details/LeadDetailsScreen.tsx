@@ -2,9 +2,11 @@
 
 import { useActionFeedback } from "@/components/arc/feedback";
 import { CallOutcomesView } from "@/components/leadFields/CallOutcomesView";
-import { LeadDetailsView, type JobLinks } from "@/components/leadFields/LeadDetailsView";
+import { PageTop } from "@/components/console/pageTop";
+import { PageStack, Panel } from "@/components/console/panel";
+import { LEAD_DETAILS_LINE, LeadDetailsView, type JobLinks } from "@/components/leadFields/LeadDetailsView";
 import { StageNamesView } from "@/components/leadFields/StageNamesView";
-import { ProblemNotice, Skeleton } from "@/components/ui";
+import { ProblemNotice, Skeleton, formatCountOf } from "@/components/ui";
 import { useCallOutcomes, useDraftCallOutcomes, useSaveCallOutcomes } from "@/lib/api/callOutcomes";
 import { useWriteAccess } from "@/lib/api/hooks";
 import { useLeadStages, useSaveLeadStages, useStageSuggestions } from "@/lib/api/leadStages";
@@ -116,11 +118,36 @@ export function LeadDetailsScreen() {
     apply: noFill,
   });
 
-  if (fields.isPending) return <Skeleton rows={8} label={`Loading the ${nouns.lead} details`} />;
-  if (fields.isError)
-    return <ProblemNotice error={fields.error} onRetry={() => void fields.refetch()} />;
+  if (fields.isPending || fields.isError)
+    return (
+      <PageStack>
+        <PageTop summary={LEAD_DETAILS_LINE} />
+        <Panel>
+          {fields.isPending ? (
+            <Skeleton rows={8} label={`Loading the ${nouns.lead} details`} />
+          ) : (
+            <ProblemNotice error={fields.error} onRetry={() => void fields.refetch()} />
+          )}
+        </Panel>
+      </PageStack>
+    );
+  const adding = fields.data.jobs.filter((job) => job.fields.length > 0).length;
   return (
-    <div className="space-y-10">
+    <PageStack>
+      <PageTop
+        summary={
+          <>
+            {LEAD_DETAILS_LINE} <b>{formatCountOf(fields.data.core_fields.length, "detail")}</b> on every call
+            {adding > 0 ? (
+              <>
+                , and <b>{formatCountOf(adding, "campaign or line", "campaigns and lines")}</b>{" "}
+                {adding === 1 ? "adds" : "add"} more
+              </>
+            ) : null}
+            .
+          </>
+        }
+      />
       <LeadDetailsView
         data={fields.data}
         audience="client"
@@ -129,36 +156,48 @@ export function LeadDetailsScreen() {
         writes={writes}
         source={CLIENT_JOB_NOTES}
         links={links}
+        after={
+          outcomes.isPending || outcomes.isError ? (
+            <Panel>
+              {outcomes.isPending ? (
+                <Skeleton rows={4} label="Loading how calls end" />
+              ) : (
+                <ProblemNotice error={outcomes.error} onRetry={() => void outcomes.refetch()} />
+              )}
+            </Panel>
+          ) : (
+            <CallOutcomesView
+              data={outcomes.data}
+              canWrite={write.allowed}
+              save={saveOutcomes}
+              reload={async () => {
+                const read = await outcomes.refetch({ throwOnError: true });
+                return read.data ?? outcomes.data;
+              }}
+              draft={draftOutcomes}
+              examples={eg}
+            />
+          )
+        }
+        side={
+          stages.isPending || stages.isError ? (
+            <Panel>
+              {stages.isPending ? (
+                <Skeleton rows={3} label="Loading the stage names" />
+              ) : (
+                <ProblemNotice error={stages.error} onRetry={() => void stages.refetch()} />
+              )}
+            </Panel>
+          ) : (
+            <StageNamesView
+              data={stages.data}
+              suggestions={stageSuggestions}
+              canWrite={write.allowed}
+              save={saveStages}
+            />
+          )
+        }
       />
-      <div className="max-w-3xl">
-        {outcomes.isPending ? (
-          <Skeleton rows={4} label="Loading how calls end" />
-        ) : outcomes.isError ? (
-          <ProblemNotice error={outcomes.error} onRetry={() => void outcomes.refetch()} />
-        ) : (
-          <CallOutcomesView
-            data={outcomes.data}
-            canWrite={write.allowed}
-            save={saveOutcomes}
-            draft={draftOutcomes}
-            examples={eg}
-          />
-        )}
-      </div>
-      <div className="max-w-3xl">
-        {stages.isPending ? (
-          <Skeleton rows={3} label="Loading the stage names" />
-        ) : stages.isError ? (
-          <ProblemNotice error={stages.error} onRetry={() => void stages.refetch()} />
-        ) : (
-          <StageNamesView
-            data={stages.data}
-            suggestions={stageSuggestions}
-            canWrite={write.allowed}
-            save={saveStages}
-          />
-        )}
-      </div>
-    </div>
+    </PageStack>
   );
 }

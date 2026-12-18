@@ -63,9 +63,12 @@ command prints the `sudo install` lines for the new file: run them and then the 
 
 ```
 sudo -u whyb scripts/vps-deploy.sh --no-pull voice-worker
-sudo -u whyb env ROOT_DOMAIN=whybvoice.com TLS_LIVE_DIR=/etc/ssl/whyb/live ORIGIN_CERT_PATH=/etc/ssl/whyb/origin.pem ORIGIN_KEY_PATH=/etc/ssl/whyb/origin.key scripts/vps-deploy.sh --no-pull nginx
+sudo -u whyb env ROOT_DOMAIN=whybvoice.com TLS_LIVE_DIR=/etc/ssl/whyb/live ORIGIN_CERT_PATH=/etc/ssl/whyb/origin.pem ORIGIN_KEY_PATH=/etc/ssl/whyb/origin.key CF_ORIGIN_PULL=$(grep -om1 'origin-pull-[a-z]*' /etc/nginx/conf.d/whyb-site.conf | cut -d- -f3) scripts/vps-deploy.sh --no-pull nginx
 curl -fsS https://voice.whybvoice.com/healthz
 ```
+
+`CF_ORIGIN_PULL` keeps Cloudflare's origin pulls as they are installed: 0.11.0 and earlier turn them off
+when it is left out.
 
 `healthz` answers `{"status": "ok", "api": "ok"}`. How many calls are on is told only to whoever sends the
 loop's own secret, which `scripts/voice-loop-check.sh` does.
@@ -111,7 +114,7 @@ Needs our account there (gates P-1..P-6 in `docs/OPERATIONS.md`).
 calls on it reach the most, and an inbound caller then gets the business's backup line. A deploy from
 `pcc-deploy.toml` sets both back to its `[scaling]`.
 
-**Rotating the loop's secret.** Saving a new `voice_worker_api_token` in Secrets writes it into the
+**Rotating the loop's secret.** Saving a new `voice_worker_api_token` in Credentials and keys writes it into the
 set and redeploys the loop (`push_pipecat_cloud_secrets`; alarm `pipecat_cloud_secret_not_synced`
 if it gives up). Our API takes only the current secret, so a call on the loop during the rotation
 cannot report its end: rotate between calls.

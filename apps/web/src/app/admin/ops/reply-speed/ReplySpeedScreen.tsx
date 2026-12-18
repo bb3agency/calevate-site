@@ -4,7 +4,9 @@ import { useState } from "react";
 
 import { useAdminAccess } from "@/app/admin/access";
 import { DataTable, type DataColumn } from "@/components/console/dataTable";
-import { PageHeader } from "@/components/console/pageHeader";
+import { PageTop } from "@/components/console/pageTop";
+import { PageStack, Panel } from "@/components/console/panel";
+import { StatusPill } from "@/components/console/statusPill";
 import { SegmentedControl } from "@/components/interior/segmented-control";
 import { NoticeBox, ProblemNotice, RestrictionNote, Skeleton, formatCount } from "@/components/ui";
 import {
@@ -69,6 +71,8 @@ export function ReplySpeedScreen() {
   const report = useFleetReplySpeed(weeks, !access.refused);
   const data = report.data;
   const rows = data ? [...data.weeks].reverse() : [];
+  // A week's first row carries a stronger rule, so the weeks read as groups.
+  const weekStarts = new Set(rows.filter((row, i) => i > 0 && rows[i - 1].week_start !== row.week_start));
 
   useCopilotSurface({
     route: "/admin/ops/reply-speed",
@@ -106,42 +110,63 @@ export function ReplySpeedScreen() {
   });
 
   return (
-    <div className="max-w-6xl space-y-8 pb-12">
-      <PageHeader description="Every client's calls per week and language: how fast the agent answered, and how many calls were answered." />
+    <PageStack>
+      <PageTop
+        status={data && !data.public_page_enabled ? <StatusPill tone="neutral">Not public</StatusPill> : undefined}
+        summaryPending={!access.refused && !data && report.error == null}
+        summary={
+          <>
+            {data ? (
+              <>
+                <b>{formatCount(data.clients)} clients had calls.</b>{" "}
+                {data.public_page_enabled ? null : "Nothing public shows these figures. The console flag is off. "}
+                {data.complete ? null : "Only the newest 100,000 calls were read. "}
+              </>
+            ) : null}
+            Every client&apos;s calls per week and language: how fast the agent answered, and how many calls were answered.
+          </>
+        }
+        actions={
+          access.refused ? undefined : (
+            <SegmentedControl
+              label="Weeks"
+              value={String(weeks)}
+              onValueChange={(value) => setWeeks(Number(value))}
+              options={WEEK_CHOICES.map((choice) => ({ value: String(choice), label: `${choice} weeks` }))}
+            />
+          )
+        }
+      />
       {access.refused ? (
         <RestrictionNote reason={access.reason} />
       ) : (
         <>
-          <SegmentedControl
-            label="Weeks"
-            value={String(weeks)}
-            onValueChange={(value) => setWeeks(Number(value))}
-            options={WEEK_CHOICES.map((choice) => ({ value: String(choice), label: `${choice} weeks` }))}
-          />
-          {report.error != null && <ProblemNotice error={report.error} onRetry={() => void report.refetch()} />}
-          {!data ? (
-            report.error ? null : <Skeleton rows={6} label="Loading reply speed by language" />
-          ) : (
-            <>
-              <NoticeBox tone={data.public_page_enabled ? "warn" : "neutral"} title={data.public_page_enabled ? "Public page switched on" : "Not public"}>
-                <p>
-                  {data.public_page_enabled
-                    ? "The console flag is on, but no public page is built yet."
-                    : "Nothing public shows these figures. The console flag is off."}{" "}
-                  {formatCount(data.clients)} clients had calls.
-                  {data.complete ? "" : " Only the newest 100,000 calls were read."}
-                </p>
+          {data?.public_page_enabled ? (
+              <NoticeBox tone="warn" title="Public page switched on">
+                <p>The console flag is on, but no public page is built yet.</p>
               </NoticeBox>
+          ) : null}
+          <Panel>
+            {report.error != null ? (
+              <ProblemNotice
+                error={report.error}
+                what="The reply speed by language could not be read."
+                onRetry={() => void report.refetch()}
+              />
+            ) : !data ? (
+              <Skeleton rows={6} label="Loading reply speed by language" />
+            ) : (
               <DataTable
                 label="Reply speed by week and language"
                 columns={COLUMNS}
                 rows={rows}
                 getRowId={(row) => `${row.week_start}:${row.language}`}
+                rowClassName={(row) => (weekStarts.has(row) ? "border-t-2 border-t-line" : "")}
               />
-            </>
-          )}
+            )}
+          </Panel>
         </>
       )}
-    </div>
+    </PageStack>
   );
 }

@@ -16,11 +16,9 @@ import pytest
 from apps.api.agents import lifecycle
 from apps.api.core.errors import ProblemError
 from apps.api.db.session import tenant_session
-from apps.api.engine.test_chat import TestChatTurn
 from apps.api.insights import service as gap_service
 from apps.api.teach import facts as fact_store
 from apps.api.teach import knows, struggles, teaching, test_cases
-from apps.workers import agent_test_cases as case_worker
 from apps.workers import kb_teach
 from sqlalchemy import text
 from tests.conftest import accept_agreements, create_org_with_receptionist
@@ -459,22 +457,7 @@ async def test_struggles_link_to_the_call_and_answering_one_closes_it() -> None:
 # --- make this call a test --------------------------------------------------------------
 
 
-class _FakeChat:
-    def __init__(self) -> None:
-        self.sent: list[tuple[str, str | None]] = []
-
-    async def test_chat(
-        self, ref: str, message: str, *, session: str | None = None
-    ) -> TestChatTurn:
-        self.sent.append((message, session))
-        return TestChatTurn(
-            session="vr_1", reply=f"reply to {message}", tools=("search_knowledge",)
-        )
-
-
-async def test_a_test_from_a_call_takes_only_the_callers_redacted_lines_and_reruns(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+async def test_a_test_from_a_call_takes_only_the_callers_redacted_lines() -> None:
     tenant_id, agent_id = await _tenant()
     call_id = await _call(tenant_id, agent_id)
     async with tenant_session(tenant_id) as session:
@@ -495,38 +478,8 @@ async def test_a_test_from_a_call_takes_only_the_callers_redacted_lines_and_reru
             expected="Looks up chilli in knowledge and gives the price.",
             created_by=None,
         )
-        await session.execute(
-            text("UPDATE agents SET engine_agent_ref = 'ag_test' WHERE id = :id"), {"id": agent_id}
-        )
-        await session.execute(
-            text("UPDATE agent_test_cases SET status = 'queued' WHERE id = :id"), {"id": case.id}
-        )
-
-    fake = _FakeChat()
-
-    async def _no_pause() -> None:
-        return None
-
-    monkeypatch.setattr(case_worker, "chat_engine", lambda _engine: fake)
-    monkeypatch.setattr(case_worker, "_pause", _no_pause)
-    monkeypatch.setattr(
-        case_worker,
-        "hosted_agent_limits",
-        lambda engine: type("L", (), {"knowledge_tool": "search_knowledge"})(),
-    )
-    outcome = await case_worker.run_agent_test_cases(
-        {}, {"tenant_id": str(tenant_id), "agent_id": str(agent_id)}
-    )
-    assert outcome == "done"
-    # One conversation: the second line continues the session the first opened.
-    assert fake.sent == [
-        ("naa number [phone], chilli undha?", None),
-        ("Delivery Kukatpally ki undha?", "vr_1"),
-    ]
-    async with tenant_session(tenant_id) as session:
         [stored] = await test_cases.list_cases(session, agent_id)
-    assert stored.status == "idle" and stored.last_result is not None
-    assert stored.last_result[0]["looked_up_knowledge"] is True
+        assert stored.id == case.id and stored.last_result is None
 
     async with tenant_session(tenant_id) as session:
         # What the DPDP erasure runs for an erased caller's calls (`workers/retention`).
@@ -535,79 +488,6 @@ async def test_a_test_from_a_call_takes_only_the_callers_redacted_lines_and_reru
             {"ids": [call_id]},
         )
         assert await test_cases.list_cases(session, agent_id) == []
-
-
-async def test_saved_tests_run_one_per_job_and_a_dead_run_can_be_started_again(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Twenty tests in one job ran past the job time limit, which is not retried, and
-    every test not yet stored stayed running for good. One test per job, the next queued
-    behind it; a test stuck running from a lost job is queued again by the next Run."""
-    tenant_id, agent_id = await _tenant()
-    ids = []
-    async with tenant_session(tenant_id) as session:
-        for title in ("First", "Second"):
-            case = await test_cases.create_case(
-                session,
-                tenant_id=tenant_id,
-                call_id=None,
-                agent_id=agent_id,
-                title=title,
-                caller_lines=["Hello?"],
-                expected="Greets.",
-                created_by=None,
-            )
-            ids.append(case.id)
-        await session.execute(
-            text("UPDATE agents SET engine_agent_ref = 'ag_test' WHERE id = :id"), {"id": agent_id}
-        )
-        await session.execute(
-            text("UPDATE agent_test_cases SET status = 'queued' WHERE agent_id = :id"),
-            {"id": agent_id},
-        )
-
-    async def _no_pause() -> None:
-        return None
-
-    monkeypatch.setattr(case_worker, "chat_engine", lambda _engine: _FakeChat())
-    monkeypatch.setattr(case_worker, "_pause", _no_pause)
-    monkeypatch.setattr(
-        case_worker,
-        "hosted_agent_limits",
-        lambda engine: type("L", (), {"knowledge_tool": None})(),
-    )
-    payload = {"tenant_id": str(tenant_id), "agent_id": str(agent_id)}
-    assert await case_worker.run_agent_test_cases({}, payload) == "done"
-    async with tenant_session(tenant_id) as session:
-        states = sorted(c.status for c in await test_cases.list_cases(session, agent_id))
-        next_jobs = (
-            await session.execute(
-                text(
-                    "SELECT count(*) FROM outbox_messages WHERE job = :job "
-                    "AND payload->>'agent_id' = :aid"
-                ),
-                {"job": test_cases.RUN_CASES_JOB, "aid": str(agent_id)},
-            )
-        ).scalar()
-    assert states == ["idle", "queued"] and next_jobs == 1
-
-    # The second job's run was lost after its claim.
-    async with tenant_session(tenant_id) as session:
-        await session.execute(
-            text(
-                "UPDATE agent_test_cases SET status = 'running', "
-                "updated_at = now() - make_interval(mins => :m) WHERE status = 'queued'"
-            ),
-            {"m": test_cases.STALE_RUN_MINUTES + 1},
-        )
-
-    async def _ready(*_args: object, **_kwargs: object) -> object:
-        return type("R", (), {"available": True, "reason": None})()
-
-    monkeypatch.setattr(test_cases, "readiness", _ready)
-    async with tenant_session(tenant_id) as session:
-        listed = await test_cases.request_run(session, tenant_id=tenant_id, agent_id=agent_id)
-    assert sorted(c.status for c in listed) == ["queued", "queued"]
 
 
 # --- isolation ------------------------------------------------------------------------

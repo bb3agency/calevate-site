@@ -48,7 +48,7 @@ const ME = {
   user_id: "admin-1",
   realm: "admin",
   role: "superadmin",
-  permissions: ["org:read", "admin:tenants"],
+  permissions: ["org:read", "admin:tenants", "platform:config"],
   impersonating: false,
 };
 
@@ -105,6 +105,15 @@ describe("the call complaints page", () => {
     expect(await screen.findByText(/carrier\/plivo\/ucc\?callback_key=k/)).toBeTruthy();
     const shown = calls.find((call) => call.method === "POST");
     expect(shown?.headers["X-Confirm-Action"]).toBe("show_complaint_address");
+  });
+
+  it("offers the callback address, which holds our key, to a superadmin only", async () => {
+    renderAdminPage(<CallComplaintsPage />, {
+      "/v1/admin/me": { ...ME, role: "operator", permissions: ["org:read", "admin:tenants"] },
+      "/v1/admin/call-complaints": [],
+    });
+    expect(await screen.findByText("No complaints.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Show the callback address" })).toBeNull();
   });
 
   it("stays closed to an operator without admin:tenants", async () => {

@@ -122,6 +122,9 @@ UNSIGNED_A_MINUTE: Final = 30
 RECORDING_EXPECTED_S: Final = 10
 #: What the phone company is given to say whether a transfer it did not answer for was made.
 MOVED_LOOK_S: Final = 3.0
+#: What it is given to say which account holds the number, which is two requests more. Unsaid, our
+#: own account is tried: it refuses a client's call at once and the agent says nobody is free.
+LINE_LOOK_S: Final = 4.0
 #: What the agent is told of a caller whose line to it broke.
 LINE_BROKE_SAY: Final = (
     "The line to this person broke for a few seconds and they have just been connected to you "
@@ -384,7 +387,7 @@ async def _answer(request: OpenSession, claim: CallClaim) -> tuple[UUID, UUID]:
         agent = await _held_agent(answerer.ref, session)
         no_credit = await credits_exhausted(session, tenant_id=tenant_id)
     call_id = uuid7()
-    values = await _caller_values(answerer, person, records.call_ref(tenant_id, call_id))
+    values = await _caller_values(answerer, person, request.carrier_call_id)
     hidden = CALLER_HIDDEN_VARIABLE in values
     earlier = values.pop(EARLIER_CALLS_VARIABLE, "")
     facts = CallFacts(
@@ -510,9 +513,12 @@ async def _held_agent(ref: str, session: AsyncSession) -> HeldAgent:
         raise _RefusedError("not_published") from None
 
 
-async def _caller_values(answerer: _Answerer, person: str, call_ref: str) -> dict[str, str]:
+async def _caller_values(answerer: _Answerer, person: str, carrier_call_id: str) -> dict[str, str]:
     """Who is calling, from the client's own records (`worker/engine_lookups` for the engines
-    that ask over HTTP). Never the reason a call is not answered."""
+    that ask over HTTP). Never the reason a call is not answered.
+
+    A forwarding test counts its arrivals by the phone company's id: our loop may ask for one
+    call twice, and each asking mints an id of its own until the first is recorded."""
     if not person:
         return {}
 
@@ -522,7 +528,7 @@ async def _caller_values(answerer: _Answerer, person: str, call_ref: str) -> dic
                 session,
                 tenant_id=answerer.tenant_id,
                 caller_e164=person,
-                engine_call_id=call_ref,
+                engine_call_id=carrier_call_id,
             )
             if verdict.test_id is None and not verdict.caller_hidden:
                 return await caller_variables(
@@ -662,7 +668,12 @@ async def _take(
             raise _RefusedError("not_set_up", **ids)
         if not facts.spoken_by:
             # The agent can be moved to another voice before this call is charged.
-            facts = facts.model_copy(update={"spoken_by": built.speaking.provider})
+            facts = facts.model_copy(
+                update={
+                    "spoken_by": built.speaking.provider,
+                    "turned_away": agent.override is not None,
+                }
+            )
             await records.save_facts(session, facts, row.id)
         await _opened(session, row, request.carrier_call_id, built.prompt_sha256)
     if request.announces:
@@ -940,7 +951,11 @@ async def record_report(ref: str, report: CallReport) -> None:
         # The loop cannot tell a caller who hung up from a line that broke. The phone company can,
         # and one it still has is connected again.
         may_return = facts.may_return and report.cut_off and row.carrier_over_at is None
-        waiting = (handed or may_return) and row.settled_at is None
+        # Their business's own phone has them: our cost is both legs of that.
+        phoned = facts.phoned_at is not None and (
+            row.carrier_over_at is None or facts.phone_unheard
+        )
+        waiting = (handed or may_return or phoned) and row.settled_at is None
         # What a call was settled and metered at stays what it lasted, whenever this arrives.
         keep_length = handed or row.settled_at is not None
         # The call began when its first part did, also one whose loop was never heard of.
@@ -1160,9 +1175,9 @@ class HandOverAnswer:
 _UNAVAILABLE: Final = HandOverAnswer("unavailable", HANDOFF_DEGRADED_SAY)
 
 
-#: How long a hand-over being asked of the phone company is marked so: its request's own limit,
+#: How long a hand-over being asked of the phone company is marked so: everything it may be asked,
 #: and a little more. A marker its process did not live to clear ends by itself.
-_ASKING_S: Final = REQUEST_TIMEOUT_S + 5.0
+_ASKING_S: Final = LINE_LOOK_S + REQUEST_TIMEOUT_S + MOVED_LOOK_S + 3.0
 _ASKING_POLL_S: Final = 0.1
 
 
@@ -1229,9 +1244,10 @@ async def hand_over(ref: str, *, reason: str = "") -> HandOverAnswer:
             return _UNAVAILABLE
         return HandOverAnswer("connecting", "", close=carrier(row.carrier).moves_on_close)
     facts = begun.row.facts()
-    line = await line_of_number(begun.line, facts.ours)
+    line = await _account_of(begun.line, facts.ours)
+    warmly = isinstance(line, PlivoCarrier) and warm_for(tenant_id)
     try:
-        if isinstance(line, PlivoCarrier) and warm_for(tenant_id):
+        if isinstance(line, PlivoCarrier) and warmly:
             await plivo_mpc.put_through(
                 line,
                 begun.carrier_call_id,
@@ -1257,13 +1273,38 @@ async def hand_over(ref: str, *, reason: str = "") -> HandOverAnswer:
     except ProblemError as exc:
         log.warning("voice_hand_over_refused", extra={"call_id": str(call_id), "code": exc.code})
         if not _refused(exc) and await _moved(line, begun.carrier_call_id):
+            if isinstance(line, PlivoCarrier) and warmly:
+                # They wait in a room nobody has been rung into, and that nothing would end.
+                await plivo_mpc.ring_person(
+                    line,
+                    begun.carrier_call_id,
+                    ref=begun.row.ref,
+                    call_id=call_id,
+                    to=begun.taker.destination_e164,
+                    caller_id=facts.ours,
+                    number=facts.transfers + 1,
+                )
             return HandOverAnswer("connecting", begun.taker.spoken_line, close=line.moves_on_close)
         async with tenant_session(tenant_id) as session:
             await _undo_attempt(session, begun.row)
+            # The caller may have hung up meanwhile, and the call been left waiting for word of a
+            # person who was never rung.
+            from apps.workers.voice_calls import close_if_whole
+
+            await close_if_whole(session, call_id)
         return _UNAVAILABLE
     finally:
         await _clear_asking(call_id)
     return HandOverAnswer("connecting", begun.taker.spoken_line, close=line.moves_on_close)
+
+
+async def _account_of(line: Carrier, ours: str) -> Carrier:
+    try:
+        async with asyncio.timeout(LINE_LOOK_S):
+            return await line_of_number(line, ours)
+    except TimeoutError:
+        log.warning("voice_hand_over_account_unread")
+        return line
 
 
 async def _begin_hand_over(ref: str) -> _Asking | HandOverAnswer | None:

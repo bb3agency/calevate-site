@@ -17,7 +17,8 @@ from tests.api_security_test import _make_tenant
 
 from apps.api.copilot import diagnostics, service, tools
 from apps.api.copilot.screens import CLIENT_SCREENS
-from apps.api.db.session import tenant_session
+from apps.api.db.session import tenant_session, untenanted_session
+from apps.api.healer import incidents
 from apps.api.ops.service import HaltState
 from apps.workers import chat
 
@@ -405,3 +406,86 @@ async def test_a_client_cannot_reach_the_admin_twin() -> None:
     tenant_id, _slug, _token = await _make_tenant()
     result = await _diagnose("admin_diagnose", tenant_id, question="agent")
     assert result.startswith("There is no tool called")
+
+
+async def _connection(tenant_id: UUID, *, active: bool, paused: bool = False) -> None:
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text(
+                "INSERT INTO outbound_webhooks (id, tenant_id, kind, url, secret_ref, events, "
+                "active, paused_at, created_at, updated_at) VALUES (:id, :t, 'webhook', "
+                "'https://crm.example.com/hook', 'ref', ARRAY['lead.created'], :active, "
+                "CASE WHEN :paused THEN now() END, now(), now())"
+            ),
+            {"id": uuid.uuid4(), "t": tenant_id, "active": active, "paused": paused},
+        )
+
+
+async def test_a_connection_paused_after_failures_is_named_with_where_to_resume_it() -> None:
+    tenant_id, _slug, _token = await _make_tenant()
+    await _connection(tenant_id, active=True, paused=True)
+    cause = _cause(await _diagnose("delivery_diagnose", tenant_id, channel="webhook", call_id=None))
+    assert cause.key == "connected" and "is paused" in cause.detail
+    assert cause.fix is not None and cause.fix.screen == "Integrations"
+    status = await _diagnose("integrations_status", tenant_id)
+    assert "PAUSED after days of failed sends" in status
+
+
+async def test_a_switched_off_connection_sends_the_person_to_the_screen_that_adds_it() -> None:
+    """Nothing Pip does switches one back on, so its button must not ask Pip to."""
+    tenant_id, _slug, _token = await _make_tenant()
+    await _connection(tenant_id, active=False)
+    cause = _cause(await _diagnose("delivery_diagnose", tenant_id, channel="webhook", call_id=None))
+    assert "switched off" in cause.detail
+    assert cause.fix is not None and (cause.fix.ask, cause.fix.screen) == (None, "Integrations")
+
+
+async def test_an_archived_campaign_is_restored_before_it_is_resumed() -> None:
+    tenant_id, _slug, _token = await _make_tenant()
+    campaign_id = await _campaign(tenant_id, "paused")
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text("UPDATE campaigns SET archived_at = now() WHERE id = :c"), {"c": campaign_id}
+        )
+    result = await _diagnose("campaign_diagnose", tenant_id, campaign_id=str(campaign_id))
+    state = next(c for c in _dx(result).checks if c.key == "state")
+    assert state.fix is not None and state.fix.ask == "Restore the campaign Diwali offer"
+
+
+@pytest.mark.usefixtures("paid_up")
+async def test_only_a_problem_with_the_line_explains_a_missed_call() -> None:
+    """A script fix waiting for the owner leaves the agent answering; a held line does not.
+    The time is in India's zone, named once."""
+    tenant_id, _slug, _token = await _make_tenant()
+    agent_id = await _agent(tenant_id)
+    for kind, status in (("script_fix_proposed", "ok"), ("line_protected", "problem")):
+        async with untenanted_session() as session:
+            incident_id, _opened = await incidents.open_incident(
+                session,
+                key=f"dx:{uuid.uuid4()}",
+                playbook="line_protection",
+                trigger_code="agent_line_broken",
+                scope="agent",
+                tenant_id=tenant_id,
+                agent_id=agent_id,
+            )
+            await incidents.close_by_person(session, incident_id)
+        async with tenant_session(tenant_id) as session:
+            await session.execute(
+                text(
+                    "INSERT INTO heal_client_incidents (id, tenant_id, incident_id, agent_id, "
+                    "kind) VALUES (:id, :t, :i, :a, :k)"
+                ),
+                {
+                    "id": uuid.uuid4(),
+                    "t": tenant_id,
+                    "i": incident_id,
+                    "a": agent_id,
+                    "k": kind,
+                },
+            )
+        result = await _diagnose("agent_diagnose", tenant_id, agent_id=str(agent_id))
+        healer = next(c for c in _dx(result).checks if c.key == "healer")
+        assert healer.status == status, kind
+    assert healer.detail.count("IST") == 1
+    assert healer.fix is not None and healer.fix.screen == "Line protection"

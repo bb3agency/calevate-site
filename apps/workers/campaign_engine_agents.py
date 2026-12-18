@@ -186,7 +186,7 @@ async def _restore_held(session: AsyncSession, *, tenant_id: UUID) -> tuple[int,
             restored += 1
         await session.execute(
             text(
-                "UPDATE campaigns SET agent_held_at = NULL, script_live_version = NULL "
+                "UPDATE campaigns SET agent_held_at = NULL "
                 "WHERE agent_id = :aid AND agent_held_at IS NOT NULL"
             ),
             {"aid": agent},

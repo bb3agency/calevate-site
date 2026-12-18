@@ -9,8 +9,10 @@ import { DataTable, type DataColumn } from "@/components/console/dataTable";
 import { Drawer } from "@/components/console/drawer";
 import { EmptyState } from "@/components/console/emptyState";
 import { InfoTip } from "@/components/console/infoTip";
-import { Metric } from "@/components/console/metric";
-import { PageHeader } from "@/components/console/pageHeader";
+import { Metric, MetricRow } from "@/components/console/metric";
+import { PageTop } from "@/components/console/pageTop";
+import { PageStack, Panel } from "@/components/console/panel";
+import { Section } from "@/components/console/section";
 import { SegmentedControl } from "@/components/interior/segmented-control";
 import {
   MonoValue,
@@ -151,11 +153,23 @@ export function AlertsScreen() {
     },
   });
 
+  const open = data ? openCounts(data) : [];
+  const stillHappening = open.reduce((total, row) => total + row.total, 0);
+  const emailedKind = open.find((row) => row.severity === "page")?.total ?? 0;
   return (
-    <div className="max-w-4xl space-y-10 pb-12">
-      <PageHeader
-        description={
+    <PageStack>
+      <PageTop
+        summaryPending={!access.refused && !data && report.error == null}
+        summary={
           <>
+            {data ? (
+              <>
+                <b>
+                  {formatCountOf(stillHappening, "alarm")} {stillHappening === 1 ? "is" : "are"} still happening
+                </b>
+                {stillHappening > 0 ? `, ${formatCount(emailedKind)} of the emailed kind` : ""}.{" "}
+              </>
+            ) : null}
             Each row is one condition. Only the loudest kind is emailed.{" "}
             <InfoTip label="How alarms are counted">
               <p>
@@ -165,6 +179,20 @@ export function AlertsScreen() {
               <p>Everything that is not emailed is here and nowhere else, which is the point.</p>
             </InfoTip>
           </>
+        }
+        actions={
+          access.refused ? undefined : (
+            <SegmentedControl
+              label="Window"
+              value={String(days)}
+              onValueChange={(value) => setDays(Number(value))}
+              options={WINDOW_CHOICES.map((choice) => ({
+                value: String(choice),
+                // The control is labelled "Window"; without "Last" all four fit across a phone.
+                label: windowLabel(choice),
+              }))}
+            />
+          )
         }
       />
 
@@ -181,7 +209,7 @@ export function AlertsScreen() {
               tone="stop"
               title="Some alarms that should have emailed did not"
             >
-              <p className="mt-1">
+              <p>
                 {formatCountOf(data.open_unmailed_pages, "alarm")} of the emailed kind{" "}
                 {data.open_unmailed_pages === 1 ? "is" : "are"} still
                 happening with no email sent. Check the rows marked &ldquo;not sent&rdquo; below
@@ -190,34 +218,21 @@ export function AlertsScreen() {
             </NoticeBox>
           )}
 
-          <SegmentedControl
-            label="Window"
-            value={String(days)}
-            onValueChange={(value) => setDays(Number(value))}
-            options={WINDOW_CHOICES.map((choice) => ({
-              value: String(choice),
-              // The control is labelled "Window"; without "Last" all four fit across a phone.
-              label: windowLabel(choice),
-            }))}
-          />
-
-          {report.error != null && (
-            <ProblemNotice error={report.error} onRetry={() => void report.refetch()} />
-          )}
-
-          {/* §52: in flight gets a skeleton; failed is the refusal above and nothing else. */}
-          {!data ? (
-            report.error ? null : (
-              <div>
-                <Skeleton rows={6} label="Loading the platform's alerts" />
-              </div>
-            )
+          {/* §52: in flight gets a skeleton; failed is the refusal and nothing else. */}
+          {report.error != null ? (
+            <Panel>
+              <ProblemNotice error={report.error} what="The platform's alerts could not be read." onRetry={() => void report.refetch()} />
+            </Panel>
+          ) : !data ? (
+            <Panel>
+              <Skeleton rows={6} label="Loading the platform's alerts" />
+            </Panel>
           ) : (
             <Board report={data} />
           )}
         </>
       )}
-    </div>
+    </PageStack>
   );
 }
 
@@ -238,22 +253,24 @@ function Board({ report }: { report: AlertReport }) {
   const columns = useMemo(() => COLUMNS(setOpenId), []);
 
   return (
-    <div className="space-y-10">
-      <section aria-labelledby="alerts-open-heading" className="space-y-3">
-        <div className="flex items-center gap-1">
-          <h2 id="alerts-open-heading" className="text-body font-semibold text-ink">
+    <>
+      <Section
+        panel
+        title={
+          <span className="inline-flex items-center gap-1">
             Still happening
-          </h2>
-          <InfoTip label="What each kind means">
-            {SEVERITY_ORDER.map((severity) => (
-              <p key={severity}>
-                <span className="font-medium text-ink">{severityLabel(severity)}:</span>{" "}
-                {lookup(SEVERITY_MEANINGS, severity)}
-              </p>
-            ))}
-          </InfoTip>
-        </div>
-        <div className="grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-4">
+            <InfoTip label="What each kind means">
+              {SEVERITY_ORDER.map((severity) => (
+                <p key={severity}>
+                  <span className="font-semibold text-ink">{severityLabel(severity)}:</span>{" "}
+                  {lookup(SEVERITY_MEANINGS, severity)}
+                </p>
+              ))}
+            </InfoTip>
+          </span>
+        }
+      >
+        <MetricRow>
           {counts.map((row) => (
             <Metric
               key={row.severity}
@@ -270,17 +287,17 @@ function Board({ report }: { report: AlertReport }) {
               }
             />
           ))}
-          {/* The window the SERVER answered for, not the one the control asked for. */}
-          <Metric label="Window" value={windowLabel(report.window_days)} />
-        </div>
-      </section>
+        </MetricRow>
+      </Section>
 
       {openTotal === 0 && report.episodes.length > 0 && (
         <NoticeBox tone="ok" title="Nothing is happening right now">
-          <p className="mt-1">Every alarm below has stopped. They are kept so you can see how often.</p>
+          <p>Every alarm below has stopped. They are kept so you can see how often.</p>
         </NoticeBox>
       )}
 
+      {/* The window the SERVER answered for, not the one the control asked for. */}
+      <Section panel title={`Alarms in the last ${windowLabel(report.window_days)}`}>
       {report.episodes.length === 0 ? (
         <div>
           <EmptyState
@@ -298,7 +315,7 @@ function Board({ report }: { report: AlertReport }) {
       ) : (
         <div>
           {!report.complete && (
-            <p className="border-b border-line px-4 py-2.5 text-meta text-warn">{PARTIAL_NOTE}</p>
+            <p className="mb-3 text-meta text-warn">{PARTIAL_NOTE}</p>
           )}
           <DataTable
             rows={report.episodes}
@@ -309,6 +326,7 @@ function Board({ report }: { report: AlertReport }) {
           />
         </div>
       )}
+      </Section>
 
       <Drawer
         open={opened !== undefined}
@@ -319,7 +337,7 @@ function Board({ report }: { report: AlertReport }) {
       >
         {opened && <EpisodeDetail episode={opened} />}
       </Drawer>
-    </div>
+    </>
   );
 }
 
@@ -342,7 +360,7 @@ function SeverityPill({ severity }: { severity: string }) {
  */
 function EmailState({ episode }: { episode: AlertEpisode }) {
   if (episode.emailed) return <span className="text-ink-muted">sent {formatIST(episode.emailed_at)}</span>;
-  if (episode.severity === "page") return <span className="font-medium text-danger">not sent</span>;
+  if (episode.severity === "page") return <span className="font-semibold text-danger">not sent</span>;
   return <span className="text-ink-muted">not emailed</span>;
 }
 

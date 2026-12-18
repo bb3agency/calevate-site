@@ -90,9 +90,9 @@ function ClientAccountBody() {
     <>
       <Identity me={me} />
 
-      <div className="mt-10 space-y-10">
-        <Section title="Sign-in">
-          <SettingRows className="border-y border-line">
+      <div className="mt-6 flex flex-col gap-(--panel-gap,2.5rem)">
+        <Section panel title="Sign-in">
+          <SettingRows className="-my-3.5">
             <EmailRow
               authn={clientAuthn}
               email={me.data?.email}
@@ -110,8 +110,8 @@ function ClientAccountBody() {
         {/* D-976. Only once `/v1/me` has answered: a row drawn before it would offer "Add"
             to a person who already has a number. A failed read is said under Account. */}
         {me.data && (
-          <Section title="Contact">
-            <SettingRows className="border-y border-line">
+          <Section panel title="Contact">
+            <SettingRows className="-my-3.5">
               <MobileNumberRow phone={me.data.phone ?? null} />
             </SettingRows>
           </Section>
@@ -125,7 +125,7 @@ function ClientAccountBody() {
           everywhereConsequence="Every session on this account ends, on every device, including this one. You will need your password to sign in again."
         />
 
-        <Section title="Account">
+        <Section panel title="Account">
           <AccountRows me={me} />
         </Section>
       </div>
@@ -186,7 +186,7 @@ function AccountRows({ me }: { me: UseQueryResult<Me> }) {
   }
 
   return (
-    <SettingRows className="border-y border-line">
+    <SettingRows className="-my-3.5">
       {/* Named as signup names it: an owner knows it as the address, not as an id. */}
       {organization && <SettingRow label="Your web address" value={`/c/${organization.slug}`} />}
       {role && (

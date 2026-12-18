@@ -101,6 +101,7 @@ export function AddOperatorDrawer({
             <span className={FIELD_LABEL}>Their name (optional)</span>
             <input
               value={name}
+              maxLength={120}
               onChange={(event) => setName(event.target.value)}
               autoComplete="off"
               placeholder="Asha Rao"

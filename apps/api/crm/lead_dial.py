@@ -1,7 +1,7 @@
-"""Dial one lead now: the bodies of `POST /v1/leads/{lead_id}/call` and `POST /v1/calls/
+"""Dial one lead now: `crm/one_call.place_one_call`'s dial and the body of `POST /v1/calls/
 {call_id}/callback`, each callable from two doors.
 
-The console's "Call" and "Have the agent call back" buttons and the assistant's `call_place`
+The console's "Make a call" and "Have the agent call back" buttons and the assistant's `call_place`
 and `call_back` actions (confirm tier, D-694, D-893) come here, so the compliance gate, the
 idempotency claim and the audit row are one implementation. The routes keep only what is
 HTTP: the required `Idempotency-Key` header on the first.
@@ -47,8 +47,9 @@ from apps.api.reliability.service import (
     scope_key,
 )
 
-#: The idempotency namespace both doors share, so a key sent through one is the same key
-#: through the other.
+#: The idempotency namespace every door shares, so a key sent through one is the same key
+#: through the other. A stored name, not a path: changing it would let a key already spent
+#: ring the person again.
 CALL_ROUTE = "/v1/leads/{lead_id}/call"
 
 
@@ -67,15 +68,24 @@ CALL_NOTE_LABEL = "Note"
 class _PersonPlacedCall:
     """`dispatch_call`'s `on_reserved` for a call a person placed: marks the intent row
     `placed_by_person` in the intent's own transaction (so the mark exists before anything
-    can ring and survives a lost engine response) and keeps the row's id for the reply."""
+    can ring and survives a lost engine response) and keeps the row's id for the reply.
 
-    def __init__(self) -> None:
+    `follows` is the call this one calls back about, linked in the same transaction: a dial whose
+    answer is lost and which turns out never to have rung is counted by that link, and the next
+    press is then a new attempt (`place_call_back`)."""
+
+    def __init__(self, *, follows: UUID | None = None) -> None:
         self.call_id: UUID | None = None
+        self._follows = follows
 
     async def __call__(self, intent: AsyncSession, call_id: UUID) -> None:
         self.call_id = call_id
         await intent.execute(
-            text("UPDATE calls SET placed_by_person = true WHERE id = :id"), {"id": call_id}
+            text(
+                "UPDATE calls SET placed_by_person = true, callback_of_call_id = :follows "
+                "WHERE id = :id"
+            ),
+            {"id": call_id, "follows": self._follows},
         )
 
 
@@ -396,7 +406,7 @@ async def place_call_back(
         raise
     async with tenant_session(tenant_id) as doubt_session:
         await mark_idempotency_in_doubt(doubt_session, claim=claim)
-    reserved = _PersonPlacedCall()
+    reserved = _PersonPlacedCall(follows=call_id)
     try:
         handle = await dispatch_call(
             session,
@@ -428,9 +438,6 @@ async def place_call_back(
         if dial_was_not_placed(refused):
             await _release_undialled_claim(tenant_id, claim)
         raise
-    # The chain link stays on the caller's session: it is a pointer between two of our own
-    # rows, and its loss costs a follow-up count, not a record of a call.
-    await service.link_callback(session, handle=handle, parent_call_id=call_id)
     result = CallbackOut(
         status="queued",
         call_handle=handle,

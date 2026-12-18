@@ -20,6 +20,7 @@ import { PipIcon } from "@/components/illustration/pip";
 import { useClientRealm } from "@/lib/api/session";
 import { ACCOUNT_TOUR_ATTR, type AccountTourId } from "@/lib/accountTour";
 import { useLeadNouns } from "@/lib/businessCapabilities";
+import { useLook } from "@/lib/look";
 import { ASSISTANT_NAME } from "@/lib/copilot/assistantName";
 import { openAssistant } from "@/lib/copilot/launcher";
 
@@ -38,6 +39,7 @@ export function PhoneBar({ slug, onMore }: { slug: string; onMore: () => void })
   const pathname = usePathname();
   const { href } = useClientRealm();
   const nouns = useLeadNouns();
+  const chosen = useLook() ? "text-brand-strong" : "text-ink";
   const tabs: Tab[] = [
     { path: "", label: "Home", icon: LayoutDashboard, tour: "dashboard" },
     { path: "/leads", label: nouns.Leads, icon: Users, tour: "leads" },
@@ -56,9 +58,9 @@ export function PhoneBar({ slug, onMore }: { slug: string; onMore: () => void })
             key={tab.path}
             href={href(`/c/${slug}${tab.path}`)}
             {...(tab.tour ? { [ACCOUNT_TOUR_ATTR]: tab.tour } : {})}
-            className={`${TAB} ${active ? "font-semibold text-ink" : "text-ink-muted"}`}
+            className={`${TAB} ${active ? `font-semibold ${chosen}` : "text-ink-muted"}`}
           >
-            <Icon aria-hidden className={`h-5 w-5 ${active ? "text-ink" : "text-ink-faint"}`} />
+            <Icon aria-hidden className={`h-5 w-5 ${active ? chosen : "text-ink-faint"}`} />
             {tab.label}
             {/* Not `aria-current`: the sidebar's row is the page's one "you are here", and
                 two would contradict each other wherever both are in the tree. */}

@@ -84,7 +84,7 @@ function ConfirmBlock({
       tabIndex={-1}
       role="group"
       aria-label={heading}
-      className="mt-3 w-full space-y-3 border-l-2 border-danger py-1 pl-4 outline-none focus-visible:ring-2 focus-visible:ring-brand"
+      className={`mt-3 w-full space-y-3 rounded-card border px-4 py-4 outline-none focus-visible:ring-2 focus-visible:ring-brand ${danger ? "border-danger-line bg-danger-soft/40" : "border-line bg-surface-muted/60"}`}
     >
       <div className="flex gap-3">
         <span className={`mt-0.5 shrink-0 ${danger ? "text-danger" : "text-ink-faint"}`}>{icon}</span>
@@ -168,14 +168,14 @@ export function RoleChangePanel({
           <p>
             They gain everything you can do: the vendor API keys, the platform configuration,
             the incident switches, and this screen — so they will be able to add and remove
-            admins, including you. Their live sessions end, so the change is in force on their
+            admins, including you, and to give credit without a payment. Their live sessions end, so the change is in force on their
             next request.
           </p>
         ) : (
           <p>
-            They keep onboarding and support across every client and lose the four
-            platform-wide authorities: the vendor API keys, the platform configuration, the
-            incident switches and this screen. Their live sessions end, so the change is in
+            They keep onboarding and support across every client and lose what only a
+            super admin may do: the vendor API keys, the platform configuration, the incident
+            switches, giving credit without a payment, and this screen. Their live sessions end, so the change is in
             force on their next request.
           </p>
         )

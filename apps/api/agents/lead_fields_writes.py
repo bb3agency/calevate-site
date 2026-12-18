@@ -43,13 +43,20 @@ async def keep_draft(
 async def replacement_fields(
     session: AsyncSession, *, tenant_id: UUID, business_type: str | None
 ) -> list[ExtractionField]:
-    """The standard set for the type, or — for a custom business — what its owner kept of
-    the draft. An unreviewed draft is not something to replace with (D-821)."""
-    vertical = business_type or await service.vertical_of(session, tenant_id=tenant_id)
-    if service.has_standard_set(vertical):
-        return service.standard_fields(vertical)
-    draft = await service.read_draft(session, tenant_id=tenant_id)
-    if draft is None or draft.status != "done" or not draft.reviewed or not draft.fields:
+    """The set a job starts again from: the standard set of a named `business_type`, else the
+    business's starting set (`lead_fields.starting_business_fields`), which is what Lead
+    details lists and asks the owner to confirm. An unreviewed draft is not part of it
+    (D-821)."""
+    fields = (
+        service.standard_fields(business_type)
+        if business_type is not None and service.has_standard_set(business_type)
+        else await service.starting_business_fields(
+            session,
+            tenant_id=tenant_id,
+            vertical=business_type or await service.vertical_of(session, tenant_id=tenant_id),
+        )
+    )
+    if not fields:
         raise ProblemError.business_rule(
             "lead_fields_nothing_to_replace_with",
             (
@@ -59,7 +66,7 @@ async def replacement_fields(
             remediation="Draft the details and keep them first, or edit each campaign's or "
             "line's details directly.",
         )
-    return draft.fields
+    return fields
 
 
 @dataclass(frozen=True, slots=True)
@@ -75,7 +82,7 @@ async def replace_with_standard(
     jobs: list[service.JobRef],
     business_type: str | None = None,
 ) -> Replaced:
-    """Start the named campaigns and lines again from the standard set."""
+    """Start the named campaigns and lines again from `replacement_fields`."""
     fields = await replacement_fields(session, tenant_id=tenant_id, business_type=business_type)
     written = await service.apply_to_jobs(session, fields=fields, jobs=jobs)
     return Replaced(fields=fields, written=written)

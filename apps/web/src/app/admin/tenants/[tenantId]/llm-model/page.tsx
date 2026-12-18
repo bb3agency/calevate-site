@@ -17,7 +17,8 @@ import {
 } from "@/components/ui";
 import { TypedConfirmation } from "@/components/typedConfirmation";
 import { InfoTip } from "@/components/console/infoTip";
-import { PageHeader } from "@/components/console/pageHeader";
+import { PageTop } from "@/components/console/pageTop";
+import { PageStack, Panel } from "@/components/console/panel";
 import { useTenant } from "@/lib/api/admin";
 import {
   adminLlmDefaultBlockReason,
@@ -138,23 +139,27 @@ export default function LlmModelPage({
   if (!tenant) return null;
 
   return (
-    <div className="max-w-3xl space-y-10">
-      <PageHeader
-        title="Language model"
-        description="Which model this client's agents think with, and what it costs them and us. Speech is unchanged."
+    <PageStack>
+      <PageTop
+        summary="Which model this client's agents think with, and what it costs them and us. Speech is unchanged."
       />
       {defaults.error && (
-        <ProblemNotice error={defaults.error} onRetry={() => defaults.refetch()} />
+        <Panel>
+          <ProblemNotice error={defaults.error} onRetry={() => defaults.refetch()} />
+        </Panel>
       )}
 
       {defaults.isLoading ? (
-        <Skeleton rows={5} />
+        <Panel>
+          <Skeleton rows={5} />
+        </Panel>
       ) : !defaults.data ? (
         /* The controls are WITHHELD rather than merely disabled, and the reason belongs on
            screen. This write replaces whatever is on file, so acting while the current
            state is unreadable can undo a colleague's change AND re-price a client in the
            same request — and unlike a compliance decision, nothing downstream refuses it.
            `/commercials` withholds its own form for the same reason. */
+        <Panel>
         <NoticeBox
           tone="warn"
           title="Cannot change the model while the current one is unreadable"
@@ -167,6 +172,7 @@ export default function LlmModelPage({
             </InfoTip>
           </p>
         </NoticeBox>
+        </Panel>
       ) : defaults.data.chosen_on !== "account" ? (
         <ChosenElsewhere
           tenantId={tenantId}
@@ -199,11 +205,15 @@ export default function LlmModelPage({
             status={setFeedback.status}
             write={write}
           />
-          {set.error != null && <WriteFailure error={set.error} actionLabel="Save this model" />}
-          {set.isSuccess && <Recorded sent={set.variables} defaults={defaults.data} />}
+          {(set.error != null || set.isSuccess) && (
+            <Panel className="space-y-3">
+              {set.error != null && <WriteFailure error={set.error} actionLabel="Save this model" />}
+              {set.isSuccess && <Recorded sent={set.variables} defaults={defaults.data} />}
+            </Panel>
+          )}
         </>
       )}
-    </div>
+    </PageStack>
   );
 }
 
@@ -226,7 +236,7 @@ function ChosenElsewhere({
 }) {
   const everyAgent = defaults.chosen_on === "engine";
   return (
-    <div className="space-y-8">
+    <Panel className="space-y-8">
       <div className="space-y-3">
         <p className="max-w-prose text-body text-ink">
           {everyAgent
@@ -258,7 +268,7 @@ function ChosenElsewhere({
           {set.error != null && <WriteFailure error={set.error} actionLabel="Clear it" />}
         </div>
       )}
-    </div>
+    </Panel>
   );
 }
 
@@ -278,11 +288,11 @@ function Resolution({ defaults }: { defaults: OrganizationLlmDefaults }) {
   const effectiveOption = modelOption(defaults.available, defaults.effective_default);
 
   return (
-    <Section title="Where this client stands">
-      <dl className="grid grid-cols-2 gap-3 text-meta [overflow-wrap:anywhere] sm:grid-cols-3">
+    <Section panel headingLevel={3} title="Where this client stands">
+      <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-meta [overflow-wrap:anywhere] sm:grid-cols-3">
         <div className="min-w-0">
           <dt className="text-ink-muted">Platform default</dt>
-          <dd className="mt-0.5 font-medium text-ink">
+          <dd className="mt-0.5 font-semibold text-ink">
             {platform === undefined ? (
               "— this build names none"
             ) : (
@@ -295,7 +305,7 @@ function Resolution({ defaults }: { defaults: OrganizationLlmDefaults }) {
         </div>
         <div className="min-w-0">
           <dt className="text-ink-muted">This client&apos;s own default</dt>
-          <dd className="mt-0.5 font-medium text-ink">
+          <dd className="mt-0.5 font-semibold text-ink">
             {chosen === null ? (
               "None — follows the platform default"
             ) : (
@@ -308,7 +318,7 @@ function Resolution({ defaults }: { defaults: OrganizationLlmDefaults }) {
         </div>
         <div className="col-span-2 min-w-0 sm:col-span-1">
           <dt className="text-ink-muted">In effect</dt>
-          <dd className="mt-0.5 font-medium text-ink">
+          <dd className="mt-0.5 font-semibold text-ink">
             {defaults.effective_default}
             {effectiveOption === undefined ? null : <PerMinute option={effectiveOption} />}
             <span className="ml-1 font-normal text-ink-muted">
@@ -560,6 +570,8 @@ function ChoiceForm({
 
   return (
     <Section
+      panel
+      headingLevel={3}
       title="Choose a model"
       info={
         <>
@@ -607,7 +619,7 @@ function ChoiceForm({
                 <div key={group.key} role="group" aria-labelledby={headingId} className="space-y-2">
                   <p
                     id={headingId}
-                    className="text-meta font-medium text-ink-muted"
+                    className="text-meta font-semibold text-ink-muted"
                   >
                     {group.label}
                   </p>
@@ -624,7 +636,7 @@ function ChoiceForm({
                 </div>
               );
             })}
-            <label className="flex cursor-pointer gap-2 rounded-md px-2 py-2.5 text-meta hover:bg-ink/[0.03] dark:hover:bg-white/5">
+            <label className={`-mx-2 flex cursor-pointer gap-2 rounded-md px-2 py-2.5 text-meta hover:bg-ink/[0.03] dark:hover:bg-white/5 ${choice === null ? "bg-brand-soft" : ""}`}>
               <input
                 type="radio"
                 name="llm-default"
@@ -637,7 +649,7 @@ function ChoiceForm({
                 aria-describedby={INHERIT_DETAIL_ID}
               />
               <span id={INHERIT_DETAIL_ID}>
-                <span className="font-medium text-ink">Follow the platform default</span>
+                <span className="font-semibold text-ink">Follow the platform default</span>
                 <span className="mt-0.5 block text-ink-muted">
                   {platform === undefined
                     ? "Clears this client's own choice. This build names no platform default, so nothing here can say what they would fall back to."
@@ -654,7 +666,7 @@ function ChoiceForm({
         <MoneyWarning />
 
         <div className="border-l-2 border-line py-1 pl-3 text-meta text-ink-muted">
-          <p className="font-medium text-ink">This will record, against {tenantName}:</p>
+          <p className="font-semibold text-ink">This will record, against {tenantName}:</p>
           <ul className="mt-1.5 space-y-1">
             <li>
               <span className="text-ink-muted">Their agents run on</span> —{" "}
@@ -763,11 +775,11 @@ function ModelOption({
   const describedBy = `llm-option-${option.model}-detail`;
   return (
     <label
-      className={`flex gap-2 rounded-md px-2 py-2.5 text-meta ${
+      className={`-mx-2 flex gap-2 rounded-md px-2 py-2.5 text-meta ${
         undeployed
           ? "cursor-not-allowed opacity-60"
           : "cursor-pointer hover:bg-ink/[0.03] dark:hover:bg-white/5"
-      }`}
+      } ${checked ? "bg-brand-soft" : ""}`}
     >
       <input
         type="radio"
@@ -792,7 +804,7 @@ function ModelOption({
         aria-describedby={describedBy}
       />
       <span id={describedBy}>
-        <span className="font-medium text-ink">{option.model}</span>
+        <span className="font-semibold text-ink">{option.model}</span>
         {/* The provider is the group heading above this row now (D-456), so the money line
             leads with what the operator came for — both per-minute figures. */}
         <span className="mt-0.5 block text-ink-muted">

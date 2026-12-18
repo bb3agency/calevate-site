@@ -201,17 +201,17 @@ describe("How it sounds", () => {
     expect(screen.getByText(/All 20 samples used today/)).toBeTruthy();
   });
 
-  it("says a voice that keeps its pace in a sentence, and the sliders stay usable", async () => {
+  it("says why a sample could not be played, and the sliders stay usable", async () => {
     await mount({
       [`GET ${PATH}`]: tuning({ speed: "1.10" }),
       [PREVIEW]: problem(422, {
-        type: "https://whybvoice.com/problems/voice_speed_not_for_this_voice",
-        title: "This voice's speed cannot be changed",
+        type: "https://whybvoice.com/problems/voice_preview_unavailable",
+        title: "A sample cannot be played now",
         status: 422,
       }),
     });
     fireEvent.click(screen.getByRole("button", { name: "Hear it" }));
-    expect(await screen.findByText(/speed is fixed/)).toBeTruthy();
+    expect(await screen.findByText("A sample cannot be played now")).toBeTruthy();
     const loudness = screen.getByRole("slider", { name: "Loudness" });
     expect((loudness as HTMLInputElement).disabled).toBe(false);
     fireEvent.change(loudness, { target: { value: "100" } });

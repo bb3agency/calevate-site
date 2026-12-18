@@ -6,14 +6,14 @@ import { LeadsWorkspace } from "./mockups/leadsWorkspace";
 import { MockStage } from "./mockups/stage";
 
 /**
- * CHAPTER 5 — THE DARK ONE. What your team receives, and what that does to their day.
+ * CHAPTER 5 — THE GREEN ONE. What your team receives, and what that does to their day.
  *
- * ## Why this chapter is the one that inverts
+ * ## Why this chapter is the one on the green tint
  *
  * It holds the largest product screen on the page — the leads list and one opened lead —
- * and a dark ground makes the white product panels read as lit rather than as another card
- * on another grey. `--brand-deep`, not a neutral, because the tint has to be ours; it is
- * the same value in both palettes (see `band.tsx` for the ratios).
+ * so it keeps its rank by its ground and its heading size. A tint, not the dark fill it once
+ * had: the console it shows has no large dark panels, so the page that sells it has none
+ * either, and its white panels stand on the tint as they stand on the console's canvas.
  *
  * The second band ("your sales team") is what the first one is FOR: the list is the
  * artefact, the shortlist is what it means. Ranked `anchor` then `quiet`, beside the
@@ -38,8 +38,8 @@ import { MockStage } from "./mockups/stage";
  *  - the funnel the owner reads it back on: `apps/api/crm/performance.py:42,46`.
  */
 
-/** A panel on the inverted ground. White at 6% is a lift, not a second surface colour. */
-const DARK_PANEL = "rounded-2xl border border-white/15 bg-white/[0.06]";
+/** The steps' panel: white on the green tint, as every panel stands on its ground. */
+const STEPS_PANEL = "rounded-xl border border-line bg-surface";
 
 const QUALIFICATION: readonly { title: string; body: string }[] = [
   {
@@ -65,12 +65,11 @@ const QUALIFICATION: readonly { title: string; body: string }[] = [
 
 export function TeamReceives() {
   return (
-    <Chapter tone="dark">
+    <Chapter tone="brand">
       <Band
         id="leads"
         eyebrow="What your team receives"
         weight="anchor"
-        tone="dark"
         title="Stop replaying calls to find out who is serious"
         lede="This is what your employee opens tomorrow morning instead of a list of numbers nobody can explain."
       >
@@ -81,7 +80,6 @@ export function TeamReceives() {
         id="sales"
         eyebrow="Your sales team"
         weight="quiet"
-        tone="dark"
         className={HOME.bandGap}
         title="Your salespeople should be closing, not finding out who is interested"
         lede="WHYB Voice is not your salesperson. It is the layer that makes your salesperson more productive: it takes the first call to every enquiry and every name on your list, works out who is worth a conversation, and hands your people the shortlist."
@@ -89,17 +87,17 @@ export function TeamReceives() {
         {/* The three steps as one panel of rows — a sequence, read as one consequence —
             beside the campaign screen that produces them. */}
         <div className={`${HOME.contentGap} grid gap-6 lg:grid-cols-[1fr_1.05fr] lg:items-center lg:gap-12`}>
-          <Reveal as="ul" className={`${DARK_PANEL} divide-y divide-white/15`}>
+          <Reveal as="ul" className={`${STEPS_PANEL} divide-y divide-line`}>
             {QUALIFICATION.map(({ title, body }, index) => (
               <li key={title} className="flex gap-4 p-5 sm:gap-5 sm:p-7">
-                <span aria-hidden className="w-6 shrink-0 pt-1 text-sm font-semibold tabular-nums text-white/80">
+                <span aria-hidden className="w-6 shrink-0 pt-1 text-sm font-semibold tabular-nums text-brand-strong">
                   {index + 1}
                 </span>
                 <div>
-                  <h3 className={`${HOME.itemTitle} font-semibold text-balance text-white`}>
+                  <h3 className={`${HOME.itemTitle} font-semibold text-balance text-ink`}>
                     {title}
                   </h3>
-                  <p className={`mt-2 text-pretty text-white/80 ${HOME.bodySm}`}>{body}</p>
+                  <p className={`mt-2 text-pretty text-ink-muted ${HOME.bodySm}`}>{body}</p>
                 </div>
               </li>
             ))}
@@ -110,7 +108,7 @@ export function TeamReceives() {
             <CampaignBoardMock />
           </MockStage>
         </div>
-        <p className={`mt-10 max-w-2xl text-white/75 ${HOME.bodySm}`}>
+        <p className={`mt-10 max-w-2xl text-ink-muted ${HOME.bodySm}`}>
           This is not your team replaced. It is the part of their day that was never
           selling. The goal is not to automate your business — it is to automate the parts
           of the phone workflow your team should not be spending their day on.

@@ -233,6 +233,8 @@ async def record_number_rental(
     # postcondition it always was, with `rental_ref`'s own shape pinned by a test instead.
     assert _REF_RE.match(ref), "a number rental ref must be minted by `rental_ref`"
     cost, fx_source, fx_as_of = rental_inr(monthly_rental_usd)
+    if await _metered_before(session, number_id=number_id, month=month):
+        return RentalMetered(ref=ref, cost_inr=cost, recorded=False)
     # Hard rule 6: the number's ROW id and the carrier, never the E.164.
     meta = {
         "number_id": str(number_id),
@@ -282,6 +284,8 @@ async def record_engine_number_rental(
         raise ValueError(f"a rent of {inr_per_month} INR is not a price; refusing to meter it")
     ref = rental_ref(number_id, month)
     cost = inr_per_month.quantize(MONEY_Q, rounding=ROUNDING)
+    if await _metered_before(session, number_id=number_id, month=month):
+        return RentalMetered(ref=ref, cost_inr=cost, recorded=False)
     meta = {
         "number_id": str(number_id),
         "provider": provider,
@@ -524,10 +528,37 @@ async def covered_by_old_number(
         UUID(str(old_id)),
         billing_month_of_ist_date(rental_period_start(anchor, period_start)),
     )
+    if await session.scalar(
+        text(_COLLECTED_SQL), {"tid": tenant_id, "ref": paid_for, "kind": INVOICED_RENTAL_KIND}
+    ):
+        return True
+    # A number given back and recorded twice in a month: the second record's month was itself
+    # covered by the first's.
+    return await covered_by_old_number(
+        session,
+        number_id=UUID(str(old_id)),
+        period_start=rental_period_start(anchor, period_start),
+    )
+
+
+async def _metered_before(session: AsyncSession, *, number_id: UUID, month: str) -> bool:
+    """Did this client's earlier record of the SAME number already carry this month's rent? A
+    number taken back and recorded again is a second row, and we are charged for one."""
     return bool(
         await session.scalar(
-            text(_COLLECTED_SQL),
-            {"tid": tenant_id, "ref": paid_for, "kind": INVOICED_RENTAL_KIND},
+            text(
+                "SELECT EXISTS (SELECT 1 FROM phone_numbers me JOIN phone_numbers was "
+                "ON was.e164 = me.e164 AND was.tenant_id = me.tenant_id AND was.id <> me.id "
+                "JOIN usage_events u ON u.tenant_id = me.tenant_id AND u.unit_type = :unit "
+                "AND u.ref = :prefix || CAST(was.id AS text) || ':' || :month "
+                "WHERE me.id = :nid)"
+            ),
+            {
+                "unit": RENTAL_UNIT_TYPE,
+                "prefix": RENTAL_REF_PREFIX,
+                "month": month,
+                "nid": number_id,
+            },
         )
     )
 

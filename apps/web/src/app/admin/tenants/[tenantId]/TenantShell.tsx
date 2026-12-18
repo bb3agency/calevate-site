@@ -7,12 +7,13 @@ import { Eye } from "lucide-react";
 
 import { CreditLeft } from "@/components/admin/credit";
 import { StatusPill, sentenceCase } from "@/components/admin/kit";
+import { Panel } from "@/components/console/panel";
+import { PageTopFrame } from "@/components/console/pageTop";
 import {
   ProblemNotice,
   SECONDARY_BUTTON,
   ScrollRegion,
   Skeleton,
-  type NoticeTone,
 } from "@/components/ui";
 import { planLabel, useTenant, type TenantSummary } from "@/lib/api/admin";
 import { ApiProblem } from "@/lib/api/client";
@@ -21,6 +22,7 @@ import { useAdminBusinessProfile } from "@/lib/api/businessProfile";
 import { useOwnerStatus } from "@/lib/api/onboarding";
 import { viewAsHref } from "@/lib/api/session";
 import { useBusinessTypeLabel } from "@/lib/businessTypes";
+import { useLook } from "@/lib/look";
 import { lookup } from "@/lib/lookup";
 
 import {
@@ -28,14 +30,8 @@ import {
   currentTenantSection,
   tenantSectionHref,
 } from "./tenantSections";
+import { TENANT_STATUS_TONE } from "./statePill";
 import { onboardingRemaining } from "./accountFacts";
-
-/** `organizations.status` is a bare string on the wire; an unknown one keeps a neutral pill. */
-const STATUS_TONES: Record<string, NoticeTone> = {
-  active: "ok",
-  suspended: "warn",
-  churned: "stop",
-};
 
 /**
  * EVERY PAGE OF ONE CLIENT (D-661): the client's name, its state and the one action, then a
@@ -52,23 +48,35 @@ export function TenantShell({ tenantId, children }: { tenantId: string; children
   const tenantQuery = useTenant(tenantId);
   const tenant = tenantQuery.data;
   const pathname = usePathname() ?? "";
+  const look = useLook();
+  // Outside the look (the campaign screens) Panel would still add a bare div around the
+  // notice; those screens keep the markup they had, so the frame is only drawn under it.
+  const framed = (node: ReactNode) => (look ? <Panel>{node}</Panel> : node);
 
   if (tenantQuery.error) {
     if (isErasedClosureRead(tenantQuery.error, tenantId, pathname)) {
       return <ErasedClientShell tenantId={tenantId}>{children}</ErasedClientShell>;
     }
-    return <ProblemNotice error={tenantQuery.error} onRetry={() => void tenantQuery.refetch()} />;
+    return framed(<ProblemNotice error={tenantQuery.error} onRetry={() => void tenantQuery.refetch()} />);
   }
   // Loading, and also a read the browser has parked while offline (the shell's offline
   // strip says why): neither is "no such client", so neither says it.
-  if (!tenant) return <Skeleton rows={6} />;
+  if (!tenant) return framed(<Skeleton rows={6} />);
 
   return (
-    <div className="space-y-8 pb-12">
+    <div className={look ? "space-y-5" : "space-y-8 pb-12"}>
       <TenantHeader tenant={tenant} />
       <div className="space-y-6">
         <TenantSectionNav tenantId={tenantId} />
-        <div className="min-w-0">{children}</div>
+        <div className="min-w-0">
+          <PageTopFrame
+            on={look !== undefined}
+            level={2}
+            title={currentTenantSection(tenantId, pathname)?.label ?? "Overview"}
+          >
+            {children}
+          </PageTopFrame>
+        </div>
       </div>
     </div>
   );
@@ -119,13 +127,23 @@ function ErasedClientShell({ tenantId, children }: { tenantId: string; children:
 }
 function TenantHeader({ tenant }: { tenant: TenantSummary }) {
   const labelOf = useBusinessTypeLabel();
+  const look = useLook();
   const typeLabel = tenant.vertical_template ? labelOf(tenant.vertical_template) : "";
   return (
-    <header className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
+    // A grey chip's own ground is the canvas's, so here it takes the hairline's grey.
+    // A div, not a <header>: the console's own header is the page banner, and a second one is a duplicate landmark (axe).
+    <div data-tenant-header className={`flex flex-wrap items-start justify-between gap-x-6 gap-y-3 ${look ? "[--chip-neutral:var(--line)]" : ""}`}>
       <div className="min-w-0 flex-1 basis-64">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-          <h1 className="min-w-0 break-words text-title text-ink">{tenant.name}</h1>
-          <StatusPill tone={lookup(STATUS_TONES, tenant.status) ?? "neutral"}>
+          <h1
+            className={
+              look
+                ? // Smaller than the page's own title under the menu, which is what is being read.
+                  "min-w-0 text-heading text-ink [overflow-wrap:anywhere]"
+                : "min-w-0 break-words text-title text-ink"
+            }
+          >{tenant.name}</h1>
+          <StatusPill tone={lookup(TENANT_STATUS_TONE, tenant.status) ?? "neutral"}>
             {sentenceCase(tenant.status)}
           </StatusPill>
           {/* Outbound is refused pre-dispatch at the ceiling (TRD §9). */}
@@ -158,7 +176,7 @@ function TenantHeader({ tenant }: { tenant: TenantSummary }) {
         <Eye aria-hidden className="h-4 w-4" />
         View as client
       </Link>
-    </header>
+    </div>
   );
 }
 
@@ -178,6 +196,8 @@ function TenantHeader({ tenant }: { tenant: TenantSummary }) {
  */
 export function TenantSectionNav({ tenantId }: { tenantId: string }) {
   const pathname = usePathname() ?? "";
+  const look = useLook();
+  const chosen = look ? "bg-brand-soft font-semibold text-brand-strong" : "bg-ink/[0.06] text-ink";
   const current = currentTenantSection(tenantId, pathname);
   const openGroup = TENANT_SECTION_GROUPS.find((group) =>
     group.items.some((item) => item === current),
@@ -206,7 +226,7 @@ export function TenantSectionNav({ tenantId }: { tenantId: string }) {
         label="Client sections"
         className="border-b border-line [scrollbar-width:none] [&::-webkit-scrollbar]:hidden max-sm:scroll-shadow-x"
       >
-        <ul className="flex w-max gap-6">
+        <ul className={`flex w-max ${look ? "gap-6 sm:gap-4 xl:gap-6" : "gap-6"}`}>
           {TENANT_SECTION_GROUPS.map((group) => {
             const open = group === openGroup;
             const target = open && current ? current : group.items[0];
@@ -219,7 +239,9 @@ export function TenantSectionNav({ tenantId }: { tenantId: string }) {
                   aria-current={open && single ? "true" : undefined}
                   className={`-mb-px flex h-10 items-center whitespace-nowrap border-b-2 text-body outline-none transition-colors duration-(--duration-fast) focus-visible:rounded-sm focus-visible:ring-2 focus-visible:ring-brand touch:h-11 ${
                     open
-                      ? "border-brand-strong font-medium text-ink"
+                      ? look
+                        ? "border-brand-strong font-semibold text-brand-strong"
+                        : "border-brand-strong font-medium text-ink"
                       : "border-transparent text-ink-muted hover:text-ink"
                   }`}
                 >
@@ -231,7 +253,7 @@ export function TenantSectionNav({ tenantId }: { tenantId: string }) {
         </ul>
       </ScrollRegion>
       {openGroup && openGroup.items.length > 1 && (
-        <ul aria-label={openGroup.label} className="flex flex-wrap gap-1">
+        <ul aria-label={openGroup.label} className={`flex flex-wrap gap-1 ${look ? "-mx-3" : ""}`}>
           {openGroup.items.map((section) => {
             const on = section === current;
             return (
@@ -239,8 +261,8 @@ export function TenantSectionNav({ tenantId }: { tenantId: string }) {
                 <Link
                   href={tenantSectionHref(tenantId, section)}
                   aria-current={on ? "true" : undefined}
-                  className={`press flex h-8 items-center whitespace-nowrap rounded-full px-3 text-meta font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11 ${
-                    on ? "bg-ink/[0.06] text-ink" : "text-ink-muted hover:bg-ink/[0.05] hover:text-ink"
+                  className={`press flex h-8 items-center whitespace-nowrap ${look ? "rounded-md" : "rounded-full"} px-3 text-meta font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11 ${
+                    on ? chosen : "text-ink-muted hover:bg-ink/[0.05] hover:text-ink"
                   }`}
                 >
                   {section.label}

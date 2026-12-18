@@ -37,6 +37,7 @@
 import { useEffect } from "react";
 
 import { FailureScreen } from "@/components/failureScreen";
+import { LookMarker } from "@/components/lookMarker";
 import { clientConsoleUrl } from "@/lib/consoleOrigin";
 
 export default function RootError({
@@ -60,14 +61,17 @@ export default function RootError({
   }, [error]);
 
   return (
-    <FailureScreen
-      heading="Something went wrong on this page."
-      error={error}
-      reset={reset}
-      exits={[
-        { href: "/", label: "Go to the homepage" },
-        { href: clientConsoleUrl("/c"), label: "Open your console" },
-      ]}
-    />
+    <>
+      <LookMarker anywhere />
+      <FailureScreen
+        heading="Something went wrong on this page."
+        error={error}
+        reset={reset}
+        exits={[
+          { href: "/", label: "Go to the homepage" },
+          { href: clientConsoleUrl("/c"), label: "Open your console" },
+        ]}
+      />
+    </>
   );
 }

@@ -13,6 +13,7 @@ where `business_outcomes` is still NULL.
 
 from __future__ import annotations
 
+import hashlib
 import json
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -55,6 +56,12 @@ def stored_outcomes(raw: object) -> list[BusinessOutcome] | None:
         except ValidationError:
             continue
     return out
+
+
+def digest_of(raw: object) -> str:
+    """The list as stored, as an editor sends it back with a save. No list yet (None) and an
+    owner's empty one are two states: calls read the starting set only in the first."""
+    return hashlib.sha256(json.dumps(raw, sort_keys=True).encode()).hexdigest()
 
 
 def outcomes_in_use(raw: object) -> tuple[list[BusinessOutcome], bool]:
@@ -178,6 +185,7 @@ def _agent_row(r: Sequence[Any]) -> dict[str, Any]:
         "outcomes": outcomes,
         "starting": starting,
         "draft": None if r[5] is None else str(r[5]),
+        "digest": digest_of(r[4]),
     }
 
 
@@ -206,9 +214,15 @@ async def agent_with_outcomes(session: AsyncSession, agent_id: UUID) -> dict[str
 
 
 async def save_outcomes(
-    session: AsyncSession, *, agent_id: UUID, items: Sequence[OutcomeDraft]
+    session: AsyncSession,
+    *,
+    agent_id: UUID,
+    items: Sequence[OutcomeDraft],
+    expected_digest: str | None,
 ) -> list[BusinessOutcome]:
-    """Replace one agent's outcomes with the owner's list. 404 for an agent not in reach."""
+    """Replace one agent's outcomes with the owner's list. 404 for an agent not in reach;
+    refused when the list changed since the editor read it (`expected_digest`), the AI draft
+    landing on it included (`campaigns/notes.save_notes`' rule)."""
     row = (
         await session.execute(
             text(
@@ -221,6 +235,16 @@ async def save_outcomes(
     if row is None:
         raise ProblemError.not_found("Agent")
     outcomes = with_keys(items, current=stored_outcomes(row[0]) or list(STARTING_OUTCOMES))
+    # Asked before the compare-and-set: a list that already holds exactly what is sent loses
+    # nobody's change, and it is what a retry after a lost answer sends.
+    if [o.model_dump() for o in outcomes] == row[0]:
+        return outcomes
+    if expected_digest is not None and digest_of(row[0]) != expected_digest:
+        raise ProblemError.conflict(
+            "call_outcomes_changed_elsewhere",
+            "Someone else changed how this agent's calls end while you were editing.",
+            remediation="Load the latest list, then save your change again.",
+        )
     await session.execute(
         text(
             "UPDATE agents SET business_outcomes = CAST(:outcomes AS jsonb), updated_at = now() "
@@ -300,6 +324,7 @@ __all__ = [
     "OutcomeDraft",
     "agent_with_outcomes",
     "agents_with_outcomes",
+    "digest_of",
     "dump_outcomes",
     "outcomes_in_use",
     "queue_draft",

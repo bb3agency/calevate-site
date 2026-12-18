@@ -238,6 +238,24 @@ describe("the sign-in code step", () => {
     expect(resend.textContent).toMatch(/4[12]s/);
     expect((resend as HTMLButtonElement).disabled).toBe(true);
   });
+
+  it("says why the new code was refused, not why the last code was", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    await reachCodeStep({
+      [OTP_PATH]: refusal(401, AUTHN_CODES.invalidSecondFactor),
+      [RESEND_PATH]: refusal(429, AUTHN_CODES.resendTooSoon, { "Retry-After": "42" }),
+    });
+    fireEvent.change(field(), { target: { value: "000000" } });
+    expect((await screen.findByRole("alert")).textContent).toContain("That code did not match");
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(OTP_RESEND_COOLDOWN_MS + 1_000);
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Send a new code" }));
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    await waitFor(() => expect(screen.getByRole("alert").textContent).toContain("We sent a code moments ago"));
+  });
 });
 
 describe("the refusal copy for codes", () => {

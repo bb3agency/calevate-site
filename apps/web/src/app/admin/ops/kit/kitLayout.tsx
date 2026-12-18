@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
 
+import { Panel } from "@/components/console/panel";
+
 /**
  * The frame of the living kit page: one section per component family, one labelled
  * specimen per state. Specimens are real components with real props, never screenshots,
@@ -18,7 +20,7 @@ export function KitSection({
   children: ReactNode;
 }) {
   return (
-    <section id={id} aria-labelledby={`${id}-title`} className="scroll-mt-6 space-y-4 border-t border-line pt-6">
+    <section id={id} aria-labelledby={`${id}-title`} className="scroll-mt-6 space-y-4 pt-3">
       <div>
         <h2 id={`${id}-title`} className="text-heading text-ink">
           {title}
@@ -44,14 +46,14 @@ export function KitDemo({
   wide?: boolean;
 }) {
   return (
-    <div className={`min-w-0 space-y-2 rounded-card border border-line bg-surface p-4 ${wide ? "md:col-span-2" : ""}`}>
-      <h3 className="text-meta font-semibold text-ink-muted">{label}</h3>
+    <Panel className={`min-w-0 space-y-3 ${wide ? "md:col-span-2" : ""}`}>
+      <h3 className="text-meta font-semibold text-ink">{label}</h3>
       <div className="min-w-0">{children}</div>
-      {note ? <p className="text-meta text-ink-faint">{note}</p> : null}
-    </div>
+      {note ? <p className="max-w-prose text-meta text-ink-muted">{note}</p> : null}
+    </Panel>
   );
 }
 
 export function KitGrid({ children }: { children: ReactNode }) {
-  return <div className="grid grid-cols-1 gap-4 md:grid-cols-2">{children}</div>;
+  return <div className="grid grid-cols-1 items-start gap-(--panel-gap,1.25rem) md:grid-cols-2">{children}</div>;
 }

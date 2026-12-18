@@ -139,7 +139,9 @@ def refusals(saved: dict[str, str], left: Left) -> list[str]:
             f"The retired engine ({RETIRED}) still has {left.working} agent(s), line(s), "
             f"campaign(s) or number(s) in our records and {left.calls} call(s), and nobody has "
             "said it is gone. Move every agent and number to our own loop or Bolna, then press "
-            f"This engine is gone for {RETIRED} on the release now running."
+            f"This engine is gone for {RETIRED} on the release now running. Where that button is "
+            "not shown, nothing is left to close: add "
+            f"{RETIRED} to Platform configuration, Engines that are gone, instead."
         )
     if left.open_calls:
         found.append(

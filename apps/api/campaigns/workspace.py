@@ -95,7 +95,6 @@ class Workspace:
     status: str
     main_task: str
     script: CallScript | None
-    script_live_version: int | None
     proposal: CampaignProposal | None
     #: The sources from What your agents know it is written from.
     sources: tuple[UUID, ...]
@@ -152,7 +151,7 @@ async def _campaign_row(session: AsyncSession, campaign_id: UUID, *, lock: bool 
         await session.execute(
             text(
                 "SELECT id, tenant_id, agent_id, status, main_task, script, script_proposal, "
-                f"script_live_version, step_outcomes_pip, {SCRIPT_DIGEST_SQL} AS script_digest "
+                f"step_outcomes_pip, {SCRIPT_DIGEST_SQL} AS script_digest "
                 "FROM campaigns "
                 "WHERE id = :cid AND archived_at IS NULL" + (" FOR UPDATE" if lock else "")
             ),
@@ -174,7 +173,6 @@ async def read_workspace(session: AsyncSession, campaign_id: UUID) -> Workspace:
         status=row.status,
         main_task=row.main_task or "",
         script=script,
-        script_live_version=row.script_live_version,
         proposal=_proposal(row.script_proposal, now=datetime.now(UTC)),
         sources=tuple(picked[campaign_id]),
         step_outcomes_pending=await step_outcomes.pending(session, "campaign", campaign_id),
@@ -235,10 +233,16 @@ async def save_script(
     await session.execute(
         text(
             "UPDATE campaigns SET script = CAST(:s AS jsonb), "
+            # Half the list hears the script's own opening while a second is tested (D-992).
+            # Another opening line is another test: calls that heard the old one would decide
+            # for a line nobody measured (`learning.opening_results`).
+            "opening_test_started_at = CASE WHEN opening_b IS NOT NULL "
+            "AND COALESCE(script->>'opening_line', '') <> CAST(:opening AS text) "
+            "THEN now() ELSE opening_test_started_at END, "
             "script_request = COALESCE(script_proposal->'ask'->>'instruction', script_request), "
             "updated_at = now() WHERE id = :cid"
         ),
-        {"s": script.model_dump_json(), "cid": campaign_id},
+        {"s": script.model_dump_json(), "opening": script.opening_line, "cid": campaign_id},
     )
     await script_history.record(
         session,

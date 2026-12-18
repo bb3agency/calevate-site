@@ -2,8 +2,8 @@
 
 What already existed and is used as it is:
 
-* **Call back now** — `POST /v1/leads/{id}/call` (`crm/lead_dial.place_lead_call`) and
-  `POST /v1/calls/{id}/callback`: compliance-gated, `Idempotency-Key` required, audited.
+* **Call back now, or at a time** — `POST /v1/one-calls` (`crm/one_call.py`) and
+  `POST /v1/calls/{id}/callback`: compliance-gated and audited.
 * **Lead status** (won / lost / follow-up) — `PATCH /v1/leads/{id}`. Its undo is the same
   PATCH with the previous status and `expected_status` set to the one being undone, which
   makes it a compare-and-swap: a colleague's later change is not overwritten.
@@ -46,7 +46,6 @@ from apps.api.compliance.service import (
 from apps.api.compliance.trial_access import TRIAL_DIAL_REFUSALS
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
-from apps.api.core.schemas import Instant
 from apps.api.crm.models import CallFollowUpState
 from apps.api.crm.service import lead_phone
 from apps.api.db.base import uuid7
@@ -161,19 +160,6 @@ WINDOW_OPENS: Final = time(9, 0)
 WINDOW_CLOSES: Final = time(21, 0)
 MIN_LEAD_TIME: Final = timedelta(minutes=2)
 MAX_AHEAD: Final = timedelta(days=30)
-
-
-class ScheduleCallbackIn(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    #: When to ring, with its offset (IST: +05:30). Between 09:00 and 21:00 IST, at least two
-    #: minutes from now and at most 30 days ahead.
-    at: Instant
-    #: What the call is about, told to the agent. Optional; at most 200 characters.
-    note: str | None = Field(default=None, max_length=callbacks.MAX_NOTE)
-    #: The agent that places the call. Left out: the lead's own agent when it can place
-    #: calls, else the account's first live agent that can (`contact_agent`).
-    agent_id: UUID | None = None
 
 
 class ScheduleCallbackOut(BaseModel):
@@ -798,7 +784,6 @@ __all__ = [
     "CallFollowUpOut",
     "CallbackChange",
     "CallbackChangeOut",
-    "ScheduleCallbackIn",
     "ScheduleCallbackOut",
     "WhatsAppOptionsOut",
     "WhatsAppSendIn",

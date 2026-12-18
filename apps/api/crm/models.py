@@ -300,14 +300,13 @@ class Call(PKMixin, TimestampMixin, Base):
     #: call and on a dial made before the column.
     engine_agent_ref: Mapped[str | None] = mapped_column(Text)
     engine_call_id: Mapped[str] = mapped_column(Text, unique=True, nullable=False)
-    #: OUR FORMER CARRIER'S OWN ID FOR THIS CALL (migration c7f1a9d4e620), a different vendor's
+    #: THE CARRIER'S OWN ID FOR THIS CALL (migration c7f1a9d4e620), a different vendor's
     #: identifier from `engine_call_id`. It exists for the erasure we cannot perform
     #: ourselves: a written request to the carrier has to name the calls by its own id.
     #:
-    #: No longer written; it was set once per call (first value wins), and is
-    #: read by both erasures, which quote it in the `telephony` task.
-    #: Nullable because calls that predate the carrier leg have no such id and never will — a
-    #: backfill would be inventing identifiers. It is deliberately NOT cleared by any erasure
+    #: Written for calls our own loop runs (`worker/voice_service`, `engine/pipecat._placed`)
+    #: and read by both erasures, which quote it in the `telephony` task. NULL on a call a
+    #: voice platform ran over a carrier of its own. It is deliberately NOT cleared by any erasure
     #: arm: it names a row in somebody else's system rather than describing a person, and
     #: destroying the only handle on a copy we are obliged to have erased is the failure
     #: `recording_erasure_holds` exists to prevent.

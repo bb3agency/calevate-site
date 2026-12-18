@@ -43,6 +43,7 @@ from typing import Final, Literal, get_args
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.carrier import engine_holding
 from whyb_shared.config import SELECTABLE_ENGINES
 
 from apps.api.billing import rates
@@ -84,6 +85,14 @@ def _number_rent_subject(engine: str) -> CostSubject:
 ENGINE_NUMBER_RENT_SUBJECTS: Final[Mapping[str, CostSubject]] = MappingProxyType(
     {engine: _number_rent_subject(engine) for engine in sorted(SELECTABLE_ENGINES - {"fake"})}
 )
+
+
+def number_rent_subject_of(provider: str | None) -> CostSubject | None:
+    """The attested rent a number recorded under `provider` is metered at: the engine's whose
+    account rents it. None for a number no engine of ours rents."""
+    return ENGINE_NUMBER_RENT_SUBJECTS.get(engine_holding(provider) or "")
+
+
 #: The payment gateway's fee on a client's top-up.
 GATEWAY_FEE_SUBJECT: Final[CostSubject] = "razorpay_topup_fee"
 
@@ -272,5 +281,6 @@ __all__ = [
     "attest_cost",
     "attested_cost",
     "attested_costs",
+    "number_rent_subject_of",
     "parse_cost_value",
 ]

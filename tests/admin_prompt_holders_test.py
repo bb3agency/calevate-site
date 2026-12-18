@@ -183,6 +183,14 @@ def test_the_digest_moves_with_what_is_sent_and_only_with_it() -> None:
     same = publish_view(engine, cfg).digest
     assert publish_view(engine, cfg.model_copy()).digest == same
     assert publish_view(engine, cfg.model_copy(update={"temperature": 0.9})).digest != same
+    # So is how it behaves on the call: a longer silence saved and not put live reads as changed.
+    for changed in (
+        {"end_after_silence_seconds": 45},
+        {"nudge_after_seconds": 30},
+        {"ambience": "office"},
+        {"max_reply_tokens": 400},
+    ):
+        assert publish_view(engine, cfg.model_copy(update=changed)).digest != same, changed
     # The voice is sent too: a voice or pace chosen since reads as changed.
     voiced = cfg.model_copy(update={"engine_voice_id": "voice-a"})
     assert publish_view(engine, voiced).digest != same

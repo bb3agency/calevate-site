@@ -169,9 +169,13 @@ function PlanBody({
   return (
     <section
       aria-label={`Plan: ${plan.title}`}
+      data-pip={proposed ? "decide" : undefined}
       className={`border-l-2 ${NOTICE_BAR.neutral} space-y-2 py-1 pl-3`}
     >
-      <p className="flex items-center gap-1.5 text-meta font-semibold text-ink-muted">
+      <p
+        data-pip={proposed ? "decide-label" : undefined}
+        className="flex items-center gap-1.5 text-meta font-semibold text-ink-muted"
+      >
         {consequential && proposed ? (
           <ShieldAlert aria-hidden className="h-3.5 w-3.5" />
         ) : (

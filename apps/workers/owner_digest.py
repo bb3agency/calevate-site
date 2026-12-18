@@ -1,7 +1,8 @@
 """Send each opted-in owner their daily summary (D-944, `notifications/daily_summary.py`).
 
 Once a day, at the time the owner chose (D-1048): `evening` at `SEND_HOUR`:`SEND_MINUTE` IST
-with the day so far, or `morning` at `MORNING_HOUR`:`MORNING_MINUTE` IST with the day before.
+with everything since the evening before, or `morning` at `MORNING_HOUR`:`MORNING_MINUTE` IST
+with the day before (`daily_summary.window_for`).
 For each account with the switch on and that slot chosen, the IST day summarised
 is claimed with a compare-and-set on `organizations.owner_digest_sent_on` before anything is
 sent, so a doubled tick or a retry sends one summary; when nothing was delivered the claim is
@@ -42,6 +43,7 @@ from apps.api.notifications.daily_summary import (
     email_lines,
     email_subject,
     whatsapp_variables,
+    window_for,
 )
 from apps.workers.account_closure import account_recipients
 from apps.workers.email_render import Email, product_email
@@ -50,9 +52,9 @@ from apps.workers.whatsapp import WhatsAppMessage, get_whatsapp_transport, resol
 
 log = get_logger(__name__)
 
-#: 20:58 IST: after most businesses close, so the day is nearly whole. :58 is free of every
-#: other fleet-wide walk (`tests/job_registration_test.py` checks it; :53 is the platform
-#: fee sweep's).
+#: 20:58 IST: after most businesses close; what comes later is in the next summary. :58 is free
+#: of every other fleet-wide walk (`tests/job_registration_test.py` checks it; :53 is the
+#: platform fee sweep's).
 SEND_HOUR: Final = 20
 SEND_MINUTE: Final = 58
 #: 08:02 IST: the owner's morning, the day before whole. :02 shares its minute with no other
@@ -88,6 +90,7 @@ def compose_email(summary: DailySummary) -> Email:
         heading="Your day on the phones",
         lines=email_lines(summary),
         facts=email_facts(summary),
+        note=summary.covers,
         cta="Open your dashboard",
         url=summary.dashboard_url,
         reason=(
@@ -103,11 +106,20 @@ async def _send_email(summary: DailySummary, recipients: list[str]) -> int:
     transport = get_transport(EmailPurpose.NOTIFICATIONS)
     delivered = 0
     for address in recipients:
-        delivered += bool(
-            await asyncio.to_thread(
-                transport.send, to=address, subject=email.subject, body=email.text, html=email.html
+        try:
+            delivered += bool(
+                await asyncio.to_thread(
+                    transport.send,
+                    to=address,
+                    subject=email.subject,
+                    body=email.text,
+                    html=email.html,
+                )
             )
-        )
+        except Exception as exc:
+            # An address the transport cannot even write costs that address its summary, not
+            # the others theirs; raised, it would also leave the day claimed and unsent.
+            log.error("owner_digest_email_failed", extra={"error": type(exc).__name__})
     return delivered
 
 
@@ -119,7 +131,13 @@ async def send_one(tenant_id: UUID, *, day: date, slot: Slot = "evening") -> str
         if claimed is None:
             # Already claimed for that day, the switch is off, or the other slot is chosen.
             return "not_claimed"
-        summary = await build_summary(session, tenant_id=tenant_id, day=day, slot=slot)
+        summary = await build_summary(
+            session,
+            tenant_id=tenant_id,
+            day=day,
+            slot=slot,
+            window=window_for(day, slot, previous=previous),
+        )
         recipients = await account_recipients(session, tenant_id=tenant_id)
         destination = await resolve_destination(session, tenant_id)
     if summary.quiet:
@@ -148,7 +166,7 @@ async def send_one(tenant_id: UUID, *, day: date, slot: Slot = "evening") -> str
 
 
 async def send_owner_digests(ctx: dict[str, Any]) -> str:
-    """The evening run: today so far, for every account that chose the evening."""
+    """The evening run: since the evening before, for every account that chose the evening."""
     return await _send_slot(ctx, "evening")
 
 

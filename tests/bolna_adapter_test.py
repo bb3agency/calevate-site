@@ -388,6 +388,14 @@ async def test_the_console_chooses_which_clear_voices_bolna_lists(
     assert {voice.band for voice in voices} == {"studio"}
 
 
+async def test_a_dated_studio_model_still_lists_its_voices(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A publish takes a dated model as its family's; the listing must name the same one, or the
+    console shows no Studio voice at all."""
+    monkeypatch.setattr(get_settings(), "own_stack_studio_tts_model", "sonic-3.6-2026-11-01")
+    listed = await over(BolnaDouble()).list_own_key_voices()
+    assert {v.voice_id for v in listed.voices} == {"cv-female", "cv-male"}
+
+
 async def test_a_voice_bolna_does_not_list_is_refused_before_anything_is_made() -> None:
     vendor = BolnaDouble()
     with pytest.raises(ProblemError) as refused:
@@ -939,7 +947,7 @@ async def test_check_now_says_which_of_our_keys_bolna_holds_by_company_only(
     assert told.said.startswith(
         "It holds none for Cartesia. It holds somebody else's for Google. Calls there use"
     )
-    assert told.said.endswith("Nothing is saved here for Sarvam: save it in Keys and secrets.")
+    assert told.said.endswith("Nothing is saved here for Sarvam: save it in Credentials and keys.")
     assert "zz" not in told.said and "value" not in told.said
 
     async def unreachable() -> dict[str, str]:

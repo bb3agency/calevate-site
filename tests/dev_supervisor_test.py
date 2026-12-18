@@ -3,7 +3,7 @@
 Two things are worth guarding and they are different in kind.
 
 **The commands must not drift from `make dev`.** This script exists because the Makefile
-recipe is a POSIX `&` pipeline that does not run on Windows, so the same four services are
+recipe is a POSIX `&` pipeline that does not run on Windows, so the same services are
 now spelled in two places. Two spellings of one fact is the defect class D-103/D-105 exist
 for, and the failure would be quiet: a developer's stack silently missing the flag that
 makes voice-runtime importable, or reloading on a different port than CI and the runbooks
@@ -31,7 +31,9 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from apps.api.core.queue import DEFAULT_QUEUE, QUEUES
 from apps.workers.email_render import SUBJECTS, render
+from apps.workers.settings import BulkWorkerSettings, WorkerSettings
 from scripts import dev
 from scripts.dev import _CODE_RE, _LINK_RE, Service, services
 
@@ -58,7 +60,7 @@ def _make_dev_recipe() -> str:
 
 
 def test_the_supervisor_starts_what_make_dev_starts() -> None:
-    """Same four services, same ports, same flags.
+    """Same services, same ports, same flags.
 
     Compared as SUBSTRINGS of the recipe rather than by parsing shell, because the recipe
     is a `&`-chained pipeline and a parser for it would be the second fragile thing here.
@@ -77,11 +79,11 @@ def test_the_supervisor_starts_what_make_dev_starts() -> None:
 
 
 def test_every_service_make_dev_starts_is_supervised() -> None:
-    """The other direction: a fifth service added to the Makefile must not be missed.
+    """The other direction: a service added to the Makefile must not be missed.
 
     Counted by `&`-separated commands, which is exactly how the recipe expresses "and
-    also run this". A supervisor that starts three of four services is worse than one that
-    starts none, because the missing one fails later and somewhere else.
+    also run this". A supervisor that leaves one out is worse than one that starts
+    none, because the missing one fails later and somewhere else.
     """
     recipe = _make_dev_recipe()
     started = [part for part in re.split(r"&\s*\\?\n?", recipe) if part.strip()]
@@ -89,6 +91,15 @@ def test_every_service_make_dev_starts_is_supervised() -> None:
         f"the Makefile's `dev:` runs {len(started)} commands and scripts/dev.py "
         f"supervises {len(services())}"
     )
+
+
+def test_every_queue_has_a_worker_reading_it() -> None:
+    """A queue nothing reads leaves its jobs waiting for ever: a document added on a
+    developer's machine stayed unread because only production ran the bulk worker."""
+    commands = [" ".join(service.command) for service in services()]
+    for settings in (WorkerSettings, BulkWorkerSettings):
+        assert any(c.endswith(f"{settings.__module__}.{settings.__name__}") for c in commands)
+    assert {BulkWorkerSettings.queue_name, DEFAULT_QUEUE} == set(QUEUES)
 
 
 @pytest.mark.parametrize("kind", sorted(_OTP_KINDS))

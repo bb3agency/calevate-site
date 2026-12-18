@@ -414,9 +414,9 @@ async def test_saving_an_agents_own_list_rebuilds_its_script_only_when_it_change
     tenant_id, _slug, _token = await _make_tenant()
     agent_id = await _agent_of(tenant_id)
     async with tenant_session(tenant_id) as session:
-        assert (await write_schema(session, agent_id=agent_id, fields=[BHK])).changed
+        assert await write_schema(session, agent_id=agent_id, fields=[BHK])
     async with tenant_session(tenant_id) as session:
-        assert not (await write_schema(session, agent_id=agent_id, fields=[BHK])).changed
+        assert not await write_schema(session, agent_id=agent_id, fields=[BHK])
     assert (
         await passer.rebuild_collect({}, {"tenant_id": str(tenant_id), "agent_id": str(agent_id)})
         == "unchanged"

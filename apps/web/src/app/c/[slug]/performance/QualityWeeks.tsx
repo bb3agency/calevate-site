@@ -61,6 +61,7 @@ export function QualityWeeks() {
 
   return (
     <Section
+      panel
       title={QUALITY_COPY.title}
       info={QUALITY_COPY.info}
       action={

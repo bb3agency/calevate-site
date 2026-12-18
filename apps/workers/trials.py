@@ -31,8 +31,8 @@ is a HUMAN act with a reason attached (`admin/routes.py` demands one, and demand
 for the terminal state), and a nightly job that churned accounts on a timer would be that
 decision taken by a cron. So when the grace period is up and the account is still open, this
 job ALERTS rather than acts: `trial_erasure_blocked` names the client and what has to
-happen. That is the honest failure — a person closes the account, and the next tick files
-the erasure without further prompting.
+happen. That is the honest failure — a person closes the account, and the closure's own sweep
+files the erasure on the date that closing gave the client.
 
 **THE WALK IS BOUNDED**, the shape `qa_sampling` and `dispatcher.report_overdue_erasures`
 established (D-369): one `tenant_session` per organisation, stopped by a `WalkBudget` before
@@ -185,11 +185,17 @@ async def _file_erasure_if_due(tenant_id: UUID, *, now: datetime) -> str | None:
             or await has_paid(scoped, tenant_id=tenant_id)
         ):
             return None
-        status = (
+        status, erase_after = (
             await scoped.execute(
-                text("SELECT status FROM organizations WHERE id = :tid"), {"tid": tenant_id}
+                text("SELECT status, erase_after FROM organizations WHERE id = :tid"),
+                {"tid": tenant_id},
             )
-        ).scalar()
+        ).one()
+        if erase_after is not None:
+            # Closed with a date of its own, which the closure's email promised the client as
+            # the day until which nothing is deleted and the closing can be undone. The closure
+            # sweep (`account_closure.sweep_due_erasures`) files it then.
+            return None
         if str(status) != REQUIRED_STATUS:
             # Not an error and not something to work around — see the module docstring. The
             # account is still commercially open, and closing it is a human decision with a
@@ -248,9 +254,10 @@ async def sweep_trials(ctx: dict[str, Any]) -> str:
                     detail=(
                         f"tenant {tenant_id}: the trial ended without conversion and the "
                         "grace period has passed, but the account is still open so the "
-                        "erasure cannot be filed. Close the account on the Account state "
-                        "screen; the next nightly tick files the erasure by itself. Until "
-                        "then this client's personal data is being kept past the period we "
+                        "erasure cannot be filed. Close the account on the client's Closure "
+                        "page; its records are erased on the date that closing gives, "
+                        "or sooner from the erasure section of that page. Until then this "
+                        "client's personal data is being kept past the period we "
                         "agreed to keep it for (DPDP s.8(7))"
                     ),
                 )

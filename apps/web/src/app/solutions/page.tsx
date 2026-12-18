@@ -237,7 +237,7 @@ const SOLUTIONS: readonly Solution[] = [
       "An enquiry that ends in “somebody will call you back” is an enquiry you now have " +
       "to work. One that ends with a slot is a booking.",
     does: [
-      // apps/voice-runtime/tool_routes.py:268 -> apps/api/callbacks/service.py. Needs
+      // apps/api/worker/engine_actions.py -> apps/api/callbacks/service.py. Needs
       // nothing connected.
       "The agent can book a callback during the call — “ring me Tuesday at four” — and the dispatch tick rings them at that time. This needs nothing connected.",
       // apps/api/actions/models.py:53 ACTION_KINDS includes "calendar";

@@ -323,7 +323,7 @@ export function RecordForm({
               <span className="font-semibold">There is no undo.</span> This ledger only
               ever grows — the database refuses any edit or deletion — so a credit to the
               wrong client or for the wrong amount is corrected by ADDING a compensating
-              entry — “Correct a wrong entry”, below. That is a repair, not an undo: both
+              entry — “Correct a wrong entry”, under Fix or adjust. That is a repair, not an undo: both
               lines stay on the ledger for ever, and the client may already have spent the
               money.
             </p>

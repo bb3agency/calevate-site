@@ -39,13 +39,13 @@ export function MistakePatternsCard({ slug }: AccountCardProps) {
           return (
             <ul className="divide-y divide-line" aria-label={PATTERNS_TITLE}>
               {patterns.patterns.map((p) => (
-                <li key={p.kind} className="py-2.5 first:pt-0">
-                  <p className="text-body text-ink [overflow-wrap:anywhere]">{p.label}</p>
+                <li key={p.kind} className="py-3 first:pt-0 last:pb-0">
+                  <p className="text-body font-semibold text-ink [overflow-wrap:anywhere]">{p.label}</p>
                   <p className="text-meta text-ink-muted tabular-nums">
                     {formatCount(p.calls)} {p.calls === 1 ? "call" : "calls"} on {holdersWord(p.holders)}. Likely the
                     agent or company training, not one script.
                   </p>
-                  <div className="mt-1 flex flex-wrap gap-x-1">
+                  <div className="-mb-1.5 mt-1 flex flex-wrap gap-x-6 touch:-mb-3">
                     {p.agents.map((a) => (
                       <Link
                         key={a.id}

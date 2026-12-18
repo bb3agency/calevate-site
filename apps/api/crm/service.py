@@ -291,7 +291,8 @@ async def list_calls(
                 f"{narrowed} NOT ({_RUNNING}) ORDER BY call_at DESC, c.id DESC LIMIT :window)"
                 ") p ORDER BY p.live DESC, p.call_at DESC, p.id DESC "
                 "LIMIT :limit OFFSET :offset) "
-                "SELECT c.id, c.agent_id, a.name, c.direction, c.status, c.from_e164, "
+                "SELECT c.id, c.agent_id, a.name, c.direction, c.status, "
+                f"{_INBOUND_CALLER_COLUMN}, "
                 "c.to_e164, c.started_at, c.duration_s, c.outcome_tag, c.sentiment, "
                 "c.summary, c.lead_id, c.summary_state, c.headline, "
                 "(c.trial_call OR c.paid_test_call), "
@@ -599,6 +600,12 @@ async def _call_mistakes_out(
     ], holder
 
 
+#: Who called in. A forwarded call that showed the business's own number (D-746) names its
+#: caller only through its lead, which is filed under the call-back number they gave.
+_INBOUND_CALLER_COLUMN = (
+    "CASE WHEN c.caller_id_hidden THEN (SELECT hl.phone_e164 FROM leads hl "
+    "WHERE hl.id = c.lead_id AND hl.deleted_at IS NULL) ELSE c.from_e164 END AS inbound_caller"
+)
 #: The name on the call's lead, so a call row can say who rather than only a number. A
 #: scalar subquery rather than a join, for the reason `_LEAD_COLUMNS` gives.
 _LEAD_NAME_COLUMN = (
@@ -766,7 +773,8 @@ async def get_call(
     row = (
         await session.execute(
             text(
-                "SELECT c.id, c.agent_id, a.name, c.direction, c.status, c.from_e164, "
+                "SELECT c.id, c.agent_id, a.name, c.direction, c.status, "
+                f"{_INBOUND_CALLER_COLUMN}, "
                 "c.to_e164, c.started_at, c.duration_s, c.outcome_tag, c.sentiment, "
                 "c.summary, c.lead_id, c.recording_url, c.disclosure_played, "
                 "c.summary_state, c.headline, (c.trial_call OR c.paid_test_call), "
@@ -2596,7 +2604,7 @@ async def export_calls_csv(session: AsyncSession, filters: CallFilters) -> CallE
     rows = (
         await session.execute(
             text(
-                "SELECT c.started_at, c.direction, c.from_e164, c.to_e164, a.name, "
+                f"SELECT c.started_at, c.direction, {_INBOUND_CALLER_COLUMN}, c.to_e164, a.name, "
                 "c.duration_s, c.status, c.outcome_tag, c.sentiment, c.summary, c.summary_state "
                 f"FROM calls c JOIN agents a ON a.id = c.agent_id {where} "
                 "ORDER BY c.started_at DESC NULLS LAST, c.id DESC LIMIT :limit"
@@ -3737,21 +3745,6 @@ async def _refuse_when_call_back_booked(session: AsyncSession, call_id: UUID) ->
     return cb_status in ("refused", "missed", "failed", "cancelled")
 
 
-async def link_callback(session: AsyncSession, *, handle: str, parent_call_id: UUID) -> None:
-    """Stamp the new call as a follow-up of the old one, by engine handle.
-
-    Separate from `dispatch_call` on purpose: that function is the ONE outbound entry
-    point and must not grow a parameter per caller (D-21 button, campaigns, webhooks).
-    """
-    await session.execute(
-        text(
-            "UPDATE calls SET callback_of_call_id = :parent, updated_at = now() "
-            "WHERE engine_call_id = :handle"
-        ),
-        {"parent": parent_call_id, "handle": handle},
-    )
-
-
 __all__ = [
     "CALLBACK_OUTCOMES",
     "DAILY_CALL_CLASSES",
@@ -3789,7 +3782,6 @@ __all__ = [
     "lead_phone",
     "lead_timeline",
     "leads_ranked_by_id",
-    "link_callback",
     "list_calls",
     "list_leads",
     "list_leads_page",

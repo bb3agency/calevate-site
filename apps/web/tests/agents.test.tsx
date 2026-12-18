@@ -560,7 +560,7 @@ describe("the archive is a second request, and a failed one is not an empty one"
     await screen.findByText("Old receptionist");
     const archive = screen
       .getByRole("heading", { name: "Deleted (1)" })
-      .closest("details") as HTMLElement;
+      .closest("section") as HTMLElement;
     expect(within(archive).getByText("Old receptionist")).toBeTruthy();
     /* Read off the SECTION's own text, not by a regex over the document: "Retired " sits
        on a `<span>` inside an `<a>` that also matches it, and a bare `getByText` there

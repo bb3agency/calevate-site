@@ -114,16 +114,7 @@ class ClientIncidentOut(_Out):
     id: UUID
     agent_id: UUID | None
     agent_name: str | None
-    kind: Literal[
-        "agent_unwell",
-        "line_protected",
-        "platform_outage",
-        "script_fixed",
-        "script_fix_waiting",
-        "script_check_fixed",
-        "script_check_waiting",
-        "script_fix_proposed",
-    ]
+    kind: protection.ClientIncidentKind
     protection: Literal["none", "paused", "forwarded"]
     state: Literal["open", "resolved"]
     opened_at: datetime

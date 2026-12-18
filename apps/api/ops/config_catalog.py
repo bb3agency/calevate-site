@@ -393,7 +393,7 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         _OWN_LOOP,
         details="On our own server nothing is sent to Pipecat Cloud. On Pipecat Cloud the "
         "address above is its region's gateway, the name above is required, and its private "
-        "key must be saved in Secrets. Change the address and name with it.",
+        "key must be saved in Credentials and keys. Change the address and name with it.",
     ),
     "pipecat_cloud_env_set": _m(
         "voice-engine",
@@ -2438,7 +2438,9 @@ CONTROL_HINTS: Final[dict[str, ControlHint]] = {
     "voice_worker_runs_on": ControlHint(
         options=(
             OptionLabel("own_server", "Our own server"),
-            OptionLabel("pipecat_cloud", "Pipecat Cloud", "Needs its private key in Secrets."),
+            OptionLabel(
+                "pipecat_cloud", "Pipecat Cloud", "Needs its private key in Credentials and keys."
+            ),
         )
     ),
     "carrier": ControlHint(

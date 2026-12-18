@@ -5,6 +5,7 @@ import { use, useState } from "react";
 import { Providers } from "@/app/providers";
 import { ToastProvider } from "@/components/arc/toast";
 import { ClientLiveUpdates } from "@/components/live/LiveUpdates";
+import { LookMarker } from "@/components/lookMarker";
 import { MaintenanceBanner, MaintenanceGate } from "@/components/maintenance";
 import { OfflineBanner } from "@/components/offline";
 import { PaperworkProvider } from "@/components/paperwork/PaperworkDialog";
@@ -13,6 +14,7 @@ import { MAIN_CONTENT_ID, SHELL_MAIN_CLASS, SHELL_RAIL_CLASS, SkipLink } from "@
 import { ClientRealmProvider } from "@/lib/api/session";
 
 import { ClientAnnouncements } from "./ClientAnnouncements";
+import { ClientAgentRoster, ClientPageTop } from "./ClientPageTop";
 import { ClientShellFallback } from "./ClientShellFallback";
 import { ClientSidebar } from "./ClientSidebar";
 import { ClientTopHeader, CreditStrip } from "./ClientTopHeader";
@@ -50,6 +52,7 @@ export default function ClientRealmLayout({
 
   return (
     <Providers>
+      <LookMarker />
       {/* `ToastProvider` app-wide for this realm, so `useToast()` works on any screen the
           shell renders. Its notifications region is `fixed` (bottom-right, top on a phone), renders AFTER the
           shell subtree and is `pointer-events-none` with an empty `aria-live` polite region
@@ -77,6 +80,7 @@ export default function ClientRealmLayout({
                 (D-774). Inside the realm provider, so it uses this tab's session. */}
             <ClientLiveUpdates />
             {/* A refusal for paperwork opens its acceptance in place, on any screen. */}
+            <ClientAgentRoster>
             <PaperworkProvider>
             <WrongAccountRedirect slug={slug} />
             <ClientSidebar slug={slug} isMobileOpen={isMobileOpen} onClose={() => setIsMobileOpen(false)} />
@@ -120,13 +124,16 @@ export default function ClientRealmLayout({
                     untouched unless the platform has actually refused us with a
                     maintenance 503. */}
                 <div className={SHELL_RAIL_CLASS}>
-                  <MaintenanceGate>{children}</MaintenanceGate>
+                  <ClientPageTop slug={slug}>
+                    <MaintenanceGate>{children}</MaintenanceGate>
+                  </ClientPageTop>
                 </div>
               </main>
               {/* Under 768px: Home, Leads, Calls, Pip and the menu (W12.5). */}
               <PhoneBar slug={slug} onMore={() => setIsMobileOpen(true)} />
             </div>
             </PaperworkProvider>
+            </ClientAgentRoster>
           </ClientRealmProvider>
         </div>
       </ToastProvider>

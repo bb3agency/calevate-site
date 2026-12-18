@@ -44,7 +44,7 @@ export type DataColumn<T> = {
   };
   align?: "left" | "right";
   /** Drop the column below this width; the first column can carry it instead. */
-  hideBelow?: "sm" | "md" | "lg";
+  hideBelow?: "sm" | "md" | "lg" | "xl";
   /**
    * Keep this column in view while the table scrolls sideways, at this offset from the
    * left edge: `left-0` for the first column, `left-12` for one after a 3rem column.
@@ -86,6 +86,7 @@ const HIDE: Record<NonNullable<DataColumn<unknown>["hideBelow"]>, string> = {
   sm: "hidden sm:table-cell",
   md: "hidden md:table-cell",
   lg: "hidden lg:table-cell",
+  xl: "hidden xl:table-cell",
 };
 
 /** Opaque, so rows scrolled under a pinned column do not show through it. */
@@ -93,6 +94,9 @@ const PIN: Record<NonNullable<DataColumn<unknown>["pin"]>, string> = {
   "left-0": "sticky left-0 z-raised bg-surface max-sm:static",
   "left-12": "sticky left-12 z-raised bg-surface max-sm:static",
 };
+
+/** The pinned cell of a ticked row: the row's own tint, made opaque for the same reason. */
+const PIN_CHOSEN = "bg-[color-mix(in_srgb,var(--brand-soft)_60%,var(--surface))]!";
 
 /*
  * ON A PHONE EACH ROW IS A CARD, in CSS alone: the header row hides, a row is a block, its
@@ -413,7 +417,7 @@ export function DataTable<T>({
   const span = columns.length + (selection ? 1 : 0);
 
   return (
-    <div className={className}>
+    <div data-slot="table" className={className}>
       <div ref={top} aria-hidden className="h-0" />
       {/* The console's one "new above" control (`NewItemsPill`, also the assistant's
           activity log), in a zero-height sticky strip so it floats over the rows while the
@@ -541,7 +545,9 @@ export function DataTable<T>({
                             : column.card === "block"
                               ? CARD_BLOCK
                               : CARD_FIELD
-                      } ${column.width ? WIDTH[column.width] : ""} ${column.pin ? PIN[column.pin] : ""} ${column.className ?? ""}`}
+                      } ${column.width ? WIDTH[column.width] : ""} ${column.pin ? PIN[column.pin] : ""} ${
+                        column.pin && selection?.selected.has(id) ? PIN_CHOSEN : ""
+                      } ${column.className ?? ""}`}
                     >
                       {column.flash ? (
                         <span

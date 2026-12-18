@@ -457,7 +457,9 @@ async def translate_call(
                     "SELECT summary, summary_local, summary_language, headline, "
                     # Told at an endpoint, or in the feed an account with none reads.
                     "crm_notified_at IS NOT NULL OR EXISTS (SELECT 1 FROM integration_events e "
-                    "WHERE e.id = :completed) FROM calls "
+                    "WHERE e.id = :completed), "
+                    "erased_subject_ref IS NOT NULL OR EXISTS (SELECT 1 FROM "
+                    "tenant_erasure_requests r WHERE r.tenant_id = calls.tenant_id) FROM calls "
                     "WHERE id = :cid AND tenant_id = :tid FOR UPDATE"
                 ),
                 {
@@ -467,6 +469,22 @@ async def translate_call(
                 },
             )
         ).one()
+        if current[5]:
+            # Erased while the model was working: its answer was made from the erased words,
+            # and writing it would put the summary back after the certificate was issued.
+            await session.execute(
+                text(
+                    "UPDATE calls SET translation_state = 'not_needed', updated_at = now() "
+                    "WHERE id = :cid AND tenant_id = :tid"
+                ),
+                {"cid": call_id, "tid": tenant_id},
+            )
+            if usage is not None:
+                await meter_language_pass(
+                    session, tenant_id, call_id, usage, feature=feature, source=source
+                )
+            log.info("call_translation_erased", extra={"call_id": str(call_id)})
+            return "not_needed"
         written = _settle_row(
             current,
             language=language,

@@ -33,7 +33,12 @@ from uuid import UUID
 
 from whyb_shared.calling_window import today_in_india
 
-from apps.api.actions.execution import CallFacts, ExecutionResult, execute_action
+from apps.api.actions.execution import (
+    CallFacts,
+    ExecutionResult,
+    execute_action,
+    may_have_acted,
+)
 from apps.api.actions.schema import SheetsConfig
 from apps.api.actions.service import LoadedTool, in_call_tool
 from apps.api.actions.whatsapp import SPOKEN_CONSENT_ARGS, spoken_consent_from_args
@@ -94,6 +99,11 @@ CONNECTION_BROKEN: Final = frozenset({"no_credential", "credential_unusable", "a
 NOT_AVAILABLE_SAY: Final = (
     "Nothing was done: this cannot be done right now. Do NOT tell the caller it is done. "
     "Apologise, say you cannot do that right now, and offer to note it for the team."
+)
+UNCONFIRMED_SAY: Final = (
+    "No answer came back, so it may or may not have gone through. Do NOT say it is done, do NOT "
+    "say it failed, and do NOT do it again on this call. Tell the caller you could not confirm "
+    "it just now, and offer to note it for the team."
 )
 LIMIT_SAY: Final = (
     "Nothing was done: this has already been done as many times as allowed on this call. "
@@ -380,7 +390,8 @@ async def _run_in_call_action(
         extra={**ids, "tool_id": str(tool.id), "kind": tool.kind, "status": result.status},
     )
     data = {k: v for k, v in result.payload.items() if k != "error"}
-    return InCallAnswer(result.status, say_for(result), data)
+    said = UNCONFIRMED_SAY if may_have_acted(tool, result.status) else say_for(result)
+    return InCallAnswer(result.status, said, data)
 
 
 __all__ = [
@@ -390,6 +401,7 @@ __all__ = [
     "MESSAGING_KINDS",
     "NOT_AVAILABLE_SAY",
     "PER_CALL_LIMITS",
+    "UNCONFIRMED_SAY",
     "InCallAnswer",
     "run_in_call_action",
     "runs_in_background",

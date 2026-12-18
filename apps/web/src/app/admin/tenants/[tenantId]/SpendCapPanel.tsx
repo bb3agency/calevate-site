@@ -7,6 +7,7 @@ import { useState } from "react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { Section, TEXT_ACTION } from "@/components/console/section";
+import { StatusPill } from "@/components/console/statusPill";
 import { SettingRow, SettingRows } from "@/components/console/settingRow";
 import {
   FIELD,
@@ -84,7 +85,12 @@ export function SpendCapPanel({
   const ready = confirm === "RECOMPUTE";
 
   return (
-    <Section title="Spend cap">
+    <Section
+      panel
+      headingLevel={3}
+      title="Spend cap"
+      action={data ? <StatusPill tone={data.capped ? "stop" : "ok"}>{data.capped ? "Capped" : "Not capped"}</StatusPill> : undefined}
+    >
       {caps.error ? (
         <>
           <p className="mb-3 text-body text-ink-muted">
@@ -107,7 +113,7 @@ export function SpendCapPanel({
             <p className="mt-1">
               {data.capped
                 ? "Every outbound call is refused. Inbound calls are unaffected."
-                : "The spend cap is not refusing their calls. Any other blocker on this account is listed above."}
+                : "The spend cap is not refusing their calls. Any other blocker on this account is under Compliance, on Before their first call."}
             </p>
             {/* The two flags come from different predicates and CAN disagree; when they
                 do, the reason is almost always a row still stamped with a closed billing
@@ -201,7 +207,7 @@ export function SpendCapPanel({
           )}
 
           <form
-            className="max-w-xl space-y-4 pt-2"
+            className="space-y-4"
             // A typed confirmation is the only gate and it is not a rule about an answer,
             // so there is nothing for `useFormValidation` to word. `noValidate` all the
             // same, so a rule added later cannot be answered by the browser.
@@ -237,9 +243,10 @@ export function SpendCapPanel({
               />
             </label>
 
-            <div className="flex justify-end">
+            <div>
               <ActionButton
                 type="submit"
+                variant="secondary"
                 status={recomputeFeedback.status}
                 pendingLabel="Recomputing…"
                 successLabel="Recomputed"

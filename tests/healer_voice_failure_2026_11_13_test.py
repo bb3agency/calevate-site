@@ -129,7 +129,6 @@ async def _call(
     duration: int = 40,
     voice: str | None = None,
     ago: timedelta = timedelta(minutes=5),
-    updated_ago: timedelta | None = None,
     before_agent: bool | None = None,
     direction: str = "inbound",
     party: str | None = None,
@@ -158,10 +157,23 @@ async def _call(
                 "vs": None if voice is None else f'{{"engine_voice": "{voice}"}}',
                 "ba": before_agent,
                 "party": party,
-                "u": datetime.now(UTC) - (updated_ago or ago),
+                "u": datetime.now(UTC) - ago,
             },
         )
     return call_id
+
+
+async def _said(tenant_id: UUID, call_id: UUID, *speakers: str) -> None:
+    """The call's transcript: one turn for each of `speakers`, in order."""
+    async with tenant_session(tenant_id) as session:
+        for idx, speaker in enumerate(speakers):
+            await session.execute(
+                text(
+                    "INSERT INTO transcript_turns (id, tenant_id, call_id, idx, speaker, text, "
+                    "created_at, updated_at) VALUES (:id, :t, :c, :i, :s, 'words', now(), now())"
+                ),
+                {"id": uuid7(), "t": tenant_id, "c": call_id, "i": idx, "s": speaker},
+            )
 
 
 class _Mover:
@@ -726,13 +738,10 @@ async def test_silent_calls_count_as_heard_failures_and_dead_air_as_slow() -> No
     tenant_id, agent_id = await _agent("flags", CLEAR)
     start = datetime.now(UTC) - timedelta(hours=2)
     await _call(tenant_id, agent_id, quality='{"turns": 0}', ago=timedelta(minutes=50))  # (i)
-    await _call(  # (ii) no quality block, settled
-        tenant_id,
-        agent_id,
-        quality=None,
-        ago=timedelta(minutes=50),
-        updated_ago=timedelta(minutes=40),
+    unanswered = await _call(  # (ii) no quality block, and only the caller is on the transcript
+        tenant_id, agent_id, quality=None, ago=timedelta(minutes=50)
     )
+    await _said(tenant_id, unanswered, "caller", "caller")
     await _call(  # (iii) dead air
         tenant_id,
         agent_id,
@@ -747,13 +756,47 @@ async def test_silent_calls_count_as_heard_failures_and_dead_air_as_slow() -> No
         counted = await health.count_between(
             session, start=start, end=datetime.now(UTC), agent_id=agent_id
         )
-        silent = await healer_watch.silent_agents(
-            session, start=start, end=datetime.now(UTC), now=datetime.now(UTC)
-        )
+        silent = await healer_watch.silent_agents(session, start=start, end=datetime.now(UTC))
     assert counted[0].calls == 5
     assert counted[0].failed_calls == 2
     assert counted[0].slow_starts == 2
     assert [a for a, _ in silent] == [agent_id]
+
+
+async def test_a_call_with_no_figures_is_not_one_the_caller_could_not_hear(
+    pages: list[str], mover: _Mover
+) -> None:
+    """Our own loop has nothing to time when a caller hears the opening and says nothing, and
+    Bolna's documented record carries no timings. Neither may move the agent's voice, count
+    against its score, or make a later call from that person a ring-back."""
+    from apps.api.engine.bolna import answered_turns, parse_quality
+    from whyb_shared.events import TranscriptTurn
+
+    opening_only = [TranscriptTurn(call_id="x", idx=0, speaker="agent", text="Hello")]
+    assert parse_quality({}, {}, answered=answered_turns(opening_only)) is None
+
+    tenant_id, agent_id = await _agent("nofigures", CLEAR)
+    number = f"+9198{uuid.uuid4().int % 10**8:08d}"
+    ago = timedelta(minutes=40)
+    opening = await _call(tenant_id, agent_id, quality=None, voice=CLEAR, party=number, ago=ago)
+    await _said(tenant_id, opening, "agent")
+    await _call(tenant_id, agent_id, quality=None, voice=CLEAR_B, ago=ago)  # nothing at all
+    hung_up = await _call(tenant_id, agent_id, quality=None, voice=CLEAR, ago=ago)
+    await _said(tenant_id, hung_up, "agent", "caller")
+    await _call(tenant_id, agent_id, party=number, ago=timedelta(minutes=37))
+    start, end = datetime.now(UTC) - timedelta(hours=1), datetime.now(UTC)
+    async with tenant_session(tenant_id) as session:
+        counted = await health.count_between(session, start=start, end=end, agent_id=agent_id)
+        assert await healer_watch.silent_agents(session, start=start, end=end) == []
+        assert await healer_watch.failing_agents(session, minutes=60) == {}
+        assert await healer_watch.repeat_callers(session) == {}
+        await voices.record_window(session, tenant_id=tenant_id, start=start, end=end)
+        worked = await voices.working_voices(session, agent_id=agent_id)
+    assert counted[0].calls == 4 and counted[0].failed_calls == 0
+    assert not await voice_fallback._heard_since(tenant_id, agent_id, start)
+    # The call that says nothing either way does not prove its voice works.
+    assert worked == [CLEAR]
+    assert mover.calls == [] and pages == []
 
 
 async def test_callers_ringing_back_are_counted_and_no_number_is_logged(

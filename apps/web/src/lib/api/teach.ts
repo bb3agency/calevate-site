@@ -185,8 +185,6 @@ export function useTestCases(session: Session, agentId: string): UseQueryResult<
   return useQuery({
     queryKey: casesKey(session.orgSlug, agentId),
     queryFn: () => apiRequest<TestCases>(session, `/v1/agents/${agentId}/test-cases`),
-    refetchInterval: untilRefused((query) =>
-      query.state.data?.cases.some((c) => c.status !== "idle") ? 3_000 : false),
   });
 }
 

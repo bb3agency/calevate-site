@@ -61,7 +61,7 @@ export default async function BusinessTypesPage() {
                     {type.fields.map((field) => (
                       <li
                         key={field}
-                        className="rounded-full bg-surface-muted px-3 py-1.5 text-base font-medium text-ink"
+                        className="rounded-lg bg-surface-muted px-3 py-1.5 text-base font-medium text-ink"
                       >
                         {field}
                       </li>

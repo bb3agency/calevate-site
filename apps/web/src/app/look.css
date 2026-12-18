@@ -1,0 +1,382 @@
+/*
+ * THE WHYB LOOK (D-1129): its colours, sizes and the few rules that differ from the khata look.
+ *
+ * A SEPARATE FILE, and every rule is scoped to `:root:has([data-look="whyb"])`
+ * (`components/lookMarker.tsx`). `globals.css` `:root` keeps the khata values, which campaigns,
+ * the website, printed documents and emails still read. `tests/lookScope.test.ts` refuses a rule
+ * here that could reach an unmarked page.
+ *
+ * Ratios are WCAG 2.x. White / canvas / well are `--surface` / `--app` / `--surface-muted`;
+ * `tests/lookTokens.test.ts` recomputes every pair.
+ */
+:root:has([data-look="whyb"]) {
+  /* Cool canvas, white menu and panels. `--page` is the ground under the content. */
+  --app: #f3f7f4;
+  --page: #f3f7f4;
+  --surface: #ffffff;
+  --surface-muted: #eaf1ec;
+  --line: #dfe8e2;
+
+  /* Ink 16.9 / 15.6 / 14.7, muted 7.2 / 6.7 / 6.3, faint 5.4 / 5.0 / 4.7. */
+  --text: #10201a;
+  --text-muted: #4a5b53;
+  --text-faint: #5d6e66;
+
+  /* The main button and the selected row are the brand's deep green: 7.7 under white. */
+  --action: #00603b;
+  --action-hover: #004a2d;
+  --on-action: #ffffff;
+  --brand: #17904f;
+  --brand-strong: #00603b;
+  --brand-deep: #004a2d;
+  --brand-bright: #1fae63;
+  --brand-soft: #def5e7;
+
+  /* "The step you are on" and "new". Violet, because vermilion would read as refused here. */
+  --accent-stamp: #5b38b8;
+  --accent-stamp-soft: #ece5ff;
+  --accent-stamp-line: #cfc0f7;
+
+  --warn: #8a5300;
+  --warn-soft: #fff0cf;
+  --warn-line: #f2d795;
+  --danger: #b3261e;
+  --danger-soft: #ffe3e0;
+  --danger-line: #f6bfb9;
+  --success: #0b6b3f;
+  --success-soft: #def5e7;
+  --success-line: #b5e3c8;
+  --info: #1f4fb0;
+  --info-soft: #e1ecff;
+  --info-line: #bcd2fb;
+  --chip-neutral: #eef2ef;
+
+  /* Bars and dots beside words, so not held to 4.5:1. */
+  --chart-warn: #f0a92e;
+  --chart-danger: #d64a3e;
+  --chart-neutral: #c9d5cd;
+  --series-1: #17904f;
+  --series-2: #3b74e0;
+  --series-3: #d4601c;
+  --series-4: #1b8a99;
+  --series-5: #a87a12;
+  --series-6: #6b46d6;
+  --result-won: #1fae63;
+  --result-interested: #3b74e0;
+  --result-callback: #f0a92e;
+  --result-lost: #d64a3e;
+  --result-other: #c9d5cd;
+
+  /* One per agent (`lib/agentColour.ts`). A white letter on each is 4.7:1 or better. */
+  --agent-1: #14804a;
+  --agent-2: #6b46d6;
+  --agent-3: #c2500f;
+  --agent-4: #1d4a8c;
+  --agent-5: #c02a78;
+  --agent-6: #0b7c8c;
+  --agent-7: #856300;
+  --agent-8: #7a2e5d;
+
+  /*
+   * SPACING, decided once. A panel keeps `--panel-x` at its sides and `--panel-y` above and below;
+   * panels stand `--panel-gap` apart, in a column or side by side. Everything that can sit in a panel
+   * (a table, a list, a figure row, an empty state) starts on its heading's edge.
+   */
+  --panel-x: 1rem;
+  --panel-y: 1rem;
+  --panel-gap: 1.25rem;
+  --cell-x: 0.75rem;
+  --figure-min: 8rem;
+
+  --card-radius: 12px;
+  --radius-md: 8px;
+  --button-weight: 600;
+  --type-body: 0.9375rem;
+  --type-meta: 0.84375rem;
+  --text-sm: 0.9375rem;
+
+  /* Resting things have no shadow; what floats is lifted on a green-black, not sepia. */
+  --elevation-1: 0 0 #0000;
+  --elevation-2: 0 1px 2px rgb(16 32 26 / 0.06), 0 4px 12px -2px rgb(16 32 26 / 0.09);
+  --elevation-3: 0 2px 4px rgb(16 32 26 / 0.06), 0 12px 32px -6px rgb(16 32 26 / 0.16),
+    0 24px 64px -12px rgb(16 32 26 / 0.14);
+  --edge-shadow: rgb(16 32 26 / 0.12);
+  --scroll-ground: var(--page);
+
+  /* No ruled paper: an empty list is a plain white panel. */
+  --ledger-rule: transparent;
+  --ledger-margin: transparent;
+}
+
+@media (min-width: 40rem) {
+  :root:has([data-look="whyb"]) {
+    --panel-x: 1.25rem;
+    --panel-y: 1.125rem;
+    --figure-min: 9.5rem;
+  }
+}
+
+/*
+ * THE CHIP: `ResultChip`, and a `StatusPill` under this look. 7px corners, so it reads as a label;
+ * a full capsule is a button's shape in this console.
+ */
+@utility chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3125rem;
+  border-radius: 7px;
+  padding: 0.125rem 0.5rem;
+  font-size: 0.8125rem;
+  line-height: 1.25rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* A state is a soft chip here and a dot with a word in the khata look (D-771). The dot goes only
+   when it is the tone's own: one the caller chose (a draft's hollow ring) still says something. */
+:root:has([data-look="whyb"]) [data-pill] {
+  border-radius: 7px;
+  padding: 0.125rem 0.5rem;
+  font-size: 0.8125rem;
+  line-height: 1.25rem;
+  font-weight: 600;
+  background-color: var(--chip-neutral);
+  color: var(--text-muted);
+}
+:root:has([data-look="whyb"]) [data-pill][data-tone="ok"] {
+  background-color: var(--success-soft);
+  color: var(--success);
+}
+:root:has([data-look="whyb"]) [data-pill][data-tone="info"] {
+  background-color: var(--info-soft);
+  color: var(--info);
+}
+:root:has([data-look="whyb"]) [data-pill][data-tone="warn"] {
+  background-color: var(--warn-soft);
+  color: var(--warn);
+}
+:root:has([data-look="whyb"]) [data-pill][data-tone="stop"] {
+  background-color: var(--danger-soft);
+  color: var(--danger);
+}
+:root:has([data-look="whyb"]) [data-pill-dot="tone"] {
+  display: none;
+}
+
+/* A notice stays a tone rule and words, never a tinted card. Its white ground goes, because on
+   the canvas that was a white strip with no edge. The second selector is the notices written by
+   hand from `NOTICE_BASE` and `NOTICE_BAR`. */
+:root:has([data-look="whyb"]) [data-notice],
+:root:has([data-look="whyb"]) .border-l-2.bg-surface {
+  background-color: transparent;
+}
+
+/*
+ * ONE TABLE LOOK (`DataTable`). On the canvas a table is its own panel. Inside a panel, a card or a
+ * dialog it reaches `--cell-x` past the padding on both sides, so its words stand on the heading's
+ * edge while a row's hover ground still has room around them.
+ */
+:root:has([data-look="whyb"]) [data-slot="table"]:not(:is([data-slot="panel"], [data-slot="card"], [role="dialog"]) *) {
+  border: 1px solid var(--line);
+  border-radius: var(--card-radius);
+  background-color: var(--surface);
+  padding: 0.375rem calc(var(--panel-x) - var(--cell-x));
+}
+:root:has([data-look="whyb"]) :is([data-slot="panel"], [data-slot="card-body"], [role="dialog"]) [data-slot="table"] {
+  margin-inline: calc(-1 * var(--cell-x));
+}
+/* A table that ends a `Section panel`, alone or under a line of words: its last row already brings
+   room of its own. */
+:root:has([data-look="whyb"]) [data-slot="panel"] > section > div:last-child > [data-slot="table"]:last-child,
+:root:has([data-look="whyb"]) [data-slot="panel"] > section > div:last-child > div:last-child > [data-slot="table"]:last-child {
+  margin-bottom: -0.5rem;
+}
+:root:has([data-look="whyb"]) [data-slot="table"] tbody tr:last-child {
+  border-bottom: 0;
+}
+
+/* On a phone the first cell is its card's title; Nilo has no 500, so it looked like its values. */
+@media (max-width: 39.9375rem) {
+  :root:has([data-look="whyb"]) [data-slot="table"] .max-sm\:font-medium {
+    font-weight: 600;
+  }
+}
+
+/* A sideways scroller on a white sheet covers its edge shadow in white, on the canvas in the canvas. */
+:root:has([data-look="whyb"]) :is([data-slot="panel"], [data-slot="card"], [data-slot="disclosure"], [data-slot="table"], [role="dialog"]) {
+  --scroll-ground: var(--surface);
+}
+
+/* A list's own outer hairlines are the panel's job once it sits in one. */
+:root:has([data-look="whyb"]) [data-slot="panel"] .divide-y.border-y {
+  border-block-width: 0;
+}
+
+/* A row of figures closes its panel; on the bare page it needs its own rule under it. */
+:root:has([data-look="whyb"]) [data-slot="panel"] [data-slot="metric-row"] {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+/* As many figures to a line as fit whole, whatever the panel's width: fixed columns split a rupee
+   figure over two lines in the narrower of two columns. */
+:root:has([data-look="whyb"]) [data-slot="panel"] [data-slot="metric-row"] {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--figure-min)), 1fr));
+  column-gap: 1rem;
+}
+
+/* "Show as table" in a chart that has no heading of its own: its words end on the panel's edge. */
+:root:has([data-look="whyb"]) [data-slot="panel"] [data-chart-toggle] {
+  margin-inline: -0.5rem;
+}
+
+/* A block's heading inside a panel stands one step under the panel's own. */
+:root:has([data-look="whyb"]) [data-slot="panel"] h3.text-heading {
+  font-size: var(--type-body);
+  line-height: 1.375rem;
+}
+
+/* The panel's own heading, where the outline above it makes it an h3 (a tab's name is the h2). */
+:root:has([data-look="whyb"]) :is([data-slot="panel"] > section > div:first-child, [data-slot="panel"] > details > summary) h3.text-heading {
+  font-size: var(--text-heading);
+  line-height: var(--text-heading--line-height);
+}
+
+/* An empty state inside a panel: the panel is already the frame. */
+:root:has([data-look="whyb"]) [data-slot="panel"] [data-empty="first-use"] {
+  border: 0;
+  padding: 0.5rem 0;
+}
+
+/* A bar is flat and round-ended: no groove, no bevel. */
+:root:has([data-look="whyb"]) [data-slot="progress"] {
+  border-radius: 999px;
+  background-color: var(--surface-muted);
+  padding: 0;
+  box-shadow: none;
+}
+:root:has([data-look="whyb"]) [data-slot="progress"] > div,
+:root:has([data-look="whyb"]) [data-slot="progress"] > div > span {
+  border-radius: 999px;
+  box-shadow: none;
+}
+:root:has([data-look="whyb"]) [data-slot="progress"][data-spent] > div > span {
+  background-color: var(--chart-danger);
+}
+
+/* A chart with nothing to draw says so in its panel, without a dashed box inside the box. */
+:root:has([data-look="whyb"]) [data-slot="panel"] figure > .border-dashed {
+  border-width: 0;
+}
+
+/* A chart's hidden table is its last child, so the space above it would hang under the chart. */
+:root:has([data-look="whyb"]) [data-slot="panel"] figure > :has(+ [data-chart-table="hidden"]) {
+  margin-block-end: 0;
+}
+
+/* `Card` and `Disclosure` measure as a panel does. A card's title sits over its content with
+   space, not a rule. A card given its own `bodyClassName` keeps it. */
+:root:has([data-look="whyb"]) [data-slot="card"] > [data-slot="card-header"] {
+  border-bottom: 0;
+  padding: var(--panel-y) var(--panel-x) 0;
+}
+:root:has([data-look="whyb"]) [data-slot="card"] > [data-slot="card-body"] {
+  padding: var(--panel-y) var(--panel-x);
+}
+:root:has([data-look="whyb"]) [data-slot="card-header"] + [data-slot="card-body"] {
+  padding-top: 0.75rem;
+}
+:root:has([data-look="whyb"]) [data-slot="disclosure"] > :is(summary, div) {
+  padding-inline: var(--panel-x);
+}
+:root:has([data-look="whyb"]) [data-slot="panel"] [data-slot="disclosure"] {
+  border-radius: 8px;
+}
+
+/* One folded row that is a panel by itself: the panel's padding is the row's. */
+:root:has([data-look="whyb"]) [data-slot="panel"] > [data-slot="disclosure-row"]:only-child > summary {
+  padding: 0;
+}
+:root:has([data-look="whyb"]) [data-slot="panel"] > [data-slot="disclosure-row"]:only-child > summary h3 {
+  font-size: var(--text-heading);
+  line-height: var(--text-heading--line-height);
+}
+:root:has([data-look="whyb"]) [data-slot="panel"] > [data-slot="disclosure-row"]:only-child > div {
+  padding: 0.75rem 0 0;
+}
+
+/* What is chosen wears the selected row's green, like the menu. */
+:root:has([data-look="whyb"]) [data-slot="filter-chip"][aria-pressed="true"],
+:root:has([data-look="whyb"]) [data-slot="settings-link"][aria-current="true"] {
+  border-color: transparent;
+  background-color: var(--brand-soft);
+  color: var(--brand-strong);
+  font-weight: 600;
+}
+
+/* The page top draws the title at once, so a loading outline must not draw it a second time. */
+:root:has([data-look="whyb"]) [data-loading-title] {
+  display: none;
+}
+
+/* A failed or missing page: its words and ways out on one white sheet on the canvas. */
+:root:has([data-look="whyb"]) [data-failure-sheet] {
+  border: 1px solid var(--line);
+  border-radius: var(--card-radius);
+  background-color: var(--surface);
+  padding: 1.75rem var(--panel-x);
+}
+@media (min-width: 40rem) {
+  :root:has([data-look="whyb"]) [data-failure-sheet] {
+    padding: 2.25rem 2rem;
+  }
+}
+
+/* A route's loading outline stands on the same sheet as the page it stands for. It is drawn by the
+   server, so it cannot be a `Panel`. */
+:root:has([data-look="whyb"]) [data-loading-sheet] {
+  border: 1px solid var(--line);
+  border-radius: var(--card-radius);
+  background-color: var(--surface);
+  padding: var(--panel-y) var(--panel-x);
+}
+
+/*
+ * PIP. Rules rather than markup, because the panel also opens over campaign pages, which have no
+ * look marker and so keep it as it was. What waits for a decision is a card under an amber
+ * label; a receipt stays a plain line.
+ */
+:root:has([data-look="whyb"]) [data-pip="you"] {
+  background-color: var(--brand-soft);
+}
+:root:has([data-look="whyb"]) [data-pip="decide"] {
+  border: 1px solid var(--warn-line);
+  border-radius: var(--card-radius);
+  background-color: var(--surface);
+  padding: 0.75rem;
+}
+:root:has([data-look="whyb"]) [data-pip="decide-label"] {
+  width: fit-content;
+  border-radius: 7px;
+  background-color: var(--warn-soft);
+  padding: 0.125rem 0.5rem;
+  color: var(--warn);
+}
+:root:has([data-look="whyb"]) :is([data-pip="panel"], [data-pip="decide"]) .text-xs {
+  font-size: var(--type-meta);
+  line-height: 1.25rem;
+}
+
+/* A legend mark for bars is a square of the bar's colour; a line keeps its stroke. */
+:root:has([data-look="whyb"]) [data-legend="block"] {
+  width: 11px;
+  height: 11px;
+  border-radius: 3px;
+}
+
+/* A finger's 44px target, in 24px of the line it sits in: the extra hangs out at the sides as
+   `InfoTip` already lets it hang out above and below. */
+@media (pointer: coarse) {
+  :root:has([data-look="whyb"]) [data-slot="info-tip"] {
+    margin-inline: -0.625rem;
+  }
+}

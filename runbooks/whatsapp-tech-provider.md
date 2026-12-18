@@ -194,7 +194,7 @@ Admin console (`admin.whybvoice.com`) > **Ops > Config > Integrations > Clients'
 | New WhatsApp clients per 7 days | `10` until step 5 is approved, then `200` |
 | Offer WhatsApp Business app users coexistence | **off** (gate W-6) |
 
-Admin console > **Ops > Secrets** (sealed; only the last four characters are ever shown):
+Admin console > **Platform configuration > Credentials and keys** (sealed; only the last four characters are ever shown):
 
 | Secret | Value |
 |---|---|

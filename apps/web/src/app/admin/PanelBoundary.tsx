@@ -2,6 +2,7 @@
 
 import { Component, type ReactNode } from "react";
 
+import { Panel } from "@/components/console/panel";
 import { TEXT_ACTION } from "@/components/console/section";
 import { NoticeBox } from "@/components/ui";
 
@@ -34,6 +35,7 @@ export class PanelBoundary extends Component<
   render(): ReactNode {
     if (!this.state.failed) return this.props.children;
     return (
+      <Panel>
       <NoticeBox
         tone="stop"
         role="alert"
@@ -50,6 +52,7 @@ export class PanelBoundary extends Component<
       >
         The rest of this page still works. Reload if it keeps happening.
       </NoticeBox>
+      </Panel>
     );
   }
 }

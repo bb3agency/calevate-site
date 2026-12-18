@@ -32,8 +32,8 @@ whole token: `NON_ASCII_TOKENS_PER_CHAR` is an ASSUMPTION, chosen conservative, 
 measured path supersedes it.
 
 WHY A CACHE. The measured and published sizes need every tenant's rows (`usage_events` and
-`agents` FORCE RLS), so one figure is a walk of the client book. The hourly own-model sweep
-(`workers/own_model_key`) walks once and stores the basis in
+`agents` FORCE RLS), so one figure is a walk of the client book. An hourly job
+(`workers/own_model_prompt`) walks once and stores the basis in
 Redis; the rate-card and bundle routes read it with one GET. A walk per rate-card read was
 rejected: it is the shape that cost 8,480 session checkouts per read (D-556,
 `ops/config_routes.read_rate_card`). A missing or expired basis reads as the ceiling, which

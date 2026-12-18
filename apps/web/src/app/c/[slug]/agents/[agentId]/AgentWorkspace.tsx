@@ -34,10 +34,11 @@
  */
 
 import dynamic from "next/dynamic";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 
 import { ProblemNotice, Skeleton } from "@/components/ui";
-import { PageHeader } from "@/components/console/pageHeader";
+import { PageTop } from "@/components/console/pageTop";
+import { PageStack, Panel } from "@/components/console/panel";
 import { SettingsLayout } from "@/components/console/settingsLayout";
 import { isDeleted } from "@/lib/agentState";
 import { useAgent, type Agent } from "@/lib/api/agents";
@@ -45,7 +46,7 @@ import { useClientRealm, useClientSession } from "@/lib/api/session";
 import { useCopilotSurface } from "@/lib/copilot/registry";
 import { noFill } from "@/lib/copilot/types";
 
-import { AgentHeader } from "./sections/agentHeader";
+import { AgentHeader, AgentLinks } from "./sections/agentHeader";
 import { AGENT_TABS_LABEL, LEGACY_SECTIONS, useAgentSections, type AgentTab } from "./sections/agentSections";
 import { WhatItSays } from "./sections/whatItSays";
 import { AgentTour } from "./tour/AgentTour";
@@ -72,7 +73,9 @@ const Actions = dynamic(() => loadActions().then((m) => m.Actions), { loading: t
 const NotesTab = dynamic(() => loadNotes().then((m) => m.NotesTab), { loading: tabLoading });
 const VoiceTab = dynamic(() => loadVoice().then((m) => m.VoiceTab), { loading: tabLoading });
 const SettingsTab = dynamic(() => loadSettings().then((m) => m.SettingsTab), { loading: tabLoading });
-const DeletedAgentBody = dynamic(() => loadDeleted().then((m) => m.DeletedAgentBody), { loading: tabLoading });
+const DeletedAgentBody = dynamic(() => loadDeleted().then((m) => m.DeletedAgentBody), {
+  loading: tabLoading,
+});
 
 /** Warms the other tabs' chunks once the browser is idle, after the open tab has drawn. */
 function usePrefetchTabs(): void {
@@ -126,21 +129,32 @@ export function AgentWorkspace({ slug, agentId }: { slug: string; agentId: strin
   if (agent.error && !agent.data) {
     // The way back stays: a 404 on a bookmarked agent is when a person most needs it.
     return (
-      <div className="space-y-4">
-        <PageHeader back={{ href: href(`/c/${slug}/agents`), label: "All agents" }} />
-        <ProblemNotice error={agent.error} onRetry={() => void agent.refetch()} />
-      </div>
+      <>
+        <PageTop back={{ href: href(`/c/${slug}/agents`), label: "All agents" }} />
+        <Panel>
+          <ProblemNotice error={agent.error} onRetry={() => void agent.refetch()} />
+        </Panel>
+      </>
     );
   }
-  if (agent.isLoading || !agent.data) return <Skeleton rows={8} />;
+  if (agent.isLoading || !agent.data) {
+    return (
+      <>
+        <PageTop back={{ href: href(`/c/${slug}/agents`), label: "All agents" }} summaryPending />
+        <Panel>
+          <Skeleton rows={8} />
+        </Panel>
+      </>
+    );
+  }
   // A failed REFRESH keeps the page mounted under the refusal: TanStack keeps the last
   // answer, and unmounting it threw away whatever the owner was typing in its forms.
   return (
     <>
       {agent.error && (
-        <div className="mb-4">
+        <Panel className="mb-5">
           <ProblemNotice error={agent.error} onRetry={() => void agent.refetch()} />
-        </div>
+        </Panel>
       )}
       <AgentDetail agent={agent.data} slug={slug} />
     </>
@@ -148,16 +162,21 @@ export function AgentWorkspace({ slug, agentId }: { slug: string; agentId: strin
 }
 
 function AgentDetail({ agent, slug }: { agent: Agent; slug: string }) {
-
+  const [asking, setAsking] = useState(false);
   if (isDeleted(agent)) {
     return (
-      <div className="space-y-8">
-        <AgentHeader agent={agent} slug={slug} />
-        <p className="max-w-prose text-sm text-ink-muted">
-          Read-only while deleted. It comes back switched off.
-        </p>
-        <DeletedAgentBody agent={agent} slug={slug} />
-      </div>
+      <>
+        <AgentHeader agent={agent} slug={slug} puttingLive={{ asking, setAsking }} />
+        <PageStack>
+          <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1">
+            <p className="max-w-prose text-body text-ink-muted">
+              Read-only while deleted. It comes back switched off.
+            </p>
+            <AgentLinks agent={agent} slug={slug} />
+          </div>
+          <DeletedAgentBody agent={agent} slug={slug} />
+        </PageStack>
+      </>
     );
   }
 
@@ -166,35 +185,35 @@ function AgentDetail({ agent, slug }: { agent: Agent; slug: string }) {
 
 function LiveAgent({ agent, slug }: { agent: Agent; slug: string }) {
   const sections = useAgentSections(agent);
+  const [asking, setAsking] = useState(false);
   usePrefetchTabs();
   return (
-    <div className="space-y-6">
-      <SettingsLayout
-        label={AGENT_TABS_LABEL}
-        menu="tabs"
-        // Inside the layout so its links to a tab ("Try it", "Delete…") take the
-        // unsaved-edits guard the tabs themselves take.
-        header={<AgentHeader agent={agent} slug={slug} tour={<AgentTour />} />}
-        sections={sections}
-        aliases={LEGACY_SECTIONS}
-        renderSection={(id) => {
-          switch (id as AgentTab) {
-            case "knowledge":
-              return <TrainingTab agent={agent} slug={slug} />;
-            case "actions":
-              return <ActionsTab agentId={agent.id} />;
-            case "notes":
-              return <NotesTab agent={agent} slug={slug} />;
-            case "voice":
-              return <VoiceTab agent={agent} slug={slug} />;
-            case "settings":
-              return <SettingsTab agent={agent} slug={slug} />;
-            default:
-              return <WhatItSays agent={agent} slug={slug} />;
-          }
-        }}
-      />
-    </div>
+    <SettingsLayout
+      label={AGENT_TABS_LABEL}
+      menu="tabs"
+      // Inside the layout so its links to a tab ("Try it", "Delete…") take the
+      // unsaved-edits guard the tabs themselves take.
+      header={<AgentHeader agent={agent} slug={slug} puttingLive={{ asking, setAsking }} />}
+      tabsAside={<AgentLinks agent={agent} slug={slug} tour={<AgentTour />} />}
+      sections={sections}
+      aliases={LEGACY_SECTIONS}
+      renderSection={(id) => {
+        switch (id as AgentTab) {
+          case "knowledge":
+            return <TrainingTab agent={agent} slug={slug} />;
+          case "actions":
+            return <ActionsTab agentId={agent.id} />;
+          case "notes":
+            return <NotesTab agent={agent} slug={slug} />;
+          case "voice":
+            return <VoiceTab agent={agent} slug={slug} />;
+          case "settings":
+            return <SettingsTab agent={agent} slug={slug} />;
+          default:
+            return <WhatItSays agent={agent} slug={slug} onPutLive={() => setAsking(true)} />;
+        }
+      }}
+    />
   );
 }
 

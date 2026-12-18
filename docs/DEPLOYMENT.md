@@ -60,8 +60,8 @@ the provider directly — putting NOTHING of ours in the call path.
 > concern, which is why `hooks.whybvoice.com` already has its own subdomain and its own
 > relocation story (§1). The site stack does not move.
 >
-> Until an in-call action ships, the original conclusion stands: nothing of ours is in the
-> call path, and the site can live anywhere. **Measure before relocating** (D-39: measure
+> **In-call actions have shipped**, on the api (`/v1/worker/engine-actions/**`), and the host is in
+> India, so nothing had to move. **Measure before relocating** (D-39: measure
 > latency before optimising it) — but budget for the move rather than assuming it away.
 
 Db: **host PostgreSQL 16 on the VPS** (D-26, raghava-proven; managed PG rejected for now).
@@ -435,7 +435,7 @@ running job adds on top is not measured, and the OS's own share is not measured 
 `tests/starter_sizing_test.py` repeats the sum, reading the three ceilings from the files
 that set them. **That is why `workers-bulk` runs ONE job at a time here** (its default,
 `WORKERS_BULK_MAX_JOBS=1`): its jobs read documents of up to 20 MiB
-(`kb/pdf_render.MAX_UPLOAD_BYTES`) and make long model calls, a second slot's peak is
+(`kb/uploads.MAX_UPLOAD_BYTES`) and make long model calls, a second slot's peak is
 unmeasured, and ~1 GB of shared room on one core is no place to find out. One slot is
 enough for the purpose — keeping slow jobs off the main worker — at the cost of slow jobs
 queueing behind each other. The 4 GB of swap is the margin, not the budget; the
@@ -653,7 +653,7 @@ each build on a one-vCPU host. The deploy follows `production` (D-991), so the c
    | Variable | `TLS_LIVE_DIR` | `/etc/ssl/whyb/live` (D-1037) | `render_nginx` |
    | Variable | `ORIGIN_CERT_PATH` | `/etc/ssl/whyb/origin.pem` | `render_nginx` |
    | Variable | `ORIGIN_KEY_PATH` | `/etc/ssl/whyb/origin.key` | `render_nginx` |
-   | Variable | `CF_ORIGIN_PULL` | `optional`, then `on`, only as `infra/nginx/snippets/whyb-origin-pull-on.conf` says; unset is `off` | `render_nginx` |
+   | Variable | `CF_ORIGIN_PULL` | `optional`, then `on`, only as `infra/nginx/snippets/whyb-origin-pull-on.conf` says; unset keeps what is installed, `off` on a new server | `render_nginx` |
 
    That is the whole list, and `scripts/check_deploy_workflow.py` fails CI if the workflow
    ever reads a name this table does not carry. **No application secret is here and none
@@ -752,7 +752,8 @@ Three things follow from that, all of them deliberate:
   a host that is by definition having a bad day.
 - **The schema does not roll back with the code**, and by hard rule 8 it does not need to.
   The migrate step recognises a database that is ahead of the artefact, prints
-  **MIGRATIONS SKIPPED**, and carries on to the swap (§4a).
+  **MIGRATIONS SKIPPED**, and carries on to the swap (§4a). Saved call settings do need a
+  copy first when going back to 0.11.0: `runbooks/deploy-failed.md` §4b has the command.
 - **The checkout is left detached, and the next automatic deploy REFUSES.** Otherwise the
   first push after a rollback pulls back to the branch tip and redeploys the release
   you just rolled away from, unattended, with nobody deciding it. The refusal names both

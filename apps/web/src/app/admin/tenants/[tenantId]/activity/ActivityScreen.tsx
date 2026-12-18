@@ -3,11 +3,12 @@
 import { useState } from "react";
 
 import { OffsetPager, PagedRows, StatusPill } from "@/components/admin/kit";
-import { ProblemNotice, SECONDARY_BUTTON_SM, Skeleton, formatIST } from "@/components/ui";
+import { ProblemNotice, SECONDARY_BUTTON_SM, Skeleton, formatCount, formatIST } from "@/components/ui";
 import { DataTable, type DataColumn } from "@/components/console/dataTable";
 import { EmptyState } from "@/components/console/emptyState";
 import { InfoTip } from "@/components/console/infoTip";
-import { PageHeader } from "@/components/console/pageHeader";
+import { PageTop } from "@/components/console/pageTop";
+import { PageStack, Panel } from "@/components/console/panel";
 import { SegmentedControl } from "@/components/interior/segmented-control";
 import { useTenant } from "@/lib/api/admin";
 import {
@@ -56,7 +57,7 @@ function onText(entry: ActivityEntry) {
   return (
     <>
       {entry.object_type}
-      {entry.object_id && <span className="ml-1 break-all font-mono">{entry.object_id}</span>}
+      {entry.object_id && <span className="ml-1 font-mono [overflow-wrap:anywhere]">{entry.object_id}</span>}
     </>
   );
 }
@@ -79,6 +80,7 @@ const COLUMNS: DataColumn<ActivityEntry>[] = [
   {
     id: "action",
     header: "Action",
+    card: "block",
     cell: (entry) => (
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-2">
@@ -168,11 +170,15 @@ export function ActivityScreen({ tenantId }: { tenantId: string }) {
   }
 
   return (
-    <div className="max-w-5xl space-y-8">
-      <PageHeader
-        title="Activity"
-        description={
+    <PageStack>
+      <PageTop
+        summary={
           <>
+            {page && actorType === "all" && page.total > 0 ? (
+              <>
+                <b>{formatCount(page.total)}</b> {page.total === 1 ? "act" : "acts"} recorded.{" "}
+              </>
+            ) : null}
             Every audited act on this account, newest first — ours and theirs.{" "}
             <InfoTip label="the activity trail">
               <p>
@@ -191,18 +197,18 @@ export function ActivityScreen({ tenantId }: { tenantId: string }) {
             </InfoTip>
           </>
         }
-        actions={
-          <SegmentedControl
-            label="Acts by"
-            options={ACTOR_FILTERS}
-            value={actorType}
-            onValueChange={(value) => {
-              if (isActorFilter(value)) refilter(value);
-            }}
-          />
-        }
       />
 
+      <Panel className="space-y-3">
+      <SegmentedControl
+        label="Acts by"
+        labels
+        options={ACTOR_FILTERS}
+        value={actorType}
+        onValueChange={(value) => {
+          if (isActorFilter(value)) refilter(value);
+        }}
+      />
       {activity.isLoading ? (
         <Skeleton rows={5} />
       ) : activity.error ? (
@@ -248,6 +254,7 @@ export function ActivityScreen({ tenantId }: { tenantId: string }) {
           nextLabel="Older"
         />
       )}
-    </div>
+      </Panel>
+    </PageStack>
   );
 }

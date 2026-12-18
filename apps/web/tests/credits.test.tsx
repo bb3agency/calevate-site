@@ -1015,6 +1015,28 @@ describe("the ledger and its receipts", () => {
               ],
             },
             {
+              id: "79797979-7979-4979-8979-797979797979",
+              delta_inr: "-9.00",
+              reason: "usage",
+              label: null,
+              ref: "call:13",
+              balance_after_inr: "-4.50",
+              occurred_at: "2026-08-30T08:00:00Z",
+              payment_ref: null,
+              // The call that ran the credit out: the ledger names no lot for what it owed.
+              lots: [
+                {
+                  kind: "call",
+                  lot_id: "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa",
+                  credits: "4.50",
+                  minutes: "1.0000",
+                  inr_per_min: "4.5000",
+                  voice_tier: "clear",
+                },
+                { kind: "call", credits: "4.50", minutes: "1.0000", inr_per_min: "4.5000", voice_tier: "clear" },
+              ],
+            },
+            {
               id: "88888888-8888-4888-8888-888888888888",
               delta_inr: "-12.00",
               reason: "adjustment",
@@ -1058,6 +1080,12 @@ describe("the ledger and its receipts", () => {
       "10 min at ₹4.7/min on Clear",
     );
     expect(detail?.textContent).toContain("2.6 min at ₹5/min on Clear");
+    const ranOut = within(table).getByRole("button", {
+      name: /Calls \(1 purchase, then no credit left\)/,
+    });
+    expect(document.getElementById(ranOut.getAttribute("aria-controls") ?? "")?.textContent).toContain(
+      "owed until the next top-up",
+    );
     // NOTHING IS SUMMED HERE: the row's own -₹60 is the server's, and the splits are
     // shown beside it rather than added up to check it.
     expect(within(table).getByText("-₹60")).toBeTruthy();

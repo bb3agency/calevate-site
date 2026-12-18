@@ -37,8 +37,8 @@ by an explicit `include`. Put a snippet in `conf.d` and `nginx -t` fails; put th
 ## 2. Rendering
 
 `envsubst` over an **explicit** variable list — `ROOT_DOMAIN`, `TLS_LIVE_DIR`,
-`ACME_WEBROOT`, `ORIGIN_CERT_PATH`, `ORIGIN_KEY_PATH`, and `CF_ORIGIN_PULL` (`off` by default,
-`optional` or `on`: which `snippets/whyb-origin-pull-*.conf` every TLS vhost includes, D-734;
+`ACME_WEBROOT`, `ORIGIN_CERT_PATH`, `ORIGIN_KEY_PATH`, and `CF_ORIGIN_PULL` (`off`,
+`optional` or `on`; unset keeps the installed one, `off` on a new server: which `snippets/whyb-origin-pull-*.conf` every TLS vhost includes, D-734;
 turn zone-level Authenticated Origin Pulls on in Cloudflare before setting it). Bare `envsubst` would substitute
 every `$name` in the file, and an nginx config is made of `$name`: `$host`,
 `$remote_addr`, `$binary_remote_addr` would all become empty strings, producing a config

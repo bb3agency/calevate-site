@@ -117,6 +117,10 @@ ALARM_SUMMARIES: Final[dict[str, AlarmSummary]] = {
         "A client's number may not reach its agent",
         "Callers to one client's number may reach the wrong agent, or nothing.",
     ),
+    "number_not_moved": _s(
+        "A client's number did not move to the other engine",
+        "Callers to that one number may reach nobody until it is added to the new engine again.",
+    ),
     "inbound_credit_cutover_failed": _s(
         "A credit change did not reach the voice platform",
         "One client: either a paying client's callers are being turned away, or calls are "

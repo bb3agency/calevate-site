@@ -32,7 +32,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.call_script import CallScript
 
 from apps.api.agents.languages import published_extra_languages
-from apps.api.agents.lifecycle import create_agent, update_agent
+from apps.api.agents.lifecycle import create_agent, first_body_from_facts, update_agent
 from apps.api.billing.ai_quota import read_ai_quota
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
@@ -130,6 +130,11 @@ async def save_agent(
             language_primary=language_primary,
             languages_extra=extra,
             created_by=user_id,
+        )
+        # What the owner has told us so far, which the first line or campaign carries on its
+        # calls through the agent.
+        await first_body_from_facts(
+            session, tenant_id=tenant_id, agent_id=agent_id, created_by=user_id
         )
         voice_state: dict[str, object] = {"state": "none"}
         voice = voice or {}
@@ -375,7 +380,13 @@ async def _rename_in_work(session: AsyncSession, *, row: Any, name: str) -> None
         # A version 1 script has no identity section to carry the name.
         if script is None or script.schema_version < 2:
             return None
-        return script.model_copy(update={"identity": identity_with_name(script.identity, name)})
+        identity = identity_with_name(script.identity, name)
+        # `update_agent` already put the new name where the script said the old one.
+        return (
+            None
+            if identity == script.identity
+            else script.model_copy(update={"identity": identity})
+        )
 
     line_id, campaign_id = await live_work_ids(session, row)
     if line_id is not None:

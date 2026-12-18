@@ -120,6 +120,46 @@ recordings and call results are copied; the deploy refuses until then.
 - **Pip answers as the screens are.** It names the sidebar's own screens, says how this account gets a
   number or more calls at once, knows of complaints and landlines, and its activity log gives a
   refusal in the owner's words.
+- **On a call.** A call closed after a long silence ends instead of reconnecting the caller. An agent
+  that hangs up without a goodbye is asked for one once, then the line closes. One slow answer from
+  our system, or many campaign calls starting together, no longer reads as "our lines are down". A
+  caller put through to a person is not left waiting when the phone company loses a request.
+- **Callers who hide their number** can book, be passed to the team and ask not to be called, and
+  their call is written up and charged like any other.
+- **Nobody loses a try to a call nobody made.** When our phone account refuses calls (no credit, a
+  barred number) people keep their tries and wait, and the operator is paged. An unclear answer is
+  checked with the phone company first. One client's burst of new leads waits its turn and holds
+  nobody else. People added as a campaign finishes are called.
+- **A call our system turns away is free (D-1128).** No credit, a stopped agent or maintenance: the
+  caller hears that the business cannot take the call, and the client is charged nothing.
+- **Long calls are always written up.** A call whose write-up was interrupted is finished, so its
+  charge and lead are never missing. Large recordings are copied in parts.
+- **Agents.** The first calling campaign waits for the person's hello. Pinned facts reach every
+  agent. Renaming an agent changes its name on every line and campaign. Trying an agent by typing
+  matches its calls. A changed hand-over list or voice note applies from the next call.
+- **Two people editing how calls end** no longer lose each other's changes.
+- **Every screen shows a change at once.** Buying a number, adding credit, an approved check or a
+  line put live no longer leaves old answers for five minutes. A line says when its last change is
+  not on calls, and which of its numbers calls do not reach. Add credit shows a coming price change.
+- **Permission to call.** A lead's page records that the person agreed to calls, for accounts that
+  only call people who agreed. Do-not-call still wins.
+- **Connections.** A saved key can be replaced in one step, connecting an account again mends what
+  used it, and a call result sent to a CRM no longer comes back as a new lead.
+- **Summaries.** The daily summary starts where the last one ended, so no call is in none. A failed
+  send is tried again.
+- **Pip and line protection.** Two changes asked for at once are both made, "Put it live again"
+  works, and Pip's tasks stop when it is turned off. A line that breaks again is reported again. A
+  call without figures is never taken for a silent one.
+- **Closed and erased accounts.** Reopening an account cancels an erasure that was queued. An erased
+  account's forms, saved sign-ins and voice agents go with it. A closed trial keeps its data until
+  the date in its email. What Pip did for an account is deleted after 180 days. An owner who is
+  removed cannot return through an unused invitation.
+- **Numbers.** A number on our own Plivo account moves between our call loop and Bolna with one rent
+  and one renewal day, rents show in rupees, and "This engine is gone" is refused while the engine
+  still answers numbers we rent. On Bolna, a hand-over shift change applies within five minutes.
+- **Uploads.** Excel contact lists up to 4 MB and complaint proof up to 10 MB are accepted.
+- **Admin.** Priced calls no longer read as "no cost", half-typed keys and prices survive a refresh,
+  a Clear voice's preview is one press, and only a super admin sees the complaints callback address.
 - **Deploying.** The check that nothing is left on ThinnestAI runs with the migrations, and
   `runbooks/engine-switch.md` section 9 gives the order: 0.11.0 first, then this release.
 

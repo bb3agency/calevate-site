@@ -31,14 +31,16 @@ from apps.api.compliance.service import (
 )
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
+from apps.api.inbound import lines
 from apps.api.inbound.publish import put_line_live
 from sqlalchemy import text
 from tests.agent_lifecycle_test import _fresh_engine, _number
 from tests.campaign_engine_agents_test import _campaign, _live_agent
-from tests.inbound_lines_test import _line
+from tests.inbound_lines_test import SCRIPT, _line
 from whyb_shared.engine import (
     PHONE_LINE,
     PLACED_CALL_PERMISSION_RULE,
+    CallContext,
     compose_engine_prompt,
 )
 
@@ -246,6 +248,48 @@ async def test_a_dial_through_a_line_rings_its_engine_agent_and_carries_the_line
 
     assert engine._calls[handle]["agent_ref"] == line_ref
     assert (row.engine_agent_ref, row.inbound_line_id) == (line_ref, line_id)
+
+
+async def test_a_call_back_through_a_line_opens_with_the_lines_own_placed_opening(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The line's script holds what the agent says first on a call it makes. The dial read the
+    agent's own script, which no longer holds an opening, and said the ready-made line."""
+    engine = _fresh_engine()
+    tenant_id, agent_id = await _live_agent()
+    line_id, _ref = await _live_line(tenant_id, agent_id)
+    opening = "Hello, you asked us to ring you back about your order. Is now a good time?"
+    async with tenant_session(tenant_id) as session:
+        script = SCRIPT.model_copy(update={"outbound_opening_line": opening})
+        await lines.save_script(session, line_id, script, author="owner")
+    through = await _through(tenant_id, agent_id)
+    said: list[str] = []
+    start = engine.start_outbound_call
+
+    async def dialled(ref: str, to: str, ctx: CallContext) -> str:
+        said.append(ctx.opening or "")
+        return str(await start(ref, to, ctx))
+
+    monkeypatch.setattr(engine, "start_outbound_call", dialled)
+    async with tenant_session(tenant_id) as session:
+        await agents_service.dispatch_call(
+            session,
+            tenant_id=tenant_id,
+            agent_id=agent_id,
+            lead_id=None,
+            phone_e164=_phone(),
+            line=through.line,
+        )
+    assert "you asked us to ring you back about your order" in said[0]
+
+
+async def test_a_line_with_no_script_is_spoken_for_by_its_agent() -> None:
+    _fresh_engine()
+    tenant_id, agent_id = await _live_agent()
+    line_id = await _line(tenant_id, agent_id, script=False)
+    async with tenant_session(tenant_id) as session:
+        agent = await agents_service._load_agent(session, tenant_id, agent_id)
+        assert await agents_service.line_speaker(session, line_id=line_id, agent=agent) is agent
 
 
 async def test_a_line_dial_takes_part_in_no_agent_experiment(

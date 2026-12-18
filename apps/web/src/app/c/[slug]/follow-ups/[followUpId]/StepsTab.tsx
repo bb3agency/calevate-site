@@ -119,22 +119,22 @@ export function StepsTab({ followUp, canEdit }: { followUp: FollowUpOut; canEdit
 
   return (
     <>
-      <ol aria-label="Steps" className="space-y-1">
+      <ol aria-label="Steps">
         {stepLines(followUp.steps).map((line, index) => {
           const indent = INDENT[Math.min(line.depth, INDENT.length - 1)];
           if (line.type === "end") {
             return (
-              <li key={`end-${index}`} className={indent}>
+              <li key={`end-${index}`} className={`${indent} pb-3`}>
                 <BranchLabel text={line.branch} />
-                <p className="border-l border-line py-1.5 pl-3 text-meta text-ink-muted">Stops here</p>
+                <p className="pl-11 text-meta text-ink-muted">Stops here</p>
               </li>
             );
           }
           if (line.type === "goto") {
             return (
-              <li key={`goto-${index}`} className={indent}>
+              <li key={`goto-${index}`} className={`${indent} pb-3`}>
                 {line.branch && <BranchLabel text={line.branch} />}
-                <p className="flex items-center gap-1 border-l border-line py-1 pl-3 text-meta text-ink-muted">
+                <p className="flex items-center gap-1 pl-11 text-meta text-ink-muted">
                   <CornerDownRight aria-hidden className="h-3.5 w-3.5 shrink-0" />
                   Then:
                   <button type="button" className={TEXT_ACTION_SM} onClick={() => focusStep(line.step.id)}>
@@ -148,18 +148,24 @@ export function StepsTab({ followUp, canEdit }: { followUp: FollowUpOut; canEdit
           const Icon = KIND_ICON[step.kind] ?? Flag;
           const problems = problemsByStep.get(step.id) ?? [];
           return (
-            <li key={step.id} className={indent}>
+            <li key={step.id} className={`${indent} group/step`}>
               {line.branch && <BranchLabel text={line.branch} />}
               <div
                 id={stepAnchor(step.id)}
                 tabIndex={-1}
-                className={`flex items-start gap-3 rounded-md border-l-2 px-3 py-2 outline-none focus-visible:ring-2 focus-visible:ring-brand ${problems.length ? "border-chart-warn" : "border-line"}`}
+                // The line runs from this step's mark to the next one's, so the list reads as one journey.
+                className="relative flex items-start gap-3 rounded-md pb-4 outline-none before:absolute before:bottom-0 before:left-4 before:top-8 before:w-px before:bg-line group-last/step:pb-0 group-last/step:before:hidden focus-visible:ring-2 focus-visible:ring-brand"
               >
-                <Icon aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-ink-faint" />
-                <div className="min-w-0 flex-1">
+                <span
+                  aria-hidden
+                  className={`flex size-8 shrink-0 items-center justify-center rounded-full ${problems.length ? "bg-warn-soft text-warn" : "bg-chip-neutral text-ink-muted"}`}
+                >
+                  <Icon className="size-4" />
+                </span>
+                <div className="min-w-0 flex-1 pt-1">
                   <p className="text-body text-ink [overflow-wrap:anywhere]">{step.summary}</p>
                   {problems.map((message) => (
-                    <p key={message} className="text-meta text-ink-muted">
+                    <p key={message} className="text-meta text-warn">
                       {message}
                     </p>
                   ))}
@@ -230,7 +236,7 @@ export function StepsTab({ followUp, canEdit }: { followUp: FollowUpOut; canEdit
 
 function BranchLabel({ text }: { text: string }) {
   return (
-    <p className="mb-0.5 pl-3 text-meta font-medium text-ink-muted">
+    <p className="mb-1.5 text-meta font-semibold text-ink-muted">
       If {text.toLowerCase() === "anything else" ? "anything else" : `“${text}”`}
     </p>
   );

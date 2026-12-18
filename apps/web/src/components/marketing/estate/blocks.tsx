@@ -172,7 +172,7 @@ export interface Kept {
 
 export function KeptList({ items }: { items: readonly Kept[] }) {
   return (
-    <dl className={`${HOME.contentGap} divide-y divide-line overflow-hidden rounded-2xl border border-line bg-surface shadow-card`}>
+    <dl className={`${HOME.contentGap} divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface`}>
       {items.map((item) => (
         <div key={item.claim} className="grid gap-2 p-5 sm:p-7 lg:grid-cols-[1fr_1.4fr] lg:gap-10">
           <dt className={`${HOME.itemTitle} font-semibold text-balance text-ink`}>{item.claim}</dt>

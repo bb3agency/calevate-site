@@ -21,7 +21,7 @@ export function TryPart({
   return (
     <div className="min-w-0 space-y-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h4 className="text-sm font-semibold text-ink">{title}</h4>
+        <h4 className="text-body font-semibold text-ink">{title}</h4>
         {action}
       </div>
       {description ? <p className="text-meta text-ink-muted">{description}</p> : null}

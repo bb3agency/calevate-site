@@ -5,10 +5,14 @@ import type { ReactNode } from "react";
 import { MonoValue, formatDuration, formatIST, formatPhone } from "@/components/ui";
 import { CopyButton } from "@/components/interior/copy-button";
 import { LiveDot } from "@/components/console/liveCalls";
+import { AgentName } from "@/components/console/agentMark";
+import { PageTop, type PageTopProps } from "@/components/console/pageTop";
+import { ResultChip } from "@/components/console/resultChip";
 import type { CallDetail } from "@/lib/api/client";
 import { callTitle } from "@/lib/callReview";
+import { callResult } from "@/lib/resultTone";
 
-import { FollowUpMark, TestCallTag, isLive } from "../callColumns";
+import { FollowUpMark, NeedsYouMark, TestCallTag, isLive } from "../callColumns";
 import { type CallSource, CallSourceLabel, callSource } from "../callSource";
 
 /**
@@ -74,32 +78,119 @@ export function CallHeader({
           <FollowUpMark state={detail.follow_up_state} />
         </p>
       ) : null}
+      <CallerLines detail={detail} />
+      </div>
+      {actions ? <div className="max-w-full">{actions}</div> : null}
+    </div>
+  );
+}
+
+/** What an owner would otherwise wonder about this call's number, charge or ending. */
+function CallerLines({ detail }: { detail: CallDetail }) {
+  return (
+    <>
       {/* D-746: a forwarded call that showed your own number, and our forwarding test. */}
       {detail.caller_id_hidden && (
-        <p className="mt-1 text-meta text-ink-muted">
+        <span className="mt-1 block text-meta text-ink-muted">
           Number hidden. Your agent asked for one.
-        </p>
+        </span>
       )}
       {detail.forwarding_test && (
-        <p className="mt-1 text-meta text-ink-muted">Forwarding test. Not charged.</p>
+        <span className="mt-1 block text-meta text-ink-muted">Forwarding test. Not charged.</span>
       )}
       {/* D-855, D-859: a test call to a number the owner typed, a free trial's or a paying
           account's, so it must not say which of the two pays for it. */}
       {detail.test_call && !detail.forwarding_test && (
-        <p className="mt-1 text-meta text-ink-muted">
+        <span className="mt-1 block text-meta text-ink-muted">
           Your own test call. On a free trial it uses trial minutes.
-        </p>
+        </span>
       )}
       {/* D-835: a whole-line forward put the caller through to a phone. */}
       {detail.forwarded_to_phone && (
-        <p className="mt-1 text-meta text-ink-muted">
+        <span className="mt-1 block text-meta text-ink-muted">
           Put through to your phone. Not recorded.
-        </p>
+        </span>
       )}
       {/* D-842: a call that was waiting to be placed and never rang; the server's sentence. */}
-      {detail.not_placed_reason && <p className="mt-1 text-meta text-ink-muted">{detail.not_placed_reason}</p>}
-      </div>
-      {actions ? <div className="max-w-full">{actions}</div> : null}
-    </div>
+      {detail.not_placed_reason && <span className="mt-1 block text-meta text-ink-muted">{detail.not_placed_reason}</span>}
+    </>
+  );
+}
+
+/**
+ * The same facts as the top of a converted page: how the call ended as the coloured label the call
+ * log shows, the agent by its mark, and the page's actions.
+ */
+export function CallTop({
+  detail,
+  actions,
+  back,
+  sourceHref,
+}: {
+  detail: CallDetail;
+  actions: ReactNode;
+  back: PageTopProps["back"];
+  sourceHref: (source: CallSource) => string;
+}) {
+  const named = Boolean(detail.lead_name?.trim());
+  const source = callSource(detail);
+  const live = isLive(detail);
+  const { words, family } = callResult(detail);
+  const facts = [
+    detail.direction === "outbound" ? "Outgoing" : "Incoming",
+    formatIST(detail.started_at),
+    detail.duration_s == null ? null : formatDuration(detail.duration_s),
+  ].filter((fact): fact is string => Boolean(fact));
+  return (
+    <PageTop
+      back={back}
+      title={callTitle(detail)}
+      status={
+        <>
+          {live ? (
+            <span className="inline-flex items-center gap-1.5 text-meta font-semibold text-brand-strong">
+              <LiveDot />
+              {words}
+            </span>
+          ) : (
+            <ResultChip family={family}>{words}</ResultChip>
+          )}
+          <NeedsYouMark call={detail} />
+          {/* A person's mark (D-869), apart from how the call ended. */}
+          <FollowUpMark state={detail.follow_up_state} />
+          {detail.test_call && <TestCallTag />}
+        </>
+      }
+      summary={
+        <span className="flex flex-col gap-1">
+          <span role="list" aria-label="About this call" className="flex flex-wrap items-center gap-x-3 gap-y-1 tabular-nums">
+            {/* With no lead name the number is the title, so only its copy button sits here. */}
+            {detail.caller_e164 && (
+              <span role="listitem" className="inline-flex items-center gap-1 text-ink">
+                {named ? <MonoValue>{formatPhone(detail.caller_e164)}</MonoValue> : null}
+                <CopyButton value={detail.caller_e164} label="Copy phone number" />
+              </span>
+            )}
+            {facts.map((fact) => (
+              <span key={fact} role="listitem" className="whitespace-nowrap">
+                {fact}
+              </span>
+            ))}
+            {detail.agent_name ? (
+              <span role="listitem" className="min-w-0 text-ink">
+                <AgentName id={detail.agent_id} name={detail.agent_name} />
+              </span>
+            ) : null}
+            {source ? (
+              <span role="listitem" className="flex min-w-0 max-w-full">
+                <CallSourceLabel source={source} href={sourceHref(source)} />
+              </span>
+            ) : null}
+          </span>
+          <CallerLines detail={detail} />
+        </span>
+      }
+      actions={actions}
+    />
   );
 }

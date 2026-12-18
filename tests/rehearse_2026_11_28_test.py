@@ -214,7 +214,7 @@ def test_every_tool_is_said_in_the_owners_words() -> None:
     )
     timed = TestChatTool(name=ACTION_NAMES[CALLBACK], arguments=(("callback_time", "09:30"),))
     assert words(timed, knowledge_tool=None).said == "Would book a call-back for 9:30 AM"
-    assert words(TestChatTool(name="escalate_to_human"), knowledge_tool=None).said == (
+    assert words(TestChatTool(name="transfer_call_to_team"), knowledge_tool=None).said == (
         "Would pass the call to your team"
     )
     assert words(TestChatTool(name="end_call"), knowledge_tool=None).said == "Would end the call"

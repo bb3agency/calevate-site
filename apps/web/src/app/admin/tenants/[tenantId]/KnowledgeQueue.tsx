@@ -6,6 +6,7 @@ import { lookup } from "@/lib/lookup";
 
 import { HAIRLINE_LIST } from "@/components/admin/kit";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
+import { Panel } from "@/components/console/panel";
 import { Section, TEXT_ACTION, TEXT_DANGER_LOOK } from "@/components/console/section";
 import {
   FIELD,
@@ -77,10 +78,16 @@ export function KnowledgeQueue({ tenantId, slug }: { tenantId: string; slug: str
       : null;
 
   return (
-    <>
-        {decide.error && <ProblemNotice error={decide.error} />}
+    <div className="flex flex-col gap-(--panel-gap,1.25rem)">
+        {decide.error && (
+          <Panel>
+            <ProblemNotice error={decide.error} />
+          </Panel>
+        )}
 
         <Section
+          panel
+          headingLevel={3}
           title="Knowledge awaiting approval"
           info="This is the client's knowledge, shared by all its agents. Only knowledge an operator added, or a page an operator linked, waits here: what the client's own people add goes live on its own. Approving makes a source live for every agent."
         >
@@ -103,10 +110,10 @@ export function KnowledgeQueue({ tenantId, slug }: { tenantId: string; slug: str
           ) : queue.data.length ? (
             <ul className={HAIRLINE_LIST}>
               {queue.data.map((source) => (
-                <li key={source.id} className="py-3 sm:px-2">
+                <li key={source.id} className="py-3 first:pt-0 last:pb-0">
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
-                      <p className="text-body font-medium text-ink">
+                      <p className="text-body font-semibold text-ink">
                         {source.name} <span className="text-meta font-normal text-ink-muted">v{source.version}</span>
                       </p>
                       <p className="text-meta text-ink-muted">
@@ -254,25 +261,25 @@ export function KnowledgeQueue({ tenantId, slug }: { tenantId: string; slug: str
             server says none" — so each of those states is drawn rather than left as an
             empty panel. Once the server has said there are none, there is nothing to show. */}
         {approvedQueue.isLoading ? (
-          <Section title="Going live">
+          <Section panel headingLevel={3} title="Going live">
             <Skeleton rows={2} />
           </Section>
         ) : approvedQueue.error || !approvedQueue.data ? (
-          <Section title="Going live">
+          <Section panel headingLevel={3} title="Going live">
             <ProblemNotice
               error={approvedQueue.error ?? new Error("The approved knowledge did not load.")}
               onRetry={() => approvedQueue.refetch()}
             />
           </Section>
         ) : goingLive.length > 0 ? (
-          <Section title="Going live">
+          <Section panel headingLevel={3} title="Going live">
             <p className="text-meta text-ink-muted">
               Approved. These reach every agent of this client on their own. Nothing to
               press.
             </p>
             <ul className={`mt-3 ${HAIRLINE_LIST}`}>
               {goingLive.map((source) => (
-                <li key={source.id} className="flex flex-wrap items-center gap-2 py-2.5 text-body sm:px-2">
+                <li key={source.id} className="flex flex-wrap items-center gap-2 py-2.5 text-body">
                   <span className="font-medium text-ink">{source.name}</span>
                   <span className="text-meta text-ink-muted">
                     v{source.version} · {source.chunks} chunks
@@ -282,6 +289,6 @@ export function KnowledgeQueue({ tenantId, slug }: { tenantId: string; slug: str
             </ul>
           </Section>
         ) : null}
-    </>
+    </div>
   );
 }

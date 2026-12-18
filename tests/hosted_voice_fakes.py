@@ -23,8 +23,6 @@ from apps.api.engine.catalogue import (
     HostedVoiceSource,
     OwnVoiceKeyState,
     PreviewAudio,
-    VoiceClone,
-    VoiceCloneSample,
 )
 from apps.api.engine.fake import FakeEngine
 from apps.api.engine.own_stack import CLEAR_PROVIDER, clear_voice_id
@@ -61,10 +59,6 @@ class HostingEngine(FakeEngine):
         self.key_state = key_state
         self.sent: list[AgentConfig] = []
         self.deleted: list[str] = []
-        self.clones: dict[str, VoiceClone] = {}
-        self.moved = 0
-        self.installed: list[tuple[str, str | None]] = []
-        self.enabled = 0
         self.previews: list[str] = []
         self.preview_tunings: list[ByokVoiceTuning | None] = []
         #: The line and language each preview was asked to speak.
@@ -93,9 +87,6 @@ class HostingEngine(FakeEngine):
     async def get_agent(self, ref: EngineAgentRef) -> AgentSnapshot:
         snapshot = await super().get_agent(ref)
         return snapshot.model_copy(update={"engine_own_voice_key": self.own_voice_key.get(ref)})
-
-    async def agent_own_voice_key(self, ref: str) -> bool | None:
-        return self.own_voice_key.get(ref)
 
     async def set_agent_own_voice_key(self, ref: str, *, on: bool) -> None:
         if ref in self.refuse_switch:
@@ -130,40 +121,7 @@ class HostingEngine(FakeEngine):
         self.preview_lines.append((text, language))
         return PreviewAudio(data=MP3, content_type="audio/mpeg")
 
-    async def create_voice_clone(self, sample: VoiceCloneSample) -> VoiceClone:
-        voice_id = f"v-{uuid.uuid4().hex[:10]}"
-        clone = VoiceClone(
-            clone_id=f"vc_{voice_id}",
-            voice_id=voice_id,
-            label=sample.name,
-            language=sample.language,
-            preview_url="https://files.example.com/p.mp3",
-            usable_on_agents=True,
-        )
-        self.clones[voice_id] = clone
-        return clone
-
-    async def find_voice_clone(self, voice_id: str) -> VoiceClone | None:
-        return self.clones.get(voice_id)
-
-    async def delete_voice_clone(self, clone_id: str) -> int:
-        self.clones = {k: v for k, v in self.clones.items() if v.clone_id != clone_id}
-        return self.moved
-
     async def own_key_state(self) -> OwnVoiceKeyState:
-        return self.key_state
-
-    async def install_own_voice_key(
-        self, *, provider: str, api_key: str, model: str | None
-    ) -> None:
-        self.installed.append((provider, model))
-        self.key_state = self.key_state.model_copy(update={"voice_provider": provider})
-
-    async def enable_own_voice_key(self) -> OwnVoiceKeyState:
-        self.enabled += 1
-        self.key_state = READY_KEY.model_copy(
-            update={"voice_provider": self.key_state.voice_provider}
-        )
         return self.key_state
 
 

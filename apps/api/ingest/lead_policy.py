@@ -506,7 +506,13 @@ async def list_held(session: AsyncSession, *, limit: int = MAX_HELD_PAGE) -> lis
 
 async def count_held(session: AsyncSession) -> int:
     value = (
-        await session.execute(text("SELECT count(*) FROM lead_call_holds WHERE status = 'held'"))
+        await session.execute(
+            # The people `list_held` names: a hold of an erased person cannot be released.
+            text(
+                "SELECT count(*) FROM lead_call_holds h JOIN leads l ON l.id = h.lead_id "
+                "WHERE h.status = 'held' AND l.deleted_at IS NULL"
+            )
+        )
     ).scalar()
     return int(value or 0)
 

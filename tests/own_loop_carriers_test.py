@@ -24,6 +24,7 @@ from apps.api.core.errors import ProblemError
 from apps.api.core.redis import get_redis
 from apps.api.core.settings import get_settings
 from apps.api.engine.carriers import ExotelCarrier, PlivoCarrier, read_event
+from apps.api.reliability import loop_reading
 from apps.api.reliability.call_claims import (
     CARRIER_PATH,
     hand_over_address,
@@ -56,7 +57,9 @@ EXOTEL = {
 
 
 @pytest.fixture(autouse=True)
-def _deployment(monkeypatch: pytest.MonkeyPatch) -> None:
+async def _deployment(monkeypatch: pytest.MonkeyPatch) -> None:
+    # A reading another file left says the loop is down, and then nobody is given a stream.
+    await get_redis().delete(loop_reading.KEY)
     for name, value in {**LOOP_SETTINGS, **EXOTEL}.items():
         monkeypatch.setattr(get_settings(), name, value)
     monkeypatch.setattr(carrier_routes, "plivo_tokens", plivo_holds_the_test_token)

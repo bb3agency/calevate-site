@@ -130,8 +130,8 @@ docs/               BRD, TRD, DATA-MODEL, SECURITY-COMPLIANCE, FLOWS, OPERATIONS
 runbooks/           Incident procedures
 ```
 
-`docs/DEPLOYMENT.md` is the accurate account of what deployment is: a general-purpose
-Hetzner-class VPS (D-25); the Terraform provisions no host. `infra/README.md` §5 lists what a
+`docs/DEPLOYMENT.md` is the accurate account of what deployment is: a general-purpose VPS,
+Hostinger India (D-25, D-180); the Terraform provisions no host. `infra/README.md` §5 lists what a
 human must do before any of it is real — `terraform validate` has never been run.
 
 ## Commands
@@ -184,7 +184,8 @@ uv run python -m scripts.seed    # reserved slugs, vertical templates, retention
    `reliability/carrier_signing`) and must carry our address secret as well; Bolna and Exotel
    sign nothing, so `engine_intake.verify_source` and `carrier_routes._admit` check the secret in
    the address we gave them, and the call is read back before it is believed. Our own
-   loop signs what it reports. Handlers verify authenticity per engine (HMAC where the engine signs;
+   loop reports to the api with its one secret (`worker/voice_routes.py`), and each call it takes
+   carries a claim we signed (`reliability/call_claims`). Handlers verify authenticity per engine (HMAC where the engine signs;
    an unsigned engine gets execution-id dedupe, payloads as hints, poller as truth — TRD §5),
    ack < 500ms, defer all real work to ARQ. No heavy imports, no synchronous LLM calls, no DB
    writes beyond the minimal event row. Never couple its deploy to `api` changes.
@@ -595,8 +596,9 @@ rewriting around them.
   container or a second database would add them, and are refused. The founder's condition
   is part of D-502: move to Pinecone or Weaviate if the compute load makes it necessary once
   there are clients — which is what `whyb_shared.retrieval.RetrievalProvider` and
-  `apps/api/retrieval/service.get_retriever` keep to one adapter. In-call retrieval is the
-  engine's own knowledge base; this store serves the dashboard copilot and the CRM paths.
+  `apps/api/retrieval/service.get_retriever` keep to one adapter. This
+  store serves the dashboard copilot, the CRM paths and the calls themselves: an agent on
+  either engine asks it through `search_knowledge` (`worker/in_call_knowledge.py`, D-1097).
 - Call model providers directly from request handlers (workers or engine only).
 - Store secrets in DB/env-committed files; use the secrets manager references.
 - Touch `infra/` prod without the plan output in the PR.

@@ -156,7 +156,6 @@ export function BriefStep({
   return (
     <div onDragOver={(event) => event.preventDefault()} onDrop={files.onDrop}>
       <StepScreen
-        framed
         title={BRIEF_TITLE}
         titleId={titleId}
         titleAside={<LanguagePick value={language} choices={languages.choices} onChange={pickLanguage} />}
@@ -198,7 +197,7 @@ export function BriefStep({
           />
           <p className="mt-1 flex justify-between gap-3 text-meta text-ink-faint">
             <span>{fromDetails ? "Written from your business details. Change anything." : ""}</span>
-            <span className="tabular-nums">
+            <span className="shrink-0 whitespace-nowrap tabular-nums">
               {Array.from(text).length} of {BRIEF_MAX_CHARS}
             </span>
           </p>
@@ -351,7 +350,7 @@ function ExampleList({
                 <Plus aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-ink-muted" />
               )}
               <span className="min-w-0">
-                <span className="block text-meta font-medium text-ink">
+                <span className="block text-meta font-semibold text-ink">
                   {example.label}
                   {inBox ? <span className="font-normal text-ink-muted"> · in the box</span> : null}
                 </span>
@@ -377,7 +376,7 @@ function JobPick({
 }) {
   return (
     <fieldset>
-      <legend className="text-body font-medium text-ink">What it does first</legend>
+      <legend className="text-body font-semibold text-ink">What it does first</legend>
       <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
         {FIRST_WORKS.map((entry) => {
           const card = jobCard(entry);

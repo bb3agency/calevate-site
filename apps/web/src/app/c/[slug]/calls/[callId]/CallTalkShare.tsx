@@ -9,8 +9,10 @@
  * the account gets no link, since theirs would open the admin view.
  */
 
+import { Panel } from "@/components/console/panel";
 import { Section } from "@/components/console/section";
 import { CopyButton } from "@/components/interior/copy-button";
+import { useLook } from "@/lib/look";
 import { talkShare } from "@/lib/talkShare";
 
 export const TALK_TITLE = "Who talked more";
@@ -30,10 +32,12 @@ export function CallTalkShare({
 }) {
   const share = talkShare(turns);
   const agent = agentName?.trim() || "Agent";
-  return (
-    <div className="space-y-6">
+  const look = useLook();
+  if (look && !share && viewing) return null;
+  const body = (
+    <div className={look ? "space-y-4" : "space-y-6"}>
       {share ? (
-        <Section title={TALK_TITLE} headingLevel={3} description="By words said.">
+        <Section title={TALK_TITLE} headingLevel={look ? 2 : 3} description="By words said.">
           <div
             role="img"
             aria-label={`${agent} ${share.agent}%, caller ${share.caller}%`}
@@ -62,4 +66,5 @@ export function CallTalkShare({
       )}
     </div>
   );
+  return look ? <Panel>{body}</Panel> : body;
 }

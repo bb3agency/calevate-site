@@ -170,7 +170,7 @@ const H2 =
   "mt-4 max-w-3xl text-2xl font-semibold tracking-tight text-balance text-ink sm:text-3xl lg:text-4xl";
 
 /** A bento cell: a claim, then the screen that keeps it. */
-const CELL = "flex min-w-0 flex-col rounded-2xl border border-line bg-surface p-5 shadow-card sm:p-7";
+const CELL = "flex min-w-0 flex-col rounded-xl border border-line bg-surface p-5 sm:p-7";
 
 /** The soft ground a mockup sits on inside a cell, so the drawn UI reads as a screen. */
 const MOCK_GROUND =
@@ -290,7 +290,7 @@ export default async function PricingPage() {
               </div>
               {/* `RateCard` opens with its own top margin (it is also used without a frame); inside
                   this frame the card's padding is that space, so the margin is cancelled. */}
-              <div className="mt-8 rounded-2xl border border-line bg-surface p-4 shadow-card sm:mt-10 sm:p-8 [&>fieldset:first-child]:mt-0">
+              <div className="mt-8 rounded-xl border border-line bg-surface p-4 sm:mt-10 sm:p-8 [&>fieldset:first-child]:mt-0">
                 <RateCard card={rateCard} />
                 <p className="mt-6 max-w-2xl text-sm text-pretty text-ink-muted">
                   Calls are billed {stepPhrase(step)}, rounded up
@@ -303,7 +303,7 @@ export default async function PricingPage() {
           )}
 
           {/* One model for every client (D-707): a bigger pack is the volume price. */}
-          <div className="mt-6 flex items-start gap-3 rounded-2xl border border-dashed border-line px-5 py-4 sm:px-6">
+          <div className="mt-6 flex items-start gap-3 rounded-xl border border-dashed border-line px-5 py-4 sm:px-6">
             <Info aria-hidden className="mt-0.5 h-5 w-5 shrink-0 text-brand-strong dark:text-brand-bright" />
             <p className="max-w-3xl text-base text-pretty text-ink-muted">
               <span className="font-medium text-ink">Calling a lot?</span>{" "}
@@ -406,7 +406,7 @@ export default async function PricingPage() {
             </section>
 
             <section
-              className="col-span-full grid min-w-0 grid-cols-1 gap-6 rounded-2xl border border-line bg-surface p-5 shadow-card sm:p-7 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)] lg:items-center lg:gap-10"
+              className="col-span-full grid min-w-0 grid-cols-1 gap-6 rounded-xl border border-line bg-surface p-5 sm:p-7 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)] lg:items-center lg:gap-10"
             >
               <div className="min-w-0">
                 <h3 className="text-[17px] font-semibold text-ink sm:text-xl">
@@ -438,7 +438,7 @@ export default async function PricingPage() {
           <Reveal>
             <Eyebrow>What you pay for</Eyebrow>
             <h2 className={H2}>
-              Three things are metered, and all three are things that happened
+              Four things are metered, and all four are things that happened
             </h2>
             <p className="mt-4 max-w-2xl text-base text-pretty text-ink-muted">
               {/* Every call writes a usage_event carrying our own unit cost (hard rule 7,
@@ -448,10 +448,11 @@ export default async function PricingPage() {
               by line months later.
             </p>
           </Reveal>
-          {/* ONE card in three cells rather than three cards: a homogeneous list is rows in
-              one surface (UX-DOCTRINE §1), as the homepage's cost chapter does it. */}
-          <Reveal className="mt-10 overflow-hidden rounded-2xl border border-line sm:mt-12">
-            <div className="grid grid-cols-1 gap-px bg-line lg:grid-cols-3">
+          {/* ONE card in cells rather than separate cards: a homogeneous list is rows in
+              one surface (UX-DOCTRINE §1), as the homepage's cost chapter does it. Two by two:
+              the four items in three columns left an empty grey cell. */}
+          <Reveal className="mt-10 overflow-hidden rounded-xl border border-line sm:mt-12">
+            <div className="grid grid-cols-1 gap-px bg-line sm:grid-cols-2">
               {metered(step).map(({ title, body }) => (
                 <section key={title} className="bg-surface p-5 sm:p-8">
                   <h3 className="text-[17px] font-semibold text-ink sm:text-xl">{title}</h3>

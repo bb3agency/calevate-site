@@ -582,10 +582,9 @@ async def test_an_agents_old_versions_stay_readable_under_their_old_names() -> N
                 {"a": agent_id},
             )
         ).scalar_one()
-        written = await write_schema(
+        assert await write_schema(
             session, agent_id=agent_id, fields=lead_fields.standard_fields("retail")
         )
-        assert written.changed and written.version == old_version + 1
         captured = await captured_fields(
             session,
             agent_id=agent_id,
@@ -604,13 +603,22 @@ async def test_an_agents_old_versions_stay_readable_under_their_old_names() -> N
 async def test_the_core_cannot_be_saved_as_a_business_field() -> None:
     tenant_id, _ = await _tenant("custom")
     async with tenant_session(tenant_id) as session:
-        result = await write_schema(
+        agent_id = await _agent_id(tenant_id)
+        await write_schema(
             session,
-            agent_id=await _agent_id(tenant_id),
+            agent_id=agent_id,
             fields=[*CORE_LEAD_FIELDS, ExtractionField(key="size", label="Size", type="text")],
         )
-    assert [f.key for f in result.fields] == ["size"]
-    assert [f.key for f in result.core_fields] == [f.key for f in CORE_LEAD_FIELDS]
+        stored = (
+            await session.execute(
+                text(
+                    "SELECT es.fields FROM agents a JOIN extraction_schemas es "
+                    "ON es.id = a.extraction_schema_id WHERE a.id = :a"
+                ),
+                {"a": agent_id},
+            )
+        ).scalar_one()
+    assert [f["key"] for f in stored] == ["size"]
     with pytest.raises(ProblemError) as refused:
         validate_fields([ExtractionField(key="headline", label="Headline", type="text")])
     assert refused.value.code == "extraction_field_reserved_key"

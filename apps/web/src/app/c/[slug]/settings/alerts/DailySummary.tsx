@@ -15,7 +15,7 @@ import { useClientSession } from "@/lib/api/session";
 
 /**
  * THE OWNER'S DAILY SUMMARY (D-944): one switch. Off until the owner turns it on. Each
- * evening (the day so far) or, if the owner picks it, each morning (the day before, D-1048)
+ * evening (since the evening before) or, if the owner picks it, each morning (the day before, D-1048)
  * it sends calls, leads, spend and waiting call-backs by email, and by
  * WhatsApp where the owner turned WhatsApp alerts on above. Only the owner may change it
  * (`org:manage`); everyone can see it.
@@ -29,14 +29,18 @@ export function DailySummary() {
   const write = useWriteAccess(session, "org:manage", "turn the daily summary on or off");
 
   return (
-    <Section title="Daily summary" description="Your day on the phones, once a day.">
-      <RestrictionNote reason={write.reason} />
+    <Section panel title="Daily summary" description="Your day on the phones, once a day.">
+      {write.reason ? (
+        <div className="mb-3">
+          <RestrictionNote reason={write.reason} />
+        </div>
+      ) : null}
       {state.error ? (
         <ProblemNotice error={state.error} onRetry={() => void state.refetch()} />
       ) : !state.data ? (
         <Skeleton rows={2} label="Checking your daily summary" />
       ) : (
-        <div className="space-y-2 border-y border-line py-4">
+        <div className="space-y-3">
           {save.error != null && <ProblemNotice error={save.error} />}
           <ToggleSwitch
             label="Send me a daily summary"
@@ -51,7 +55,6 @@ export function DailySummary() {
               options={SLOTS}
               value={state.data.slot}
               onValueChange={(slot) => saveFeedback.run({ enabled: true, slot: slot as DailySummarySlot })}
-              className="ml-12"
             />
           ) : null}
         </div>

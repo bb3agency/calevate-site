@@ -204,7 +204,8 @@ _CLIENT_SQL: Final = text(
     "(c.engine_quality ->> 'answer_ms_p90')::float8 "
     "FROM calls c LEFT JOIN agents a ON a.id = c.agent_id "
     "WHERE c.started_at >= :since AND c.started_at < :until "
-    f"AND {REAL_CALL_SQL} "
+    # A dial that was never placed rang nobody, so it is not a call that went unanswered.
+    f"AND c.not_placed_reason IS NULL AND {REAL_CALL_SQL} "
     "ORDER BY c.started_at DESC LIMIT :cap"
 )
 

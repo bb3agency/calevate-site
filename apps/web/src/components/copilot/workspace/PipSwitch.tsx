@@ -32,7 +32,7 @@ export function PipSwitch({ session }: { session: Session }) {
       ) : !consent.data ? (
         <Skeleton rows={2} label={`Reading whether ${ASSISTANT_NAME} is on`} />
       ) : consent.data.status === "accepted" ? (
-        <div className="space-y-3 px-4 py-4">
+        <div className="space-y-3">
           <p className="text-body text-ink">
             {ASSISTANT_NAME} is on for everyone on this account
             {consent.data.accepted_at ? `, since ${formatIST(consent.data.accepted_at)}` : ""}.
@@ -54,7 +54,7 @@ export function PipSwitch({ session }: { session: Session }) {
       ) : (
         <div>
           {consent.data.status === "withdrawn" && consent.data.withdrawn_at && (
-            <p className="px-4 pt-4 text-body text-ink-muted">
+            <p className="text-body text-ink-muted">
               Turned off on {formatIST(consent.data.withdrawn_at)}.
             </p>
           )}

@@ -14,8 +14,10 @@ export function lineState(line: Pick<InboundLine, "live" | "script">): "live" | 
   return line.script ? "not_live" : "draft";
 }
 
-export function LineStatusPill({ line }: { line: Pick<InboundLine, "live" | "script"> }) {
+export function LineStatusPill({ line }: { line: Pick<InboundLine, "live" | "script" | "awaits_put_live"> }) {
   const state = lineState(line);
+  // Callers still hear what it said before: the header's Put it live is the way on.
+  if (state === "live" && line.awaits_put_live) return <StatusPill tone="warn">Last change not live</StatusPill>;
   if (state === "live") return <StatusPill tone="ok">Live</StatusPill>;
   if (state === "not_live") return <StatusPill tone="warn">Not live yet</StatusPill>;
   return (

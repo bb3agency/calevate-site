@@ -16,6 +16,7 @@ import pytest
 from apps.api.billing.cost_attestations import attest_cost
 from apps.api.billing.engine_minutes import attest_engine_minute_price
 from apps.api.campaigns import line_types
+from apps.api.compliance.audit import write_audit
 from apps.api.core.redis import get_redis
 from apps.api.core.settings import get_settings
 from apps.api.db.session import untenanted_session
@@ -24,7 +25,7 @@ from apps.api.engine.carriers import PlivoCarrier
 from apps.api.engine.plivo_reads import LookupRefusedError, PlivoLookup
 from apps.api.engine.vendor_http import EngineRejectedError
 from apps.api.main import app
-from apps.api.ops import carrier_list_price
+from apps.api.ops import carrier_list_price, carrier_recordings_routes
 from apps.api.ops.carrier_recordings_routes import delete_confirmation
 from apps.workers import plivo_reads as jobs
 from httpx import ASGITransport, AsyncClient
@@ -540,17 +541,18 @@ async def test_the_recordings_screen_lists_and_deletes_one_behind_step_up(
             (
                 await session.execute(
                     text(
-                        "SELECT action, count(*) FROM audit_log WHERE action IN "
-                        "('platform.carrier_recording_read', 'platform.carrier_recording_deleted')"
+                        "SELECT action, count(*) FROM audit_log "
+                        "WHERE action LIKE 'platform.carrier_recording_%'"
                         " AND object_id = 'rec-1' AND at >= :t GROUP BY action"
                     ),
                     {"t": started},
                 )
             ).all()
         )
-    # One row for the look (the absent one discloses nothing), one for the delete.
+    # One row for the look (the absent one discloses nothing), and the delete asked and done.
     assert audited == {
         "platform.carrier_recording_read": 1,
+        "platform.carrier_recording_deleted_requested": 1,
         "platform.carrier_recording_deleted": 1,
     }
 
@@ -558,13 +560,20 @@ async def test_the_recordings_screen_lists_and_deletes_one_behind_step_up(
 async def test_a_recording_gone_between_reading_and_deleting_is_not_found(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    def answer(request: httpx.Request) -> httpx.Response:
-        if request.method == "DELETE":
-            return httpx.Response(404, json={})
-        return httpx.Response(200, json=_row(1))
+    asked: list[str] = []
 
-    _held(monkeypatch, answer)
+    async def gone(recording_id: str, *, subaccount: str | None = None) -> bool:
+        # Nobody else's audited write waits while the vendor answers.
+        async with untenanted_session() as session:
+            await session.execute(text("SET LOCAL lock_timeout = '1s'"))
+            await write_audit(session, action="test.while_the_vendor_answers")
+        asked.append(recording_id)
+        return False
+
+    _held(monkeypatch, lambda _request: httpx.Response(200, json=_row(1)))
+    monkeypatch.setattr(carrier_recordings_routes, "delete_recording", gone)
     token = await _admin_token()
+    started = datetime.now(UTC)
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://api") as client:
         done = await client.delete(
             "/v1/ops/carrier-recordings/rec-1",
@@ -572,6 +581,17 @@ async def test_a_recording_gone_between_reading_and_deleting_is_not_found(
         )
     assert done.status_code == 404
     assert done.json()["type"].endswith("/carrier_recording_not_found")
+    assert asked == ["rec-1"]
+    async with untenanted_session() as session:
+        rows = await session.execute(
+            text(
+                "SELECT action FROM audit_log WHERE object_id = 'rec-1' AND at >= :t "
+                "AND action LIKE 'platform.carrier_recording_deleted%'"
+            ),
+            {"t": started},
+        )
+        # Asked for and not done: no row says it was deleted.
+        assert list(rows.scalars()) == ["platform.carrier_recording_deleted_requested"]
 
 
 async def test_the_recordings_screen_without_keys_says_so(

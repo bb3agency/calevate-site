@@ -912,8 +912,7 @@ async def _plan_handover(session: AsyncSession, actor: ToolActor, args: Mapping[
         summary=(
             f"“{name}” "
             + ("may put a caller through to a person" if parsed.enabled else "will not hand over")
-            + f", trying in this order: {people(members)}. It reaches calls the next time the "
-            "agent is published."
+            + f", trying in this order: {people(members)}. It applies from the next call."
         ),
         current=("on: " if held[0] else "off: ") + people(was),
         proposed=("on: " if parsed.enabled else "off: ") + people(members),

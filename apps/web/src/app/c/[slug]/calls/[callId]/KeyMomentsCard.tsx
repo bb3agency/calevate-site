@@ -2,6 +2,7 @@
 
 import { Section } from "@/components/console/section";
 import type { CallDetail } from "@/lib/api/client";
+import { useLook } from "@/lib/look";
 import {
   CATEGORY_DOT,
   CATEGORY_LABEL,
@@ -41,11 +42,12 @@ export function KeyMomentsCard({
   /** False when the call has no recording: the rows are then a plain list. */
   canPlay: boolean;
 }) {
+  const look = useLook();
   if (moments.length === 0) return null;
   const approximate = moments.some((moment) => moment.precision === "approximate");
   return (
-    <Section title="Key moments">
-      <ol className="-mx-2 mt-1 space-y-0.5">
+    <Section title="Key moments" panel={Boolean(look)}>
+      <ol className={`-mx-2 space-y-0.5 ${look ? "-my-1" : "mt-1"}`}>
         {moments.map((moment, i) => {
           const start = momentSeekMs(moment);
           const next = moments[i + 1];
@@ -98,7 +100,7 @@ export function KeyMomentsCard({
         })}
       </ol>
       {approximate && (
-        <p className="mt-2 text-meta text-ink-faint">
+        <p className={`${look ? "mt-3" : "mt-2"} text-meta text-ink-faint`}>
           ~ means about. Playback starts a little early.
         </p>
       )}

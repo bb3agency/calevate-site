@@ -1328,7 +1328,35 @@ describe("what the balance is made of", () => {
 
     await screen.findByText(/Recorded: ₹2,500.10 credited/);
     expect(document.body.textContent).toContain("It opened lot");
+    expect(document.body.textContent).toMatch(/₹2,500\.10 at Clear/);
     expect(document.body.textContent).toContain("Those rates are frozen on it");
+  });
+
+  it("opens the form again without the last payment's receipt above it", async () => {
+    await render({ [`POST ${CREDITS_PATH}`]: result() });
+
+    await fillTopUp("UTR-900042", "2500.10");
+    submit();
+    await screen.findByText(/Recorded: ₹2,500.10 credited/);
+
+    fireEvent.click(screen.getAllByRole("button", { name: "Close" })[0]!);
+    await openAct("Record a payment");
+    await screen.findByLabelText("Bank reference (UTR / RRN)");
+    expect(screen.queryByText(/Recorded: ₹2,500.10 credited/)).toBeNull();
+  });
+
+  it("names credit we gave in words, and filters the ledger to it", async () => {
+    await render({
+      [CREDITS_READ]: credits({
+        entries: [entry({ id: "0192f0aa-9999-7000-8000-0000000000c1", reason: "grant", ref: "goodwill" }), entry()],
+      }),
+    });
+
+    expect(await screen.findByText("Credit we gave")).toBeTruthy();
+    const rows = screen.getAllByRole("row").length;
+    fireEvent.click(screen.getByRole("button", { name: "Given" }));
+    await waitFor(() => expect(screen.getAllByRole("row").length).toBeLessThan(rows));
+    expect(screen.getByText("Credit we gave")).toBeTruthy();
   });
 
   it("says a restatement moved the totals and left the rates alone", async () => {

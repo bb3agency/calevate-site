@@ -4,9 +4,9 @@
  * `/c/{slug}/inbound`: EVERY INBOUND LINE (D-997). A line says what one or more of the
  * business's numbers say when called, in one agent's voice; a draft may have no number yet.
  *
- * One row per line, in the campaigns list's form: the state mark, the name (a link stretched
- * over the row), the voice, today's calls (`LineToday`), the numbers, and the actions in the
- * right-hand cell: "Call back N" only while someone is waiting, then Open. New line asks only
+ * One row per line: its agent's mark, the name (a link stretched over the row) with the state
+ * beside it, the numbers with today's calls under them (`LineToday`), and the actions at the
+ * end: "Call back N" only while someone is waiting, then Open. New line asks only
  * for the agent; the server names the line and the owner renames it on its page.
  */
 
@@ -17,7 +17,9 @@ import { Plus } from "lucide-react";
 
 import { ActionButton, useActionFeedback, useOnePress } from "@/components/arc/feedback";
 import { EmptyState } from "@/components/console/emptyState";
-import { PageHeader } from "@/components/console/pageHeader";
+import { AgentMark } from "@/components/console/agentMark";
+import { PageTop } from "@/components/console/pageTop";
+import { PageStack, Panel } from "@/components/console/panel";
 import {
   FIELD,
   FIELD_LABEL,
@@ -27,6 +29,8 @@ import {
   RestrictionNote,
   SECONDARY_BUTTON_SM,
   Skeleton,
+  formatCount,
+  formatCountOf,
 } from "@/components/ui";
 import { useAgents } from "@/lib/api/agents";
 import { useWriteAccess } from "@/lib/api/hooks";
@@ -61,42 +65,75 @@ export function InboundListScreen({ slug }: { slug: string }) {
   const empty = lines.data !== undefined && lines.data.length === 0;
 
   return (
-    <div className="max-w-5xl space-y-5 pb-12">
-      <PageHeader
-        description="What your numbers say when someone calls."
+    <PageStack>
+      <PageTop
+        summary={
+          <>
+            What your numbers say when someone calls.
+            {today.data ? <DaySentence today={today.data} /> : null}
+          </>
+        }
         actions={empty || adding ? undefined : newButton}
       />
-      <RestrictionNote reason={write.reason} />
-      {adding && <NewLineForm slug={slug} onCancel={() => setAdding(false)} />}
+      <Panel className="empty:hidden">
+        <RestrictionNote reason={write.reason} />
+      </Panel>
+      {adding && (
+        <Panel>
+          <NewLineForm slug={slug} onCancel={() => setAdding(false)} />
+        </Panel>
+      )}
 
       {lines.isLoading ? (
-        <Skeleton rows={3} label="Loading your inbound lines" />
+        <Panel>
+          <Skeleton rows={3} label="Loading your inbound lines" />
+        </Panel>
       ) : !lines.data ? (
-        <EmptyState
-          variant="error"
-          message="Your inbound lines did not load."
-          error={lines.error}
-          onRetry={() => void lines.refetch()}
-        />
+        <Panel>
+          <ProblemNotice
+            what="Your inbound lines did not load."
+            error={lines.error ?? new Error("Your inbound lines did not load.")}
+            onRetry={() => void lines.refetch()}
+          />
+        </Panel>
       ) : empty ? (
         adding ? null : (
           <EmptyState message="No inbound lines yet." action={write.allowed ? newButton : undefined} />
         )
       ) : (
-        <ul aria-label="Your inbound lines" className="divide-y divide-line border-y border-line">
-          {lines.data.map((line) => (
-            <LineRow
-              key={line.id}
-              slug={slug}
-              line={line}
-              today={today.data}
-              todayFailed={today.isError}
-              href={href(`/c/${slug}/inbound/${line.id}?${FROM_LIST}`)}
-            />
-          ))}
-        </ul>
+        <Panel>
+          <ul aria-label="Your inbound lines" className="divide-y divide-line">
+            {lines.data.map((line) => (
+              <LineRow
+                key={line.id}
+                slug={slug}
+                line={line}
+                today={today.data}
+                todayFailed={today.isError}
+                href={href(`/c/${slug}/inbound/${line.id}?${FROM_LIST}`)}
+              />
+            ))}
+          </ul>
+        </Panel>
       )}
-    </div>
+    </PageStack>
+  );
+}
+
+/** Every line's day added up, from the same counts the rows print. Nothing on a day without a call. */
+function DaySentence({ today }: { today: InboundToday }) {
+  const sum = (key: "answered" | "call_back" | "missed") => today.lines.reduce((total, line) => total + line[key], 0);
+  const answered = sum("answered");
+  const asked = sum("call_back");
+  const missed = sum("missed");
+  if (answered + missed === 0) return null;
+  return (
+    <>
+      {" "}
+      Today: <b>{formatCountOf(answered, "call")}</b> answered
+      {asked > 0 ? <>, {formatCount(asked)} want a call back</> : null}
+      {missed > 0 ? <>, {formatCount(missed)} missed</> : null}.
+    </>
   );
 }
 
@@ -115,22 +152,29 @@ function LineRow({
 }) {
   const counts = todayOf(today, line.id);
   return (
-    <li className="relative grid grid-cols-1 gap-x-6 gap-y-2 py-4 transition-colors duration-(--duration-fast) hover:bg-ink/[0.02] motion-reduce:transition-none sm:grid-cols-[minmax(0,1fr)_14rem_auto] sm:items-center">
-      <div className="min-w-0 space-y-1">
-        <LineStatusPill line={line} />
-        <Link
-          href={href}
-          className="block rounded-sm text-[15px] font-semibold leading-snug text-ink [overflow-wrap:anywhere] after:absolute after:inset-0 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
-        >
-          {line.name}
-        </Link>
-        <p className="text-meta text-ink-muted [overflow-wrap:anywhere]">Voice: {line.agent_name}</p>
+    <li className="relative isolate grid grid-cols-1 gap-x-6 gap-y-2 py-4 first:pt-0 last:pb-0 before:pointer-events-none before:absolute before:-inset-x-3 before:inset-y-0 before:z-below before:rounded-md before:transition-colors before:duration-(--duration-fast) hover:before:bg-ink/[0.03] xl:grid-cols-[minmax(0,1fr)_minmax(0,21rem)_13rem] xl:items-center">
+      <div className="flex min-w-0 items-center gap-3">
+        <AgentMark id={line.agent_id} name={line.agent_name} size="lg" className="max-xl:self-start" />
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+            <Link
+              href={href}
+              className="min-w-0 rounded-sm text-body font-semibold text-ink [overflow-wrap:anywhere] after:absolute after:inset-0 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+            >
+              {line.name}
+            </Link>
+            <LineStatusPill line={line} />
+          </div>
+          <p className="text-meta text-ink-muted [overflow-wrap:anywhere]">Voice: {line.agent_name}</p>
+        </div>
+      </div>
+      <div className="min-w-0 space-y-0.5 max-xl:pl-12">
+        <p className={`text-body tabular-nums [overflow-wrap:anywhere] ${line.numbers.length ? "text-ink" : "text-ink-muted"}`}>
+          {numbersText(line)}
+        </p>
         <TodayCounts slug={slug} lineId={line.id} day={today?.day} today={counts} failed={todayFailed} />
       </div>
-      <p className={`text-meta tabular-nums [overflow-wrap:anywhere] ${line.numbers.length ? "text-ink" : "text-ink-muted"}`}>
-        {numbersText(line)}
-      </p>
-      <div className="relative z-raised flex flex-wrap gap-2 sm:min-w-28 sm:justify-end">
+      <div className="relative z-raised flex flex-wrap gap-2 max-xl:pl-12 xl:justify-end">
         <CallBackButton slug={slug} lineId={line.id} waiting={counts?.waiting ?? 0} />
         <Link href={href} className={SECONDARY_BUTTON_SM} aria-label={`Open ${line.name}`}>
           Open
@@ -157,7 +201,7 @@ function NewLineForm({ slug, onCancel }: { slug: string; onCancel: () => void })
   const offered = agents.data.filter((agent) => agent.status !== "archived");
   if (offered.length === 0) {
     return (
-      <div className="flex flex-wrap items-center gap-3 rounded-card border border-line p-4">
+      <div className="flex flex-wrap items-center gap-3">
         <p className="text-body text-ink">Make an agent first. It gives the line its voice.</p>
         <Link href={href(`/c/${slug}/agents/new`)} className={PRIMARY_BUTTON_SM}>
           New agent
@@ -170,7 +214,7 @@ function NewLineForm({ slug, onCancel }: { slug: string; onCancel: () => void })
     <form
       aria-label="New inbound line"
       noValidate
-      className="space-y-3 rounded-card border border-line p-4"
+      className="space-y-3"
       onSubmit={(event) => {
         event.preventDefault();
         onePress((release) =>

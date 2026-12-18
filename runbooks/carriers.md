@@ -72,6 +72,11 @@ The steps only a person can take are gathered in `plivo-founder-checklist.md`.
       press **Check** on the client's New numbers page; that clears the hold. If the client had no
       application recorded, record it by hand there with its id and status accepted. A second suspension
       is TRAI blacklisting of every number for a year.
+    A fourth kind comes after Plivo has taken the call: it hangs up before ringing and gives a cause about
+    our account. `engine_dial_setup_refused` names it, and nobody's attempt is spent. `Canceled (Out Of
+    Credits)`: add money in Plivo's console. `Destination Country Barred`: switch India on under Voice, Geo
+    Permissions. `Unknown Caller ID` or `DNO Caller ID`: the calling number is not one this account may
+    show; give the agent or campaign another.
 11. **Switch on HTTP Auth on recordings** in Plivo's Voice Settings (cx.plivo.com/voice-settings). We never
    ask Plivo to record, but a recording it does hold is public to anyone with its link until this is on
    (plivo.com/docs/voice/api/recordings, read 11 Dec 2026).

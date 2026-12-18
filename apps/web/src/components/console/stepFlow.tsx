@@ -163,7 +163,7 @@ export function StepFlow({
           {last && error}
         </div>
         <div
-          className={`flex items-center justify-between gap-3 border-t border-line bg-surface px-4 py-3 sm:px-6 ${
+          className={`flex items-center justify-between gap-3 border-t border-line bg-surface px-4 py-3 sm:rounded-b-card sm:px-6 ${
             fullScreen ? "sticky bottom-0 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] sm:static sm:pb-3" : ""
           }`}
         >

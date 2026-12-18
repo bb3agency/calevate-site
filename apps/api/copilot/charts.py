@@ -744,7 +744,7 @@ async def _fleet_spend(session: AsyncSession, ctx: ToolContext, args: ChartArgs)
         counted=f"What left each client's credit {_span(window)}, highest first.",
         window_from=window.start,
         window_to=window.end,
-        open=ChartOpen(screen="Spend", path="/spend"),
+        open=ChartOpen(screen="Money board", path="/spend"),
         shown=_shown(len(shown), len(spent)),
         of=_of(len(shown), len(spent)),
     )

@@ -227,6 +227,7 @@ from apps.workers.after_call_callbacks import (
     callback_number,
     number_to_ring,
 )
+from apps.workers.agent_jobs import script_outline
 from apps.workers.caller_evidence import brief_texts, without_borrowed
 from apps.workers.caller_name import self_names, without_self_names
 from apps.workers.engine_delivery import (
@@ -255,6 +256,7 @@ from apps.workers.extraction import (
 )
 from apps.workers.fleet_walk import FLEET_WALK_DEADLINE, WalkBudget, WalkCursor
 from apps.workers.handoff import settle_handoff
+from apps.workers.job_failure import note_inbox_failed
 from apps.workers.moments import (
     derive_moments,
     field_backed,
@@ -318,11 +320,13 @@ def _party_e164(raw: str | None) -> str | None:
     None rather than guessing a country, and that refusal is right — but here the
     alternative to a number we cannot canonicalise is NO number, which loses the call's
     only link to its subject and the lead its only key. Keeping what the vendor said is
-    exactly today's behaviour for that case, so this function can only ever improve a
-    row, never empty one; the un-canonicalisable value stays visible in the CRM where a
-    human can see it. It never invents a country and never edits a digit.
+    exactly today's behaviour for that case; the un-canonicalisable value stays visible in
+    the CRM where a human can see it. It never invents a country and never edits a digit.
+
+    The one exception is a value with no digit in it, the network's word for a withheld
+    caller ID: that names nobody, and kept as a key it made every withheld caller one lead.
     """
-    if raw is None:
+    if raw is None or not any(c.isdecimal() for c in raw):
         return None
     return normalize_phone(raw) or raw
 
@@ -535,11 +539,7 @@ async def _abandon_ingest(
     `claim_inbox_event` re-claims a `failed` row by CAS, so neither a blip nor a terminal
     rejection may permanently poison an at-most-once event key.
     """
-    if inbox_row_id:
-        async with untenanted_session() as session:
-            await mark_inbox_failed(
-                session, row_id=UUID(str(inbox_row_id)), error=type(exc).__name__
-            )
+    await note_inbox_failed(inbox_row_id, exc)
     if _is_transient(exc) and attempt < WORKER_MAX_TRIES:
         raise Retry(defer=ladder_delay_s(RETRY_BACKOFF_S, attempt)) from exc
     # Give up loudly, whether the budget ran out or the engine rejected the read
@@ -886,7 +886,10 @@ async def _upsert_call_row(
                     "    ELSE COALESCE(calls.from_e164, EXCLUDED.from_e164) END, "
                     f"  to_e164 = CASE WHEN {_ERASED_CALL_SQL} THEN calls.to_e164 "
                     "    ELSE COALESCE(calls.to_e164, EXCLUDED.to_e164) END, "
-                    "  started_at = COALESCE(calls.started_at, EXCLUDED.started_at), "
+                    # A dial nobody was rung by never started, whatever an earlier word of it
+                    # said: every chart and answer rate counts calls by this column.
+                    "  started_at = CASE WHEN EXCLUDED.not_placed_reason IS NOT NULL THEN NULL "
+                    "    ELSE COALESCE(calls.started_at, EXCLUDED.started_at) END, "
                     "  ended_at = COALESCE(EXCLUDED.ended_at, calls.ended_at), "
                     "  duration_s = COALESCE(EXCLUDED.duration_s, calls.duration_s), "
                     # `call.completed` can carry no figures where `call.analysed` does.
@@ -925,7 +928,7 @@ async def _upsert_call_row(
                     "to_e": _party_e164(snapshot.to_e164),
                     "status": snapshot.status,
                     "stated": snapshot.raw_status not in (None, UNSTATED_STATUS),
-                    "started": snapshot.started_at,
+                    "started": None if snapshot.not_placed_reason else snapshot.started_at,
                     "ended": snapshot.ended_at,
                     "dur": snapshot.duration_s,
                     "quality": quality_json,
@@ -933,7 +936,8 @@ async def _upsert_call_row(
                     "not_placed": snapshot.not_placed_reason,
                     # D-987: the platform's `hangup` `before_agent`, the caller leaving in
                     # the silence before the agent spoke; None until a billing block is read.
-                    "before_agent": snapshot.billing.carrier_only
+                    # A call no agent of ours ever took is a failed one, not a caller who left.
+                    "before_agent": snapshot.billing.carrier_only and snapshot.status != "failed"
                     if snapshot.billing is not None
                     else None,
                     "terminal": sorted(TERMINAL_STATUSES),
@@ -2196,7 +2200,7 @@ async def _extract_stage(
                 extractor = extractor.without_reasoning()
             # Key moments ride in the SAME request (founder, 11 Oct 2026): no second model
             # call, only the extra output tokens, metered below with the rest.
-            brief = await load_moments_brief(tenant_id, agent_id)
+            brief = await load_moments_brief(tenant_id, agent_id, call_id=call_id)
             extraction = await extract_call(
                 spec,
                 transcript_text,
@@ -2260,7 +2264,7 @@ async def _extract_stage(
     if extraction is not None:
         # Before the moments and the persist, so a rejected name is neither a "Name
         # captured" marker on the call nor a lead's name (`caller_name`).
-        agent_names, business_names = await _agent_self_names(tenant_id, agent_id)
+        agent_names, business_names = await _agent_self_names(tenant_id, call_id)
         cleaned, dropped = without_self_names(
             extraction.data,
             agent_names=agent_names,
@@ -2468,26 +2472,19 @@ async def _agent_name(tenant_id: UUID, agent_id: UUID) -> str | None:
 
 
 async def _agent_self_names(
-    tenant_id: UUID, agent_id: UUID
+    tenant_id: UUID, call_id: UUID
 ) -> tuple[frozenset[str], frozenset[str]]:
-    """The agent's and the business's own names, folded (`caller_name.self_names`), read
-    from the agent's applied script so a taught Telugu spelling is matched too."""
-    async with tenant_session(tenant_id) as session:
-        row = (
-            await session.execute(
-                text(
-                    "SELECT a.name, o.name, pv.body FROM agents a "
-                    "LEFT JOIN organizations o ON o.id = a.tenant_id "
-                    "LEFT JOIN prompt_versions pv "
-                    "ON pv.id = COALESCE(a.live_prompt_id, a.system_prompt_id) "
-                    "WHERE a.id = :aid"
-                ),
-                {"aid": agent_id},
-            )
-        ).first()
-    if row is None:
-        return frozenset(), frozenset()
-    return self_names(agent_name=row[0], business_name=row[1], script_body=row[2])
+    """The agent's and the business's own names, folded (`caller_name.self_names`), read with
+    every script the call may have spoken so a taught Telugu spelling is matched too."""
+    agent, business, bodies = await _spoken_scripts(tenant_id, call_id)
+    read = [
+        self_names(agent_name=agent, business_name=business, script_body=body)
+        for body in (None, *bodies)
+    ]
+    return (
+        frozenset[str]().union(*(agents for agents, _ in read)),
+        frozenset[str]().union(*(businesses for _, businesses in read)),
+    )
 
 
 async def _known_caller_names(tenant_id: UUID, call_id: UUID) -> tuple[str, ...]:
@@ -2813,10 +2810,18 @@ async def _persist_transcript(tenant_id: UUID, call_id: UUID, snapshot: Executio
             await session.execute(
                 text(
                     "UPDATE calls SET translation_state = 'pending', summary_local = NULL, "
-                    "summary_language = NULL, updated_at = now() "
+                    "summary_language = NULL, "
+                    # How far the script got was judged on the words replaced, and
+                    # `step_progress.judge_call_steps` never judges a call it holds twice.
+                    "step_progress = CASE WHEN CAST(:other_words AS boolean) THEN NULL "
+                    "ELSE step_progress END, updated_at = now() "
                     "WHERE id = :cid AND tenant_id = :tid"
                 ),
-                {"cid": call_id, "tid": tenant_id},
+                {
+                    "cid": call_id,
+                    "tid": tenant_id,
+                    "other_words": bool(replaced) or held.keys() != now_held.keys(),
+                },
             )
     return extractor_transcript(snapshot.transcript)
 
@@ -2881,7 +2886,10 @@ async def _maybe_record_opt_out(
             ).scalar()
         if hidden:
             subject = None
-    if not subject:
+    # A number that cannot be keyed is the same case. Handed on, the writer refuses it, and
+    # that refusal ended the whole pipeline: no lead, no minutes, no CRM event for the call.
+    subject = normalize_phone(subject) if subject else None
+    if subject is None:
         # A completed call whose other end we cannot key. Loud, because the caller DID
         # ask and this is the one failure on this path that leaves them dialable.
         alert(
@@ -2952,60 +2960,40 @@ async def _meter_extraction(
         )
 
 
-#: The most script steps the moments brief names, and how long each may be. The brief is
-#: context for what matters in a call, not the script, so it is kept short (tokens are ours).
-_BRIEF_MAX_STEPS: Final = 10
-_BRIEF_STEP_CHARS: Final = 80
-
-
-def _brief_text(value: Any, limit: int) -> str:
-    if not isinstance(value, str):
-        return ""
-    line = " ".join(value.split())
-    return line if len(line) <= limit else line[: limit - 1].rsplit(" ", 1)[0] + "…"
-
-
-async def load_moments_brief(tenant_id: UUID, agent_id: UUID) -> MomentsBrief:
+async def load_moments_brief(
+    tenant_id: UUID, agent_id: UUID, *, call_id: UUID | None = None
+) -> MomentsBrief:
     """What the key-moments half of the extraction prompt knows about the business.
 
     The business type is the account's CONFIRMED one (`vertical_template`) or nothing: an
-    unconfirmed account is never assumed to be any type (D-722). The goal and steps come
-    from the script the agent is RUNNING (`live_prompt_id`, else the latest saved), read
-    defensively from its stored JSON so an older script shape costs the brief a line, never
-    the extraction. The moment kinds the business cannot have come from its capability
-    profile (`withheld_moment_kinds`), so a free app's call is never read for a purchase.
+    unconfirmed account is never assumed to be any type (D-722). The goal and steps come from
+    the script the call spoke: its campaign's (or the campaign it tested), else its line's
+    (D-1019), else the agent's own (`live_prompt_id`, else the latest saved). The moment
+    kinds the business cannot have come from its capability profile
+    (`withheld_moment_kinds`), so a free app's call is never read for a purchase.
     """
     async with tenant_session(tenant_id) as session:
         caps = await capabilities_for(session, tenant_id)
         row = (
             await session.execute(
                 text(
-                    "SELECT o.vertical_template, pv.structured_script "
+                    "SELECT o.vertical_template, COALESCE("
+                    "(SELECT g.script FROM campaigns g WHERE g.id = c.campaign_id "
+                    "  OR (c.campaign_id IS NULL AND c.id = ANY (g.test_call_ids)) LIMIT 1), "
+                    "(SELECT l.script FROM inbound_lines l WHERE l.id = c.inbound_line_id), "
+                    "pv.structured_script) "
                     "FROM agents a JOIN organizations o ON o.id = a.tenant_id "
+                    "LEFT JOIN calls c ON c.id = CAST(:cid AS uuid) AND c.tenant_id = a.tenant_id "
                     "LEFT JOIN prompt_versions pv "
                     "  ON pv.id = COALESCE(a.live_prompt_id, a.system_prompt_id) "
                     "WHERE a.id = :aid AND a.tenant_id = :tid"
                 ),
-                {"aid": agent_id, "tid": tenant_id},
+                {"aid": agent_id, "tid": tenant_id, "cid": call_id},
             )
         ).first()
     if row is None:
         return MomentsBrief()
-    vertical, script = row[0], row[1] if isinstance(row[1], dict) else {}
-    stages = script.get("stages")
-    steps = script.get("steps")
-    names: list[str] = []
-    if isinstance(stages, list) and stages:
-        names = [
-            _brief_text(s.get("name"), _BRIEF_STEP_CHARS) for s in stages if isinstance(s, dict)
-        ]
-    elif isinstance(steps, list):
-        names = [
-            _brief_text(s.get("instruction"), _BRIEF_STEP_CHARS)
-            for s in steps
-            if isinstance(s, dict)
-        ]
-    goal = _brief_text(script.get("goal"), 300) or _brief_text(script.get("outbound_purpose"), 300)
+    vertical, outline = row[0], script_outline(row[1])
     withheld = withheld_moment_kinds(
         takes_bookings=caps.takes_bookings.applies,
         takes_orders=caps.takes_orders.applies,
@@ -3016,9 +3004,9 @@ async def load_moments_brief(tenant_id: UUID, agent_id: UUID) -> MomentsBrief:
     return MomentsBrief(
         withheld_kinds=sorted(withheld),
         business_type=business_type_label(vertical) if vertical else "",
-        business_line=_brief_text(script.get("business_line"), 200),
-        agent_goal=goal,
-        script_steps=[name for name in names if name][:_BRIEF_MAX_STEPS],
+        business_line=outline.business_line,
+        agent_goal=outline.goal,
+        script_steps=list(outline.steps),
     )
 
 
@@ -4225,18 +4213,35 @@ async def _record_recording_notice(
         )
 
 
-#: The scripts whose opening a call may have spoken: its agent's live body, and the script of
-#: the inbound line or campaign (its own dial or its Test call) that placed it (D-1003).
-_WOVEN_SOURCES_SQL: Final = (
+#: The scripts a call may have spoken: its agent's live body, and the script of the inbound
+#: line or campaign (its own dial or its Test call) that placed it (D-1003).
+_SPOKEN_SCRIPTS_SQL: Final = (
     "SELECT (SELECT pv.body FROM prompt_versions pv "
     "  WHERE pv.id = COALESCE(a.live_prompt_id, a.system_prompt_id)), "
-    "(SELECT o.name FROM organizations o WHERE o.id = c.tenant_id), "
+    "(SELECT o.name FROM organizations o WHERE o.id = c.tenant_id), a.name, "
     "(SELECT l.script FROM inbound_lines l WHERE l.id = c.inbound_line_id), "
     "(SELECT g.script FROM campaigns g WHERE g.id = c.campaign_id "
     "  OR (c.campaign_id IS NULL AND c.id = ANY (g.test_call_ids)) LIMIT 1) "
     "FROM calls c JOIN agents a ON a.id = c.agent_id "
     "WHERE c.id = :cid AND c.tenant_id = :tid"
 )
+
+
+async def _spoken_scripts(tenant_id: UUID, call_id: UUID) -> tuple[str, str, list[str]]:
+    """The call's agent's name, its business's name, and each script it may have spoken,
+    compiled as the engine is given it."""
+    async with tenant_session(tenant_id) as session:
+        row = (
+            await session.execute(text(_SPOKEN_SCRIPTS_SQL), {"cid": call_id, "tid": tenant_id})
+        ).first()
+    if row is None:
+        return "", "", []
+    agent_body, business, agent, *holder_scripts = row
+    bodies = [str(agent_body)] if agent_body else []
+    for raw in holder_scripts:
+        if raw:
+            bodies.append(compile_call_script(CallScript.model_validate(raw)))
+    return str(agent or ""), str(business or ""), bodies
 
 
 async def _woven_notices(tenant_id: UUID, call_id: UUID) -> tuple[SaidNotices, ...]:
@@ -4248,19 +4253,9 @@ async def _woven_notices(tenant_id: UUID, call_id: UUID) -> tuple[SaidNotices, .
     stored sentence alone read every such call as "disclosure not played". Accepting a
     script's woven words is safe because the writer returns only words that say the notice,
     never a word match ("not recorded" holds the word and says none)."""
-    async with tenant_session(tenant_id) as session:
-        row = (
-            await session.execute(text(_WOVEN_SOURCES_SQL), {"cid": call_id, "tid": tenant_id})
-        ).first()
-    if row is None:
-        return ()
-    agent_body, business, *holder_scripts = row
-    bodies = [str(agent_body)] if agent_body else []
-    for raw in holder_scripts:
-        if raw:
-            bodies.append(compile_call_script(CallScript.model_validate(raw)))
+    _agent, business, bodies = await _spoken_scripts(tenant_id, call_id)
     found = (
-        said_notices(body, business=str(business or ""), placed=placed)
+        said_notices(body, business=business, placed=placed)
         for body in bodies
         for placed in (False, True)
     )
@@ -4887,12 +4882,30 @@ def _owes_usage(snapshot: ExecutionSnapshot) -> bool:
     return snapshot.cost is not None or _metered_by_attested_minute(snapshot)
 
 
+#: `meta.kind` of the row standing for a phone leg whose length the phone company never told us:
+#: no cost, so the money boards count it as not priced rather than free.
+_PHONE_UNHEARD_KIND: Final = "phone_leg_unheard"
+
+
 def _transferred_line(snapshot: ExecutionSnapshot, caller_s: Decimal) -> TransferredLine | None:
     """The legs of a call a person took on our own account's line (D-1097), or None. The client
     is billed the caller's whole leg, as on a line the engine rents us; this is what the part
     after the engine left costs us. A person who was reached for a time nobody stated is
-    costed at the longest it can have been: the rest of the caller's leg."""
+    costed at the longest it can have been: the rest of the caller's leg.
+
+    The business's own phone, rung in our loop's place, is the same two legs with the client billed
+    for none of them. One nobody stated a time for is not guessed at (`_PHONE_UNHEARD_KIND`)."""
     leg = snapshot.handoff
+    if (phone := snapshot.phone_leg) is not None:
+        engine_s, earlier_s = caller_s, Decimal(0)
+        if leg is not None and leg.engine_left_after_s is not None:
+            engine_s = min(Decimal(leg.engine_left_after_s), caller_s)
+            earlier_s = Decimal(leg.duration_s or 0)
+        person_s = Decimal(phone.person_s or 0)
+        line_s = Decimal(phone.caller_s) if phone.caller_s is not None else engine_s + person_s
+        return TransferredLine(
+            engine_s=engine_s, caller_s=max(line_s, engine_s), person_s=person_s + earlier_s
+        )
     if leg is None or leg.engine_left_after_s is None:
         return None
     engine_s = min(Decimal(leg.engine_left_after_s), caller_s)
@@ -4916,6 +4929,9 @@ async def _engine_minute_cost(
     """
     at = snapshot.ended_at or datetime.now(UTC)
     seconds = _billable_seconds(snapshot, tenant_id=tenant_id, call_id=call_id)
+    if snapshot.billing is not None and snapshot.billing.carrier_only:
+        # No agent was on it, so the call has no length of its own; the line was still paid for.
+        seconds = Decimal(snapshot.billing.billed_seconds or 0)
     transferred = _transferred_line(snapshot, seconds)
     async with tenant_session(tenant_id) as session:
         priced = await engine_minute_cost(
@@ -5158,6 +5174,27 @@ async def _call_row_began(
     return value if isinstance(value, datetime) else None
 
 
+#: Was the agent of an incoming call stopped when the call began: out of credit, held by the healer
+#: (`agents.inbound_silenced_at`), or the platform in a maintenance window, which puts its message
+#: on every answering agent as the drain begins and takes it off once the window has ended.
+_AGENT_WAS_STOPPED_SQL: Final = (
+    "SELECT EXISTS (SELECT 1 FROM calls c JOIN agents a ON a.id = c.agent_id "
+    "AND a.tenant_id = c.tenant_id WHERE c.id = :cid AND c.tenant_id = :tid "
+    "AND a.inbound_silenced_at <= :at) "
+    "OR EXISTS (SELECT 1 FROM platform_maintenance_windows w WHERE w.draining_since <= :at "
+    "AND (w.ended_at IS NULL OR w.ended_at > :at))"
+)
+
+
+async def _agent_was_stopped(
+    session: AsyncSession, *, tenant_id: UUID, call_id: UUID, at: datetime
+) -> bool:
+    found = await session.execute(
+        text(_AGENT_WAS_STOPPED_SQL), {"tid": tenant_id, "cid": call_id, "at": at}
+    )
+    return bool(found.scalar())
+
+
 async def _meter(tenant_id: UUID, call_id: UUID, snapshot: ExecutionSnapshot) -> int:
     """Write the cost ledger. Append-only (hard rule 4), so the guard against a
     double-run is a pre-check, not an upsert: a compensating entry is the only fix
@@ -5266,7 +5303,8 @@ async def _meter(tenant_id: UUID, call_id: UUID, snapshot: ExecutionSnapshot) ->
                 # them apart would let an operator's edit land between them and stamp a
                 # row whose two halves describe different configurations.
                 text(
-                    "SELECT a.tts_voice, a.llm_model, o.default_llm_model "
+                    "SELECT a.tts_voice, a.llm_model, o.default_llm_model, "
+                    "c.direction = 'inbound' "
                     "FROM calls c "
                     "LEFT JOIN agents a ON a.id = c.agent_id AND a.tenant_id = c.tenant_id "
                     "LEFT JOIN organizations o ON o.id = c.tenant_id "
@@ -5280,8 +5318,8 @@ async def _meter(tenant_id: UUID, call_id: UUID, snapshot: ExecutionSnapshot) ->
         # produce, so it is spelled as one absent triple rather than as a `None` guard
         # repeated at each use — three guards is three chances for one of them to answer
         # differently about the same row.
-        voice_id, agent_model, organization_model = (
-            config_row if config_row is not None else (None, None, None)
+        voice_id, agent_model, organization_model, inbound = (
+            config_row if config_row is not None else (None, None, None, False)
         )
         # THE RUNG A CALL IS METERED ON. There is one voice quality now (the single-tier
         # voice decision), so every call bills at the plan's BASE overage rate — a single
@@ -5362,7 +5400,15 @@ async def _meter(tenant_id: UUID, call_id: UUID, snapshot: ExecutionSnapshot) ->
             )
         ).first()
         if already:
-            return 0
+            return await _meter_what_came_late(
+                session,
+                tenant_id=tenant_id,
+                call_id=call_id,
+                snapshot=snapshot,
+                own_model=minute_cost.own_model if minute_cost is not None else None,
+                voice=voice,
+                minute_cost=minute_cost,
+            )
 
         duration_s = _billable_seconds(snapshot, tenant_id=tenant_id, call_id=call_id)
         transferred = _transferred_line(snapshot, duration_s)
@@ -5388,6 +5434,15 @@ async def _meter(tenant_id: UUID, call_id: UUID, snapshot: ExecutionSnapshot) ->
             or occurred_at - timedelta(seconds=float(duration_s))
         )
         on_us = await trial_covers(session, tenant_id=tenant_id, at=call_started_at)
+        # A caller told that the call cannot be taken was not served by the client's agent. Our
+        # cost is metered as on any call; the client's minutes are none, so nothing is charged,
+        # and an account out of credit is not driven further into debt by callers it turns away.
+        turned_away = snapshot.turned_away
+        if turned_away is None:
+            turned_away = bool(inbound) and await _agent_was_stopped(
+                session, tenant_id=tenant_id, call_id=call_id, at=call_started_at
+            )
+        client_s = Decimal(0) if turned_away else duration_s
         turns, agent_chars = await _agent_transcript(session, tenant_id=tenant_id, call_id=call_id)
         spoken_chars, spoken_source = spoken_characters(snapshot.tts_characters, agent_chars)
         meta = _json(
@@ -5398,6 +5453,7 @@ async def _meter(tenant_id: UUID, call_id: UUID, snapshot: ExecutionSnapshot) ->
                 # `occurred_at` (the call's END): every reader that splits trial from paid
                 # reads it through `trials.ON_TRIAL_ROW_SQL`.
                 TRIAL_COVERED_META_KEY: on_us,
+                **({"turned_away": True} if turned_away else {}),
                 # Which count the synthesis row and the fleet counters used (`spoken_characters`).
                 TTS_CHARACTERS_SOURCE_META_KEY: spoken_source,
                 # The engine's own count, null when it gave none: the speaking-rate board
@@ -5523,10 +5579,11 @@ async def _meter(tenant_id: UUID, call_id: UUID, snapshot: ExecutionSnapshot) ->
         minutes = _ledger_minutes(duration_s)
         # WHAT THE CLIENT IS BILLED FOR, which is not the measured minute above: whole
         # 30-second steps, rounded up (D-681). `minutes` stays the cost rows' quantity.
-        client_seconds = client_billed_seconds(duration_s, at=occurred_at)
-        client_minutes = client_billed_minutes(duration_s, at=occurred_at)
+        client_seconds = client_billed_seconds(client_s, at=occurred_at)
+        client_minutes = client_billed_minutes(client_s, at=occurred_at)
         rows: list[tuple[str, Decimal, Decimal | None]] = [
-            ("telephony_s", duration_s, _unit_price(cost.network_inr, duration_s)),
+            # Every reader of the client's minutes reads this row's quantity.
+            ("telephony_s", client_s, _unit_price(cost.network_inr, client_s)),
             ("platform_min", minutes, _unit_price(cost.platform_inr, minutes)),
             # Per MINUTE, not per second (D-638): a Saaras-priced leg divided per second is
             # ₹0.008333…, which NUMERIC(12,4) stores as 0.0083 — 0.4% light on every call.
@@ -5569,6 +5626,9 @@ async def _meter(tenant_id: UUID, call_id: UUID, snapshot: ExecutionSnapshot) ->
             (qty for unit_type, qty, _ in rows if unit_type == "tts_kchars"), Decimal("0")
         )
         ledger = [(unit_type, qty, unit_cost, meta) for unit_type, qty, unit_cost in rows]
+        if snapshot.phone_leg is not None and snapshot.phone_leg.person_s is None:
+            unheard = {**json.loads(meta), "kind": _PHONE_UNHEARD_KIND, "unit": "line_min"}
+            ledger.append(("other", Decimal(1), None, _json(unheard)))
         for position, used in enumerate(snapshot.backup_usage):
             served = {
                 **json.loads(meta),
@@ -5955,6 +6015,156 @@ async def _meter(tenant_id: UUID, call_id: UUID, snapshot: ExecutionSnapshot) ->
                 ),
             )
     return len(rows)
+
+
+#: `meta.kind` of a row adding what a report that came after its call was metered says was used
+#: beyond what was recorded then. `unit_type` is `other` with its unit named here, as for a
+#: backup: the call's own unit rows are one per call by a unique index.
+LATE_REPORT_META_KIND: Final = "late_report"
+
+#: What our cost rows of one call already hold, by who was paid and the unit: the call's own
+#: model and voice, each backup, and what earlier late reports added to either.
+_RECORDED_USE_SQL: Final = (
+    "SELECT CASE WHEN meta->>'kind' = :late THEN meta->>'paid_for' "
+    "WHEN meta->>'kind' = :backup THEN concat_ws(':', meta->>'backup_component', "
+    "meta->>'backup_provider', meta->>'backup_model') ELSE 'call' END, "
+    "CASE WHEN unit_type = 'other' THEN meta->>'unit' ELSE unit_type END, sum(qty) "
+    "FROM usage_events WHERE call_id = :cid AND tenant_id = :tid "
+    "AND (unit_type <> 'other' OR meta->>'kind' IN (:late, :backup)) GROUP BY 1, 2"
+)
+
+#: Tokens in one unit of each of the call's own model rows.
+_TOKENS_IN_UNIT: Final[Mapping[str, Decimal]] = {
+    "llm_ktok_in": _THOUSAND,
+    "llm_ktok_out": _THOUSAND,
+    LLM_CACHED_UNIT_TYPE: CACHED_TOKENS_PER_UNIT,
+}
+
+
+#: `meta.paid_for` of phone line minutes nobody had told us of when the call was metered.
+_LINE: Final = "phone_line"
+_STAMPED_LINE_SQL: Final = (
+    "SELECT max(CAST(meta->>'line_minutes' AS numeric)) FROM usage_events "
+    "WHERE call_id = :cid AND tenant_id = :tid AND meta->>'kind' IS DISTINCT FROM :late"
+)
+
+
+async def _meter_what_came_late(
+    session: AsyncSession,
+    *,
+    tenant_id: UUID,
+    call_id: UUID,
+    snapshot: ExecutionSnapshot,
+    own_model: str | None,
+    voice: VoiceTier,
+    minute_cost: MinuteCost | None = None,
+) -> int:
+    """Our cost for what a call used that nobody had reported when it was metered: a call closed
+    without its loop's last word is metered from the last account of it we held, and the report
+    may still come (`voice_service.record_report`, `_late_part`).
+
+    Compensating rows of the difference, so running it again finds no difference and writes
+    nothing; the caller holds the call's lock. The client's charge, minutes and caps are by the
+    call's length, which was known then, and do not move."""
+    recorded = {
+        (str(who), str(unit)): Decimal(qty)
+        for who, unit, qty in (
+            await session.execute(
+                text(_RECORDED_USE_SQL),
+                {
+                    "cid": call_id,
+                    "tid": tenant_id,
+                    "late": LATE_REPORT_META_KIND,
+                    "backup": BACKUP_USAGE_META_KIND,
+                },
+            )
+        ).all()
+    }
+    at = snapshot.ended_at or datetime.now(UTC)
+    owed: list[tuple[str, str, Decimal, Decimal | None]] = []
+
+    def owe(who: str, rows: Sequence[tuple[str, Decimal, Decimal | None]]) -> None:
+        for unit, qty, price in rows:
+            more = qty.quantize(_QTY_Q, rounding=ROUNDING) - recorded.get((who, unit), Decimal(0))
+            if more > 0:
+                owed.append((who, unit, more, price))
+
+    if own_model is not None:
+        rows = _own_model_rows(own_model, snapshot.llm_usage, tenant_id=tenant_id, call_id=call_id)
+        before = sum(
+            (recorded.get(("call", unit), Decimal(0)) * n for unit, n in _TOKENS_IN_UNIT.items()),
+            Decimal(0),
+        )
+        # An account of fewer tokens than we hold is an older one, not a correction.
+        if sum((qty * _TOKENS_IN_UNIT[unit] for unit, qty, _ in rows), Decimal(0)) > before:
+            owe("call", rows)
+    if snapshot.tts_characters is not None:
+        owe(
+            "call",
+            await _tts_cost_rows(
+                session,
+                tenant_id=tenant_id,
+                call_id=call_id,
+                voice=voice,
+                characters=snapshot.tts_characters,
+                engine_tts_inr=None,
+                at=at,
+            ),
+        )
+    for used in snapshot.backup_usage:
+        owe(
+            f"{used.component}:{used.provider}:{used.model}",
+            await _backup_rows(session, used, tenant_id=tenant_id, call_id=call_id, at=at),
+        )
+    if minute_cost is not None and minute_cost.line_minutes:
+        # The line's minutes are in the call's own minute row, so what is held of them is its stamp
+        # and what earlier late reports added.
+        stamped = await session.scalar(
+            text(_STAMPED_LINE_SQL),
+            {"cid": call_id, "tid": tenant_id, "late": LATE_REPORT_META_KIND},
+        )
+        recorded[_LINE, "line_min"] = recorded.get((_LINE, "line_min"), Decimal(0)) + Decimal(
+            stamped or 0
+        )
+        owe(_LINE, [("line_min", minute_cost.line_minutes, minute_cost.line_inr_per_min)])
+    for who, unit, qty, price in owed:
+        await session.execute(
+            text(
+                "INSERT INTO usage_events (id, tenant_id, call_id, unit_type, qty, "
+                "unit_cost_paid, occurred_at, meta, created_at) VALUES (:id, :tid, :cid, "
+                "'other', :qty, :cost, :at, CAST(:meta AS jsonb), now())"
+            ),
+            {
+                "id": uuid7(),
+                "tid": tenant_id,
+                "cid": call_id,
+                "qty": qty,
+                "cost": price,
+                "at": at,
+                "meta": _json(
+                    {
+                        "kind": LATE_REPORT_META_KIND,
+                        "paid_for": who,
+                        "unit": unit,
+                        "engine": snapshot.engine,
+                        "own_model": own_model if who == "call" else None,
+                    }
+                ),
+            },
+        )
+        spoken = unit == "tts_kchars" or (unit == "kchars" and f":{PLAN_BILLED_VOICE}:" in who)
+        if spoken:
+            await bump_cartesia_volume(
+                session,
+                month=ist_billing_month(at),
+                characters=qty * CHARS_PER_KCHAR,
+                call_minutes=Decimal(0),
+            )
+    if owed:
+        log.info(
+            "late_report_metered", extra={"call_id": str(call_id), "units": [o[1] for o in owed]}
+        )
+    return len(owed)
 
 
 @dataclass(frozen=True, slots=True)
@@ -6815,11 +7025,18 @@ _EXPIRED_CALLS_SQL = (
 #   * a row that never reached a terminal status — the terminal webhook was lost, so the
 #     call is stuck at `queued`/`ringing`/`in_progress` and NOTHING watches it:
 #     `EXTRACTION_OWED_SQL` only asks about calls already recorded `completed`;
-#   * a row recorded `completed` that carries neither a usage event nor a transcript turn
-#     — the status webhook landed and the pipeline behind it did not. Inside the listing
-#     window `_pipeline_settled` catches this (D-187); outside it, on an agent with no
-#     extraction schema and a tenant with no CRM endpoint, `report_stalled_pipeline` is
-#     silent too, because nothing was owed an extraction.
+#   * a row recorded `completed` whose pipeline did not finish: no usage event, or an
+#     extraction owed and never stored. The listing reaches a call by when it STARTED and
+#     `_pipeline_settled` believes it late only ten minutes after it ENDED, so a call longer
+#     than about twenty minutes is never repaired there. A pipeline stopped at the job
+#     timeout (arq does not retry one) after writing the transcript left such a call with no
+#     lead and no charge for good.
+#
+# A call still inside its ten minutes is not a candidate: asked about then, it would read as
+# settled and be set aside for `OUTSTANDING_PROBE_SET_ASIDE`.
+#
+# An unsent CRM event is left out on purpose: a client who adds an endpoint today would have
+# every call of the last day run again to announce it.
 #
 # `status = 'completed'` bounds the second clause rather than `status = ANY(terminal)`, and
 # that is the whole reason it is affordable: a `no_answer`, `busy` or `failed` call
@@ -6833,8 +7050,10 @@ _OUTSTANDING_CALLS_SQL = (
     "WHERE COALESCE(c.started_at, c.created_at) < now() - :after "
     "AND COALESCE(c.started_at, c.created_at) > now() - :horizon "
     "AND (c.status <> ALL(:terminal) OR (c.status = 'completed' "
-    "  AND NOT EXISTS (SELECT 1 FROM usage_events u WHERE u.call_id = c.id) "
-    "  AND NOT EXISTS (SELECT 1 FROM transcript_turns t WHERE t.call_id = c.id))) "
+    "  AND COALESCE(c.ended_at, c.created_at) < now() - :after "
+    "  AND (NOT EXISTS (SELECT 1 FROM usage_events u WHERE u.call_id = c.id) "
+    "    OR (NOT EXISTS (SELECT 1 FROM call_extractions e WHERE e.call_id = c.id) "
+    f"      AND {EXTRACTION_OWED_SQL})))) "
     "AND NOT (c.engine_call_id = ANY(CAST(:set_aside AS text[]))) "
     # A dial the engine never named holds our placeholder, which no engine can answer for:
     # asked anyway, it was a 404 counted as `outstanding_probe_incomplete` every sweep for a

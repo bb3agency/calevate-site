@@ -33,7 +33,7 @@ export function PutLineLive({ line, onLive }: { line: InboundLine; onLive?: () =
   return (
     <div className="space-y-2">
       <p className="text-body text-ink">
-        <span className="font-medium">{line.name}</span>{" "}
+        <span className="font-semibold">{line.name}</span>{" "}
         {state === "draft" ? "has nothing to say yet." : "is a draft. Callers hear nothing until it is live."}
       </p>
       <div className="flex flex-wrap items-center gap-2">

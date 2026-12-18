@@ -649,8 +649,7 @@ class Agent(PKMixin, TimestampMixin, Base):
     turn_silence_ms: Mapped[int | None] = mapped_column(Integer)
     end_call_on_finish: Mapped[bool | None] = mapped_column(Boolean)
     # The opening waits for the person who picked up to speak (D-871, D-958). The agent's own,
-    # with no account default: set by direction at creation
-    # (`call_handling.opening_waits_default`).
+    # with no account default: set at creation (`call_handling.OPENING_WAITS_DEFAULT`).
     opening_waits_for_caller: Mapped[bool] = mapped_column(
         Boolean, nullable=False, server_default="false"
     )
@@ -1471,8 +1470,9 @@ class PhoneNumber(PKMixin, TimestampMixin, Base):
     #: the VENDOR charges WHYB Voice: a price and a cost are different facts and the ledger
     #: needs both. NUMERIC, never float (hard rule 7).
     client_inr_per_month: Mapped[Decimal | None] = mapped_column(Numeric(12, 2))
-    # D-537, migration `d1e58c7a94f2`. Did WE buy this number from the voice engine, or is
-    # it the client's own connection on their own carrier account? The one column that
+    # D-537, migration `d1e58c7a94f2`. Do WE rent this number, from the voice engine or on a
+    # carrier account of ours (`engine/number_shapes.renting_carrier` tells which), or is it
+    # the client's own connection on their own carrier account? The one column that
     # separates the two commercial models, and the one every release path reads: releasing
     # at the vendor stops a monthly charge for the first and does nothing for the second.
     engine_owned: Mapped[bool] = mapped_column(

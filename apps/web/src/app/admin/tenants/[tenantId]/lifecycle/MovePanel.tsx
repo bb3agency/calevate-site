@@ -52,7 +52,7 @@ export function MovePanel({
   const blocked = copy.needsReason && reason.trim().length < 3;
 
   return (
-    <Section title={fixed ? `${copy.action} ${tenantName}` : `Move ${tenantName}`}>
+    <Section panel headingLevel={3} title={fixed ? `${copy.action} ${tenantName}` : `Move ${tenantName}`}>
       <form
         className="max-w-xl space-y-4"
         // Our own refusals are written beside each control; `noValidate` keeps a rule added
@@ -121,9 +121,11 @@ export function MovePanel({
               flickers to "Applying…" mid-request. */}
           <ActionButton
             type="submit"
+            // Amber and bordered, not red: it stops a business calling and can be undone.
+            variant={status === "suspended" ? "secondary" : "primary"}
             status={moveStatus}
             disabled={blocked || !write.allowed}
-            className="max-sm:w-full max-sm:justify-center"
+            className={`max-sm:w-full max-sm:justify-center ${status === "suspended" ? "border-warn-line! text-warn!" : ""}`}
           >
             {copy.action}
           </ActionButton>

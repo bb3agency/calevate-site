@@ -19,7 +19,7 @@ export function ResultsTab({ followUp }: { followUp: FollowUpOut }) {
 
   if (results.isLoading) return <Skeleton rows={4} label="Loading the results" />;
   const data = results.data;
-  if (!data) return <ProblemNotice error={results.error} onRetry={() => void results.refetch()} />;
+  if (!data) return <ProblemNotice what="The results did not load." error={results.error} onRetry={() => void results.refetch()} />;
 
   const summaries = new Map(followUp.steps.map((step) => [step.id, step.summary]));
   const rows: StepResult[] = data.steps.map((step) => ({
@@ -45,7 +45,7 @@ export function ResultsTab({ followUp }: { followUp: FollowUpOut }) {
           <ul className="flex flex-wrap gap-x-3 gap-y-0.5 text-meta text-ink-muted">
             {exits.map(([key, count]) => (
               <li key={key}>
-                {exitWords(key)} <span className="font-medium tabular-nums text-ink">{formatCount(count)}</span>
+                {exitWords(key)} <span className="font-semibold tabular-nums text-ink">{formatCount(count)}</span>
               </li>
             ))}
           </ul>
@@ -66,10 +66,10 @@ export function ResultsTab({ followUp }: { followUp: FollowUpOut }) {
           <span className="tabular-nums">{formatCount(data.finished)}</span>
         </Fact>
         <Fact label="Reached goal">
-          <span className="tabular-nums">{formatCount(data.goal_reached)}</span>
+          <span className={`tabular-nums ${data.goal_reached > 0 ? "font-semibold text-success" : ""}`}>{formatCount(data.goal_reached)}</span>
         </Fact>
       </dl>
-      <div className="border-y border-line">
+      <div>
         <DataTable label={`Each step, last ${data.days} days`} rows={rows} columns={columns} getRowId={(row) => row.step_id} />
       </div>
     </div>

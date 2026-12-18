@@ -122,6 +122,56 @@ describe("the operator's list of new numbers", () => {
     });
   });
 
+  it("says a suspension holds the client's calls out, and Check now clears it, whatever its step", async () => {
+    const application = {
+      status: "suspended",
+      reference: "app-1",
+      by_hand: false,
+      reason: null,
+      sent_at: "2026-12-10T06:00:00Z",
+      checked_at: "2026-12-12T06:00:00Z",
+      account_reference: null,
+    } as const;
+    const done = journey("t7", "Om Foods", "done", { application });
+    const { calls } = renderAdminPage(
+      <NewNumbersPage />,
+      board([done], { [`POST ${NEW_NUMBERS_PATH}/t7/application/check`]: done }),
+    );
+    const row = await screen.findByText(/its calls out are held/);
+    const item = row.closest("li")!;
+    expect(within(item).getByText("Our turn")).toBeTruthy();
+    expect(within(item).getByRole("button", { name: "Documents: Om Foods" })).toBeTruthy();
+    fireEvent.click(await ready("Check now: Om Foods"));
+    await waitFor(() =>
+      expect(
+        calls.some((call) => call.method === "POST" && call.path.endsWith("/t7/application/check")),
+      ).toBe(true),
+    );
+  });
+
+  it("opens the documents of a client that has no number yet, from its address", async () => {
+    window.history.pushState({}, "", "/admin/new-numbers?client=t8");
+    const unlisted = journey("t8", "Vani Schools", "send", { old_numbers: [] });
+    renderAdminPage(
+      <NewNumbersPage />,
+      board([], { [`${NEW_NUMBERS_PATH}/t8?engine=pipecat`]: detailOf(unlisted) }),
+    );
+    const drawer = await screen.findByRole("dialog", { name: "Documents" });
+    expect(await within(drawer).findByText("For Vani Schools.")).toBeTruthy();
+    expect(await within(drawer).findByRole("button", { name: "Send to Plivo" })).toBeTruthy();
+  });
+
+  it("says the business is not verified yet, and opens where that is done", async () => {
+    window.history.pushState({}, "", "/admin/new-numbers?client=t8");
+    const unlisted = journey("t8", "Vani Schools", "business", { old_numbers: [] });
+    renderAdminPage(
+      <NewNumbersPage />,
+      board([], { [`${NEW_NUMBERS_PATH}/t8?engine=pipecat`]: detailOf(unlisted, { papers: [] }) }),
+    );
+    const link = await screen.findByRole("link", { name: "Open its verification" });
+    expect(link.getAttribute("href")).toBe("/admin/tenants/t8/kyc");
+  });
+
   it("holds the send where the account must have a certificate we lack", async () => {
     const client = journey("t1", "Sri Clinic", "send", { account: "bolna", account_label: "Bolna" });
     renderAdminPage(

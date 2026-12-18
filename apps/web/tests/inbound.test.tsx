@@ -91,6 +91,7 @@ function line(over: Partial<InboundLine> = {}): InboundLine {
     version: 0,
     published_at: null,
     live: false,
+    awaits_put_live: false,
     actions_off: [],
     source_ids: [],
     numbers: [],
@@ -265,6 +266,19 @@ describe("one inbound line", () => {
     fireEvent.change(box, { target: { value: "​" } });
     fireEvent.click(within(box.closest("form") as HTMLElement).getByRole("button", { name: "Save" }));
     expect(await screen.findByText("Give the line a short name.")).toBeTruthy();
+  });
+
+  it.each([
+    ["shows what the line says first on calls it makes, once that is written", "Hello, ringing you back.", true],
+    ["offers no such part where none is written", "", false],
+  ])("%s", async (_name, placed, shown) => {
+    await renderClientPage(
+      <InboundLinePage params={Promise.resolve({ slug: "acme", lineId: LINE_ID })} />,
+      lineRoutes(line({ main_task: "Book visits.", script: { ...SCRIPT, outbound_opening_line: placed } })),
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Edit script" }));
+    await screen.findAllByText("First thing it says");
+    expect(screen.queryAllByText("First thing it says when it calls").length > 0).toBe(shown);
   });
 
   it("puts the keyboard back on the script once Pip's draft is discarded", async () => {
@@ -507,6 +521,19 @@ describe("one inbound line", () => {
     await waitFor(() => expect(screen.queryByRole("button", { name: "Put it live" })).toBeNull());
   });
 
+  it("says a live line's last change is not on calls yet, with the button that puts it there", async () => {
+    // As read after a reload: nothing on this page was refused, the line itself says so.
+    const behind = line({ main_task: "Book visits.", script: SCRIPT, live: true, awaits_put_live: true });
+    const rendered = await renderClientPage(
+      linePage(),
+      lineRoutes(behind, { [`POST /v1/inbound-lines/${LINE_ID}/publish`]: { ...behind, awaits_put_live: false } }),
+    );
+    expect(await screen.findByText("Last change not live")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Put it live" }));
+    await waitFor(() => expect(screen.queryByText("Last change not live")).toBeNull());
+    expect(writes(rendered.calls)[0]?.path).toBe(`/v1/inbound-lines/${LINE_ID}/publish`);
+  });
+
   it("keeps the header's Put it live away from a live line whose edit went live", async () => {
     const live = line({ main_task: "Book visits.", script: SCRIPT, live: true, published_at: "2026-11-16T05:00:00Z" });
     const rendered = await renderClientPage(
@@ -534,6 +561,41 @@ describe("one inbound line", () => {
     const fold = (await screen.findByRole("heading", { name: "Numbers" })).closest("section") as HTMLElement;
     expect(within(fold).queryByText("Not answering")).toBeNull();
     expect(within(fold).queryByRole("button", { name: "Put this line live" })).toBeNull();
+  });
+
+  it("says which number of a live line our calls do not reach, with the way to its page", async () => {
+    const current = line({
+      script: SCRIPT,
+      live: true,
+      numbers: [
+        { id: "num-1", e164: NUMBER.e164 },
+        { id: "num-2", e164: "+918041234568" },
+      ],
+    });
+    await renderClientPage(
+      linePage(),
+      lineRoutes(current, {
+        "/v1/campaigns/numbers": [NUMBER, { ...NUMBER, id: "num-2", e164: "+918041234568", answerable: false }],
+      }),
+    );
+    const fold = (await screen.findByRole("heading", { name: "Numbers" })).closest("section") as HTMLElement;
+    expect(await within(fold).findByText("Some calls do not reach this line yet.")).toBeTruthy();
+    expect(within(fold).getAllByText("Not answering")).toHaveLength(1);
+    expect(within(fold).getByText("Not answering").closest("li")?.textContent).toContain("+91 80412 34568");
+    expect(within(fold).getByRole("link", { name: "Check your numbers" }).getAttribute("href")).toBe("/c/acme/phone-number");
+  });
+
+  it("reads the account's numbers again once a line goes live, so they stop reading as set up", async () => {
+    const withNumber = line({ main_task: "Book visits.", script: SCRIPT, numbers: [{ id: "num-1", e164: NUMBER.e164 }] });
+    const rendered = await renderClientPage(
+      linePage(),
+      lineRoutes(withNumber, { [`POST /v1/inbound-lines/${LINE_ID}/publish`]: { ...withNumber, live: true } }),
+    );
+    const reads = () => rendered.calls.filter((c) => c.method === "GET" && c.path === "/v1/campaigns/numbers").length;
+    const button = await screen.findByRole("button", { name: "Put this line live" });
+    await waitFor(() => expect(reads()).toBe(1));
+    fireEvent.click(button);
+    await waitFor(() => expect(reads()).toBe(2));
   });
 
   it("says a live line's numbers answer nobody while its voice is not taking calls", async () => {

@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { focusManager } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { OPS_INR_LLM_PRICES } from "./fixtures/opsInrLlmPrices";
@@ -2942,6 +2942,19 @@ describe("the credentials panel", () => {
       "We could not read which credentials are installed",
     );
     expect(screen.queryByText("cartesia_api_key")).toBeNull();
+  });
+
+  it("keeps a key being typed when a later read of the list fails, and says the read failed", async () => {
+    const routes = configRoutes(SUPERADMIN);
+    renderAdminPage(<OpsConfigPage />, routes);
+    fireEvent.click((await screen.findAllByRole("button", { name: /^(Install|Rotate) / }))[0]!);
+    fireEvent.change(screen.getByLabelText("Reason"), { target: { value: "typed by hand" } });
+    routes[OPS_SECRETS_PATH] = problem(503, { title: "Service unavailable" });
+    act(() => {
+      window.dispatchEvent(new Event("visibilitychange"));
+    });
+    await screen.findByText("We could not read which credentials are installed");
+    expect(screen.getByLabelText("Reason")).toHaveProperty("value", "typed by hand");
   });
 
   it("says when a stored credential is inert because the environment sets it", async () => {

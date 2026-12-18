@@ -593,7 +593,7 @@ async def _store_saved_results(
                 text(
                     "UPDATE agent_test_cases SET last_result = CAST(:result AS jsonb), "
                     "last_error = NULL, last_run_at = now(), last_prompt_version = :version, "
-                    "updated_at = now() WHERE id = :id AND status = 'idle'"
+                    "updated_at = now() WHERE id = :id"
                 ),
                 {
                     "id": UUID(scenario.case_id),

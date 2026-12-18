@@ -6,7 +6,9 @@ import { UserMinus } from "lucide-react";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { Drawer } from "@/components/console/drawer";
 import { TypedConfirmation, confirmationMatches } from "@/components/typedConfirmation";
+import { StatusPill } from "@/components/console/statusPill";
 import {
+  Avatar,
   FIELD_INLINE,
   NoticeBox,
   ProblemNotice,
@@ -77,12 +79,18 @@ export function MemberRow({
   const wordMissing = !confirmationMatches(typed, "REMOVE");
 
   return (
-    <li className="space-y-2 py-3.5 sm:px-2">
+    <li className="space-y-2 py-3.5 first:pt-0 last:pb-0">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0 flex-1 basis-56">
+        <div className="flex min-w-0 flex-1 basis-72 gap-3">
+        <Avatar name={member.name} className="h-9 w-9" />
+        <div className="min-w-0 flex-1">
           {/* NOT falling back to the address when the name is null: the address is printed
               beneath anyway, and a fallback that duplicates it reads as two people. */}
-          <p className="text-body font-medium text-ink [overflow-wrap:anywhere]">{member.name ?? "Unnamed member"}</p>
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <p className="min-w-0 text-body font-semibold text-ink [overflow-wrap:anywhere]">{member.name ?? "Unnamed member"}</p>
+            {member.deactivated && <StatusPill tone="stop">Deactivated</StatusPill>}
+            {!member.email_verified && <StatusPill tone="warn">Not verified</StatusPill>}
+          </div>
           <p className="text-meta text-ink-muted [overflow-wrap:anywhere]">
             {member.email}
           </p>
@@ -93,18 +101,19 @@ export function MemberRow({
               : `${member.leads_assigned} lead${member.leads_assigned === 1 ? "" : "s"} assigned`}
           </p>
           {!member.email_verified && (
-            <p className="mt-0.5 text-meta text-warn">
+            <p className="mt-0.5 max-w-prose text-meta text-ink-muted">
               This address has never been verified by them — our notices may not be reaching
               it.
             </p>
           )}
           {member.deactivated && (
-            <p className="mt-0.5 text-meta text-warn">
+            <p className="mt-0.5 max-w-prose text-meta text-ink-muted">
               This person is deactivated platform-wide, so they are refused at sign-in. They
               still hold a membership here until it is removed, but they never count as the
               owner who keeps this account manageable.
             </p>
           )}
+        </div>
         </div>
 
         <div className="flex shrink-0 flex-wrap items-center gap-2 max-sm:w-full">

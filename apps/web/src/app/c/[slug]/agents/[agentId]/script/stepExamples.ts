@@ -57,11 +57,6 @@ export function isBlank(examples: Examples): boolean {
   return examples.turns.every((t) => !t.trim()) && !examples.confused.trim() && !examples.stuck.trim() && !examples.busy.trim();
 }
 
-/** Has the step any examples written, in any language. */
-export function hasExamples(all: Record<string, StepExamples> | undefined): boolean {
-  return exampleLanguages(all).length > 0;
-}
-
 /** The languages a step has examples in, in the order given first, then any others. */
 export function exampleLanguages(all: Record<string, StepExamples> | undefined, order: readonly string[] = []): string[] {
   const written = Object.keys(all ?? {}).filter((tag) => !isBlank(examplesIn(all, tag) ?? EMPTY_EXAMPLES));
@@ -108,10 +103,6 @@ export const exampleField = {
   turn: (tag: string, i: number) => `examples-${tag}-turn-${i}`,
   moment: (tag: string, m: Moment) => `examples-${tag}-${m}`,
 };
-
-export function isExampleField(field: string): boolean {
-  return field.startsWith("examples-");
-}
 
 const length = (text: string) => [...text].length;
 

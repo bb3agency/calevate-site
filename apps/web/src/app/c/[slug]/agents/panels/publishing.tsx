@@ -15,7 +15,6 @@ import Link from "next/link";
 import { formatINR, formatIST, NOTICE_BAR, NOTICE_BASE, SECONDARY_BUTTON_SM } from "@/components/ui";
 import { SettingRow } from "@/components/console/settingRow";
 import { TEXT_ACTION } from "@/components/console/section";
-import { useSectionLink } from "@/components/console/settingsLayout";
 
 import { voiceTierRate, type PendingChange, type PendingState } from "@/lib/api/publishing";
 
@@ -34,30 +33,22 @@ export function stagedScript(state: PendingState): PendingChange | undefined {
  *
  * Renders nothing when nothing is waiting; the "Live" line in the header says the rest.
  */
-export function PendingBanner({ state }: { state: PendingState }) {
-  // Through the tabs' own unsaved-edits guard when drawn inside the workspace.
-  const script = useSectionLink("script");
+export function PendingBanner({ state, onPutLive }: { state: PendingState; onPutLive: () => void }) {
   if (!state.has_pending) return null;
   return (
     <div role="status" data-notice="warn" className={`${NOTICE_BASE} ${NOTICE_BAR.warn}`}>
       <p className="font-semibold">Changes waiting to go live</p>
-      <ul className="mt-2 divide-y divide-line border-y border-line">
+      <ul className="mt-1 divide-y divide-line">
         {state.pending.map((change) => (
           <PendingRow key={change.field} change={change} />
         ))}
       </ul>
       <p className="mt-2 text-meta text-ink-muted">Callers hear the old version until then.</p>
-      {/* The next step is a button, not a sentence pointing at the top of the page: the
-          Script tab holds the change and its own Put it live (ux-writing, feedback-patterns). */}
-      {stagedScript(state) && script && (
-        <Link
-          href={script.href}
-          onClick={script.onClick}
-          scroll={false}
-          className={`${SECONDARY_BUTTON_SM} mt-3 w-full justify-center sm:w-auto`}
-        >
+      {/* Opens the header's own Put it live, which says what it does before it does it. */}
+      {stagedScript(state) && (
+        <button type="button" onClick={onPutLive} className={`${SECONDARY_BUTTON_SM} mt-3 max-sm:w-full`}>
           Review and put live
-        </Link>
+        </button>
       )}
     </div>
   );
@@ -71,9 +62,9 @@ export function PendingBanner({ state }: { state: PendingState }) {
 function PendingRow({ change }: { change: PendingChange }) {
   return (
     <li className="py-2">
-      <p className="font-medium">{change.headline}</p>
-      <p className="mt-1 text-xs">{change.why}</p>
-      <p className="mt-1 text-xs text-ink-muted">Waiting since {formatIST(change.staged_at)}</p>
+      <p className="text-body font-semibold">{change.headline}</p>
+      <p className="text-meta">{change.why}</p>
+      <p className="text-meta text-ink-muted">Waiting since {formatIST(change.staged_at)}</p>
     </li>
   );
 }

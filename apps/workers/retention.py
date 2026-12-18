@@ -113,6 +113,7 @@ from apps.api.compliance.processor_erasure import (
 )
 from apps.api.compliance.rights_desk import answer_with_completed_erasure
 from apps.api.compliance.subject_calls import SUBJECT_CALLS_SQL
+from apps.api.compliance.tenant_erasure import REQUIRED_STATUS, withdraw_open_erasure
 from apps.api.core.alerting import alert
 from apps.api.core.logging import get_logger
 from apps.api.db.base import uuid7
@@ -446,6 +447,8 @@ _EMPTY_TOTALS: Mapping[str, int] = {
     "copilot_memories": 0,
     # Pip's answer outcomes and thumbs (D-937), on the same `copilot_memory` clock.
     "copilot_outcomes": 0,
+    # Pip's activity log, background tasks, routine runs and plans, on the same clock.
+    "copilot_work": 0,
     # Copilot CONVERSATION turns (migration c7e0b2a94f13, D-540) deleted on the tenant's
     # own `transcript` clock — the founder's decision, "the same clock as call
     # transcripts", so it shares a category rather than getting one. Counted apart from
@@ -793,6 +796,21 @@ SELECT r.data_category, r.ttl_days, r.action,
       OR EXISTS (
       SELECT 1 FROM copilot_answer_outcomes qo
       WHERE qo.created_at < now() - make_interval(days => r.ttl_days))
+      -- What Pip did (`_COPILOT_WORK_SQL`), each predicate as its statement has it.
+      OR EXISTS (
+      SELECT 1 FROM copilot_actions wa
+      WHERE wa.created_at < now() - make_interval(days => r.ttl_days))
+      OR EXISTS (
+      SELECT 1 FROM copilot_routine_runs wr
+      WHERE wr.created_at < now() - make_interval(days => r.ttl_days))
+      OR EXISTS (
+      SELECT 1 FROM copilot_jobs wj
+      WHERE wj.created_at < now() - make_interval(days => r.ttl_days)
+        AND wj.status NOT IN ('queued', 'running'))
+      OR EXISTS (
+      SELECT 1 FROM copilot_plans wp
+      WHERE wp.created_at < now() - make_interval(days => r.ttl_days)
+        AND wp.status NOT IN ('approved', 'running'))
     -- What an AGENT remembers about a CALLER between calls (D-507). `occurred_at` is the
     -- clock, not `created_at` and not `updated_at`: it is when the caller said the thing,
     -- which is what the notice they were given is about. Dating from `updated_at` would
@@ -1266,6 +1284,42 @@ WHERE id IN (
   ORDER BY created_at LIMIT :batch)
 """
 
+# What Pip did for this account (D-694, D-893): its activity log, background tasks, routine
+# runs and finished plans, on the same clock. Each holds sentences about the account's
+# callers with the numbers redacted and the names left in, which no erasure by number can
+# find, so a clock is the only thing that ends them short of closing the account.
+#
+# A task or plan still under way is left for the sweep after it finishes.
+_COPILOT_WORK_SQL: Final = {
+    "copilot_actions": """
+DELETE FROM copilot_actions
+WHERE id IN (
+  SELECT id FROM copilot_actions WHERE created_at < :cutoff
+  ORDER BY created_at LIMIT :batch)
+""",
+    "copilot_routine_runs": """
+DELETE FROM copilot_routine_runs
+WHERE id IN (
+  SELECT id FROM copilot_routine_runs WHERE created_at < :cutoff
+  ORDER BY created_at LIMIT :batch)
+""",
+    "copilot_jobs": """
+DELETE FROM copilot_jobs
+WHERE id IN (
+  SELECT id FROM copilot_jobs
+  WHERE created_at < :cutoff AND status NOT IN ('queued', 'running')
+  ORDER BY created_at LIMIT :batch)
+""",
+    "copilot_plans": """
+DELETE FROM copilot_plans
+WHERE id IN (
+  SELECT id FROM copilot_plans
+  WHERE created_at < :cutoff AND status NOT IN ('approved', 'running')
+  ORDER BY created_at LIMIT :batch)
+""",
+}
+
+
 # COPILOT CONVERSATION TURNS (migration c7e0b2a94f13) on the tenant's own `transcript`
 # clock — the founder's decision that a console conversation is kept no longer than a call
 # transcript, so it reuses that category rather than adding a seventh.
@@ -1690,6 +1744,10 @@ async def _apply_one(
             session, _COPILOT_OUTCOME_SQL, {"cutoff": cutoff}
         )
         counts["deferred"] += int(deferred)
+        for statement in _COPILOT_WORK_SQL.values():
+            swept, deferred = await _sweep_in_batches(session, statement, {"cutoff": cutoff})
+            counts["copilot_work"] += swept
+            counts["deferred"] += int(deferred)
         return counts
 
     if category == "kb":
@@ -2590,15 +2648,52 @@ async def _erase_voice_calls(session: AsyncSession, *, call_ids: Sequence[UUID])
         await session.execute(text(_VOICE_CALL_ERASE_SQL), {"ids": list(call_ids)})
 
 
-#: Pip's activity log names the lead or call it acted on in `object_id`, and its sentence,
-#: arguments and Undo states can carry that person's name ("Change this lead's name to
-#: ..."). Redaction on write removes digits, not names, so the ids are the predicate. A
-#: waiting approval is expired with its arguments, so it can no longer run, and the Undo
+#: Pip's activity rows about this person. A row names the lead or call it acted on in
+#: `object_id`, and an act on something else names them inside: a call-back is filed under the
+#: call-back's id with the lead in its arguments, a list of leads under nothing at all, a
+#: number somebody typed under the list it went on. So the ids and the digits are looked for in
+#: everything the row holds. The names those rows carry are what makes them this person's:
+#: redaction on write removes digits, not names.
+_COPILOT_ACTION_SUBJECT_MATCH = """
+(
+  EXISTS (
+    SELECT 1 FROM unnest(CAST(:ids AS text[])) AS person(id)
+    WHERE strpos(concat_ws(' ', a.object_id, a.args_redacted::text, a.prior_state::text,
+                           a.result_state::text, a.pending_args::text), person.id) > 0)
+  OR (CAST(:digits AS text) <> '' AND strpos(regexp_replace(
+        concat_ws(' ', a.summary, a.refusal_reason, a.args_redacted::text, a.prior_state::text,
+                  a.result_state::text, a.pending_args::text), '[^0-9]', '', 'g'),
+      CAST(:digits AS text)) > 0)
+)
+"""
+#: The background tasks that acted on this person, or whose words hold their number. The
+#: result says what was done and to whom; a task still running is stopped, so it cannot write
+#: one after the certificate. First, while the activity rows still name the person.
+_COPILOT_JOB_ERASE_SQL = f"""
+UPDATE copilot_jobs SET
+    goal = :mark,
+    result = CASE WHEN result IS NULL THEN NULL ELSE :mark END,
+    progress = '[]'::jsonb,
+    finished_at = CASE WHEN status IN ('queued', 'running') THEN now() ELSE finished_at END,
+    status = CASE WHEN status IN ('queued', 'running') THEN 'cancelled' ELSE status END,
+    updated_at = now()
+WHERE id IN (
+  SELECT j.id FROM copilot_jobs j
+  WHERE j.goal <> :mark
+    AND (EXISTS (SELECT 1 FROM copilot_actions a
+                 WHERE a.job_id = j.id AND {_COPILOT_ACTION_SUBJECT_MATCH})
+         OR (CAST(:digits AS text) <> '' AND strpos(regexp_replace(
+               concat_ws(' ', j.goal, j.result, j.progress::text), '[^0-9]', '', 'g'),
+             CAST(:digits AS text)) > 0))
+  LIMIT :batch)
+"""
+#: A waiting approval is expired with its arguments, so it can no longer run, and the Undo
 #: states go so an Undo cannot write an erased name back.
-_COPILOT_ACTION_ERASE_SQL = """
+_COPILOT_ACTION_ERASE_SQL = f"""
 UPDATE copilot_actions SET
     summary = CASE WHEN summary IS NULL THEN NULL ELSE :mark END,
-    args_redacted = CASE WHEN args_redacted IS NULL THEN NULL ELSE '{}'::jsonb END,
+    refusal_reason = CASE WHEN refusal_reason IS NULL THEN NULL ELSE :mark END,
+    args_redacted = CASE WHEN args_redacted IS NULL THEN NULL ELSE '{{}}'::jsonb END,
     prior_state = NULL,
     result_state = NULL,
     pending_args = NULL,
@@ -2606,28 +2701,40 @@ UPDATE copilot_actions SET
     decided_at = CASE WHEN status = 'pending_approval' THEN now() ELSE decided_at END,
     status = CASE WHEN status = 'pending_approval' THEN 'expired' ELSE status END,
     updated_at = now()
-WHERE ((object_type = 'lead' AND object_id = ANY(:leads))
-       OR (object_type = 'call' AND object_id = ANY(:calls)))
-  AND (summary IS DISTINCT FROM :mark OR prior_state IS NOT NULL OR result_state IS NOT NULL
-       OR pending_args IS NOT NULL OR args_redacted <> '{}'::jsonb)
+WHERE id IN (
+  SELECT a.id FROM copilot_actions a
+  WHERE {_COPILOT_ACTION_SUBJECT_MATCH}
+    AND (a.summary <> :mark OR a.refusal_reason <> :mark OR a.args_redacted <> '{{}}'::jsonb
+         OR a.prior_state IS NOT NULL OR a.result_state IS NOT NULL
+         OR a.pending_args IS NOT NULL)
+  LIMIT :batch)
+"""
+#: A plan for a set of people holds the change in words somebody typed (a call-back's note).
+#: Its targets are lead ids, which the erased lead no longer names; they go with the plan.
+_COPILOT_PLAN_ERASE_SQL = """
+DELETE FROM copilot_plans WHERE id IN (
+  SELECT id FROM copilot_plans
+  WHERE CAST(:digits AS text) <> ''
+    AND strpos(regexp_replace(concat_ws(' ', title, why, lens_text, args::text),
+                              '[^0-9]', '', 'g'), CAST(:digits AS text)) > 0
+  LIMIT :batch)
 """
 
 
 async def _erase_copilot_actions(
-    session: AsyncSession, *, lead_ids: Sequence[UUID], call_ids: Sequence[UUID]
-) -> int:
-    """Empty Pip's activity rows about these leads and calls. Returns the row count."""
-    if not lead_ids and not call_ids:
-        return 0
-    result = await session.execute(
-        text(_COPILOT_ACTION_ERASE_SQL),
-        {
-            "mark": REDACTED_MARK,
-            "leads": [str(lead) for lead in lead_ids],
-            "calls": [str(call) for call in call_ids],
-        },
-    )
-    return int(rowcount_of(result) or 0)
+    session: AsyncSession, *, phone: str, lead_ids: Sequence[UUID], call_ids: Sequence[UUID]
+) -> None:
+    """Empty Pip's activity rows and tasks about this person, and drop plans naming their
+    number."""
+    digits = "".join(character for character in phone if character.isdigit())[-10:]
+    params = {
+        "mark": REDACTED_MARK,
+        "ids": [str(found) for found in (*lead_ids, *call_ids)],
+        "digits": digits,
+    }
+    await _delete_in_batches(session, _COPILOT_JOB_ERASE_SQL, params)
+    await _delete_in_batches(session, _COPILOT_ACTION_ERASE_SQL, params)
+    await _delete_in_batches(session, _COPILOT_PLAN_ERASE_SQL, {"digits": digits})
 
 
 async def _erase_handoff_briefs(session: AsyncSession, *, call_ids: Sequence[UUID]) -> int:
@@ -3082,10 +3189,9 @@ async def execute_deletion_request(ctx: dict[str, Any], payload: dict[str, Any])
                 {"ids": list(leads)},
             )
 
-        # What Pip did about this person's leads and calls, by their ids (the log holds a
-        # name where a number was redacted away).
+        # What Pip did about this person: its activity log, background tasks and plans.
         await _erase_copilot_actions(
-            session, lead_ids=[*{*leads, *linked_leads}], call_ids=list(calls)
+            session, phone=phone, lead_ids=[*{*leads, *linked_leads}], call_ids=list(calls)
         )
         # What the team wrote about this person (W7.2): free prose that may name them.
         # By call as well as by lead, for a note filed under one of these calls.
@@ -3263,7 +3369,7 @@ async def execute_deletion_request(ctx: dict[str, Any], payload: dict[str, Any])
                 "calls": "phone numbers, recording pointer and summary cleared",
                 "booked_dials": (
                     f"{dials_recalled} booked call(s) to this person not yet connected "
-                    "asked to be called off at the voice platform before they ring"
+                    "asked to be called off before they ring"
                 ),
                 "recordings": (
                     f"{recordings_destroyed} audio file(s) destroyed in object storage; "
@@ -3404,9 +3510,9 @@ async def execute_deletion_request(ctx: dict[str, Any], payload: dict[str, Any])
                 f"{MANUAL_ERASURE_SENTENCE}"
             )
             proof["engine_deletion"] = "unconfirmed_pending_vendor_api"
-        # Calls carried on our own carrier before D-763, and that carrier's recordings of
-        # them (D-668): quoted in the telephony task for the written request, the one
-        # erasure path left for them now that no carrier client remains.
+        # Calls carried on our own carrier, and a former carrier's recordings of some of them
+        # (D-668): quoted in the telephony task for the written request, because no carrier
+        # gives a way to delete one call's record.
         carrier_call_ids = sorted(
             {str(row[1]) for row in vendor_call_ids if row[1] is not None}
             | {str(row[2]) for row in vendor_call_ids if row[2] is not None}
@@ -3780,6 +3886,32 @@ async def _erase_tenant_leads(session: AsyncSession, *, tenant_id: UUID) -> tupl
         leads_erased += len(lead_ids)
 
 
+async def _end_intake_and_connections(session: AsyncSession) -> tuple[int, int]:
+    """Switch off this account's lead sources and delete its sign-ins to other services.
+    Returns (sources, connections). Both statements are scoped by RLS."""
+    sources = await session.execute(
+        text("UPDATE inbound_webhooks SET active = false, updated_at = now() WHERE active")
+    )
+    connections = await session.execute(text("DELETE FROM integration_credentials"))
+    return int(rowcount_of(sources) or 0), int(rowcount_of(connections) or 0)
+
+
+async def clear_erased_account(session: AsyncSession, *, tenant_id: UUID) -> dict[str, int]:
+    """End what an already erased account still has open. Call it only for one whose
+    `deleted_at` is set, on its own tenant session.
+
+    `execute_tenant_erasure` does this for every account it erases; an account erased by a
+    release that did not has sources still taking people's details in. Those leads arrived
+    after the certificate, so they are anonymized here too. Nothing to do costs two
+    statements: the leads are read only when a source was found open.
+    """
+    sources, connections = await _end_intake_and_connections(session)
+    leads = 0
+    if sources:
+        leads, _ = await _erase_tenant_leads(session, tenant_id=tenant_id)
+    return {"lead_sources": sources, "connections": connections, "leads": leads}
+
+
 #: Does this account hold anything under the knowledge-upload prefix? Scoped by RLS like
 #: every other read here — the question is about THIS tenant, and `LIMIT 1` because the
 #: answer is only ever "is it worth a list call". The first run's spoken brief is stored
@@ -3842,6 +3974,14 @@ async def execute_tenant_erasure(ctx: dict[str, Any], payload: dict[str, Any]) -
     request_id = UUID(str(payload["request_id"]))
 
     async with tenant_session(tenant_id) as session:
+        # The account's row first, locked to commit, so a reopening waits for this run or is
+        # seen by it. Checked before anything is erased: an object-store deletion does not come
+        # back when a later statement finds the account open and rolls the transaction back.
+        # NO KEY, so rows that only reference the account are still written meanwhile.
+        status = await session.scalar(
+            text("SELECT status FROM organizations WHERE id = :tid FOR NO KEY UPDATE"),
+            {"tid": tenant_id},
+        )
         row = (
             await session.execute(
                 # Locked to commit, as `execute_deletion_request` is: a re-driven copy
@@ -3856,6 +3996,9 @@ async def execute_tenant_erasure(ctx: dict[str, Any], payload: dict[str, Any]) -
             return "not_found"
         if row[0] is not None:
             return "already_completed"
+        if status != REQUIRED_STATUS:
+            await withdraw_open_erasure(session, tenant_id=tenant_id)
+            return "account_open"
 
         counts, held_until = await _erase_tenant_calls(
             session, tenant_id=tenant_id, request_id=request_id
@@ -3916,6 +4059,25 @@ async def execute_tenant_erasure(ctx: dict[str, Any], payload: dict[str, Any]) -
         # typed, so it destroys every row rather than matching any.
         turns = await session.execute(text("DELETE FROM copilot_conversation_turns"))
         counts["copilot_turns_erased"] = int(rowcount_of(turns) or 0)
+        # What our own operators' console assistant holds from looking at this account: its
+        # answers can name the account's callers, and the Undo states hold its settings. The
+        # activity row stays as the record of what an operator did.
+        await session.execute(
+            text("DELETE FROM admin_copilot_conversation_turns WHERE viewing_tenant_id = :tid"),
+            {"tid": tenant_id},
+        )
+        await session.execute(
+            text("DELETE FROM admin_copilot_memories WHERE viewing_tenant_id = :tid"),
+            {"tid": tenant_id},
+        )
+        await session.execute(
+            text(
+                "UPDATE admin_copilot_actions SET summary = CASE WHEN summary IS NULL THEN NULL "
+                "ELSE :mark END, args_redacted = NULL, prior_state = NULL, result_state = NULL, "
+                "undoable_until = NULL, updated_at = now() WHERE viewing_tenant_id = :tid"
+            ),
+            {"tid": tenant_id, "mark": REDACTED_MARK},
+        )
         # AND THE FILES PEOPLE ATTACHED TO PIP (D-781), the objects before the rows, by the
         # account's whole prefix so an object whose row never landed goes too. A deployment
         # with no uploads bucket can hold none; one that once had rows and lost its bucket
@@ -4152,9 +4314,24 @@ async def execute_tenant_erasure(ctx: dict[str, Any], payload: dict[str, Any]) -
         # `deleted_at` stays NULL, no certificate is written, arq retries — which is
         # `StorageUnavailableError`'s shape on the recordings arm, for its reason.
         counts["indexed_documents_purged"] = await purge_tenant_index(session, tenant_id=tenant_id)
+        # THE OTHER WAY RECORDS ARRIVE: a form, a portal or an advert goes on posting people's
+        # names and numbers to the address it was given, and each would be a new lead on an
+        # account whose certificate says it holds none. Off, the address answers as one that
+        # never existed. And the client's own sign-ins to other services (its sheet, its
+        # calendar, its payment account), which are credentials for nothing from here.
+        sources, connections = await _end_intake_and_connections(session)
+        counts["lead_sources_closed"] = sources
+        counts["connections_deleted"] = connections
         # BEFORE the mark, in the same transaction: see `_WITHDRAW_ROUTES_SQL`. An
         # erased account must stop acquiring caller records, and this is the half of
         # that which is ours to perform.
+        from apps.api.agents.service import retire_erased_account_agents
+
+        # Read off the routes, so before they are withdrawn; after the outbox scrub above, which
+        # would delete the promise.
+        counts["engine_agents_retiring"] = await retire_erased_account_agents(
+            session, tenant_id=tenant_id
+        )
         withdrawn = await session.execute(text(_WITHDRAW_ROUTES_SQL), {"tid": tenant_id})
         counts["engine_routes_withdrawn"] = int(rowcount_of(withdrawn) or 0)
 
@@ -4191,8 +4368,17 @@ async def execute_tenant_erasure(ctx: dict[str, Any], payload: dict[str, Any]) -
                 "engine_agent_routes": (
                     f"{counts['engine_routes_withdrawn']} voice-platform routing entr(ies) "
                     "withdrawn, so no further call reaching this account's agents is "
-                    "recorded here; removing the agents at the voice platform and "
-                    "releasing the telephone numbers are manual steps with those vendors"
+                    f"recorded here; {counts['engine_agents_retiring']} agent(s) asked to be "
+                    "removed where they ran, and the telephone numbers given up by the "
+                    "account's closure, neither of which this certificate confirms"
+                ),
+                "lead_sources": (
+                    f"{counts['lead_sources_closed']} lead source(s) switched off, so a form "
+                    "or portal still sending people's details to this account is refused"
+                ),
+                "connections": (
+                    f"{counts['connections_deleted']} saved sign-in(s) to the client's own "
+                    "other services deleted"
                 ),
                 "calls": "phone numbers, recording pointer and summary cleared",
                 "recordings": (
@@ -4306,8 +4492,8 @@ async def execute_tenant_erasure(ctx: dict[str, Any], payload: dict[str, Any]) -
         # every pending message of this tenant.
         dials_recalled = await enqueue_erasure_recall(session, tenant_id=tenant_id, call_ids=None)
         proof["actions"]["booked_dials"] = (
-            f"{dials_recalled} booked call(s) not yet connected asked to be called off at "
-            "the voice platform before they ring"
+            f"{dials_recalled} booked call(s) not yet connected asked to be called off "
+            "before they ring"
         )
 
         # THE OBLIGATIONS, RECORDED (D-433). No vendor call is made from here:
@@ -4351,8 +4537,8 @@ async def execute_tenant_erasure(ctx: dict[str, Any], payload: dict[str, Any]) -
                 "not confirmed deleted yet; a person asks for it and records the answer on the "
                 "erasure task"
             )
-        # OUR FORMER CARRIER (before D-763): every call it connected for this client, by its
-        # own id. `carrier_call_id` is never cleared by an erasure arm, so it is still here.
+        # THE CARRIER: every call it connected for this client, by its own id.
+        # `carrier_call_id` is never cleared by an erasure arm, so it is still here.
         carrier_call_ids = [
             str(ref)
             for ref in (

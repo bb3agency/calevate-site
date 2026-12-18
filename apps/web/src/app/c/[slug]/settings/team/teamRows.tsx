@@ -10,6 +10,7 @@ import { RowMenu } from "@/components/arc/menu";
 import { TEXT_ACTION_DANGER } from "@/components/console/section";
 import { StatusPill } from "@/components/console/statusPill";
 import { FIELD_INLINE, NoticeBox, formatIST } from "@/components/ui";
+import { agentInitial } from "@/lib/agentColour";
 import { lookup } from "@/lib/lookup";
 import {
   ROLE_COPY,
@@ -72,7 +73,7 @@ export function IssuedInvite({ invitation }: { invitation: CreatedInvitation }) 
       infoLabel="sending an invitation again"
     >
       <p>Works once, until {formatIST(invitation.expires_at)}.</p>
-      <p>Not there? Check spam, or Send again below.</p>
+      <p>Not there? Check spam, or Send again.</p>
     </NoticeBox>
   );
 }
@@ -146,17 +147,29 @@ function RoleControl({
   );
 }
 
+/** A person's initial, round: an agent's mark is a square with a speech corner (`AgentMark`). */
+function PersonMark({ name }: { name: string | null | undefined }) {
+  return (
+    <span
+      aria-hidden
+      className="inline-flex size-8 shrink-0 select-none items-center justify-center rounded-full bg-brand-soft text-[13px] font-semibold leading-none text-brand-strong"
+    >
+      {agentInitial(name)}
+    </span>
+  );
+}
+
 function NameCell({ row, ctx }: { row: TeamRow; ctx: TeamTableContext }) {
   if (row.kind === "invite") {
     // The whole address (D-436): an owner must be able to see the address they typed is
     // the one they meant, and to tell two invites at one domain apart.
     return (
       <span className="block min-w-0">
-        <span className="break-all font-mono text-ink">{row.invitation.email}</span>
+        <span className="font-mono text-ink [overflow-wrap:anywhere]">{row.invitation.email}</span>
         {/* "Invited" is a state the row is in until they accept, so it reads as one beside
             a member's name would; the expiry is its detail. */}
-        <span className="mt-0.5 flex flex-wrap items-center gap-x-2 text-meta text-ink-muted">
-          <StatusPill>Invited</StatusPill>
+        <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-meta text-ink-muted">
+          <StatusPill tone="warn">Invited</StatusPill>
           <span>expires {formatIST(row.invitation.expires_at)}</span>
         </span>
       </span>
@@ -164,13 +177,17 @@ function NameCell({ row, ctx }: { row: TeamRow; ctx: TeamTableContext }) {
   }
   const isMe = ctx.myId !== null && row.member.id === ctx.myId;
   return (
-    <span className="block min-w-0 [overflow-wrap:anywhere]">
-      <span className="text-ink">{row.member.name ?? "Unnamed member"}</span>
-      {isMe && <span className="ml-1.5 text-meta text-ink-faint">(you)</span>}
-      {ctx.showEmail && row.email && (
-        // Wrapped rather than cut: on a phone this is the only place the address shows.
-        <span className="block text-meta text-ink-muted md:hidden">{row.email}</span>
-      )}
+    <span className="flex min-w-0 items-center gap-2.5">
+      <PersonMark name={row.member.name} />
+      <span className="block min-w-0 [overflow-wrap:anywhere]">
+        <span className="font-semibold text-ink">{row.member.name ?? "Unnamed member"}</span>
+        {isMe && <span className="ml-1.5 text-meta text-ink-faint">(you)</span>}
+        {ctx.showEmail && row.email && (
+          // Under the name at every width: an invitation has only an address, so a column of
+          // its own stood half empty and cut both short. Wrapped rather than cut.
+          <span className="block text-meta font-normal text-ink-muted">{row.email}</span>
+        )}
+      </span>
     </span>
   );
 }
@@ -282,7 +299,7 @@ function InviteButtons({
   who: string;
 }) {
   return (
-    <span className="hidden flex-wrap items-center justify-end gap-2 sm:flex">
+    <span className="hidden items-center justify-end gap-4 sm:flex">
       <ActionButton
         variant="secondary-sm"
         status={statusFor(ctx.resendStatus, row.invitation.id)}
@@ -290,7 +307,8 @@ function InviteButtons({
         onClick={() => ctx.onResend(row.invitation)}
         aria-label={`Send the invitation to ${who} again`}
         successLabel="Sent"
-        className="whitespace-nowrap"
+        // The button's own `max-w-full` is circular in a column sized to its content.
+        className="max-w-none! shrink-0 whitespace-nowrap"
       >
         Send again
       </ActionButton>
@@ -315,23 +333,12 @@ function InviteButtons({
 
 export function teamColumns(ctx: TeamTableContext): DataColumn<TeamRow>[] {
   return [
-    { id: "name", header: "Name", cell: (row) => <NameCell row={row} ctx={ctx} /> },
-    ...(ctx.showEmail
-      ? [
-          {
-            id: "email",
-            header: "Email",
-            hideBelow: "md" as const,
-            cell: (row: TeamRow) =>
-              row.kind === "member" ? (
-                <span className="text-ink-muted">{row.email ?? "—"}</span>
-              ) : null,
-          },
-        ]
-      : []),
+    { id: "name", header: "Name", width: "grow", cell: (row) => <NameCell row={row} ctx={ctx} /> },
     {
       id: "role",
       header: "Role",
+      // Its sentences ("Only another owner can change yours.") beside a name that grows.
+      className: "sm:min-w-52",
       renderHeader: () => (
         <span className="inline-flex items-center gap-1">
           Role
@@ -349,6 +356,7 @@ export function teamColumns(ctx: TeamTableContext): DataColumn<TeamRow>[] {
       id: "actions",
       header: "Actions",
       align: "right",
+      width: "fit",
       cell: (row) => <ActionsCell row={row} ctx={ctx} />,
     },
   ];

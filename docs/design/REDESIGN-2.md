@@ -1,5 +1,9 @@
 # UI redesign #2: brief
 
+> **Converted screens follow `docs/design/redesign-whyb/HOW-TO-CONVERT.md` instead (D-1129, 14 Dec 2026)**: white panels on a
+> cool canvas rather than "no box by default", soft chips, a deep green main button. This file still holds for campaigns
+> and for every screen not yet converted.
+
 Started 10 Oct 2026. The founder's verdict on the client console: it "looks like AI slop".
 Their example was the agent Advanced tab, "Actions during the call", and its New action
 form. They said most client-facing screens look the same way. Client panels come first,

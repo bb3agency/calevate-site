@@ -113,7 +113,7 @@ export default function IndustriesPage() {
                     {industry.fields.map((field) => (
                       <li
                         key={field}
-                        className="rounded-full border border-line bg-surface px-3 py-1 text-sm font-medium text-ink-muted"
+                        className="rounded-lg border border-line bg-surface px-3 py-1 text-sm font-medium text-ink-muted"
                       >
                         {field}
                       </li>
@@ -127,7 +127,7 @@ export default function IndustriesPage() {
                     on this tint. */}
                 <Reveal
                   as="section"
-                  className="rounded-2xl border border-brand/40 bg-brand-soft/30 p-5 sm:p-6 dark:bg-brand-strong/10"
+                  className="rounded-xl border border-brand/40 bg-brand-soft/30 p-5 sm:p-6 dark:bg-brand-strong/10"
                 >
                   <h3 className="text-base font-semibold text-ink">What you receive</h3>
                   <ul className="mt-3 flex flex-wrap gap-2">

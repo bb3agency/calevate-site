@@ -4,7 +4,9 @@ import Link from "next/link";
 
 import { DataTable, type DataColumn } from "@/components/console/dataTable";
 import { EmptyState } from "@/components/console/emptyState";
-import { PageHeader } from "@/components/console/pageHeader";
+import { PageTop } from "@/components/console/pageTop";
+import { PageStack, Panel } from "@/components/console/panel";
+import { Section } from "@/components/console/section";
 import { STATE_DOT, StatusPill } from "@/components/console/statusPill";
 import { ProblemNotice, RestrictionNote, Skeleton, formatCount } from "@/components/ui";
 import { useFollowUps, type FollowUpSummaryOut } from "@/lib/api/followUps";
@@ -68,7 +70,11 @@ export function FollowUpsScreen() {
 
   const refused = me.data !== undefined && !me.data.permissions.includes("leads:read");
   if (refused) {
-    return <RestrictionNote reason="Only people who can see leads can see Follow-ups." />;
+    return (
+      <Panel>
+        <RestrictionNote reason="Only people who can see leads can see Follow-ups." />
+      </Panel>
+    );
   }
 
   const columns: DataColumn<FollowUpSummaryOut>[] = [
@@ -80,7 +86,7 @@ export function FollowUpsScreen() {
         <div className="min-w-0">
           <Link
             href={href(`/c/${slug}/follow-ups/${row.id}`)}
-            className="font-medium text-ink underline-offset-2 after:absolute after:inset-0 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+            className="font-semibold text-ink underline-offset-2 after:absolute after:inset-0 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
           >
             {row.name}
           </Link>
@@ -104,7 +110,7 @@ export function FollowUpsScreen() {
             {wordsFor(STATUS_WORDS, row.status)}
           </StatusPill>
           {row.has_unpublished_changes && row.status !== "draft" && (
-            <span className="text-meta text-ink-muted">Changes not published</span>
+            <span className="text-meta text-warn">Changes not published</span>
           )}
         </span>
       ),
@@ -127,34 +133,54 @@ export function FollowUpsScreen() {
     },
   ];
 
+  const on = (rows ?? []).filter((row) => row.status === "live").length;
+  const running = (rows ?? []).reduce((sum, row) => sum + row.counts.running + row.counts.waiting, 0);
+  const reached = (rows ?? []).reduce((sum, row) => sum + row.counts.goal_30d, 0);
+
   return (
-    <div className="max-w-4xl space-y-8 pb-12">
-      <PageHeader
-        description="Steps each lead goes through on its own: calls, waits, messages."
+    <PageStack>
+      <PageTop
+        summary={
+          <>
+            Steps each lead goes through on its own: calls, waits, messages.
+            {rows?.length ? (
+              <>
+                {" "}
+                <b>{formatCount(on)} on</b>, {formatCount(running)} running now, {formatCount(reached)} reached the goal in 30 days.
+              </>
+            ) : null}
+          </>
+        }
         actions={write.allowed ? <NewFollowUpButton /> : undefined}
       />
 
-      <RestrictionNote reason={write.reason} />
+      <Panel className="empty:hidden">
+        <RestrictionNote reason={write.reason} />
+      </Panel>
 
-      {list.error && <ProblemNotice error={list.error} onRetry={() => void list.refetch()} />}
-      <div className="border-y border-line">
-        {list.isLoading ? (
-          <div className="py-4">
-            <Skeleton rows={4} label="Loading your Follow-ups" />
-          </div>
-        ) : !rows ? null : rows.length ? (
+      {list.error && (
+        <Panel>
+          <ProblemNotice what="Your Follow-ups did not load." error={list.error} onRetry={() => void list.refetch()} />
+        </Panel>
+      )}
+      {list.isLoading ? (
+        <Panel>
+          <Skeleton rows={4} label="Loading your Follow-ups" />
+        </Panel>
+      ) : !rows ? null : rows.length ? (
+        <Section panel title="Your Follow-ups">
           <DataTable label="Your Follow-ups" rows={rows} columns={columns} getRowId={(row) => row.id} />
-        ) : (
-          <EmptyState
-            message="No Follow-ups yet."
-            hint={write.allowed ? "Pick a ready-made one below, or describe your own to Pip." : undefined}
-          />
-        )}
-      </div>
+        </Section>
+      ) : (
+        <EmptyState
+          message="No Follow-ups yet."
+          hint={write.allowed ? "Pick a ready-made one below, or describe your own to Pip." : undefined}
+        />
+      )}
 
       {write.allowed && rows && (
         <Starters session={session} href={href} taken={new Set(rows.flatMap((row) => (row.starter ? [row.starter] : [])))} />
       )}
-    </div>
+    </PageStack>
   );
 }

@@ -6,8 +6,10 @@ import { useState } from "react";
 import { Receipt } from "lucide-react";
 
 import { ActionButton, useActionFeedback, type FeedbackStatus } from "@/components/arc/feedback";
+import { Panel } from "@/components/console/panel";
+import { Section } from "@/components/console/section";
+import { StatusPill } from "@/components/console/statusPill";
 import {
-  Card,
   MonoValue,
   NoticeBox,
   ProblemNotice,
@@ -48,8 +50,16 @@ import { Why } from "@/components/why";
  */
 export function PlatformFeeCard({ session }: { session: Session }) {
   const fee = usePlatformFee(session);
-  if (fee.isLoading) return <Skeleton rows={2} label="Loading the platform fee" />;
-  if (fee.error) return <ProblemNotice error={fee.error} onRetry={() => void fee.refetch()} />;
+  if (fee.isLoading || fee.error)
+    return (
+      <Panel>
+        {fee.isLoading ? (
+          <Skeleton rows={2} label="Loading the platform fee" />
+        ) : (
+          <ProblemNotice error={fee.error} onRetry={() => void fee.refetch()} />
+        )}
+      </Panel>
+    );
   if (!fee.data) return null;
   if (!fee.data.enabled && fee.data.charges.length === 0) return null;
   return <FeeBody session={session} fee={fee.data} />;
@@ -135,7 +145,7 @@ function FeeBody({ session, fee }: { session: Session; fee: PlatformFee }) {
   };
 
   return (
-    <Card title="Monthly platform fee">
+    <Section panel title="Monthly platform fee">
       <div className="space-y-4">
         {amount ? (
           <div>
@@ -173,7 +183,7 @@ function FeeBody({ session, fee }: { session: Session; fee: PlatformFee }) {
         )}
 
         {owed && (
-          <div className="flex flex-wrap items-end justify-between gap-4 rounded-md border border-line p-4">
+          <div className="flex flex-wrap items-end justify-between gap-4 border-t border-line pt-4">
             <div className="space-y-1">
               <p className="text-meta text-ink-muted">{feeMonth(owed.period)}</p>
               <p className="text-title font-semibold">{formatPayableINR(owed.amount_inr)}</p>
@@ -193,6 +203,8 @@ function FeeBody({ session, fee }: { session: Session; fee: PlatformFee }) {
             </div>
             <div className="w-full space-y-2 sm:w-auto [&>button]:w-full [&>button]:justify-center sm:[&>button]:w-auto">
               <ActionButton
+                // The page's filled button is Add credit, except while this is what stops calls.
+                variant={fee.outbound_paused ? "primary" : "secondary"}
                 status={payStatus}
                 successLabel="Paid"
                 pendingLabel={stage.at === "verifying" ? "Checking the payment" : undefined}
@@ -260,14 +272,18 @@ function FeeBody({ session, fee }: { session: Session; fee: PlatformFee }) {
                   <td className="whitespace-nowrap py-2 pr-3 text-right tabular-nums">
                     {formatPayableINR(charge.amount_inr)}
                   </td>
-                  <td className="py-2">{feeStatusCopy(charge.status).label}</td>
+                  <td className="py-2">
+                    <StatusPill wrap tone={feeStatusCopy(charge.status).tone}>
+                      {feeStatusCopy(charge.status).label}
+                    </StatusPill>
+                  </td>
                 </tr>
               ))}
             </tbody>
           </table>
         )}
       </div>
-    </Card>
+    </Section>
   );
 }
 

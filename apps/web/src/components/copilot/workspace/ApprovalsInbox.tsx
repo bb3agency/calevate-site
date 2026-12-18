@@ -57,7 +57,7 @@ export function ApprovalsInbox({ session }: { session: Session }) {
   return (
     <>
     {said}
-    <ul className="divide-y divide-line border-y border-line" aria-label="Waiting for your approval">
+    <ul className="-my-2 divide-y divide-line border-y border-line" aria-label="Waiting for your approval">
       {rows.map((row) => (
         <ApprovalRow key={row.id} session={session} row={row} onResult={setResult} />
       ))}
@@ -98,10 +98,10 @@ function ApprovalRow({
         className="press flex w-full min-w-0 items-start gap-3 px-1 py-3.5 text-left hover:bg-ink/[0.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
       >
         <span className="min-w-0 flex-1">
-          <span className="block break-words text-sm font-medium text-ink [overflow-wrap:anywhere]">
+          <span className="block break-words text-body font-semibold text-ink [overflow-wrap:anywhere]">
             {row.summary ?? "A change waiting for you"}
           </span>
-          <span className="mt-0.5 block text-xs text-ink-muted">
+          <span className="mt-0.5 block text-meta text-ink-muted">
             Asked {formatIST(row.created_at)}
             {row.job_id !== null ? " · from a background task" : ""}
           </span>
@@ -154,7 +154,7 @@ function ApprovalRow({
           )}
           {preview.data !== undefined && (
             <>
-              <p className="text-sm font-medium text-ink">{preview.data.title}</p>
+              <p className="text-body font-semibold text-ink">{preview.data.title}</p>
               {preview.data.still_applies ? (
                 <dl className="grid grid-cols-1 gap-x-4 gap-y-2 text-sm sm:grid-cols-[8rem_minmax(0,1fr)]">
                   <dt className="text-ink-faint">What changes</dt>

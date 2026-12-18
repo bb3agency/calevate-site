@@ -1,14 +1,15 @@
 "use client";
 
-import { Section } from "@/components/console/section";
-
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState, type ReactNode } from "react";
 
 import { SectionEditor, stepProblem } from "@/components/businessProfile/SectionEditor";
 import { ConfirmDialog } from "@/components/confirmDialog";
-import { SettingRow, SettingRows } from "@/components/console/settingRow";
+import { PageTop } from "@/components/console/pageTop";
+import { InOrder, PageColumns, PageStack, Panel } from "@/components/console/panel";
+import { Section } from "@/components/console/section";
+import { StatusPill } from "@/components/console/statusPill";
 import { SegmentedControl, type SegmentedOption } from "@/components/interior/segmented-control";
 import { ProblemNotice, RestrictionNote, Skeleton } from "@/components/ui";
 import { useAgentLanguageChoices } from "@/lib/api/agentLanguages";
@@ -17,11 +18,13 @@ import {
   STEPS_MODE,
   draftFromProfile,
   setupHref,
+  stepStates,
   stepsFor,
   useBusinessProfile,
   wordingFacts,
   type BusinessProfile,
   type ProfileDraft,
+  type SectionId,
 } from "@/lib/api/businessProfile";
 import { useWriteAccess } from "@/lib/api/hooks";
 import { useClientRealm } from "@/lib/api/session";
@@ -33,6 +36,7 @@ import { SetupChecklist } from "../../SetupChecklist";
 import { BusinessCopySection } from "./BusinessCopySection";
 import { ProfileSection } from "./ProfileSection";
 import { SetupWizard } from "./SetupWizard";
+import { StepList } from "./StepList";
 
 const MODES: SegmentedOption[] = [
   { value: "all", label: "All answers" },
@@ -68,18 +72,36 @@ export function BusinessProfileScreen() {
   const [pending, setPending] = useState<string | null>(null);
   const go = (mode: string) =>
     router.replace(mode === STEPS_MODE ? setupHref(href) : href("/settings/business"), { scroll: false });
+  // The same read both ways make, from the cache.
+  const read = useBusinessProfile(session);
+  const answers = read.data?.setup.steps;
   return (
-    <div className="space-y-5">
-      <SegmentedControl
-        label="How to answer"
-        options={MODES}
-        value={steps ? STEPS_MODE : "all"}
-        onValueChange={(mode) => {
-          if (mode === (steps ? STEPS_MODE : "all")) return;
-          if (drafts.current.size > 0) setPending(mode);
-          else go(mode);
-        }}
-        fill
+    <PageStack>
+      <PageTop
+        summary={
+          answers ? (
+            <>
+              <b>
+                {answers.filter((step) => step.state === "done").length} of {answers.length} answers given.
+              </b>{" "}
+              Your agents answer with these.
+            </>
+          ) : undefined
+        }
+        summaryPending={read.isPending}
+        actions={
+          <SegmentedControl
+            label="How to answer"
+            options={MODES}
+            value={steps ? STEPS_MODE : "all"}
+            onValueChange={(mode) => {
+              if (mode === (steps ? STEPS_MODE : "all")) return;
+              if (drafts.current.size > 0) setPending(mode);
+              else go(mode);
+            }}
+            fill
+          />
+        }
       />
       <UnsavedRegistry.Provider value={registry}>
         {steps ? <SetupWizard /> : <AllAnswers />}
@@ -103,7 +125,7 @@ export function BusinessProfileScreen() {
           <p>Your changes to the business profile have not been saved.</p>
         </ConfirmDialog>
       ) : null}
-    </div>
+    </PageStack>
   );
 }
 
@@ -146,16 +168,20 @@ function AllAnswers() {
     apply: noFill,
   });
 
-  if (profile.isPending) return <Skeleton rows={8} />;
-  if (profile.isError)
-    return <ProblemNotice error={profile.error} onRetry={() => void profile.refetch()} />;
+  if (profile.isPending || profile.isError)
+    return (
+      <Panel>
+        {profile.isPending ? (
+          <Skeleton rows={8} />
+        ) : (
+          <ProblemNotice error={profile.error} onRetry={() => void profile.refetch()} />
+        )}
+      </Panel>
+    );
   return (
-    <>
-      <Profile profile={profile.data} href={href} canWrite={write.allowed} reason={write.reason} />
-      <div className="mt-5 max-w-3xl">
-        <BusinessCopySection session={session} canWrite={write.allowed} />
-      </div>
-    </>
+    <Profile profile={profile.data} href={href} canWrite={write.allowed} reason={write.reason}>
+      <BusinessCopySection session={session} canWrite={write.allowed} />
+    </Profile>
   );
 }
 
@@ -164,70 +190,116 @@ function Profile({
   href,
   canWrite,
   reason,
+  children,
 }: {
   profile: BusinessProfile;
   href: (path: string) => string;
   canWrite: boolean;
   reason: string | null;
+  /** Under the topics, which "Your examples" points back up to. */
+  children: ReactNode;
 }) {
   // Seeded once; each section saves its own topic, and this draft keeps whatever is
   // being typed in the other sections.
   const [draft, setDraft] = useState<ProfileDraft>(() => draftFromProfile(profile));
   const saved = draftFromProfile(profile);
   const languages = useAgentLanguageChoices(useClientRealm().session);
+  const states: Partial<Record<SectionId, "done" | "skipped" | "todo">> = stepStates(profile);
+  const blocking = new Set<SectionId>(profile.blockers.map((blocker) => blocker.step));
+  const sections = [...stepsFor(profile.wording), FACTS_SECTION];
 
   return (
-    <div className="max-w-3xl space-y-5">
+    <>
       {reason && <RestrictionNote reason={reason} />}
-      <SetupChecklist />
-
-      <Section title="Your business">
-        <SettingRows>
-          <SettingRow
-            label="Business name"
-            value={<span className="break-words">{profile.business_name}</span>}
-          />
-          <SettingRow
-            label="Legal name"
-            hint="From your verification."
-            value={
-              profile.legal_name ? (
-                <span className="break-words">{profile.legal_name}</span>
-              ) : (
-                <Link
-                  href={href("/verify-business")}
-                  className="font-medium text-brand-strong hover:underline touch:inline-flex touch:min-h-11 touch:items-center"
-                >
-                  Verify your business
-                </Link>
-              )
-            }
-          />
-        </SettingRows>
-      </Section>
-
-      {[...stepsFor(profile.wording), FACTS_SECTION].map((step) => (
-        <ProfileSection
-          key={step.id}
-          step={step}
-          draft={draft}
-          saved={saved}
-          canWrite={canWrite}
-          onDraft={setDraft}
-          problem={stepProblem(draft, step.id)}
-          render={(errorAt) => (
-            <SectionEditor
-              step={step.id}
-              draft={draft}
-              onChange={setDraft}
-              disabled={!canWrite}
-              errorAt={errorAt}
-              wording={profile.wording}
-              languages={languages}
-            />
-          )}
-        />
-      ))}
-    </div>
+      <PageColumns
+        mixed
+        stickySide
+        side={
+          <InOrder place={2}>
+            <div className="flex flex-col gap-(--panel-gap)">
+              <Section panel title="Your business">
+                <dl className="space-y-3">
+                  <div>
+                    <dt className="text-meta text-ink-muted">Business name</dt>
+                    <dd className="text-body font-semibold text-ink [overflow-wrap:anywhere]">{profile.business_name}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-meta text-ink-muted">Legal name</dt>
+                    <dd className="text-body font-semibold text-ink [overflow-wrap:anywhere]">
+                      {profile.legal_name ?? (
+                        <Link
+                          href={href("/verify-business")}
+                          className="font-medium text-brand-strong hover:underline touch:inline-flex touch:min-h-11 touch:items-center"
+                        >
+                          Verify your business
+                        </Link>
+                      )}
+                    </dd>
+                    <dd className="text-meta text-ink-muted">From your verification.</dd>
+                  </div>
+                </dl>
+              </Section>
+              {/* Only where it stands beside the answers: in one column it would be one more
+                  screenful before the first of them. */}
+              <nav aria-label="Jump to an answer" className="hidden @4xl:block">
+                <Panel>
+                  <StepList
+                    items={sections.map((step) => ({
+                      id: step.id,
+                      label: step.short,
+                      state: states[step.id],
+                      needed: blocking.has(step.id),
+                    }))}
+                    onPick={(id) => document.getElementById(`answers-${id}`)?.scrollIntoView({ block: "start" })}
+                  />
+                </Panel>
+              </nav>
+            </div>
+          </InOrder>
+        }
+      >
+        <InOrder place={1}>
+          <Panel className="empty:hidden">
+            <SetupChecklist />
+          </Panel>
+        </InOrder>
+        <InOrder place={3}>
+          <div className="flex flex-col gap-(--panel-gap)">
+            {sections.map((step) => (
+              <div key={step.id} id={`answers-${step.id}`} className="scroll-mt-5">
+                <ProfileSection
+                  step={step}
+                  draft={draft}
+                  saved={saved}
+                  canWrite={canWrite}
+                  onDraft={setDraft}
+                  problem={stepProblem(draft, step.id)}
+                  mark={<AnswerMark state={states[step.id]} needed={blocking.has(step.id)} />}
+                  render={(errorAt) => (
+                    <SectionEditor
+                      step={step.id}
+                      draft={draft}
+                      onChange={setDraft}
+                      disabled={!canWrite}
+                      errorAt={errorAt}
+                      wording={profile.wording}
+                      languages={languages}
+                    />
+                  )}
+                />
+              </div>
+            ))}
+            {children}
+          </div>
+        </InOrder>
+      </PageColumns>
+    </>
   );
+}
+
+function AnswerMark({ state, needed }: { state?: "done" | "skipped" | "todo"; needed: boolean }) {
+  if (needed) return <StatusPill tone="warn">Needed</StatusPill>;
+  if (state === "done") return <StatusPill tone="ok">Done</StatusPill>;
+  if (state === "skipped") return <StatusPill>Skipped</StatusPill>;
+  return null;
 }

@@ -16,7 +16,7 @@ export const REFRESH_REQUEST = "Refresh my examples from my current business det
  * callers (each judgement must quote the owner's words): asking again would read the same
  * details, so the owner is pointed at the details instead. A save rewrites them by itself.
  */
-export const NEEDS_DETAILS = "Add what your business offers below to get examples.";
+export const NEEDS_DETAILS = "Add what your business offers above to get examples.";
 
 /**
  * YOUR EXAMPLES (D-827). The examples shown in empty fields across the dashboard, the
@@ -28,11 +28,12 @@ export const NEEDS_DETAILS = "Add what your business offers below to get example
 export function BusinessCopySection({ session, canWrite }: { session: Session; canWrite: boolean }) {
   const copy = useBusinessCopy(session);
   return (
-    <Section title="Your examples">
+    <Section panel title="Your examples">
       <SettingRows>
         <SettingRow
           label="Last refreshed"
           hint="Sample text for empty boxes. Yours never changes."
+          className="py-0!"
           value={<span aria-live="polite">{lastRefreshed(copy.data, copy.isPending, copy.isError)}</span>}
           control={
             <AskAssistant

@@ -20,13 +20,15 @@
  * refused by the server with the reason, which renders here as the error.
  */
 
-import { useId, useRef, useState } from "react";
+import { useId, useRef, useState, type ReactNode } from "react";
 import { KeyRound } from "lucide-react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { ConfirmDialog } from "@/components/confirmDialog";
-import { Section, TEXT_ACTION_DANGER } from "@/components/console/section";
+import { PageColumns, Panel } from "@/components/console/panel";
+import { Section, TEXT_ACTION, TEXT_ACTION_DANGER } from "@/components/console/section";
 import { IconTile } from "@/components/console/iconTile";
+import { StatusPill } from "@/components/console/statusPill";
 import { ServiceLogo } from "@/components/console/serviceLogo";
 import { FieldMessage, useFormValidation } from "@/components/formValidation";
 import { PasswordInput } from "@/components/passwordInput";
@@ -45,6 +47,7 @@ import {
   useCreateCredential,
   useCredentials,
   useDeleteCredential,
+  useReplaceCredential,
   useTestCredential,
   type CredentialTest,
   type IntegrationCredential,
@@ -91,12 +94,15 @@ export function ConnectedAccounts({
   session,
   canWrite,
   canConnect = canWrite,
+  children,
 }: {
   session: Session;
   canWrite: boolean;
   /** Connecting, replacing or removing an account is the owner's (`integrations.connect`):
    * a view-as operator may check one, never connect or disconnect it. */
   canConnect?: boolean;
+  /** Stands between the accounts and WhatsApp, whose set-up is long: where results go. */
+  children?: ReactNode;
 }) {
   const creds = useCredentials(session);
   const status = useConnectionsStatus(session);
@@ -111,6 +117,7 @@ export function ConnectedAccounts({
   const [tested, setTested] = useState<{ id: string; result: CredentialTest } | null>(null);
   const [pendingDelete, setPendingDelete] = useState<IntegrationCredential | null>(null);
   const [adding, setAdding] = useState(false);
+  const [replacing, setReplacing] = useState<string | null>(null);
   const [addKind, setAddKind] = useState<KeyKind>("aisensy");
   const keysRef = useRef<HTMLDivElement>(null);
 
@@ -146,107 +153,17 @@ export function ConnectedAccounts({
       </p>
     ) : null;
 
-  // A WhatsApp connected through Meta is shown and disconnected in its own section above;
+  // A WhatsApp connected through Meta is shown and disconnected in its own section;
   // deleting its key here would leave that section saying "Connected" with nothing to send with.
   const keys =
     creds.data?.filter(
       (c) => !SIGN_IN_KINDS.includes(c.kind) && c.non_secret?.connected_via !== "embedded_signup",
     ) ?? [];
 
-  return (
-    <div className="space-y-10">
+  const keysPanel = (
+    <div ref={keysRef}>
       <Section
-        title="Accounts your agents use"
-        description="Connect each one once. Every agent can then use it on calls."
-      >
-        {/* Both reads decide each row: without the status, every service would read "Not
-            available yet" while it loads or after it failed, which is a false statement. */}
-        {creds.isPending || status.isPending ? (
-          <Skeleton rows={4} />
-        ) : creds.isError ? (
-          <ProblemNotice error={creds.error} onRetry={() => void creds.refetch()} />
-        ) : status.isError ? (
-          <ProblemNotice error={status.error} onRetry={() => void status.refetch()} />
-        ) : (
-          <ul className="divide-y divide-line border-y border-line">
-            {SIGN_IN.map((s) => {
-              const available = status.data?.[s.kind] === true;
-              const mine = creds.data.filter((c) => c.kind === s.kind);
-              // Nothing to press and nothing connected: a status line, not a dead button.
-              const unavailable = !available && mine.length === 0;
-              return (
-                <li key={s.kind} className="flex flex-col gap-2 py-4 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
-                  <div className="flex min-w-0 items-start gap-4">
-                    <IconTile service={s.kind} />
-                    <div className="min-w-0">
-                      <p className="text-body font-medium text-ink">{s.label}</p>
-                      <p className="text-meta text-ink-muted">{s.what}</p>
-                      {unavailable ? <p className="mt-0.5 text-meta text-ink-faint">Not available yet</p> : null}
-                    </div>
-                  </div>
-                  <div className="min-w-0 space-y-1.5 empty:hidden sm:text-right">
-                    {mine.map((c) => (
-                      <div key={c.id}>
-                        <div className="flex flex-wrap items-center gap-x-4 sm:justify-end">
-                          <span className="text-body text-ink [overflow-wrap:anywhere]">{c.label}</span>
-                          {accountActions(c)}
-                        </div>
-                        {checkResult(c)}
-                      </div>
-                    ))}
-                    {unavailable ? null : mine.length === 0 ? (
-                      <ActionButton
-                        variant="secondary-sm"
-                        status={statusFor(s.kind)}
-                        disabled={!canConnect || !available || (connect.isPending && connect.variables !== s.kind)}
-                        onClick={() => signIn(s.kind)}
-                        pendingLabel="Opening sign-in…"
-                        successLabel="Connected"
-                      >
-                        Connect {s.label}
-                      </ActionButton>
-                    ) : (
-                      <ActionButton
-                        variant="secondary-sm"
-                        status={statusFor(s.kind)}
-                        disabled={!canConnect || !available || (connect.isPending && connect.variables !== s.kind)}
-                        onClick={() => signIn(s.kind)}
-                        pendingLabel="Opening sign-in…"
-                        successLabel="Connected"
-                      >
-                        Connect another
-                      </ActionButton>
-                    )}
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-        {signInError ? <ProblemNotice error={signInError} /> : null}
-        {complete.isSuccess ? (
-          <NoticeBox tone="ok" title="Connected" className="mt-3">
-            {complete.data.label} is connected. Choose it on an agent&rsquo;s Actions.
-          </NoticeBox>
-        ) : null}
-        <p className={`${FIELD_HINT} mt-3`}>We open only the sheets you pick.</p>
-      </Section>
-
-      <div id={WHATSAPP_ANCHOR} className="scroll-mt-24">
-        <WhatsAppSection
-          session={session}
-          canWrite={canConnect}
-          onPasteKey={(kind) => {
-            setAddKind(kind);
-            setAdding(true);
-            requestAnimationFrame(() => keysRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
-          }}
-        />
-      </div>
-
-      <div ref={keysRef}>
-      <Section
-        headingLevel={2}
+        panel
         title="Keys"
         description="Paste a key once. We never show it again."
         action={
@@ -268,29 +185,153 @@ export function ConnectedAccounts({
         {keys.length > 0 ? (
           <ul className="divide-y divide-line border-y border-line">
             {keys.map((c) => (
-              <li key={c.id} className="py-3.5">
+              <li key={c.id} className="space-y-2 py-3.5 first:pt-0 last:pb-0">
                 <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
                   <div className="flex min-w-0 items-center gap-4">
                     <IconTile service={c.kind} icon={KeyRound} />
                     <div className="min-w-0">
-                      <p className="text-body text-ink [overflow-wrap:anywhere]">{c.label}</p>
+                      <p className="text-body font-semibold text-ink [overflow-wrap:anywhere]">{c.label}</p>
                       <p className="text-meta text-ink-muted">
                         {wordsFor(PROVIDER_LABELS, c.kind)} · ····{c.last_four}
                       </p>
                     </div>
                   </div>
-                  {accountActions(c)}
+                  <span className="flex flex-wrap items-center gap-x-4">
+                    {KEY_KINDS.some((k) => k.kind === c.kind) ? (
+                      <button
+                        type="button"
+                        className={TEXT_ACTION}
+                        disabled={!canConnect}
+                        aria-expanded={replacing === c.id}
+                        aria-label={`Replace ${c.label}`}
+                        onClick={() => setReplacing((open) => (open === c.id ? null : c.id))}
+                      >
+                        Replace
+                      </button>
+                    ) : null}
+                    {accountActions(c)}
+                  </span>
                 </div>
                 {checkResult(c)}
+                {replacing === c.id ? (
+                  <ReplaceKey session={session} saved={c} onDone={() => setReplacing(null)} />
+                ) : null}
               </li>
             ))}
           </ul>
         ) : null}
       </Section>
+    </div>
+  );
+
+  return (
+    <>
+      <PageColumns side={keysPanel}>
+        <Section
+          panel
+          title="Accounts your agents use"
+          description="Connect each one once. Every agent can then use it on calls."
+        >
+          {/* Both reads decide each row: without the status, every service would read "Not
+              available yet" while it loads or after it failed, which is a false statement. */}
+          {creds.isPending || status.isPending ? (
+            <Skeleton rows={4} />
+          ) : creds.isError ? (
+            <ProblemNotice error={creds.error} onRetry={() => void creds.refetch()} />
+          ) : status.isError ? (
+            <ProblemNotice error={status.error} onRetry={() => void status.refetch()} />
+          ) : (
+            <ul className="divide-y divide-line border-y border-line">
+              {SIGN_IN.map((s) => {
+                const available = status.data?.[s.kind] === true;
+                const mine = creds.data.filter((c) => c.kind === s.kind);
+                // Nothing to press and nothing connected: a status line, not a dead button.
+                const unavailable = !available && mine.length === 0;
+                return (
+                  <li key={s.kind} className="flex flex-col gap-3 py-4 first:pt-0 last:pb-0 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
+                    <div className="flex min-w-0 items-start gap-4">
+                      <IconTile service={s.kind} />
+                      <div className="min-w-0">
+                        <p className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-body font-semibold text-ink">
+                          {s.label}
+                          {mine.length > 0 ? (
+                            <StatusPill tone="ok">Connected</StatusPill>
+                          ) : (
+                            <StatusPill>{unavailable ? "Not available yet" : "Not connected"}</StatusPill>
+                          )}
+                        </p>
+                        <p className="text-meta text-ink-muted">{s.what}</p>
+                      </div>
+                    </div>
+                    <div className="min-w-0 space-y-1.5 empty:hidden sm:text-right">
+                      {mine.map((c) => (
+                        <div key={c.id}>
+                          <div className="flex flex-wrap items-center gap-x-4 sm:justify-end">
+                            <span className="text-body text-ink [overflow-wrap:anywhere]">{c.label}</span>
+                            {accountActions(c)}
+                          </div>
+                          {checkResult(c)}
+                        </div>
+                      ))}
+                      {unavailable ? null : mine.length === 0 ? (
+                        <ActionButton
+                          variant="secondary-sm"
+                          status={statusFor(s.kind)}
+                          disabled={!canConnect || !available || (connect.isPending && connect.variables !== s.kind)}
+                          onClick={() => signIn(s.kind)}
+                          pendingLabel="Opening sign-in…"
+                          successLabel="Connected"
+                        >
+                          Connect {s.label}
+                        </ActionButton>
+                      ) : (
+                        <ActionButton
+                          variant="secondary-sm"
+                          status={statusFor(s.kind)}
+                          disabled={!canConnect || !available || (connect.isPending && connect.variables !== s.kind)}
+                          onClick={() => signIn(s.kind)}
+                          pendingLabel="Opening sign-in…"
+                          successLabel="Connected"
+                        >
+                          Connect another
+                        </ActionButton>
+                      )}
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+          {signInError ? <ProblemNotice error={signInError} /> : null}
+          {complete.isSuccess ? (
+            <NoticeBox tone="ok" title="Connected" className="mt-3">
+              {complete.data.label} is connected. Choose it on an agent&rsquo;s Actions.
+            </NoticeBox>
+          ) : null}
+          <p className="mt-4 border-t border-line pt-3 text-meta text-ink-muted">We open only the sheets you pick.</p>
+        </Section>
+      </PageColumns>
+
+      {children}
+
+      <div id={WHATSAPP_ANCHOR} className="scroll-mt-5">
+        <WhatsAppSection
+          session={session}
+          canWrite={canConnect}
+          onPasteKey={(kind) => {
+            setAddKind(kind);
+            setAdding(true);
+            requestAnimationFrame(() => keysRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
+          }}
+        />
       </div>
 
-      {probe.isError ? <ProblemNotice error={probe.error} /> : null}
-      {remove.error && pendingDelete === null ? <ProblemNotice error={remove.error} /> : null}
+      {probe.isError || (remove.error && pendingDelete === null) ? (
+        <Panel className="space-y-3">
+          {probe.isError ? <ProblemNotice error={probe.error} /> : null}
+          {remove.error && pendingDelete === null ? <ProblemNotice error={remove.error} /> : null}
+        </Panel>
+      ) : null}
       {pendingDelete && (
         <ConfirmDialog
           title={`Disconnect “${pendingDelete.label}”?`}
@@ -304,8 +345,130 @@ export function ConnectedAccounts({
         >
           <p>Actions that use it stop on your agents now.</p>
           <p>Connect it again any time and choose it on those actions.</p>
+          {KEY_KINDS.some((k) => k.kind === pendingDelete.kind) ? (
+            <p>Only changing the key? Use Replace, and nothing stops.</p>
+          ) : null}
         </ConfirmDialog>
       )}
+    </>
+  );
+}
+
+/** A new key in the old one's place, so nothing that uses it has to be set up again. */
+function ReplaceKey({
+  session,
+  saved,
+  onDone,
+}: {
+  session: Session;
+  saved: IntegrationCredential;
+  onDone: () => void;
+}) {
+  const replace = useReplaceCredential(session);
+  const feedback = useActionFeedback(replace, { errorDisplay: "inline" });
+  const [secret, setSecret] = useState("");
+  const [keyId, setKeyId] = useState("");
+  const valid = useFormValidation();
+  const paired = saved.kind === "razorpay";
+
+  return (
+    <form
+      className="mt-3 max-w-md space-y-3"
+      noValidate
+      onSubmit={valid.onSubmit(() =>
+        replace.mutate(
+          {
+            id: saved.id,
+            secret,
+            expected_version: saved.version,
+            key_id: paired ? keyId.trim() : null,
+          },
+          { onSuccess: onDone },
+        ),
+      )}
+    >
+      {paired ? <KeyIdField valid={valid} value={keyId} onChange={setKeyId} /> : null}
+      <KeySecretField
+        valid={valid}
+        label={paired ? "New Key Secret" : "New key"}
+        value={secret}
+        onChange={setSecret}
+      />
+      {replace.isError ? <ProblemNotice error={replace.error} /> : null}
+      <div className="flex flex-wrap gap-2">
+        <ActionButton type="submit" variant="primary-sm" status={feedback.status} successLabel="Replaced">
+          Replace
+        </ActionButton>
+        <button type="button" className={SECONDARY_BUTTON_SM} onClick={onDone}>
+          Cancel
+        </button>
+      </div>
+    </form>
+  );
+}
+
+type Validation = ReturnType<typeof useFormValidation>;
+
+function KeyIdField({
+  valid,
+  value,
+  onChange,
+}: {
+  valid: Validation;
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <div>
+      <label className="block">
+        <span className={FIELD_LABEL}>Key ID</span>
+        <input
+          {...valid.field("keyId", "Paste the Key ID.")}
+          className={FIELD}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          autoComplete="off"
+          required
+        />
+      </label>
+      {valid.error("keyId")}
+    </div>
+  );
+}
+
+function KeySecretField({
+  valid,
+  label,
+  value,
+  onChange,
+}: {
+  valid: Validation;
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  const id = useId();
+  const track = valid.track("secret", "Paste the key.");
+  return (
+    <div>
+      <label htmlFor={id} className={`block ${FIELD_LABEL}`}>
+        {label}
+      </label>
+      <PasswordInput
+        inputRef={track.ref}
+        onInput={track.onInput}
+        id={id}
+        reveals="key"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        required
+        aria-invalid={valid.message("secret") ? true : undefined}
+        aria-describedby={valid.message("secret") ? `${id}-error` : undefined}
+      />
+      {valid.message("secret") ? (
+        <FieldMessage id={`${id}-error`}>{valid.message("secret")}</FieldMessage>
+      ) : null}
+      <span className={FIELD_HINT}>Shown once, here. We seal it and never show it again.</span>
     </div>
   );
 }
@@ -325,9 +488,7 @@ function AddKey({
   const [label, setLabel] = useState("");
   const [secret, setSecret] = useState("");
   const [keyId, setKeyId] = useState("");
-  const secretId = useId();
   const valid = useFormValidation();
-  const secretTrack = valid.track("secret", "Paste the key.");
   const chosen = KEY_KINDS.find((k) => k.kind === kind);
 
   return (
@@ -374,42 +535,13 @@ function AddKey({
         </label>
         {valid.error("label")}
       </div>
-      {kind === "razorpay" ? (
-        <div>
-          <label className="block">
-            <span className={FIELD_LABEL}>Key ID</span>
-            <input
-              {...valid.field("keyId", "Paste the Key ID.")}
-              className={FIELD}
-              value={keyId}
-              onChange={(e) => setKeyId(e.target.value)}
-              autoComplete="off"
-              required
-            />
-          </label>
-          {valid.error("keyId")}
-        </div>
-      ) : null}
-      <div>
-        <label htmlFor={secretId} className={`block ${FIELD_LABEL}`}>
-          {kind === "razorpay" ? "Key Secret" : "Key"}
-        </label>
-        <PasswordInput
-          inputRef={secretTrack.ref}
-          onInput={secretTrack.onInput}
-          id={secretId}
-          reveals="key"
-          value={secret}
-          onChange={(e) => setSecret(e.target.value)}
-          required
-          aria-invalid={valid.message("secret") ? true : undefined}
-          aria-describedby={valid.message("secret") ? `${secretId}-error` : undefined}
-        />
-        {valid.message("secret") ? (
-          <FieldMessage id={`${secretId}-error`}>{valid.message("secret")}</FieldMessage>
-        ) : null}
-        <span className={FIELD_HINT}>Shown once, here. We seal it and never show it again.</span>
-      </div>
+      {kind === "razorpay" ? <KeyIdField valid={valid} value={keyId} onChange={setKeyId} /> : null}
+      <KeySecretField
+        valid={valid}
+        label={kind === "razorpay" ? "Key Secret" : "Key"}
+        value={secret}
+        onChange={setSecret}
+      />
       {create.isError ? <ProblemNotice error={create.error} /> : null}
       <div className="flex flex-wrap gap-2">
         <ActionButton type="submit" variant="primary-sm" status={createFeedback.status} successLabel="Saved">

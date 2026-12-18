@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 
 import { ButtonGroup } from "@/components/arc/button-group";
 import { useActionFeedback } from "@/components/arc/feedback";
@@ -10,6 +10,8 @@ import { useFollowUpActions } from "@/components/calls/followUpActions";
 import { NoticeBox, ProblemNotice, SECONDARY_BUTTON_SM } from "@/components/ui";
 import { LiveCallPanel } from "@/components/console/liveCallPanel";
 import { PageHeader } from "@/components/console/pageHeader";
+import { PageTop } from "@/components/console/pageTop";
+import { Panel } from "@/components/console/panel";
 import type { CallAudioPlayerHandle } from "@/components/callAudioPlayer";
 import { canDialOut } from "@/lib/agentState";
 import { useAgents } from "@/lib/api/agents";
@@ -27,6 +29,7 @@ import { MomentTag } from "@/components/calls/MomentTag";
 import { momentsByTurn, shownMoments } from "@/lib/callMoments";
 import { callTitle, verdictSaysNothingToDo } from "@/lib/callReview";
 import { useBusinessCapabilities } from "@/lib/businessCapabilities";
+import { useLook } from "@/lib/look";
 
 import { fixDestination } from "../../campaigns/blockerCopy";
 import { isLive } from "../callColumns";
@@ -35,7 +38,7 @@ import { AssistCard } from "./AssistCard";
 import { initialView, useRetryEnglish, type CallView } from "./callEnglish";
 import { CallDetailSkeleton } from "./CallDetailSkeleton";
 import { sourcePath } from "../callSource";
-import { CallHeader } from "./CallHeader";
+import { CallHeader, CallTop } from "./CallHeader";
 import { CallMistakesCard } from "./CallMistakesCard";
 import { CallStepsCard, STEPS_TITLE } from "./CallStepsCard";
 import { CallTalkShare, TALK_TITLE } from "./CallTalkShare";
@@ -43,7 +46,7 @@ import { CallQualityCard, QUALITY_TITLE } from "./CallQualityCard";
 import { CallVerdict } from "./CallVerdict";
 import { CapturedDetails } from "./CapturedDetails";
 import { DisclosureNotice } from "./DisclosureNotice";
-import { CallBackAction } from "./CallBackAction";
+import { CallBackAction, CallBackButton } from "./CallBackAction";
 import { CallNotesCard } from "./CallNotesCard";
 import { CardBoundary } from "./CardBoundary";
 import { INSIGHTS_TITLE, InsightsCard } from "./InsightsCard";
@@ -106,6 +109,9 @@ const CONVERSATION_PANEL_CLASS =
   "page-lg:col-start-1 page-lg:row-span-2 page-lg:row-start-1 page-lg:sticky page-lg:top-0 " +
   "page-lg:max-h-[var(--conversation-h,calc(100dvh_-_16rem))] page-lg:overflow-y-auto page-lg:overscroll-contain page-lg:pr-3";
 
+/** The conversation as a sheet of its own. No padding above: the player sticks to the sheet's top. */
+const CONVERSATION_SHEET_CLASS = "rounded-card! border border-line bg-surface px-(--panel-x) pb-(--panel-y) page-lg:pr-(--panel-x)!";
+
 /** Embedded under a list row there is no page to measure against: a fixed share of the
  *  window, scrolling inside, beside the facts. */
 const EMBEDDED_CONVERSATION_CLASS =
@@ -139,6 +145,12 @@ function useConversationHeight(ref: RefObject<HTMLElement | null>, ready: boolea
     observer.observe(main);
     return () => observer.disconnect();
   }, [ref, ready]);
+}
+
+/** A block without a heading of its own, on a sheet under the look and bare without it. */
+function Sheet({ on, children }: { on: boolean; children: ReactNode }) {
+  // A form that rules itself off from what stood above it has nothing above it here.
+  return on ? <Panel className="empty:hidden [&>section]:border-t-0 [&>section]:pt-0">{children}</Panel> : <>{children}</>;
 }
 
 export function CallDetailScreen({
@@ -278,45 +290,45 @@ export function CallDetailScreen({
       { key: "call_id", label: "Call id", value: callId },
       ...(call.data
         ? [
-            { key: "agent_id", label: "Agent id that handled it", value: call.data.agent_id },
-            { key: "direction", label: "Direction", value: call.data.direction },
-            { key: "status", label: "Status", value: call.data.status },
-            {
-              key: "duration_s",
-              label: "Length in seconds",
-              value: call.data.duration_s == null ? "not recorded" : String(call.data.duration_s),
-            },
-            { key: "outcome_tag", label: "Outcome tag", value: call.data.outcome_tag ?? "none" },
-            { key: "sentiment", label: "Sentiment", value: call.data.sentiment ?? "not scored" },
-            {
-              key: "disclosure_played",
-              label: "Was the AI disclosure played at the start?",
-              value:
-                call.data.disclosure_played == null
-                  ? "not known for this call"
-                  : call.data.disclosure_played
-                    ? "yes"
-                    : "no",
-            },
-            { key: "has_recording", label: "Is there a recording?", value: call.data.has_recording ? "yes" : "no" },
-            { key: "lead_id", label: "Lead id this call belongs to", value: call.data.lead_id ?? "none" },
-            {
-              key: "extraction_valid",
-              label: "Did the captured details pass validation?",
-              value: call.data.extraction_valid ? "yes" : "no",
-            },
-            {
-              key: "extraction_needs_review",
-              label: "Captured fields flagged for review",
-              value: String(Object.keys(call.data.extraction_needs_review ?? {}).length),
-            },
-            { key: "moments", label: "Marked moments on the timeline", value: String((call.data.moments ?? []).length) },
-            {
-              key: "mistakes",
-              label: "Mistakes the agent made on this call (we fix these)",
-              value: (call.data.mistakes ?? []).map((m) => m.label).join("; ") || "none",
-            },
-          ]
+          { key: "agent_id", label: "Agent id that handled it", value: call.data.agent_id },
+          { key: "direction", label: "Direction", value: call.data.direction },
+          { key: "status", label: "Status", value: call.data.status },
+          {
+            key: "duration_s",
+            label: "Length in seconds",
+            value: call.data.duration_s == null ? "not recorded" : String(call.data.duration_s),
+          },
+          { key: "outcome_tag", label: "Outcome tag", value: call.data.outcome_tag ?? "none" },
+          { key: "sentiment", label: "Sentiment", value: call.data.sentiment ?? "not scored" },
+          {
+            key: "disclosure_played",
+            label: "Was the AI disclosure played at the start?",
+            value:
+              call.data.disclosure_played == null
+                ? "not known for this call"
+                : call.data.disclosure_played
+                  ? "yes"
+                  : "no",
+          },
+          { key: "has_recording", label: "Is there a recording?", value: call.data.has_recording ? "yes" : "no" },
+          { key: "lead_id", label: "Lead id this call belongs to", value: call.data.lead_id ?? "none" },
+          {
+            key: "extraction_valid",
+            label: "Did the captured details pass validation?",
+            value: call.data.extraction_valid ? "yes" : "no",
+          },
+          {
+            key: "extraction_needs_review",
+            label: "Captured fields flagged for review",
+            value: String(Object.keys(call.data.extraction_needs_review ?? {}).length),
+          },
+          { key: "moments", label: "Marked moments on the timeline", value: String((call.data.moments ?? []).length) },
+          {
+            key: "mistakes",
+            label: "Mistakes the agent made on this call (we fix these)",
+            value: (call.data.mistakes ?? []).map((m) => m.label).join("; ") || "none",
+          },
+        ]
         : []),
       {
         key: "transcript_turns",
@@ -337,9 +349,20 @@ export function CallDetailScreen({
     ],
     apply: noFill,
   });
-  const header = embedded ? null : <PageHeader back={back} />;
+  // Under the look each block is a sheet and the shell draws the top. Without it this is also the
+  // call inside a campaign's list, which stays as it was.
+  const look = Boolean(useLook()) && !embedded;
+  const header = embedded ? null : look ? <PageTop back={back} /> : <PageHeader back={back} />;
 
-  if (call.isLoading) return <CallDetailSkeleton />;
+  if (call.isLoading)
+    return look ? (
+      <>
+        <PageTop back={back} summaryPending />
+        <CallDetailSkeleton panels />
+      </>
+    ) : (
+      <CallDetailSkeleton />
+    );
   // Only with nothing to show: the page polls while a call is live or its summary is on
   // the way, and a poll that fails after an answer must not take the call (and a playing
   // recording) off the screen. That case is a notice above the call instead.
@@ -347,7 +370,13 @@ export function CallDetailScreen({
     return (
       <div className="space-y-8 pb-12">
         {header}
-        <ProblemNotice error={call.error} onRetry={() => void call.refetch()} />
+        <Panel>
+          <ProblemNotice
+            what={look ? "This call did not load." : undefined}
+            error={call.error}
+            onRetry={() => void call.refetch()}
+          />
+        </Panel>
       </div>
     );
   }
@@ -355,7 +384,7 @@ export function CallDetailScreen({
     // Not an empty state dressed as data: react-query only lands here when the query
     // resolved with nothing, which is a broken premise rather than a call with no
     // content. Say we have nothing rather than describing the call as having none.
-    return (
+    const missing = (
       <NoticeBox
         tone="neutral"
         title="Couldn't load this call"
@@ -370,6 +399,14 @@ export function CallDetailScreen({
           </span>
         }
       />
+    );
+    return look ? (
+      <>
+        {header}
+        <Panel>{missing}</Panel>
+      </>
+    ) : (
+      missing
     );
   }
 
@@ -390,38 +427,63 @@ export function CallDetailScreen({
   const leadHref = detail.lead_id ? href(`/c/${slug}/leads/${detail.lead_id}`) : null;
   const leadName = detail.lead_name?.trim();
 
-  return (
-    <div className={embedded ? "space-y-6" : "space-y-8 pb-12"}>
-      {/* No <h1>: the app shell renders the page title from the nav list. */}
-      {header}
-      {call.error ? <ProblemNotice error={call.error} onRetry={() => void call.refetch()} /> : null}
+  const column = look ? "flex flex-col gap-(--panel-gap)" : "space-y-8";
+  const actions = (
+    <ButtonGroup
+      label={`Actions for the call with ${callTitle(detail)}`}
+      moreLabel={`More actions for the call with ${callTitle(detail)}`}
+      actions={[
+        ...followUp
+          .groupActions({
+            key: detail.id,
+            name: callTitle(detail),
+            phone: detail.caller_e164,
+            leadId: detail.lead_id ?? null,
+            callId: detail.id,
+            followUpState: (detail.follow_up_state ?? null) as "resolved" | "needs_you" | null,
+            agentId: detail.agent_id,
+          })
+          .filter((action) => action.id !== "call"),
+      ]}
+      phoneVisible={1}
+      primaryFirst={false}
+      desktopVisible={3}
+    />
+  );
+  const callHref = href(makeCallHref(session.orgSlug, { call: callId }));
+  // The page's one filled button, at the top under the look; why a call cannot be called back stays
+  // with the verdict.
+  const buttonAbove = look && eligibility.data?.eligible === true;
 
-      <CallHeader
-        detail={detail}
-        sourceHref={(source) => href(sourcePath(slug, source))}
-        actions={
-          <ButtonGroup
-            label={`Actions for the call with ${callTitle(detail)}`}
-            moreLabel={`More actions for the call with ${callTitle(detail)}`}
-            actions={[
-              ...followUp
-                .groupActions({
-                  key: detail.id,
-                  name: callTitle(detail),
-                  phone: detail.caller_e164,
-                  leadId: detail.lead_id ?? null,
-                  callId: detail.id,
-                  followUpState: (detail.follow_up_state ?? null) as "resolved" | "needs_you" | null,
-                  agentId: detail.agent_id,
-                })
-                .filter((action) => action.id !== "call"),
-            ]}
-            phoneVisible={1}
-            primaryFirst={false}
-            desktopVisible={3}
-          />
-        }
-      />
+  return (
+    <div className={embedded ? "space-y-6" : look ? "flex flex-col gap-(--panel-gap) pb-12" : "space-y-8 pb-12"}>
+      {/* No <h1>: the app shell renders the page title from the nav list. */}
+      {look ? null : header}
+      {call.error ? (
+        look ? (
+          <Panel>
+            <ProblemNotice error={call.error} onRetry={() => void call.refetch()} />
+          </Panel>
+        ) : (
+          <ProblemNotice error={call.error} onRetry={() => void call.refetch()} />
+        )
+      ) : null}
+
+      {look ? (
+        <CallTop
+          detail={detail}
+          back={back}
+          sourceHref={(source) => href(sourcePath(slug, source))}
+          actions={
+            <>
+              {buttonAbove ? <CallBackButton callHref={callHref} write={write} /> : null}
+              {actions}
+            </>
+          }
+        />
+      ) : (
+        <CallHeader detail={detail} sourceHref={(source) => href(sourcePath(slug, source))} actions={actions} />
+      )}
       {followUp.dialogs}
 
       {isLive(detail) && (
@@ -439,9 +501,9 @@ export function CallDetailScreen({
           transcript, changing the reading order a phone and a screen reader get. Below
           `page-lg` it is one page in the same order, with no scroll inside a scroll. */}
       <div
-        className="grid grid-cols-1 items-start gap-10 page-lg:grid-cols-[minmax(0,1fr)_340px] page-lg:gap-12 page-xl:grid-cols-[minmax(0,1fr)_380px]"
+        className={`grid grid-cols-1 items-start page-lg:grid-cols-[minmax(0,1fr)_340px] page-xl:grid-cols-[minmax(0,1fr)_380px] ${look ? "gap-(--panel-gap)" : "gap-10 page-lg:gap-12"}`}
       >
-        <div className="min-w-0 space-y-8 page-lg:col-start-2 page-lg:row-start-1">
+        <div className={`min-w-0 page-lg:col-start-2 page-lg:row-start-1 ${column}`}>
           <CallVerdict
             detail={detail}
             callbackControls={
@@ -457,7 +519,8 @@ export function CallDetailScreen({
               <CallBackAction
                 fix={fixDestination(eligibility.data?.rule ?? "", (path) => href(`/c/${slug}${path}`), detail.agent_id)}
                 eligibility={eligibility}
-                callHref={href(makeCallHref(session.orgSlug, { call: callId }))}
+                callHref={callHref}
+                buttonAbove={buttonAbove}
                 write={write}
                 leadHref={leadHref}
                 leadLabel={leadName ? `Open ${leadName}'s lead` : "Open the lead"}
@@ -466,7 +529,9 @@ export function CallDetailScreen({
               />
             }
           />
-          <DisclosureNotice played={detail.disclosure_played} callId={detail.id} />
+          <Sheet on={look}>
+            <DisclosureNotice played={detail.disclosure_played} callId={detail.id} />
+          </Sheet>
           <CardBoundary name="What they told you">
             <CapturedDetails detail={detail} />
           </CardBoundary>
@@ -490,52 +555,54 @@ export function CallDetailScreen({
           tabIndex={0}
           role="region"
           aria-label="Conversation"
-          className={embedded ? EMBEDDED_CONVERSATION_CLASS : CONVERSATION_PANEL_CLASS}
+          data-slot={look ? "panel" : undefined}
+          className={embedded ? EMBEDDED_CONVERSATION_CLASS : `${CONVERSATION_PANEL_CLASS} ${look ? CONVERSATION_SHEET_CLASS : ""}`}
         >
-        <CardBoundary name="The conversation">
-        <TranscriptCard
-          contained
-          detail={detail}
-          turns={turns}
-          view={view}
-          onViewChange={setView}
-          english={{
-            access: englishWrite,
-            onRetry: () => retryEnglish.mutate(),
-            pending: retryEnglish.isPending,
-            error: retryEnglish.error,
-          }}
-          showingRaw={showingRaw}
-          showRaw={showRaw}
-          rawError={raw.error}
-          rawPending={raw.isPending}
-          onRetryRaw={() => raw.mutate()}
-          rawAccess={rawAccess}
-          onToggleRaw={toggleRaw}
-          marker={(turn) => <MomentTag moments={momentsOnTurn.get(turn.idx) ?? []} className="mt-1" />}
-          player={
-            detail.has_recording ? (
-              <RecordingCard
-                recording={recording}
-                status={listening.status}
-                playerRef={playerRef}
-                onTimeUpdate={setPlayhead}
-                durationS={detail.duration_s ?? null}
-                moments={moments}
-                startAtS={startAtS}
-                download={rawAccess.allowed ? <DownloadRecordingButton session={session} callId={callId} /> : undefined}
-              />
-            ) : null
-          }
-          noRecording={!detail.has_recording && detail.status === "completed"}
-          audioLoaded={audioLoaded}
-          playhead={playhead}
-          onSeek={seekToMs}
-        />
-        </CardBoundary>
+          <CardBoundary name="The conversation">
+            <TranscriptCard
+              contained
+              className={look ? "pt-(--panel-y)" : undefined}
+              detail={detail}
+              turns={turns}
+              view={view}
+              onViewChange={setView}
+              english={{
+                access: englishWrite,
+                onRetry: () => retryEnglish.mutate(),
+                pending: retryEnglish.isPending,
+                error: retryEnglish.error,
+              }}
+              showingRaw={showingRaw}
+              showRaw={showRaw}
+              rawError={raw.error}
+              rawPending={raw.isPending}
+              onRetryRaw={() => raw.mutate()}
+              rawAccess={rawAccess}
+              onToggleRaw={toggleRaw}
+              marker={(turn) => <MomentTag moments={momentsOnTurn.get(turn.idx) ?? []} className="mt-1" />}
+              player={
+                detail.has_recording ? (
+                  <RecordingCard
+                    recording={recording}
+                    status={listening.status}
+                    playerRef={playerRef}
+                    onTimeUpdate={setPlayhead}
+                    durationS={detail.duration_s ?? null}
+                    moments={moments}
+                    startAtS={startAtS}
+                    download={rawAccess.allowed ? <DownloadRecordingButton session={session} callId={callId} /> : undefined}
+                  />
+                ) : null
+              }
+              noRecording={!detail.has_recording && detail.status === "completed"}
+              audioLoaded={audioLoaded}
+              playhead={playhead}
+              onSeek={seekToMs}
+            />
+          </CardBoundary>
         </div>
 
-        <aside aria-label="More about this call" className="min-w-0 space-y-8 page-lg:col-start-2 page-lg:row-start-2">
+        <aside aria-label="More about this call" className={`min-w-0 page-lg:col-start-2 page-lg:row-start-2 ${column}`}>
           {/* How it went, from the voice platform's own figures: all of it, turn by turn, for
               an operator viewing as the client; the wait for an answer for the client. */}
           {detail.insights && (
@@ -572,11 +639,15 @@ export function CallDetailScreen({
             </CardBoundary>
           )}
           {detail.status === "completed" && turns.length > 0 && (
-            <MakeCallTest callId={callId} canWrite={testWrite.allowed} />
+            <Sheet on={look}>
+              <MakeCallTest callId={callId} canWrite={testWrite.allowed} />
+            </Sheet>
           )}
           {/* D-127: always offered, whatever the stored summary looks like; it carries
               its own refusals and changes nothing already saved. */}
-          <AssistCard session={session} />
+          <Sheet on={look}>
+            <AssistCard session={session} />
+          </Sheet>
         </aside>
       </div>
     </div>

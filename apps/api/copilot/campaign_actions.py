@@ -1085,7 +1085,6 @@ async def _plan_remove(session: AsyncSession, actor: ToolActor, args: Mapping[st
 async def _execute_remove(
     session: AsyncSession, actor: ToolActor, args: Mapping[str, Any]
 ) -> Executed:
-    """`controls.remove_contacts` — `POST /v1/campaigns/{id}/contacts/remove`'s call."""
     del actor
     parsed = parse_args(_RemoveArgs, args)
     assert parsed.contact_ids is not None  # the planner always freezes them

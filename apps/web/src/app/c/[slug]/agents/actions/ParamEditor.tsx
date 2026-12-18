@@ -64,7 +64,7 @@ export function ParamEditor({
                       className={FIELD}
                       value={p.name}
                       placeholder="reference_number"
-                      aria-label={`Parameter ${i + 1} name`}
+                      aria-label={`Value ${i + 1} name`}
                       onChange={(e) => patch(i, { name: e.target.value })}
                     />
                   </label>
@@ -73,7 +73,7 @@ export function ParamEditor({
                     <select
                       className={FIELD}
                       value={p.source}
-                      aria-label={`Parameter ${i + 1} value comes from`}
+                      aria-label={`Value ${i + 1} comes from`}
                       onChange={(e) => patch(i, { source: e.target.value as DraftParam["source"] })}
                     >
                       {SOURCES.map((s) => (
@@ -101,7 +101,7 @@ export function ParamEditor({
                       <input
                         className={FIELD}
                         value={p.value}
-                        aria-label={`Parameter ${i + 1} static value`}
+                        aria-label={`Value ${i + 1} fixed value`}
                         onChange={(e) => patch(i, { value: e.target.value })}
                       />
                     </label>
@@ -111,7 +111,7 @@ export function ParamEditor({
                       <select
                         className={FIELD}
                         value={p.lead_var}
-                        aria-label={`Parameter ${i + 1} lead variable`}
+                        aria-label={`Value ${i + 1} lead variable`}
                         onChange={(e) => patch(i, { lead_var: e.target.value })}
                       >
                         {leadVarOptions(fields, p.lead_var).map((v) => (
@@ -128,7 +128,7 @@ export function ParamEditor({
                         className={FIELD}
                         value={p.description}
                         placeholder="The caller's reference number"
-                        aria-label={`Parameter ${i + 1} — what the AI should collect`}
+                        aria-label={`Value ${i + 1} — what the AI should collect`}
                         onChange={(e) => patch(i, { description: e.target.value })}
                       />
                     </label>
@@ -140,7 +140,7 @@ export function ParamEditor({
         </ul>
       )}
       <button type="button" className={`${TEXT_ACTION} mt-3`} onClick={() => onChange([...params, newParam()])}>
-        + Add a parameter
+        + Add a value
       </button>
     </div>
   );

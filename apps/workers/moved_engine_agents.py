@@ -3,8 +3,9 @@
 Owed through the outbox by every path that gives an engine agent back: a publish that recreated
 an agent, a campaign or draft line's test holder returned, an idle test copy, and an engine
 switch's agents left on the engine being left (`engine_switch.settle_left_engine_agents`,
-`left`). The job runs only after the owing transaction committed, so a live agent is never
-stranded, and it waits while the old agent still has a call connected and, where deleting an
+`left`), and an erased account (`account_erased`), whose rows still name its agents and whose
+calls are not kept. The job runs only after the owing transaction committed, so a live agent is
+never stranded, and it waits while the old agent still has a call connected and, where deleting an
 agent deletes its calls, until every one of them is charged and its recording is ours.
 
 One left on another engine is also kept while it answers a number that engine holds, and its
@@ -134,10 +135,14 @@ async def retire_moved_engine_agent(ctx: dict[str, Any], payload: dict[str, Any]
     agent_id = UUID(str(payload["agent_id"]))
     old_ref = str(payload["old_ref"])
     left = bool(payload.get("left"))
+    account_erased = bool(payload.get("account_erased"))
     engine = engine_for(old_ref)
     attempt = job_try(ctx)
     async with tenant_session(tenant_id) as session:
-        held = (await session.execute(text(_HELD_AGAIN_SQL), {"ref": old_ref})).scalar()
+        held = (
+            not account_erased
+            and (await session.execute(text(_HELD_AGAIN_SQL), {"ref": old_ref})).scalar()
+        )
         if engine is None:
             stays = None
         else:
@@ -180,18 +185,21 @@ async def retire_moved_engine_agent(ctx: dict[str, Any], payload: dict[str, Any]
                         return "calls_not_kept"
                     if attempt < WORKER_MAX_TRIES:
                         raise Retry(defer=ladder_delay_s(_CALLS_KEPT_RETRY_S, attempt))
-                alert(
-                    "WORKER_TERMINAL",
-                    "engine_agent_calls_not_kept",
-                    detail=(
-                        f"an agent on {engine.name} is not in use any more and was not deleted: "
-                        "deleting it there deletes its calls, and this call is not yet charged "
-                        "or its recording is not yet copied."
-                    ),
-                    agent_id=str(agent_id),
-                    call_id=str(owed.call_id),
-                )
-                return "calls_not_kept"
+                # An erased account's recordings are meant to go: the wait above was for the
+                # charge of a call only just over.
+                if not account_erased:
+                    alert(
+                        "WORKER_TERMINAL",
+                        "engine_agent_calls_not_kept",
+                        detail=(
+                            f"an agent on {engine.name} is not in use any more and was not "
+                            "deleted: deleting it there deletes its calls, and this call is not "
+                            "yet charged or its recording is not yet copied."
+                        ),
+                        agent_id=str(agent_id),
+                        call_id=str(owed.call_id),
+                    )
+                    return "calls_not_kept"
         await retire_in_call_actions(agent_id=agent_id, ref=old_ref)
         await engine.delete_agent(old_ref)
     except Retry:

@@ -42,6 +42,9 @@ const OWNER = {
   organization: { id: "o1", name: "Lakshmi Traders", slug: "acme", status: "active" },
 };
 
+/** Connected, with a standard template still unsent: the server stamps the set only once every one has gone. */
+const UNSEEDED = { ...WHATSAPP_CONNECTED, accounts: [{ ...ACCOUNT, templates_submitted: false }] };
+
 const SIGNUP = {
   state: "state-1",
   app_id: "123456",
@@ -201,7 +204,7 @@ describe("Integrations > WhatsApp", () => {
     await renderClientPage(
       <IntegrationsPage />,
       routes({
-        "/v1/whatsapp": WHATSAPP_CONNECTED,
+        "/v1/whatsapp": UNSEEDED,
         "/v1/whatsapp/templates": unsent,
         [`POST /v1/whatsapp/accounts/${ACCOUNT.id}/finish`]: () => {
           finished += 1;
@@ -218,7 +221,7 @@ describe("Integrations > WhatsApp", () => {
     await renderClientPage(
       <IntegrationsPage />,
       routes({
-        "/v1/whatsapp": WHATSAPP_CONNECTED,
+        "/v1/whatsapp": UNSEEDED,
         "/v1/whatsapp/templates": unsent,
         [`POST /v1/whatsapp/accounts/${ACCOUNT.id}/finish`]: problem(422, {
           title: "This WhatsApp account is disconnected.",
@@ -230,6 +233,83 @@ describe("Integrations > WhatsApp", () => {
     fireEvent.click(button);
     const row = button.parentElement as HTMLElement;
     await waitFor(() => expect(row.textContent).toContain("This WhatsApp account is disconnected."));
+  });
+
+  it("sends an unsent template of the owner's again as written, without typing it twice", async () => {
+    let answer = "submit_failed";
+    const own = { ...TEMPLATES[1], status: "submit_failed", rejection_code: "meta_2" };
+    const { calls } = await renderClientPage(
+      <IntegrationsPage />,
+      routes({
+        "/v1/whatsapp": WHATSAPP_CONNECTED,
+        "/v1/whatsapp/templates": [own],
+        "POST /v1/whatsapp/templates": () => ({ ...own, status: answer }),
+      }),
+    );
+    const again = await screen.findByRole("button", { name: "Send order ready to Meta again" });
+    fireEvent.click(again);
+    // Answered, but Meta still did not take it: never shown as sent.
+    expect(await screen.findByText("Meta did not take it. Try again in a few minutes.")).toBeTruthy();
+    answer = "pending";
+    fireEvent.click(again);
+    await waitFor(() => expect(screen.queryByText("Meta did not take it. Try again in a few minutes.")).toBeNull());
+    const sent = calls.filter((c) => c.method === "POST" && c.path === "/v1/whatsapp/templates");
+    expect(JSON.parse(sent[0]?.body ?? "{}")).toEqual({
+      account_id: ACCOUNT.id,
+      name: "order_ready",
+      language: "en",
+      category: "UTILITY",
+      body: own.body,
+      variables: own.variables,
+    });
+  });
+
+  it("shows the refusal when the server will not take the template again", async () => {
+    const own = { ...TEMPLATES[1], category: "MARKETING", status: "submit_failed" };
+    await renderClientPage(
+      <IntegrationsPage />,
+      routes({
+        "/v1/whatsapp": WHATSAPP_CONNECTED,
+        "/v1/whatsapp/templates": [own],
+        "POST /v1/whatsapp/templates": problem(409, { title: "Exists", detail: "A template with this name already exists." }),
+      }),
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Send order ready to Meta again" }));
+    expect(await screen.findByText("A template with this name already exists.")).toBeTruthy();
+  });
+
+  it("says why a title in another script holds Send back", async () => {
+    await renderClientPage(
+      <IntegrationsPage />,
+      routes({ "/v1/whatsapp": WHATSAPP_CONNECTED, "/v1/whatsapp/templates": TEMPLATES }),
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Add a template" }));
+    fireEvent.change(screen.getByLabelText(/What is this message for/), { target: { value: "ఆర్డర్ సిద్ధం" } });
+    expect(screen.getByText("Use English letters. The message can be in any language.")).toBeTruthy();
+  });
+
+  it("shows the PIN when the set-up step after connecting is what registered the number", async () => {
+    const stuck = { ...ACCOUNT, status: "needs_attention", registered: false };
+    let step: string | null = "register";
+    await renderClientPage(
+      <IntegrationsPage />,
+      routes({
+        "/v1/whatsapp": { ...WHATSAPP_CONNECTED, accounts: [stuck] },
+        "/v1/whatsapp/templates": TEMPLATES,
+        [`POST /v1/whatsapp/accounts/${ACCOUNT.id}/finish`]: () => ({
+          account: stuck,
+          pin: step ? null : "551904",
+          failed_step: step,
+        }),
+      }),
+    );
+    const finish = await screen.findByRole("button", { name: /Finish set-up/ });
+    fireEvent.click(finish);
+    expect(await screen.findByText("Meta still refused one step. Try again in a few minutes.")).toBeTruthy();
+    expect(screen.queryByText("Save your WhatsApp PIN now")).toBeNull();
+    step = null;
+    fireEvent.click(finish);
+    expect(await screen.findByText("551904")).toBeTruthy();
   });
 });
 

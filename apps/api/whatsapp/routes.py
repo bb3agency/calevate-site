@@ -18,6 +18,8 @@ from pydantic import Field
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from apps.api.actions.routes import reconnect, resync_agents
+from apps.api.actions.service import agents_using_credential
 from apps.api.compliance.audit import write_audit
 from apps.api.core.auth import assert_view_as_may, client_request_ip, requires
 from apps.api.core.context import Principal
@@ -257,6 +259,8 @@ async def connect(
         ),
     )
     account = await accounts.get_account(session, outcome.account_id)
+    assert account.credential_id is not None  # `connect` has just sealed it
+    taken_up = await reconnect(session, kind="meta_cloud", credential_id=account.credential_id)
     await write_audit(
         session,
         action=CONNECTED_ACTION,
@@ -269,6 +273,7 @@ async def connect(
             "onboarding": account.onboarding,
             "status": account.status,
             "failed_step": outcome.failed_step or "",
+            **taken_up,
         },
     )
     return WhatsAppConnectOut(
@@ -319,7 +324,11 @@ async def disconnect(
     principal: Principal = Depends(requires("org:manage")),
 ) -> WhatsAppAccountOut:
     tenant_id, _ = _owner(principal)
+    key = (await accounts.get_account(session, account_id)).credential_id
+    agents = [] if key is None else await agents_using_credential(session, credential_id=key)
     account = await accounts.disconnect(session, account_id=account_id)
+    # Their WhatsApp actions leave the live agents now, as when a key is removed on its own.
+    await resync_agents(session, agents)
     await write_audit(
         session,
         action="whatsapp.disconnected",

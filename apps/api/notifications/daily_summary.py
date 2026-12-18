@@ -1,4 +1,7 @@
-"""The owner's daily summary (D-944): what one IST day brought, in one short message.
+"""The owner's daily summary (D-944): what the phones brought, in one short message a day.
+
+Each summary covers from where the one before it stopped (`window_for`), so a call late in the
+evening is in the next one rather than in none. The first covers its day from midnight.
 
 The owner opts in (`organizations.owner_digest_enabled`, off for every account until they
 turn it on); `workers/owner_digest` sends it once a day by email to the account's owners and
@@ -23,7 +26,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from datetime import date, datetime, time, timedelta
 from decimal import Decimal
-from typing import Final, Literal
+from typing import Any, Final, Literal
 from uuid import UUID
 
 from sqlalchemy import text
@@ -31,7 +34,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.analytics.proof import per_unit
 from apps.api.billing.display import display_inr
-from apps.api.billing.history import spend_series
+from apps.api.billing.history import spent_between
 from apps.api.billing.plans import IST
 from apps.api.core.console_links import CONSOLE_BASE
 from apps.api.core.errors import ProblemError
@@ -42,15 +45,23 @@ from apps.api.crm.lead_definition import (
     goal_reached_words,
     stage_name,
 )
+from apps.api.crm.lens import CALL_AT, CALL_STATUS_GROUPS
 from apps.api.crm.performance import CONNECTED_SQL
 from apps.api.crm.stage_labels import stage_labels
 from apps.api.tenancy.caller_words import CallerWords, caller_words_for
 from apps.workers.redaction import redact
 
-#: When the summary goes (D-1048): `evening` (20:58 IST) covers the day so far, `morning`
-#: (08:00 IST) the day before.
+#: When the summary goes (D-1048): `evening` (20:58 IST) covers up to `EVENING_CUT`, `morning`
+#: (08:00 IST) the day before, whole.
 Slot = Literal["evening", "morning"]
 SLOTS: Final[tuple[Slot, ...]] = ("evening", "morning")
+
+#: Where an evening summary stops, IST. Just before it is sent, so what was being written at
+#: that moment is either there to be read or plainly the next summary's.
+EVENING_CUT: Final = time(20, 55)
+#: A call with no meter row yet is taken to settle this long after it ended: long enough that a
+#: call still being written up is left to the next summary, which then counts it once.
+UNSETTLED_FOR: Final = timedelta(hours=1)
 
 #: People who reached a goal and are waiting, named in the email.
 TOP_HOT_LEADS: Final = 3
@@ -66,6 +77,40 @@ class HotLead:
     phone_masked: str
     #: The business's own outcome their latest goal call ended on, or None.
     goal: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class Window:
+    """The stretch `[start, end)` one summary covers."""
+
+    start: datetime
+    end: datetime
+
+
+def _midnight(day: date) -> datetime:
+    return datetime.combine(day, time.min, tzinfo=IST)
+
+
+def _cut(day: date, slot: Slot) -> datetime:
+    """Where the summary of `day` stops."""
+    if slot == "morning":
+        return _midnight(day + timedelta(days=1))
+    return datetime.combine(day, EVENING_CUT, tzinfo=IST)
+
+
+def window_for(day: date, slot: Slot, *, previous: date | None) -> Window:
+    """From where the last summary (`owner_digest_sent_on`) stopped to where this one does. A
+    day nobody could be sent its summary is in the next, because its claim was put back."""
+    start = _midnight(day) if previous is None or previous >= day else _cut(previous, slot)
+    return Window(start=start, end=_cut(day, slot))
+
+
+def _clock(at: datetime) -> str:
+    local = at.astimezone(IST)
+    hour = local.strftime("%I").lstrip("0")
+    return f"{local.day} {local:%b}, {hour}:{local:%M} {local:%p}".replace("AM", "am").replace(
+        "PM", "pm"
+    )
 
 
 @dataclass(frozen=True, slots=True)
@@ -87,11 +132,31 @@ class DailySummary:
     slot: Slot = "evening"
     #: The business's own stage names (`crm.stage_labels`); `{}` reads the platform's.
     stages: dict[str, str] = field(default_factory=dict)
+    #: What the figures cover; None is the whole of `day`.
+    window: Window | None = None
 
     @property
     def when(self) -> str:
-        """The day the figures cover, as the owner reads it."""
-        return "yesterday" if self.slot == "morning" else "today"
+        """What the figures cover, as the owner reads it in a sentence."""
+        plain = "yesterday" if self.slot == "morning" else "today"
+        if self.window is None or self.window.start >= _midnight(self.day):
+            return plain
+        since = self.window.start.astimezone(IST)
+        if self.slot == "morning":
+            return f"since {since.day} {since:%b}"
+        if self.window.start == _cut(self.day - timedelta(days=1), "evening"):
+            return "since yesterday evening"
+        return f"since the evening of {since.day} {since:%b}"
+
+    @property
+    def covers(self) -> str | None:
+        """The exact stretch, on an evening summary: its day is not over when it is sent."""
+        if self.window is None or self.slot == "morning":
+            return None
+        return (
+            f"This covers {_clock(self.window.start)} to {_clock(self.window.end)}. "
+            "Anything later is in your next summary."
+        )
 
     @property
     def dashboard_url(self) -> str:
@@ -115,16 +180,26 @@ def _one_line(value: str | None) -> str | None:
     return line or None
 
 
-def _bounds(day: date) -> dict[str, datetime]:
-    start = datetime.combine(day, time.min, tzinfo=IST)
-    return {"start": start, "end": start + timedelta(days=1)}
-
-
+#: Missed is the call log's own group, so a caller still on the line when the evening summary
+#: goes out is not one, and a call is filed under the day the log files it under.
 _CALLS_SQL: Final = text(
     f"SELECT count(*) FILTER (WHERE {CONNECTED_SQL}), "
-    f"count(*) FILTER (WHERE direction = 'inbound' AND NOT {CONNECTED_SQL}) "
-    "FROM calls WHERE started_at >= :start AND started_at < :end "
+    "count(*) FILTER (WHERE c.direction = 'inbound' AND c.status = ANY(:missed)) "
+    f"FROM calls c WHERE {CALL_AT} >= :start AND {CALL_AT} < :end "
     "AND NOT (trial_call OR paid_test_call) AND forwarding_test_id IS NULL"
+)
+#: The evening's calls, by when each was settled rather than when it began: a caller on the line
+#: at the cut is in no summary yet, and is in exactly the next one however long they talk. The
+#: meter row is written once per call, when it settles, and is never rewritten.
+_SETTLED_CALLS_SQL: Final = text(
+    f"SELECT count(*) FILTER (WHERE {CONNECTED_SQL}), "
+    "count(*) FILTER (WHERE direction = 'inbound' AND status = ANY(:missed)) FROM ("
+    "SELECT c.status, c.direction, c.duration_s, "
+    "COALESCE((SELECT min(u.created_at) FROM usage_events u "
+    f"WHERE u.call_id = c.id), GREATEST(c.ended_at, {CALL_AT}) + :unsettled) AS settled "
+    f"FROM calls c WHERE {CALL_AT} >= :start - interval '1 day' AND {CALL_AT} < :end "
+    "AND NOT (c.trial_call OR c.paid_test_call) AND c.forwarding_test_id IS NULL) calls "
+    "WHERE settled >= :start AND settled < :end"
 )
 #: People who became a lead that day (`crm/lead_definition`) and how many of them reached a
 #: goal (`GOAL_BAND`, the definition the stats band and campaign results count too).
@@ -147,19 +222,32 @@ _ORG_SQL: Final = text(
 
 
 async def build_summary(
-    session: AsyncSession, *, tenant_id: UUID, day: date, slot: Slot = "evening"
+    session: AsyncSession,
+    *,
+    tenant_id: UUID,
+    day: date,
+    slot: Slot = "evening",
+    window: Window | None = None,
 ) -> DailySummary:
-    """The day's figures, under the client's own RLS session."""
+    """The figures of `window`, or of the whole of `day`, under the client's own RLS session."""
     org = (await session.execute(_ORG_SQL)).first()
     if org is None:
         raise ProblemError.not_found("Business")
-    binds = _bounds(day)
-    answered, missed = (await session.execute(_CALLS_SQL, binds)).one()
+    over = window or Window(_midnight(day), _midnight(day + timedelta(days=1)))
+    binds: dict[str, Any] = {"start": over.start, "end": over.end}
+    counted = {**binds, "missed": list(CALL_STATUS_GROUPS["missed"])}
+    by_settling = window is not None and slot == "evening"
+    answered, missed = (
+        await session.execute(
+            _SETTLED_CALLS_SQL if by_settling else _CALLS_SQL,
+            {**counted, "unsettled": UNSETTLED_FOR} if by_settling else counted,
+        )
+    ).one()
     leads, hot = (await session.execute(_LEADS_SQL, {**binds, "goal": list(GOAL_BAND)})).one()
     top = (await session.execute(_TOP_HOT_SQL, {**binds, "n": TOP_HOT_LEADS})).all()
     goals = await goal_outcome_labels(session, [row[2] for row in top])
     follow_ups = int((await session.execute(_FOLLOW_UPS_SQL)).scalar_one())
-    spent = (await spend_series(session, tenant_id=tenant_id, start=day, end=day)).spent_inr
+    spent = await spent_between(session, tenant_id=tenant_id, start=over.start, end=over.end)
     return DailySummary(
         day=day,
         business_name=str(org[0]),
@@ -182,6 +270,7 @@ async def build_summary(
         words=await caller_words_for(session, tenant_id),
         slot=slot,
         stages=await stage_labels(session, tenant_id=tenant_id),
+        window=window,
     )
 
 
@@ -209,10 +298,8 @@ def _new_leads(summary: DailySummary) -> str:
 
 
 def email_subject(summary: DailySummary) -> str:
-    return (
-        f"{summary.when.capitalize()}: {_count(summary.answered, 'call')} answered, "
-        f"{_new_leads(summary)}"
-    )
+    when = f"{summary.when[0].upper()}{summary.when[1:]}"
+    return f"{when}: {_count(summary.answered, 'call')} answered, {_new_leads(summary)}"
 
 
 def email_lines(summary: DailySummary) -> list[str]:
@@ -271,7 +358,11 @@ async def write_switch(session: AsyncSession, *, enabled: bool) -> bool:
         return False
     await session.execute(
         text(
-            "UPDATE organizations SET owner_digest_enabled = :on, updated_at = now() "
+            "UPDATE organizations SET owner_digest_enabled = :on, "
+            # Switched on after a break, the summary starts again from that day's midnight.
+            "owner_digest_sent_on = CASE WHEN :on AND owner_digest_sent_on < "
+            "(now() AT TIME ZONE 'Asia/Kolkata')::date - 1 THEN NULL "
+            "ELSE owner_digest_sent_on END, updated_at = now() "
             "WHERE deleted_at IS NULL"
         ),
         {"on": enabled},
@@ -291,12 +382,18 @@ async def read_slot(session: AsyncSession) -> Slot:
 
 
 async def write_slot(session: AsyncSession, *, slot: Slot) -> bool:
-    """Set when the summary goes; True when it changed. The claim keys on the day summarised,
-    so a move between evening and morning never sends the same day twice."""
+    """Set when the summary goes; True when it changed.
+
+    `owner_digest_sent_on` says a day was summarised whole in the morning, and only to
+    `EVENING_CUT` in the evening. Moved to the morning, the last day covered whole is the one
+    before, so the next morning takes up the hours after that evening's summary (and says the
+    day again, whole) rather than leaving them out."""
     changed = (
         await session.execute(
             text(
-                "UPDATE organizations SET owner_digest_slot = :slot, updated_at = now() "
+                "UPDATE organizations SET owner_digest_slot = :slot, owner_digest_sent_on = "
+                "owner_digest_sent_on - CASE WHEN :slot = 'morning' THEN 1 ELSE 0 END, "
+                "updated_at = now() "
                 "WHERE deleted_at IS NULL AND owner_digest_slot IS DISTINCT FROM :slot "
                 "RETURNING id"
             ),
@@ -313,6 +410,7 @@ __all__ = [
     "DailySummary",
     "HotLead",
     "Slot",
+    "Window",
     "build_summary",
     "email_facts",
     "email_lines",
@@ -320,6 +418,7 @@ __all__ = [
     "read_slot",
     "read_switch",
     "whatsapp_variables",
+    "window_for",
     "write_slot",
     "write_switch",
 ]

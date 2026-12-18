@@ -2263,3 +2263,53 @@ async def test_a_second_untraced_figure_is_shown_with_a_line_saying_it_was_not_c
     assert len(sent) == 3
     said = "".join(e.text for e in events if e.text)
     assert said == "You've had 14 calls." + grounding.UNCHECKED_NUMBERS_LINE
+
+
+# --- every call of a turn is answered ---------------------------------------------------
+
+
+async def test_the_other_calls_of_a_turn_that_did_one_act_are_answered_not_dropped(
+    azure_only: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """FAILS IF: a turn with two calls replays only the one that ran. The model is then never
+    told the other did not happen, and Gemini's native endpoint refuses the next request for a
+    `functionCall` with no `functionResponse`."""
+    create = _agents_do(
+        "agent_create",
+        {"name": "Nightline", "direction": "outbound", "language_primary": "te-IN"},
+        because="set the opening time",
+    )
+    sent = _scripted(
+        monkeypatch,
+        [
+            _tool_turn(("agents_do", create), ("leads_search", "{}")),
+            _turn(content="I could not create it."),
+        ],
+    )
+    await _drain()
+
+    replayed = [m for m in sent[1] if m.get("tool_calls")][-1]["tool_calls"]
+    answers = [m for m in sent[1] if m["role"] == "tool"]
+    assert [call["id"] for call in replayed] == ["call-0", "call-1"]
+    assert [answer["tool_call_id"] for answer in answers] == ["call-0", "call-1"]
+    assert str(answers[1]["content"]).startswith("Not run:")
+    # What did not run has no result to point back at, so it may be asked for again.
+    assert ("leads_search", "{}") not in service.visible_lookups(sent[1])
+
+
+def test_a_lookup_left_out_by_the_cap_may_be_made_on_the_next_turn() -> None:
+    """FAILS IF: "ask for the ones you still need" is followed by "you already ran this"."""
+    asked: list[chat.ChatMessage] = [
+        {"role": "user", "content": "how many?"},
+        {
+            "role": "assistant",
+            "content": None,
+            "tool_calls": [
+                {"id": "a", "type": "function", "function": {"name": "calls", "arguments": "{}"}},
+                {"id": "b", "type": "function", "function": {"name": "leads", "arguments": "{}"}},
+            ],
+        },
+        {"role": "tool", "tool_call_id": "a", "content": "4 calls"},
+        {"role": "tool", "tool_call_id": "b", "content": "Not run: you asked for more."},
+    ]
+    assert service.visible_lookups(asked) == {("calls", "{}")}

@@ -3,11 +3,15 @@
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 
-import { HAIRLINE_LIST, MetricRow, StatusPill } from "@/components/admin/kit";
+import { MetricRow, StatusPill } from "@/components/admin/kit";
+import { AgentName } from "@/components/console/agentMark";
 import { EmptyState } from "@/components/console/emptyState";
 import { Metric } from "@/components/console/metric";
+import { PageTop } from "@/components/console/pageTop";
+import { Panel } from "@/components/console/panel";
 import { Section, TEXT_ACTION } from "@/components/console/section";
 import {
+  PRIMARY_BUTTON,
   ProblemNotice,
   Skeleton,
   StatusBadge,
@@ -57,7 +61,7 @@ const RECENT_CALLS = 5;
  * and step-up: pausing goes to Account state, adding credit to Credits, viewing as the
  * client to the logged view-as session.
  */
-export function HealthSummary({ tenant }: { tenant: TenantSummary }) {
+function useHealthSummary(tenant: TenantSummary) {
   const health = useTenantHealth(tenant.id);
   const session = viewAsSession(tenant.slug);
   // The admin read, not the client's wallet route: that one refuses view-as.
@@ -84,6 +88,17 @@ export function HealthSummary({ tenant }: { tenant: TenantSummary }) {
     !lowCredit &&
     openIncidents === 0 &&
     failedCalls === 0;
+  // How many rows the list below has; null until every read has answered or failed, because a
+  // count that can still grow is not a count.
+  const answered =
+    health.data !== undefined &&
+    (walletKnown || walletFailed) &&
+    (incidents.data !== undefined || incidents.isError) &&
+    (calls.data !== undefined || calls.isError);
+  const problems = answered
+    ? signals.length +
+      [lowCredit, walletFailed, incidents.isError, calls.isError, (openIncidents ?? 0) > 0, (failedCalls ?? 0) > 0].filter(Boolean).length
+    : null;
   const hasProblemRows =
     signals.length > 0 ||
     lowCredit ||
@@ -93,15 +108,77 @@ export function HealthSummary({ tenant }: { tenant: TenantSummary }) {
     (openIncidents ?? 0) > 0 ||
     (failedCalls ?? 0) > 0;
 
+  return {
+    health,
+    wallet,
+    incidents,
+    calls,
+    prepaid,
+    lowCredit,
+    outboundStopped,
+    openIncidents,
+    failedCalls,
+    signals,
+    walletFailed,
+    nothingWrong,
+    problems,
+    hasProblemRows,
+  };
+}
+
+/** The page's sentence and its one button. The count is the list's own ("What is wrong now"). */
+export function OverviewTop({ tenant }: { tenant: TenantSummary }) {
+  const { problems, nothingWrong, prepaid } = useHealthSummary(tenant);
   return (
-    <div className="space-y-10">
+    <PageTop
+      summary={
+        <>
+          {problems ? (
+            <>
+              <b>{formatCount(problems)}</b> {problems === 1 ? "thing needs" : "things need"} a look.{" "}
+            </>
+          ) : nothingWrong ? (
+            "Nothing is wrong right now. "
+          ) : null}
+          <b>{formatCount(tenant.calls_7d)}</b> {tenant.calls_7d === 1 ? "call" : "calls"} in the last 7 days,{" "}
+          <b>{formatCount(tenant.live_agents)}</b> live {tenant.live_agents === 1 ? "agent" : "agents"}.
+        </>
+      }
+      actions={
+        prepaid ? (
+          <Link href={`/admin/tenants/${tenant.id}/credits`} className={PRIMARY_BUTTON}>
+            Record a payment
+          </Link>
+        ) : undefined
+      }
+    />
+  );
+}
+
+export function WrongNow({ tenant }: { tenant: TenantSummary }) {
+  const {
+    health,
+    calls,
+    incidents,
+    signals,
+    lowCredit,
+    outboundStopped,
+    walletFailed,
+    openIncidents,
+    failedCalls,
+    nothingWrong,
+    hasProblemRows,
+  } = useHealthSummary(tenant);
+  return (
       <Section
+        panel
+        headingLevel={3}
         title="What is wrong now"
         info="The same judgement as the Client health board, for this account only, plus line problems the auto-healer recorded and the state of the wallet."
       >
         {/* A state, not a fault: shown beside the answer, never as a problem row. */}
         {health.data?.on_trial && (
-          <p className="mb-3 flex items-center gap-2 text-meta text-ink-muted">
+          <p className="mb-3 flex flex-wrap items-center gap-2 text-meta text-ink-muted">
             <StatusPill tone="neutral">{ON_TRIAL_LABEL}</StatusPill>
             Campaigns and live calls open once they add credit.
           </p>
@@ -123,7 +200,7 @@ export function HealthSummary({ tenant }: { tenant: TenantSummary }) {
           // The board found nothing, and the wallet, line or call reads have not answered yet.
           <Skeleton rows={1} />
         ) : (
-          <ul aria-label="What is wrong now" className={HAIRLINE_LIST}>
+          <ul aria-label="What is wrong now" className="divide-y divide-line">
             {signals.map((signal) => (
               <SignalRow key={signal.rule} signal={signal} tenant={tenant} />
             ))}
@@ -188,9 +265,14 @@ export function HealthSummary({ tenant }: { tenant: TenantSummary }) {
           </ul>
         )}
       </Section>
+  );
+}
 
-      <div className="space-y-4">
-        <h2 className="sr-only">Credit and activity</h2>
+export function CreditAndActivity({ tenant }: { tenant: TenantSummary }) {
+  const { wallet, prepaid } = useHealthSummary(tenant);
+  return (
+      <Panel>
+        <h3 className="sr-only">Credit and activity</h3>
         <MetricRow>
           {/* Minutes first, as a figure; the other quality, the rupees and the runway under
               it. The full pair at figure size wrapped into three lines. */}
@@ -209,11 +291,23 @@ export function HealthSummary({ tenant }: { tenant: TenantSummary }) {
               </Link>
             }
           />
-          <Metric label="Last call" value={formatIST(tenant.last_call_at)} />
+          {/* A date at figure size broke over two lines; the sentence under the others is longer. */}
+          <Metric
+            label="Last call"
+            value={<span className="whitespace-nowrap text-heading leading-[inherit]">{formatIST(tenant.last_call_at)}</span>}
+            flashValue={tenant.last_call_at}
+          />
         </MetricRow>
-      </div>
+      </Panel>
+  );
+}
 
+export function LastCalls({ tenant }: { tenant: TenantSummary }) {
+  const { calls } = useHealthSummary(tenant);
+  return (
       <Section
+        panel
+        headingLevel={3}
         title="Last calls"
         action={
           <a href={viewAsHref(tenant.slug, "/calls")} className={TEXT_ACTION}>
@@ -231,22 +325,22 @@ export function HealthSummary({ tenant }: { tenant: TenantSummary }) {
         ) : calls.data.length === 0 ? (
           <EmptyState message="No calls yet." />
         ) : (
-          <ul aria-label="Last calls" className={HAIRLINE_LIST}>
+          <ul aria-label="Last calls" className="@container divide-y divide-line">
             {calls.data.slice(0, RECENT_CALLS).map((call) => (
               // Hard rule 6 in spirit: the caller's number is not needed to judge whether
               // the account works, so it is not on this summary.
               <li
                 key={call.id}
-                className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1 py-2.5 sm:px-2"
+                className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 py-2.5 first:pt-0 last:pb-0 @lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_7.5rem_8rem]"
               >
-                <span className="min-w-0 text-body text-ink">
-                  {call.agent_name ?? "Agent"}{" "}
-                  <span className="text-meta text-ink-muted">
-                    · {call.direction === "inbound" ? "incoming" : "outgoing"} · {formatDuration(call.duration_s)}
-                  </span>
+                <AgentName id={call.agent_id} name={call.agent_name ?? "Agent"} className="text-body font-semibold text-ink" />
+                <span className="row-start-2 text-meta tabular-nums text-ink-muted @lg:row-start-auto">
+                  {call.direction === "inbound" ? "incoming" : "outgoing"} · {formatDuration(call.duration_s)}
                 </span>
-                <span className="flex items-center gap-3 text-meta text-ink-muted">
+                <span className="justify-self-end @lg:justify-self-start">
                   <StatusBadge value={call.status} kind="call" />
+                </span>
+                <span className="justify-self-end whitespace-nowrap text-meta tabular-nums text-ink-muted">
                   {formatIST(call.started_at)}
                 </span>
               </li>
@@ -254,9 +348,19 @@ export function HealthSummary({ tenant }: { tenant: TenantSummary }) {
           </ul>
         )}
       </Section>
+  );
+}
 
-      <Section title="Quick actions" description="Each opens the screen that does it, with its own confirmation.">
-        <div className="flex flex-wrap gap-x-6 gap-y-2">
+export function QuickActions({ tenant }: { tenant: TenantSummary }) {
+  const prepaid = tenant.plan_tier !== "managed";
+  return (
+      <Section
+        panel
+        headingLevel={3}
+        title="Quick actions"
+        description="Each opens the screen that does it, with its own confirmation."
+      >
+        <div className="flex flex-wrap gap-x-6 gap-y-1">
           <a href={viewAsHref(tenant.slug)} className={TEXT_ACTION}>
             View as client
             <ArrowRight aria-hidden className="h-3.5 w-3.5" />
@@ -273,7 +377,6 @@ export function HealthSummary({ tenant }: { tenant: TenantSummary }) {
           </Link>
         </div>
       </Section>
-    </div>
   );
 }
 
@@ -311,7 +414,7 @@ function SignalRow({ signal, tenant }: { signal: HealthSignal; tenant: TenantSum
   const count = signalCount(signal);
   const detail = [count, copy?.meaning].filter(Boolean).join(". ");
   return (
-    <li className="py-3 sm:px-2">
+    <li className="py-3 first:pt-0 last:pb-0">
       <ProblemLine
         status={signalStatus(signal)}
         // A signal this build cannot name still shows, as itself.
@@ -321,7 +424,7 @@ function SignalRow({ signal, tenant }: { signal: HealthSignal; tenant: TenantSum
         cta={copy?.cta ?? "Open the account"}
       />
       {signal.causes.length > 0 && (
-        <ul className="mt-1.5 space-y-1 pl-1">
+        <ul className="mt-1.5 space-y-1">
           {signal.causes.map((cause) => {
             const href = elsewhere(causeHref(cause, tenant.id), tenant);
             return (
@@ -343,7 +446,7 @@ function SignalRow({ signal, tenant }: { signal: HealthSignal; tenant: TenantSum
 
 function ProblemRow(props: Parameters<typeof ProblemLine>[0]) {
   return (
-    <li className="py-3 sm:px-2">
+    <li className="py-3 first:pt-0 last:pb-0">
       <ProblemLine {...props} />
     </li>
   );
@@ -372,11 +475,11 @@ function ProblemLine({
   return (
     <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-1.5">
       <div className="min-w-0 flex-1 basis-72">
-        <p className="flex flex-wrap items-center gap-2 text-body font-medium text-ink">
+        <p className="flex flex-wrap items-center gap-2 text-body font-semibold text-ink">
           <StatusPill tone={pill.tone}>{pill.label}</StatusPill>
           {label}
         </p>
-        <p className="mt-0.5 text-meta text-ink-muted">{detail}</p>
+        <p className="mt-1 text-meta text-ink-muted">{detail}</p>
       </div>
       {href === null ? null : external ? (
         <a href={href} className={TEXT_ACTION}>

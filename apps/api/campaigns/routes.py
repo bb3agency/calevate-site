@@ -274,14 +274,6 @@ class AddLeadsIn(Strict):
     expected_count: int | None = Field(default=None, ge=0)
 
 
-class RemoveContactsIn(Strict):
-    contact_ids: list[UUID] = Field(min_length=1, max_length=1000)
-
-
-class RemoveContactsOut(Strict):
-    removed: int
-
-
 class IncludeContactsIn(Strict):
     """Switch people on or off for dialling: the ids given, or everyone when `all`."""
 
@@ -1548,7 +1540,10 @@ async def _update_settings(
     assert principal.tenant_id is not None
     row = (
         await session.execute(
-            text("SELECT status, agent_id, script FROM campaigns WHERE id = :c"),
+            text(
+                "SELECT status, agent_id, script, opening_b, opening_test_started_at "
+                "FROM campaigns WHERE id = :c"
+            ),
             {"c": campaign_id},
         )
     ).first()
@@ -1587,6 +1582,9 @@ async def _update_settings(
                     made_by=principal.user_id,
                     reason=AGENT_KEPT_REASON,
                 )
+            await controls.put_back_opening_test(
+                own, campaign_id=campaign_id, opening_b=row[3], started_at=row[4]
+            )
         raise
     return written
 
@@ -2212,37 +2210,6 @@ async def cost_estimate(
         high_inr=money(found.high_inr),
         unknown=unknown,
     )
-
-
-@router.post(
-    "/{campaign_id}/contacts/remove",
-    response_model=RemoveContactsOut,
-    openapi_extra=permission_meta("leads:dispatch"),
-    summary="Take people never tried off a campaign that has not stopped",
-)
-async def remove_campaign_contacts(
-    campaign_id: UUID,
-    payload: RemoveContactsIn,
-    session: Session,
-    request: Request,
-    principal: Principal = Depends(requires("leads:dispatch")),
-) -> RemoveContactsOut:
-    assert principal.tenant_id is not None
-    removed = await controls.remove_contacts(
-        session, campaign_id=campaign_id, contact_ids=payload.contact_ids
-    )
-    if removed:
-        await write_audit(
-            session,
-            action="campaign.contacts_removed",
-            actor=principal,
-            tenant_id=principal.tenant_id,
-            object_type="campaign",
-            object_id=str(campaign_id),
-            ip=client_request_ip(request),
-            summary={"removed": removed},
-        )
-    return RemoveContactsOut(removed=removed)
 
 
 @router.get(

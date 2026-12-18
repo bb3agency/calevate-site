@@ -1,8 +1,8 @@
 "use client";
 
 /**
- * INVITE SOMEONE, ON ONE LINE (founder, REDESIGN-2): their email, their role, Send invite.
- * The role's one line of what it can do sits under the row, so the choice is made knowing
+ * INVITE SOMEONE: their email, their role, Send invite, beside the list of people.
+ * The role's one line of what it can do sits under the role, so the choice is made knowing
  * what it means. It replaced a drawer opened from the header: an invite is two fields, and
  * a drawer for two fields hid the one thing an owner comes to this screen to do.
  *
@@ -42,7 +42,7 @@ export function InviteInline({
   const [issued, setIssued] = useState<CreatedInvitation | null>(null);
 
   return (
-    <Section title="Invite someone" description="They get an email with a link that works once.">
+    <Section panel title="Invite someone" description="They get an email with a link that works once.">
       <form
         noValidate
         onSubmit={valid.onSubmit(() => {
@@ -57,11 +57,10 @@ export function InviteInline({
           );
         })}
       >
-        {/* Labels above both fields; the button sits on the fields' baseline from `sm`. The
-            email's refusal sits under its box, outside the label, so it is not folded into
+        {/* The email's refusal sits under its box, outside the label, so it is not folded into
             the field's accessible name. */}
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
-          <div className="min-w-0 flex-1">
+        <div className="flex flex-col gap-3">
+          <div className="min-w-0">
             <label htmlFor={emailField.id} className={FIELD_LABEL}>
               Their email address
             </label>
@@ -82,7 +81,7 @@ export function InviteInline({
             />
             {valid.error("email")}
           </div>
-          <div className="sm:w-36">
+          <div>
             <label htmlFor="team-invite-role" className={FIELD_LABEL}>
               Role
             </label>
@@ -98,25 +97,25 @@ export function InviteInline({
                 </option>
               ))}
             </select>
+            <p className="mt-1.5 flex items-center gap-1 text-meta text-ink-muted">
+              <span>
+                <span className="font-medium text-ink">{ROLE_COPY[role].label}:</span> {ROLE_SHORT[role]}
+              </span>
+              <InfoTip label={`the ${ROLE_COPY[role].label} role`} align="end" className="touch:-my-2.5">
+                <p>{ROLE_COPY[role].can}</p>
+              </InfoTip>
+            </p>
           </div>
           <ActionButton
             type="submit"
             status={inviteFeedback.status}
             disabled={email.trim().length < 3 && inviteFeedback.status !== "success"}
             successLabel="Sent"
-            className="w-full justify-center sm:mt-5 sm:w-auto"
+            className="w-full justify-center sm:w-auto sm:self-start"
           >
             Send invite
           </ActionButton>
         </div>
-        <p className="mt-2 flex items-center gap-1 text-meta text-ink-muted">
-          <span>
-            <span className="font-medium text-ink">{ROLE_COPY[role].label}:</span> {ROLE_SHORT[role]}
-          </span>
-          <InfoTip label={`the ${ROLE_COPY[role].label} role`} className="touch:-my-2.5">
-            <p>{ROLE_COPY[role].can}</p>
-          </InfoTip>
-        </p>
         {invite.error != null && (
           <div className="mt-3">
             <ProblemNotice error={invite.error} />

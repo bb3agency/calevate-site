@@ -83,25 +83,25 @@ export function callCapProblem(lanes: ReturnType<typeof useLanes>, value: string
  * off (D-669) and the truthful answer always on. Shown before the agent exists so nobody
  * discovers it on a recording.
  */
-export function ComplianceFloor() {
+export function ComplianceFloor({ className = "border-t border-line pt-4" }: { className?: string }) {
   return (
-    <section aria-labelledby="compliance-floor-heading" className="border-t border-line pt-4">
-      <p id="compliance-floor-heading" className="flex items-center gap-2 text-sm font-semibold text-ink">
+    <section aria-labelledby="compliance-floor-heading" className={className}>
+      <p id="compliance-floor-heading" className="flex items-center gap-2 text-body font-semibold text-ink">
         <ShieldCheck aria-hidden className="h-4 w-4 shrink-0 text-brand-strong" />
         {NEW_AGENT.floorTitle}
       </p>
       {/* Hard rule 5's floor stays on screen, one short line each; only the detail waits
           behind the tap. */}
-      <ul className="mt-2 space-y-1.5 text-sm text-ink-muted">
+      <ul className="mt-2 space-y-1.5 text-body text-ink-muted">
         {NEW_AGENT.floor.map((line) => (
           <li key={line}>{line}</li>
         ))}
       </ul>
       <Why className="mt-1" label="How this works">
         <p>
-          With an announcement on, it says it is an AI assistant, or that the call is being recorded,
-          just before the greeting. You can switch either announcement on later, on the agent&apos;s own
-          screen. Both sentences are already written in your language.
+          With an announcement on, it says it is an AI assistant, or that the call is being recorded, just
+          before the greeting. You can switch either announcement on later, on the agent&apos;s own screen.
+          Both sentences are already written in your language.
         </p>
         <p>The honest answer cannot be switched off by you, by us, or by its script.</p>
       </Why>

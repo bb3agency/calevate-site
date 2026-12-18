@@ -27,7 +27,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.compliance.optout import OPTOUT_PURPOSE
-from apps.api.crm.lead_definition import BECAME_LEADS_SQL, GOAL_BAND
+from apps.api.crm.lead_definition import BECAME_LEADS_SQL, FIRST_GOAL_SQL, GOAL_BAND, REAL_CALL_SQL
 from apps.api.crm.performance import CONNECTED_SQL
 from apps.api.tenancy.caller_words import CallerWords
 
@@ -79,10 +79,7 @@ async def posted(session: AsyncSession, *, limit: int) -> list[BellItem]:
 
 
 _FIRST_LEAD_SQL: Final = text(f"SELECT min(bl.became_lead_at) FROM {BECAME_LEADS_SQL} AS bl")
-_FIRST_GOAL_SQL: Final = text(
-    "SELECT min(created_at) FROM lead_events WHERE type = 'status_change' "
-    "AND payload ->> 'status' = ANY(:goal)"
-)
+_FIRST_GOAL_SQL: Final = text(FIRST_GOAL_SQL)
 _NTH_CALL_SQL: Final = text(
     "SELECT started_at FROM calls WHERE NOT (trial_call OR paid_test_call) "
     "AND forwarding_test_id IS NULL "
@@ -155,13 +152,19 @@ async def milestones(
     return items
 
 
+#: Through `BECAME_LEADS_SQL`, as the needs-attention queue's goal item: a lead that only the
+#: owner's own test calls moved is nobody to call. Nor is a person on the do-not-call list,
+#: whom the dial would refuse. A dial that was never placed is no call to them.
 _REMINDERS_SQL: Final = text(
-    "SELECT l.id, l.name, l.status_set_at FROM leads l "
+    f"SELECT l.id, l.name, l.status_set_at FROM leads l JOIN {BECAME_LEADS_SQL} AS bl "
+    "ON bl.id = l.id "
     "WHERE l.status = 'hot' AND l.deleted_at IS NULL AND l.status_set_at IS NOT NULL "
     "AND l.status_set_at <= now() - make_interval(mins => :after) "
     "AND l.status_set_at > now() - make_interval(hours => :window) "
-    "AND NOT EXISTS (SELECT 1 FROM calls k WHERE k.lead_id = l.id "
-    "  AND k.direction = 'outbound' AND k.created_at > l.status_set_at) "
+    "AND NOT EXISTS (SELECT 1 FROM calls c WHERE c.lead_id = l.id "
+    "  AND c.direction = 'outbound' AND c.created_at > l.status_set_at "
+    f"  AND c.not_placed_reason IS NULL AND {REAL_CALL_SQL}) "
+    "AND NOT EXISTS (SELECT 1 FROM dnc_list d WHERE d.phone_e164 = l.phone_e164) "
     "ORDER BY l.status_set_at DESC, l.id LIMIT :lim"
 )
 
@@ -195,7 +198,9 @@ async def reminders(session: AsyncSession, *, words: CallerWords) -> list[BellIt
 
 
 _OPT_OUTS_SQL: Final = text(
-    "SELECT (cl.created_at AT TIME ZONE 'Asia/Kolkata')::date AS day, count(*), "
+    "SELECT (cl.created_at AT TIME ZONE 'Asia/Kolkata')::date AS day, "
+    # People, not requests: one who asks on two calls leaves a record for each.
+    "count(DISTINCT cl.phone_e164), "
     "max(cl.created_at) FROM consent_ledger cl "
     "WHERE cl.status = 'withdrawn' AND cl.purpose = :purpose "
     "AND cl.created_at > now() - make_interval(days => :days) "

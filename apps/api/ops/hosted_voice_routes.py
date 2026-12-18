@@ -16,7 +16,6 @@
     POST   /v1/ops/voices/hosted/preview      upload a preview clip for a voice (audited)
     POST   /v1/ops/voices/hosted/preview/fetch  speak and store a preview (audited)
     GET    /v1/ops/voices/studio-voices       whether Studio can be sold
-    GET    /v1/ops/voices/own-model           whether our own model can answer calls (D-764)
     GET    /v1/ops/voices/own-model/cache-shares  the cached share of listed calls' input
 
 The operator plays a preview from `GET /v1/ops/voices/hosted/preview`, for any hosted voice
@@ -81,12 +80,6 @@ from apps.api.agents.hosted_voices import (
     set_voice_tags,
     voice_not_sold,
 )
-from apps.api.agents.llm_models import (
-    NO_ATTESTED_PRICE_REASON,
-    NO_CREDENTIAL_REASON,
-    NO_DEPLOYMENT_REASON,
-)
-from apps.api.agents.own_model import own_model_readiness
 from apps.api.agents.studio_voices import StudioReadiness, studio_open_to, studio_readiness
 from apps.api.agents.voice_consent import (
     accept_document,
@@ -100,9 +93,7 @@ from apps.api.agents.voice_curation import (
     count_agents_by_engine_voice,
 )
 from apps.api.agents.voices import TONE_TAGS, CurationState, GenderTag, VoiceTone
-from apps.api.billing.own_model_prompt import PromptSource, current_prompt_basis
 from apps.api.billing.plans import IST
-from apps.api.billing.rates import own_model_floor_inr_per_min
 from apps.api.compliance.audit import write_audit
 from apps.api.core.auth import client_request_ip, requires
 from apps.api.core.context import Principal
@@ -117,7 +108,7 @@ from apps.api.db.session import joined_tenant_session
 from apps.api.engine import get_engine
 from apps.api.engine.catalogue import HostedVoiceBand, HostsVoices, OwnVoiceKeyState
 from apps.api.engine.hosted_platform import engine_platform_label
-from apps.api.ops.own_model_cache import call_cache_shares, current_fleet_cache_share
+from apps.api.ops.own_model_cache import call_cache_shares
 
 log = get_logger(__name__)
 
@@ -1137,122 +1128,6 @@ OWN_KEYS_STUDIO_EXPLAINED: Final = (
     "Every call here carries our Cartesia key, so Studio needs no switching on per client: the "
     "key, its two prices and the list of voices are all of it."
 )
-
-OWN_MODEL_EXPLAINED: Final = (
-    "Every agent, free-trial ones included, answers on our Google key: Clear agents speak "
-    "with Sarvam and Studio agents with Cartesia, each billed at its attested minute, and our "
-    "model's tokens are metered apart."
-)
-
-
-#: Where an unofferable default model is fixed (`default_fix`).
-DefaultFix = Literal["key", "price", "deployment", "default"]
-
-
-class OwnModelOut(Strict):
-    #: Every condition below holds, so agents can answer calls on our model.
-    ready: bool
-    #: The model an agent with none of its own runs (`in_call_model_default`).
-    default_model: str
-    google_key_configured: bool
-    #: The default model is permitted on our own-model leg, not limited by Google to earlier
-    #: users, its key installed and its price attested (D-817).
-    default_offerable: bool
-    #: Why it is not, for an operator; null when it is.
-    default_reason: str | None
-    #: Where that is fixed: `key` (the Google key, Credentials), `price` (the model's price,
-    #: Model prices), `deployment` (a deployment, Language models) or `default` (choose
-    #: another default model, Voice engine). Null when the default is offerable.
-    default_fix: DefaultFix | None
-    #: The latest in-call data-use attestation for our Google project permits caller speech
-    #: (D-839, gate 41); the dashboard attestation does not count here.
-    data_use_attested: bool
-    #: The Google models an agent may run on our key now.
-    offerable_models: list[str]
-    #: What an operator still has to do, in order.
-    missing: list[str]
-    #: The prompt size the cost floor adds our model's cost at (`billing/own_model_prompt`),
-    #: where it came from, and that model half for the default model. Admin only.
-    floor_prompt_tokens: int
-    floor_prompt_source: PromptSource
-    floor_prompt_basis: str
-    #: Null when the default model has no catalogue reference price to strike it at.
-    floor_model_inr_per_min: str | None
-    #: The fleet's cached input over the last 30 days as a fraction of all input, e.g.
-    #: "0.6200" (`ops/own_model_cache`); null until the hourly sweep has measured it or when
-    #: no input was counted. The cost floor assumes none of it cached.
-    fleet_cache_share: str | None
-    #: The own-model calls that figure counts, and when it was measured.
-    fleet_cache_calls: int
-    fleet_cache_measured_at: datetime | None
-    explanation: str
-    note: str
-
-
-def _model_half(model: str, prompt_tokens: int) -> str | None:
-    try:
-        return str(own_model_floor_inr_per_min(model, prompt_tokens=prompt_tokens))
-    except ValueError:
-        return None
-
-
-def default_fix(reason: str | None) -> DefaultFix | None:
-    """Where an operator fixes an unofferable default (`llm_models` names one sentence per
-    ground): a missing key, an unattested price or a missing deployment each have their own
-    place; any other ground (a model Google limits, one the platform does not run) is fixed
-    by choosing another default."""
-    if reason is None:
-        return None
-    if reason == NO_CREDENTIAL_REASON:
-        return "key"
-    if reason == NO_ATTESTED_PRICE_REASON:
-        return "price"
-    if reason == NO_DEPLOYMENT_REASON:
-        return "deployment"
-    return "default"
-
-
-async def _own_model_out(session: AsyncSession) -> OwnModelOut:
-    readiness = await own_model_readiness(session)
-    basis = await current_prompt_basis()
-    fleet = await current_fleet_cache_share()
-    note = (
-        "Ready: agents answer on our Google key."
-        if readiness.ready
-        else "Not ready: " + " ".join(readiness.missing())
-    )
-    share = fleet.totals.share if fleet is not None else None
-    return OwnModelOut(
-        ready=readiness.ready,
-        default_model=readiness.default_model,
-        google_key_configured=readiness.google_key,
-        default_offerable=readiness.default_offerable,
-        default_reason=readiness.default_reason,
-        default_fix=default_fix(readiness.default_reason),
-        data_use_attested=readiness.data_use_attested,
-        offerable_models=list(readiness.offerable_models),
-        missing=readiness.missing(),
-        floor_prompt_tokens=basis.prompt_tokens,
-        floor_prompt_source=basis.source,
-        floor_prompt_basis=basis.label,
-        floor_model_inr_per_min=_model_half(readiness.default_model, basis.prompt_tokens),
-        fleet_cache_share=str(share) if share is not None else None,
-        fleet_cache_calls=fleet.totals.calls if fleet is not None else 0,
-        fleet_cache_measured_at=fleet.computed_at if fleet is not None else None,
-        explanation=OWN_MODEL_EXPLAINED,
-        note=note,
-    )
-
-
-@router.get(
-    "/own-model",
-    response_model=OwnModelOut,
-    openapi_extra=permission_meta("ops:manage"),
-    summary="Whether agents can answer on our own model",
-)
-async def own_model_status(session: GlobalSession, _: VoiceCurator) -> OwnModelOut:
-    _hosting_engine()
-    return await _own_model_out(session)
 
 
 @router.get(

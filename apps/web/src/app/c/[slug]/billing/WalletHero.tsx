@@ -1,8 +1,10 @@
 "use client";
 
-import { CircleAlert, CircleDashed, TriangleAlert } from "lucide-react";
+import { CircleDashed } from "lucide-react";
 import type { ReactNode } from "react";
 
+import { Panel } from "@/components/console/panel";
+import { StatusPill } from "@/components/console/statusPill";
 import { FlashValue } from "@/components/console/valueFlash";
 import { formatCountOf, formatINR, hasNonZeroDigit } from "@/components/ui";
 import {
@@ -18,8 +20,8 @@ import { Why } from "@/components/why";
 import { firstLapse, formatISTDate, type WalletLots } from "./lots";
 
 /**
- * The summary card: the balance, how long it lasts, when any of it lapses, and the screen's
- * one primary action.
+ * The calling credit panel: the balance, how long it lasts and when any of it lapses.
+ * `WalletNotice`, over the page, says when calls have stopped or the credit is low.
  *
  * **The runway line is printed only when the server made a projection.** "We need 7 days of
  * history" and "nothing to work a pace from" are true and useless to an owner glancing at
@@ -43,25 +45,17 @@ import { firstLapse, formatISTDate, type WalletLots } from "./lots";
  */
 export function WalletHero({
   wallet,
-  funded,
   lots,
-  action,
 }: {
   wallet: WalletData;
-  /** Has this wallet ever had anything on it? `null` while the history is in flight. */
-  funded: boolean | null;
   /**
    * The lot queue, when the server can answer for it: the minutes per voice quality and
    * each lot's lapse date. Absent, no minutes figure is printed — `wallet.minutes_left`
    * divides one balance by one list rate, which lots exist to stop being true (D-547).
    */
   lots: WalletLots | undefined;
-  /** The screen's one primary action (Add credit). */
-  action?: ReactNode;
 }) {
-  const state = walletState(wallet);
   const trial = activeTrial(wallet);
-  const dayOne = state === "stopped" && funded === false;
   const negative = wallet.balance_inr.trimStart().startsWith("-");
   /* What is owed, from the lot queue when it was read, else from the sign of the balance —
      string work only, no arithmetic on money (hard rule 7). */
@@ -76,38 +70,13 @@ export function WalletHero({
   const lapseDay = lapse ? formatISTDate(lapse.expires_at) : null;
 
   return (
-    <section
-      aria-label="Your calling credit"
-      className="overflow-hidden rounded-card border border-line bg-surface"
-    >
-      {state === "stopped" && (
-        <Notice
-          /* `alert` interrupts; `status` waits its turn. Something has stopped on an
-             account that was running, and nothing has on a new one. */
-          role={dayOne ? "status" : "alert"}
-          tone={dayOne ? "neutral" : "stop"}
-          title={dayOne ? HERO_COPY.dayOneTitle : HERO_COPY.stoppedTitle}
-          why={
-            /* `funded === null`: the history has not arrived, so the sentence must be
-               true of both a spent wallet and one that never had credit. */
-            dayOne || funded === null ? HERO_COPY.dayOneWhy : HERO_COPY.stoppedWhy
-          }
-        >
-          {dayOne ? HERO_COPY.dayOneLine : HERO_COPY.stoppedLine}
-        </Notice>
-      )}
-      {state === "low" && (
-        <Notice role="status" tone="warn" title={HERO_COPY.lowTitle}>
-          {formatINR(wallet.balance_inr)} left. All calls stop at ₹0.
-        </Notice>
-      )}
-
-      <div className="flex flex-col gap-5 p-5 sm:flex-row sm:items-end sm:justify-between sm:gap-8 sm:p-6">
+    <section aria-label="Your calling credit">
+      <Panel>
         <div className="min-w-0 space-y-1.5">
-          <p className="text-meta font-medium text-ink-muted">Calling credit</p>
+          <h2 className="text-heading text-ink">Calling credit</h2>
           {/* `formatINR` formats the server's digits and never parses them (hard rule 7). */}
           <p
-            className={`text-[clamp(1.75rem,8vw,2.25rem)] font-semibold leading-none tracking-tight tabular-nums [overflow-wrap:anywhere] ${
+            className={`pt-1 text-[clamp(1.75rem,8vw,2.25rem)] font-semibold leading-none tracking-tight tabular-nums [overflow-wrap:anywhere] ${
               negative ? "text-danger" : "text-ink"
             }`}
           >
@@ -155,10 +124,50 @@ export function WalletHero({
             </p>
           )}
         </div>
-        {action && <div className="shrink-0">{action}</div>}
-      </div>
+      </Panel>
     </section>
   );
+}
+
+/**
+ * Calls have stopped, have not started, or are about to stop: said over the whole page, whose
+ * top carries Add credit. Draws nothing while the credit is in order.
+ */
+export function WalletNotice({
+  wallet,
+  funded,
+}: {
+  wallet: WalletData;
+  /** Has this wallet ever had anything on it? `null` while the history is in flight. */
+  funded: boolean | null;
+}) {
+  const state = walletState(wallet);
+  const dayOne = state === "stopped" && funded === false;
+  if (state === "stopped")
+    return (
+      <Notice
+        /* `alert` interrupts; `status` waits its turn. Something has stopped on an
+           account that was running, and nothing has on a new one. */
+        role={dayOne ? "status" : "alert"}
+        tone={dayOne ? "neutral" : "stop"}
+        word={dayOne ? "Not started" : "Stopped"}
+        title={dayOne ? HERO_COPY.dayOneTitle : HERO_COPY.stoppedTitle}
+        why={
+          /* `funded === null`: the history has not arrived, so the sentence must be
+             true of both a spent wallet and one that never had credit. */
+          dayOne || funded === null ? HERO_COPY.dayOneWhy : HERO_COPY.stoppedWhy
+        }
+      >
+        {dayOne ? HERO_COPY.dayOneLine : HERO_COPY.stoppedLine}
+      </Notice>
+    );
+  if (state === "low")
+    return (
+      <Notice role="status" tone="warn" word="Low" title={HERO_COPY.lowTitle}>
+        {formatINR(wallet.balance_inr)} left. All calls stop at ₹0.
+      </Notice>
+    );
+  return null;
 }
 
 /**
@@ -192,39 +201,36 @@ export function runwayLine(runway: Runway): string | null {
   return `About ${formatCountOf(runway.days, "day")} left`;
 }
 
-const NOTICE_TONES = {
-  stop: { bar: "bg-danger-soft text-danger", icon: CircleAlert },
-  warn: { bar: "bg-warn-soft text-warn", icon: TriangleAlert },
-  neutral: { bar: "bg-surface-muted text-ink-muted", icon: CircleDashed },
-} as const;
-
-/** The state strip across the top of the card: an icon, a bold line, one short line, "Why?". */
+/** The state of the credit: its word as a chip, a bold line, one short line, "Why?". */
 function Notice({
   role,
   tone,
+  word,
   title,
   why,
   children,
 }: {
   role: "alert" | "status";
-  tone: keyof typeof NOTICE_TONES;
+  tone: "stop" | "warn" | "neutral";
+  word: string;
   title: string;
   why?: string;
   children: ReactNode;
 }) {
-  const { bar, icon: Icon } = NOTICE_TONES[tone];
   return (
-    <div role={role} className={`flex gap-3 border-b border-line px-5 py-3.5 sm:px-6 ${bar}`}>
-      <Icon aria-hidden className="mt-0.5 h-4 w-4 shrink-0" />
-      <div className="min-w-0 text-body">
-        <p className="font-semibold text-ink">{title}</p>
-        <p className="mt-0.5 text-ink-muted">{children}</p>
-        {why && (
-          <Why className="mt-0.5">
-            <p>{why}</p>
-          </Why>
-        )}
+    <Panel>
+      <div role={role} className="flex flex-wrap items-start gap-x-3 gap-y-1.5">
+        <StatusPill tone={tone}>{word}</StatusPill>
+        <div className="min-w-0 flex-1 basis-60 text-body">
+          <p className="font-semibold text-ink">{title}</p>
+          <p className="mt-0.5 text-ink-muted">{children}</p>
+          {why && (
+            <Why className="mt-0.5">
+              <p>{why}</p>
+            </Why>
+          )}
+        </div>
       </div>
-    </div>
+    </Panel>
   );
 }

@@ -213,7 +213,6 @@ describe("a test written by hand", () => {
         short_title: "Do you open on Sunday?",
         caller_lines: ["Do you open on Sunday?", "What time?"],
         expected: "Says no, Monday to Saturday.",
-        status: "idle",
         last_result: null,
         last_error: null,
         last_run_at: null,

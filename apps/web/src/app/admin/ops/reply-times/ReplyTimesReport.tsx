@@ -6,9 +6,11 @@ import { DataTable, type DataColumn } from "@/components/console/dataTable";
 import { EmptyState } from "@/components/console/emptyState";
 import { InfoTip } from "@/components/console/infoTip";
 import { Metric, MetricRow } from "@/components/console/metric";
+import { AgentName } from "@/components/console/agentMark";
+import { PageStack, Panel, PanelSections } from "@/components/console/panel";
 import { Section, TEXT_ACTION } from "@/components/console/section";
 import { StatusPill } from "@/components/console/statusPill";
-import { NoticeBox, formatCount, formatCountOf, formatIST } from "@/components/ui";
+import { NoticeBox, SECONDARY_BUTTON_SM, formatCount, formatCountOf, formatIST } from "@/components/ui";
 import { viewAsHref } from "@/lib/api/session";
 import {
   EMPTY_COPY,
@@ -161,9 +163,11 @@ function figureColumns<T extends ReplyTimeFigures>(): DataColumn<T>[] {
       className: "tabular-nums",
       sort: { value: (row) => row.calls_over_target, kind: "number", first: "desc" },
       cell: (row) => (
-        <span className={row.calls_over_target > 0 ? "font-semibold text-danger" : undefined}>
-          {formatCount(row.calls_over_target)}
-        </span>
+        row.calls_over_target > 0 ? (
+          <StatusPill tone="warn">{formatCount(row.calls_over_target)}</StatusPill>
+        ) : (
+          formatCount(row.calls_over_target)
+        )
       ),
     },
     {
@@ -210,11 +214,11 @@ const CLIENT_COLUMNS: DataColumn<ClientReplyTimes>[] = [
   ...figureColumns<ClientReplyTimes>(),
 ];
 
-function agentCell(row: { tenant_id: string; agent_name?: string | null; client_name: string }) {
+function agentCell(row: { tenant_id: string; agent_id?: string | null; agent_name?: string | null; client_name: string }) {
   return (
     <div className="sm:min-w-[8rem]">
       <Link href={`/admin/tenants/${row.tenant_id}/agents`} className={TEXT_ACTION}>
-        {row.agent_name ?? "Removed agent"}
+        <AgentName id={row.agent_id} name={row.agent_name ?? "Removed agent"} />
       </Link>
       <span className="block text-meta text-ink-muted">{row.client_name}</span>
     </div>
@@ -438,56 +442,90 @@ const CALL_COLUMNS: DataColumn<SlowCall>[] = [
 ];
 
 /** The report, given one that arrived. Every figure is the server's. */
+/**
+ * The sentence at the top of the page: calls over target, from the report that arrived. The
+ * screen puts it in the page top; the targets it is judged against open the figures panel.
+ */
+export function OverTargetSummary({ report }: { report: ReplyTimeReport }) {
+  const overall = report.overall;
+  return (
+    <>
+      Callers usually wait <b>{formatMs(overall.answer_typical_ms)}</b> for an answer.{" "}
+      <span className={overall.calls_over_target > 0 ? "font-semibold text-danger" : "font-semibold text-ink"}>
+        {formatCount(overall.calls_over_target)} of {formatCountOf(overall.calls_answer_measured, "call")} with an
+        answer time
+      </span>{" "}
+      over target.{" "}
+    </>
+  );
+}
+
+const JUMPS = [
+  { id: "reply-split", label: "Where the wait goes" },
+  { id: "reply-day", label: "By day" },
+  { id: "reply-client", label: "By client" },
+  { id: "reply-agent", label: "By agent" },
+  { id: "reply-voice", label: "By voice" },
+  { id: "reply-setting", label: "By call setting" },
+  { id: "reply-slowest", label: "Slowest calls" },
+] as const;
+
+/** The report, given one that arrived. Every figure is the server's. */
 export function ReplyTimesReport({ report }: { report: ReplyTimeReport }) {
   const overall = report.overall;
   const empty = report.empty_reason ? lookup(EMPTY_COPY, report.empty_reason) : undefined;
 
-  return (
-    <div className="space-y-10">
-      <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-body text-ink">
-        <span className={overall.calls_over_target > 0 ? "font-semibold text-danger" : "font-semibold"}>
-          {formatCount(overall.calls_over_target)} of{" "}
-          {formatCountOf(overall.calls_answer_measured, "call")} with an answer time
-        </span>
-        <span>over target</span>
-        {/* On a phone the targets start their own line, so it never opens on a "·". */}
-        <span className="text-ink-muted max-sm:basis-full">
-          <span aria-hidden className="max-sm:hidden">· </span>targets: typical{" "}
-          <span className="font-medium text-ink">{formatMs(report.typical_target_ms)}</span>, slow{" "}
-          <span className="font-medium text-ink">{formatMs(report.slow_target_ms)}</span>
-          {" · last "}
-          <span className="font-medium text-ink">{windowLabel(report.window_days)}</span>{" "}
-          <InfoTip label="How calls are judged">
-            <p>
-              The typical wait for an answer is judged against the typical target. A call is
-              over target when more than one of its answers in ten took longer than the slow
-              target. Calls from before answer times are not judged. Both targets are console
-              settings.
-            </p>
-            <p>
-              <Link href={CONFIG_HREF} className={TEXT_ACTION}>
-                Change the targets in Configuration
-              </Link>
-            </p>
-          </InfoTip>
-        </span>
-      </p>
+  const targets = (
+    <p className="text-meta text-ink-muted">
+      Targets: typical <span className="font-semibold text-ink">{formatMs(report.typical_target_ms)}</span>, slow{" "}
+      <span className="font-semibold text-ink">{formatMs(report.slow_target_ms)}</span>
+      {" · last "}
+      <span className="font-semibold text-ink">{windowLabel(report.window_days)}</span>{" "}
+      <InfoTip label="How calls are judged">
+        <p>
+          The typical wait for an answer is judged against the typical target. A call is
+          over target when more than one of its answers in ten took longer than the slow
+          target. Calls from before answer times are not judged. Both targets are console
+          settings.
+        </p>
+        <p>
+          <Link href={CONFIG_HREF} className={TEXT_ACTION}>
+            Change the targets in Configuration
+          </Link>
+        </p>
+      </InfoTip>
+    </p>
+  );
 
+  return (
+    <PageStack className="pb-0">
       {!report.complete && (
         <NoticeBox tone="warn" title="These figures cover only the most recent calls">
-          <p className="mt-1">
+          <p>
             This window held more calls than one report reads. Narrow the window for a complete answer.
           </p>
         </NoticeBox>
       )}
 
       {empty ? (
-        <Section title="Reply times">
+        <Section panel title="Reply times">
+          {targets}
           <EmptyState message={empty.message} hint={empty.hint} />
         </Section>
       ) : (
         <>
-          <MetricRow label="Across every client">
+          <nav aria-label="Parts of the report" className="flex flex-wrap gap-2">
+            {JUMPS.map((jump) => (
+              <a key={jump.id} href={`#${jump.id}`} className={SECONDARY_BUTTON_SM}>
+                {jump.label}
+              </a>
+            ))}
+          </nav>
+          <Panel className="space-y-4">
+          {targets}
+          <section aria-label="Across every client">
+          <PanelSections>
+          <MetricRow>
             <Metric
               label="Typical wait for an answer"
               value={formatMs(overall.answer_typical_ms)}
@@ -504,6 +542,8 @@ export function ReplyTimesReport({ report }: { report: ReplyTimeReport }) {
                   : `Target ${formatMs(report.slow_target_ms)} · nine calls in ten were faster`
               }
             />
+          </MetricRow>
+          <MetricRow>
             <Metric
               label="Typical first sound"
               value={formatMs(overall.first_sound_typical_ms)}
@@ -562,8 +602,13 @@ export function ReplyTimesReport({ report }: { report: ReplyTimeReport }) {
               hint={`Over ${formatCountOf(overall.turns, "answered turn")}`}
             />
           </MetricRow>
+          </PanelSections>
+          </section>
+          </Panel>
 
+<div id="reply-split" className="scroll-mt-6">
           <Section
+            panel
             title="Where the wait goes"
             description="Medians over every timed turn, by the turn detection each call ran on. Steps overlap, so they do not add up to the answer."
           >
@@ -590,8 +635,10 @@ export function ReplyTimesReport({ report }: { report: ReplyTimeReport }) {
               </div>
             )}
           </Section>
+</div>
 
-          <Section title="By day" description="Calls by the IST day they started.">
+          <div id="reply-day" className="scroll-mt-6">
+<Section panel title="By day" description="Calls by the IST day they started.">
             <DataTable
               rows={report.by_day}
               columns={DAY_COLUMNS}
@@ -600,8 +647,10 @@ export function ReplyTimesReport({ report }: { report: ReplyTimeReport }) {
               defaultSort={{ id: "day", direction: "desc" }}
             />
           </Section>
+</div>
 
-          <Section title="By client" description="Most calls over target first.">
+          <div id="reply-client" className="scroll-mt-6">
+<Section panel title="By client" description="Most calls over target first.">
             <DataTable
               rows={report.by_client}
               columns={CLIENT_COLUMNS}
@@ -609,8 +658,11 @@ export function ReplyTimesReport({ report }: { report: ReplyTimeReport }) {
               label="Reply times by client"
             />
           </Section>
+</div>
 
-          <Section
+          <div id="reply-agent" className="scroll-mt-6">
+<Section
+            panel
             title="By agent"
             description={
               report.agents_total > report.by_agent.length
@@ -625,8 +677,10 @@ export function ReplyTimesReport({ report }: { report: ReplyTimeReport }) {
               label="Reply times by agent"
             />
           </Section>
+</div>
 
-          <Section title="By voice" description="Clear and Studio, by the rung each call was billed on.">
+          <div id="reply-voice" className="scroll-mt-6">
+<Section panel title="By voice" description="Clear and Studio, by the rung each call was billed on.">
             <DataTable
               rows={report.by_tier}
               columns={TIER_COLUMNS}
@@ -634,8 +688,11 @@ export function ReplyTimesReport({ report }: { report: ReplyTimeReport }) {
               label="Reply times by voice"
             />
           </Section>
+</div>
 
-          <Section
+          <div id="reply-setting" className="scroll-mt-6">
+<Section
+            panel
             title="By call setting"
             description="Each call is counted under the settings its agent was published with when it began."
           >
@@ -650,8 +707,11 @@ export function ReplyTimesReport({ report }: { report: ReplyTimeReport }) {
               />
             )}
           </Section>
+</div>
 
-          <Section
+          <div id="reply-slowest" className="scroll-mt-6">
+<Section
+            panel
             title="Slowest calls"
             description="By each call's slow answer. Opening one views it as the client, with its turns step by step."
           >
@@ -666,8 +726,9 @@ export function ReplyTimesReport({ report }: { report: ReplyTimeReport }) {
               />
             )}
           </Section>
+</div>
         </>
       )}
-    </div>
+    </PageStack>
   );
 }

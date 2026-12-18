@@ -14,8 +14,10 @@ import {
   formatINRExact,
 } from "@/components/ui";
 import { InfoTip } from "@/components/console/infoTip";
-import { Metric } from "@/components/console/metric";
-import { PageHeader } from "@/components/console/pageHeader";
+import { Metric, MetricRow } from "@/components/console/metric";
+import { PageTop } from "@/components/console/pageTop";
+import { InOrder, PageColumns, PageStack, Panel } from "@/components/console/panel";
+import { Section } from "@/components/console/section";
 import { currentISTMonth } from "@/lib/api/invoice";
 import { planLabel, useTenant } from "@/lib/api/admin";
 import {
@@ -160,10 +162,24 @@ export function SpendScreen({ tenantId }: { tenantId: string }) {
   });
 
   return (
-    <div className="max-w-5xl space-y-10">
-      <PageHeader
-        title="Spend"
-        description="What this client was charged, what it cost us, and the cap that can stop them."
+    <PageStack>
+      <PageTop
+        summary={
+          <>
+            {data ? (
+              <>
+                <b>{formatINRExact(data.revenue_inr)}</b> charged, <b>{formatINRExact(data.paid_cost_inr)}</b> cost to us
+                {data.paid_margin_pct === null ? null : (
+                  <>
+                    , margin <b>{marginPctLabel(data.paid_margin_pct, data.trial_in_month)}</b>
+                  </>
+                )}
+                .{" "}
+              </>
+            ) : null}
+            What this client was charged, what it cost us, and the cap that can stop them.
+          </>
+        }
         actions={
           <input
             type="month"
@@ -177,37 +193,58 @@ export function SpendScreen({ tenantId }: { tenantId: string }) {
         }
       />
 
-      {spend.error && <ProblemNotice error={spend.error} onRetry={() => void spend.refetch()} />}
-
-      {/* §52: a skeleton is not a margin and a failed read is not a ₹0.00 month. */}
-      {!data ? (
-        spend.error ? null : <Skeleton rows={8} label="Loading this client's spend" />
-      ) : (
-        <SpendBoard data={data} tenantId={tenantId} />
-      )}
-
-      {tenant && (
-        <SpendCapPanel tenantId={tenantId} slug={tenant.slug} directoryCapped={tenant.capped} />
-      )}
-    </div>
+      <PageColumns
+        mixed
+        side={
+          // A client the cap has stopped is why the operator is here, so on a phone it comes first.
+          <InOrder place={tenant?.capped ? 1 : 6}>
+            {tenant && (
+              <SpendCapPanel tenantId={tenantId} slug={tenant.slug} directoryCapped={tenant.capped} />
+            )}
+          </InOrder>
+        }
+      >
+        {/* §52: a skeleton is not a margin and a failed read is not a ₹0.00 month. */}
+        <InOrder place={2}>
+          {data ? (
+            <Figures data={data} />
+          ) : (
+            <Panel>
+              {spend.error ? (
+                <ProblemNotice error={spend.error} onRetry={() => void spend.refetch()} />
+              ) : (
+                <Skeleton rows={8} label="Loading this client's spend" />
+              )}
+            </Panel>
+          )}
+        </InOrder>
+        <InOrder place={3}>{data && <HowMade data={data} />}</InOrder>
+        <InOrder place={4}>{data && <Breakdown data={data} tenantId={tenantId} />}</InOrder>
+        <InOrder place={5}>
+          {data && (data.cost_all_in || data.ai_assist) && (
+            <div className="@container">
+              <div className="grid items-start gap-(--panel-gap,1.25rem) @xl:grid-cols-2">
+                <AllIn data={data} />
+                <Absorbed data={data} />
+              </div>
+            </div>
+          )}
+        </InOrder>
+      </PageColumns>
+    </PageStack>
   );
 }
 
-function SpendBoard({ data, tenantId }: { data: TenantSpend; tenantId: string }) {
-  const basis = lookup(CHARGE_BASIS_COPY, data.charge_basis) ?? {
-    label: "How each call is charged",
-    hint: "",
-  };
+function Figures({ data }: { data: TenantSpend }) {
   // The margin on PAID calling: a free trial's calls are an acquisition cost shown on their
   // own line, never a loss (the server's subtraction, not the browser's).
   const negative = data.paid_margin_inr.trim().startsWith("-");
   const trialCost = !isZeroMoney(data.trial_cost_inr);
 
   return (
-    <div className="space-y-5">
-      <div
-        className={`grid grid-cols-2 gap-x-6 gap-y-5 ${trialCost ? "lg:grid-cols-5" : "lg:grid-cols-4"}`}
-      >
+    <Panel>
+      {/* Three to a line: a lakh with its paise does not fit a quarter of this column. */}
+      <MetricRow className="sm:[--figure-min:12rem]">
         <Metric label={`Revenue · ${formatBillingMonth(data.month)}`} value={formatINRExact(data.revenue_inr)} />
         <Metric
           label={trialCost ? "Our cost of paid calls" : "Our cost of calls"}
@@ -223,6 +260,7 @@ function SpendBoard({ data, tenantId }: { data: TenantSpend; tenantId: string })
         <Metric
           label="Margin"
           tone={negative ? "danger" : "default"}
+          hint={negative ? "Below cost this month" : undefined}
           // Colour is never the only signal that a month is losing money (F-18).
           value={
             <>
@@ -233,8 +271,20 @@ function SpendBoard({ data, tenantId }: { data: TenantSpend; tenantId: string })
         />
         {/* null, not 0%: "nothing billed yet" and "we made nothing" are different facts. */}
         <Metric label="Margin %" value={marginPctLabel(data.paid_margin_pct, data.trial_in_month)} />
-      </div>
+      </MetricRow>
+    </Panel>
+  );
+}
 
+/** Every sentence that says how far the figures above can be trusted, in one place and in view. */
+function HowMade({ data }: { data: TenantSpend }) {
+  const basis = lookup(CHARGE_BASIS_COPY, data.charge_basis) ?? {
+    label: "How each call is charged",
+    hint: "",
+  };
+  return (
+    <Section panel headingLevel={3} title="How these figures are made">
+      <div className="max-w-prose space-y-3">
       <p className="text-meta text-ink-muted">
         {planLabel(data.plan_tier)} · {data.minutes_used} minutes across{" "}
         {formatCountOf(data.calls, "call")}
@@ -267,7 +317,7 @@ function SpendBoard({ data, tenantId }: { data: TenantSpend; tenantId: string })
       </p>
 
       {data.residual_reason !== null && (
-        <div className="border-l-2 border-warn py-1 pl-3 text-meta text-ink">
+        <div className="border-l-2 border-chart-warn pl-3 text-meta text-ink">
           The rows below account for {formatINRExact(data.itemised_charge_inr)} of{" "}
           {formatINRExact(data.period_charge_inr)} in calling charge — a residual of{" "}
           {formatINRExact(data.itemisation_residual_inr)} (
@@ -276,7 +326,7 @@ function SpendBoard({ data, tenantId }: { data: TenantSpend; tenantId: string })
       )}
 
       {data.unpriced_rows > 0 && (
-        <div className="border-l-2 border-warn py-1 pl-3 text-meta text-ink">
+        <div className="border-l-2 border-chart-warn pl-3 text-meta text-ink">
           {formatCount(data.unpriced_rows)} usage{" "}
           {data.unpriced_rows === 1 ? "row has" : "rows have"} no cost this month because a rate
           or fee was not recorded, so the cost above is a floor and the margin a ceiling.
@@ -284,7 +334,7 @@ function SpendBoard({ data, tenantId }: { data: TenantSpend; tenantId: string })
       )}
 
       {data.unattributed && (
-        <div className="border-l-2 border-line py-1 pl-3 text-meta text-ink-muted">
+        <div className="border-l-2 border-line pl-3 text-meta text-ink-muted">
           {formatINRExact(data.unattributed.cost_inr)} of cost this month belongs to no call
           ({formatDecimal(data.unattributed.minutes)} minutes). The only unit that lands here is{" "}
           <span className="font-mono">number_rental</span>: our cost of the phone numbers we
@@ -292,19 +342,27 @@ function SpendBoard({ data, tenantId }: { data: TenantSpend; tenantId: string })
         </div>
       )}
 
-      {/* ABSORBED DASHBOARD-AI COST (D-127 G-3), deliberately NOT in the margin above: it is
-          metered per tenant but not billed, so folding it in would add cost with no matching
-          revenue. Knowledge preparation is split out (D-608) because it is a different
-          curve — a burst on the day they onboard, not a steady copilot spend. */}
-      {data.ai_assist && (
-        <section className="border-y border-line py-4">
-          <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <h3 className="text-meta font-semibold text-ink">{ASSISTANT_NAME} — cost we absorb</h3>
-            <p className="text-heading tabular-nums text-ink">
-              {formatINRExact(data.ai_assist.used_inr)}
-            </p>
-          </div>
-          <p className="mt-1 text-meta text-ink-muted">
+      </div>
+    </Section>
+  );
+}
+
+/**
+ * ABSORBED DASHBOARD-AI COST (D-127 G-3), deliberately NOT in the margin above: it is
+ * metered per tenant but not billed, so folding it in would add cost with no matching
+ * revenue. Knowledge preparation is split out (D-608) because it is a different
+ * curve — a burst on the day they onboard, not a steady copilot spend.
+ */
+function Absorbed({ data }: { data: TenantSpend }) {
+  if (!data.ai_assist) return null;
+  return (
+    <Section
+      panel
+      headingLevel={3}
+      title={`${ASSISTANT_NAME} — cost we absorb`}
+      action={<p className="text-heading tabular-nums text-ink">{formatINRExact(data.ai_assist.used_inr)}</p>}
+    >
+          <p className="text-meta text-ink-muted">
             {formatCount(data.ai_assist.requests)}{" "}
             {data.ai_assist.requests === 1 ? "assist" : "assists"} this month —{" "}
             <strong className="font-semibold text-ink">not billed to the client</strong> and not
@@ -331,24 +389,22 @@ function SpendBoard({ data, tenantId }: { data: TenantSpend; tenantId: string })
               </span>
             </dd>
           </dl>
-        </section>
-      )}
+    </Section>
+  );
+}
 
-      {/* ALL IN: the calls above plus the AI we absorb, split by what it bought — the same
-          reader as the trial panel's "cost to WHYB Voice" and the Overview's usage card. */}
-      {data.cost_all_in && (
-        <section aria-labelledby="spend-all-in" className="space-y-2">
-          <h3 id="spend-all-in" className="text-meta font-semibold text-ink">
-            Cost to us this month, all in
-          </h3>
+/**
+ * ALL IN: the calls above plus the AI we absorb, split by what it bought — the same
+ * reader as the trial panel's "cost to WHYB Voice" and the Overview's usage card.
+ */
+function AllIn({ data }: { data: TenantSpend }) {
+  if (!data.cost_all_in) return null;
+  return (
+    <Section panel headingLevel={3} title="Cost to us this month, all in">
           {data.ai_assist === null && (
-            <p className="text-meta text-ink-muted">This client used no AI this month.</p>
+            <p className="mb-2 text-meta text-ink-muted">This client used no AI this month.</p>
           )}
           <CostBreakdownList breakdown={data.cost_all_in} />
-        </section>
-      )}
-
-      <Breakdown data={data} tenantId={tenantId} />
-    </div>
+    </Section>
   );
 }

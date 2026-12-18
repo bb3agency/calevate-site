@@ -37,6 +37,7 @@ from typing import Any
 from uuid import UUID
 
 import pytest
+from apps.api.actions.credentials import create_credential
 from apps.api.admin import service as admin_service
 from apps.api.agents.company_training import TRAINING_DRAFT_JOB
 from apps.api.compliance import tenant_erasure
@@ -858,12 +859,56 @@ async def test_an_erased_tenant_records_no_further_inbound_call() -> None:
     assert routes.startswith("1 voice-platform routing"), routes
     # And the certificate must not let a reader infer the vendor-side agent went with it.
     engine_clause = next(
-        line for line in proof["limitations"] if "voice platform" in line and "manual" in line
+        line for line in proof["limitations"] if "unconfirmed_pending_vendor_api" in line
     )
-    # What the erasure cannot do (release the number, stop the voice platform's agent) is
-    # stated.
-    assert "numbers are not released" in engine_clause
-    assert "answers on the voice platform until it is retired" in engine_clause
+    # What the erasure does not confirm (the agent retired, the number given up) is stated.
+    assert "given up by the account's closure" in engine_clause
+    assert "does not confirm either" in engine_clause
+
+
+@pytest.mark.anyio
+async def test_a_form_still_posting_after_the_erasure_leaves_no_lead() -> None:
+    """The client's website does not know the account is gone. Each lead it goes on sending
+    would be a person's name and number on an account certified to hold none."""
+    tenant_id, _, _ = await _tenant()
+    source = uuid.uuid4()
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text(
+                "INSERT INTO inbound_webhooks (id, tenant_id, source, secret_ref) "
+                "VALUES (:id, :t, 'website_form', 'a-shared-secret')"
+            ),
+            {"id": source, "t": tenant_id},
+        )
+        await create_credential(
+            session, tenant_id=tenant_id, kind="razorpay", label="Payments", secret="rzp"
+        )
+
+    async def post() -> int:
+        async with _client() as http:
+            sent = await http.post(
+                f"/hooks/v1/ingest/{source}",
+                json={"phone": _phone(), "name": "Ravi"},
+                headers={"X-Ingest-Secret": "a-shared-secret"},
+            )
+        return sent.status_code
+
+    # Taken in while the account is open, whether or not an agent is set to ring the lead.
+    assert await post() != 404
+    await _churn(tenant_id)
+    filed = await _post(await _admin(), tenant_id, confirm=_confirm(tenant_id))
+    await _run_worker(tenant_id, filed.json()["request_id"])
+    assert await post() == 404
+    async with tenant_session(tenant_id) as session:
+        kept = (
+            await session.execute(
+                text(
+                    "SELECT (SELECT count(*) FROM leads WHERE name IS NOT NULL), "
+                    "(SELECT count(*) FROM integration_credentials)"
+                )
+            )
+        ).one()
+    assert tuple(kept) == (0, 0)
 
 
 @pytest.mark.anyio

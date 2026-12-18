@@ -58,6 +58,11 @@ ENGINE: Final = "pipecat"
 _HOLDER_NAMESPACE: Final = UUID("6f0f0c1e-6f2f-5a0b-9a54-2b6e0d1c9a71")
 
 
+#: `voice_calls.cause` of a dial whose answer was lost and which the phone company, asked, holds
+#: nowhere: nobody was rung.
+NEVER_PLACED: Final = "never_placed"
+
+
 def absent() -> EngineRejectedError:
     """What a vendor answers for something it does not hold, so every caller that tells "gone"
     from "not answering" treats our own engine alike."""
@@ -298,6 +303,9 @@ class CallFacts(BaseModel):
     spoken_by: str = ""
     #: The account had no credit when the call came in: say the neutral line and end.
     no_credit: bool = False
+    #: The call opened on the stopped words (no credit, or an agent that is stopped), not on the
+    #: client's agent (`ExecutionSnapshot.turned_away`).
+    turned_away: bool = False
     #: The phone company can put this call through. False for one placed straight into a stream
     #: where only a call in a flow can be moved.
     movable: bool = True
@@ -313,6 +321,11 @@ class CallFacts(BaseModel):
     #: When the business's own phone was rung, because our loop lost them and could not have them
     #: back. Nothing after it is an agent's time.
     phoned_at: datetime | None = None
+    #: The business's own phone was rung for a caller our loop never had.
+    rung: bool = False
+    #: How long that phone was on the call: 0 when nobody took it, None until the phone company
+    #: has said.
+    phone_s: int | None = None
     #: The phone company's own charge for the call, once it said.
     charged: ChargedFacts | None = None
 
@@ -320,6 +333,14 @@ class CallFacts(BaseModel):
     def transfers(self) -> int:
         """How many times they were put through and came back."""
         return sum(not part.dropped for part in self.parts)
+
+    @property
+    def phone_was_rung(self) -> bool:
+        return self.rung or self.phoned_at is not None
+
+    @property
+    def phone_unheard(self) -> bool:
+        return self.phone_was_rung and self.phone_s is None
 
 
 def call_ref(tenant_id: UUID, call_id: UUID) -> str:
@@ -512,6 +533,7 @@ async def take_back(session: AsyncSession, row: CallRow, *, again_at: int = 0) -
             "began_ms": max(0, round((now - row.answered_at).total_seconds() * 1000)),
             "again_at": again_at or facts.again_at,
             "phoned_at": None,
+            "phone_s": None,
         }
     )
     await session.execute(
@@ -614,6 +636,7 @@ async def live_call_on(ref: EngineAgentRef) -> bool:
 
 __all__ = [
     "ENGINE",
+    "NEVER_PLACED",
     "PERSON_UNREACHED",
     "AgentRoute",
     "CallFacts",

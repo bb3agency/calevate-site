@@ -5,15 +5,18 @@ import { useState } from "react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { ConfirmDialog } from "@/components/confirmDialog";
-import { PageHeader } from "@/components/console/pageHeader";
+import { PageTop } from "@/components/console/pageTop";
+import { PageStack, Panel } from "@/components/console/panel";
 import { STATE_DOT, StatusPill } from "@/components/console/statusPill";
 import { AskAssistant } from "@/components/copilot/AskAssistant";
 import { Tabs } from "@/components/interior/tabs";
 import {
+  PRIMARY_BUTTON,
   ProblemNotice,
   RestrictionNote,
-  SECONDARY_BUTTON_SM,
+  SECONDARY_BUTTON,
   Skeleton,
+  formatCount,
   formatIST,
 } from "@/components/ui";
 import { useFollowUp, useMoveFollowUp, type FollowUpOut } from "@/lib/api/followUps";
@@ -82,24 +85,32 @@ export function FollowUpScreen({ followUpId }: { followUpId: string }) {
 
   const refused = me.data !== undefined && !me.data.permissions.includes("leads:read");
   if (refused) {
-    return <RestrictionNote reason="Only people who can see leads can see Follow-ups." />;
+    return (
+      <Panel>
+        <RestrictionNote reason="Only people who can see leads can see Follow-ups." />
+      </Panel>
+    );
   }
 
   const back = { href: href(`/c/${slug}/follow-ups`), label: "All Follow-ups" };
   if (query.isLoading) {
     return (
-      <div className="max-w-4xl space-y-6 pb-12">
-        <PageHeader back={back} />
-        <Skeleton rows={6} label="Loading this Follow-up" />
-      </div>
+      <PageStack>
+        <PageTop back={back} summaryPending />
+        <Panel>
+          <Skeleton rows={6} label="Loading this Follow-up" />
+        </Panel>
+      </PageStack>
     );
   }
   if (!data) {
     return (
-      <div className="max-w-4xl space-y-6 pb-12">
-        <PageHeader back={back} />
-        <ProblemNotice error={query.error} onRetry={() => void query.refetch()} />
-      </div>
+      <PageStack>
+        <PageTop back={back} />
+        <Panel>
+          <ProblemNotice what="This Follow-up did not load." error={query.error} onRetry={() => void query.refetch()} />
+        </Panel>
+      </PageStack>
     );
   }
 
@@ -109,9 +120,12 @@ export function FollowUpScreen({ followUpId }: { followUpId: string }) {
     window.requestAnimationFrame(() => focusStep(stepId));
   };
 
+  const toPublish = write.allowed && (data.has_unpublished_changes || data.status === "draft");
+  const running = data.counts.running + data.counts.waiting;
+
   return (
-    <div className="max-w-4xl space-y-6 pb-12">
-      <PageHeader
+    <PageStack>
+      <PageTop
         back={back}
         title={data.name}
         status={
@@ -119,55 +133,66 @@ export function FollowUpScreen({ followUpId }: { followUpId: string }) {
             {wordsFor(STATUS_WORDS, data.status)}
           </StatusPill>
         }
-        description={`Starts when: ${triggerWords(data.trigger)}`}
-        meta={
-          data.live_version ? (
-            <span className="text-meta text-ink-muted">Published {formatIST(data.live_version.published_at)}</span>
+        summary={
+          <>
+            <span>{`Starts when: ${triggerWords(data.trigger)}`}</span>.{" "}
+            {data.live_version ? (
+              <>
+                <span>Published {formatIST(data.live_version.published_at)}</span>.{" "}
+              </>
+            ) : null}
+            <b>{formatCount(running)}</b> running now, <b>{formatCount(data.counts.goal_30d)}</b> reached the goal in 30 days.
+          </>
+        }
+        actions={
+          write.allowed ? (
+            <>
+              <AskAssistant
+                size="md"
+                label={`Ask ${ASSISTANT_NAME} to change it`}
+                prompt={`Change my Follow-up “${data.name}”: `}
+              />
+              <StatusActions followUp={data} />
+              {data.trigger.kind === "manual" && data.status === "live" && (
+                <Link
+                  href={href(`/c/${slug}/leads?follow_up=${data.id}`)}
+                  // Publish is the page's filled button while there is something to publish.
+                  className={toPublish ? SECONDARY_BUTTON : PRIMARY_BUTTON}
+                >
+                  Start for leads
+                </Link>
+              )}
+            </>
           ) : undefined
         }
-        actions={write.allowed ? <StatusActions followUp={data} /> : undefined}
       />
 
-      <RestrictionNote reason={write.reason} />
+      <Panel className="empty:hidden">
+        <RestrictionNote reason={write.reason} />
+      </Panel>
 
-      {write.allowed && (data.has_unpublished_changes || data.status === "draft") && (
-        <PublishPanel followUp={data} onOpenStep={openStep} />
-      )}
+      {toPublish && <PublishPanel followUp={data} onOpenStep={openStep} />}
 
-      {write.allowed && (
-        <div className="flex flex-wrap items-center gap-2">
-          <AskAssistant
-            label={`Ask ${ASSISTANT_NAME} to change it`}
-            prompt={`Change my Follow-up “${data.name}”: `}
-          />
-          {data.trigger.kind === "manual" && data.status === "live" && (
-            <Link
-              href={href(`/c/${slug}/leads?follow_up=${data.id}`)}
-              className={SECONDARY_BUTTON_SM}
-            >
-              Start for leads
-            </Link>
-          )}
-        </div>
-      )}
-
-      <Tabs
-        label="This Follow-up"
-        items={TABS}
-        value={tab}
-        onValueChange={setTab}
-        panelClassName="pt-5"
-        renderPanel={(value) =>
-          value === "runs" ? (
-            <RunsTab followUp={data} canStop={write.allowed} />
-          ) : value === "results" ? (
-            <ResultsTab followUp={data} />
-          ) : (
-            <StepsTab followUp={data} canEdit={write.allowed} />
-          )
-        }
-      />
-    </div>
+      <Panel>
+        <Tabs
+          label="This Follow-up"
+          items={TABS}
+          value={tab}
+          onValueChange={setTab}
+          className="-mt-2"
+          panelClassName="pt-4"
+          renderPanel={(value) =>
+            value === "runs" ? (
+              <RunsTab followUp={data} canStop={write.allowed} />
+            ) : value === "results" ? (
+              <ResultsTab followUp={data} />
+            ) : (
+              <StepsTab followUp={data} canEdit={write.allowed} />
+            )
+          }
+        />
+      </Panel>
+    </PageStack>
   );
 }
 
@@ -189,10 +214,10 @@ function StatusActions({ followUp }: { followUp: FollowUpOut }) {
     move.mutate({ move: which }, { onError: (error) => conflict(error) });
 
   return (
-    <div className="flex flex-wrap gap-2">
+    <div className="flex flex-wrap gap-2 empty:hidden max-sm:[&>button]:flex-1">
       {followUp.status === "live" && (
         <ActionButton
-          variant="secondary-sm"
+          variant="secondary"
           status={moving("pause") ? "pending" : "idle"}
           disabled={pending && !moving("pause")}
           onClick={() => run("pause")}
@@ -202,7 +227,7 @@ function StatusActions({ followUp }: { followUp: FollowUpOut }) {
       )}
       {(followUp.status === "paused" || followUp.status === "off") && followUp.live_version && (
         <ActionButton
-          variant="secondary-sm"
+          variant="secondary"
           status={moving("resume") ? "pending" : "idle"}
           disabled={pending && !moving("resume")}
           onClick={() => run("resume")}
@@ -212,7 +237,7 @@ function StatusActions({ followUp }: { followUp: FollowUpOut }) {
       )}
       {(followUp.status === "live" || followUp.status === "paused") && (
         <ActionButton
-          variant="secondary-sm"
+          variant="secondary"
           status={moving("turn-off") ? "pending" : "idle"}
           disabled={pending && !moving("turn-off")}
           onClick={() => {
@@ -223,7 +248,11 @@ function StatusActions({ followUp }: { followUp: FollowUpOut }) {
           Turn off
         </ActionButton>
       )}
-      {move.error && !confirmOff && !isFollowUpConflict(move.error) ? <ProblemNotice error={move.error} /> : null}
+      {move.error && !confirmOff && !isFollowUpConflict(move.error) ? (
+        <div className="basis-full">
+          <ProblemNotice error={move.error} />
+        </div>
+      ) : null}
 
       {confirmOff && (
         <ConfirmDialog

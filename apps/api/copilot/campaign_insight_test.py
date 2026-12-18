@@ -148,13 +148,13 @@ async def test_the_campaign_read_answers_why_what_and_who() -> None:
     campaign_id = await _seed(tenant_id)
     result = await _read("campaign_detail", tenant_id, campaign_id=str(campaign_id))
 
-    # The numbers agree with each other: 28 = 25 not called + 3 tried; 6 = 1 + 5.
+    # The numbers agree with each other: 28 = 25 not called + 3 tried; 5 = 1 + 4.
     assert "On the list: 28 people. Not called yet 25; being called now 0; tried 3" in result
     assert "Spoke to the agent 1" in result and "No answer 1" in result
-    assert "Calls placed: 6 in all" in result and "answered 1" in result
-    assert "not answered 5: " in result
+    assert "Calls placed: 5 in all" in result and "answered 1" in result
+    assert "not answered 4: " in result
     # Why: each unanswered call by how it ended, in words.
-    for words in ("No answer 2", "Busy 1", "Did not connect 1", "not placed 1"):
+    for words in ("No answer 2", "Busy 1", "Did not connect 1", "nobody was rung: 1 ("):
         assert words in result, words
     # What callers asked: only what was detected on the calls.
     assert "Adding a farm, on 1 call(s)" in result

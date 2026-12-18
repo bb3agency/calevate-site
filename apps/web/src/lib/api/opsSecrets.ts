@@ -142,6 +142,8 @@ export function useSetSecret() {
       // The key-management panel counts DEKs per KEK, and a new version adds one under
       // the ACTIVE key — so its numbers move on every write here.
       void client.invalidateQueries({ queryKey: OPS_KEK_QUERY_KEY });
+      // Which models are offerable depends on which vendor keys are installed.
+      void client.invalidateQueries({ queryKey: OPS_MODEL_PRICES_QUERY_KEY });
     },
   });
 }

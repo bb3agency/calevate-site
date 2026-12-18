@@ -39,7 +39,7 @@ import {
   useSetNumberEngineRef,
   type TenantNumberCost,
 } from "@/lib/api/numbers";
-import { withoutPadding } from "@/lib/numberDisplay";
+import { carrierRent } from "@/lib/numberDisplay";
 
 import { StatusPill } from "@/components/admin/kit";
 
@@ -89,7 +89,7 @@ export function NumberRow({
         <span className="text-meta text-ink-muted">
           {number.engine_owned ? "we bought it" : "the client's own connection"}
           {number.engine_owned && number.monthly_rental_usd
-            ? ` · $${withoutPadding(number.monthly_rental_usd)} / month`
+            ? ` · ${carrierRent(number.monthly_rental_usd, number.rent_currency)} / month`
             : ""}
           {number.released ? " · released — no longer charged" : ""}
         </span>

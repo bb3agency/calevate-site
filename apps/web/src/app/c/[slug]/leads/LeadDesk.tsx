@@ -4,18 +4,21 @@ import Link from "next/link";
 import { useState, type DragEvent } from "react";
 import { LoaderCircle } from "lucide-react";
 
-import { FIELD_INLINE, ProblemNotice, ScrollRegion, Skeleton, StageDot, formatCount, formatPhone } from "@/components/ui";
+import { FIELD_INLINE, ProblemNotice, ScrollRegion, Skeleton, formatCount, formatPhone } from "@/components/ui";
+import { ResultChip } from "@/components/console/resultChip";
 import { TEXT_ACTION } from "@/components/console/section";
 import type { Session } from "@/lib/api/client";
 import { useLeadsUnderLens, type Lead, type LeadLens, type LeadStatus, type RowEditing } from "@/lib/api/leads";
 import { useLeadNouns } from "@/lib/businessCapabilities";
 import { outcomeWords } from "@/lib/callReview";
 import { leadNextStep } from "@/lib/leadLabels";
+import { stageResult } from "@/lib/resultTone";
 import { useMediaQuery } from "@/lib/useMediaQuery";
 import { useStageLabel, useStageLabels } from "@/lib/api/leadStages";
 
 import { RowFailure } from "./RowFailure";
-import { STATUSES, StatusSelect } from "./StatusSelect";
+import { LastCallChip } from "./LastCallChip";
+import { STATUSES, StageChipSelect } from "./StatusSelect";
 import { cellValue } from "./leadsTable";
 
 /** How many people each stage lists before "See all in the table". */
@@ -82,8 +85,8 @@ export function LeadDesk(props: DeskProps) {
   }
 
   return (
-    <ScrollRegion label={`${nouns.Leads} by stage`} className="-mx-1 overscroll-x-contain px-1 pb-2">
-      <div className="grid min-w-max auto-cols-[minmax(15rem,1fr)] grid-flow-col gap-3">
+    <ScrollRegion label={`${nouns.Leads} by stage`} className="overscroll-x-contain pb-2">
+      <div className="grid min-w-[93.75rem] auto-cols-[minmax(0,1fr)] grid-flow-col gap-3">
         {STATUSES.map((s) => (
           <DeskColumn key={s} {...props} stage={s} />
         ))}
@@ -111,6 +114,7 @@ function DeskColumn({
   const answer = column.isPlaceholderData ? undefined : column.data;
   const total = answer?.total;
   const headingId = `desk-${stage}`;
+  const { family, mark } = stageResult(stage);
 
   const onDrop = (event: DragEvent<HTMLElement>) => {
     setOver(false);
@@ -130,16 +134,17 @@ function DeskColumn({
       }}
       onDragLeave={() => setOver(false)}
       onDrop={onDrop}
-      className={`flex min-w-0 flex-col rounded-lg border bg-surface ${over ? "border-action" : "border-line"}`}
+      className={`flex min-w-0 flex-col rounded-card border p-2 ${over ? "border-action bg-ink/[0.06]" : "border-transparent bg-ink/[0.035]"}`}
     >
-      <header className="flex items-center justify-between gap-2 border-b border-line px-3 py-2">
-        <h3 id={headingId} className="flex min-w-0 items-center gap-2 text-body font-semibold text-ink">
-          <StageDot stage={stage} />
-          {stageLabel(stage)}
+      <header className="flex items-center justify-between gap-2 px-1 pb-2 pt-1">
+        <h3 id={headingId} className="min-w-0">
+          <ResultChip family={family} mark={mark} className={`whitespace-normal! ${family === "other" && !mark ? "bg-surface!" : ""}`}>
+            {stageLabel(stage)}
+          </ResultChip>
         </h3>
-        {total !== undefined && <span className="text-meta tabular-nums text-ink-muted">{formatCount(total)}</span>}
+        {total !== undefined && <span className="text-body font-semibold tabular-nums text-ink">{formatCount(total)}</span>}
       </header>
-      <div className="min-h-24 flex-1 space-y-2 p-2">
+      <div className="min-h-24 flex-1 space-y-2">
         {column.error ? (
           <ProblemNotice error={column.error} onRetry={() => void column.refetch()} />
         ) : !answer ? (
@@ -204,11 +209,11 @@ function DeskCard({
         event.dataTransfer.setData(DRAG_TYPE, lead.id);
         event.dataTransfer.effectAllowed = "move";
       }}
-      className={`rounded-md border border-line bg-surface px-3 py-2 shadow-[0_1px_2px_rgba(28,25,23,0.06)] ${saving ? "opacity-60" : ""} ${readOnly ? "" : "cursor-grab active:cursor-grabbing"}`}
+      className={`rounded-md border border-line bg-surface px-3 py-2 ${saving ? "opacity-60" : ""} ${readOnly ? "" : "cursor-grab active:cursor-grabbing"}`}
     >
       <Link
         href={href}
-        className="block rounded-sm font-medium text-ink [overflow-wrap:anywhere] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+        className="block rounded-sm font-semibold text-ink [overflow-wrap:anywhere] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
       >
         {name}
       </Link>
@@ -216,7 +221,9 @@ function DeskCard({
         {outcome && (
           <div className="flex gap-1">
             <dt className="sr-only">Last call</dt>
-            <dd className="text-ink-muted">{outcome}</dd>
+            <dd>
+              <LastCallChip lead={lead} />
+            </dd>
           </div>
         )}
         {need !== "—" && (
@@ -235,13 +242,12 @@ function DeskCard({
         )}
       </dl>
       <div className="mt-2 flex items-center gap-2">
-        <StatusSelect
+        <StageChipSelect
           value={lead.status}
           labels={stageLabels}
           label={`Move ${name} to another stage`}
           disabled={saving || readOnly}
           onChange={(next) => rows.edit(lead.id, { status: next })}
-          className={`${FIELD_INLINE} py-1 text-meta`}
         />
         {saving && (
           <span className="inline-flex items-center gap-1 text-meta text-ink-faint">

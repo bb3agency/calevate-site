@@ -15,7 +15,8 @@ import { ConfirmDialog } from "@/components/confirmDialog";
 import { EmptyState } from "@/components/console/emptyState";
 import { InfoTip } from "@/components/console/infoTip";
 import { Metric } from "@/components/console/metric";
-import { PageHeader } from "@/components/console/pageHeader";
+import { PageTop } from "@/components/console/pageTop";
+import { PageColumns, PageStack, Panel } from "@/components/console/panel";
 import {
   FIELD,
   FIELD_LABEL,
@@ -59,7 +60,7 @@ const COMPONENTS: { value: StatusComponentKey; label: string }[] = [
  */
 const STATE_PILL: Record<HealerIncident["state"], { text: string; tone: NoticeTone }> = {
   open: { text: "Just found", tone: "neutral" },
-  mitigated: { text: "Being fixed", tone: "neutral" },
+  mitigated: { text: "Being fixed", tone: "info" },
   escalated: { text: "Needs you", tone: "warn" },
   resolved: { text: "Closed", tone: "ok" },
 };
@@ -98,37 +99,58 @@ export function HealerScreen() {
   const access = useAdminAccess("ops:manage", "read and steer the auto-healer");
   const overview = useHealerOverview();
   return (
-    <div className="max-w-4xl space-y-10 pb-12">
-      <PageHeader
-        description={
-          <span className="inline-flex items-start gap-2">
-            <PipMark size={20} className="mt-0.5 shrink-0" />
-            <span>
-              {ASSISTANT_NAME} watches the platform: the problems it found, what it fixed on its
-              own, and what needs you.
-            </span>
-          </span>
+    <PageStack>
+      <PageTop
+        summaryPending={!access.refused && overview.isLoading}
+        summary={
+          <>
+            <PipMark size={18} className="mr-1.5 inline-block align-[-3px]" />
+            {overview.data ? (
+              <>
+                <b>
+                  {overview.data.escalated_incidents}{" "}
+                  {overview.data.escalated_incidents === 1 ? "problem is" : "problems are"}
+                </b>{" "}
+                waiting for you. {ASSISTANT_NAME} made <b>{overview.data.metrics.actions} repairs</b> in the last{" "}
+                {overview.data.metrics.days} days.{" "}
+              </>
+            ) : null}
+            {ASSISTANT_NAME} watches the platform: the problems it found, what it fixed on its own, and what
+            needs you.
+          </>
         }
       />
       {access.refused ? (
         <RestrictionNote reason={access.reason} />
       ) : (
         <>
-          {overview.error != null && (
-            <ProblemNotice error={overview.error} onRetry={() => overview.refetch()} />
-          )}
-          {overview.isLoading ? (
-            <Skeleton rows={4} label="Loading the auto-healer" />
-          ) : overview.data ? (
-            <Overview data={overview.data} />
-          ) : null}
-          <Incidents />
-          <StatusPost />
-          {overview.data && <Playbooks data={overview.data} />}
+          {/* The problems are the work; the figures, set-up notices and the status page stand beside them. */}
+          <PageColumns
+            side={
+              <>
+                {overview.error != null && (
+                  <Panel>
+                    <ProblemNotice error={overview.error} onRetry={() => overview.refetch()} />
+                  </Panel>
+                )}
+                {overview.isLoading ? (
+                  <Panel>
+                    <Skeleton rows={4} label="Loading the auto-healer" />
+                  </Panel>
+                ) : overview.data ? (
+                  <Overview data={overview.data} />
+                ) : null}
+                <StatusPost />
+              </>
+            }
+          >
+            <Incidents />
+          </PageColumns>
           <Ledger titles={playbookTitles(overview.data)} />
+          {overview.data && <Playbooks data={overview.data} />}
         </>
       )}
-    </div>
+    </PageStack>
   );
 }
 
@@ -145,7 +167,8 @@ function Overview({ data }: { data: HealerOverview }) {
     paging.founder_number_from_console;
   const pausedRepairs = data.playbooks.filter((p) => p.paused).length;
   return (
-    <div className="space-y-3">
+    <>
+    <div className="flex flex-col gap-3 empty:hidden">
       {!data.enabled && (
         <NoticeBox
           tone="stop"
@@ -162,7 +185,7 @@ function Overview({ data }: { data: HealerOverview }) {
           tone="warn"
           title="Pages go by email only"
         >
-          <p className="mt-1">
+          <p>
             {!paging.whatsapp_available
               ? `WhatsApp is not set up on this deployment (${paging.whatsapp_reason ?? "no reason given"}).`
               : !paging.whatsapp_enabled
@@ -176,7 +199,7 @@ function Overview({ data }: { data: HealerOverview }) {
       )}
       {data.line_forwarding === "best_effort" && (
         <NoticeBox tone="warn" title="A held line is passed on by the agent itself">
-          <p className="mt-1">
+          <p>
             On Bolna, numbers of our own Plivo account are forwarded to the client&apos;s backup
             phone by Plivo. Every other number reaches the agent, told to hand each caller over at
             once; a badly broken agent may not, and those callers stay with it.
@@ -185,7 +208,7 @@ function Overview({ data }: { data: HealerOverview }) {
       )}
       {data.unknown_paused.length > 0 && (
         <NoticeBox tone="warn" title="Some paused playbooks do not exist">
-          <p className="mt-1">
+          <p>
             The paused list names {data.unknown_paused.join(", ")}, which no playbook is
             called. Check the spelling in configuration.
           </p>
@@ -193,12 +216,14 @@ function Overview({ data }: { data: HealerOverview }) {
       )}
       {data.shadow.length > 0 && (
         <NoticeBox tone="warn" title="Some repairs only record">
-          <p className="mt-1">
+          <p>
             {data.shadow.join(", ")} write what they would do and change nothing.
           </p>
         </NoticeBox>
       )}
-      <div className="grid grid-cols-2 gap-4 border-y border-line py-4 sm:grid-cols-3">
+    </div>
+    <Panel>
+      <div className="grid grid-cols-2 gap-x-4 gap-y-5">
         <Metric
           label={`Repairs, last ${data.metrics.days} days`}
           value={data.metrics.actions}
@@ -224,7 +249,7 @@ function Overview({ data }: { data: HealerOverview }) {
         <Metric
           label="Repairs switched off"
           value={pausedRepairs}
-          className="col-span-2 sm:col-span-1"
+          className="col-span-2"
           hint={
             data.enabled
               ? "Paused in configuration, so they do not run."
@@ -232,7 +257,8 @@ function Overview({ data }: { data: HealerOverview }) {
           }
         />
       </div>
-    </div>
+    </Panel>
+    </>
   );
 }
 
@@ -254,7 +280,7 @@ function Incidents() {
     if (resolveFeedback.status === "success") setResolving(null);
   }, [resolveFeedback.status]);
   return (
-    <Section title="Problems">
+    <Section panel title="Problems">
       {incidents.error != null && (
         <ProblemNotice error={incidents.error} onRetry={() => incidents.refetch()} />
       )}
@@ -531,7 +557,7 @@ function StatusPost() {
   const [title, setTitle] = useState("");
   const [component, setComponent] = useState<StatusComponentKey>("calls");
   return (
-    <Section title="Post on the status page">
+    <Section panel title="Post on the status page">
       <form
         noValidate
         className="space-y-3"
@@ -588,7 +614,7 @@ function StatusPost() {
 
 function Playbooks({ data }: { data: HealerOverview }) {
   return (
-    <Section title={`What ${ASSISTANT_NAME} can fix on its own`}>
+    <Section panel title={`What ${ASSISTANT_NAME} can fix on its own`}>
       <ul className="divide-y divide-line">
         {data.playbooks.map((p) => (
           <li key={p.key} className="space-y-1 py-3 first:pt-0 last:pb-0">
@@ -639,7 +665,7 @@ function Playbooks({ data }: { data: HealerOverview }) {
 function Ledger({ titles }: { titles: Record<string, string> }) {
   const actions = useHealerActions(null);
   return (
-    <Section title={`What ${ASSISTANT_NAME} did`}>
+    <Section panel title={`What ${ASSISTANT_NAME} did`}>
       {actions.error != null && (
         <ProblemNotice error={actions.error} onRetry={() => actions.refetch()} />
       )}
@@ -653,7 +679,7 @@ function Ledger({ titles }: { titles: Record<string, string> }) {
             <li key={a.id} className="py-2 first:pt-0 last:pb-0">
               <p className="text-ink">
                 {lookup(titles, a.playbook) ?? a.playbook}: {lookup(STEP_WORDS, a.step) ?? a.step},{" "}
-                <span className={a.outcome === "failed" ? "font-medium text-danger" : ""}>
+                <span className={a.outcome === "failed" ? "font-semibold text-danger" : ""}>
                   {lookup(OUTCOME_WORDS, a.outcome) ?? a.outcome}
                 </span>
                 {a.actor_type !== "healer" && <> (by a person)</>}

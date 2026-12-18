@@ -133,6 +133,9 @@ export function SecretsPanel({
 }) {
   const query = useSecrets();
   const state = secretsState(query);
+  // The list is read again every minute: one failed read says so above the rows and leaves them,
+  // because one may be open with a pasted key that nobody can show again.
+  const listed = state.status === "unreadable" || state.status === "read" ? query.data?.secrets : undefined;
 
   if (state.status === "forbidden") {
     return (
@@ -164,9 +167,9 @@ export function SecretsPanel({
           </NoticeBox>
         )}
 
-        {state.status === "read" && (
+        {listed && (
           <ul className="divide-y divide-line border-y border-line">
-            {state.list.secrets.map((secret) => (
+            {listed.map((secret) => (
               <li key={secret.key} id={credentialAnchor(secret.key)} className="scroll-mt-4 rounded-md">
                 <SecretRow secret={secret} access={access} />
               </li>

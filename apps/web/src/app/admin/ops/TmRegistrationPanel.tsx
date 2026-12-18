@@ -163,11 +163,11 @@ export function TmRegistrationPanel({
                 as its own item, so leaving the text loose beside the <span> below made
                 the verdict a column of its own with a `gap-2` either side of it. */}
             <span>
-              Recorded. The launch gate now reads{" "}
+              Recorded as{" "}
               <span className="font-semibold text-ink">
                 {record.data.is_live ? "live" : "not live"}
               </span>
-              .
+              . No outbound gate reads it.
             </span>
           </p>
         )}

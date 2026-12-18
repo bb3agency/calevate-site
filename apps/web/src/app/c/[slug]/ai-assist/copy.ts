@@ -4,7 +4,7 @@
  */
 export const AI_ASSIST_COPY = {
   refused: "AI help and its cost are limited to the account owner.",
-  loadingDescription: "AI help used this month.",
+  description: "AI help used this month.",
   loading: "Loading this month's AI help",
   used: "AI help used",
   usedTip:

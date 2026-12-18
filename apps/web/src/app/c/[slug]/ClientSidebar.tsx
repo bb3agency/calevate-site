@@ -21,6 +21,7 @@ import {
   sidebarPanelClass,
   useSidebarCollapse,
 } from "@/components/sidebarCollapse";
+import { AgentMark } from "@/components/console/agentMark";
 import { Avatar } from "@/components/ui";
 import { clientAuthn, CLIENT_ACCOUNT_PATH, CLIENT_SIGN_IN_PATH } from "@/lib/authn/clientAuthn";
 import { ACCOUNT_TOUR_ATTR, accountTourIdOf } from "@/lib/accountTour";
@@ -42,9 +43,11 @@ import {
   type NavItem,
 } from "@/lib/clientNav";
 import { isDeleted } from "@/lib/agentState";
+import { useLook, type Look } from "@/lib/look";
 import { currentNavItem } from "@/lib/nav";
 
 import { BusinessSwitch } from "./BusinessSwitch";
+import { BalanceRow } from "./BalanceRow";
 
 /**
  * The nav entry this path belongs to — the ONE answer the header title and the sidebar
@@ -57,10 +60,14 @@ import { BusinessSwitch } from "./BusinessSwitch";
  * from a layout, and both shells needed the same one.
  */
 export function currentItem(groups: NavGroup[], pathname: string): NavItem | undefined {
-  return currentNavItem(
+  const found = currentNavItem(
     groups.flatMap((group) => group.items),
     pathname,
   );
+  // `/c/<slug>` begins every address, so a screen the menu does not list (Help, Go live) came out
+  // as the dashboard. The dashboard is only its own address.
+  const isHome = found !== undefined && found.href.split("/").length === 3;
+  return isHome && pathname.replace(/\/$/, "") !== found.href ? undefined : found;
 }
 
 /**
@@ -70,6 +77,12 @@ export function currentItem(groups: NavGroup[], pathname: string): NavItem | und
  */
 export const SELECTED_ROW = "bg-ink/[0.07] font-semibold text-ink";
 export const SELECTED_ICON = "text-ink";
+/** The same under the WHYB look, where green is also the colour of what is chosen (D-1129). */
+export function selectedRow(look: Look | undefined): { row: string; icon: string } {
+  return look
+    ? { row: "bg-brand-soft font-semibold text-brand-strong", icon: "text-brand-strong" }
+    : { row: SELECTED_ROW, icon: SELECTED_ICON };
+}
 
 /** A badge's fill: the text tokens, so the white count on them keeps 4.5:1. */
 /** The most agents listed under Agents in the sidebar (W12.5): more, and the roster is the list. */
@@ -93,6 +106,8 @@ export function ClientSidebar({
   const { href, session } = useClientRealm();
   const me = useMe(session);
   const { isCollapsed, toggle } = useSidebarCollapse();
+  const look = useLook();
+  const selected = selectedRow(look);
   // THE OUTSTANDING COUNT, injected rather than fetched inside `navigation()`, which is a
   // pure function the a11y sweep and `currentNavItem` walk without a provider. The number
   // is the SERVER's `outstanding_documents` and never a length computed here — the same
@@ -125,6 +140,8 @@ export function ClientSidebar({
   // The SAME entry the header names — see `currentItem`. Compared by `href`, because the
   // trial list relabels the agents entry into a copy of it.
   const current = currentItem(groups, pathname);
+  const help = `/c/${slug}/help`;
+  const onHelp = pathname === help || pathname.startsWith(`${help}/`);
   const [closed, setClosed] = useState<ReadonlySet<string>>(new Set());
   const everything = useShowEverything();
   // A small account's agents, one tap away under Agents (W12.5). Same query as the roster.
@@ -149,12 +166,12 @@ export function ClientSidebar({
         // shell so the two consoles' rows cannot drift apart or animate differently.
         className={`${SIDEBAR_ROW_CLASS} transition-colors ${
           active
-            ? SELECTED_ROW
+            ? selected.row
             : "text-ink-muted hover:bg-ink/[0.04] hover:text-ink"
         }`}
       >
         <span className="relative flex shrink-0">
-          <Icon className={`h-4 w-4 shrink-0 ${active ? SELECTED_ICON : "text-ink-faint"}`} />
+          <Icon className={`h-4 w-4 shrink-0 ${active ? selected.icon : "text-ink-faint"}`} />
           {/* The collapsed rail fades the count out with the label, so the icon keeps a
               dot in the badge's colour: the rail still says something is waiting. */}
           {item.badge !== undefined && item.badge > 0 && (
@@ -178,7 +195,7 @@ export function ClientSidebar({
         {item.badge !== undefined && item.badge > 0 && (
           <span
             aria-label={`${item.badge} outstanding`}
-            className={`flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full px-1.5 text-[10px] font-bold text-white ${BADGE_FILL[item.badgeTone ?? "stop"]} ${sidebarFadeClass(
+            className={`flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full px-1.5 ${look ? "bg-danger-soft text-meta font-semibold text-danger" : `text-[10px] font-bold text-white ${BADGE_FILL[item.badgeTone ?? "stop"]}`} ${sidebarFadeClass(
               isCollapsed,
             )}`}
           >
@@ -191,7 +208,7 @@ export function ClientSidebar({
     return (
       <div key={item.href}>
         {row}
-        <ul aria-label="Your agents" className="mb-1 ml-7 border-l border-line pl-2">
+        <ul aria-label="Your agents" className={look ? "mb-1" : "mb-1 ml-7 border-l border-line pl-2"}>
           {quickAgents.map((agent) => {
             const path = `${agentsHref}/${agent.id}`;
             const here = pathname === path || pathname.startsWith(`${path}/`);
@@ -201,11 +218,22 @@ export function ClientSidebar({
                   href={href(path)}
                   onClick={onClose}
                   aria-current={here ? "page" : undefined}
-                  className={`block truncate rounded-md px-2 py-1.5 text-meta transition-colors touch:min-h-11 touch:py-3 ${
-                    here ? SELECTED_ROW : "text-ink-muted hover:bg-ink/[0.04] hover:text-ink"
+                  // Marked: the 26px square is centred under the icons above it, its name on their
+                  // labels' edge.
+                  className={`${look ? "flex items-center gap-[7px] rounded-lg py-1 pl-[11px] pr-3 text-[14px] touch:min-h-11" : "block truncate rounded-md px-2 py-1.5 text-meta touch:min-h-11 touch:py-3"} transition-colors ${
+                    here ? selected.row : "text-ink-muted hover:bg-ink/[0.04] hover:text-ink"
                   }`}
                 >
-                  {agent.name}
+                  {look ? (
+                    <>
+                      <AgentMark id={agent.id} name={agent.name} size="md" />
+                      <span title={agent.name} className="min-w-0 truncate">
+                        {agent.name}
+                      </span>
+                    </>
+                  ) : (
+                    agent.name
+                  )}
                 </Link>
               </li>
             );
@@ -317,13 +345,15 @@ export function ClientSidebar({
             )}
           </SidebarLabel>
         </BusinessSwitch>
+        {look ? <BalanceRow slug={slug} onOpen={onClose} /> : null}
         {/* Help on a phone (W12.3), where the header has no room for its menu: the pages
             hold the tour and the way to a person too. */}
         <Link
           href={href(`/c/${slug}/help`)}
           onClick={onClose}
           title={isCollapsed ? "Help" : undefined}
-          className={`${SIDEBAR_ROW_CLASS} w-full text-ink-muted transition-colors hover:bg-ink/[0.04] hover:text-ink sm:hidden`}
+          aria-current={onHelp ? "page" : undefined}
+          className={`${SIDEBAR_ROW_CLASS} w-full transition-colors sm:hidden ${onHelp ? selected.row : "text-ink-muted hover:bg-ink/[0.04] hover:text-ink"}`}
         >
           <CircleHelp aria-hidden className="h-4 w-4 shrink-0" />
           <SidebarLabel isCollapsed={isCollapsed}>Help</SidebarLabel>

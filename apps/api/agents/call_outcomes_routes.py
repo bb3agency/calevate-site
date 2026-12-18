@@ -73,6 +73,8 @@ class CallOutcomesAgentOut(_Out):
     starting: bool
     #: The one AI draft's state; None when none was ever queued.
     draft: DraftState | None
+    #: Sent back with a save, so a list changed meanwhile is refused.
+    digest: str
 
 
 class CallOutcomesOut(_Out):
@@ -96,6 +98,9 @@ class CallOutcomesIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     outcomes: list[CallOutcomeIn] = Field(max_length=MAX_BUSINESS_OUTCOMES)
+    #: The `digest` of the list the editor was showing. Sent, a save over a list changed since
+    #: is refused rather than dropping the other change, because the body is the whole list.
+    expected_digest: str | None = Field(default=None, max_length=64)
 
 
 def _outcome_out(o: BusinessOutcome) -> CallOutcomeOut:
@@ -118,6 +123,7 @@ def _agent_out(row: dict[str, object]) -> CallOutcomesAgentOut:
         outcomes=[_outcome_out(o) for o in cast(list[BusinessOutcome], row["outcomes"])],
         starting=bool(row["starting"]),
         draft=cast(DraftState | None, row["draft"]),
+        digest=str(row["digest"]),
     )
 
 
@@ -140,7 +146,8 @@ async def get_call_outcomes(session: Session, principal: Reader) -> CallOutcomes
     summary="Replace one agent's call outcomes",
     description=(
         "Calls already read keep the outcome and name they were given; the next call is read "
-        "against this list. A saved list is never replaced by the AI draft."
+        "against this list. A saved list is never replaced by the AI draft. Refused (409) when "
+        "the list changed since `expected_digest` was read."
     ),
 )
 async def put_call_outcomes(
@@ -165,6 +172,7 @@ async def put_call_outcomes(
             )
             for i in payload.outcomes
         ],
+        expected_digest=payload.expected_digest,
     )
     await write_audit(
         session,

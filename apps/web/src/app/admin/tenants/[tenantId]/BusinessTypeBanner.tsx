@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 
+import { Panel } from "@/components/console/panel";
+
 import { useAdminAccess } from "@/app/admin/access";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { FIELD, NoticeBox, ProblemNotice } from "@/components/ui";
@@ -38,10 +40,12 @@ export function BusinessTypeBanner({ tenantId }: { tenantId: string }) {
   const pending = state.data.unconfirmed;
   if (!pending) {
     return confirm.isSuccess ? (
+      <Panel>
       <p className="text-body text-ink-muted" role="status">
         Business type confirmed as {state.data.business_type_label}. Agents collect its lead
         details from the next call.
       </p>
+      </Panel>
     ) : null;
   }
 
@@ -51,7 +55,7 @@ export function BusinessTypeBanner({ tenantId }: { tenantId: string }) {
     Date.now() - askedAt < 60_000 &&
     !(pending.suggested_at && Date.parse(pending.suggested_at) >= askedAt);
   return (
-    <div className="space-y-2">
+    <Panel className="space-y-3">
       <NoticeBox
         tone="warn"
         title="Business type not confirmed"
@@ -69,7 +73,7 @@ export function BusinessTypeBanner({ tenantId }: { tenantId: string }) {
         action={
           <form
             noValidate
-            className="flex w-full min-w-0 max-w-full items-center gap-2 sm:w-auto"
+            className="flex w-full min-w-0 max-w-full items-center gap-2 max-sm:flex-wrap sm:w-auto"
             onSubmit={(event) => {
               event.preventDefault();
               if (!choice) return;
@@ -81,7 +85,7 @@ export function BusinessTypeBanner({ tenantId }: { tenantId: string }) {
             </label>
             <select
               id={`business-type-${tenantId}`}
-              className={FIELD.replace("mt-1 w-full", "min-w-0 max-w-full flex-1 sm:w-auto sm:min-w-48 sm:flex-none")}
+              className={FIELD.replace("mt-1 w-full", "min-w-0 max-w-full flex-1 max-sm:basis-full sm:w-auto sm:min-w-48 sm:flex-none")}
               value={choice}
               onChange={(event) => setPicked(event.target.value)}
               disabled={!write.allowed || confirm.isPending}
@@ -97,6 +101,7 @@ export function BusinessTypeBanner({ tenantId }: { tenantId: string }) {
             </select>
             <ActionButton
               type="submit"
+              variant="secondary"
               status={confirmFeedback.status}
               pendingLabel="Confirming…"
               successLabel="Confirmed"
@@ -114,7 +119,7 @@ export function BusinessTypeBanner({ tenantId }: { tenantId: string }) {
               <span className="text-shimmer">Asking for a suggestion…</span>
             ) : pending.suggested_label ? (
               <>
-                Suggested: <span className="font-medium text-ink">{pending.suggested_label}</span>
+                Suggested: <span className="font-semibold text-ink">{pending.suggested_label}</span>
                 {pending.reason ? ` (${pending.reason})` : ""}
               </>
             ) : (
@@ -138,6 +143,6 @@ export function BusinessTypeBanner({ tenantId }: { tenantId: string }) {
       </NoticeBox>
       <ProblemNotice error={confirm.error} />
       <ProblemNotice error={suggest.error} />
-    </div>
+    </Panel>
   );
 }

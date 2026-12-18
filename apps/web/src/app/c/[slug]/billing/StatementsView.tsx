@@ -6,6 +6,7 @@ import { Printer } from "lucide-react";
 import { ActionButton } from "@/components/arc/feedback";
 import { DataTable, type DataColumn } from "@/components/console/dataTable";
 import { Drawer } from "@/components/console/drawer";
+import { Panel } from "@/components/console/panel";
 import { EmptySketch } from "@/components/console/emptySketch";
 import { EmptyState } from "@/components/console/emptyState";
 import { InvoiceDocument } from "@/components/invoiceDocument";
@@ -38,7 +39,9 @@ export function StatementsView({ session, allowed }: { session: Session; allowed
 
   if (allowed === false) {
     return (
-      <RestrictionNote reason="Only the account owner can see statements." />
+      <Panel>
+        <RestrictionNote reason="Only the account owner can see statements." />
+      </Panel>
     );
   }
 
@@ -108,7 +111,7 @@ export function StatementsView({ session, allowed }: { session: Session; allowed
   ];
 
   return (
-    <section className="space-y-3">
+    <Panel as="section" className="space-y-3">
       {statements.error ? (
         <ProblemNotice error={statements.error} onRetry={() => void statements.refetch()} />
       ) : !statements.data ? (
@@ -126,7 +129,6 @@ export function StatementsView({ session, allowed }: { session: Session; allowed
             columns={columns}
             rows={rows}
             getRowId={(row) => row.month}
-            className="border-y border-line"
           />
           {statements.hasNextPage && (
             <ActionButton
@@ -142,7 +144,7 @@ export function StatementsView({ session, allowed }: { session: Session; allowed
       {open !== null && (
         <StatementDrawer session={session} month={open} onClose={() => setOpen(null)} />
       )}
-    </section>
+    </Panel>
   );
 }
 

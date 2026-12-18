@@ -334,15 +334,15 @@ const TM_STATUS: Record<TmStatus, ProvenanceCopy> = {
   },
   active: {
     label: "Active",
-    help: "Granted and in force — customers can launch outbound campaigns.",
+    help: "Granted and in force. Kept on record; no outbound campaign waits on it.",
   },
   suspended: {
     label: "Suspended",
-    help: "The registrar has paused it, usually after a complaint. No customer can launch outbound campaigns until it's active again.",
+    help: "The registrar has paused it, usually after a complaint. Kept on record; it does not stop any campaign.",
   },
   revoked: {
     label: "Revoked",
-    help: "The registration has been withdrawn. No customer can launch outbound campaigns until it's active again.",
+    help: "The registration has been withdrawn. Kept on record; it does not stop any campaign.",
   },
 };
 

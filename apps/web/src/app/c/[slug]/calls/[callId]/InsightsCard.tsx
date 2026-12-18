@@ -1,9 +1,12 @@
 "use client";
 
+import { ResultChip } from "@/components/console/resultChip";
 import { Section } from "@/components/console/section";
 import { formatIST } from "@/components/ui";
 import type { CallDetail } from "@/lib/api/client";
 import { UNKNOWN_CAPABILITIES, type BusinessCapabilities } from "@/lib/businessCapabilities";
+import { useLook } from "@/lib/look";
+import { insightFamily } from "@/lib/resultTone";
 
 /**
  * "What it came to": how the call ended, why a no was a no, the objections and problems the
@@ -109,6 +112,7 @@ export function InsightsCard({
   /** What the business does (`useBusinessCapabilities`); unknown keeps the general words. */
   caps?: BusinessCapabilities;
 }) {
+  const look = useLook();
   const words = insightWords(caps);
   const step = insights.next_step;
   const reason =
@@ -116,12 +120,21 @@ export function InsightsCard({
       ? ` (${NO_REASON_WORDS[insights.no_reason]})`
       : "";
   return (
-    <Section title={INSIGHTS_TITLE}>
-      <div className="mt-1 space-y-4">
-        <p className="text-body font-medium text-ink">
-          {words.outcome[insights.outcome]}
-          {reason}
-        </p>
+    <Section title={INSIGHTS_TITLE} panel={Boolean(look)}>
+      <div className={look ? "space-y-4" : "mt-1 space-y-4"}>
+        {look ? (
+          <p>
+            <ResultChip family={insightFamily(insights.outcome)} className="whitespace-normal!">
+              {words.outcome[insights.outcome]}
+              {reason}
+            </ResultChip>
+          </p>
+        ) : (
+          <p className="text-body font-medium text-ink">
+            {words.outcome[insights.outcome]}
+            {reason}
+          </p>
+        )}
         <Notes heading="Objections" notes={insights.objections} />
         <Notes heading="Problems they raised" notes={insights.issues} />
         {step && (

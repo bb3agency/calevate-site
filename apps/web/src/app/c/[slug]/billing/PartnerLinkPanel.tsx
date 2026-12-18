@@ -26,6 +26,7 @@ export function PartnerLinkPanel({ session }: { session: Session }) {
 
   return (
     <Disclosure
+      narrow
       title="Partner link"
       icon={<Handshake className="h-4 w-4" />}
       status={code ? <StatusPill tone="ok">Made</StatusPill> : <StatusPill>Not made</StatusPill>}

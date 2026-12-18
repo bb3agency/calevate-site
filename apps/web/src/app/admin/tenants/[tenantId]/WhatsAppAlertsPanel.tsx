@@ -67,6 +67,8 @@ export function WhatsAppAlertsPanel({ tenantId }: { tenantId: string }) {
 
   return (
     <Section
+      panel
+      headingLevel={3}
       title={
         <span className="inline-flex items-center gap-2">
           <ServiceLogo service="whatsapp" className="h-5 w-5" />
@@ -80,15 +82,15 @@ export function WhatsAppAlertsPanel({ tenantId }: { tenantId: string }) {
       {/* Loading is a skeleton and a failure is a refusal — never "not opted in", which
           is the sentence an operator answers by recording one they have no document for. */}
       {state.isLoading ? (
-        <div className="mt-4">
+        <div>
           <Skeleton rows={2} />
         </div>
       ) : state.error ? (
-        <div className="mt-4">
+        <div>
           <ProblemNotice error={state.error} onRetry={() => state.refetch()} />
         </div>
       ) : !current ? null : (
-        <div className="mt-4 space-y-4">
+        <div className="space-y-4">
           <NoticeBox
             tone={current.messageable ? "ok" : "neutral"}
             title={
@@ -118,7 +120,7 @@ export function WhatsAppAlertsPanel({ tenantId }: { tenantId: string }) {
 
           {record.error && <ProblemNotice error={record.error} />}
 
-          <label className="block max-w-sm">
+          <label className="block">
             <span className={FIELD_LABEL}>Where the agreement is filed</span>
             <input
               value={reference}
@@ -135,6 +137,7 @@ export function WhatsAppAlertsPanel({ tenantId }: { tenantId: string }) {
 
           <div className="flex flex-wrap gap-2">
             <ActionButton
+              variant="secondary"
               status={statusFor("granted")}
               successLabel="Recorded"
               disabled={!ready}

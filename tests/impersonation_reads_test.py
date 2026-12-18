@@ -171,10 +171,6 @@ ADMIN_CONSOLE_GETS: dict[str, str] = {
         "whether Studio voices can be sold on our Cartesia key (D-688) — admin console, "
         "platform-wide, never impersonated"
     ),
-    "/v1/ops/voices/own-model": (
-        "whether our Google key can answer calls (D-764) — admin console, platform-wide, "
-        "never impersonated"
-    ),
     "/v1/ops/voices/own-model/cache-shares": (
         "how much of each listed own-model call's input was cached (D-839) — the admin "
         "Spend screen's call list, read from the admin console, never impersonated"

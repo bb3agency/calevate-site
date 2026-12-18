@@ -279,6 +279,20 @@ async def spend_series(
     )
 
 
+async def spent_between(
+    session: AsyncSession, *, tenant_id: UUID, start: datetime, end: datetime
+) -> Decimal:
+    """What left the wallet in `[start, end)`: `spend_series`' total, for a stretch that is not
+    whole IST days."""
+    rows = (
+        await session.execute(
+            text(_SERIES_SQL),
+            {"tid": tenant_id, "start": start, "end": end, "ai_kind": OVERAGE_META_KIND},
+        )
+    ).all()
+    return to_paise(sum((_dec(amount) for row in rows if not row[0] for amount in row[4:8]), _ZERO))
+
+
 @dataclass(frozen=True, slots=True)
 class StatementSummary:
     month: str

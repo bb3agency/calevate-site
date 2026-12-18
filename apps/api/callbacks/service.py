@@ -776,7 +776,14 @@ async def claim_due(
     ]
 
 
-async def defer(session: AsyncSession, callback_id: UUID, *, rule: str, reason: str | None) -> None:
+async def defer(
+    session: AsyncSession,
+    callback_id: UUID,
+    *,
+    rule: str,
+    reason: str | None,
+    wait: timedelta = RETRY_AFTER,
+) -> None:
     """A refusal that waiting can lift: back to `scheduled`, attempt refunded, reason kept.
 
     The refund is `_refuse_contact`'s argument, unchanged: a blocked dial never rang a
@@ -788,11 +795,17 @@ async def defer(session: AsyncSession, callback_id: UUID, *, rule: str, reason: 
     watching a callback sit at "waiting" deserves to see "this account has no calling
     credit left" now rather than in two hours.
     """
-    await _defer_where(session, "id = :key", callback_id, rule=rule, reason=reason)
+    await _defer_where(session, "id = :key", callback_id, rule=rule, reason=reason, wait=wait)
 
 
 async def _defer_where(
-    session: AsyncSession, match: str, key: UUID, *, rule: str, reason: str | None
+    session: AsyncSession,
+    match: str,
+    key: UUID,
+    *,
+    rule: str,
+    reason: str | None,
+    wait: timedelta = RETRY_AFTER,
 ) -> int:
     result = await session.execute(
         text(
@@ -809,7 +822,7 @@ async def _defer_where(
             # refusal was the first draft, and it made `expire_stale`'s two-hour cutoff
             # recede by five minutes every five minutes: the exact livelock this module's
             # docstring is about, written into the fix for it.
-            "next_try": datetime.now(UTC) + RETRY_AFTER,
+            "next_try": datetime.now(UTC) + wait,
         },
     )
     return rowcount_of(result)

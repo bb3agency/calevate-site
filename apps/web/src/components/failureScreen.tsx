@@ -47,6 +47,7 @@ import { useEffect, type ReactNode } from "react";
 import Link from "next/link";
 import { PhoneOff } from "lucide-react";
 
+import { useUnderPageTop } from "@/components/console/pageTop";
 import { DisconnectedCall } from "@/components/illustration/disconnectedCall";
 import { MonoValue, NoticeBox, PRIMARY_BUTTON, SECONDARY_BUTTON } from "@/components/ui";
 import { recoverFromMissingChunk } from "@/components/UpdateWatcher";
@@ -98,8 +99,10 @@ export function failureCopy(error: unknown): {
 /** The frame both states sit in: centred, readable, and correct inside a shell or without one. */
 function Frame({ children }: { children: ReactNode }) {
   return (
-    <div className="flex min-h-full w-full flex-1 flex-col items-center justify-center px-6 py-12">
-      <div className="w-full max-w-lg text-center">{children}</div>
+    <div className="flex min-h-full w-full flex-1 flex-col items-center justify-center px-4 py-12 sm:px-6">
+      <div data-failure-sheet className="w-full max-w-xl text-center">
+        {children}
+      </div>
     </div>
   );
 }
@@ -142,12 +145,13 @@ export function FailureScreen({
   useEffect(() => {
     recoverFromMissingChunk(error);
   }, [error]);
+  const Heading = useUnderPageTop() ? "h2" : "h1";
   return (
     <Frame>
       <NoticeBox
         tone="stop"
         className="text-left"
-        title={<h1 className="text-base font-semibold">{heading}</h1>}
+        title={<Heading className="text-base font-semibold">{heading}</Heading>}
       >
         <p className="mt-1">{detail}</p>
         {remediation && <p className="mt-2">{remediation}</p>}
@@ -192,12 +196,12 @@ export function NotFoundScreen({
 }) {
   return (
     <Frame>
-      <DisconnectedCall className="mx-auto h-40 w-auto max-w-[240px]" />
-      <p className="mt-2 flex items-center justify-center gap-2 text-xs font-semibold uppercase tracking-wide text-ink-faint">
+      <DisconnectedCall className="mx-auto -mt-4 h-40 w-auto max-w-[240px]" />
+      <p className="mt-2 flex items-center justify-center gap-2 text-meta font-semibold text-ink-faint">
         <PhoneOff aria-hidden className="h-3.5 w-3.5" />
         Page not found
       </p>
-      <h1 className="mt-2 text-2xl font-bold tracking-tight text-ink">{heading}</h1>
+      <h1 className="mt-2 text-2xl font-semibold tracking-tight text-balance text-ink">{heading}</h1>
       <p className="mt-3 text-sm text-ink-muted">{detail}</p>
       <Exits exits={exits} />
     </Frame>

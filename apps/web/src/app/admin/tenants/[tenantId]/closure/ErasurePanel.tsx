@@ -57,14 +57,14 @@ export function ErasurePanel({
   // running. So the ladder sits ABOVE the `existing` branch, and both arms keep the card.
   if (filed.isLoading) {
     return (
-      <Section title="Data erasure">
+      <Section panel headingLevel={3} title="Data erasure" className="border-danger-line!">
         <Skeleton rows={3} />
       </Section>
     );
   }
   if (filed.error) {
     return (
-      <Section title="Data erasure">
+      <Section panel headingLevel={3} title="Data erasure" className="border-danger-line!">
         <ProblemNotice error={filed.error} onRetry={() => void filed.refetch()} />
         <p className="mt-3 text-body text-ink-muted">
           Until this reads, we cannot tell you whether this client&apos;s data has already
@@ -79,7 +79,7 @@ export function ErasurePanel({
 
   if (existing) {
     return (
-      <Section title="Data erasure">
+      <Section panel headingLevel={3} title="Data erasure" className="border-danger-line!">
         <p className="text-body text-ink-muted">
           {existing.status === "completed"
             ? `This client's data was erased on ${formatIST(existing.completed_at ?? existing.requested_at)}. The certificate below is the record.`
@@ -103,7 +103,7 @@ export function ErasurePanel({
         )}
         {existing.limitations.length > 0 && (
           <details className="mt-3">
-            <summary className="cursor-pointer text-meta font-medium text-ink touch:min-h-11">
+            <summary className="cursor-pointer text-meta font-semibold text-ink touch:min-h-11">
               What this erasure did not remove ({existing.limitations.length})
             </summary>
             <ul className="mt-2 list-disc space-y-1 pl-5 text-meta text-ink-muted">
@@ -118,9 +118,9 @@ export function ErasurePanel({
   }
 
   return (
-    <Section title="Erase this client's data">
+    <Section panel headingLevel={3} title="Erase this client's data" className="border-danger-line!">
       <form
-        className="max-w-xl space-y-4"
+        className="max-w-prose space-y-4"
         noValidate
         onSubmit={(event) => {
           event.preventDefault();
@@ -199,7 +199,9 @@ export function ErasurePanel({
         </ActionButton>
       </form>
       {erase.error != null && (
-        <WriteFailure error={erase.error} actionLabel="Erase this client’s data" />
+        <div className="mt-4">
+          <WriteFailure error={erase.error} actionLabel="Erase this client’s data" />
+        </div>
       )}
     </Section>
   );

@@ -3,33 +3,25 @@
 import Link from "next/link";
 import type { UseQueryResult } from "@tanstack/react-query";
 import {
-  Bot,
   CheckCircle2,
   CircleAlert,
-  Gauge,
   LoaderCircle,
-  MessageCircleQuestion,
-  PhoneMissed,
-  Rocket,
-  Store,
-  Target,
-  Wallet,
   X,
-  type LucideIcon,
 } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
 import { READINESS_BANDS, type GaugeBand } from "@/components/arc/gauge";
 import { useActionFeedback } from "@/components/arc/feedback";
+import { ActionRow, ActionRows } from "@/components/console/actionRow";
 import { InfoTip } from "@/components/console/infoTip";
 import { Section, TEXT_ACTION } from "@/components/console/section";
+import { StatusPill } from "@/components/console/statusPill";
 import { useEnterClass } from "@/components/live/arrivals";
 import {
   PRIMARY_BUTTON_SM,
   QUIET_ICON_BUTTON,
   SECONDARY_BUTTON_SM,
   Skeleton,
-  TONE_INK,
   formatCount,
   type NoticeTone,
 } from "@/components/ui";
@@ -49,16 +41,16 @@ import { QUESTION_PARAM, QUESTIONS_TAB } from "@/lib/api/teachQuestions";
 import { activeTrial, walletState, type useWallet } from "@/lib/api/wallet";
 import { callersWord, useBusinessCapabilities } from "@/lib/businessCapabilities";
 import { useStageLabels } from "@/lib/api/leadStages";
-import { goalReachedWords } from "@/lib/goalStage";
+import { goalReachedWords, stageLabel } from "@/lib/goalStage";
 
+import { useMedia } from "./agents/[agentId]/script/useMedia";
 import { readinessBand } from "./agents/AgentReadiness";
 import { HOME, READINESS_WHY } from "./_ui/copy";
 
 /**
  * Most urgent first: what has stopped, then getting the account working, then what needs a
- * look, then opportunities, then improvements. The tone is also the row's glyph colour, and
- * each kind has its own glyph, so the order and the kind read before the words (colour,
- * shape and label together, never colour alone).
+ * look, then opportunities, then improvements. Each row opens with its kind in a coloured word,
+ * so a glance down the list sorts it before any sentence is read.
  */
 type Rank = "stopped" | "onboarding" | "look" | "opportunity" | "improve";
 const RANK: Record<Rank, number> = { stopped: 0, onboarding: 1, look: 2, opportunity: 3, improve: 4 };
@@ -66,14 +58,8 @@ const RANK: Record<Rank, number> = { stopped: 0, onboarding: 1, look: 2, opportu
 /** The most readiness fixes shown here; the rest are on each agent's own page. */
 const MAX_FIXES = 2;
 
-/** The icon chip of the top step: the tone's soft ground under the tone's ink. */
-const TONE_CHIP: Record<NoticeTone, string> = {
-  ok: "bg-success-soft",
-  info: "bg-info-soft",
-  warn: "bg-warn-soft",
-  stop: "bg-danger-soft",
-  neutral: "bg-surface-muted",
-};
+/** Something to set up: its colour says only that it waits. */
+const TO_DO = { tone: "neutral", label: HOME.chipToDo } as const;
 
 /** The meter's fill, the same colour per band as the ring on each agent's page. */
 const BAND_FILL: Record<GaugeBand["tone"], string> = {
@@ -90,8 +76,8 @@ const BAND_INK: Record<GaugeBand["tone"], string> = {
 type Step = {
   key: string;
   rank: Rank;
-  tone: NoticeTone;
-  icon: LucideIcon;
+  /** One coloured word for the kind of thing this is. None on a read that failed. */
+  chip?: { tone: NoticeTone; label: string };
   text: ReactNode;
   /** One short line under the text. */
   detail?: ReactNode;
@@ -154,14 +140,14 @@ function fixShape(fix: ReadinessFix, agentId: string | undefined): { problem?: s
 }
 
 /**
- * NEXT STEPS: the one ranked list on the dashboard of what to do now. It folds what used to
+ * NEXT STEPS, called "Needs you" once the account is set up: the one ranked list on the dashboard of what to do now. It folds what used to
  * be five stacked cards (the first agent, go live, business setup, what needs you, and the
  * readiness fixes), so a problem that two of them both report is shown once, and the owner
- * reads one list with one primary button: the top step's.
+ * reads one list. While the account is being set up its top step has the page's one filled
+ * button; afterwards that is the page's own main action.
  *
- * Three layers, in the order an owner asks: how ready am I (the meter, with how far is
- * left), what do I do first (the top step, set apart), and what else (the rest, split
- * into what needs them now and what makes the agents better).
+ * In the order an owner asks: what do I do first, what else (split into what needs them now and
+ * what makes the agents better), and how ready am I (the meter, with how far is left).
  *
  * Built only from reads the dashboard already makes; nothing here is inferred beyond what
  * those say. A read that FAILED is a row with a retry, never an all-clear (§52). The
@@ -194,13 +180,14 @@ export function NextSteps({
   session: Session;
   href: (path: string) => string;
   /**
-   * Once the account is set up the dashboard leads with its figures, so the list starts
-   * folded to one line (how many things, how ready) and opens on a tap. It opens by itself
-   * when calls have stopped, the one step that cannot wait.
+   * Once the account is set up the list stands beside the figures, as "Needs you", and can be
+   * folded. On a phone, where it would push the figures down, it starts folded to one line
+   * (how many things, how ready), unless calls have stopped: that step cannot wait.
    */
   folded?: boolean;
 }) {
   const [opened, setOpened] = useState<boolean | null>(null);
+  const besideTheFigures = useMedia("(min-width: 40rem)");
   const caps = useBusinessCapabilities();
   const stageLabels = useStageLabels();
   const steps: Step[] = [];
@@ -219,8 +206,7 @@ export function NextSteps({
       steps.push({
         key: "credit",
         rank: state === "stopped" ? "stopped" : "look",
-        tone: state === "stopped" ? "stop" : "warn",
-        icon: Wallet,
+        chip: state === "stopped" ? { tone: "stop", label: HOME.chipStopped } : { tone: "warn", label: HOME.chipCredit },
         // The minutes left are on the credit tile; this row says only what to do.
         text: state === "stopped" ? HOME.creditStopped : HOME.creditLow,
         to: "/billing?tab=credits",
@@ -233,8 +219,7 @@ export function NextSteps({
     steps.push({
       key: "first-agent",
       rank: "onboarding",
-      tone: "info",
-      icon: Bot,
+      chip: TO_DO,
       text: HOME.meetTitle,
       detail: HOME.meetSteps.join(", "),
       to: "/agents/first",
@@ -247,8 +232,7 @@ export function NextSteps({
     steps.push({
       key: "go-live",
       rank: "onboarding",
-      tone: "info",
-      icon: Rocket,
+      chip: TO_DO,
       text: at >= 0 ? HOME.goLiveStepOf(at + 1, GO_LIVE_ORDER.length) : HOME.goLiveTitle,
       to: "/go-live",
       label: HOME.goLiveAction[guide!.current],
@@ -277,8 +261,7 @@ export function NextSteps({
       steps.push({
         key: "setup",
         rank: needed || nudge ? "look" : "onboarding",
-        tone: needed || nudge ? "warn" : "info",
-        icon: Store,
+        chip: needed || nudge ? { tone: "warn", label: HOME.chipToDo } : TO_DO,
         text: nudge ? nudge.message : HOME.setupTitle,
         detail: needed ? HOME.setupNeeded : HOME.setupLeft(left.length, STEPS.length),
         to: setupHref((path) => path, next),
@@ -297,8 +280,6 @@ export function NextSteps({
     steps.push({
       key: "queue",
       rank: "look",
-      tone: "neutral",
-      icon: CircleAlert,
       text: HOME.queueFailed,
       label: HOME.tryAgain,
       retry: () => void attention.refetch(),
@@ -307,8 +288,7 @@ export function NextSteps({
     steps.push({
       key: "queue",
       rank: "look",
-      tone: "warn",
-      icon: Target,
+      chip: TO_DO,
       text: (
         <>
           <span className="font-semibold tabular-nums">{formatCount(attention.data.total)}</span>{" "}
@@ -328,8 +308,7 @@ export function NextSteps({
     steps.push({
       key: "missed",
       rank: "look",
-      tone: "warn",
-      icon: PhoneMissed,
+      chip: { tone: "stop", label: HOME.chipMissed },
       text: (
         <>
           <span className="font-semibold tabular-nums">{formatCount(missed)}</span> {HOME.missed(missed)}
@@ -345,8 +324,7 @@ export function NextSteps({
       key: "hot",
       rank: "opportunity",
       // Green, as on the call log: a goal reached is good news that wants a follow-up.
-      tone: "ok",
-      icon: Target,
+      chip: { tone: "ok", label: stageLabel("hot", stageLabels) },
       text: (
         <>
           <span className="font-semibold tabular-nums">{formatCount(data.hot_leads_open)}</span>{" "}
@@ -381,8 +359,7 @@ export function NextSteps({
     steps.push({
       key: "gaps",
       rank: "improve",
-      tone: "info",
-      icon: MessageCircleQuestion,
+      chip: { tone: "info", label: HOME.chipQuestion },
       text: (
         <>
           <span className="font-semibold tabular-nums">{formatCount(unanswered)}</span> {HOME.gaps(unanswered)}
@@ -399,8 +376,6 @@ export function NextSteps({
     steps.push({
       key: "gaps",
       rank: "improve",
-      tone: "neutral",
-      icon: CircleAlert,
       text: HOME.gapsFailed,
       label: HOME.tryAgain,
       retry: () => void gaps.refetch(),
@@ -414,8 +389,6 @@ export function NextSteps({
     steps.push({
       key: "readiness",
       rank: "improve",
-      tone: "neutral",
-      icon: CircleAlert,
       text: HOME.readinessFailed,
       label: HOME.tryAgain,
       retry: () => void readiness.refetch(),
@@ -428,8 +401,7 @@ export function NextSteps({
       steps.push({
         key: `fix:${fix.component}:${fix.href}`,
         rank: "improve",
-        tone: "info",
-        icon: Gauge,
+        chip: { tone: "neutral", label: HOME.chipFix },
         text: fix.action,
         detail: agentName ? HOME.forAgent(agentName) : undefined,
         to: fix.href,
@@ -455,7 +427,8 @@ export function NextSteps({
   // A heading over the only group left says nothing the section title does not.
   const headed = now.length > 0 && better.length > 0;
 
-  const open = !folded || (opened ?? ranked.some((step) => step.rank === "stopped"));
+  const open = !folded || (opened ?? (besideTheFigures || ranked.some((step) => step.rank === "stopped")));
+  const title = folded ? HOME.needsTitle : HOME.nextTitle;
   const toggle = folded ? (
     <button
       type="button"
@@ -470,8 +443,8 @@ export function NextSteps({
 
   if (!open) {
     return (
-      <Section title={HOME.nextTitle} action={toggle}>
-        <p className="-mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-body text-ink-muted">
+      <Section panel title={title} action={toggle}>
+        <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-body text-ink-muted">
           <span>{HOME.nextSummary(ranked.length)}</span>
           {score !== null ? (
             <>
@@ -484,9 +457,14 @@ export function NextSteps({
     );
   }
 
+  const row = (step: Step) => (
+    <StepRow key={step.key} step={step} primary={!folded && step === top && !step.retry} wide={!folded} href={href} className={enter(step.key)} />
+  );
+
   return (
     <Section
-      title={HOME.nextTitle}
+      panel
+      title={title}
       action={
         <>
           {/* Only when the attention queue holds something: it is the full list of problems,
@@ -500,20 +478,22 @@ export function NextSteps({
         </>
       }
     >
-      <div id="next-steps-list" className="space-y-5">
-        {score !== null ? (
-          <ReadinessMeter score={score} fixesLeft={fixesLeft} />
-        ) : readiness.isLoading ? (
-          <Skeleton rows={1} label={HOME.readinessLoading} />
-        ) : null}
-
-        {top ? <TopStep step={top} href={href} className={enter(top.key)} /> : null}
-
-        {now.length > 0 ? (
-          <StepGroup title={headed ? HOME.groupNow : undefined} steps={now} href={href} enter={enter} />
-        ) : null}
-        {better.length > 0 ? (
-          <StepGroup title={headed ? HOME.groupBetter : undefined} steps={better} href={href} enter={enter} />
+      <div id="next-steps-list" className="space-y-4">
+        {headed ? (
+          <>
+            {folded ? (
+              // The panel is called "Needs you", so a heading saying it again is left out.
+              <ActionRows>{[top, ...now].map(row)}</ActionRows>
+            ) : (
+              <>
+                <ActionRows>{row(top)}</ActionRows>
+                <StepGroup title={HOME.groupNow}>{now.map(row)}</StepGroup>
+              </>
+            )}
+            <StepGroup title={HOME.groupBetter}>{better.map(row)}</StepGroup>
+          </>
+        ) : ranked.length > 0 ? (
+          <ActionRows>{ranked.map(row)}</ActionRows>
         ) : null}
 
         {allClear ? (
@@ -521,6 +501,14 @@ export function NextSteps({
             <CheckCircle2 aria-hidden className="h-4 w-4 shrink-0 text-brand-strong" />
             {HOME.allClear}
           </p>
+        ) : null}
+
+        {score !== null ? (
+          <div className={ranked.length > 0 ? "border-t border-line pt-4" : ""}>
+            <ReadinessMeter score={score} fixesLeft={fixesLeft} />
+          </div>
+        ) : readiness.isLoading ? (
+          <Skeleton rows={1} label={HOME.readinessLoading} />
         ) : null}
       </div>
     </Section>
@@ -545,7 +533,7 @@ function ReadinessMeter({ score, fixesLeft }: { score: number; fixesLeft: number
           </InfoTip>
         </div>
         <p className="flex items-baseline gap-2">
-          <span className="text-figure tabular-nums text-ink">{HOME.readinessScore(value)}</span>
+          <span className="text-title tabular-nums text-ink">{HOME.readinessScore(value)}</span>
           {band ? <span className={`text-meta font-medium ${BAND_INK[band.tone]}`}>{band.label}</span> : null}
         </p>
       </div>
@@ -590,55 +578,44 @@ function StepAction({ step, primary, href }: { step: Step; primary: boolean; hre
   );
 }
 
-/** The one step to do first, set apart with the list's only filled button. */
-function TopStep({ step, href, className }: { step: Step; href: (path: string) => string; className: string }) {
+function StepRow({
+  step,
+  primary,
+  wide,
+  href,
+  className,
+}: {
+  step: Step;
+  primary: boolean;
+  /** As broad as the page (while setting up) rather than in the side column. */
+  wide: boolean;
+  href: (path: string) => string;
+  className: string;
+}) {
   return (
-    <div
+    <ActionRow
       data-step={step.key}
-      className={`flex flex-wrap items-center gap-x-4 gap-y-3 rounded-card border border-line bg-surface p-4 ${className}`}
-    >
-      <span aria-hidden className={`grid h-9 w-9 shrink-0 place-items-center rounded-full ${TONE_CHIP[step.tone]}`}>
-        <step.icon className={`h-[18px] w-[18px] ${TONE_INK[step.tone]}`} />
-      </span>
-      <div className="min-w-0 flex-1 basis-48">
-        <p className="text-body font-medium text-ink [text-wrap:pretty]">{step.text}</p>
-        {step.detail ? <p className="text-meta text-ink-muted">{step.detail}</p> : null}
-      </div>
-      <StepAction step={step} primary={!step.retry} href={href} />
-    </div>
+      wide={wide}
+      className={className}
+      lead={
+        step.chip ? (
+          <StatusPill tone={step.chip.tone}>{step.chip.label}</StatusPill>
+        ) : (
+          <CircleAlert aria-hidden className="h-4 w-4 text-ink-muted" />
+        )
+      }
+      title={step.text}
+      detail={step.detail}
+      action={<StepAction step={step} primary={primary} href={href} />}
+    />
   );
 }
 
-function StepGroup({
-  title,
-  steps,
-  href,
-  enter,
-}: {
-  title: string | undefined;
-  steps: Step[];
-  href: (path: string) => string;
-  enter: (key: string) => string;
-}) {
+function StepGroup({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <div>
-      {title ? <h3 className="mb-1 text-meta font-medium text-ink-muted">{title}</h3> : null}
-      <ul className="divide-y divide-line">
-        {steps.map((step) => (
-          <li
-            key={step.key}
-            data-step={step.key}
-            className={`flex flex-wrap items-center gap-x-3 gap-y-2 py-3 ${enter(step.key)}`}
-          >
-            <step.icon aria-hidden className={`h-4 w-4 shrink-0 ${TONE_INK[step.tone]}`} />
-            <div className="min-w-0 flex-1 basis-48">
-              <p className="text-body text-ink [text-wrap:pretty]">{step.text}</p>
-              {step.detail ? <p className="text-meta text-ink-muted">{step.detail}</p> : null}
-            </div>
-            <StepAction step={step} primary={false} href={href} />
-          </li>
-        ))}
-      </ul>
+    <div className="border-t border-line pt-4">
+      <h3 className="mb-3 text-meta font-semibold text-ink-muted">{title}</h3>
+      <ActionRows>{children}</ActionRows>
     </div>
   );
 }

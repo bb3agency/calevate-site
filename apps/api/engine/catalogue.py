@@ -65,35 +65,6 @@ class HostedVoiceListing(BaseModel):
     complete: bool = True
 
 
-class VoiceCloneSample(BaseModel):
-    """What a clone is made from. `consent_*` are the operator's attestations, sent as the
-    engine's two required promises."""
-
-    model_config = ConfigDict(frozen=True, extra="forbid")
-
-    filename: str
-    content_type: str
-    data: bytes
-    name: str
-    description: str | None = None
-    language: str | None = None
-    remove_noise: bool = True
-    consent_own_voice: bool
-    consent_no_impersonation: bool
-
-
-class VoiceClone(BaseModel):
-    model_config = ConfigDict(frozen=True, extra="forbid")
-
-    clone_id: str
-    voice_id: str
-    label: str
-    language: str | None = None
-    #: A short-lived link to the clone's preview, or None.
-    preview_url: str | None = None
-    usable_on_agents: bool
-
-
 class PreviewAudio(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
@@ -148,21 +119,7 @@ class HostsVoices(Protocol):
         tuning: ByokVoiceTuning | None = None,
     ) -> PreviewAudio: ...
 
-    async def create_voice_clone(self, sample: VoiceCloneSample) -> VoiceClone: ...
-
-    async def find_voice_clone(self, voice_id: str) -> VoiceClone | None: ...
-
-    async def delete_voice_clone(self, clone_id: str) -> int: ...
-
     async def own_key_state(self) -> OwnVoiceKeyState: ...
-
-    async def install_own_voice_key(
-        self, *, provider: str, api_key: str, model: str | None
-    ) -> None: ...
-
-    async def enable_own_voice_key(self) -> OwnVoiceKeyState: ...
-
-    async def agent_own_voice_key(self, ref: str) -> bool | None: ...
 
     async def set_agent_own_voice_key(self, ref: str, *, on: bool) -> None: ...
 
@@ -175,6 +132,4 @@ __all__ = [
     "HostsVoices",
     "OwnVoiceKeyState",
     "PreviewAudio",
-    "VoiceClone",
-    "VoiceCloneSample",
 ]

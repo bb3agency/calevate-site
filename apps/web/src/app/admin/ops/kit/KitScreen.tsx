@@ -1,6 +1,7 @@
 "use client";
 
-import { PageHeader } from "@/components/console/pageHeader";
+import { PageTop } from "@/components/console/pageTop";
+import { PageStack } from "@/components/console/panel";
 import { SECONDARY_BUTTON_SM } from "@/components/ui";
 
 import { CallFlowSection } from "./sections/callFlow";
@@ -30,10 +31,10 @@ const CONTENTS = [
  */
 export function KitScreen() {
   return (
-    <div className="space-y-8">
-      <PageHeader
+    <PageStack>
+      <PageTop
         title="Interface kit"
-        description="Every shared component in every state. Screens are built from these and nothing else."
+        summary="Every shared component in every state. Screens are built from these and nothing else."
       />
       <nav aria-label="Kit sections" className="flex flex-wrap gap-2">
         {CONTENTS.map((section) => (
@@ -54,6 +55,6 @@ export function KitScreen() {
       <ContentSection />
       <PipLiveSection />
       <CallFlowSection />
-    </div>
+    </PageStack>
   );
 }

@@ -39,7 +39,7 @@ export function ContactHealthCard({ slug }: AccountCardProps) {
                 />
               </dl>
               {c.called_too_often > 0 && (
-                <Link href={href(`/c/${slug}/campaigns`)} className={`${TEXT_ACTION_SM} -mx-2 mt-2`}>
+                <Link href={href(`/c/${slug}/campaigns`)} className={`${TEXT_ACTION_SM} -mx-2 -mb-1.5 mt-2 touch:-mb-3`}>
                   Review your campaigns
                 </Link>
               )}
@@ -53,12 +53,12 @@ export function ContactHealthCard({ slug }: AccountCardProps) {
 
 function Row({ value, term, note }: { value: number; term: string; note: string }) {
   return (
-    <div className="flex items-baseline justify-between gap-4 py-2 first:pt-0">
+    <div className="flex items-baseline justify-between gap-4 py-2.5 first:pt-0 last:pb-0">
       <dt className="min-w-0">
         <span className="block text-body text-ink">{term}</span>
         <span className="block text-meta text-ink-muted">{note}</span>
       </dt>
-      <dd className="shrink-0 text-body font-semibold text-ink tabular-nums">{formatCount(value)}</dd>
+      <dd className="shrink-0 text-heading text-ink tabular-nums">{formatCount(value)}</dd>
     </div>
   );
 }

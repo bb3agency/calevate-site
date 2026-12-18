@@ -8,7 +8,8 @@ import { DataTable } from "@/components/console/dataTable";
 import { EmptySketch } from "@/components/console/emptySketch";
 import { EmptyState } from "@/components/console/emptyState";
 import { InfoTip } from "@/components/console/infoTip";
-import { PageHeader } from "@/components/console/pageHeader";
+import { PageTop } from "@/components/console/pageTop";
+import { PageColumns, PageStack, Panel } from "@/components/console/panel";
 import {
   NoticeBox,
   ProblemNotice,
@@ -21,6 +22,7 @@ import {
 import { ConfirmDialog } from "@/components/confirmDialog";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { useActAccess, useMe } from "@/lib/api/hooks";
+import { latestFailure } from "@/lib/api/latestOutcome";
 import {
   ROLE_COPY,
   useMembers,
@@ -296,15 +298,11 @@ export function TeamScreen() {
     onResend: (invitation) => resend.mutate(invitation.id),
   });
 
-  return (
-    <div className="max-w-2xl space-y-10 pb-12">
-      <PageHeader description="Everyone who can sign in to this account." />
-
-      <RestrictionNote reason={write.reason} />
-
+  const team = (
+    <Panel className="space-y-4 empty:hidden">
       {/* A removal refusal belongs inside the dialog while it is open — see below. */}
       {(changeRole.error != null || (remove.error != null && removing == null)) && (
-        <ProblemNotice error={changeRole.error ?? remove.error} />
+        <ProblemNotice error={latestFailure(changeRole, remove)} />
       )}
       {revoke.error != null && <ProblemNotice error={revoke.error} />}
       {resend.error != null && <ProblemNotice error={resend.error} />}
@@ -314,8 +312,6 @@ export function TeamScreen() {
       {invitations.error != null && (
         <ProblemNotice error={invitations.error} onRetry={() => invitations.refetch()} />
       )}
-
-      {write.allowed ? <InviteInline email={email} setEmail={setEmail} role={role} setRole={setRole} /> : null}
 
       {remove.data && (
         <NoticeBox
@@ -374,7 +370,6 @@ export function TeamScreen() {
         <Skeleton rows={4} label="Loading your team" />
       ) : !people ? null : people.length === 0 ? (
         <EmptyState illustration={<EmptySketch kind="leads" />}
-          className="border-y border-line"
           message={<span className="block font-medium text-ink">Nobody is on this account yet</span>}
           hint="Every account has an owner. Try again."
           action={
@@ -384,24 +379,12 @@ export function TeamScreen() {
           }
         />
       ) : (
-        <section className="space-y-3">
-          {/* Counts only from lists the server actually sent: "1 person" while a request is
-              in flight, or "0 unused links" over a failed one, is a claim about who has
-              access to this business made on no evidence. */}
-          <p className="text-meta text-ink-muted">
-            {formatCount(people.length)} {people.length === 1 ? "person" : "people"}
-            {pending && pending.length > 0
-              ? ` · ${formatCount(pending.length)} unused ${pending.length === 1 ? "link" : "links"}`
-              : ""}
-          </p>
-          <DataTable
-            label="People who can sign in, and unused invitations"
-            columns={columns}
-            rows={rows}
-            getRowId={(row) => row.id}
-            className="border-y border-line"
-          />
-        </section>
+        <DataTable
+          label="People who can sign in, and unused invitations"
+          columns={columns}
+          rows={rows}
+          getRowId={(row) => row.id}
+        />
       )}
 
       {roster.isError && (
@@ -428,6 +411,46 @@ export function TeamScreen() {
             </p>
           </InfoTip>
         </p>
+      )}
+    </Panel>
+  );
+
+  return (
+    <PageStack>
+      {/* Counts only from lists the server actually sent: "1 person" while a request is in
+          flight, or "0 unused links" over a failed one, is a claim about who has access to
+          this business made on no evidence. */}
+      <PageTop
+        summary={
+          <>
+            Everyone who can sign in to this account.
+            {people && people.length > 0 ? (
+              <>
+                {" "}
+                <b>
+                  {formatCount(people.length)} {people.length === 1 ? "person" : "people"}
+                </b>
+                {pending && pending.length > 0 ? (
+                  <>
+                    {" · "}
+                    <b>{`${formatCount(pending.length)} unused ${pending.length === 1 ? "link" : "links"}`}</b>
+                  </>
+                ) : null}
+              </>
+            ) : null}
+          </>
+        }
+      />
+      <RestrictionNote reason={write.reason} />
+      {write.allowed ? (
+        <PageColumns
+          sideFirst
+          side={<InviteInline email={email} setEmail={setEmail} role={role} setRole={setRole} />}
+        >
+          {team}
+        </PageColumns>
+      ) : (
+        team
       )}
 
       {/* Closes only on success. A refused removal (the last owner, a stale row) leaves the
@@ -459,9 +482,9 @@ export function TeamScreen() {
           <p>They are signed out now. You can invite them back later.</p>
           {/* Said BEFORE the click; the "Access removed" notice reports it afterwards,
               which is the wrong moment to learn it. */}
-          <p>Their leads stay assigned to them.</p>
+          <p>Their leads stay assigned to them. Invitations they sent that nobody used stop working.</p>
         </ConfirmDialog>
       )}
-    </div>
+    </PageStack>
   );
 }

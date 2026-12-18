@@ -4,7 +4,8 @@ import { useState } from "react";
 
 import { EmptyState } from "@/components/console/emptyState";
 import { InfoTip } from "@/components/console/infoTip";
-import { PageHeader } from "@/components/console/pageHeader";
+import { PageTop } from "@/components/console/pageTop";
+import { PageStack, Panel } from "@/components/console/panel";
 import { SegmentedControl } from "@/components/interior/segmented-control";
 import { RotateCw } from "lucide-react";
 
@@ -130,13 +131,13 @@ export function QualityScreen() {
   });
 
   return (
-    <div className="max-w-4xl space-y-8 pb-12">
-      <PageHeader
+    <>
+      <PageTop
         status={shown ? <VerdictPill report={shown} /> : undefined}
-        description={
+        summary={
           <>
             {COPY.description}{" "}
-            <InfoTip label="this report" className="-my-3">
+            <InfoTip label="this report" className="-my-1">
               <p>{COPY.descriptionTip}</p>
             </InfoTip>
           </>
@@ -156,46 +157,48 @@ export function QualityScreen() {
           ) : undefined
         }
       />
-
-      {reports.error && (
-        <ProblemNotice error={reports.error} onRetry={() => void reports.refetch()} />
-      )}
-
-      {reports.isLoading ? (
-        <Skeleton rows={6} label={COPY.loading} />
-      ) : reports.error || !reports.data ? (
-        /* Deliberately NOT the empty state. "No report yet" is a claim about the account,
-           and a failed read is not evidence for it. `|| !reports.data` because a query
-           TanStack has PAUSED (browser offline) has no error and no data either. */
-        <NoticeBox
-          tone="warn"
-          title={COPY.failed}
-          action={
-            <button type="button" onClick={() => void reports.refetch()} className={SECONDARY_BUTTON}>
-              <RotateCw aria-hidden className="h-4 w-4" />
-              {COPY.retry}
-            </button>
-          }
-        >
-          {COPY.failedBody}
-        </NoticeBox>
-      ) : !shown ? (
-        <EmptyState
-          className="border-y border-line"
-          message={
-            <>
-              <span className="block font-medium text-ink">{COPY.emptyTitle}</span>
-              <span className="mt-1 block">{COPY.emptyBody}</span>
-            </>
-          }
-        />
-      ) : (
-        /* Keyed by month so a switch replaces the report as a pane (`settings-enter`)
-           rather than changing numbers under the reader. */
-        <div key={shown.as_of} className="settings-enter">
-          <QualityReport report={shown} />
-        </div>
-      )}
-    </div>
+      <PageStack>
+        {reports.isLoading ? (
+          <Panel>
+            <Skeleton rows={6} label={COPY.loading} />
+          </Panel>
+        ) : reports.error ? (
+          /* Deliberately NOT the empty state. "No report yet" is a claim about the account,
+             and a failed read is not evidence for it. */
+          <Panel>
+            <ProblemNotice
+              what={COPY.failed}
+              note={COPY.failedBody}
+              error={reports.error}
+              onRetry={() => void reports.refetch()}
+            />
+          </Panel>
+        ) : !reports.data ? (
+          /* A query TanStack has PAUSED (browser offline) has no error and no data either. */
+          <Panel>
+            <NoticeBox
+              tone="warn"
+              title={COPY.failed}
+              action={
+                <button type="button" onClick={() => void reports.refetch()} className={SECONDARY_BUTTON}>
+                  <RotateCw aria-hidden className="h-4 w-4" />
+                  {COPY.retry}
+                </button>
+              }
+            >
+              {COPY.failedBody}
+            </NoticeBox>
+          </Panel>
+        ) : !shown ? (
+          <EmptyState message={COPY.emptyTitle} hint={COPY.emptyBody} />
+        ) : (
+          /* Keyed by month so a switch replaces the report as a pane (`settings-enter`)
+             rather than changing numbers under the reader. */
+          <div key={shown.as_of} className="settings-enter flex min-w-0 flex-col gap-(--panel-gap)">
+            <QualityReport report={shown} />
+          </div>
+        )}
+      </PageStack>
+    </>
   );
 }

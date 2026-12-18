@@ -19,6 +19,7 @@ from __future__ import annotations
 import json
 from collections.abc import Mapping
 from typing import Annotated, Any, Final, Literal
+from urllib.parse import urlsplit
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
@@ -197,6 +198,16 @@ async def _check_lead_fields(
         )
 
 
+def _where_it_sends(definition: Mapping[str, Any]) -> str:
+    """The web address an action reaches, named on the card: callers' details leave WHYB Voice
+    for it, and the person confirming is the only check that the address is theirs."""
+    url = definition["config"].get("url")
+    if not url:
+        return ""
+    sent = "each caller's number" if definition["kind"] == "caller_lookup" else "call details"
+    return f" It sends {sent} to {urlsplit(str(url)).hostname}."
+
+
 async def _plan_action_set(
     session: AsyncSession, actor: ToolActor, args: Mapping[str, Any]
 ) -> Plan:
@@ -240,6 +251,7 @@ async def _plan_action_set(
         summary=(
             f"{'Change' if current else 'Add'} “{definition['name']}” "
             f"({definition['kind']}, {when}) on “{name}”: {definition['description']}"
+            + _where_it_sends(definition)
             + (" Live calls use it at once." if current is None or current.enabled else "")
         ),
         current=None if current is None else f"{current.name}: {current.description}",

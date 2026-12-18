@@ -12,7 +12,7 @@ import { deliveryProblem, deliveryRowKeys } from "@/lib/leadSourceRows";
 import { lookup } from "@/lib/lookup";
 
 import { sourceLabel } from "./sourceKinds";
-import { STATE_DOT, StatusPill } from "@/components/console/statusPill";
+import { StatusPill } from "@/components/console/statusPill";
 import type { NoticeTone } from "@/components/ui";
 import { wordsFor } from "@/lib/plainWords";
 
@@ -49,7 +49,7 @@ export function DeliveryLog({ activity }: { activity: ReturnType<typeof useInges
       sort: { value: ({ item }) => item.source },
       cell: ({ item }) => (
         <div className="min-w-0">
-          <p className="text-ink">{sourceLabel(item.source)}</p>
+          <p className="font-semibold text-ink">{sourceLabel(item.source)}</p>
           {/* The sender's own id: a Meta `leadgen_id`, or our body digest for a form. It
               is what a client quotes when asking anyone about this lead. */}
           <code className="break-all font-mono text-meta text-ink-muted">{item.event_key}</code>
@@ -65,8 +65,7 @@ export function DeliveryLog({ activity }: { activity: ReturnType<typeof useInges
         <div className="max-w-xs space-y-1">
           <StatusPill
             tone={lookup(OUTCOME_TONE, item.outcome) ?? "neutral"}
-            dot={item.outcome === "processing" ? STATE_DOT.waiting : undefined}
-          >
+                      >
             {wordsFor(OUTCOME_WORDS, item.outcome)}
           </StatusPill>
           {item.error && <p className="text-meta text-danger">{deliveryProblem(item.error)}</p>}
@@ -106,6 +105,7 @@ export function DeliveryLog({ activity }: { activity: ReturnType<typeof useInges
 
   return (
     <Section
+      panel
       title="Recent deliveries"
       action={
         deliveries ? (
@@ -119,6 +119,7 @@ export function DeliveryLog({ activity }: { activity: ReturnType<typeof useInges
         <Skeleton rows={3} />
       ) : !deliveries ? (
         <ProblemNotice
+          what="Your recent deliveries could not be loaded."
           error={activity.error ?? new Error("Your recent deliveries could not be loaded.")}
           onRetry={() => activity.refetch()}
         />

@@ -998,7 +998,8 @@ RLS_EXEMPT_TENANT_COLUMNS = {
         "the memory formed so a fact learned on one client's page is not recalled as a "
         "fact about the platform; it is nullable and SET NULL on tenant delete. Content is "
         "redacted on the way in by the same `copilot/memory.redacted_content` the client "
-        "table uses, and CASCADEs away with the operator's account."
+        "table uses, and CASCADEs away with the operator's account. Deleted after 180 days by "
+        "`workers/copilot_quality`, and with the account it was made while looking at."
     ),
     "admin_copilot_conversation_turns": (
         "platform-scoped, admin realm only (D-540). The ADMIN copilot's CONVERSATION for "
@@ -1036,7 +1037,9 @@ RLS_EXEMPT_TENANT_COLUMNS = {
         "actions it logs change PLATFORM state (the outbound halt), so there is no tenant "
         "whose row this could be. `viewing_tenant_id` records which account was on screen "
         "as context; it is nullable and SET NULL on tenant delete. Arguments are redacted "
-        "on the way in, and every act it records also has its own audit_log row."
+        "on the way in, and every act it records also has its own audit_log row. Deleted "
+        "after 180 days by `workers/copilot_quality`; the erasure of the account on screen "
+        "empties it."
     ),
     "admin_copilot_answer_outcomes": (
         "platform-scoped, admin realm only (D-937). How each ADMIN assistant answer went for "

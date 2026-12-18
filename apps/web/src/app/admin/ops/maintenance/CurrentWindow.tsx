@@ -6,6 +6,7 @@ import { useActionFeedback } from "@/components/arc/feedback";
 import { ConfirmDialog } from "@/components/confirmDialog";
 import { InfoTip } from "@/components/console/infoTip";
 import { Metric } from "@/components/console/metric";
+import { PageColumns, Panel } from "@/components/console/panel";
 import {
   DANGER_BUTTON,
   NoticeBox,
@@ -77,7 +78,7 @@ function InFlightPanel({
           tone="warn"
           title="These numbers are a floor, not a total"
         >
-          <p className="mt-1">
+          <p>
             The check could not reach {inFlight.tenants_unreached} client
             {inFlight.tenants_unreached === 1 ? "" : "s"} before its time budget ran out, so
             each of them may be holding a call this count does not include. The window will
@@ -92,7 +93,7 @@ function InFlightPanel({
 function WhenFact({ label, value }: { label: string; value: string }) {
   return (
     <div className="min-w-0">
-      <dt className="text-meta font-medium text-ink-muted">{label}</dt>
+      <dt className="text-meta text-ink-muted">{label}</dt>
       <dd className="mt-1 text-body font-semibold tabular-nums text-ink">{value}</dd>
     </div>
   );
@@ -134,14 +135,36 @@ export function CurrentWindow({ window: current }: { window: MaintenanceWindow }
       : "Stop now and put everything back";
 
   return (
-    <section aria-labelledby="maintenance-current" className="space-y-5">
+    // The window and what to do about it; its times and what clients are told beside it.
+    <PageColumns
+      side={
+        <Panel className="space-y-5">
+          <dl className="grid grid-cols-2 gap-4">
+            <WhenFact label="Opens" value={formatIST(current.starts_at)} />
+            <WhenFact label="Ends" value={formatIST(current.ends_at)} />
+            <WhenFact
+              label="Drain deadline"
+              value={
+                current.drain_deadline_at === null
+                  ? `${current.max_drain_minutes} min once it opens`
+                  : formatIST(current.drain_deadline_at)
+              }
+            />
+          </dl>
+          <div className="border-t border-line pt-4">
+            <p className="text-meta text-ink-muted">What clients are being told</p>
+            <p className="mt-1 text-body text-ink [overflow-wrap:anywhere]">{current.reason}</p>
+          </div>
+        </Panel>
+      }
+    >
+    <Panel as="section" className="space-y-5">
       <CurrentWindowHeading>
         <StatePill tone={copy.tone}>{copy.label}</StatePill>
         {current.forced && (
           <StatePill tone="stop">Activated on the deadline, not on a clean drain</StatePill>
         )}
       </CurrentWindowHeading>
-      <p className="max-w-prose text-body text-ink-muted">{copy.what}</p>
 
       {current.state === "draining" && current.in_flight !== null && (
         <InFlightPanel
@@ -152,19 +175,6 @@ export function CurrentWindow({ window: current }: { window: MaintenanceWindow }
         />
       )}
 
-      <dl className="grid grid-cols-2 gap-4 sm:grid-cols-3">
-        <WhenFact label="Opens" value={formatIST(current.starts_at)} />
-        <WhenFact label="Ends" value={formatIST(current.ends_at)} />
-        <WhenFact
-          label="Drain deadline"
-          value={
-            current.drain_deadline_at === null
-              ? `${current.max_drain_minutes} min once it opens`
-              : formatIST(current.drain_deadline_at)
-          }
-        />
-      </dl>
-
       {current.stragglers !== null && (
         <InFlightPanel
           inFlight={current.stragglers}
@@ -172,11 +182,6 @@ export function CurrentWindow({ window: current }: { window: MaintenanceWindow }
           hint="These are the counts the activation decision was taken on."
         />
       )}
-
-      <div className="border-l-2 border-line pl-3">
-        <p className="text-meta font-medium text-ink-muted">What clients are being told</p>
-        <p className="mt-1 text-body text-ink">{current.reason}</p>
-      </div>
 
       <div className="space-y-2 border-t border-line pt-4">
         <div className="flex flex-wrap gap-2">
@@ -236,6 +241,7 @@ export function CurrentWindow({ window: current }: { window: MaintenanceWindow }
           <p>{ENDING_RESTORES}</p>
         </ConfirmDialog>
       )}
-    </section>
+    </Panel>
+    </PageColumns>
   );
 }

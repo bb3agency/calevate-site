@@ -1,9 +1,10 @@
 """Who a bought number is registered to, and what a month of it costs a client.
 
-Two tables, both written once and never changed, for two facts a purchase cannot proceed
-without.
+Two tables, both written once and never changed.
 
-**`number_holders` — WHOSE CONNECTION IS THIS.** The registered owner of the connection is
+**`number_holders` — WHOSE CONNECTION IS THIS.** RETIRED: clients buy numbers in their own
+business name with their own papers (D-1097), so nothing writes or reads it and a later
+release drops it. The registered owner of the connection is
 the CLIENT, not WHYB Voice, and that is the whole difference between connecting a number for
 a business and reselling numbers to strangers. The identity is collected ONCE per tenant
 and reused for every subsequent number, because a holder that could be edited after a

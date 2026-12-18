@@ -31,7 +31,7 @@ export function SentimentSplit({ split }: { split: Record<string, number> }) {
   return (
     <DonutChart
       title="How callers sounded"
-      hideTitle
+      heading={2}
       description="Calls we rated in the last 7 days"
       labelColumn="Caller mood"
       segments={rows.map(([mood, count]) => ({ label: sentimentWord(mood), value: count, color: lookup(MOOD_COLOR, mood) }))}

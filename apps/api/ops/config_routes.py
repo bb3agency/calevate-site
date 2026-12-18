@@ -106,7 +106,7 @@ from apps.api.billing.rates import (
     VoiceTier,
     cartesia_cheapest_plan_for_characters,
     cartesia_plan_crossover_call_minutes,
-    clear_cost_floor_at,
+    engine_clear_floor,
     gateway_fee_inr_per_min,
     rate_margin,
     studio_breakeven_call_minutes,
@@ -1401,7 +1401,7 @@ class SpeakingRateOut(BaseModel):
     that there is not one yet.
 
     The same fields the admin spend board publishes, built from the same two objects
-    (`rates.SpeakingRateBasis`, `rates.clear_cost_floor_at`) — a second SERIALIZATION of one
+    (`rates.SpeakingRateBasis`, `rates.engine_clear_floor`) — a second SERIALIZATION of one
     arithmetic, never a second arithmetic.
     """
 
@@ -1554,10 +1554,10 @@ async def read_rate_card(session: AdminSession, _: ConfigOperator) -> RateCardOu
     # scar. The basis is resolved ONCE here and threaded through every Clear cost below, for
     # the reason `fx` is: a screen whose rows were struck at two bases does not add up.
     inputs = await _deployment_floor_inputs(session, fx=fx)
-    clear_floor = clear_cost_floor_at(inputs.speaking_rate)
     engine = deployment_engine()
     own_model_basis = await floor_prompt_basis()
     prompt_tokens = tokens_of(own_model_basis)
+    clear_floor = engine_clear_floor(engine, inputs, own_model_prompt_tokens=prompt_tokens)
     attested_bill = (await attested_tts_plan_fees(session, month=volume.month, at=now)).get(
         PLAN_BILLED_VOICE
     )
@@ -2264,7 +2264,9 @@ async def record_rate_card(
                 inputs=inputs,
                 own_model_prompt_tokens=prompt_tokens,
             ),
-            clear=clear_cost_floor_at(inputs.speaking_rate),
+            clear=engine_clear_floor(
+                deployment_engine(), inputs, own_model_prompt_tokens=prompt_tokens
+            ),
             own_model_prompt_tokens=prompt_tokens,
             inputs=inputs,
         ),

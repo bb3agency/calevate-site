@@ -284,6 +284,7 @@ from apps.api.engine.outage import (
 from apps.api.engine.publish_view import publish_digest
 from apps.api.engine.vendor_http import (
     LINES_BUSY_CODE,
+    DialsQueuedError,
     EngineRateLimitedError,
     EngineRejectedError,
     request_never_sent,
@@ -755,7 +756,7 @@ async def _load_agent(
         # anything else while that constraint is attached — and "while that constraint is
         # attached" is the whole reason this is a check rather than a cast. A migration
         # that drops and rebuilds the table, a restore that lands without constraints
-        # (`runbooks/restore-drill.md` walks exactly that path), or a hand-run UPDATE by
+        # (`runbooks/backup-restore-drill.md` walks exactly that path), or a hand-run UPDATE by
         # an operator all produce a row this narrowing refuses. Refusing costs one agent's
         # publish and names the cause; the alternative is a direction the engine has never
         # heard of on an agent that answers a client's phone.
@@ -2418,13 +2419,18 @@ async def lift_healer_silence(session: AsyncSession, *, tenant_id: UUID, agent_i
                 "UPDATE agents SET inbound_silenced_at = CASE WHEN CAST(:next AS text) IS NULL "
                 "THEN NULL ELSE inbound_silenced_at END, inbound_silence_reason = "
                 "CAST(:next AS text), updated_at = now() WHERE id = :aid "
-                "AND inbound_silence_reason = :healer AND deleted_at IS NULL RETURNING id"
+                "AND inbound_silence_reason = :healer AND deleted_at IS NULL RETURNING status"
             ),
             {"aid": agent_id, "next": next_reason, "healer": INBOUND_SILENCE_HEALER},
         )
     ).first()
     if moved is None:
         return False
+    if moved[0] == "archived":
+        # Archived while held: it answers nothing, and an archived agent is refused a publish,
+        # which would fail this for ever and leave the incident open. Bringing it back
+        # publishes it (`lifecycle.restore_agent`).
+        return True
     # take_calls=False: a live agent is republished live, and one the owner switched off
     # while it was held stays off rather than coming back on the phone.
     await publish_agent(session, tenant_id=tenant_id, agent_id=agent_id, take_calls=False)
@@ -2943,10 +2949,12 @@ async def _record_test_copy(
         await retire_engine_agent(session, tenant_id=tenant_id, agent_id=agent_id, ref=previous)
 
 
-async def retire_closing_account_agents(session: AsyncSession, *, tenant_id: UUID) -> int:
-    """Owe the deletion of every engine agent this closing account still has in OUR account at
-    an engine, whichever engine made it; without this they would stay at the vendor. Through
-    the outbox job that waits while a call is connected. In the caller's transaction."""
+async def retire_erased_account_agents(session: AsyncSession, *, tenant_id: UUID) -> int:
+    """Owe the deletion of every engine agent this account, being erased, still has in OUR
+    account at an engine, whichever engine made it; without this they would stay at the vendor.
+    Through the outbox job that waits while a call is connected, told that the account is gone,
+    because our rows still name each agent and would otherwise keep it. In the caller's
+    transaction."""
     from apps.api.reliability.service import enqueue_outbox
 
     routes = (
@@ -2967,7 +2975,12 @@ async def retire_closing_account_agents(session: AsyncSession, *, tenant_id: UUI
         await enqueue_outbox(
             session,
             job=RETIRE_MOVED_AGENT_JOB,
-            payload={"tenant_id": str(tenant_id), "agent_id": str(agent_id), "old_ref": str(ref)},
+            payload={
+                "tenant_id": str(tenant_id),
+                "agent_id": str(agent_id),
+                "old_ref": str(ref),
+                "account_erased": True,
+            },
         )
         owed += 1
     return owed
@@ -4201,6 +4214,34 @@ def _line_agent_row(agent: AgentRow, script: CallScript, body: str) -> AgentRow:
     return cast(AgentRow, line_agent)
 
 
+async def _line_script_row(
+    session: AsyncSession, *, line_id: UUID, agent: AgentRow, script: CallScript
+) -> tuple[AgentRow, CallScript]:
+    """The agent's row speaking `script` as the line's, and the script as it is compiled."""
+    from apps.api.agents.script_builder import asking_only_noted, line_collect_fields
+
+    collect = await line_collect_fields(session, line_id)
+    script = asking_only_noted(script, collect)
+    body = compile_call_script(script, collect=collect, languages=_call_languages(agent))
+    return _line_agent_row(agent, script, body), script
+
+
+async def line_speaker(session: AsyncSession, *, line_id: UUID, agent: AgentRow) -> AgentRow:
+    """Who speaks a call placed through an inbound line: the agent with the line's script, whose
+    placed-call opening it opens with (D-1019 D2). The agent itself for a line with none."""
+    script = (
+        await session.execute(
+            text("SELECT script FROM inbound_lines WHERE id = :lid"), {"lid": line_id}
+        )
+    ).scalar_one_or_none()
+    if not script:
+        return agent
+    row, _script = await _line_script_row(
+        session, line_id=line_id, agent=agent, script=CallScript.model_validate(script)
+    )
+    return row
+
+
 async def line_config(
     session: AsyncSession,
     *,
@@ -4217,7 +4258,6 @@ async def line_config(
     `script` stands in for the saved one, for a script measured before it is stored."""
     from apps.api.actions import service as actions_service
     from apps.api.agents.give_callers_time import holder_row
-    from apps.api.agents.script_builder import asking_only_noted, line_collect_fields
 
     line = (
         await session.execute(
@@ -4242,14 +4282,12 @@ async def line_config(
     engine = get_engine()
     if script is None:
         script = CallScript.model_validate(line.script)
-    collect = await line_collect_fields(session, line_id)
-    script = asking_only_noted(script, collect)
-    body = compile_call_script(script, collect=collect, languages=_call_languages(agent))
+    speaker, script = await _line_script_row(session, line_id=line_id, agent=agent, script=script)
     handoff, _duty = await handoff_module.spec_for(session, dict(agent))
     off = set(line.actions_off or ())
     tools = await actions_service.declare(session, agent_id=agent_id, direction="inbound")
     row = holder_row(
-        dict(_line_agent_row(agent, script, body)),
+        dict(speaker),
         owner_choice=line.give_callers_time,
         script=script,
     )
@@ -5692,7 +5730,7 @@ async def campaign_dial_backoff_s(
             return 0.0
         if await hold_is_on():
             return PROBE_INTERVAL_S
-        return await dial_backoff_remaining_s()
+        return await dial_backoff_remaining_s(await session_tenant(session))
 
 
 async def _assert_dialling_tenant_owns_the_session(
@@ -6299,12 +6337,15 @@ async def dispatch_call(
         raise ValueError("a call rings through one holder: campaign, line_test, line or copy")
 
     agent = await _load_agent(session, tenant_id, agent_id)
-    # Who speaks this call: the campaign's own row when it rings a campaign, else the agent.
+    # Who speaks this call: the campaign's or the line's own row when it rings one, else the
+    # agent.
     speaker = (
         await campaign_agent_row(
             session, tenant_id=tenant_id, campaign_id=campaign.campaign_id, agent=agent
         )
         if campaign is not None
+        else await line_speaker(session, line_id=line.line_id, agent=agent)
+        if line is not None
         else agent
     )
     ref = (
@@ -6321,8 +6362,8 @@ async def dispatch_call(
     if not isinstance(ref, str) or not ref:
         raise ProblemError.business_rule(
             "agent_not_published",
-            "This agent has not been published to the voice platform yet.",
-            remediation="Publish the agent from the admin console first.",
+            "This agent is not set up to make calls yet.",
+            remediation="Switch the agent on, then call again.",
         )
 
     # THE HEADER THIS CALL PRESENTS, resolved before anything is written or dialled
@@ -6420,7 +6461,7 @@ async def dispatch_call(
     )
 
     engine_capped = engine_concurrency_cap() is not None
-    if engine_capped and (held := await dial_backoff_refusal()) is not None:
+    if engine_capped and (held := await dial_backoff_refusal(tenant_id)) is not None:
         raise held
     if (engine_down := await dial_hold_refusal()) is not None:
         raise engine_down
@@ -6597,8 +6638,15 @@ async def dispatch_call(
         # cancellation survivable — the contact stays `dialing` pointing at an
         # unconfirmed call, and `_reap_stuck_dialing` settles it without a second ring.
         code = exc.code if isinstance(exc, ProblemError) else type(exc).__name__
-        if engine_capped and isinstance(exc, EngineRateLimitedError):
-            await start_dial_backoff(exc.retry_after_s)
+        if (
+            engine_capped
+            and isinstance(exc, EngineRateLimitedError)
+            # Our own queue is not a refusal of the carrier's: the next dial has its own turn.
+            and not isinstance(exc, DialsQueuedError)
+        ):
+            await start_dial_backoff(
+                exc.retry_after_s, tenant_id=tenant_id if exc.one_client else None
+            )
         if counts_as_engine_down(exc):
             await note_dial_failure()
         if dial_was_not_placed(exc):
@@ -7114,39 +7162,40 @@ async def set_number_engine_ref(
     vendor's own pages type this field three different ways (dashed uuid, bare hex, a
     ULID-looking string), so a format check here would refuse the very value the vendor
     issued. It is stored verbatim and handed back verbatim.
+
+    A handle that names its engine also says who holds the number, so the recorded holder moves
+    with it (`number_holder`): left as it was, the engine in use is told about a number another
+    one holds.
     """
-    result = await session.execute(
-        text(
-            "UPDATE phone_numbers SET engine_number_ref = :ref, updated_at = now() "
-            "WHERE id = :id RETURNING agent_id"
-        ),
-        {"ref": engine_number_ref, "id": number_id},
-    )
-    row = result.first()
-    if row is None:
-        raise ProblemError.not_found("Number")
-    agent_id = row[0]
-    if agent_id is None:
-        return InboundRouting(bound=0, released=0, failed=0, unsupported=0)
-    published = (
+    recorded = (
         await session.execute(
-            text(
-                "SELECT engine_agent_ref, direction, status FROM agents "
-                "WHERE id = :aid AND deleted_at IS NULL"
-            ),
-            {"aid": agent_id},
+            text("SELECT provider FROM phone_numbers WHERE id = :id FOR UPDATE"),
+            {"id": number_id},
         )
     ).first()
-    if published is None or not published[0] or str(published[2]) != "live":
+    if recorded is None:
+        raise ProblemError.not_found("Number")
+    answered = (
+        await session.execute(
+            text(
+                "UPDATE phone_numbers n SET engine_number_ref = :ref, provider = :provider, "
+                "updated_at = now() WHERE n.id = :id RETURNING EXISTS (SELECT 1 FROM agents a "
+                "LEFT JOIN inbound_lines l ON l.id = n.inbound_line_id AND l.archived_at IS NULL "
+                "AND l.published_at IS NOT NULL WHERE a.id = n.agent_id AND a.deleted_at IS NULL "
+                "AND a.status = 'live' "
+                "AND COALESCE(l.engine_agent_ref, a.engine_agent_ref) IS NOT NULL)"
+            ),
+            {
+                "ref": engine_number_ref,
+                "provider": number_holder(recorded[0], engine_number_ref),
+                "id": number_id,
+            },
+        )
+    ).scalar_one()
+    if not answered:
         return InboundRouting(bound=0, released=0, failed=0, unsupported=0)
-    direction = published[1]
-    return await route_inbound_numbers(
-        session,
-        get_engine(),
-        agent_id=agent_id,
-        ref=str(published[0]),
-        answers=_is_agent_direction(direction) and agent_answers_inbound(direction),
-    )
+    # Its live line's engine agent before its agent's own: most agents hold none (D-1019).
+    return await route_number(session, number_id=number_id)
 
 
 #: Numbers this client HOLDS that no agent answers. The signature of the defect D-576

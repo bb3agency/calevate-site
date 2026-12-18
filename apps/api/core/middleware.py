@@ -102,6 +102,8 @@ ROUTE_BODY_LIMITS: dict[tuple[str, str], int] = {
     ("POST", "/v1/compliance/kyc/documents"): 5 * 1024 * 1024 + _MULTIPART_ROOM,
     ("POST", "/v1/kb/teach/upload"): 3 * 1024 * 1024 + _MULTIPART_ROOM,
     ("POST", "/v1/first-run/recordings"): 3 * 1024 * 1024 + _MULTIPART_ROOM,
+    # `campaigns/workspace_routes.CONTACT_SHEET_MAX_BYTES`: a contact list as an Excel file.
+    ("POST", "/v1/campaigns/contacts/from-excel"): 4 * 1024 * 1024 + _MULTIPART_ROOM,
 }
 #: The same, for a route whose path carries an id. Anchored patterns over one path segment,
 #: so no other route can match.
@@ -118,6 +120,12 @@ ROUTE_BODY_PATTERN_LIMITS: tuple[tuple[str, re.Pattern[str], int], ...] = (
         "POST",
         re.compile(r"/v1/campaigns/[^/]+/sources/upload"),
         20 * 1024 * 1024 + _MULTIPART_ROOM,
+    ),
+    # `engine/carrier_complaints.PROOF_MAX_BYTES`: the proof the phone company takes.
+    (
+        "POST",
+        re.compile(r"/v1/admin/call-complaints/[^/]+/proof"),
+        10 * 1024 * 1024 + _MULTIPART_ROOM,
     ),
 )
 

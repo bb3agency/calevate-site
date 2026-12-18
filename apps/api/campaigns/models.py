@@ -165,7 +165,8 @@ class Campaign(PKMixin, TimestampMixin, Base):
     #: The owner's request the saved script was written from, copied from the open draft's
     #: ask on save (`workspace.save_script`), read as the owner's own words by the checks.
     script_request: Mapped[str | None] = mapped_column(Text)
-    #: The agent's script version this campaign put live at its last Start.
+    #: RETIRED: the agent's script version a campaign put live before campaigns had an engine
+    #: agent of their own (D-1003). Nothing reads or writes it; a later release drops it.
     script_live_version: Mapped[int | None]
     #: RETIRED (D-1039): the one switch-back copy, overwritten by every automatic pass, so
     #: putting it back restored a near-identical script. `script_versions` replaced it and

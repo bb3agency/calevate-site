@@ -431,7 +431,9 @@ async def install(
                 session,
                 follow_up_id,
                 name=None,
-                step_edits=[service.StepEdit(step_id=step.id, template_id=template_id)],
+                # Pip's message has no blanks, so what filled the old one's goes with it: left,
+                # the Follow-up could not be published.
+                step_edits=[service.StepEdit(step_id=step.id, template_id=template_id, values=[])],
                 settings=None,
             )
             return "made"

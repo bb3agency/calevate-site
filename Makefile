@@ -19,7 +19,7 @@ help:  ## List targets
 	@echo 'WHYB Voice targets:'
 	@echo '  make up          - start postgres+pgvector, redis, minio'
 	@echo '  make down        - stop local infra'
-	@echo '  make dev         - run all four services'
+	@echo '  make dev         - run every service'
 	@echo '  make lint        - ruff check --fix + format; rewrites files'
 	@echo '  make check       - lint-check, mypy, pytest+ratchet, guardrails, eval, web [CI gate]'
 	@echo '  make web-check   - frontend typecheck + vitest + browser axe gate'
@@ -43,17 +43,19 @@ up:  ## Local infra
 down:
 	docker compose down
 
-## Four services. voice-runtime uses --app-dir because its directory is
+## Two workers, as in compose.prod.yml: the second reads the slow-job queue (document reads,
+## test runs, AI copy), which nothing else does. voice-runtime uses --app-dir because its directory is
 ## hyphenated (not importable as a module path); see README note.
 dev:
 	uv run uvicorn apps.api.main:app --reload --port 8000 & \
 	uv run python -m uvicorn main:app --reload --port 8100 --app-dir apps/voice-runtime & \
 	uv run arq apps.workers.settings.WorkerSettings & \
+	uv run arq apps.workers.settings.BulkWorkerSettings & \
 	pnpm -C apps/web dev
 
 ## The one command to start working: heals the stack, then runs it quietly.
 ##
-## Same four services as `dev:`, but it first brings the compose stack up (waiting
+## Same services as `dev:`, but it first brings the compose stack up (waiting
 ## for the ports to answer, not just for `up -d` to return), migrates to head and
 ## seeds — all additive, never destructive; `db-reset` remains the one that drops.
 ## Then the terminal prints ONLY the emailed auth codes.
@@ -61,7 +63,7 @@ dev:
 ## `make dev`'s `&`-chained pipeline does not run on Windows at all, and drowns the one
 ## string a developer cannot get any other way: the six-digit code (D-170/D-409 — it is
 ## stored only as a keyed hash, so the message body is the sole copy). This starts the
-## same four services, prints codes and single-use links as they are sent, and stays
+## same services, prints codes and single-use links as they are sent, and stays
 ## quiet otherwise — except about a service that dies, which it reports with its last
 ## output. `--verbose` passes everything through. Not an MFA bypass: it reads a log line
 ## the local-only ConsoleTransport already writes.

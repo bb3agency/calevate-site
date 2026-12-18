@@ -70,8 +70,6 @@ export const agentKeys = {
   /** The archive is a DIFFERENT list from a different request — see `useArchivedAgents`. */
   archived: (org: string) => ["agents-archived", org] as const,
   stats: (org: string) => ["agent-stats", org] as const,
-  /** What a ready-made agent for one job would be, for this account's business type. */
-  starters: (org: string) => ["agent-starters", org] as const,
   /** Whether the agent can be tried yet, and its test runs (`GET .../script/tests`). */
   tests: (org: string, agentId: string) => ["script-tests", org, agentId] as const,
   one: (org: string, agentId: string) => ["agent", org, agentId] as const,
@@ -342,6 +340,8 @@ function useAgentRefresh(session: Session, agentId?: string): () => Promise<unkn
       // The archive moves in BOTH directions — archiving adds to it, restoring removes —
       // so it is refreshed on every move rather than only on the two that name it.
       client.invalidateQueries({ queryKey: agentKeys.archived(session.orgSlug) }),
+      // Phone numbers says whether each number is answered, which its agent's switch decides.
+      client.invalidateQueries({ queryKey: ["campaign-numbers", session.orgSlug] }),
     ];
     if (agentId !== undefined) {
       invalidations.push(
@@ -356,24 +356,6 @@ function useAgentRefresh(session: Session, agentId?: string): () => Promise<unkn
     }
     return Promise.all(invalidations);
   };
-}
-
-export type StarterJob = components["schemas"]["StarterPreviewOut"]["job"];
-export type StarterPreview = components["schemas"]["StarterPreviewOut"];
-export type StartersOut = components["schemas"]["StartersOut"];
-
-/**
- * THE READY-MADE AGENTS, BEFORE THEY EXIST: for each job, its suggested name, the script's
- * step titles and the details it captures. No opening line: that is the owner's to type at
- * creation, or written for the business after it (D-965).
- * `GET /v1/agents/starters` creates nothing; `useCreateAgent` with `starter` does.
- */
-export function useStarters(session: Session): UseQueryResult<StartersOut> {
-  return useQuery({
-    queryKey: agentKeys.starters(session.orgSlug),
-    queryFn: () => apiRequest<StartersOut>(session, "/v1/agents/starters"),
-    staleTime: AGENT_STALE_MS,
-  });
 }
 
 export function useCreateAgent(session: Session): UseMutationResult<Agent, Error, AgentCreateIn> {

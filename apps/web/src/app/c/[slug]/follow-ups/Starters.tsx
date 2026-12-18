@@ -46,6 +46,9 @@ export function NewFollowUpButton() {
   );
 }
 
+const ROW = "py-3 first:pt-0 last:pb-0";
+const TILE = "flex size-9 shrink-0 items-center justify-center rounded-md border";
+
 /**
  * The ready-made Follow-ups, filled in for this account by the server. Choosing one makes
  * a DRAFT and opens it: nothing runs until the owner publishes it there. A starter the
@@ -88,8 +91,8 @@ export function Starters({
 
   return (
     <Section
+      panel
       title="Ready-made"
-      headingLevel={2}
       description="Start from one, then change it."
       // A one-off call list is a campaign; Follow-ups are journeys each lead goes through.
       action={
@@ -103,11 +106,11 @@ export function Starters({
       ) : starters.error ? (
         <ProblemNotice error={starters.error} onRetry={() => void starters.refetch()} />
       ) : offered ? (
-        <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+        <ul className="divide-y divide-line">
           {offered.map((starter) => {
             if (!starter.available) {
               return (
-                <li key={starter.key}>
+                <li key={starter.key} className={ROW}>
                   <NeedsCard starter={starter} href={href} slug={session.orgSlug} />
                 </li>
               );
@@ -119,7 +122,7 @@ export function Starters({
             // follows the same convention by hand: `aria-disabled` keeps it in the tab order,
             // the press is refused in script, and the card being made spins.
             return (
-              <li key={starter.key}>
+              <li key={starter.key} className={ROW}>
                 <button
                   type="button"
                   aria-disabled={locked || undefined}
@@ -128,19 +131,19 @@ export function Starters({
                     if (!locked) choose(starter);
                   }}
                   aria-label={`Use ready-made: ${starter.name}`}
-                  className={`press flex h-full w-full items-start gap-3 rounded-lg border border-line px-3 py-2.5 text-left transition-colors duration-(--duration-fast) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11 ${
-                    busy ? "cursor-progress" : locked ? "cursor-not-allowed opacity-60" : "hover:bg-ink/[0.03]"
+                  className={`group/starter press relative isolate flex w-full items-center gap-3 text-left before:pointer-events-none before:absolute before:-inset-x-3 before:-inset-y-3 before:z-below before:rounded-md before:transition-colors before:duration-(--duration-fast) focus-visible:outline-none focus-visible:before:ring-2 focus-visible:before:ring-brand touch:min-h-11 ${
+                    busy ? "cursor-progress" : locked ? "cursor-not-allowed opacity-60" : "hover:before:bg-ink/[0.03]"
                   }`}
                 >
-                  {busy ? (
-                    <LoaderCircle aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-ink-faint motion-safe:animate-spin" />
-                  ) : (
-                    <Plus aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-ink-faint" />
-                  )}
-                  <span className="min-w-0">
-                    <span className="block font-medium text-ink">{busy ? "Making it…" : starter.name}</span>
-                    <span className="block text-meta text-ink-muted">{starter.description}</span>
-                    <span className="block text-meta text-ink-faint">
+                  <span aria-hidden className={`${TILE} border-line bg-surface text-brand-strong`}>
+                    {busy ? <LoaderCircle className="size-4 motion-safe:animate-spin" /> : <Plus className="size-4" />}
+                  </span>
+                  <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-6 gap-y-0.5">
+                    <span className="min-w-0 flex-auto basis-60">
+                      <span className="block font-semibold text-ink">{busy ? "Making it…" : starter.name}</span>
+                      <span className="block text-meta text-ink-muted">{starter.description}</span>
+                    </span>
+                    <span className="text-meta text-ink-muted sm:text-right">
                       {triggerWords(starter.trigger)} · {starter.steps.length}{" "}
                       {starter.steps.length === 1 ? "step" : "steps"}
                     </span>
@@ -170,11 +173,15 @@ function NeedsCard({
   slug: string;
 }) {
   return (
-    <div className="flex h-full items-start gap-3 rounded-lg border border-dashed border-line px-3 py-2.5">
-      <Lock aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-ink-faint" />
-      <div className="min-w-0 space-y-1.5">
-        <p className="font-medium text-ink">{starter.name}</p>
-        <p className="text-meta text-ink-muted">{starter.description}</p>
+    <div className="flex items-center gap-3">
+      <span aria-hidden className={`${TILE} border-transparent bg-chip-neutral text-ink-muted`}>
+        <Lock className="size-4" />
+      </span>
+      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-6 gap-y-1.5">
+        <div className="min-w-0 flex-auto basis-60">
+          <p className="font-semibold text-ink">{starter.name}</p>
+          <p className="text-meta text-ink-muted">{starter.description}</p>
+        </div>
         <p className="flex flex-wrap gap-2">
           {starter.needs.map((need) => {
             const fix = lookup(NEED_FIXES, need);

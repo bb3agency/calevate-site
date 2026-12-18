@@ -1,6 +1,7 @@
 "use client";
 
 
+import { Panel } from "@/components/console/panel";
 import { NoticeBox } from "@/components/ui";
 
 /**
@@ -16,9 +17,11 @@ export function InvoicedAccount() {
   return (
     // One notice, not a notice and a stray line under its border: the reassurance belongs
     // to the same message.
-    <NoticeBox tone="neutral" title="Moving to prepaid calling credit">
-      <p>Invoices already sent stay valid. No new ones.</p>
-      <p className="mt-1 text-ink-muted">Nothing on your account is lost.</p>
-    </NoticeBox>
+    <Panel>
+      <NoticeBox tone="neutral" title="Moving to prepaid calling credit">
+        <p>Invoices already sent stay valid. No new ones.</p>
+        <p className="mt-1 text-ink-muted">Nothing on your account is lost.</p>
+      </NoticeBox>
+    </Panel>
   );
 }

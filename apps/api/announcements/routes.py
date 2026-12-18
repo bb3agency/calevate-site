@@ -64,15 +64,15 @@ def _audit_summary(row: AnnouncementAdminOut) -> dict[str, object]:
     "",
     response_model=AnnouncementAdminListOut,
     openapi_extra=permission_meta("admin:tenants"),
-    summary="Announcements, newest first (scheduled and showing; add past=true for history)",
+    summary="Announcements, newest first (scheduled and showing; or past=true for the ended ones)",
 )
 async def list_announcements(
     session: AdminSession,
     _: Operator,
-    past: Annotated[bool, Query(description="Include ended and finished ones.")] = False,
+    past: Annotated[bool, Query(description="Only ended and finished ones.")] = False,
     limit: Annotated[int, Query(ge=1, le=service.MAX_ADMIN_PAGE)] = 50,
 ) -> AnnouncementAdminListOut:
-    items, total = await service.list_admin(session, include_past=past, limit=limit)
+    items, total = await service.list_admin(session, past=past, limit=limit)
     return AnnouncementAdminListOut(items=items, total=total)
 
 

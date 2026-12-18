@@ -229,16 +229,22 @@ async def _repair_own_voice_key(engine_name: str, candidate: DriftCandidate, *, 
     )
 
 
-async def _reconcile_settings(engine_name: str, candidate: DriftCandidate) -> None:
-    """One live agent's call settings put back where they drifted, and the alarm naming them."""
+async def reconcile_settings(engine_name: str, candidate: DriftCandidate) -> bool:
+    """One live agent's call settings put back where they drifted, and the alarm naming them.
+    A hand-over moved by a shift that just began or ended is put right without an alarm: nobody
+    changed it. True when something was put back."""
     checked = await check_agent_settings(
         tenant_id=candidate.tenant_id,
         agent_id=candidate.agent_id,
         engine_agent_ref=candidate.engine_agent_ref,
     )
     if checked is None or not checked.drifted:
-        return
-    named = ", ".join(checked.drifted)
+        return False
+    moved = [one for one in checked.drifted if not (checked.shift and one == "hand_over")]
+    if checked.repaired and not moved:
+        log.info("engine_handover_shift_applied", extra={"agent_id": str(candidate.agent_id)})
+        return True
+    named = ", ".join(moved if checked.repaired else checked.drifted)
     if checked.repaired:
         alert(
             "WORKER_STALL",
@@ -261,6 +267,7 @@ async def _reconcile_settings(engine_name: str, candidate: DriftCandidate) -> No
             agent_id=str(candidate.agent_id),
             tenant_id=str(candidate.tenant_id),
         )
+    return checked.repaired
 
 
 async def _is_holder_route(session: AsyncSession, ref: str) -> bool:
@@ -476,7 +483,7 @@ async def _reconcile_one(engine_name: str, candidate: DriftCandidate) -> str | N
     # escalation, call-backs, collected fields, call language, built-in tools and hand-over.
     # Repaired for the own-voice-key switch's reason — each is a value our row decides — and
     # alarmed naming which moved. The script is still only reported.
-    await _reconcile_settings(engine_name, candidate)
+    await reconcile_settings(engine_name, candidate)
 
     # A VOICE THE ENGINE NO LONGER HAS: an agent on a voice withdrawn from our catalogue speaks
     # one nobody chose. The read-back cannot see it; the catalogue row's withdrawal can.
@@ -698,5 +705,6 @@ __all__ = [
     "SWEEP_BUDGET_S",
     "SWEEP_INTERVAL_S",
     "SWEEP_MINUTES",
+    "reconcile_settings",
     "sweep_engine_drift",
 ]

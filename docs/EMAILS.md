@@ -190,7 +190,7 @@ Footer reason lines:
 | N8c | We released your phone number | Your number was released | Why, which, that it cannot come back, no more rent. | Open phone numbers (none on a closed account) |
 | N9 | What your callers asked this week | What your callers asked | `render_digest`'s text unchanged: counts only, checked by `assert_text_carries_no_call_content` before it is framed. | Add answers |
 | N10 | Your business is verified · We could not verify your business | same | Approved; or the reviewer's reason and to send it again. | See what is next · Fix and send again |
-| N11 | Today: {n} calls answered, {n} new leads | Your day on the phones | Answered and missed; new leads; call-backs waiting. Facts: spent today, cost per lead, up to three people at the goal stage with the number masked. | Open your dashboard |
+| N11 | Since yesterday evening: {n} calls answered, {n} new leads (Today: the first time, Yesterday: in the morning). It names what it covers; a later call is in the next one | Your day on the phones | Answered and missed; new leads; call-backs waiting. Facts: spent today, cost per lead, up to three people at the goal stage with the number masked. | Open your dashboard |
 | N12 | We archived your campaign “{campaign}” · We deleted your draft campaign “{campaign}” | without the name | What happened, what was kept, why. | Open campaigns |
 | N13 | Your campaign finished | same | The result in one line. | See the results |
 | N14 | While you were away: {n} alerts · {n} more alerts from today | Alerts that waited | Each one, up to ten, then how many more. | Open your dashboard |

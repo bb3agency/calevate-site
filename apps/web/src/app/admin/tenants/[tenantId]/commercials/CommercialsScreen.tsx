@@ -15,8 +15,10 @@ import {
 } from "@/components/ui";
 import { DataTable, type DataColumn } from "@/components/console/dataTable";
 import { Drawer } from "@/components/console/drawer";
-import { PageHeader } from "@/components/console/pageHeader";
+import { PageTop } from "@/components/console/pageTop";
+import { PageStack, Panel } from "@/components/console/panel";
 import { useAdminAccess } from "@/app/admin/access";
+import { resetIfSettled } from "@/app/admin/resetIfSettled";
 import { adminSession, useTenant } from "@/lib/api/admin";
 import {
   termsStateCopy,
@@ -58,31 +60,48 @@ export function CommercialsScreen({ tenantId }: { tenantId: string }) {
   const [open, setOpen] = useState(false);
   const inEffect = terms.data?.in_effect ?? null;
 
-  if (!tenant) return <Skeleton rows={6} />;
+  if (!tenant)
+    return (
+      <Panel>
+        <Skeleton rows={6} />
+      </Panel>
+    );
 
   return (
-    <div className="max-w-4xl space-y-10">
-      <PageHeader
-        title="Commercials"
-        description="This client's platform fee, ceilings and model surcharge. Credits are prepaid at list price; every change is a new dated agreement."
+    <PageStack>
+      <PageTop
+        summary="This client's platform fee, ceilings and model surcharge. Credits are prepaid at list price; every change is a new dated agreement."
         actions={
           terms.data ? (
-            <button type="button" className={PRIMARY_BUTTON} onClick={() => setOpen(true)}>
+            <button type="button" className={PRIMARY_BUTTON} onClick={() => {
+                // The last agreement's receipt is not about the one about to be typed.
+                resetIfSettled(save);
+                setOpen(true);
+              }}>
               Agree new terms
             </button>
           ) : undefined
         }
       />
 
-      <PlatformFeePanel tenantId={tenantId} />
-
-      {terms.error && <ProblemNotice error={terms.error} onRetry={() => terms.refetch()} />}
+      {/* Two equal halves rather than a side column: the terms and the fee are as long as each other. */}
+      <div className="@container">
+      <div className="grid items-start gap-(--panel-gap,1.25rem) @4xl:grid-cols-2">
+      <div className="flex min-w-0 flex-col gap-(--panel-gap,1.25rem)">
+      {terms.error && (
+        <Panel>
+          <ProblemNotice error={terms.error} onRetry={() => terms.refetch()} />
+        </Panel>
+      )}
 
       {terms.isLoading ? (
-        <Skeleton rows={5} />
+        <Panel>
+          <Skeleton rows={5} />
+        </Panel>
       ) : !terms.data ? (
         /* WITHHELD, not merely unpopulated: recording terms while the current agreement is
            unreadable writes a ceiling and a rate without knowing what they supersede. */
+        <Panel>
         <NoticeBox
           tone="warn"
           title="Cannot record terms while the current agreement is unreadable"
@@ -93,12 +112,11 @@ export function CommercialsScreen({ tenantId }: { tenantId: string }) {
             ceiling. Retry the read above; the form comes back with it.
           </p>
         </NoticeBox>
+        </Panel>
       ) : (
         <>
           <TermsFacts inEffect={inEffect} />
-          <StateBanner state={terms.data.state} />
-          <InEffect row={inEffect} />
-          <History rows={terms.data.history} inEffectId={inEffect?.id ?? null} />
+          <InEffect row={inEffect} state={terms.data.state} />
           <Drawer
             open={open}
             onClose={() => setOpen(false)}
@@ -117,7 +135,14 @@ export function CommercialsScreen({ tenantId }: { tenantId: string }) {
           </Drawer>
         </>
       )}
-    </div>
+      </div>
+      <PlatformFeePanel tenantId={tenantId} />
+      </div>
+      </div>
+
+      {/* As broad as the page: eight columns of one price history, read across. */}
+      {terms.data && <History rows={terms.data.history} inEffectId={inEffect?.id ?? null} />}
+    </PageStack>
   );
 }
 
@@ -159,8 +184,13 @@ function StateBanner({ state }: { state: string }) {
   );
 }
 
-function InEffect({ row }: { row: PlanRow | null }) {
-  if (!row) return null;
+function InEffect({ row, state }: { row: PlanRow | null; state: string }) {
+  if (!row)
+    return (
+      <Panel>
+        <StateBanner state={state} />
+      </Panel>
+    );
   // Unset terms are ABSENT, never zero: a rate of ₹0 is free minutes, an unset rate is a
   // plan that quotes none.
   const rows: { label: string; value: string | null }[] = [
@@ -184,10 +214,13 @@ function InEffect({ row }: { row: PlanRow | null }) {
 
   return (
     <Section
+      panel
+      headingLevel={3}
       title="In effect now"
       info="Unset fields are absent rather than zero: a rate of ₹0 is free minutes, an unset rate is a plan that quotes none."
     >
-      <dl className="grid grid-cols-2 gap-x-4 gap-y-3 border-y border-line py-4 sm:grid-cols-3">
+      <StateBanner state={state} />
+      <dl className="mt-5 grid grid-cols-[repeat(auto-fit,minmax(8.5rem,1fr))] gap-x-4 gap-y-4 sm:grid-cols-[repeat(auto-fit,minmax(11rem,1fr))]">
         {rows.map((entry) => (
           <Fact key={entry.label} label={entry.label}>
             <span className="tabular-nums">{entry.value}</span>
@@ -211,13 +244,10 @@ function History({ rows, inEffectId }: { rows: PlanRow[]; inEffectId: string | n
       id: "from",
       header: "From",
       cell: (row) => (
-        <span className="whitespace-nowrap">
+        // Under the date: beside it, this table was cut at the panel's edge at 1440px.
+        <span className="flex flex-col items-start gap-1 whitespace-nowrap">
           {row.effective_from ? formatIST(row.effective_from) : "always"}
-          {row.id === inEffectId && (
-            <StatusPill tone="ok" className="ml-2">
-              In effect
-            </StatusPill>
-          )}
+          {row.id === inEffectId && <StatusPill tone="ok">In effect</StatusPill>}
         </span>
       ),
     },
@@ -236,6 +266,8 @@ function History({ rows, inEffectId }: { rows: PlanRow[]; inEffectId: string | n
   ];
   return (
     <Section
+      panel
+      headingLevel={3}
       title="Every agreement, newest first"
       info="Nothing here is editable, and that is the point: an invoice is re-derived from these rows every time anyone opens it, so a change to one would rewrite a statement the client has already paid."
     >

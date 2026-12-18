@@ -2,9 +2,9 @@
 
 The attack (RFC 6749 §10.12, RFC 9700 §4.7): an attacker completes Google's consent for
 THEIR OWN account through our client id, keeps the authorization code, and gets a signed-in
-owner's browser to hand it to `POST /v1/actions/calendar/callback`. Before the fix the
-callback took no `state` at all, so the owner's account stored the attacker's refresh token
-and every calendar booking the agent made — callers' names and numbers — went to the
+owner's browser to hand it to `POST /v1/integrations/oauth/google_calendar/callback`. Before
+the fix the callback took no `state` at all, so the owner's account stored the attacker's
+refresh token and every calendar booking the agent made — callers' names and numbers — went to the
 attacker's calendar. These tests drive the route itself, and none of them lets the code
 reach Google: the refusal must come before the exchange.
 """
@@ -25,8 +25,8 @@ from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from tests.conftest import create_org_with_receptionist
 
-CALLBACK = "/v1/actions/calendar/callback"
-CONNECT = "/v1/actions/calendar/connect"
+CALLBACK = "/v1/integrations/oauth/google_calendar/callback"
+CONNECT = "/v1/integrations/oauth/google_calendar/connect"
 
 
 def _client() -> AsyncClient:
@@ -127,7 +127,7 @@ async def test_a_state_minted_for_another_account_is_refused(google: list[str]) 
             headers=victim_headers,
         )
     assert response.status_code == 403
-    assert response.json()["type"].endswith("/calendar_oauth_state_invalid")
+    assert response.json()["type"].endswith("/oauth_state_invalid")
     assert google == []
     assert await _credentials(victim_tenant) == 0
 

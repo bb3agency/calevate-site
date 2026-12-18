@@ -1375,6 +1375,18 @@ web_build_matches() {
 
 # --- 8. nginx -------------------------------------------------------------------------
 
+# The origin-pull switch the installed site was rendered with, `off` where there is none. A
+# deploy that was not told it keeps it: the hand commands and the auto-deploy timer name no
+# CF_ORIGIN_PULL, and rendering `off` over `on` takes the client-certificate check off the edge.
+installed_origin_pull() {
+  local found=""
+  if [[ -r "$NGINX_CONF_DIR/whyb-site.conf" ]]; then
+    found=$(sed -n 's/^[[:space:]]*include .*whyb-origin-pull-\([a-z]*\)\.conf;.*/\1/p' \
+      "$NGINX_CONF_DIR/whyb-site.conf" | head -n 1)
+  fi
+  printf '%s' "${found:-off}"
+}
+
 render_nginx() {
   step "render nginx config"
 
@@ -1383,11 +1395,11 @@ render_nginx() {
   : "${ACME_WEBROOT:=/var/www/certbot}"
   : "${ORIGIN_CERT_PATH:?ORIGIN_CERT_PATH must be set — the Cloudflare Origin CA cert for the default_server (DEPLOYMENT §5)}"
   : "${ORIGIN_KEY_PATH:?ORIGIN_KEY_PATH must be set — the Cloudflare Origin CA key}"
-  # Cloudflare Authenticated Origin Pulls (D-734): off | optional | on, OFF unless the
-  # operator sets it. Requiring the client certificate before zone-level AOP is switched on
+  # Cloudflare Authenticated Origin Pulls (D-734): off | optional | on. Unset keeps what is
+  # installed, and OFF on a server nobody has set it on. Requiring the client certificate before zone-level AOP is switched on
   # in Cloudflare refuses every request, so the switch is the operator's, in that order
   # (infra/nginx/snippets/whyb-origin-pull-on.conf).
-  : "${CF_ORIGIN_PULL:=off}"
+  : "${CF_ORIGIN_PULL:=$(installed_origin_pull)}"
   case "$CF_ORIGIN_PULL" in
     off|optional|on) ;;
     *) die "CF_ORIGIN_PULL must be off, optional or on (got: $CF_ORIGIN_PULL)" ;;

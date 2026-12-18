@@ -15,6 +15,7 @@ import { ChevronDown, ChevronUp, PenLine, Plus, Trash2 } from "lucide-react";
 import type { UseMutationResult } from "@tanstack/react-query";
 
 import { ActionButton } from "@/components/arc/feedback";
+import { AgentMark } from "@/components/console/agentMark";
 import { Section } from "@/components/console/section";
 import { SavedTick } from "@/components/console/savedTick";
 import { useFormValidation } from "@/components/formValidation";
@@ -28,12 +29,15 @@ import {
   SECONDARY_BUTTON,
   SECONDARY_BUTTON_SM,
 } from "@/components/ui";
-import type {
-  CallOutcomeIn,
-  CallOutcomes,
-  CallOutcomesAgent,
-  LeadMove,
+import {
+  CALL_OUTCOMES_CHANGED,
+  type CallOutcomeIn,
+  type CallOutcomes,
+  type CallOutcomesAgent,
+  type LeadMove,
+  type SaveCallOutcomes,
 } from "@/lib/api/callOutcomes";
+import { ApiProblem } from "@/lib/api/client";
 import { OutcomeDot } from "@/app/c/[slug]/calls/callColumns";
 import { businessOutcomeKind } from "@/lib/callReview";
 import { AUTOSAVE_DELAY_MS } from "@/lib/autosave";
@@ -118,6 +122,49 @@ export function followServer(
   });
 }
 
+const ROW_FIELDS = ["label", "meaning", "counts_when", "not_when", "lead_status"] as const;
+
+function changed(row: OutcomeRow, from: OutcomeRow): boolean {
+  return ROW_FIELDS.some((field) => row[field] !== from[field]);
+}
+
+/**
+ * The latest list with what was typed here put onto it, once somebody else changed the list
+ * this editor was opened on (`base`). Each field changed here wins, an outcome added here is
+ * added and one deleted here goes; everything else is the latest list's. An outcome the other
+ * person deleted comes back only if it was being changed here.
+ */
+export function ontoLatest(
+  base: readonly OutcomeRow[],
+  mine: readonly OutcomeRow[],
+  latest: readonly OutcomeRow[],
+): OutcomeRow[] {
+  const find = (rows: readonly OutcomeRow[], key: string | null) =>
+    key === null ? undefined : rows.find((row) => row.key === key);
+  const out: OutcomeRow[] = [];
+  for (const row of latest) {
+    const was = find(base, row.key);
+    const typed = find(mine, row.key);
+    if (was && typed) {
+      const fields = ROW_FIELDS.filter((field) => typed[field] !== was[field]);
+      out.push({ ...row, uid: typed.uid, ...Object.fromEntries(fields.map((field) => [field, typed[field]])) });
+    } else if (!was || changed(row, was)) {
+      out.push(row);
+    }
+  }
+  const order = (rows: readonly OutcomeRow[]) => JSON.stringify(rows.map((row) => row.key));
+  if (order(base) === order(latest)) {
+    const place = (row: OutcomeRow) => mine.findIndex((each) => each.key === row.key);
+    out.sort((a, b) => place(a) - place(b));
+  }
+  for (const row of mine) {
+    if (find(latest, row.key)) continue;
+    const was = find(base, row.key);
+    if (!was || changed(row, was)) out.push({ ...row, key: null });
+  }
+  return out;
+}
+
 /** Why the list cannot be saved yet, said about the list; null when it can. */
 export function outcomesProblem(rows: readonly OutcomeRow[], max: number): string | null {
   if (rows.length > max) return `An agent can have at most ${max} outcomes.`;
@@ -160,12 +207,15 @@ export function CallOutcomesView({
   data,
   canWrite,
   save,
+  reload,
   draft,
   examples = examplesFor(null),
 }: {
   data: CallOutcomes;
   canWrite: boolean;
-  save: UseMutationResult<CallOutcomesAgent, Error, { agentId: string; outcomes: CallOutcomeIn[] }>;
+  save: SaveCallOutcomes;
+  /** Read the lists again now: what "Load the latest" puts the typing onto. Rejects when it cannot. */
+  reload: () => Promise<CallOutcomes>;
   draft: DraftOutcomes;
   /** The account's own examples (`useVerticalExamples`, D-827); trade-neutral without them. */
   examples?: OutcomeExamples;
@@ -174,6 +224,7 @@ export function CallOutcomesView({
   const agent = data.agents.find((each) => each.id === selected) ?? data.agents[0];
   return (
     <Section
+      panel
       title="How calls end"
       description="How each agent sorts your calls."
       info="Missed, Hung up early, Call-back booked, Transferred and Needs you come from what happened on the call. Your own outcomes move the lead to the stage you pick, never to won or lost."
@@ -185,7 +236,13 @@ export function CallOutcomesView({
           {data.agents.length > 1 && (
             <div role="group" aria-label="Agent" className="flex flex-wrap gap-2">
               {data.agents.map((each) => (
-                <FilterChip key={each.id} label={each.name} active={each.id === agent.id} onClick={() => setSelected(each.id)} />
+                <FilterChip
+                  key={each.id}
+                  label={each.name}
+                  mark={<AgentMark id={each.id} name={each.name} />}
+                  active={each.id === agent.id}
+                  onClick={() => setSelected(each.id)}
+                />
               ))}
             </div>
           )}
@@ -195,6 +252,7 @@ export function CallOutcomesView({
             max={data.max_outcomes}
             canWrite={canWrite}
             save={save}
+            reload={reload}
             draft={draft}
             examples={examples}
           />
@@ -209,20 +267,27 @@ function OutcomesEditor({
   max,
   canWrite,
   save,
+  reload,
   draft,
   examples,
 }: {
   agent: CallOutcomesAgent;
   max: number;
   canWrite: boolean;
-  save: UseMutationResult<CallOutcomesAgent, Error, { agentId: string; outcomes: CallOutcomeIn[] }>;
+  save: SaveCallOutcomes;
+  /** Read the lists again now: what "Load the latest" puts the typing onto. Rejects when it cannot. */
+  reload: () => Promise<CallOutcomes>;
   draft: DraftOutcomes;
   examples: OutcomeExamples;
 }) {
   const moveWords = leadMoveWords(useStageLabel());
   const [rows, setRows] = useState<OutcomeRow[]>(() => toRows(agent));
   const validation = useFormValidation();
-  const saved = useMemo(() => JSON.stringify(toWire(toRows(agent))), [agent]);
+  // The stored list these rows were opened on. A save names its digest, so it moves only when
+  // the rows take in a newer list: never under typing, or the next save would write over
+  // somebody else's change as if it had been seen.
+  const [base, setBase] = useState(agent);
+  const saved = useMemo(() => JSON.stringify(toWire(toRows(base))), [base]);
   const dirty = JSON.stringify(toWire(rows)) !== saved;
   useUnsavedGuard(dirty);
   const problem = outcomesProblem(rows, max);
@@ -233,42 +298,72 @@ function OutcomesEditor({
   // The list a save was refused for: not sent again until the owner changes it, so a
   // refusal is read rather than retried every pause.
   const [refused, setRefused] = useState<string | null>(null);
-  const { mutate, isPending } = save;
-  // The editor is not remounted on each stored change (that dropped what was typed while a
-  // save was out, and the focus with it); the rows follow the server here instead.
-  const sent = useRef<string | null>(null);
-  const shown = useRef(saved);
+  const { mutate, isPending, reset } = save;
+  // Somebody else changed the list first. Nothing is sent until the latest is loaded: every
+  // save would be refused the same way.
+  const [conflict, setConflict] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [loadError, setLoadError] = useState<unknown>(null);
+  // A newer stored list replaces rows nobody has changed here, each row keeping its identity so
+  // a focused field keeps its focus. The list is compared with the last one seen, not with
+  // `base`: after a save `base` is ahead of a list that could not be read again.
+  const seen = useRef(agent.digest);
   useEffect(() => {
-    if (saved === shown.current) return;
-    const before = shown.current;
-    shown.current = saved;
-    const justSent = sent.current;
-    sent.current = null;
-    setRows((current) => followServer(current, toRows(agent), before, justSent));
-  }, [saved, agent]);
+    if (isPending || dirty || agent.digest === seen.current) return;
+    seen.current = agent.digest;
+    if (agent.digest === base.digest) return;
+    setBase(agent);
+    setRows((current) => followServer(current, toRows(agent), saved, null));
+    // The typing a refusal held was taken back, so nothing is waiting on the latest any more.
+    if (conflict) {
+      setConflict(false);
+      reset();
+    }
+  }, [agent, base, conflict, dirty, isPending, reset, saved]);
   const parseOutcomes = (body: string): CallOutcomeIn[] => JSON.parse(body);
   const send = (body: string) => {
-    sent.current = body;
     mutate(
-      { agentId: agent.id, outcomes: parseOutcomes(body) },
+      { agentId: agent.id, outcomes: parseOutcomes(body), expectedDigest: base.digest },
       {
-        onError: () => {
-          sent.current = null;
-          setRefused(body);
+        onSuccess: (stored) => {
+          setBase(stored);
+          setRows((current) => followServer(current, toRows(stored), saved, body));
+        },
+        onError: (error) => {
+          if (error instanceof ApiProblem && error.code === CALL_OUTCOMES_CHANGED) setConflict(true);
+          else setRefused(body);
         },
       },
     );
+  };
+  const loadLatest = async () => {
+    setLoading(true);
+    setLoadError(null);
+    try {
+      const latest = (await reload()).agents.find((each) => each.id === agent.id);
+      if (latest) {
+        seen.current = latest.digest;
+        setRows((current) => ontoLatest(toRows(base), current, toRows(latest)));
+        setBase(latest);
+      }
+      reset();
+      setConflict(false);
+    } catch (error) {
+      setLoadError(error);
+    } finally {
+      setLoading(false);
+    }
   };
 
   // Saves on its own once typing pauses and the list is whole (founder, 23 Nov 2026), the
   // script editor's delay. One save at a time: an edit made during a save is sent after it.
   useEffect(() => {
-    if (!canWrite || !dirty || problem || isPending || wire === refused) return;
+    if (!canWrite || !dirty || problem || isPending || conflict || wire === refused) return;
     const timer = window.setTimeout(() => send(wire), AUTOSAVE_DELAY_MS);
     return () => window.clearTimeout(timer);
     // `send` is rebuilt each render and reads only what these dependencies cover.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [agent.id, canWrite, dirty, isPending, problem, refused, wire]);
+  }, [agent.id, base.digest, canWrite, conflict, dirty, isPending, problem, refused, wire]);
 
   function patch(id: string, change: Partial<OutcomeRow>) {
     setRows((current) => current.map((row) => (row.uid === id ? { ...row, ...change } : row)));
@@ -288,11 +383,11 @@ function OutcomesEditor({
       noValidate
       className="space-y-4"
       onSubmit={validation.onSubmit(() => {
-        if (disabled || !dirty || problem || isPending) return;
+        if (disabled || !dirty || problem || isPending || conflict) return;
         send(wire);
       })}
     >
-      <p className="max-w-prose text-xs text-ink-muted [text-wrap:pretty]">{originLine(agent)}</p>
+      <p className="max-w-prose text-meta text-ink-muted [text-wrap:pretty]">{originLine(agent)}</p>
       {canWrite && canAskForDraft(agent) && (
         <div className="space-y-2">
           <ActionButton
@@ -431,11 +526,27 @@ function OutcomesEditor({
       </button>
 
       {save.error && <ProblemNotice error={save.error} />}
+      {conflict && (
+        <div className="flex flex-wrap items-center gap-3">
+          <ActionButton
+            variant="secondary"
+            status={loading ? "pending" : "idle"}
+            pendingLabel="Loading…"
+            onClick={() => void loadLatest()}
+          >
+            Load the latest
+          </ActionButton>
+          <span className="text-meta text-ink-muted">What you typed is kept.</span>
+        </div>
+      )}
+      {loadError != null && <ProblemNotice error={loadError} />}
 
       <div className="flex flex-wrap items-center gap-3 border-t border-line pt-4" role="status" aria-live="polite">
         <SavedTick at={save.isSuccess && !dirty ? save.submittedAt : 0} />
-        <span className="text-xs text-ink-muted">
-          {problem
+        <span className="text-meta text-ink-muted">
+          {conflict
+            ? "Not saved yet. Load the latest first."
+            : problem
             ? `Not saved yet: ${problem}`
             : isPending || (dirty && wire !== refused)
               ? "Saving…"

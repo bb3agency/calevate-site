@@ -23,7 +23,8 @@ import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { FIELD, FIELD_LABEL, NoticeBox, ProblemNotice, Skeleton } from "@/components/ui";
 import { Slider as KitSlider } from "@/components/arc/slider";
 import { TEXT_ACTION } from "@/components/console/section";
-import { InfoTip } from "@/components/console/infoTip";
+import { Panel } from "@/components/console/panel";
+import { Section } from "@/components/console/section";
 import { ApiProblem } from "@/lib/api/client";
 import { useClientSession } from "@/lib/api/session";
 import { callsFollow } from "@/lib/api/callHandling";
@@ -181,24 +182,7 @@ function Slider({
   );
 }
 
-function PreviewRefusal({ error }: { error: Error }) {
-  if (codeOf(error) === "voice_speed_not_for_this_voice") {
-    return (
-      <NoticeBox tone="warn" role="status">
-        This voice&apos;s speed is fixed. Set speed to Normal.
-      </NoticeBox>
-    );
-  }
-  return <ProblemNotice error={error} />;
-}
-
-export function ClientVoiceTuning({
-  agentId,
-  voiceId,
-}: {
-  agentId: string;
-  voiceId: string | null;
-}) {
+export function ClientVoiceTuning({ agentId, voiceId }: { agentId: string; voiceId: string | null }) {
   const session = useClientSession();
   const held = useClientVoiceTuning(session, agentId, voiceId);
   const save = useSetClientVoiceTuning(session, agentId, voiceId);
@@ -239,13 +223,21 @@ export function ClientVoiceTuning({
     if (started) void started.catch(() => undefined);
   }, [src]);
 
-  if (held.isLoading) return <Skeleton rows={3} />;
+  if (held.isLoading) {
+    return (
+      <Panel>
+        <Skeleton rows={3} />
+      </Panel>
+    );
+  }
   if (held.error || !held.data) {
     return (
-      <ProblemNotice
-        error={held.error ?? new Error("Couldn't load how it sounds.")}
-        onRetry={() => void held.refetch()}
-      />
+      <Panel>
+        <ProblemNotice
+          error={held.error ?? new Error("Couldn't load how it sounds.")}
+          onRetry={() => void held.refetch()}
+        />
+      </Panel>
     );
   }
   const data = held.data;
@@ -278,129 +270,132 @@ export function ClientVoiceTuning({
   const usedUp = left === 0;
 
   return (
-    <section aria-labelledby={`${id}-heading`} className="space-y-3">
-      {/* One line by default; how the settings behave is behind the ⓘ. */}
-      <div className="flex items-center gap-1">
-        <h3 id={`${id}-heading`} className="text-heading text-ink">
-          How it sounds
-        </h3>
-        <InfoTip label="How it sounds">
-          <p>
-            {studio
-              ? "Normal is the voice as made. These are guidance only, so listen first."
-              : callsFollow(options, "loudness")
-                ? "Normal is the voice's own pace. Loudness and emotion need a Studio voice."
-                : "Normal is the voice's own pace."}
-          </p>
-        </InfoTip>
-      </div>
-      <p className="max-w-prose text-body text-ink-muted">
-        {studio ? "For this agent only. Hear it before you save." : "For this agent only. Speed applies from the next call."}
-      </p>
-      <form
-        className="grid max-w-xl gap-5"
-        noValidate
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (!dirty || save.isPending) return;
-          save.mutate(body(), {
-            onSuccess: () => {
-              setDraft(null);
-              setSaved(true);
-            },
-          });
-        }}
-      >
-        <Slider
-          id={`${id}-speed`}
-          label="Speed"
-          slower="Slower"
-          faster="Faster"
-          value={form.speed}
-          min={speedMin}
-          max={speedMax}
-          step={speedStep}
-          onChange={(speed) => set({ speed })}
-        />
-        {loudness && (
+    <Section
+      panel
+      headingLevel={3}
+      title="How it sounds"
+      info={
+        // One line by default; how the settings behave is behind the ⓘ.
+        <p>
+          {studio
+            ? "Normal is the voice as made. These are guidance only, so listen first."
+            : callsFollow(options, "loudness")
+              ? "Normal is the voice's own pace. Loudness and emotion need a Studio voice."
+              : "Normal is the voice's own pace."}
+        </p>
+      }
+    >
+      <div className="space-y-4">
+        <p className="max-w-prose text-body text-ink-muted">
+          {studio
+            ? "For this agent only. Hear it before you save."
+            : "For this agent only. Speed applies from the next call."}
+        </p>
+        <form
+          className="grid max-w-xl gap-5"
+          noValidate
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (!dirty || save.isPending) return;
+            save.mutate(body(), {
+              onSuccess: () => {
+                setDraft(null);
+                setSaved(true);
+              },
+            });
+          }}
+        >
           <Slider
-            id={`${id}-volume`}
-            label="Loudness"
-            slower="Quieter"
-            faster="Louder"
-            value={form.volume}
-            min={volumeMin}
-            max={volumeMax}
-            onChange={(volume) => set({ volume })}
+            id={`${id}-speed`}
+            label="Speed"
+            slower="Slower"
+            faster="Faster"
+            value={form.speed}
+            min={speedMin}
+            max={speedMax}
+            step={speedStep}
+            onChange={(speed) => set({ speed })}
           />
-        )}
-        {emotion && (
-          <div>
-            <label htmlFor={`${id}-emotion`} className={FIELD_LABEL}>
-              Emotion
-            </label>
-            <select
-              id={`${id}-emotion`}
-              className={FIELD}
-              value={form.emotion}
-              onChange={(event) => set({ emotion: event.target.value })}
-            >
-              <option value="">None (the words decide)</option>
-              {options.emotions.map((emotion) => (
-                <option key={emotion} value={emotion}>
-                  {emotionLabel(emotion)}
-                </option>
-              ))}
-            </select>
-          </div>
-        )}
-        <div className="flex flex-wrap items-center gap-2">
-          {studio && (
+          {loudness && (
+            <Slider
+              id={`${id}-volume`}
+              label="Loudness"
+              slower="Quieter"
+              faster="Louder"
+              value={form.volume}
+              min={volumeMin}
+              max={volumeMax}
+              onChange={(volume) => set({ volume })}
+            />
+          )}
+          {emotion && (
+            <div>
+              <label htmlFor={`${id}-emotion`} className={FIELD_LABEL}>
+                Emotion
+              </label>
+              <select
+                id={`${id}-emotion`}
+                className={FIELD}
+                value={form.emotion}
+                onChange={(event) => set({ emotion: event.target.value })}
+              >
+                <option value="">None (the words decide)</option>
+                {options.emotions.map((emotion) => (
+                  <option key={emotion} value={emotion}>
+                    {emotionLabel(emotion)}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+          <div className="flex flex-wrap items-center gap-2">
+            {studio && (
+              <ActionButton
+                variant="secondary-sm"
+                status={previewFeedback.status}
+                pendingLabel="Getting it…"
+                successLabel="Playing"
+                disabled={usedUp}
+                onClick={() => previewFeedback.run(body())}
+              >
+                Hear it
+              </ActionButton>
+            )}
             <ActionButton
-              variant="secondary-sm"
-              status={previewFeedback.status}
-              pendingLabel="Getting it…"
-              successLabel="Playing"
-              disabled={usedUp}
-              onClick={() => previewFeedback.run(body())}
+              type="submit"
+              variant="primary-sm"
+              status={saveFeedback.status}
+              successLabel="Saved"
+              disabled={saveFeedback.status === "idle" && !dirty}
             >
-              Hear it
+              Save
             </ActionButton>
-          )}
-          <ActionButton
-            type="submit"
-            variant="primary-sm"
-            status={saveFeedback.status}
-            successLabel="Saved"
-            disabled={saveFeedback.status === "idle" && !dirty}
-          >
-            Save
-          </ActionButton>
-          {studio && left !== null && (
-            <span className="text-meta text-ink-muted">
-              {left} of {options.previews_per_day} samples left today
-            </span>
-          )}
-          {saved && (
-            <span role="status" className="basis-full text-meta text-ink-muted">
-              Saved. The next call uses these.
-            </span>
-          )}
-        </div>
-      </form>
-      {src && (
-        <audio ref={audio} src={src} controls className="w-full max-w-xl">
-          <track kind="captions" />
-        </audio>
-      )}
-      {!studio ? null : usedUp || codeOf(preview.error) === "voice_preview_daily_cap" ? (
-        <NoticeBox tone="neutral" role="status">
-          All {options.previews_per_day} samples used today. Saving still works.
-        </NoticeBox>
-      ) : (
-        preview.error && <PreviewRefusal error={preview.error} />
-      )}
-      {save.error && <ProblemNotice error={save.error} />}
-    </section>
+            {studio && left !== null && (
+              <span className="text-meta text-ink-muted">
+                {left} of {options.previews_per_day} samples left today
+              </span>
+            )}
+            {saved && (
+              <span role="status" className="basis-full text-meta text-ink-muted">
+                Saved. The next call uses these.
+              </span>
+            )}
+          </div>
+        </form>
+        {src && (
+          <audio ref={audio} src={src} controls className="w-full max-w-xl">
+            <track kind="captions" />
+          </audio>
+        )}
+        {!studio ? null : usedUp || codeOf(preview.error) === "voice_preview_daily_cap" ? (
+          <NoticeBox tone="neutral" role="status">
+            All {options.previews_per_day} samples used today. Saving still works.
+          </NoticeBox>
+        ) : (
+          preview.error && <ProblemNotice error={preview.error} />
+        )}
+        {save.error && <ProblemNotice error={save.error} />}
+      </div>
+    </Section>
   );
 }

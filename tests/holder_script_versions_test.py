@@ -14,6 +14,8 @@ seam where a test judges only the save.
 
 from __future__ import annotations
 
+import json
+from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID
 
@@ -368,6 +370,31 @@ async def test_a_moved_lines_opening_that_does_not_say_the_notices_is_given_to_t
     assert await _weave_queued(tenant_id, "line", line_id)
 
 
+SECOND = "Hello, this is Asha with a quick question."
+LONG_AGO = datetime(2026, 11, 1, 9, tzinfo=UTC)
+
+
+async def _under_test(tenant_id: UUID, campaign_id: UUID) -> None:
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text(
+                "UPDATE campaigns SET opening_b = :b, opening_test_started_at = :at WHERE id = :c"
+            ),
+            {"b": SECOND, "at": LONG_AGO, "c": campaign_id},
+        )
+
+
+async def _second_opening(tenant_id: UUID, campaign_id: UUID) -> Any:
+    async with tenant_session(tenant_id) as session:
+        row = (
+            await session.execute(
+                text("SELECT opening_b, opening_test_started_at FROM campaigns WHERE id = :c"),
+                {"c": campaign_id},
+            )
+        ).one()
+    return tuple(row)
+
+
 async def test_a_campaign_moves_only_to_an_agent_who_holds_its_calls_in_its_language() -> None:
     """FAILS IF: a campaign's English script moves to a Telugu agent, a campaign whose own
     language is set is refused although that language is laid over any agent, or the move
@@ -384,11 +411,15 @@ async def test_a_campaign_moves_only_to_an_agent_who_holds_its_calls_in_its_lang
     assert _code(refused) == agent_move.LANGUAGE_UNSPOKEN
     assert "this campaign's language" in refused.json()["remediation"]
 
+    await _under_test(tenant_id, campaign_id)
     moved = await _http(tenant_id, "PATCH", path, {"agent_id": str(english)})
 
     assert moved.status_code == 204, moved.text
     stored = await _stored(tenant_id, "campaigns", campaign_id)
     assert stored.opening_line == NAMED.replace("Asha", "Meera")
+    second, started = await _second_opening(tenant_id, campaign_id)
+    assert second == SECOND.replace("Asha", "Meera"), "half the list hears the second opening"
+    assert started > LONG_AGO, "calls in the old voice do not decide for the new one"
     assert await _weave_queued(tenant_id, "campaign", campaign_id)
 
     async with tenant_session(tenant_id) as session:
@@ -406,6 +437,52 @@ async def test_a_campaign_moves_only_to_an_agent_who_holds_its_calls_in_its_lang
     )
 
 
+async def test_a_renamed_agents_lines_and_campaigns_give_its_new_name() -> None:
+    """FAILS IF: a call gives the agent's new name in its AI notice and the old one in the
+    opening or when asked who it is, or a script that never said the name is saved again."""
+    tenant_id, agent_id = await _named_account("rename-agent")
+    named = _named_script(woven=True).model_copy(update={"identity": "Your name is Asha."})
+    line_id = await _line(tenant_id, agent_id, named)
+    nameless = _script(PLAIN).model_copy(update={"opening_line": "Hello, how can I help?"})
+    quiet_id = await _line(tenant_id, agent_id, nameless)
+    campaign_id = await _campaign(tenant_id, agent_id, _named_script(woven=False))
+    await _under_test(tenant_id, campaign_id)
+    draft = named.model_dump(mode="json")
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text("UPDATE inbound_lines SET script_proposal = CAST(:p AS jsonb) WHERE id = :l"),
+            {"p": json.dumps({"id": "d", "script": draft, "base_script": draft}), "l": line_id},
+        )
+    quiet = await line_version(tenant_id, quiet_id)
+
+    async with tenant_session(tenant_id) as session:
+        await lifecycle.update_agent(session, tenant_id=tenant_id, agent_id=agent_id, name="Meera")
+
+    renamed = NAMED.replace("Asha", "Meera")
+    on_line = await _stored(tenant_id, "inbound_lines", line_id)
+    assert (on_line.opening_line, on_line.identity) == (renamed, "Your name is Meera.")
+    assert on_line.opening_notices.line == renamed, "the woven notice still counts"
+    async with tenant_session(tenant_id) as session:
+        waiting = (
+            await session.execute(
+                text("SELECT script_proposal FROM inbound_lines WHERE id = :l"), {"l": line_id}
+            )
+        ).scalar_one()
+    assert waiting["id"] == "d"
+    assert waiting["script"]["opening_line"] == renamed, "keeping the draft keeps the new name"
+    assert waiting["base_script"]["opening_line"] == renamed
+    assert (await _stored(tenant_id, "campaigns", campaign_id)).opening_line == renamed
+    assert (await _second_opening(tenant_id, campaign_id))[0] == SECOND.replace("Asha", "Meera")
+    assert await _weave_queued(tenant_id, "campaign", campaign_id)
+    assert await line_version(tenant_id, quiet_id) == quiet
+
+
+def test_a_new_name_that_does_not_fit_leaves_the_script_as_it_was() -> None:
+    room = 1000 - len("I am Asha.")
+    full = CallScript(schema_version=2, identity="I am Asha." + "x" * room, goal="Help.")
+    assert agent_move.follow_agent_name(full, old_name="Asha", new_name="Lakshmi") is None
+
+
 async def test_a_running_campaigns_refused_agent_change_puts_the_opening_back(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -421,6 +498,8 @@ async def test_a_running_campaigns_refused_agent_change_puts_the_opening_back(
         await session.execute(
             text("UPDATE campaigns SET status = 'running' WHERE id = :c"), {"c": campaign_id}
         )
+
+    await _under_test(tenant_id, campaign_id)
 
     async def refuses(**_kwargs: Any) -> None:
         raise ProblemError.business_rule("engine_refused", "The calling platform said no.")
@@ -440,6 +519,7 @@ async def test_a_running_campaigns_refused_agent_change_puts_the_opening_back(
         ).scalar_one()
     assert held == agent_id
     assert (await _stored(tenant_id, "campaigns", campaign_id)).opening_line == NAMED
+    assert await _second_opening(tenant_id, campaign_id) == (SECOND, LONG_AGO)
 
 
 async def test_a_refused_agent_change_on_a_running_campaign_keeps_nothing_it_was_sent_with(

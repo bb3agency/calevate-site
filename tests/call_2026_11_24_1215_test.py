@@ -177,13 +177,7 @@ async def test_a_te_in_campaigns_engine_agent_carries_the_word_list_and_no_fille
 
 
 def test_a_walk_through_agent_searches_when_stuck_on_a_step() -> None:
-    for inline in (False, True):
-        cfg = _cfg(
-            knowledge_tool="search_knowledge",
-            facts_inline=inline,
-            caller_has_screen=True,
-        )
-        layers = dict(engine_prompt_layers(cfg))
-        assert STUCK_SEARCH in layers["business_facts"], inline
+    cfg = _cfg(knowledge_tool="search_knowledge", caller_has_screen=True)
+    assert STUCK_SEARCH in dict(engine_prompt_layers(cfg))["business_facts"]
     without = dict(engine_prompt_layers(_cfg()))
     assert STUCK_SEARCH not in without["business_facts"]

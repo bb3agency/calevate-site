@@ -34,12 +34,12 @@ export function AgentScripts({ query }: { query: string }) {
         {shown.map((place) => (
           <li key={place.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2.5">
             <div className="min-w-0">
-              <p className="text-sm font-medium text-ink">{place.name}</p>
+              <p className="text-body font-semibold text-ink">{place.name}</p>
               <p className="text-meta text-ink-muted">{place.line}</p>
             </div>
             <Link
               href={href(`/c/${session.orgSlug}/${place.path}`)}
-              className="text-meta text-ink underline underline-offset-2 touch:inline-flex touch:min-h-11 touch:items-center"
+              className="text-meta text-brand-strong underline-offset-2 hover:underline touch:inline-flex touch:min-h-11 touch:items-center"
             >
               {place.open}
             </Link>

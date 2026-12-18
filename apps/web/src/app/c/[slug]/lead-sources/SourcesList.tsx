@@ -6,6 +6,8 @@ import Link from "next/link";
 import { DataTable, type DataColumn } from "@/components/console/dataTable";
 import { EmptySketch } from "@/components/console/emptySketch";
 import { EmptyState } from "@/components/console/emptyState";
+import { AgentName } from "@/components/console/agentMark";
+import { StatusPill } from "@/components/console/statusPill";
 import { IconTile } from "@/components/console/iconTile";
 import { RowMenu, type RowMenuItem } from "@/components/arc/menu";
 import { CopyButton } from "@/components/interior/copy-button";
@@ -47,9 +49,17 @@ function CalledBy({ source }: { source: LeadSource }) {
       : [source.active ? "Leads arrive but nobody calls them" : "Nobody yet", "Choose an agent"];
   return (
     <div className="min-w-0">
-      <p className={`text-body [overflow-wrap:anywhere] ${caller.called && caller.agent_name ? "text-ink" : "text-warn"}`}>
-        {line}
-      </p>
+      {caller.called && caller.agent_name ? (
+        <p className="text-body text-ink">
+          <AgentName id={caller.agent_id} name={caller.agent_name} />
+        </p>
+      ) : (
+        <p>
+          <StatusPill tone="warn" wrap>
+            {line}
+          </StatusPill>
+        </p>
+      )}
       <Link
         href={href(target)}
         className={TEXT_ACTION}
@@ -102,6 +112,7 @@ export function SourcesList({
   if (!items) {
     return (
       <ProblemNotice
+        what="Your lead sources did not load."
         error={sources.error ?? new Error("Your lead sources did not load.")}
         onRetry={() => sources.refetch()}
       />
@@ -136,7 +147,7 @@ export function SourcesList({
         <div className="flex min-w-0 items-start gap-3">
         <IconTile service={sourceLogo(row.source)} icon={Webhook} />
         <div className="min-w-0">
-          <p className="text-body font-medium text-ink">{sourceLabel(row.source)}</p>
+          <p className="text-body font-semibold text-ink">{sourceLabel(row.source)}</p>
           {/* L3-13: the source id and key fingerprint are for whoever wires the form or
               the CRM, so they wait behind "Details" rather than sit in every row. */}
           <details className="text-meta text-ink-faint">
@@ -178,7 +189,7 @@ export function SourcesList({
       cell: (row) => (
         <ToggleSwitch
           label={
-            <span className="text-meta text-ink-muted">
+            <span className="whitespace-nowrap text-meta text-ink-muted">
               {row.active ? "On" : "Off"}
               <span className="sr-only"> — {rowName(row)}</span>
             </span>

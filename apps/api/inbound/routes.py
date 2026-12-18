@@ -117,6 +117,8 @@ class InboundLineOut(_Out):
     #: When the script now live went out; null while the line is a draft.
     published_at: datetime | None
     live: bool
+    #: Live, but its last script save or change of voice is not on calls yet.
+    awaits_put_live: bool
     #: The agent's actions this line does not use, by name.
     actions_off: list[str]
     #: The sources from What your agents know this line is written from.
@@ -145,6 +147,7 @@ def _out(line: lines.Line) -> InboundLineOut:
         version=line.version,
         published_at=line.published_at,
         live=line.live,
+        awaits_put_live=line.awaits_put_live,
         actions_off=list(line.actions_off),
         source_ids=list(line.sources),
         numbers=[LineNumberOut(id=n.id, e164=n.e164) for n in line.numbers],

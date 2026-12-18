@@ -1,6 +1,14 @@
 import type { ReactNode } from "react";
 
 import { InfoTip } from "./infoTip";
+import { Panel } from "./panel";
+
+/**
+ * In a panel a button takes no more height than the heading's own line, so two panels side by side
+ * keep their headings level. Not a bordered one on a phone: there it may wrap under the heading,
+ * and pulled up it would touch it.
+ */
+const PANEL_ACTION = "sm:[&>:is(a,button)]:-my-1.5 touch:[&>:is(a,button):not(.border)]:-my-2.5";
 
 /**
  * A HEADED BLOCK OF A SCREEN, WITH NO BOX AROUND IT.
@@ -20,6 +28,10 @@ import { InfoTip } from "./infoTip";
  * - `headingLevel` is 2 for a block on a page and 3 inside a settings section, whose
  *   label `SettingsLayout` already prints as the `h2`.
  *
+ * - `panel` puts it on the white sheet of the WHYB look. Say it on every block of a converted
+ *   screen, per section rather than by default, because many sections already hold a framed
+ *   table or list. It does nothing inside another panel or on a route with the old look.
+ *
  * ON A PHONE the description moves behind the ⓘ too: one line at desktop width is three
  * or four at 375px, and a screen of sections became a wall of grey text before its first
  * control. The words are one tap away and the controls come first.
@@ -30,6 +42,7 @@ export function Section({
   info,
   action,
   headingLevel = 2,
+  panel = false,
   children,
   className = "",
 }: {
@@ -38,15 +51,16 @@ export function Section({
   info?: ReactNode;
   action?: ReactNode;
   headingLevel?: 2 | 3;
+  panel?: boolean;
   children?: ReactNode;
   className?: string;
 }) {
   const Heading = headingLevel === 3 ? "h3" : "h2";
-  return (
+  const body = (
     // Unnamed on purpose, as `Card` is: a named <section> is a region landmark, and a
     // screen of ten landmarks (some echoing a table's own region name) is noise, not
     // navigation. The heading carries the structure.
-    <section className={className}>
+    <section className={panel ? undefined : className}>
       <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
         <div className="flex min-w-0 items-center gap-1">
           <Heading className="min-w-0 [overflow-wrap:anywhere] text-heading text-ink">
@@ -63,14 +77,15 @@ export function Section({
             </InfoTip>
           ) : null}
         </div>
-        {action ? <div className="flex shrink-0 items-center gap-3">{action}</div> : null}
+        {action ? <div className={`flex shrink-0 items-center gap-3 ${panel ? PANEL_ACTION : ""}`}>{action}</div> : null}
       </div>
       {description ? (
         <p className="mt-1 hidden max-w-prose text-body text-ink-muted [text-wrap:pretty] sm:block">{description}</p>
       ) : null}
-      {children !== undefined ? <div className="mt-4">{children}</div> : null}
+      {children !== undefined ? <div className={panel ? "mt-3" : "mt-4"}>{children}</div> : null}
     </section>
   );
+  return panel ? <Panel className={className}>{body}</Panel> : body;
 }
 
 /**

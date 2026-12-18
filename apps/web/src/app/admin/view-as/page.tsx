@@ -17,6 +17,7 @@ import { useSearchParams } from "next/navigation";
 
 import { NoticeBox, PRIMARY_BUTTON_SM, ProblemNotice } from "@/components/ui";
 import { HANDOFF_EXPIRES_KEY, HANDOFF_GRANT_KEY, startViewAs } from "@/lib/api/admin";
+import { Panel } from "@/components/console/panel";
 import { clientConsoleUrl, VIEW_AS_ADMIN, VIEW_AS_PARAM } from "@/lib/api/session";
 
 /** The slug shape `tenancy/signup` mints: lower-case letters, digits and inner hyphens. */
@@ -58,13 +59,19 @@ function ViewAsStart() {
 
   if (!valid) {
     return (
-      <NoticeBox tone="warn" title="This link does not name a client">
-        Open the client from the <Link href="/admin">accounts list</Link> instead.
-      </NoticeBox>
+      <Panel className="mx-auto w-full max-w-lg">
+        <NoticeBox tone="warn" title="This link does not name a client">
+          Open the client from the{" "}
+          <Link href="/admin" className="font-semibold text-brand-strong underline-offset-2 hover:underline">
+            accounts list
+          </Link>{" "}
+          instead.
+        </NoticeBox>
+      </Panel>
     );
   }
   return (
-    <div className="space-y-3">
+    <Panel className="mx-auto w-full max-w-lg space-y-3">
       <h2 className="text-heading text-ink [overflow-wrap:anywhere]">Opening {slug}</h2>
       {error === null ? (
         <p className="text-body text-ink-muted">
@@ -78,7 +85,7 @@ function ViewAsStart() {
           </button>
         </>
       )}
-    </div>
+    </Panel>
   );
 }
 

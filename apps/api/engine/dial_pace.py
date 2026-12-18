@@ -13,8 +13,10 @@ the same millisecond at the window's edge, twice in a row; one slot every `1/cps
 sends two closer than that, which is what the carrier measures.
 
 A dial whose slot is further off than `MAX_WAIT_S` takes none and is refused as
-`engine_rate_limited`, which spends no campaign attempt and holds the next dials off: a request
-handler must not sleep for a queue, and a backlog that long is better rescheduled.
+`engine_rate_limited`, which spends no campaign attempt: a request handler must not sleep for a
+queue. It goes out on a later dispatch tick (a lead's call is booked as a call-back due now). It is
+`DialsQueuedError`, our own queue and not the carrier's refusal, so it holds no other dial: one
+client's burst of new leads must not stop every other client's calls.
 
 Without Redis the dial goes ahead unpaced: the carrier queues rather than refuses above the
 rate, so the cost of an outage here is late rings, not lost calls.
@@ -32,7 +34,7 @@ from whyb_shared.voice_session import CarrierName
 
 from apps.api.core.logging import get_logger
 from apps.api.core.redis import get_redis
-from apps.api.engine.vendor_http import EngineRateLimitedError
+from apps.api.engine.vendor_http import DialsQueuedError
 
 log = get_logger(__name__)
 
@@ -82,7 +84,7 @@ async def take_dial_slot(carrier: CarrierName, calls_per_second: int) -> float:
         return 0.0
     if wait_ms < 0:
         log.warning("dial_pace_backlog", extra={"carrier": carrier, "wait_ms": -wait_ms})
-        raise EngineRateLimitedError(retry_after_s=-wait_ms / 1000)
+        raise DialsQueuedError(retry_after_s=-wait_ms / 1000)
     if wait_ms:
         await asyncio.sleep(wait_ms / 1000)
     return wait_ms / 1000

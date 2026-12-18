@@ -56,7 +56,7 @@ export default async function ComparePage({ params }: { params: Promise<{ slug: 
   return (
     <MarketingPage>
       {!COMPARE_PAGES_PUBLISHED ? (
-        <p role="note" className="bg-brand-deep px-5 py-3 text-center text-base font-semibold text-white">
+        <p role="note" className="border-b border-warn-line bg-warn-soft px-5 py-3 text-center text-base font-semibold text-warn">
           Draft for review. Not published.
         </p>
       ) : null}
@@ -66,7 +66,7 @@ export default async function ComparePage({ params }: { params: Promise<{ slug: 
         <Band id="side-by-side" eyebrow="Side by side" title="What we do, and what to ask">
           <ScrollRegion
             label={`WHYB Voice beside ${page.against}`}
-            className={`${HOME.contentGap} rounded-2xl border border-line bg-surface`}
+            className={`${HOME.contentGap} rounded-xl border border-line bg-surface`}
           >
             <table className="w-full min-w-[44rem] text-left text-base">
               <caption className="sr-only">

@@ -28,6 +28,7 @@ from apps.api.agents.where_it_works import engine_in_reach
 from apps.api.campaigns import engine_agent, new_numbers
 from apps.api.campaigns.service import campaign_progress, dispatch_blockers, not_calling_reasons
 from apps.api.compliance import autodialer
+from apps.api.compliance.tenant_erasure import request_tenant_erasure
 from apps.api.core.errors import ProblemError
 from apps.api.core.settings import get_settings
 from apps.api.db.base import uuid7
@@ -38,9 +39,11 @@ from apps.api.engine.fake import FakeEngine
 from apps.api.inbound import lines
 from apps.api.inbound.publish import put_line_live
 from apps.api.ops import engine_gone, engine_switch
+from apps.api.tenancy import closure
 from apps.workers import engine_switch as walk
 from apps.workers import moved_engine_agents as jobs
 from apps.workers import pipeline
+from apps.workers.retention import execute_tenant_erasure
 from arq import Retry
 from sqlalchemy import text
 from tests.agent_lifecycle_test import _move, _tenant, _write_script
@@ -450,6 +453,60 @@ async def test_an_agent_replaced_on_one_engine_waits_on_its_own_job_for_its_call
     assert await jobs.retire_moved_engine_agent({"job_try": 3}, payload) == "calls_not_kept"
     assert alarms == ["engine_agent_calls_not_kept"]
     assert old.deleted == []
+
+
+async def test_an_erased_accounts_engine_agents_are_deleted_and_a_closed_ones_are_kept(
+    account: Account, engines: dict[str, NamedEngine], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A closing can be undone, and its numbers go back on the same engine agents. An erasure
+    cannot: our rows still name the agents, its calls have no copy here, and both must go."""
+    old = engines["bolna"]
+    monkeypatch.setattr(
+        old,
+        "capabilities",
+        old.capabilities.model_copy(update={"agent_delete_removes_calls": True}),
+    )
+    handle = await account.dial(through_campaign=False)
+    before = await account.refs()
+
+    async def owed() -> list[dict[str, Any]]:
+        async with untenanted_session() as session:
+            rows = await session.execute(
+                text(
+                    "SELECT payload FROM outbox_messages WHERE job = 'retire_moved_engine_agent' "
+                    "AND payload->>'tenant_id' = :t ORDER BY created_at, id"
+                ),
+                {"t": str(account.tenant_id)},
+            )
+            return list(rows.scalars())
+
+    async with tenant_session(account.tenant_id) as session:
+        await session.execute(
+            text(
+                "UPDATE calls SET status = 'completed', ended_at = now() WHERE engine_call_id = :h"
+            ),
+            {"h": handle},
+        )
+        await closure.close_account(
+            session, tenant_id=account.tenant_id, reason="Left us", closed_by=None, grace_days=0
+        )
+    assert await owed() == []
+    async with tenant_session(account.tenant_id) as session:
+        filed = await request_tenant_erasure(session, tenant_id=account.tenant_id, reason="Left us")
+    done = await execute_tenant_erasure(
+        {}, {"tenant_id": str(account.tenant_id), "request_id": str(filed.id)}
+    )
+    assert done.startswith("tenant erased")
+
+    payloads = await owed()
+    assert {p["old_ref"] for p in payloads} == set(before.values())
+    # A call just over is given its time to be charged, and no longer than that.
+    (rang,) = [p for p in payloads if p["old_ref"] == before["agent"]]
+    with pytest.raises(Retry):
+        await jobs.retire_moved_engine_agent({"job_try": 1}, rang)
+    for payload in payloads:
+        assert await jobs.retire_moved_engine_agent({"job_try": 3}, payload) == "retired"
+    assert set(before.values()) <= set(old.deleted)
 
 
 async def test_a_call_started_before_the_switch_is_read_and_ended_where_it_runs(

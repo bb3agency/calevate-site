@@ -13,13 +13,14 @@ import json
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Final
 from uuid import UUID
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.engine import ActionToolParam, ActionToolSpec
 from whyb_shared.lead_fields import CORE_KEYS
+from whyb_shared.voice_session import LINE_TOOLS
 
 from apps.api.actions.credentials import credential_kind
 from apps.api.actions.models import ACTION_KINDS, ACTION_PROVIDERS, ACTION_TRIGGERS
@@ -72,6 +73,8 @@ RESERVED_ACTION_NAMES: frozenset[str] = frozenset(
         # Tell my team (D-904, `team_alerts/service.TEAM_ACTION_NAME`).
         "tell_the_team",
     }
+    # What the call engine itself lets an agent do on the line.
+    | LINE_TOOLS
 )
 #: Compared with underscores removed, so a near-twin of a reserved name is refused too.
 _RESERVED_SQUASHED: frozenset[str] = frozenset(n.replace("_", "") for n in RESERVED_ACTION_NAMES)
@@ -904,10 +907,70 @@ async def agents_using_credential(session: AsyncSession, *, credential_id: UUID)
     return [UUID(str(r[0])) for r in rows]
 
 
+_RECONNECT_TOOLS: Final = (
+    "UPDATE action_tools t SET credential_id = :cid, updated_at = now() "
+    "FROM unnest(CAST(:kinds AS text[]), CAST(:providers AS text[])) AS k(kind, provider) "
+    "WHERE t.credential_id IS NULL AND t.kind = k.kind AND COALESCE(t.provider, '') = k.provider "
+    "RETURNING t.agent_id"
+)
+#: A payment link names its WhatsApp account inside its config, which no foreign key clears.
+_RECONNECT_PAYMENT_LINKS: Final = (
+    "UPDATE action_tools t SET config = jsonb_set(t.config, '{message,credential_id}', "
+    "to_jsonb(CAST(:cid_text AS text))), updated_at = now() "
+    "WHERE t.kind = 'payment_link' AND t.config -> 'message' ->> 'provider' = :kind "
+    "AND NOT EXISTS (SELECT 1 FROM integration_credentials c "
+    "WHERE c.id::text = t.config -> 'message' ->> 'credential_id') RETURNING t.agent_id"
+)
+_RECONNECT_SHEETS: Final = (
+    "UPDATE outbound_webhooks w SET secret_ref = :cid_text, updated_at = now() "
+    "WHERE w.kind = 'google_sheets' AND w.active AND NOT EXISTS "
+    "(SELECT 1 FROM integration_credentials c WHERE c.id::text = w.secret_ref)"
+)
+
+
+@dataclass(frozen=True, slots=True)
+class Reconnected:
+    """What took up a new connection: the agents whose actions did, and how many sheets."""
+
+    agent_ids: tuple[UUID, ...] = ()
+    sheets: int = 0
+
+
+async def reconnect_lost(session: AsyncSession, *, kind: str, credential_id: UUID) -> Reconnected:
+    """Give a new connection to everything of its kind whose own was disconnected.
+
+    A lapsed account is mended by disconnecting it and connecting it again, which is what the
+    Needs attention queue tells the owner to do. The new connection is a new row, so without
+    this every action and spreadsheet that used the old one stayed broken under the same
+    advice. One that still has a connection, its own or another account's, is left alone."""
+    needs = [key for key in _CREDENTIAL_REQUIRED if _CREDENTIAL_KIND[key] == kind]
+    params = {"cid": credential_id, "cid_text": str(credential_id), "kind": kind}
+    agents: set[UUID] = set()
+    if needs:
+        rows = await session.execute(
+            text(_RECONNECT_TOOLS),
+            {
+                **params,
+                "kinds": [tool_kind for tool_kind, _ in needs],
+                "providers": [provider or "" for _, provider in needs],
+            },
+        )
+        agents |= {UUID(str(r[0])) for r in rows}
+    rows = await session.execute(text(_RECONNECT_PAYMENT_LINKS), params)
+    agents |= {UUID(str(r[0])) for r in rows}
+    sheets = (
+        rowcount_of(await session.execute(text(_RECONNECT_SHEETS), params))
+        if kind == "google_sheets"
+        else 0
+    )
+    return Reconnected(tuple(sorted(agents, key=str)), sheets)
+
+
 __all__ = [
     "RESERVED_ACTION_NAMES",
     "ActionConfig",
     "LoadedTool",
+    "Reconnected",
     "actions_enabled",
     "agents_using_credential",
     "create_tool",
@@ -918,6 +981,7 @@ __all__ = [
     "in_call_tool",
     "in_call_tools",
     "list_tools",
+    "reconnect_lost",
     "set_actions_enabled",
     "set_enabled",
     "update_tool",

@@ -57,6 +57,7 @@ export function LotsPanel({ lots }: { lots: WalletLots }) {
 
   return (
     <Section
+      panel
       title="Your credit, by purchase"
       description="Each keeps its own rates. Oldest is used first."
     >
@@ -98,7 +99,7 @@ export function LotsPanel({ lots }: { lots: WalletLots }) {
             </thead>
             <tbody className={CARD.body}>
               {lots.lots.map((lot, index) => (
-                <tr key={lot.lot_id} className={`border-b border-line last:border-b-0 ${CARD.row} max-sm:px-0`}>
+                <tr key={lot.lot_id} className={`border-b border-line last:border-b-0 ${CARD.row} max-sm:px-0!`}>
                   <th scope="row" className={`py-3.5 pr-3 text-left font-medium tabular-nums text-ink ${CARD.title}`}>
                     {formatINR(lot.credits_remaining)}
                     {index === 0 && (

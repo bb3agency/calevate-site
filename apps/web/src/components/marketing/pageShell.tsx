@@ -28,6 +28,7 @@ import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 
 import { BrandLockup } from "@/components/brand";
+import { LookMarker } from "@/components/lookMarker";
 import { SkipLink } from "@/components/ui";
 import { MAIN_CONTENT_ID } from "@/lib/mainContent";
 import { LEGAL_DOCUMENTS } from "@/lib/legal";
@@ -67,7 +68,7 @@ export const SECTION = "py-20 sm:py-24 lg:py-32";
  * reason: inside a `px-5` shell, a flat `p-6` spends 88px of a 360px viewport on gutter
  * before any words.
  */
-export const CARD = "rounded-2xl border border-line bg-surface p-5 shadow-card sm:p-6";
+export const CARD = "rounded-xl border border-line bg-surface p-5 sm:p-6";
 
 /** The grid under a band's heading block. One gap, one top margin, everywhere. */
 export const GRID = "mt-10 grid gap-4 sm:mt-12";
@@ -94,10 +95,10 @@ export const CTA_LABEL = "Get started";
  */
 
 export const CTA_PRIMARY =
-  "group press inline-flex items-center gap-2 rounded-full bg-action px-7 py-3.5 text-base font-semibold text-on-action shadow-card hover:bg-action-hover hover:shadow-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-strong focus-visible:ring-offset-2 focus-visible:ring-offset-app";
+  "group press inline-flex items-center gap-2 rounded-lg bg-action px-7 py-3.5 text-base font-semibold text-on-action hover:bg-action-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-strong focus-visible:ring-offset-2 focus-visible:ring-offset-app";
 
 export const CTA_SECONDARY =
-  "press inline-flex items-center gap-2 rounded-full border border-line bg-surface px-7 py-3.5 text-base font-semibold text-ink hover:border-brand/50 hover:bg-brand-soft/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-strong focus-visible:ring-offset-2 focus-visible:ring-offset-app";
+  "press inline-flex items-center gap-2 rounded-lg border border-line bg-surface px-7 py-3.5 text-base font-semibold text-ink hover:border-brand-strong/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-strong focus-visible:ring-offset-2 focus-visible:ring-offset-app";
 
 /**
  * The arrow inside a call to action or a card link, which nudges toward where the link
@@ -112,14 +113,14 @@ export const NUDGE_ARROW =
  * because at `text-sm` with `py-2` the pill is 36px — short of the 44px a thumb needs.
  */
 export const PILL_LINK =
-  "press inline-flex items-center gap-2 rounded-full border border-line bg-surface px-3.5 py-2 text-sm font-medium text-ink-muted hover:border-brand/50 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-strong focus-visible:ring-offset-2 focus-visible:ring-offset-app touch:min-h-11";
+  "press inline-flex items-center gap-2 rounded-lg border border-line bg-surface px-3.5 py-2 text-sm font-semibold text-ink-muted hover:border-brand-strong/60 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-strong focus-visible:ring-offset-2 focus-visible:ring-offset-app touch:min-h-11";
 
 /**
  * A whole card that is one link. No `press` scale: a card-sized surface shrinking reads as
  * the grid wobbling, so the press is a tint and the hover is a lift in shadow.
  */
 export const CARD_LINK =
-  "group flex h-full flex-col rounded-2xl border border-line bg-surface p-5 shadow-card transition-[border-color,box-shadow,background-color] duration-(--duration-base) ease-out hover:border-brand/50 hover:shadow-raised active:bg-brand-soft/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-strong focus-visible:ring-offset-2 focus-visible:ring-offset-app";
+  "group flex h-full flex-col rounded-xl border border-line bg-surface p-5 transition-[border-color,background-color] duration-(--duration-base) ease-out hover:border-brand-strong/60 active:bg-brand-soft/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-strong focus-visible:ring-offset-2 focus-visible:ring-offset-app";
 
 /** An inline link in body copy, in one place so eight pages cannot spell it eight ways. */
 export const INLINE_LINK =
@@ -131,20 +132,8 @@ export const INLINE_LINK =
  * is scanned into one that pretends to be read in order (D-771), and the tracked capitals
  * and hairline were a second and third way of saying "label" that the size already said.
  */
-export function Eyebrow({
-  tone = "default",
-  children,
-}: {
-  /**
-   * `inverse` is for the one band that sits on a dark ground (`brand-deep`). The default
-   * `text-brand-strong` is 1.24:1 there, so the inverted treatment is part of the primitive.
-   * `text-white/80` on `--brand-deep` is 6.03:1.
-   */
-  tone?: "default" | "inverse";
-  children: ReactNode;
-}) {
-  const label = tone === "inverse" ? "text-white/80" : "text-brand-strong dark:text-brand-bright";
-  return <p className={`text-sm font-semibold ${label}`}>{children}</p>;
+export function Eyebrow({ children }: { children: ReactNode }) {
+  return <p className="text-sm font-semibold text-brand-strong dark:text-brand-bright">{children}</p>;
 }
 
 /**
@@ -192,9 +181,9 @@ export function PageIntro({
  */
 export function ClosingCta({ line }: { line: string }) {
   return (
-    <section className="border-t border-line bg-surface/40">
+    <section className="border-t border-line">
       <div className={`${SHELL} ${SECTION}`}>
-        <div className="rounded-2xl border border-line bg-surface p-6 shadow-card sm:p-10">
+        <div className="rounded-xl border border-line bg-surface p-6 sm:p-10">
           <h2 className="max-w-3xl text-2xl font-semibold tracking-tight text-balance text-ink sm:text-3xl lg:text-4xl">
             {line}
           </h2>
@@ -232,7 +221,7 @@ export const FOOTER_ROUTES: readonly { href: string; label: string }[] = PUBLIC_
  */
 export function MarketingFooter() {
   return (
-    <footer className="border-t border-line">
+    <footer className="border-t border-line bg-surface">
       <div className={`${SHELL} flex flex-col gap-6 py-10`}>
         <div className="flex items-center">
           <BrandLockup height={52} />
@@ -323,6 +312,7 @@ export function MarketingPage({ children }: { children: ReactNode }) {
     <SmoothScroll>
       <div data-marketing-root className="bg-app text-ink">
         {/* At `xl` the header puts ten links ahead of the content on every page. */}
+        <LookMarker />
         <SkipLink />
         <SiteHeader />
         <main id={MAIN_CONTENT_ID} tabIndex={-1} className="focus:outline-none">

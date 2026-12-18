@@ -105,6 +105,18 @@ async function open(routes: Parameters<typeof renderAdminPage>[1]) {
   return page;
 }
 
+const MODEL_STEP = {
+  code: "language_model" as const,
+  label: "Language model",
+  ok: false,
+  missing: "The price of Gemini 3.1 Flash-Lite is not recorded yet.",
+  credentials: [],
+  settings: ["in_call_model_default"],
+  panel: "model_price" as const,
+  model: "gemini-3.1-flash-lite",
+  gives_address: false,
+};
+
 describe("the engine set-up page", () => {
   it("builds the confirmations the API expects", () => {
     expect(answerAddressConfirmation("pipecat")).toBe("show_answer_address:pipecat");
@@ -283,22 +295,11 @@ describe("the engine set-up page", () => {
   });
 
   it("takes the price of the model calls answer with", async () => {
-    const step = {
-      code: "language_model" as const,
-      label: "Language model",
-      ok: false,
-      missing: "The price of Gemini 3.1 Flash-Lite is not recorded yet.",
-      credentials: [],
-      settings: ["in_call_model_default"],
-      panel: "model_price" as const,
-      model: "gemini-3.1-flash-lite",
-      gives_address: false,
-    };
     const { calls } = await open({
       "/v1/ops/engine-switch": {
         ...NOT_READY,
         engines: NOT_READY.engines.map((engine) =>
-          engine.engine === "pipecat" ? { ...engine, checks: [step] } : engine,
+          engine.engine === "pipecat" ? { ...engine, checks: [MODEL_STEP] } : engine,
         ),
       },
       [`${BASE}/voices`]: SETUP_VOICES,
@@ -320,6 +321,34 @@ describe("the engine set-up page", () => {
     await waitFor(() =>
       expect(calls.some((r) => r.method === "POST" && r.path.includes("/model-prices/gemini"))).toBe(true),
     );
+  });
+
+  it("keeps a half-typed price when a later read of the prices fails", async () => {
+    let failing = false;
+    await open({
+      "/v1/ops/engine-switch": {
+        ...NOT_READY,
+        engines: NOT_READY.engines.map((engine) =>
+          engine.engine === "pipecat" ? { ...engine, checks: [MODEL_STEP] } : engine,
+        ),
+      },
+      [`${BASE}/voices`]: SETUP_VOICES,
+      [`${BASE}/agents`]: { agents: [] },
+      "/v1/ops/model-prices": () =>
+        failing
+          ? problem(500, { title: "The server had a problem" })
+          : { as_of: "2026-12-02T10:00:00Z", prices: [MODEL_PRICE], tts_prices: [], embedding_prices: [] },
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "Enter the price" }));
+    fireEvent.change(screen.getByLabelText(/^Input price/), { target: { value: "0.25" } });
+    failing = true;
+    act(() => {
+      window.dispatchEvent(new Event("visibilitychange"));
+    });
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    });
+    expect(screen.getByLabelText(/^Input price/)).toHaveProperty("value", "0.25");
   });
 
   it("says a tried agent stays where it is tried", async () => {

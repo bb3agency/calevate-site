@@ -42,7 +42,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.extraction import ExtractionField
 from whyb_shared.lead_fields import business_only
 
-from apps.api.agents import agent_pass
+from apps.api.agents import agent_pass, caller_help
 from apps.api.agents.agent_pass import dead_sql
 from apps.api.agents.draft_checks import normalise
 from apps.api.agents.models import MAX_DISMISSED_SUGGESTIONS
@@ -233,16 +233,19 @@ async def queue_pass(
 async def queue_job(session: AsyncSession, kind: JobKind, job_id: UUID) -> bool:
     """`queue_pass` for one job whose aim or script just changed, or that was just made: an
     empty list gets its starting set suggested, a full one is checked against the new aim.
-    The details the job's request names are offered at once (`offer_request_details`)."""
+    The details the job's request names are offered at once (`offer_request_details`), and
+    whether its agent walks callers through their phone is judged again: the job's script
+    and aim are what says so (`agents/caller_help`)."""
     sql = (
-        "SELECT tenant_id FROM campaigns WHERE id = :jid"
+        "SELECT tenant_id, agent_id FROM campaigns WHERE id = :jid"
         if kind == "campaign"
-        else "SELECT tenant_id FROM inbound_lines WHERE id = :jid"
+        else "SELECT tenant_id, agent_id FROM inbound_lines WHERE id = :jid"
     )
-    tenant_id = (await session.execute(text(sql), {"jid": job_id})).scalar()
-    if tenant_id is None:
+    owner = (await session.execute(text(sql), {"jid": job_id})).first()
+    if owner is None:
         return False
-    tenant = UUID(str(tenant_id))
+    tenant = UUID(str(owner[0]))
+    await caller_help.queue_pass(session, tenant_id=tenant, agent_id=UUID(str(owner[1])))
     # The details the owner's own request names are offered by code, ahead of the pass and
     # whatever gates it. Imported here: the worker module imports this one.
     from apps.workers.field_suggestions import offer_request_details

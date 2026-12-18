@@ -83,18 +83,23 @@ export function WhatsAppSection({
   const overview = useWhatsApp(session);
   const [choice, setChoice] = useState<SignupChoice | null>(null);
   const [showKeys, setShowKeys] = useState(false);
-  const [connected, setConnected] = useState<WhatsAppConnected | null>(null);
+  const [pin, setPin] = useState<string | null>(null);
+  // Connecting registers the number, and so does the set-up step after it when Meta refused
+  // the first try: whichever did it carries the PIN once. An answer without one keeps the last.
+  const keepPin = (result: WhatsAppConnected) => {
+    if (result.pin) setPin(result.pin);
+  };
 
   if (overview.isPending) {
     return (
-      <Section title="WhatsApp from your own number" headingLevel={2}>
+      <Section panel title="WhatsApp from your own number">
         <Skeleton rows={3} />
       </Section>
     );
   }
   if (overview.isError) {
     return (
-      <Section title="WhatsApp from your own number" headingLevel={2}>
+      <Section panel title="WhatsApp from your own number">
         <ProblemNotice error={overview.error} onRetry={() => void overview.refetch()} />
       </Section>
     );
@@ -105,23 +110,30 @@ export function WhatsAppSection({
 
   return (
     <Section
+      panel
       title="WhatsApp from your own number"
-      headingLevel={2}
       description="Send confirmations and payment links during calls."
     >
       <div className="space-y-8">
-        {connected?.pin && (
+        {pin && (
           <NoticeBox tone="ok" title="Save your WhatsApp PIN now" role="status">
             <span className="block">
               Your number&rsquo;s two-step PIN is{" "}
-              <strong className="font-mono text-ink tabular-nums tracking-[0.2em]">{connected.pin}</strong>. Keep it
+              <strong className="font-mono text-ink tabular-nums tracking-[0.2em]">{pin}</strong>. Keep it
               safe. We can&rsquo;t show it again.
             </span>
           </NoticeBox>
         )}
 
         {live.map((account) => (
-          <ConnectedAccount key={account.id} session={session} account={account} canWrite={canWrite} paymentUrl={setup.payment_method_url} />
+          <ConnectedAccount
+            key={account.id}
+            session={session}
+            account={account}
+            canWrite={canWrite}
+            paymentUrl={setup.payment_method_url}
+            onFinished={keepPin}
+          />
         ))}
 
         {live.length === 0 && (
@@ -169,7 +181,7 @@ export function WhatsAppSection({
                 choice={choice}
                 pricingUrl={setup.pricing_url}
                 onBack={() => setChoice(null)}
-                onConnected={setConnected}
+                onConnected={keepPin}
                 onShowKeys={() => setShowKeys(true)}
               />
             )}
@@ -363,11 +375,14 @@ function ConnectedAccount({
   account,
   canWrite,
   paymentUrl,
+  onFinished,
 }: {
   session: Session;
   account: WhatsAppAccount;
   canWrite: boolean;
   paymentUrl: string;
+  /** The set-up step answered: it may carry the number's PIN, which is shown once. */
+  onFinished: (result: WhatsAppConnected) => void;
 }) {
   const finish = useFinishWhatsApp(session);
   const disconnect = useDisconnectWhatsApp(session);
@@ -406,7 +421,7 @@ function ConnectedAccount({
         <div className="flex min-w-0 items-start gap-4">
           <IconTile service="whatsapp" />
           <div className="min-w-0">
-            <p className="text-body font-medium text-ink [overflow-wrap:anywhere]">
+            <p className="text-body font-semibold text-ink [overflow-wrap:anywhere]">
               {account.verified_name ?? "Your WhatsApp"}
             </p>
             <p className="text-meta text-ink-muted">
@@ -435,14 +450,20 @@ function ConnectedAccount({
               </p>
               <ActionButton
                 variant="secondary-sm"
-                status={finishFeedback.status}
+                // Answered, with a step still refused by Meta: not a finished set-up.
+                status={finish.data?.failed_step ? "idle" : finishFeedback.status}
                 disabled={!canWrite}
-                onClick={() => finishFeedback.run(account.id)}
+                onClick={() => finish.mutate(account.id, { onSuccess: onFinished })}
                 pendingLabel="Trying again…"
                 successLabel="Finished"
               >
                 Finish set-up
               </ActionButton>
+              {finish.data?.failed_step && (
+                <p role="status" className="text-body text-warn">
+                  Meta still refused one step. Try again in a few minutes.
+                </p>
+              )}
               {finish.isError && <ProblemNotice error={finish.error} />}
             </div>
           )}

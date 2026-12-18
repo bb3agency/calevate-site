@@ -304,7 +304,7 @@ async def test_a_deactivated_person_s_queued_job_does_not_run() -> None:
             {"id": _user_of(token)},
         )
     outcome = await run_copilot_job({}, {"job_id": str(job.id), "tenant_id": str(tenant_id)})
-    assert outcome == "member_gone"
+    assert outcome == "copilot_job_member_gone"
     async with tenant_session(tenant_id) as session:
         assert await jobs.job_status(session, job_id=job.id) == "failed"
 
@@ -380,3 +380,117 @@ async def test_a_task_that_wrote_no_answer_says_what_happened(
         row = await jobs.read_job(session, job_id=job.id, user_id=_user_of(token))
     assert row is not None
     assert row.result == ("Ravi is now Hot." if acted else "The task finished. It changed nothing.")
+
+
+async def test_a_tasks_steps_are_written_in_the_persons_words(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The task list shows each stored step as it is, so it must not be the lookup's code name."""
+    from collections.abc import AsyncIterator
+
+    from tests.conftest import turn_pip_on_for_tests
+
+    from apps.workers import chat, copilot_jobs
+
+    tenant_id, _slug, token = await _make_tenant()
+    await turn_pip_on_for_tests(tenant_id)
+    job = await _job(tenant_id, token)
+    call = chat.ToolCall(id="c", name="calls_recent", arguments="{}")
+
+    async def looked(*_args: object, **_kwargs: object) -> AsyncIterator[service.CopilotEvent]:
+        yield service.CopilotEvent(
+            step=service._step_end(call, status="done", detail="4 calls.", started_at=None)
+        )
+        yield service.CopilotEvent(text="Done.")
+
+    monkeypatch.setattr(service, "run_copilot", looked)
+    await copilot_jobs.run_copilot_job({}, {"job_id": str(job.id), "tenant_id": str(tenant_id)})
+    async with tenant_session(tenant_id) as session:
+        row = await jobs.read_job(session, job_id=job.id, user_id=_user_of(token))
+    assert row is not None
+    (entry,) = row.progress
+    assert "calls_recent" not in entry["text"] and entry["text"].endswith(": 4 calls.")
+
+
+@pytest.mark.parametrize(
+    ("meanwhile", "code"),
+    [
+        ("pip_off", "copilot_consent_required"),
+        ("account_closed", "copilot_job_member_gone"),
+        ("person_removed", "copilot_job_member_gone"),
+    ],
+)
+async def test_a_running_task_stops_when_the_account_no_longer_allows_it(
+    monkeypatch: pytest.MonkeyPatch, meanwhile: str, code: str
+) -> None:
+    """A task runs for minutes. FAILS IF: the owner turning Pip off, the account closing or
+    the person being removed in that time lets it go on sending the account's data to the
+    models and changing things."""
+    from collections.abc import AsyncIterator
+
+    from tests.conftest import turn_pip_on_for_tests
+
+    from apps.api.copilot.consent import withdraw_consent
+    from apps.api.copilot.schemas import CopilotStepEvent
+    from apps.workers import copilot_jobs
+
+    tenant_id, _slug, token = await _make_tenant()
+    await turn_pip_on_for_tests(tenant_id)
+    job = await _job(tenant_id, token)
+    asked_again: list[bool] = []
+
+    async def _run(*_args: object, **_kwargs: object) -> AsyncIterator[service.CopilotEvent]:
+        async with tenant_session(tenant_id) as session:
+            if meanwhile == "pip_off":
+                await withdraw_consent(
+                    session, tenant_id=tenant_id, user_id=_user_of(token), ip=None
+                )
+            elif meanwhile == "account_closed":
+                await session.execute(
+                    text("UPDATE organizations SET status = 'churned' WHERE id = :t"),
+                    {"t": tenant_id},
+                )
+            else:
+                await session.execute(
+                    text("DELETE FROM memberships WHERE user_id = :u"), {"u": _user_of(token)}
+                )
+        yield service.CopilotEvent(
+            step=CopilotStepEvent(
+                id="1", tool="leads_search", args="", label="Looked at leads", status="done"
+            )
+        )
+        asked_again.append(True)
+        yield service.CopilotEvent(text="the next answer")
+
+    monkeypatch.setattr(service, "run_copilot", _run)
+    payload = {"job_id": str(job.id), "tenant_id": str(tenant_id)}
+    assert await copilot_jobs.run_copilot_job({}, payload) == "failed"
+    assert asked_again == []
+    async with tenant_session(tenant_id) as session:
+        row = await jobs.read_job(session, job_id=job.id, user_id=_user_of(token))
+    assert row is not None and row.error_code == code and row.result
+    # Delivered a second time, it does nothing: the row has ended.
+    assert await copilot_jobs.run_copilot_job({}, payload) == "not_queued"
+
+
+async def test_a_closed_accounts_queued_ai_work_is_refused() -> None:
+    """The background work that reads an account's content asks one of these two questions
+    before it pays a model. FAILS IF: it goes on after the account closed."""
+    from tests.conftest import turn_pip_on_for_tests
+
+    from apps.api.billing.ai_quota import require_ai_assist
+    from apps.api.copilot.consent import account_content_may_reach_models
+    from apps.api.core.errors import ProblemError
+
+    tenant_id, _slug, _token = await _make_tenant()
+    await turn_pip_on_for_tests(tenant_id)
+    async with tenant_session(tenant_id) as session:
+        await require_ai_assist(session, tenant_id=tenant_id)
+        assert await account_content_may_reach_models(session, tenant_id=tenant_id)
+        await session.execute(
+            text("UPDATE organizations SET status = 'churned' WHERE id = :t"), {"t": tenant_id}
+        )
+        with pytest.raises(ProblemError) as refused:
+            await require_ai_assist(session, tenant_id=tenant_id)
+        assert refused.value.code == "account_closed"
+        assert not await account_content_may_reach_models(session, tenant_id=tenant_id)

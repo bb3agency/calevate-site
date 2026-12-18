@@ -1,7 +1,10 @@
 "use client";
 
-import { PageHeader } from "@/components/console/pageHeader";
-import { NoticeBox, PRIMARY_BUTTON_SM, ProblemNotice, Skeleton } from "@/components/ui";
+import { PageTop } from "@/components/console/pageTop";
+import { InOrder, PageColumns, PageStack, Panel } from "@/components/console/panel";
+import { Section } from "@/components/console/section";
+import { StatusPill } from "@/components/console/statusPill";
+import { ProblemNotice, SECONDARY_BUTTON, Skeleton } from "@/components/ui";
 import { usePeRegistration } from "@/lib/api/dltRegistration";
 import { useCallingNumbers } from "@/lib/api/autodialerNotice";
 import { useActAccess, useWriteAccess, type WriteAccess } from "@/lib/api/hooks";
@@ -89,50 +92,107 @@ export default function VerifyBusinessPage() {
   // "Confirm it" and "Accept the pledge" elsewhere name a section further down this page.
   useScrollToHash(!kyc.isLoading && !pledge.isLoading && !declaration.isLoading);
 
-  if (kyc.isLoading || pledge.isLoading) return <Skeleton rows={8} />;
+  if (kyc.isLoading || pledge.isLoading)
+    return (
+      <Panel>
+        <Skeleton rows={8} />
+      </Panel>
+    );
+
+  const statuses = record ? stepStatuses(record, pledge.data) : [];
+  const next = statuses.find((step) => step.state === "todo");
+  // Calls are stopped until the numbers are confirmed: that is the first thing to do, so it
+  // leads the main column instead of standing beside it.
+  const numbersStopCalls =
+    declaration.data?.enforced === true &&
+    declaration.data.blocker != null &&
+    declaration.data.blocker.rule !== "a2p_declaration_not_yet_effective";
+  const callingNumbers = <CallingNumbers pageFacts={pageFacts} />;
 
   return (
-    <div className="max-w-3xl space-y-8 pb-12">
-      <PageHeader
-        description="Finish these steps to make outgoing calls."
+    <PageStack>
+      <PageTop
+        summary={
+          <>
+            Finish these steps to make outgoing calls.
+            {record ? (
+              <>
+                {" "}
+                <b>
+                  {statuses.filter((step) => step.state === "done").length} of {statuses.length} steps done.
+                </b>
+              </>
+            ) : null}
+          </>
+        }
+        // A jump on this page stays quiet: the filled button is the step's own.
+        actions={
+          next ? (
+            <a href={`#step-${next.id}`} className={SECONDARY_BUTTON}>
+              Go to step {next.number}
+            </a>
+          ) : undefined
+        }
       />
-      <div className="space-y-3">
+      <Panel className="space-y-3 empty:hidden">
         <DigiLockerReturn session={session} />
         {kyc.error || !record ? (
           <ProblemNotice
             error={kyc.error ?? new Error("The verification record did not load.")}
             onRetry={() => void kyc.refetch()}
           />
-        ) : (
-          <OutgoingSummary record={record} pledge={pledge.data} open={outgoingOpen} />
-        )}
+        ) : null}
         {trialLocked ? (
           <TrialLockNotice
             lock="kyc"
             body={pledge.data?.is_current === false ? TRIAL_LOCK_COPY.kyc.pledgeDueBody : undefined}
           />
         ) : null}
-      </div>
-      {record && (
-        <VerificationSteps
-          session={session}
-          record={record}
-          pledge={pledge.data}
-          pledgeError={pledge.error}
-          onPledgeRetry={() => void pledge.refetch()}
-          access={access}
-        />
-      )}
-      <CallingNumbers pageFacts={pageFacts} />
-      <PhoneNumbersNext />
-      {dlt.error ? (
-        <ProblemNotice error={dlt.error} onRetry={() => void dlt.refetch()} />
-      ) : (
-        // Only a registration somebody filed: since D-692 none is needed to call.
-        dlt.data?.recorded && <DltDetails registration={dlt.data} />
-      )}
+      </Panel>
+      <PageColumns
+        mixed
+        // "Incoming calls still work" is read before the steps, by a screen reader too.
+        sideFirst
+        side={
+          <>
+            {record ? (
+              <InOrder place={1}>
+                <OutgoingSummary record={record} pledge={pledge.data} open={outgoingOpen} />
+              </InOrder>
+            ) : null}
+            {numbersStopCalls ? null : <InOrder place={4}>{callingNumbers}</InOrder>}
+            <InOrder place={5}>
+              <PhoneNumbersNext />
+            </InOrder>
+            <InOrder place={6}>
+              {dlt.error ? (
+                <Panel>
+                  <ProblemNotice error={dlt.error} onRetry={() => void dlt.refetch()} />
+                </Panel>
+              ) : (
+                // Only a registration somebody filed: since D-692 none is needed to call.
+                dlt.data?.recorded && <DltDetails registration={dlt.data} />
+              )}
+            </InOrder>
+          </>
+        }
+      >
+        {numbersStopCalls ? <InOrder place={2}>{callingNumbers}</InOrder> : null}
+        {record && (
+          <InOrder place={3}>
+            <VerificationSteps
+              session={session}
+              record={record}
+              pledge={pledge.data}
+              pledgeError={pledge.error}
+              onPledgeRetry={() => void pledge.refetch()}
+              access={access}
+            />
+          </InOrder>
+        )}
+      </PageColumns>
       <AboutVerification record={record} outgoingOpen={outgoingOpen === true} />
-    </div>
+    </PageStack>
   );
 }
 
@@ -180,8 +240,8 @@ function wasOpen(record: KycRecord, pledge: OutboundPledge | undefined): boolean
 }
 
 /**
- * Where outgoing calls stand, first on the page: open, or paused with the one next thing and
- * a jump to it. Inbound is said before the verdict, because "paused" read alone sounds like
+ * Where outgoing calls stand: open, or paused with the one next thing (the page's top carries
+ * the jump to it). Inbound is said before the verdict, because "paused" read alone sounds like
  * the phone line is down.
  */
 function OutgoingSummary({
@@ -197,26 +257,28 @@ function OutgoingSummary({
   if (open) {
     const checked = describeVerification(record);
     return (
-      <NoticeBox tone="ok" title="Outgoing calls are open">
-        Verified, and the pledge is accepted.{checked ? ` ${checked}` : ""}
-      </NoticeBox>
+      <Section panel title="Outgoing calls are open" action={<StatusPill tone="ok">Open</StatusPill>}>
+        <p className="text-body text-ink-muted">
+          Verified, and the pledge is accepted.{checked ? ` ${checked}` : ""}
+        </p>
+      </Section>
     );
   }
   const next = stepStatuses(record, pledge).find((step) => step.state === "todo");
   const verdict = record.is_verified ? null : verdictCopy(record);
+  const paused = wasOpen(record, pledge);
+  const refused = record.status === "rejected" && !record.is_verified;
   return (
-    <NoticeBox
-      tone={record.status === "rejected" && !record.is_verified ? "stop" : "warn"}
-      title={wasOpen(record, pledge) ? "Outgoing calls are paused" : "Outgoing calls open after these steps"}
+    <Section
+      panel
+      title={paused ? "Outgoing calls are paused" : "Outgoing calls open after these steps"}
       action={
-        next && (
-          <a href={`#step-${next.id}`} className={PRIMARY_BUTTON_SM}>
-            Go to step {next.number}
-          </a>
-        )
+        <StatusPill tone={paused || refused ? "stop" : "warn"}>
+          {refused ? "Not accepted" : paused ? "Paused" : "Not open yet"}
+        </StatusPill>
       }
     >
-      <div className="space-y-1.5">
+      <div className="space-y-1.5 text-body text-ink">
         <p>Incoming calls still work.</p>
         {verdict && (
           <p>
@@ -235,6 +297,6 @@ function OutgoingSummary({
             : "Nothing to do. We will tell you when it is reviewed."}
         </p>
       </div>
-    </NoticeBox>
+    </Section>
   );
 }

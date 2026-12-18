@@ -143,6 +143,21 @@ async def test_hangs_up_after_its_goodbye(stand: Stand) -> None:
     assert len(call.asked) == 1, "the goodbye is said once"
 
 
+async def test_a_model_that_hangs_up_twice_without_a_goodbye_is_not_asked_for_ever(
+    stand: Stand,
+) -> None:
+    key, call = stand.call(
+        *(Reply(calls=[("end_call", {})]) for _ in range(6)), words=("that is all",)
+    )
+    phone = await stand.phone(key)
+    await phone.until_agent_stops()
+    phone.say(0.6)
+    await asyncio.wait_for(phone.closed.wait(), 10)
+    report = await report_of(call)
+    assert (report["end_reason"], report["cut_off"]) == ("agent_finished", False)
+    assert len(call.asked) == 2, "asked once for the goodbye it left out"
+
+
 async def test_a_caller_with_one_more_thing_keeps_the_line(stand: Stand) -> None:
     bye = Reply(["Thank you, goodbye."], calls=[("end_call", {})])
     key, call = stand.call(bye, "We are on Main Road.", words=("that is all", "wait where are you"))
