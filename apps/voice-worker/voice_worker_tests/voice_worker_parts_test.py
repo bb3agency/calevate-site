@@ -469,6 +469,8 @@ async def test_a_last_line_the_stand_in_said_is_counted_as_the_stand_ins(
     conductor._last_line = line
     await conductor._last_words()
     assert (ledger.spend.stand_in_characters, ledger.spend.spoken_characters) == (len(line), 0)
+    # Said over plain HTTP, out of sight of Pipecat's count of the voice.
+    assert ledger.side_spend == ledger.spend
     # A Sarvam agent's own voice saying it is no stand-in.
     clear = await providers.last_words(cfg, a_session("te-IN", "sarvam"), line)
     assert clear is not None and not clear.stand_in

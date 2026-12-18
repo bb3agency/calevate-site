@@ -1754,6 +1754,48 @@ async def test_counts_the_providers_disagree_with_are_alarmed_past_the_tolerance
     assert len([r for r in raised if r["code"] == "voice_count_variance"]) == 1
 
 
+async def test_what_the_loop_asked_directly_is_left_out_of_the_check_and_still_costed(
+    place: Place, loop: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Of `a_report`'s 900 input tokens and 80 characters, a mailbox check and two turn checks
+    took 540 tokens and a last line over HTTP 20 characters, none of which Pipecat saw."""
+    raised: list[dict[str, Any]] = []
+    monkeypatch.setattr(
+        service, "alert", lambda stage, code, **kw: raised.append({"code": code, **kw})
+    )
+    monkeypatch.setattr(get_settings(), "provider_count_tolerance_pct", 10)
+    side = CallSpend(input_tokens=540, output_tokens=24, spoken_characters=20)
+    theirs = CallSpend(input_tokens=360, output_tokens=16, spoken_characters=60, heard_seconds=20)
+    handle = await dial(place)
+    await open_placed(loop, handle)
+    assert (await report(loop, handle, service_spend=theirs, side_spend=side)).status_code == 200
+    assert [r for r in raised if r["code"] == "voice_count_variance"] == []
+    call = await PipecatEngine().get_execution(handle)
+    assert call.llm_usage is not None and call.llm_usage.input_tokens == 900
+    assert call.llm_usage.output_tokens == 40 and call.tts_characters == 80
+
+    # A real gap still rings: ours through the services is half of theirs.
+    short = await dial(place)
+    await open_placed(loop, short)
+    halved = theirs.model_copy(update={"input_tokens": 720})
+    await report(loop, short, service_spend=halved, side_spend=side)
+    gaps = [r for r in raised if r["code"] == "voice_count_variance"]
+    assert [r["episode"] for r in gaps] == ["voice_count:input_tokens"]
+    assert "counted 360 model input tokens through the providers' services" in gaps[0]["detail"]
+
+
+async def test_a_report_from_a_loop_without_the_side_count_is_still_taken(
+    place: Place, loop: httpx.AsyncClient
+) -> None:
+    handle = await dial(place)
+    await open_placed(loop, handle)
+    body = a_report(await records.read_call(handle)).model_dump(mode="json")
+    body.pop("side_spend")
+    assert (await loop.post(f"{SESSIONS_PATH}/{handle}/end", json=body)).status_code == 200
+    call = await PipecatEngine().get_execution(handle)
+    assert call.terminal and call.llm_usage and call.llm_usage.input_tokens == 900
+
+
 async def test_a_report_about_another_call_changes_nothing(
     place: Place, loop: httpx.AsyncClient
 ) -> None:

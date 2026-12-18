@@ -302,6 +302,7 @@ def test_a_call_in_parts_adds_its_counts_and_keeps_why_with_what_failed() -> Non
         answered_by="person",
         keypad_entries=2,
         service_spend=CallSpend(input_tokens=100, spoken_characters=40),
+        side_spend=CallSpend(input_tokens=300),
         service_timings=[_timed("thinking", "ttfb", 3, 300, 500, 700)],
     )
     second = _part(
@@ -314,7 +315,11 @@ def test_a_call_in_parts_adds_its_counts_and_keeps_why_with_what_failed() -> Non
             _timed("speaking", "ttfb", 2, 200, 250, 260),
         ],
     )
-    third = _part(120, service_spend=CallSpend(input_tokens=50, heard_seconds=4.5))
+    third = _part(
+        120,
+        service_spend=CallSpend(input_tokens=50, heard_seconds=4.5),
+        side_spend=CallSpend(input_tokens=120, spoken_characters=9),
+    )
     whole = one_report([third, first, second])
     assert (whole.failed_provider, whole.failure_category) == ("speaking", "quota")
     assert whole.answered_by == "person"
@@ -322,6 +327,7 @@ def test_a_call_in_parts_adds_its_counts_and_keeps_why_with_what_failed() -> Non
     assert whole.service_spend == CallSpend(
         input_tokens=150, spoken_characters=40, heard_seconds=4.5
     )
+    assert whole.side_spend == CallSpend(input_tokens=420, spoken_characters=9)
     speaking, thinking = whole.service_timings
     # Count-weighted median; the highest part's p90, which the call's cannot exceed.
     assert (thinking.part, thinking.count, thinking.median_ms) == ("thinking", 4, 375)
@@ -333,3 +339,4 @@ def test_a_call_in_parts_none_of_which_failed_or_counted_says_so() -> None:
     whole = one_report([_part(30), _part(60)])
     assert (whole.failed_provider, whole.failure_category, whole.answered_by) == ("", "", "")
     assert whole.service_spend is None and whole.service_timings == []
+    assert whole.side_spend is None

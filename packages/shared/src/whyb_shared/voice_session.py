@@ -448,6 +448,11 @@ class CallReport(BaseModel):
     service_timings: list[ServiceTiming] = Field(default_factory=list, max_length=12)
     #: What the providers' own services counted, to check `spend` against. None when nothing was.
     service_spend: CallSpend | None = None
+    #: The part of `spend` asked of a provider directly, outside the Pipecat services whose
+    #: metrics make `service_spend`: the turn check and the mailbox check (`Thinking.answer_once`)
+    #: and a last line said over plain HTTP. The call is costed on the whole of `spend`; only the
+    #: check against `service_spend` takes this off. None from a loop that predates it.
+    side_spend: CallSpend | None = None
     #: On a call we placed and checked: whether a person or a machine answered.
     answered_by: Literal["person", "machine", ""] = ""
     #: Keys the caller pressed during the call, counted and never listed.

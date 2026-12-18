@@ -102,6 +102,7 @@ def one_report(reports: Sequence[CallReport]) -> CallReport:
     # another part would describe a failure of something else.
     failed = next((report for report in ordered if report.failed_provider), None)
     counted = [report.service_spend for report in ordered if report.service_spend is not None]
+    sides = [report.side_spend for report in ordered if report.side_spend is not None]
     return last.model_copy(
         update={
             "answered_at": min(report.answered_at for report in ordered),
@@ -122,6 +123,7 @@ def one_report(reports: Sequence[CallReport]) -> CallReport:
             # Over the parts whose providers counted anything; each part is checked against its
             # own count when it reports (`worker/voice_service`), so the sum is for reading.
             "service_spend": _summed(counted) if counted else None,
+            "side_spend": _summed(sides) if sides else None,
             # Decided once, when the line was answered; a part after a hand-over has no check.
             "answered_by": next(
                 (report.answered_by for report in ordered if report.answered_by), ""

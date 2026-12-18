@@ -1105,22 +1105,34 @@ def _count_gaps(ours: CallSpend, theirs: CallSpend, tolerance_pct: int) -> dict[
     return gaps
 
 
+def _through_the_services(report: CallReport) -> CallSpend:
+    """`spend` less what the loop asked of a provider directly (`side_spend`), which the
+    services' own counts never saw: the part of ours that theirs can be held to."""
+    side = report.side_spend
+    if side is None:
+        return report.spend
+    return CallSpend.model_validate(
+        {name: max(getattr(report.spend, name) - getattr(side, name), 0) for name in _COUNTED}
+    )
+
+
 def _alarm_on_counts(report: CallReport, ids: dict[str, str]) -> None:
     """Our loop's counts are what the call is metered and costed on; the providers' services
     count the same things for themselves. A gap is a count one of them missed, and ours missing
     one is a call costed short (hard rule 7)."""
     if report.service_spend is None:
         return
+    ours = _through_the_services(report)
     tolerance = get_settings().provider_count_tolerance_pct
-    for name, gap in _count_gaps(report.spend, report.service_spend, tolerance).items():
+    for name, gap in _count_gaps(ours, report.service_spend, tolerance).items():
         alert(
             "CORE_LOGIC",
             "voice_count_variance",
-            detail=f"on a call our loop counted {getattr(report.spend, name)} "
-            f"{_COUNTED[name]} and the provider's own service counted "
-            f"{getattr(report.service_spend, name)}, {gap}% apart, more than the {tolerance}% "
-            "allowed. Tokens and characters are costed from our count: find which side missed "
-            "some in the call service's log before trusting that call's cost.",
+            detail=f"on a call our loop counted {getattr(ours, name)} "
+            f"{_COUNTED[name]} through the providers' services and the provider's own service "
+            f"counted {getattr(report.service_spend, name)}, {gap}% apart, more than the "
+            f"{tolerance}% allowed. Tokens and characters are costed from our count: find which "
+            "side missed some in the call service's log before trusting that call's cost.",
             episode=f"voice_count:{name}",
             **ids,
         )
