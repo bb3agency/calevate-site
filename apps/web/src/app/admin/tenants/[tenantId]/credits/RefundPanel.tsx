@@ -340,6 +340,12 @@ function Refunded({ result, clientName }: { result: RefundResult; clientName: st
             <span className="font-semibold">Do not issue it again</span>: that would pay
             twice.
           </p>
+          {result.set_aside_inr !== null && (
+            <p className="mt-2 text-meta opacity-90">
+              {formatINRExact(result.set_aside_inr)} is set aside on this wallet now, so{" "}
+              {clientName} cannot spend it meanwhile. It comes back if the refund fails.
+            </p>
+          )}
           <p className="mt-2 text-meta opacity-90">
             Provider reference <span className="font-mono">{result.refund_id}</span>.
           </p>

@@ -38185,6 +38185,8 @@ export interface components {
              * Format: date-time
              */
             requested_at: string;
+            /** Set Aside */
+            set_aside: boolean;
         };
         /** RefundOut */
         RefundOut: {
@@ -38202,6 +38204,8 @@ export interface components {
             recorded: boolean;
             /** Refund Id */
             refund_id: string;
+            /** Set Aside Inr */
+            set_aside_inr: string | null;
         };
         /** RefusalOut */
         RefusalOut: {
@@ -45581,7 +45585,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "credited" | "refunded" | "duplicate" | "failed" | "ignored" | "authorized" | "refund_failed" | "unattributed" | "mandate" | "dispute" | "fee_paid";
+            status: "credited" | "refunded" | "duplicate" | "failed" | "ignored" | "authorized" | "refund_failed" | "refund_held" | "unattributed" | "mandate" | "dispute" | "fee_paid";
         };
         /**
          * WeekFiguresOut

@@ -58630,12 +58630,17 @@
             "format": "date-time",
             "title": "Requested At",
             "type": "string"
+          },
+          "set_aside": {
+            "title": "Set Aside",
+            "type": "boolean"
           }
         },
         "required": [
           "amount_inr",
           "requested_at",
-          "reaches_you_within_working_days"
+          "reaches_you_within_working_days",
+          "set_aside"
         ],
         "title": "RefundInFlightOut",
         "type": "object"
@@ -58687,6 +58692,18 @@
           "refund_id": {
             "title": "Refund Id",
             "type": "string"
+          },
+          "set_aside_inr": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Set Aside Inr"
           }
         },
         "required": [
@@ -58696,6 +58713,7 @@
           "recorded",
           "balance_inr",
           "bonus_clawed_back_inr",
+          "set_aside_inr",
           "processing_days"
         ],
         "title": "RefundOut",
@@ -78348,6 +78366,7 @@
               "ignored",
               "authorized",
               "refund_failed",
+              "refund_held",
               "unattributed",
               "mandate",
               "dispute",

@@ -46,7 +46,7 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 from decimal import Decimal
-from typing import Annotated
+from typing import Annotated, Final
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query, Request
@@ -65,6 +65,14 @@ from apps.api.billing.lots import read_open_lots
 from apps.api.billing.number_rental import RENTAL_CHARGE_LABEL, RENTAL_CHARGE_META_KIND
 from apps.api.billing.payments import REFUND_PROCESSING_DAYS, refunds_in_flight
 from apps.api.billing.rates import PREPAID_TIERS
+from apps.api.billing.refund_hold import (
+    REFUND_HOLD_KIND,
+    REFUND_HOLD_LABEL,
+    REFUND_HOLD_RELEASED_KIND,
+    REFUND_HOLD_RELEASED_LABEL,
+    REFUND_HOLD_SETTLED_KIND,
+    REFUND_HOLD_SETTLED_LABEL,
+)
 from apps.api.billing.service import (
     PAYMENT_REF_SQL,
     allocate_paise,
@@ -380,6 +388,9 @@ class RefundInFlightOut(Strict):
     #: The upper end of the provider's normal refund time, in working days
     #: (`payments.REFUND_PROCESSING_DAYS`), so the screen states one promise.
     reaches_you_within_working_days: int
+    #: The amount is already off the balance, held for this refund (`billing/refund_hold`).
+    #: False only for a refund asked for before refunds were held.
+    set_aside: bool
 
 
 class ReceiptOut(Strict):
@@ -605,6 +616,13 @@ def _splits_of(raw: object) -> list[dict[str, str]]:
     return splits
 
 
+REFUND_HOLD_LABELS: Final = {
+    REFUND_HOLD_KIND: REFUND_HOLD_LABEL,
+    REFUND_HOLD_SETTLED_KIND: REFUND_HOLD_SETTLED_LABEL,
+    REFUND_HOLD_RELEASED_KIND: REFUND_HOLD_RELEASED_LABEL,
+}
+
+
 def _entry_label(*, reason: str, kind: object) -> str | None:
     """The client-safe name for a row whose `reason` would mislabel it, else None.
 
@@ -619,6 +637,8 @@ def _entry_label(*, reason: str, kind: object) -> str | None:
         return PACK_BONUS_LABEL
     if reason == "bonus" and kind == PACK_BONUS_CLAWBACK_META_KIND:
         return PACK_BONUS_CLAWBACK_LABEL
+    if reason == "adjustment" and isinstance(kind, str) and kind in REFUND_HOLD_LABELS:
+        return REFUND_HOLD_LABELS[kind]
     return None
 
 
@@ -875,6 +895,7 @@ async def read_refunds_in_flight(principal: WalletRead) -> list[RefundInFlightOu
             amount_inr=to_paise(refund.amount_inr),
             requested_at=refund.requested_at,
             reaches_you_within_working_days=REFUND_PROCESSING_DAYS,
+            set_aside=refund.set_aside,
         )
         for refund in refunds
     ]

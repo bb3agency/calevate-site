@@ -92,7 +92,7 @@ Dashboard → Accounts & Settings → **Webhooks** → **+ Add New Webhook**
   `payments.SUBSCRIBED_EVENTS`):
 
   `payment.authorized`, `payment.captured`, `payment.failed`, `order.paid`,
-  `refund.processed`, `refund.failed`, `token.confirmed`, `token.rejected`,
+  `refund.created`, `refund.processed`, `refund.failed`, `token.confirmed`, `token.rejected`,
   `token.cancelled`, `token.paused`, `payment.dispute.created`, `payment.dispute.won`,
   `payment.dispute.lost`, `payment.dispute.closed`, `payment.dispute.under_review`,
   `payment.dispute.action_required`.
@@ -222,6 +222,11 @@ are ours: `no_payment_provider`, `provider_not_implemented:<name>`, `no_publisha
 Admin only, per client: `/admin/tenants/<id>/credits` → Refund. The refund goes to the
 original payment method through the Refunds API (normal speed, 5-7 working days), is recorded
 as a compensating negative entry, and is capped at the **unspent** credit of that payment.
+The amount is **set aside** off the client's balance the moment the refund is asked for
+(an `adjustment` row, "Set aside for your refund"), so it cannot be spent while Razorpay
+processes it; `refund.processed` turns it into the refund row and `refund.failed` or a
+refusal gives it back. A refund made on the Razorpay dashboard is set aside on
+`refund.created` (or by the daily reconciliation while it is pending) the same way.
 `refund.failed` fails that attempt and pages (`razorpay_refund_failed`): reissue (the next
 attempt goes out under a NEW idempotency key, so Razorpay cannot answer it with the failed
 one), or pay by bank transfer and record it. A refusal from Razorpay (4xx) fails the attempt

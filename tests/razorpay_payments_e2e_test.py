@@ -388,7 +388,11 @@ async def test_refund_failed_releases_the_claim_and_moves_no_money(
             session, tenant_id=tenant_id, payment_id=payment_id
         )
     assert left == Decimal("0")
-    assert [r[0] for r in await _ledger(tenant_id)] == ["topup"]
+    # The claim set its ₹400 aside and the failure gave it back: no refund row, and the
+    # wallet holds the whole top-up again.
+    ledger = await _ledger(tenant_id)
+    assert [r[0] for r in ledger if r[0] != "adjustment"] == ["topup"]
+    assert sum(r[1] for r in ledger) == Decimal("1000.00")
     assert any(r.__dict__.get("code") == "razorpay_refund_failed" for r in caplog.records)
 
 
@@ -1203,7 +1207,10 @@ async def test_reconciliation_releases_a_failed_refund_whose_webhook_was_lost(
             session, tenant_id=tenant_id, payment_id=payment_id
         )
     assert held == Decimal("0")
-    assert [r[0] for r in await _ledger(tenant_id)] == ["topup"], "no money moved"
+    ledger = await _ledger(tenant_id)
+    # No refund row, and the claim's set-aside is given back: the wallet holds the top-up.
+    assert [r[0] for r in ledger if r[0] != "adjustment"] == ["topup"], "no money moved"
+    assert sum(r[1] for r in ledger) == ledger[0][1]
 
     fired.clear()
     again = await reconciliation.reconcile()

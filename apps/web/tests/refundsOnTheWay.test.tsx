@@ -38,12 +38,29 @@ describe("refunds on the way", () => {
           amount_inr: "1178.50",
           requested_at: "2026-12-10T06:30:00Z",
           reaches_you_within_working_days: 7,
+          set_aside: true,
         },
       ]),
     );
     expect(await screen.findByText("Refunds on the way")).toBeTruthy();
     expect(container.textContent).toContain("₹1,178.50");
+    expect(container.textContent).toContain("Set aside from your balance.");
     expect(container.textContent).toContain("Reaches you within 7 working days.");
+  });
+
+  it("does not claim a refund asked for before refunds were held is set aside", async () => {
+    const { container } = await renderBillingHub(
+      routes([
+        {
+          amount_inr: "500.00",
+          requested_at: "2026-12-10T06:30:00Z",
+          reaches_you_within_working_days: 7,
+          set_aside: false,
+        },
+      ]),
+    );
+    expect(await screen.findByText("Refunds on the way")).toBeTruthy();
+    expect(container.textContent).not.toContain("Set aside from your balance.");
   });
 
   it("draws nothing when no refund is in flight", async () => {

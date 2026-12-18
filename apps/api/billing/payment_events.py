@@ -50,9 +50,11 @@ from apps.api.billing.payments import (
     extract_captured_payment,
     extract_refund,
     find_topup,
+    hold_dashboard_refund,
     note,
     payment_attempt_ids,
     payment_order_id,
+    release_dashboard_refund_hold,
     release_refund_claim,
 )
 from apps.api.billing.platform_fee import charge_for_order, paid_with, record_payment
@@ -75,6 +77,7 @@ EventStatus = Literal[
     "ignored",
     "authorized",
     "refund_failed",
+    "refund_held",
     "unattributed",
     "mandate",
     "dispute",
@@ -429,6 +432,49 @@ async def apply_refund_processed(
     )
 
 
+async def apply_refund_created(envelope: Any, *, event: str, event_id: str | None) -> EventResult:
+    """A refund was created. One we asked for set its credit aside when it was claimed, so
+    nothing happens. One made on the Razorpay dashboard of a top-up on this wallet has its
+    credit set aside now (`refund_hold`), so it cannot be spent while the refund processes;
+    `refund.processed` turns the hold into the refund and `refund.failed` gives it back."""
+    refund, ours = await _refund_of(envelope)
+    if ours:
+        return EventResult(status="ignored", payment_id=refund.payment_id)
+    async with tenant_session(refund.tenant_id) as session:
+        await _require_tenant(session, refund.tenant_id)
+        paid = await find_topup(session, tenant_id=refund.tenant_id, ref=refund.payment_id)
+        if paid is None:
+            # A refund of a platform-fee payment, or of a payment never credited, moves no
+            # credit; `refund.processed` refuses it and the reconciliation alarms.
+            return EventResult(status="ignored", payment_id=refund.payment_id)
+        claim = await claim_inbox_event(
+            session,
+            provider=PROVIDER,
+            event_key=event_id or f"{event}:{refund.refund_id}",
+            payload_hash=body_hash(
+                {
+                    "refund_id": refund.refund_id,
+                    "payment_id": refund.payment_id,
+                    "tenant_id": str(refund.tenant_id),
+                    "amount_inr": str(refund.amount_inr),
+                    "currency": refund.currency,
+                }
+            ),
+            event_name=event,
+        )
+        if claim.state == "duplicate":
+            return EventResult(status="duplicate", payment_id=refund.payment_id)
+        held = await hold_dashboard_refund(session, refund=refund, paid_entry_id=paid.entry_id)
+        await mark_inbox_processed(session, row_id=claim.row_id)
+        balance = await get_balance(session, tenant_id=refund.tenant_id)
+    return EventResult(
+        status="refund_held" if held else "duplicate",
+        payment_id=refund.payment_id,
+        amount_inr=to_paise(refund.amount_inr),
+        balance_inr=to_paise(balance.amount_inr),
+    )
+
+
 async def apply_refund_failed(envelope: Any) -> EventResult:
     """A refund Razorpay could not process: no money left us, so the claim it held on the
     payment's refund ceiling is failed (the next attempt gets a new key) and the admin is
@@ -444,6 +490,8 @@ async def apply_refund_failed(envelope: Any) -> EventResult:
             await release_refund_claim(
                 session, tenant_id=refund.tenant_id, refund_key=key, refund_id=refund.refund_id
             )
+        elif not ours:
+            await release_dashboard_refund_hold(session, refund=refund)
         await write_audit(
             session,
             action="refund.failed",
@@ -534,6 +582,7 @@ __all__ = [
     "apply_captured",
     "apply_dispute",
     "apply_payment_state",
+    "apply_refund_created",
     "apply_refund_failed",
     "apply_refund_processed",
     "apply_token",

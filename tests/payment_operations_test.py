@@ -565,6 +565,20 @@ class FakeApi:
     async def list_refunds(self, **_: Any) -> list[ProviderRefundRow]:
         return self.refunds
 
+    async def fetch_payment(self, payment_id: str) -> ProviderPayment:
+        """A payment this fake lists, or the 4xx the real `_send` raises for one it does
+        not know (a dashboard refund's payment is fetched by id, `reconciliation`)."""
+        found = next((p for p in self.payments if p.payment_id == payment_id), None)
+        if found is None:
+            raise ProblemError(
+                kind="dependency",
+                code="payment_provider_rejected",
+                title="x",
+                detail="x",
+                remediation="x",
+            )
+        return found
+
     async def list_settlements(self, **_: Any) -> list[ProviderSettlement]:
         return self.settlements
 
