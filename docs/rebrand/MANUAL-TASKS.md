@@ -11,18 +11,17 @@ The new web address is `whybvoice.com` (founder, 12 Dec 2026), with the same hos
 `whybvoice.com`; `runbooks/whyb-cutover.md`, "Record of the 18 Dec 2026 run", says what was done,
 what differed from the plan and what is still open. The open items below are unticked.
 
-## Do these first: they have dates
+## Do these first
 
-Updated 14 Dec 2026. Claude's reminders are set for 16 and 23 Dec at 10:00.
+Updated 18 Dec 2026, after the switch.
 
 | By | Step | Why |
 |---|---|---|
-| now | C1: send Plivo's business KYC with the new certificate, UDYAM-AP-04-0159986 | No agent can answer on Plivo without it |
-| now | A1: search the name | Before money is spent on the name |
-| the day the new certificate arrives | C1: send Plivo's business KYC with it | No agent can answer on Plivo without it |
-| 23 Dec | Ask Plivo where the KYC stands, if it is not approved | Eight days left |
-| 31 Dec | Every agent moved to Plivo (`runbooks/call-loop-progress.md`) | ThinnestAI switches off; an agent still on it answers nobody |
-| before rename day | B5, B6, B7 and B9 | The switch cannot start without them (runbook step 0) |
+| now | C1: send Plivo's business KYC with the WHYB Voice certificate, `UDYAM-AP-04-0159986` | ThinnestAI is closed on our side since 18 Dec, so no agent answers a call until our own call loop runs on Plivo (`runbooks/call-loop-progress.md`) |
+| now | The four secrets in "Still open" of the runbook record (Zoho, HubSpot, Meta app secret, WhatsApp verify token) | Until then the Zoho, HubSpot and WhatsApp connect buttons say the service is not available |
+| now | A1: search the name | Before more money is spent on the name |
+| 23 Dec | Ask Plivo where the KYC stands, if it is not approved | Every day without it is a day no call is answered |
+| when Meta answers | B7 and B9 | Our own WhatsApp messages wait on the number and the templates |
 
 ## A. Before anything is renamed
 
@@ -81,10 +80,10 @@ Updated 14 Dec 2026. Claude's reminders are set for 16 and 23 Dec at 10:00.
 - [x] **B4. Resend: `whybvoice.com` added and Verified (Claude, 18 Dec 2026).** Tokyo region and
       return path `send`, as the old domain; its records are in Cloudflare. Resend's inbound mail
       record was left out on purpose: it would take `support@` mail away from Gmail.
-      **Still yours, on rename day (runbook step 6):** the server's Resend key, `calevate-vps-prod`,
-      may only send from `calevate.tech`. In Resend > API keys > Create API key: name
-      `whyb-vps-prod`, permission Sending access, domain `whybvoice.com`. Put it in the server's
-      `.env` as `RESEND_API_KEY` yourself; never paste it in chat. Delete the old key after E2.
+      **Server key: in place since 18 Dec 2026.** The key in `/var/www/whyb/.env` sends from
+      `whybvoice.com`, and `/etc/whyb/alerts.env` carries the same key (runbook record, step 6).
+      Whenever the key changes, change it in both files. **Left:** delete the old key,
+      `calevate-vps-prod`, in Resend > API keys, after E2.
 B5, B6 and B7 must be done BEFORE rename day. From the moment the new version is on the server,
 it sends everyone back to `app.whybvoice.com` after "Sign in with Google" or after connecting
 Zoho, HubSpot or Google Calendar, even before the console is changed. A provider that does not
@@ -126,9 +125,10 @@ until E3.
       the console values and secrets, and Meta's verification answer (submitted 18 Dec, "about
       two working days").
 - [ ] **B8. Lawyer** reads the revised legal pages once, with the new enterprise on them.
-- [ ] **B9. WhatsApp templates on our own account, before rename day.** The new version uses new
-      template names, starting `whyb_` instead of `calevate_`. Meta must approve each new name
-      first, which can take up to a day. Claude gives you the wording of each.
+- [ ] **B9. WhatsApp templates on our own account.** Not done by rename day: it waits on WHYB
+      Voice's own WhatsApp number being added to the Meta app (B7). The live version uses template
+      names starting `whyb_` instead of `calevate_`, and Meta refuses a message under a name it has
+      not approved. Approval can take up to a day. Claude gives you the wording of each.
       1. Submit these to Meta under the new names and wait for Approved: `whyb_hot_lead_v1`,
          `whyb_alarm_page_v1`, `whyb_line_notice_v1`, `whyb_line_restored_v1`,
          `whyb_daily_summary_v1`, `whyb_missed_call_follow_up_v1`, `whyb_save_our_number_v1`,
@@ -136,11 +136,10 @@ until E3.
          `whyb_campaign_changed_v1`.
       2. The first five have a setting in the admin console (Ops > Config): "Hot-lead template
          name", "Alarm page template name", "Line affected template name", "Line restored template
-         name" and "Daily summary template name". If any new name is not approved by rename day,
-         type its OLD approved name into its setting first, so those messages keep going. D5 puts
-         the new name back later.
-      3. The last four have no setting. They must be approved before rename day, or those messages
-         stop until they are.
+         name" and "Daily summary template name". If a new name is still waiting while its OLD
+         name is approved on our account, type the old name into its setting, so those messages
+         go meanwhile. D5 puts the new name back later.
+      3. The last four have no setting: those messages go only once their new names are approved.
       Clients' own WhatsApp accounts need nothing: their approved templates keep their names.
 
 
@@ -148,9 +147,10 @@ until E3.
 
 - [ ] **C1. Plivo**: do the business KYC in the NEW enterprise's name. It is still to be done
       (`runbooks/plivo-founder-checklist.md` §1). **Use only the new WHYB Voice certificate** (A4).
-      Never send the Calevate one: it is being cancelled.
-      **The limit on waiting: ThinnestAI switches off on 31 Dec 2026**, and nobody's agent can answer
-      on Plivo until this KYC is approved (`runbooks/call-loop-progress.md`).
+      Never send the Calevate one: it was cancelled on 18 Dec 2026.
+      **ThinnestAI is closed on our side since 18 Dec 2026** (the runbook record, step 0), so no
+      agent answers a call until this KYC is approved and the loop is set up
+      (`runbooks/call-loop-progress.md`).
 - [ ] **C2. Bank**: current account in the new enterprise name.
 - [ ] **C3. Razorpay**: business name, KYC, settlement account, checkout name and logo. Ask
       Razorpay support whether a new enterprise needs a new account before changing anything.
@@ -238,5 +238,16 @@ deploy, the checks and the way back. Claude reads each output before the next bl
       `git remote set-url origin` on the server and this PC. GitHub redirects the old address.
 - [ ] **E7. This PC**: `docs/DEV-SETUP.md` §2, "Moving a machine to the WHYB Voice names". The folder
       `D:\Agency\calevate` can keep its name: nobody sees it, and moving it breaks every worktree.
+      The machine rulebook (`~/.claude/CLAUDE.md`) still names the `calevate-dev-*`
+      containers and the `calevate_shared` check in its success criteria; it is your file, so
+      update it when this PC moves (the package is `whyb_shared`, the dev project `whyb-dev`).
 - [ ] **E8. Storage buckets** keep their names. A bucket cannot be renamed, only copied to a new one,
       and nobody outside sees it.
+- [ ] **E9. Cloudflare, `whybvoice.com`: Email Address Obfuscation off** (find it with the
+      dashboard's search box). It rewrites every `mailto:` link in the pages Cloudflare
+      serves, so the HTML the browser gets differs from what our server rendered; React error #418
+      (a hydration mismatch) shows on `/` and `/legal/privacy` beside it. That the obfuscation
+      causes #418 is not proven: after turning it off, open both pages with the browser console
+      open and check the error is gone. The addresses are printed on the legal pages on purpose.
+- [ ] **E10. DMARC on `whybvoice.com`** is `p=none` with no report address. Add `rua=mailto:` an
+      address that receives mail, read a week or two of reports, then move to `p=quarantine`.

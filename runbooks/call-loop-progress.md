@@ -4,12 +4,15 @@ Started 13 Dec 2026 on release 0.11.0. Tick each step as it is done and delete t
 agent has moved. The full runbooks are `voice-worker.md` (the loop), `plivo-founder-checklist.md`
 (Plivo) and `engine-switch.md` section 9 (the whole order).
 
-**The date that matters: ThinnestAI switches off on 31 Dec 2026.** An agent still on it then answers
-nobody. Plivo's business KYC takes the longest and is out of our hands, so send it first.
+**ThinnestAI is already closed on our side (18 Dec 2026, at the rename, before any client was
+live):** the server's `.env` has `ENGINE=pipecat` and no `THINNEST_API_KEY`, and `closed_engines`
+is `thinnest` (`whyb-cutover.md`, record, step 0). So no agent answers a call until the steps below
+are done. Plivo's business KYC takes the longest and is out of our hands, so send it first.
 
 ## Done
 
 - [x] **0.11.0 is live** (13 Dec, commit `7045cf5ce`). Calls still go through ThinnestAI.
+- [x] **The WHYB Voice release is live** (18 Dec, commit `84416235b`), with ThinnestAI closed (above).
 - [x] **The server has room**: 33 GB of disk and about 2 GB of memory free.
 - [x] **The shared secret** is in the console and in `.env.voice` on the server, and our API accepts it.
 
@@ -69,8 +72,10 @@ Commands run on the server, logged in as `d_user`. Each is safe to run again.
 
 - [ ] **9. Switch everyone**, then the rest of `engine-switch.md` section 9.
 
-**Not yet:** do not press **This engine is gone** and do not edit the server's `.env` until section 9
-says so. Both come after every agent has moved and ThinnestAI's last recordings are copied.
+**Already done at the rename:** `engine-switch.md` section 9 steps 5 and 6 (ThinnestAI named in
+**Engines that are gone**, and `ENGINE` and `THINNEST_API_KEY` in the server's `.env`; run
+step 6's `grep` to see the other three lines are gone). Section 9 step 7, the release that drops
+ThinnestAI's tables (migration `b09d73b61bbc`), is still to ship (`whyb-cutover.md`, "Still open").
 
 ## If something is in doubt
 

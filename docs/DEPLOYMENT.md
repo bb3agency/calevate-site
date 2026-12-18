@@ -1422,15 +1422,15 @@ ranges so the raw IP serves nothing; MX/TXT/DKIM independent of proxy status.
 
 D-26 (host PG) breaks OPERATIONS §5's RPO (30 min since D-928) if we only do nightly dumps.
 
-> **STATUS (28 Oct 2026): the mechanism exists in the repo and the continuous backups have
-> never run on the VPS.** It lives in **`infra/backup/`** — read `infra/backup/README.md`
-> before this section; that file is the authority on what it does and what has never been
-> run. On the VPS on 10 Oct 2026 `systemctl list-timers 'whyb-*'` listed only
-> `whyb-hygiene.timer`: the base-backup timer is not installed, wal-g has never run, and
-> the wal-g backup bucket is being created on 29 Oct 2026 (one chain on R2, no offsite
-> bucket, D-927) (`runbooks/backup-setup-vps.md`). The only database copies that exist are
-> the `pg_dump` files taken by hand into `/var/backups/whyb` before a migration ships
-> (§4d). So the RPO below is **unmet**, and §9 step 9 is where it becomes real.
+> **STATUS: continuous backups run on the VPS; a restore has never been drilled.** The
+> mechanism lives in **`infra/backup/`** — read `infra/backup/README.md` before this section.
+> wal-g archives WAL to the R2 bucket `calevate-db-backups` and a verified base backup runs
+> nightly, since 29 Oct 2026 (one chain on R2, no offsite copy, D-927; the state of each phase
+> is at the top of `runbooks/backup-setup-vps.md`). The 18 Dec 2026 move to the WHYB Voice names
+> reinstalled the units as `whyb-basebackup` and `whyb-backup-health`, and both ran green
+> (`runbooks/whyb-cutover.md`, record, step 10). The restore drill
+> (`runbooks/backup-restore-drill.md`) has not been run, so the RPO below is configured but
+> not proven, and OPERATIONS §8 "backups verified" stays open until §9 step 9's drill passes.
 
 What is in the repo, and where:
 
@@ -2111,12 +2111,16 @@ before/after table is D-709), and log stamps read `+05:30`.
 
 ### 13.1 On the VPS — run as `d_user`, one block at a time, reading each result
 
-Nothing here has been run on the VPS. Each step prints what it changed.
+Whether these steps have been run on the VPS is not recorded anywhere in this repository,
+including the 18 Dec 2026 cutover record (`runbooks/whyb-cutover.md`): treat it as unknown.
+Step 1 changes nothing and answers it: `timedatectl` names the host zone, and the `psql` lines
+show whether Postgres already has `Asia/Kolkata`. Every step after it is safe to run again.
+Each step prints what it changed.
 
 **1. Inspect first.** Record the output; it is also the rollback reference.
 
 ```sh
-timedatectl                          # "Time zone:" line — expect Etc/UTC today
+timedatectl                          # "Time zone:" line — Etc/UTC if this section was never run
 date; date -u
 ls -l /usr/share/zoneinfo/Asia/Kolkata   # must exist (package tzdata)
 systemctl list-timers 'whyb-*' --all # NEXT/LAST instants, to compare after
