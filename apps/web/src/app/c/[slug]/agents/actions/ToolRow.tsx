@@ -15,6 +15,7 @@ import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { JsonViewer } from "@/components/arc/json-viewer";
 import { ConfirmDialog } from "@/components/confirmDialog";
 import { TEXT_ACTION, TEXT_ACTION_DANGER } from "@/components/console/section";
+import { StatusPill } from "@/components/console/statusPill";
 import { Why } from "@/components/why";
 import {
   FIELD,
@@ -55,6 +56,13 @@ const NEEDS_TEST_PHONE: readonly string[] = ["whatsapp", "payment_link", "crm", 
 
 type Panel = "test" | "runs" | "edit" | null;
 
+/** Actions that act in a connected account, and so stop when it is disconnected (the server
+ * clears `credential_id` then, and refuses the action as `no_credential`). */
+function needsAccount(tool: ActionTool): boolean {
+  if (tool.kind === "caller_lookup") return tool.provider !== "api";
+  return ["calendar", "sheets", "payment_link", "crm"].includes(tool.kind);
+}
+
 export function ToolRow({
   tool,
   agentId,
@@ -84,13 +92,33 @@ export function ToolRow({
     .filter(Boolean)
     .join(" · ");
   const toggle = (next: Panel) => setPanel((p) => (p === next ? null : next));
+  const accountless = needsAccount(tool) && tool.credential_id === null;
 
   return (
     <li className="py-3.5">
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
         <div className="min-w-0 flex-1">
-          <p className="text-body font-medium text-ink [overflow-wrap:anywhere]">{title}</p>
+          <p className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-body font-medium text-ink [overflow-wrap:anywhere]">
+            {title}
+            {accountless ? <StatusPill tone="warn">No account</StatusPill> : null}
+          </p>
           <p className="text-meta text-ink-muted">{meta}</p>
+          {accountless ? (
+            <p className="text-meta text-ink-muted">
+              <button
+                type="button"
+                className={TEXT_ACTION}
+                disabled={!editableKind}
+                onClick={() => {
+                  setManaging(true);
+                  setPanel("edit");
+                }}
+              >
+                Choose an account
+              </button>{" "}
+              <Why inline>Its account was disconnected, so it does nothing on calls.</Why>
+            </p>
+          ) : null}
         </div>
         <div className="flex items-center gap-5">
           <ToggleSwitch

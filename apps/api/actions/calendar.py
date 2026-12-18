@@ -24,7 +24,8 @@ VERIFIED-VENDOR-DOCS, read 9 Oct 2026:
     2026). A second insert under a taken id answers 409 `duplicate`, "The requested
     identifier already exists" (…/calendar/api/guides/errors, read 18 Dec 2026).
   * `GET …/calendars/{calendarId}/events/{eventId}` reads one event; `get` "always returns"
-    a deleted one, with `status: cancelled` (…/v3/reference/events, read 18 Dec 2026).
+    a deleted one, with `status: cancelled` (…/v3/reference/events, read 18 Dec 2026), and
+    `calendar.events` is among the scopes it accepts (…/reference/events/get, same day).
 
 EXTERNAL BLOCKER: nothing here is live until `GOOGLE_OAUTH_CLIENT_ID/SECRET/REDIRECT_URI`
 are set (OPERATIONS gate A-1). `calendar_configured()` gates every route so it refuses
