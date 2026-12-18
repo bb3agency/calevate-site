@@ -71,6 +71,9 @@ class CallLedger:
     context: LLMContext
     answered_at: datetime = field(default_factory=lambda: datetime.now(UTC))
     spend: CallSpend = field(default_factory=CallSpend)
+    #: What of `spend` was asked of a provider directly, which Pipecat's metrics never see
+    #: (`CallReport.side_spend`).
+    side_spend: CallSpend = field(default_factory=CallSpend)
     interruptions: int = 0
     timings: list[TurnTiming] = field(default_factory=list)
     _began: float = field(default_factory=time.monotonic)
@@ -175,13 +178,16 @@ class CallLedger:
         anchor: int,
         interruptible: bool,
         stand_in: bool = False,
+        side: bool = False,
     ) -> None:
         """`text` was handed to the voice, which bills for it whether or not it is heard. The
-        stand-in's characters are counted apart: they are another provider's, at its price."""
-        if stand_in:
-            self.spend.stand_in_characters += len(text)
-        else:
-            self.spend.spoken_characters += len(text)
+        stand-in's characters are counted apart: they are another provider's, at its price.
+        `side`: handed over outside the Pipecat voice service, which therefore never counted it."""
+        for spend in (self.spend, self.side_spend) if side else (self.spend,):
+            if stand_in:
+                spend.stand_in_characters += len(text)
+            else:
+                spend.spoken_characters += len(text)
         said = self._speech.get(key)
         if said is None:
             said = Utterance(kind=kind, interruptible=interruptible, anchor=anchor)

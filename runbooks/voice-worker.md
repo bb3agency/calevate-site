@@ -416,9 +416,11 @@ reaches the next call.
   `service_spend` (Pipecat's count of what `spend` counts). The model's and the voice's first byte
   and the hearing's processing are on **Ops → Reply times** ("Model's own first token", "Voice's
   own first audio"): beside the call's own steps, a slow turn with a quick provider is our
-  handling. Each part's `spend` is checked against its `service_spend` as it is reported, and a
-  count more than **How far our call counts may differ from the providers'** (10%) apart raises
-  `voice_count_variance`; a count a provider did not make is not compared. A failed call also says
+  handling. Each part's `spend` is checked against its `service_spend` as it is reported, less
+  its `side_spend`: what the loop asked of a provider directly, which Pipecat never counts (the turn
+  check, the mailbox check, a last line said over plain HTTP). The call is still costed on the
+  whole of `spend`. A count more than **How far our call counts may differ from the providers'**
+  (10%) apart raises `voice_count_variance`; a count a provider did not make is not compared. A failed call also says
   why: `failure_category` (`authentication`, `quota`, `connectivity`, ...), which
   `voice_provider_failed` names in its detail and splits its episodes by.
 - **A call in parts** (the caller came back from a hand-over, or their stream broke) is one report:

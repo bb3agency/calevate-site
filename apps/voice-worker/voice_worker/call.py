@@ -453,6 +453,7 @@ class Call:
             failure_category=self.conductor.failure_category,
             service_timings=self._gauges.timings() if self._gauges is not None else [],
             service_spend=self._gauges.spend() if self._gauges is not None else None,
+            side_spend=self.ledger.side_spend,
             answered_by=self.conductor.answered_by,
             keypad_entries=self._keypad.pressed if self._keypad is not None else 0,
         )

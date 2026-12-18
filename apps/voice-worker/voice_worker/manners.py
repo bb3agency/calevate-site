@@ -563,6 +563,7 @@ class Conductor:
             anchor=self._ledger.anchor(),
             interruptible=False,
             stand_in=said.stand_in,
+            side=True,
         )
         self._ledger.received(key, len(sound))
         self._ledger.synthesis_done(key)

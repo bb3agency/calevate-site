@@ -358,6 +358,32 @@ async def test_the_providers_own_times_and_counts_come_with_the_report(stand: St
     assert pipecat["spoken_characters"] > 0
 
 
+async def test_what_is_asked_outside_pipecat_is_counted_apart_from_its_count(stand: Stand) -> None:
+    """The mailbox check and the turn checks are asked of the model directly: in `spend`, which
+    the call is costed on, and in `side_spend`, because Pipecat's count never has them."""
+    key, call = stand.call(
+        words=("hello who is this", "are you open"),
+        turn_taking={"mode": "check"},
+        **PLACED,
+    )
+    call.machine.append("conversation")
+    phone = await stand.phone(key)
+    phone.say(0.8)
+    await phone.until_agent_stops(limit_s=10)
+    phone.say(0.8)
+    await phone.until_agent_speaks(limit_s=10)
+    await phone.until_agent_stops(limit_s=10)
+    await phone.hang_up()
+    report = await report_of(call)
+    assert call.machine_asked and call.checked, "both checks were asked"
+    ours, side, pipecat = report["spend"], report["side_spend"], report["service_spend"]
+    assert side["input_tokens"] == 300 * len(call.machine_asked) + 120 * len(call.checked)
+    assert side["output_tokens"] == 20 * len(call.machine_asked) + 2 * len(call.checked)
+    assert pipecat is not None and 0 < pipecat["input_tokens"] < ours["input_tokens"]
+    for name in ("input_tokens", "cached_input_tokens", "output_tokens", "spoken_characters"):
+        assert ours[name] - side[name] == pipecat[name], name
+
+
 async def test_why_a_provider_failed_is_on_the_report() -> None:
     async def nothing() -> None:
         """Nothing to do."""

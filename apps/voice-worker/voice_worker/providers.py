@@ -216,11 +216,13 @@ class Thinking(GoogleLLMService):
         )
         await super().start_llm_usage_metrics(tokens)
 
-    def _spent(self, asked: int, cached: int, answered: int) -> None:
-        spend = self._ledger.spend
-        spend.input_tokens += asked
-        spend.cached_input_tokens += cached
-        spend.output_tokens += answered
+    def _spent(self, asked: int, cached: int, answered: int, *, side: bool = False) -> None:
+        """`side`: asked outside Pipecat's request, so its usage metrics never saw it."""
+        ledger = self._ledger
+        for spend in (ledger.spend, ledger.side_spend) if side else (ledger.spend,):
+            spend.input_tokens += asked
+            spend.cached_input_tokens += cached
+            spend.output_tokens += answered
 
     async def caller_finished(self, agent: str, caller: str) -> bool:
         """Whether what the caller has said so far is a whole turn."""
@@ -263,6 +265,7 @@ class Thinking(GoogleLLMService):
                 usage.prompt_token_count or 0,
                 usage.cached_content_token_count or 0,
                 (usage.candidates_token_count or 0) + (usage.thoughts_token_count or 0),
+                side=True,
             )
         return answered.text or ""
 
