@@ -3,6 +3,11 @@
 ThinnestAI switches off on **31 December 2026**, and an agent still on it then answers nobody. This
 is everything left, in order, and who it waits for. Each step is done when its last line is true.
 
+**State on 18 Dec 2026.** ThinnestAI is already closed on our side and the WHYB Voice release
+(`84416235b`) is live (`whyb-cutover.md`, record), so no agent answers a call until our loop does.
+`call-loop-progress.md` is the live checklist; where this runbook names 0.11.0 and 0.12.0 it was
+written before that.
+
 **Which engine.** Our own call loop (`ENGINE=pipecat`, `apps/voice-worker`) with **Plivo** as the
 carrier, the founder's choice (10 Dec 2026, D-1125). Bolna stays built and tested as the backup:
 switching to it is one button (step 7). Nothing has run on a real account yet: the loop, both
@@ -44,12 +49,13 @@ Plivo sub-accounts: papers and numbers are filed on the main account, and work t
   (`own-loop-findings/2026-12-02/plivo/voice-agents_audio-streaming_concepts_audio-streaming-guide.md`).
   Whether the account needs anything else switched on is not established: the first call in step 4
   shows it.
-- **Where the loop runs.** Either:
-  - **our own server**: `voice-worker.md`, "Start it on our own server". Today's server takes 10 calls
-    at once beside everything else on it; a CPU of its own takes 20 (`VOICE_MAX_CALLS`); or
-  - **Pipecat Cloud** in Mumbai (`ap-south`): `voice-worker.md`, "Start it on Pipecat Cloud". It needs
-    our account there, the deploy script cannot deploy it, and its console page comes with 0.12.0. So the
-    switch is made with the loop on our own server, and it can move afterwards.
+- **Where the loop runs.** Production is set up for **our own server** (`whyb-cutover.md`, record of
+  18 Dec 2026: the console's address is `wss://voice.whybvoice.com`); what is left there is
+  `call-loop-progress.md`, steps 4 to 6, then `voice-worker.md`, "Before the first real call". Today's
+  server takes 10 calls at once beside everything else on it; a CPU of its own takes 20
+  (`VOICE_MAX_CALLS`). **Pipecat Cloud** in Mumbai (`ap-south`) stays the alternative and is not set
+  up: it needs our account there, and the deploy script cannot deploy it (`voice-worker.md`, "Start it
+  on Pipecat Cloud"). The loop can move there later with a change of address in the console.
 
   Either way the audio must end in India: Plivo refuses a call whose sound ends elsewhere (hang-up cause
   2070 on the Voice API, `carriers.md`). This says what is still missing on our own server, at any point:

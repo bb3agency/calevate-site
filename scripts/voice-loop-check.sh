@@ -181,6 +181,32 @@ if [[ -z "$NEXT" && -n "$domain" ]]; then
   fi
 fi
 
+# A carrier opens a WebSocket, which a plain GET of /healthz does not prove: Cloudflare can
+# challenge or refuse the upgrade, and nginx can fail to pass it on. 101 is the loop accepting it;
+# with no carrier's first words it closes the socket after a few seconds and logs `not_a_call`.
+opens() {
+  curl -sS -o /dev/null -w '%{http_code}' --http1.1 --max-time 4 \
+    -H 'Connection: Upgrade' -H 'Upgrade: websocket' -H 'Sec-WebSocket-Version: 13' \
+    -H 'Sec-WebSocket-Key: d2h5Yi12b2ljZS1jaGVjaw==' "$@" 2>/dev/null
+}
+if [[ -z "$NEXT" && -n "$domain" ]]; then
+  public="$(opens "https://$name/ws/plivo")"
+  if [[ "$public" == 101 ]]; then
+    ok "a call's WebSocket opens at wss://$name/ws/plivo"
+  else
+    # The same opening through nginx alone says which side refuses it. `-k`: the certificate was
+    # checked above, and the origin certificate is not one curl trusts.
+    origin="$(opens -k --resolve "$name:443:127.0.0.1" "https://$name/ws/plivo")"
+    if [[ "$origin" == 101 ]]; then
+      missing "wss://$name/ws/plivo does not open through Cloudflare (HTTP ${public:-none}); through nginx here it does" \
+        "in Cloudflare: Network, WebSockets on; Security, Bots, Bot Fight Mode off; the rule \"Machine traffic - never challenge\" covers $name ($RUNBOOK, \"Before the first real call\")"
+    else
+      missing "wss://$name/ws/plivo does not open (HTTP ${public:-none}), nor through nginx here (HTTP ${origin:-none})" \
+        "sudo nginx -t, then $RUNBOOK, step 3 (the nginx line, with its settings)"
+    fi
+  fi
+fi
+
 echo
 if [[ -n "$NEXT" ]]; then
   echo "Next: $NEXT"

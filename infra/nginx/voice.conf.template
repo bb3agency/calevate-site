@@ -51,8 +51,12 @@ server {
     client_max_body_size 1k;
 
     proxy_connect_timeout 2s;
-    # Both carriers stream without a pause, silence included, so this long with nothing is a
-    # dead line. It is the gap between two reads and not the length of a call.
+    # The gap between two reads, not the length of a call. Above the loop's own judge of a dead
+    # stream (`manners.STREAM_LOST_S`, 20 s), so the loop and not nginx ends a quiet line.
+    # That carriers stream through silence is the loop's premise and not stated in Plivo's docs
+    # (own-loop-findings/2026-12-02/plivo): a real call proves it (runbooks/voice-worker.md,
+    # "Before the first real call"). Cloudflare closes an idle WebSocket after a time it does not
+    # publish (developers.cloudflare.com/network/websockets, modified 14 Aug 2026).
     proxy_send_timeout    60s;
     proxy_read_timeout    60s;
 

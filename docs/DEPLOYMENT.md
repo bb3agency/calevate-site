@@ -1113,9 +1113,14 @@ one.
 
 ### 4e. Our own call loop (`voice-worker`)
 
-Used when `ENGINE=pipecat`, the production engine (D-1125), and the loop runs on our server. The
-other place for it is Pipecat Cloud; which of the two production uses is not decided yet.
-The steps for both are in `runbooks/voice-worker.md`.
+Used when `ENGINE=pipecat`, the production engine (D-1125), and the loop runs on our server.
+**Production is set up for this host**: the console's call-loop address is
+`wss://voice.whybvoice.com`, the `voice` record and its Cloudflare rule are in place and
+`.env.voice` is in `/var/www/whyb` (`runbooks/whyb-cutover.md`, record of 18 Dec 2026). The other
+place for it is Pipecat Cloud (§4f), not set up: no account, `pcc-deploy.toml` never applied.
+D-1125 left the choice open; moving is a change of address in the console. The steps for both are
+in `runbooks/voice-worker.md`, and what proves each layer before the first real call is its
+section "Before the first real call".
 
 - **A server runs it when `.env.voice` is in the checkout.** Only a human places that file; it holds
   `WORKER_API_BASE_URL` and `WORKER_API_TOKEN`. Without it every deploy is as it was: the component is
@@ -1128,7 +1133,16 @@ The steps for both are in `runbooks/voice-worker.md`.
   told to finish its calls and leave. The deploy does not wait for that.
 - **Its public name is `voice.<domain>`** (`infra/nginx/voice.conf.template`), behind Cloudflare and
   the origin lock like the others. It needs a DNS record and a place on the certificate, and
-  `render_nginx` refuses a certificate it can read that does not hold the name.
+  `render_nginx` refuses a certificate it can read that does not hold the name. The record must
+  stay proxied: the origin certificate is one only Cloudflare trusts.
+- **The path of a call's audio**: Plivo opens `wss://voice.<domain>/ws/plivo?body=<claim>`;
+  Cloudflare passes the upgrade (WebSockets on, Bot Fight Mode off, which no rule can skip on the
+  Free plan); nginx upgrades it to `voice-a` (127.0.0.1:8200) or `voice-b` (:8201), `least_conn`,
+  retrying only the opening on the other when one refuses it (403 full or draining, 503).
+  `proxy_read_timeout` and `proxy_send_timeout` are 60 s of silence on the socket, not a call's
+  length; the loop ends a silent stream itself at 20 s. Cloudflare may restart its servers on a
+  release, which ends WebSockets (developers.cloudflare.com/network/websockets, modified 14 Aug
+  2026). The address carries the call's signed claim, so its access log is off.
 - **What it needs**: `scripts/voice-loop-check.sh` says what is missing on this server, a line each.
 - **CPU and memory**: about 145 MB at ten calls, and two processes during a deploy; §2b's 1061 MiB
   holds them. `VOICE_MEM_LIMIT` (512m) is the ceiling. It takes ten calls (`VOICE_MAX_CALLS`) and is
