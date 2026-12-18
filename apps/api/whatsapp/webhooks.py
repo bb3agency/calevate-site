@@ -199,19 +199,25 @@ def _from_change(waba_id: str, name: str, value: dict[str, Any]) -> list[WabaEve
     if name == MESSAGES:
         events: list[WabaEvent] = []
         # A message a person sent to the client's number (D-940): only that it arrived and
-        # from which number, so their Follow-up runs can stop. Its text is never read.
+        # from which number, so their Follow-up runs can stop. Its text is never read, and
+        # its id travels only as `message_ref`: the raw `wamid.` holds the number in clear
+        # and would otherwise ride the queued job. The digest still tells two replies apart.
         messages = value.get("messages")
         for message in messages if isinstance(messages, list) else []:
             sender = _id(message.get("from")) if isinstance(message, dict) else None
             if sender is None:
                 continue
+            reply_id = _s(message.get("id"), 256)
             events.append(
                 WabaEvent(
                     waba_id,
                     "reply",
                     name,
                     None,
-                    _detail(from_e164=f"+{sender}", message_id=_s(message.get("id"), 256)),
+                    _detail(
+                        from_e164=f"+{sender}",
+                        message_ref=message_ref(reply_id) if reply_id else None,
+                    ),
                 )
             )
         statuses = value.get("statuses")

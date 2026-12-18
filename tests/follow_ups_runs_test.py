@@ -19,7 +19,7 @@ from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
 from apps.api.engine import reset_engine_cache
 from apps.api.follow_ups import runner, service
-from apps.api.whatsapp.webhooks import extract_events
+from apps.api.whatsapp.webhooks import extract_events, message_ref
 from apps.workers import follow_ups as worker
 from apps.workers.callbacks import dispatch_due_callbacks
 from apps.workers.fleet_walk import FLEET_CURSOR_KEY
@@ -1337,9 +1337,11 @@ async def test_a_whatsapp_reply_becomes_an_event_that_carries_no_text() -> None:
     [event] = extract_events(payload)
     assert (event.kind, event.detail) == (
         "reply",
-        {"from_e164": "+919812345678", "message_id": "wamid.1"},
+        {"from_e164": "+919812345678", "message_ref": message_ref("wamid.1")},
     )
     assert "STOP" not in json.dumps(event.payload())
+    # The raw id encodes the sender's number; only its digest may ride the queued job.
+    assert "wamid.1" not in json.dumps(event.payload())
 
 
 # --- the workers ----------------------------------------------------------------------
