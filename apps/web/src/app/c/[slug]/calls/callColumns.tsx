@@ -322,7 +322,7 @@ export function callColumns({
     cell: (call) => {
       const source = sourceHref ? callSource(call) : null;
       return (
-        <span className="flex max-w-40 flex-col items-start text-meta text-ink-muted">
+        <span className="flex min-w-32 max-w-40 flex-col items-start text-meta text-ink-muted">
           {wayWord(call)}
           {source && sourceHref && <CallSourceLabel source={source} href={sourceHref(source)} />}
         </span>

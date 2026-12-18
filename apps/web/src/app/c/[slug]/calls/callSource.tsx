@@ -48,7 +48,7 @@ export function CallSourceLabel({ source, href }: { source: CallSource; href?: s
     <>
       <SourceIcon kind={source.kind} />
       <span className="sr-only">{SOURCE_WORD[source.kind]}:</span>{" "}
-      <span className="min-w-0 text-left [overflow-wrap:anywhere]">{source.name}</span>
+      <span className="min-w-0 break-words text-left">{source.name}</span>
     </>
   );
   if (!href) {
