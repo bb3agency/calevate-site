@@ -1654,6 +1654,7 @@ _SHARED_PAYLOAD_KEYS = frozenset(
         # Our own reference, carried through Bolna's `user_data` and read back off the
         # execution; the name is ours.
         "whyb_call_id",
+        "calevate_call_id",
         # THE VOICE-CONFIG LISTING'S FOUR SHARED WORDS (D-585). `items` is Bolna's
         # pagination envelope, `providers` their top-level array and `models` the array on
         # each provider row — and every one is a word this product already uses in its own
