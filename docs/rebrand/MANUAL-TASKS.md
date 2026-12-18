@@ -93,12 +93,26 @@ until E3.
       **Left for rename day (D3):** the consent screen's app name, logo, home page and the privacy and
       terms links. They show on the live site's Google sign-in, so they change with it. The app is in
       Testing, so no Google review is triggered.
-- [x] **B6. Zoho and HubSpot: nothing to change (checked by Claude, 18 Dec 2026).** Neither has a
-      connection app yet: the Zoho API console (India site, signed in) lists no client, and the
-      HubSpot account has no legacy app and no project app. So no client can connect Zoho CRM or
-      HubSpot today. When one is created, use only the new names: app name WHYB Voice, return address
-      `https://app.whybvoice.com/oauth/callback/zoho` or `.../hubspot`, and put its ID and secret
-      into the admin console yourself.
+- [x] **B6. Zoho and HubSpot connection apps: created by Claude on 18 Dec 2026, as WHYB Voice.**
+      Both accept the current address (`app.calevate.tech`) and the new one, so they work now and
+      after rename day. Scopes are the ones our code asks for.
+      - Zoho (api-console.zoho.in, client "WHYB Voice", India data centre, US switched on too).
+      - HubSpot (developer project `whyb-voice` in account 248428361, files in
+        `D:\Agency\whyb-hubspot\app`, uploaded with `npx hs project upload`).
+      **Yours:** in the admin console (Ops > Config > Integrations, CRM) enter:
+
+      | Setting | Value |
+      |---|---|
+      | Zoho CRM OAuth client ID | `1000.3IXCEPZ10DS4DNAM653HOSP7PCFI9R` |
+      | Zoho CRM OAuth client secret | copy from Zoho API console > WHYB Voice > Client Secret |
+      | Zoho CRM OAuth redirect URL | `https://app.calevate.tech/oauth/callback/zoho` (the whybvoice.com one on rename day) |
+      | Zoho accounts server | `https://accounts.zoho.in` |
+      | HubSpot OAuth client ID | `a985fd5b-2aed-43ac-8b41-73b7d6fb5d81` |
+      | HubSpot OAuth client secret | copy from HubSpot > Development > Projects > whyb-voice > WHYB Voice > Auth |
+      | HubSpot OAuth redirect URL | `https://app.calevate.tech/oauth/callback/hubspot` (the whybvoice.com one on rename day) |
+
+      Then connect a test Zoho and a test HubSpot account once from a client's Integrations screen.
+      OPERATIONS gate A-3 (which HubSpot token address the app answers on) is checked by that test.
 - [ ] **B7. Meta**: business name and verification with the new papers, app name and icon. Add
       `app.whybvoice.com` to the app domains and to the allowed domains for the JavaScript SDK, and
       `https://app.whybvoice.com/` to the valid OAuth redirect addresses: clients connect WhatsApp
