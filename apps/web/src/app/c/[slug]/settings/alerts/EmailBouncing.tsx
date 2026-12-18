@@ -20,11 +20,10 @@ const WHY: Record<BouncingAddress["reason"], string> = {
 export function EmailBouncing({ canWrite, reason }: { canWrite: boolean; reason: string | null }) {
   const session = useClientSession();
   const health = useEmailHealth(session);
-  const bouncing = health.data?.bouncing ?? [];
-  if (bouncing.length === 0) return null;
+  if (!health.data || health.data.bouncing.length === 0) return null;
   return (
     <div className="space-y-2">
-      {bouncing.map((entry) => (
+      {health.data.bouncing.map((entry) => (
         <BouncingRow key={entry.address} entry={entry} canWrite={canWrite} reason={reason} />
       ))}
     </div>
