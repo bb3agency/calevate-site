@@ -29,7 +29,7 @@ from pydantic import Field
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from apps.api.actions import agent_tools, oauth, service
+from apps.api.actions import agent_tools, crm, oauth, service
 from apps.api.actions import credentials as creds
 from apps.api.actions import payment_links as rzp
 from apps.api.actions import sheets as gsheets
@@ -333,6 +333,9 @@ class CredentialTestOut(Strict):
     ok: bool
     #: What the client is told, in their words.
     message: str
+    #: The account itself refused us: the fix is signing in to it again, which the screen
+    #: offers as the one button, rather than waiting and testing again.
+    reconnect: bool = False
 
 
 @router.post(
@@ -418,22 +421,65 @@ async def _probe_credential(resolved: creds.ResolvedCredential) -> CredentialTes
             response = await http.request(
                 req.method, req.url, data=req.form_body, headers=req.headers
             )
-            if _vendor_busy(response):
-                return CredentialTestOut(ok=False, message=UNREACHABLE_TEST_MESSAGE)
-            ok = response.status_code == 200
+            try:
+                body = response.json()
+            except ValueError:
+                body = None
+            outcome = oauth.refresh_outcome(response.status_code, body)
             label = oauth.label(resolved.kind)
-            message = (
-                f"{label} is connected."
-                if ok
-                else f"{label} no longer accepts this connection. Disconnect it and connect again."
-            )
-            return CredentialTestOut(ok=ok, message=message)
+            if outcome == "busy":
+                return CredentialTestOut(ok=False, message=UNREACHABLE_TEST_MESSAGE)
+            if outcome == "refused" or not isinstance(body, dict):
+                return CredentialTestOut(
+                    ok=False,
+                    message=f"{label} no longer lets us in. Reconnect it.",
+                    reconnect=True,
+                )
+            if resolved.kind in ("zoho_crm", "hubspot"):
+                return await _probe_crm(http, resolved, label, body)
+            return CredentialTestOut(ok=True, message=f"{label} is connected.")
     return CredentialTestOut(
         ok=True,
         message=(
             "This key is saved. To check it end to end, use the test on an action that uses it."
         ),
     )
+
+
+async def _probe_crm(
+    http: httpx.AsyncClient,
+    resolved: creds.ResolvedCredential,
+    label: str,
+    token_answer: dict[str, Any],
+) -> CredentialTestOut:
+    """A token alone does not prove the CRM lets us read it (a narrower consent, a user who
+    lost access to the module): read one record, which changes nothing."""
+    token = str(token_answer["access_token"])
+    if resolved.kind == "zoho_crm":
+        domain = zoho_api_domain(
+            token_answer.get("api_domain") or resolved.non_secret.get("api_domain")
+        )
+        if domain is None:
+            return CredentialTestOut(
+                ok=False,
+                message=f"{label} answered from a place we don't know. Reconnect it.",
+                reconnect=True,
+            )
+        req = crm.zoho_probe(api_domain=domain, token=token, module="Leads")
+    else:
+        req = crm.hubspot_probe(token=token)
+    response = await http.request(req.method, req.url, headers=req.headers)
+    if _vendor_busy(response):
+        return CredentialTestOut(ok=False, message=UNREACHABLE_TEST_MESSAGE)
+    if response.status_code in (401, 403):
+        return CredentialTestOut(
+            ok=False,
+            message=f"{label} lets us in but not read your records. Reconnect and allow access.",
+            reconnect=True,
+        )
+    if response.status_code not in (200, 204):
+        return CredentialTestOut(ok=False, message=UNREACHABLE_TEST_MESSAGE)
+    return CredentialTestOut(ok=True, message=f"{label} is connected and we can read it.")
 
 
 # ======================================================== oauth connections ====
@@ -452,6 +498,9 @@ class OAuthCallbackIn(Strict):
     label: str | None = Field(default=None, min_length=1, max_length=200)
     #: Zoho's `accounts-server` from the redirect; checked against Zoho's own hosts.
     accounts_server: str | None = Field(default=None, max_length=256)
+    #: Reconnect: the connection this sign-in renews. Its token is replaced in place, so
+    #: every action that uses it keeps working without being set up again.
+    replaces: UUID | None = None
 
 
 OAuthKindPath = Literal["google_calendar", "google_sheets", "zoho_crm", "hubspot"]
@@ -529,6 +578,12 @@ async def complete_oauth(
         refusal=refused,
     )
     await oauth.spend_state(kind, jti, refusal=refused)
+    # Before the code is redeemed: a reconnect of a connection that is gone, or of another
+    # kind, must not leave a fresh grant at the vendor that nothing of ours holds.
+    if payload.replaces is not None and (
+        await creds.credential_kind(session, credential_id=payload.replaces) != kind
+    ):
+        raise ProblemError.not_found("Connection")
     accounts = oauth.zoho_accounts_server(payload.accounts_server) if kind == "zoho_crm" else None
     if kind == "zoho_crm" and payload.accounts_server and accounts is None:
         raise ProblemError(
@@ -553,7 +608,9 @@ async def complete_oauth(
         body = None
     # A 200 whose body is not a JSON object (a maintenance page, a proxy's answer) has not
     # completed the connection either, and reading it as one raised past every handler.
-    if resp.status_code != 200 or not isinstance(body, dict):
+    # Zoho answers a spent or expired code with a 200 carrying `error`: refused, not "no
+    # long-lived connection", whose advice (remove the app and retry) would be wrong.
+    if resp.status_code != 200 or not isinstance(body, dict) or body.get("error"):
         log.info("oauth_exchange_refused", extra={"kind": kind, "status": resp.status_code})
         raise _exchange_refused(kind, label)
     refresh_token = str(body.get("refresh_token") or "")
@@ -570,7 +627,7 @@ async def complete_oauth(
                 f"Remove WHYB Voice from your {label} account's connected apps, then connect again."
             ),
         )
-    non_secret: dict[str, Any] = {"scope": str(body.get("scope") or body.get("scopes") or "")}
+    non_secret: dict[str, Any] = {"scope": oauth.granted_scopes(body)}
     if kind == "zoho_crm":
         domain = zoho_api_domain(body.get("api_domain"))
         if domain is None:
@@ -584,6 +641,16 @@ async def complete_oauth(
         non_secret |= {"api_domain": domain, "accounts_server": accounts or ""}
     if kind == "hubspot" and body.get("hub_id") is not None:
         non_secret["hub_id"] = str(body.get("hub_id"))
+    if payload.replaces is not None:
+        return await _renew_in_place(
+            session,
+            request,
+            principal,
+            kind=kind,
+            credential_id=payload.replaces,
+            secret=refresh_token,
+            non_secret=non_secret,
+        )
     record = await creds.create_credential(
         session,
         tenant_id=tenant_id,
@@ -602,6 +669,56 @@ async def complete_oauth(
         object_id=str(record.id),
         ip=client_request_ip(request),
         summary={"kind": kind, **taken_up},
+    )
+    return _cred_out(record)
+
+
+async def _renew_in_place(
+    session: AsyncSession,
+    request: Request,
+    principal: Principal,
+    *,
+    kind: oauth.OAuthKind,
+    credential_id: UUID,
+    secret: str,
+    non_secret: dict[str, Any],
+) -> CredentialOut:
+    """Reconnect: the new grant replaces the old one in the SAME row, so every action and
+    sheet that points at it works again with nothing to set up. Disconnect-then-connect
+    makes a new row, which only reaches actions whose connection was already removed.
+
+    The old refresh token is not revoked here: it is still the vendor's until this commit
+    lands, and a lapsed one is usually what brought the owner here. A Google revoke would
+    also withdraw the whole grant, the new token included."""
+    assert principal.tenant_id is not None
+    version = (
+        await session.execute(
+            text("SELECT version FROM integration_credentials WHERE id = :id AND kind = :kind"),
+            {"id": credential_id, "kind": kind},
+        )
+    ).scalar_one_or_none()
+    if version is None:
+        raise ProblemError.not_found("Connection")
+    record = await creds.rotate_credential(
+        session,
+        tenant_id=principal.tenant_id,
+        credential_id=credential_id,
+        secret=secret,
+        expected_version=int(version),
+        non_secret=non_secret,
+    )
+    await resync_agents(
+        session, await service.agents_using_credential(session, credential_id=credential_id)
+    )
+    await write_audit(
+        session,
+        action="integration_credential.reconnected",
+        actor=principal,
+        tenant_id=principal.tenant_id,
+        object_type="integration_credential",
+        object_id=str(credential_id),
+        ip=client_request_ip(request),
+        summary={"kind": kind, "version": record.version},
     )
     return _cred_out(record)
 

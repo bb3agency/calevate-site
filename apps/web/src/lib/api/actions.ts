@@ -163,15 +163,18 @@ export function useOAuthComplete(session: Session) {
       code,
       state,
       accountsServer,
+      replaces = null,
     }: {
       kind: OAuthKind;
       code: string;
       state: string;
       accountsServer: string | null;
+      /** Reconnect: the connection whose sign-in this renews, in place. */
+      replaces?: string | null;
     }) =>
       apiRequest<IntegrationCredential>(session, `/v1/integrations/oauth/${kind}/callback`, {
         method: "POST",
-        body: { code, state, accounts_server: accountsServer },
+        body: { code, state, accounts_server: accountsServer, replaces },
       }),
     onSuccess: () =>
       void client.invalidateQueries({ queryKey: actionKeys.credentials(session.orgSlug) }),

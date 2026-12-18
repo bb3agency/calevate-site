@@ -211,6 +211,7 @@ async def rotate_credential(
     secret: str,
     expected_version: int,
     razorpay_key_id: str | None = None,
+    non_secret: dict[str, object] | None = None,
 ) -> CredentialRecord:
     """Re-seal a credential in place (rotate-updates-all), CAS on `version`.
 
@@ -220,16 +221,18 @@ async def rotate_credential(
     and silently overwriting their change is the read-then-write race CAS exists to refuse.
 
     Razorpay makes a key id and a secret together, so a new secret under the old id never
-    signs in: its row takes both or neither (`razorpay_key_id`).
+    signs in: its row takes both or neither (`razorpay_key_id`). A signed-in account
+    reconnected in place takes the new grant's settings with its token (`non_secret`, such
+    as the Zoho data centre it answered from). Without either, the settings are kept.
     """
     _refuse_empty(secret)
+    replacement = {"key_id": razorpay_key_id} if razorpay_key_id is not None else non_secret
     env = seal(secret, context=credential_context(tenant_id, credential_id))
     result = await session.execute(
         text(
             "UPDATE integration_credentials SET ciphertext = :ct, nonce = :n, "
             "dek_wrapped = :dw, dek_nonce = :dn, kek_version = :kek, last_four = :l4, "
-            "non_secret = CASE WHEN CAST(:key_id AS text) IS NULL THEN non_secret "
-            "ELSE jsonb_build_object('key_id', CAST(:key_id AS text)) END, "
+            "non_secret = COALESCE(CAST(:ns AS jsonb), non_secret), "
             "version = version + 1, updated_at = now() "
             f"WHERE id = :id AND version = :seen RETURNING {_COLUMNS}"
         ),
@@ -240,7 +243,7 @@ async def rotate_credential(
             "dn": env.dek_nonce,
             "kek": env.kek_id,
             "l4": last_four(secret),
-            "key_id": razorpay_key_id,
+            "ns": json.dumps(replacement) if replacement is not None else None,
             "id": credential_id,
             "seen": expected_version,
         },

@@ -196,7 +196,10 @@ async def run_after_call_actions(ctx: dict[str, Any], payload: dict[str, Any]) -
     # A forwarded call that showed the business's own number is filed under the call-back
     # number the caller gave, or under nobody (D-746).
     caller = row[4] if row[2] == "outbound" else row[8] if row[7] else row[3]
-    facts = CallFacts(call_ref=row[1] or str(call_id), caller_e164=caller, direction=row[2])
+    # `call_id` lets a CRM push note the call's summary on the record it saved.
+    facts = CallFacts(
+        call_ref=row[1] or str(call_id), caller_e164=caller, direction=row[2], call_id=call_id
+    )
     extracted = row[5] if isinstance(row[5], dict) else {}
     received = {k: v for k, v in extracted.items() if isinstance(v, str | int | float | bool)}
     for tool in tools:

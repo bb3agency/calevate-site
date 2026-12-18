@@ -55,6 +55,7 @@ from apps.api.actions.credentials import (
     CredentialUnusableError,
     ResolvedCredential,
     resolve_credential,
+    rotate_credential,
 )
 from apps.api.actions.schema import (
     BOOKING_DAYS,
@@ -439,13 +440,23 @@ class TokenRefreshUnavailableError(Exception):
         self.status_code = status_code
 
 
+#: The extras key under which `_access_token` hands back a refresh token the vendor replaced
+#: ours with. Never cached: the caller that can write the credential keeps it.
+ROTATED_REFRESH: Final = "rotated_refresh_token"
+
+
 async def _access_token(
-    cred: ResolvedCredential, *, credential_id: UUID, client: httpx.AsyncClient
+    cred: ResolvedCredential,
+    *,
+    credential_id: UUID,
+    client: httpx.AsyncClient,
+    force: bool = False,
 ) -> tuple[str, dict[str, Any]] | None:
-    """(access token, token response extras such as Zoho's `api_domain`), or None."""
+    """(access token, token response extras such as Zoho's `api_domain`), or None when the
+    grant is gone. `force` skips the cache: the vendor refused the cached token."""
     key = (str(credential_id), cred.version)
     now = time.monotonic()
-    cached = _ACCESS.get(key)
+    cached = None if force else _ACCESS.get(key)
     if cached is not None and cached[1] > now:
         return cached[0], cached[2]
     if cred.kind not in oauth.OAUTH_KINDS:
@@ -459,29 +470,35 @@ async def _access_token(
     )
     response = await _send(request, client=client)
     body = _json(response)
-    if response.status_code == 429 or response.status_code >= 500:
+    outcome = oauth.refresh_outcome(response.status_code, body)
+    if outcome == "busy":
         # The provider's token endpoint is busy or broken, which says nothing about the
         # grant: telling the client to reconnect would be wrong, so this is a retryable
-        # outcome rather than the `None` that means the connection lapsed.
+        # outcome rather than the `None` that means the connection lapsed. A busy answer
+        # that came as a 200 is reported as 429 so the retry ladder treats it as one.
         log.info(
             "action_token_refresh_unavailable",
             extra={"kind": kind, "status": response.status_code},
         )
-        raise TokenRefreshUnavailableError(response.status_code)
-    if response.status_code != 200 or not isinstance(body, dict):
+        raise TokenRefreshUnavailableError(
+            response.status_code if response.status_code != 200 else 429
+        )
+    if outcome == "refused" or not isinstance(body, dict):
+        _ACCESS.pop(key, None)
         log.info(
             "action_token_refresh_refused", extra={"kind": kind, "status": response.status_code}
         )
         return None
-    token = str(body.get("access_token") or "")
-    if not token:
-        return None
+    token = str(body.get("access_token"))
     try:
         ttl = float(body.get("expires_in") or 1800)
     except (TypeError, ValueError):
         ttl = 1800.0
     extras = {"api_domain": body.get("api_domain") or cred.non_secret.get("api_domain")}
     _ACCESS[key] = (token, now + max(ttl - _ACCESS_SKEW_S, 0.0), extras)
+    renewed = body.get("refresh_token")
+    if isinstance(renewed, str) and renewed and renewed != cred.secret:
+        return token, {**extras, ROTATED_REFRESH: renewed}
     return token, extras
 
 
@@ -1281,16 +1298,122 @@ async def _run_payment_link(
 # ---------------------------------------------------------------------- crm ----
 
 
+class _CrmLink:
+    """One action's session with a client's CRM: the access token, and ONE renewal of it
+    when the CRM refuses it mid-action (it expired early, or was revoked and re-granted
+    since we cached it). A second refusal is the connection's, and is reported as one."""
+
+    def __init__(
+        self,
+        cred: ResolvedCredential,
+        *,
+        credential_id: UUID,
+        client: httpx.AsyncClient,
+        token: str,
+        extras: dict[str, Any],
+    ) -> None:
+        self.cred = cred
+        self.credential_id = credential_id
+        self.client = client
+        self.token = token
+        self.extras = extras
+        self.renewed = False
+
+    async def send(self, build: Callable[[str], PreparedRequest]) -> httpx.Response:
+        response = await _send(build(self.token), client=self.client)
+        if response.status_code != 401 or self.renewed:
+            return response
+        self.renewed = True
+        access = await _access_token(
+            self.cred, credential_id=self.credential_id, client=self.client, force=True
+        )
+        if access is None:
+            return response
+        self.token, self.extras = access
+        return await _send(build(self.token), client=self.client)
+
+
 async def _crm_access(
     session: AsyncSession, tool: LoadedTool, client: httpx.AsyncClient
-) -> tuple[str, dict[str, Any]] | ExecutionResult:
+) -> _CrmLink | ExecutionResult:
+    if tool.credential_id is None:
+        return _refused("no_credential")
     cred = await _credential(session, tool)
     if cred is None:
         return _refused("no_credential")
-    access = await _access_token(cred, credential_id=tool.credential_id, client=client)  # type: ignore[arg-type]
+    access = await _access_token(cred, credential_id=tool.credential_id, client=client)
     if access is None:
         return _refused("auth_failed")
-    return access
+    token, extras = access
+    rotated = extras.pop(ROTATED_REFRESH, None)
+    if isinstance(rotated, str):
+        await _keep_rotated_refresh(session, tool=tool, cred=cred, secret=rotated)
+    return _CrmLink(
+        cred, credential_id=tool.credential_id, client=client, token=token, extras=extras
+    )
+
+
+async def _keep_rotated_refresh(
+    session: AsyncSession, *, tool: LoadedTool, cred: ResolvedCredential, secret: str
+) -> None:
+    """Keep the refresh token the vendor replaced ours with (RFC 6749 §6: the client MUST
+    discard the old one). A concurrent run that already kept it wins the CAS, and this
+    one's copy is the same grant, so a conflict is not an error."""
+    assert tool.credential_id is not None
+    try:
+        await rotate_credential(
+            session,
+            tenant_id=tool.tenant_id,
+            credential_id=tool.credential_id,
+            secret=secret,
+            expected_version=cred.version,
+        )
+    except ProblemError as exc:
+        log.info(
+            "action_refresh_token_not_kept",
+            extra={"credential_id": str(tool.credential_id), "code": exc.code},
+        )
+
+
+def _crm_failure(response: httpx.Response, code: str) -> ExecutionResult:
+    """A CRM answer that is not a success, as the outcome the client and the retry ladder
+    read: a refused token or scope is the connection's (`auth_failed`, reconnect); a busy
+    CRM is a 429 whatever status carried it, so the background job retries it."""
+    if response.status_code in (401, 403):
+        return _refused("auth_failed", status_code=response.status_code)
+    if crm.zoho_busy(_json(response)):
+        return _refused(code, status_code=429)
+    return _refused(code, status_code=response.status_code)
+
+
+async def _call_note(session: AsyncSession, call: CallFacts) -> tuple[str, datetime] | None:
+    """The note an after-call push leaves on the record: when the call was and its summary,
+    through the redaction every other surface carrying `calls.summary` uses. None during a
+    call (no summary yet) or for a call without one."""
+    if call.call_id is None:
+        return None
+    from apps.api.crm.service import redacted_summary
+
+    row = (
+        await session.execute(
+            text("SELECT summary, COALESCE(started_at, created_at) FROM calls WHERE id = :id"),
+            {"id": call.call_id},
+        )
+    ).first()
+    summary = redacted_summary(row[0]) if row is not None else None
+    if row is None or not summary or not summary.strip():
+        return None
+    at: datetime = row[1]
+    heard = "Outgoing call" if call.direction == "outbound" else "Incoming call"
+    when = at.astimezone(IST).strftime("%d %b %Y, %I:%M %p IST")
+    return f"{heard}, {when}\n\n{summary.strip()}", at
+
+
+def _saved(action: str, note: str | None) -> ExecutionResult:
+    payload: dict[str, Any] = {"status": "saved", "record": action}
+    if note is not None:
+        payload["note"] = note
+    return ExecutionResult(ok=True, payload=payload, status="crm_saved")
 
 
 async def _run_crm(
@@ -1301,50 +1424,110 @@ async def _run_crm(
     client: httpx.AsyncClient,
     call: CallFacts,
 ) -> ExecutionResult:
+    """Find the caller by number, update the record found or add one, then note the call
+    on it. A note that does not go on leaves the record saved: the outcome says so rather
+    than failing a write the CRM already took."""
     config = CrmConfig.model_validate(tool.config)
     if not call.caller_e164:
         return _refused("no_caller_number")
-    access = await _crm_access(session, tool, client)
-    if isinstance(access, ExecutionResult):
-        return access
-    token, extras = access
+    link = await _crm_access(session, tool, client)
+    if isinstance(link, ExecutionResult):
+        return link
     fields = {
         f.crm_field: _stringify(values[f.param])[:500]
         for f in config.fields
         if values.get(f.param) is not None
     }
+    note = await _call_note(session, call)
+    phone = call.caller_e164
     if tool.provider == "zoho":
-        domain = crm.zoho_api_domain(extras.get("api_domain"))
-        if domain is None:
-            return _refused("credential_unusable")
-        record = {"Last_Name": crm.UNNAMED_CALLER, **fields, "Phone": call.caller_e164}
-        response = await _send(
-            crm.zoho_upsert(api_domain=domain, token=token, module=config.module, record=record),
-            client=client,
-        )
-        if _ok(response) and crm.zoho_upsert_ok(_json(response)):
-            return ExecutionResult(ok=True, payload={"status": "saved"}, status="crm_saved")
-        return _refused("crm_error", status_code=response.status_code)
-    # hubspot
-    response = await _send(
-        crm.hubspot_search(token=token, phone_e164=call.caller_e164), client=client
+        return await _zoho_push(link, module=config.module, phone=phone, fields=fields, note=note)
+    return await _hubspot_push(link, phone=phone, fields=fields, note=note)
+
+
+async def _zoho_push(
+    link: _CrmLink,
+    *,
+    module: str,
+    phone: str,
+    fields: dict[str, str],
+    note: tuple[str, datetime] | None,
+) -> ExecutionResult:
+    domain = crm.zoho_api_domain(link.extras.get("api_domain"))
+    if domain is None:
+        return _refused("credential_unusable")
+    response = await link.send(
+        lambda t: crm.zoho_search(api_domain=domain, token=t, module=module, phone_e164=phone)
     )
+    if response.status_code not in (200, 204):
+        return _crm_failure(response, "crm_error")
+    records = crm.zoho_records(_json(response)) if response.status_code == 200 else []
+    found = crm.zoho_latest(records)
+    target = str(found.get("id") or "") if found is not None else ""
+    written: str | None = target or None
+    if target and fields:
+        response = await link.send(
+            lambda t: crm.zoho_update(
+                api_domain=domain, token=t, module=module, record_id=target, record=fields
+            )
+        )
+        written = crm.zoho_written_id(_json(response)) if _ok(response) else None
+    elif not target:
+        record = {"Last_Name": crm.UNNAMED_CALLER, **fields, "Phone": phone}
+        response = await link.send(
+            lambda t: crm.zoho_insert(api_domain=domain, token=t, module=module, record=record)
+        )
+        written = crm.zoho_written_id(_json(response)) if _ok(response) else None
+    if written is None:
+        return _crm_failure(response, "crm_error")
+    action = "updated" if target else "created"
+    if note is None:
+        return _saved(action, None)
+    record_id, (said, _at) = written, note
+    response = await link.send(
+        lambda t: crm.zoho_note(
+            api_domain=domain, token=t, module=module, record_id=record_id, text=said
+        )
+    )
+    added = _ok(response) and crm.zoho_written_id(_json(response)) is not None
+    if not added:
+        log.info("crm_note_not_added", extra={"provider": "zoho", "status": response.status_code})
+    return _saved(action, "added" if added else "not_added")
+
+
+async def _hubspot_push(
+    link: _CrmLink, *, phone: str, fields: dict[str, str], note: tuple[str, datetime] | None
+) -> ExecutionResult:
+    response = await link.send(lambda t: crm.hubspot_search(token=t, phone_e164=phone))
     if response.status_code != 200:
-        return _refused("crm_error", status_code=response.status_code)
+        return _crm_failure(response, "crm_error")
     found = crm.hubspot_first_result(_json(response))
-    properties = {**fields, "phone": call.caller_e164}
-    if found is not None and found.get("id"):
-        response = await _send(
-            crm.hubspot_update(token=token, record_id=str(found["id"]), properties=properties),
-            client=client,
+    target = str(found["id"]) if found is not None else ""
+    written: str | None = target or None
+    if target and fields:
+        response = await link.send(
+            lambda t: crm.hubspot_update(token=t, record_id=target, properties=fields)
         )
-    else:
-        response = await _send(
-            crm.hubspot_create(token=token, properties=properties), client=client
+        written = crm.hubspot_written_id(_json(response)) if _ok(response) else None
+    elif not target:
+        properties = {**fields, "phone": phone}
+        response = await link.send(lambda t: crm.hubspot_create(token=t, properties=properties))
+        written = crm.hubspot_written_id(_json(response)) if _ok(response) else None
+    if written is None:
+        return _crm_failure(response, "crm_error")
+    action = "updated" if target else "created"
+    if note is None:
+        return _saved(action, None)
+    record_id, (said, at) = written, note
+    response = await link.send(
+        lambda t: crm.hubspot_note(token=t, record_id=record_id, text=said, at=at)
+    )
+    added = _ok(response)
+    if not added:
+        log.info(
+            "crm_note_not_added", extra={"provider": "hubspot", "status": response.status_code}
         )
-    if _ok(response):
-        return ExecutionResult(ok=True, payload={"status": "saved"}, status="crm_saved")
-    return _refused("crm_error", status_code=response.status_code)
+    return _saved(action, "added" if added else "not_added")
 
 
 # ------------------------------------------------------------ caller lookup ----
@@ -1385,39 +1568,41 @@ async def _run_caller_lookup(
         return ExecutionResult(
             ok=True, payload={"found": True, "data": _json(response)}, status="found"
         )
-    access = await _crm_access(session, tool, client)
-    if isinstance(access, ExecutionResult):
-        return access
-    token, extras = access
+    link = await _crm_access(session, tool, client)
+    if isinstance(link, ExecutionResult):
+        return link
+    phone = call.caller_e164
     if tool.provider == "zoho":
-        domain = crm.zoho_api_domain(extras.get("api_domain"))
+        domain = crm.zoho_api_domain(link.extras.get("api_domain"))
         if domain is None:
             return _refused("credential_unusable")
-        response = await _send(
-            crm.zoho_search(
-                api_domain=domain, token=token, module=config.module, phone_e164=call.caller_e164
-            ),
-            client=client,
+        response = await link.send(
+            lambda t: crm.zoho_search(
+                api_domain=domain, token=t, module=config.module, phone_e164=phone
+            )
         )
         if response.status_code == 204:
             return ExecutionResult(ok=True, payload={"found": False}, status="not_found")
-        record = crm.zoho_first_record(_json(response)) if response.status_code == 200 else None
-        if record is None:
-            return _refused("lookup_failed", status_code=response.status_code)
-        details = {k: str(record[k]) for k in crm.ZOHO_LOOKUP_FIELDS if record.get(k)}
-        return ExecutionResult(ok=True, payload={"found": True, "details": details}, status="found")
-    response = await _send(
-        crm.hubspot_search(token=token, phone_e164=call.caller_e164), client=client
-    )
+        records = crm.zoho_records(_json(response)) if response.status_code == 200 else []
+        if not records:
+            return _crm_failure(response, "lookup_failed")
+        return _found(crm.zoho_lookup_details(records), len(records))
+    response = await link.send(lambda t: crm.hubspot_search(token=t, phone_e164=phone))
     if response.status_code != 200:
-        return _refused("lookup_failed", status_code=response.status_code)
-    found = crm.hubspot_first_result(_json(response))
-    if found is None:
+        return _crm_failure(response, "lookup_failed")
+    results = crm.hubspot_results(_json(response))
+    if not results:
         return ExecutionResult(ok=True, payload={"found": False}, status="not_found")
-    raw_props = found.get("properties")
-    props: dict[str, Any] = raw_props if isinstance(raw_props, dict) else {}
-    details = {k: str(props[k]) for k in crm.HUBSPOT_SEARCH_PROPERTIES if props.get(k)}
-    return ExecutionResult(ok=True, payload={"found": True, "details": details}, status="found")
+    return _found(crm.hubspot_lookup_details(results), len(results))
+
+
+def _found(details: dict[str, str], matches: int) -> ExecutionResult:
+    """A caller found in a CRM. Several records naming different people come back with no
+    details, so the agent greets nobody by a name that may not be theirs."""
+    payload: dict[str, Any] = {"found": True, "details": details}
+    if matches > 1:
+        payload["matches"] = matches
+    return ExecutionResult(ok=True, payload=payload, status="found")
 
 
 async def caller_of_call(session: AsyncSession, *, engine_call_id: str) -> CallFacts | None:

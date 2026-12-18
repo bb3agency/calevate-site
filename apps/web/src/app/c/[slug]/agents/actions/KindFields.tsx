@@ -511,7 +511,11 @@ export function KindFields({
           <span className="block">The caller&rsquo;s number finds their record.</span>
           <span className="block">
             Name each value after its field, e.g. {provider === "zoho" ? "Last_Name" : "firstname"}.{" "}
-            <Why inline>Saved in the background, so the call carries on.</Why>
+            <Why inline>
+              Found with or without +91 or a 0 in front. A record we find is updated, so no
+              duplicates. After the call, its summary is added as a note. Saved in the
+              background, so the call carries on.
+            </Why>
           </span>
         </p>
       </div>
@@ -550,7 +554,8 @@ export function KindFields({
         Found by their number, so the agent can greet them.{" "}
         <Why inline>
           It never reads anyone else&rsquo;s record. Looked up before the phone rings on outgoing
-          calls, and just after the greeting on incoming ones.
+          calls, and just after the greeting on incoming ones. If several records share the
+          number under different names, the agent greets no one by name.
         </Why>
       </p>
     </div>

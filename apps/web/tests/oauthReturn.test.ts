@@ -38,8 +38,19 @@ describe("the OAuth return route", () => {
   it("leaves the result for the screen to finish, once", () => {
     beginOAuthReturn("sunrise", "google_sheets", true);
     noteOAuthReturn("google", RESULT);
-    expect(takeOAuthReturn("sunrise")).toEqual({ kind: "google_sheets", ...RESULT });
+    expect(takeOAuthReturn("sunrise")).toEqual({ kind: "google_sheets", ...RESULT, replaces: null });
     expect(takeOAuthReturn("sunrise")).toBeNull();
+  });
+
+  it("carries a reconnect's connection through to the screen", () => {
+    beginOAuthReturn("sunrise", "zoho_crm", true, "cred-1");
+    noteOAuthReturn("zoho", { ...RESULT, accountsServer: "https://accounts.zoho.in" });
+    expect(takeOAuthReturn("sunrise")).toEqual({
+      kind: "zoho_crm",
+      ...RESULT,
+      accountsServer: "https://accounts.zoho.in",
+      replaces: "cred-1",
+    });
   });
 
   it("refuses a return nobody started in this browser", () => {
