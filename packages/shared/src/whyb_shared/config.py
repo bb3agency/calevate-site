@@ -1562,6 +1562,10 @@ class Settings(BaseSettings):
     # Unset with `EMAIL_PROVIDER=resend` is a refusal by name (`no_resend_api_key`),
     # never a transport that reports success having sent nothing.
     resend_api_key: str | None = None
+    #: The `whsec_` signing secret of the Resend webhook that reports bounces and complaints
+    #: (D-1130, `notifications/resend_hook_routes.py`). Sealed into `platform_secrets` by its
+    #: name fragment; unset, the webhook refuses every delivery.
+    resend_webhook_secret: str | None = Field(default=None, max_length=256)
 
     # SMTP, kept as the escape hatch (`EMAIL_PROVIDER=smtp`). Any SMTP provider works,
     # which is what keeps a Resend outage or a suspended account a configuration change

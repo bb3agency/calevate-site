@@ -283,6 +283,7 @@ def _mount_routers(application: FastAPI) -> None:
     from apps.api.legal.routes import router as legal_readiness_router
     from apps.api.live.routes import router as live_router
     from apps.api.notifications.push_routes import router as push_router
+    from apps.api.notifications.resend_hook_routes import router as resend_hook_router
     from apps.api.notifications.routes import router as notifications_router
     from apps.api.ops.call_words_routes import router as ops_call_words_router
     from apps.api.ops.carrier_recordings_routes import router as ops_carrier_recordings_router
@@ -760,6 +761,8 @@ def _mount_routers(application: FastAPI) -> None:
     application.include_router(whatsapp_router)
     application.include_router(admin_whatsapp_router)
     application.include_router(whatsapp_hook_router)
+    # Resend's signed bounce and complaint webhook (D-1130).
+    application.include_router(resend_hook_router)
     application.include_router(public_status_router)
     # The browser-tier CSP violation collector (D-541). Its own literal `/reports/v1`
     # prefix, which collides with nothing above, so mount order is not load-bearing here.

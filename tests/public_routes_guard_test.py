@@ -253,8 +253,12 @@ class TestWiring:
         RAISED 65 -> 67 for `POST /v1/worker/voice/{engine_call_id}/so-far` and `/leaving`
         (D-1122): our own loop keeping what was said so far, and saying it is about to end a
         call. The same `verify_loop` and 401 as its other routes; they act only on a live call
-        our own id names, and answer nothing about it."""
-        assert len(exempt) <= 67, sorted(exempt)
+        our own id names, and answer nothing about it.
+
+        RAISED 67 -> 68 for `POST /hooks/v1/resend` (D-1130): Resend's bounce, complaint and
+        suppression reports. The Svix signature is verified over the raw bytes before parsing,
+        an unset secret refuses, it takes no tenant and only queues the event."""
+        assert len(exempt) <= 68, sorted(exempt)
 
 
 # --- detection ----------------------------------------------------------------

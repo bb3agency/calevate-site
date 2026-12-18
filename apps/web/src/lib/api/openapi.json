@@ -8347,6 +8347,43 @@
         "title": "BoughtNumberOut",
         "type": "object"
       },
+      "BouncingAddressOut": {
+        "additionalProperties": false,
+        "properties": {
+          "address": {
+            "title": "Address",
+            "type": "string"
+          },
+          "reason": {
+            "enum": [
+              "bounced",
+              "spam",
+              "blocked"
+            ],
+            "title": "Reason",
+            "type": "string"
+          },
+          "since": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Since"
+          }
+        },
+        "required": [
+          "address",
+          "reason",
+          "since"
+        ],
+        "title": "BouncingAddressOut",
+        "type": "object"
+      },
       "Branch": {
         "additionalProperties": false,
         "properties": {
@@ -27429,6 +27466,40 @@
           "changed"
         ],
         "title": "EditTenantOut",
+        "type": "object"
+      },
+      "EmailHealthOut": {
+        "additionalProperties": false,
+        "properties": {
+          "bouncing": {
+            "items": {
+              "$ref": "#/components/schemas/BouncingAddressOut"
+            },
+            "maxItems": 50,
+            "title": "Bouncing",
+            "type": "array"
+          }
+        },
+        "required": [
+          "bouncing"
+        ],
+        "title": "EmailHealthOut",
+        "type": "object"
+      },
+      "EmailRetryIn": {
+        "additionalProperties": false,
+        "properties": {
+          "address": {
+            "maxLength": 320,
+            "minLength": 3,
+            "title": "Address",
+            "type": "string"
+          }
+        },
+        "required": [
+          "address"
+        ],
+        "title": "EmailRetryIn",
         "type": "object"
       },
       "EmbeddingPriceAttestIn": {
@@ -59579,6 +59650,25 @@
         "title": "ReplyTimeReport",
         "type": "object"
       },
+      "ResendHookAckOut": {
+        "additionalProperties": false,
+        "properties": {
+          "accepted": {
+            "title": "Accepted",
+            "type": "boolean"
+          },
+          "duplicate": {
+            "title": "Duplicate",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "accepted",
+          "duplicate"
+        ],
+        "title": "ResendHookAckOut",
+        "type": "object"
+      },
       "ResendInviteIn": {
         "additionalProperties": false,
         "properties": {
@@ -82164,6 +82254,33 @@
         "summary": "Payment-captured callback \u2192 one credit_ledger entry, idempotent on the payment id",
         "tags": [
           "billing-webhooks"
+        ]
+      }
+    },
+    "/hooks/v1/resend": {
+      "post": {
+        "operationId": "resend_events_hooks_v1_resend_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResendHookAckOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Resend's email delivery outcomes (bounces, complaints, suppressions), Svix-signed",
+        "tags": [
+          "notifications"
         ]
       }
     },
@@ -118899,6 +119016,73 @@
           }
         },
         "summary": "Turn the owner's daily summary on or off",
+        "tags": [
+          "notifications"
+        ],
+        "x-whyb-permission": "org:manage"
+      }
+    },
+    "/v1/notifications/email-health": {
+      "get": {
+        "operationId": "get_email_health_v1_notifications_email_health_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailHealthOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "This account's email addresses that our email service has stopped delivering to",
+        "tags": [
+          "notifications"
+        ],
+        "x-whyb-permission": "org:read"
+      }
+    },
+    "/v1/notifications/email-health/retry": {
+      "post": {
+        "description": "Only an address this account uses (`email_address_unknown` otherwise). If our email service still refuses it, it is reported again and shows here again.",
+        "operationId": "retry_email_v1_notifications_email_health_retry_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailRetryIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailHealthOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Send to a bouncing address again, once its owner says the mailbox works",
         "tags": [
           "notifications"
         ],

@@ -41,4 +41,6 @@ export const ALERTS_PAGE_READS = {
   "/v1/notifications/push": pushStatusFixture(),
   "/v1/campaigns": [],
   "/v1/inbound-lines": { lines: [] },
+  // No address bounces (D-1130); `emailBouncing.test.tsx` covers the ones that do.
+  "/v1/notifications/email-health": { bouncing: [] },
 };

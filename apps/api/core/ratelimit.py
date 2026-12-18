@@ -162,6 +162,9 @@ PROFILES: dict[str, LimitProfile] = {
     # client is inside the signed body. Meta batches up to 1,000 updates in one delivery and
     # retries for up to 7 days, so a 429 here costs latency, never an event.
     "webhook_meta": LimitProfile("webhook_meta", per_client=600, per_tenant=None),
+    # Resend's delivery reports (D-1130): one per email sent at most, from Svix's senders.
+    # Resend retries for about 28 hours, so a 429 costs latency, never an event.
+    "webhook_email": LimitProfile("webhook_email", per_client=600, per_tenant=None),
     # Browser-tier violation reports (D-541). Its own profile because the caller is a
     # BROWSER with no session and no tenant, and because the traffic shape is unlike every
     # other unauthenticated surface here: one page load that trips a policy can emit a
@@ -294,6 +297,7 @@ RULES: tuple[Rule, ...] = (
     Rule("/hooks/v1/razorpay", "webhook_payment"),
     Rule("/hooks/v1/kyc/**", "webhook_verification"),
     Rule("/hooks/v1/meta/whatsapp", "webhook_meta"),
+    Rule("/hooks/v1/resend", "webhook_email"),
     # No method set, deliberately: this is a FAMILY rule (like `/hooks/v1/razorpay`
     # above) and not a cost weight over one. `tests/rate_limit_census_test` reads
     # `Rule.methods` as the structural difference between the two, and a cost weight is

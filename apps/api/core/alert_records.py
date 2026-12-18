@@ -135,7 +135,7 @@ class RecordOutcome:
     occurrences: int | None = None
 
 
-def _dsn() -> str | None:
+def sync_dsn() -> str | None:
     """The sync DSN, or None when this process has no database (tests, a bare script).
 
     `+asyncpg` is stripped for `alembic/env.py`'s reason one line at a time: the URL in
@@ -181,7 +181,7 @@ def record(
         "ids": json.dumps(safe, default=str) if safe else None,
         "occurrences": max(1, occurrences),
     }
-    dsn = _dsn()
+    dsn = sync_dsn()
     if not dsn:
         return None
     try:
@@ -224,7 +224,7 @@ def mark_emailed(alert_id: str) -> None:
     promises the second. A `page` whose transport failed twice keeps `emailed = false`,
     which is exactly the row an operator needs to see.
     """
-    dsn = _dsn()
+    dsn = sync_dsn()
     if not dsn:
         return
     try:
@@ -266,7 +266,7 @@ def close_open(fingerprint: str) -> ClosedEpisode | None:
     an hour late and a relapse inside that hour opens a fresh episode that mails.
     None when nothing was open or the database could not be reached; never raises.
     """
-    dsn = _dsn()
+    dsn = sync_dsn()
     if not dsn:
         return None
     try:
@@ -303,7 +303,7 @@ def forget_all() -> None:
     file explains. Exactly the argument `reset_alerts` makes for resetting the shared
     Redis half.
     """
-    dsn = _dsn()
+    dsn = sync_dsn()
     if not dsn:
         return
     try:
@@ -335,4 +335,5 @@ __all__ = [
     "forget_all",
     "mark_emailed",
     "record",
+    "sync_dsn",
 ]

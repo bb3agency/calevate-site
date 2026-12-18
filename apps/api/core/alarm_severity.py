@@ -699,6 +699,15 @@ ALARM_SEVERITY: dict[str, Severity] = {
     "whatsapp_spoken_consent_unconfirmed": "attention",
     # Our queue could not take a verified Meta delivery; Meta redelivers for up to 7 days.
     "whatsapp_hook_deferred": "attention",
+    # Resend's bounce and complaint webhook (D-1130). An address newly blocked pages: from
+    # then on that person's emails are skipped, and an owner who no longer gets hot-lead
+    # emails is a client who has quietly stopped hearing from us. An unset signing secret
+    # pages because every bounce is lost while it lasts; a stranger's bad signature is noise.
+    "email_address_bouncing": "page",
+    "resend_webhook_not_configured": "page",
+    "resend_webhook_signature_rejected": "record",
+    "resend_hook_deferred": "attention",
+    "email_event_not_applied": "attention",
     "hot_lead_whatsapp_rejected": "attention",
     "campaign_escalation_exhausted": "attention",
     "campaign_escalation_rejected": "attention",

@@ -121,3 +121,56 @@ class PushSubscription(PKMixin, TimestampMixin, Base):
     label: Mapped[str | None] = mapped_column(Text)
     paused_until: Mapped[datetime | None] = mapped_column()
     last_sent_at: Mapped[datetime | None] = mapped_column()
+
+
+class EmailSuppression(PKMixin, TimestampMixin, Base):
+    """What Resend last told us about one recipient ADDRESS (D-1130, migration b2d7f4c91e38).
+
+    Per address and not per account, because Resend's suppression list is per address: one
+    owner's mailbox that bounces is blocked for every account it belongs to. No tenant_id
+    for the reason `users` has none; the address is the same personal data `users.email`,
+    `organizations.billing_email` and `team_alert_contacts.address` already hold, and the
+    rows are read only by naming an address the reader already holds. No subject, body or
+    provider message text: the bounce type and sub-type are Resend's short codes.
+    """
+
+    __tablename__ = "email_suppressions"
+    __table_args__ = (
+        UniqueConstraint("address"),
+        CheckConstraint(
+            "state IN ('hard_bounce', 'complaint', 'suppressed', 'soft_bounce', 'delayed', "
+            "'cleared')",
+            name="state_enum",
+        ),
+        CheckConstraint("char_length(address) BETWEEN 3 AND 320", name="address_length"),
+        CheckConstraint(
+            "(bounce_type IS NULL OR char_length(bounce_type) <= 64) AND "
+            "(bounce_subtype IS NULL OR char_length(bounce_subtype) <= 64) AND "
+            "(provider_email_id IS NULL OR char_length(provider_email_id) <= 64) AND "
+            "char_length(last_event) <= 64",
+            name="code_length",
+        ),
+        CheckConstraint(
+            "cleared_by IS NULL OR cleared_by IN ('provider', 'delivered', 'owner')",
+            name="cleared_by_enum",
+        ),
+    )
+
+    #: Lower-cased bare mailbox (`core/email_suppression.normalize_address`).
+    address: Mapped[str] = mapped_column(Text, nullable=False)
+    state: Mapped[str] = mapped_column(Text, nullable=False)
+    #: Resend's `bounce.type` and `bounce.subType` as sent (`Permanent`, `Suppressed`, ...).
+    bounce_type: Mapped[str | None] = mapped_column(Text)
+    bounce_subtype: Mapped[str | None] = mapped_column(Text)
+    #: Which of our senders the email came from (`EmailPurpose`), when the From says.
+    purpose: Mapped[str | None] = mapped_column(Text)
+    provider_email_id: Mapped[str | None] = mapped_column(Text)
+    #: The Resend event type that last moved this row, and its own `created_at`. Events
+    #: older than this are ignored, so a retried or replayed old event cannot undo a newer one.
+    last_event: Mapped[str] = mapped_column(Text, nullable=False)
+    last_event_at: Mapped[datetime] = mapped_column(nullable=False)
+    #: When the address last became blocking; NULL while it never was.
+    blocked_at: Mapped[datetime | None] = mapped_column()
+    cleared_at: Mapped[datetime | None] = mapped_column()
+    cleared_by: Mapped[str | None] = mapped_column(Text)
+    events: Mapped[int] = mapped_column(SmallInteger, nullable=False, server_default=text("1"))

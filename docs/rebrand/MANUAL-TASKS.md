@@ -204,6 +204,10 @@ deploy, the checks and the way back. Claude reads each output before the next bl
       them the same day:
       - Razorpay webhook: `https://api.whybvoice.com/hooks/v1/razorpay`
       - Meta WhatsApp webhook: `https://api.whybvoice.com/hooks/v1/meta/whatsapp`
+      - Resend email webhook (new, D-1130): Resend > Webhooks > Add Webhook,
+        `https://api.whybvoice.com/hooks/v1/resend`, the eight events in
+        `runbooks/email-bounces.md`; then copy its signing secret into Admin > Platform
+        configuration > Credentials and keys > `resend_webhook_secret` yourself
       - Plivo complaints callback: copy it again from Admin > Call complaints
       - KYC provider callback, if one is on
       - Exotel, only if an Exotel flow is used: in Exotel's console, the flow's Voicebot step
