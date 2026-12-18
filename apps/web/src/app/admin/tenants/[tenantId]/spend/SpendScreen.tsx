@@ -32,6 +32,7 @@ import { noFill } from "@/lib/copilot/types";
 import { lookup } from "@/lib/lookup";
 
 import { CostBreakdownList, costBreakdownFacts } from "../CostBreakdownList";
+import { FoldedPanel } from "../FoldedPanel";
 import { SpendCapPanel } from "../SpendCapPanel";
 
 import { Breakdown } from "./SpendBreakdown";
@@ -218,16 +219,21 @@ export function SpendScreen({ tenantId }: { tenantId: string }) {
             </Panel>
           )}
         </InOrder>
-        <InOrder place={3}>{data && <HowMade data={data} />}</InOrder>
-        <InOrder place={4}>{data && <Breakdown data={data} tenantId={tenantId} />}</InOrder>
+        <InOrder place={3}>{data && <Breakdown data={data} tenantId={tenantId} />}</InOrder>
+        <InOrder place={4}>{data && <HowMade data={data} />}</InOrder>
         <InOrder place={5}>
           {data && (data.cost_all_in || data.ai_assist) && (
-            <div className="@container">
-              <div className="grid items-start gap-(--panel-gap,1.25rem) @xl:grid-cols-2">
-                <AllIn data={data} />
-                <Absorbed data={data} />
+            <FoldedPanel
+              title="Every cost, with the AI we absorb"
+              subtitle={data.cost_all_in ? `${formatINRExact(data.cost_all_in.total_inr)} in all. The AI is not in the margin above.` : undefined}
+            >
+              <div className="@container">
+                <div className="grid items-start gap-x-8 gap-y-5 @xl:grid-cols-2">
+                  <AllIn data={data} />
+                  <Absorbed data={data} />
+                </div>
               </div>
-            </div>
+            </FoldedPanel>
           )}
         </InOrder>
       </PageColumns>
@@ -276,14 +282,23 @@ function Figures({ data }: { data: TenantSpend }) {
   );
 }
 
-/** Every sentence that says how far the figures above can be trusted, in one place and in view. */
+/**
+ * Every sentence that says how far the figures above can be trusted, in one place. Folded behind the
+ * one that matters most months; a month whose figures do not add up, or are a floor, opens itself.
+ */
 function HowMade({ data }: { data: TenantSpend }) {
   const basis = lookup(CHARGE_BASIS_COPY, data.charge_basis) ?? {
     label: "How each call is charged",
     hint: "",
   };
   return (
-    <Section panel headingLevel={3} title="How these figures are made">
+    <FoldedPanel
+      title="How these figures are made"
+      subtitle={
+        data.cost_currency_stated ? "Every cost at a stated or attested rate" : "Part of the cost rests on an assumption"
+      }
+      defaultOpen={data.residual_reason !== null || data.unpriced_rows > 0}
+    >
       <div className="max-w-prose space-y-3">
       <p className="text-meta text-ink-muted">
         {planLabel(data.plan_tier)} · {data.minutes_used} minutes across{" "}
@@ -343,7 +358,7 @@ function HowMade({ data }: { data: TenantSpend }) {
       )}
 
       </div>
-    </Section>
+    </FoldedPanel>
   );
 }
 
