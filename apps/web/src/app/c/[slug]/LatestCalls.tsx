@@ -103,27 +103,28 @@ export function LatestCalls({
  * meet each once; only its cell moves.
  *
  *   narrow  | who ................ when |     wide | who     | agent     | result    | when      |
- *           | result, marks ... len · ₹ |          | summary | direction | needs you | len · ₹   |
+ *           | summary, up to two lines  |          | summary | direction | needs you | len · ₹   |
+ *           | result, marks ... len · ₹ |
  *           | agent, direction          |
  *
- * The summary is one line (the whole sentence is on the call's page and in its tooltip), and
- * what the call captured lives on the call's page, not here.
+ * Wide, the summary is one line and its tooltip holds the rest; a phone has no hover, so there
+ * it wraps to two. The whole sentence, and what the call captured, live on the call's page.
  */
 const ROW =
   "relative isolate grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1.5 py-3 first:pt-0 last:pb-0 before:pointer-events-none before:absolute before:-inset-x-3 before:inset-y-0 before:z-below before:rounded-md before:transition-colors before:duration-(--duration-fast) hover:before:bg-ink/[0.03] @xl:col-span-full @xl:grid-cols-subgrid @xl:gap-x-5 @xl:gap-y-0.5";
 const WHO = "col-start-1 row-start-1 min-w-0";
-// `line-clamp-1` rather than `block`: a later `display: block` undoes the clamp's `-webkit-box`
-// and a long summary wraps onto a second line.
-const HEADLINE = "hidden min-w-0 @xl:col-start-1 @xl:row-start-2 @xl:line-clamp-1";
+// No `block` anywhere here: a later `display: block` undoes the clamp's `-webkit-box` and the
+// summary runs on past its lines.
+const HEADLINE = "col-span-2 row-start-2 min-w-0 line-clamp-2 @xl:col-span-1 @xl:col-start-1 @xl:row-start-2 @xl:line-clamp-1";
 // Narrow, the pairs share a line; wide, each wrapper dissolves and its two parts take a cell each.
-const AGENT = "col-span-2 row-start-3 flex min-w-0 flex-wrap items-center gap-x-2 @xl:contents";
+const AGENT = "col-span-2 row-start-4 flex min-w-0 flex-wrap items-center gap-x-2 @xl:contents";
 const AGENT_NAME = "min-w-0 @xl:col-start-2 @xl:row-start-1";
 const DIRECTION = "@xl:col-start-2 @xl:row-start-2";
-const OUTCOME = "col-start-1 row-start-2 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 @xl:contents";
+const OUTCOME = "col-start-1 row-start-3 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 @xl:contents";
 const OUTCOME_WORDS = "@xl:col-start-3 @xl:row-start-1 @xl:justify-self-start";
 const MARKS = "@xl:col-start-3 @xl:row-start-2";
 const WHEN = "col-start-2 row-start-1 text-right @max-xl:self-start @xl:col-start-4";
-const MEASURES = "col-start-2 row-start-2 text-right @xl:col-start-4";
+const MEASURES = "col-start-2 row-start-3 text-right @xl:col-start-4 @xl:row-start-2";
 
 function CallRow({
   call,
