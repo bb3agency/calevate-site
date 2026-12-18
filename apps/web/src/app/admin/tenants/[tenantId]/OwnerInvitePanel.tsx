@@ -280,8 +280,8 @@ export function OwnerInvitePanel({ created }: { created: { id: string; slug: str
                 Cancel the unused invite
               </ActionButton>
               <span className="text-meta text-ink-muted">
-                Cancels the link already issued here, so a fresh one can be sent to
-                the same address. It does nothing to an invite somebody has already used.
+                Cancels the link this page sent, so a fresh one can go to the same
+                address. An invite somebody has already used is not affected.
               </span>
             </div>
           )}

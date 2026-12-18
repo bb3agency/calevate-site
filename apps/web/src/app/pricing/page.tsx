@@ -438,7 +438,7 @@ export default async function PricingPage() {
           <Reveal>
             <Eyebrow>What you pay for</Eyebrow>
             <h2 className={H2}>
-              Three things are metered, and all three are things that happened
+              Four things are metered, and all four are things that happened
             </h2>
             <p className="mt-4 max-w-2xl text-base text-pretty text-ink-muted">
               {/* Every call writes a usage_event carrying our own unit cost (hard rule 7,
