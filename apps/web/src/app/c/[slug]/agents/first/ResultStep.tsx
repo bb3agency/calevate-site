@@ -322,9 +322,7 @@ export function TeamStep({
           successLabel="Opening"
           onClick={() => finishThen(tourHref)}
         >
-          <span className="truncate" title={`Show me around ${agent.name}`}>
-            Show me around {agent.name}
-          </span>
+          <span className="min-w-0 whitespace-normal [overflow-wrap:anywhere]">Show me around {agent.name}</span>
         </ActionButton>
         <button type="button" className={TEXT_ACTION} disabled={held(homeHref)} onClick={() => finishThen(homeHref)}>
           Go to my dashboard

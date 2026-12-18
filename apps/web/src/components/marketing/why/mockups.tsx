@@ -68,14 +68,16 @@ export function BusyHourMock() {
       {calls.map(({ tail, lang, at }, i) => (
         <span
           key={tail}
-          className={`mk-rise mk-s${i + 1} flex items-center gap-3 rounded-lg border border-line bg-surface px-3 py-2 shadow-card`}
+          className={`mk-rise mk-s${i + 1} flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-line bg-surface px-3 py-2 shadow-card`}
         >
           <span className="relative flex h-2 w-2 shrink-0">
             <span className="mk-ping absolute inline-flex h-full w-full rounded-full bg-brand-bright" />
             <span className="relative inline-flex h-2 w-2 rounded-full bg-brand-bright" />
           </span>
-          <MaskedPhone tail={tail} className="min-w-0 truncate" />
-          <Waveform live size="sm" bars={10} className="hidden min-[420px]:flex" />
+          <MaskedPhone tail={tail} />
+          <span className="hidden lg:block">
+            <Waveform live size="sm" bars={10} />
+          </span>
           <Chip className="ml-auto">{lang}</Chip>
           <span className="w-10 shrink-0 text-right font-mono text-[11px] text-ink-muted">{at}</span>
         </span>
@@ -108,14 +110,14 @@ export function DialRulesMock() {
         {contacts.map(({ who, state, tone }, i) => (
           <span
             key={state}
-            className={`mk-rise mk-s${i + 1} flex items-center gap-2.5 rounded-lg border border-line bg-surface px-3 py-2 text-[12px]`}
+            className={`mk-rise mk-s${i + 1} flex flex-wrap items-center gap-x-2.5 gap-y-1 rounded-lg border border-line bg-surface px-3 py-2 text-[12px]`}
           >
             {who ? (
-              <span className="min-w-0 flex-1 truncate font-semibold text-ink">{who}</span>
+              <span className="min-w-0 flex-1 break-words font-semibold text-ink">{who}</span>
             ) : (
-              <span className="flex min-w-0 flex-1 items-center gap-1.5">
+              <span className="flex flex-1 items-center gap-1.5">
                 <PhoneOff className="h-3 w-3 shrink-0 text-ink-muted" />
-                <MaskedPhone tail="640" className="truncate" />
+                <MaskedPhone tail="640" />
               </span>
             )}
             <Tag tone={tone}>{state}</Tag>
@@ -160,13 +162,13 @@ export function RecordedVsSortedMock() {
       </span>
       <span className="mk-rise mk-s3 flex flex-col rounded-lg border border-brand/30 bg-surface shadow-raised">
         <span className="flex items-center justify-between gap-2 border-b border-line px-3 py-2">
-          <span className="truncate text-[12px] font-semibold text-ink">Srinivas Rao</span>
+          <span className="break-words text-[12px] font-semibold text-ink">Srinivas Rao</span>
           <StatusPill status="interested" />
         </span>
         {fields.map(([label, value]) => (
           <span key={label} className="flex items-center justify-between gap-3 px-3 py-1.5 text-[12px]">
             <span className="text-ink-muted">{label}</span>
-            <span className="truncate font-semibold text-ink">{value}</span>
+            <span className="break-words font-semibold text-ink">{value}</span>
           </span>
         ))}
       </span>

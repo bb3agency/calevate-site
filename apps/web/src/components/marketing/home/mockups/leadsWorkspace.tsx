@@ -46,16 +46,16 @@ function Row({ lead, highlight }: { lead: PropertyLead; highlight?: boolean }) {
     <span className={`flex items-center gap-3 px-4 py-2.5 text-[12px] ${highlight ? "bg-warn-soft dark:bg-chart-warn/10" : ""}`}>
       <span className="flex min-w-0 flex-1 items-center gap-2 sm:w-36 sm:flex-none sm:shrink-0">
         <Avatar name={lead.name} className="h-6 w-6" />
-        <span className="truncate font-semibold text-ink">{lead.name}</span>
+        <span className="break-words font-semibold text-ink">{lead.name}</span>
       </span>
       <span className="w-20 shrink-0">
         <StatusPill status={lead.status} />
       </span>
       <span className="hidden w-24 shrink-0 text-right font-mono text-ink tabular-nums sm:block">{lead.budget}</span>
-      <span className="hidden min-w-0 flex-1 truncate text-ink sm:block">{lead.location}</span>
+      <span className="hidden min-w-0 flex-1 break-words text-ink sm:block">{lead.location}</span>
       <span className="hidden w-14 shrink-0 text-ink-muted md:block">{lead.bhk}</span>
       <span className="hidden w-16 shrink-0 text-ink-muted md:block">{lead.visit}</span>
-      <span className="hidden w-24 shrink-0 truncate text-ink-muted xl:block">{lead.owner}</span>
+      <span className="hidden w-24 shrink-0 break-words text-ink-muted xl:block">{lead.owner}</span>
     </span>
   );
 }
@@ -71,16 +71,16 @@ export function LeadsWorkspace() {
         className="mk-rise"
         actions={
           <>
-            <Chip className="hidden sm:inline-flex">Columns</Chip>
+            <Chip className="max-sm:hidden">Columns</Chip>
             <Chip>Export CSV</Chip>
           </>
         }
       >
         <span className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-3">
-          <span className="flex min-w-0 flex-1 items-center gap-2 rounded-md bg-surface px-2.5 py-1 text-[12px] ring-1 ring-line sm:max-w-xs">
+          <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 rounded-md bg-surface px-2.5 py-1 text-[12px] ring-1 ring-line sm:max-w-xs">
             <Search className="h-3.5 w-3.5 shrink-0 text-ink-faint" />
             <span className="shrink-0 text-ink-faint">What did they ask for?</span>
-            <span className="truncate font-medium text-ink">3BHK near Benz Circle</span>
+            <span className="break-words font-medium text-ink">3BHK near Benz Circle</span>
           </span>
           <span className="hidden items-center gap-1.5 md:flex">
             <Chip tone="brand">All</Chip>
@@ -93,7 +93,7 @@ export function LeadsWorkspace() {
           <span className="min-w-0 flex-1 sm:w-36 sm:flex-none sm:shrink-0">Name</span>
           <span className="w-20 shrink-0">Status</span>
           <span className="hidden w-24 shrink-0 text-right whitespace-nowrap sm:block">Budget (lakhs)</span>
-          <span className="hidden min-w-0 flex-1 truncate sm:block">Location</span>
+          <span className="hidden min-w-0 flex-1 break-words sm:block">Location</span>
           <span className="hidden w-14 shrink-0 md:block">BHK</span>
           <span className="hidden w-16 shrink-0 md:block">Site visit</span>
           <span className="hidden w-24 shrink-0 xl:block">Owner</span>
@@ -117,7 +117,7 @@ export function LeadsWorkspace() {
         <span className="flex items-center gap-3">
           <Avatar name="Lakshmi Prasanna" tone="brand" className="h-10 w-10 text-[12px]" />
           <span className="flex min-w-0 flex-col">
-            <span className="truncate text-[15px] font-semibold text-ink">Lakshmi Prasanna</span>
+            <span className="break-words text-[15px] font-semibold text-ink">Lakshmi Prasanna</span>
             <span className="font-mono text-[11px] text-ink-muted">+91 98XXX XX506</span>
           </span>
         </span>

@@ -103,7 +103,7 @@ export function CallDetailMock() {
             {captured.map(([label, value]) => (
               <span key={label} className="flex items-center justify-between gap-3 px-3 py-1.5 text-[12px]">
                 <span className="text-ink-muted">{label}</span>
-                <span className="truncate font-semibold text-ink">{value}</span>
+                <span className="break-words font-semibold text-ink">{value}</span>
               </span>
             ))}
           </span>
@@ -112,7 +112,7 @@ export function CallDetailMock() {
             {moments.map(({ at, label, ai }) => (
               <span key={at} className="flex items-center gap-2 text-[12px]">
                 <span className="w-10 shrink-0 font-mono text-[11px] text-brand-strong dark:text-brand-bright">{at}</span>
-                <span className="min-w-0 flex-1 truncate text-ink">{label}</span>
+                <span className="min-w-0 flex-1 text-ink">{label}</span>
                 {ai && <span className="shrink-0 text-[10px] text-ink-faint">Suggested</span>}
               </span>
             ))}
@@ -197,7 +197,7 @@ export function FollowUpMini() {
       <span className="mk-rise mk-s1 flex min-w-0 flex-1 flex-col gap-1 rounded-lg border border-line bg-surface p-3 shadow-card">
         <span className="text-[11px] font-semibold text-ink-muted">Website form</span>
         <span className="text-[13px] font-semibold text-ink">Sneha Rao</span>
-        <span className="truncate text-[12px] text-ink-muted">Class 6 admission for her son</span>
+        <span className="break-words text-[12px] text-ink-muted">Class 6 admission for her son</span>
       </span>
       <span className="mk-rise mk-s2 flex shrink-0 items-center justify-center gap-2 min-[420px]:flex-col min-[420px]:gap-1">
         <span className="rounded-full bg-surface px-2 py-0.5 text-[11px] leading-5 font-semibold text-ink-muted ring-1 ring-line">
@@ -234,7 +234,7 @@ export function QualifiedMini() {
         >
           <Avatar name={name} className="h-7 w-7" tone={i === 0 ? "brand" : "base"} />
           <span className="flex min-w-0 flex-1 flex-col">
-            <span className="truncate text-[12px] font-semibold text-ink">{name}</span>
+            <span className="break-words text-[12px] font-semibold text-ink">{name}</span>
             {/* Wraps rather than cuts: at 375px the third reason lost its last words. */}
             <span className="text-[11px] leading-snug text-ink-muted">{reason}</span>
           </span>
@@ -270,9 +270,9 @@ export function RowsMini() {
             key={name}
             className={`mk-rise mk-s${i + 1} flex items-center gap-3 border-b border-line px-3 py-2 text-[12px] last:border-b-0`}
           >
-            <span className="w-24 shrink-0 truncate font-semibold text-ink">{name}</span>
-            <span className="min-w-0 flex-1 truncate text-ink">{reason}</span>
-            <span className="hidden w-24 shrink-0 truncate text-ink-muted min-[420px]:block">{slot}</span>
+            <span className="w-24 shrink-0 break-words font-semibold text-ink">{name}</span>
+            <span className="min-w-0 flex-1 break-words text-ink">{reason}</span>
+            <span className="hidden w-24 shrink-0 break-words text-ink-muted min-[420px]:block">{slot}</span>
           </span>
         ))}
       </span>
@@ -330,7 +330,7 @@ export function CampaignBoardMock() {
             >
               <span className="text-[11px] text-ink-muted">{label}</span>
               <span className="text-xl leading-tight font-semibold text-ink tabular-nums">{value}</span>
-              <span className="truncate text-[11px] text-ink-muted">{hint}</span>
+              <span className="break-words text-[11px] text-ink-muted">{hint}</span>
             </span>
           ))}
         </span>

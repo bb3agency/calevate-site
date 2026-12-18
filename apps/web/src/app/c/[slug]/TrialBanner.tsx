@@ -249,14 +249,14 @@ export function TrialChipView({
         <button
           type="button"
           aria-label={`Free trial: ${long}. Show details`}
-          className={`${BAR_STATUS} text-ink-muted hover:text-ink max-sm:gap-1 max-sm:px-1.5`}
+          className={`${BAR_STATUS} text-ink-muted hover:text-ink max-md:gap-1 max-md:px-1.5`}
         >
           <TrialMeter left={trialShareLeft(running.trial)} className="h-4 w-4" />
-          <span className="sm:hidden">
+          <span className="md:hidden">
             <span className="sr-only">Trial · </span>
             {labels.short}
           </span>
-          <span className="hidden sm:inline">{long}</span>
+          <span className="hidden md:inline">{long}</span>
         </button>
       }
     >

@@ -33,7 +33,7 @@ export function FieldListMock() {
             key={label}
             className={`mk-rise mk-s${i + 1} flex items-center gap-2 rounded-lg border border-line bg-surface px-2.5 py-2 shadow-card`}
           >
-            <span className="min-w-0 flex-1 truncate text-[12px] font-medium text-ink">
+            <span className="min-w-0 flex-1 break-words text-[12px] font-medium text-ink">
               {label}
               {required && <span className="ml-1 text-brand-strong dark:text-brand-bright">*</span>}
             </span>
@@ -69,7 +69,7 @@ export function LeadRecordMock() {
     <Panel elevation="raised" className="mk-rise mk-s1 p-4">
       <span className="flex items-center justify-between gap-3">
         <span className="flex min-w-0 flex-col">
-          <span className="truncate text-[13px] font-semibold text-ink">Kavya Reddy</span>
+          <span className="break-words text-[13px] font-semibold text-ink">Kavya Reddy</span>
           <span className="text-[11px] text-ink-muted">inbound call · 2:14 · positive</span>
         </span>
         <StatusPill status="new" />
@@ -83,7 +83,7 @@ export function LeadRecordMock() {
         {moments.map(({ at, label, ai }, i) => (
           <span key={at} className={`mk-rise mk-s${i + 2} flex items-center gap-2 text-[12px]`}>
             <span className="w-10 shrink-0 font-mono text-[11px] text-brand-strong dark:text-brand-bright">{at}</span>
-            <span className="min-w-0 flex-1 truncate text-ink">{label}</span>
+            <span className="min-w-0 flex-1 break-words text-ink">{label}</span>
             {ai && <span className="shrink-0 text-[10px] text-ink-faint">Suggested</span>}
           </span>
         ))}

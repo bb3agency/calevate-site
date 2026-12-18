@@ -59,7 +59,7 @@ export function RecordConsent({ form }: { form: ConsentForm }) {
             inputMode="tel"
             autoComplete="off"
             placeholder="9876543210 or +919876543210"
-            className={`${FIELD_INLINE} w-full max-w-md font-mono`}
+            className={`${FIELD_INLINE} w-full max-w-md font-mono max-sm:placeholder:text-[13px]`}
           />
           {valid.error("phone")}
         </Field>

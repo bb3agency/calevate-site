@@ -309,7 +309,7 @@ export function callColumns({
       // made every row as tall.
       call.agent_name ? (
         <span title={call.agent_name} className="block min-w-24 max-w-40">
-          <AgentName id={call.agent_id} name={call.agent_name} className="[&>span:last-child]:truncate" />
+          <AgentName id={call.agent_id} name={call.agent_name} />
         </span>
       ) : (
         <span className="text-ink-faint">—</span>
@@ -322,7 +322,7 @@ export function callColumns({
     cell: (call) => {
       const source = sourceHref ? callSource(call) : null;
       return (
-        <span className="flex max-w-40 flex-col items-start text-meta text-ink-muted">
+        <span className="flex min-w-32 max-w-40 flex-col items-start text-meta text-ink-muted">
           {wayWord(call)}
           {source && sourceHref && <CallSourceLabel source={source} href={sourceHref(source)} />}
         </span>

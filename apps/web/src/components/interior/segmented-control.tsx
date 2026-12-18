@@ -10,7 +10,7 @@
 // option checks nothing instead of option 0; disabled options say so to a pointer too;
 // arrow-key changes jump the thumb instead of sliding it (keyboard actions do not
 // animate); many options scroll inside a `ScrollRegion` at phone width rather than
-// overflowing; repo tokens and touch sizing; a long row under the WHYB look is `LongRow`.
+// overflowing; repo tokens and touch sizing; a long row is `LongRow`.
 
 import { useEffect, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
@@ -18,7 +18,6 @@ import { animate, motion, useMotionValue, useReducedMotion, useTransform } from 
 
 import { useInPanel } from "@/components/console/panel";
 import { ScrollRegion } from "@/components/ui";
-import { useLook } from "@/lib/look";
 
 const CELL = { type: "spring", stiffness: 520, damping: 40, mass: 0.45 } as const;
 
@@ -50,15 +49,14 @@ const LONG_OPTIONS = 4;
 const LONG_WORDS = 40;
 
 /**
- * One choice of a few. Under the WHYB look a long row (filters with counts) is drawn as separate
+ * One choice of a few. A long row (filters with counts) is drawn as separate
  * labels that wrap, because one track of eight equal cells was cut at its panel's edge even at 1440px.
  */
 export function SegmentedControl(props: SegmentedControlProps) {
-  const look = useLook();
   const { options, fill, labels = false } = props;
   const words = options.reduce((sum, option) => sum + option.label.length + (option.count?.length ?? 0), 0);
   const long = labels || options.length > LONG_OPTIONS || (words > LONG_WORDS && !(fill && options.length <= 2));
-  return look && long ? <LongRow {...props} /> : <Track {...props} />;
+  return long ? <LongRow {...props} /> : <Track {...props} />;
 }
 
 /** The keyboard's way through the options: arrows, Home and End, skipping the disabled. */

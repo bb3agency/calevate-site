@@ -60,7 +60,7 @@ export function ConsentLookup({
             autoComplete="off"
             placeholder="9876543210 or +919876543210"
             aria-label={COPY.lookupLabel}
-            className={`${FIELD_INLINE} w-80 max-w-full font-mono max-sm:w-full`}
+            className={`${FIELD_INLINE} w-80 max-w-full font-mono max-sm:placeholder:text-[13px] max-sm:w-full`}
           />
           {valid.error("lookupPhone")}
         </div>

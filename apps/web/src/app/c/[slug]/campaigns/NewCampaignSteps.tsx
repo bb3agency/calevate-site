@@ -249,7 +249,7 @@ function NameField({ form }: { form: CampaignFormState }) {
             type="button"
             onClick={() => form.setName(offer)}
             aria-label={`Use the name ${offer}`}
-            className="press min-w-0 truncate rounded-full border border-line bg-surface px-3 py-1.5 text-xs font-medium text-ink-muted hover:bg-black/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 touch:min-h-11"
+            className="press min-w-0 text-left [overflow-wrap:anywhere] rounded-full border border-line bg-surface px-3 py-1.5 text-xs font-medium text-ink-muted hover:bg-black/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 touch:min-h-11"
           >
             {offer}
           </button>

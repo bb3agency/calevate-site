@@ -57,8 +57,8 @@ export function ColumnPicker({
           return (
             <li key={`${index}-${cell}`} className="flex flex-wrap items-center gap-x-4 gap-y-1">
               <label htmlFor={`${id}-${index}`} className="min-w-0 flex-1 basis-48">
-                <span className="block truncate text-body text-ink">{cell}</span>
-                {value && <span className="block truncate text-meta text-ink-muted">{value}</span>}
+                <span className="block text-body text-ink [overflow-wrap:anywhere]">{cell}</span>
+                {value && <span className="block text-meta text-ink-muted [overflow-wrap:anywhere]">{value}</span>}
               </label>
               <select
                 id={`${id}-${index}`}

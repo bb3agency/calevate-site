@@ -220,14 +220,14 @@ export function ClientSidebar({
                   aria-current={here ? "page" : undefined}
                   // Marked: the 26px square is centred under the icons above it, its name on their
                   // labels' edge.
-                  className={`${look ? "flex items-center gap-[7px] rounded-lg py-1 pl-[11px] pr-3 text-[14px] touch:min-h-11" : "block truncate rounded-md px-2 py-1.5 text-meta touch:min-h-11 touch:py-3"} transition-colors ${
+                  className={`${look ? "flex items-center gap-[7px] rounded-lg py-1 pl-[11px] pr-3 text-[14px] touch:min-h-11" : "block [overflow-wrap:anywhere] rounded-md px-2 py-1.5 text-meta touch:min-h-11 touch:py-3"} transition-colors ${
                     here ? selected.row : "text-ink-muted hover:bg-ink/[0.04] hover:text-ink"
                   }`}
                 >
                   {look ? (
                     <>
                       <AgentMark id={agent.id} name={agent.name} size="md" />
-                      <span title={agent.name} className="min-w-0 truncate">
+                      <span className="min-w-0 [overflow-wrap:anywhere]">
                         {agent.name}
                       </span>
                     </>
@@ -327,14 +327,12 @@ export function ClientSidebar({
               </>
             ) : (
               <>
-                {/* TRUNCATION STAYS and the value is made reachable instead: the panel
-                    is a fixed 255px and a business name is arbitrary ("Sri Lakshmi
-                    Multispeciality Dental Clinic"), so nothing short enough to fit is
-                    honest. `title` is the minimum that makes the cut recoverable; it is
-                    omitted while the read is in flight, because "—" is not a name. */}
+                {/* A business name is arbitrary ("Sri Lakshmi Multispeciality Dental
+                    Clinic") and the panel is a fixed 255px, so the name wraps. Not on the
+                    collapsed rail: wrapped in no width, its height would push the footer up. */}
                 <span
                   title={me.data?.organization?.name ?? undefined}
-                  className="block truncate text-sm font-semibold text-ink"
+                  className={`block text-sm font-semibold text-ink ${isCollapsed ? "truncate" : "whitespace-normal [overflow-wrap:anywhere]"}`}
                 >
                   {me.data?.organization?.name ?? "—"}
                 </span>

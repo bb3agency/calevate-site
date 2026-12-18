@@ -36,10 +36,10 @@ export function AnsweringVignette() {
       {calls.map(({ time, summary, ...rest }, i) => (
         <Line key={time} className={`mk-rise mk-s${i + 1} ${"late" in rest ? "ring-1 ring-brand/30" : ""}`}>
           <span className="w-16 shrink-0 font-mono text-[11px] font-semibold text-ink">{time}</span>
-          <span className="min-w-0 flex-1 truncate text-ink">{summary}</span>
-          <Tag tone="emerald" className="hidden min-[420px]:inline-flex">
-            completed
-          </Tag>
+          <span className="min-w-0 flex-1 break-words text-ink">{summary}</span>
+          <span className="hidden shrink-0 lg:block">
+            <Tag tone="emerald">completed</Tag>
+          </span>
         </Line>
       ))}
       <span className="mt-1 text-[11px] text-ink-muted">Captured after hours, counted on your dashboard</span>
@@ -55,7 +55,7 @@ export function FollowUpVignette() {
   return (
     <span className="flex flex-col gap-1.5">
       <Line>
-        <span className="min-w-0 flex-1 truncate font-semibold text-ink">Sneha Rao</span>
+        <span className="min-w-0 flex-1 break-words font-semibold text-ink">Sneha Rao</span>
         <span className="text-[11px] text-ink-muted">Website form</span>
       </Line>
       <span className="ml-4 flex flex-col gap-1.5 border-l border-dashed border-ink/20 pl-3">
@@ -83,15 +83,15 @@ export function QualificationVignette() {
     <span className="flex flex-col gap-1.5">
       <Line className="mk-rise mk-s1">
         <span className="flex min-w-0 flex-1 flex-col">
-          <span className="truncate font-semibold text-ink">Ravi Kumar</span>
-          <span className="truncate text-[11px] text-ink-muted">Wants to order now</span>
+          <span className="break-words font-semibold text-ink">Ravi Kumar</span>
+          <span className="break-words text-[11px] text-ink-muted">Wants to order now</span>
         </span>
         <StatusPill status="hot" />
       </Line>
       <Line className="mk-rise mk-s2">
         <span className="flex min-w-0 flex-1 flex-col">
-          <span className="truncate font-semibold text-ink">Sneha Rao</span>
-          <span className="truncate text-[11px] text-ink-muted">Comparing prices</span>
+          <span className="break-words font-semibold text-ink">Sneha Rao</span>
+          <span className="break-words text-[11px] text-ink-muted">Comparing prices</span>
         </span>
         <StatusPill status="interested" />
       </Line>
@@ -109,15 +109,15 @@ export function AppointmentsVignette() {
     <span className="flex flex-col gap-1.5">
       <Line className="mk-rise mk-s1">
         <span className="flex min-w-0 flex-1 flex-col">
-          <span className="truncate font-semibold text-ink">Sat, 10:00 AM</span>
-          <span className="truncate text-[11px] text-ink-muted">Demo class · Kavya Reddy</span>
+          <span className="break-words font-semibold text-ink">Sat, 10:00 AM</span>
+          <span className="break-words text-[11px] text-ink-muted">Demo class · Kavya Reddy</span>
         </span>
         <Tag tone="emerald">Booked</Tag>
       </Line>
       <Line className="mk-rise mk-s2">
         <span className="flex min-w-0 flex-1 flex-col">
-          <span className="truncate font-semibold text-ink">Tomorrow, 11:00 AM</span>
-          <span className="truncate text-[11px] text-ink-muted">Call-back · Manoj Kumar</span>
+          <span className="break-words font-semibold text-ink">Tomorrow, 11:00 AM</span>
+          <span className="break-words text-[11px] text-ink-muted">Call-back · Manoj Kumar</span>
         </span>
         <Tag tone="amber">Call-back</Tag>
       </Line>
@@ -140,8 +140,8 @@ export function ToolsVignette() {
       {rows.map(({ to, lead, status }, i) => (
         <Line key={lead} className={`mk-rise mk-s${i + 1}`}>
           <span className="flex min-w-0 flex-1 flex-col">
-            <span className="truncate font-semibold text-ink">{to}</span>
-            <span className="truncate text-[11px] text-ink-muted">{lead}</span>
+            <span className="break-words font-semibold text-ink">{to}</span>
+            <span className="break-words text-[11px] text-ink-muted">{lead}</span>
           </span>
           <Tag tone={status === "delivered" ? "emerald" : "amber"}>{status}</Tag>
         </Line>

@@ -127,7 +127,7 @@ export function WalletLedgerPanel({
               </p>
             ) : (
             <ScrollRegion label="Credit history">
-              <table className={`relative w-full border-collapse text-body sm:min-w-[34rem] ${CARD.table}`}>
+              <table className={`relative w-full border-collapse text-body sm:min-w-[32rem] ${CARD.table}`}>
                 <caption className="sr-only">
                   Your credit history, newest first — {formatCountOf(ledger.data.entries.length, "entry", "entries")}
                 </caption>
