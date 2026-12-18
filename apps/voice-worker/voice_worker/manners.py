@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import asyncio
 import time
-from collections.abc import Awaitable, Callable, Coroutine, Iterator
+from collections.abc import Awaitable, Callable, Coroutine, Iterator, Mapping
 from contextlib import contextmanager, suppress
 from typing import Any, Final, Literal, Protocol
 
@@ -410,6 +410,9 @@ class Conductor:
         self._tools -= 1
         if self._awaiting is not None:
             self._awaiting = self._now()
+
+    def tool_answered(self, name: str, answer: Mapping[str, Any]) -> None:
+        self._ledger.tool_ran(name, answer)
 
     @property
     def spoke_this_turn(self) -> bool:

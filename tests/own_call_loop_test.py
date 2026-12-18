@@ -115,6 +115,7 @@ from whyb_shared.voice_session import (
     SESSIONS_PATH,
     CallSpend,
     ReportedTurn,
+    ToolRun,
     VoiceSession,
 )
 
@@ -1244,6 +1245,7 @@ _ENDED = {"CallStatus": "completed", "Duration": "140", "AnswerTime": "x"}
 async def test_a_caller_whose_loop_died_goes_on_with_another_once(
     place: Place, loop: httpx.AsyncClient, hooks: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    monkeypatch.setattr(get_settings(), "own_loop_reconnects", 1)
     opened = await _has(loop, place)
     handle, call = opened["engine_call_id"], opened["_carrier_call_id"]
     assert opened["comes_back"] is True
@@ -1267,10 +1269,12 @@ async def test_a_caller_whose_loop_died_goes_on_with_another_once(
     assert [t["text"] for t in back["came_back"]["turns"]] == ["Namaskaram.", "Appointment kavali."]
     assert back["comes_back"] is False
 
-    # It breaks again: never a third time.
+    # It breaks again: once is all the console allows.
     then = _path(given.findtext("Redirect"))
-    sorry = await hooks.post(then, data=live)
+    with alert_scope() as raised:
+        sorry = await hooks.post(then, data=live)
     assert NOT_TAKEN_MESSAGE in sorry.text and "<Stream" not in sorry.text
+    assert raised == ["voice_reconnects_used_up"]
     await report(
         loop,
         handle,
@@ -1289,6 +1293,107 @@ async def test_a_caller_whose_loop_died_goes_on_with_another_once(
     assert snapshot.handoff is None, "nobody was put through"
     assert snapshot.llm_usage is not None and snapshot.llm_usage.input_tokens == 1800
     assert await _calls_of(place) == [("completed", "caller_hung_up", snapshot.duration_s)]
+
+
+def _turn(speaker: str, said: str, at_ms: int) -> ReportedTurn:
+    return ReportedTurn(speaker=speaker, text=said, start_ms=at_ms, end_ms=at_ms + 800)
+
+
+async def _drops(
+    hooks: httpx.AsyncClient, loop: httpx.AsyncClient, address: str, live: dict[str, str]
+) -> tuple[Any, dict[str, Any]]:
+    """The stream at `address`'s call breaks and its loop dies: what the phone company is given,
+    and the session the next loop gets. A claim's time is in whole seconds, and two breaks of one
+    call are at least the two seconds of quiet apart."""
+    await asyncio.sleep(1.1)
+    given = _document(await hooks.post(address, data=live))
+    assert [part.tag for part in given] == ["Wait", "Stream", "Redirect"]
+    back = await _reopened(loop, given, live["CallUUID"])
+    assert back.status_code == 200, back.text
+    return given, back.json()
+
+
+async def test_a_caller_whose_line_breaks_twice_goes_on_both_times_with_everything_said(
+    place: Place, loop: httpx.AsyncClient, hooks: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The console's default puts a caller back twice. Each loop that goes on is given every turn
+    and every tool answer the ones before it kept, on the call's clock, and the third break hands
+    the caller on with an alarm."""
+    assert get_settings().own_loop_reconnects == 2
+    monkeypatch.setattr(service, "PART_REPORT_WAIT_S", -2.0)
+    opened = await _has(loop, place)
+    handle, call = opened["engine_call_id"], opened["_carrier_call_id"]
+    live = {**_comes_in(place, call), "CallStatus": "in-progress"}
+    booked = ToolRun(name="book_visit", at_ms=2500, answer='{"status": "booked"}')
+    await _so_far(
+        loop,
+        handle,
+        turns=[_turn("agent", "Namaskaram.", 0), _turn("caller", "Book Friday.", 1200)],
+        tool_runs=[booked],
+    )
+
+    given, first = await _drops(hooks, loop, _asks("plivo/stream-over"), live)
+    assert first["part"] == 1 and first["comes_back"] is True and first["first_words"] == ""
+    assert [t["text"] for t in first["came_back"]["turns"]] == ["Namaskaram.", "Book Friday."]
+    assert [r["name"] for r in first["came_back"]["tool_runs"]] == ["book_visit"]
+    began = first["came_back"]["began_ms"]
+    await _so_far(loop, handle, part=1, turns=[_turn("agent", "Booked for Friday.", 300)])
+
+    given, second = await _drops(hooks, loop, _path(given.findtext("Redirect")), live)
+    assert second["part"] == 2 and second["comes_back"] is False
+    turns = second["came_back"]["turns"]
+    assert [t["text"] for t in turns] == ["Namaskaram.", "Book Friday.", "Booked for Friday."]
+    assert turns[-1]["start_ms"] == began + 300, "on the call's clock"
+    assert second["came_back"]["tool_runs"][0]["at_ms"] == 2500
+
+    then = _path(given.findtext("Redirect"))
+    with alert_scope() as raised:
+        sorry = await hooks.post(then, data=live)
+    assert NOT_TAKEN_MESSAGE in sorry.text and "<Stream" not in sorry.text
+    assert raised == ["voice_reconnects_used_up"]
+    await report(loop, handle, part=2, cut_off=True, turns=[_turn("caller", "Thanks.", 100)])
+    await callback(handle, {"CallUUID": call, **_ENDED})
+    assert await ingests(handle) == 1
+    snapshot = await PipecatEngine().get_execution(handle)
+    assert [turn.text for turn in snapshot.transcript] == [
+        "Namaskaram.",
+        "Book Friday.",
+        "Booked for Friday.",
+        "Thanks.",
+    ]
+    assert await _calls_of(place) == [("completed", "caller_hung_up", snapshot.duration_s)]
+
+
+async def test_a_stream_that_dies_before_any_loop_opens_it_is_tried_no_more_than_allowed(
+    place: Place, loop: httpx.AsyncClient, hooks: httpx.AsyncClient
+) -> None:
+    """A loop that takes the caller and dies at once never tells our API, so the caller is still
+    held as one to put back: the count travels in the phone company's address instead."""
+    opened = await _has(loop, place)
+    live = {**_comes_in(place, opened["_carrier_call_id"]), "CallStatus": "in-progress"}
+    address, streams = _asks("plivo/stream-over"), 0
+    with alert_scope() as raised:
+        for _ in range(5):
+            given = _document(await hooks.post(address, data=live))
+            if given.find("Stream") is None:
+                break
+            streams += 1
+            address = _path(given.findtext("Redirect"))
+    assert streams == get_settings().own_loop_reconnects == 2
+    assert raised == ["voice_reconnects_used_up"]
+    assert NOT_TAKEN_MESSAGE in str(given.findtext("Speak"))
+
+
+async def test_with_reconnects_off_a_lost_caller_is_handed_on_at_once(
+    place: Place, loop: httpx.AsyncClient, hooks: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(get_settings(), "own_loop_reconnects", 0)
+    opened = await _has(loop, place)
+    assert opened["comes_back"] is False
+    live = {**_comes_in(place, opened["_carrier_call_id"]), "CallStatus": "in-progress"}
+    with alert_scope() as raised:
+        said = await hooks.post(_asks("plivo/stream-over"), data=live)
+    assert "<Stream" not in said.text and raised == ["voice_reconnects_used_up"]
 
 
 async def test_a_line_that_broke_is_not_the_calls_end_until_the_phone_company_says_so(
@@ -1388,6 +1493,7 @@ async def test_a_loop_from_before_is_left_as_it_was(
 async def test_somebody_we_rang_is_connected_again_and_never_sent_to_the_business(
     place: Place, loop: httpx.AsyncClient, hooks: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    monkeypatch.setattr(get_settings(), "own_loop_reconnects", 1)
     await _give_a_phone(place)
     handle = await dial(place)
     call = str((await records.read_call(handle)).carrier_call_id)

@@ -2,8 +2,8 @@
 
 A phone company asks that when our loop's stream has closed, and says nothing of why. The loop tells
 our API before it closes one itself (`worker/voice_service.leaving`), so a caller still held here
-has been lost: the process died, or the line between them broke. They are connected again once, and
-after that their own business's phone is rung.
+has been lost: the process died, or the line between them broke. They are connected again up to
+`own_loop_reconnects` times, and after that their own business's phone is rung.
 
 In Redis, because the one who is asked is `apps/voice-runtime`, inside the time a caller waits. With
 nothing here, for whatever reason, the call ends as it did before this existed: the cheap mistake is
@@ -30,7 +30,8 @@ _LOOK_S: Final = 1.0
 class HeldCaller:
     #: Our id of the call.
     ref: str
-    #: They may be connected again: it has not been done on this call.
+    #: They may be connected again: it has not been done on this call as often as the console
+    #: allowed when their present stream opened.
     again: bool
 
 

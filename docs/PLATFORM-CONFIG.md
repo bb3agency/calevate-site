@@ -313,6 +313,10 @@ hello starts; `own_loop_goodbye_wait_ms` (1,500, 500 to 10,000), `own_loop_nudge
 1,000 to 20,000) and `own_loop_wrap_up_seconds` (30, 10 to 120), how a call ends
 (`docs/VOICE-WORKER.md`); `stopped_agent_call_seconds` (60, 30 to 300) and
 `stopped_agent_silence_seconds` (8, 3 to 30), the bounds of a call to an agent stopped for credit.
+`own_loop_reconnects` (2, 0 to 3, live) is how many times a caller whose line to our own loop broke is
+connected to it again in one call, each after about two seconds of silence; after that the business's
+own phone is rung or the call ends, and `voice_reconnects_used_up` is raised (`docs/VOICE-WORKER.md`,
+"A caller our loop lost").
 Plivo account reads (`apps/workers/plivo_reads.py`, all live): `plivo_lookup_on` (off) looks up
 each newly imported campaign contact once at Plivo's Lookup API, and stands itself down on a
 refusal until it is switched off and on; `plivo_lookup_keep_days` (180, 7 to 730) is how long a

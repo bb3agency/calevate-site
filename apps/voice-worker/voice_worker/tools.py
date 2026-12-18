@@ -137,12 +137,14 @@ class CallTools:
         finally:
             self._conductor.tool_ended()
         logger.bind(tool=tool.name, status=str(answer.get("status", ""))).info("tool_ran")
+        self._conductor.tool_answered(tool.name, answer)
         await params.result_callback(answer)
 
     def _tell_late(self, name: str, request: asyncio.Task[Mapping[str, Any]]) -> None:
         self._late.discard(request)
         if request.cancelled() or request.exception() is not None:
             return
+        self._conductor.tool_answered(name, request.result())
         # All of it: what it says to do is about what it found ("answer from 'facts' only").
         found = json.dumps(request.result(), ensure_ascii=False)
         self._conductor.note(f"The {name} tool finished after the person spoke: {found}")

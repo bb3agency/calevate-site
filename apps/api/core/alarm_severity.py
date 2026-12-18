@@ -399,6 +399,8 @@ ALARM_SEVERITY: dict[str, Severity] = {
     "voice_call_refused": "attention",
     "voice_report_lost": "attention",
     "voice_loop_lost_call": "attention",
+    # The caller was handed on as before reconnects existed; several mean the loop keeps dropping.
+    "voice_reconnects_used_up": "attention",
     "voice_phoned_unnoted": "attention",
     # Our answer address failed and Plivo used the fallback: every caller in that moment met
     # the trouble line or their business's phone instead of an agent.

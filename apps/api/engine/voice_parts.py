@@ -12,10 +12,11 @@ from __future__ import annotations
 from collections.abc import Sequence
 
 from pydantic import BaseModel, ConfigDict
-from whyb_shared.voice_session import CallReport, CallSpend, ReportedTurn, ServiceTiming
+from whyb_shared.voice_session import CallReport, CallSpend, ServiceTiming
 
 #: What `CallReport` holds at the most.
 _MOST: int = 2000
+_MOST_TOOL_RUNS: int = 200
 
 
 class CallPart(BaseModel):
@@ -55,7 +56,8 @@ def on_the_calls_clock(report: CallReport, began_ms: int) -> CallReport:
         )
         for timing in report.timings
     ]
-    return report.model_copy(update={"turns": turns, "timings": timings})
+    runs = [run.model_copy(update={"at_ms": run.at_ms + began_ms}) for run in report.tool_runs]
+    return report.model_copy(update={"turns": turns, "tool_runs": runs, "timings": timings})
 
 
 def _summed(spends: Sequence[CallSpend]) -> CallSpend:
@@ -109,6 +111,10 @@ def one_report(reports: Sequence[CallReport]) -> CallReport:
                 (turn for report in ordered for turn in report.turns),
                 key=lambda turn: turn.start_ms,
             )[:_MOST],
+            "tool_runs": sorted(
+                (run for report in ordered for run in report.tool_runs),
+                key=lambda run: run.at_ms,
+            )[:_MOST_TOOL_RUNS],
             "timings": [
                 timing.model_copy(update={"turn": number})
                 for number, timing in enumerate(timings[:_MOST])
@@ -136,15 +142,9 @@ def earlier_report(parts: Sequence[CallPart]) -> CallReport | None:
     return one_report(told) if told else None
 
 
-def earlier_turns(parts: Sequence[CallPart]) -> list[ReportedTurn]:
-    told = earlier_report(parts)
-    return told.turns if told is not None else []
-
-
 __all__ = [
     "CallPart",
     "earlier_report",
-    "earlier_turns",
     "on_the_calls_clock",
     "one_report",
 ]
