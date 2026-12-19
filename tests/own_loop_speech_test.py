@@ -14,7 +14,7 @@ from apps.api.engine.hosted_platform import settings_not_followed, turn_detectio
 from apps.api.engine.pipecat import PipecatEngine, report_quality, report_timeline
 from apps.api.engine.voice_parts import on_the_calls_clock, one_report
 from apps.api.engine.voice_records import HeldAgent
-from apps.api.engine.voice_sessions import SessionCall, build_session
+from apps.api.engine.voice_sessions import SessionCall, build_session, opening_words
 from apps.api.ops.call_words_routes import MAX_LIST_ITEMS
 from whyb_shared import call_words, spoken_style
 from whyb_shared.engine import AgentConfig, ByokVoiceTuning
@@ -200,6 +200,15 @@ def test_the_opening_s_figures_and_names_are_made_ready_and_its_notices_are_not_
         ai_notice=notice,
     )
     said = sent.first_words
+    held = agent(
+        system_prompt=SCRIPT,
+        business="Asha Stores",
+        language_primary="en-IN",
+        opening_line=f"{notice} {recorded}",
+        ai_notice=notice,
+    )
+    assert opening_words(held, {}) == said, "what sound made ahead is keyed on"
+    assert opening_words(held, {}, brought="It is \u20b9500.") == "It is five hundred rupees."
     assert notice in said and recorded in said
     assert "Aasha Stores has flats from forty five to sixty lakhs." in said
 

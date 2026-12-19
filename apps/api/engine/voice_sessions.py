@@ -314,6 +314,14 @@ def _ready_to_say(opening: str, cfg: AgentConfig) -> str:
     return out + said(plain)
 
 
+def opening_words(agent: HeldAgent, values: Mapping[str, str | None], *, brought: str = "") -> str:
+    """The opening exactly as the loop says it, which changes nothing in it
+    (`manners.Conductor.say`, `as_written`): what sound made ahead of a call has to match.
+    `brought`: the first words a dial came with; a stopped agent says its own line whatever came."""
+    said = brought if brought and agent.override is None else first_words(agent)
+    return _ready_to_say(fill_spoken_line(said, dict(values)), agent.config).strip()
+
+
 def _word_swaps(cfg: AgentConfig) -> dict[str, list[tuple[str, str]]]:
     swaps: dict[str, list[tuple[str, str]]] = {}
     for tag in (cfg.language_primary, *cfg.languages_extra):
@@ -380,7 +388,6 @@ def build_session(agent: HeldAgent, call: SessionCall) -> VoiceSession:
     values: dict[str, str | None] = {**call.values}
     prompt = substitute_variables(call_prompt(agent), values)
     speaking = _speaking(cfg, own_voice=call.own_voice)
-    said = call.opening if call.opening and agent.override is None else first_words(agent)
     return VoiceSession(
         engine_call_id=call.ref,
         direction=call.direction,
@@ -390,7 +397,7 @@ def build_session(agent: HeldAgent, call: SessionCall) -> VoiceSession:
         # before it was said.
         first_words=""
         if call.came_back is not None and not call.unopened
-        else _ready_to_say(fill_spoken_line(said, values), cfg),
+        else opening_words(agent, values, brought=call.opening),
         hearing=HearingConfig(
             model=settings.own_stack_stt_model,
             language=_hearing_language(cfg),
@@ -453,6 +460,7 @@ __all__ = [
     "build_session",
     "call_prompt",
     "first_words",
+    "opening_words",
     "prompt_digest",
     "session_tools",
 ]
