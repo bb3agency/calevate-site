@@ -536,7 +536,9 @@ class Conductor:
             await asyncio.sleep(TICK_S)
 
     async def _open(self) -> None:
-        if self._opened:
+        if self._opened or self._closing_at is not None:
+            # A provider can refuse the call before the pipeline runs: the last line is then on its
+            # way, and an opening after it would be nonsense.
             return
         self._opened = True
         self._silent_from = self._now()
