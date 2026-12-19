@@ -12,6 +12,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 
 from pydantic import BaseModel, ConfigDict
+from whyb_shared.speech_stops import summed
 from whyb_shared.voice_session import CallReport, CallSpend, ServiceTiming
 
 #: What `CallReport` holds at the most.
@@ -135,6 +136,10 @@ def one_report(reports: Sequence[CallReport]) -> CallReport:
                 (report.answered_by for report in ordered if report.answered_by), ""
             ),
             "keypad_entries": sum(report.keypad_entries for report in ordered),
+            "speech_stops": summed(stop for report in ordered for stop in report.speech_stops),
+            "second_answers_asked": sum(report.second_answers_asked for report in ordered),
+            "second_answers_said": sum(report.second_answers_said for report in ordered),
+            "fillers": list(dict.fromkeys(f for report in ordered for f in report.fillers))[:20],
         }
     )
 

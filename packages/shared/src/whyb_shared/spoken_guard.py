@@ -101,6 +101,11 @@ def spoken_swapped(text: str, tag: str | None, *, allowed: str = "") -> str:
             if _starts_word(out, found.start()) and _ends_word(out, found.end()):
                 pieces += [out[last : found.start()], spoken]
                 last = found.end()
+                # The everyday form may end on the polite word the line goes on with.
+                _, joined, polite = spoken.rpartition(" ")
+                again = re.match(rf"\s+{re.escape(polite)}", out[last:]) if joined else None
+                if again is not None and _ends_word(out, last + again.end()):
+                    last += again.end()
         out = "".join(pieces) + out[last:]
     return _tidied(out) if out != text else text
 

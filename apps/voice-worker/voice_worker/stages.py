@@ -38,11 +38,14 @@ from pipecat.frames.frames import (
     UserStoppedSpeakingFrame,
     UserTurnResponseCancelFrame,
 )
+from pipecat.processors.aggregators.llm_context import LLMContext
 from pipecat.processors.frame_processor import FrameDirection, FrameProcessor
 from pipecat.utils.text.word_count import count_spoken_words
+from whyb_shared.speech_stops import Note, SpeechWatch
 
 from voice_worker.ledger import CallLedger
 from voice_worker.manners import Conductor
+from voice_worker.providers import told
 from voice_worker.recorder import Recorder
 from voice_worker.turn_taking import CallerWords
 
@@ -281,8 +284,12 @@ class Turns(FrameProcessor):
     it (Pipecat's `SpeculationGate`) and lets it go on `UserStoppedSpeakingFrame`, which passes
     here first, so the turn is begun here before its answer comes out."""
 
-    def __init__(self, *, ledger: CallLedger, conductor: Conductor, ear: Ear) -> None:
+    def __init__(
+        self, *, ledger: CallLedger, conductor: Conductor, ear: Ear, watch: SpeechWatch
+    ) -> None:
         super().__init__(name="turns")
+        self._watch = watch
+        self._note: Note | None = None
         self._ledger = ledger
         self._conductor = conductor
         self._ear = ear
@@ -296,11 +303,11 @@ class Turns(FrameProcessor):
             if isinstance(frame, InterruptionFrame):
                 # Before anything is asked again, so the model reads what was heard and not
                 # what was written.
-                self._early = None
+                self._early = self._note = None
                 self._ledger.cut()
                 self._conductor.cut()
             elif isinstance(frame, UserTurnResponseCancelFrame):
-                self._early = None
+                self._early = self._note = None
             elif isinstance(frame, UserStartedSpeakingFrame):
                 self._turn_open = True
             elif isinstance(frame, UserStoppedSpeakingFrame):
@@ -312,11 +319,26 @@ class Turns(FrameProcessor):
                 if not self._conductor.takes_turns():
                     return
                 self._ledger.model_asked()
+                frame.context = self._noted(frame.context)
                 if frame.speculation and self._turn_open:
                     self._early = len(self._ledger.context.messages)
                 else:
                     self._begin()
         await self.push_frame(frame, direction)
+
+    def _noted(self, asked: LLMContext) -> LLMContext:
+        """The conversation with a line about this turn after it, when there is one to say. Last, so
+        what the model's provider has cached of the request still serves; on a copy, so the next
+        turn does not read it."""
+        self._note = self._watch.note(self._ledger.conversation(asked.messages))
+        if self._note is None:
+            return asked
+        return LLMContext([*asked.messages, told(self._note.text)], asked.tools, asked.tool_choice)
+
+    def note_sent(self) -> Note | None:
+        """The line the reply that begins now was asked for with."""
+        note, self._note = self._note, None
+        return note
 
     def _begin(self) -> None:
         self._conductor.turn_began(self._ear.stopped_ms or self._ledger.now_ms())

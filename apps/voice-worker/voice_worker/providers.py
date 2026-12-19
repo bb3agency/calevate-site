@@ -12,7 +12,7 @@ import asyncio
 import base64
 import json
 import ssl
-from collections.abc import AsyncGenerator
+from collections.abc import AsyncGenerator, AsyncIterator
 from contextlib import suppress
 from dataclasses import dataclass
 from functools import cache
@@ -35,6 +35,7 @@ from pipecat.frames.frames import (
 )
 from pipecat.metrics.metrics import LLMTokenUsage
 from pipecat.pipeline.service_switcher import ServiceSwitcher, ServiceSwitcherStrategyFailover
+from pipecat.processors.aggregators.llm_context import LLMContext
 from pipecat.processors.frame_processor import FrameDirection
 from pipecat.services.cartesia.tts import CartesiaTTSService, GenerationConfig
 from pipecat.services.google.llm import GoogleLLMService
@@ -187,6 +188,11 @@ def _gemini(key: str, address: str) -> genai.Client:
     )
 
 
+def told(text: str) -> Any:
+    """A message to the model that is nobody's words on the call."""
+    return {"role": "developer", "content": text}
+
+
 class Thinking(GoogleLLMService):
     def __init__(self, ledger: CallLedger, *, address: str, **kwargs: Any) -> None:
         self._address = address
@@ -268,6 +274,43 @@ class Thinking(GoogleLLMService):
                 side=True,
             )
         return answered.text or ""
+
+    async def answer_again(self, context: LLMContext, note: str) -> AsyncIterator[str]:
+        """Another answer to the conversation as it stands, in pieces, beside the one being read:
+        the same request with `note` at its end, so what Google has cached of it still serves. The
+        tools are declared for that reason and may not be called: nothing here runs them."""
+        held: Any = self._settings
+        asked = LLMContext([*context.messages, told(note)], context.tools, context.tool_choice)
+        wanted = await self.get_llm_adapter().get_llm_invocation_params(
+            asked,
+            system_instruction=held.system_instruction,
+            ensure_last_message_is_user=self._should_inject_trailing_user_message(),
+        )
+        never = {"function_calling_config": {"mode": "NONE"}}
+        config = self._build_generation_params(
+            system_instruction=wanted["system_instruction"],
+            tools=wanted["tools"] or None,
+            tool_config=never if wanted["tools"] else None,
+        )
+        contents: Any = wanted["messages"]
+        usage: Any = None
+        try:
+            async for chunk in await self._client.aio.models.generate_content_stream(
+                model=held.model, contents=contents, config=GenerateContentConfig(**config)
+            ):
+                usage = chunk.usage_metadata or usage
+                for candidate in chunk.candidates or ():
+                    for part in (candidate.content.parts if candidate.content else None) or ():
+                        if part.text and not part.thought:
+                            yield part.text
+        finally:
+            if usage is not None:
+                self._spent(
+                    usage.prompt_token_count or 0,
+                    usage.cached_content_token_count or 0,
+                    (usage.candidates_token_count or 0) + (usage.thoughts_token_count or 0),
+                    side=True,
+                )
 
     def held_prompt(self) -> str:
         """The instructions the model is given, read from the service that sends them."""
@@ -786,5 +829,6 @@ __all__ = [
     "in_own_voice",
     "last_words",
     "stand_in_behind",
+    "told",
     "warm_tls",
 ]

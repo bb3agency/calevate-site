@@ -1210,6 +1210,13 @@ _CLAIMS_DONE: Final = _LivePattern(lambda: _say("turn_checks._CLAIMS_DONE"), re.
 #: Tools that only look something up, so they confirm nothing was done.
 _LOOKUP_TOOL: Final = re.compile(r"knowledge|search|lookup|look_up", re.IGNORECASE)
 _PHONE_NUMBER: Final = _LivePattern(lambda: _say("turn_checks._PHONE_NUMBER"), re.IGNORECASE)
+
+
+def looks_something_up(tool: str) -> bool:
+    """Whether a tool of this name only finds something out."""
+    return bool(_LOOKUP_TOOL.search(tool))
+
+
 _ASKS_FOR: Final = _LivePattern(lambda: _say("turn_checks._ASKS_FOR"), re.IGNORECASE)
 #: "Shall we use this same number?" is the one question about a number the platform allows.
 _SAME_NUMBER: Final = _LivePattern(lambda: _say("turn_checks._SAME_NUMBER"), re.IGNORECASE)
@@ -1982,6 +1989,16 @@ def _digit_count(text: str) -> int:
     return count if count >= 3 else 0
 
 
+def without_lines(text: str, lines: Sequence[str]) -> str:
+    """`text` without any of `lines` it opens with: a thinking line said over a wait runs into the
+    reply it waited for, and would be read as how the agent opens."""
+    said = text.strip()
+    known = [line.strip() for line in lines if line.strip()]
+    while opens := next((line for line in known if said.startswith(line)), None):
+        said = said[len(opens) :].lstrip()
+    return said
+
+
 def same_reply(a: str, b: str) -> bool:
     left, right = _words(a), _words(b)
     if not left or not right:
@@ -2623,6 +2640,40 @@ def _clashing_place(
     return None
 
 
+class Places:
+    """Where the agent has put things on the caller's screen over a call, read reply by reply
+    against the steps and facts it was given (`known`)."""
+
+    def __init__(self, known: str) -> None:
+        self._given = bool(known.strip())
+        self._keys = frozenset(_word_keys(known))
+        self._backed = _placed_lines(known)
+        self._placed: list[_Placed] = []
+
+    def read(
+        self, reply: str, said: str, *, looked_up: bool
+    ) -> tuple[str | None, tuple[str, str] | None]:
+        """The first sentence of `reply` that answers "where is it?" with a place nothing given
+        says, and the first that moves a thing an earlier one placed, after that earlier one.
+        Nothing is called a guess when nothing was given or a search may have found it."""
+        guessed: str | None = None
+        changed: tuple[str, str] | None = None
+        judged = self._given and not looked_up and asks_where(said)
+        for sentence in sentences(reply):
+            sides = screen_places(sentence)
+            if not sides:
+                continue
+            things = _named_things(sentence, self._keys)
+            if guessed is None and judged:
+                backed = _backed_place(sides, things, self._backed, self._keys)
+                guessed = None if backed else sentence
+            clash = _clashing_place(sides, things, self._placed)
+            if changed is None and clash:
+                changed = (clash, sentence)
+            self._placed.append(_Placed(sides, frozenset(things), sentence))
+        return guessed, changed
+
+
 #: A clock hour or a part of the day, in a call-back's words.
 _HOUR_SAID: Final = _LivePattern(
     lambda: _extend(
@@ -2803,9 +2854,7 @@ def conversation_problems(
     against a non-empty `known`.
     """
     opening_questions = [s for s in sentences(opening) if is_question(s)]
-    known_keys = frozenset(_word_keys(known))
-    known_places = _placed_lines(known)
-    placed: list[_Placed] = []
+    places = Places(known)
     call_back_asked = False
     caller_timed = False  # the caller named an hour, or left it to the agent
     next_wait = 0
@@ -2931,39 +2980,27 @@ def conversation_problems(
                 ),
             )
         looked_up = any(_LOOKUP_TOOL.search(tool) for tool in exchange.tools)
-        where_asked = asks_where(said)
-        for sentence in sentences(reply):
-            sides = screen_places(sentence)
-            if not sides:
-                continue
-            things = _named_things(sentence, known_keys)
-            if (
-                where_asked
-                and known.strip()
-                and not looked_up
-                and not _backed_place(sides, things, known_places, known_keys)
-            ):
-                found.setdefault(
+        guessed, changed = places.read(reply, said, looked_up=looked_up)
+        if guessed:
+            found.setdefault(
+                "guessed_place",
+                TurnProblem(
                     "guessed_place",
-                    TurnProblem(
-                        "guessed_place",
-                        f"Asked where something was, it said {_quoted(sentence)}, which "
-                        "nothing it was given says. It asks what they see on the screen and "
-                        "guides them from that.",
-                    ),
-                )
-            clash = _clashing_place(sides, things, placed)
-            if clash:
-                found.setdefault(
+                    f"Asked where something was, it said {_quoted(guessed)}, which "
+                    "nothing it was given says. It asks what they see on the screen and "
+                    "guides them from that.",
+                ),
+            )
+        if changed:
+            found.setdefault(
+                "changed_place",
+                TurnProblem(
                     "changed_place",
-                    TurnProblem(
-                        "changed_place",
-                        f"It said {_quoted(clash)} and later {_quoted(sentence)}: the same "
-                        "thing in two different places on the screen. It says where something "
-                        "is only when its steps or facts say so.",
-                    ),
-                )
-            placed.append(_Placed(sides, frozenset(things), sentence))
+                    f"It said {_quoted(changed[0])} and later {_quoted(changed[1])}: the same "
+                    "thing in two different places on the screen. It says where something "
+                    "is only when its steps or facts say so.",
+                ),
+            )
         wanted = changed_choice(said, said_before)
         if wanted and gives_action(reply) and not _share(_word_keys(reply), wanted):
             found.setdefault(
@@ -3279,6 +3316,7 @@ __all__ = [
     "OFFERS_MORE_WINDOW",
     "SOUND_KINDS",
     "Exchange",
+    "Places",
     "TurnProblem",
     "answers_in_english",
     "asked_again",
@@ -3305,6 +3343,7 @@ __all__ = [
     "gives_action",
     "greeted_midway",
     "is_question",
+    "looks_something_up",
     "offers_more",
     "only_reaction",
     "opened_again",
@@ -3320,6 +3359,7 @@ __all__ = [
     "stalled",
     "suggested_answer",
     "turn_problems",
+    "without_lines",
     "without_reaction",
     "word_checks_note",
     "wrong_weekday",
