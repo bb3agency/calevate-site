@@ -400,6 +400,47 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "address above is its region's gateway, the name above is required, and its private "
         "key must be saved in Credentials and keys. Change the address and name with it.",
     ),
+    "voice_worker_standby_url": _m(
+        "voice-engine",
+        "where-it-runs",
+        "Address of the call loop's other place",
+        "Where calls would go if the loop moved, or if Pipecat Cloud stood in.",
+        _OWN_LOOP,
+        details="While the loop runs on Pipecat Cloud this is our own server's address, and the "
+        "other way round. Moving the calls swaps the two.",
+    ),
+    "voice_worker_stand_in": _m(
+        "voice-engine",
+        "where-it-runs",
+        "Pipecat Cloud stands in for our own server",
+        "While our own server is down or full, new calls go to Pipecat Cloud.",
+        _OWN_LOOP,
+        details="Works once Pipecat Cloud's address and name are saved and the loop runs on our own "
+        "server. Calls come back by themselves. With no instance kept warm there, the "
+        "first caller may hear ten seconds or more of silence.",
+    ),
+    "voice_server_disk_percent": _m(
+        "voice-engine",
+        "where-it-runs",
+        "Call server: disk used",
+        "Warn when the call loop's own server has used this much of its disk.",
+        _OWN_LOOP,
+    ),
+    "voice_server_steal_percent": _m(
+        "voice-engine",
+        "where-it-runs",
+        "Call server: processor time taken",
+        "Warn when the host gave this much of its processor time to others.",
+        _OWN_LOOP,
+        details="On a shared processor a little is ordinary. A lot makes agents speak late.",
+    ),
+    "voice_server_certificate_days": _m(
+        "voice-engine",
+        "where-it-runs",
+        "Call server: days before its certificate ends",
+        "Warn this long before the certificate on that server runs out.",
+        _OWN_LOOP,
+    ),
     "pipecat_cloud_env_set": _m(
         "voice-engine",
         "where-it-runs",
@@ -2837,6 +2878,10 @@ CONTROL_HINTS: Final[dict[str, ControlHint]] = {
     "engine_actions_base_url": ControlHint(placeholder="https://api.whybvoice.com"),
     "voice_worker_stream_url": ControlHint(placeholder="wss://ap-south.api.pipecat.daily.co"),
     "voice_worker_service_host": ControlHint(help="name.organisation, as Pipecat Cloud shows it."),
+    "voice_worker_standby_url": ControlHint(placeholder="wss://voice.whybvoice.com"),
+    "voice_server_disk_percent": ControlHint(unit="percent"),
+    "voice_server_steal_percent": ControlHint(unit="percent"),
+    "voice_server_certificate_days": ControlHint(unit="days"),
     "pipecat_cloud_env_set": ControlHint(placeholder="whyb-voice-worker-secrets"),
     "bolna_webhook_source_ips": ControlHint(help="Comma separated."),
     "closed_engines": ControlHint(help="Comma separated. Empty: none."),
@@ -2861,6 +2906,8 @@ HIGH_RISK: Final[dict[str, str]] = {
     "bolna_telephony_provider": "Every agent on Bolna is republished onto the carrier you choose.",
     "voice_worker_stream_url": "Calls connect to silence if this address is wrong.",
     "voice_worker_service_host": "Calls connect to silence if this name is wrong.",
+    "voice_worker_standby_url": "Calls connect to silence if this address is wrong when they are "
+    "moved there. Moving them checks it first.",
     "voice_worker_runs_on": "Calls connect to silence if the loop is not where this says. "
     "Change the address and the name with it.",
     "voice_worker_measure_keys": "On, whoever holds the call loop's secret can read our "

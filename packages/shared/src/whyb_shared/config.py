@@ -669,6 +669,19 @@ class Settings(BaseSettings):
     #: Cloud's gateway in that address, the agent `voice_worker_service_host`, read and run
     #: through its REST API (`apps/api/engine/pipecat_cloud.py`).
     voice_worker_runs_on: Literal["own_server", "pipecat_cloud"] = "own_server"
+    #: The address of the place the loop does not run on now, of the same kind as
+    #: `voice_worker_stream_url`. Moving the loop swaps the two (`apps/api/ops/loop_place_routes.py`).
+    voice_worker_standby_url: str | None = Field(
+        default=None, max_length=255, pattern=r"^wss://[^\s?]+$"
+    )
+    #: While the loop runs on our own server and that takes no calls, Pipecat Cloud takes the new
+    #: ones. Nothing until its address and name are both saved (`whyb_shared.loop_places`).
+    voice_worker_stand_in: bool = True
+    #: When the loop's own server is said to be in trouble (`workers/voice_server_watch`). The
+    #: processor time another machine on the same host took ("steal") is what a shared vCPU costs.
+    voice_server_disk_percent: int = Field(default=80, ge=50, le=99)
+    voice_server_steal_percent: int = Field(default=10, ge=1, le=100)
+    voice_server_certificate_days: int = Field(default=21, ge=1, le=90)
     #: Pipecat Cloud's private API key (Dashboard > Settings > API Keys > Private), which every
     #: route we use takes as a bearer token. Server-side only.
     pipecat_cloud_private_key: str | None = Field(default=None, max_length=256)

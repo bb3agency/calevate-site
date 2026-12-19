@@ -28,6 +28,7 @@ from uuid import UUID
 from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
 from whyb_shared.carrier import CALLBACK_SECRET_PARAM
 from whyb_shared.config import Settings
+from whyb_shared.loop_places import LoopPlace, address_of
 from whyb_shared.voice_session import CarrierName
 
 from apps.api.core.envelope import Kek
@@ -265,9 +266,15 @@ def plus(number: object) -> str:
 
 
 def stream_address(
-    cfg: Settings, carrier: CarrierName, *, claim: str, sample_rate: int | None = None
+    cfg: Settings,
+    carrier: CarrierName,
+    *,
+    claim: str,
+    sample_rate: int | None = None,
+    place: LoopPlace | None = None,
 ) -> str:
-    """The `wss://` address this one call's audio goes to, with our signed claim on it.
+    """The `wss://` address this one call's audio goes to, with our signed claim on it, at `place`
+    or, with none named, where the console says the loop runs.
 
     * Our own server: `/ws/{carrier}` on its own name, the claim in `body` (Plivo) or `c`.
     * Pipecat Cloud, Plivo: the generic endpoint, `/ws/generic/{agent}.{organization}?body=`
@@ -283,7 +290,9 @@ def stream_address(
 
     Base64 is the standard alphabet on both servers: the loop decodes with `urlsafe_b64decode`,
     which reads `+` and `/` too."""
-    if not cfg.voice_worker_stream_url:
+    place = place or cfg.voice_worker_runs_on
+    address = address_of(cfg, place)
+    if not address:
         raise ProblemError(
             kind="dependency",
             code="voice_worker_not_configured",
@@ -292,8 +301,8 @@ def stream_address(
             remediation="Set the call service address on the engine's set-up page.",
         )
     signature = sign_call_claim(claim)
-    base = cfg.voice_worker_stream_url.rstrip("/")
-    on_cloud = cfg.voice_worker_runs_on == "pipecat_cloud"
+    base = address.rstrip("/")
+    on_cloud = place == "pipecat_cloud"
     if on_cloud and not cfg.voice_worker_service_host:
         raise ProblemError(
             kind="dependency",

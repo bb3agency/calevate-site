@@ -39,6 +39,7 @@ from whyb_shared.engine import (
 from whyb_shared.engine_scope import engine_of_handle
 from whyb_shared.events import CallStatus
 from whyb_shared.extraction import ascii_digits
+from whyb_shared.loop_places import address_of
 from whyb_shared.plivo_signature import signed_by
 from whyb_shared.voice_session import (
     CallReport,
@@ -77,6 +78,7 @@ from apps.api.engine import plivo_mpc
 from apps.api.engine import voice_records as records
 from apps.api.engine.business_places import has_room
 from apps.api.engine.carriers import Carrier, PlivoCarrier, carrier, line_of_number, plus
+from apps.api.engine.loop_check import is_check, note_check
 from apps.api.engine.own_stack import call_variables
 from apps.api.engine.vendor_http import (
     REQUEST_TIMEOUT_S,
@@ -94,7 +96,7 @@ from apps.api.reliability import held_callers
 from apps.api.reliability.call_claims import CallClaim, read_claim
 from apps.api.reliability.carrier_signing import plivo_tokens
 from apps.api.reliability.service import enqueue_outbox
-from apps.api.reliability.untaken_callers import note_untaken
+from apps.api.reliability.untaken_callers import note_refused, note_untaken
 from apps.api.reliability.warm_hand_over import warm_for
 
 log = get_logger(__name__)
@@ -198,8 +200,12 @@ async def open_session(request: OpenSession) -> VoiceSession | RefusedSession:
         async with asyncio.timeout(OPEN_BUDGET_S):
             return await _open(request)
     except _RefusedError as refused:
+        if is_check(request.carrier_call_id):
+            await note_check(request, refused.reason)
+            return RefusedSession(reason=refused.reason)
         ids = {"carrier": request.carrier, **refused.ids}
         await _note_refusal(refused)
+        await note_refused(request.carrier_call_id)
         log.warning("voice_session_refused", extra={**ids, "reason": refused.reason})
         if (advice := _ALARMED.get(refused.reason)) is not None:
             alert(
@@ -245,7 +251,9 @@ async def _carrier_signed(request: OpenSession) -> bool:
     if signed is None or request.carrier != "plivo":
         return True
     cfg = get_settings()
-    if not cfg.voice_worker_stream_url:
+    # Only a loop on our own server sees the carrier's request, wherever new calls go by now.
+    address = address_of(cfg, "own_server")
+    if not address:
         return False
     # The token a rotation just replaced is accepted for `carrier_signing.RETIRED_S`, as on
     # voice-runtime's HTTP routes: Plivo signs with each while both are active, so a stream
@@ -255,7 +263,7 @@ async def _carrier_signed(request: OpenSession) -> bool:
         tokens.update(await plivo_tokens())
     except ProblemError as exc:
         log.warning("carrier_signing_unread", extra={"error": exc.code})
-    url = f"{cfg.voice_worker_stream_url.rstrip('/')}/ws/plivo"
+    url = f"{address.rstrip('/')}/ws/plivo"
     url += f"?{signed.query}" if signed.query else ""
     # V3 is made with the token of the account the call belongs to, which for a client's number
     # is its own sub-account's (D-1126) and is never held here; Ma-V3 always with the main
@@ -632,9 +640,11 @@ async def _take(
             agent = _without_credit(agent)
         facts = facts.model_copy(
             update={
+                "on_cloud": (request.place or get_settings().voice_worker_runs_on)
+                == "pipecat_cloud",
                 "may_return": request.announces
                 and facts.drops < get_settings().own_loop_reconnects
-                and carrier(row.carrier).returns_callers
+                and carrier(row.carrier).returns_callers,
             }
         )
         await records.save_facts(session, facts, row.id)

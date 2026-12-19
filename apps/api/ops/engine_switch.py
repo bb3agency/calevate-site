@@ -287,10 +287,15 @@ async def readiness(session: AsyncSession, engine: EngineName) -> EngineReadines
                     "voice_worker_runs_on",
                     "voice_worker_stream_url",
                     "voice_worker_service_host",
+                    "voice_worker_standby_url",
+                    "voice_worker_stand_in",
                     "pipecat_cloud_env_set",
                     "pipecat_max_concurrent_calls",
                     "own_loop_places_per_business_pct",
                     "hand_over_max_minutes",
+                    "voice_server_disk_percent",
+                    "voice_server_steal_percent",
+                    "voice_server_certificate_days",
                 ),
             )
         )

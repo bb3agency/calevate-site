@@ -413,6 +413,13 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
     # `engine/carriers.stream_address`, per answered call.
     "voice_worker_stream_url": AppliesRule(LIVE),
     "voice_worker_service_host": AppliesRule(LIVE),
+    # `whyb_shared.loop_places`, per loop reading and per answered call.
+    "voice_worker_standby_url": AppliesRule(LIVE),
+    "voice_worker_stand_in": AppliesRule(LIVE),
+    # `workers/voice_server_watch`, per look.
+    "voice_server_disk_percent": AppliesRule(LIVE),
+    "voice_server_steal_percent": AppliesRule(LIVE),
+    "voice_server_certificate_days": AppliesRule(LIVE),
     # Read on each request of the delay measure (`worker/voice_measure`).
     "voice_worker_measure_keys": AppliesRule(LIVE),
     # Compared on every request the loop makes (`worker/voice_routes`). The loop holds its own

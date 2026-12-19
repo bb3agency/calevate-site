@@ -23,6 +23,12 @@ routes already attested read alike. The published parts of each minute are liste
 rate to attest (`own_stack_costs`). Our model's tokens, and Cartesia's characters on Studio, are
 metered apart. The key a vendor agent runs on, and the model of our key it answers with, are
 stamped on its route row (`engine_agent_routes.engine_rate_key`, `.engine_own_model`).
+
+Our own loop runs on our own server, whose rent is a month's bill, or on Pipecat Cloud, which is paid
+by the minute, and one call may be on either (D-1140). So its rung's minute is attested without
+hosting, and Pipecat Cloud's minute (`cost_attestations.LOOP_SESSION_SUBJECT`) is added to the seconds
+a call ran there. A price recorded before that rule holds hosting already
+(`EngineMinutePrice.includes_hosting`) and nothing is added to it.
 """
 
 from __future__ import annotations
@@ -41,7 +47,9 @@ from whyb_shared.config import OWN_KEY_ENGINES, SELECTABLE_ENGINES
 from whyb_shared.engine import CostBreakdown
 
 from apps.api.billing import rates
+from apps.api.billing.cost_attestations import LOOP_SESSION_SUBJECT, attested_cost
 from apps.api.core.errors import ProblemError
+from apps.api.core.fx import usd_inr_rate_now
 
 EngineRateKey = Literal["studio", "byok_llm_voice"]
 ENGINE_RATE_KEYS: Final[tuple[str, ...]] = get_args(EngineRateKey)
@@ -78,6 +86,11 @@ _SIXTY: Final = Decimal(60)
 
 #: Engines whose minutes are sold by rung (D-687), keyed by the client rung map below.
 BAND_SOLD_ENGINES: Final = OWN_KEY_ENGINES
+
+
+def hosting_is_apart(engine: str) -> bool:
+    """Is where a minute ran paid for beside the minute? Only our own loop has two homes."""
+    return engine == "pipecat"
 
 
 def clear_rate_key(engine: str) -> Literal["studio"]:
@@ -149,6 +162,8 @@ class EngineMinutePrice:
     attested_at: datetime
     attested_by: str
     source_note: str
+    #: The figure holds what hosting the engine costs, so nothing is added for where a call ran.
+    includes_hosting: bool = True
 
 
 def _require_engine(engine: str) -> None:
@@ -181,7 +196,8 @@ async def attested_minute_prices(
         await session.execute(
             text(
                 "SELECT DISTINCT ON (rate_key) rate_key, inr_per_min, effective_from, "
-                "attested_at, attested_by, source_note FROM platform_engine_minute_prices "
+                "attested_at, attested_by, source_note, includes_hosting "
+                "FROM platform_engine_minute_prices "
                 "WHERE engine = :engine AND effective_from <= :at "
                 "ORDER BY rate_key, effective_from DESC"
             ),
@@ -197,6 +213,7 @@ async def attested_minute_prices(
             attested_at=row[3],
             attested_by=str(row[4]),
             source_note=str(row[5]),
+            includes_hosting=bool(row[6]),
         )
         for row in rows
     }
@@ -277,8 +294,9 @@ async def attest_engine_minute_price(
         await session.execute(
             text(
                 "INSERT INTO platform_engine_minute_prices "
-                "(engine, rate_key, effective_from, inr_per_min, attested_by, source_note) "
-                "VALUES (:e, :k, :ef, :rate, :by, :note) RETURNING attested_at"
+                "(engine, rate_key, effective_from, inr_per_min, attested_by, source_note, "
+                "includes_hosting) "
+                "VALUES (:e, :k, :ef, :rate, :by, :note, :hosted) RETURNING attested_at"
             ),
             {
                 "e": engine,
@@ -287,6 +305,7 @@ async def attest_engine_minute_price(
                 "rate": inr_per_min,
                 "by": actor_id,
                 "note": source_note,
+                "hosted": not hosting_is_apart(engine),
             },
         )
     ).one()
@@ -298,6 +317,7 @@ async def attest_engine_minute_price(
         attested_at=row[0],
         attested_by=str(actor_id),
         source_note=source_note,
+        includes_hosting=not hosting_is_apart(engine),
     )
 
 
@@ -341,6 +361,10 @@ class MinuteCost:
     #: call after a person took it on our own account's line (D-1097).
     line_minutes: Decimal = Decimal(0)
     line_inr_per_min: Decimal | None = None
+    #: Minutes of hosting paid for by the minute in `cost`, where the call ran on Pipecat Cloud, and
+    #: the attested dollars at the rupee rate of the day (D-1140).
+    hosted_minutes: Decimal = Decimal(0)
+    hosted_inr_per_min: Decimal | None = None
 
     @property
     def priced(self) -> bool:
@@ -391,6 +415,7 @@ async def engine_minute_cost(
     ran_keys: str | None = None,
     ran_voice_plan: str | None = None,
     transferred: TransferredLine | None = None,
+    hosted_seconds: Decimal = Decimal(0),
 ) -> MinuteCost:
     """This call's supplier cost at the rate attested for its vendor agent's rate key, or
     for the carrier's fee when it ended before the agent spoke (`carrier_only`).
@@ -412,6 +437,10 @@ async def engine_minute_cost(
     `transferred` adds the phone line's own minutes, at the carrier's attested price, for a call
     a person took on our account's line. With no carrier price attested the whole call is
     unpriced and names that key: a cost with two legs missing would read as complete.
+
+    `hosted_seconds` is how long the call was on Pipecat Cloud. Its minute is added, unrounded (it is
+    "measured to the second", `pipecat-cloud/fundamentals/scaling.md:274`), unless the rung's price
+    holds hosting already; with no price attested for it the call is unpriced and names it.
     """
     _require_engine(engine)
     # `currency_stated=True` on both returns below: the figure is an operator-attested
@@ -456,6 +485,14 @@ async def engine_minute_cost(
     line = prices.get(CARRIER_RATE_KEY) if line_minutes else None
     if line_minutes and line is None and price is not None:
         rate_key, price = CARRIER_RATE_KEY, None
+    hosted_minutes, hosted = Decimal(0), None
+    if price is not None and not price.includes_hosting and not carrier_only and hosted_seconds:
+        hosted_minutes = hosted_seconds / _SIXTY
+        session_usd = await attested_cost(session, subject=LOOP_SESSION_SUBJECT, at=at)
+        if session_usd is None:
+            rate_key, price = LOOP_SESSION_SUBJECT, None
+        else:
+            hosted = session_usd.value * usd_inr_rate_now().rate
     if price is None:
         return MinuteCost(
             rate_key=rate_key,
@@ -465,9 +502,11 @@ async def engine_minute_cost(
             inr_per_min=None,
             cost=CostBreakdown(total_inr=Decimal(0), source_currency="INR", currency_stated=True),
             line_minutes=line_minutes,
+            hosted_minutes=hosted_minutes,
         )
     line_inr = line_minutes * line.inr_per_min if line is not None else Decimal(0)
-    total = (minutes * price.inr_per_min + line_inr).quantize(
+    hosted_inr = hosted_minutes * hosted if hosted is not None else Decimal(0)
+    total = (minutes * price.inr_per_min + line_inr + hosted_inr).quantize(
         rates.MONEY_Q, rounding=rates.ROUNDING
     )
     return MinuteCost(
@@ -481,6 +520,8 @@ async def engine_minute_cost(
         ),
         line_minutes=line_minutes,
         line_inr_per_min=line.inr_per_min if line is not None else None,
+        hosted_minutes=hosted_minutes,
+        hosted_inr_per_min=hosted,
     )
 
 
@@ -508,6 +549,7 @@ __all__ = [
     "client_voice_tier",
     "engine_minute_cost",
     "engine_minute_is_billable",
+    "hosting_is_apart",
     "own_voice_rate_key",
     "priced_rate_keys",
     "rate_key_ran",

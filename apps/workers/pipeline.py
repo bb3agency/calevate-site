@@ -4946,6 +4946,7 @@ async def _engine_minute_cost(
             ran_keys=snapshot.billing.keys if snapshot.billing is not None else None,
             ran_voice_plan=snapshot.billing.voice_plan if snapshot.billing is not None else None,
             transferred=transferred,
+            hosted_seconds=Decimal(snapshot.hosted_s),
         )
     if not priced.priced:
         alert(
@@ -5541,6 +5542,17 @@ async def _meter(tenant_id: UUID, call_id: UUID, snapshot: ExecutionSnapshot) ->
                                 else None,
                             }
                             if minute_cost.line_minutes
+                            else {}
+                        ),
+                        # Where the call ran on a host paid for by the minute (D-1140).
+                        **(
+                            {
+                                "hosted_minutes": str(minute_cost.hosted_minutes),
+                                "hosted_inr_per_min": str(minute_cost.hosted_inr_per_min)
+                                if minute_cost.hosted_inr_per_min is not None
+                                else None,
+                            }
+                            if minute_cost.hosted_minutes
                             else {}
                         ),
                     }

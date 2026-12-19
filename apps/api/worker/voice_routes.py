@@ -25,6 +25,7 @@ from whyb_shared.voice_session import (
 )
 
 from apps.api.core.errors import ProblemError
+from apps.api.reliability.voice_server import ServerReport, keep_report
 from apps.api.worker import voice_service as service
 from apps.api.worker.voice_measure import measure_session
 
@@ -104,6 +105,16 @@ async def measure(body: _Measured) -> JSONResponse:
     """A session for the loop's delay measure, which plays a made-up caller to the loop's own
     pipeline (`worker/voice_measure`). Refused unless the console's switch is on."""
     return JSONResponse(session_json(await measure_session(body)), headers=_NO_STORE)
+
+
+_ServerSaid = Annotated[ServerReport, Depends(_from_the_loop(ServerReport))]
+
+
+@router.post("/server", include_in_schema=False)
+async def server_report(body: _ServerSaid) -> JSONResponse:
+    """How the loop's own server stands, from its five-minute timer. Never about a call."""
+    await keep_report(body)
+    return JSONResponse({"status": "kept"})
 
 
 @router.post("/{engine_call_id}/end", include_in_schema=False)

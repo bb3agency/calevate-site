@@ -18,7 +18,11 @@ the cost was incurred, never as a code constant:
   warm with none, in DOLLARS. Their docs only link to a pricing page
   (`own-loop-findings/2026-12-11/pipecat-docs/pipecat-cloud/fundamentals/scaling.md:261-293`),
   so an operator reads both off the account. They feed the cost floor and the warm-instance
-  cost on the ops page, never `unit_cost_paid`.
+  cost on the ops page, and the session minute is metered on a call that ran there, where the
+  rung's own price leaves hosting out (`engine_minutes.engine_minute_cost`).
+* `own_server_month` — what the call loop's own server costs a month in RUPEES, tax included. No
+  call is metered at it: a month's rent is the same for one call and for ten thousand. The ops
+  page says what it comes to per minute (`billing/loop_hosting`).
 * `sarvam_voice_inr_kchar` — what Sarvam's voice costs us per thousand characters, in RUPEES.
   It prices the stand-in voice that speaks for a Studio voice that failed (and a Bolna voice
   backup on Sarvam), a leg no minute rate covers. It is not a voice price
@@ -56,6 +60,7 @@ CostSubject = Literal[
     "pipecat_cloud_session_usd_min",
     "pipecat_cloud_warm_usd_min",
     "sarvam_voice_inr_kchar",
+    "own_server_month",
 ]
 COST_SUBJECTS: Final[tuple[str, ...]] = get_args(CostSubject)
 
@@ -72,6 +77,8 @@ SARVAM_VOICE_SUBJECT: Final[CostSubject] = "sarvam_voice_inr_kchar"
 #: Pipecat Cloud's minute with a call on it, and its minute held warm with none.
 LOOP_SESSION_SUBJECT: Final[CostSubject] = "pipecat_cloud_session_usd_min"
 LOOP_WARM_SUBJECT: Final[CostSubject] = "pipecat_cloud_warm_usd_min"
+#: The rent of the loop's own server.
+LOOP_SERVER_SUBJECT: Final[CostSubject] = "own_server_month"
 
 
 def _number_rent_subject(engine: str) -> CostSubject:
@@ -105,6 +112,7 @@ SUBJECT_LABELS: Final[Mapping[str, str]] = MappingProxyType(
         "pipecat_cloud_session_usd_min": "Pipecat Cloud, a minute with a call on it",
         "pipecat_cloud_warm_usd_min": "Pipecat Cloud, a minute held warm",
         "sarvam_voice_inr_kchar": "Sarvam voice (the stand-in), per 1,000 characters",
+        "own_server_month": "Our call loop's own server, per month",
     }
 )
 
@@ -271,6 +279,7 @@ __all__ = [
     "FRACTION_SUBJECTS",
     "GATEWAY_FEE_SUBJECT",
     "INR_PER_KCHAR_SUBJECTS",
+    "LOOP_SERVER_SUBJECT",
     "LOOP_SESSION_SUBJECT",
     "LOOP_WARM_SUBJECT",
     "SARVAM_VOICE_SUBJECT",

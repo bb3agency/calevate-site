@@ -75,6 +75,7 @@ from apps.api.core.errors import ProblemError
 from apps.api.core.rbac import permission_meta
 from apps.api.core.settings import get_settings
 from apps.api.core.stepup import StepUpGate
+from apps.api.engine.pipecat_cloud import uses_pipecat_cloud
 from apps.api.ops.config_service import propagate
 from apps.api.ops.pricing_snapshot import refresh_pricing_snapshot
 from apps.api.ops.secret_probes import ProbeOutcome, probe_credential
@@ -433,7 +434,7 @@ async def set_secret_route(
             payload={"key": key, "version": record.version},
             dedupe_key=f"bolna-keys:{key}:{record.version}",
         )
-    if key == LOOP_SECRET and get_settings().voice_worker_runs_on == "pipecat_cloud":
+    if key == LOOP_SECRET and uses_pipecat_cloud(get_settings()):
         await enqueue_outbox_once(
             session,
             job=PUSH_PIPECAT_CLOUD_SECRETS_JOB,

@@ -313,6 +313,8 @@ class CallFacts(BaseModel):
     #: picked up or a stream that broke, and when the present one began on the call's clock.
     parts: list[CallPart] = Field(default_factory=list)
     began_ms: int = 0
+    #: The loop that has the present part runs on Pipecat Cloud, which is paid for by the minute.
+    on_cloud: bool = False
     #: A stream that closes without our loop's word is connected again, so its closing is not the
     #: call's end until the phone company says so.
     may_return: bool = False
@@ -530,6 +532,7 @@ async def take_back(session: AsyncSession, row: CallRow, *, again_at: int = 0) -
         report=told,
         dropped=bool(again_at),
         reported=row.reported_at is not None,
+        on_cloud=facts.on_cloud,
     )
     now = datetime.now(UTC)
     facts = facts.model_copy(

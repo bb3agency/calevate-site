@@ -6257,6 +6257,9 @@ class ExecutionSnapshot(BaseModel):
     #: The business's own phone, rung for a caller our loop could not take or lost. Our cost and
     #: never the client's.
     phone_leg: PhoneLeg | None = None
+    #: How long the call was on a host paid for by the minute (our own loop on Pipecat Cloud). 0
+    #: on our own server and on every engine whose minute holds its hosting.
+    hosted_s: int = 0
 
 
 #: Why an adapter could not promise the listing was the whole window. Values are a

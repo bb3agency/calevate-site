@@ -32,6 +32,8 @@ class CallPart(BaseModel):
     dropped: bool = False
     #: `report` is the loop's last word on the part, and not only what it had said when it was lost.
     reported: bool = True
+    #: It ran on Pipecat Cloud (`CallFacts.on_cloud`).
+    on_cloud: bool = False
 
 
 def on_the_calls_clock(report: CallReport, began_ms: int) -> CallReport:

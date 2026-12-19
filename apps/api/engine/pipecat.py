@@ -18,6 +18,7 @@ loop.
 from __future__ import annotations
 
 import asyncio
+import math
 from collections.abc import Mapping, Sequence
 from datetime import UTC, datetime, timedelta
 from typing import Any, Final, cast
@@ -304,17 +305,31 @@ def _iso(value: datetime | None) -> str | None:
     return value.astimezone(UTC).isoformat() if value is not None else None
 
 
+def _present_part_s(row: CallRow, facts: CallFacts, report: CallReport | None) -> float:
+    """How long our loop has been, or was, on the latest part of the call."""
+    if row.answered_at is None:
+        return 0.0
+    left = report.ended_at if report is not None else row.handed_over_at or row.ended_at
+    if left is None:
+        return 0.0
+    began = row.answered_at + timedelta(milliseconds=facts.began_ms)
+    return max(0.0, (left - began).total_seconds())
+
+
 def _agent_seconds(row: CallRow, facts: CallFacts, report: CallReport | None) -> int | None:
     """How long our loop was on a call it put through to a person, every time the caller was with
     it counted; None on any other."""
     if row.answered_at is None or (row.handed_over_at is None and not facts.parts):
         return None
-    left = report.ended_at if report is not None else row.handed_over_at or row.ended_at
-    now = 0.0
-    if left is not None:
-        began = row.answered_at + timedelta(milliseconds=facts.began_ms)
-        now = max(0.0, (left - began).total_seconds())
-    return round(sum(part.seconds for part in facts.parts) + now)
+    earlier = sum(part.seconds for part in facts.parts)
+    return round(earlier + _present_part_s(row, facts, report))
+
+
+def _cloud_seconds(row: CallRow, facts: CallFacts, report: CallReport | None) -> int:
+    """How long the call was on Pipecat Cloud, over every part that ran there."""
+    earlier = sum(part.seconds for part in facts.parts if part.on_cloud)
+    now = _present_part_s(row, facts, report) if facts.on_cloud and row.opened_at else 0.0
+    return math.ceil(earlier + now)
 
 
 def _hand_over_facts(row: CallRow, facts: CallFacts) -> dict[str, Any]:
@@ -372,6 +387,7 @@ def call_document(row: CallRow) -> dict[str, Any]:
             "recorded": row.recorded,
             **_hand_over_facts(row, facts),
             "agentSeconds": _agent_seconds(row, facts, report),
+            "cloudSeconds": _cloud_seconds(row, facts, report),
             # The business's own phone, rung in our loop's place.
             "phone": {"lineSeconds": row.carrier_s, "seconds": facts.phone_s}
             if facts.phone_was_rung and (row.carrier_s or row.opened_at is not None)
@@ -612,6 +628,7 @@ def snapshot_of(document: Mapping[str, Any]) -> ExecutionSnapshot:
         if (phone := call.get("phone"))
         else None,
         not_placed_reason=_not_placed_reason(call, status),
+        hosted_s=call.get("cloudSeconds") or 0,
         engine=records.ENGINE,
     )
 

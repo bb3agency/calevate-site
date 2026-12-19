@@ -17,8 +17,8 @@ fourteen marked Needed, One-time and Optional are here, each a method named afte
   jitter and then `engine_rate_limited`. The rate limit itself is not published
   (`pipecat-cloud/fundamentals/active-sessions.md:300` names only the message), so nothing here
   assumes a number.
-* Nothing here is called while the console says the loop runs on our own server
-  (`Settings.voice_worker_runs_on`): `pipecat_cloud()` refuses first.
+* Nothing here is called while the loop runs on our own server and Pipecat Cloud is not kept ready
+  beside it (`uses_pipecat_cloud`): `pipecat_cloud()` refuses first.
 
 The key is read from the settings on every call, so a key saved in the console reaches the next
 request without a restart, and is never logged.
@@ -36,6 +36,7 @@ from urllib.parse import quote, urlsplit
 
 import httpx
 from whyb_shared.config import Settings
+from whyb_shared.loop_places import PIPECAT_GATEWAY, address_of
 
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import redact_text
@@ -43,9 +44,6 @@ from apps.api.core.settings import get_settings
 from apps.api.engine.vendor_http import REQUEST_TIMEOUT_S, unreadable_answer, vendor_request
 
 PRIVATE_BASE: Final = "https://api.pipecat.daily.co/v1"
-#: The regional gateway a phone carrier streams to: `wss://{region}.api.pipecat.daily.co`
-#: (`pipecat-cloud/guides/regions.md:77`).
-_GATEWAY_RE: Final = re.compile(r"^([a-z0-9-]+)\.api\.pipecat\.daily\.co$")
 #: SPEC `serviceName`: lower-case letters, digits and inner dashes.
 _NAME_RE: Final = re.compile(r"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$")
 _UUID_RE: Final = re.compile(r"^[0-9a-fA-F-]{36}$")
@@ -61,10 +59,15 @@ def runs_on_pipecat_cloud(cfg: Settings) -> bool:
     return cfg.voice_worker_runs_on == "pipecat_cloud"
 
 
+def uses_pipecat_cloud(cfg: Settings) -> bool:
+    """The loop runs there, or its address is kept ready while ours runs the calls."""
+    return address_of(cfg, "pipecat_cloud") is not None or runs_on_pipecat_cloud(cfg)
+
+
 @dataclass(frozen=True, slots=True)
 class Deployment:
     """Where our loop is deployed, from the console: the agent and organisation of
-    `voice_worker_service_host`, and the region of the gateway in `voice_worker_stream_url`."""
+    `voice_worker_service_host`, and the region of the gateway in its address."""
 
     agent: str
     organization: str
@@ -73,11 +76,11 @@ class Deployment:
 
 def deployment(cfg: Settings) -> Deployment:
     """Refused, rather than guessed, while the console does not name all three."""
-    if not runs_on_pipecat_cloud(cfg):
+    if not uses_pipecat_cloud(cfg):
         raise _off()
     agent, dot, organization = (cfg.voice_worker_service_host or "").partition(".")
-    host = urlsplit(cfg.voice_worker_stream_url or "").hostname or ""
-    gateway = _GATEWAY_RE.fullmatch(host)
+    host = urlsplit(address_of(cfg, "pipecat_cloud") or "").hostname or ""
+    gateway = PIPECAT_GATEWAY.fullmatch(host)
     if not dot or not _NAME_RE.fullmatch(agent) or gateway is None:
         raise ProblemError(
             kind="dependency",
@@ -95,9 +98,9 @@ def _off() -> ProblemError:
         kind="business_rule",
         code="pipecat_cloud_not_in_use",
         title="The call loop runs on our own server",
-        detail="The console says the call loop runs on our own server, so Pipecat Cloud is "
-        "not asked anything.",
-        remediation="Switch 'Where the call loop runs' to Pipecat Cloud first.",
+        detail="The call loop runs on our own server and no Pipecat Cloud address is kept beside "
+        "it, so Pipecat Cloud is not asked anything.",
+        remediation="Save Pipecat Cloud's address as the other place, or move the loop there.",
     )
 
 
@@ -323,7 +326,7 @@ class PipecatCloud:
     """One method per operation, by its SPEC `operationId`."""
 
     def __init__(self, cfg: Settings, client: httpx.AsyncClient | None = None) -> None:
-        if not runs_on_pipecat_cloud(cfg):
+        if not uses_pipecat_cloud(cfg):
             raise _off()
         key = (cfg.pipecat_cloud_private_key or "").strip()
         if not key:
@@ -718,4 +721,5 @@ __all__ = [
     "pipecat_cloud",
     "push_loop_secrets",
     "runs_on_pipecat_cloud",
+    "uses_pipecat_cloud",
 ]

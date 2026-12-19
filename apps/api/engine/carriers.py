@@ -68,6 +68,7 @@ from apps.api.reliability.call_claims import (
     waiting_transfer_key,
 )
 from apps.api.reliability.engine_intake_keys import sign_call_claim
+from apps.api.reliability.loop_reading import kept_reading, place_for
 
 log = get_logger(__name__)
 
@@ -1197,7 +1198,11 @@ class ExotelCarrier:
             if movable
             else {
                 "StreamUrl": stream_address(
-                    cfg, "exotel", claim=placed_claim(ref), sample_rate=8000
+                    cfg,
+                    "exotel",
+                    claim=placed_claim(ref),
+                    sample_rate=8000,
+                    place=place_for(cfg, await kept_reading()),
                 ),
                 "StreamType": "bidirectional",
                 "StatusCallbackEvents[]": ["answered", "terminal"],
