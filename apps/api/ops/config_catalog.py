@@ -2061,14 +2061,15 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "script-fixes",
         "Minutes between looks while a fix waits",
         "Minutes between checks while a fix waits.",
-        details="A fix waits while its line or campaign has a Pip draft open, or no AI allowance "
-        "left.",
+        details="Also how long a problem handed to you waits between checks. A fix waiting for "
+        "the owner's draft or the AI allowance is checked again when that changes.",
     ),
     "call_mistake_fix_max_waits": _m(
         "healer",
         "script-fixes",
         "Looks a fix may wait before a person is asked",
         "After this many looks the fix is handed to our team.",
+        details="Only for a hand-written script, which the healer never changes.",
     ),
     "speech_heal_min_calls": _m(
         "healer",
@@ -2351,6 +2352,21 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "switches",
         "Hours to write an incident summary",
         "A resolved incident gets its draft summary within this many hours.",
+    ),
+    "healer_overdue_hours": _m(
+        "healer",
+        "paging",
+        "Hours without progress before an email",
+        "An open problem that has not moved for this long is emailed once.",
+        details="The email says what each problem waits for. It is sent once per problem.",
+    ),
+    "healer_waiting_recheck_minutes": _m(
+        "healer",
+        "switches",
+        "Minutes between looks at a waiting problem",
+        "Minutes between checks of a problem that waits for something else.",
+        details="It is checked sooner when the agent, its script, the client's AI allowance or "
+        "a setting it waits for changes.",
     ),
     # ---- security --------------------------------------------------------------------
     "first_party_auth_enabled": _m(
@@ -2709,6 +2725,8 @@ CONTROL_HINTS: Final[dict[str, ControlHint]] = {
     "healer_publish_watch_hours": ControlHint(unit="hours"),
     "healer_publish_watch_drop_points": ControlHint(unit="points"),
     "healer_summary_hours": ControlHint(unit="hours"),
+    "healer_overdue_hours": ControlHint(unit="hours", help="1 to 720."),
+    "healer_waiting_recheck_minutes": ControlHint(unit="minutes", help="15 to 10,080."),
     "paid_test_daily_call_cap": ControlHint(unit="calls a day"),
     "own_number_test_max_seconds": ControlHint(kind="duration", unit="seconds"),
     "forwarding_test_daily_cap": ControlHint(unit="tests a day"),

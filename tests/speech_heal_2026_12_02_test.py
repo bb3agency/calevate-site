@@ -324,7 +324,13 @@ async def _real_call(
                 "started_at, created_at, updated_at) VALUES (:id, :t, :a, :e, 'inbound', "
                 "'completed', :s, now(), now())"
             ),
-            {"id": call_id, "t": tenant_id, "a": agent_id, "e": f"sh_{call_id.hex}", "s": started},
+            {
+                "id": call_id,
+                "t": tenant_id,
+                "a": agent_id,
+                "e": f"bolna:{call_id.hex}",
+                "s": started,
+            },
         )
         for turn in _call(*replies).turns:
             await session.execute(

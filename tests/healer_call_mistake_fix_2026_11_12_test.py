@@ -245,7 +245,7 @@ async def test_no_fix_opens_while_the_owner_has_pip_off() -> None:
     assert (await _fix(tenant_id, agent_id)).state == "fixing"
 
 
-async def test_a_fix_whose_owner_turned_pip_off_waits_rather_than_ask_a_model() -> None:
+async def test_a_fix_whose_owner_turned_pip_off_closes_rather_than_ask_a_model() -> None:
     from apps.api.copilot.consent import withdraw_consent
 
     tenant_id, agent_id = await _agent("pipoff")
@@ -256,7 +256,9 @@ async def test_a_fix_whose_owner_turned_pip_off_waits_rather_than_ask_a_model() 
             session, tenant_id=tenant_id, user_id=await _owner_of(tenant_id), ip=None
         )
     fix = await _step(tenant_id, agent_id)
-    assert (fix.state, fix.proposal_id, fix.waits) == ("fixing", None, 1)
+    assert (fix.state, fix.proposal_id, fix.ended_because) == ("needs_person", None, "no_job")
+    closed = await _incident(fix)
+    assert (closed.state, closed.closed_reason) == ("resolved", "by_person")
     assert await _draft_of(tenant_id, "inbound_lines", line_id) is None
 
 
@@ -341,11 +343,26 @@ async def test_it_waits_rather_than_write_over_a_draft_already_on_the_line() -> 
         )
     await _seen(tenant_id, agent_id, line_id=line_id)
     fix = await _step(tenant_id, agent_id)
-    assert (fix.state, fix.waits, fix.attempts, fix.proposal_id) == ("fixing", 1, 0, None)
-    assert (await _incident(fix)).last_outcome == "waiting"
-    await _step(tenant_id, agent_id)
-    fix = await _step(tenant_id, agent_id)
+    assert (fix.state, fix.waits, fix.attempts, fix.proposal_id) == ("fixing", 0, 0, None)
+    waiting = await _incident(fix)
+    assert (waiting.last_outcome, waiting.waiting_for) == ("waiting", "owner_draft")
+    for _look in range(4):
+        fix = await _step(tenant_id, agent_id)
+    # However long the owner takes, it stays theirs: it is never handed to our team.
+    assert fix.state == "fixing"
+    assert (await _incident(fix)).waiting_for == "owner_draft"
+
+
+async def test_a_hand_written_script_is_handed_to_our_team_after_its_looks() -> None:
+    tenant_id, agent_id = await _agent("byhand")
+    script = CallScript(schema_version=2, raw_override="You are Asha. Help them find a flat.")
+    line_id = await _line(tenant_id, agent_id, script)
+    await _seen(tenant_id, agent_id, line_id=line_id)
+    for _look in range(3):
+        fix = await _step(tenant_id, agent_id)
     assert (fix.state, fix.ended_because) == ("needs_person", "waited_too_long")
+    assert (await _incident(fix)).state == "escalated"
+    await _step(tenant_id, agent_id)
     assert (await _incident(fix)).state == "escalated"
 
 
@@ -360,7 +377,8 @@ async def test_an_empty_ai_allowance_waits_and_tells_the_owner(
     line_id = await _line(tenant_id, agent_id)
     await _seen(tenant_id, agent_id, line_id=line_id)
     fix = await _step(tenant_id, agent_id)
-    assert (fix.proposal_id, fix.waits) == (None, 1)
+    assert (fix.proposal_id, fix.waits) == (None, 0)
+    assert (await _incident(fix)).waiting_for == "client_allowance"
     async with tenant_session(tenant_id) as session:
         row = (
             await session.execute(
@@ -371,7 +389,7 @@ async def test_an_empty_ai_allowance_waits_and_tells_the_owner(
     assert (row[0], row[1]) == ("script_fix_waiting", True)
 
 
-async def test_a_kind_no_line_causes_is_handed_to_our_team() -> None:
+async def test_a_kind_no_line_causes_is_closed_and_not_handed_to_a_person() -> None:
     tenant_id, agent_id = await _agent("platform")
     line_id = await _line(tenant_id, agent_id)
     await _seen(tenant_id, agent_id, kind="wrong_language", line_id=line_id)
@@ -381,7 +399,9 @@ async def test_a_kind_no_line_causes_is_handed_to_our_team() -> None:
         "no_script_cause",
         None,
     )
-    assert (await _incident(fix)).state == "escalated"
+    closed = await _incident(fix)
+    assert (closed.state, closed.closed_reason) == ("resolved", "not_in_script")
+    assert closed.escalated_at is None
     async with tenant_session(tenant_id) as session:
         mistakes = await call_mistakes.agent_mistakes(session, agent_id)
     assert [(m.kind, m.state) for m in mistakes] == [("wrong_language", "with_team")]

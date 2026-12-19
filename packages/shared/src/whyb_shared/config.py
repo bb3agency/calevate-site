@@ -1729,7 +1729,7 @@ class Settings(BaseSettings):
     # Minutes between looks while a fix waits (a Pip draft already open on the line or
     # campaign, the AI allowance, the fix being written or reviewed).
     call_mistake_fix_wait_minutes: int = Field(default=30, ge=1, le=1440)
-    # Looks a fix may wait through before a person is asked.
+    # Looks a fix may wait through, for a script only a person may change, before one is asked.
     call_mistake_fix_max_waits: int = Field(default=48, ge=1, le=1000)
     # Fixing an agent's speech habits in its call rules (D-1089, playbook `speech_habit_fix`).
     # Each is read on every run of the hourly sweep and of each agent's step.
@@ -1843,6 +1843,11 @@ class Settings(BaseSettings):
     healer_publish_watch_drop_points: int = Field(default=25, ge=1, le=100)
     # A resolved incident gets its draft summary within this many hours.
     healer_summary_hours: int = Field(default=24, ge=1, le=168)
+    # How long an open problem may go without progress before one email says what it waits for.
+    healer_overdue_hours: int = Field(default=24, ge=1, le=720)
+    # The slow look at a problem waiting on something outside the healer. A change to what it
+    # waits for brings the look forward.
+    healer_waiting_recheck_minutes: int = Field(default=360, ge=15, le=10080)
 
     # ---- Meta Cloud API credentials (D-91) ----------------------------------------
     #

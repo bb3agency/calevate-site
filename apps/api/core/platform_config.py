@@ -569,6 +569,8 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
     "healer_publish_watch_hours": AppliesRule(LIVE),
     "healer_publish_watch_drop_points": AppliesRule(LIVE),
     "healer_summary_hours": AppliesRule(LIVE),
+    "healer_overdue_hours": AppliesRule(LIVE),
+    "healer_waiting_recheck_minutes": AppliesRule(LIVE),
     # D-91's Cloud API credentials. `LIVE` was CHECKED, not inherited from the family
     # above, because the classification's whole job is to refuse an assumption: every
     # read goes through `get_settings()` at the point of use — `whatsapp_delivery_status`
