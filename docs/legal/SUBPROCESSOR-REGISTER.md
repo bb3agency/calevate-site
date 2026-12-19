@@ -250,7 +250,8 @@ category rows say the same facts without the names. Evidence classes follow hard
   documentation page "Data Retention & Privacy" was empty on 19 Dec 2026
   (docs.gnani.ai/data-retention-and-privacy) and its terms have not been read.
 - Status: configured, not enabled. The console switch needs an operator to record that clients have
-  been told (`gnani_disclosed`), because the DPA promises 30 days' notice. The public page does not
+  been told (`gnani_disclosed`), because the DPA promises 30 days' notice.
+  Accounts of ours, or ones that agreed, may be named to test it before that (`gnani_test_tenant_ids`). The public page does not
   mention it yet.
 
 ### Microsoft — Azure OpenAI (language models)

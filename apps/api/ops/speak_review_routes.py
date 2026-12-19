@@ -46,7 +46,10 @@ from apps.api.agents.hosted_voices import (
 )
 from apps.api.billing import rates
 from apps.api.billing.ai_quota import new_assist_ref
-from apps.api.billing.own_stack_costs import SARVAM_SPEECH_INR_PER_KCHAR
+from apps.api.billing.own_stack_costs import (
+    GNANI_SPEECH_INR_PER_KCHAR,
+    SARVAM_SPEECH_INR_PER_KCHAR,
+)
 from apps.api.billing.platform_ai import require_platform_ai
 from apps.api.compliance.audit import write_audit
 from apps.api.core.auth import client_request_ip, requires
@@ -61,7 +64,7 @@ from apps.api.crm import assist as crm_assist
 from apps.api.db.session import untenanted_session
 from apps.api.engine import get_engine
 from apps.api.engine.catalogue import HostsVoices
-from apps.api.engine.own_stack import PREVIEW_TEXT_MAX, clear_voice_of
+from apps.api.engine.own_stack import PREVIEW_TEXT_MAX, clear_voice_of, gnani_voice_of
 from apps.api.ops import call_words_store, line_review, spoken_usage
 from apps.api.ops import spoken_style_routes as style
 from apps.api.ops.hosted_voice_routes import sniff_preview_type
@@ -350,7 +353,7 @@ async def _review_voice(
     clear = bool((get_settings().sarvam_voice_api_key or "").strip())
     can = [
         row
-        for row in await offered_hosted_voices(session)
+        for row in await offered_hosted_voices(session, tenant_id=None)
         if speaks_here(engine.name, row.voice_id)
         and (studio if row.source == "byok" else clear)
         and (not row.languages or tag in row.languages)
@@ -364,10 +367,13 @@ async def _review_voice(
 
 
 def _inr_per_character(row: HostedVoiceRow) -> Decimal:
-    """The provider's published price of one character: Sarvam's list for a Clear voice,
-    Cartesia's past its monthly allowance for a Studio one. Shown before a press, never billed."""
+    """The provider's published price of one character: Sarvam's list or Gnani's for a Clear
+    voice, Cartesia's past its monthly allowance for a Studio one. Shown before a press, never
+    billed."""
     if row.source == "byok":
         return rates.CARTESIA_MARGINAL_TTS_INR_PER_10K_CHARS / 10_000
+    if gnani_voice_of(row.vendor_id) is not None:
+        return GNANI_SPEECH_INR_PER_KCHAR / 1000
     voice = clear_voice_of(row.vendor_id)
     dearest = max(SARVAM_SPEECH_INR_PER_KCHAR.values())
     per_thousand = SARVAM_SPEECH_INR_PER_KCHAR.get(voice.model, dearest) if voice else dearest

@@ -29672,11 +29672,22 @@ export interface components {
             /** Malformed */
             malformed: number;
         };
+        /** GnaniAccountOut */
+        GnaniAccountOut: {
+            /** Name */
+            name: string;
+            /** Tenant Id */
+            tenant_id: string;
+        };
         /**
          * GnaniVoicesOut
          * @description Gnani's voices on the Clear level: the switch and what stands before it.
          */
         GnaniVoicesOut: {
+            /** Agents To Change */
+            agents_to_change: components["schemas"]["HostedVoiceAgentOut"][];
+            /** Can Test */
+            can_test: boolean;
             /** Disclosed */
             disclosed: boolean;
             /** Enabled */
@@ -29701,6 +29712,8 @@ export interface components {
             published_source: string;
             /** Ready */
             ready: boolean;
+            /** Test Accounts */
+            test_accounts: components["schemas"]["GnaniAccountOut"][];
             /** Voices On */
             voices_on: number;
         };

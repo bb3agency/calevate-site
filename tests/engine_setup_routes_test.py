@@ -88,7 +88,7 @@ async def test_the_next_engines_voices_are_put_on_offer_before_it_is_selected(
 
     async with untenanted_session() as session:
         with on_engine("pipecat"):
-            offered = {row.voice_id for row in await offered_hosted_voices(session)}
+            offered = {row.voice_id for row in await offered_hosted_voices(session, tenant_id=None)}
         ready = await engine_switch.readiness(session, "pipecat")
     assert telugu["voice_id"] in offered
     assert next(check for check in ready.checks if check.code == "voices").ok

@@ -459,7 +459,9 @@ async def _switch(incident: Incident) -> None:
     findings.append(f"probe {'passed' if probe.ok else 'failed'} ({probe.why})")
     if rung == "studio":
         findings.append((await own_voice_provider_status()).words())
-    nothing_helps = probe.account_refused and voices.hears_callers(failed)
+    nothing_helps = probe.account_refused and voices.hears_callers(
+        voices.heard_voice(failed, tenant_id)
+    )
     if not probe.ok:
         alert(
             "CORE_LOGIC",

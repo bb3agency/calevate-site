@@ -242,6 +242,11 @@ it is, and drops it from other agents' extra languages at their next publish.
 `staged_language_test_tenant_ids` (comma-separated tenant ids, default empty) names our own test
 accounts, which are offered each staged language whose sentences are reviewed, for the test call
 OPERATIONS §2 L-1 to L-4 require. Never a paying client's account.
+`gnani_test_tenant_ids` (comma-separated tenant ids, picked by name on the Gnani card of the Voices page,
+default empty) names the accounts that may choose and speak with Gnani's voices before
+`gnani_voices_enabled` is on for every client. Naming one is refused until the key, the price, both
+minutes and one voice are in; clients having been told is not asked, so only our own accounts or ones
+that agreed belong there (D-1141).
 D-746 adds three console-managed settings, all applying live. Under Calling limits, Free-trial
 test calls: `forwarding_test_second_number` (optional, +91 form) is the second number
 a forwarding test rings a client's published number from, so two calls reach it at once; it must

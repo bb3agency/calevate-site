@@ -190,7 +190,7 @@ async def pick_voice(
         return None
     async with untenanted_session() as session:
         attested = await attested_rate_keys(session, engine=engine.name, at=datetime.now(UTC))
-        rows = await offered_hosted_voices(session)
+        rows = await offered_hosted_voices(session, tenant_id=tenant_id)
     ranked = {
         rung: rank_voices(
             rows,

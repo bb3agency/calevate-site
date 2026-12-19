@@ -239,7 +239,7 @@ async def engine_catalogue(
     # door that decides whether a minute may be sold (hard rule 7).
     async with untenanted_session() as session:
         attested = await attested_rate_keys(session, engine=engine.name, at=datetime.now(UTC))
-        rows = await offered_hosted_voices(session)
+        rows = await offered_hosted_voices(session, tenant_id=principal.tenant_id)
         studio_ready = await studio_open_to(session, tenant_id=None)
     studio_note = _studio_note(studio_ready=studio_ready)
     is_client = audience == "client"
@@ -339,16 +339,20 @@ async def engine_voice_preview(
     principal: CatalogueReader,
     voice_id: Annotated[str, Query(min_length=1, max_length=255)],
 ) -> Response:
-    return await stored_preview_response(voice_id, offered_only=not principal.is_admin)
+    return await stored_preview_response(
+        voice_id, offered_only=not principal.is_admin, tenant_id=principal.tenant_id
+    )
 
 
-async def stored_preview_response(voice_id: str, *, offered_only: bool) -> Response:
+async def stored_preview_response(
+    voice_id: str, *, offered_only: bool, tenant_id: UUID | None = None
+) -> Response:
     """THE ONE READ of a voice's stored preview, for this route and the ops console's
     (`ops/hosted_voice_routes.hosted_voice_preview`). `offered_only` limits it to a voice on
-    the client picker; a voice outside it, with no preview, or whose object is gone, is 404."""
+    `tenant_id`'s picker; a voice outside it, with no preview, or whose object is gone, is 404."""
     async with untenanted_session() as session:
         key, content_type = await preview_object(
-            session, voice_id=voice_id, offered_only=offered_only
+            session, voice_id=voice_id, offered_only=offered_only, tenant_id=tenant_id
         )
     from apps.workers.storage import read_voice_preview
 

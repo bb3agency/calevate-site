@@ -34127,10 +34127,40 @@
         "title": "GlobalSuppressOut",
         "type": "object"
       },
+      "GnaniAccountOut": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "tenant_id": {
+            "title": "Tenant Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tenant_id",
+          "name"
+        ],
+        "title": "GnaniAccountOut",
+        "type": "object"
+      },
       "GnaniVoicesOut": {
         "additionalProperties": false,
         "description": "Gnani's voices on the Clear level: the switch and what stands before it.",
         "properties": {
+          "agents_to_change": {
+            "items": {
+              "$ref": "#/components/schemas/HostedVoiceAgentOut"
+            },
+            "title": "Agents To Change",
+            "type": "array"
+          },
+          "can_test": {
+            "title": "Can Test",
+            "type": "boolean"
+          },
           "disclosed": {
             "title": "Disclosed",
             "type": "boolean"
@@ -34196,6 +34226,13 @@
             "title": "Ready",
             "type": "boolean"
           },
+          "test_accounts": {
+            "items": {
+              "$ref": "#/components/schemas/GnaniAccountOut"
+            },
+            "title": "Test Accounts",
+            "type": "array"
+          },
           "voices_on": {
             "title": "Voices On",
             "type": "integer"
@@ -34214,7 +34251,10 @@
           "disclosed",
           "missing",
           "live_calls",
-          "places"
+          "places",
+          "can_test",
+          "test_accounts",
+          "agents_to_change"
         ],
         "title": "GnaniVoicesOut",
         "type": "object"

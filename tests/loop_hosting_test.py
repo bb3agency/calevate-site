@@ -148,17 +148,17 @@ def test_the_two_places_compare_as_the_evidence_of_19_december_does() -> None:
     """docs/evidence/cost-per-minute-2026-12-19.md, section 4, at its own figures."""
     held = LoopHosting(
         minutes=Decimal(0),
-        server_inr_month=Decimal(2831),
+        server_inr_month=Decimal("1414.82"),
         cloud_inr_per_min=Decimal("0.92"),
         cloud_ready_inr_month=Decimal(1992),
         prices_with_hosting=(),
     )
-    for minutes, server, cloud in ((1000, "2.83", "2.91"), (10000, "0.28", "1.12")):
+    for minutes, server, cloud in ((1000, "1.41", "2.91"), (10000, "0.14", "1.12")):
         row = held.at(Decimal(minutes))
         assert row.server_inr_per_min is not None and row.cloud_inr_per_min is not None
         assert row.server_inr_per_min.quantize(Decimal("0.01")) == Decimal(server)
         assert row.cloud_inr_per_min.quantize(Decimal("0.01")) == Decimal(cloud)
-    assert held.breakeven_minutes == Decimal(912)
+    assert held.breakeven_minutes == Decimal(0), "cheaper than one copy kept ready from the start"
     empty = held.at(Decimal(0))
     assert empty.server_inr_per_min is None and empty.cloud_inr_per_min is None
 
@@ -169,6 +169,9 @@ def test_a_missing_figure_leaves_out_what_rests_on_it_and_a_cheap_server_always_
     assert none.breakeven_minutes is row.server_inr_per_min is row.cloud_inr_per_min is None
     cheap = LoopHosting(Decimal(10), Decimal(1297), Decimal("0.92"), Decimal(1992), ())
     assert cheap.breakeven_minutes == Decimal(0)
+    # A dearer one wins only once enough minutes are paid for by the minute.
+    dear = LoopHosting(Decimal(10), Decimal(2831), Decimal("0.92"), Decimal(1992), ())
+    assert dear.breakeven_minutes == Decimal(912)
 
 
 async def test_hosting_is_read_from_the_recorded_figures() -> None:

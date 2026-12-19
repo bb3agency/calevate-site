@@ -1,7 +1,7 @@
 import type { LoopCheck, LoopPlaces } from "@/lib/api/loopPlace";
 
-/** Production on 19 Dec 2026 once its server stands ready: calls on Pipecat Cloud, hosting at the
- *  prices recorded that day (docs/evidence/cost-per-minute-2026-12-19.md, sections 4 and 5). */
+/** Production on 19 Dec 2026 once its server stands ready: calls on Pipecat Cloud, hosting
+ *  with a dearer server than the one we would buy, so that neither place always wins. */
 export const LOOP_PLACES: LoopPlaces = {
   runs_on: "pipecat_cloud",
   next_call: "pipecat_cloud",

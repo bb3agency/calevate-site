@@ -44,6 +44,7 @@ from whyb_shared.spoken_style import opening_in
 from apps.api.agents.hosted_voices import (
     STUDIO_VOICE_PROVIDER,
     HostedVoiceRow,
+    hosted_voice_id,
     hosted_voice_unofferable_reason,
     is_gnani_voice,
     is_own_stack_clear,
@@ -62,6 +63,7 @@ from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.engine import get_engine
 from apps.api.engine.catalogue import HostsVoices
+from apps.api.engine.gnani_voices import heard_voice_id
 from apps.api.engine.hosted_platform import engine_platform_label
 from apps.api.engine.vendor_http import EngineRejectedError
 from apps.api.healer.health import HEARD_SQL, SPOKE_SQL, call_check_params
@@ -89,6 +91,15 @@ def failure_domain(voice_id: str | None) -> str:
     if is_own_stack_clear(voice_id):
         return OWN_CLEAR_DOMAIN
     return voice_id or "none"
+
+
+def heard_voice(voice_id: str, tenant_id: UUID) -> str:
+    """The voice whose sound failed: an agent on a Gnani voice its account may not use is heard in
+    the Sarvam stand-in, so that is the company to ask and to move away from."""
+    ref = parse_hosted_voice_id(voice_id)
+    if ref is None or ref.source != "engine":
+        return voice_id
+    return hosted_voice_id("engine", heard_voice_id(ref.vendor_id, tenant_id))
 
 
 # --- the record of working voices ---------------------------------------------------------
@@ -170,6 +181,7 @@ async def working_voices(session: AsyncSession, *, agent_id: UUID) -> list[str]:
 
 @dataclass(frozen=True, slots=True)
 class AgentVoice:
+    tenant_id: UUID
     voice_id: str | None
     language: str
     direction: str
@@ -182,7 +194,7 @@ async def agent_voice(session: AsyncSession, agent_id: UUID) -> AgentVoice | Non
         await session.execute(
             text(
                 "SELECT a.engine_voice_id, a.language_primary, a.direction, o.name, "
-                "a.status IN ('live', 'paused') "
+                "a.status IN ('live', 'paused'), a.tenant_id "
                 "FROM agents a JOIN organizations o ON o.id = a.tenant_id "
                 "WHERE a.id = :aid AND a.deleted_at IS NULL"
             ),
@@ -197,14 +209,17 @@ async def agent_voice(session: AsyncSession, agent_id: UUID) -> AgentVoice | Non
         direction=str(row[2]),
         business=str(row[3]),
         published=bool(row[4]),
+        tenant_id=UUID(str(row[5])),
     )
 
 
 # --- backup voices ------------------------------------------------------------------------
 
 
-def _fits(row: HostedVoiceRow, *, failed: str, gender: str | None, language: str) -> bool:
-    if row.voice_id == failed or failure_domain(row.voice_id) == failure_domain(failed):
+def _fits(
+    row: HostedVoiceRow, *, failed: str, domain: str, gender: str | None, language: str
+) -> bool:
+    if row.voice_id == failed or failure_domain(row.voice_id) == domain:
         return False
     if gender_of(row.gender) != gender:
         return False
@@ -221,7 +236,7 @@ async def backup_voices(
     limit = get_settings().healer_voice_candidates
     async with untenanted_session() as session:
         attested = await attested_rate_keys(session, engine=engine.name, at=datetime.now(UTC))
-        offered = await offered_hosted_voices(session)
+        offered = await offered_hosted_voices(session, tenant_id=tenant_id)
     gender = next((gender_of(r.gender) for r in offered if r.voice_id == failed), None)
     if gender is None:
         async with untenanted_session() as session:
@@ -232,13 +247,14 @@ async def backup_voices(
                 )
             ).scalar()
         gender = gender_of(None if stated is None else str(stated))
+    domain = failure_domain(heard_voice(failed, tenant_id))
     studio_ok = await studio_hindrance(tenant_id) is None
     priced = tts_price_is_billable(STUDIO_VOICE_PROVIDER)
     platform = engine_platform_label(engine)
     usable = {
         row.voice_id: row
         for row in offered
-        if _fits(row, failed=failed, gender=gender, language=language)
+        if _fits(row, failed=failed, domain=domain, gender=gender, language=language)
         and (studio_ok or rung_of(row.voice_id) != "studio")
         and hosted_voice_unofferable_reason(
             row,
@@ -305,7 +321,9 @@ def _clear_key(voice_id: str) -> str | None:
 
 
 async def probe_voice(voice_id: str, agent: AgentVoice) -> Probe:
-    """Speak one short line in this voice on our key for it. Never raises."""
+    """Speak one short line in this voice, as this agent's callers hear it, on our key for it.
+    Never raises."""
+    voice_id = heard_voice(voice_id, agent.tenant_id)
     ref = parse_hosted_voice_id(voice_id)
     engine = get_engine()
     if ref is None or not isinstance(engine, HostsVoices):
@@ -348,6 +366,7 @@ __all__ = [
     "agent_voice",
     "backup_voices",
     "failure_domain",
+    "heard_voice",
     "hears_callers",
     "probe_line",
     "probe_voice",
