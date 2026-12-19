@@ -767,7 +767,7 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
     ),
     "own_loop_opening_ahead": _m(
         "voice-engine",
-        "speaking",
+        "own-loop",
         "Make each agent's opening beforehand",
         "On: a call opens on sound already made, so the first word comes sooner. Off: spoken live.",
         _OWN_LOOP,

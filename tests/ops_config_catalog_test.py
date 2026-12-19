@@ -118,6 +118,9 @@ def test_a_stored_override_is_still_among_the_options() -> None:
     """The current value after a write, through the same projection the write route uses."""
     for field in _closed_fields():
         for option in field.options:
+            if pc.names_a_model_shut_down(option):
+                # Never in force, so never the current value (`shut_down_model_setting_test`).
+                continue
             settings, _ = pc.project({field.key: pc.typed_value(field.key, option)})
             projected = next(f for f in pc.describe(settings) if f.key == field.key)
             assert projected.value in projected.options, (field.key, option)

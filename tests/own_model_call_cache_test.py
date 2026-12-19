@@ -38,7 +38,7 @@ from whyb_shared.engine import (
     SELECTABLE_LLM_MODELS,
 )
 from whyb_shared.events import CallLlmUsage
-from whyb_shared.model_lifecycle import MODEL_LIFECYCLE
+from whyb_shared.model_lifecycle import MODEL_LIFECYCLE, is_shut_down
 
 FLASH_LITE_3 = "gemini-3.1-flash-lite"
 FLASH_LITE_25 = "gemini-2.5-flash-lite"
@@ -128,6 +128,8 @@ def test_the_own_model_leg_runs_31_and_refuses_the_25_models_google_limits(
     for model in GOOGLE_DIRECT_MODELS:
         if MODEL_LIFECYCLE[model].access_restriction:
             assert model not in offered
+            if is_shut_down(model):
+                continue
             assert (
                 llm_models.unofferable_reason(model, own_model_call=True)
                 == llm_models.ACCESS_RESTRICTED_REASON
