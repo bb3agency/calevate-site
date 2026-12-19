@@ -222,10 +222,9 @@ async def test_a_chunk_the_provider_refuses_does_not_hold_back_its_batch(
 
     async def _refuses_one(leg: ChatLeg, inputs: Sequence[str], **_: Any) -> EmbeddingOutcome:
         async with untenanted_session() as other:
-            rows = "SELECT count(*) FROM platform_ai_spend"
-            free = "SELECT 1 FROM platform_ai_spend FOR UPDATE SKIP LOCKED"
-            total = int((await other.execute(text(rows))).scalar_one())
-            spend_row_held.append(len((await other.execute(text(free))).all()) < total)
+            free = "SELECT 1 FROM platform_ai_spend WHERE month = :month FOR UPDATE SKIP LOCKED"
+            month = {"month": current_billing_month()}
+            spend_row_held.append((await other.execute(text(free), month)).first() is None)
         if any("(0)" in item for item in inputs):
             request = httpx.Request("POST", "https://example.invalid/embeddings")
             raise httpx.HTTPStatusError(
