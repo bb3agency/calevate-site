@@ -43,11 +43,16 @@ from whyb_shared.engine_scope import ENGINE_SEPARATOR, named_handle
 from whyb_shared.events import CallDirection, CallStatus
 from whyb_shared.voice_session import CarrierName
 
+from apps.api.core.alerting import alert
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.core.redis import get_redis
 from apps.api.core.settings import get_settings
-from apps.api.engine.carrier_refusals import plivo_dial_refusal, plivo_papers_refusal
+from apps.api.engine.carrier_refusals import (
+    number_not_active,
+    plivo_dial_refusal,
+    plivo_papers_refusal,
+)
 from apps.api.engine.dial_pace import take_dial_slot
 from apps.api.engine.number_papers import PLIVO_NUMBER_TYPE, application_not_accepted
 from apps.api.engine.number_shapes import renting_carrier
@@ -583,6 +588,16 @@ async def line_of_number(line: Carrier, ours: str | None, *, strict: bool = Fals
         return line
 
 
+def _not_usable_yet(answered: Mapping[str, Any]) -> bool:
+    """Does Plivo's answer to a purchase say the number is anything but `Success`? An answer
+    naming no status is the documented 201, which is success."""
+    return any(
+        str(row.get("status") or "success").lower() != "success"
+        for row in answered.get("numbers") or ()
+        if isinstance(row, dict)
+    )
+
+
 class PlivoCarrier:
     name: CarrierName = "plivo"
     hands_over = True
@@ -853,6 +868,10 @@ class PlivoCarrier:
         return read_account(await self.request("GET", "/", route="/"))
 
     async def search(self, query: NumberSearch) -> Sequence[AvailableNumber]:
+        """Numbers for sale, a page at a time up to `query.most`: "limit: Results per page.
+        Maximum 20", `offset`, and `pattern` as a prefix after the country code
+        (`https://www.plivo.com/docs/numbers/phone-numbers.md`, Search, read 19 Dec 2026). One
+        under a `restriction` is left out: it could not be used once bought."""
         params: dict[str, Any] = {"country_iso": query.country, "services": "voice", "limit": 20}
         if query.country == "IN":
             # A business application covers one number type, and ours are filed for this one
@@ -860,7 +879,18 @@ class PlivoCarrier:
             params["type"] = PLIVO_NUMBER_TYPE
         if query.pattern:
             params["pattern"] = query.pattern
-        found = await self.request("GET", "/PhoneNumber/", route="/PhoneNumber/", params=params)
+        rows: list[dict[str, Any]] = []
+        read = 0
+        while read < query.most:
+            page = await self.request(
+                "GET", "/PhoneNumber/", route="/PhoneNumber/", params={**params, "offset": read}
+            )
+            found = [row for row in page.get("objects") or () if isinstance(row, dict)]
+            rows += found
+            read += len(found)
+            total = (page.get("meta") or {}).get("total_count")
+            if not found or not isinstance(total, int) or read >= total:
+                break
         return [
             AvailableNumber(
                 e164=plus(row.get("number")),
@@ -868,8 +898,8 @@ class PlivoCarrier:
                 region=str(row.get("city") or row.get("region") or "") or None,
                 monthly_price_usd=_usd(row.get("monthly_rental_rate")),
             )
-            for row in found.get("objects") or ()
-            if isinstance(row, dict) and row.get("voice_enabled") and not row.get("restriction")
+            for row in rows[: query.most]
+            if row.get("voice_enabled") and not row.get("restriction")
         ]
 
     async def buy(self, spec: NumberSpec) -> ProvisionedNumber:
@@ -880,12 +910,16 @@ class PlivoCarrier:
         It is bought into the sub-account the application was filed for, answering through that
         sub-account's own application: "If the application was filed for a subaccount, buy the
         number for that subaccount" (`https://www.plivo.com/docs/numbers/phone-numbers.md`, Buy,
-        read 11 Dec 2026), with the main credentials this request is always made with."""
+        read 11 Dec 2026), with the main credentials this request is always made with.
+
+        Only a number the answer calls `Success` is ours to use. The same page: one that still
+        needs documents is `pending`, and neither answers nor calls, so it is given back and
+        refused rather than recorded as a working number."""
         assert spec.e164 is not None
         if spec.country == "IN" and spec.application_ref is None:
             raise application_not_accepted()
         number = _digits(spec.e164)
-        await self.request(
+        answered = await self.request(
             "POST",
             f"/PhoneNumber/{number}/",
             route="/PhoneNumber/{number}/",
@@ -900,12 +934,38 @@ class PlivoCarrier:
                 **({"subaccount": spec.account_ref} if spec.account_ref else {}),
             },
         )
+        if _not_usable_yet(answered):
+            await self._give_back_unusable(spec.e164, number)
+            raise number_not_active()
         return ProvisionedNumber(
             e164=spec.e164,
             provider="plivo",
             engine_number_ref=number,
             engine_owned=True,
             account_ref=spec.account_ref,
+        )
+
+    async def _give_back_unusable(self, e164: E164, ref: str) -> None:
+        given_back = True
+        try:
+            await self.release(e164, ref)
+        except ProblemError:
+            given_back = False
+        alert(
+            "CORE_LOGIC",
+            "number_rented_not_usable",
+            detail=(
+                "Plivo rented a number but says it cannot be used until documents are approved, "
+                "so it was not given to the client. "
+                + (
+                    "It was given back; Plivo may still charge its first month."
+                    if given_back
+                    else "Giving it back failed too: unrent it in Plivo's console, or it is "
+                    "charged every month with nobody using it."
+                )
+                + " Check the client's application there (runbook: carriers, Plivo)."
+            ),
+            given_back=str(given_back),
         )
 
     async def release(self, e164: E164, ref: str) -> None:

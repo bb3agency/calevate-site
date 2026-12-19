@@ -33887,6 +33887,7 @@
               "ask",
               "send_certificate",
               "being_got",
+              "choose",
               "done"
             ],
             "title": "Number",
@@ -38212,6 +38213,11 @@
           },
           "by_hand": {
             "title": "By Hand",
+            "type": "boolean"
+          },
+          "by_itself": {
+            "default": false,
+            "title": "By Itself",
             "type": "boolean"
           },
           "checked_at": {
@@ -45895,6 +45901,7 @@
               "business",
               "certificate",
               "waiting",
+              "choose",
               "confirm",
               "line",
               "callers",
@@ -48519,6 +48526,21 @@
               }
             ],
             "title": "Business Review Note"
+          },
+          "business_review_takes": {
+            "anyOf": [
+              {
+                "enum": [
+                  "minutes",
+                  "a_day"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Business Review Takes"
           },
           "business_status": {
             "anyOf": [

@@ -58,6 +58,7 @@ export const REJECTED = journey("t3", "Lakshmi Traders", "fix", {
     status: "rejected",
     reference: "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
     by_hand: false,
+    by_itself: false,
     reason: "Business name differs from the certificate.",
     sent_at: "2026-12-03T05:30:00Z",
     checked_at: "2026-12-03T05:45:00Z",

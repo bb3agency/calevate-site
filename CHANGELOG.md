@@ -7,6 +7,9 @@ page (`apps/web/package.json` holds the version). Dates are IST.
 
 Calevate is now WHYB Voice, "We Help Your Business" (D-1127).
 
+- **Your number, without waiting for us.** Once a business has paid and is verified, its papers go
+  to the phone company by themselves, usually answered within minutes. It then chooses and buys its
+  own number on the Phone numbers page (D-1134).
 - **New name everywhere**: the website, both dashboards, the phone app, emails, invoices, legal
   pages and WhatsApp messages, at whybvoice.com. One contact address: support@whybvoice.com.
 - **Every email in one clean design**: logo, one heading, a few short lines, one button, and why

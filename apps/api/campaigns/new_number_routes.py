@@ -45,12 +45,12 @@ from apps.api.db.session import tenant_session
 from apps.api.engine import acting_on
 from apps.api.engine.number_papers import (
     ACCOUNT_NAMES,
-    CERTIFICATES,
     TAKES_PAPERS,
     CertificateKind,
     PapersAccount,
     PapersState,
     PapersStatus,
+    WantedPaper,
     number_papers,
 )
 from apps.api.ops.engine_switch import ENGINE_LABELS
@@ -77,9 +77,17 @@ def send_papers_confirmation(tenant_id: UUID, engine: str) -> str:
 # --- the client ------------------------------------------------------------------------------
 
 #: What the client sees of a step. Whatever is ours or the phone company's to do is one thing to
-#: it: waiting.
+#: it: waiting. `choose`: it is approved and buys its own number on its own screen.
 ClientStep = Literal[
-    "not_started", "business", "certificate", "waiting", "confirm", "line", "callers", "done"
+    "not_started",
+    "business",
+    "certificate",
+    "waiting",
+    "choose",
+    "confirm",
+    "line",
+    "callers",
+    "done",
 ]
 _CLIENT_STEP: Final[dict[Step, ClientStep]] = {
     "business": "business",
@@ -125,8 +133,9 @@ async def client_view(session: AsyncSession, journey: Journey) -> NewNumberOut:
     started = journey.task is not None
     new = journey.new_numbers[0] if journey.new_numbers else None
     price = await attested_price_inr(session)
+    step = "choose" if journey.buys_for_itself else _CLIENT_STEP[journey.step]
     return NewNumberOut(
-        step=_CLIENT_STEP[journey.step] if started else "not_started",
+        step=step if started else "not_started",
         e164=new.e164 if new and started else None,
         old_numbers=[number.e164 for number in journey.old_numbers],
         note=journey.task.ask_note
@@ -221,6 +230,8 @@ class JourneyApplicationOut(Strict):
     #: The phone company's own id for it.
     reference: str | None
     by_hand: bool
+    #: The platform sent it with nobody pressing (D-1134).
+    by_itself: bool = False
     #: Why it was turned down, in the phone company's words.
     reason: str | None
     sent_at: datetime
@@ -337,6 +348,7 @@ def _journey_out(journey: Journey) -> JourneyOut:
             status=application.status,
             reference=application.ref,
             by_hand=application.by_hand,
+            by_itself=application.filed_by == "itself",
             reason=application.note,
             sent_at=application.sent_at,
             checked_at=application.checked_at,
@@ -452,17 +464,17 @@ def _can_send(journey: Journey) -> bool:
 
 
 def _wanted_out(
-    wanted: Sequence[tuple[str, CertificateKind, bool]], rows: Sequence[KycDocumentRow]
+    wanted: Sequence[WantedPaper], rows: Sequence[KycDocumentRow]
 ) -> list[WantedPaperOut]:
     held = {row.kind for row in rows}
     return [
         WantedPaperOut(
-            name=name,
-            certificate=certificate,
-            must=must,
-            on_file=bool(held & CERTIFICATES[certificate]),
+            name=one.name,
+            certificate=one.certificate,
+            must=one.must,
+            on_file=bool(held & one.kinds),
         )
-        for name, certificate, must in wanted
+        for one in wanted
     ]
 
 
@@ -490,12 +502,12 @@ async def read_one_new_number(
     await record_admin_tenant_read(
         session, request=request, principal=principal, tenant_id=tenant_id
     )
-    wanted: list[tuple[str, CertificateKind, bool]] = []
+    wanted: Sequence[WantedPaper] = []
     if journey.account and journey.engine and _can_send(journey):
         desk = number_papers(journey.account)
         if desk is not None:
             with acting_on(journey.engine):
-                wanted = [(w.name, w.certificate, w.must) for w in await desk.wanted()]
+                wanted = await desk.wanted()
     more = journey.account != "plivo"
     return JourneyDetailOut(
         journey=_journey_out(journey),

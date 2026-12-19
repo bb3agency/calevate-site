@@ -31,6 +31,7 @@ from whyb_shared.carrier import ENGINE_NUMBER_PROVIDER
 
 from apps.api.agents.service import INBOUND_SILENCE_TRUTHFUL_ANSWER
 from apps.api.campaigns.new_numbers import read_journey
+from apps.api.campaigns.papers_by_itself import read_verdict
 from apps.api.compliance.kyc import read_kyc
 from apps.api.compliance.outbound_pledge import pledge_blocker
 from apps.api.compliance.trial_access import trial_blocker
@@ -40,8 +41,11 @@ from apps.api.legal.service import agreements_blocker
 VerifyState = Literal["todo", "in_review", "needs_attention", "done"]
 #: Why the account has no number yet: `locked` the business is not verified; `add_credit` the
 #: free trial; `ask` nobody asked for one yet; `send_certificate` one more certificate is
-#: wanted; `being_got` it is ours or the phone network's to finish. `done` once it has one.
-NumberState = Literal["locked", "add_credit", "ask", "send_certificate", "being_got", "done"]
+#: wanted; `being_got` it is ours or the phone network's to finish; `choose` the business is
+#: approved and buys its own (D-1134). `done` once it has one.
+NumberState = Literal[
+    "locked", "add_credit", "ask", "send_certificate", "being_got", "choose", "done"
+]
 SwitchState = Literal["todo", "done"]
 AcceptState = Literal["todo", "done"]
 GuideStep = Literal["verify", "number", "switch_on", "done"]
@@ -105,8 +109,12 @@ async def asked_number_state(
     if not verified:
         return "locked"
     journey = await read_journey(session, tenant_id=tenant_id)
+    if journey.buys_for_itself:
+        return "choose"
     if journey.task is None:
-        return "ask"
+        # Nothing to ask for while its papers are on their way by themselves.
+        going = await read_verdict(session, tenant_id=tenant_id)
+        return "being_got" if going in ("send", "unanswered", "already_filed") else "ask"
     return "send_certificate" if journey.step == "certificate" else "being_got"
 
 

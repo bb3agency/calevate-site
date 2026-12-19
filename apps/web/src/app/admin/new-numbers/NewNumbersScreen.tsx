@@ -70,6 +70,15 @@ const PLACE: Record<JourneyStep, string> = {
   done: "On its new number.",
 };
 
+/** Where this one stands: an approved client that buys its own number is waited for, and papers that
+ *  went with nobody pressing say so. */
+function place(client: ClientJourney): string {
+  if (client.step === "number" && client.turn === "client") return "Approved. It can choose its number.";
+  if (client.step === "approval" && client.application?.by_itself)
+    return "Its documents went by themselves and are being checked.";
+  return PLACE[client.step];
+}
+
 /** Its calls out are held (`engine/carrier_refusals`), and the daily reading never lifts that. */
 const SUSPENDED =
   "Suspended: calls out are held. Once the phone company lifts it, press Check now.";
@@ -304,7 +313,7 @@ function Row({
             ? SUSPENDED
             : client.certificate_came
               ? "It sent the certificate you asked for."
-              : PLACE[client.step]}
+              : place(client)}
           {!suspended && client.told_at && ` Told ${formatISTDay(client.told_at)}.`}
         </p>
         <Numbers client={client} />
@@ -429,8 +438,10 @@ function Next({
       return (
         <div className="flex flex-wrap items-center gap-4">
           {papers}
+          {client.turn === "client" && <Tell client={client} engine={on} write={write} />}
           <Link
-            className={PRIMARY_BUTTON_SM}
+            // Filled is kept for the rows where the next step is ours.
+            className={client.turn === "client" ? SECONDARY_BUTTON_SM : PRIMARY_BUTTON_SM}
             href={`/admin/tenants/${client.tenant_id}/numbers?add=${on ?? ""}`}
             aria-label={named("Get its number")}
           >
@@ -495,7 +506,7 @@ function Check({ client, write }: { client: ClientJourney; write: AdminAccess })
   const check = useCheckPapers();
   const feedback = useActionFeedback(check, {
     errorDisplay: "toast",
-    successToast: (data) => (isSuspended(data) ? "Still suspended at the phone company" : PLACE[data.step]),
+    successToast: (data) => (isSuspended(data) ? "Still suspended at the phone company" : place(data)),
   });
   return (
     <ActionButton

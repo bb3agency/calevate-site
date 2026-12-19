@@ -965,15 +965,16 @@ BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
     "POST /v1/callbacks/bulk": BoundedByConstruction(
         by="one result per submitted id, and `callbacks/routes.MAX_PAGE` (200) bounds the request."
     ),
-    # --- D-1097 a client buying its own number on Bolna ------------------------------------
+    # --- D-1097, D-1134 a client buying its own number --------------------------------------
     "GET /v1/numbers/own/available": BoundedByConstruction(
-        by="at most `campaigns/bolna_own_numbers.SHOWN_MAX` (50) numbers of one search."
+        by="at most `campaigns/own_numbers.SHOWN_MAX` (50) numbers of one search."
     ),
     "GET /v1/numbers/own/cities": BoundedByConstruction(
         by=(
             "one entry per region among one search's Indian numbers "
-            "(`campaigns/bolna_own_numbers.available_cities`): India's states and union "
-            "territories at most."
+            "(`campaigns/own_numbers.available_cities`): India's states and union "
+            "territories on Bolna, and at most `own_numbers.READ_MAX` (200) numbers read on "
+            "our own loop's phone company."
         )
     ),
     "POST /v1/admin/engine-agents/tenants/{tenant_id}/agent-engine-retirement": (

@@ -25,7 +25,7 @@ from apps.api.campaigns.engine_number_purchase import (
     PurchaseReadiness,
     purchase_engine_number,
     purchase_readiness,
-    refresh_bolna_application,
+    refresh_own_application,
 )
 from apps.api.core.errors import ProblemError
 from apps.api.core.settings import get_settings
@@ -92,7 +92,7 @@ def _apply(vendor: BolnaDouble, status: str, *, gst: str = GSTIN, **extra: Any) 
 
 async def _screen_readiness(tenant_id: UUID) -> PurchaseReadiness:
     """What a purchase screen shows: Bolna is asked again first, outside the screen's session."""
-    read = await refresh_bolna_application(tenant_id)
+    read = await refresh_own_application(tenant_id)
     async with tenant_session(tenant_id) as session:
         return await purchase_readiness(session, tenant_id=tenant_id, application_read=read)
 
@@ -540,12 +540,12 @@ async def test_an_unreadable_bolna_reads_as_unclear_not_as_approved(vendor: Boln
 async def test_a_number_in_no_region_is_listed_and_found_without_a_city(
     vendor: BolnaDouble,
 ) -> None:
-    from apps.api.campaigns import bolna_own_numbers
+    from apps.api.campaigns import own_numbers
 
     loose = _fresh("80")
     vendor.offers.append({"phone_number": loose, "price": 5})
-    cities = await bolna_own_numbers.available_cities()
-    page = await bolna_own_numbers.search_available(city=None, pattern=None)
+    cities = await own_numbers.available_cities()
+    page = await own_numbers.search_available(city=None, pattern=None)
     assert {c.name for c in cities} == {"Karnataka", "Maharashtra", "Other areas"}
     assert [n.city for n in page.numbers if n.e164 == loose] == ["Other areas"]
     assert len(page.numbers) == 3

@@ -1,7 +1,9 @@
 """Filing a client's documents where its new number is rented, and reading the answer (D-1117).
 
-One application per account (`number_applications`), filed on an operator's press and read back
-until it is decided (`workers/new_numbers`). The certificates are read from the encrypted store and
+One application per account (`number_applications`), filed by itself (`papers_by_itself`, D-1134)
+or on an operator's press, and read back until it is decided (`workers/new_numbers`). What the
+answer makes the client's to do is told to it once, in the transaction that records the answer
+(`_say_what_is_next`). The certificates are read from the encrypted store and
 opened in memory for that one request; nothing about them is logged.
 
 A filing is two steps apart from the account's answer: `sending` is committed first, and the
@@ -22,19 +24,26 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.config import EngineName
 
-from apps.api.campaigns.carrier_accounts import ensure_carrier_account, read_carrier_account
+from apps.api.campaigns.carrier_accounts import (
+    ensure_carrier_account,
+    on_plivo,
+    read_carrier_account,
+)
 from apps.api.campaigns.new_numbers import (
     Application,
+    FiledBy,
     Journey,
     certificates,
     read_application,
     read_journey,
     start,
+    tell_client,
 )
 from apps.api.compliance.kyc import KycRecord, read_kyc
 from apps.api.compliance.kyc_documents import open_document
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
+from apps.api.core.settings import get_settings
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
 from apps.api.engine import acting_on
@@ -43,9 +52,11 @@ from apps.api.engine.number_papers import (
     ACCOUNT_NAMES,
     TAKES_PAPERS,
     BusinessPapers,
+    CertificateKind,
     Paper,
     PapersAccount,
     PapersState,
+    PapersStatus,
     application_not_accepted,
     number_papers,
     papers_account,
@@ -137,7 +148,7 @@ async def _store(
     tenant_id: UUID,
     account: PapersAccount,
     state: PapersState,
-    by_hand: bool,
+    filed_by: FiledBy,
     attempt: int,
     sent: bool,
     account_ref: str | None = None,
@@ -165,7 +176,7 @@ async def _store(
             "account": account,
             "status": state.status,
             "ref": state.ref,
-            "by": "hand" if by_hand else "request",
+            "by": filed_by,
             "attempt": attempt,
             "note": state.note,
             "sent": sent,
@@ -195,9 +206,12 @@ def _sendable(journey: Journey) -> tuple[EngineName, PapersAccount]:
 Audit = Callable[[AsyncSession, PapersAccount], Awaitable[None]]
 
 
-async def send_papers(tenant_id: UUID, *, engine: EngineName | None, audit: Audit) -> Journey:
+async def send_papers(
+    tenant_id: UUID, *, engine: EngineName | None, audit: Audit, by_itself: bool = False
+) -> Journey:
     """File this business's documents with the account its number is rented from, for the
-    business's own sub-account there (D-1126), made first if it has none."""
+    business's own sub-account there (D-1126), made first if it has none. `by_itself`: nobody
+    pressed (`papers_by_itself`)."""
     async with tenant_session(tenant_id) as session:
         await assert_account_open(session, tenant_id=tenant_id)
     business = await _papers(tenant_id)
@@ -235,7 +249,7 @@ async def send_papers(tenant_id: UUID, *, engine: EngineName | None, audit: Audi
             tenant_id=tenant_id,
             account=account,
             state=PapersState(status="sending", ref=correcting),
-            by_hand=False,
+            filed_by="itself" if by_itself else "request",
             attempt=attempt,
             sent=True,
             account_ref=filed_for,
@@ -264,12 +278,13 @@ async def send_papers(tenant_id: UUID, *, engine: EngineName | None, audit: Audi
             tenant_id=tenant_id,
             account=account,
             state=state,
-            by_hand=False,
+            filed_by="itself" if by_itself else "request",
             attempt=attempt,
             sent=False,
             account_ref=filed_for,
         )
         await audit(session, account)
+        await _say_what_is_next(session, tenant_id=tenant_id, account=account, status=state.status)
         after = await read_journey(session, tenant_id=tenant_id)
     log.info(
         "number_papers_sent",
@@ -302,10 +317,47 @@ async def _put_back(tenant_id: UUID, *, account: PapersAccount, before: Applicat
             tenant_id=tenant_id,
             account=account,
             state=PapersState(status=before.status, ref=before.ref, note=before.note),
-            by_hand=before.by_hand,
+            filed_by=before.filed_by,
             attempt=before.attempt,
             sent=False,
         )
+
+
+#: To a client whose certificate the phone company turned down, in our words: its own reason names
+#: it, and reaches operators only (D-679).
+FRESH_CERTIFICATE_NOTE: Final = (
+    "The certificate we sent was not accepted. Download a new copy from the government website "
+    "and send that. Check that it shows your business's name and is still active."
+)
+
+
+async def _say_what_is_next(
+    session: AsyncSession, *, tenant_id: UUID, account: PapersAccount, status: PapersStatus
+) -> None:
+    """Tell the client, in the transaction that records the account's new answer, when that answer
+    makes the next step its own: accepted, where it buys its own number, and turned down, where a
+    fresh certificate files itself. Anything else is an operator's, who is alarmed
+    (`workers/new_numbers`)."""
+    if status not in ("accepted", "rejected"):
+        return
+    journey = await read_journey(session, tenant_id=tenant_id)
+    if journey.account != account:
+        return
+    told = journey.task.told_step if journey.task is not None else None
+    if journey.step == "number" and journey.buys_for_itself and told != "number":
+        await tell_client(session, tenant_id=tenant_id)
+    elif journey.step == "fix" and status == "rejected" and files_itself(account):
+        rows = await certificates(session, tenant_id=tenant_id)
+        kind: CertificateKind = "gst" if rows and rows[0].kind == "gst" else "registration"
+        await tell_client(
+            session, tenant_id=tenant_id, certificate=kind, note=FRESH_CERTIFICATE_NOTE
+        )
+
+
+def files_itself(account: PapersAccount) -> bool:
+    """Are a client's documents sent to this account with nobody pressing? Only to the Plivo
+    account its numbers are rented on now, and while an operator has not switched it off."""
+    return account == "plivo" and on_plivo() and get_settings().number_papers_auto_send
 
 
 async def record_by_hand(
@@ -349,12 +401,42 @@ async def record_by_hand(
         tenant_id=tenant_id,
         account=journey.account,
         state=state,
-        by_hand=True,
+        filed_by="hand",
         attempt=before.attempt if before is not None else 1,
         sent=before is None or before.status in SENDABLE,
         account_ref=filed_for,
     )
+    if before is None or before.status != state.status:
+        await _say_what_is_next(
+            session, tenant_id=tenant_id, account=journey.account, status=state.status
+        )
     return await read_journey(session, tenant_id=tenant_id)
+
+
+async def record_refusal(tenant_id: UUID, *, account: PapersAccount, note: str) -> None:
+    """Keep a filing the account refused at once, or that could not be put together, as turned
+    down: it shows on New numbers with why, and the same papers are not sent again by themselves.
+    Only for a filing nobody pressed; an operator's press is answered on the screen."""
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))"),
+            {"key": f"number-papers:{tenant_id}"},
+        )
+        before = await read_application(session, tenant_id=tenant_id, account=account)
+        if before is not None and before.status not in SENDABLE:
+            return
+        await start(session, tenant_id=tenant_id, engine=_engine_of(account))
+        await _store(
+            session,
+            tenant_id=tenant_id,
+            account=account,
+            state=PapersState(
+                status="rejected", ref=before.ref if before is not None else None, note=note
+            ),
+            filed_by="itself",
+            attempt=before.attempt if before is not None else 1,
+            sent=True,
+        )
 
 
 async def _identity(tenant_id: UUID) -> BusinessPapers | None:
@@ -397,7 +479,7 @@ async def _found_there(tenant_id: UUID, *, account: PapersAccount) -> PapersStat
             tenant_id=tenant_id,
             account=account,
             state=state,
-            by_hand=True,
+            filed_by="hand",
             attempt=1,
             sent=True,
         )
@@ -487,10 +569,14 @@ async def check_papers(
             tenant_id=tenant_id,
             account=account,
             state=state,
-            by_hand=application.by_hand,
+            filed_by=application.filed_by,
             attempt=application.attempt,
             sent=False,
         )
+        if state.status != now.status:
+            await _say_what_is_next(
+                session, tenant_id=tenant_id, account=account, status=state.status
+            )
     return state
 
 
@@ -601,10 +687,12 @@ __all__ = [
     "account_for",
     "application_for",
     "check_papers",
+    "files_itself",
     "marked_tenant",
     "owner_name",
     "put_in_own_name",
     "record_by_hand",
+    "record_refusal",
     "refresh_unaccepted",
     "send_papers",
 ]

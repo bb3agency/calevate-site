@@ -107,7 +107,7 @@ class NumberPriceAttestation(PKMixin, Base):
 
 
 class EngineNumberPurchase(PKMixin, Base):
-    """One client request to buy a number on Bolna (D-1097).
+    """One client request to buy a number on the engine in use (D-1097, D-1134).
 
     Keyed by the caller's idempotency key, per tenant, so a double-click or a retried request
     buys one number. The row is committed in `renting` BEFORE the vendor is asked, and moved
@@ -130,7 +130,7 @@ class EngineNumberPurchase(PKMixin, Base):
         ),
         # 'thinnest' and `workspace_id` stay while rows a retired engine left hold them
         # (D-1124); nothing writes either now.
-        CheckConstraint("engine IN ('thinnest', 'bolna')", name="engine_enum"),
+        CheckConstraint("engine IN ('thinnest', 'bolna', 'pipecat')", name="engine_enum"),
         CheckConstraint(
             "engine <> 'thinnest' OR workspace_id IS NOT NULL", name="workspace_on_thinnest"
         ),
@@ -153,7 +153,7 @@ class EngineNumberPurchase(PKMixin, Base):
     )
     refusal_code: Mapped[str | None] = mapped_column(Text, nullable=True)
     requested_by: Mapped[str] = mapped_column(Text, nullable=False)
-    #: When a Bolna buy was asked for, committed before the request: an unfinished purchase
+    #: When a buy was asked for, committed before the request: an unfinished purchase
     #: without it never asked, so a number our shared account holds is not its own.
     buy_sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
@@ -178,7 +178,7 @@ class NumberApplication(PKMixin, TimestampMixin, Base):
             "'unknown')",
             name="status_enum",
         ),
-        CheckConstraint("filed_by IN ('request', 'hand')", name="filed_by_enum"),
+        CheckConstraint("filed_by IN ('request', 'itself', 'hand')", name="filed_by_enum"),
         CheckConstraint(
             "vendor_ref IS NULL OR vendor_ref ~ '^[A-Za-z0-9._:/-]{1,128}$'",
             name="vendor_ref_shape",
@@ -197,7 +197,9 @@ class NumberApplication(PKMixin, TimestampMixin, Base):
     account: Mapped[str] = mapped_column(Text, nullable=False)
     status: Mapped[str] = mapped_column(Text, nullable=False)
     vendor_ref: Mapped[str | None] = mapped_column(Text)
-    #: Sent by us through the account's own request, or filed by a person who recorded it here.
+    #: Sent through the account's own request on an operator's press (`request`) or with nobody
+    #: pressing (`itself`, `campaigns/papers_by_itself`), or filed by a person at the account and
+    #: recorded here (`hand`).
     filed_by: Mapped[str] = mapped_column(Text, nullable=False)
     #: Part of the name we file under: a lapsed application is replaced by another.
     attempt: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("1"))

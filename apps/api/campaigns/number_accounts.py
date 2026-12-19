@@ -28,12 +28,17 @@ from apps.api.billing.number_rental import RentalOutcome, collect_number_rental,
 from apps.api.campaigns.carrier_accounts import read_carrier_account
 from apps.api.campaigns.engine_numbers import is_platform_line, platform_lines
 from apps.api.campaigns.number_pricing import attested_price_inr
-from apps.api.campaigns.provisioning import PURCHASABLE_SERIES, number_provisioning_capability
+from apps.api.campaigns.provisioning import (
+    PURCHASABLE_SERIES,
+    number_provisioning_capability,
+    number_purchase_available,
+)
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.core.settings import get_settings
 from apps.api.db.session import number_is_held, tenant_session, untenanted_session
 from apps.api.engine import (
+    acting_engine_name,
     acting_on,
     engine_named,
     engines_holding_credentials,
@@ -86,6 +91,16 @@ def rent_currency(engine: str | None) -> RentCurrency | None:
     if engine == "pipecat":
         return get_settings().plivo_price_list_currency or "INR"
     return "USD"
+
+
+def clients_buy_on() -> EngineName | None:
+    """The engine a client buys its own number on, on its own screen: the one in use, when its
+    account sells numbers through its API and we may buy them. None where an operator gets each
+    number instead. Reads no vendor."""
+    name = acting_engine_name()
+    if name not in ENGINE_NUMBER_PROVIDER or number_buying_place(name) is not None:
+        return None
+    return name if number_purchase_available() else None
 
 
 def _buying_blocked(engine: EngineName) -> str | None:
@@ -403,6 +418,9 @@ async def record_held_number(
         )
     # Every number in our account bills us unless the platform says somebody else rents it.
     ours = held.engine_owned is not False
+    # A client's own purchase keeps no rent stated in rupees: the column is dollars, and what a
+    # number costs us is the rent an operator attests (`number_supply._meter_purchase_month`).
+    in_dollars = not under_own_application or rent_currency(engine) == "USD"
     number_id = await agents_service.provision_number(
         session,
         tenant_id=tenant_id,
@@ -414,7 +432,7 @@ async def record_held_number(
         purpose=purpose,
         engine_number_ref=held.engine_number_ref,
         engine_owned=ours,
-        monthly_rental_usd=held.monthly_rental_usd,
+        monthly_rental_usd=held.monthly_rental_usd if in_dollars else None,
     )
     await new_numbers.given(session, tenant_id=tenant_id, number_id=number_id, engine=engine)
     price = (
@@ -473,6 +491,7 @@ __all__ = [
     "HeldNumberRecorded",
     "NumberAccount",
     "account_of",
+    "clients_buy_on",
     "free_numbers",
     "line_of",
     "movable_digits",
