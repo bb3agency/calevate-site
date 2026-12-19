@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef } from "react";
 
 import { Panel } from "@/components/console/panel";
-import { SECONDARY_BUTTON_SM, formatCountOf } from "@/components/ui";
+import { ProblemNotice, SECONDARY_BUTTON_SM, formatCountOf } from "@/components/ui";
 import { useClientRealm, useClientSession } from "@/lib/api/session";
 import { useStillInScripts, type ScriptStillSays } from "@/lib/api/stillInScripts";
 import { ASSISTANT_NAME } from "@/lib/copilot/assistantName";
@@ -13,12 +13,21 @@ import { pipLocked, usePipConsent } from "@/lib/copilot/conversation";
 /**
  * While Pip is off, an agent finds an answer only by the business's own words: nothing is sent to
  * be understood by meaning or put into another language (D-952, D-1142). Said once, beside the
- * switch that changes it, and not at all while the read is out or failed.
+ * switch that changes it, and not at all while the read is out.
  */
 export function FindByMeaning() {
   const session = useClientSession();
   const { href } = useClientRealm();
   const consent = usePipConsent(session);
+  if (consent.isError && !consent.data) {
+    return (
+      <ProblemNotice
+        what={`We could not check whether ${ASSISTANT_NAME} is on`}
+        error={consent.error}
+        onRetry={() => void consent.refetch()}
+      />
+    );
+  }
   if (!consent.data || !pipLocked(consent.data)) return null;
   return (
     <Panel className="flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between">

@@ -15,7 +15,7 @@ export function jobFacts(job: Pick<InboundLine, "main_task" | "script" | "propos
   return [
     {
       key: "main_task",
-      label: "Its main task, what its calls are for",
+      label: "What its calls are for",
       value: task === "" ? "not written yet" : task.length > TASK_SHOWN ? `${task.slice(0, TASK_SHOWN)}…` : task,
     },
     { key: "script", label: "Its script", value: job.script ? "written" : "not written yet" },

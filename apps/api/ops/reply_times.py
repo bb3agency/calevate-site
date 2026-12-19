@@ -65,7 +65,7 @@ from datetime import UTC, date, datetime, timedelta
 from typing import Any, Literal, get_args
 from uuid import UUID
 
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel, ConfigDict, ValidationError
 from sqlalchemy import Row, text
 from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.events import SLOW_REPLY_MS, CallTimeline, TurnTiming
@@ -327,6 +327,8 @@ class AgentTurnSplit(TurnSplit):
 class FirstWordTimes(BaseModel):
     """What passed before the agent's first word, over the window's calls on our own call loop. No
     other engine times it. Each figure is over the calls that reported it."""
+
+    model_config = ConfigDict(extra="forbid")
 
     #: Calls whose first word was timed. One whose opening waited for the person to speak first
     #: is not: its wait is mostly theirs.

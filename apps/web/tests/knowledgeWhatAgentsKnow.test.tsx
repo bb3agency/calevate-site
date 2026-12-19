@@ -7,7 +7,7 @@ import type { Me } from "@/lib/api/client";
 import type { KbChunk, KbUpload } from "@/lib/api/kb";
 
 import { businessProfileFixture } from "./businessProfileFixture";
-import { renderClientPage, type Routes } from "./harness";
+import { problem, renderClientPage, type Routes } from "./harness";
 
 /**
  * THE PAGE SHOWS WHAT THE AGENTS KNOW, NOT ONLY WHAT WAS SENT (founder, 6 Nov 2026). A guide
@@ -202,6 +202,12 @@ describe("what Pip being off leaves an agent unable to find", () => {
     await renderKnowledge({ "/v1/copilot/consent": { ...PIP_OFF, can_accept: false } });
     expect(await screen.findByText(/The account owner can turn it on/)).toBeTruthy();
     expect(screen.queryByRole("link", { name: "Turn on Pip" })).toBeNull();
+  });
+
+  it("says so when whether Pip is on could not be read", async () => {
+    await renderKnowledge({ "/v1/copilot/consent": problem(500) });
+    expect(await screen.findByText(/We could not check whether Pip is on/)).toBeTruthy();
+    expect(screen.queryByText(/agents also find answers by meaning/)).toBeNull();
   });
 
   it("says nothing once Pip is on", async () => {
