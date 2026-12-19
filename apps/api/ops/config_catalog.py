@@ -754,7 +754,7 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "Offer Gnani's voices on the Clear level and speak calls with them.",
         _OWN_LOOP,
         details="Needs the Gnani key, its price, at least one voice switched on, and the privacy "
-        "pages updated. The Gnani voices page lists what is still missing. Off, agents on a Gnani "
+        "pages updated. The Gnani card on the Voices page lists what is missing. Off, agents on a Gnani "
         "voice speak in a Sarvam voice of the same gender.",
     ),
     "gnani_disclosed": _m(

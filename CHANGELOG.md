@@ -15,6 +15,9 @@ Calevate is now WHYB Voice, "We Help Your Business" (D-1127).
 - **Everyone signs in again once**, and the account owner accepts the updated agreements and the
   no-cold-calls pledge before outgoing calls resume, because both name the new company.
 - **References** start with WHV (invoices) and whv (receipts).
+- **Gnani voices, ready but off**: 76 more voices for Clear at the same price. If Gnani is slow, full
+  or down, the same sentence is said in a Sarvam voice. Off until its key, price and notice to clients
+  are in (D-1141).
 - **It cannot go live by accident**: the database step refuses until the server has been moved to
   the new names, and the website build refuses until the Udyam certificate shows the new name.
 

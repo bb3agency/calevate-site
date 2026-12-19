@@ -248,6 +248,7 @@ describe("Ops > Voice comparison", () => {
       language: "te-IN",
       cartesia_voice_ids: ["car-1"],
       sarvam_voice_ids: ["anushka"],
+      gnani_voice_ids: [],
       sentences: ["నమస్కారం అండి", "వన్ ట్వంటీ రూపీస్"],
     });
   });

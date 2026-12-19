@@ -159,6 +159,10 @@ has 30 characters: a first sentence shorter than that waits for the next one.
 | Hearing cannot be reached | An apology and the end |
 | The voice drops or makes no sound | The sentence again, on a new socket |
 | The voice cannot be reached | An apology over plain HTTP in the same voice, else a stand-in Sarvam voice, then the end |
+| Gnani refuses, errors or makes no sound in 1.2 seconds | The same sentence in a Sarvam voice of the same gender, which speaks for the rest of the call ("A Gnani voice", below) |
+| Gnani drops part-way through a sentence | The rest of the sentence in that Sarvam voice, from about a word before it broke |
+| Our Gnani account has no connection free | Sarvam's voice from the first word |
+| Both voices fail | As "The voice cannot be reached" |
 | A tool fails or takes over 8.5 seconds | The agent says it did not work; it is told never to say it was done |
 | The caller speaks while a tool runs | An "okay" changes nothing. Anything more is answered, and the tool still finishes and the model learns what came of it |
 | Our API is down when a call connects | Up to 8 seconds of quiet while it is asked again, then the line closes; the call is kept as one we missed |
@@ -171,6 +175,23 @@ has 30 characters: a first sentence shorter than that waits for the next one.
 | The business already has its share of the places | The same, for that caller |
 | The process is down when we would place a call | Nobody is rung; the person is tried again once it answers |
 | The process hangs | A thread ends it after half a minute, and the row above applies |
+
+### A Gnani voice
+
+Gnani speaks some Clear voices (D-1141); Sarvam still hears every caller. The call opens two sockets,
+Gnani's and the Sarvam stand-in's, so a sentence moves across with no connection to wait for
+(`voice_worker/gnani.py`, `voice_links.py`).
+
+- One change of voice a call at the most. It comes back to Gnani only if the stand-in fails too.
+- The wait for a first sound is **Wait for a Gnani voice to start** (`own_loop_first_sound_ms`, 1200 unless
+  changed). While earlier words are still being heard, the wait runs to just before they end, so
+  nothing is given up that nobody would have noticed.
+- Gnani has no way to cancel a sentence, so an interruption drops the socket and opens the next one
+  behind it. On the doubles it was open in about 3 ms and first needed some 600 ms later, so no
+  spare is kept: a spare would take a second of our 20 connections for every call.
+- Once a call is on the stand-in its Gnani socket is closed, which frees the place for another call.
+- Our own code adds the same to either voice: on the doubles, 11 to 12 ms from a sentence to its
+  first sound for Gnani and 13 to 17 ms for Sarvam (medians of two runs).
 
 `failed_provider` on the report names the first part that failed badly enough for the caller to
 notice; a failure that was hidden leaves it empty.

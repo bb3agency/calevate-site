@@ -42,6 +42,7 @@ are comma-separated keys; aliases are comma-separated words that would identify 
 | Sarvam | First post-call extraction pass over the raw transcript | post-call-extraction | no | Sarvam, Saaras |
 | Sarvam | Standby for the in-app assistant, prose only, no look-up tools | language-models | no | Sarvam |
 | Cartesia | Voice synthesis for the Studio voice quality, on our own account, called by our call program (or by Bolna while switched to it) | text-to-speech | no | Cartesia, Sonic |
+| Gnani | Voice synthesis for some voices of the Clear quality, on our own account, called by our call program only (D-1141); configured, not enabled until clients have been told | text-to-speech | no | Gnani, Vachana, Inya |
 | Microsoft | Azure OpenAI, East US 2: the in-app assistant's default language model | language-models | no | Microsoft, Azure |
 | OpenAI | Language model a key can be installed for; serves neither the call nor the in-app assistant | language-models | no | OpenAI |
 | Google | Gemini API: the in-app assistant under conditions | language-models | no | Gemini, Vertex |
@@ -239,6 +240,18 @@ category rows say the same facts without the names. Evidence classes follow hard
   recorded with that person's written consent, offered to clients as a voice option. Not a
   caller's or a client's voice; no client data goes into it (founder, 11 Oct 2026; disclosed
   on the public page from sub-processors revision 20).
+
+### Gnani (text-to-speech, some Clear voices)
+
+- Receives the words the agent is about to speak, as text a sentence at a time (can include a detail
+  the caller just gave, repeated back). Not caller audio, not the transcript, not the recording,
+  nothing from the dashboard.
+- Training on what it receives, retention, processing location and a data agreement: UNKNOWN. Its
+  documentation page "Data Retention & Privacy" was empty on 19 Dec 2026
+  (docs.gnani.ai/data-retention-and-privacy) and its terms have not been read.
+- Status: configured, not enabled. The console switch needs an operator to record that clients have
+  been told (`gnani_disclosed`), because the DPA promises 30 days' notice. The public page does not
+  mention it yet.
 
 ### Microsoft — Azure OpenAI (language models)
 
