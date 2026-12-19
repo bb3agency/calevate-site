@@ -24,6 +24,7 @@ from urllib.parse import urlsplit, urlunsplit
 
 import httpx
 from whyb_shared.config import Settings
+from whyb_shared.loop_places import LoopPlace, address_of, cloud_stands_in
 
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
@@ -41,6 +42,8 @@ log = get_logger(__name__)
 
 #: Long enough for our own server under load, short enough for a button to answer.
 TIMEOUT_S: Final = 5.0
+#: Between the two looks at our own server before a call is sent to Pipecat Cloud in its place.
+STAND_IN_AFTER_S: Final = 1.0
 
 #: `hosted` is Pipecat Cloud when its API could not be read. `stopping` is a loop that answers
 #: and takes no calls.
@@ -89,16 +92,19 @@ async def read_hosted_health(cfg: Settings, cloud: PipecatCloud | None = None) -
     )
 
 
-async def read_loop_health(cfg: Settings) -> LoopHealth:
-    if not cfg.voice_worker_stream_url:
+async def read_loop_health(cfg: Settings, place: LoopPlace | None = None) -> LoopHealth:
+    """The loop at `place`, or with none named where the console says it runs."""
+    place = place or cfg.voice_worker_runs_on
+    address = address_of(cfg, place)
+    if not address:
         return LoopHealth("unset")
-    if runs_on_pipecat_cloud(cfg):
+    if place == "pipecat_cloud":
         return await read_hosted_health(cfg)
     secret = (cfg.voice_worker_api_token or "").strip()
     try:
         async with httpx.AsyncClient(timeout=TIMEOUT_S) as client:
             answer = await client.get(
-                health_address(cfg.voice_worker_stream_url),
+                health_address(address),
                 headers={"Authorization": f"Bearer {secret}"} if secret else {},
             )
     except httpx.HTTPError as exc:
@@ -144,11 +150,35 @@ def standing_of(health: LoopHealth) -> LoopStanding:
     return "full" if health.full else "takes_calls"
 
 
+async def _where_calls_go(cfg: Settings) -> tuple[LoopPlace, LoopHealth]:
+    """The loop the next call is sent to: the one in use, or Pipecat Cloud's while our own server
+    takes no calls and that one does. Our own server is asked a second time first, because a caller
+    sent to the stand-in may wait in silence while an instance starts."""
+    place = cfg.voice_worker_runs_on
+    health = await read_loop_health(cfg)
+    if standing_of(health) == "takes_calls" or not cloud_stands_in(cfg):
+        return place, health
+    if standing_of(health) == "down":
+        await asyncio.sleep(STAND_IN_AFTER_S)
+        health = await read_loop_health(cfg)
+        if standing_of(health) == "takes_calls":
+            return place, health
+    other = await read_loop_health(cfg, "pipecat_cloud")
+    if standing_of(other) != "takes_calls":
+        return place, health
+    return "pipecat_cloud", other
+
+
 async def take_reading(cfg: Settings) -> LoopReading:
     """Ask the loop now, and keep what it said for every process."""
-    health = await read_loop_health(cfg)
+    place, health = await _where_calls_go(cfg)
     reading = LoopReading(
-        standing_of(health), calls=health.calls, max_calls=health.max_calls, taken_at=time.time()
+        standing_of(health),
+        calls=health.calls,
+        max_calls=health.max_calls,
+        taken_at=time.time(),
+        place=place,
+        stands_in=place != cfg.voice_worker_runs_on,
     )
     await keep_reading(reading)
     return reading
@@ -179,6 +209,7 @@ async def loop_reading(cfg: Settings) -> LoopReading:
 
 
 __all__ = [
+    "STAND_IN_AFTER_S",
     "TIMEOUT_S",
     "LoopHealth",
     "LoopState",

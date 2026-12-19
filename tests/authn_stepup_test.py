@@ -554,7 +554,9 @@ def test_every_dangerous_mutation_takes_the_composed_gate_rather_than_half_of_it
     # ends with no goodbye), and syncing the loop's secret, which redeploys it.
     # ONE MORE makes or repairs our webhook at Resend and installs the signing secret it
     # answers with (`ops/webhook_routes.connect_resend`): a credential change, as `set_secret`.
-    assert sites == 97, f"found {sites} step-up call sites, expected 97; the census went stale"
+    # ONE MORE sends every client's new calls to the call loop's other place
+    # (`ops/loop_place_routes._ready_to_move`, `move_confirmation`, bound to the place).
+    assert sites == 98, f"found {sites} step-up call sites, expected 98; the census went stale"
 
 
 #: Mutating handlers under `apps/api/ops/` that deliberately take NO step-up, and why.
@@ -657,6 +659,15 @@ _OPS_WRITES_WITHOUT_STEP_UP = {
     ("apps/api/ops/webhook_routes.py", "test_webhook"): (
         "sends one signed, empty report to our own public address, which our receiver answers "
         "and drops. It changes nothing and is audited."
+    ),
+    ("apps/api/ops/loop_place_routes.py", "check_loop_place"): (
+        "opens a call nobody is on at one of our own two addresses. It rings nobody, changes no "
+        "setting and is audited."
+    ),
+    ("apps/api/ops/loop_place_routes.py", "move_loop"): (
+        "GATED, in the dependency it cannot run without: `_ready_to_move` takes the gate and asks "
+        "it first, because the check after it may take a minute and must not hold a session. "
+        "`loop_places_test.test_a_move_is_confirmed_checked_and_never_half_made` drives it."
     ),
     ("apps/api/ops/voice_comparison_routes.py", "post_finish"): (
         "closes a round once every pair is rated, which unlocks its reveal and CSV. It reaches "

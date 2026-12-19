@@ -37,6 +37,12 @@ Calevate is now WHYB Voice, "We Help Your Business" (D-1127).
   second greeting or goodbye, a second "anything else?", brackets and the next step given too soon
   are not spoken. The agent is told which step the caller is on. Prices, times, notices and repeats
   the caller asked for are always said. Four switches in Platform configuration. Words edited on
+  Spoken style and Call words now reach the next call.
+- **Our calls can run on a server of their own** (D-1140). One script sets the server up, releases
+  reach it by themselves, and one button in Switch engine moves new calls between it and Pipecat
+  Cloud after trying a call nobody is on. If our server goes down or fills up, Pipecat Cloud takes
+  the new calls until it is back. Each call is costed by where it ran, and the page compares what
+  each place costs. Calls still run on Pipecat Cloud until the button is pressed.
   How agents speak now reach the next call.
 - **Plivo's balance is read in the right money.** Plivo's system counts dollars where its website shows
   rupees, so we warned about a balance that was fine. It now reads "₹1,000 (12.5 credits)" once you say

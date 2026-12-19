@@ -555,6 +555,8 @@ export const STATIC_FAMILIES: Record<string, string> = {
     "addresses our email service stopped delivering to; its reports are kept per address, across accounts, so no account is in scope to announce it",
   "admin/ops/pipecat-cloud":
     "our call loop's state as Pipecat Cloud reports it, read from their API when the panel opens and after each change it makes; nothing of ours announces a vendor's state",
+  "admin/ops/loop-place":
+    "where the next call goes, read from our call server's health every ten seconds; the page polls",
   "help-contact": "the support number and hours, two console settings read once a session; nothing announces a setting",
   "my-accounts":
     "the accounts a login can open, read once on `/c` before any account is chosen; no account is in scope to announce it",

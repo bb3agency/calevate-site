@@ -73,7 +73,12 @@ from apps.api.reliability.engine_intake_keys import (
     seal_delivery,
 )
 from apps.api.reliability.held_callers import HeldCaller, held
-from apps.api.reliability.loop_reading import ANSWER_READING_S, LoopStanding, kept_reading
+from apps.api.reliability.loop_reading import (
+    ANSWER_READING_S,
+    LoopStanding,
+    kept_reading,
+    place_for,
+)
 from apps.api.reliability.service import body_hash, inbox_fast_path_key
 from apps.api.reliability.untaken_callers import (
     Untaken,
@@ -81,6 +86,7 @@ from apps.api.reliability.untaken_callers import (
     note_phone_rung,
     note_untaken,
     phone_for,
+    was_refused,
 )
 from engine_intake import keyable, scalar_hint
 from fastapi import APIRouter, BackgroundTasks, Query, Request, Response
@@ -100,6 +106,7 @@ from webhook_routes import (
 )
 from whyb_shared import call_words, spoken_lines, voice_lines
 from whyb_shared.carrier import CALLBACK_SECRET_PARAM, NOT_TAKEN_MESSAGE
+from whyb_shared.loop_places import LoopPlace, cloud_stands_in
 from whyb_shared.plivo_signature import NONCE_HEADER
 from whyb_shared.voice_session import CarrierName
 
@@ -457,16 +464,18 @@ def _not_answerable(carrier: CarrierName, exc: ProblemError) -> None:
 # --- callers our loop does not take ----------------------------------------------------------
 
 
-async def _loop_stands() -> LoopStanding:
-    """How our loop stood a moment ago. With no young reading, or none in time, it is tried."""
+async def _loop_stands() -> tuple[LoopStanding, LoopPlace]:
+    """How our loop stood a moment ago, and where the next call goes: Pipecat Cloud while it stands
+    in for our own server. With no young reading, or none in time, the loop is tried where the
+    console says it runs."""
     try:
         async with asyncio.timeout(READING_LOOK_S):
             reading = await kept_reading()
     except TimeoutError:
-        return "takes_calls"
+        reading = None
     if reading is None or not reading.younger_than(ANSWER_READING_S):
-        return "takes_calls"
-    return reading.standing
+        return "takes_calls", place_for(get_settings(), None)
+    return reading.standing, place_for(get_settings(), reading)
 
 
 async def _phone_instead(fields: dict[str, Any]) -> tuple[str, str] | None:
@@ -508,14 +517,19 @@ async def _ring_the_phone(
     )
 
 
-async def _was_ours(call_id: str) -> bool:
-    """False when it cannot be said: a sentence too many is better than silence."""
+async def _had(call_id: str) -> bool | None:
+    """Has our loop had this person? None when it cannot be said."""
     try:
         async with asyncio.timeout(UNTAKEN_LOOK_S):
             return await loop_has_had(call_id)
     except Exception as exc:
         log.warning("untaken_caller_unread", extra={"error": type(exc).__name__})
-        return False
+        return None
+
+
+async def _was_ours(call_id: str) -> bool:
+    """False when it cannot be said: a sentence too many is better than silence."""
+    return bool(await _had(call_id))
 
 
 async def _plivo_instead(
@@ -545,15 +559,18 @@ async def plivo_answer(request: Request, ref: _RefParam = "") -> Response:
     call_id = _word(fields, "CallUUID")
     ours = _known_ref(ref)
     document = _HANG_UP
-    if call_id and (standing := await _loop_stands()) != "takes_calls":
+    standing, place = await _loop_stands()
+    if call_id and standing != "takes_calls":
         # Somebody we rang is let go at once. Every dial asked the loop first (`engine/pipecat`),
         # so it has gone since.
         document = _OVER if ours else await _plivo_instead(fields, call_id, why=_WHY[standing])
     elif call_id:
         try:
             document = plivo_stream_document(
-                stream_address(get_settings(), "plivo", claim=_claim(fields, ours, call_id)),
-                then=_stream_over_address(ours),
+                stream_address(
+                    get_settings(), "plivo", claim=_claim(fields, ours, call_id), place=place
+                ),
+                then=_stream_over_address(ours, tried=place),
             )
         except ProblemError as exc:
             _not_answerable("plivo", exc)
@@ -562,10 +579,13 @@ async def plivo_answer(request: Request, ref: _RefParam = "") -> Response:
     return _measure(Response(document, media_type=_XML), started)
 
 
-def _stream_over_address(ref: str = "", *, again: int = 0) -> str:
+def _stream_over_address(ref: str = "", *, again: int = 0, tried: LoopPlace | None = None) -> str:
     """`ref` for a call we placed, whose person is nobody's caller. `again`: how many times this
-    call's caller has been connected again, this stream included."""
+    call's caller has been connected again, this stream included. `tried`: where the stream goes,
+    said only while another place could take the call if that one does not."""
     more = {"again": str(again)} if again else {}
+    if tried == "own_server" and cloud_stands_in(get_settings()):
+        more["tried"] = tried
     return callback_address(
         get_settings().webhook_base_url, "plivo", "stream-over", ref=ref, **more
     )
@@ -573,11 +593,16 @@ def _stream_over_address(ref: str = "", *, again: int = 0) -> str:
 
 #: The count in the address, written by `_stream_over_address`.
 _AgainParam = Annotated[str, Query(pattern=r"^\d?$")]
+_TriedParam = Annotated[str, Query(pattern=r"^(own_server)?$")]
 
 
 @router.api_route("/plivo/stream-over", methods=["GET", "POST"], include_in_schema=False)
 async def plivo_stream_over(
-    request: Request, tasks: BackgroundTasks, ref: _RefParam = "", again: _AgainParam = ""
+    request: Request,
+    tasks: BackgroundTasks,
+    ref: _RefParam = "",
+    again: _AgainParam = "",
+    tried: _TriedParam = "",
 ) -> Response:
     """A stream has closed and the person is still there. Our loop said it was leaving them: the
     call is finished. It lost them: they are connected again, up to `own_loop_reconnects` times. It
@@ -589,30 +614,63 @@ async def plivo_stream_over(
     document = _OVER
     if call_id and _word(fields, "CallStatus").lower() != _GONE:
         document = await _after_stream(
-            fields, call_id, _known_ref(ref), made=int(again or 0), tasks=tasks
+            fields,
+            call_id,
+            _known_ref(ref),
+            made=int(again or 0),
+            tasks=tasks,
+            next_place="pipecat_cloud" if tried and cloud_stands_in(get_settings()) else None,
         )
     return _measure(Response(document, media_type=_XML), started)
 
 
 async def _after_stream(
-    fields: dict[str, Any], call_id: str, ours: str, *, made: int, tasks: BackgroundTasks
+    fields: dict[str, Any],
+    call_id: str,
+    ours: str,
+    *,
+    made: int,
+    tasks: BackgroundTasks,
+    next_place: LoopPlace | None = None,
 ) -> str:
     """`made`: the times this caller was connected again before. It is counted here, in the address
     the phone company is given, and not only by our API, because a stream that dies before our API
     has opened it is counted by nobody else: a loop that takes callers and drops each at once would
-    otherwise be handed the same one for ever."""
+    otherwise be handed the same one for ever.
+
+    `next_place`: Pipecat Cloud, when the stream was to our own server and that one may stand in. A
+    caller our server never had is sent there at once, before any reading says our server is down;
+    one it lost is given back to it first, because a loop that died is there again in two
+    seconds."""
     lost = await held(call_id)
-    if lost is None and (ours or await _was_ours(call_id)):
+    if lost is None and ours and next_place is None:
+        return _OVER
+    had = await _had(call_id) if lost is None else None
+    if had:
+        return _OVER
+    # Only where it is certain: a person whose call was finished is never connected again.
+    if had is False and next_place is not None and not await was_refused(call_id):
+        try:
+            address = stream_address(
+                get_settings(), "plivo", claim=_claim(fields, ours, call_id), place=next_place
+            )
+        except ProblemError as exc:
+            _not_answerable("plivo", exc)
+        else:
+            log.info("caller_sent_to_stand_in", extra={"reason": "stream_closed"})
+            return plivo_stream_document(address, then=_stream_over_address(ours))
+    if lost is None and ours:
         return _OVER
     allowed = get_settings().own_loop_reconnects
     if lost is not None and (not lost.again or made >= allowed):
         _reconnects_used_up(allowed)
-    elif lost is not None and await _loop_stands() == "takes_calls":
+    elif lost is not None and (now := await _loop_stands())[0] == "takes_calls":
+        place = next_place if made and next_place is not None else now[1]
         try:
             claim = again_claim(lost.ref, carrier_call_id=call_id)
             document = plivo_stream_document(
-                stream_address(get_settings(), "plivo", claim=claim),
-                then=_stream_over_address(ours, again=made + 1),
+                stream_address(get_settings(), "plivo", claim=claim, place=place),
+                then=_stream_over_address(ours, again=made + 1, tried=place),
                 after_a_moment=True,
             )
         except (ProblemError, ValueError) as exc:
@@ -874,12 +932,14 @@ async def plivo_hand_over_after(
     if call_id and status in _COMES_BACK and _known_ref(ref):
         document = _SORRY
         try:
-            if await _loop_stands() == "takes_calls":
+            standing, place = await _loop_stands()
+            if standing == "takes_calls":
                 document = plivo_stream_document(
                     stream_address(
                         get_settings(),
                         "plivo",
                         claim=came_back_claim(ref, carrier_call_id=call_id),
+                        place=place,
                     ),
                     then=_stream_over_address(),
                 )
@@ -1079,12 +1139,14 @@ async def plivo_warm_after(
     if call_id and room and live and await warm.joined_at(room) is None:
         document = _SORRY
         try:
-            if await _loop_stands() == "takes_calls":
+            standing, place = await _loop_stands()
+            if standing == "takes_calls":
                 document = plivo_stream_document(
                     stream_address(
                         get_settings(),
                         "plivo",
                         claim=came_back_claim(_known_ref(ref), carrier_call_id=call_id),
+                        place=place,
                     ),
                     then=_stream_over_address(),
                 )
@@ -1168,14 +1230,18 @@ async def exotel_answer(request: Request) -> Response:
             title="No call was named",
             detail="The phone company did not say which call this is.",
         )
-    standing = await _loop_stands()
+    standing, place = await _loop_stands()
     if standing != "takes_calls":
         # An address is all this step can be given. Ours refuses the stream at once, and the flow
         # goes on to its Connect step (`exotel_hand_over`), or ends.
         await note_untaken(call_id, _WHY[standing])
     try:
         address = stream_address(
-            get_settings(), "exotel", claim=_claim(fields, "", call_id), sample_rate=8000
+            get_settings(),
+            "exotel",
+            claim=_claim(fields, "", call_id),
+            sample_rate=8000,
+            place=place,
         )
     except ProblemError as exc:
         _not_answerable("exotel", exc)

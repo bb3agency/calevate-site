@@ -26,6 +26,9 @@ The split matches `infra/backup/`: units under `infra/`, executables under `scri
 is not decoration — a unit file and the script it runs have different install destinations
 and different owners on the host.
 
+On the call loop's own server the same unit is installed by `scripts/deploy/voice-server-setup.sh`, less
+`OnFailure=` (the relay lives in the application) and with that server's Compose project and image names.
+
 ## 2. Why a systemd timer and not `/etc/cron.daily`
 
 The same argument `infra/backup/README.md` makes, and it is a deliberate departure from the

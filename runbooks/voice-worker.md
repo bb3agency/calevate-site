@@ -10,25 +10,26 @@ that need a real account say so.
 
 **Production runs on Pipecat Cloud, Mumbai (D-1133, founder, 19 Dec 2026).** The organisation is `whyb-voice`,
 its default region is Mumbai, and the console's three settings were set that day. Nothing is deployed there
-yet: "Start it on Pipecat Cloud" below, in the order of `founder-go-live.md`. Our own server is the
-alternative: its Cloudflare record and rule are in place, and the loop was never started there. Keep
-`.env.voice` out of `/var/www/whyb` (rename it `.env.voice.off`), or a deploy starts a second loop.
+yet: "Start it on Pipecat Cloud" below, in the order of `founder-go-live.md`. **Calls move to a server of the
+loop's own before going live** (founder, 19 Dec 2026): "A server of its own" below. On the application's
+server keep `.env.voice` out of `/var/www/whyb` (rename it `.env.voice.off`), or a deploy starts a second loop.
 
 | | Our own server | Pipecat Cloud, Mumbai |
 |---|---|---|
 | Files | `compose.voice.yml`, `infra/nginx/voice.conf.template`, image target `server` | `apps/voice-worker/pcc-deploy.toml`, image target `cloud` |
 | Calls in one process | `MAX_CALLS` | one |
-| Console, "Address of our call loop" (`VOICE_WORKER_STREAM_URL`) | `wss://voice.whybvoice.com` | `wss://ap-south.api.pipecat.daily.co` |
-| `VOICE_WORKER_SERVICE_HOST` | empty | `whyb-voice-worker.<organization>` |
+| Console, its address: `VOICE_WORKER_STREAM_URL` while in use, `VOICE_WORKER_STANDBY_URL` while not | `wss://voice.whybvoice.com` | `wss://ap-south.api.pipecat.daily.co` |
+| `VOICE_WORKER_SERVICE_HOST` | not read | `whyb-voice-worker.<organization>` |
 | Console, "Where the call loop runs" (`VOICE_WORKER_RUNS_ON`) | `own_server` | `pipecat_cloud` |
 | Plivo streams to | `/ws/plivo` | `/ws/generic/<agent>.<organization>` |
 | What our API asks | the loop's `/healthz` | Pipecat Cloud's API, with `PIPECAT_CLOUD_PRIVATE_KEY` |
 
 Both read two values: `WORKER_API_BASE_URL` (our API, `https://api.whybvoice.com`) and
-`WORKER_API_TOKEN` (the same value as the console's `VOICE_WORKER_API_TOKEN`). Moving calls between
-the two is three console settings changed together (where it runs, its address, its name), and it
-takes effect on the next call. While it says our own server, nothing in WHYB Voice calls Pipecat
-Cloud.
+`WORKER_API_TOKEN` (the same value as the console's `VOICE_WORKER_API_TOKEN`). **Move calls here**, on the
+console's "Where our call loop runs", moves new calls between the two (D-1140). It tries a call nobody is on
+first, changes the settings together or not at all, and takes effect on the next call. While calls run on our
+own server and Pipecat Cloud's address is kept, Pipecat Cloud is asked how it stands only when ours takes no
+calls; with no address kept, it is asked nothing.
 
 ### What the loop is given, and from where
 
@@ -44,7 +45,148 @@ copies named folders only). Its logs are JSON lines holding ids only (`voice_wor
 one plain line before them is Pipecat's version banner), in Docker's `json-file` on the server, ten
 files of 10 MB.
 
-## Start it on our own server
+## A server of its own
+
+A machine that runs the call loop and nothing else (D-1140). **Nobody has bought one yet**: production
+runs on Pipecat Cloud until the last step below. What to buy and how many calls it carries:
+`docs/VOICE-WORKER.md`, "A server of its own".
+
+It holds no database, no Redis and no key but the loop's own secret. SSH takes a key only, port 443 takes
+Cloudflare only, and nothing else can be reached. One script sets it up. It looks first, prints what it
+changes, keeps every file it replaces, and run again it changes nothing.
+
+**1. Reach it.** In the host's panel: Mumbai, Ubuntu 24.04 or 26.04 LTS with nothing added, your SSH key.
+Then, as `root` on it:
+
+```
+apt-get update -qq && apt-get install -y -qq git && adduser --disabled-password --gecos '' whyb && install -d -o whyb -g whyb /var/www/whyb && sudo -iu whyb ssh-keygen -q -t ed25519 -N '' -f /home/whyb/.ssh/id_ed25519 && cat /home/whyb/.ssh/id_ed25519.pub
+```
+
+**2. Let it read the code.** GitHub, the repository, Settings, Deploy keys, Add deploy key: paste the line
+it printed, name it `call loop server`, leave **Allow write access** off. Then (the long line is GitHub's
+own key, from api.github.com/meta):
+
+```
+sudo -iu whyb sh -c 'echo "github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl" > ~/.ssh/known_hosts && git clone -q -b production git@github.com:bb3agency/whyb-voice.git /var/www/whyb && git -C /var/www/whyb log --oneline -1'
+```
+
+**3. Set it up.** `check` in place of nothing says what it would do:
+
+```
+/var/www/whyb/scripts/deploy/voice-server-setup.sh
+```
+
+**4. Its settings.** It asks for the loop's secret. The application server has it, in `.env.voice.off`
+(`sudo grep TOKEN /var/www/whyb/.env.voice.off` there). It is tried on our API before it is written:
+
+```
+/var/www/whyb/scripts/deploy/voice-server-setup.sh settings https://api.whybvoice.com
+```
+
+**5. The certificate.** The private key is made here and never leaves. This prints a request, and says
+where in Cloudflare to paste it:
+
+```
+/var/www/whyb/scripts/deploy/voice-server-setup.sh request
+```
+
+Then paste the certificate Cloudflare shows into:
+
+```
+/var/www/whyb/scripts/deploy/voice-server-setup.sh certificate
+```
+
+**6. Only our own Cloudflare.** On the application server, `cat /etc/nginx/certs/whyb-origin-pull-ca.pem`.
+If it prints a certificate, paste it into this. If there is no such file, skip this step:
+
+```
+/var/www/whyb/scripts/deploy/voice-server-setup.sh origin-pull
+```
+
+**7. The name.** Cloudflare, DNS: change the `voice` record to this server's address. Keep it **Proxied**.
+
+**8. Start it.**
+
+```
+sudo -iu whyb /var/www/whyb/scripts/vps-deploy.sh --no-pull voice-worker nginx
+```
+
+Run step 3 once more: it starts the server's five-minute report. Then this must end with
+`Nothing is missing.`:
+
+```
+sudo -iu whyb /var/www/whyb/scripts/voice-loop-check.sh
+```
+
+**9. Releases reach it by themselves.** GitHub, Settings, Actions, Runners, New self-hosted runner, Linux
+x64: run its download lines as `whyb` in `/home/whyb/actions-runner-whyb`, and its `config.sh` line with
+`--name whyb-voice --labels whyb-voice --unattended` added. Then as `root`, in that folder:
+
+```
+./svc.sh install whyb && ./svc.sh start
+```
+
+Last, Settings, Secrets and variables, Actions, Variables: `VOICE_SERVER_ENABLED` = `true`. From then each
+push to `production` reaches it through `.github/workflows/deploy-voice.yml`, and deploys only when the loop
+or its nginx site changed. That run is apart from the application's: it can neither slow nor fail it.
+
+**10. Prove it, with no caller.** Console, Switch engine, Our own call loop, **Where our call loop runs**:
+save `wss://voice.whybvoice.com` as the address of the other place, then press **Check** beside Our own
+server. It opens a call nobody is on, signed as Plivo signs. All six lines must pass. Then
+"Before the first real call" below, steps 1 to 4 and 7.
+
+**11. Move the calls.** On the same page, **Move calls here** beside Our own server. New calls go there at
+once; calls in progress finish where they are. **Move calls here** beside Pipecat Cloud takes them back.
+
+**12. The costs, the same day.** In Per-minute rates record **Our call loop's own server, per month** from the
+invoice, GST included, and the Clear and Studio minutes again **without** Pipecat Cloud. On 19 Dec 2026 they
+held ₹0.95 of it (₹3.15 and ₹1.98), so without it they are ₹2.20 and ₹1.02
+(`docs/evidence/cost-per-minute-2026-12-19.md`, section 5). Pipecat Cloud's minute is then added by itself
+to a call that ran there, and to no other.
+
+### When our server is down
+
+| What fails | What a caller hears | What we hear |
+|---|---|---|
+| The loop's process dies | Those on it: two seconds of quiet, then the agent says sorry and goes on. If it does not come back, the second try is Pipecat Cloud | `voice_loop_lost_call` |
+| The server is down or full, stand-in ready | New callers: the ringing stops, then quiet while a copy starts on Pipecat Cloud (its docs say about ten seconds at best), then the agent. With a copy kept ready there, no wait | `voice_loop_stood_in`, once, closed when ours answers |
+| The same, and Pipecat Cloud is down or full too | The business's backup phone, or a busy line | `voice_loop_down` or `voice_loop_full` |
+| Our API is down | Quiet, then the business's phone or one sentence, wherever the loop runs | The API's own alarms |
+| A deploy | Nothing | Nothing |
+| The certificate runs out | As "down": the stand-in takes them | `voice_server_certificate`, 21 days before |
+
+The stand-in is on once Pipecat Cloud's address and name are saved and calls run on our server
+(**Pipecat Cloud stands in for our own server**). A caller in the first seconds, before anything has noticed,
+is sent on when their stream to our server fails. People we ring go the same way. To spare the first callers
+the quiet, keep one copy ready: Ops > Pipecat Cloud > Save instances, **Kept warm** 1, at the price shown there.
+
+### Looking after the server
+
+- **Security updates** are taken each night by themselves and never restart Docker or nginx, because either
+  ends the calls on this server. After moving the calls to Pipecat Cloud, or with 0 calls on, once a month:
+  `sudo apt-get update && sudo apt-get -y upgrade && sudo reboot`
+- **The certificate**: step 5 again. New calls use the new one at once and those on are not cut.
+- **Cloudflare's addresses** change rarely. After a release that changes them, run step 3 again: it opens the
+  new ones and closes the old.
+- **Roll back**: GitHub, Actions, "Deploy call loop server", Run workflow with the former commit. Or on the
+  server, `sudo -iu whyb /var/www/whyb/scripts/vps-deploy.sh --checkout <sha> voice-worker`. It took
+  7 seconds where the image was still there.
+- **How many calls**: `VOICE_MAX_CALLS` in `/var/www/whyb/.env` there (the set-up wrote it), then a deploy of
+  `voice-worker`. "Moving up" is in `docs/VOICE-WORKER.md`.
+
+### Proving the set-up
+
+It was run on a stand-in of a fresh server on 19 Dec 2026: a container of Ubuntu 26.04 with systemd, Docker
+inside it and our API's double beside it. 68 changes the first time, none the second; from outside only SSH
+answered; a deploy from nothing took 63 seconds and one that changed the loop 50; one caller was held through
+it and 45 others rang, one a second: all 45 were answered within 1.6 seconds and the first was not cut. Restarted, it took calls again by itself,
+11 seconds after it was up.
+What it cannot show is in `docs/VOICE-WORKER.md`, "What only the real server shows".
+
+## Start it beside the application
+
+On the server that runs everything else. It was prepared on 18 Dec 2026 and is not to be used: that machine
+has one processor. "A server of its own" above is the way.
 
 A server runs the loop when `.env.voice` is in the checkout. Without it, `scripts/vps-deploy.sh`
 leaves the loop and its public name alone.
@@ -257,6 +399,8 @@ Compose builds the code in the checkout and gives it the older tag.
 Agents and numbers are unaffected, and an older loop works with a newer API.
 
 ## More calls at once
+
+On a server of the loop's own, start with `docs/VOICE-WORKER.md`, "Moving up".
 
 One process uses one CPU and no more. It takes 10 calls unless `.env` says otherwise, which is for a
 server whose one CPU runs everything; with a CPU to itself set `VOICE_MAX_CALLS=20` there and deploy

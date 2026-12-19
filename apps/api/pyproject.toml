@@ -53,6 +53,10 @@ dependencies = [
     # `mdurl` (also already locked); maintained by executablebooks
     # (github.com/executablebooks/markdown-it-py, read 5 Nov 2026).
     "markdown-it-py>=4.0",
+    # Opens our own call loop's stream to check it before calls are moved there
+    # (`engine/loop_check.py`). Already locked as uvicorn[standard]'s dependency, so the lockfile
+    # gains no package: only this member's dependency edge.
+    "websockets>=15.0",
 ]
 
 # Virtual member: run from the repo root as `apps.api.main:app`, never installed.

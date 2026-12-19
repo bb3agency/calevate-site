@@ -42,6 +42,8 @@ function row(overrides: Partial<EngineMinutePrice>): EngineMinutePrice {
     sold_as: null,
     published_parts: [],
     published_total_inr: null,
+    hosting_apart: false,
+    includes_hosting: false,
     ...overrides,
   };
 }

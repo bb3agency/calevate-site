@@ -61,7 +61,8 @@
 # Components: api  voice-runtime  workers  workers-bulk  voice-worker  web  nginx
 #   `workers` also deploys `workers-bulk` (D-929): one release, both queues served.
 #   `voice-worker` is our own call loop. It exists only on a server that holds `.env.voice`
-#   (compose.voice.yml); there, naming `api` also deploys it when it changed.
+#   (compose.voice.yml); there, naming `api` also deploys it when it changed. On a server of the
+#   loop's own (runbooks/voice-worker.md) it and `nginx` are the only components.
 
 set -Eeuo pipefail
 
@@ -153,6 +154,29 @@ NGINX_APPLY=${NGINX_APPLY:-/usr/local/sbin/whyb-nginx-apply}
 VOICE_COMPOSE_FILE=${VOICE_COMPOSE_FILE:-compose.voice.yml}
 VOICE_IMAGE_REPO=${VOICE_IMAGE_REPO:-whyb/voice-worker}
 
+# --- a server that runs the call loop and nothing else (D-1140) ---------------------------
+# `scripts/deploy/voice-server-setup.sh` writes the role. There, only the loop and its nginx site are
+# ever planned, no `.env` of the application is asked for, and what the app server's GitHub variables
+# say is known from the set-up itself, so a stale variable cannot point it at another domain.
+SERVER_ROLE_FILE=${SERVER_ROLE_FILE:-/etc/whyb/server-role}
+voice_only() {
+  [[ -r "$SERVER_ROLE_FILE" && "$(cat "$SERVER_ROLE_FILE")" == voice ]]
+}
+
+if voice_only; then
+  COMPOSE_PROJECT=whyb-voice
+  IMAGE_REPO=$VOICE_IMAGE_REPO
+  NGINX_AUTO_RELOAD=1
+  TLS_LIVE_DIR=/etc/ssl/whyb/live
+  ORIGIN_CERT_PATH=/etc/ssl/whyb/origin.pem
+  ORIGIN_KEY_PATH=/etc/ssl/whyb/origin.key
+  ROOT_DOMAIN=""
+  if [[ -r "$ROOT/.env.voice" ]]; then
+    ROOT_DOMAIN=$(sed -nE 's#^WORKER_API_BASE_URL=https?://api\.([^/:]+).*#\1#p' "$ROOT/.env.voice" | tail -n 1 | tr -d '\r')
+  fi
+  if [[ -r /etc/nginx/certs/whyb-origin-pull-ca.pem ]]; then CF_ORIGIN_PULL=on; else CF_ORIGIN_PULL=off; fi
+fi
+
 readonly ALL_COMPONENTS=(api voice-runtime workers workers-bulk voice-worker web nginx)
 
 # Set by `run_migrations` when it recognised a rollback and left the schema alone. Declared
@@ -201,7 +225,7 @@ CHECKOUT_SHA=""
 SELECTED=()
 WEB_BUILD=""
 
-usage() { sed -n '2,63p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,65p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -273,7 +297,35 @@ preflight() {
   [[ -f "$ROOT/Dockerfile" ]]    || die "missing $ROOT/Dockerfile"
 
   check_dev_compose_cannot_collide
+  if ! voice_only; then preflight_app_env; fi
 
+  git -C "$ROOT" rev-parse --git-dir >/dev/null 2>&1 || die "$ROOT is not a git checkout"
+  if [[ -n "$(git -C "$ROOT" status --porcelain --untracked-files=no)" ]]; then
+    git -C "$ROOT" status --short --untracked-files=no >&2
+    die "the checkout has local modifications. A deploy from an edited tree deploys
+     something that was never reviewed and never built in CI. Commit it or discard it."
+  fi
+
+  # Disk is REPORTED here and DECIDED at `reclaim_disk`, which runs immediately before the
+  # build. Two reasons it is that way round. Reclaiming needs to run after the tombstone
+  # sweep (a Dead container holds an image) and as close to the build as possible, because
+  # anything measured earlier is a number, not a guarantee. And a refusal here would be a
+  # refusal that could not RECLAIM — which is exactly the half-answer this repo used to
+  # have. `--dry-run` exits before the ladder, so the warning below is the only disk signal
+  # a dry run gets, and it is worth having.
+  local free_gb
+  free_gb=$(reclaim_free_gb "$ROOT")
+  log "disk: ${free_gb}GB free (min of $ROOT and the docker root)"
+  (( free_gb >= RECLAIM_PURGE_FLOOR_GB )) || warn \
+    "that is below the ${RECLAIM_PURGE_FLOOR_GB}GB build floor. The pre-build step will
+     escalate through the reclaim ladder before building, and may give up this host's
+     rollback images to do it (scripts/deploy/docker-reclaim.sh)."
+
+  check_cloudflare_ip_age
+}
+
+# What the application cannot run without, and the call loop's own server never holds.
+preflight_app_env() {
   # The one precondition this script will never satisfy for you.
   [[ -f "$ROOT/.env" ]] || die \
     ".env is missing at $ROOT/.env. Deploy scripts NEVER write secrets (DEPLOYMENT §6):
@@ -331,30 +383,6 @@ preflight() {
      first vendor call would fail. Generate it into the secrets manager, once per
      deployment, and never lose it:
        python -c \"import base64,os; print(base64.b64encode(os.urandom(32)).decode())\""
-
-  git -C "$ROOT" rev-parse --git-dir >/dev/null 2>&1 || die "$ROOT is not a git checkout"
-  if [[ -n "$(git -C "$ROOT" status --porcelain --untracked-files=no)" ]]; then
-    git -C "$ROOT" status --short --untracked-files=no >&2
-    die "the checkout has local modifications. A deploy from an edited tree deploys
-     something that was never reviewed and never built in CI. Commit it or discard it."
-  fi
-
-  # Disk is REPORTED here and DECIDED at `reclaim_disk`, which runs immediately before the
-  # build. Two reasons it is that way round. Reclaiming needs to run after the tombstone
-  # sweep (a Dead container holds an image) and as close to the build as possible, because
-  # anything measured earlier is a number, not a guarantee. And a refusal here would be a
-  # refusal that could not RECLAIM — which is exactly the half-answer this repo used to
-  # have. `--dry-run` exits before the ladder, so the warning below is the only disk signal
-  # a dry run gets, and it is worth having.
-  local free_gb
-  free_gb=$(reclaim_free_gb "$ROOT")
-  log "disk: ${free_gb}GB free (min of $ROOT and the docker root)"
-  (( free_gb >= RECLAIM_PURGE_FLOOR_GB )) || warn \
-    "that is below the ${RECLAIM_PURGE_FLOOR_GB}GB build floor. The pre-build step will
-     escalate through the reclaim ladder before building, and may give up this host's
-     rollback images to do it (scripts/deploy/docker-reclaim.sh)."
-
-  check_cloudflare_ip_age
 }
 
 # --- 1b. the refusals that need to know the PLAN --------------------------------------
@@ -792,11 +820,13 @@ last_deployed_sha() {
   fi
 }
 
-# Drops the call loop from a list of components on a server that does not run it, so it is
-# neither deployed there nor counted as waiting to be.
+# Drops from a list of components what this server does not run, so it is neither deployed here nor
+# counted as waiting to be: the call loop on a server without it, and on the loop's own server
+# everything but the loop and its site.
 on_this_host() {
   local component
   while IFS= read -r component; do
+    if voice_only && [[ "$component" != voice-worker && "$component" != nginx ]]; then continue; fi
     if [[ "$component" != voice-worker ]] || voice_worker_here; then printf '%s\n' "$component"; fi
   done
 }
@@ -833,6 +863,16 @@ note_loop_elsewhere() {
 
 resolve_plan() {
   step "resolve plan"
+  if voice_only; then
+    # Otherwise the plan would be empty, and the commit recorded as deployed with no loop running.
+    voice_worker_here || die "this is the call loop's own server and its settings are not here yet:
+     sudo scripts/deploy/voice-server-setup.sh settings https://api.<your domain>"
+    local named
+    for named in ${SELECTED[@]+"${SELECTED[@]}"}; do
+      [[ "$named" == voice-worker || "$named" == nginx ]] || die \
+        "$named does not run on this server: it is the call loop's own. Deploy it on the application's."
+    done
+  fi
   case "$MODE" in
     explicit) PLAN=("${SELECTED[@]}") ;;
     all)      mapfile -t PLAN < <(printf '%s\n' "${ALL_COMPONENTS[@]}" | on_this_host) ;;
@@ -1457,7 +1497,11 @@ render_nginx() {
   # failed to load with `unknown log format "whyb_redacted"` — measured with `nginx -t`
   # over the rendered prefix, not reasoned about.
   envsubst "$subst" < "$ROOT/infra/nginx/00-log-format.conf.template" > "$staging/00-whyb-log-format.conf"
-  envsubst "$subst" < "$ROOT/infra/nginx/whyb.conf.template"     > "$staging/whyb-site.conf"
+  if voice_only; then
+    envsubst "$subst" < "$ROOT/infra/nginx/voice-server.conf.template" > "$staging/whyb-voice-server.conf"
+  else
+    envsubst "$subst" < "$ROOT/infra/nginx/whyb.conf.template"     > "$staging/whyb-site.conf"
+  fi
   envsubst "$subst" < "$ROOT/infra/nginx/000-default.conf.template"  > "$staging/000-default.conf"
   envsubst "$subst" < "$ROOT/infra/nginx/rate-zones.conf.template"   > "$staging/whyb-rate-zones.conf"
   # http-scope, and it must be a conf.d file rather than a snippet: `geo` and `map` are

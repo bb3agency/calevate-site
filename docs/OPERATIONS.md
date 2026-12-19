@@ -229,8 +229,8 @@ three on one test agent, before any client's agent moves (`runbooks/engine-switc
 | E-14 H | **What Plivo counts a call in** [NEW, 19 Dec 2026, D-1138] | After the first real answered call on Plivo, open it in Plivo's console and note its rupee charge. Next morning (06:22 IST) Ops > Alerts holds `carrier_unit_not_confirmed` with Plivo's own figure for the day, what our line price makes of it and which currency it looks like. Equal to the console: rupees. The console's figure divided by Plivo's rupees for one dollar (80): US dollars. Record it under **What Plivo's call charges are counted in** with the call and day as the reason. The next morning's check must then stay quiet or raise `carrier_charge_variance`, not the unit question. A number's rent is settled: 2.50 for a ₹200 number, so US dollars (19 Dec 2026). Until this is done no charge of Plivo's is judged, and none reaches a cost or a client either way. |
 
 **The P-series: our call loop on Pipecat Cloud (11 Dec 2026).** Only when the console's "Where the
-call loop runs" (`VOICE_WORKER_RUNS_ON`) is `pipecat_cloud`; on our own server nothing here applies
-and nothing calls Pipecat Cloud. Built from the pinned docs and OpenAPI document
+call loop runs" (`VOICE_WORKER_RUNS_ON`) is `pipecat_cloud`, or Pipecat Cloud is kept ready beside our own
+server (D-1140). Built from the pinned docs and OpenAPI document
 (`own-loop-findings/2026-12-11/PIPECAT-CLOUD-ROUTES.md`, U1..U14) against doubles; none of it has run
 on a real account. Run P-1 to P-6 on the first deploy, before E-2 on Pipecat Cloud.
 
@@ -247,6 +247,17 @@ on a real account. Run P-1 to P-6 on the first deploy, before E-2 on Pipecat Clo
 | P-9 S | **Their API's rate limit** [NEW, 11 Dec 2026; U5] | No number is published. Over a busy day, count `engine_throttled` / `engine_throttle_exhausted` log lines with route `pipecat_cloud:*`: the capacity reading asks two routes every ten seconds and on each dial at most every five. If any appear, ask Pipecat Cloud for the figure and slow the reading. |
 | P-10 S | **Someone else opening our endpoint** [NEW, 11 Dec 2026; R11] | `websocket_auth = "none"`: anybody with the gateway address and our agent name can start a session. Our claim check refuses it; confirm on the invoice whether such a refused session is billed, and if it is, take it to Pipecat Cloud. |
 | P-11 S | **Session records are kept in the US** [NEW, 11 Dec 2026; R7] | Their control-plane data, session records included, is stored in the US (`security-and-compliance.md:205`). Legal confirms the subprocessor and privacy pages say so before a client call runs there. |
+
+**The L-series: the loop on a server of its own (D-1140).** Before its calls are moved there. Everything
+else was proved on a stand-in of that server (`runbooks/voice-worker.md`, "Proving the set-up").
+
+| # | Gate | Pass criteria |
+|---|---|---|
+| L-1 H | **The set-up, on the real machine** [NEW, 19 Dec 2026] | `voice-server-setup.sh` ends with nothing to do and the second run prints `0 change(s)`; after a reboot the loop, nginx, the firewall and both timers are back by themselves. From another network only port 22 answers. |
+| L-2 H | **What one processor there carries** [NEW, 19 Dec 2026] | `docs/VOICE-WORKER.md`, "A server of its own": the load run on the machine itself, with no call on it, reaches the figures `VOICE_MAX_CALLS` rests on. Fail: lower it before the move. |
+| L-3 H | **A real call there** [NEW, 19 Dec 2026] | **Check** passes all six lines, then `runbooks/voice-worker.md`, "Before the first real call": Plivo's connection through Cloudflare, its signature, silence kept open, the delay measure under the same run on Pipecat Cloud. |
+| L-4 H | **The stand-in, heard** [NEW, 19 Dec 2026] | With calls on our server and one test number: stop the loop (`docker compose -f compose.voice.yml stop`), ring within ten seconds, ring again after a minute. Both are answered by the agent; note how long each waited in quiet and what `bot_start_seconds` says. Start it again: the next call is on our server and the alarm closes. If the wait is longer than callers bear, keep one copy ready. |
+| L-5 S | **The processor is really ours** [NEW, 19 Dec 2026] | Over the first busy week "processor taken by others" stays under the alarm, and Ops > Reply times does not grow with it. Hostinger shares its processors and slows a server after hours of heavy use (`docs/VOICE-WORKER.md`). Fail: a dedicated processor. |
 
 **The T-series: the ThinnestAI engine (D-678, D-682, D-687, D-693), RETIRED BY D-1124 (10 Dec 2026).** ThinnestAI was taken out of the code; what has to be proved about Bolna and our own loop is the E-series. Every row is closed except T-22 and T-25, whose subject, test calls from our own shared number, is the same on every engine. The vendor pages the closed rows cited are no longer in the tree; git history holds them.
 

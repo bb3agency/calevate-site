@@ -56,6 +56,7 @@ warn() { printf '[warn] %s\n' "$*" >&2; }
 die()  { printf '[abort] %s\n' "$*" >&2; exit 1; }
 step() { log "$1"; }
 sleep() { :; }
+voice_only() { false; }
 """
 
 

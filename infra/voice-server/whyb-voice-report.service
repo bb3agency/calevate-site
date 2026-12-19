@@ -1,0 +1,19 @@
+[Unit]
+Description=Tell our API how the call loop's own server stands
+Documentation=file:///var/www/whyb/runbooks/voice-worker.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=whyb
+Group=whyb
+WorkingDirectory=/var/www/whyb
+ExecStart=/var/www/whyb/scripts/deploy/voice-server-report.sh
+TimeoutStartSec=60
+Nice=10
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ReadWritePaths=/var/www/whyb/.deploy-state
+ProtectHome=read-only

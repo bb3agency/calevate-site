@@ -801,7 +801,7 @@ async def test_a_reading_that_does_not_come_in_time_tries_the_loop(
 
     monkeypatch.setattr(carrier_routes, "READING_LOOK_S", 0.01)
     monkeypatch.setattr(carrier_routes, "kept_reading", slow)
-    assert await carrier_routes._loop_stands() == "takes_calls"
+    assert (await carrier_routes._loop_stands())[0] == "takes_calls"
 
 
 async def test_a_phone_or_a_past_call_that_cannot_be_read_is_nothing_to_act_on(
@@ -826,8 +826,8 @@ async def test_a_phoned_business_that_cannot_be_noted_is_alarmed(
 async def test_somebody_we_rang_with_no_address_to_stream_to_is_hung_up(
     hooks: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    async def stands() -> str:
-        return "takes_calls"
+    async def stands() -> tuple[str, str]:
+        return "takes_calls", "own_server"
 
     monkeypatch.setattr(carrier_routes, "_loop_stands", stands)
     monkeypatch.setattr(
@@ -843,8 +843,8 @@ async def test_somebody_we_rang_with_no_address_to_stream_to_is_hung_up(
 async def test_a_second_chance_that_cannot_be_signed_lets_somebody_we_rang_go(
     hooks: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    async def stands() -> str:
-        return "takes_calls"
+    async def stands() -> tuple[str, str]:
+        return "takes_calls", "own_server"
 
     async def lost(_call_id: str) -> Any:
         return SimpleNamespace(again=True, ref=REF)
@@ -861,8 +861,8 @@ async def test_a_second_chance_that_cannot_be_signed_lets_somebody_we_rang_go(
 async def test_a_caller_nobody_picked_up_for_while_our_loop_takes_nobody_hears_the_sorry(
     hooks: httpx.AsyncClient, queued: list[dict[str, Any]], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    async def down() -> str:
-        return "down"
+    async def down() -> tuple[str, str]:
+        return "down", "own_server"
 
     monkeypatch.setattr(carrier_routes, "_loop_stands", down)
     address = hand_over_address(
@@ -880,8 +880,8 @@ async def test_exotel_notes_a_caller_our_loop_cannot_take_and_still_gives_the_ad
 ) -> None:
     noted: list[tuple[str, str]] = []
 
-    async def full() -> str:
-        return "full"
+    async def full() -> tuple[str, str]:
+        return "full", "own_server"
 
     async def note(call_id: str, why: str) -> None:
         noted.append((call_id, why))

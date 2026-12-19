@@ -20,6 +20,7 @@ own. Nothing here is installed by hand in the normal case.
 | `00-log-format.conf.template` | `/etc/nginx/conf.d/00-whyb-log-format.conf` | `http` — the `map` + `log_format` (`whyb_redacted`) that keep mailed tokens (`?token=`) and the former carrier callback secret (`?callback_key=`, D-673) out of the access log; a matched request is logged as its path plus `?<name>=[redacted]`. `00-` because conf.d is included alphabetically and a `log_format` must precede the `access_log` naming it |
 | `whyb.conf.template` | `/etc/nginx/conf.d/whyb-site.conf` | the four server blocks |
 | `voice.conf.template` | `/etc/nginx/conf.d/whyb-voice.conf` | `voice.<domain>`, where the phone carriers stream calls to our own call loop: `/ws/plivo`, `/ws/exotel` and an exact `/healthz`. **Rendered only on a server with `.env.voice`**; its name needs a DNS record and a place on the certificate (`runbooks/voice-worker.md`) |
+| `voice-server.conf.template` | `/etc/nginx/conf.d/whyb-voice-server.conf` | `http` — the two maps the loop's site reads, **only on the call loop's own server** (D-1140), where `whyb.conf.template` is not rendered |
 | `000-default.conf.template` | `/etc/nginx/conf.d/000-default.conf` | certless-default_server fix (525) |
 | `rate-zones.conf.template` | `/etc/nginx/conf.d/whyb-rate-zones.conf` | `http` — `limit_req_zone` lives here or nowhere |
 | `snippets/whyb-tls.conf` | `/etc/nginx/snippets/` | TLS parameters |

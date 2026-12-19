@@ -46,7 +46,8 @@ export function PipecatCloudPanel({
 }) {
   const overview = usePipecatCloud(access.allowed);
   if (!access.allowed) return null;
-  const hostedHere = overview.data?.runs_on === "pipecat_cloud";
+  // Named once calls run there, or its address is kept for when they do or for standing in.
+  const hostedHere = typeof overview.data?.agent_name === "string";
   return (
     <ToolFold
       id="pipecat-cloud"
@@ -71,7 +72,7 @@ export function PipecatCloudPanel({
         <ProblemNotice error={overview.error} onRetry={() => void overview.refetch()} />
       ) : !overview.data ? (
         <Skeleton rows={3} />
-      ) : overview.data.runs_on !== "pipecat_cloud" ? (
+      ) : !hostedHere ? (
         <p className="text-body text-ink-muted">
           The call loop runs on our own server. Nothing here asks Pipecat Cloud.
         </p>

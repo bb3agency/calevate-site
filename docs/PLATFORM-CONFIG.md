@@ -328,6 +328,13 @@ hello starts; `own_loop_goodbye_wait_ms` (1,500, 500 to 10,000), `own_loop_nudge
 `own_loop_ask_again` (on), `own_loop_ask_again_limit_ms` (2,000, 500 to 6,000) and
 `own_loop_ask_again_filler_ms` (700, 200 to 5,000) are the second answer it asks for when nothing in
 a reply could be said (`docs/VOICE-WORKER.md`, "Mistakes it stops").
+`voice_worker_standby_url` (unset, live, D-1140) is the address of the place our call loop does not run on
+now; **Move calls here** (`POST /v1/ops/loop-place`) swaps it with `voice_worker_stream_url` and changes
+`voice_worker_runs_on`, the three together. `voice_worker_stand_in` (on, live) lets Pipecat Cloud take new
+calls while our own server is down or full, and does nothing until that address and
+`voice_worker_service_host` are saved. `voice_server_disk_percent` (80, 50 to 99),
+`voice_server_steal_percent` (10, 1 to 100) and `voice_server_certificate_days` (21, 1 to 90), all live, are
+when the loop's own server is said to be in trouble (`apps/workers/voice_server_watch.py`).
 `own_loop_reconnects` (2, 0 to 3, live) is how many times a caller whose line to our own loop broke is
 connected to it again in one call, each after about two seconds of silence; after that the business's
 own phone is rung or the call ends, and `voice_reconnects_used_up` is raised (`docs/VOICE-WORKER.md`,

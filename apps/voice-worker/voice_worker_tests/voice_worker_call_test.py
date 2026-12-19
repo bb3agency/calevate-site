@@ -10,6 +10,7 @@ import struct
 import wave
 
 import pytest
+from whyb_shared.loop_places import shared_build
 
 from voice_worker_tests.conftest import OPENING, PROMPT, Stand, report_of, said_by
 from voice_worker_tests.doubles import Reply
@@ -147,6 +148,20 @@ async def test_plivos_signature_goes_to_our_api_with_the_address_it_signed(stand
         "signature": "sig-1,sig-2",
         "main_signature": "main-sig",
     }
+
+
+@pytest.mark.parametrize("carrier", ["plivo", "exotel"])
+async def test_a_call_on_our_own_server_says_so_and_which_build_took_it(
+    stand: Stand, carrier: str
+) -> None:
+    """Hosting is charged by this word, on either phone company."""
+    key, call = stand.call()
+    parameters = short_claim(key) if carrier == "exotel" else None
+    phone = await stand.phone(key, carrier, parameters=parameters)  # type: ignore[arg-type]
+    await phone.until_agent_speaks()
+    await phone.hang_up()
+    await report_of(call)
+    assert (call.opened[0]["place"], call.opened[0]["build"]) == ("own_server", shared_build())
 
 
 async def test_an_exotel_stream_carries_no_plivo_signature(stand: Stand) -> None:

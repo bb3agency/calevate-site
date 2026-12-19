@@ -1,0 +1,15 @@
+# The two maps `voice.conf` and `whyb-headers.conf` read, for a server that runs the call loop and
+# nothing else. On the server that runs the application they are in `whyb.conf.template`, which that
+# one server cannot load without: it names the application's ports and every other public name.
+# Rendered by `scripts/vps-deploy.sh` only where `/etc/whyb/server-role` says `voice`, and named to
+# sort before the vhost that uses them.
+
+map $http_upgrade $connection_upgrade {
+    default upgrade;
+    ''      close;
+}
+
+# The loop sets no policy of its own, so there is nothing to defer to.
+map $host $whyb_referrer_policy {
+    default "strict-origin-when-cross-origin";
+}

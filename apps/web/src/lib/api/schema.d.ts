@@ -15610,6 +15610,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/ops/loop-place": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Where our call loop runs, its other place, and what each costs */
+        get: operations["loop_places_v1_ops_loop_place_get"];
+        put?: never;
+        /**
+         * Send new calls to the loop's other place (step-up confirmed, audited)
+         * @description Checks the place first and refuses if a call would not be taken there. Changes where the loop runs, its address and the address kept for the place it leaves, together. Calls in progress finish where they are. Requires `X-Confirm-Action: move_call_loop:<place>`.
+         */
+        post: operations["move_loop_v1_ops_loop_place_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ops/loop-place/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Would a call sent to this place be taken? (audited)
+         * @description Opens the address a call would get, signed as the phone company signs it, with a call nobody is on. Rings nobody and changes nothing. On Pipecat Cloud it starts one instance, which takes ten seconds or more and is billed as a minute.
+         */
+        post: operations["check_loop_place_v1_ops_loop_place_check_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/ops/maintenance": {
         parameters: {
             query?: never;
@@ -27758,6 +27799,10 @@ export interface components {
             effective_from: string | null;
             /** Engine */
             engine: string;
+            /** Hosting Apart */
+            hosting_apart: boolean;
+            /** Includes Hosting */
+            includes_hosting: boolean;
             /** Inr Per Min */
             inr_per_min: string | null;
             /** Published Parts */
@@ -30507,6 +30552,18 @@ export interface components {
             studio_ready: boolean;
             /** Voices */
             voices: components["schemas"]["HostedVoiceOut"][];
+        };
+        /**
+         * HostingAtOut
+         * @description What hosting a minute comes to in each place, at so many minutes a month.
+         */
+        HostingAtOut: {
+            /** Cloud Inr Per Min */
+            cloud_inr_per_min: string | null;
+            /** Minutes */
+            minutes: number;
+            /** Server Inr Per Min */
+            server_inr_per_min: string | null;
         };
         /** HourOut */
         HourOut: {
@@ -33465,6 +33522,103 @@ export interface components {
         LookupConsentIn: {
             /** Phone */
             phone: string;
+        };
+        /** LoopCheckIn */
+        LoopCheckIn: {
+            /**
+             * Place
+             * @enum {string}
+             */
+            place: "own_server" | "pipecat_cloud";
+        };
+        /** LoopCheckOut */
+        LoopCheckOut: {
+            /** Ok */
+            ok: boolean;
+            /** Only Version */
+            only_version: boolean;
+            /**
+             * Place
+             * @enum {string}
+             */
+            place: "own_server" | "pipecat_cloud";
+            /** Steps */
+            steps: components["schemas"]["LoopCheckStepOut"][];
+        };
+        /** LoopCheckStepOut */
+        LoopCheckStepOut: {
+            /** Ok */
+            ok: boolean;
+            /** Said */
+            said: string;
+            /**
+             * Step
+             * @enum {string}
+             */
+            step: "address" | "answers" | "opens" | "secret" | "signature" | "version";
+        };
+        /** LoopHostingOut */
+        LoopHostingOut: {
+            /** At */
+            at: components["schemas"]["HostingAtOut"][];
+            /** Breakeven Minutes */
+            breakeven_minutes: number | null;
+            /** Cloud Inr Per Min */
+            cloud_inr_per_min: string | null;
+            /** Cloud Ready Inr Month */
+            cloud_ready_inr_month: string | null;
+            /** Prices With Hosting */
+            prices_with_hosting: string[];
+            /** Server Inr Month */
+            server_inr_month: string | null;
+        };
+        /** LoopMoveIn */
+        LoopMoveIn: {
+            /**
+             * Despite Version
+             * @default false
+             */
+            despite_version: boolean;
+            /**
+             * Place
+             * @enum {string}
+             */
+            place: "own_server" | "pipecat_cloud";
+            /** Reason */
+            reason: string;
+        };
+        /** LoopPlaceOut */
+        LoopPlaceOut: {
+            /** Address */
+            address: string | null;
+            /** In Use */
+            in_use: boolean;
+            /**
+             * Place
+             * @enum {string}
+             */
+            place: "own_server" | "pipecat_cloud";
+            /** Set Up */
+            set_up: boolean;
+        };
+        /** LoopPlacesOut */
+        LoopPlacesOut: {
+            hosting: components["schemas"]["LoopHostingOut"];
+            /**
+             * Next Call
+             * @enum {string}
+             */
+            next_call: "own_server" | "pipecat_cloud";
+            /** Places */
+            places: components["schemas"]["LoopPlaceOut"][];
+            /**
+             * Runs On
+             * @enum {string}
+             */
+            runs_on: "own_server" | "pipecat_cloud";
+            server: components["schemas"]["VoiceServerOut"] | null;
+            /** Stand In Ready */
+            stand_in_ready: boolean;
         };
         /**
          * LotRepriceIn
@@ -45792,6 +45946,29 @@ export interface components {
             items: components["schemas"]["VoiceNoteOut"][];
             /** Limit */
             limit: number;
+        };
+        /**
+         * VoiceServerOut
+         * @description What our own server last said of itself.
+         */
+        VoiceServerOut: {
+            /** Certificate Until */
+            certificate_until: string | null;
+            /** Cpus */
+            cpus: number;
+            /** Disk Percent */
+            disk_percent: number;
+            /** Memory Free Mb */
+            memory_free_mb: number;
+            /** Steal Percent */
+            steal_percent: number;
+            /**
+             * Told At
+             * Format: date-time
+             */
+            told_at: string;
+            /** Version */
+            version: string;
         };
         /**
          * VoiceStateOut
@@ -76093,6 +76270,103 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LiveApplyRunsOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    loop_places_v1_ops_loop_place_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoopPlacesOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    move_loop_v1_ops_loop_place_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-confirm-action"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LoopMoveIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoopPlacesOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    check_loop_place_v1_ops_loop_place_check_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LoopCheckIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoopCheckOut"];
                 };
             };
             /** @description RFC-9457 problem+json */

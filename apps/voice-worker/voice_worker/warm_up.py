@@ -12,6 +12,7 @@ import gc
 from google.genai.types import GenerateContentConfig, GenerateContentResponse
 from loguru import logger
 from whyb_shared import voice_lines
+from whyb_shared.loop_places import shared_build
 
 from voice_worker.ambience import office
 from voice_worker.guard import said_aloud
@@ -23,6 +24,7 @@ def warm_up() -> None:
     # The SDK builds these two's validators on first use.
     GenerateContentConfig(max_output_tokens=1)
     GenerateContentResponse.model_validate({"candidates": []})
+    shared_build()
     said_aloud(voice_lines.said("say_again", "te-IN").text, "te-IN")
     office("office")
     office("office-quiet")

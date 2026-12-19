@@ -624,6 +624,15 @@ UNAUTHENTICATED_ROUTES: dict[str, PublicRoute] = {
         ),
         credential="verify_loop",
     ),
+    "POST /v1/worker/voice/server": PublicRoute(
+        why=(
+            "The call loop's own server saying every five minutes how it stands (D-1140): disk, "
+            "processor, memory, its certificate's last day. MUTATING, one Redis key that the next "
+            "report replaces. The same standing secret, read before the body. It names no call "
+            "and no client."
+        ),
+        credential="verify_loop",
+    ),
     "POST /v1/worker/voice/{engine_call_id}/end": PublicRoute(
         why=(
             "The loop's one report of a finished call (D-1097). MUTATING, once per call: the "

@@ -43,7 +43,7 @@ This is a small sample: one client, and almost no Clear.
 | Clear voice, Gnani (being built) | ₹18 per 10,000 characters, GST extra | docs.gnani.ai, 19 Dec 2026 |
 | Pipecat Cloud, on a call | $0.01 a minute (₹0.92 at ₹92.21) | daily.co/pricing/pipecat-cloud, 19 Dec 2026 |
 | Pipecat Cloud, one copy kept ready | $0.0005 a minute, about ₹66 a day or ₹1,992 a month | Same page |
-| Own server, Hostinger KVM 4 | ₹1,099 a month at first, ₹2,399 on renewal, GST extra | `engine-replacement-2026-12-02/self-built.md`, 2 Dec 2026 |
+| Own server, Hostinger KVM 2 (2 shared CPUs, 8 GB) | ₹799 a month at first (24 months paid at once, ₹19,176), ₹1,199 on renewal. The page does not mention GST; 18% is added here | hostinger.com/in/vps-hosting, 19 Dec 2026 (`docs/VOICE-WORKER.md`, "What to buy") |
 | Razorpay | 2% + GST = 2.36% of a top-up | razorpay.com/pricing, 19 Dec 2026 |
 
 Plivo adds tax to a number's rent: its Buy Number page says "₹200.00/month + taxes" (19 Dec 2026). Its
@@ -60,7 +60,7 @@ call price states no tax, so GST on calls is assumed. UNKNOWN: whether ThinnestA
 | **Studio**, sold at ₹6.00 | ₹3.93 | **₹3.88** | ₹4.70 |
 
 Before suppliers' GST, Razorpay and number rent. The own server is counted at ₹0.10 a minute, which
-takes about 13,000 minutes a month on a KVM 4 at its first-year price. ThinnestAI's Clear figure is
+takes about 9,400 minutes a month on a KVM 2 at its first price, or 14,100 at renewal. ThinnestAI's Clear figure is
 its ₹2.559 rate plus our Gemini.
 
 With suppliers' 18% GST (assumed for Plivo too) and Razorpay's fee:
@@ -81,15 +81,33 @@ Cloud adds ₹0.92 a minute and does not, which the 2 December study had already
 With nothing kept ready, Pipecat Cloud costs nothing while idle, but its docs call 10 seconds the best
 case for a cold start, so inbound calls need one copy kept ready. Hosting a minute then comes to:
 
-| Minutes a month | Own server, first price (₹1,297 with GST) | Own server, renewal (₹2,831 with GST) | Pipecat Cloud, one copy ready |
+| Minutes a month | Own server (KVM 2), first price (₹943 with GST) | Own server (KVM 2), renewal (₹1,415 with GST) | Pipecat Cloud, one copy ready |
 |---|---|---|---|
-| 500 | ₹2.59 | ₹5.66 | ₹4.91 |
-| 1,000 | ₹1.30 | ₹2.83 | ₹2.91 |
-| 3,000 | ₹0.43 | ₹0.94 | ₹1.59 |
-| 10,000 | ₹0.13 | ₹0.28 | ₹1.12 |
+| 500 | ₹1.89 | ₹2.83 | ₹4.91 |
+| 1,000 | ₹0.94 | ₹1.41 | ₹2.91 |
+| 3,000 | ₹0.31 | ₹0.47 | ₹1.59 |
+| 10,000 | ₹0.09 | ₹0.14 | ₹1.12 |
 
-At the first price our own server is cheaper at any volume; at renewal, from about 910 minutes a
-month. How many calls one server carries is not measured yet.
+These are estimates: vendors' prices divided by minutes. Against one copy kept ready our own server is
+cheaper at any volume, even at renewal (₹1,415 against ₹1,992 before a call is made). Against Pipecat
+Cloud with nothing kept ready it is cheaper from about 1,020 minutes a month at the first price and
+1,530 at renewal.
+
+**How many calls it carries: MEASURED, but on a laptop and with stand-ins** for the phone company, the
+speech and the model companies (19 Dec 2026, `docs/VOICE-WORKER.md`, "A server of its own"):
+
+| One process of the loop on one CPU | CPU used | Answer, 95th of 100 | Gaps in a minute of sound |
+|---|---|---|---|
+| 10 calls at once | 0.31 | 561 ms | 0.0 |
+| 20 | 0.45 | 568 ms | 0.0 |
+| 30 | 0.63 | 612 ms | 0.0 |
+| 40 | 0.91 | 816 ms | 7.0 |
+
+So we plan for 20 calls to each process with a CPU of its own (ESTIMATE: a third under the measured 30),
+and the set-up starts at 10. Nothing is measured on the machine itself, whose processor is shared: gates
+L-2 and L-5 (`docs/OPERATIONS.md`) decide. Why KVM 2: one CPU for the loop, one for nginx, builds and
+deploys. A KVM 4 (₹1,099, then ₹2,399) buys processors one process cannot use; the 2 December study
+named it before this was measured.
 
 **Decision (founder, 19 Dec 2026):** test on Pipecat Cloud now; prepare a separate Mumbai server in
 parallel and move to it for going live.
@@ -107,7 +125,8 @@ parallel and move to it for going live.
 | Razorpay | 2.36% | Public rate, until our own account's is known |
 
 Record these again when the first invoices come, when calls move to our own server (Clear and Studio
-lose Pipecat's part), and when Gnani speaks Clear.
+then leave Pipecat's part out, and it is added only to a call that ran there, D-1140), and when Gnani
+speaks Clear.
 
 ## 6. Figures not to use
 
