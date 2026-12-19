@@ -126,7 +126,7 @@ def _item(review: dict[str, Any], kind: str, key: str) -> Item:
     return next(i for i in review["items"] if i["kind"] == kind and i["key"] == key)
 
 
-async def _call(said: list[tuple[str, str]], *, trial: bool = False) -> None:
+async def _call(said: list[tuple[str, str]], *, trial: bool = False) -> uuid.UUID:
     """One finished call of a new Telugu account, with these turns."""
     tenant_id, _slug, _token = await _make_tenant()
     agent_id, call_id = uuid.uuid4(), uuid.uuid4()
@@ -164,6 +164,7 @@ async def _call(said: list[tuple[str, str]], *, trial: bool = False) -> None:
                 ),
                 {"t": tenant_id, "c": call_id, "i": idx, "s": speaker, "w": words},
             )
+    return tenant_id
 
 
 # --- the order, and the counts it comes from --------------------------------------------------
@@ -178,22 +179,32 @@ async def test_only_ops_manage_may_review_and_an_unknown_language_is_not_found()
     assert missing.status_code == 404
 
 
-async def test_what_agents_said_on_real_calls_is_asked_about_first() -> None:
+async def test_what_agents_said_on_real_calls_is_asked_about_first(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """Counts are of agents' own words on real calls: not the caller's, not a trial call's, and
     not a word that only appears inside a longer one."""
     formal, spoken = RARE.value["formal"], RARE.value["spoken"]
     quiet = next(e for e in SWAPS if e.key != RARE.key and e.key not in formal)
-    await _call([("agent", f"సరే, {formal}."), ("caller", quiet.value["formal"])])
-    await _call([("agent", f"({formal}) {spoken}")])
-    await _call([("agent", quiet.value["formal"])], trial=True)
-    await _call([("agent", f"క{quiet.value['formal']}")])
+    ours = [
+        await _call([("agent", f"సరే, {formal}."), ("caller", quiet.value["formal"])]),
+        await _call([("agent", f"({formal}) {spoken}")]),
+        await _call([("agent", quiet.value["formal"])], trial=True),
+        await _call([("agent", f"క{quiet.value['formal']}")]),
+    ]
+
+    # Only this test's accounts: the suites before it leave more than one read covers.
+    async def accounts() -> list[uuid.UUID]:
+        return ours
+
+    monkeypatch.setattr(spoken_usage, "live_tenants", accounts)
     token, _ = await _make_admin()
     async with _client() as http:
         review = await _read(http, token)
     used = _item(review, "swap", RARE.key)
-    assert used["heard"]["calls"] >= 2 and used["heard"]["instead"] >= 1
+    assert used["heard"] == {"calls": 2, "instead": 1}
     assert _item(review, "swap", quiet.key)["heard"]["calls"] == 0
-    assert review["calls_read"] >= 3 and review["calls_days"] == 30
+    assert review["calls_read"] == 3 and review["calls_days"] == 30
     counts = [(i["heard"] or {"calls": 0, "instead": 0}) for i in review["items"]]
     totals = [c["calls"] + c["instead"] for c in counts]
     assert totals == sorted(totals, reverse=True)
