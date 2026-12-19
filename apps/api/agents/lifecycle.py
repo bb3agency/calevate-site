@@ -472,13 +472,12 @@ async def first_body_from_facts(
     Returns the version written, or None."""
     # Deferred: `agents/t0` and `kb/service` import `agents/service`, which imports this.
     from apps.api.agents.t0 import recompile_t0
-    from apps.api.kb.service import active_knowledge
+    from apps.api.kb.service import has_searchable_knowledge
     from apps.api.teach.pinned import missing_from
     from apps.api.tenancy.business_profile import profile_fact_lines
 
-    knowledge = await active_knowledge(session, tenant_id=tenant_id)
     if (
-        not knowledge
+        not await has_searchable_knowledge(session)
         and not await profile_fact_lines(session, tenant_id=tenant_id)
         and not await missing_from(session, None)
     ):
@@ -487,7 +486,6 @@ async def first_body_from_facts(
         session,
         tenant_id=tenant_id,
         agent_id=agent_id,
-        knowledge=knowledge,
         created_by=created_by,
     )
 

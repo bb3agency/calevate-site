@@ -1120,6 +1120,12 @@ ALARM_SEVERITY: dict[str, Severity] = {
     # the next tick re-selects the same rows by difference — attention, never a page.
     "kb_gloss_rekey_failed": "attention",
     "pinned_facts_not_delivered": "attention",
+    # An agent keeps its previous facts known by heart (D-896); calls are answered, at most
+    # a lookup slower. The nightly sweep or the next knowledge change tries again.
+    "hot_facts_not_delivered": "attention",
+    "hot_facts_sweep_truncated": "attention",
+    # Agents on calls are answering from a search on words alone (D-1142): weaker, not down.
+    "in_call_meaning_search_failing": "attention",
     # Pip's hourly notes pass (D-936) did not reach every account; the rest are next hour.
     "pip_notes_sweep_truncated": "attention",
     "caller_embed_unusable_response": "attention",

@@ -3438,11 +3438,14 @@ def _knowledge_section(cfg: AgentConfig, pack: PackChoice | None = None) -> str:
     """
     walks = walks_callers_through(cfg)
     stuck_or = f"{STUCK_SEARCH} or " if walks else ""
-    tool = f"the {cfg.knowledge_tool} tool" if cfg.knowledge_tool else "your knowledge search"
+    # An agent with nothing to search is not given the tool (`AgentConfig.knowledge_tool`), and
+    # told to use one it lacks it spends a turn finding out.
     where = (
-        f"Search with {tool}, in the caller's words and the plain English name, "
+        f"Search with the {cfg.knowledge_tool} tool "
         f"{stuck_or}before answering about the business beyond the facts here or saying "
         "you do not know."
+        if cfg.knowledge_tool
+        else "Answer about the business from the facts here."
     )
     # Said elsewhere and not here: that the quick facts win (their own `[QUICK FACTS]` lead),
     # and what to say when nothing answers (the cannot-help rules after the script). Never
@@ -3855,6 +3858,11 @@ REASON_LINE: Final = f"Why this call: {{{{{REASON_VARIABLE}}}}}"
 EARLIER_CALLS_VARIABLE: Final = "earlier_calls"
 EARLIER_CALLS_LINE: Final = f"Earlier calls, newest first: {{{{{EARLIER_CALLS_VARIABLE}}}}}"
 
+#: When this caller is already promised a call back (`crm/caller_lookup.booked_call_back`), so a
+#: person ringing before it is not booked a second one as if they were new.
+CALL_BACK_VARIABLE: Final = "booked_call_back"
+CALL_BACK_LINE: Final = f"Call back already booked: {{{{{CALL_BACK_VARIABLE}}}}}"
+
 #: What a placed call actually opened with (D-1026). One engine agent serves every dial of a
 #: campaign or line, and its START OF THE CALL quotes one greeting, while a dial may open with
 #: the campaign's second opening or a name check instead; quoting the wrong words told the
@@ -3883,6 +3891,7 @@ PLATFORM_CALL_VARIABLES: Final = frozenset(
         SAID_FIRST_VARIABLE,
         SAID_FIRST_MORE_VARIABLE,
         EARLIER_CALLS_VARIABLE,
+        CALL_BACK_VARIABLE,
     }
 )
 
@@ -3994,6 +4003,7 @@ def _this_call_section(cfg: AgentConfig) -> str:
         NAME_LINE,
         *([PHONE_LINE, DETAILS_LINE, REASON_LINE, SAID_FIRST_LINE] if places_calls(cfg) else []),
         *([CALLER_HIDDEN_LINE] if cfg.forwarded_line else []),
+        *([CALL_BACK_LINE] if cfg.direction != "outbound" else []),
         *([EARLIER_CALLS_LINE] if _recalls_our_calls(cfg) else []),
     ]
     return "\n".join([THIS_CALL_HEADER, *lines])
@@ -4034,7 +4044,8 @@ def _when_you_cannot_help_section(cfg: AgentConfig) -> str:
         # knowledge answered, and being an AI was given as the reason. "To one question"
         # (D-965): two unclear replies to different questions are not a stuck question.
         "- Answer what your knowledge holds; being an AI is no reason not to. "
-        'No answer after searching ("the team will share that"), or no clear reply twice to '
+        f"No answer{' after searching' if cfg.knowledge_tool else ''} "
+        '("the team will share that"), or no clear reply twice to '
         "one question: "
         f"say so, then {follow_up}.\n"
         f"{person}\n"
@@ -7037,7 +7048,9 @@ __all__ = [
     "CALLER_HIDDEN_LINE",
     "CALLER_HIDDEN_VARIABLE",
     "CALLER_NAME_MARK",
+    "CALL_BACK_LINE",
     "CALL_BACK_TIME_RULE",
+    "CALL_BACK_VARIABLE",
     "CALL_INSTRUCTIONS",
     "CALL_NUMBER_RULE",
     "CALL_REASON_RULE",

@@ -87,11 +87,11 @@ function Setup({
   const done = engine.checks.filter((check) => check.ok).length;
   // Decided once: finishing a step must not fold it away under the hand that finished it.
   const asked = useSearchParams().get("step");
-  const [firstOpen] = useState(() => asked ?? engine.checks.find((check) => !check.ok)?.code);
+  const [firstOpen] = useState(() => asked ?? engine.checks.find((check) => !check.ok && !check.optional)?.code);
   useEffect(() => {
     if (asked !== null) goTo(asked);
   }, [asked]);
-  const next = engine.checks.find((check) => !check.ok);
+  const next = engine.checks.find((check) => !check.ok && !check.optional);
   const moving = state.run?.status === "running" || state.run?.status === "paused";
   const inUse = state.engines.find((other) => other.selected);
   return (

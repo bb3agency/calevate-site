@@ -146,8 +146,8 @@ def _url(engine: str, engine_agent_ref: str, leaf: str) -> str:
 
 def knowledge_definition(engine: str, engine_agent_ref: str) -> ActionDefinition:
     """The search of the business's knowledge, on an engine with none of its own. The question
-    is asked for in English because our store holds an English line beside every passage and a
-    caller's own language may share no word with it (`retrieval/pgvector`)."""
+    is asked for in English, which a passage in any language is found by once it has its English
+    line, and the caller's own words find one that has none yet (`retrieval/pgvector`)."""
     return ActionDefinition(
         name=KNOWLEDGE_ACTION_NAME,
         description=_KNOWLEDGE_DESCRIPTION,
@@ -158,6 +158,12 @@ def knowledge_definition(engine: str, engine_agent_ref: str) -> ActionDefinition
                 "What to look up, in plain English, with every name the caller said (a "
                 "product, a place, a person).",
                 True,
+            ),
+            ActionParam(
+                "caller_words",
+                "The caller's own words for what they asked about, exactly as they said them, in "
+                "their language.",
+                False,
             ),
         ),
     )
@@ -585,11 +591,11 @@ def _platform_names(engine: str) -> frozenset[str]:
     return names
 
 
-async def _has_knowledge(session: AsyncSession) -> bool:
-    """Is any of this account's knowledge live? With none, a search is a wasted turn the
-    caller waits through."""
-    found = await session.execute(text("SELECT EXISTS (SELECT 1 FROM kb_chunks WHERE is_active)"))
-    return bool(found.scalar())
+async def _searchable(session: AsyncSession) -> bool:
+    # Deferred: `kb.service` reaches this module through the agents it publishes.
+    from apps.api.kb.service import has_searchable_knowledge
+
+    return await has_searchable_knowledge(session)
 
 
 def _client_for(engine: str) -> InCallClient:
@@ -665,7 +671,7 @@ async def ensure_agent_actions(
         for d in definitions(engine, engine_agent_ref)
         if d.name != ACTION_NAMES[CALLBACK] or await _call_backs_allowed(session, agent_id)
     ]
-    if hosted_agent_limits(engine).knowledge_is_ours and await _has_knowledge(session):
+    if hosted_agent_limits(engine).knowledge_is_ours and await _searchable(session):
         ours.append(knowledge_definition(engine, engine_agent_ref))
     wanted_names = {d.name for d in (*ours, *clients)}
     # A client action we registered that is no longer live on the agent: switched off,

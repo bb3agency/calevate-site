@@ -393,6 +393,20 @@ export function stubApi(routes: Routes): ApiCall[] {
         // THE LANGUAGES AN ACCOUNT MAY GIVE AN AGENT (D-855), answered with the three every
         // account is offered: every language picker reads them. A test about a staged
         // language being switched on names the route itself.
+        // WHETHER PIP IS ON, answered "on" by default: the Knowledge page reads it to say what Pip
+        // being off leaves an agent unable to find.
+        if (scoped === "GET /v1/copilot/consent") {
+          return jsonResponse({
+            status: "accepted",
+            version: "1",
+            text: "",
+            text_sha256: "",
+            can_accept: true,
+            can_withdraw: true,
+            accepted_at: null,
+            withdrawn_at: null,
+          });
+        }
         if (scoped === "GET /v1/agents/languages") return jsonResponse(DEFAULT_AGENT_LANGUAGES);
         // THE WORKING ROSTER, answered "no agents" by default: the client shell reads it for
         // whether every agent helps customers (`useLeadNouns`), and none keeps the lead words

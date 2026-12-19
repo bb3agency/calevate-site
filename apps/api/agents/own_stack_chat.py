@@ -170,13 +170,15 @@ class OwnStackChat:
         from apps.api.worker.in_call_knowledge import NOT_FOUND_SAY, search_knowledge
 
         try:
-            question = str(json.loads(call.arguments or "{}").get("question") or "")
+            given = json.loads(call.arguments or "{}")
+            question = str(given.get("question") or "")
+            said = str(given.get("caller_words") or "")
         except (ValueError, AttributeError):
-            question = ""
+            question = said = ""
         owner = await self._owner(ref)
         if owner is None:
             return {"status": "nothing_found", "say": NOT_FOUND_SAY}
-        return await search_knowledge(tenant_id=owner[0], question=question)
+        return await search_knowledge(tenant_id=owner[0], question=question, caller_words=said)
 
     async def _answer(self, ref: str, call: ToolCall) -> tuple[str, TestChatTool]:
         if call.name == self._knowledge_tool:

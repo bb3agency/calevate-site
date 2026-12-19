@@ -77,6 +77,9 @@ _MENU_ROWS = [
     ("Buttermilk", 30),
 ]
 
+#: What an agent may know by heart here: little enough that the price list has to be searched.
+KNOWN_BY_HEART = 1500
+
 _MENU = "\n".join(f"{item} - Rs {price} per serving, made fresh" for item, price in _MENU_ROWS)
 
 RESTAURANT: dict[str, str] = {
@@ -229,6 +232,7 @@ def keyword_arm_only(monkeypatch: pytest.MonkeyPatch) -> None:
     """The pgvector store, with the dense arm switched off: no provider is ever called."""
     monkeypatch.setattr(PgVectorRetriever, "_question_vector", _no_question_vector)
     monkeypatch.setattr(get_settings(), "retrieval_provider", "pgvector")
+    monkeypatch.setattr(get_settings(), "hot_facts_max_chars", KNOWN_BY_HEART)
     monkeypatch.setattr(get_settings(), "retrieval_shadow_arm", SHADOW_OFF)
 
 
@@ -264,10 +268,8 @@ async def _top(tenant_id: uuid.UUID, question: str, k: int = 5) -> RetrievalResu
 
 
 def test_the_menu_is_longer_than_the_compiled_block_holds() -> None:
-    """The price list must exceed T0's budget, or this corpus does not test the fusion."""
-    from apps.api.agents.t0 import KNOWLEDGE_CHAR_BUDGET
-
-    assert len(_MENU) > KNOWLEDGE_CHAR_BUDGET
+    """The price list must not be known by heart, or this corpus does not test the fusion."""
+    assert len(_MENU) > KNOWN_BY_HEART
     assert sum(len(questions) for _, questions in CORPORA.values()) >= 40
 
 

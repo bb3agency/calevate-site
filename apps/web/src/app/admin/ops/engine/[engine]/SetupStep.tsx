@@ -4,7 +4,8 @@ import type { ReactNode } from "react";
 
 import type { AdminAccess } from "@/app/admin/access";
 import { EngineMinutePricePanel } from "@/app/admin/ops/EngineMinutePricePanel";
-import { ModelPriceForCalls } from "@/app/admin/ops/ModelPricingPanel";
+import { DashboardDataUsePanel } from "@/app/admin/ops/DashboardDataUsePanel";
+import { EmbeddingPrices, ModelPriceForCalls } from "@/app/admin/ops/ModelPricingPanel";
 import { InCallDataUsePanel } from "@/app/admin/ops/InCallDataUsePanel";
 import { SecretRow } from "@/app/admin/ops/SecretsPanel";
 import { ConfigRow } from "@/app/admin/ops/config/ConfigRow";
@@ -49,6 +50,17 @@ export function SetupStep({
 }) {
   if (check.panel === "price") return <EngineMinutePricePanel access={settings} engine={engine} />;
   if (check.panel === "data_use") return <InCallDataUsePanel access={settings} titled={false} />;
+  if (check.panel === "meaning_search") {
+    return (
+      <div className="space-y-5">
+        <p className="max-w-prose text-body text-ink-muted">
+          Calls work without this. Agents then search by words alone.
+        </p>
+        <EmbeddingPrices access={settings} />
+        <DashboardDataUsePanel access={settings} />
+      </div>
+    );
+  }
   if (check.panel === "voices") return <SetupVoices engine={engine} />;
   if (check.panel === "model_price" && check.model !== null) {
     return (

@@ -36,6 +36,7 @@ import json
 import re
 from collections.abc import Iterable
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Any, Final
 from uuid import UUID
 
@@ -43,8 +44,8 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.invisible_text import TAG_BLOCK
 
+from apps.api.agents.hot_facts import refresh_agent, request_recompute
 from apps.api.agents.llm_tiers import client_model_label
-from apps.api.agents.t0 import KnowledgeFact, recompile_t0
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.db.base import uuid7
@@ -59,6 +60,7 @@ from apps.api.kb.structured_text import (
     with_title,
     without_title,
 )
+from apps.api.kb.withdrawn import drop_from_training, words_of
 from apps.api.reliability.service import enqueue_outbox
 from apps.api.retrieval.supermemory_index import refresh_indexed_source
 
@@ -93,6 +95,10 @@ SUPPORTED_SUBMISSION_KINDS: frozenset[str] = frozenset({"text"})
 #: The worker job that publishes an auto-approved typed submission (D-658). A constant
 #: because `scripts/check_job_wiring.py` resolves enqueue arguments through module constants.
 PUBLISH_KB_SOURCE_JOB: Final = "publish_kb_source"
+
+#: The worker job that gives a client's passages their English line and their vector
+#: (`apps/workers/kb_index.index_knowledge`).
+INDEX_KNOWLEDGE_JOB: Final = "index_knowledge"
 
 
 #: Characters a reviewer cannot see and a downstream reader still acts on.
@@ -548,6 +554,21 @@ async def insert_source_version(
         },
     )
     return source_id, version, status
+
+
+async def request_index(session: AsyncSession, *, tenant_id: UUID) -> None:
+    """Queue the client's passages to be made findable across languages and by meaning, in the
+    caller's transaction, when any is waiting."""
+    waiting = await session.execute(
+        text(
+            "SELECT EXISTS (SELECT 1 FROM kb_chunks c JOIN kb_documents d ON d.id = c.document_id "
+            "WHERE c.is_active AND (d.gloss_state = 'pending' OR c.embed_state = 'pending'))"
+        )
+    )
+    if waiting.scalar():
+        await enqueue_outbox(
+            session, job=INDEX_KNOWLEDGE_JOB, payload={"tenant_id": str(tenant_id)}
+        )
 
 
 async def enqueue_publish(session: AsyncSession, *, tenant_id: UUID, source_id: UUID) -> None:
@@ -1077,35 +1098,63 @@ async def knowledge_agents(session: AsyncSession, *, tenant_id: UUID) -> list[UU
     return [UUID(str(row)) for row in rows]
 
 
-async def active_knowledge(session: AsyncSession, *, tenant_id: UUID) -> list[KnowledgeFact]:
-    """Everything this tenant's agents know because a human approved and published it.
+@dataclass(frozen=True, slots=True)
+class LiveChunk:
+    """One chunk of a LIVE source, as the known-facts chooser reads it (`agents/hot_facts.py`):
+    the approved text, its English gloss when it has one (a matching key only, never said), the
+    source's name and when the chunk was written."""
 
-    The live version of each named source, whole and in reading order, ordered by name
-    so the T0 compiler produces a stable block: ordering by `published_at` would
-    reshuffle every fact each time one unrelated source was updated, minting a prompt
-    version that changed nothing but line order.
+    source: str
+    content: str
+    gloss: str | None
+    written_at: datetime
 
-    PER TENANT (D-689): every agent of the client compiles the same knowledge half. A link's
-    read copy is left to the search (`_COMPILED_SOURCE`).
 
-    This is the half of the recompile that belongs to the KB — "what is live" is a
-    question about `kb_sources.is_active`, which only `publish_source` ever sets — and
-    it is the whole coupling. The block's FORMAT belongs to `agents/t0.py`, so nothing
-    here knows what a prompt looks like and nothing there queries these tables.
-    `tenant_id` is restated on top of RLS for `live_glosses`' reason.
-    """
+#: The most chunks the known-facts chooser reads per client. The client's knowledge is bounded
+#: already (`teach/facts.MAX_FACTS` facts, chunked sources); a larger corpus is a catalogue that
+#: stays searchable rather than a list to rank.
+MAX_LIVE_CHUNKS: Final = 600
+
+
+async def live_chunks(session: AsyncSession, *, tenant_id: UUID) -> list[LiveChunk]:
+    """Every chunk of the tenant's LIVE sources, in source then reading order: what the agents
+    may know by heart.
+
+    "Live" is `s.is_active`, which only `publish_source` sets, so the approval gate is inherited.
+    A link's read copy is left to the search (`_COMPILED_SOURCE`). PER TENANT (D-689).
+    `tenant_id` is redundant with RLS and still there: it defends a caller passing tenant A's id
+    on a session opened for tenant B, which RLS cannot see."""
     rows = (
         await session.execute(
             text(
-                "SELECT s.name, string_agg(d.content, ' ' ORDER BY d.idx) "
+                "SELECT s.name, d.content, d.gloss, d.created_at "
                 "FROM kb_sources s JOIN kb_documents d ON d.source_id = s.id "
                 f"WHERE s.tenant_id = :tid AND s.is_active = true AND {_COMPILED_SOURCE} "
-                "GROUP BY s.id, s.name ORDER BY s.name"
+                "ORDER BY s.name, d.idx LIMIT :cap"
             ),
-            {"tid": tenant_id},
+            {"tid": tenant_id, "cap": MAX_LIVE_CHUNKS},
         )
     ).all()
-    return [KnowledgeFact(name=str(row[0]), text=str(row[1] or "")) for row in rows]
+    return [
+        LiveChunk(source=str(r[0]), content=str(r[1] or ""), gloss=r[2], written_at=r[3])
+        for r in rows
+    ]
+
+
+async def has_searchable_knowledge(session: AsyncSession) -> bool:
+    """Is there anything for a search on a call to find? With nothing, an agent is neither
+    given the search nor told of it: a look-up would be a wasted turn the caller waits through."""
+    # Deferred: `teach.facts` imports this module.
+    from apps.api.teach.facts import NO_FACTS_BODY
+
+    found = await session.execute(
+        text(
+            "SELECT EXISTS (SELECT 1 FROM kb_chunks c JOIN kb_documents d ON d.id = c.document_id "
+            "WHERE c.is_active AND d.content <> :nothing)"
+        ),
+        {"nothing": NO_FACTS_BODY},
+    )
+    return bool(found.scalar())
 
 
 async def delivered_source_count(session: AsyncSession) -> int:
@@ -1123,52 +1172,18 @@ async def delivered_source_count(session: AsyncSession) -> int:
     )
 
 
-async def live_glosses(session: AsyncSession, *, tenant_id: UUID) -> list[tuple[str, str]]:
-    """(source name, English gloss) for every LIVE source of the tenant that has one.
-
-    THE TWIN OF `active_knowledge`, AND THAT IS THE WHOLE POINT OF IT LIVING HERE. This
-    module owns what "live" means — `s.is_active = true`, set by `publish_source` and by
-    nothing else — and `retrieval/compiled_facts.py` must not re-derive it.
-
-    ONLY GLOSSES OF LIVE SOURCES, SO THE APPROVAL GATE IS INHERITED RATHER THAN
-    RE-ARGUED. Per tenant since D-689: every agent's block carries the same knowledge
-    lines, so one gloss serves the matching line in each of them.
-
-    `d.gloss IS NOT NULL` inside the aggregate rather than around it: a source whose Telugu
-    chunks are glossed and whose one English chunk is `not_needed` should contribute the
-    Telugu glosses, not vanish. `string_agg` skips NULLs anyway; the predicate is what keeps
-    a source with NO glossed chunk out of the result entirely instead of returning an empty
-    string that would score against every question.
-
-    `s.tenant_id = :tid` is REDUNDANT WITH RLS AND IS STILL THERE: it defends a caller
-    passing tenant A's id on a session opened for tenant B, which RLS cannot see.
-    """
-    rows = (
-        await session.execute(
-            text(
-                "SELECT s.name, string_agg(d.gloss, ' ' ORDER BY d.idx) "
-                "FROM kb_sources s JOIN kb_documents d ON d.source_id = s.id "
-                "WHERE s.tenant_id = :tid AND s.is_active = true AND d.gloss IS NOT NULL "
-                f"AND {_COMPILED_SOURCE} GROUP BY s.id, s.name ORDER BY s.name"
-            ),
-            {"tid": tenant_id},
-        )
-    ).all()
-    return [(str(r[0]), str(r[1])) for r in rows if r[1]]
-
-
 async def publish_source(session: AsyncSession, *, tenant_id: UUID, source_id: UUID) -> int:
     """Make an APPROVED source the live version of its name for every agent of the tenant.
 
     A source belongs to the client and every one of its agents answers from it (D-689): the
-    agents look an answer up in OUR store (`search_knowledge`, which reads the `kb_chunks`
-    projection written below), and T0 is recompiled for every agent (`knowledge_agents`).
+    agents carry what fits in their instructions (`agents/hot_facts.py`) and look the rest up
+    in OUR store (`search_knowledge`, which reads the `kb_chunks` projection written below).
     No engine keeps a copy of its own, so nothing here calls a vendor.
 
     Eligibility is `approved_at IS NOT NULL`, not `status = 'approved'`: FLOWS §7's rollback
     republishes a version this function ARCHIVED, and rejection never sets `approved_at`.
 
-    ORDER: the activation flip first, then the projection, T0 and the search index, because
+    ORDER: the activation flip first, then the projection, the agents and the search index, because
     each reads what the flip decided.
     """
     row = (
@@ -1189,6 +1204,20 @@ async def publish_source(session: AsyncSession, *, tenant_id: UUID, source_id: U
 
     # BEFORE the first read of `is_active`.
     await lock_tenant_knowledge(session, tenant_id=tenant_id)
+
+    # What the version being replaced said, for what was written from it (`kb/withdrawn`).
+    replaced = list(
+        (
+            await session.execute(
+                text(
+                    "SELECT id FROM kb_sources WHERE tenant_id = :tid AND is_active = true "
+                    "AND id <> :sid AND name = (SELECT name FROM kb_sources WHERE id = :sid)"
+                ),
+                {"tid": tenant_id, "sid": source_id},
+            )
+        ).scalars()
+    )
+    gone = await words_of(session, [UUID(str(i)) for i in replaced]) if replaced else ""
 
     # Archive the previous active version of this named source, then activate this one.
     # Rollback (FLOWS §7) is re-running publish on the archived row, which is why the
@@ -1230,13 +1259,10 @@ async def publish_source(session: AsyncSession, *, tenant_id: UUID, source_id: U
     # THE RETRIEVAL PROJECTION (D-502), in the publish's own transaction, which is the
     # property `docs/evidence/kb-retrieval-bakeoff.md` §5.2 picked pgvector for.
     await project_chunks(session, tenant_id=tenant_id, source_id=source_id)
+    await request_index(session, tenant_id=tenant_id)
+    await drop_from_training(session, tenant_id=tenant_id, gone=gone)
     refreshed = await _refresh_agents(session, tenant_id=tenant_id)
-    # An agent is offered the search only while there is something to find, so a client's
-    # first document is what puts it on their agents' live engine agents.
-    from apps.api.reliability.engine_actions import sync_client_actions_now
-
-    for agent_id in await knowledge_agents(session, tenant_id=tenant_id):
-        await sync_client_actions_now(session, agent_id=agent_id)
+    await _sync_search(session, tenant_id=tenant_id)
     await _rewrite_training(session, tenant_id=tenant_id, name=name)
     # AND THE EXTERNAL SEARCH INDEX (box 3). A no-op where box 3 is not adopted; where it
     # is, it cannot fail the publish — the difference-driven sweep converges.
@@ -1267,25 +1293,37 @@ async def _rewrite_training(session: AsyncSession, *, tenant_id: UUID, name: str
         await queue_on_change(session, tenant_id=tenant_id)
 
 
-async def _refresh_agents(session: AsyncSession, *, tenant_id: UUID) -> int:
-    """Recompile T0 for every agent of the tenant.
+async def _sync_search(session: AsyncSession, *, tenant_id: UUID) -> None:
+    """An agent is offered the search only while there is something to find, so a client's first
+    document puts it on their agents' live engine agents and the last one gone takes it off."""
+    from apps.api.reliability.engine_actions import sync_client_actions_now
 
-    LAST, after the activation flip, because `active_knowledge` reads exactly what the flip
-    decided. `recompile_t0` mints a NEW prompt version only when the block changed, and
-    re-publishes an agent only if it is already live — a client publishing an FAQ must not
-    promote an agent past FLOWS §1 step 7's human sign-off. Returns the number of agents
-    refreshed.
+    for agent_id in await knowledge_agents(session, tenant_id=tenant_id):
+        await sync_client_actions_now(session, agent_id=agent_id)
+
+
+async def _refresh_agents(session: AsyncSession, *, tenant_id: UUID) -> int:
+    """Bring every agent of the tenant up to what is live now. Returns how many there are.
+
+    LAST, after the activation flip, because `live_chunks` reads exactly what the flip decided.
+    What was withdrawn leaves each agent's instructions here, in the same transaction; a choice
+    that has to read the calls is queued once for all of them (`hot_facts.refresh_agent`).
+    An agent is re-published only if it is already live: a client publishing an FAQ must not
+    promote an agent past FLOWS §1 step 7's human sign-off.
     """
-    knowledge = await active_knowledge(session, tenant_id=tenant_id)
     agents = await knowledge_agents(session, tenant_id=tenant_id)
+    ranking_owed = False
     for agent_id in agents:
-        prompt_version = await recompile_t0(
-            session, tenant_id=tenant_id, agent_id=agent_id, knowledge=knowledge
+        refreshed = await refresh_agent(
+            session, tenant_id=tenant_id, agent_id=agent_id, by_demand=False
         )
+        ranking_owed = ranking_owed or refreshed.ranking_owed
         log.info(
             "kb_agent_refreshed",
-            extra={"agent_id": str(agent_id), "prompt_version": prompt_version},
+            extra={"agent_id": str(agent_id), "outcome": refreshed.outcome},
         )
+    if ranking_owed:
+        await request_recompute(session, tenant_id=tenant_id)
     return len(agents)
 
 
@@ -1347,8 +1385,8 @@ async def withdraw_source(session: AsyncSession, *, tenant_id: UUID, source_id: 
     It does NOT delete our row — the caller decides that, because "stop answering from this"
     and "erase this" are different requests and only one of them is reversible.
 
-    THE MIRROR OF `publish_source`: same lock, same T0 recompile after the flip. A second
-    "just delete it" path would be the place that forgets to recompile the prompt, and the
+    THE MIRROR OF `publish_source`: same lock, same refresh of the agents after the flip. A
+    second "just delete it" path would be the place that forgets the instructions, and the
     agents would go on reciting a document nobody can find.
     """
     exists = (
@@ -1359,6 +1397,7 @@ async def withdraw_source(session: AsyncSession, *, tenant_id: UUID, source_id: 
     if exists is None:
         raise ProblemError.not_found("Knowledge source")
     await lock_tenant_knowledge(session, tenant_id=tenant_id)
+    gone = await words_of(session, [source_id]) if exists.is_active else ""
 
     await session.execute(
         text(
@@ -1371,9 +1410,11 @@ async def withdraw_source(session: AsyncSession, *, tenant_id: UUID, source_id: 
         text("UPDATE kb_chunks SET is_active = false, updated_at = now() WHERE source_id = :sid"),
         {"sid": source_id},
     )
-    # T0, for `publish_source`'s reason in the other direction: a withdrawal that left the
-    # T0 block alone would take the source off every screen while the agent went on reciting it.
+    await drop_from_training(session, tenant_id=tenant_id, gone=gone)
+    # For `publish_source`'s reason in the other direction: a withdrawal that left the
+    # instructions alone would take the source off every screen while the agent recited it.
     refreshed = await _refresh_agents(session, tenant_id=tenant_id)
+    await _sync_search(session, tenant_id=tenant_id)
     if exists.is_active:
         await _rewrite_training(session, tenant_id=tenant_id, name=str(exists.name))
     # AND THE EXTERNAL SEARCH INDEX: the chunks went inactive above, so every document this
@@ -1390,13 +1431,12 @@ async def withdraw_source(session: AsyncSession, *, tenant_id: UUID, source_id: 
 
 
 async def catch_up_agent(session: AsyncSession, *, tenant_id: UUID, agent_id: UUID) -> bool | None:
-    """Bring one agent's T0 block up to the tenant's published knowledge. True when a new
-    prompt version was minted; None if a change is in flight.
+    """Bring one agent up to the tenant's published knowledge. True when it changed; None if a
+    change is in flight.
 
     THE SWEEP'S HALF OF THE CATCH-UP (D-689), for `workers/kb_ingest.sweep_kb_uploads`. An
-    agent created, restored or re-scripted after the tenant's last publish carries no
-    "Published knowledge:" half in its T0 block. `recompile_t0` mints a version only when
-    the block actually differs, so a settled agent costs a handful of reads.
+    agent created, restored or re-scripted after the tenant's last publish converges here. A
+    settled agent costs a handful of reads (`hot_facts.refresh_agent`).
 
     An agent with no script yet is left alone: compiling a block into it would mint the
     agent's first prompt behind the onboarding wizard's back. TRY-lock, in the caller's
@@ -1416,13 +1456,12 @@ async def catch_up_agent(session: AsyncSession, *, tenant_id: UUID, agent_id: UU
     ).scalar()
     if not scripted:
         return False
-    minted = await recompile_t0(
-        session,
-        tenant_id=tenant_id,
-        agent_id=agent_id,
-        knowledge=await active_knowledge(session, tenant_id=tenant_id),
+    refreshed = await refresh_agent(
+        session, tenant_id=tenant_id, agent_id=agent_id, by_demand=False
     )
-    return minted is not None
+    if refreshed.ranking_owed and (refreshed.first or refreshed.outcome != "unchanged"):
+        await request_recompute(session, tenant_id=tenant_id)
+    return refreshed.outcome in ("changed", "republished")
 
 
 #: The sparse retrieval key, built from the chunk's own text AND its English gloss. It MUST
@@ -1653,17 +1692,21 @@ async def list_sources(
 
 
 __all__ = [
+    "INDEX_KNOWLEDGE_JOB",
     "MAX_CHUNK_CHARS",
+    "MAX_LIVE_CHUNKS",
     "PUBLISH_KB_SOURCE_JOB",
     "SUPPORTED_SUBMISSION_KINDS",
-    "active_knowledge",
+    "LiveChunk",
     "approve_source",
     "catch_up_agent",
     "chunk_text",
     "delivered_source_count",
     "enqueue_publish",
+    "has_searchable_knowledge",
     "knowledge_agents",
     "list_sources",
+    "live_chunks",
     "lock_tenant_knowledge",
     "preview",
     "project_chunks",
@@ -1673,6 +1716,7 @@ __all__ = [
     "refresh_projection_keys",
     "refuse_reserved_name",
     "reject_source",
+    "request_index",
     "store_read_copy",
     "submit_source",
     "try_lock_tenant_knowledge",

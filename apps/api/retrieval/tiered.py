@@ -167,9 +167,9 @@ class KnowledgeRetriever:
     ) -> RetrievalResult:
         """T0's lines first, then the store's best passages, when T0's answer is weak.
 
-        T0 holds only what fits `agents/t0.KNOWLEDGE_CHAR_BUDGET` and skips a source whole
-        when it does not fit, so a price list or a timetable longer than the budget is
-        absent from it even though it is approved and live. Routing a price or hours
+        T0 holds the knowledge an agent knows by heart, which is all of it only when it fits
+        (`agents/hot_facts`), so a fact can be approved and live and absent from it. Routing a
+        price or hours
         question to T0 alone therefore answered "nothing on file" for a fact the client
         gave us. T0 still leads — it is what the agent speaks from — and a t0 question T0
         answers well (`WEAK_T0_SCORE`) never touches the store and stays served as t0.

@@ -20,6 +20,7 @@ import {
 import { apiRequest, apiUpload, type Session } from "./client";
 import { untilRefused } from "./queryRetry";
 import type { components } from "./schema";
+import { noteStillInScripts, type Removed } from "./stillInScripts";
 
 type Schemas = components["schemas"];
 
@@ -58,6 +59,19 @@ export function useKnows(session: Session): UseQueryResult<Knows> {
         (data?.pinned_not_yet_on ?? []).some((entry) => entry.reason === "on_the_way");
       return arriving ? 15_000 : false;
     }),
+  });
+}
+
+export type KnownFacts = Schemas["KnownFactsOut"];
+
+/**
+ * What one agent knows by heart and what it looks up (D-1142). Under the `kb-knows` prefix, so
+ * every fact mutation that refreshes "what it knows" refreshes this too.
+ */
+export function useKnownFacts(session: Session, agentId: string): UseQueryResult<KnownFacts> {
+  return useQuery({
+    queryKey: [...knowsKey(session.orgSlug), "agent", agentId],
+    queryFn: () => apiRequest<KnownFacts>(session, `/v1/agents/${agentId}/known-facts`),
   });
 }
 
@@ -176,8 +190,11 @@ export function useRemoveFact(session: Session) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: (id: string) =>
-      apiRequest<void>(session, `/v1/kb/facts/${id}`, { method: "DELETE" }),
-    onSuccess: () => afterFactChange(client, session.orgSlug),
+      apiRequest<Removed>(session, `/v1/kb/facts/${id}`, { method: "DELETE" }),
+    onSuccess: (done) => {
+      noteStillInScripts(client, session.orgSlug, done.still_in_scripts);
+      afterFactChange(client, session.orgSlug);
+    },
   });
 }
 

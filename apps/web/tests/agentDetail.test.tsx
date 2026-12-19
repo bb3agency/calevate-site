@@ -393,6 +393,16 @@ const TRAINING_READS = {
     items: [{ id: "i1", kind: "document", name: "Price list", state: "live" }],
     pinned_not_yet_on: [],
   },
+  "/v1/agents/agent-1/known-facts": {
+    enabled: true,
+    by_heart: [{ text: "Red chilli powder is ₹120 for 250 g.", asks: 4 }],
+    looked_up: ["We deliver in Kukatpally."],
+    looked_up_total: 1,
+    used_chars: 90,
+    budget_chars: 6000,
+    calls_read: 12,
+    computed_at: "2026-10-27T01:00:00Z",
+  },
   "/v1/kb/teach/open": { teaching: null },
   "/v1/agents/agent-1/test-cases": { cases: [], limit: 20 },
   "/v1/agents/agent-1/script/tests": {
@@ -2003,6 +2013,17 @@ describe("Training shows what the agent knows (D-689: the business's knowledge, 
     );
     await screen.findByText("Could not be read");
     expect(screen.queryByText(/Not run yet/)).toBeNull();
+  });
+
+  it("says which facts this agent knows by heart and how many it looks up", async () => {
+    await renderClientPage(page, routes(TRAINING_READS));
+    const heading = await screen.findByRole("heading", { level: 4, name: "Knows by heart" });
+    const known = heading.closest("section") as HTMLElement;
+    // Inside the folded "Facts and answers" section, so the tab stays one line per part.
+    const whatItKnows = screen.getByRole("heading", { level: 3, name: "Facts and answers" });
+    expect(whatItKnows.closest("details")?.contains(known)).toBe(true);
+    await within(known).findByText(/Knows 1 fact by heart/);
+    expect(known.textContent).toContain("Looks up 1 fact when asked");
   });
 
   it("is where an old Knowledge or Test link lands", async () => {

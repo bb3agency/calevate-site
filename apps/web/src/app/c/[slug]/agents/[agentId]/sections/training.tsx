@@ -54,6 +54,7 @@ import { AddArea } from "../../../knowledge/AddArea";
 import { knowledgeTally } from "../../../knowledge/WhatItKnows";
 import { countsOf, lastRunLine } from "../test/testCopy";
 import { TestSection } from "../test/TestSection";
+import { KnownFactsPanel } from "./knownFacts";
 import { TryIt } from "./tryIt";
 import { BUSINESS, TryItOn } from "./tryOn";
 
@@ -152,7 +153,7 @@ function Training({ agent, slug }: { agent: Agent; slug: string }) {
         </InOrder>
         <InOrder place={4}>
           <Panel>
-            <WhatItKnows slug={slug} />
+            <WhatItKnows slug={slug} agentId={agent.id} />
           </Panel>
         </InOrder>
       </PageColumns>
@@ -171,7 +172,7 @@ function countLine(n: number, one: string, many: string): string {
  * belongs to the business and every agent answers from it (D-689), so this never offers a
  * per-agent copy; the editing happens on the Knowledge page.
  */
-function WhatItKnows({ slug }: { slug: string }) {
+function WhatItKnows({ slug, agentId }: { slug: string; agentId: string }) {
   const session = useClientSession();
   const { href } = useClientRealm();
   const teach = useWriteAccess(session, "kb:write", "teach your agents");
@@ -238,6 +239,8 @@ function WhatItKnows({ slug }: { slug: string }) {
     <Disclosure variant="row" headingLevel={3} title="Facts and answers" subtitle={line}>
       <div className="space-y-6">
         {body}
+        {/* The shared facts above, then which of them this agent answers at once. */}
+        <KnownFactsPanel agentId={agentId} />
         <Link
           href={href(`/c/${slug}/knowledge`)}
           className={`${TEXT_ACTION} inline-flex items-center gap-1.5`}

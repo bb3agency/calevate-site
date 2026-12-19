@@ -167,6 +167,7 @@ STEP_LABELS: Final[dict[str, StepLabel]] = {
     "auto_recharge_set": _l("Preparing the auto-recharge change", "Prepared the change"),
     "low_balance_alert_set": _l("Setting the low-credit warning", "Set the low-credit warning"),
     "ai_allowance_extra": _l("Preparing more AI help", "Prepared more AI help"),
+    "agent_known_facts": _l("Checking what it knows by heart", "Checked what it knows by heart"),
     "knowledge_questions": _l(
         "Checking the questions to answer", "Checked the questions to answer"
     ),

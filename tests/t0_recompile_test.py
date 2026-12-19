@@ -30,14 +30,17 @@ from typing import Any
 import pytest
 from apps.api.agents import t0
 from apps.api.agents.lifecycle import create_agent, first_body_from_facts
+from apps.api.core.settings import get_settings
 from apps.api.db.session import tenant_session
 from apps.api.engine import get_engine
 from apps.api.kb import service as kb_service
 from apps.api.teach.pinned import add_pinned, recompile_agent
 from apps.api.tenancy.profile_service import ProfilePatch, save_profile
+from apps.workers.hot_facts import recompute_hot_facts
 from sqlalchemy import text
 from tests.business_profile_test import PROFILE
 from tests.kb_workflow_test import _tenant_with_published_agent
+from whyb_shared.call_script import KNOWN_FACTS_HEADER, KNOWN_FACTS_LEAD, splice_known_facts
 
 ESCALATION_NUMBER = "+919000000123"
 
@@ -85,6 +88,12 @@ async def _engine_prompt(tenant_id: uuid.UUID, agent_id: uuid.UUID) -> str | Non
     agents = get_engine()._agents  # type: ignore[attr-defined]
     config = agents.get(str(ref))
     return None if config is None else str(config.system_prompt)
+
+
+async def _known(tenant_id: uuid.UUID, agent_id: uuid.UUID) -> str:
+    """What the agent knows by heart of the published knowledge, as its engine was sent it."""
+    prompt = await _engine_prompt(tenant_id, agent_id) or ""
+    return prompt.partition(KNOWN_FACTS_HEADER)[2].partition("\n[")[0]
 
 
 async def _pinned_after(tenant_id: uuid.UUID, answer: str) -> None:
@@ -161,13 +170,8 @@ async def _record_intake(tenant_id: uuid.UUID, agent_id: uuid.UUID) -> None:
 
 
 async def test_publishing_knowledge_keeps_the_facts_the_intake_step_compiled() -> None:
-    """The recompile ADDS a half; it does not rebuild the block.
-
-    The intake half's inputs are the wizard's answer sheet, and re-deriving them here
-    would be a second compiler for the same facts. This is the assertion that says
-    "carried forward" out loud: the client's hours, address and price list survive a
-    knowledge publish that knows nothing about them.
-    """
+    """The business's hours, address and prices, and its published knowledge, are two sections
+    with an owner each: a publish of one leaves the other as it was."""
     tenant_id, agent_id = await _tenant_with_published_agent()
     await _record_intake(tenant_id, agent_id)
 
@@ -177,24 +181,53 @@ async def test_publishing_knowledge_keeps_the_facts_the_intake_step_compiled() -
 
     latest = (await _versions(tenant_id, agent_id))[-1]
     assert latest["compiled"].startswith(t0.T0_HEADER)
-    assert "Root canal" in latest["compiled"], "the intake half was rebuilt instead of carried"
-    assert "12 MG Road" in latest["compiled"]
-    assert "500 rupees" in latest["compiled"], "the knowledge half never arrived"
-    assert latest["compiled"] in latest["body"], "the block and the body disagree"
-    assert latest["active"], "the agent still points at an older version"
+    assert "Root canal" in latest["compiled"] and "12 MG Road" in latest["compiled"]
+    assert "500 rupees" not in latest["compiled"]
+    assert "500 rupees" in await _known(tenant_id, agent_id)
+    assert latest["compiled"] in str(await _engine_prompt(tenant_id, agent_id))
+
+
+async def test_a_block_that_still_holds_published_knowledge_loses_it() -> None:
+    """A prompt compiled before D-1142 carries a knowledge half the known facts now hold."""
+    tenant_id, agent_id = await _tenant_with_published_agent()
+    await _record_intake(tenant_id, agent_id)
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text(
+                "UPDATE prompt_versions SET body = replace(body, :h, :h || :old), "
+                "compiled_t0_context = compiled_t0_context || :old WHERE id = "
+                "(SELECT system_prompt_id FROM agents WHERE id = :a)"
+            ),
+            {
+                "h": "Booking",
+                "old": f"\n{t0.T0_KNOWLEDGE_MARKER}\n- Old: 111 rupees.",
+                "a": agent_id,
+            },
+        )
+        await session.execute(
+            text(
+                "UPDATE prompt_versions SET body = split_part(body, '[T0 FACTS]', 1) || "
+                "compiled_t0_context || E'\\n' WHERE id = "
+                "(SELECT system_prompt_id FROM agents WHERE id = :a)"
+            ),
+            {"a": agent_id},
+        )
+        assert await kb_service.catch_up_agent(session, tenant_id=tenant_id, agent_id=agent_id)
+    latest = (await _versions(tenant_id, agent_id))[-1]
+    assert "Root canal" in latest["body"]
+    assert "111 rupees" not in latest["body"] and t0.T0_KNOWLEDGE_MARKER not in latest["body"]
 
 
 async def test_a_second_knowledge_publish_does_not_duplicate_the_first() -> None:
-    """Regenerating means REPLACING the block (PROMPT-GUIDE §2). A recompile that
-    appended would leave the agent holding two price lists and quoting either."""
+    """Regenerating means REPLACING the section: one that appended would leave the agent
+    holding two price lists and quoting either."""
     tenant_id, agent_id = await _tenant_with_published_agent()
     await _publish_knowledge(tenant_id, agent_id, "Parking", "Parking is free for patients.")
     await _publish_knowledge(tenant_id, agent_id, "Fees", "A consultation costs 500 rupees.")
 
-    latest = (await _versions(tenant_id, agent_id))[-1]
-    assert latest["body"].count(t0.T0_HEADER) == 1, "a second [T0 FACTS] block was appended"
-    assert latest["compiled"].count(t0.T0_KNOWLEDGE_MARKER) == 1
-    assert "Parking is free" in latest["compiled"] and "500 rupees" in latest["compiled"]
+    prompt = str(await _engine_prompt(tenant_id, agent_id))
+    assert prompt.count(t0.T0_HEADER) == 1 and prompt.count(KNOWN_FACTS_HEADER) == 1
+    assert prompt.count("Parking is free") == 1 and prompt.count("500 rupees") == 1
 
 
 async def test_superseding_a_source_replaces_its_facts_rather_than_stacking_them() -> None:
@@ -205,9 +238,9 @@ async def test_superseding_a_source_replaces_its_facts_rather_than_stacking_them
     await _publish_knowledge(tenant_id, agent_id, "Fees", "A consultation costs 500 rupees.")
     await _publish_knowledge(tenant_id, agent_id, "Fees", "A consultation costs 800 rupees.")
 
-    latest = (await _versions(tenant_id, agent_id))[-1]
-    assert "800 rupees" in latest["compiled"]
-    assert "500 rupees" not in latest["compiled"], "the superseded price is still in the prompt"
+    prompt = str(await _engine_prompt(tenant_id, agent_id))
+    assert "800 rupees" in prompt
+    assert "500 rupees" not in prompt, "the superseded price is still in the prompt"
 
 
 # --- 2. escalation numbers stay out ---------------------------------------------------
@@ -286,8 +319,6 @@ async def test_publishing_knowledge_does_not_promote_a_paused_agent() -> None:
     assert "500 rupees" in (await _engine_prompt(tenant_id, agent_id) or ""), (
         "the ready agent's engine kept the old facts"
     )
-    versions = await _versions(tenant_id, agent_id)
-    assert versions and "500 rupees" in versions[-1]["compiled"]
 
 
 async def test_a_live_agent_answers_from_the_newly_approved_facts() -> None:
@@ -312,12 +343,10 @@ async def test_a_live_agent_answers_from_the_newly_approved_facts() -> None:
 async def test_a_recompile_is_a_new_version_and_never_rewrites_an_old_one() -> None:
     """FLOWS §7's rollback republishes an earlier version, which only works while the
     earlier rows still say what they said. Immutability is asserted by comparing every
-    prior row across a second publish, not by trusting the INSERT."""
+    prior row across a second change, not by trusting the INSERT."""
     tenant_id, agent_id = await _tenant_with_published_agent()
-    await _publish_knowledge(tenant_id, agent_id, "Fees", "A consultation costs 500 rupees.")
     before = await _versions(tenant_id, agent_id)
-
-    await _publish_knowledge(tenant_id, agent_id, "Parking", "Parking is free for patients.")
+    await _record_intake(tenant_id, agent_id)
     after = await _versions(tenant_id, agent_id)
 
     assert len(after) == len(before) + 1
@@ -325,6 +354,17 @@ async def test_a_recompile_is_a_new_version_and_never_rewrites_an_old_one() -> N
         "an existing prompt version was rewritten by the recompile"
     )
     assert after[-1]["active"] and after[-1]["notes"]
+
+
+async def test_a_knowledge_publish_adds_no_script_version() -> None:
+    """The knowledge is not part of the script, so a client adding ten facts does not bury
+    their own edits under ten versions."""
+    tenant_id, agent_id = await _tenant_with_published_agent()
+    await _publish_knowledge(tenant_id, agent_id, "Fees", "A consultation costs 500 rupees.")
+    before = await _versions(tenant_id, agent_id)
+    await _publish_knowledge(tenant_id, agent_id, "Parking", "Parking is free for patients.")
+    assert await _versions(tenant_id, agent_id) == before
+    assert "Parking is free" in await _known(tenant_id, agent_id)
 
 
 async def test_republishing_the_same_knowledge_mints_nothing() -> None:
@@ -357,58 +397,47 @@ async def test_a_rollback_to_the_earlier_knowledge_puts_the_earlier_facts_back()
     async with tenant_session(tenant_id) as session:
         await kb_service.publish_source(session, tenant_id=tenant_id, source_id=v1)
 
-    versions = await _versions(tenant_id, agent_id)
-    assert "500 rupees" in versions[-1]["compiled"]
-    assert "800 rupees" not in versions[-1]["compiled"]
-    # FOUR, NOT THREE, SINCE D-488: the fixture agent now starts with the applied SCRIPT
-    # that every live agent really has (`give_agent_a_script` — an agent with none cannot
-    # be published at all), so version 1 is the script and the three T0 recompiles follow
-    # it. The property under test is unchanged and is the one that matters: a rollback
-    # MINTS a version rather than editing one, so the count goes up.
-    assert len(versions) == 4, "the rollback edited a version instead of minting one"
+    known = await _known(tenant_id, agent_id)
+    assert "500 rupees" in known and "800 rupees" not in known
 
 
 # --- the budget (PROMPT-GUIDE §2) -----------------------------------------------------
 
 
-async def test_knowledge_that_does_not_fit_the_budget_stays_in_the_engine_kb() -> None:
-    """PROMPT-GUIDE §2: "If [T0 FACTS] pushes past budget, facts move to RAG — that's
-    the signal, not an invitation to trim guardrails."
-
-    So an oversized source is skipped WHOLE rather than cut: the same publish attached
-    it to the engine's KB, so it is still answerable one retrieval later (T3), whereas
-    half a source in the prompt is an agent reading out half a price. The small source
-    published afterwards must still make it in — the cap is a budget, not a fuse.
-    """
+async def test_knowledge_that_does_not_fit_stays_searchable(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """PROMPT-GUIDE §2: facts past the budget move to the search, whole. Half a source in the
+    prompt is an agent reading out half a price, and a source too long must not take the ones
+    that fit down with it."""
+    monkeypatch.setattr(get_settings(), "hot_facts_max_chars", 400)
     tenant_id, agent_id = await _tenant_with_published_agent()
     long_body = "Our returns policy is explained at length. " * 80
-    assert len(long_body) > t0.KNOWLEDGE_CHAR_BUDGET, "premise: the source exceeds the budget"
 
     await _publish_knowledge(tenant_id, agent_id, "Policy", long_body)
     await _publish_knowledge(tenant_id, agent_id, "Fees", "A consultation costs 500 rupees.")
+    # The ranked choice is the worker's, queued by the publish.
+    await recompute_hot_facts({}, {"tenant_id": str(tenant_id)})
 
-    latest = (await _versions(tenant_id, agent_id))[-1]
-    assert "500 rupees" in latest["compiled"], (
-        "a source that fits was dropped along with the one that did not"
-    )
-    assert "returns policy" not in latest["compiled"]
-    assert len(latest["compiled"]) < t0.KNOWLEDGE_CHAR_BUDGET * 2
-
-    ref = (await _engine_prompt(tenant_id, agent_id)) or ""
-    assert "returns policy" not in ref
+    known = await _known(tenant_id, agent_id)
+    assert "500 rupees" in known, "a source that fits was dropped with the one that did not"
+    assert "returns policy" not in known
     async with tenant_session(tenant_id) as session:
-        searchable = (
+        queued = (
             await session.execute(
                 text(
-                    "SELECT count(DISTINCT source_id) FROM kb_chunks "
-                    "WHERE tenant_id = :t AND is_active"
+                    "SELECT count(*) FROM outbox_messages WHERE job = 'recompute_hot_facts' "
+                    "AND payload->>'tenant_id' = :t"
                 ),
-                {"t": tenant_id},
+                {"t": str(tenant_id)},
             )
         ).scalar()
-    assert searchable == 2, (
-        "the oversized source must still be searchable — T0 dropped it, not the store"
-    )
+        searchable = (
+            await session.execute(
+                text("SELECT count(DISTINCT source_id) FROM kb_chunks WHERE is_active")
+            )
+        ).scalar()
+    assert queued and searchable == 2
 
 
 # --- hard rule 6 ----------------------------------------------------------------------
@@ -437,43 +466,21 @@ async def test_the_recompile_logs_ids_and_counts_only(caplog: pytest.LogCaptureF
 # --- the block format has exactly ONE implementation ---------------------------------
 
 
-@pytest.mark.parametrize(
-    "body",
-    [
-        "",
-        "[IDENTITY] Sunrise Dental receptionist.\n[GUARDRAILS] No medical advice.\n",
-        "[IDENTITY] X.\n[T0 FACTS]\nHours: closed on Mondays\n[GUARDRAILS] No advice.\n",
-        "[IDENTITY] X.\n[T0 FACTS]\nHours: old\n",
-        "Free text with no sections at all.\n",
-    ],
-)
-def test_the_surviving_splice_still_replaces_rather_than_appends(body: str) -> None:
-    """The behaviour the two copies were pinned to, kept against the one that remains:
-    a prompt never ends up with two [T0 FACTS] blocks, whatever it started as."""
-    block = f"{t0.T0_HEADER}\nHours: mon 09:30-18:00"
-    spliced = t0.splice_t0_block(body, block, identity="X.")
-    assert spliced.count(t0.T0_HEADER) == 1
-    assert "Hours: mon 09:30-18:00" in spliced
-
-
-def test_the_knowledge_half_can_never_end_the_block() -> None:
-    """Both splicers end the [T0 FACTS] block at the next line starting with `[`, and
-    both find the knowledge half by an exact marker line. A client naming a source
-    "[URGENT] Fees", or pasting a line that reads like the marker, would otherwise
-    strand every knowledge line in the prompt body on the next intake save.
-    """
-    compiled = t0.compile_block(
-        facts=["Hours: mon 09:30-18:00"],
-        knowledge=[
-            t0.KnowledgeFact(name="[URGENT] Fees", text="500 rupees.\n\nPayable at reception."),
-            t0.KnowledgeFact(name="Notes", text=f"{t0.T0_KNOWLEDGE_MARKER}\nnot a marker"),
-        ],
+def test_a_clients_own_words_can_never_end_the_section() -> None:
+    """Every splicer ends a section at the next line starting with `[`, so a fact that began
+    with one would strand every fact after it in the prompt body."""
+    body = splice_known_facts(
+        "[IDENTITY]\nAsha.\n[T0 FACTS]\nHours: mon 09:30-18:00",
+        ["[URGENT] Fees: 500 rupees.\n[T0 FACTS]\nPayable at reception.", "Parking is free."],
     )
-    lines = compiled.block.splitlines()
-    assert lines[0] == t0.T0_HEADER
-    assert [line for line in lines[1:] if line.startswith("[")] == []
-    assert lines.count(t0.T0_KNOWLEDGE_MARKER) == 1
-    assert t0.intake_half(compiled.block) == ["Hours: mon 09:30-18:00"]
+    assert [line for line in body.splitlines() if line.startswith("[")] == [
+        "[IDENTITY]",
+        KNOWN_FACTS_LEAD,
+        "[T0 FACTS]",
+    ]
+    assert t0.intake_half(t0.compile_block(["Hours: mon 09:30-18:00"])) == [
+        "Hours: mon 09:30-18:00"
+    ]
 
 
 # --- the other writer of the block ----------------------------------------------------
@@ -484,29 +491,22 @@ def test_the_knowledge_half_can_never_end_the_block() -> None:
 # had already approved, until the next publish happened to put them back.
 
 
-async def test_an_intake_submit_keeps_the_published_knowledge_half() -> None:
-    """A submit recompiles OUR half and must not erase the other one."""
+async def test_an_intake_submit_keeps_the_published_knowledge() -> None:
     tenant_id, agent_id = await _tenant_with_published_agent()
     await _publish_knowledge(tenant_id, agent_id, "Fees", "A consultation costs 500 rupees.")
 
     await _record_intake(tenant_id, agent_id)
 
-    latest = (await _versions(tenant_id, agent_id))[-1]
-    assert "Root canal" in latest["compiled"], "premise: the intake half recompiled"
-    assert "500 rupees" in latest["compiled"]
+    prompt = str(await _engine_prompt(tenant_id, agent_id))
+    assert "Root canal" in prompt and "500 rupees" in prompt
 
 
-async def test_an_intake_submit_with_no_published_knowledge_writes_no_marker() -> None:
-    """The other direction, so "keep the knowledge half" cannot become "always append a
-    heading". An empty `Published knowledge:` line spends prompt budget telling the model
-    a section exists and then showing it nothing."""
+async def test_an_intake_submit_with_no_published_knowledge_writes_no_heading() -> None:
+    """An empty section spends prompt budget telling the model it exists."""
     tenant_id, agent_id = await _tenant_with_published_agent()
-
     await _record_intake(tenant_id, agent_id)
-
-    latest = (await _versions(tenant_id, agent_id))[-1]
-    assert "Root canal" in latest["compiled"]
-    assert t0.T0_KNOWLEDGE_MARKER not in latest["compiled"]
+    prompt = str(await _engine_prompt(tenant_id, agent_id))
+    assert "Root canal" in prompt and KNOWN_FACTS_HEADER not in prompt
 
 
 async def test_a_second_identical_submit_still_mints_nothing() -> None:

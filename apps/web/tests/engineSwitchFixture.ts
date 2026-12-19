@@ -46,6 +46,7 @@ export const ENGINE_SWITCH: EngineSwitch = {
           panel: null,
           model: null,
           gives_address: false,
+          optional: false,
         },
         {
           code: "callback_address",
@@ -57,6 +58,7 @@ export const ENGINE_SWITCH: EngineSwitch = {
           panel: null,
           model: null,
           gives_address: false,
+          optional: false,
         },
         {
           code: "voices",
@@ -68,6 +70,7 @@ export const ENGINE_SWITCH: EngineSwitch = {
           panel: "voices",
           model: null,
           gives_address: false,
+          optional: false,
         },
       ],
       agents: 1,

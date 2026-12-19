@@ -2862,6 +2862,16 @@ const CLIENT_SCREENS: Screen[] = [
           { id: "run-1", created_at: "2026-10-10T18:21:00Z", prompt_version: 3, round: 1, score: { passed: 3, judged: 7, total: 7 } },
         ],
       },
+      "/v1/agents/agent-1/known-facts": {
+        enabled: true,
+        by_heart: [{ text: "Red chilli powder is ₹120 for 250 g.", asks: 4 }],
+        looked_up: ["We deliver in Kukatpally."],
+        looked_up_total: 1,
+        used_chars: 90,
+        budget_chars: 6000,
+        calls_read: 12,
+        computed_at: "2026-10-27T01:00:00Z",
+      },
       "/v1/agents/agent-1/test-cases": {
         cases: [],
         available: true,

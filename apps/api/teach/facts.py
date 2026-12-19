@@ -290,7 +290,8 @@ async def remove_fact(
     fact_id: UUID,
     removed_by: UUID | None,
     auto_approve: bool,
-) -> None:
+) -> str:
+    """Take one fact off every agent. Returns its words."""
     await lock_facts(session, tenant_id)
     current = await _fact(session, fact_id)
     await session.execute(
@@ -305,6 +306,7 @@ async def remove_fact(
         by=removed_by,
         auto_approve=auto_approve,
     )
+    return f"{current.question or ''} {current.text}".strip()
 
 
 __all__ = [

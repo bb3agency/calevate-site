@@ -274,6 +274,9 @@ from apps.workers.gap_topics import name_gap_topics
 from apps.workers.handover_shifts import PUSH_MINUTES as HANDOVER_PUSH_MINUTES
 from apps.workers.handover_shifts import push_handover_shifts
 from apps.workers.healer import SCORE_MINUTES, healer_sweep, run_healer, score_agent_health
+from apps.workers.hot_facts import SWEEP_HOUR as HOT_FACTS_SWEEP_HOUR
+from apps.workers.hot_facts import SWEEP_MINUTE as HOT_FACTS_SWEEP_MINUTE
+from apps.workers.hot_facts import recompute_hot_facts, sweep_hot_facts
 from apps.workers.inbound_cutover import apply_inbound_credit_state
 from apps.workers.interrupted_work import SWEEP_MINUTES as INTERRUPTED_SWEEP_MINUTES
 from apps.workers.interrupted_work import end_interrupted_work
@@ -288,6 +291,7 @@ from apps.workers.kb_aggregation import (
 )
 from apps.workers.kb_embeddings import EMBED_MINUTES, embed_knowledge_chunks
 from apps.workers.kb_gloss import GLOSS_MINUTES, write_knowledge_glosses
+from apps.workers.kb_index import index_knowledge
 from apps.workers.kb_index_sync import INDEX_SYNC_MINUTES, sync_knowledge_index
 from apps.workers.kb_ingest import SWEEP_MINUTES as KB_UPLOAD_SWEEP_MINUTES
 from apps.workers.kb_ingest import (
@@ -609,6 +613,9 @@ FUNCTIONS: list[Any] = [
         judge_caller_help,
         # Pinned facts re-spliced into every agent (founder decision 9).
         recompile_pinned_facts,
+        # The facts each agent knows by heart (D-1142), from the outbox
+        # (`agents/hot_facts.request_recompute`) and the daily `sweep_hot_facts`.
+        recompute_hot_facts,
         # Pip's detectors for one account (D-936), queued hourly by `sweep_pip_notes`.
         detect_pip_notes,
         # D-720. A saved setting brought onto every live agent it changes: the walk in
@@ -814,6 +821,9 @@ FUNCTIONS: list[Any] = [
         # assistant; enqueued through the OUTBOX in the submission's transaction, so an
         # unregistered name here leaves the source "approved, not live" for ever.
         publish_kb_source,
+        # A client's passages translated and embedded as soon as they are published, from the
+        # outbox (`kb/service.request_index`).
+        index_knowledge,
         # D-893 L8. Read one saved PDF or link again ("Read it again", the backfill script),
         # enqueued through the OUTBOX (`kb/reading.py`).
         read_kb_upload,
@@ -1812,6 +1822,16 @@ CRON_JOBS = [
         second={15},
         max_tries=WORKER_MAX_TRIES,
     ),
+    # D-896. Daily: every open client's facts known by heart are chosen again, because what
+    # callers ask moves with the calls. Idempotent per IST day (`enqueue_outbox_once`); a
+    # choice that changes nothing republishes nothing.
+    _cron(
+        traced_job(sweep_hot_facts),
+        walk=fleet_wide("one tenant_session per open organization, under a time budget"),
+        hour={HOT_FACTS_SWEEP_HOUR},
+        minute={HOT_FACTS_SWEEP_MINUTE},
+        max_tries=WORKER_MAX_TRIES,
+    ),
     # D-936. Hourly in the IST working day: one bulk `detect_pip_notes` per open account,
     # keyed by account and hour so a retried tick queues nothing twice. In-app notes only.
     _cron(
@@ -2300,7 +2320,6 @@ RETIRED_JOBS: Final[frozenset[str]] = frozenset(
         "push_studio_voice_key",
         "push_studio_voice_key_to_workspace",
         "push_voice_comparison_key",
-        "recompute_hot_facts",
         "reconcile_engine_charges",
         "reconcile_engine_webhooks",
         "remove_engine_dnc",
@@ -2311,7 +2330,6 @@ RETIRED_JOBS: Final[frozenset[str]] = frozenset(
         "sweep_agent_moves",
         "sweep_engine_retention",
         "sweep_engine_workspaces",
-        "sweep_hot_facts",
         "sweep_kb_drift",
         "sweep_kb_orphans",
         "sweep_own_model_workspaces",

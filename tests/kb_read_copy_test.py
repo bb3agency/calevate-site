@@ -268,8 +268,8 @@ async def test_a_read_pdfs_words_reach_the_agents(s3: FakeS3) -> None:
     await _ingest(tenant_id, row["source_id"])
 
     async with tenant_session(tenant_id) as session:
-        knowledge = await kb_service.active_knowledge(session, tenant_id=tenant_id)
-    assert any(k.name == "Menu" and "Thali costs 180 rupees" in k.text for k in knowledge)
+        knowledge = await kb_service.live_chunks(session, tenant_id=tenant_id)
+    assert any(k.source == "Menu" and "Thali costs 180 rupees" in k.content for k in knowledge)
     assert (await _upload_row(tenant_id, row["id"]))["reaches_agents"] is True
 
 
@@ -292,9 +292,9 @@ async def test_a_links_read_words_are_ours_and_stay_out_of_the_facts_block(
         )
     await _ingest(tenant_id, row["source_id"])
     async with tenant_session(tenant_id) as session:
-        knowledge = await kb_service.active_knowledge(session, tenant_id=tenant_id)
+        knowledge = await kb_service.live_chunks(session, tenant_id=tenant_id)
         stored = await store.read_item(session, tenant_id=tenant_id, ref=f"link:{row['id']}")
-    assert not any(k.name == "Delivery page" for k in knowledge)
+    assert not any(k.source == "Delivery page" for k in knowledge)
     assert "Free delivery" in stored.sections[0][1]
     assert (await _upload_row(tenant_id, row["id"]))["reaches_agents"] is True
 

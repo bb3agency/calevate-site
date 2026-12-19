@@ -242,6 +242,9 @@ class RetrievalResult(BaseModel):
     #: Did this answer come out of the semantic cache rather than the store? Measured, not
     #: assumed — `apps/api/retrieval/cache.py` sets it.
     cached: bool = False
+    #: The question's meaning was wanted and could not be had this time, so this was ranked on its
+    #: words alone. Never kept in a cache: the next asking does better.
+    partial: bool = False
     #: Wall clock inside the port, milliseconds. Every latency number in this repo is
     #: MEASURED (hard rule 11); this is where the retrieval one is measured.
     elapsed_ms: float = Field(default=0.0, ge=0.0)

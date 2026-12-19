@@ -76,9 +76,6 @@ DROPPED_SETTINGS: frozenset[str] = frozenset(
     {
         "SCRIPT_EDIT_REPAIR_ROUNDS",
         "SCRIPT_MISTAKE_REPAIR_PASSES",
-        # The known-facts chooser (D-896): the facts live in the prompt whole (D-1124).
-        "HOT_FACTS_ENABLED",
-        "HOT_FACTS_MAX_CHARS",
         # The developer-workspace test copy's idle limit (D-859): no reader since D-1124.
         "PAID_TEST_COPY_IDLE_DAYS",
         # The retired engine's own switches and limits (D-1124).
@@ -865,6 +862,14 @@ class Settings(BaseSettings):
     #: not decided to publish one, so it is off and no public route serves the figures while
     #: it is; the admin "Reply speed by language" screen shows the data such a page would use.
     public_quality_page_enabled: bool = False
+    #: Put the client's published knowledge in each agent's instructions, all of it when it fits
+    #: and otherwise what callers ask about most (`apps/api/agents/hot_facts.py`, D-1142), so those
+    #: answers need no search mid-call. Off, every fact is looked up. Saving it republishes every
+    #: live agent.
+    hot_facts_enabled: bool = True
+    #: The most characters of it one agent carries. Every character is re-read on every reply,
+    #: so this bounds what a reply costs.
+    hot_facts_max_chars: int = Field(default=6000, ge=0, le=12_000)
     #: The public `https://` origin of `apps/api` (e.g. `https://api.whybvoice.com`) that an
     #: engine's in-call tools call (`reliability/engine_actions.py`).
     #: Not `webhook_base_url`: that is voice-runtime's face, which may not write the DNC list
@@ -1292,8 +1297,8 @@ class Settings(BaseSettings):
     # with no caller touched. It is also the switch that turns the store OFF in one poll if
     # it misbehaves, without a deploy.
     #
-    # ⚠ IT DOES NOT TOUCH THE CALL. In-call retrieval is T0 and the engine's own KB whatever
-    # this says (`docs/evidence/kb-retrieval-bakeoff.md` §5.1, `tests/kb_tiers_test.py`).
+    # It does not touch a call: the search an agent makes during one always asks our own store,
+    # whatever this says (`worker/in_call_knowledge.py`, D-1142).
     #
     # A closed `Literal` rather than a bounded string: a typo must be refused at the console
     # and at boot, not resolved to a silent fallback, and a new store is a decision-log entry

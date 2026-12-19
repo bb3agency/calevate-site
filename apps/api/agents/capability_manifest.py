@@ -16,7 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.call_script import CallScript
 
 from apps.api.actions import service as action_service
-from apps.api.agents import script_builder
+from apps.api.agents import hot_facts, script_builder
 from apps.api.agents.business_fit import UNKNOWN, BusinessFit
 from apps.api.agents.script_lint import CapabilityManifest, LintContext, owner_prohibitions
 from apps.api.agents.starters import TRADES
@@ -68,8 +68,8 @@ async def manifest_for(
 
 
 async def owner_facts(session: AsyncSession, *, tenant_id: UUID, agent_id: UUID) -> tuple[str, ...]:
-    """The facts the owner gave, one line each: the business profile and the pinned facts, in
-    that order, duplicates dropped, cut whole at
+    """The facts the owner gave, one line each: the business profile, the pinned facts and
+    what the agent knows by heart, in that order, duplicates dropped, cut whole at
     `MAX_FACT_CHARS`."""
     lines = [
         *await profile_fact_lines(session, tenant_id=tenant_id),
@@ -77,6 +77,7 @@ async def owner_facts(session: AsyncSession, *, tenant_id: UUID, agent_id: UUID)
             f"{fact.question} {fact.answer}".strip()
             for fact in await pinned_store.list_pinned(session)
         ),
+        *await hot_facts.carried_texts(session, tenant_id=tenant_id, agent_id=agent_id),
     ]
     out: list[str] = []
     used = 0

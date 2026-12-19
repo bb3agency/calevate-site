@@ -15,7 +15,8 @@ question, so it is the cheapest possible place to pay — and adding it later me
 re-ingesting every client's knowledge base. There are no clients yet. That is the whole
 timing argument, and it is the founder's.
 
-WHY A SWEEP AND NOT AN ENQUEUE FROM `kb.service.submit_source`. A cron that selects
+WHY A SWEEP UNDERNEATH. A publish asks for its own passages at once
+(`workers/kb_index.py`), and this is what makes that safe to lose. A cron that selects
 `gloss_state = 'pending'` is SELF-HEALING in a way an enqueue is not: a lost job, a
 provider outage, a chunk written by a path nobody has invented yet, and a row that existed
 before this feature all converge on the next tick with no reconciliation code. An enqueue
@@ -86,7 +87,8 @@ which is why the provider branch logs `type(failure).__name__` and nothing else.
 
 from __future__ import annotations
 
-from typing import Any, Final
+from collections.abc import Sequence
+from typing import Any, Final, NamedTuple
 from uuid import UUID
 
 import httpx
@@ -213,7 +215,7 @@ _CLAIM_SQL: Final = (
 )
 
 #: The `set_aside` name for chunks the provider refused to translate.
-_SET_ASIDE_SWEEP: Final = "kb_gloss"
+SET_ASIDE_SWEEP: Final = "kb_gloss"
 
 #: Refusals of one chunk after which it is closed out with no gloss. A `pending` chunk is
 #: never embedded (`kb_embeddings._CLAIM_SQL` waits for the gloss), so a chunk the provider
@@ -317,7 +319,92 @@ async def _gloss_one(
     return True
 
 
-async def _rekey_one_tenant(tenant_id: UUID) -> int:
+class Glossed(NamedTuple):
+    asked: int = 0
+    translated: int = 0
+    not_needed: int = 0
+
+
+async def gloss_tenant(
+    tenant_id: UUID, *, chosen: BackgroundLeg, limit: int, set_aside_chunks: Sequence[str]
+) -> Glossed:
+    """Up to `limit` of one client's pending chunks, each asked at most once.
+
+    ONE TRANSACTION PER CHUNK, claim included. Each gloss is paid for when the provider
+    answers, and its state and `usage_events` rows must survive a later chunk's failure. One
+    transaction for them all kept that with savepoints and held the platform's one spend row
+    for the month (`billing/ai_quota`) across every model call after the first, and everybody
+    else who spends on our key waits for that row. What was asked already is left out of the
+    next claim, because a chunk the provider answered with nothing stays `pending`."""
+    async with tenant_session(tenant_id) as session:
+        # A gloss sends the account's own knowledge to a language-model provider, so it waits
+        # for the owner to turn Pip on, as embeddings do (D-952). Its chunks stay `pending` and
+        # are glossed as soon as they do (`copilot/consent.record_consent`).
+        if not await account_content_may_reach_models(session, tenant_id=tenant_id):
+            return Glossed()
+    asked: list[str] = []
+    translated = not_needed = 0
+    refusals = RefusalStreak()
+    while len(asked) < limit:
+        chunk_id: UUID | None = None
+        try:
+            async with tenant_session(tenant_id) as session:
+                row = (
+                    await session.execute(
+                        text(_CLAIM_SQL), {"limit": 1, "set_aside": [*set_aside_chunks, *asked]}
+                    )
+                ).first()
+                if row is None:
+                    break
+                chunk_id = UUID(str(row[0]))
+                asked.append(str(chunk_id))
+                paid = await _gloss_one(
+                    session,
+                    tenant_id=tenant_id,
+                    chunk_id=chunk_id,
+                    content=str(row[1]),
+                    chosen=chosen,
+                )
+        except (httpx.HTTPError, TimeoutError) as failure:
+            # The provider, for THIS chunk: it stays `pending`, and what was already paid for
+            # is already committed.
+            log.warning(
+                "kb_gloss_provider_failed",
+                extra={
+                    "tenant_id": str(tenant_id),
+                    "chunk_id": str(chunk_id),
+                    "error": type(failure).__name__,
+                },
+            )
+            if chunk_id is None or not chat.refused_this_input(failure):
+                break
+            await _refused(tenant_id, chunk_id)
+            if refusals.refused():
+                break
+            continue
+        refusals.answered()
+        if paid:
+            translated += 1
+        else:
+            not_needed += 1
+    return Glossed(len(asked), translated, not_needed)
+
+
+async def _refused(tenant_id: UUID, chunk_id: UUID) -> None:
+    """The provider will not translate this text. Asked again only after a while, so it cannot
+    head every claim and starve the chunks behind it, and given up on after a few times."""
+    if await count_refusal(SET_ASIDE_SWEEP, str(chunk_id)) < MAX_GLOSS_REFUSALS:
+        await set_aside(SET_ASIDE_SWEEP, [str(chunk_id)], for_=REFUSED_INPUT_SET_ASIDE)
+        return
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text(_MARK_SQL),
+            {"id": chunk_id, "gloss": None, "model": None, "state": GLOSS_NOT_NEEDED},
+        )
+    log.warning("kb_gloss_given_up", extra={"tenant_id": str(tenant_id), "chunk_id": str(chunk_id)})
+
+
+async def rekey_tenant(tenant_id: UUID) -> int:
     """Re-key this tenant's stale projection rows. Returns rows written; never raises.
 
     **ITS OWN TRANSACTION, AFTER THE GLOSS TRANSACTION HAS COMMITTED, AND THAT ORDER IS THE
@@ -436,7 +523,7 @@ async def write_knowledge_glosses(ctx: dict[str, Any]) -> str:
     not_needed = 0
     rekeyed = 0
     failed = 0
-    set_aside_chunks = await set_aside_ids(_SET_ASIDE_SWEEP)
+    set_aside_chunks = await set_aside_ids(SET_ASIDE_SWEEP)
     # Budgeted in TIME as well as in chunks, and resumed (`fleet_walk`): the re-key below
     # visits every tenant holding knowledge, and past `job_timeout` arq cancels the tick and
     # never retries it, so the newest tenants would never be re-keyed. A tenant past the
@@ -453,93 +540,16 @@ async def write_knowledge_glosses(ctx: dict[str, Any]) -> str:
         # are all settled, so a budgeted loop would never look at it again. What it costs is
         # one short transaction per tenant holding knowledge, twice an hour.
         if budget > 0:
-            refusals = RefusalStreak()
             try:
-                async with tenant_session(tenant_id) as session:
-                    # A gloss sends the account's own knowledge to a language-model
-                    # provider, so it waits for the owner to turn Pip on, as embeddings do
-                    # (D-952). Its chunks stay `pending` and are glossed on the first tick
-                    # after; the re-key below still runs, since it calls no provider.
-                    allowed = await account_content_may_reach_models(session, tenant_id=tenant_id)
-                    rows = (
-                        (
-                            await session.execute(
-                                text(_CLAIM_SQL),
-                                {
-                                    "limit": min(MAX_CHUNKS_PER_TENANT, budget),
-                                    "set_aside": set_aside_chunks,
-                                },
-                            )
-                        ).all()
-                        if allowed
-                        else []
-                    )
-                    for row in rows:
-                        budget -= 1
-                        # A SAVEPOINT PER CHUNK. Each gloss is paid for when the provider
-                        # answers, and its state and `usage_events` rows must survive a
-                        # LATER chunk's provider failure — which used to roll the whole
-                        # tenant back, taking earlier paid glosses off the books (hard rule
-                        # 7) to be bought again next tick. A transaction per chunk would do
-                        # it too, but would re-claim a chunk `_gloss_one` leaves `pending`
-                        # (an empty completion) in the same tick and pay for it again; one
-                        # claim with savepoints asks each chunk at most once per tick.
-                        try:
-                            async with session.begin_nested():
-                                paid = await _gloss_one(
-                                    session,
-                                    tenant_id=tenant_id,
-                                    chunk_id=UUID(str(row[0])),
-                                    content=str(row[1]),
-                                    chosen=chosen,
-                                )
-                        except (httpx.HTTPError, TimeoutError) as failure:
-                            # The provider, for THIS chunk. Its savepoint rolls back, so it
-                            # and the unvisited chunks stay `pending` for the next tick —
-                            # the correct response to a transient failure, at a cost of
-                            # thirty minutes — while what was already paid for commits.
-                            log.warning(
-                                "kb_gloss_provider_failed",
-                                extra={
-                                    "tenant_id": str(tenant_id),
-                                    "chunk_id": str(row[0]),
-                                    "error": type(failure).__name__,
-                                },
-                            )
-                            if not chat.refused_this_input(failure):
-                                break
-                            refused_times = await count_refusal(_SET_ASIDE_SWEEP, str(row[0]))
-                            if refused_times >= MAX_GLOSS_REFUSALS:
-                                await session.execute(
-                                    text(_MARK_SQL),
-                                    {
-                                        "id": row[0],
-                                        "gloss": None,
-                                        "model": None,
-                                        "state": GLOSS_NOT_NEEDED,
-                                    },
-                                )
-                                log.warning(
-                                    "kb_gloss_given_up",
-                                    extra={"tenant_id": str(tenant_id), "chunk_id": str(row[0])},
-                                )
-                            else:
-                                # A refusal of THIS text is asked again only after a while,
-                                # so it cannot head every claim and starve the chunks
-                                # behind it.
-                                await set_aside(
-                                    _SET_ASIDE_SWEEP,
-                                    [str(row[0])],
-                                    for_=REFUSED_INPUT_SET_ASIDE,
-                                )
-                            if refusals.refused():
-                                break
-                            continue
-                        refusals.answered()
-                        if paid:
-                            translated += 1
-                        else:
-                            not_needed += 1
+                done = await gloss_tenant(
+                    tenant_id,
+                    chosen=chosen,
+                    limit=min(MAX_CHUNKS_PER_TENANT, budget),
+                    set_aside_chunks=set_aside_chunks,
+                )
+                budget -= done.asked
+                translated += done.translated
+                not_needed += done.not_needed
             except Exception:
                 # Isolated so one tenant cannot end the tick for the rest, and counted so a
                 # failure that repeats every tick (a row that always crashes) still alarms.
@@ -552,7 +562,7 @@ async def write_knowledge_glosses(ctx: dict[str, Any]) -> str:
         # per-document call would recompute the same tenant's candidate set up to twenty
         # times a tick to write the same rows. It runs whether or not this tick glossed
         # anything here, for the reason above.
-        rekeyed += await _rekey_one_tenant(tenant_id)
+        rekeyed += await rekey_tenant(tenant_id)
 
     unreached = len(tenants) - probed
     if failed or unreached:
@@ -587,6 +597,9 @@ __all__ = [
     "MAX_GLOSS_CHARS",
     "MAX_GLOSS_REFUSALS",
     "MAX_REKEY_ROWS_PER_TENANT",
+    "Glossed",
+    "gloss_tenant",
+    "rekey_tenant",
     "tenants_holding_knowledge",
     "write_knowledge_glosses",
 ]

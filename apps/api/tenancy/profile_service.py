@@ -445,13 +445,14 @@ async def apply_to_agents(session: AsyncSession, *, tenant_id: UUID, changed: se
         return 0
     from apps.api.agents.live_apply import queue_live_apply
     from apps.api.agents.t0 import recompile_t0
-    from apps.api.kb.service import active_knowledge, knowledge_agents
+    from apps.api.kb.service import has_searchable_knowledge, knowledge_agents
     from apps.api.tenancy.business_profile import profile_fact_lines
 
     facts_changed = bool(changed & FACT_STEPS)
     config_changed = bool(changed & CONFIG_STEPS)
-    knowledge = await active_knowledge(session, tenant_id=tenant_id)
-    has_facts = bool(await profile_fact_lines(session, tenant_id=tenant_id)) or bool(knowledge)
+    has_facts = bool(
+        await profile_fact_lines(session, tenant_id=tenant_id)
+    ) or await has_searchable_knowledge(session)
     touched = 0
     config_reaches_live = False
     for agent_id in await knowledge_agents(session, tenant_id=tenant_id):
@@ -464,9 +465,7 @@ async def apply_to_agents(session: AsyncSession, *, tenant_id: UUID, changed: se
         # A scriptless agent gets its first prompt from the profile, as the old admin intake
         # did for the draft receptionist; an empty profile mints nothing.
         if facts_changed and (has_script or has_facts):
-            version = await recompile_t0(
-                session, tenant_id=tenant_id, agent_id=agent_id, knowledge=knowledge
-            )
+            version = await recompile_t0(session, tenant_id=tenant_id, agent_id=agent_id)
         if version is not None:
             touched += 1
         if not live or (version is not None and not staged):

@@ -120,7 +120,7 @@ function InUse({
   moving: boolean;
   onSwitch: (engine: SwitchEngine) => void;
 }) {
-  const next = engine.checks.find((check) => !check.ok);
+  const next = engine.checks.find((check) => !check.ok && !check.optional);
   const step = (code: string) => `/admin/ops/engine/${engine.engine}?step=${code}`;
   return (
     <Panel>
@@ -238,7 +238,7 @@ function EngineRow({
   onChoose: () => void;
 }) {
   const missing = engine.checks.filter((check) => !check.ok);
-  const next = missing[0];
+  const next = missing.find((check) => !check.optional);
   return (
     <li className="space-y-3 py-4 first:pt-0 last:pb-0">
       <div className="space-y-1">

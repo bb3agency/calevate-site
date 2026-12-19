@@ -66,6 +66,8 @@ class SwitchCheckOut(_Out):
     model: str | None
     #: Our answer address has to be pasted into the phone carrier's own console.
     gives_address: bool
+    #: Worth doing and never in the way of switching or of a call.
+    optional: bool
 
 
 class SwitchEngineOut(_Out):

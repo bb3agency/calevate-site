@@ -322,7 +322,7 @@ async def test_a_slow_meaning_search_is_answered_by_the_words_in_about_a_second(
     async def stuck(*_args: object, **_kwargs: object) -> Any:
         await asyncio.sleep(30)
 
-    monkeypatch.setattr(in_call_knowledge, "look_up", stuck)
+    monkeypatch.setattr(in_call_knowledge, "_vector", stuck)
     monkeypatch.setattr(in_call_knowledge, "ABANDON_S", 1.5)
     started = asyncio.get_running_loop().time()
     answer = await in_call_knowledge.search_knowledge(

@@ -37,6 +37,8 @@ the transaction that saved it.
 from __future__ import annotations
 
 import json
+import re
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any, Final, Literal
@@ -395,6 +397,66 @@ async def clear_proposal(session: AsyncSession, tenant_id: UUID, proposal_id: UU
     return True
 
 
+# --- what a withdrawn source leaves behind ---------------------------------------------------
+
+#: Where one sentence of the training ends and the next begins.
+SENTENCE_END: Final = re.compile(r"(?<=[.!?।])\s+")
+
+
+def without_sentences(training: str, goes: Callable[[str], bool]) -> tuple[str, int]:
+    """`training` less the sentences `goes` is true of, and how many went. A line left with
+    nothing goes with them; every other line stays as it was."""
+    lines: list[str] = []
+    dropped = 0
+    for line in training.splitlines():
+        parts = [part for part in SENTENCE_END.split(line) if part.strip()]
+        kept = [part for part in parts if not goes(part)]
+        dropped += len(parts) - len(kept)
+        if len(kept) == len(parts):
+            lines.append(line)
+        elif kept:
+            lines.append(" ".join(kept))
+    return "\n".join(lines), dropped
+
+
+async def drop_pips_sentences(
+    session: AsyncSession, tenant_id: UUID, rests_on_it: Callable[[str], bool]
+) -> int:
+    """Take Pip's own sentences out of the live training where `rests_on_it`, live for every
+    agent. The owner's are theirs: a sentence that is not in what Pip last saved stays, and so
+    does a training Pip never wrote. Returns how many went.
+
+    Both texts lose the same sentences, so the next rewrite does not read them as the owner's
+    cuts and refuse to write them again from another source."""
+    from apps.api.agents.live_apply import queue_live_apply
+
+    row = await _locked(session, tenant_id)
+    pips = str(row.pip_training or "")
+    if not pips.strip() or not str(row.training or "").strip():
+        return 0
+    _, gone_from_pips = without_sentences(pips, rests_on_it)
+    if not gone_from_pips:
+        return 0
+    live, dropped = without_sentences(
+        str(row.training), lambda part: part.strip() in pips and rests_on_it(part)
+    )
+    if not dropped:
+        return 0
+    await session.execute(
+        text(
+            "UPDATE company_trainings SET training = :tr, pip_training = :pt, "
+            "version = version + 1, updated_at = now() WHERE tenant_id = :t"
+        ),
+        {
+            "tr": live.strip() or None,
+            "pt": without_sentences(pips, rests_on_it)[0],
+            "t": tenant_id,
+        },
+    )
+    await queue_live_apply(session, scope="tenant", tenant_id=tenant_id, reason="company_training")
+    return dropped
+
+
 # --- writing -----------------------------------------------------------------------------
 
 
@@ -521,6 +583,7 @@ async def save_written(
 __all__ = [
     "FAILED_NOTE",
     "OVERVIEW_MAX",
+    "SENTENCE_END",
     "TRAINING_DRAFT_JOB",
     "TRAINING_HEADER",
     "TRAINING_MAX",
@@ -531,6 +594,7 @@ __all__ = [
     "Training",
     "TrainingProposal",
     "clear_proposal",
+    "drop_pips_sentences",
     "live_text",
     "owner_edited",
     "proposal_of",
@@ -543,4 +607,5 @@ __all__ = [
     "schedule_write",
     "training_section",
     "with_training",
+    "without_sentences",
 ]

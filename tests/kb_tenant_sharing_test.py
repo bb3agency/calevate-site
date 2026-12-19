@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from apps.api.agents import lifecycle
+from apps.api.agents import hot_facts, lifecycle
 from apps.api.core.errors import ProblemError
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.engine.fake import FakeEngine
@@ -164,18 +164,10 @@ async def test_every_agent_compiles_the_tenants_knowledge() -> None:
 
     async with tenant_session(tenant_id) as session:
         for agent_id in (first, second):
-            compiled = (
-                await session.execute(
-                    text(
-                        "SELECT pv.compiled_t0_context FROM agents a JOIN prompt_versions pv "
-                        "ON pv.id = a.system_prompt_id WHERE a.id = :a"
-                    ),
-                    {"a": agent_id},
-                )
-            ).scalar()
-            assert "- Prices: " in str(compiled), "an agent's T0 lacks the tenant's knowledge"
-        knowledge = await kb_service.active_knowledge(session, tenant_id=tenant_id)
-    assert [k.name for k in knowledge] == ["Prices"]
+            known = await hot_facts.load(session, agent_id=agent_id)
+            assert known is not None and known.items, "an agent lacks the tenant's knowledge"
+        knowledge = await kb_service.live_chunks(session, tenant_id=tenant_id)
+    assert {chunk.source for chunk in knowledge} == {"Prices"}
 
 
 async def test_the_sweep_compiles_for_an_agent_created_after_the_publish(
@@ -193,18 +185,9 @@ async def test_the_sweep_compiles_for_an_agent_created_after_the_publish(
 
     async with tenant_session(tenant_id) as session:
         done = await kb_service.catch_up_agent(session, tenant_id=tenant_id, agent_id=late)
+        known = await hot_facts.load(session, agent_id=late)
     assert done is not None
-    async with tenant_session(tenant_id) as session:
-        row = (
-            await session.execute(
-                text(
-                    "SELECT pv.compiled_t0_context FROM agents a "
-                    "JOIN prompt_versions pv ON pv.id = a.system_prompt_id WHERE a.id = :a"
-                ),
-                {"a": late},
-            )
-        ).one()
-    assert "- Prices: " in str(row[0])
+    assert known is not None and known.items
 
 
 async def test_the_catch_up_steps_over_a_tenant_mid_publish() -> None:
@@ -242,7 +225,7 @@ async def test_another_tenant_sees_zero_rows_of_the_shared_knowledge() -> None:
     async with tenant_session(tenant_b) as session:
         assert await kb_service.list_sources(session) == []
         # Naming tenant A's id on B's session reaches nothing: RLS, not the argument.
-        assert await kb_service.active_knowledge(session, tenant_id=tenant_a) == []
+        assert await kb_service.live_chunks(session, tenant_id=tenant_a) == []
         for table in ("kb_sources", "kb_documents", "kb_chunks"):
             count = (
                 await session.execute(
