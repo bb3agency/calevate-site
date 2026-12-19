@@ -39,6 +39,7 @@ from tests.own_call_loop_test import (
     _give_a_phone,
     _has,
     _so_far,
+    make_place,
     callback,
     carrier,
     dial,
@@ -385,13 +386,15 @@ async def test_the_words_so_far_are_an_operators_redacted_and_audited(
         said = await http.get(path, headers=operator)
         refused = await http.get(path, headers=await _as_owner(place.tenant))
         absent = await http.get(f"/v1/calls/{uuid.uuid4()}/words-so-far", headers=operator)
+        elsewhere = await _as_operator(http, (await make_place()).tenant)
+        neighbours = await http.get(path, headers=elsewhere)
         await report(loop, handle)
         over = await http.get(path, headers=operator)
     assert none.json() == {"live": True, "turns": []}
     (turn,) = said.json()["turns"]
     assert (turn["speaker"], turn["start_ms"]) == ("caller", 900)
     assert "9876543210" not in said.text
-    assert refused.status_code == absent.status_code == 404
+    assert refused.status_code == absent.status_code == neighbours.status_code == 404
     assert over.json() == {"live": False, "turns": []}
     async with untenanted_session() as session:
         reads = await session.scalar(
@@ -450,6 +453,13 @@ def test_a_slow_reply_is_read_from_the_calls_own_figures() -> None:
 
 
 _COLUMNS = (
+    "first_word",
+    "first_word_session",
+    "first_word_ready",
+    "first_word_voice",
+    "connect_s",
+    "cold_start",
+    "opening_made_ahead",
     "agent_id",
     "agent_name",
     "voice_tier",

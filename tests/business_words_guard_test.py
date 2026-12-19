@@ -64,6 +64,11 @@ BUSINESS_TYPES = frozenset(
 
 #: {file: (strings with trade words, why)}.
 TRADE_ALLOWED: dict[str, tuple[int, str]] = {
+    "packages/shared/src/whyb_shared/spoken_numbers.py": (
+        5,
+        "the units an Indian amount is said in, in every business's calls; "
+        "keys of `spoken_numbers.json`, which holds the spoken words",
+    ),
     "apps/api/agents/retired_lines.py": (
         4,
         "retired lines kept only to find and remove them on live agents (D-962)",
