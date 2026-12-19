@@ -210,8 +210,10 @@ if [[ -z "$NEXT" && -n "$domain" ]]; then
     # The same opening through nginx alone says which side refuses it. `-k`: the certificate was
     # checked above, and the origin certificate is not one curl trusts.
     origin="$(opens -k --resolve "$name:443:127.0.0.1" "https://$name/ws/plivo")"
-    # 400 is nginx asking for Cloudflare's own certificate (origin pulls), which only Cloudflare has.
-    if [[ "$origin" == 101 || "$origin" == 400 ]]; then
+    # With origin pulls on, 400 is nginx asking for Cloudflare's certificate, which is not here to show.
+    asks=""
+    if grep -qs 'whyb-origin-pull-on\.conf' "$VHOST"; then asks=400; fi
+    if [[ "$origin" == 101 || ( -n "$asks" && "$origin" == "$asks" ) ]]; then
       missing "wss://$name/ws/plivo does not open through Cloudflare (HTTP ${public:-none}); nginx here is not what refuses it" \
         "in Cloudflare: Network, WebSockets on; Security, Bots, Bot Fight Mode off; the rule \"Machine traffic - never challenge\" covers $name ($RUNBOOK, \"Before the first real call\")"
     else

@@ -275,8 +275,7 @@ async def _audit(
     )
 
 
-def _may_move(step_up: StepUpGate, payload: LoopMoveIn, confirm: str | None) -> Settings:
-    step_up.require(confirm, move_confirmation(payload.place))
+def _may_move(payload: LoopMoveIn) -> Settings:
     cfg = get_settings()
     if cfg.voice_worker_runs_on == payload.place:
         raise ProblemError.conflict(
@@ -294,7 +293,8 @@ async def _ready_to_move(
     x_confirm_action: Annotated[str | None, Header()] = None,
 ) -> LoopCheckOut:
     """Confirmed first, then checked, both before the route holds a session."""
-    cfg = _may_move(step_up, payload, x_confirm_action)
+    step_up.require(x_confirm_action, move_confirmation(payload.place))
+    cfg = _may_move(payload)
     found = _check_out(payload.place, await check_place(cfg, payload.place))
     if found.ok or (found.only_version and payload.despite_version):
         return found

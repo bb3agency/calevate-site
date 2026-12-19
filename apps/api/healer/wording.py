@@ -160,6 +160,32 @@ INCIDENT_KINDS: Final[Mapping[str, IncidentKind]] = {
         "or a busy line, and outgoing calls wait.",
         next_step="Look at it in its set-up, then follow the voice worker runbook.",
     ),
+    "voice_loop_stood_in": IncidentKind(
+        title="Pipecat Cloud answers in our call server's place",
+        meaning="Our own server is down or full. Callers are answered, and the first may wait in "
+        "silence while a copy starts.",
+        next_step="Look at our server. Calls come back to it by themselves.",
+    ),
+    "voice_server_silent": IncidentKind(
+        title="Our call server stopped reporting",
+        meaning="It has not said how it is for 15 minutes. Calls may still be fine.",
+        next_step="If our call service is down too, look at the host's panel.",
+    ),
+    "voice_server_disk": IncidentKind(
+        title="Our call server's disk is filling up",
+        meaning="A full disk stops releases and recordings there.",
+        next_step="Clear it with the steps in the alarm list.",
+    ),
+    "voice_server_steal": IncidentKind(
+        title="Our call server is short of processor time",
+        meaning="The host is giving it to others. Replies can come late.",
+        next_step="Compare the reply times with last week. If they grew, move to a dedicated one.",
+    ),
+    "voice_server_certificate": IncidentKind(
+        title="Our call server's certificate runs out soon",
+        meaning="After that day our server takes no calls.",
+        next_step="Make a new one, as in the voice worker runbook.",
+    ),
     "voice_loop_secret_refused": IncidentKind(
         title="Our call service holds the wrong secret",
         meaning="We refuse every call it opens. On Pipecat Cloud the healer sends it the saved "

@@ -165,7 +165,7 @@ the quiet, keep one copy ready: Ops > Pipecat Cloud > Save instances, **Kept war
 - **Security updates** are taken each night by themselves and never restart Docker or nginx, because either
   ends the calls on this server. After moving the calls to Pipecat Cloud, or with 0 calls on, once a month:
   `sudo apt-get update && sudo apt-get -y upgrade && sudo reboot`
-- **The certificate**: steps 5 again. New calls use the new one at once and those on are not cut.
+- **The certificate**: step 5 again. New calls use the new one at once and those on are not cut.
 - **Cloudflare's addresses** change rarely. After a release that changes them, run step 3 again: it opens the
   new ones and closes the old.
 - **Roll back**: GitHub, Actions, "Deploy call loop server", Run workflow with the former commit. Or on the

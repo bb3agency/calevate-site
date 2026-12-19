@@ -208,6 +208,15 @@ def test_a_websocket_cloudflare_refuses_names_cloudflare(ready: Server) -> None:
     assert "Bot Fight Mode off" in said.splitlines()[-1]
 
 
+def test_where_only_cloudflare_is_let_in_nginx_refusing_us_is_not_the_fault(ready: Server) -> None:
+    (ready.root / "conf.d" / "whyb-voice.conf").write_text(
+        "include /etc/nginx/snippets/whyb-origin-pull-on.conf;\n"
+    )
+    _websocket(ready, public="403", here="400")
+    _, said = ready.check()
+    assert "nginx here is not what refuses it" in said
+
+
 def test_a_websocket_nginx_does_not_pass_names_nginx(ready: Server) -> None:
     _websocket(ready, public="400", here="400")
     code, said = ready.check()
