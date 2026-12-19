@@ -1,13 +1,9 @@
 "use client";
 
-import { ChevronDown } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 
-import { useAdminAccess } from "@/app/admin/access";
 import { WriteFailure } from "@/app/admin/writeFailure";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
-import { PageTop } from "@/components/console/pageTop";
-import { PageStack, Panel } from "@/components/console/panel";
 import { Section } from "@/components/console/section";
 import { StatusPill } from "@/components/console/statusPill";
 import {
@@ -15,7 +11,6 @@ import {
   FIELD_HINT,
   FIELD_LABEL,
   ProblemNotice,
-  RestrictionNote,
   SECONDARY_BUTTON_SM,
   Skeleton,
 } from "@/components/ui";
@@ -28,6 +23,7 @@ import {
   valueToText,
   type CallWord,
 } from "@/lib/api/callWords";
+import { Why } from "@/components/why";
 import { lookup } from "@/lib/lookup";
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
@@ -222,13 +218,12 @@ function EntryRow({
 }
 
 /**
- * Ops > Call words (G-C2): the words the call checks listen for, in every language, which
- * the founder writes and corrects. The shipped file is the default; a save is used by every
- * check within a minute, without a release.
+ * The words the call checks listen for, in every language (G-C2), which the founder writes and
+ * corrects. The shipped file is the default; a save is used by every check within a minute,
+ * without a release. Opens on the lists that wait for his words.
  */
-export function CallWordsScreen() {
-  const access = useAdminAccess("ops:manage", "change the words the call checks listen for");
-  const list = useCallWords(!access.refused);
+export function ListeningSection({ enabled }: { enabled: boolean }) {
+  const list = useCallWords(enabled);
   const [show, setShow] = useState<Show>("asked");
   const [search, setSearch] = useState("");
   const editing = useOpenRows();
@@ -253,100 +248,79 @@ export function CallWordsScreen() {
     return [...byGroup.entries()];
   }, [entries, show, search, isOpen]);
 
+  if (!list.data) {
+    return list.error != null ? (
+      <ProblemNotice error={list.error} what="The word lists could not be read." onRetry={() => void list.refetch()} />
+    ) : (
+      <Skeleton rows={4} label="Loading the word lists" />
+    );
+  }
   return (
-    <PageStack>
-      <PageTop
-        summaryPending={!access.refused && !list.data && list.error == null}
-        summary={
+    <div className="space-y-6">
+      <p className="max-w-prose text-body text-ink-muted">
+        {asked > 0 ? (
           <>
-            {list.data && asked > 0 ? (
-              <>
-                <b>{`${asked} list${asked === 1 ? "" : "s"} need${asked === 1 ? "s" : ""} your words`}</b>. Each says
-                what to add. Until then those checks miss what is not listed.{" "}
-              </>
-            ) : null}
-            The words each call check listens for, per language. Saves apply within a minute.
+            <b className="font-semibold text-ink">{`${asked} list${asked === 1 ? "" : "s"} need${asked === 1 ? "s" : ""} your words`}</b>. Until
+            then those checks miss what is not listed.{" "}
           </>
-        }
-      />
-      {access.refused ? (
-        <RestrictionNote reason={access.reason} />
-      ) : list.error != null && !list.data ? (
-        <Panel>
-          <ProblemNotice error={list.error} what="The word lists could not be read." onRetry={() => void list.refetch()} />
-        </Panel>
-      ) : !list.data ? (
-        <Panel>
-          <Skeleton rows={6} label="Loading the word lists" />
-        </Panel>
+        ) : null}
+        A saved list is used within a minute.
+      </p>
+      <div className="flex flex-wrap items-start gap-3">
+        <label className="block w-full sm:w-56" htmlFor="words-show">
+          <span className={FIELD_LABEL}>Show</span>
+          <select
+            id="words-show"
+            value={show}
+            onChange={(e) => setShow(e.target.value as Show)}
+            className={FIELD}
+          >
+            <option value="asked">Needs your words ({asked})</option>
+            <option value="edited">Edited</option>
+            <option value="all">All lists ({entries.length})</option>
+          </select>
+        </label>
+        <label className="block w-full sm:w-72" htmlFor="words-search">
+          <span className={FIELD_LABEL}>Find a list</span>
+          <input
+            id="words-search"
+            type="search"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className={FIELD}
+          />
+        </label>
+      </div>
+      {groups.length === 0 ? (
+        <p className="text-body text-ink-muted">
+          {search.trim()
+            ? "No list matches."
+            : show === "edited"
+              ? "Nothing edited yet: every list is as shipped."
+              : show === "asked"
+                ? "No list is waiting for your words."
+                : "No word lists yet."}
+        </p>
       ) : (
-        <>
-          <div className="flex flex-wrap items-start gap-3">
-            <label className="block w-full sm:w-56" htmlFor="words-show">
-              <span className={FIELD_LABEL}>Show</span>
-              <select
-                id="words-show"
-                value={show}
-                onChange={(e) => setShow(e.target.value as Show)}
-                className={FIELD}
-              >
-                <option value="asked">Needs your words ({asked})</option>
-                <option value="edited">Edited</option>
-                <option value="all">All lists ({entries.length})</option>
-              </select>
-            </label>
-            <label className="block w-full sm:w-72" htmlFor="words-search">
-              <span className={FIELD_LABEL}>Find a list</span>
-              <input
-                id="words-search"
-                type="search"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                className={FIELD}
-              />
-            </label>
-          </div>
-          {groups.length === 0 ? (
-            <Panel>
-            <p className="text-body text-ink-muted">
-              {search.trim()
-                ? "No list matches."
-                : show === "edited"
-                  ? "Nothing edited yet: every list is as shipped."
-                  : show === "asked"
-                    ? "No list is waiting for your words."
-                    : "No word lists yet."}
-            </p>
-            </Panel>
-          ) : (
-            groups.map(([group, rows]) => (
-              <Section key={group} panel title={groupLabel(group)}>
-                <ul className="divide-y divide-line">
-                  {rows.map((entry) => (
-                    <EntryRow
-                      key={entry.key}
-                      entry={entry}
-                      editing={editing.has(entry.key)}
-                      onEdit={() => editing.open(entry.key)}
-                      onClose={() => editing.close(entry.key)}
-                    />
-                  ))}
-                </ul>
-              </Section>
-            ))
-          )}
-          <Panel>
-            <details className="text-body text-ink-muted">
-              {/* The chevron after the words, so they begin on the panel's edge line like every other title. */}
-              <summary className="flex cursor-pointer list-none items-center gap-1.5 font-semibold text-ink touch:min-h-11 [&::-webkit-details-marker]:hidden">
-                About these lists
-                <ChevronDown aria-hidden className="h-4 w-4 shrink-0 text-ink-faint transition-transform [details[open]>summary>&]:rotate-180" />
-              </summary>
-              <p className="mt-2 max-w-prose whitespace-pre-line">{list.data.about}</p>
-            </details>
-          </Panel>
-        </>
+        groups.map(([group, rows]) => (
+          <Section key={group} headingLevel={3} title={groupLabel(group)}>
+            <ul className="divide-y divide-line">
+              {rows.map((entry) => (
+                <EntryRow
+                  key={entry.key}
+                  entry={entry}
+                  editing={editing.has(entry.key)}
+                  onEdit={() => editing.open(entry.key)}
+                  onClose={() => editing.close(entry.key)}
+                />
+              ))}
+            </ul>
+          </Section>
+        ))
       )}
-    </PageStack>
+      <Why label="About these lists">
+        <p className="whitespace-pre-line [overflow-wrap:anywhere]">{list.data.about}</p>
+      </Why>
+    </div>
   );
 }

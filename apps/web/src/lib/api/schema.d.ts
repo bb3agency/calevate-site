@@ -16173,6 +16173,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/ops/speaking/{language}/hear": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Hear one line in a voice agents use in this language
+         * @description Spoken on our own voice key, which the provider charges per character, and kept: the same words in the same voice are never paid for twice. `{business}` and `{name}` are said as sample names.
+         */
+        post: operations["hear_line_v1_ops_speaking__language__hear_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ops/speaking/{language}/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One language's review: every item, the ones real calls used most first
+         * @description The spoken-style entries and the fixed lines callers hear, as one queue. The call counts are numbers only, over agents' own words on the newest real calls.
+         */
+        get: operations["read_review_v1_ops_speaking__language__review_get"];
+        put?: never;
+        /**
+         * Keep, change, remove or undo one item of a language's review (audited)
+         * @description Writes the working copy only. Nothing reaches a caller until the language is published with `POST /v1/ops/spoken-style/{language}/publish`.
+         */
+        post: operations["decide_item_v1_ops_speaking__language__review_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ops/speaking/{language}/suggest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Up to three other natural ways to say one item (our own AI spend)
+         * @description Our Gemini, asked with the line and nothing about any client or caller. The answer is an offer: nothing is saved.
+         */
+        post: operations["suggest_item_v1_ops_speaking__language__suggest_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/ops/spoken-style": {
         parameters: {
             query?: never;
@@ -16238,7 +16302,7 @@ export interface paths {
         put?: never;
         /**
          * Publish a language's reviewed spoken style to every live agent (step-up, audited)
-         * @description Every entry change of this language so far becomes what prompts, starters and the script writer read, stamped with the reviewer's name, and every live agent is republished with it (live apply, scope platform). Requires `X-Confirm-Action: publish_spoken_style:<language>`.
+         * @description Every entry change of this language so far becomes what prompts, starters and the script writer read, every line decided in the review becomes what callers hear, stamped with the reviewer's name, and every live agent is republished with it (live apply, scope platform). Requires `X-Confirm-Action: publish_spoken_style:<language>`.
          */
         post: operations["publish_spoken_style_v1_ops_spoken_style__language__publish_post"];
         delete?: never;
@@ -26523,6 +26587,26 @@ export interface components {
             /** Summary */
             summary: string;
         };
+        /** DecisionIn */
+        DecisionIn: {
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "keep" | "change" | "remove" | "undo";
+            /** Key */
+            key: string;
+            /** Kind */
+            kind: ("register" | "swap" | "filler" | "number_rule" | "punctuation" | "example" | "opening") | "line";
+            /** Revision */
+            revision?: number | null;
+            value?: components["schemas"]["EntryValue"] | null;
+        };
+        /** DecisionOut */
+        DecisionOut: {
+            item: components["schemas"]["ReviewItemOut"];
+            progress: components["schemas"]["ReviewProgressOut"];
+        };
         /** DeclarationBlockerOut */
         DeclarationBlockerOut: {
             /** Reason */
@@ -27724,6 +27808,8 @@ export interface components {
              */
             origin: "file" | "added";
             published_value: components["schemas"]["EntryValue"] | null;
+            /** Revision */
+            revision: number | null;
             /**
              * Status
              * @enum {string}
@@ -29703,6 +29789,29 @@ export interface components {
              */
             waiting_on: "whyb" | "client";
         };
+        /** HearHelpOut */
+        HearHelpOut: {
+            /** Inr Per Character */
+            inr_per_character: string;
+            /** Voice */
+            voice: string;
+        };
+        /** HearIn */
+        HearIn: {
+            /** Text */
+            text: string;
+        };
+        /**
+         * HeardOut
+         * @description On how many of the calls read agents used the words. For a swap, `calls` is the formal
+         *     word and `instead` the spoken one that should replace it.
+         */
+        HeardOut: {
+            /** Calls */
+            calls: number;
+            /** Instead */
+            instead: number;
+        };
         /** HeatmapCellOut */
         HeatmapCellOut: {
             /** Count */
@@ -31348,6 +31457,8 @@ export interface components {
             entries: components["schemas"]["EntryOut"][];
             /** History */
             history: components["schemas"]["PublicationOut"][];
+            /** In Use */
+            in_use: boolean;
             /** Language */
             language: string;
             /** Name */
@@ -31361,6 +31472,10 @@ export interface components {
              * @enum {string}
              */
             review: "needs_native_review" | "native_reviewed";
+            /** Review Left */
+            review_left: number;
+            /** Review Total */
+            review_total: number;
             /** Reviewed By */
             reviewed_by: string | null;
             /** Reviewed On */
@@ -31374,6 +31489,8 @@ export interface components {
         LanguageSummaryOut: {
             /** Approved */
             approved: number;
+            /** In Use */
+            in_use: boolean;
             /** Language */
             language: string;
             /** Name */
@@ -31385,6 +31502,10 @@ export interface components {
              * @enum {string}
              */
             review: "needs_native_review" | "native_reviewed";
+            /** Review Left */
+            review_left: number;
+            /** Review Total */
+            review_total: number;
             /** Reviewed By */
             reviewed_by: string | null;
             /** Reviewed On */
@@ -38802,6 +38923,64 @@ export interface components {
              */
             spread: boolean;
         };
+        /** ReviewItemOut */
+        ReviewItemOut: {
+            before: components["schemas"]["EntryValue"] | null;
+            /** Can Remove */
+            can_remove: boolean;
+            /** Draft */
+            draft: string | null;
+            /** Example */
+            example: string | null;
+            heard: components["schemas"]["HeardOut"] | null;
+            /** Key */
+            key: string;
+            /** Kind */
+            kind: ("register" | "swap" | "filler" | "number_rule" | "punctuation" | "example" | "opening") | "line";
+            /** Revision */
+            revision: number | null;
+            /** Said When */
+            said_when: string | null;
+            /** Source */
+            source: ("written" | "shipped" | "draft" | "missing" | "platform") | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "approved" | "needs_review" | "retired";
+            value: components["schemas"]["EntryValue"] | null;
+        };
+        /** ReviewOut */
+        ReviewOut: {
+            /** Calls Days */
+            calls_days: number;
+            /** Calls Read */
+            calls_read: number | null;
+            hear: components["schemas"]["HearHelpOut"] | null;
+            /** Items */
+            items: components["schemas"]["ReviewItemOut"][];
+            /** Language */
+            language: string;
+            /** Max Line Chars */
+            max_line_chars: number;
+            /** Name */
+            name: string;
+            progress: components["schemas"]["ReviewProgressOut"];
+            suggest: components["schemas"]["SuggestHelpOut"] | null;
+        };
+        /** ReviewProgressOut */
+        ReviewProgressOut: {
+            /** Changed */
+            changed: number;
+            /** Kept */
+            kept: number;
+            /** Left */
+            left: number;
+            /** Removed */
+            removed: number;
+            /** Total */
+            total: number;
+        };
         /** RevisionOut */
         RevisionOut: {
             /**
@@ -41493,6 +41672,25 @@ export interface components {
             status: string;
             /** Version */
             version: number;
+        };
+        /** SuggestHelpOut */
+        SuggestHelpOut: {
+            /** About Inr */
+            about_inr: string;
+        };
+        /** SuggestIn */
+        SuggestIn: {
+            /** Key */
+            key: string;
+            /** Kind */
+            kind: ("register" | "swap" | "filler" | "number_rule" | "punctuation" | "example" | "opening") | "line";
+        };
+        /** SuggestionsOut */
+        SuggestionsOut: {
+            /** Cost Inr */
+            cost_inr: string;
+            /** Suggestions */
+            suggestions: string[];
         };
         /**
          * SummaryOut
@@ -45108,6 +45306,8 @@ export interface components {
             changed_at: string | null;
             /** Confirmation */
             confirmation: string;
+            /** Decided */
+            decided: string | null;
             /** Draft */
             draft: string | null;
             /** Language */
@@ -76384,6 +76584,143 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SecretTestOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    hear_line_v1_ops_speaking__language__hear_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                language: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HearIn"];
+            };
+        };
+        responses: {
+            /** @description The preview audio. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "audio/mpeg": string;
+                    "audio/wav": string;
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    read_review_v1_ops_speaking__language__review_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                language: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    decide_item_v1_ops_speaking__language__review_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                language: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DecisionIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DecisionOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    suggest_item_v1_ops_speaking__language__suggest_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                language: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SuggestIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuggestionsOut"];
                 };
             };
             /** @description RFC-9457 problem+json */

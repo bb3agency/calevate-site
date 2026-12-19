@@ -1,7 +1,7 @@
 import type { CallWordDetail, CallWordsList } from "@/lib/api/callWords";
 
 /**
- * Ops > Call words (G-C2): one list of each shape, one waiting for the founder's words and
+ * Ops > How agents speak (G-C2): one list of each shape, one waiting for the founder's words and
  * one already edited, so a sweep covers every piece of markup the screen paints. The words
  * are English placeholders; the real lists are the founder's.
  */

@@ -1008,7 +1008,7 @@ class SpokenStylePublication(Base):
 
 class CallWordRevision(Base):
     """One change to one entry of the words the call checks listen for (G-C2), made on Ops >
-    Call words. Layered over `whyb_shared/call_words.json`, which stays the shipped
+    How agents speak. Layered over `whyb_shared/call_words.json`, which stays the shipped
     default: the newest revision of each `entry_key` is in force, and a NULL `value` puts the
     shipped entry back. There is no separate publish step because a save is already
     step-up confirmed and the checks only read words, they say nothing to a caller.

@@ -25994,6 +25994,93 @@
         "title": "DecideStepOut",
         "type": "object"
       },
+      "DecisionIn": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "enum": [
+              "keep",
+              "change",
+              "remove",
+              "undo"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "key": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Key",
+            "type": "string"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "enum": [
+                  "register",
+                  "swap",
+                  "filler",
+                  "number_rule",
+                  "punctuation",
+                  "example",
+                  "opening"
+                ],
+                "type": "string"
+              },
+              {
+                "const": "line",
+                "type": "string"
+              }
+            ],
+            "title": "Kind"
+          },
+          "revision": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revision"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EntryValue"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "kind",
+          "key",
+          "action"
+        ],
+        "title": "DecisionIn",
+        "type": "object"
+      },
+      "DecisionOut": {
+        "additionalProperties": false,
+        "properties": {
+          "item": {
+            "$ref": "#/components/schemas/ReviewItemOut"
+          },
+          "progress": {
+            "$ref": "#/components/schemas/ReviewProgressOut"
+          }
+        },
+        "required": [
+          "item",
+          "progress"
+        ],
+        "title": "DecisionOut",
+        "type": "object"
+      },
       "DeclarationBlockerOut": {
         "additionalProperties": false,
         "properties": {
@@ -29060,6 +29147,17 @@
               }
             ]
           },
+          "revision": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revision"
+          },
           "status": {
             "enum": [
               "approved",
@@ -29091,7 +29189,8 @@
           "origin",
           "value",
           "published_value",
-          "unpublished"
+          "unpublished",
+          "revision"
         ],
         "title": "EntryOut",
         "type": "object"
@@ -34750,6 +34849,62 @@
         "title": "HealthSignalOut",
         "type": "object"
       },
+      "HearHelpOut": {
+        "additionalProperties": false,
+        "properties": {
+          "inr_per_character": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Inr Per Character",
+            "type": "string"
+          },
+          "voice": {
+            "title": "Voice",
+            "type": "string"
+          }
+        },
+        "required": [
+          "voice",
+          "inr_per_character"
+        ],
+        "title": "HearHelpOut",
+        "type": "object"
+      },
+      "HearIn": {
+        "additionalProperties": false,
+        "properties": {
+          "text": {
+            "maxLength": 600,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "HearIn",
+        "type": "object"
+      },
+      "HeardOut": {
+        "additionalProperties": false,
+        "description": "On how many of the calls read agents used the words. For a swap, `calls` is the formal\nword and `instead` the spoken one that should replace it.",
+        "properties": {
+          "calls": {
+            "title": "Calls",
+            "type": "integer"
+          },
+          "instead": {
+            "title": "Instead",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "calls",
+          "instead"
+        ],
+        "title": "HeardOut",
+        "type": "object"
+      },
       "HeatmapCellOut": {
         "additionalProperties": false,
         "properties": {
@@ -39337,6 +39492,10 @@
             "title": "History",
             "type": "array"
           },
+          "in_use": {
+            "title": "In Use",
+            "type": "boolean"
+          },
           "language": {
             "title": "Language",
             "type": "string"
@@ -39360,6 +39519,14 @@
             ],
             "title": "Review",
             "type": "string"
+          },
+          "review_left": {
+            "title": "Review Left",
+            "type": "integer"
+          },
+          "review_total": {
+            "title": "Review Total",
+            "type": "integer"
           },
           "reviewed_by": {
             "anyOf": [
@@ -39402,6 +39569,9 @@
           "total",
           "approved",
           "unpublished_changes",
+          "in_use",
+          "review_total",
+          "review_left",
           "entries",
           "history",
           "publish_confirmation"
@@ -39415,6 +39585,10 @@
           "approved": {
             "title": "Approved",
             "type": "integer"
+          },
+          "in_use": {
+            "title": "In Use",
+            "type": "boolean"
           },
           "language": {
             "title": "Language",
@@ -39435,6 +39609,14 @@
             ],
             "title": "Review",
             "type": "string"
+          },
+          "review_left": {
+            "title": "Review Left",
+            "type": "integer"
+          },
+          "review_total": {
+            "title": "Review Total",
+            "type": "integer"
           },
           "reviewed_by": {
             "anyOf": [
@@ -39476,7 +39658,10 @@
           "reviewed_on",
           "total",
           "approved",
-          "unpublished_changes"
+          "unpublished_changes",
+          "in_use",
+          "review_total",
+          "review_left"
         ],
         "title": "LanguageSummaryOut",
         "type": "object"
@@ -60238,6 +60423,266 @@
         "title": "RetryPolicyOut",
         "type": "object"
       },
+      "ReviewItemOut": {
+        "additionalProperties": false,
+        "properties": {
+          "before": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EntryValue"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "can_remove": {
+            "title": "Can Remove",
+            "type": "boolean"
+          },
+          "draft": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Draft"
+          },
+          "example": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Example"
+          },
+          "heard": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HeardOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "enum": [
+                  "register",
+                  "swap",
+                  "filler",
+                  "number_rule",
+                  "punctuation",
+                  "example",
+                  "opening"
+                ],
+                "type": "string"
+              },
+              {
+                "const": "line",
+                "type": "string"
+              }
+            ],
+            "title": "Kind"
+          },
+          "revision": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revision"
+          },
+          "said_when": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Said When"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "enum": [
+                  "written",
+                  "shipped",
+                  "draft",
+                  "missing",
+                  "platform"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          },
+          "status": {
+            "enum": [
+              "approved",
+              "needs_review",
+              "retired"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EntryValue"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "kind",
+          "key",
+          "status",
+          "value",
+          "before",
+          "said_when",
+          "source",
+          "draft",
+          "example",
+          "heard",
+          "revision",
+          "can_remove"
+        ],
+        "title": "ReviewItemOut",
+        "type": "object"
+      },
+      "ReviewOut": {
+        "additionalProperties": false,
+        "properties": {
+          "calls_days": {
+            "title": "Calls Days",
+            "type": "integer"
+          },
+          "calls_read": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Calls Read"
+          },
+          "hear": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HearHelpOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ReviewItemOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "language": {
+            "title": "Language",
+            "type": "string"
+          },
+          "max_line_chars": {
+            "title": "Max Line Chars",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "progress": {
+            "$ref": "#/components/schemas/ReviewProgressOut"
+          },
+          "suggest": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SuggestHelpOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "language",
+          "name",
+          "items",
+          "progress",
+          "calls_read",
+          "calls_days",
+          "hear",
+          "suggest",
+          "max_line_chars"
+        ],
+        "title": "ReviewOut",
+        "type": "object"
+      },
+      "ReviewProgressOut": {
+        "additionalProperties": false,
+        "properties": {
+          "changed": {
+            "title": "Changed",
+            "type": "integer"
+          },
+          "kept": {
+            "title": "Kept",
+            "type": "integer"
+          },
+          "left": {
+            "title": "Left",
+            "type": "integer"
+          },
+          "removed": {
+            "title": "Removed",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "left",
+          "kept",
+          "changed",
+          "removed"
+        ],
+        "title": "ReviewProgressOut",
+        "type": "object"
+      },
       "RevisionOut": {
         "additionalProperties": false,
         "properties": {
@@ -67242,6 +67687,82 @@
           "status"
         ],
         "title": "SubmitOut",
+        "type": "object"
+      },
+      "SuggestHelpOut": {
+        "additionalProperties": false,
+        "properties": {
+          "about_inr": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "About Inr",
+            "type": "string"
+          }
+        },
+        "required": [
+          "about_inr"
+        ],
+        "title": "SuggestHelpOut",
+        "type": "object"
+      },
+      "SuggestIn": {
+        "additionalProperties": false,
+        "properties": {
+          "key": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Key",
+            "type": "string"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "enum": [
+                  "register",
+                  "swap",
+                  "filler",
+                  "number_rule",
+                  "punctuation",
+                  "example",
+                  "opening"
+                ],
+                "type": "string"
+              },
+              {
+                "const": "line",
+                "type": "string"
+              }
+            ],
+            "title": "Kind"
+          }
+        },
+        "required": [
+          "kind",
+          "key"
+        ],
+        "title": "SuggestIn",
+        "type": "object"
+      },
+      "SuggestionsOut": {
+        "additionalProperties": false,
+        "properties": {
+          "cost_inr": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Cost Inr",
+            "type": "string"
+          },
+          "suggestions": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Suggestions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "suggestions",
+          "cost_inr"
+        ],
+        "title": "SuggestionsOut",
         "type": "object"
       },
       "SummaryOut": {
@@ -76915,6 +77436,17 @@
             "title": "Confirmation",
             "type": "string"
           },
+          "decided": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided"
+          },
           "draft": {
             "anyOf": [
               {
@@ -76967,6 +77499,7 @@
           "offered",
           "waiting",
           "changed_at",
+          "decided",
           "confirmation"
         ],
         "title": "VoiceLineOut",
@@ -124238,6 +124771,209 @@
         "x-whyb-permission": "platform:secrets"
       }
     },
+    "/v1/ops/speaking/{language}/hear": {
+      "post": {
+        "description": "Spoken on our own voice key, which the provider charges per character, and kept: the same words in the same voice are never paid for twice. `{business}` and `{name}` are said as sample names.",
+        "operationId": "hear_line_v1_ops_speaking__language__hear_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "language",
+            "required": true,
+            "schema": {
+              "maxLength": 16,
+              "pattern": "^[a-z]{2,3}-[A-Z]{2}$",
+              "title": "Language",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HearIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "audio/mpeg": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              },
+              "audio/wav": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The preview audio."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Hear one line in a voice agents use in this language",
+        "tags": [
+          "ops"
+        ],
+        "x-whyb-permission": "ops:manage"
+      }
+    },
+    "/v1/ops/speaking/{language}/review": {
+      "get": {
+        "description": "The spoken-style entries and the fixed lines callers hear, as one queue. The call counts are numbers only, over agents' own words on the newest real calls.",
+        "operationId": "read_review_v1_ops_speaking__language__review_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "language",
+            "required": true,
+            "schema": {
+              "maxLength": 16,
+              "pattern": "^[a-z]{2,3}-[A-Z]{2}$",
+              "title": "Language",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "One language's review: every item, the ones real calls used most first",
+        "tags": [
+          "ops"
+        ],
+        "x-whyb-permission": "ops:manage"
+      },
+      "post": {
+        "description": "Writes the working copy only. Nothing reaches a caller until the language is published with `POST /v1/ops/spoken-style/{language}/publish`.",
+        "operationId": "decide_item_v1_ops_speaking__language__review_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "language",
+            "required": true,
+            "schema": {
+              "maxLength": 16,
+              "pattern": "^[a-z]{2,3}-[A-Z]{2}$",
+              "title": "Language",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DecisionIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DecisionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Keep, change, remove or undo one item of a language's review (audited)",
+        "tags": [
+          "ops"
+        ],
+        "x-whyb-permission": "ops:manage"
+      }
+    },
+    "/v1/ops/speaking/{language}/suggest": {
+      "post": {
+        "description": "Our Gemini, asked with the line and nothing about any client or caller. The answer is an offer: nothing is saved.",
+        "operationId": "suggest_item_v1_ops_speaking__language__suggest_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "language",
+            "required": true,
+            "schema": {
+              "maxLength": 16,
+              "pattern": "^[a-z]{2,3}-[A-Z]{2}$",
+              "title": "Language",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SuggestIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuggestionsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Up to three other natural ways to say one item (our own AI spend)",
+        "tags": [
+          "ops"
+        ],
+        "x-whyb-permission": "ops:manage"
+      }
+    },
     "/v1/ops/spoken-style": {
       "get": {
         "operationId": "list_spoken_styles_v1_ops_spoken_style_get",
@@ -124361,7 +125097,7 @@
     },
     "/v1/ops/spoken-style/{language}/publish": {
       "post": {
-        "description": "Every entry change of this language so far becomes what prompts, starters and the script writer read, stamped with the reviewer's name, and every live agent is republished with it (live apply, scope platform). Requires `X-Confirm-Action: publish_spoken_style:<language>`.",
+        "description": "Every entry change of this language so far becomes what prompts, starters and the script writer read, every line decided in the review becomes what callers hear, stamped with the reviewer's name, and every live agent is republished with it (live apply, scope platform). Requires `X-Confirm-Action: publish_spoken_style:<language>`.",
         "operationId": "publish_spoken_style_v1_ops_spoken_style__language__publish_post",
         "parameters": [
           {

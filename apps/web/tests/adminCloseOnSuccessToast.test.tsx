@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { ADMIN_ME_PATH, type AdminMe } from "@/app/admin/access";
 import CallMistakesPage from "@/app/admin/ops/call-mistakes/page";
-import CallWordsPage from "@/app/admin/ops/call-words/page";
+import { ListeningSection } from "@/app/admin/ops/how-agents-speak/ListeningSection";
 import { CallLinesPanel } from "@/app/admin/tenants/[tenantId]/numbers/CallLinesPanel";
 import { ToastProvider } from "@/components/arc/toast";
 import {
@@ -70,9 +70,9 @@ describe("an admin dialog that closes on success still says it worked", () => {
     expect(await screen.findByText("Marked fixed")).toBeTruthy();
   });
 
-  it("Ops > Call words: Save toasts after the editor closes", async () => {
+  it("How agents speak: a saved word list toasts after the editor closes", async () => {
     const PRICING = `${CALL_WORDS_PATH}/detection.topic.pricing`;
-    renderAdminPage(<ToastProvider>{<CallWordsPage />}</ToastProvider>, {
+    renderAdminPage(<ToastProvider>{<ListeningSection enabled />}</ToastProvider>, {
       [ADMIN_ME_PATH]: OPERATOR,
       [CALL_WORDS_PATH]: CALL_WORDS,
       [PRICING]: PRICING_DETAIL,

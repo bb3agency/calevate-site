@@ -93,16 +93,20 @@ ADMIN_CONSOLE_GETS: dict[str, str] = {
     ),
     "/v1/ops/voice-lines": (
         "what our own call loop says when a call goes wrong (D-1119), written by the founder on "
-        "Ops > Call lines: platform-wide, never a client screen"
+        "Ops > How agents speak: platform-wide, never a client screen"
     ),
     "/v1/ops/spoken-style": (
         "the platform's spoken-style table under the founder's review (D-744): how agents "
         "speak each language, platform-wide, never a client screen"
     ),
+    "/v1/ops/speaking/{language}/review": (
+        "the review of those words one at a time (D-1137), with how many calls used each: "
+        "platform-wide counts, never a client screen"
+    ),
     **dict.fromkeys(
         ("/v1/ops/call-words", "/v1/ops/call-words/{key}"),
         "the words the platform's call checks listen for (G-C2), edited by the founder "
-        "on Ops > Call words: platform-wide, never a client screen",
+        "on Ops > How agents speak: platform-wide, never a client screen",
     ),
     # The blind voice comparison (D-946): platform tables of our own and our own keys,
     # admin console only. No client screen shows any of it.

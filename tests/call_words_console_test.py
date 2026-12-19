@@ -1,4 +1,4 @@
-"""Ops > Call words, end to end against the database (G-C2).
+"""Ops > How agents speak, end to end against the database (G-C2).
 
 1. Only `ops:manage` reads it; a save takes the step-up string bound to the entry.
 2. Every entry of `call_words.json` is listed, with what the founder is asked to write.

@@ -2,15 +2,14 @@ import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { ADMIN_ME_PATH, type AdminMe } from "@/app/admin/access";
-import CallWordsPage from "@/app/admin/ops/call-words/page";
-import { entryName } from "@/app/admin/ops/call-words/CallWordsScreen";
+import { ListeningSection, entryName } from "@/app/admin/ops/how-agents-speak/ListeningSection";
 import { CALL_WORDS_PATH, textToValue, valueToText } from "@/lib/api/callWords";
 
 import { CALL_WORDS, PRICING_DETAIL } from "./fixtures/callWords";
 import { renderAdminPage } from "./harness";
 
 /**
- * Ops > Call words (G-C2). What the screen must get right, worst failure first:
+ * How agents speak, Advanced (G-C2). What the screen must get right, worst failure first:
  *
  * 1. A save sends the whole list in its shipped shape with the server's own confirmation.
  * 2. "Use the shipped words" sends null, and only an edited list offers it.
@@ -22,13 +21,6 @@ const SUPERADMIN: AdminMe = {
   realm: "admin",
   role: "superadmin",
   permissions: ["ops:manage", "admin:tenants"],
-};
-
-const OPERATOR: AdminMe = {
-  user_id: "0192f0aa-7777-7000-8000-0000000000e2",
-  realm: "admin",
-  role: "operator",
-  permissions: ["admin:tenants", "org:read"],
 };
 
 const PRICING = `${CALL_WORDS_PATH}/detection.topic.pricing`;
@@ -51,9 +43,9 @@ function confirmHeader(call: { headers?: Record<string, string> } | undefined): 
   return Object.entries(call?.headers ?? {}).find(([name]) => name.toLowerCase() === "x-confirm-action")?.[1];
 }
 
-describe("Ops > Call words", () => {
+describe("How agents speak, Advanced", () => {
   it("opens on the lists that need the founder's words, grouped by what reads them", async () => {
-    renderAdminPage(<CallWordsPage />, routes());
+    renderAdminPage(<ListeningSection enabled />, routes());
     expect(await screen.findByText("1 list needs your words")).toBeTruthy();
     expect(screen.getByText("Questions to answer")).toBeTruthy();
     expect(screen.getByText("stalls")).toBeTruthy();
@@ -65,7 +57,7 @@ describe("Ops > Call words", () => {
   });
 
   it("keeps a list being written while another is looked for", async () => {
-    renderAdminPage(<CallWordsPage />, routes());
+    renderAdminPage(<ListeningSection enabled />, routes());
     fireEvent.click(await screen.findByRole("button", { name: "Edit: stalls" }));
     fireEvent.change(screen.getByRole("textbox", { name: /^Words/ }), { target: { value: "half a wo" } });
     fireEvent.change(screen.getByLabelText("Find a list"), { target: { value: "not now" } });
@@ -76,7 +68,7 @@ describe("Ops > Call words", () => {
     // `asked_for` is the shipped file's request, which a save never changes. The pricing
     // list was edited, so it is not waiting: no pill, not in the count, not in the default
     // view, and its request is still readable as what was asked.
-    renderAdminPage(<CallWordsPage />, routes());
+    renderAdminPage(<ListeningSection enabled />, routes());
     await screen.findByText("1 list needs your words");
     expect(screen.queryByText("topic pricing")).toBeNull();
     fireEvent.change(screen.getByLabelText("Show"), { target: { value: "edited" } });
@@ -86,7 +78,7 @@ describe("Ops > Call words", () => {
   });
 
   it("saves a list as one word per line with the server's confirmation string", async () => {
-    const page = renderAdminPage(<CallWordsPage />, routes());
+    const page = renderAdminPage(<ListeningSection enabled />, routes());
     await screen.findByText("1 list needs your words");
     fireEvent.change(screen.getByLabelText("Show"), { target: { value: "all" } });
     fireEvent.click(screen.getByRole("button", { name: "Edit: topic pricing" }));
@@ -102,7 +94,7 @@ describe("Ops > Call words", () => {
   });
 
   it("puts the shipped words back with null, offered only on an edited list", async () => {
-    const page = renderAdminPage(<CallWordsPage />, routes());
+    const page = renderAdminPage(<ListeningSection enabled />, routes());
     fireEvent.click(await screen.findByRole("button", { name: "Edit: stalls" }));
     expect(screen.queryByRole("button", { name: "Use the shipped words" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
@@ -116,7 +108,7 @@ describe("Ops > Call words", () => {
   });
 
   it("refuses to send a table that is not JSON, and says why", async () => {
-    const page = renderAdminPage(<CallWordsPage />, routes());
+    const page = renderAdminPage(<ListeningSection enabled />, routes());
     await screen.findByText("1 list needs your words");
     fireEvent.change(screen.getByLabelText("Show"), { target: { value: "all" } });
     fireEvent.click(screen.getByRole("button", { name: "Edit: not now" }));
@@ -124,12 +116,6 @@ describe("Ops > Call words", () => {
     expect(screen.getByText(/not valid JSON/)).toBeTruthy();
     expect((screen.getByRole("button", { name: "Save" }) as HTMLButtonElement).disabled).toBe(true);
     expect(page.calls.some((c) => c.method === "PUT")).toBe(false);
-  });
-
-  it("tells a session without ops:manage that it may not change the words", async () => {
-    renderAdminPage(<CallWordsPage />, routes({ [ADMIN_ME_PATH]: OPERATOR }));
-    expect(await screen.findByText(/change the words the call checks listen for/)).toBeTruthy();
-    expect(screen.queryByLabelText("Show")).toBeNull();
   });
 
   it("round-trips each shape through the editor's text box", () => {

@@ -435,7 +435,7 @@ Admin tools are flat. With a client's account open, every client READ tool (e.g.
 | ops/healer | Post a status update | (none) | confirm | MISSING |
 | ops/maintenance | Schedule / amend / cancel / end maintenance | (none) | confirm | MISSING |
 | ops/reply-times | "How fast are replies?" | (none) | read | MISSING |
-| ops/spoken-style | Change / publish spoken style | (none) | confirm | MISSING |
+| ops/how-agents-speak | Review, change and publish words and lines | (none) | confirm | MISSING |
 | ops/voices | "Which voices are hosted?" | admin_voices | read | COVERED |
 | ops/voices | Enable / disable / archive a voice | admin_voice_set | confirm | COVERED |
 | ops/voices | Clone a voice / delete a clone / record consent | screen only | - | NEVER (voice owner's consent record and audio upload) |

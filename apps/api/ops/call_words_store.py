@@ -1,6 +1,6 @@
 """The founder's edits to the words the call checks listen for (G-C2) and to the lines of
-Ops > Call lines (D-1119), and the refresh that installs them into `whyb_shared.call_words` and
-`whyb_shared.spoken_lines` in every API and worker process.
+Ops > How agents speak (D-1119), and the refresh that installs them into
+`whyb_shared.call_words` and `whyb_shared.spoken_lines` in every API and worker process.
 
 One append-only table (`ops/models.CallWordRevision`). The newest revision of each entry is
 in force; a NULL value puts the shipped entry back. `version()` is the row count with the
@@ -16,6 +16,9 @@ The saving route also refreshes its own process after commit.
 
 One table and one refresh for both, because a saved line is the same record: a key, what the
 founder wrote, who and when. A line's key starts `voice_lines.`, which no word list's does.
+
+A third kind of row is never installed: the founder's decision on a line in the language review
+(`ops/line_review`), keyed `line_review.`, which waits there until the language is published.
 """
 
 from __future__ import annotations
@@ -40,6 +43,9 @@ HISTORY_LIMIT = 20
 
 #: What the key of a line starts with: `voice_lines.<line>.<language tag>`.
 LINES: Final = "voice_lines."
+
+#: What the key of a decision on a line starts with: `line_review.<line>.<language tag>`.
+LINE_REVIEWS: Final = "line_review."
 
 #: The `version()` this process installed, or None before the first read.
 _installed: tuple[int, int] | None = None
@@ -137,12 +143,26 @@ def overrides(revisions: dict[str, Revision]) -> dict[str, Any]:
     return {
         key: r.value
         for key, r in revisions.items()
-        if r.value is not None and not key.startswith(LINES)
+        if r.value is not None and not key.startswith((LINES, LINE_REVIEWS))
     }
 
 
 def line_key(line: str, language: str) -> str:
     return f"{LINES}{line}.{language}"
+
+
+def line_review_key(line: str, language: str) -> str:
+    return f"{LINE_REVIEWS}{line}.{language}"
+
+
+def line_decision(revisions: dict[str, Revision], line: str, language: str) -> Revision | None:
+    """The review's decision on a line, while it stands: not undone, and newer than the last time
+    the line was saved on its own, which replaces it."""
+    decision = revisions.get(line_review_key(line, language))
+    saved = revisions.get(line_key(line, language))
+    if decision is None or decision.value is None:
+        return None
+    return decision if saved is None or decision.seq > saved.seq else None
 
 
 def written_lines(revisions: dict[str, Revision]) -> dict[tuple[str, str], str]:
@@ -195,11 +215,14 @@ def reset_for_test() -> None:
 __all__ = [
     "HISTORY_LIMIT",
     "LINES",
+    "LINE_REVIEWS",
     "Revision",
     "add_revision",
     "history",
     "latest",
+    "line_decision",
     "line_key",
+    "line_review_key",
     "overrides",
     "refresh_call_words",
     "reset_for_test",

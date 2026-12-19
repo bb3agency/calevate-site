@@ -636,7 +636,7 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "Wait for an unfinished sentence",
         "Extra listening when the caller stops mid-sentence.",
         _OWN_LOOP,
-        details="The words a sentence cannot end on are under Ops, Call words.",
+        details="The words a sentence cannot end on are under Ops, How agents speak.",
     ),
     "own_loop_number_wait_ms": _m(
         "voice-engine",

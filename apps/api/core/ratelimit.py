@@ -480,6 +480,9 @@ RULES: tuple[Rule, ...] = (
     # A work's first words, spoken in parts on the same key under the same daily cap.
     Rule("/v1/agents/*/first-words", "costly", _m("POST")),
     Rule("/v1/ops/secrets/*/test", "costly", _m("POST")),
+    # The language review's two paid helps: a clip spoken on our voice key, a model call.
+    Rule("/v1/ops/speaking/*/hear", "costly", _m("POST")),
+    Rule("/v1/ops/speaking/*/suggest", "costly", _m("POST")),
     Rule("/v1/ops/secrets/kek/rewrap", "costly", _m("POST")),
 )
 

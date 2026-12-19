@@ -179,7 +179,7 @@ layers stay within their 14 Oct size (the three-language cap below):
   sounds, never words to copy:" and two short exchanges (`prompt_examples` in
   `spoken_style.json`, founder approved 14 Oct 2026; `spoken_style.prompt_example_line`).
   Only a block marked `founder_approved` is quoted; it is edited in the file, not on Ops >
-  Spoken style. Extra languages get no examples, and the prompt quotes four fillers per
+  How agents speak. Extra languages get no examples, and the prompt quotes four fillers per
   language instead of six, so the three-language platform layers stay within their 14 Oct
   size.
 

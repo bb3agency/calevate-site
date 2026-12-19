@@ -224,7 +224,7 @@ _FALLBACK_LANGUAGE: Final = get_language("english_india").bcp47
 #: somebody is being rung — and never "they know why you are calling", which only the warm
 #: hand-over keeps.
 def handover_lines() -> dict[str, str]:
-    """Read where it is said: the founder writes over it on Ops > Call lines."""
+    """Read where it is said: the founder writes over it on Ops > How agents speak."""
     return spoken_lines.lines("handover")
 
 

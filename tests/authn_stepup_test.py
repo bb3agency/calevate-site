@@ -633,6 +633,19 @@ _OPS_WRITES_WITHOUT_STEP_UP = {
         "screen's primary action, repeated entry by entry through a review of a hundred-odd "
         "words, and it is audited and undone by the next change."
     ),
+    ("apps/api/ops/speak_review_routes.py", "decide_item"): (
+        "keeps, changes, removes or undoes ONE item of a language's review (D-1137), in the same "
+        "working copy as `change_entry` above and for its reason: it reaches no agent and no "
+        "call until the step-up-gated publish, and it is audited and undone with one press."
+    ),
+    ("apps/api/ops/speak_review_routes.py", "hear_line"): (
+        "speaks one line of at most 200 characters on our own voice key and keeps the clip, so "
+        "the same words are paid for once (D-1137). It saves nothing and reaches no agent or call."
+    ),
+    ("apps/api/ops/speak_review_routes.py", "suggest_item"): (
+        "asks our own model for other wordings of one platform line (D-1137), bounded by the "
+        "platform AI brake and metered to us. It saves nothing and reaches no agent or call."
+    ),
     # The blind voice comparison (D-946).
     ("apps/api/ops/voice_comparison_routes.py", "post_round"): (
         "starts a listening round: rows in two platform tables of our own, read by operators "

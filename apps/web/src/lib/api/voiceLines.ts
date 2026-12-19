@@ -1,5 +1,5 @@
 /**
- * Ops > Call lines (D-1119): the fixed lines agents and our own call loop say.
+ * Ops > How agents speak, Lines callers hear (D-1119): the fixed lines agents and our own call loop say.
  *
  *   GET /v1/ops/voice-lines                    every line in every language
  *   PUT /v1/ops/voice-lines/{line}/{language}  save one, or put the shipped line back (step-up)
@@ -13,6 +13,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { adminSession, confirmedAdminRequest } from "./admin";
 import { apiRequest } from "./client";
 import type { components } from "./schema";
+import { speakingKeys } from "./speaking";
+import { spokenStyleKeys } from "./spokenStyle";
 
 type Schemas = components["schemas"];
 
@@ -51,6 +53,11 @@ export function useChangeVoiceLine() {
         { method: "PUT", body: { text }, confirmAction: confirmation },
         "Changing a line callers hear word for word.",
       ),
-    onSuccess: (lines) => client.setQueryData(voiceLinesKey, lines),
+    onSuccess: (lines) => {
+      client.setQueryData(voiceLinesKey, lines);
+      // A saved line is one less to check in its language's review.
+      void client.invalidateQueries({ queryKey: spokenStyleKeys.all });
+      void client.invalidateQueries({ queryKey: speakingKeys.all });
+    },
   });
 }

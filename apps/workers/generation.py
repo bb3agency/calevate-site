@@ -112,6 +112,9 @@ TASKS: Final[Mapping[str, TaskSettings]] = MappingProxyType(
         "step_frame": _draft("the frame around a script's steps", 0.3),
         "step_parts": _draft("fixes lines outside the steps one by one", 0.3),
         "business_copy": _draft("the examples screens show this business", 0.4),
+        "spoken_suggest": _draft(
+            "other natural ways to say one of our lines; three that differ is the point", 0.7
+        ),
         "opening_line": _draft("the agent's opening line in its own words", 0.5),
         "step_words": _draft(
             "one step's spoken lines; variety keeps steps from sounding alike", 0.6

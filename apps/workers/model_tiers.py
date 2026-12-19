@@ -97,6 +97,9 @@ MODEL_CALLS: Final[Mapping[str, ModelCall]] = MappingProxyType(
         "business_copy_requested": ModelCall(
             "standard", "a new account, an owner asking Pip, or an operator asking"
         ),
+        "spoken_suggest": ModelCall(
+            "standard", "an operator pressed Suggest on one line of the language review"
+        ),
         "document_ocr": ModelCall(
             "standard", "the owner uploaded a photo and watches it become knowledge"
         ),

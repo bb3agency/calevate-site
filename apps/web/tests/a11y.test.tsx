@@ -9,6 +9,7 @@ import {
 } from "./engineSwitchFixture";
 import { OPS_INR_LLM_PRICES } from "./fixtures/opsInrLlmPrices";
 import { STYLE_LIST, TELUGU_STYLE } from "./fixtures/spokenStyle";
+import { TELUGU_REVIEW } from "./fixtures/speaking";
 import { CALL_WORDS } from "./fixtures/callWords";
 import { VOICE_LINES } from "./fixtures/voiceLines";
 import {
@@ -91,9 +92,8 @@ import { DAILY_SUMMARY_PATH } from "@/lib/api/proof";
 import { ALERTS_PAGE_READS } from "./fixtures/alertPreferences";
 import KitPage from "@/app/admin/ops/kit/page";
 import WhatsAppAdminPage from "@/app/admin/ops/whatsapp/page";
-import SpokenStylePage from "@/app/admin/ops/spoken-style/page";
-import CallLinesPage from "@/app/admin/ops/call-lines/page";
-import CallWordsPage from "@/app/admin/ops/call-words/page";
+import HowAgentsSpeakPage from "@/app/admin/ops/how-agents-speak/page";
+import { ReviewScreen } from "@/app/admin/ops/how-agents-speak/review/ReviewScreen";
 import VoicesPage from "@/app/admin/ops/voices/page";
 import VoiceComparisonPage from "@/app/admin/ops/voice-comparison/page";
 import OperatorsPage from "@/app/admin/operators/page";
@@ -5416,11 +5416,11 @@ const ADMIN_SCREENS: Screen[] = [
     },
   },
   {
-    // Ops > Spoken style (D-744): one entry of every kind and every status, so the chips,
-    // the retired row, the example lines and the publish form are all swept.
-    file: "admin/ops/spoken-style/page.tsx",
+    // Ops > How agents speak (D-1137): the languages, and the four folds with an entry of every
+    // kind and status, a line of each source and a list of each shape inside them.
+    file: "admin/ops/how-agents-speak/page.tsx",
     realm: "admin",
-    element: () => <SpokenStylePage />,
+    element: () => <HowAgentsSpeakPage />,
     routes: {
       "/v1/admin/me": {
         ...ADMIN_ME,
@@ -5428,33 +5428,22 @@ const ADMIN_SCREENS: Screen[] = [
       },
       "/v1/ops/spoken-style": STYLE_LIST,
       "/v1/ops/spoken-style/te-IN": TELUGU_STYLE,
-    },
-  },
-  {
-    // Ops > Call words (G-C2): a list of each shape, one waiting for the founder's
-    // words and one edited, so both pills, the notice and the filters are swept.
-    file: "admin/ops/call-words/page.tsx",
-    realm: "admin",
-    element: () => <CallWordsPage />,
-    routes: {
-      "/v1/admin/me": {
-        ...ADMIN_ME,
-        permissions: [...ADMIN_ME.permissions, "ops:manage"],
-      },
+      "/v1/ops/voice-lines": VOICE_LINES,
       "/v1/ops/call-words": CALL_WORDS,
     },
   },
   {
-    // Ops > Call lines (D-1119): a line of each source, so every pill and note is swept.
-    file: "admin/ops/call-lines/page.tsx",
+    // The language review: one item with its counts, both helps, and every action.
+    file: "admin/ops/how-agents-speak/review/[language]/page.tsx",
     realm: "admin",
-    element: () => <CallLinesPage />,
+    element: () => <ReviewScreen language="te-IN" />,
     routes: {
       "/v1/admin/me": {
         ...ADMIN_ME,
         permissions: [...ADMIN_ME.permissions, "ops:manage"],
       },
-      "/v1/ops/voice-lines": VOICE_LINES,
+      "/v1/ops/spoken-style/te-IN": TELUGU_STYLE,
+      "/v1/ops/speaking/te-IN/review": TELUGU_REVIEW,
     },
   },
   {

@@ -1,67 +1,74 @@
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import { ADMIN_ME_PATH, type AdminMe } from "@/app/admin/access";
-import SpokenStylePage from "@/app/admin/ops/spoken-style/page";
-import { textToTurns, turnsToText } from "@/app/admin/ops/spoken-style/SpokenStyleScreen";
+import { StyleEntries, textToTurns, turnsToText } from "@/app/admin/ops/how-agents-speak/StyleEntries";
 import { SPOKEN_STYLE_PATH, reviewStamp } from "@/lib/api/spokenStyle";
 
-import { STYLE_LIST, TELUGU_STYLE } from "./fixtures/spokenStyle";
+import { TELUGU_STYLE } from "./fixtures/spokenStyle";
 import { renderAdminPage } from "./harness";
 
 /**
- * Ops > Spoken style (D-744). What the screen must get right, worst failure first:
+ * How agents speak, the words (D-744). What the screen must get right, worst failure first:
  *
- * 1. Publishing sends the server's own confirmation string; nothing else carries one.
- * 2. Approve, edit and retire send exactly the entry they name.
- * 3. The stamp says who reviewed it and when, and a refused session is told so.
+ * 1. Keep, edit, remove and add send exactly the entry they name, with no confirmation.
+ * 2. Every kind of entry is here, and one can be found in a long list.
  */
 
-const SUPERADMIN: AdminMe = {
-  user_id: "0192f0aa-7777-7000-8000-0000000000e1",
-  realm: "admin",
-  role: "superadmin",
-  permissions: ["ops:manage", "admin:tenants"],
-};
-
-const OPERATOR: AdminMe = {
-  user_id: "0192f0aa-7777-7000-8000-0000000000e2",
-  realm: "admin",
-  role: "operator",
-  permissions: ["admin:tenants", "org:read"],
-};
-
+const EVERY = ["register", "swap", "filler", "number_rule", "punctuation", "example", "opening"] as const;
 const LANGUAGE_PATH = `${SPOKEN_STYLE_PATH}/te-IN`;
 
 function routes(extra: Record<string, unknown> = {}) {
   return {
-    [ADMIN_ME_PATH]: SUPERADMIN,
-    [SPOKEN_STYLE_PATH]: STYLE_LIST,
     [LANGUAGE_PATH]: TELUGU_STYLE,
     [`POST ${LANGUAGE_PATH}/entries`]: TELUGU_STYLE,
-    [`POST ${LANGUAGE_PATH}/publish`]: TELUGU_STYLE,
     ...extra,
   };
 }
 
-describe("Ops > Spoken style", () => {
-  it("shows the stamp, the counts and every kind of entry", async () => {
-    renderAdminPage(<SpokenStylePage />, routes());
-    expect((await screen.findAllByText(/Reviewed by Sri on 11 Oct 2026/)).length).toBe(2);
-    expect(screen.getByText(/2 of 6 entries approved/)).toBeTruthy();
-    // Opens on what still needs review; the rest are one press away.
-    expect(screen.queryByText("Retired")).toBeNull();
-    fireEvent.click(await screen.findByRole("radio", { name: /^All entries/ }));
+describe("How agents speak, the words", () => {
+  it("shows every kind of entry it is given, and only what is left when asked", () => {
+    renderAdminPage(<StyleEntries view={TELUGU_STYLE} kinds={EVERY} />, routes());
     expect(screen.getByText("ధన్యవాదాలు → thanks అండి", { exact: false })).toBeTruthy();
     expect(screen.getByText("Formal word, and what people say")).toBeTruthy();
     expect(screen.getByText("Example exchanges")).toBeTruthy();
-    expect(screen.getAllByText("Needs review").length).toBe(4);
-    expect(screen.getByText("Retired")).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: /^Keep/ }).length).toBe(4);
+    expect(screen.getByText("Removed")).toBeTruthy();
+    fireEvent.click(screen.getByRole("radio", { name: /^Not checked/ }));
+    expect(screen.queryByText("Removed")).toBeNull();
+    expect(screen.getAllByRole("listitem")).toHaveLength(4);
+  });
+
+  it("adds a word, and finds one in a long list", async () => {
+    const swaps = Array.from({ length: 30 }, (_, n) => ({
+      ...TELUGU_STYLE.entries[1],
+      key: `formal ${n}`,
+      value: { formal: `formal ${n}`, spoken: `said ${n}`, in_prompt: false },
+    }));
+    const page = renderAdminPage(
+      <StyleEntries view={{ ...TELUGU_STYLE, entries: swaps }} kinds={["swap"]} />,
+      routes(),
+    );
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "said 17" } });
+    expect(screen.getAllByRole("listitem")).toHaveLength(1);
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "nothing" } });
+    expect(screen.getByText("Nothing matches.")).toBeTruthy();
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "" } });
+    fireEvent.click(screen.getByRole("button", { name: /^Add/ }));
+    fireEvent.change(screen.getByLabelText("Formal word"), { target: { value: "purchase" } });
+    fireEvent.change(screen.getByLabelText(/^What people say/), { target: { value: "buy" } });
+    fireEvent.click(screen.getByRole("button", { name: "Add" }));
+    await waitFor(() => expect(page.calls.some((c) => c.method === "POST")).toBe(true));
+    expect(JSON.parse(page.calls.find((c) => c.method === "POST")?.body ?? "{}")).toEqual({
+      kind: "swap",
+      action: "add",
+      key: null,
+      value: { formal: "purchase", spoken: "buy", in_prompt: false },
+    });
   });
 
   it("approves and retires exactly the entry named", async () => {
-    const page = renderAdminPage(<SpokenStylePage />, routes());
-    fireEvent.click(await screen.findByRole("button", { name: /^Approve: సరే అండి/ }));
+    const page = renderAdminPage(<StyleEntries view={TELUGU_STYLE} kinds={EVERY} />, routes());
+    fireEvent.click(await screen.findByRole("button", { name: /^Keep: సరే అండి/ }));
     await waitFor(() =>
       expect(page.calls.some((c) => c.method === "POST" && c.path.endsWith("/entries"))).toBe(true),
     );
@@ -76,11 +83,10 @@ describe("Ops > Spoken style", () => {
   });
 
   it("edits a swap's spoken word and keeps its formal word as the key", async () => {
-    const page = renderAdminPage(<SpokenStylePage />, routes());
-    fireEvent.click(await screen.findByRole("radio", { name: /^All entries/ }));
+    const page = renderAdminPage(<StyleEntries view={TELUGU_STYLE} kinds={EVERY} />, routes());
     fireEvent.click(await screen.findByRole("button", { name: /^Edit: ధన్యవాదాలు/ }));
     fireEvent.change(screen.getByLabelText(/^What people say/), { target: { value: "thank you అండి" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save and approve" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() =>
       expect(page.calls.some((c) => c.method === "POST" && c.path.endsWith("/entries"))).toBe(true),
     );
@@ -94,34 +100,15 @@ describe("Ops > Spoken style", () => {
   });
 
   it("edits a filler with its slow-reply tick", async () => {
-    const page = renderAdminPage(<SpokenStylePage />, routes());
+    const page = renderAdminPage(<StyleEntries view={TELUGU_STYLE} kinds={EVERY} />, routes());
     fireEvent.click(await screen.findByRole("button", { name: /^Edit: సరే అండి/ }));
     fireEvent.click(screen.getByLabelText("Say this while a reply is slow"));
-    fireEvent.click(screen.getByRole("button", { name: "Save and approve" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() =>
       expect(page.calls.some((c) => c.method === "POST" && c.path.endsWith("/entries"))).toBe(true),
     );
     const edit = page.calls.find((c) => c.method === "POST" && c.path.endsWith("/entries"));
     expect(JSON.parse(edit?.body ?? "{}").value).toMatchObject({ text: "సరే అండి", thinking: true });
-  });
-
-  it("publishes with the reviewer's name and the server's confirmation string", async () => {
-    const page = renderAdminPage(<SpokenStylePage />, routes());
-    fireEvent.change(await screen.findByLabelText(/^Reviewed by/), { target: { value: "Sri" } });
-    fireEvent.click(screen.getByRole("button", { name: "Publish to live agents" }));
-    await waitFor(() => expect(page.calls.some((c) => c.path.endsWith("/publish"))).toBe(true));
-    const publish = page.calls.find((c) => c.path.endsWith("/publish"));
-    expect(JSON.parse(publish?.body ?? "{}")).toEqual({ reviewer_name: "Sri", note: null });
-    const header = Object.entries(publish?.headers ?? {}).find(
-      ([name]) => name.toLowerCase() === "x-confirm-action",
-    );
-    expect(header?.[1]).toBe("publish_spoken_style:te-IN");
-  });
-
-  it("tells a session without ops:manage that it may not review", async () => {
-    renderAdminPage(<SpokenStylePage />, routes({ [ADMIN_ME_PATH]: OPERATOR }));
-    expect(await screen.findByText(/review how agents speak/)).toBeTruthy();
-    expect(screen.queryByLabelText(/^Reviewed by/)).toBeNull();
   });
 
   it("round-trips an example's lines", () => {

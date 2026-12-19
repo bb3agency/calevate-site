@@ -1,7 +1,7 @@
 import type { LanguageStyle, SpokenStyleList } from "@/lib/api/spokenStyle";
 
 /**
- * Ops > Spoken style (D-744): one language with one entry of every kind and every status,
+ * Ops > How agents speak (D-744): one language with one entry of every kind and every status,
  * so a sweep covers each piece of markup the review screen paints.
  */
 export const TELUGU_STYLE: LanguageStyle = {
@@ -14,6 +14,9 @@ export const TELUGU_STYLE: LanguageStyle = {
   total: 6,
   approved: 2,
   unpublished_changes: 1,
+  in_use: true,
+  review_total: 8,
+  review_left: 5,
   publish_confirmation: "publish_spoken_style:te-IN",
   history: [
     {
@@ -33,6 +36,7 @@ export const TELUGU_STYLE: LanguageStyle = {
       value: { text: "Everyday spoken Telugu, neutral for both Telangana and Andhra." },
       published_value: { text: "Everyday spoken Telugu, neutral for both Telangana and Andhra." },
       unpublished: false,
+      revision: null,
     },
     {
       kind: "swap",
@@ -42,6 +46,7 @@ export const TELUGU_STYLE: LanguageStyle = {
       value: { formal: "ధన్యవాదాలు", spoken: "thanks అండి", in_prompt: true },
       published_value: { formal: "ధన్యవాదాలు", spoken: "thanks అండి", in_prompt: true },
       unpublished: true,
+      revision: 4,
     },
     {
       kind: "swap",
@@ -51,6 +56,7 @@ export const TELUGU_STYLE: LanguageStyle = {
       value: null,
       published_value: { formal: "ధర", spoken: "price", in_prompt: false },
       unpublished: false,
+      revision: null,
     },
     {
       kind: "filler",
@@ -60,6 +66,7 @@ export const TELUGU_STYLE: LanguageStyle = {
       value: { text: "సరే అండి", use: "Acknowledging what the caller said." },
       published_value: { text: "సరే అండి", use: "Acknowledging what the caller said." },
       unpublished: false,
+      revision: null,
     },
     {
       kind: "number_rule",
@@ -69,6 +76,7 @@ export const TELUGU_STYLE: LanguageStyle = {
       value: { text: 'Prices in English words: "one twenty rupees".' },
       published_value: { text: 'Prices in English words: "one twenty rupees".' },
       unpublished: false,
+      revision: null,
     },
     {
       kind: "example",
@@ -83,6 +91,7 @@ export const TELUGU_STYLE: LanguageStyle = {
       },
       published_value: null,
       unpublished: false,
+      revision: null,
     },
     {
       kind: "opening",
@@ -92,6 +101,7 @@ export const TELUGU_STYLE: LanguageStyle = {
       value: { text: "నమస్కారం అండి, {business} కి call చేసినందుకు thanks." },
       published_value: { text: "నమస్కారం అండి, {business} కి call చేసినందుకు thanks." },
       unpublished: false,
+      revision: null,
     },
   ],
 };
@@ -108,6 +118,9 @@ export const STYLE_LIST: SpokenStyleList = {
       total: 6,
       approved: 2,
       unpublished_changes: 1,
+      in_use: true,
+      review_total: 8,
+      review_left: 5,
     },
     {
       language: "hi-IN",
@@ -119,6 +132,9 @@ export const STYLE_LIST: SpokenStyleList = {
       total: 40,
       approved: 0,
       unpublished_changes: 0,
+      in_use: true,
+      review_total: 47,
+      review_left: 47,
     },
   ],
 };

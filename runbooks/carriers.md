@@ -28,7 +28,7 @@ The steps only a person can take are gathered in `plivo-founder-checklist.md`.
    address and attach each number to it. If somebody deletes or edits it, it is put right the next time a
    number is attached. The application also carries a **fallback answer address**: when our answer
    address errors or is too slow, Plivo asks it, and the caller is put through to their business's phone
-   where one is set, or hears the "trouble" line (Ops > Call lines, English) and is hung up on. Every use
+   where one is set, or hears the "trouble" line (Ops > How agents speak, English) and is hung up on. Every use
    pages `voice_answer_fallback_used`. An application made before the fallback existed gets it the next
    time a number is rented or attached; to give it at once, attach any number again.
 6. **Plivo signs every request it sends us**, with the Auth Token (plivo.com/docs/voice/concepts/

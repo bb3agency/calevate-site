@@ -533,6 +533,7 @@ export const TOPIC_FAMILIES: Record<LiveTopic, readonly string[]> = {
     "admin/ops/rate-card",
     "admin/ops/secrets",
     "admin/ops/spoken-style",
+    "admin/ops/speaking",
     "admin/ops/call-words",
     "admin/ops/voice-lines",
     "admin/ops/voices",

@@ -32,7 +32,7 @@ MAX_LABEL_WORDS: Final = 5
 #: Words many unrelated labels share ("Phone Type" / "Call Type", "Payment Status" /
 #: "Installation Status"), so sharing one says nothing about two details overlapping, and a
 #: label made only of them names nothing ("Customer Details", "Additional Notes"). The
-#: founder's list (`call_words.json`), editable on Ops > Call words.
+#: founder's list (`call_words.json`), editable on Ops > How agents speak.
 _GENERIC_WORDS: Final = Live(lambda: frozenset(words("draft_checks.GENERIC_WORDS")))
 
 #: What the redaction pass writes in place of a phone number (`redaction.PHONE_MASK`).

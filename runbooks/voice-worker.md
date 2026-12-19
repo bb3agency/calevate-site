@@ -480,7 +480,7 @@ Logs are one JSON line each and hold ids, never words or numbers:
 | `own_voice_heard`, more than now and then | The agent's voice is coming back down the line | The carrier's echo cancelling. Nothing was lost: the words were the agent's and were dropped |
 | `caller_taken_as_finished`, often | A noise goes on behind callers, and they are answered late | **How sure it must be that a sound is speech** in Platform configuration, a little higher |
 | `turn_not_checked` | The check of whether a caller had finished took over a second or failed. They were answered without it | Gemini's status. **Ear** instead of **Silence + check** does without it |
-| `number_question_unreadable` | The phone-number list on Ops > Call words is not a pattern | Put that entry back |
+| `number_question_unreadable` | The phone-number list on Ops > How agents speak is not a pattern | Put that entry back |
 | `stream_lost` | The carrier sent no audio for 20 seconds and did not close | The carrier's own status. The call was closed |
 | `machine_answered`, on calls a person picked up | The mailbox check took a person for a mailbox | Raise **Quiet before deciding** a little; the person was hung up on |
 | `person_answered`, then the agent talks over a greeting | The check took a mailbox for a person. The agent's model hangs up when it hears the greeting | Raise **Quiet before deciding** a little |
