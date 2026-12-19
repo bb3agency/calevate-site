@@ -13,11 +13,12 @@ signed itself.
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Annotated, Final, Literal
+from typing import Annotated, Any, Final, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, SecretStr
 
 from whyb_shared.events import CallDirection, Speaker
+from whyb_shared.speech_stops import SpeechRules, SpeechStop
 
 #: The loop's routes on the API.
 SESSIONS_PATH: Final = "/v1/worker/voice"
@@ -366,6 +367,15 @@ class VoiceSession(BaseModel):
     #: can leave its callers to the next one instead of saying goodbye.
     comes_back: bool = False
     loop: LoopTuning = Field(default_factory=LoopTuning)
+    #: Which call mistakes are stopped before the caller hears them, and the script's small steps.
+    speech: SpeechRules = Field(default_factory=SpeechRules)
+    #: The entries of `call_words.json` edited on Ops > Call words, as they stand now: the loop's
+    #: image holds only the shipped file. Empty when none is edited; None from an API that does not
+    #: send them, and the loop then keeps what it has.
+    edited_words: dict[str, Any] | None = None
+    #: The textbook words swapped for everyday ones, by language, as they stand on Ops > Spoken
+    #: style. A language not named here keeps the image's own list.
+    word_swaps: dict[str, list[tuple[str, str]]] = Field(default_factory=dict, max_length=20)
 
 
 class MeasureRequest(BaseModel):
@@ -378,6 +388,13 @@ class MeasureRequest(BaseModel):
     #: Our catalogue id of a voice clients are offered.
     voice_id: str | None = Field(default=None, max_length=200)
     language: str | None = Field(default=None, max_length=16, pattern=r"^[a-z]{2}-[A-Z]{2}$")
+
+
+#: The most the founder's edited word lists may add to a session, as JSON. The whole shipped file is
+#: about 200,000 characters, and a session is fetched while the caller listens to it ring.
+EDITED_WORDS_MAX: Final = 300_000
+#: The most swaps sent for one language; Telugu, the longest list, ships 110.
+SWAPS_MAX: Final = 1000
 
 
 class RefusedSession(BaseModel):
@@ -501,9 +518,21 @@ class CallReport(BaseModel):
     #: it (`key`, `busy`, `refused`, `slow`, `error`, `lost`); empty when it did not. A string, so
     #: a word a newer loop adds never costs the report.
     stand_in_why: str = Field(default="", max_length=40, pattern=r"^[a-z_]*$")
+    #: The mistakes stopped before the caller heard them, by kind and how.
+    speech_stops: list[SpeechStop] = Field(default_factory=list, max_length=200)
+    #: How often the model was asked a second time because nothing sayable was left, and how often
+    #: that answer was the one said.
+    second_answers_asked: int = Field(default=0, ge=0)
+    second_answers_said: int = Field(default=0, ge=0)
+    #: The thinking lines said on the call, each once: the client's own lines, which are in the
+    #: turns and are no habit of the agent's.
+    fillers: list[Annotated[str, Field(max_length=500)]] = Field(
+        default_factory=list, max_length=20
+    )
 
 
 __all__ = [
+    "EDITED_WORDS_MAX",
     "END_CALL",
     "HAND_OVER",
     "HAND_OVER_REASON",
@@ -512,6 +541,7 @@ __all__ = [
     "MAX_HAND_OVER_REASON",
     "MEASURE_PATH",
     "SESSIONS_PATH",
+    "SWAPS_MAX",
     "TOOL_ANSWER_MAX",
     "VOICEMAIL",
     "CallManners",

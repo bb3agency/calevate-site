@@ -90,6 +90,9 @@ def session_for(key: str, doubles: str, **over: Any) -> dict[str, Any]:
             "filler_after_ms": 1500,
         },
         "recording_url": f"{doubles}/recordings/{key}",
+        # Each file asks about one thing. With all of it off the loop says what the model wrote,
+        # which is what the others expect; what is stopped is `voice_worker_stops_test.py`'s.
+        "speech": {"repeats": False, "steps": False, "wording": False, "guesses": False},
     }
     for name, value in over.items():
         if isinstance(value, dict) and isinstance(session.get(name), dict):

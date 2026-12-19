@@ -40,6 +40,7 @@ GUARDED = (
     "apps/api/agents/owner_plan_shapes.py",
     "apps/api/agents/script_shape.py",
     "apps/api/agents/script_lint.py",
+    "packages/shared/src/whyb_shared/spoken_moves.py",
     "apps/api/copilot/grounding.py",
     "apps/api/kb/figures.py",
     "apps/api/kb/gloss.py",
@@ -125,7 +126,7 @@ GUARDED = (
     "apps/api/agents/script_plan.py",
     "apps/api/agents/script_structure.py",
     "apps/api/agents/test_conversations.py",
-    "apps/api/agents/turn_checks.py",
+    "packages/shared/src/whyb_shared/turn_checks.py",
     "apps/api/crm/review_words.py",
     "apps/api/first_run/questions.py",
     "apps/api/insights/detection.py",
@@ -155,7 +156,10 @@ ALLOWED: dict[str, tuple[int, str]] = {
     "apps/api/engine/bolna.py": (2, "call states and language codes as Bolna's API writes them"),
     "apps/api/engine/voice_records.py": (1, "how the phone companies say a person was not reached"),
     "apps/api/agents/script_checks.py": (4, "field names and kinds of our own data, not words"),
-    "apps/api/agents/turn_checks.py": (2, "names of our own checks and of lookup tools, not words"),
+    "packages/shared/src/whyb_shared/turn_checks.py": (
+        2,
+        "names of our own checks and of lookup tools, not words",
+    ),
     "apps/api/first_run/questions.py": (1, "endings of web addresses"),
     "apps/api/retrieval/compiled_facts.py": (
         1,
@@ -242,22 +246,20 @@ _MOVED_LATER: Final[dict[str, tuple[str, str]]] = {
     ),
     "script_lint": (
         "apps/api/agents/script_lint.py",
-        "INDIAN_STATES _ACTION_FIRST _ACTION_NEGATED _AFTER_CLAUSE.english _ASKED_ABOUT "
+        "INDIAN_STATES _ACTION_FIRST _ACTION_NEGATED _ASKED_ABOUT "
         "_ASKED_FOR_ADDRESS _ASKS_A_TIME _ASKS_EXPERIENCE _ASKS_STATUS "
-        "_ASKS_TO_CALL_US.english _ASKS_WHEN_DONE.english _ASKS_WHETHER_USES "
-        "_ASSURES.english _BOOKING_RULE _BOOKS.english _CALLS_AT_THEIR_TIME.english "
-        "_CALL_BACK.english _CALL_US _CLAUSE_BREAK.english _CLOCK_SAID.day_parts "
-        "_CONDITIONAL _CONDITION_FIRST _DENIES _DISCOUNT _EN_CALLER_ACTION _FREE_FACT "
-        "_GENERIC_WORDS _GUARANTEE _HANDS_OVER.english _HELPS _HELP_FACT "
-        "_HOUR_WORDS.english _INVITES_CONTACT.english _LEAD_IN _MESSAGE_US _NAMED_PLACE "
-        "_NEGATED.english _NOT_A_LABEL _NOT_A_SCREEN _NO_DETAIL _OFFERS_HELP.english "
-        "_OFFER_GLUE _OFFER_SUBJECT_STOP _ONLY_IF_USES _OWN_OFFERING _PLACEHOLDER "
-        "_PLACE_AFTER _PRESUMES_USE _PRICE_RULE _PRICE_SAID _PROHIBITION _REACH_FACT "
-        "_REDOES_OPENING _REFUND _SAYS_PAID _SAYS_USES _SELF_NAMED _SENDS.english "
-        "_SETS_UP _SMS.english _STATES_REASON.english _STEP_VERB _STOP _STREET "
+        "_ASKS_TO_CALL_US.english _ASKS_WHETHER_USES _ASSURES.english "
+        "_BOOKING_RULE _CALLS_AT_THEIR_TIME.english _CALL_US _CLOCK_SAID.day_parts "
+        "_CONDITION_FIRST _DENIES _DISCOUNT _FREE_FACT _GENERIC_WORDS _GUARANTEE "
+        "_HELPS _HELP_FACT _HOUR_WORDS.english _INVITES_CONTACT.english "
+        "_MESSAGE_US _NAMED_PLACE _NOT_A_LABEL _NOT_A_SCREEN _NO_DETAIL "
+        "_OFFERS_HELP.english _OFFER_GLUE _OFFER_SUBJECT_STOP _ONLY_IF_USES "
+        "_OWN_OFFERING _PLACEHOLDER _PLACE_AFTER _PRESUMES_USE _PRICE_RULE "
+        "_PRICE_SAID _PROHIBITION _REACH_FACT _REDOES_OPENING _REFUND _SAYS_PAID "
+        "_SAYS_USES _SELF_NAMED _SETS_UP _STATES_REASON.english _STOP _STREET "
         "_TIME_NAMED _TIME_WORD _TOPICS.cost _TOPICS.hours _TOPICS.place "
-        "_TWO_FIELDS.english _TWO_FIELDS_SPLIT _WAY_OUT_ACTIONS.call_back "
-        "_WAY_OUT_ACTIONS.end_call _WAY_OUT_ACTIONS.hand_over _WHATSAPP.english",
+        "_TWO_FIELDS_SPLIT _WAY_OUT_ACTIONS.call_back _WAY_OUT_ACTIONS.end_call "
+        "_WAY_OUT_ACTIONS.hand_over",
     ),
     "script_shape": (
         "apps/api/agents/script_shape.py",
@@ -376,7 +378,7 @@ _MOVED_LATER: Final[dict[str, tuple[str, str]]] = {
         "_PRETENDS_TO_CONNECT.english _TASK_FAULT _WORDING_ONLY",
     ),
     "turn_checks": (
-        "apps/api/agents/turn_checks.py",
+        "packages/shared/src/whyb_shared/turn_checks.py",
         "_ABBREVIATION _ASKS_REPEAT.english _CALL_ME_BACK _CLAUSES "
         "_COUNTED.not_things _COUNTED.numbers _DIGIT_WORDS.english "
         "_EN_ACKNOWLEDGEMENTS _EN_ASKS_DONE _EN_ASKS_TO_BE_TOLD _EN_ASKS_TO_WAIT "
@@ -399,6 +401,32 @@ _MOVED_LATER: Final[dict[str, tuple[str, str]]] = {
     "carrier_routes": ("apps/voice-runtime/carrier_routes.py", "_LEG_OVER"),
 }
 MOVED.update({f"{m}.{n}": path for m, (path, names) in _MOVED_LATER.items() for n in names.split()})
+#: Entries of `script_lint`'s that our call loop reads too, so the module that reads them is shared.
+MOVED.update(
+    dict.fromkeys(
+        (
+            f"script_lint.{name}"
+            for name in [
+                "_AFTER_CLAUSE.english",
+                "_ASKS_WHEN_DONE.english",
+                "_BOOKS.english",
+                "_CALL_BACK.english",
+                "_CLAUSE_BREAK.english",
+                "_CONDITIONAL",
+                "_EN_CALLER_ACTION",
+                "_HANDS_OVER.english",
+                "_LEAD_IN",
+                "_NEGATED.english",
+                "_SENDS.english",
+                "_SMS.english",
+                "_STEP_VERB",
+                "_TWO_FIELDS.english",
+                "_WHATSAPP.english",
+            ]
+        ),
+        "packages/shared/src/whyb_shared/spoken_moves.py",
+    )
+)
 
 _WORD = r"[A-Za-z][A-Za-z']+\??"
 #: Three or more plain words joined by `|`: an English word regex.
@@ -530,9 +558,9 @@ def test_only_words_that_are_optional_by_design_may_match_empty_text() -> None:
 
 
 def test_emptying_the_english_leaves_the_other_languages(monkeypatch: pytest.MonkeyPatch) -> None:
-    from apps.api.agents import script_lint
+    from whyb_shared import spoken_moves
 
-    assert script_lint._SMS.search("I'll send a text message")
+    assert spoken_moves._SMS.search("I'll send a text message")
     before = call_words.shipped()
     monkeypatch.setattr(
         call_words,
@@ -540,8 +568,8 @@ def test_emptying_the_english_leaves_the_other_languages(monkeypatch: pytest.Mon
         {**before, "script_lint._SMS.english": "", "script_lint._SMS": "zzq"},
     )
     monkeypatch.setattr(call_words, "_generation", call_words.generation() + 1)
-    assert not script_lint._SMS.search("I'll send a text message")
-    assert script_lint._SMS.search("zzq")
+    assert not spoken_moves._SMS.search("I'll send a text message")
+    assert spoken_moves._SMS.search("zzq")
 
 
 def test_the_moved_checks_still_hear_their_words() -> None:

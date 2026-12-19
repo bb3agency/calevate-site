@@ -153,6 +153,11 @@ class Conductor:
         self._awaiting: float | None = None
         self._asked_again = False
         self._filler_at: float | None = None
+        self._last_filler = ""
+        #: Since when the caller has waited for the model's second answer, and whether a line
+        #: covered it: no other is said in that turn.
+        self._second_from: float | None = None
+        self._second_filled = False
         self._owed = True
         #: The agent has answered this turn, if only to say it will look.
         self._spoke = False
@@ -272,12 +277,17 @@ class Conductor:
         self._awaiting = self._now()
         self._asked_again = self._goodbye = self._goodbye_asked = self._spoke = False
         self._filler_at, self._owed = None, True
+        self._second_from, self._second_filled = None, False
         self._ledger.turn_began(caller_stopped_ms)
 
     def cut(self) -> None:
         """The caller took the turn from the agent, or from a reply still being made."""
         self._turn += 1
-        self._awaiting = None
+        self._awaiting = self._second_from = None
+
+    def second_answer(self, waited_for: bool) -> None:
+        """Nothing of the model's answer could be said and it was asked again, or that is over."""
+        self._second_from = self._now() if waited_for else None
 
     def reply_started(self) -> int:
         self._written.clear()
@@ -674,6 +684,8 @@ class Conductor:
             self._speech_sent_at = now
             self._ledger.give_up_unfinished()
             await self._voice_failed(usable=True)
+        elif self._second_from is not None:
+            await self._fill_second(now, self._second_from)
         elif self._awaiting is not None:
             await self._tick_awaiting(now)
         elif not (
@@ -729,17 +741,39 @@ class Conductor:
         """A short line over a wait: the first after the client's delay, another after a longer
         one has been said and gone."""
         lines, manners = self._manners.filler_lines, self._manners
-        if not lines or not self._owed or self._ledger.speech_open():
+        if not lines or not self._owed or self._second_filled or self._ledger.speech_open():
             return
         wait_ms = manners.filler_after_ms
         if self._filler_at is not None and self._filler_at >= waiting_from:
             wait_ms = manners.filler_repeat_ms
         if now - max(waiting_from, self._agent_stopped_at) < wait_ms / 1000:
             return
+        await self.say(self._next_filler(), kind="filler")
+
+    def _next_filler(self) -> str:
         # A client's list holds every language the agent speaks.
-        lines = in_the_letters_of(self._ledger.last_line(), lines)
+        lines = in_the_letters_of(self._ledger.last_line(), self._manners.filler_lines)
+        self._last_filler = lines[self._fillers % len(lines)]
         self._fillers += 1
-        await self.say(lines[(self._fillers - 1) % len(lines)], kind="filler")
+        return self._last_filler
+
+    async def _fill_second(self, now: float, waiting_from: float) -> None:
+        """Cover the wait for a second answer: sooner than a slow reply is covered, once a turn, and
+        never with the line said last, which twice running is heard as a machine."""
+        if (
+            self._agent_speaking
+            or self._caller_talks(now)
+            or self._ledger.speech_open()
+            or not self._owed
+            or self._filler_at is not None
+            or not self._manners.filler_lines
+            or now - waiting_from < self._session.speech.ask_again_filler_ms / 1000
+        ):
+            return
+        self._second_filled = True
+        before = self._last_filler
+        if (line := self._next_filler()) != before or (line := self._next_filler()) != before:
+            await self.say(line, kind="filler")
 
     async def _tick_quiet(self, now: float) -> None:
         if self._goodbye:

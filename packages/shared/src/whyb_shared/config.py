@@ -757,6 +757,19 @@ class Settings(BaseSettings):
     own_loop_stall_seconds: int = Field(default=10, ge=0, le=600)
     own_loop_voice_failover: bool = True
     own_loop_first_sound_ms: int = Field(default=1200, ge=300, le=5000, multiple_of=100)
+    #: What our loop stops before a caller hears it, by group (`speech_stops.HANDLING` names the
+    #: kinds of each): lines said before, steps given too fast, words a voice should not read out,
+    #: and guesses. Off, every sentence of the group is said as the model wrote it.
+    own_loop_stop_repeats: bool = True
+    own_loop_stop_steps: bool = True
+    own_loop_stop_wording: bool = True
+    own_loop_stop_guesses: bool = True
+    #: When nothing of a reply could be said, the model is asked once more. The limit is how long
+    #: that answer may take before the original line is said after all, and the filler is when a
+    #: thinking line covers the wait.
+    own_loop_ask_again: bool = True
+    own_loop_ask_again_limit_ms: int = Field(default=2000, ge=500, le=6000, multiple_of=100)
+    own_loop_ask_again_filler_ms: int = Field(default=700, ge=200, le=5000, multiple_of=100)
     #: Earlier calls with a caller an agent that remembers them is told about, where the engine
     #: keeps no memory of its own (`crm/caller_lookup.earlier_calls`, D-1098). Each is read on
     #: every turn of the call.

@@ -1,7 +1,7 @@
 """what Gnani's voice costs per thousand characters, and its side of a voice comparison
 
 Revision ID: c6e2a8d4f071
-Revises: b7d3e1f5a9c2
+Revises: a9c3e7f1b5d2
 Create Date: 2026-12-19 12:00:00.000000
 
 A call on a Gnani voice is costed by the characters it spoke beside a minute without a voice, so
@@ -23,7 +23,7 @@ from alembic import op
 from apps.api.db.migration_offline import probe_skipped_offline
 
 revision: str = "c6e2a8d4f071"
-down_revision: str | None = "b7d3e1f5a9c2"
+down_revision: str | None = "a9c3e7f1b5d2"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

@@ -2018,6 +2018,25 @@ def _procedures(stages: Sequence[ConversationStage]) -> str:
     return "\n".join(blocks)
 
 
+#: Where an action of a compiled list begins, as `_action_line` and `_procedures` number it.
+_COMPILED_ACTION: Final = re.compile(r"(?:^|(?<=\s))\d{1,2}\.\s")
+
+
+def compiled_waits(prompt: str) -> list[tuple[str, str]]:
+    """Each small step of the script inside `prompt` that waits for something, as (action, what it
+    waits for), in the order the script walks them. Read back from the compiled text because that
+    is what a call runs on, whichever of the agent's, a line's or a campaign's scripts it holds."""
+    sight_lead, sight_end = CHECK_LINE.split("{what}")
+    found: dict[str, str] = {}
+    for piece in _COMPILED_ACTION.split(prompt):
+        for lead, end in ((f" {DONE_WHEN_LEAD} ", ". "), (f" {sight_lead}", sight_end)):
+            action, waits, rest = piece.partition(lead)
+            if waits and "\n" not in action:
+                wait = rest.split("\n", 1)[0].split(end, 1)[0].strip().rstrip(".")
+                found.setdefault(action.strip().rstrip("."), wait)
+    return list(found.items())
+
+
 ENDING_HEADER: Final = "[ENDING]"
 
 
@@ -2339,6 +2358,7 @@ __all__ = [
     "check_wait",
     "checked_for",
     "compile_call_script",
+    "compiled_waits",
     "done_when",
     "examples_pointer",
     "extract_variable_names",

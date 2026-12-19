@@ -625,6 +625,8 @@ def snapshot_of(document: Mapping[str, Any]) -> ExecutionSnapshot:
             for index, turn in enumerate(said)
         ],
         quality=report_quality(report) if report else None,
+        speech_stops=report.speech_stops if report else [],
+        fillers=report.fillers if report else [],
         problem=_PROBLEMS.get(report.failed_provider) if report else None,
         llm_usage=CallLlmUsage(
             input_tokens=report.spend.input_tokens,

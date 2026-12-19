@@ -31,6 +31,8 @@ from pipecat.turns.user_start import TranscriptionUserTurnStartStrategy
 from pipecat.turns.user_stop import EagerUserTurnStopStrategy
 from pipecat.turns.user_turn_strategies import UserTurnStrategies
 from pipecat.workers.runner import WorkerRunner
+from whyb_shared.speech_stops import SpeechWatch
+from whyb_shared.turn_checks import looks_something_up
 from whyb_shared.voice_session import (
     CallReport,
     CameBack,
@@ -69,6 +71,7 @@ from voice_worker.settings import SAMPLE_RATE, WorkerSettings
 from voice_worker.stages import Ear, Mouth, Turns
 from voice_worker.tools import CallTools
 from voice_worker.turn_taking import CallerWords, FinishedTurn
+from voice_worker.word_lists import use_lists_of
 
 #: The wait for a second piece of one utterance; Sarvam has already waited out the silence.
 _PIECES_S: Final = 0.2
@@ -155,6 +158,14 @@ class Call:
             hang_up=self._hang_up,
             leaving=lambda: api.leaving(session.engine_call_id, session.part),
         )
+        self._watch = SpeechWatch(
+            session.speech,
+            language=session.speaking.language,
+            given=session.system_prompt,
+            can_search=any(looks_something_up(tool.name) for tool in session.tools),
+        )
+        self._watch.catch_up(self.ledger.conversation())
+        self._guard: SpokenGuard | None = None
         self._worker: PipelineWorker | None = None
         self._keypad: Keypad | None = None
         self._gauges: Gauges | None = None
@@ -283,10 +294,15 @@ class Call:
                 user_turn_stop_timeout=_WORDLESS_TURN_S,
             ),
         )
-        guard = SpokenGuard(
+        before_model = Turns(ledger=ledger, conductor=conductor, ear=ear, watch=self._watch)
+        self._guard = guard = SpokenGuard(
             ledger=ledger,
             leak=LeakCheck(session.system_prompt, session.first_words, tools.names),
             language=language,
+            watch=self._watch,
+            note_sent=before_model.note_sent,
+            ask_again=lambda note: model.answer_again(self._context, note),
+            second_answer=conductor.second_answer,
             cannot_share=lambda: conductor.line("cannot_share"),
             on_start=conductor.reply_started,
             on_speech=conductor.reply_speaks,
@@ -313,7 +329,7 @@ class Call:
                     *(machine.listening if machine is not None else ()),
                     ear,
                     turns.user(),
-                    Turns(ledger=ledger, conductor=conductor, ear=ear),
+                    before_model,
                     model,
                     guard,
                     speaking,
@@ -494,6 +510,10 @@ class Call:
             answered_by=self.conductor.answered_by,
             keypad_entries=self._keypad.pressed if self._keypad is not None else 0,
             stand_in_why=self.ledger.stand_in_why,
+            speech_stops=self._watch.stops(),
+            fillers=self.ledger.fillers(),
+            second_answers_asked=self._guard.asked_again if self._guard is not None else 0,
+            second_answers_said=self._guard.said_again if self._guard is not None else 0,
         )
 
     async def _with_the_audio_so_far(self, back: CameBack, audio: Path) -> Path | None:
@@ -550,6 +570,8 @@ async def talk(
         log.bind(reason=session.reason).info("call_refused")
         await _close(websocket)
         return None
+    # Off the loop's own thread: a list that changed has patterns to build, and other calls talk.
+    await asyncio.to_thread(use_lists_of, session)
     call = Call(websocket, stream, session, cfg, api)
     with logger.contextualize(engine_call_id=session.engine_call_id):
         log.info("call_started")

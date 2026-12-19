@@ -8,14 +8,17 @@ tool's name or an internal id, is not said. It catches verbatim text only; a par
 translation is the prompt's job.
 
 The sentence is cut here rather than inside the voice service, which holds each sentence until
-it ends either way, so the check costs its own running time (about half a millisecond).
+it ends either way, so the check costs its own running time (about half a millisecond). What the
+caller has heard before, and what must wait for their answer, is `whyb_shared.speech_stops`.
 """
 
 from __future__ import annotations
 
+import asyncio
 import re
 import unicodedata
-from collections.abc import Awaitable, Callable, Iterable
+from collections.abc import AsyncIterator, Awaitable, Callable, Iterable, Iterator
+from contextlib import contextmanager
 from typing import Final
 
 from loguru import logger
@@ -29,16 +32,17 @@ from pipecat.frames.frames import (
 )
 from pipecat.processors.frame_processor import FrameDirection, FrameProcessor
 from pipecat.utils.text.base_text_aggregator import TextType
-from pipecat.utils.text.simple_text_aggregator import SimpleTextAggregator
 from whyb_shared.engine import (
     CLIENT_SCRIPT_CLOSE,
     CLIENT_SCRIPT_OPEN,
     PLATFORM_RULES_TAIL_HEADER,
 )
+from whyb_shared.speech_stops import NOTE_LINES, Note, ReplyGate, SpeechWatch
 from whyb_shared.spoken_guard import honorific_once, said_as_read, spoken_swapped
 
 from voice_worker.ledger import CallLedger
-from voice_worker.providers import Sentence
+from voice_worker.providers import NEXT_WORDS_S, Sentence
+from voice_worker.second_answer import SecondAnswer, Sentences
 from voice_worker.turn_taking import plain_words
 
 #: Consecutive words in common with the platform's rules that make a sentence a recital.
@@ -54,9 +58,6 @@ _SELECTORS: Final = {0xFE0E: None, 0xFE0F: None}
 _MOBILE: Final = re.compile(r"(?<![\w.,])(?:\+?91[\s-]?)?([6-9]\d{4})[\s-]?(\d{5})(?![\w]|[.,]\d)")
 _LONG_FIGURE: Final = re.compile(r"(?<![\w.,₹$])\d{7,}(?![\w]|[.,]\d)")
 _IN_A_BREATH: Final = 4
-#: Marks that end a sentence whatever comes after them. A full stop may be inside a figure or
-#: follow an initial, so it waits for the next letter.
-_ENDS: Final = ("?", "!", "।", "॥")
 
 
 def _by_digit(*groups: str) -> str:
@@ -74,15 +75,19 @@ def digits_one_by_one(text: str) -> str:
     )
 
 
-def said_aloud(text: str, language: str) -> str:
-    """`text` as the voice should have it; empty when nothing in it is speech."""
+def said_aloud(text: str, language: str, *, on_swap: Callable[[], None] = lambda: None) -> str:
+    """`text` as the voice should have it; empty when nothing in it is speech. `on_swap` is told
+    when a textbook word was in it."""
     out = digits_one_by_one(honorific_once(said_as_read(text)))
     # Pictures and leftover marks: the voice names them or stumbles on them.
     out = "".join(
         " " if unicodedata.category(ch) == "So" or ch in "*#`~|<>_\\" else ch
         for ch in out.translate(_SELECTORS)
     )
-    out = _SPACES.sub(" ", spoken_swapped(out, language)).strip()
+    everyday = spoken_swapped(out, language)
+    if everyday != out:
+        on_swap()
+    out = _SPACES.sub(" ", everyday).strip()
     return out if any(ch.isalnum() for ch in out) else ""
 
 
@@ -100,6 +105,7 @@ class LeakCheck:
         rules = prompt[: prompt.rfind(PLATFORM_RULES_TAIL_HEADER)] if prompt else ""
         before, fence, rest = rules.partition(CLIENT_SCRIPT_OPEN)
         parts = [before, rest.rpartition(CLIENT_SCRIPT_CLOSE)[2]] if fence else [rules]
+        parts += NOTE_LINES
         # English only: the rules are written in it, and a run in another language is one of
         # the example lines the agent is shown so that it will speak like them.
         # The opening is quoted in the prompt (START OF THE CALL) as `quoted_client_words`
@@ -126,8 +132,18 @@ class LeakCheck:
         )
 
 
+@contextmanager
+def never_costs_a_reply(step: str) -> Iterator[None]:
+    """A check that breaks is logged, and the model is then said as it wrote."""
+    try:
+        yield
+    except Exception as exc:
+        logger.bind(step=step, error=type(exc).__name__).error("speech_check_failed")
+
+
 class SpokenGuard(FrameProcessor):
-    """Between the model and the voice: text in, finished sentences out."""
+    """Between the model and the voice: text in, finished sentences out, without the mistakes the
+    call's `SpeechWatch` can see coming."""
 
     def __init__(
         self,
@@ -135,6 +151,10 @@ class SpokenGuard(FrameProcessor):
         ledger: CallLedger,
         leak: LeakCheck,
         language: str,
+        watch: SpeechWatch,
+        note_sent: Callable[[], Note | None],
+        ask_again: Callable[[str], AsyncIterator[str]],
+        second_answer: Callable[[bool], None],
         cannot_share: Callable[[], str],
         on_start: Callable[[], int],
         on_speech: Callable[[int], None],
@@ -145,61 +165,173 @@ class SpokenGuard(FrameProcessor):
         self._ledger = ledger
         self._leak = leak
         self._language = language
+        self._watch = watch
+        self._note_sent = note_sent
+        self._ask_again = ask_again
+        self._second_answer = second_answer
         self._cannot_share = cannot_share
         self._on_start = on_start
         self._on_speech = on_speech
         self._on_end = on_end
         self._closing = closing
-        self._sentences = SimpleTextAggregator(language=language.split("-")[0])
+        self._sentences = Sentences(language)
         self._reply: int | None = None
+        self._gate: ReplyGate | None = None
+        self._second: SecondAnswer | None = None
         self._anchor = 0
         self._spoke = False
         self._called = False
         self._silenced = False
+        #: The model was asked again because nothing sayable was left, and that answer was said.
+        self.asked_again = 0
+        self.said_again = 0
 
     async def process_frame(self, frame: Frame, direction: FrameDirection) -> None:
         await super().process_frame(frame, direction)
         if isinstance(frame, LLMTextFrame):
-            async for piece in self._sentences.aggregate(frame.text):
-                await self._release(piece.text)
-            if self._sentences.text.text.endswith(_ENDS):
-                whole = await self._sentences.flush()
-                if whole is not None:
-                    await self._release(whole.text)
+            for sentence in await self._sentences.add(frame.text):
+                await self._release(sentence)
             return
         if isinstance(frame, InterruptionFrame):
-            await self._sentences.handle_interruption()
-            self._reply = None
+            self._drop_second()
+            await self._sentences.forget()
+            self._reply = self._gate = None
         elif isinstance(frame, LLMFullResponseStartFrame):
-            await self._sentences.reset()
-            self._reply = self._on_start()
-            self._anchor = self._ledger.anchor()
-            self._spoke = self._called = self._silenced = False
+            await self._begin()
         elif isinstance(frame, FunctionCallsStartedFrame):
             self._called = True
+            self._drop_second()
+            if self._gate is not None:
+                await self._say_all(self._gate.tool_called())
         elif isinstance(frame, LLMFullResponseEndFrame) and self._reply is not None:
-            rest = await self._sentences.flush()
-            if rest is not None:
-                await self._release(rest.text)
-            reply, self._reply = self._reply, None
+            for sentence in await self._sentences.rest():
+                await self._release(sentence)
+            gate = await self._settle()
+            reply, self._reply, self._gate = self._reply, None, None
             await self.push_frame(frame, direction)
-            await self._on_end(reply, self._spoke, self._called)
+            if reply is not None:
+                await self._on_end(reply, self._spoke, self._called)
+            if gate is not None:
+                with never_costs_a_reply("reply_over"):
+                    gate.over()
             return
         await self.push_frame(frame, direction)
 
+    async def cleanup(self) -> None:
+        self._drop_second()
+        await super().cleanup()
+
+    async def _begin(self) -> None:
+        self._drop_second()
+        await self._sentences.forget()
+        self._reply = self._on_start()
+        self._anchor = self._ledger.anchor()
+        self._spoke = self._called = self._silenced = False
+        note = self._note_sent()
+        if note is not None:
+            self._watch.note_used(note)
+        self._gate = None
+        if self._watch.anything_on:
+            with never_costs_a_reply("reply"):
+                self._gate = self._watch.reply(self._ledger.conversation())
+
     async def _release(self, written: str) -> None:
-        if self._reply is None or self._silenced or self._closing():
+        text = await self._fit_to_say(written)
+        if not text:
             return
+        gate = self._gate
+        if gate is None:
+            await self._say(text)
+            return
+        said = [text]
+        with never_costs_a_reply("sentence"):
+            said = gate.offer(text)
+        await self._say_all(said)
+        if self._called:
+            await self._say_all(gate.tool_called())
+        elif gate.needs_another and self._second is None:
+            # Now and not at the end of the reply: most of the wait is the model's first word.
+            self._ask(gate)
+        elif gate.substance:
+            self._drop_second()
+
+    async def _fit_to_say(self, written: str) -> str:
+        """`written` as the voice should have it; empty when it must not or need not be said."""
+        if self._reply is None or self._silenced or self._closing():
+            return ""
         if self._leak.recites(written):
             logger.bind(words=len(written.split())).warning("reply_recited_rules")
             self._silenced = True
+            self._drop_second()
             await self._say(self._cannot_share())
-        elif self._leak.names_our_parts(written):
+            return ""
+        if self._leak.names_our_parts(written):
             logger.bind(words=len(written.split())).warning("reply_named_our_parts")
-        else:
-            text = said_aloud(written, self._language)
-            if text:
-                await self._say(text)
+            return ""
+        return said_aloud(
+            written, self._language, on_swap=lambda: self._watch.count("formal_words", "dropped")
+        )
+
+    # -- when nothing sayable is left --------------------------------------------------
+
+    def _ask(self, gate: ReplyGate) -> SecondAnswer:
+        self.asked_again += 1
+        logger.bind(kind=gate.held_kind or "stalled").info("model_asked_again")
+        self._second = SecondAnswer(self._ask_again, gate.again_note(), self._language)
+        self._second_answer(True)
+        return self._second
+
+    def _drop_second(self) -> None:
+        second, self._second = self._second, None
+        if second is not None:
+            second.drop()
+            self._second_answer(False)
+
+    async def _settle(self) -> ReplyGate | None:
+        """The reply is written. Say what the second answer brings, or what was held after all; the
+        caller cutting in ends the wait with the frame it is in."""
+        gate = self._gate
+        if gate is None or self._silenced:
+            return gate
+        second = self._second
+        if second is None and gate.only_reacted and not (self._called or self._closing()):
+            second = self._ask(gate)
+        if second is not None:
+            answer = await self._say_second(second, gate)
+            self._drop_second()
+            if answer is not None:
+                return answer
+        if not (self._closing() or self._silenced):
+            await self._say_all(gate.close())
+        return gate
+
+    async def _say_second(self, second: SecondAnswer, gate: ReplyGate) -> ReplyGate | None:
+        """The second answer's gate when any of it was said."""
+        answer = gate.second()
+        clock = asyncio.get_running_loop()
+        first_by = second.asked_at + self._watch.rules.ask_again_limit_ms / 1000
+        while True:
+            limit_s = NEXT_WORDS_S if answer.spoke else first_by - clock.time()
+            written = await second.next(limit_s)
+            if written is None:
+                break
+            text = await self._fit_to_say(written)
+            said = answer.offer(text) if text else []
+            if said:
+                self._second_answer(False)
+                await self._say_all(said)
+        if not answer.spoke:
+            return None
+        self.said_again += 1
+        gate.answered_again()
+        await self._say_all(answer.close())
+        return answer
+
+    # -- to the voice --------------------------------------------------
+
+    async def _say_all(self, texts: list[str]) -> None:
+        for text in texts:
+            await self._say(text)
 
     async def _say(self, text: str) -> None:
         self._spoke = True
@@ -209,4 +341,4 @@ class SpokenGuard(FrameProcessor):
         await self.push_frame(Sentence(text=text, text_type=TextType.SENTENCE, anchor=self._anchor))
 
 
-__all__ = ["LeakCheck", "SpokenGuard", "said_aloud"]
+__all__ = ["LeakCheck", "SpokenGuard", "never_costs_a_reply", "said_aloud"]

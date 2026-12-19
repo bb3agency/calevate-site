@@ -65,6 +65,7 @@ from whyb_shared.events import (
 from whyb_shared.invisible_text import plain_joins
 from whyb_shared.languages import find_language
 from whyb_shared.opening_notices import NONE_SAID, SaidNotices, says_ai
+from whyb_shared.speech_stops import SpeechStop
 from whyb_shared.spoken_guard import (
     WRITTEN_FORM_RULE,
     names_used,
@@ -6176,6 +6177,10 @@ class ExecutionSnapshot(BaseModel):
     #: reported nothing (yet): a call it did not measure, one that never connected, or the
     #: moment a call ends before its figures are ready.
     quality: CallQuality | None = None
+    #: The mistakes our own loop stopped before the caller heard them; empty on another engine.
+    speech_stops: list[SpeechStop] = Field(default_factory=list)
+    #: The thinking lines our own loop said, which the transcript holds and the model never wrote.
+    fillers: list[str] = Field(default_factory=list)
     #: What went wrong on the call for the caller, as the call's own record says.
     problem: EngineProblemKind | None = None
     #: The language-model tokens the call's replies used (D-764), our own model key's
