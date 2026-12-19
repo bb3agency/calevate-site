@@ -180,8 +180,8 @@ def _show() -> None:
             for note in done.notes:
                 print(f"[{call.name}] NOTE {note}")
         print(
-            f"== {title}: {len(calls)} calls, {replies} replies, asked again {again} ({early} sent), "
-            f"silent {silent}, notes {notes}, characters fewer {chars}"
+            f"== {title}: {len(calls)} calls, {replies} replies, asked again {again}, "
+            f"second requests {early}, silent {silent}, notes {notes}, characters fewer {chars}"
         )
         print("   before", dict(before))
         print("   after ", dict(after))
