@@ -507,38 +507,22 @@ def test_both_kinds_of_missing_date_are_reported_on_every_run_and_read_different
     assert unread, notes
 
 
-def test_the_shipped_gemini_ga_rows_carry_no_shutdown_and_are_selectable() -> None:
-    """**THE CORRECTION, PINNED SO IT CANNOT SILENTLY REVERT.**
+def test_the_shipped_gemini_flash_lite_row_carries_no_shutdown_and_is_selectable() -> None:
+    """A date a preview snapshot had was once read into this row as the GA model's, restated as fact
+    in an evidence doc, and became the ground for withdrawing the whole Google leg, so the
+    assertion is over the stance and the page it was read from.
 
-    This test used to assert the opposite — that both rows carried `2026-10-16` and that
-    neither was selectable — and it passed, because the registry it was checking was wrong.
-    Google's own deprecations page (dated 13 Aug 2026) lists both GA identifiers with NO
-    shutdown date; 16 Oct belonged to dated PREVIEW snapshots this repository has never
-    shipped. The bad date was read back out of `model_lifecycle.py` by later sessions,
-    restated as fact in `docs/evidence/`, and became the premise for withdrawing the whole
-    Google leg — which is why hard rule 11 exists and why the assertion is now stated over
-    the STANCE rather than over a literal date.
-
-    FAILS IF: a GA Gemini row grows a shutdown date without somebody re-reading the page, or
-    drops back to `unread`, or leaves the selectable set.
-    """
+    FAILS IF: the row grows a shutdown date without somebody reading the page again, drops back to
+    `unread`, or leaves the selectable set."""
     from whyb_shared.engine import SELECTABLE_LLM_MODELS
 
-    for name in ("gemini-2.5-flash", "gemini-2.5-flash-lite"):
-        entry = MODEL_LIFECYCLE[name]
-        assert entry.provider == "google"
-        assert entry.retirement_stance == "none-announced", name
-        assert entry.retires_on is None, name
-        assert entry.days_left(TODAY) is None, name
-        # The reading has to be a reading: `__post_init__` refuses `none-announced` on
-        # unverified evidence, and this pins the page it names as well.
-        assert entry.retirement.verified, name
-        assert "deprecations" in entry.retirement.source, name
-        assert name in SELECTABLE_LLM_MODELS, name
-        # NO REPLACEMENT IS NAMED, and that is deliberate: this row used to point at
-        # `gemini-3.6-flash`, which is not on the engine's published supported-model list at
-        # all, so it was a migration target nothing could be configured onto.
-        assert entry.replacement is None, name
+    entry = MODEL_LIFECYCLE["gemini-2.5-flash-lite"]
+    assert entry.provider == "google"
+    assert entry.retirement_stance == "none-announced"
+    assert entry.retires_on is None and entry.days_left(TODAY) is None
+    assert entry.retirement.verified and "deprecations" in entry.retirement.source
+    assert entry.replacement is None
+    assert "gemini-2.5-flash-lite" in SELECTABLE_LLM_MODELS
 
 
 def test_an_attestation_naming_a_model_from_another_leg_is_a_build_failure() -> None:

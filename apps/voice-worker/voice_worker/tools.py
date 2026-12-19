@@ -17,8 +17,11 @@ from pipecat.adapters.llm.schemas.function_schema import FunctionSchema
 from pipecat.adapters.llm.schemas.tools_schema import ToolsSchema
 from pipecat.frames.frames import FunctionCallResultProperties
 from pipecat.services.llm_service import FunctionCallParams
+from whyb_shared.turn_checks import looks_something_up
 from whyb_shared.voice_session import (
     END_CALL,
+    END_CALL_ASK,
+    END_CALL_NO_GOODBYE,
     HAND_OVER,
     HAND_OVER_REASON,
     HAND_OVER_REASON_ASK,
@@ -57,6 +60,47 @@ def _schema(tool: SessionTool) -> FunctionSchema:
     )
 
 
+def offered(session: VoiceSession) -> ToolsSchema:
+    """What the model may call on this call: the business's, then the line's own."""
+    tools = [_schema(tool) for tool in session.tools]
+    manners = session.manners
+    if manners.end_when_finished:
+        tools.append(
+            FunctionSchema(
+                name=END_CALL,
+                description=END_CALL_ASK,
+                properties={},
+                required=[],
+            )
+        )
+    if manners.leave_on_voicemail and session.direction == "outbound":
+        tools.append(
+            FunctionSchema(
+                name=VOICEMAIL,
+                description=(
+                    "Call this at once, saying nothing, when what you hear is a recorded "
+                    "message and not a person: a mailbox greeting, a request to leave a "
+                    "message after the tone, or the network saying the number cannot be "
+                    "reached."
+                ),
+                properties={},
+                required=[],
+            )
+        )
+    if session.hand_over is not None:
+        tools.append(
+            FunctionSchema(
+                name=HAND_OVER,
+                description=session.hand_over.trigger,
+                properties={
+                    HAND_OVER_REASON: {"type": "string", "description": HAND_OVER_REASON_ASK}
+                },
+                required=[],
+            )
+        )
+    return ToolsSchema(standard_tools=list(tools))
+
+
 class CallTools:
     def __init__(self, session: VoiceSession, api: ApiClient, conductor: Conductor) -> None:
         self._session = session
@@ -70,46 +114,7 @@ class CallTools:
         return [*self._by_name, END_CALL, VOICEMAIL, HAND_OVER]
 
     def schema(self) -> ToolsSchema:
-        offered = [_schema(tool) for tool in self._session.tools]
-        manners = self._session.manners
-        if manners.end_when_finished:
-            offered.append(
-                FunctionSchema(
-                    name=END_CALL,
-                    description=(
-                        "Hang up. Call it in the same reply as your goodbye, once the person "
-                        "has what they need or asks to stop. Never call it without a goodbye."
-                    ),
-                    properties={},
-                    required=[],
-                )
-            )
-        if manners.leave_on_voicemail and self._session.direction == "outbound":
-            offered.append(
-                FunctionSchema(
-                    name=VOICEMAIL,
-                    description=(
-                        "Call this at once, saying nothing, when what you hear is a recorded "
-                        "message and not a person: a mailbox greeting, a request to leave a "
-                        "message after the tone, or the network saying the number cannot be "
-                        "reached."
-                    ),
-                    properties={},
-                    required=[],
-                )
-            )
-        if self._session.hand_over is not None:
-            offered.append(
-                FunctionSchema(
-                    name=HAND_OVER,
-                    description=self._session.hand_over.trigger,
-                    properties={
-                        HAND_OVER_REASON: {"type": "string", "description": HAND_OVER_REASON_ASK}
-                    },
-                    required=[],
-                )
-            )
-        return ToolsSchema(standard_tools=list(offered))
+        return offered(self._session)
 
     def register(self, model: Thinking) -> None:
         ours = {END_CALL: self._end_call, VOICEMAIL: self._voicemail, HAND_OVER: self._hand_over}
@@ -124,7 +129,10 @@ class CallTools:
         self._conductor.tool_started()
         try:
             if tool.say_before and not self._conductor.spoke_this_turn:
-                await self._conductor.say(tool.say_before)
+                # A waiting line and not the agent's words: in the conversation it would stand after
+                # the tool's answer, where the model reads it as a reply already begun.
+                await self._conductor.say(tool.say_before, kind="filler")
+            self._conductor.looking_up()
             request = asyncio.create_task(self._api.run_tool(tool, params.arguments))
             try:
                 answer = await asyncio.shield(request)
@@ -148,6 +156,10 @@ class CallTools:
         # All of it: what it says to do is about what it found ("answer from 'facts' only").
         found = json.dumps(request.result(), ensure_ascii=False)
         self._conductor.note(f"The {name} tool finished after the person spoke: {found}")
+        if not looks_something_up(name):
+            # Something may have been booked or sent. What a search found is for the question they
+            # have gone on from.
+            self._conductor.told_late()
 
     async def _end_call(self, params: FunctionCallParams) -> None:
         await self._conductor.reply_written()
@@ -158,9 +170,7 @@ class CallTools:
             await params.result_callback({"status": "ending"}, properties=_QUIETLY)
             await self._conductor.finish("agent_finished")
         else:
-            await params.result_callback(
-                {"status": "ending", "say": "Say a short goodbye now. The line closes after it."}
-            )
+            await params.result_callback({"status": "ending", "say": END_CALL_NO_GOODBYE})
 
     async def _voicemail(self, params: FunctionCallParams) -> None:
         await params.result_callback({"status": "ending"}, properties=_QUIETLY)
@@ -200,4 +210,4 @@ class CallTools:
             task.cancel()
 
 
-__all__ = ["CallTools"]
+__all__ = ["CallTools", "offered"]

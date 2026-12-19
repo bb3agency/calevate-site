@@ -28,7 +28,6 @@ from voice_worker.lines import line_for, stand_in_voice
 from voice_worker.manners import HAND_OVER_S, Conductor
 from voice_worker.providers import CartesiaVoice, SarvamVoice, build_hearing, build_voice
 from voice_worker.recorder import Recorder, start_recording
-from voice_worker.wording import said_aloud
 from websockets.asyncio.client import connect
 from websockets.asyncio.server import ServerConnection, serve
 from websockets.exceptions import ConnectionClosed
@@ -42,6 +41,7 @@ from whyb_shared.engine import (
     quoted_client_words,
 )
 from whyb_shared.languages import offered_language_tags, staged_language_tags
+from whyb_shared.said_aloud import said_aloud
 from whyb_shared.voice_session import HearingConfig, OpenSession, RefusedSession, VoiceSession
 
 from voice_worker_tests.conftest import session_for, worker_settings
@@ -459,6 +459,8 @@ async def test_a_last_line_the_stand_in_said_is_counted_as_the_stand_ins(
     assert said is not None and said.stand_in
 
     class Queue:
+        asked_at, asked_twice = 0.0, False
+
         async def queue_frame(self, _frame: Any) -> None:
             """Played."""
 

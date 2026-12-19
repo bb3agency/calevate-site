@@ -1139,7 +1139,10 @@ OpenAIDirectModel = Literal["gpt-5.4-mini", "gpt-5.6-luna"]
 #: deprecations page names `gemini-3.6-flash` as its replacement and the models page no
 #: longer lists it (both read 15 Oct 2026), so a request naming it 404s.
 #:
-#: **WHICH TWO ARE OFFERED, AND THE GROUND IS THE TRAP RATHER THAN THE CALENDAR.** D-456
+#: ⚠ **`gemini-2.5-flash` WAS SHUT DOWN ON 1 DEC 2026** and is withdrawn (`LLM_MODELS`); of the two
+#: below only `gemini-2.5-flash-lite` is still offered.
+#:
+#: **WHICH TWO WERE OFFERED, AND THE GROUND IS THE TRAP RATHER THAN THE CALENDAR.** D-456
 #: withheld this whole leg and gave two grounds; exactly one of them survives contact with
 #: the primary sources, and it is not the one that reads loudest.
 #:
@@ -1650,8 +1653,13 @@ LLM_MODELS: Final[dict[str, LlmModelSpec]] = {
         # THE TRAP IS RECORDED because a caller that sends this model must send
         # `reasoning_effort: "none"`: without it this model thinks by default on every turn.
         traps=(THINKING_TOKENS_SHARE_THE_REPLY_BUDGET,),
-        selectable=True,
-        withdrawn_reason=None,
+        selectable=False,
+        withdrawn_reason=(
+            "Google shut it down on 1 December 2026 and answers a request for it with "
+            "gemini-3.5-flash-lite, at that model's price "
+            "(aistudio.google.com/docs/deprecations, read 19 Dec 2026), so a call priced on it "
+            "would be metered wrong."
+        ),
     ),
     "gemini-2.5-flash-lite": LlmModelSpec(
         model="gemini-2.5-flash-lite",
@@ -2903,6 +2911,13 @@ _SWITCH_RULE: Final = (
     "Keep the language you greeted in until asked, or two full sentences running in another; "
     f"a few words{_OWN_LANGUAGE_IN_LATIN} never switch."
 )
+#: `_SWITCH_RULE` for an agent of one language. Neither engine can follow a caller out of it: the
+#: recogniser is pinned to it and the voice is told it (`engine/voice_sessions.build_session`), so a
+#: reply in Hindi from a Telugu agent was written and then read aloud as Telugu.
+_ONE_LANGUAGE_RULE: Final = (
+    "Speak only {language}, with the English words people use, whatever they speak. Asked for "
+    "another language? Say you have only this one."
+)
 #: Each language's own script and its English words are in its SPOKEN REGISTER line.
 _REGISTER_BULLET: Final = (
     "- Match the caller's language and register; never formal or written-style words, never "
@@ -3392,6 +3407,9 @@ def _how_to_speak(pack: PackChoice | None, cfg: AgentConfig | None = None) -> st
         guidance = guidance.replace(_REGISTER_BULLET, _PACK_REGISTER_BULLET)
     if cfg is None:
         return guidance
+    if not cfg.languages_extra:
+        only = _ONE_LANGUAGE_RULE.format(language=_language_name(cfg.language_primary))
+        guidance = guidance.replace(_SWITCH_RULE, only)
     if _latin_only(cfg):
         guidance = guidance.replace(_WRITTEN_FORM_BULLET, "").replace(_OWN_LANGUAGE_IN_LATIN, "")
     if cfg.caller_has_screen:
@@ -4051,13 +4069,11 @@ def _when_you_cannot_help_section(cfg: AgentConfig) -> str:
         "one question: "
         f"say so, then {follow_up}.\n"
         f"{person}\n"
-        # The do-not-call tool is the voice platform's own, always attached and not
-        # describable by us (not in the switchable list, `api-reference/tools/
-        # update-built-in-tools.md:563-565`), so this line is its only trigger rule. A
+        # `add_number_to_do_not_call` (`reliability/engine_actions`), which every agent holds. A
         # caller's "cut the call now, thank you" was filed as an opt-out and made the
         # number undiallable; ending THIS call is not asking never to be called.
-        "- Do-not-call tool: only when asked never to call again, not for no, later or ending "
-        "this call.\n"
+        "- add_number_to_do_not_call: only when asked never to call again, not for no, later or "
+        "ending this call.\n"
         + (f"{CALL_BACK_TIME_RULE}\n" if cfg.callbacks_offered else "")
         + f"{ACTION_CLAIM_RULE}\n"
         f"{CALL_NUMBER_RULE}\n"
@@ -5284,16 +5300,12 @@ PACK_OTHER_LANGUAGES: Final = (
 
 
 def _languages_section(cfg: AgentConfig, pack: PackChoice | None = None) -> str:
-    """Which languages this agent speaks, or nothing for a one-language agent without a
-    language pack (D-666).
+    """Which languages this agent speaks, or nothing for an agent of one (D-666).
 
-    Every agent follows the caller's language (founder, 19 Oct 2026; the engine is sent
-    `auto`). A one-language agent without a pack needs no
-    section: `VOICE_STYLE_GUIDANCE` says to match the caller's language. With extras, the
-    model is told the set by name, because "mirror the caller" alone lets it answer a Hindi
-    caller in Telugu when the primary dominates the script. With a pack, HOW TO SPEAK no
-    longer says to match the caller, so every agent gets the section, and a language the
-    agent has no pack for gets one line on its register.
+    HOW TO SPEAK tells a one-language agent it has only that one (`_ONE_LANGUAGE_RULE`). With
+    extras, the model is told the set by name, because "mirror the caller" alone lets it answer a
+    Hindi caller in Telugu when the primary dominates the script. With a pack, a language the agent
+    has no pack for gets one line on its register.
 
     The last sentence restates that the speaking rules and the PLATFORM RULES bind in
     every language. The truthful-answer floor already says "in any language"; this is here
@@ -5306,14 +5318,15 @@ def _languages_section(cfg: AgentConfig, pack: PackChoice | None = None) -> str:
     follow = " Reply in the language the caller speaks and switch when they do." if pack else ""
     other = f" {PACK_OTHER_LANGUAGES}" if pack is not None else ""
     if not cfg.languages_extra:
-        return f"--- LANGUAGES ---\n{follow.strip()}{other}" if pack is not None else ""
+        return ""
     primary = _language_name(cfg.language_primary)
     extras = [_language_name(tag) for tag in cfg.languages_extra]
+    only = "" if pack else ", no others"
     others = extras[0] if len(extras) == 1 else ", ".join(extras[:-1]) + " and " + extras[-1]
     return (
         "--- LANGUAGES ---\n"
-        f"Your main language is {primary}; you also speak {others}.{follow} Every rule here "
-        f"applies in every language.{other}"
+        f"Your main language is {primary}; you also speak {others}{only}.{follow} "
+        f"All rules apply in each.{other}"
     )
 
 

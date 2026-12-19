@@ -13,6 +13,7 @@ import base64
 import io
 import json
 import ssl
+import time
 import wave
 from collections.abc import AsyncGenerator, AsyncIterator
 from contextlib import suppress
@@ -41,7 +42,7 @@ from pipecat.processors.aggregators.llm_context import LLMContext
 from pipecat.processors.frame_processor import FrameDirection
 from pipecat.services.cartesia.tts import CartesiaTTSService, GenerationConfig
 from pipecat.services.google.llm import GoogleLLMService
-from pipecat.services.google.utils import GEMINI_API_VERSION
+from pipecat.services.google.utils import GEMINI_API_VERSION, _thinking_default
 from pipecat.services.sarvam.stt import SarvamRealtimeSTTService
 from pipecat.services.sarvam.tts import SarvamTTSService
 from pipecat.services.tts_service import TTSService
@@ -49,6 +50,7 @@ from websockets.protocol import State
 from whyb_shared import gnani_speech
 from whyb_shared.voice_session import HearingConfig, SpeakingConfig, VoiceSession
 
+from voice_worker.gemini_turns import Asking, GeminiTurns, Plan
 from voice_worker.ledger import STAND_IN_VOICE, CallLedger, Kind
 from voice_worker.letters import ReplyLanguage, language_of
 from voice_worker.lines import stand_in_voice
@@ -75,8 +77,9 @@ _HEARD_AGAIN_BYTES: Final = BYTES_PER_SECOND * 10
 #: Sarvam says that speech began once it has lasted a while (`min_speech_duration_ms`), so what is
 #: kept of a turn begins this much before.
 _BEFORE_SPEECH_BYTES: Final = BYTES_PER_SECOND
-#: A reply whose first words have not come by now is asked for again; the second try gets as
-#: long again, and every later piece this long after the one before.
+#: A reply whose first words have not come by now is asked for again, unless it already was beside
+#: the first (`gemini_turns`); none by `NEXT_WORDS_S` after that and it is lost. Every later piece
+#: has `NEXT_WORDS_S` from the one before.
 FIRST_WORDS_S: Final = 3.0
 NEXT_WORDS_S: Final = 4.0
 #: No sound for this long and the voice has finished, or failed if there was none at all.
@@ -300,10 +303,23 @@ def told(text: str) -> Any:
 
 
 class Thinking(GoogleLLMService):
-    def __init__(self, ledger: CallLedger, *, address: str, **kwargs: Any) -> None:
+    adapter_class = GeminiTurns
+
+    def __init__(self, ledger: CallLedger, *, address: str, plan: Plan, **kwargs: Any) -> None:
         self._address = address
         super().__init__(**kwargs)
         self._ledger = ledger
+        self._plan = plan
+        #: The model the answer in hand came from.
+        self._answered_by = plan.model
+        #: When the model was last asked to speak.
+        self.asked_at = float("-inf")
+        self._asking: Asking | None = None
+
+    @property
+    def asked_twice(self) -> bool:
+        """The last answer took a second request, whatever came of it."""
+        return self._asking is not None and self._asking.asked_second
 
     def create_client(self) -> None:
         self._client = _gemini(self._api_key, self._address)
@@ -323,10 +339,20 @@ class Thinking(GoogleLLMService):
     async def start_llm_usage_metrics(self, tokens: LLMTokenUsage) -> None:
         """Called at the end of every request, an interrupted one too, with what Google had
         counted by then."""
-        self._spent(
-            tokens.prompt_tokens, tokens.cache_read_input_tokens or 0, tokens.completion_tokens
-        )
+        cached = tokens.cache_read_input_tokens or 0
+        if self._answered_by != self._plan.model:
+            # Another price, so counted apart, here and in what is checked against it
+            # (`gauges.Gauges`).
+            self._spent_on_the_second(tokens.prompt_tokens, cached, tokens.completion_tokens)
+            return
+        self._spent(tokens.prompt_tokens, cached, tokens.completion_tokens)
         await super().start_llm_usage_metrics(tokens)
+
+    def _spent_on_the_second(self, asked: int, cached: int, answered: int) -> None:
+        spend = self._ledger.spend
+        spend.second_model_input_tokens += asked
+        spend.second_model_cached_tokens += cached
+        spend.second_model_output_tokens += answered
 
     def _spent(self, asked: int, cached: int, answered: int, *, side: bool = False) -> None:
         """`side`: asked outside Pipecat's request, so its usage metrics never saw it."""
@@ -335,6 +361,60 @@ class Thinking(GoogleLLMService):
             spend.input_tokens += asked
             spend.cached_input_tokens += cached
             spend.output_tokens += answered
+
+    async def _stream_response(self, context: LLMContext) -> AsyncGenerator[Any, None]:
+        """Pipecat's, which asks again once and only after giving the first up, with ours
+        (`gemini_turns`)."""
+        self.asked_at = time.monotonic()
+        self._answered_by = self._plan.model
+        asking = self._asking = Asking(lambda model: self.ask(context, model), self._plan)
+        try:
+            async for chunk in asking.answer():
+                if asking.speaks is not None:
+                    self._answered_by = asking.speaks.model
+                yield chunk
+        finally:
+            self._count_given_up(asking)
+
+    async def ask(self, context: LLMContext, model: str) -> Any:
+        """Pipecat's `_stream_content`, of whichever of the two models."""
+        held: Any = self._settings
+        wanted = await self.get_llm_adapter().get_llm_invocation_params(
+            context,
+            system_instruction=held.system_instruction,
+            ensure_last_message_is_user=not model.startswith(self._PREFILL_SUPPORTED_PATTERNS),
+        )
+        config = self._build_generation_params(
+            system_instruction=wanted["system_instruction"], tools=wanted["tools"] or None
+        )
+        if model != held.model:
+            config.pop("thinking_config", None)
+            if (least := _thinking_default(model)[0]) is not None:
+                config["thinking_config"] = least
+        contents: Any = wanted["messages"]
+        return await self._client.aio.models.generate_content_stream(
+            model=model, contents=contents, config=GenerateContentConfig(**config)
+        )
+
+    def _count_given_up(self, asking: Asking) -> None:
+        """A request given up for a quicker one costs what Google had counted of it: one dropped
+        before its first piece is not billed, nor one that failed, and one dropped later may be
+        (aistudio.google.com/docs/billing, "Am I charged for failed, blocked, or canceled
+        requests?", read 19 Dec 2026)."""
+        if asking.asked_second:
+            self._ledger.asked_beside(won=asking.second_speaks)
+        for left in asking.given_up:
+            if left.usage is None or left.failed:
+                continue
+            asked = left.usage.prompt_token_count or 0
+            cached = left.usage.cached_content_token_count or 0
+            written = (left.usage.candidates_token_count or 0) + (
+                left.usage.thoughts_token_count or 0
+            )
+            if left.model == self._plan.model:
+                self._spent(asked, cached, written, side=True)
+            else:
+                self._spent_on_the_second(asked, cached, written)
 
     async def caller_finished(self, agent: str, caller: str) -> bool:
         """Whether what the caller has said so far is a whole turn."""
@@ -437,9 +517,15 @@ def build_thinking(cfg: WorkerSettings, session: VoiceSession, ledger: CallLedge
             max_tokens=session.thinking.max_tokens,
             system_instruction=session.system_prompt,
         ),
-        retry_on_timeout=True,
-        retry_timeout_secs=FIRST_WORDS_S,
-        stream_idle_timeout_secs=NEXT_WORDS_S,
+        plan=Plan(
+            model=session.thinking.model,
+            second_model=session.thinking.second_model,
+            second_after_s=session.thinking.second_after_ms / 1000,
+            share_pct=session.thinking.second_share_pct,
+            first_words_s=FIRST_WORDS_S,
+            last_chance_s=NEXT_WORDS_S,
+            next_words_s=NEXT_WORDS_S,
+        ),
     )
 
 

@@ -48,6 +48,7 @@ from whyb_shared.engine import (
     without_this_call,
 )
 from whyb_shared.events import CallBilling
+from whyb_shared.model_lifecycle import is_shut_down
 from whyb_shared.spoken_style import opening_in
 
 from apps.api.core.brand import SPOKEN_PRODUCT
@@ -317,8 +318,23 @@ def with_call_frame(composed: str, cfg: AgentConfig) -> str:
 
 
 def in_call_model(cfg: AgentConfig) -> str:
-    """The Gemini model this agent answers with: its own choice, else the platform's."""
-    return cfg.engine_own_model or get_settings().in_call_model_default
+    """The Gemini model this agent answers with: its own choice, else the platform's, also where
+    Google has shut the chosen one down since the agent was published."""
+    own = cfg.engine_own_model
+    return own if own and not is_shut_down(own) else get_settings().in_call_model_default
+
+
+def second_model(cfg: AgentConfig) -> str | None:
+    """The other model asked where the agent's own is slow or fails: the console's choice, while
+    it may still run on our key and costs what somebody attested (hard rule 7). None asks the
+    agent's own again."""
+    # Imported here: `agents` reads this package.
+    from apps.api.agents.own_model import second_model_refused
+
+    chosen = get_settings().own_loop_second_model
+    if chosen is None or chosen == in_call_model(cfg) or second_model_refused(chosen) is not None:
+        return None
+    return chosen
 
 
 def call_variables(to: str, ctx: CallContext, *, opening: str) -> dict[str, str]:
@@ -366,6 +382,7 @@ __all__ = [
     "preview_line",
     "ran_on",
     "read_bolna_keys",
+    "second_model",
     "spoken_voice",
     "takes_emotion",
     "with_call_frame",

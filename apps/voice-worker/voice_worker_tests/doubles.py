@@ -15,6 +15,7 @@ import base64
 import io
 import json
 import math
+import re
 import struct
 import sys
 import time
@@ -147,6 +148,12 @@ class CallWorld:
     #: How often the loop said it could not begin the call.
     unbegun: int = 0
     asked: list[dict[str, Any]] = field(default_factory=list)
+    #: Why the model refused a request outright, which Google does for one fault in it.
+    refused: list[str] = field(default_factory=list)
+    #: The HTTP statuses the next requests of a model are failed with, by model.
+    model_fails: dict[str, list[int]] = field(default_factory=dict)
+    #: The session asks the model twice where it is slow, so a request dropped is no early answer.
+    asked_beside: bool = False
     #: The last answer, when it called a tool.
     acted: Reply | None = None
     tools: list[tuple[str, dict[str, Any], dict[str, str]]] = field(default_factory=list)
@@ -192,6 +199,86 @@ GNANI_HERTZ = 1000
 
 def _said(text: str, hertz: int = SARVAM_HERTZ) -> bytes:
     return tone(max(0.1, len(text) / VOICE_CHARS_PER_S), hertz=hertz)
+
+
+_FUNCTION_NAME = re.compile(r"[A-Za-z0-9_:.-]{1,128}")
+#: The fields of Google's `Schema` (aistudio.google.com/api-reference/caching, read 19 Dec 2026).
+_SCHEMA_FIELDS = frozenset(
+    {"type", "format", "title", "description", "nullable", "enum", "items", "properties"}
+    | {"maxItems", "minItems", "required", "minProperties", "maxProperties", "minLength"}
+    | {"maxLength", "pattern", "example", "anyOf", "propertyOrdering", "default"}
+    | {"minimum", "maximum"}
+)
+#: Models that take no request ending in the model's own turn ("API requests ending with a non-empty
+#: model role turn are disallowed", aistudio.google.com/docs/whats-new-gemini-3.6).
+_NO_MODEL_TURN_LAST = ("gemini-3.5-", "gemini-3.6-", "gemini-3.7-", "gemini-3.8-", "gemini-4-")
+
+
+def _refusal(code: int, message: str, status: str) -> JSONResponse:
+    error = {"error": {"code": code, "message": message, "status": status}}
+    return JSONResponse(error, status_code=code)
+
+
+def _schema_fault(schema: dict[str, Any], where: str) -> str | None:
+    if unknown := set(schema) - _SCHEMA_FIELDS:
+        return f"Unknown name \"{sorted(unknown)[0]}\" at '{where}': Cannot find field."
+    inner = schema.get("properties") or {}
+    if str(schema.get("type", "")).upper() == "OBJECT" and not inner:
+        return f"{where}.properties: should be non-empty for OBJECT type"
+    if missing := [name for name in schema.get("required") or () if name not in inner]:
+        return f"{where}.required: property is not defined: {missing[0]}"
+    if any(not isinstance(value, str) for value in schema.get("enum") or ()):
+        return f"{where}.enum: only strings are taken"
+    for name, each in inner.items():
+        if (found := _schema_fault(each, f"{where}.properties[{name}]")) is not None:
+            return found
+    return None
+
+
+def refused_by_google(model: str, body: dict[str, Any]) -> str | None:
+    """Why Google would refuse this request outright, or None. It validates the whole request before
+    running any of it, and our loop takes a refusal for the end of the call.
+
+    Each rule is one Google states or developers were refused by: an OBJECT with no properties
+    (github.com/GreenArrow-7/Master-Suit/pull/248; discuss.ai.google.dev/t/56501), a function's name
+    and the fields of a schema (aistudio.google.com/api-reference/caching), an action called after
+    the model's own turn and an answer anywhere but after its call (discuss.ai.google.dev/t/46213,
+    /t/184406), and a model's turn at the end."""
+    names: list[str] = []
+    for tool in body.get("tools") or ():
+        for at, declared in enumerate(
+            tool.get("functionDeclarations") or tool.get("function_declarations") or ()
+        ):
+            names.append(declared["name"])
+            if not _FUNCTION_NAME.fullmatch(declared["name"]) or not declared.get("description"):
+                return f"function_declarations[{at}]: invalid name or description"
+            where = f"function_declarations[{at}].parameters"
+            if "parameters" in declared and (fault := _schema_fault(declared["parameters"], where)):
+                return fault
+    if len(set(names)) != len(names):
+        return "Duplicate function declaration found"
+    before: dict[str, Any] = {"role": "user", "parts": []}
+    for content in body["contents"]:
+        parts = content.get("parts") or []
+        calls = sum("functionCall" in part for part in parts)
+        answers = sum("functionResponse" in part for part in parts)
+        if not parts:
+            return "contents.parts must not be empty."
+        if calls and before["role"] == "model":
+            return (
+                "Please ensure that function call turn comes immediately after a user turn or "
+                "after a function response turn."
+            )
+        called = sum("functionCall" in part for part in before["parts"])
+        if answers != called:
+            return (
+                "Please ensure that function response turn comes immediately after a function call "
+                "turn, and that the number of parts is the same."
+            )
+        before = content
+    if before["role"] == "model" and model.startswith(_NO_MODEL_TURN_LAST):
+        return "Requests ending with a model turn are not supported."
+    return None
 
 
 def build(world: World) -> FastAPI:
@@ -305,6 +392,13 @@ def build(world: World) -> FastAPI:
     async def generate(model: str, request: Request) -> Response:
         call = world.by_key(request.headers["x-goog-api-key"])
         body = await request.json()
+        if (wrong := refused_by_google(model, body)) is not None:
+            call.refused.append(wrong)
+            return _refusal(400, wrong, "INVALID_ARGUMENT")
+        if call.model_fails.get(model):
+            status = call.model_fails[model].pop(0)
+            call.asked.append({"model": model, **body})
+            return _refusal(status, "no", "UNAVAILABLE")
         before = call.asked[-1]["contents"] if call.asked else None
         call.asked.append({"model": model, **body})
         if call.acted is not None and before == body["contents"]:
@@ -318,10 +412,7 @@ def build(world: World) -> FastAPI:
         call.acted = reply if reply.calls else None
         asked_at = time.monotonic()
         if reply.status != 200:
-            return JSONResponse(
-                {"error": {"code": reply.status, "message": "no", "status": "UNAVAILABLE"}},
-                status_code=reply.status,
-            )
+            return _refusal(reply.status, "no", "UNAVAILABLE")
 
         def event(parts: list[dict[str, Any]], *, last: bool = False) -> str:
             world.sse_chunks += 1
@@ -341,8 +432,8 @@ def build(world: World) -> FastAPI:
                 await asyncio.sleep(reply.wait_s)
             except asyncio.CancelledError:
                 # Asked early and thrown away before a word: it is the answer to the next question.
-                # Given up for being late, it is not.
-                if time.monotonic() - asked_at < _GIVEN_UP_S:
+                # Given up for being late, or for a quicker one asked beside it, it is not.
+                if time.monotonic() - asked_at < _GIVEN_UP_S and not call.asked_beside:
                     call.replies.appendleft(reply)
                 raise
             for piece in reply.pieces:

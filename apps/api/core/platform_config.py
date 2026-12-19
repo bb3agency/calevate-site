@@ -79,6 +79,7 @@ from typing import TYPE_CHECKING, Any, Literal, Union, get_args, get_origin
 from pydantic import TypeAdapter, ValidationError
 from sqlalchemy import text
 from whyb_shared.config import Settings
+from whyb_shared.model_lifecycle import is_shut_down
 
 from apps.api.core.alerting import alert
 from apps.api.core.logging import REDACT_KEYS, get_logger
@@ -406,6 +407,10 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
     "own_loop_ask_again": AppliesRule(LIVE),
     "own_loop_ask_again_limit_ms": AppliesRule(LIVE),
     "own_loop_ask_again_filler_ms": AppliesRule(LIVE),
+    "own_loop_second_request_ms": AppliesRule(LIVE),
+    "own_loop_second_request_share_pct": AppliesRule(LIVE),
+    "own_loop_second_model": AppliesRule(LIVE),
+    "own_loop_lookup_filler_ms": AppliesRule(LIVE),
     # `whyb_shared.config.source_addresses`, per delivery in voice-runtime.
     "bolna_webhook_source_ips": AppliesRule(LIVE),
     # `engine/carriers.py` reads these per request, and rebuilds its client when the key changed.
@@ -1313,9 +1318,17 @@ def _typed(field: str, stored: Any) -> Any:
     longer validates (a row written by an older build against a field that has since
     narrowed)."""
     try:
-        return _adapter(field).validate_python(stored)
+        value = _adapter(field).validate_python(stored)
     except ValidationError:
         return None
+    return None if names_a_model_shut_down(value) else value
+
+
+def names_a_model_shut_down(value: Any) -> bool:
+    """A saved model its vendor has turned off since. The type still knows the name, because old
+    calls are billed by it, but nothing may run on it: the row counts as one this release does not
+    accept, so the default is in force and the alarm asks for another choice."""
+    return isinstance(value, str) and is_shut_down(value)
 
 
 def typed_strict(field: str, stored: Any) -> Any:
@@ -1353,7 +1366,9 @@ async def committed_value(session: AsyncSession, key: str) -> Any:
     ).first()
     if row is not None and not env_declares(key):
         try:
-            return typed_strict(key, row[0])
+            value = typed_strict(key, row[0])
+            if not names_a_model_shut_down(value):
+                return value
         except ValidationError:
             pass
     return getattr(Settings(), key)
@@ -1862,6 +1877,7 @@ __all__ = [
     "etag_for",
     "is_secret_key",
     "managed_fields",
+    "names_a_model_shut_down",
     "parse_etag",
     "project",
     "publish_version",

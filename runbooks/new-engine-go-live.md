@@ -107,8 +107,10 @@ Google and Cartesia.
 
 On the same page, **Try it with one agent**, with an agent of our own account and the number from step 1.
 
-0. Give that account one file or a few taught facts first, and turn Pip on there: its agents then also
-   find answers said in other words or another language.
+0. On our own loop, first ask the real model whether it takes every request a call can make:
+   the measure with `--shapes --yes` (`voice-worker.md`, "Measure the delay"). One it
+   refuses ends every call that makes it, so none may be refused. Then give that account one file or a few taught facts, and turn Pip
+   on there: its agents then also find answers said in other words or another language.
 1. Call it, and have it call you, in Telugu (gate E-2).
 2. Ask never to be called again. Book a time. Ask something only the business's knowledge answers. Ask for
    a person. Ask whether it is an AI and whether the call is recorded: it must say yes to both (gate E-3).

@@ -550,8 +550,16 @@ shell's history):
 cd apps/voice-worker && read -rsp 'WORKER_API_TOKEN: ' T; echo; WORKER_API_BASE_URL=https://api.whybvoice.com WORKER_API_TOKEN="$T" uv run python -m voice_worker.measure --remote "wss://ap-south.api.pipecat.daily.co/ws/generic/whyb-voice-worker.<organization>" --where "Pipecat Cloud ap-south" --yes > voice-latency-pcc.json; unset T
 ```
 
+**Check the requests before a first call, or after changing the model or the tools.** No call, no
+voice, no hearing: it sends the model each tool an agent can hold and each order the turns of a call
+can stand in, about 25 short questions, and says which Google refuses. Any of the lines above with
+`--shapes --yes` in place of `--yes`. It needs the same switch (step 1). It ends with "All 24
+accepted." or names each refusal in Google's words; a call that makes a refused request ends there, so
+do not go on until none is.
+
 | Option | What it does |
 |---|---|
+| `--shapes` | Only the check above |
 | `--turns 10` | Caller lines, 1 to 30 |
 | `--rung studio` or `--rung clear`, `--voice <id>` | The voice measured; left out, the one a new agent gets |
 | `--language te-IN` | The agent's language; left out, the platform default |
@@ -689,7 +697,8 @@ Start from the call, not the log: open its page as an operator and read **How it
 | `api_standing`, `said=refused` or `unreachable` | What our API said to the loop's secret has changed | `scripts/voice-loop-check.sh` |
 | `not_a_call` | Something opened the socket and did not speak as a carrier | A few are scanners. Every call: the carrier changed its first message |
 | `provider_failed`, `part=hearing` or `speaking`, `usable=false` | Sarvam, Cartesia or Gnani refused us or stayed down | Check that key in the console and the provider's status page. The caller was told and let go |
-| `provider_failed`, `part=thinking`; calls end `provider_failed` | Gemini failed twice in a row, twice | The Gemini key, its quota, then Google's status page |
+| `provider_failed`, `part=thinking`; calls end `provider_failed` | Gemini failed twice in a row, twice | The Gemini key, its quota, then Google's status page. With `category=invalid_request` Google refused the request itself: `--shapes` under "Measure the delay" says what |
+| `model_asked_beside`, often | Gemini is slow to begin, and the question is asked again beside it. `why` is `slow`, `late`, or what it failed with | Nothing: the caller did not wait. On most turns for hours: Google's status page |
 | `recording_failed`, then `gave_up` for `recording` | The store did not take the audio | The signed address has expired or the store is down. The call is billed and its transcript kept |
 | `report_failed`, then `report_lost` | Our API was down for over five minutes | The API settles the call from the carrier's facts; its transcript is gone |
 | `own_voice_heard`, more than now and then | The agent's voice is coming back down the line | The carrier's echo cancelling. Nothing was lost: the words were the agent's and were dropped |

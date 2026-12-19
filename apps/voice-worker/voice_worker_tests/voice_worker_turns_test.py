@@ -11,7 +11,7 @@ from voice_worker.ambience import Ambience, office
 from voice_worker.letters import in_the_letters_of, language_of
 from voice_worker.providers import _without_lead_in
 from voice_worker.turn_taking import CallerWords
-from voice_worker.wording import said_aloud
+from whyb_shared.said_aloud import said_aloud
 from whyb_shared.voice_session import TurnTaking
 
 from voice_worker_tests.conftest import OPENING, Stand, report_of, said_by

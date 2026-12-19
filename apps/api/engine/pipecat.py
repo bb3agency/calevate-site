@@ -641,6 +641,22 @@ def _voices_apart(call: Mapping[str, Any], report: CallReport | None) -> list[Ca
     ]
 
 
+def _second_model(report: CallReport | None) -> list[CallBackupUsage]:
+    """What the model that answered in the agent's own one's place used, at that model's price."""
+    if report is None or not report.second_model:
+        return []
+    spend = report.spend
+    used = CallBackupUsage(
+        component="model",
+        provider="google",
+        model=report.second_model,
+        input_tokens=spend.second_model_input_tokens,
+        cached_input_tokens=spend.second_model_cached_tokens,
+        output_tokens=spend.second_model_output_tokens,
+    )
+    return [used] if used.input_tokens or used.output_tokens else []
+
+
 def snapshot_of(document: Mapping[str, Any]) -> ExecutionSnapshot:
     call = document.get("call")
     if not isinstance(call, dict) or not call.get("id"):
@@ -702,7 +718,7 @@ def snapshot_of(document: Mapping[str, Any]) -> ExecutionSnapshot:
         if report
         else None,
         tts_characters=report.spend.spoken_characters if report else None,
-        backup_usage=_voices_apart(call, report),
+        backup_usage=[*_voices_apart(call, report), *_second_model(report)],
         turned_away=bool(call.get("turnedAway")),
         billing=CallBilling(keys="llm", carrier_only=True, billed_seconds=call["lineSeconds"])
         if call.get("lineSeconds")

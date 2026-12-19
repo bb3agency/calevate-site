@@ -686,7 +686,7 @@ async def test_a_legacy_model_choice_reads_as_its_tier_and_is_kept_on_resave(
     no-op it looks like even though the tier now points at a different model."""
     _azure_leg_for_both_models(monkeypatch)
     # Plus now points elsewhere; the account's stored `gpt-4.1-mini` is no tier's target.
-    monkeypatch.setattr(get_settings(), "llm_tier_plus_model", "gemini-2.5-flash", raising=False)
+    monkeypatch.setattr(get_settings(), "llm_tier_plus_model", "gpt-5.4-mini", raising=False)
     tenant_id, agent_id, bearer = await _tenant()
     headers = {"Authorization": f"Bearer {bearer}"}
     async with tenant_session(tenant_id) as session:

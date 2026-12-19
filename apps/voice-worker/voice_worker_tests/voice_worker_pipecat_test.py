@@ -392,6 +392,8 @@ async def test_why_a_provider_failed_is_on_the_report() -> None:
         return None
 
     class Queue:
+        asked_at, asked_twice = 0.0, False
+
         async def queue_frame(self, _frame: Any) -> None:
             """Said."""
 

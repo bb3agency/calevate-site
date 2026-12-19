@@ -126,8 +126,12 @@ def test_a_pack_moves_the_register_lines_into_one_place() -> None:
     assert "formal or written-style" not in layers["how_to_speak"]
     assert 'Never say "uhm".' in layers["how_to_speak"]
     assert "never translated" not in layers["business_facts"]
-    assert layers["languages"].startswith("--- LANGUAGES ---\nReply in the language the caller")
-    assert engine.PACK_OTHER_LANGUAGES in layers["languages"]
+    # Of one language, so there is no other to follow the caller into.
+    assert "languages" not in layers
+    assert "Speak only Telugu" in layers["how_to_speak"]
+    several = dict(engine_prompt_layers(_agent("te-IN", ("hi-IN",)), pack=PackChoice("en", "none")))
+    assert "Reply in the language the caller speaks" in several["languages"]
+    assert engine.PACK_OTHER_LANGUAGES in several["languages"]
     assert SWAPS_LEAD not in layers["spoken_register"]
 
 
@@ -180,7 +184,8 @@ def test_an_extra_language_without_its_own_approval_keeps_its_register_line(
 def test_every_agent_is_told_to_follow_the_caller() -> None:
     languages_layer = dict(engine_prompt_layers(_agent("te-IN", ("hi-IN", "en-IN"))))["languages"]
     assert (
-        "Your main language is Telugu; you also speak Hindi and English (India)." in languages_layer
+        "Your main language is Telugu; you also speak Hindi and English (India), no others."
+        in languages_layer
     )
     assert "offer" not in languages_layer
     # Without a pack, following the caller is HOW TO SPEAK's bullet (D-883); with one, HOW TO

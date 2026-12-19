@@ -13,10 +13,10 @@ from google.genai.types import GenerateContentConfig, GenerateContentResponse
 from loguru import logger
 from whyb_shared import voice_lines
 from whyb_shared.loop_places import shared_build
+from whyb_shared.said_aloud import said_aloud
 
 from voice_worker.ambience import office
 from voice_worker.providers import warm_tls
-from voice_worker.wording import said_aloud
 
 
 def warm_up() -> None:

@@ -133,10 +133,27 @@ def test_hello_after_a_telugu_greeting_answered_in_english_is_caught() -> None:
 @pytest.mark.parametrize("pack", [False, True])
 def test_every_prompt_says_a_greeting_is_no_switch(pack: bool) -> None:
     cfg, choice = _cfg(pack=pack)
+    cfg = cfg.model_copy(update={"languages_extra": ["en-IN"]})
     speak = dict(engine_prompt_layers(cfg, pack=choice))["how_to_speak"]
     assert "or your language in English letters never switch" in speak
     assert "two full sentences running" in speak
     assert "Keep the language you greeted in" in speak
+
+
+@pytest.mark.parametrize("pack", [False, True])
+def test_an_agent_of_one_language_is_not_told_it_may_change(pack: bool) -> None:
+    """Its recogniser and its voice are pinned to that language, so a reply in Hindi was read out
+    as Telugu."""
+    cfg, choice = _cfg(pack=pack)
+    assert not cfg.languages_extra
+    speak = dict(engine_prompt_layers(cfg, pack=choice))["how_to_speak"]
+    assert "Speak only Telugu, with the English words people use" in speak
+    assert "until asked" not in speak and "two full sentences" not in speak
+    several = cfg.model_copy(update={"languages_extra": ["en-IN"]})
+    layers = dict(engine_prompt_layers(several))
+    assert "Speak only" not in layers["how_to_speak"]
+    assert "you also speak English (India), no others." in layers["languages"]
+    assert "languages" not in dict(engine_prompt_layers(cfg, pack=choice))
 
 
 # --- 2. fabrication ------------------------------------------------------------------------

@@ -17,8 +17,13 @@ from typing import Final
 from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.config import OWN_KEY_ENGINES
 from whyb_shared.engine import VoiceEngine
+from whyb_shared.model_lifecycle import MODEL_LIFECYCLE
 
-from apps.api.agents.llm_models import own_model_offerable_models, unofferable_reason
+from apps.api.agents.llm_models import (
+    ACCESS_RESTRICTED_REASON,
+    own_model_offerable_models,
+    unofferable_reason,
+)
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.core.settings import get_settings
@@ -119,6 +124,31 @@ async def assert_own_model_default_offerable(value: object) -> None:
         )
 
 
+def second_model_refused(model: str) -> str | None:
+    """Why `model` may not answer in the place of a slow or failing one on a call, or None. The
+    permission is the one our text legs have (`off_call`): it answers one reply a caller would
+    otherwise wait for or lose, and no agent is put on it."""
+    if MODEL_LIFECYCLE[model].access_restriction:
+        return ACCESS_RESTRICTED_REASON
+    return unofferable_reason(model, off_call=True)
+
+
+async def assert_second_model_offerable(value: object) -> None:
+    """A second model costs money on the calls it answers, so its price comes first."""
+    if not isinstance(value, str):
+        return
+    refused = second_model_refused(value)
+    if refused is not None:
+        raise ProblemError(
+            kind="validation",
+            code=OWN_MODEL_NOT_OFFERED,
+            title="That model cannot stand in on calls",
+            detail=refused,
+            remediation="Install the Google key and attest the model's price first, or choose "
+            "another Gemini model.",
+        )
+
+
 @dataclass(frozen=True, slots=True)
 class OwnModelReadiness:
     """Whether calls can answer on our model, and what is missing."""
@@ -177,6 +207,7 @@ __all__ = [
     "OWN_MODEL_PROVIDER",
     "OwnModelReadiness",
     "assert_own_model_default_offerable",
+    "assert_second_model_offerable",
     "offerable_own_models",
     "own_model_choice_id",
     "own_model_for",
@@ -186,4 +217,5 @@ __all__ = [
     "own_model_readiness",
     "refuse_own_model_choice",
     "refuse_unofferable_own_model",
+    "second_model_refused",
 ]

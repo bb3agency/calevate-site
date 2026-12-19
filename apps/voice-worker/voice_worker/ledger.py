@@ -110,6 +110,10 @@ class CallLedger:
     #: Why the agent's own voice gave way to the stand-in on this call (`voice_links.Why`); empty
     #: while it has not.
     stand_in_why: str = ""
+    #: How often a second request for an answer was made beside or after a slow one, and how often
+    #: it was the one that spoke (`gemini_turns`).
+    second_requests: int = 0
+    second_requests_won: int = 0
 
     def now_ms(self) -> int:
         return int((time.monotonic() - self._began) * 1000)
@@ -134,6 +138,10 @@ class CallLedger:
         text = json.dumps(answer, ensure_ascii=False, default=str)[:TOOL_ANSWER_MAX]
         self.tool_runs.append(ToolRun(name=name[:64], at_ms=self.now_ms(), answer=text))
         self.progressed.set()
+
+    def asked_beside(self, *, won: bool) -> None:
+        self.second_requests += 1
+        self.second_requests_won += won
 
     # -- one reply's delay --------------------------------------------------
 

@@ -263,7 +263,7 @@ def test_how_to_speak_is_trimmed_only_for_an_example_led_script() -> None:
     assert '"what?" to a step? Say it shorter.' in led["how_to_speak"]
     assert "Read back what you heard" in led["how_to_speak"]
     assert "digit by digit" in led["how_to_speak"]
-    assert "Keep the language you greeted in" in led["how_to_speak"]
+    assert "Speak only Telugu" in led["how_to_speak"]
     assert "never formal or written-style words" in led["how_to_speak"]
     assert len(led["how_to_speak"]) < len(old["how_to_speak"])
     assert "Open with the point" in old["how_to_speak"]

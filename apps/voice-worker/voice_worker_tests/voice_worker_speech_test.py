@@ -16,8 +16,8 @@ from voice_worker.letters import ReplyLanguage
 from voice_worker.providers import CartesiaVoice, build_voice
 from voice_worker.second_answer import Sentences
 from voice_worker.turn_taking import CallerWords
-from voice_worker.wording import Wording, said_aloud
 from whyb_shared import call_words
+from whyb_shared.said_aloud import Wording, said_aloud
 from whyb_shared.voice_session import TurnTaking, VoiceSession
 
 from voice_worker_tests.conftest import OPENING, Stand, report_of, said_by, worker_settings

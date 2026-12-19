@@ -76,6 +76,7 @@ from apps.api.core.platform_config import (
     etag_for,
     is_secret_key,
     managed_fields,
+    names_a_model_shut_down,
     publish_version,
     refresh,
     typed_strict,
@@ -760,11 +761,23 @@ async def _gated_value(session: AsyncSession, key: str, stored: Any) -> Any:
         from apps.api.agents.gnani_offer import assert_gnani_may_be_tested
 
         await assert_gnani_may_be_tested(session, stored)
+    if names_a_model_shut_down(stored):
+        raise ProblemError(
+            kind="validation",
+            code="config_model_shut_down",
+            title="That model no longer exists",
+            detail=f"Its maker has turned {stored} off, so nothing can run on it.",
+            remediation="Choose another model.",
+        )
     # The model agents with none of their own answer with must be offerable (D-764).
     if key == "in_call_model_default":
         from apps.api.agents.own_model import assert_own_model_default_offerable
 
         await assert_own_model_default_offerable(stored)
+    if key == "own_loop_second_model":
+        from apps.api.agents.own_model import assert_second_model_offerable
+
+        await assert_second_model_offerable(stored)
     return stored
 
 

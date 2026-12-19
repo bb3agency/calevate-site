@@ -528,7 +528,7 @@ def test_the_steps_a_call_is_sent_are_the_ones_its_compiled_script_waits_at() ->
     waits = [("Type shop.com", "The page is open"), ("Tap Install", "an icon on the screen")]
     assert compiled_waits(compiled) == waits
     assert compiled_waits("We open at 10. Then we close at 9.") == []
-    sent = voice_sessions._speech(compiled).steps_waiting
+    sent = voice_sessions.speech_rules(compiled).steps_waiting
     assert [(step.action, step.wait_for) for step in sent] == waits
 
 

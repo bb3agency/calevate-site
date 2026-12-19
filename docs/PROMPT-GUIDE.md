@@ -445,6 +445,10 @@ invitation to trim guardrails.
   language the agent greeted in; it switches when the caller says a sentence in another
   language or asks. On 21 Oct 2026 a Telugu agent answered a pickup "Hello" in English until
   the caller asked for Telugu. The rule is in HOW TO SPEAK (`engine._SWITCH_RULE`).
+- **An agent of one language is told it has only that one (D-1147).** Its recogniser and its voice are
+  pinned to it, so a reply in Hindi from a Telugu agent was written and then read out as Telugu. It
+  says so when asked for another (`engine._ONE_LANGUAGE_RULE`); an agent of several says it has only
+  those.
 - **The rules a call is judged by are written once (D-849).** `apps/api/agents/call_rules`
   feeds the script writer, the practice-caller writer, the judge and the improver, and each
   rule names the words the in-call prompt carries for it; `tests/agent_call_rules_test.py`

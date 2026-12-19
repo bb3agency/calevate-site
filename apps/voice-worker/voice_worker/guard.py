@@ -1,6 +1,6 @@
 """What the model wrote, made fit to be said, one sentence at a time before the voice has it.
 
-Two jobs. `wording.Wording` is the deterministic speaking rules: markdown, brackets and web
+Two jobs. `said_aloud.Wording` is the deterministic speaking rules: markdown, brackets and web
 prefixes the voice would read out mark by mark, figures, taught names, a respect word said twice,
 and the founder's list of textbook words. `LeakCheck` is the enforcement half of D-674: a reply
 that begins to recite the platform's own rules, or a tool's name or an internal id, is not said. It
@@ -33,15 +33,17 @@ from pipecat.utils.text.base_text_aggregator import TextType
 from whyb_shared.engine import (
     CLIENT_SCRIPT_CLOSE,
     CLIENT_SCRIPT_OPEN,
+    LAYER_SEPARATOR,
     PLATFORM_RULES_TAIL_HEADER,
+    THIS_CALL_HEADER,
 )
+from whyb_shared.said_aloud import Wording
 from whyb_shared.speech_stops import NOTE_LINES, Note, ReplyGate, SpeechWatch
 
 from voice_worker.ledger import CallLedger
 from voice_worker.providers import NEXT_WORDS_S, Sentence
 from voice_worker.second_answer import SecondAnswer, Sentences
 from voice_worker.turn_taking import plain_words
-from voice_worker.wording import Wording
 
 #: Consecutive words in common with the platform's rules that make a sentence a recital.
 _RUN: Final = 10
@@ -69,9 +71,14 @@ class LeakCheck:
         """`fit` writes out figures and names (`Wording.line`). The session's opening is so written
         and the prompt's copy of it is not, so all are compared in that form."""
         self._fit = fit
-        rules = prompt[: prompt.rfind(PLATFORM_RULES_TAIL_HEADER)] if prompt else ""
+        rules, found, tail = prompt.rpartition(PLATFORM_RULES_TAIL_HEADER)
+        # After the truthful answers come the call's frame and the agent's own habits, and then
+        # the values of this call, which it is there to say.
+        _truthful, _, after = tail.partition(LAYER_SEPARATOR)
+        frame = after.partition(THIS_CALL_HEADER)[0] if found else ""
         before, fence, rest = rules.partition(CLIENT_SCRIPT_OPEN)
         parts = [before, rest.rpartition(CLIENT_SCRIPT_CLOSE)[2]] if fence else [rules]
+        parts.append(frame)
         parts += NOTE_LINES
         # English only: the rules are written in it, and a run in another language is one of
         # the example lines the agent is shown so that it will speak like them.

@@ -736,14 +736,15 @@ def test_the_gemini_leg_splits_on_the_trap_and_only_on_the_trap() -> None:
             name
         )
         mitigated = "2.5" in name and "pro" not in name
+        if name == "gemini-2.5-flash":
+            # Its thinking turns off too; Google shut it down on 1 Dec 2026.
+            assert not spec.selectable and "shut it down" in (spec.withdrawn_reason or "")
+            continue
         assert spec.selectable is mitigated, name
         if not mitigated:
             assert spec.withdrawn_reason and "thinking" in spec.withdrawn_reason.lower(), name
 
-    assert {
-        "gemini-2.5-flash",
-        "gemini-2.5-flash-lite",
-    } == GOOGLE_DIRECT_MODELS & SELECTABLE_LLM_MODELS
+    assert {"gemini-2.5-flash-lite"} == GOOGLE_DIRECT_MODELS & SELECTABLE_LLM_MODELS
 
 
 def test_every_gpt5_model_carries_the_two_traps_that_break_a_publish() -> None:

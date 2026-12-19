@@ -13,6 +13,7 @@ on and the line closes with the reason on the report.
 from __future__ import annotations
 
 import asyncio
+import re
 import time
 from collections.abc import Awaitable, Callable, Coroutine, Iterator, Mapping, Sequence
 from contextlib import contextmanager, suppress
@@ -27,6 +28,7 @@ from pipecat.frames.frames import (
     TTSStartedFrame,
     TTSStoppedFrame,
 )
+from whyb_shared.opening_notices import says_recorded
 from whyb_shared.voice_session import EndReason, ReportedTurn, VoiceSession
 
 from voice_worker.ledger import CallLedger, Kind
@@ -67,6 +69,9 @@ LEAVE_WITHIN_S: Final = 8.0
 _REPLIES_LOST: Final = 2
 _SPEECH_LOST: Final = 2
 
+#: The quiet before the agent says what came of something that finished late.
+LATE_QUIET_S: Final = 0.6
+
 _REASK_NOTE: Final = (
     "The person has not answered your last question and the line is quiet. Ask it once more in "
     "one short sentence, in other and simpler words. Say nothing else."
@@ -84,8 +89,33 @@ _WRAP_UP_NOTE: Final = (
 )
 
 
+_LATE_NOTE: Final = (
+    "The line is quiet, and what you were doing for the person is finished (above). If they do not "
+    "know yet what came of it, tell them in one short sentence. If they do, go on from where you "
+    "were. Say nothing else."
+)
+
+
 class _Queue(Protocol):
     async def queue_frame(self, frame: Frame) -> None: ...
+
+
+class _Model(_Queue, Protocol):
+    #: When it was last asked to speak, on the clock of `Conductor`.
+    asked_at: float
+
+    @property
+    def asked_twice(self) -> bool:
+        """Its last answer was asked for twice already."""
+
+
+def _asks(line: str) -> bool:
+    """`line` leaves the caller with a question. An opening may say after its question that the call
+    is recorded, which answers nothing and asks nothing."""
+    sentences = [s for s in re.split(r"(?<=[.?!।])\s+", line.strip()) if s]
+    return any(s.endswith("?") for s in sentences[-1:]) or (
+        len(sentences) > 1 and sentences[-2].endswith("?") and says_recorded(sentences[-1])
+    )
 
 
 class Conductor:
@@ -116,7 +146,7 @@ class Conductor:
         self._leaving: asyncio.Task[None] | None = None
         self._now = now
         self._voice: _Queue | None = None
-        self._model: _Queue | None = None
+        self._model: _Model | None = None
         self._speaker: _Queue | None = None
 
         self.end_reason: EndReason | None = None
@@ -155,6 +185,14 @@ class Conductor:
         #: Goes up with every turn and every cut, so a reply to a turn that is over is known.
         self._turn = 0
         self._awaiting: float | None = None
+        #: Since when the caller has had no word of an answer, however many steps it takes: a tool
+        #: that starts and one that ends begin `_awaiting` again and not this.
+        self._waited_from: float | None = None
+        #: Their last sound, and whether this turn's answer is being looked up.
+        self._stopped_at = began
+        self._looking_up = False
+        #: Something was done for the caller after they had spoken over it, and when.
+        self._late_at: float | None = None
         self._asked_again = False
         self._filler_at: float | None = None
         self._last_filler = ""
@@ -187,7 +225,7 @@ class Conductor:
         self._last_line_over_http = False
         self._hung_up = False
 
-    def connect(self, *, voice: _Queue, model: _Queue, speaker: _Queue) -> None:
+    def connect(self, *, voice: _Queue, model: _Model, speaker: _Queue) -> None:
         """The stages it speaks through. `speaker` is the carrier's end of the pipeline, for
         sound the voice did not make."""
         self._voice, self._model, self._speaker = voice, model, speaker
@@ -278,8 +316,10 @@ class Conductor:
 
     def turn_began(self, caller_stopped_ms: int) -> None:
         self._turn += 1
-        self._awaiting = self._now()
+        self._awaiting = self._waited_from = self._now()
+        self._stopped_at = self._awaiting - max(0, self._ledger.now_ms() - caller_stopped_ms) / 1000
         self._asked_again = self._goodbye = self._goodbye_asked = self._spoke = False
+        self._looking_up = False
         self._filler_at, self._owed = None, True
         self._second_from, self._second_filled = None, False
         self._ledger.turn_began(caller_stopped_ms)
@@ -287,7 +327,7 @@ class Conductor:
     def cut(self) -> None:
         """The caller took the turn from the agent, or from a reply still being made."""
         self._turn += 1
-        self._awaiting = self._second_from = None
+        self._awaiting = self._waited_from = self._second_from = None
 
     def second_answer(self, waited_for: bool) -> None:
         """Nothing of the model's answer could be said and it was asked again, or that is over."""
@@ -300,7 +340,7 @@ class Conductor:
     def reply_speaks(self, reply: int) -> None:
         self._speech_sent_at = self._now()
         if reply == self._turn:
-            self._awaiting, self._spoke = None, True
+            self._awaiting, self._waited_from, self._spoke = None, None, True
 
     async def reply_written(self) -> None:
         """Until the reply that called a tool has been written to its end. A tool starts while
@@ -437,6 +477,17 @@ class Conductor:
         self._owed = True
         if self._awaiting is None:
             self._awaiting = self._now()
+        if self._waited_from is None:
+            self._waited_from = self._now()
+
+    def looking_up(self) -> None:
+        """This turn's answer comes after a tool's, which is a second pass of the model's too."""
+        self._looking_up = True
+
+    def told_late(self) -> None:
+        """What a tool did reached the model after the caller had spoken over it. A reply already
+        asked for knows nothing of it, so the agent says it at the first quiet moment."""
+        self._late_at = self._now()
 
     def tool_ended(self) -> None:
         self._tools -= 1
@@ -475,7 +526,8 @@ class Conductor:
         assert self._model is not None
         self._owed = owed
         self._turn += 1
-        self._awaiting = self._now()
+        self._awaiting = self._waited_from = self._now()
+        self._looking_up = False
         self._asked_again = self._spoke = False
         await self._model.queue_frame(LLMContextFrame(self._ledger.context))
 
@@ -633,8 +685,8 @@ class Conductor:
     # -- failures --------------------------------------------------
 
     async def _reply_lost(self) -> None:
-        if not self._asked_again:
-            assert self._model is not None
+        assert self._model is not None
+        if not (self._asked_again or self._model.asked_twice):
             self._asked_again = True
             self._awaiting = self._now()
             await self._model.queue_frame(LLMContextFrame(self._ledger.context))
@@ -756,7 +808,7 @@ class Conductor:
     async def _tick_awaiting(self, now: float) -> None:
         assert self._awaiting is not None
         if not (self._agent_speaking or self._caller_talks(now)):
-            await self._fill(now, self._awaiting)
+            await self._fill(now, self._waited_from or self._awaiting)
         if self._tools:
             return
         if self._ledger.answer_open():
@@ -772,10 +824,15 @@ class Conductor:
         lines, manners = self._manners.filler_lines, self._manners
         if not lines or not self._owed or self._second_filled or self._ledger.speech_open():
             return
-        wait_ms = manners.filler_after_ms
+        since, wait_ms = max(waiting_from, self._agent_stopped_at), manners.filler_after_ms
         if self._filler_at is not None and self._filler_at >= waiting_from:
-            wait_ms = manners.filler_repeat_ms
-        if now - max(waiting_from, self._agent_stopped_at) < wait_ms / 1000:
+            # From when it was asked for: a voice that is reopening has not begun to say it.
+            since, wait_ms = max(since, self._filler_at), manners.filler_repeat_ms
+        elif self._looking_up and manners.lookup_filler_after_ms is not None:
+            sooner = max(self._stopped_at, self._agent_stopped_at)
+            if now - sooner >= manners.lookup_filler_after_ms / 1000:
+                wait_ms = 0
+        if now - since < wait_ms / 1000:
             return
         await self.say(self._next_filler(), kind="filler")
 
@@ -809,6 +866,16 @@ class Conductor:
             if now - self._last_sound >= self._manners.goodbye_wait_ms / 1000:
                 await self.finish("agent_finished")
             return
+        if self._late_at is not None:
+            assert self._model is not None
+            if self._model.asked_at > self._late_at:
+                # It has been asked since, with the note before it.
+                self._late_at = None
+            elif now - self._last_sound >= LATE_QUIET_S:
+                self._late_at = None
+                self.note(_LATE_NOTE)
+                await self.ask_model(owed=False)
+                return
         manners = self._manners
         silent = now - self._silent_from
         since_nudge = now - (self._nudged_at or 0)
@@ -824,7 +891,7 @@ class Conductor:
             and not self._reasked
             and not self._nudges
             and now - self._last_sound >= manners.reask_after_ms / 1000
-            and self._ledger.last_line().rstrip().endswith("?")
+            and _asks(self._ledger.last_line())
         ):
             self._reasked = self._nudging = True
             self.note(_REASK_NOTE)

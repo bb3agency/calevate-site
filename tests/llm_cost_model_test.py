@@ -108,7 +108,6 @@ PUBLISHED_CURVE: dict[str, dict[int, Decimal]] = {
         5: Decimal("0.1089"),
         10: Decimal("0.1602"),
     },
-    "gemini-2.5-flash": {1: Decimal("0.2294"), 5: Decimal("0.3525"), 10: Decimal("0.5064")},
     "gpt-5.4-mini": {1: Decimal("0.5390"), 5: Decimal("0.8470"), 10: Decimal("1.2320")},
 }
 
