@@ -1379,12 +1379,12 @@ web_build_matches() {
 # deploy that was not told it keeps it: the hand commands and the auto-deploy timer name no
 # CF_ORIGIN_PULL, and rendering `off` over `on` takes the client-certificate check off the edge.
 installed_origin_pull() {
-  local found=""
+  local mode=""
   if [[ -r "$NGINX_CONF_DIR/whyb-site.conf" ]]; then
-    found=$(sed -n 's/^[[:space:]]*include .*whyb-origin-pull-\([a-z]*\)\.conf;.*/\1/p' \
+    mode=$(sed -n 's/^[[:space:]]*include .*whyb-origin-pull-\([a-z]*\)\.conf;.*/\1/p' \
       "$NGINX_CONF_DIR/whyb-site.conf" | head -n 1)
   fi
-  printf '%s' "${found:-off}"
+  printf '%s' "${mode:-off}"
 }
 
 render_nginx() {

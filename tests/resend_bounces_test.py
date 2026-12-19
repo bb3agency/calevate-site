@@ -164,7 +164,7 @@ async def test_no_secret_installed_refuses_with_a_503_that_says_what_to_do(
     response = await _deliver(_payload("email.bounced", _address()))
     assert response.status_code == 503
     assert response.json()["type"].endswith("/resend_webhook_not_configured")
-    assert "resend_webhook_secret" in response.json()["remediation"]
+    assert "Credentials and keys" in response.json()["remediation"]
     assert queued == []
 
 
