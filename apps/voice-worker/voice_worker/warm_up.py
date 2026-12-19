@@ -14,8 +14,8 @@ from loguru import logger
 from whyb_shared import voice_lines
 
 from voice_worker.ambience import office
-from voice_worker.guard import said_aloud
 from voice_worker.providers import warm_tls
+from voice_worker.wording import said_aloud
 
 
 def warm_up() -> None:

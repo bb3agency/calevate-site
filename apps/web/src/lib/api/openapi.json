@@ -19338,6 +19338,17 @@
               }
             ]
           },
+          "said_names": {
+            "items": {
+              "$ref": "#/components/schemas/SaidNameIO"
+            },
+            "title": "Said Names",
+            "type": "array"
+          },
+          "said_names_max": {
+            "title": "Said Names Max",
+            "type": "integer"
+          },
           "training": {
             "title": "Training",
             "type": "string"
@@ -19371,6 +19382,8 @@
           "proposal",
           "last_write",
           "owner_edited",
+          "said_names",
+          "said_names_max",
           "overview_max",
           "training_max"
         ],
@@ -29286,7 +29299,7 @@
       },
       "EntryValue": {
         "additionalProperties": false,
-        "description": "One entry's value; which fields are set depends on the kind (register, opening,\nnumber_rule, punctuation: `text`; filler: `text`, `use` and `thinking`; swap: `formal`,\n`spoken` and `in_prompt`; example: `turns`).",
+        "description": "One entry's value; which fields are set depends on the kind (register, opening,\nnumber_rule, punctuation: `text`; filler: `text`, `use` and `thinking`; swap: `formal`,\n`spoken`, `in_prompt` and `in_speech`; example: `turns`).",
         "properties": {
           "formal": {
             "anyOf": [
@@ -29310,6 +29323,17 @@
               }
             ],
             "title": "In Prompt"
+          },
+          "in_speech": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "In Speech"
           },
           "spoken": {
             "anyOf": [
@@ -62369,6 +62393,48 @@
           "max_days"
         ],
         "title": "RunwayOut",
+        "type": "object"
+      },
+      "SaidNameIO": {
+        "additionalProperties": false,
+        "description": "One name, and how every agent says it.",
+        "properties": {
+          "say_as": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Say As",
+            "type": "string"
+          },
+          "word": {
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Word",
+            "type": "string"
+          }
+        },
+        "required": [
+          "word",
+          "say_as"
+        ],
+        "title": "SaidNameIO",
+        "type": "object"
+      },
+      "SaidNamesIn": {
+        "additionalProperties": false,
+        "properties": {
+          "names": {
+            "items": {
+              "$ref": "#/components/schemas/SaidNameIO"
+            },
+            "maxItems": 30,
+            "title": "Names",
+            "type": "array"
+          }
+        },
+        "required": [
+          "names"
+        ],
+        "title": "SaidNamesIn",
         "type": "object"
       },
       "SampleIn": {
@@ -108033,6 +108099,44 @@
           "company-training"
         ],
         "x-whyb-permission": "agents:read"
+      }
+    },
+    "/v1/company-training/names": {
+      "put": {
+        "operationId": "save_said_names_v1_company_training_names_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaidNamesIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompanyTrainingOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Save how every agent says the business's names; live agents are brought onto it",
+        "tags": [
+          "company-training"
+        ],
+        "x-whyb-permission": "org:manage"
       }
     },
     "/v1/company-training/overview": {

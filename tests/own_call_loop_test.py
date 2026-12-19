@@ -56,7 +56,7 @@ from apps.api.engine.in_call_actions import (
     ActionDefinition,
     ActionParam,
 )
-from apps.api.engine.own_stack import hearing_terms, nudge_line
+from apps.api.engine.own_stack import nudge_line
 from apps.api.engine.pipecat import PipecatEngine
 from apps.api.engine.pipecat_actions import PipecatActions
 from apps.api.engine.vendor_http import EngineRejectedError
@@ -2858,13 +2858,15 @@ async def test_a_business_action_named_like_the_loops_own_is_not_sent_twice(
     assert tool["name"] not in LINE_TOOLS and tool["url"] == _SAVE.url
 
 
-async def test_the_hearing_knows_how_names_are_said_and_a_quiet_caller_is_asked_something(
+async def test_the_hearing_is_given_no_names_and_a_quiet_caller_is_asked_something(
     place: Place, loop: httpx.AsyncClient
 ) -> None:
     cfg = config(place.tenant, place.agent, business="Own Loop Stores", nudge_after_seconds=9)
     await PipecatEngine().update_agent(place.ref, cfg)
     opened = await rings(loop, place.e164)
-    assert opened["hearing"]["keyterms"] == hearing_terms(cfg) != []
+    # A name given to it came back for words nobody could make out (D-948).
+    assert opened["hearing"]["keyterms"] == []
+    assert ["Own Loop Stores", "Own Loop Stores"] in opened["said_names"]
     assert opened["manners"]["nudge_phrase"] == nudge_line(cfg) != ""
 
 

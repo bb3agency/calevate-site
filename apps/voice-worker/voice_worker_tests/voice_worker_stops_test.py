@@ -304,20 +304,22 @@ def _session(**over: Any) -> VoiceSession:
 @pytest.mark.usefixtures("own_lists")
 def test_a_swap_added_or_retired_on_the_console_is_used_from_the_next_call() -> None:
     assert spoken_swapped("Kindly zzqword it.", "te-IN") == "Kindly zzqword it."
-    shipped = list(spoken_style.style_for("te-IN").word_swaps)  # type: ignore[union-attr]
-    use_lists_of(_session(word_swaps={"te-IN": [*shipped, ("zzqword", "send")]}))
+    shipped = list(spoken_style.style_for("te-IN").speech_swaps)  # type: ignore[union-attr]
+    use_lists_of(_session(speech_swaps={"te-IN": [*shipped, ("zzqword", "send")]}))
     assert spoken_swapped("Kindly zzqword it.", "te-IN") == "Kindly send it."
-    use_lists_of(_session(word_swaps={"te-IN": shipped}))
+    use_lists_of(_session(speech_swaps={"te-IN": shipped}))
     assert spoken_swapped("Kindly zzqword it.", "te-IN") == "Kindly zzqword it."
-    use_lists_of(_session(word_swaps={"te-IN": []}))
-    assert spoken_style.style_for("te-IN").word_swaps == ()  # type: ignore[union-attr]
+    use_lists_of(_session(speech_swaps={"te-IN": []}))
+    assert spoken_style.style_for("te-IN").speech_swaps == ()  # type: ignore[union-attr]
 
 
 @pytest.mark.usefixtures("own_lists")
 def test_a_call_that_brings_no_list_keeps_the_image_s_own() -> None:
-    use_lists_of(_session())
+    """An API from before the marks sends every swap in `word_swaps`, the wrong ones among them."""
+    use_lists_of(_session(word_swaps={"te-IN": [("zzqword", "send")]}))
     style = spoken_style.style_for("te-IN")
-    assert style is not None and len(style.word_swaps) > 50
+    assert style is not None and len(style.speech_swaps) > 50
+    assert spoken_swapped("Kindly zzqword it.", "te-IN") == "Kindly zzqword it."
 
 
 @pytest.mark.usefixtures("own_lists")

@@ -10,14 +10,14 @@ import pytest
 from apps.api.agents.call_handling import platform_turn_detection, platform_turn_silence_ms
 from apps.api.agents.voice_stamp import stamp_of
 from apps.api.core.settings import get_settings
-from apps.api.engine.hosted_platform import turn_detection_modes
+from apps.api.engine.hosted_platform import settings_not_followed, turn_detection_modes
 from apps.api.engine.pipecat import PipecatEngine, report_quality, report_timeline
 from apps.api.engine.voice_parts import on_the_calls_clock, one_report
 from apps.api.engine.voice_records import HeldAgent
 from apps.api.engine.voice_sessions import SessionCall, build_session
 from apps.api.ops.call_words_routes import MAX_LIST_ITEMS
-from whyb_shared import call_words
-from whyb_shared.engine import AgentConfig
+from whyb_shared import call_words, spoken_style
+from whyb_shared.engine import AgentConfig, ByokVoiceTuning
 from whyb_shared.voice_session import (
     CallReport,
     CallSpend,
@@ -141,6 +141,86 @@ def test_a_studio_voice_reads_figures_the_way_the_founder_has_them_said() -> Non
     assert session(**studio, language_primary="hi-IN").speaking.read_numbers_as is None
     assert session().speaking.read_numbers_as is None, "Bulbul has no such setting"
     assert session(languages_extra=("hi-IN",)).speaking.other_languages == ["hi-IN"]
+
+
+@pytest.mark.parametrize(
+    ("main", "extras", "told"),
+    [
+        ("te-IN", (), "te-IN"),
+        ("te-IN", ("en-IN",), "te-IN"),
+        ("en-IN", (), "en-IN"),
+        ("te-IN", ("hi-IN", "en-IN"), None),
+        ("en-IN", ("te-IN",), None),
+    ],
+)
+def test_the_recogniser_is_told_the_language_unless_another_indian_one_is_spoken(
+    main: str, extras: tuple[str, ...], told: str | None
+) -> None:
+    """FAILS IF: an agent of Telugu and English listens for any language, and a short Telugu "yes"
+    is heard as Marathi (D-984)."""
+    hearing = session(language_primary=main, languages_extra=extras, business="Asha Stores").hearing
+    assert (hearing.language, hearing.keyterms) == (told, [])
+
+
+def test_only_swaps_that_are_right_in_any_sentence_go_with_a_call() -> None:
+    sent = session()
+    style = spoken_style.style_for("te-IN")
+    assert style is not None and sent.speech_swaps is not None
+    # A loop built before the marks carries out whatever is in `word_swaps`.
+    assert sent.word_swaps == sent.speech_swaps == {"te-IN": list(style.speech_swaps)}
+    assert 50 < len(style.speech_swaps) < len(style.word_swaps)
+
+
+SCRIPT = (
+    "[BUSINESS NAMES]\nSay these names of the business exactly like this: "
+    'Asha Stores as "Aasha Stores"; Kompally as "Kom pally"\n\n'
+    "[SPEAKING STYLE]\nSay these names exactly like this: "
+    'Kompally as "Kompalli"\n\n[GOAL]\nSell.\n\n'
+    "[OPENING]\nAsha Stores has flats from \u20b945-60 lakhs. Shall I tell you more?"
+)
+
+
+def test_the_names_a_call_is_sent_put_the_agents_own_way_first() -> None:
+    sent = session(system_prompt=SCRIPT, business="Asha Stores")
+    assert sent.said_names == [
+        ("Kompally", "Kompalli"),
+        ("Asha Stores", "Aasha Stores"),
+        ("Varsha", "Varsha"),
+    ]
+
+
+def test_the_opening_s_figures_and_names_are_made_ready_and_its_notices_are_not_touched() -> None:
+    notice = "This is an AI assistant of Asha Stores, shop 24-25."
+    recorded = "This call is recorded for 100% quality."
+    sent = session(
+        system_prompt=SCRIPT,
+        business="Asha Stores",
+        language_primary="en-IN",
+        opening_line=f"{notice} {recorded}",
+        ai_notice=notice,
+    )
+    said = sent.first_words
+    assert notice in said and recorded in said
+    assert "Aasha Stores has flats from forty five to sixty lakhs." in said
+
+
+def test_an_emotion_is_kept_for_english_and_sent_for_no_other_language() -> None:
+    studio: dict[str, Any] = {
+        "engine_voice_id": None,
+        "engine_byok_voice_id": "v1",
+        "engine_byok_voice_tuning": ByokVoiceTuning(emotion="calm"),
+    }
+    assert session(**studio).speaking.emotion is None
+    assert session(**studio, language_primary="en-IN").speaking.emotion == "calm"
+    assert settings_not_followed("pipecat", "te-IN") == {"emotion"}
+    assert settings_not_followed("pipecat", "en-IN") == frozenset()
+
+
+def test_double_and_triple_reach_the_loop_in_the_agents_languages() -> None:
+    turns = session(languages_extra=("hi-IN",)).turn_taking
+    for listed, name in ((turns.twice, "twice"), (turns.thrice, "thrice")):
+        table = call_words.table(f"turn_taking.{name}")
+        assert set(listed) == {word for words in table.values() for word in words}
 
 
 def test_an_agent_with_none_follows_the_console(monkeypatch: pytest.MonkeyPatch) -> None:

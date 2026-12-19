@@ -141,7 +141,6 @@ from apps.api.engine.own_stack import (
     clear_voice_of,
     forwarding_leg_report,
     forwarding_test_config,
-    hearing_terms,
     in_call_model,
     nudge_line,
     own_key_state,
@@ -1251,7 +1250,8 @@ class BolnaEngine:
             "language": language,
             "stream": True,
             "endpointing": cfg.turn_silence_ms,
-            "keywords": ",".join(hearing_terms(cfg)) or None,
+            # Cleared: a name given as a key term came back for words nobody could make out (D-948).
+            "keywords": None,
             "fallbacks": [backup] if backed else [],
         }
 

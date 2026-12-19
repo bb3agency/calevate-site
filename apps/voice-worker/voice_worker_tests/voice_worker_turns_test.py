@@ -8,10 +8,10 @@ import time
 import numpy as np
 import pytest
 from voice_worker.ambience import Ambience, office
-from voice_worker.guard import said_aloud
 from voice_worker.letters import in_the_letters_of, language_of
 from voice_worker.providers import _without_lead_in
 from voice_worker.turn_taking import CallerWords
+from voice_worker.wording import said_aloud
 from whyb_shared.voice_session import TurnTaking
 
 from voice_worker_tests.conftest import OPENING, Stand, report_of, said_by
@@ -107,9 +107,10 @@ def test_a_reply_is_in_the_language_of_its_letters() -> None:
         ("Call 9848012345.", "Call 9 8 4 8 0, 1 2 3 4 5."),
         ("నంబర్ +91 98480-12345 అండి", "నంబర్ 9 8 4 8 0, 1 2 3 4 5 అండి"),
         ("Your id is 123412341234.", "Your id is 1 2 3 4, 1 2 3 4, 1 2 3 4."),
-        ("It is ₹1500 on 14 August 2026.", "It is ₹1500 on 14 August 2026."),
-        ("That is 25,00,000 rupees.", "That is 25,00,000 rupees."),
-        ("₹12500000 in all", "₹12500000 in all"),
+        ("It is ₹1500 on 14 August 2026.", "It is fifteen hundred rupees on 14 August 2026."),
+        ("That is 25,00,000 rupees.", "That is twenty five lakhs."),
+        ("₹12500000 in all", "one crore twenty five lakhs in all"),
+        ("12500000 రూపాయలు", "12500000 రూపాయలు"),
     ],
 )
 def test_phone_numbers_are_said_digit_by_digit(written: str, said: str) -> None:

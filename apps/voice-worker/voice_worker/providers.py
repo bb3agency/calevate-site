@@ -10,8 +10,10 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import io
 import json
 import ssl
+import wave
 from collections.abc import AsyncGenerator, AsyncIterator
 from contextlib import suppress
 from dataclasses import dataclass
@@ -48,7 +50,7 @@ from whyb_shared import gnani_speech
 from whyb_shared.voice_session import HearingConfig, SpeakingConfig, VoiceSession
 
 from voice_worker.ledger import STAND_IN_VOICE, CallLedger, Kind
-from voice_worker.letters import language_of
+from voice_worker.letters import ReplyLanguage, language_of
 from voice_worker.lines import stand_in_voice
 from voice_worker.settings import BYTES_PER_SECOND, SAMPLE_RATE, WorkerSettings
 from voice_worker.voice_links import GnaniLink, SarvamLink
@@ -65,6 +67,14 @@ _SOCKET: Final = {
 _REOPEN_WAIT_S: Final = 3.0
 #: What the caller says while the hearing socket is down is kept this long and heard after it.
 _OUTAGE_AUDIO_BYTES: Final = BYTES_PER_SECOND * 8
+#: A turn taken for a language the agent does not speak is heard again in the one the call is in.
+#: The answer waits for it, so it gets this long, and a turn longer than `_HEARD_AGAIN_BYTES` is
+#: left as it was heard: it is short ones that are taken for another language.
+_HEARD_AGAIN_S: Final = 1.5
+_HEARD_AGAIN_BYTES: Final = BYTES_PER_SECOND * 10
+#: Sarvam says that speech began once it has lasted a while (`min_speech_duration_ms`), so what is
+#: kept of a turn begins this much before.
+_BEFORE_SPEECH_BYTES: Final = BYTES_PER_SECOND
 #: A reply whose first words have not come by now is asked for again; the second try gets as
 #: long again, and every later piece this long after the one before.
 FIRST_WORDS_S: Final = 3.0
@@ -125,9 +135,88 @@ class _SharedTls:
 
 
 class Hearing(_SharedTls, SarvamRealtimeSTTService):
-    def __init__(self, ledger: CallLedger, **kwargs: Any) -> None:
+    """`again`: how a turn is heard once more when the recogniser, left to find the language
+    itself, finds one the agent does not speak: the languages it does, the first of them its own,
+    and the address. Sarvam takes one language or `auto`, never a list, and under `auto` a short
+    Telugu "yes" has come back as Marathi. None for an agent whose language is told."""
+
+    def __init__(
+        self, ledger: CallLedger, *, again: tuple[list[str], str] | None = None, **kwargs: Any
+    ) -> None:
         super().__init__(**kwargs)
         self._ledger = ledger
+        self._again = again
+        #: The sound of the turn being said, and of the last one over, whose words are on their way.
+        self._turn = bytearray()
+        self._ended = b""
+
+    async def _handle_speech_start(self, message: dict[str, Any]) -> None:
+        del self._turn[:-_BEFORE_SPEECH_BYTES]
+        await super()._handle_speech_start(message)
+
+    async def _handle_speech_end(self, message: dict[str, Any]) -> None:
+        self._ended = bytes(self._turn)
+        await super()._handle_speech_end(message)
+
+    async def _handle_final_transcript(self, message: dict[str, Any]) -> None:
+        if self._again is not None and (message.get("text") or "").strip():
+            message = await self._in_a_language_of_ours(message, *self._again)
+        await super()._handle_final_transcript(message)
+
+    async def _in_a_language_of_ours(
+        self, message: dict[str, Any], spoken: list[str], address: str
+    ) -> dict[str, Any]:
+        found = str(message.get("language") or "")
+        # A caller in any of these languages says whole answers in English.
+        known = {tag.split("-")[0].lower() for tag in (*spoken, "en-IN")}
+        if not found or found == "auto" or found.split("-")[0].lower() in known:
+            return message
+        sound, self._ended = self._ended, b""
+        if not sound or len(sound) > _HEARD_AGAIN_BYTES:
+            return message
+        # What the agent is speaking now, and its own when that is English: a short answer in an
+        # Indian language is the one taken for another, and English words are heard in any.
+        language = self._ledger.language
+        if not language or language.startswith("en-"):
+            language = spoken[0]
+        told = logger.bind(found=found, language=language)
+        try:
+            text = await self._hear_again(sound, language, address)
+        except (httpx.HTTPError, TimeoutError, ValueError) as exc:
+            told.bind(error=type(exc).__name__).warning("not_heard_again")
+            return message
+        told.bind(words=len(text.split())).info("heard_again")
+        return {**message, "text": text, "language": language} if text else message
+
+    async def _hear_again(self, sound: bytes, language: str, address: str) -> str:
+        """`sound` through Sarvam's plain request, told its language
+        (docs.sarvam.ai/api-reference/speech-to-text/transcribe, 19 Dec 2026). It costs what the
+        stream costs for the same seconds (their pricing page, the same day)."""
+        held: Any = self._settings
+        file = io.BytesIO()
+        with wave.open(file, "wb") as out:
+            out.setnchannels(1)
+            out.setsampwidth(2)
+            out.setframerate(SAMPLE_RATE)
+            out.writeframes(sound)
+        async with (
+            asyncio.timeout(_HEARD_AGAIN_S),
+            httpx.AsyncClient(timeout=_HEARD_AGAIN_S, verify=_tls()) as http,
+        ):
+            answered = await http.post(
+                address,
+                headers={"api-subscription-key": self._api_key},
+                data={
+                    "model": held.model,
+                    "mode": held.mode,
+                    "language_code": _sarvam_language(language),
+                },
+                files={"file": ("turn.wav", file.getvalue(), "audio/wav")},
+            )
+        answered.raise_for_status()
+        self._ledger.spend.heard_seconds += len(sound) / BYTES_PER_SECOND
+        heard = answered.json()
+        return str(heard.get("transcript") or "").strip() if isinstance(heard, dict) else ""
 
     async def run_stt(self, audio: bytes) -> AsyncGenerator[Frame | None, None]:
         """Keeps what is said during an outage. Pipecat drops it, so a caller who answered in
@@ -146,15 +235,28 @@ class Hearing(_SharedTls, SarvamRealtimeSTTService):
         # nothing awaits between this and its own look, so the two agree.
         sent = self._is_websocket_open()
         await super()._send_audio_chunk(chunk)
+        if self._again is not None:
+            self._turn += chunk
+            if not self._provider_speech_active:
+                del self._turn[:-_BEFORE_SPEECH_BYTES]
+            elif len(self._turn) > _HEARD_AGAIN_BYTES:
+                # Over the limit is all that has to be known of it.
+                del self._turn[: -_HEARD_AGAIN_BYTES - 2]
         if sent:
             self._ledger.spend.heard_seconds += len(chunk) / BYTES_PER_SECOND
 
 
 def build_hearing(
-    cfg: WorkerSettings, hearing: HearingConfig, key: str, ledger: CallLedger
+    cfg: WorkerSettings,
+    hearing: HearingConfig,
+    key: str,
+    ledger: CallLedger,
+    spoken: list[str] | None = None,
 ) -> Hearing:
+    """`spoken`: the languages the agent speaks, its own first."""
     return Hearing(
         ledger,
+        again=(spoken, cfg.hearing_http_url) if spoken and hearing.language is None else None,
         api_key=key,
         base_url=cfg.hearing_url,
         endpointing="vad",
@@ -380,6 +482,7 @@ class _Accounted(TTSService):
     _ledger: CallLedger
     #: The agent's own language, and the ones it changes to when a caller does.
     _languages: tuple[str, list[str]]
+    _reply_language: ReplyLanguage | None = None
     #: The language each piece of speech is spoken in: a voice is told once, before its first word.
     _spoken_in: dict[str, str]
     #: Speech whose first sound has been heard from the voice.
@@ -421,8 +524,18 @@ class _Accounted(TTSService):
     def _language_for(self, text: str, context_id: str) -> str:
         """Pinned with the first sentence: a reply is in one language, and neither provider takes
         a change in the middle of one."""
-        if context_id not in self._spoken_in:
-            self._spoken_in[context_id] = language_of(text, *self._languages)
+        if self._line is not None:
+            # A line the business or the platform wrote is in the language of its letters.
+            self._spoken_in.setdefault(context_id, language_of(text, *self._languages))
+        else:
+            if self._reply_language is None:
+                self._reply_language = ReplyLanguage(*self._languages)
+            if context_id in self._spoken_in:
+                self._reply_language.goes_on(text)
+            else:
+                self._spoken_in[context_id] = self._reply_language.begins(
+                    text, caller=self._ledger.last_heard()
+                )
         self._ledger.language = self._spoken_in[context_id]
         return self._spoken_in[context_id]
 
@@ -593,8 +706,18 @@ class CartesiaVoice(_SharedTls, _Accounted, CartesiaTTSService):
         whole = json.loads(
             super()._build_msg(text, continue_transcript, add_timestamps, context_id)
         )
-        if context_id in self._spoken_in:
-            whole["language"] = self._spoken_in[context_id]
+        language = self._spoken_in.get(context_id, self._languages[0])
+        whole["language"] = language
+        base = language.split("-")[0].lower()
+        if base not in ("en", self._languages[0].split("-")[0].lower()):
+            # Whose way figures are read was said of the agent's own language.
+            whole.pop("normalization", None)
+        if base != "en":
+            # "Emotion tags are supported only for English"
+            # (docs.cartesia.ai volume-speed-emotion, 19 Dec 2026).
+            (whole.get("generation_config") or {}).pop("emotion", None)
+            if not whole.get("generation_config"):
+                whole.pop("generation_config", None)
         return json.dumps(whole)
 
     async def run_tts(self, text: str, context_id: str) -> AsyncGenerator[Frame | None, None]:

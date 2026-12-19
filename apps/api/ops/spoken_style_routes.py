@@ -85,7 +85,7 @@ class TurnBody(BaseModel):
 class EntryValue(BaseModel):
     """One entry's value; which fields are set depends on the kind (register, opening,
     number_rule, punctuation: `text`; filler: `text`, `use` and `thinking`; swap: `formal`,
-    `spoken` and `in_prompt`; example: `turns`)."""
+    `spoken`, `in_prompt` and `in_speech`; example: `turns`)."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -94,6 +94,8 @@ class EntryValue(BaseModel):
     formal: str | None = Field(default=None, max_length=120)
     spoken: str | None = Field(default=None, max_length=120)
     in_prompt: bool | None = None
+    #: A swap right in any sentence, so it is carried out as the agent speaks.
+    in_speech: bool | None = None
     #: A filler said while a reply is slow (`spoken_style.thinking_lines`).
     thinking: bool | None = None
     turns: list[TurnBody] | None = Field(default=None, max_length=10)
@@ -450,6 +452,9 @@ async def record_change(
         if kind == "swap":
             raw.setdefault("formal", key)
             raw.setdefault("in_prompt", bool(existing and existing.get("in_prompt")))
+            # Marked for the words it had: new ones are marked again by whoever wrote them.
+            same = existing is not None and existing.get("spoken") == raw.get("spoken")
+            raw.setdefault("in_speech", bool(same and existing and existing.get("in_speech")))
         if kind == "filler":
             raw.setdefault("thinking", bool(existing and existing.get("thinking")))
         try:

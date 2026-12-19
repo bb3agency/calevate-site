@@ -20,7 +20,8 @@ _held: dict[str, Any] = {}
 def use_lists_of(session: VoiceSession) -> None:
     """Nothing to do for a call whose lists are the last one's, which is nearly every call."""
     global _held
-    install_swaps(session.word_swaps)
+    if session.speech_swaps is not None:
+        install_swaps(session.speech_swaps)
     edited = session.edited_words
     if edited is None or edited == _held:
         return

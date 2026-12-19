@@ -15,6 +15,8 @@ import type { components } from "./schema";
 
 type Schemas = components["schemas"];
 export type CompanyTraining = Schemas["CompanyTrainingOut"];
+/** One name, and how every agent says it. */
+export type SaidName = Schemas["SaidNameIO"];
 export type TrainingProposal = Schemas["TrainingProposalOut"];
 export type WriteReason = TrainingProposal["reasons"][number];
 /** A part of the training the knowledge did not say well enough for Pip to write. */
@@ -63,6 +65,13 @@ export function useSaveTraining(session: Session) {
   // write) is refused with 409 instead of replacing it.
   return useTrainingMutation(session, (input: { training: string; version?: number }) =>
     apiRequest<CompanyTraining>(session, `${BASE}/training`, { method: "PUT", body: input }),
+  );
+}
+
+/** The whole list of names, replacing the one before it. */
+export function useSaveSaidNames(session: Session) {
+  return useTrainingMutation(session, (names: SaidName[]) =>
+    apiRequest<CompanyTraining>(session, `${BASE}/names`, { method: "PUT", body: { names } }),
   );
 }
 

@@ -42,7 +42,6 @@ from whyb_shared.engine import (
     call_reason_value,
     call_variable_value,
     contact_call_variables,
-    introduction_names,
     phone_value,
     said_first_values,
     today_value,
@@ -289,23 +288,10 @@ def missing_own_keys() -> tuple[str, ...]:
     return tuple(name for name in wanted if not (getattr(cfg, name) or "").strip())
 
 
-#: What the recogniser takes: `saaras:v4` refuses a list past 50 terms of 64 characters
-#: (`bolna-findings/snapshots/2026-12-02/pages/docs/sarvam-transcriber.md`).
-HEARING_TERMS_MAX: Final = 50
-HEARING_TERM_CHARS: Final = 64
-
-
-def hearing_terms(cfg: AgentConfig) -> list[str]:
-    """The names a caller says and a general model mishears: the business's and the agent's,
-    each also as the owner taught the voice to say it, because the recogniser writes a
-    caller's words in the call's own script."""
-    names = introduction_names(name=cfg.spoken_name, business=cfg.business, body=cfg.system_prompt)
-    terms: dict[str, None] = {}
-    for name in names:
-        term = " ".join(name.replace(",", " ").split())
-        if 1 < len(term) <= HEARING_TERM_CHARS:
-            terms.setdefault(term, None)
-    return list(terms)[:HEARING_TERMS_MAX]
+def takes_emotion(language: str) -> bool:
+    """Whether a Studio voice follows an emotion in `language`: "Emotion tags are supported only
+    for English" (docs.cartesia.ai volume-speed-emotion, read 19 Dec 2026)."""
+    return language.split("-")[0].lower() == "en"
 
 
 def nudge_line(cfg: AgentConfig) -> str:
@@ -362,7 +348,6 @@ __all__ = [
     "CLEAR_EVERY_LANGUAGE_MODEL",
     "CLEAR_PROVIDER",
     "GNANI_PROVIDER",
-    "HEARING_TERMS_MAX",
     "PREVIEW_TEXT_MAX",
     "STUDIO_PROVIDER",
     "KeyHeld",
@@ -373,7 +358,6 @@ __all__ = [
     "clear_voice_of",
     "gnani_voice_id",
     "gnani_voice_of",
-    "hearing_terms",
     "in_call_model",
     "install_bolna_keys",
     "missing_own_keys",
@@ -383,5 +367,6 @@ __all__ = [
     "ran_on",
     "read_bolna_keys",
     "spoken_voice",
+    "takes_emotion",
     "with_call_frame",
 ]

@@ -1,11 +1,10 @@
 """What the model wrote, made fit to be said, one sentence at a time before the voice has it.
 
-Two jobs. `said_aloud` is the deterministic speaking rules every other writer is held to
-(`whyb_shared.spoken_guard`): markdown, brackets and web prefixes the voice would read out
-mark by mark, a respect word said twice, and the founder's list of textbook words. `LeakCheck`
-is the enforcement half of D-674: a reply that begins to recite the platform's own rules, or a
-tool's name or an internal id, is not said. It catches verbatim text only; a paraphrase or a
-translation is the prompt's job.
+Two jobs. `wording.Wording` is the deterministic speaking rules: markdown, brackets and web
+prefixes the voice would read out mark by mark, figures, taught names, a respect word said twice,
+and the founder's list of textbook words. `LeakCheck` is the enforcement half of D-674: a reply
+that begins to recite the platform's own rules, or a tool's name or an internal id, is not said. It
+catches verbatim text only; a paraphrase or a translation is the prompt's job.
 
 The sentence is cut here rather than inside the voice service, which holds each sentence until
 it ends either way, so the check costs its own running time (about half a millisecond). What the
@@ -16,7 +15,6 @@ from __future__ import annotations
 
 import asyncio
 import re
-import unicodedata
 from collections.abc import AsyncIterator, Awaitable, Callable, Iterable, Iterator
 from contextlib import contextmanager
 from typing import Final
@@ -38,57 +36,17 @@ from whyb_shared.engine import (
     PLATFORM_RULES_TAIL_HEADER,
 )
 from whyb_shared.speech_stops import NOTE_LINES, Note, ReplyGate, SpeechWatch
-from whyb_shared.spoken_guard import honorific_once, said_as_read, spoken_swapped
 
 from voice_worker.ledger import CallLedger
 from voice_worker.providers import NEXT_WORDS_S, Sentence
 from voice_worker.second_answer import SecondAnswer, Sentences
 from voice_worker.turn_taking import plain_words
+from voice_worker.wording import Wording
 
 #: Consecutive words in common with the platform's rules that make a sentence a recital.
 _RUN: Final = 10
 _UUID: Final = re.compile(r"\b[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\b", re.IGNORECASE)
 _CODE: Final = re.compile(r"(?<![\w@.])[A-Za-z][A-Za-z0-9]*(?:_[A-Za-z0-9]+)+(?![\w@])")
-_SPACES: Final = re.compile(r"[^\S\n]{2,}")
-#: Emoji variation selectors, which are marks (Mn) like an Indian vowel sign is.
-_SELECTORS: Final = {0xFE0E: None, 0xFE0F: None}
-#: An Indian mobile as it is written, and a figure too long to be an amount nobody grouped. A
-#: voice may read either as crores: Cartesia's page promises an American number's reading only
-#: (`cartesia/text-normalization.md`), and Sarvam's promise no phone number's.
-_MOBILE: Final = re.compile(r"(?<![\w.,])(?:\+?91[\s-]?)?([6-9]\d{4})[\s-]?(\d{5})(?![\w]|[.,]\d)")
-_LONG_FIGURE: Final = re.compile(r"(?<![\w.,₹$])\d{7,}(?![\w]|[.,]\d)")
-_IN_A_BREATH: Final = 4
-
-
-def _by_digit(*groups: str) -> str:
-    return ", ".join(" ".join(group) for group in groups)
-
-
-def digits_one_by_one(text: str) -> str:
-    """Phone numbers and long codes as they are said: digit by digit, a mobile in fives."""
-    out = _MOBILE.sub(lambda found: _by_digit(found[1], found[2]), text)
-    return _LONG_FIGURE.sub(
-        lambda found: _by_digit(
-            *(found[0][at : at + _IN_A_BREATH] for at in range(0, len(found[0]), _IN_A_BREATH))
-        ),
-        out,
-    )
-
-
-def said_aloud(text: str, language: str, *, on_swap: Callable[[], None] = lambda: None) -> str:
-    """`text` as the voice should have it; empty when nothing in it is speech. `on_swap` is told
-    when a textbook word was in it."""
-    out = digits_one_by_one(honorific_once(said_as_read(text)))
-    # Pictures and leftover marks: the voice names them or stumbles on them.
-    out = "".join(
-        " " if unicodedata.category(ch) == "So" or ch in "*#`~|<>_\\" else ch
-        for ch in out.translate(_SELECTORS)
-    )
-    everyday = spoken_swapped(out, language)
-    if everyday != out:
-        on_swap()
-    out = _SPACES.sub(" ", everyday).strip()
-    return out if any(ch.isalnum() for ch in out) else ""
 
 
 def _runs(text: str) -> Iterable[tuple[str, ...]]:
@@ -151,6 +109,7 @@ class SpokenGuard(FrameProcessor):
         ledger: CallLedger,
         leak: LeakCheck,
         language: str,
+        wording: Wording,
         watch: SpeechWatch,
         note_sent: Callable[[], Note | None],
         ask_again: Callable[[str], AsyncIterator[str]],
@@ -165,6 +124,7 @@ class SpokenGuard(FrameProcessor):
         self._ledger = ledger
         self._leak = leak
         self._language = language
+        self._wording = wording
         self._watch = watch
         self._note_sent = note_sent
         self._ask_again = ask_again
@@ -268,8 +228,8 @@ class SpokenGuard(FrameProcessor):
         if self._leak.names_our_parts(written):
             logger.bind(words=len(written.split())).warning("reply_named_our_parts")
             return ""
-        return said_aloud(
-            written, self._language, on_swap=lambda: self._watch.count("formal_words", "dropped")
+        return self._wording.reply(
+            written, on_swap=lambda: self._watch.count("formal_words", "dropped")
         )
 
     # -- when nothing sayable is left --------------------------------------------------
@@ -341,4 +301,4 @@ class SpokenGuard(FrameProcessor):
         await self.push_frame(Sentence(text=text, text_type=TextType.SENTENCE, anchor=self._anchor))
 
 
-__all__ = ["LeakCheck", "SpokenGuard", "never_costs_a_reply", "said_aloud"]
+__all__ = ["LeakCheck", "SpokenGuard", "never_costs_a_reply"]

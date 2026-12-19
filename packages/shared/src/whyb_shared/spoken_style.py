@@ -121,6 +121,10 @@ class LanguageStyle:
     #: (formal or written form, what people say instead): the whole list, for the writers
     #: and the test checks.
     word_swaps: tuple[tuple[str, str], ...] = ()
+    #: The swaps that are right in any sentence, which is what code may carry out by itself
+    #: (`spoken_guard.spoken_swapped`). Code sees a word and not its grammar, so a swap that
+    #: needs the rest of the sentence changed stays guidance for a writer.
+    speech_swaps: tuple[tuple[str, str], ...] = ()
     #: A starter's greeting in this language, by direction, with `{business}` to fill.
     openings: dict[str, str] | None = None
     #: The swaps short enough and common enough to sit in every agent's prompt.
@@ -177,6 +181,17 @@ class PublishedEntry:
     follows_file: bool = False
 
 
+def _with_speech_mark(
+    stored: Mapping[str, Any] | None, file_value: Mapping[str, Any] | None
+) -> Mapping[str, Any] | None:
+    """A swap saved before swaps had the `in_speech` mark takes the file's, while it still says
+    what the file says; one with words of its own is not carried out until somebody marks it."""
+    if stored is None or "formal" not in stored or "in_speech" in stored:
+        return stored
+    same = file_value is not None and file_value.get("spoken") == stored.get("spoken")
+    return {**stored, "in_speech": bool(same and file_value and file_value.get("in_speech"))}
+
+
 def in_force(
     stored: Mapping[str, Any] | None,
     approved: bool,
@@ -184,6 +199,7 @@ def in_force(
     file_value: Mapping[str, Any] | None,
 ) -> tuple[Mapping[str, Any] | None, bool]:
     """(the value in force, whether it is approved) for one revision over the file's entry."""
+    stored = _with_speech_mark(stored, file_value)
     if not follows_file:
         return stored, approved
     holds = file_value is not None and stored is not None and dict(stored) == dict(file_value)
@@ -231,6 +247,7 @@ def normalize_value(kind: str, key: str, raw: Mapping[str, Any]) -> dict[str, An
             "formal": formal,
             "spoken": _text(raw, "spoken", MAX_SHORT),
             "in_prompt": bool(raw.get("in_prompt", False)),
+            "in_speech": bool(raw.get("in_speech", False)),
         }
     if kind == "opening":
         if key not in OPENING_KEYS:
@@ -299,8 +316,13 @@ def _file_entries(row: Mapping[str, Any]) -> list[StyleEntry]:
         add("opening", direction, {"text": text})
     prompt_names = row.get("prompt_swaps")
     for formal, spoken in row.get("word_swaps", []):
-        in_prompt = True if prompt_names is None else formal in prompt_names
-        add("swap", formal, {"formal": formal, "spoken": spoken, "in_prompt": in_prompt})
+        swap = {
+            "formal": formal,
+            "spoken": spoken,
+            "in_prompt": True if prompt_names is None else formal in prompt_names,
+            "in_speech": formal in row.get("speech_swaps", ()),
+        }
+        add("swap", formal, swap)
     for item in row.get("fillers", []):
         add("filler", item["id"], item)
     for item in row.get("number_rules", []):
@@ -337,9 +359,9 @@ def install_published(layer: Mapping[str, PublishedLanguage] | None) -> None:
 
 
 def install_swaps(swaps: Mapping[str, Sequence[tuple[str, str]]]) -> None:
-    """Use these textbook swaps for the languages named, whatever the file or a published layer
-    says. For our call loop, which holds the file alone and is sent the list in force with each
-    call (`VoiceSession.word_swaps`); an empty list is one whose every swap was retired."""
+    """Carry out these swaps in speech for the languages named, whatever the file or a published
+    layer says. For our call loop, which holds the file alone and is sent the list in force with
+    each call (`VoiceSession.speech_swaps`); an empty list is one with nothing left to swap."""
     held = {tag: tuple((pair[0], pair[1]) for pair in pairs) for tag, pairs in swaps.items()}
     if any(_swaps.get(tag) != pairs for tag, pairs in held.items()):
         _swaps.update(held)
@@ -385,7 +407,9 @@ def _build(tag: str, row: Mapping[str, Any]) -> LanguageStyle:
         review, reviewed_by, reviewed_on = "native_reviewed", layer.reviewed_by, layer.reviewed_on
     register = by_kind["register"][0].value["text"] if by_kind["register"] else row["register"]
     swaps = tuple((e.value["formal"], e.value["spoken"]) for e in by_kind["swap"])
-    swaps = _swaps.get(tag, swaps)
+    in_speech = tuple(
+        (e.value["formal"], e.value["spoken"]) for e in by_kind["swap"] if e.value["in_speech"]
+    )
     return LanguageStyle(
         tag=tag,
         register_name=str(row["register_name"]),
@@ -399,6 +423,7 @@ def _build(tag: str, row: Mapping[str, Any]) -> LanguageStyle:
             for e in by_kind["example"]
         },
         word_swaps=swaps,
+        speech_swaps=_swaps.get(tag, in_speech),
         openings={e.key: e.value["text"] for e in by_kind["opening"]} or None,
         prompt_swaps=tuple(
             (e.value["formal"], e.value["spoken"]) for e in by_kind["swap"] if e.value["in_prompt"]

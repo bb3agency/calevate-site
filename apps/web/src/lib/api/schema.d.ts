@@ -9216,6 +9216,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/company-training/names": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Save how every agent says the business's names; live agents are brought onto it */
+        put: operations["save_said_names_v1_company_training_names_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/company-training/overview": {
         parameters: {
             query?: never;
@@ -24179,6 +24196,10 @@ export interface components {
             /** Owner Edited */
             owner_edited: boolean;
             proposal: components["schemas"]["TrainingProposalOut"] | null;
+            /** Said Names */
+            said_names: components["schemas"]["SaidNameIO"][];
+            /** Said Names Max */
+            said_names_max: number;
             /** Training */
             training: string;
             /** Training Max */
@@ -27937,13 +27958,15 @@ export interface components {
          * EntryValue
          * @description One entry's value; which fields are set depends on the kind (register, opening,
          *     number_rule, punctuation: `text`; filler: `text`, `use` and `thinking`; swap: `formal`,
-         *     `spoken` and `in_prompt`; example: `turns`).
+         *     `spoken`, `in_prompt` and `in_speech`; example: `turns`).
          */
         EntryValue: {
             /** Formal */
             formal?: string | null;
             /** In Prompt */
             in_prompt?: boolean | null;
+            /** In Speech */
+            in_speech?: boolean | null;
             /** Spoken */
             spoken?: string | null;
             /** Text */
@@ -39648,6 +39671,21 @@ export interface components {
             min_history_days: number;
             /** Window Days */
             window_days: number;
+        };
+        /**
+         * SaidNameIO
+         * @description One name, and how every agent says it.
+         */
+        SaidNameIO: {
+            /** Say As */
+            say_as: string;
+            /** Word */
+            word: string;
+        };
+        /** SaidNamesIn */
+        SaidNamesIn: {
+            /** Names */
+            names: components["schemas"]["SaidNameIO"][];
         };
         /** SampleIn */
         SampleIn: {
@@ -64024,6 +64062,39 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyTrainingOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    save_said_names_v1_company_training_names_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaidNamesIn"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {

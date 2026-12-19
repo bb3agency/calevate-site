@@ -125,7 +125,8 @@ TUNING_COLUMNS: Final = (
     "a.studio_voice_model, a.studio_voice_dictionary_id"
 )
 _READ_SQL: Final = (
-    f"SELECT {TUNING_COLUMNS}, a.engine_voice_id, a.status "
+    f"SELECT {TUNING_COLUMNS}, a.engine_voice_id, a.status, "
+    "a.language_primary "
     "FROM agents a WHERE a.id = :aid AND a.deleted_at IS NULL"
 )
 _UPDATE_SQL: Final = (
@@ -145,6 +146,8 @@ class VoiceTuningState:
     voice_id: str | None
     #: The engine its calls run on, which decides what of this a call follows.
     engine: EngineName
+    #: The agent's main language: only an English voice takes an emotion.
+    language: str
 
 
 def tuning_from_row(row: Sequence[object]) -> ByokVoiceTuning:
@@ -318,6 +321,7 @@ async def read_voice_tuning(session: AsyncSession, agent_id: UUID) -> VoiceTunin
         studio=is_studio_voice(voice_id),
         voice_id=str(voice_id) if voice_id else None,
         engine=await engine_of_agent(session, agent_id=agent_id),
+        language=str(row[7]),
     )
 
 
@@ -373,6 +377,7 @@ async def set_voice_tuning(
         studio=is_studio_voice(row[5]),
         voice_id=str(row[5]) if row[5] else None,
         engine=await engine_of_agent(session, agent_id=agent_id),
+        language=str(row[7]),
     )
     moved = tuple(f for f in FIELDS if getattr(wanted, f) != getattr(current, f))
     # A Clear agent may still hold Studio settings from an earlier voice: they are kept and

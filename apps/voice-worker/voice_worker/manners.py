@@ -34,6 +34,7 @@ from voice_worker.letters import in_the_letters_of
 from voice_worker.lines import LineKey, line_for
 from voice_worker.providers import LastWords, Line
 from voice_worker.settings import SAMPLE_RATE
+from voice_worker.wording import wording_of
 
 ProviderPart = Literal["hearing", "thinking", "speaking"]
 
@@ -107,6 +108,7 @@ class Conductor:
     ) -> None:
         self._session = session
         self._manners = session.manners
+        self.wording = wording_of(session)
         self._ledger = ledger
         self._say_over_http = say_over_http
         self._hang_up = hang_up
@@ -394,7 +396,7 @@ class Conductor:
         # it was saved (hard rule 5), so the message begins with it rather than with new words.
         first = self._session.first_words.strip()
         if first:
-            await self.say(first, interruptible=False)
+            await self.say(first, interruptible=False, as_written=True)
         self.note(_VOICEMAIL_NOTE)
         self._goodbye = True
         await self.ask_model(owed=False)
@@ -486,8 +488,13 @@ class Conductor:
         kind: Kind = "line",
         interruptible: bool = True,
         anchor: int | None = None,
+        as_written: bool = False,
     ) -> None:
+        """`as_written`: the opening, which our API made ready and whose notices nothing here may
+        touch."""
         assert self._voice is not None
+        if not as_written:
+            text = self.wording.line(text)
         self._speech_sent_at = self._now()
         if kind == "filler":
             self._filler_at = self._speech_sent_at
@@ -515,7 +522,7 @@ class Conductor:
         first = self._session.first_words.strip()
         if first:
             # Also of a call whose line broke before it was said.
-            await self.say(first)
+            await self.say(first, as_written=True)
             return
         self._opening_heard = True
         self.note(back.note if back else "The call has connected. Greet the person and begin.")
@@ -634,7 +641,8 @@ class Conductor:
         if usable and self._speech_lost <= _SPEECH_LOST:
             for text, kind, anchor in unsaid:
                 if kind != "filler":
-                    await self.say(text, kind=kind, anchor=anchor)
+                    # Made ready when it was first sent.
+                    await self.say(text, kind=kind, anchor=anchor, as_written=True)
             return
         self.failed = "speaking"
         await self.finish("provider_failed", "trouble")

@@ -41,7 +41,7 @@ from __future__ import annotations
 
 import hashlib
 import re
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from typing import Final, Literal
 
@@ -359,14 +359,47 @@ def pronunciations_of(body: str | None) -> list[tuple[str, str]]:
     """The compiled body's pronunciation line as `(word, say_as)` pairs, or [] (the
     compiler's `word as "say_as"` pairs, read back from the body for `opening_line_of`'s
     reason). `say_as` is "" when a pair carries none."""
+    return _names_after(PRONOUNCE_LEAD, body)
+
+
+#: What one business teaches every agent of its own (`company_training.with_said_names`). Its own
+#: section and lead, and not more of the agent's line: that one is also said in the opening, whose
+#: notices only the agent's own script may reach.
+BUSINESS_NAMES_HEADER: Final = "[BUSINESS NAMES]"
+BUSINESS_NAMES_LEAD: Final = "Say these names of the business exactly like this: "
+
+
+def business_names_section(names: Iterable[tuple[str, str]], body: str | None) -> str:
+    """The section for `names`, without those the agent's own script teaches, which win; empty when
+    none is left."""
+    own = {" ".join(word.split()).casefold() for word, _ in pronunciations_of(body)}
+    taught = [
+        f"{word} as {_quote(said)}"
+        for word, said in names
+        if " ".join(word.split()).casefold() not in own
+    ]
+    if not taught:
+        return ""
+    return f"{BUSINESS_NAMES_HEADER}\n{BUSINESS_NAMES_LEAD}{'; '.join(taught)}"
+
+
+def business_names_of(body: str | None) -> list[tuple[str, str]]:
+    """`business_names_section` read back, as `pronunciations_of` reads the agent's own."""
+    return _names_after(BUSINESS_NAMES_LEAD, body)
+
+
+def _names_after(lead: str, body: str | None) -> list[tuple[str, str]]:
     line = next(
-        (ln.strip() for ln in (body or "").splitlines() if ln.strip().startswith(PRONOUNCE_LEAD)),
+        (ln.strip() for ln in (body or "").splitlines() if ln.strip().startswith(lead)),
         "",
     )
-    pairs = line.removeprefix(PRONOUNCE_LEAD).split("; ") if line else []
+    pairs = line.removeprefix(lead).split("; ") if line else []
     out: list[tuple[str, str]] = []
     for pair in pairs:
-        word, _sep, said = pair.rpartition(" as ")
+        # `_quote` opens every way of saying one, so a name or its way may hold " as " itself.
+        word, _sep, said = pair.partition(' as "')
+        if not _sep:
+            word, _sep, said = pair.rpartition(" as ")
         if not _sep:
             word, said = pair, ""
         if word.strip():
@@ -2275,6 +2308,8 @@ __all__ = [
     "ACTIONS_POINTER",
     "BUILTIN_END_CALL_RULE",
     "BUSINESS_HEADER",
+    "BUSINESS_NAMES_HEADER",
+    "BUSINESS_NAMES_LEAD",
     "CALLER_NAME_SLOT",
     "CALL_BACK",
     "CHECKED_ACTIONS_LEAD",
@@ -2354,6 +2389,8 @@ __all__ = [
     "StepExamples",
     "StepOutcome",
     "actions_in_step",
+    "business_names_of",
+    "business_names_section",
     "call_backs_withheld",
     "check_wait",
     "checked_for",

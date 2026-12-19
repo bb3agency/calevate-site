@@ -37,6 +37,8 @@ the transaction that saved it.
 from __future__ import annotations
 
 import json
+import re
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any, Final, Literal
@@ -44,6 +46,7 @@ from uuid import UUID
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.call_script import business_names_section
 from whyb_shared.engine import AgentConfig
 
 from apps.api.core.errors import ProblemError
@@ -54,6 +57,11 @@ OVERVIEW_MAX: Final = 4_000
 #: The training shares the engine's 20,000-character box with the agent's script and our
 #: rules; this keeps room for both.
 TRAINING_MAX: Final = 6_000
+#: Names every agent is taught. They sit in the same box, so there are fewer than one script may
+#: teach its own agent (`call_script.MAX_PRONUNCIATIONS`), and each is short.
+SAID_NAMES_MAX: Final = 30
+NAME_MAX: Final = 60
+SAY_AS_MAX: Final = 80
 #: The job that writes the training (`workers/company_training_draft.py`).
 TRAINING_DRAFT_JOB: Final = "draft_company_training"
 #: A change waits this long for the next one before Pip writes.
@@ -129,6 +137,8 @@ class Training:
     last_write: LastWrite | None
     #: The live text holds edits Pip has not written into it yet: the owner's own.
     owner_edited: bool
+    #: (name, how every agent says it).
+    said_names: tuple[tuple[str, str], ...] = ()
 
 
 # --- composing it into an agent ------------------------------------------------------------
@@ -159,6 +169,29 @@ def with_training(cfg: AgentConfig, training: str) -> AgentConfig:
     script = (cfg.system_prompt or "").strip()
     combined = f"{section}\n\n{script}" if script else section
     return cfg.model_copy(update={"system_prompt": combined})
+
+
+def with_said_names(cfg: AgentConfig, names: Sequence[tuple[str, str]]) -> AgentConfig:
+    """`cfg` with the names the client teaches every agent, ahead of its script; a name the
+    script teaches itself is left to the script. A no-op when none is left."""
+    script = (cfg.system_prompt or "").strip()
+    section = business_names_section(names, script)
+    if not section:
+        return cfg
+    combined = f"{section}\n\n{script}" if script else section
+    return cfg.model_copy(update={"system_prompt": combined})
+
+
+def _names(raw: Any) -> tuple[tuple[str, str], ...]:
+    return tuple((str(n["word"]), str(n["say_as"])) for n in raw or ())
+
+
+async def live_names(session: AsyncSession) -> tuple[tuple[str, str], ...]:
+    """The names the session's client teaches its agents. RLS scopes the read."""
+    found = (
+        await session.execute(text("SELECT said_names FROM company_trainings LIMIT 1"))
+    ).scalar_one_or_none()
+    return _names(found)
 
 
 async def live_text(session: AsyncSession) -> str:
@@ -217,7 +250,7 @@ def _last_write(raw: Any) -> LastWrite | None:
 
 _ROW_SQL: Final = (
     "SELECT overview, training, proposal, version, updated_at, pip_training, owner_edits, "
-    "last_write FROM company_trainings WHERE tenant_id = :t"
+    "last_write, said_names FROM company_trainings WHERE tenant_id = :t"
 )
 
 
@@ -252,6 +285,7 @@ async def read_training(session: AsyncSession, tenant_id: UUID) -> Training:
         proposal=proposal_of(row.proposal, now=datetime.now(UTC)),
         last_write=_last_write(row.last_write),
         owner_edited=owner_edited(row.training or "", row.pip_training),
+        said_names=_names(row.said_names),
     )
 
 
@@ -427,6 +461,54 @@ async def save_overview(session: AsyncSession, tenant_id: UUID, value: str) -> s
         # The business copy reads the overview too (`apps/workers/business_copy`).
         await queue_on_change(session, tenant_id=tenant_id)
     return overview
+
+
+def _clean_name(value: str, *, limit: int) -> str:
+    """One side of a pair. The marks the line of names is written with are taken out, or a name
+    holding one would be read back as two (`call_script.pronunciations_of`)."""
+    cleaned = " ".join(re.sub(r"[;\"\[\]{}]", " ", value).split())
+    if not cleaned or len(cleaned) > limit:
+        raise _invalid(
+            "said_name_invalid",
+            "That name cannot be saved",
+            f"Write the name and how to say it, each in up to {limit} characters.",
+        )
+    return cleaned
+
+
+async def save_said_names(
+    session: AsyncSession, tenant_id: UUID, names: Sequence[tuple[str, str]]
+) -> bool:
+    """The whole list, replacing the one before it. Live agents are brought onto it. Returns
+    whether anything changed; the same list again changes nothing and queues nothing."""
+    from apps.api.agents.live_apply import queue_live_apply
+
+    held: dict[str, tuple[str, str]] = {}
+    for word, say_as in names:
+        pair = (_clean_name(word, limit=NAME_MAX), _clean_name(say_as, limit=SAY_AS_MAX))
+        if held.setdefault(pair[0].casefold(), pair) is not pair:
+            raise _invalid(
+                "said_name_twice",
+                "That name is there twice",
+                f"Keep one line for {pair[0]}.",
+            )
+    if len(held) > SAID_NAMES_MAX:
+        raise _invalid(
+            "said_names_too_many", "That is too many names", f"Keep up to {SAID_NAMES_MAX}."
+        )
+    row = await _locked(session, tenant_id)
+    wanted = tuple(held.values())
+    if wanted == _names(row.said_names):
+        return False
+    await session.execute(
+        text("UPDATE company_trainings SET said_names = CAST(:n AS jsonb) WHERE tenant_id = :t"),
+        {
+            "n": json.dumps([{"word": w, "say_as": s} for w, s in wanted], ensure_ascii=False),
+            "t": tenant_id,
+        },
+    )
+    await queue_live_apply(session, scope="tenant", tenant_id=tenant_id, reason="said_names")
+    return True
 
 
 async def _locked(session: AsyncSession, tenant_id: UUID) -> Any:

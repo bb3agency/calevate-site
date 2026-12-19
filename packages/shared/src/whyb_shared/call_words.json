@@ -1676,6 +1676,16 @@
     "business_copy._PAYMENT_NAMES": "\\b(?:google\\s*pay|g\\s?pay)\\b",
     "copilot_owner_words.PROVIDERS": "\\b(?:gemini|sarvam|azure|openai|thinnest(?:ai)?|bolna|pipecat|exotel|plivo|cartesia)\\b",
     "turn_taking.english_digits": ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"],
+    "turn_taking.twice": {
+      "en": ["double"],
+      "te": ["డబుల్"],
+      "hi": ["डबल"]
+    },
+    "turn_taking.thrice": {
+      "en": ["triple"],
+      "te": ["ట్రిపుల్"],
+      "hi": ["ट्रिपल"]
+    },
     "turn_taking.listening": {
       "en": [
         "yes",
@@ -2869,6 +2879,8 @@
     "business_copy._PAYMENT_NAMES": "Ways to pay that hold a company's name. They are not the company, so a line may say them.",
     "copilot_owner_words.PROVIDERS": "Companies Pip never names to a client. Google is not here: clients connect their own Google Calendar and Sheets.",
     "turn_taking.english_digits": "The English digits as they are said, so the agent waits for the rest of a phone number.",
+    "turn_taking.twice": "Said before a digit to say it two times ('double nine'), by language, as the recogniser writes it. The agent then waits for the rest of the phone number. NEEDS NATIVE REVIEW.",
+    "turn_taking.thrice": "Said before a digit to say it three times ('triple nine'), by language, as the recogniser writes it. The agent then waits for the rest of the phone number. NEEDS NATIVE REVIEW.",
     "turn_taking.listening": "What a caller says over the agent only to show they are listening ('hmm', 'haan ji', 'avunu'), by language. Nothing but these never stops the agent on our own call loop, however many there are; said as the agent finishes, they are taken as an answer. The acknowledgements in turn_checks.stall_words are listened for too. NEEDS NATIVE REVIEW.",
     "turn_taking.stop": "What a caller says to make the agent stop ('wait', 'one minute', 'aagandi', 'rukiye'), by language. One of these in up to three words stops it at once on our own call loop, even under the number of words it otherwise takes. The waits in turn_checks.stall_words are listened for too. NEEDS NATIVE REVIEW.",
     "turn_taking.more_to_come": "The words a sentence cannot end on ('and', 'but', 'my', 'kaani', 'lekin'), by language. A caller who pauses after one on our own call loop is waited for a little longer instead of being answered on half a sentence. Leave out any word that can also end a sentence. NEEDS NATIVE REVIEW.",

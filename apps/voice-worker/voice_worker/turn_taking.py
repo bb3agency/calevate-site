@@ -97,6 +97,12 @@ class CallerWords:
         self._stop = _Phrases(cfg.stop)
         self._more = _Phrases(cfg.more_to_come)
         self._digits = {_squeezed(word) for phrase in cfg.digits for word in plain_words(phrase)}
+        self._times = {
+            _squeezed(word): times
+            for times, phrases in ((2, cfg.twice), (3, cfg.thrice))
+            for phrase in phrases
+            for word in plain_words(phrase)
+        }
         try:
             self._number_question = re.compile(cfg.number_question or "(?!)", re.IGNORECASE)
         except re.error:
@@ -148,6 +154,9 @@ class CallerWords:
             elif _squeezed(word) in self._digits:
                 # Which digit does not matter, only that there is one; it could begin a mobile.
                 digits = MOBILE_LEADING_DIGITS[-1] + digits
+            elif (times := self._times.get(_squeezed(word))) is not None:
+                # "double nine" is two digits; with none after it yet, one is still to be said.
+                digits = (digits[:1] or MOBILE_LEADING_DIGITS[-1]) * (times - 1) + digits
             else:
                 break
         if digits.startswith("91") and len(digits) > _MOBILE_DIGITS:

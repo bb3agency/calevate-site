@@ -56,13 +56,14 @@ describe("How agents speak, the words", () => {
     fireEvent.click(screen.getByRole("button", { name: /^Add/ }));
     fireEvent.change(screen.getByLabelText("Formal word"), { target: { value: "purchase" } });
     fireEvent.change(screen.getByLabelText(/^What people say/), { target: { value: "buy" } });
+    fireEvent.click(screen.getByLabelText(/^Swap it as the agent speaks/));
     fireEvent.click(screen.getByRole("button", { name: "Add" }));
     await waitFor(() => expect(page.calls.some((c) => c.method === "POST")).toBe(true));
     expect(JSON.parse(page.calls.find((c) => c.method === "POST")?.body ?? "{}")).toEqual({
       kind: "swap",
       action: "add",
       key: null,
-      value: { formal: "purchase", spoken: "buy", in_prompt: false },
+      value: { formal: "purchase", spoken: "buy", in_prompt: false, in_speech: true },
     });
   });
 
@@ -95,7 +96,7 @@ describe("How agents speak, the words", () => {
       kind: "swap",
       action: "edit",
       key: "ధన్యవాదాలు",
-      value: { formal: "ధన్యవాదాలు", spoken: "thank you అండి", in_prompt: true },
+      value: { formal: "ధన్యవాదాలు", spoken: "thank you అండి", in_prompt: true, in_speech: false },
     });
   });
 

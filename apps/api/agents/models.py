@@ -2417,6 +2417,10 @@ class CompanyTraining(PKMixin, TimestampMixin, Base):
     owner_edits: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     #: When Pip last wrote the training and why, for the screen.
     last_write: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    #: How every agent of the client says its names: `[{"word": ..., "say_as": ...}]`.
+    said_names: Mapped[list[Any]] = mapped_column(
+        JSONB, nullable=False, server_default=text("'[]'::jsonb")
+    )
     version: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
     updated_by: Mapped[UUID | None] = mapped_column(PgUUID(as_uuid=True))
 
