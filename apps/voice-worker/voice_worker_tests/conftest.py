@@ -14,6 +14,7 @@ import pytest
 import pytest_asyncio
 import uvicorn
 from serve import Board, DrainingServer, build_app
+from voice_worker.providers import _gemini
 from voice_worker.settings import WorkerSettings
 from voice_worker.warm_up import warm_up
 from whyb_shared.engine import PLATFORM_DEFAULT_LLM_MODEL
@@ -191,3 +192,6 @@ async def stand() -> AsyncIterator[Stand]:
     for server, task in reversed(running):
         server.should_exit = True
         await asyncio.wait_for(task, 10)
+    # A client is kept per key and address for the life of the process, on the event loop that
+    # made it. A later test that drew this port would be given it and lose every reply.
+    _gemini.cache_clear()
