@@ -20,9 +20,9 @@ from apps.api.core.fx import usd_inr_rate_now
 from apps.api.core.settings import get_settings
 from apps.api.core.vendor_money import Currency, looks_like
 
-PlivoFigure = Literal["balance", "charge", "price_list"]
+PlivoFigure = Literal["balance", "charge", "price_list", "rent"]
 
-#: A stream's `billed_amount` and a number's rent, which Plivo documents in dollars.
+#: A stream's `billed_amount`, which Plivo documents in dollars.
 DOCUMENTED: Final[Currency] = "USD"
 
 CURRENCY_WORDS: Final[dict[Currency, str]] = {"INR": "rupees", "USD": "dollars"}
@@ -33,6 +33,8 @@ def confirmed_currency(figure: PlivoFigure) -> Currency | None:
     cfg = get_settings()
     if figure == "balance":
         return cfg.plivo_balance_currency
+    if figure == "rent":
+        return cfg.plivo_rent_currency
     return cfg.plivo_charge_currency if figure == "charge" else cfg.plivo_price_list_currency
 
 

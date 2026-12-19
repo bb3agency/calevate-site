@@ -227,8 +227,8 @@ function answeredBy(line: string | null | undefined, direction: Direction): stri
   return line ? `${line} answers it.` : "No inbound line answers it yet.";
 }
 
-function rent(amount: string | null, account: NumberAccount): string | null {
-  return amount === null ? null : `Costs us ${carrierRent(amount, account.rent_currency)} a month`;
+function rent(amount: string | null, rupees: string | null | undefined, account: NumberAccount): string | null {
+  return amount === null ? null : `Costs us ${carrierRent(amount, account.rent_currency, rupees)} a month`;
 }
 
 function HeldNumbers({
@@ -286,7 +286,7 @@ function HeldNumbers({
           hint: [
             number.moves ? `${clientName} has it now. Giving it here moves it` : null,
             number.series === "standard" ? null : `${number.series} series`,
-            rent(number.monthly_rental_usd, account),
+            rent(number.monthly_rental_usd, number.monthly_rental_inr, account),
           ]
             .filter(Boolean)
             .join(" · "),
@@ -381,7 +381,7 @@ function NewNumber({
           options={offers.data.map((offer) => ({
             value: offer.e164,
             label: <span className="tabular-nums">{formatPhone(offer.e164)}</span>,
-            hint: [offer.locality ?? offer.region, rent(offer.monthly_price_usd, account) ?? "No price given, so it cannot be bought"]
+            hint: [offer.locality ?? offer.region, rent(offer.monthly_price_usd, offer.monthly_price_inr, account) ?? "No price given, so it cannot be bought"]
               .filter(Boolean)
               .join(" · "),
             disabled: offer.monthly_price_usd === null,
@@ -444,7 +444,7 @@ function NewNumber({
             </div>
           )}
           <p>
-            We pay {carrierRent(picked.monthly_price_usd ?? "", account.rent_currency)} now and every month until the number is given up.
+            We pay {carrierRent(picked.monthly_price_usd ?? "", account.rent_currency, picked.monthly_price_inr)} now and every month until the number is given up.
             If it fails, check this client&apos;s numbers before you try again.
           </p>
         </ConfirmDialog>

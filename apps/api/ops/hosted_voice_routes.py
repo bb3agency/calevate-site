@@ -1177,7 +1177,7 @@ async def gnani_voices(session: GlobalSession, _: VoiceCurator) -> GnaniVoicesOu
         enabled=found.enabled,
         ready=found.ready,
         key_saved=found.key_saved,
-        price_inr_per_kchar=None if price is None else str(price.normalize()),
+        price_inr_per_kchar=None if price is None else f"{price.normalize():f}",
         published_inr_per_kchar=str(GNANI_SPEECH_INR_PER_KCHAR),
         published_read_on=GNANI_READ_ON.isoformat(),
         published_source=GNANI_PAGE,

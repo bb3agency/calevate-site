@@ -91,7 +91,7 @@ export function NumberRow({
         <span className="text-meta text-ink-muted">
           {number.engine_owned ? "we bought it" : "the client's own connection"}
           {number.engine_owned && number.monthly_rental_usd
-            ? `, ${carrierRent(number.monthly_rental_usd, number.rent_currency)} a month`
+            ? `, ${carrierRent(number.monthly_rental_usd, number.rent_currency, number.monthly_rental_inr)} a month`
             : ""}
           {number.released ? ", released and no longer charged" : ""}
         </span>

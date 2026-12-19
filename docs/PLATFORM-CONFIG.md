@@ -333,8 +333,8 @@ refusal until it is switched off and on; `plivo_lookup_keep_days` (180, 7 to 730
 line type is remembered; `plivo_price_list_currency` (unset) is what Plivo's price list
 is counted in, without which the daily price check shows Plivo's figures and compares none;
 `plivo_price_drift_pct` (10, 1 to 100) is how far a published figure may sit from the attested one before
-it alarms. `plivo_balance_currency` and `plivo_charge_currency` (both unset) are what Plivo counts our
-balance and a call's charge in, and `plivo_inr_per_usd` (unset, above 1 to 1,000) the rupees Plivo itself
+it alarms. `plivo_balance_currency`, `plivo_charge_currency` and `plivo_rent_currency` (all unset) are
+what Plivo counts our balance, a call's charge and a number's rent in, and `plivo_inr_per_usd` (unset, above 1 to 1,000) the rupees Plivo itself
 counts for a dollar; all live, each confirmed by an operator with its source as the reason. Unset, the
 figure is shown as stated and never alarmed on or compared (D-1138).
 `in_call_knowledge_passages` (4, 1 to 10) and `in_call_knowledge_chars` (2,400, 500 to 8,000) bound

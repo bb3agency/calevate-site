@@ -144,9 +144,15 @@ export function formatRupeeRateExact(value: string): string {
 /**
  * What a phone company asks us for a number, in the currency its account is in ("₹200",
  * "$5.00"). One that names none, whose currency nobody has recorded, gets no sign: a rupee
- * rent printed as dollars reads as near a hundred times its cost.
+ * rent printed as dollars reads as near a hundred times its cost. `rupees` is the same rent as
+ * the company's own console shows it, where that is confirmed, and is then what is said.
  */
-export function carrierRent(amount: string, currency: "INR" | "USD" | null | undefined): string {
+export function carrierRent(
+  amount: string,
+  currency: "INR" | "USD" | null | undefined,
+  rupees?: string | null,
+): string {
+  if (rupees) return formatRupeeRateExact(withoutPadding(rupees));
   const figure = withoutPadding(amount);
   if (currency === "INR") return formatRupeeRateExact(figure);
   return currency === "USD" ? `$${figure}` : `${figure} (currency not known)`;

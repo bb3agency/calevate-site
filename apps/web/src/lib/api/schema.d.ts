@@ -20222,6 +20222,8 @@ export interface components {
             e164: string;
             /** Locality */
             locality: string | null;
+            /** Monthly Price Inr */
+            monthly_price_inr?: string | null;
             /** Monthly Price Usd */
             monthly_price_usd: string | null;
             /** Provider */
@@ -30193,6 +30195,8 @@ export interface components {
         HeldNumberOut: {
             /** E164 */
             e164: string;
+            /** Monthly Rental Inr */
+            monthly_rental_inr?: string | null;
             /** Monthly Rental Usd */
             monthly_rental_usd: string | null;
             /**
@@ -42951,6 +42955,8 @@ export interface components {
             id: string;
             /** Line Name */
             line_name?: string | null;
+            /** Monthly Rental Inr */
+            monthly_rental_inr?: string | null;
             /** Monthly Rental Usd */
             monthly_rental_usd: string | null;
             /** Provider */

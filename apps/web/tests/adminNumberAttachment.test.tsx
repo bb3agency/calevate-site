@@ -394,19 +394,21 @@ describe("a number from our own account", () => {
   });
 
   it.each([
-    ["INR", "Costs us ₹200 a month"],
-    [null, "Costs us 200 (currency not known) a month"],
-  ] as const)("names the rent in the account's own currency (%s)", async (rent_currency, said) => {
+    ["INR", "200", null, "Costs us ₹200 a month"],
+    [null, "2.50", null, "Costs us 2.50 (currency not known) a month"],
+    // What Plivo's console shows for the 2.50 its API states.
+    ["USD", "2.50", "200", "Costs us ₹200 a month"],
+  ] as const)("names the rent in the account's own currency (%s, %s)", async (rent_currency, monthly_rental_usd, monthly_rental_inr, said) => {
     await render({
-      ...healthy([number({ provider: "pipecat", engine_owned: true, monthly_rental_usd: "200", rent_currency })]),
+      ...healthy([number({ provider: "pipecat", engine_owned: true, monthly_rental_usd, monthly_rental_inr, rent_currency })]),
       [NUMBER_ACCOUNTS_PATH]: [
         { ...BOLNA, engine: "pipecat", label: "our own call loop", rent_currency } satisfies NumberAccount,
       ],
-      [`${NUMBER_ACCOUNTS_PATH}/pipecat/held?tenant_id=${TENANT}`]: [{ ...HELD, monthly_rental_usd: "200" }],
+      [`${NUMBER_ACCOUNTS_PATH}/pipecat/held?tenant_id=${TENANT}`]: [{ ...HELD, monthly_rental_usd, monthly_rental_inr }],
     });
     await openDrawer();
     expect(await screen.findByText(said)).toBeTruthy();
-    expect(screen.queryByText(/\$200/)).toBeNull();
+    expect(screen.queryByText(/\$200|₹2\.50/)).toBeNull();
   });
 
   it("says where a number is bought, and what stops it ringing, instead of a dead control", async () => {

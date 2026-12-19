@@ -69,7 +69,7 @@ from apps.api.core.stepup import StepUpGate
 from apps.api.core.vendor_money import Currency
 from apps.api.db.session import tenant_session
 from apps.api.engine import acting_on, get_engine, known_engine
-from apps.api.engine.carriers import rent_currency
+from apps.api.engine.carriers import rent_currency, rent_in_rupees
 from apps.api.engine.hosted_platform import engine_platform_label
 from apps.api.engine.number_shapes import digits
 
@@ -135,6 +135,9 @@ class AvailableNumberOut(BaseModel):
     region: str | None
     locality: str | None
     monthly_price_usd: str | None
+    #: The same price in the rupees the phone company's console shows; null where its currency is
+    #: not confirmed, and where the account bills us in dollars.
+    monthly_price_inr: str | None = None
 
 
 class NumberAccountOut(BaseModel):
@@ -164,6 +167,7 @@ class HeldNumberOut(BaseModel):
     #: The phone company it is on, as the account names it.
     provider: str | None
     monthly_rental_usd: str | None
+    monthly_rental_inr: str | None = None
     #: The client asked about already has it, answered by another platform: giving it moves it.
     moves: bool = False
 
@@ -271,6 +275,8 @@ class TenantNumberCostOut(BaseModel):
     monthly_rental_usd: str | None
     #: The currency that rent is in, whatever its field is called; null: not known.
     rent_currency: Currency | None = None
+    #: It in rupees, as the phone company's console shows it; null where that is not known.
+    monthly_rental_inr: str | None = None
     released: bool
     #: Who holds it, as an operator knows them; null for a client's own connection.
     held_by: str | None = None
@@ -350,12 +356,18 @@ async def read_held_numbers(
             monthly_rental_usd=(
                 str(number.monthly_rental_usd) if number.monthly_rental_usd is not None else None
             ),
+            monthly_rental_inr=_rupees(account.engine, number.monthly_rental_usd),
             moves=digits(number.e164) in moving,
         )
         for number in (await number_accounts.free_numbers(account.engine, moving_for=tenant_id))[
             :limit
         ]
     ]
+
+
+def _rupees(engine: str | None, rent: Decimal | None) -> str | None:
+    rupees = rent_in_rupees(engine, rent)
+    return None if rupees is None else f"{rupees.normalize():f}"
 
 
 def _series_of(e164: str) -> Literal["140", "160", "standard"]:
@@ -417,6 +429,7 @@ async def available_numbers(
             monthly_price_usd=(
                 str(offer.monthly_price_usd) if offer.monthly_price_usd is not None else None
             ),
+            monthly_price_inr=_rupees(adapter.name, offer.monthly_price_usd),
         )
         for offer in offers[:limit]
     ]
@@ -810,6 +823,7 @@ async def tenant_numbers(
             agent_name=row[8],
             monthly_rental_usd=str(row[9]) if row[9] is not None else None,
             rent_currency=rent_currency(engine_holding(row[4])),
+            monthly_rental_inr=_rupees(engine_holding(row[4]), row[9]),
             released=row[10],
             held_by=_holder_label(row[4]),
             usable_now=_usable_now(row[4]),

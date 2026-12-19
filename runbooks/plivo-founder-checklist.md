@@ -38,6 +38,8 @@ Figures were read in our Plivo console on 11 Dec 2026 (India-region organisation
 - [ ] **What Plivo's balance is counted in**: **US dollars**, and **Plivo's rupees for one dollar**:
       **80** (Switch engine > our own call loop > Phone carrier). Reason: "API 12.5, console ₹1,000,
       19 Dec 2026". Until both are saved our balance alarm is off.
+- [ ] **What Plivo's number rents are counted in**: **US dollars**. Reason: "API 2.50, console ₹200,
+      19 Dec 2026".
 - [ ] **Currency of Plivo's price list for our account** (Platform configuration): compare our price
       screen with Plivo's console first. The same figure is rupees; an eightieth is US dollars. This list
       used to say INR; check it again if you set it.

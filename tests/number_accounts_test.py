@@ -57,7 +57,9 @@ def _http() -> AsyncClient:
     return AsyncClient(transport=ASGITransport(app=app), base_url="http://test")
 
 
-def _hold(monkeypatch: pytest.MonkeyPatch, engine: NamedEngine, *numbers: str) -> None:
+def _hold(
+    monkeypatch: pytest.MonkeyPatch, engine: NamedEngine, *numbers: str, rent: str = "5"
+) -> None:
     async def listed() -> Sequence[ProvisionedNumber]:
         return [
             ProvisionedNumber(
@@ -65,7 +67,7 @@ def _hold(monkeypatch: pytest.MonkeyPatch, engine: NamedEngine, *numbers: str) -
                 provider="plivo",
                 engine_number_ref=f"{engine.name}:{e164[1:]}",
                 engine_owned=True,
-                monthly_rental_usd=Decimal("5"),
+                monthly_rental_usd=Decimal(rent),
             )
             for e164 in numbers
         ]
@@ -229,7 +231,8 @@ async def test_a_rent_is_named_in_the_currency_of_the_account_that_charges_it(
 ) -> None:
     """Plivo's is in what an operator confirmed, and in nothing while nobody has: 2.50 of a
     number that is ₹200 a month must not be read as rupees (D-1138)."""
-    monkeypatch.setattr(get_settings(), "plivo_price_list_currency", recorded)
+    monkeypatch.setattr(get_settings(), "plivo_rent_currency", recorded)
+    monkeypatch.setattr(get_settings(), "plivo_inr_per_usd", None)
     headers = await _headers()
     number = _e164()
     _hold(monkeypatch, engines["pipecat"], number)
@@ -245,6 +248,45 @@ async def test_a_rent_is_named_in_the_currency_of_the_account_that_charges_it(
             await http.get(f"/v1/admin/numbers/tenants/{account.tenant_id}", headers=headers)
         ).json()
     assert [r["rent_currency"] for r in rows if r["e164"] == number] == [stated]
+
+
+async def test_a_rent_plivo_states_as_2_50_reads_200_rupees_once_confirmed(
+    account: Account, engines: dict[str, NamedEngine], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Production's first Plivo number: 2.50 from the API, ₹200 in Plivo's console (19 Dec 2026),
+    the same before it is given to a client and from the figure its row keeps after."""
+    cfg = get_settings()
+    monkeypatch.setattr(cfg, "plivo_rent_currency", None)
+    monkeypatch.setattr(cfg, "plivo_inr_per_usd", None)
+    # Another of Plivo's figures being confirmed says nothing of this one.
+    monkeypatch.setattr(cfg, "plivo_price_list_currency", "INR")
+    headers, number = await _headers(), _e164()
+    _hold(monkeypatch, engines["pipecat"], number, rent="2.50")
+
+    async def free() -> dict[str, Any]:
+        async with _http() as http:
+            rows = (
+                await http.get("/v1/admin/numbers/accounts/pipecat/held", headers=headers)
+            ).json()
+        return next(r for r in rows if r["e164"] == number)
+
+    async def given() -> dict[str, Any]:
+        async with _http() as http:
+            rows = (
+                await http.get(f"/v1/admin/numbers/tenants/{account.tenant_id}", headers=headers)
+            ).json()
+        return next(r for r in rows if r["e164"] == number)
+
+    assert (await free())["monthly_rental_inr"] is None
+    await _give(account, "pipecat", number, headers)
+    before = await given()
+    assert (before["rent_currency"], before["monthly_rental_inr"]) == (None, None)
+
+    monkeypatch.setattr(cfg, "plivo_rent_currency", "USD")
+    assert (await given())["monthly_rental_inr"] is None, "nor while Plivo's rate is not known"
+    monkeypatch.setattr(cfg, "plivo_inr_per_usd", Decimal(80))
+    after = await given()
+    assert (after["rent_currency"], after["monthly_rental_inr"]) == ("USD", "200")
 
 
 async def test_buying_is_refused_until_permitted_and_then_records_the_rent(
