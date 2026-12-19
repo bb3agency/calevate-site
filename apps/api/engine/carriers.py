@@ -26,7 +26,7 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 from typing import Any, Final, Literal, Protocol, get_args
 from urllib.parse import quote
 
@@ -168,7 +168,7 @@ def rent_in_rupees(engine: str | None, rent: Decimal | None) -> Decimal | None:
     if engine != "pipecat" or rent is None:
         return None
     rupees = VendorAmount(rent, rent_currency(engine)).in_rupees(plivo_inr_per_usd())
-    return None if rupees is None else rupees.quantize(Decimal("0.01"))
+    return None if rupees is None else rupees.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
 
 
 def _plivo_charge(
