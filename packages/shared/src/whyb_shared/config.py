@@ -137,14 +137,14 @@ RETIRED_ENV_KEYS: Mapping[str, str] = MappingProxyType(
         "BOLNA_TTS_CREDENTIAL_NAME": "D-639",
         # D-642 deleted the during-call action address nothing served after D-639.
         "ACTIONS_CALLBACK_BASE_URL": "D-642",
-        # D-763 deleted these settings with the code that read them.
+        # D-763 deleted these settings with the code that read them (`GNANI_API_KEY` is a setting
+        # again since D-1141).
         "AZURE_OPENAI_DEPLOYMENTS": "D-763",
         "CARRIER_CLAIM_SECRET": "D-763",
         "CARRIER_CPS": "D-763",
         "CARRIER_RECORDING_ENABLED": "D-763",
         "CARRIER_TRANSFER_ENABLED": "D-763",
         "CARTESIA_FROM_NUMBER_ID": "D-763",
-        "GNANI_API_KEY": "D-763",
         "PIPECAT_STREAM_BASE_URL": "D-763",
         "PIPECAT_WORKER_API_BASE_URL": "D-763",
         "PIPECAT_WORKER_API_TOKEN": "D-763",
