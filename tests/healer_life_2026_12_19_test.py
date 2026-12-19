@@ -15,6 +15,7 @@ from __future__ import annotations
 import importlib.util
 import uuid
 from collections import Counter
+from collections.abc import AsyncIterator
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
@@ -61,6 +62,22 @@ def _settings(monkeypatch: pytest.MonkeyPatch) -> None:
     # The breaker counts the whole shared database's actions.
     monkeypatch.setattr(settings, "healer_action_breaker_count", 10000)
     monkeypatch.setattr(settings, "healer_waiting_recheck_minutes", 360)
+
+
+@pytest.fixture(autouse=True)
+async def _leave_nothing_due() -> AsyncIterator[None]:
+    """A tick claims the oldest due incidents first, so ones left due here would fill the
+    batch of a later test that drives a real tick."""
+    started = datetime.now(UTC)
+    yield
+    async with untenanted_session() as session:
+        await session.execute(
+            text(
+                "UPDATE heal_incidents SET next_attempt_at = now() + interval '30 days' "
+                "WHERE created_at >= :s AND resolved_at IS NULL"
+            ),
+            {"s": started},
+        )
 
 
 @pytest.fixture

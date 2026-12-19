@@ -40,8 +40,9 @@ from apps.api.campaigns.workspace import CampaignProposal, read_script_proposal
 from apps.api.copilot.consent import account_content_may_reach_models
 from apps.api.core.errors import ProblemError
 from apps.api.db.base import uuid7
-from apps.api.healer import incidents, relevance
+from apps.api.healer import incidents
 from apps.api.healer.playbooks import CALL_MISTAKE_FIX, CALL_MISTAKE_SEEN
+from apps.api.healer.relevance import LIVE_CALL_SQL, live_call_params
 
 #: The healer playbook that does the fix (`healer/playbooks.PLAYBOOKS`).
 PLAYBOOK: Final = CALL_MISTAKE_FIX
@@ -392,9 +393,9 @@ async def holder_of_latest_call(
             text(
                 f"SELECT c.id, c.inbound_line_id, {CALL_CAMPAIGN_SQL} FROM call_mistakes m "
                 "JOIN calls c ON c.id = m.call_id WHERE m.agent_id = :a AND m.kind = :k "
-                f"AND {relevance.LIVE_CALL_SQL} ORDER BY m.call_started_at DESC, m.id DESC LIMIT 1"
+                f"AND {LIVE_CALL_SQL} ORDER BY m.call_started_at DESC, m.id DESC LIMIT 1"
             ),
-            {**relevance.live_call_params(), "a": agent_id, "k": kind},
+            {**live_call_params(), "a": agent_id, "k": kind},
         )
     ).first()
     if row is None:
