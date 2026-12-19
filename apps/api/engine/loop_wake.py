@@ -42,7 +42,6 @@ from apps.api.core.logging import get_logger
 from apps.api.core.redis import get_redis
 from apps.api.engine.loop_health import read_hosted_health
 from apps.api.engine.pipecat_cloud import deployment
-from apps.api.engine.vendor_http import LINES_BUSY_CODE
 from apps.api.reliability.loop_reading import LoopReading
 
 log = get_logger(__name__)
@@ -105,11 +104,11 @@ class Awake:
 
 
 def loop_waking_error() -> ProblemError:
-    """Nobody was rung. The code of a full line, which every dialler already waits a minute on and
-    spends no attempt for; the words are its own. No alarm: a resting loop is not a fault."""
+    """Nobody was rung. The code of a full line (`vendor_http.LINES_BUSY_CODE`), which every dialler
+    already waits a minute on and spends no attempt for; the words are its own."""
     return ProblemError(
         kind="transient",
-        code=LINES_BUSY_CODE,
+        code="carrier_lines_busy",
         title="The call service is starting",
         detail="It had been resting, and starts in about a minute. The call was not placed.",
         remediation="Try again in a minute.",
