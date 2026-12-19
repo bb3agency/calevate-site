@@ -10,9 +10,12 @@ way to start one, so a session that carries no call is opened and closed again
   starting for it.
 * An owner typing their number into a test-call form (`wake_for_somebody`, from
   `workers/loop_wake`), so the wait is over before they press the button.
+* Our own server taking no calls while Pipecat Cloud stands in for it (`keep_the_stand_in_awake`,
+  from `workers/voice_loop_watch`): one copy is started as soon as that is read and knocked for
+  again before it would end, so only who rings in the first moments waits.
 * The console's "Test the call service" (`try_the_call_service`).
 
-Only for the loop on Pipecat Cloud: our own server has every place ready. A caller who rings in on a
+Only for copies on Pipecat Cloud: our own server has every place ready. A caller who rings in on a
 cold pool still waits: Plivo can play sound before it answers (`<PreAnswer>`), but nowhere says
 that a call stays unanswered through the `<Redirect>` this would need, nor that Indian phone
 companies pass that sound on, and warns that "some carriers may timeout"
@@ -59,6 +62,7 @@ _LOOK_EVERY_S: Final = 0.25
 _AWAKE_KEY: Final = "whyb:voice_loop:awake"
 _WAKING_KEY: Final = "whyb:voice_loop:waking"
 _RINGING_KEY: Final = "whyb:voice_loop:ringing"
+_STAND_IN_KEY: Final = "whyb:voice_loop:stand_in_knock"
 
 #: `slow` had not woken in the time given; `full` is a pool with no room for another copy.
 KnockState = Literal["awake", "slow", "full", "unreachable"]
@@ -309,6 +313,24 @@ async def wake_for_somebody(cfg: Settings) -> str:
     return "waking" if waking is None else (await waking).state
 
 
+async def keep_the_stand_in_awake(cfg: Settings, reading: LoopReading) -> bool:
+    """Knock once for the stand-in, at most every `AWAKE_FOR_S` whatever becomes of the knock, for as
+    long as it stands in. Also while a copy is ready: its five minutes then begin again, so none has
+    to start while somebody waits.
+
+    The bound is the cost: 15 knocks an hour. One that finds its copy ready is a second or two of
+    Pipecat Cloud's minute; one that has to start it is at most `START_LIMIT_S`, so an hour in which
+    every one did would be 30 minutes."""
+    if not reading.stands_in or reading.standing != "takes_calls":
+        return False
+    try:
+        due = await get_redis().set(_STAND_IN_KEY, "1", nx=True, ex=AWAKE_FOR_S)
+        return bool(due) and await _start_waking(cfg, 1, reading.calls) is not None
+    except RedisError as exc:
+        log.warning("loop_stand_in_not_woken", extra={"error": type(exc).__name__})
+        return False
+
+
 @dataclass(frozen=True, slots=True)
 class Tried:
     """What the console's button found."""
@@ -342,6 +364,7 @@ __all__ = [
     "Knock",
     "Tried",
     "before_a_dial",
+    "keep_the_stand_in_awake",
     "kept_awake",
     "knock_address",
     "loop_waking_error",

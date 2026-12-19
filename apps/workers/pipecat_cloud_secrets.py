@@ -25,7 +25,7 @@ from apps.api.engine.pipecat_cloud import (
     LoopNotRestartedError,
     PipecatCloud,
     push_loop_secrets,
-    runs_on_pipecat_cloud,
+    uses_pipecat_cloud,
 )
 from apps.api.ops.secret_service import resolve_secrets
 
@@ -49,7 +49,7 @@ async def push_pipecat_cloud_secrets(ctx: dict[str, Any], payload: dict[str, Any
     agent made yet the secret is in place for it and nothing is wrong."""
     del payload
     cfg = get_settings()
-    if not runs_on_pipecat_cloud(cfg):
+    if not uses_pipecat_cloud(cfg):
         return "own_server"
     token = (await _token()).strip()
     if not token:

@@ -1,0 +1,10 @@
+[Unit]
+Description=Tell our API every five minutes how the call loop's own server stands
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=5min
+AccuracySec=15s
+
+[Install]
+WantedBy=timers.target

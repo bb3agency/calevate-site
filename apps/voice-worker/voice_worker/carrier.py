@@ -25,6 +25,7 @@ from pipecat.serializers.base_serializer import FrameSerializer
 from pipecat.serializers.exotel import ExotelFrameSerializer
 from pipecat.serializers.plivo import PlivoFrameSerializer
 from pydantic import ValidationError
+from whyb_shared.loop_places import shared_build
 from whyb_shared.voice_session import (
     CarrierName,
     CarrierSignature,
@@ -183,6 +184,9 @@ def open_request(
             to_number=stream.to_number,
             announces=True,
             carrier_signature=signed if stream.carrier == "plivo" else None,
+            # Only our own server sees the carrier's request; Pipecat Cloud hands over the socket.
+            place="own_server" if signed is not None else "pipecat_cloud",
+            build=shared_build(),
             voices=list(get_args(SpeechProvider)),
         )
     except ValidationError as exc:

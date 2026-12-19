@@ -19,7 +19,7 @@ the gateway fee from the same invoices as the minutes.
 
 from __future__ import annotations
 
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from datetime import UTC, datetime
 from decimal import Decimal, InvalidOperation
 from typing import Annotated, Literal
@@ -51,6 +51,7 @@ from apps.api.billing.engine_minutes import (
     attested_minute_prices,
     clear_rate_key,
     client_rungs,
+    hosting_is_apart,
     priced_rate_keys,
 )
 from apps.api.billing.floor_inputs import floor_inputs
@@ -139,6 +140,11 @@ class EngineMinutePriceOut(BaseModel):
     published_parts: list[MinutePartOut]
     #: Those parts added up, in rupees a minute; null when there are none.
     published_total_inr: str | None
+    #: Where a minute runs is paid for beside it: Pipecat Cloud's is added to the calls that ran
+    #: there, so this figure leaves hosting out (`engine_minutes.hosting_is_apart`).
+    hosting_apart: bool
+    #: The figure in force was recorded before that and still holds hosting.
+    includes_hosting: bool
 
 
 class CostAttestationOut(BaseModel):
@@ -241,6 +247,8 @@ def _parts(engine: str, rate_key: str, inputs: FloorInputs | None) -> tuple[Minu
         return ()
     if rate_key == CARRIER_RATE_KEY:
         return carrier_parts(engine)
+    if hosting_is_apart(engine):
+        inputs = replace(inputs, loop_hosted=False)
     return minute_parts(engine, clear=rate_key == clear_rate_key(engine), inputs=inputs)
 
 
@@ -255,6 +263,7 @@ def _row(
     inputs: FloorInputs | None = None,
 ) -> EngineMinutePriceOut:
     parts = _parts(engine, rate_key, inputs)
+    apart = hosting_is_apart(engine) and rate_key != CARRIER_RATE_KEY
     return EngineMinutePriceOut(
         engine=engine,
         rate_key=rate_key,
@@ -276,6 +285,8 @@ def _row(
             for part in parts
         ],
         published_total_inr=_rupees(parts_total(parts)) if parts else None,
+        hosting_apart=apart,
+        includes_hosting=apart and price is not None and price.includes_hosting,
     )
 
 

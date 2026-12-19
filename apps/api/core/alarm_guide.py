@@ -266,6 +266,15 @@ ALARM_SUMMARIES: Final[dict[str, AlarmSummary]] = {
         "Our call loop has no room for another call",
         "Whoever rings next. The calls already on are not affected.",
     ),
+    "voice_loop_stood_in": _s(
+        "Our own call server takes no calls, so Pipecat Cloud does",
+        "Callers are answered. Who rang in the first moments may have waited in silence, and each "
+        "minute is paid for there.",
+    ),
+    "voice_server_certificate": _s(
+        "Our call server's certificate runs out soon",
+        "Nobody until that day. From then every call to our own loop fails.",
+    ),
     "pipecat_cloud_secret_not_synced": _s(
         "Our call loop's secret did not reach Pipecat Cloud",
         "Every client whose calls run on Pipecat Cloud, if the loop holds another secret: each "

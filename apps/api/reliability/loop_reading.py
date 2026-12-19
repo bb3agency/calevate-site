@@ -10,7 +10,10 @@ from __future__ import annotations
 import json
 import time
 from dataclasses import dataclass
-from typing import Final, Literal, cast
+from typing import Final, Literal, cast, get_args
+
+from whyb_shared.config import Settings
+from whyb_shared.loop_places import LoopPlace, cloud_stands_in
 
 from apps.api.core.logging import get_logger
 from apps.api.core.redis import get_redis
@@ -35,11 +38,24 @@ class LoopReading:
     calls: int = 0
     max_calls: int = 0
     taken_at: float = 0.0
+    #: Where the next call goes. None from a reading older than the question.
+    place: LoopPlace | None = None
+    #: It is not where the console says the loop runs: Pipecat Cloud takes calls in our server's
+    #: place.
+    stands_in: bool = False
     #: Copies on Pipecat Cloud with no call on them; None on our own server, and where not said.
     free: int | None = None
 
     def younger_than(self, seconds: float) -> bool:
         return 0 <= time.time() - self.taken_at <= seconds
+
+
+def place_for(cfg: Settings, reading: LoopReading | None) -> LoopPlace:
+    """Where the next call goes: where the console says the loop runs, or Pipecat Cloud while it
+    stands in. A stand-in named by a reading from before the loop was moved is no longer one."""
+    if reading is not None and reading.stands_in and cloud_stands_in(cfg):
+        return "pipecat_cloud"
+    return cfg.voice_worker_runs_on
 
 
 async def kept_reading() -> LoopReading | None:
@@ -53,6 +69,8 @@ async def kept_reading() -> LoopReading | None:
             calls=int(held["calls"]),
             max_calls=int(held["max_calls"]),
             taken_at=float(held["taken_at"]),
+            place=held.get("place") if held.get("place") in get_args(LoopPlace) else None,
+            stands_in=held.get("stands_in") is True,
             free=held["free"] if isinstance(held.get("free"), int) else None,
         )
     except Exception as exc:
@@ -66,6 +84,8 @@ async def keep_reading(reading: LoopReading) -> None:
         "calls": reading.calls,
         "max_calls": reading.max_calls,
         "taken_at": reading.taken_at,
+        "place": reading.place,
+        "stands_in": reading.stands_in,
         "free": reading.free,
     }
     try:
@@ -106,5 +126,6 @@ __all__ = [
     "keep_reading",
     "kept_reading",
     "note_secret_refused",
+    "place_for",
     "secret_was_refused",
 ]

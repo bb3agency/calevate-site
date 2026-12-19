@@ -53,9 +53,9 @@ dependencies = [
     # `mdurl` (also already locked); maintained by executablebooks
     # (github.com/executablebooks/markdown-it-py, read 5 Nov 2026).
     "markdown-it-py>=4.0",
-    # Opens our own call loop's stream (`engine/loop_wake.py`). Already locked as
-    # uvicorn[standard]'s dependency, so the lockfile gains no package: only this member's
-    # dependency edge.
+    # Opens our own call loop's stream: to start a copy of it (`engine/loop_wake.py`) and to check it
+    # before calls are moved there (`engine/loop_check.py`). Already locked as uvicorn[standard]'s
+    # dependency, so the lockfile gains no package: only this member's dependency edge.
     "websockets>=15.0",
 ]
 

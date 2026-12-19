@@ -12,11 +12,13 @@ from typing import Any, Final, Literal
 
 from sqlalchemy import text
 
-from apps.api.core.alerting import alert
+from apps.api.core.alerting import alert, resolve_alert
 from apps.api.core.settings import get_settings
 from apps.api.db.session import untenanted_session
 from apps.api.engine.health import count_engine_failure
 from apps.api.engine.loop_health import LoopHealth, read_loop_health, take_reading
+from apps.api.engine.loop_wake import keep_the_stand_in_awake
+from apps.api.reliability.loop_reading import ANSWER_READING_S, kept_reading, place_for
 
 #: Every odd minute, between the sweeps of its calls.
 WATCH_MINUTES: Final = set(range(1, 60, 2))
@@ -99,6 +101,14 @@ def _raise(found: Trouble, health: LoopHealth) -> None:
         )
 
 
+async def _stood_in() -> bool:
+    """Does Pipecat Cloud take the calls our own server does not (`loop_health.take_reading`)?"""
+    reading = await kept_reading()
+    if reading is None or not reading.younger_than(ANSWER_READING_S):
+        return False
+    return place_for(get_settings(), reading) != get_settings().voice_worker_runs_on
+
+
 async def watch_voice_loop(ctx: dict[str, Any]) -> str:
     del ctx
     if not await loop_in_use():
@@ -110,11 +120,22 @@ async def watch_voice_loop(ctx: dict[str, Any]) -> str:
         return "not_made"
     if found is None or (found == "unread" and not get_settings().pipecat_cloud_private_key):
         # With no key saved there is nobody to ask; `own_loop_heal` says the key is missing.
+        resolve_alert("WORKER_STALL", "voice_loop_stood_in")
         return "ok"
     await asyncio.sleep(SECOND_LOOK_S)
     health = await read_loop_health(get_settings())
     if trouble(health) != found:
         return "passing"
+    if found != "secret" and await _stood_in():
+        alert(
+            "WORKER_STALL",
+            "voice_loop_stood_in",
+            detail="our own call server is down or full, so new calls go to Pipecat Cloud until it "
+            "takes calls again. Callers are answered: one instance is started there and kept ready, so "
+            "only who rings in the first moments waits in silence. On the call loop's server run "
+            "scripts/voice-loop-check.sh.",
+        )
+        return "stood_in"
     _raise(found, health)
     return found
 
@@ -150,6 +171,7 @@ async def read_voice_loop(ctx: dict[str, Any]) -> str:
     if reading.standing == "down":
         await asyncio.sleep(AGAIN_S)
         reading = await take_reading(get_settings())
+    await keep_the_stand_in_awake(get_settings(), reading)
     if (
         reading.standing == "down"
         and get_settings().voice_worker_stream_url

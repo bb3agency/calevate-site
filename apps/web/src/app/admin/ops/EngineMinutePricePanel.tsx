@@ -173,6 +173,7 @@ export function EngineMinutePricePanel({
                 />
                 {valid.error("inr_per_min")}
                 <span className={FIELD_HINT}>
+                  {editing.hosting_apart ? "Leave Pipecat Cloud out. " : ""}
                   {editing.published_total_inr
                     ? `The published parts add up to ${formatRupeeRateExact(withoutPadding(editing.published_total_inr))}. Type what your invoices say.`
                     : "What your invoices say one minute costs."}
@@ -264,6 +265,17 @@ export function EngineMinutePricePanel({
                     <p className="text-meta font-medium text-warn">
                       {row.sold_as ? "Not recorded, so not sold" : "Not recorded"}
                     </p>
+                  )}
+                  {row.includes_hosting ? (
+                    <p className="text-meta font-medium text-warn">
+                      Still holds Pipecat Cloud&apos;s minute. Record it again without.
+                    </p>
+                  ) : (
+                    row.hosting_apart && (
+                      <p className="text-meta text-ink-muted">
+                        Without hosting: Pipecat Cloud&apos;s minute is added to calls that run there.
+                      </p>
+                    )
                   )}
                   <PublishedParts row={row} readOn={prices.data?.parts_read_on ?? ""} />
                   {row.rate_key === "carrier" && row.engine === "pipecat" && (

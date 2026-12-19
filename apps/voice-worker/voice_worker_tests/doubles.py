@@ -152,6 +152,8 @@ class World:
         self.measured: str | None = None
         self.measure_asked: list[dict[str, Any]] = []
         self.counted: list[str] = []
+        #: What the loop's own server said of itself (`scripts/deploy/voice-server-report.sh`).
+        self.server_reports: list[dict[str, Any]] = []
         #: Gnani's limit is the account's, over every call.
         self.gnani_open = 0
         self.gnani_limit = 20
@@ -190,6 +192,13 @@ def build(world: World) -> FastAPI:
         call.opened.append(body)
         await asyncio.sleep(call.open_wait_s)
         return JSONResponse(call.session)
+
+    @app.post("/v1/worker/voice/server")
+    async def server(request: Request) -> Response:
+        if request.headers.get("authorization") != f"Bearer {'t' * 32}":
+            return JSONResponse({"title": "no"}, status_code=401)
+        world.server_reports.append(await request.json())
+        return JSONResponse({"status": "kept"})
 
     @app.post("/v1/worker/voice/measure")
     async def measure_session(request: Request) -> Response:
@@ -595,6 +604,10 @@ def build(world: World) -> FastAPI:
         for key, session in body["sessions"].items():
             world.calls[key] = CallWorld(session=session)
         return {"calls": len(world.calls)}
+
+    @app.get("/control/server")
+    async def all_reports() -> list[dict[str, Any]]:
+        return world.server_reports
 
     @app.get("/control/calls")
     async def all_calls() -> dict[str, Any]:

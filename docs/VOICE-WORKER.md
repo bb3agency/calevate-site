@@ -383,6 +383,87 @@ Two stalls found this way are gone (`voice_worker/warm_up.py`, `providers._gemin
 collection held every call for about 110 ms, and building a Gemini client for each call for about 80.
 At 20 calls they were 11 gaps in a minute of sound, and are now none.
 
+## A server of its own
+
+A machine that runs the loop and nothing else (D-1140). Setting one up: `runbooks/voice-worker.md`, under
+the same heading.
+
+**Measured again on 19 Dec 2026**, with the checks of D-1139 in the loop. Same script and same laptop as
+above, fifty seconds a row; the last column is what other work on the laptop was using.
+
+| CPU limit | Calls at once | CPU used | Memory | Answer, median | Answer, 95th | Gaps in a minute of sound | Other work |
+|---|---|---|---|---|---|---|---|
+| 1 | 10 | 0.31 | 141 MB | 554 ms | 561 ms | 0.0 | 1.1 CPUs |
+| 1 | 20 | 0.45 | 163 MB | 555 ms | 568 ms | 0.0 | 1.1 |
+| 1 | 25 | 0.54 | 174 MB | 561 ms | 597 ms | 0.0 | 1.1 |
+| 1 | 30 | 0.63 | 186 MB | 562 ms | 612 ms | 0.0 | 1.1 |
+| 1 | 40 | 0.91 | 208 MB | 620 ms | 816 ms | 7.0 | 1.1 to 2.0 |
+| 2 | 30 | 0.61 | 186 MB | 561 ms | 657 ms | 0.0 | 1.1 to 2.0 |
+| 4 | 30 | 0.73 | 185 MB | 570 ms | 702 ms | 0.0 | 2.1 to 2.4 |
+| Two processes, 1 each | 20 and 20 | 0.67 and 0.65 | 168 and 159 MB | 568 ms | 686 ms | 0.0 | about 5 |
+| 1, shared with two programs that never rest, share 4096 | 10 | 0.34 | 134 MB | 565 ms | 595 ms | 0.0 | 1.1 |
+| the same | 15 | 0.36 | 150 MB | 565 ms | 603 ms | 0.0 | 1.1 |
+| the same | 20 | 0.43 | 162 MB | 572 ms | 620 ms | 0.0 | 1.0 |
+
+- **One process carries 30 calls on one CPU and is late at 40.** A second or a fourth CPU changes nothing
+  for it; a second process does, and two carried 40 between them. The checks of D-1139 cost nothing that
+  shows: 20 calls used 0.47 of a CPU before them.
+- **A call takes about 2.2 MB**, over some 119 MB for the process.
+- **A busy laptop ruins it.** With three to seven CPUs of other work, 20 calls were answered
+  anywhere from 597 ms to 2,231 ms at the 95th, and at the slow end the sound broke up.
+  That is what a crowded host does to a shared processor, and why `voice_server_steal` exists. Rows taken
+  then are left out, and so is 40 calls on four CPUs, where the test's own phones failed.
+- **A deploy under load**: one caller was held through it while 45 others rang, one a second. All 45 were
+  answered, the slowest in 1.6 seconds, and the held call was not cut. That was one call at a time and not
+  twenty; the last row stands for the image being built beside twenty.
+
+So **20 calls for each process with a CPU of its own**, a third under what was measured. The set-up starts at
+**10** (`VOICE_MAX_CALLS`), because no figure here is from the machine that will be bought.
+
+### What to buy
+
+Prices read on the companies' own pages on 19 Dec 2026. Hostinger's are for 24 months paid at once, then the
+renewal price; its page does not mention GST, which `docs/evidence/cost-per-minute-2026-12-19.md` counts as
+18% on top. A shorter term costs more and its price was not read.
+
+| Machine | CPUs, memory, disk | First price a month | Renewal a month | Processor |
+|---|---|---|---|---|
+| Hostinger KVM 1 | 1, 4 GB, 50 GB | ₹599 | ₹999 | shared |
+| **Hostinger KVM 2** | 2, 8 GB, 100 GB | **₹799** (₹19,176 at once) | **₹1,199** | shared |
+| Hostinger KVM 4 | 4, 16 GB, 200 GB | ₹1,099 (₹26,376 at once) | ₹2,399 | shared |
+| Linode Dedicated 4 GB, Mumbai | 2, 4 GB | $36 | $36 | dedicated |
+| Linode Dedicated 8 GB, Mumbai | 4, 8 GB | $72 | $72 | dedicated |
+
+**Buy the KVM 2 for launch.** One CPU for the loop and one for nginx, the builds and the second process of a
+deploy. KVM 1 has nothing left over for a deploy. KVM 4 buys processors that one process cannot use.
+At ₹1,415 a month with GST on renewal it costs less than one Pipecat Cloud copy kept ready ($0.0005 a minute,
+about ₹2,052 a month at ₹95), so with a copy kept ready there it is the cheaper at any number of minutes;
+against Pipecat Cloud with none kept ready, from about 1,490 minutes a month (₹0.95 each).
+
+**Its risk is the shared processor.** Hostinger says a server is slowed after hours of heavy use, gives no
+figure, and calls 1 to 10% taken by others normal. Gates L-2 and L-5 (`docs/OPERATIONS.md`) decide. If either
+fails, the Linode Dedicated 4 GB is the same set-up on a processor nobody shares, at about two and a half times
+the price.
+
+Sources: hostinger.com/in/vps-hosting; hostinger.com/support, articles 6899741 (limits on use) and 9615642
+(processor taken by others); akamai.com/cloud/pricing/cpu; techdocs.akamai.com, "How to choose a data
+center". Linode adds tax where it applies. Vultr's page refused to be read, and DigitalOcean's price for Bangalore was not confirmed.
+
+### Moving up
+
+1. **Past 10 calls at once**: run `scripts/load_voice_worker.py` on the machine with no call on it, then set
+   `VOICE_MAX_CALLS=20` if 20 and 30 are clean.
+2. **Past 20**: start the second service as well ("More calls at once" in the runbook). On two CPUs a deploy
+   then shares them with live calls, so deploy when it is quiet, or take four CPUs.
+3. **`voice_server_steal` more than once in a week, or answer times that grow with it**: a dedicated processor.
+   More shared ones do not help.
+
+### What only the real server shows
+
+What a call costs its processor; how much of it others take at Indian office hours; the way to Plivo,
+Sarvam and Google from its data centre; a reboot; and how long a caller waits while Pipecat Cloud stands in.
+Gates L-1 to L-5.
+
 ## What other code must match
 
 - `POST .../hand-over` has no body. 200 means the carrier is moving the call, or with `close` that it

@@ -18,6 +18,7 @@ from typing import Annotated, Any, Final, Literal
 from pydantic import BaseModel, ConfigDict, Field, SecretStr
 
 from whyb_shared.events import CallDirection, Speaker
+from whyb_shared.loop_places import LoopPlace
 from whyb_shared.speech_stops import SpeechRules, SpeechStop
 
 #: The loop's routes on the API.
@@ -72,6 +73,10 @@ class OpenSession(BaseModel):
     #: Set by a loop that sees the carrier's own request, which is our own server; Pipecat Cloud's
     #: gateway hands the bot a socket of its own. Set, it must check out, or no call is opened.
     carrier_signature: CarrierSignature | None = None
+    #: Where this loop runs, and its copy of this package (`loop_places.shared_build`). Empty from
+    #: a loop older than the question.
+    place: LoopPlace | None = None
+    build: str = Field(default="", max_length=64)
     #: The providers this loop has voices for. The loop and the API are deployed apart, and a
     #: session with a voice the loop never heard of would fail to open, so it is given another.
     voices: list[str] = Field(default_factory=lambda: list(VOICES_BEFORE_GNANI), max_length=20)

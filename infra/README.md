@@ -3,7 +3,8 @@
 Infrastructure that is not application code. Each subdirectory has its own README and
 status: `nginx/` (the edge config, live on the VPS), `hygiene/` (the daily host clean, its
 timer installed on the VPS), `backup/` (wal-g and the offsite dump), `privileged/` (the
-deploy account's root grant, not installed), `minio/` (the dev object store image) and the
+deploy account's root grant, not installed), `voice-server/` (what `scripts/deploy/voice-server-setup.sh`
+puts on the call loop's own server: Docker, SSH, update and report settings; no such server exists yet), `minio/` (the dev object store image) and the
 **object-store lifecycle rule** this file describes — `object-lifecycle/` and `terraform/`.
 
 > **The lifecycle rule has not been applied to anything.** No cloud credentials exist in

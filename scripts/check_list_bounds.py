@@ -296,12 +296,22 @@ _SETUP_VOICES = BoundedByConstruction(
     "in `whyb_shared.languages`."
 )
 
+_LOOP_PLACES = BoundedByConstruction(
+    by="the two places the call loop can run, five rows of hosting cost, and at most the two voice "
+    "rungs' names, all written out in `ops/loop_place_routes.py`."
+)
+
 #: The one healer problem a write answers with.
 _HEALER_INCIDENT = BoundedByConstruction(
     by="one problem's script lines at fault, at most healer/board.SCRIPT_LINES_MAX."
 )
 
 BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
+    "GET /v1/ops/loop-place": _LOOP_PLACES,
+    "POST /v1/ops/loop-place": _LOOP_PLACES,
+    "POST /v1/ops/loop-place/check": BoundedByConstruction(
+        by="one answer per step of the check, six at most (`engine/loop_check.py`)."
+    ),
     "POST /v1/ops/healer/incidents/{incident_id}/resolve": _HEALER_INCIDENT,
     "POST /v1/ops/healer/incidents/{incident_id}/retry": _HEALER_INCIDENT,
     "PUT /v1/ops/healer/incidents/{incident_id}/status": _HEALER_INCIDENT,

@@ -210,3 +210,34 @@ def test_refuses_a_workflow_that_reads_no_secrets_or_vars(
     )
     assert guard.main() == 2
     assert "references no secrets or vars" in capsys.readouterr().out
+
+
+# --- the call loop's own server (D-1140) ------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("removed", "said"),
+    [
+        ("vars.VOICE_SERVER_ENABLED == 'true' &&", "VOICE_SERVER_ENABLED"),
+        ("github.ref == 'refs/heads/production' &&", "refs/heads/production"),
+        ("cancel-in-progress: false", "cancel-in-progress"),
+        ("/var/www/whyb/scripts/vps-deploy.sh", "vps-deploy.sh"),
+    ],
+)
+def test_the_call_loops_workflow_is_held_to_the_same_questions(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, removed: str, said: str
+) -> None:
+    assert guard.check_voice_workflow() == []
+    copy = tmp_path / "deploy-voice.yml"
+    body = guard.VOICE_WORKFLOW.read_text(encoding="utf-8")
+    assert removed in body
+    copy.write_text(body.replace(removed, ""), encoding="utf-8")
+    monkeypatch.setattr(guard, "VOICE_WORKFLOW", copy)
+    assert any(said in failure for failure in guard.check_voice_workflow())
+
+
+def test_a_runner_that_is_off_cannot_hold_the_applications_release() -> None:
+    """GitHub keeps a job for an absent runner waiting a day, and a run waits for its group."""
+    ours, voice = guard._load(), guard._load(guard.VOICE_WORKFLOW)
+    assert ours["concurrency"]["group"] != voice["concurrency"]["group"]
+    assert guard.VOICE_RUNNER_LABEL not in guard.WORKFLOW.read_text(encoding="utf-8")

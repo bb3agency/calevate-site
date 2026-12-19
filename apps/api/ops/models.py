@@ -433,6 +433,8 @@ class PlatformEngineMinutePrice(Base):
     )
     attested_at: Mapped[datetime] = mapped_column(server_default=func.now(), nullable=False)
     source_note: Mapped[str] = mapped_column(Text, nullable=False)
+    #: The figure holds what hosting the engine costs (`engine_minutes.hosting_is_apart`).
+    includes_hosting: Mapped[bool] = mapped_column(server_default=text("true"), nullable=False)
 
 
 class PlatformCostAttestation(Base):

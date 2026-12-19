@@ -67,6 +67,8 @@ import yaml
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 WORKFLOW = REPO_ROOT / ".github" / "workflows" / "deploy.yml"
+#: The call loop's own server (D-1140): the same questions, with its own switch and runner.
+VOICE_WORKFLOW = REPO_ROOT / ".github" / "workflows" / "deploy-voice.yml"
 DEPLOY_SCRIPT = REPO_ROOT / "scripts" / "vps-deploy.sh"
 DEPLOYMENT_DOC = REPO_ROOT / "docs" / "DEPLOYMENT.md"
 
@@ -129,8 +131,8 @@ SAFETY_PROPERTIES: tuple[tuple[str, str], ...] = (
 )
 
 
-def _load() -> dict[str, Any]:
-    return dict(yaml.safe_load(WORKFLOW.read_text(encoding="utf-8")))
+def _load(workflow: Path | None = None) -> dict[str, Any]:
+    return dict(yaml.safe_load((workflow or WORKFLOW).read_text(encoding="utf-8")))
 
 
 def _run_blocks(document: dict[str, Any]) -> list[tuple[str, str]]:
@@ -237,13 +239,16 @@ def check_flags_exist(blocks: list[tuple[str, str]]) -> list[str]:
     return failures
 
 
-def check_inputs_documented(document: dict[str, Any]) -> tuple[list[str], list[str]]:
+def check_inputs_documented(
+    document: dict[str, Any], workflow: Path | None = None
+) -> tuple[list[str], list[str]]:
     """Question 4. Returns (failures, names) so `main` can refuse on an empty scan."""
-    source = WORKFLOW.read_text(encoding="utf-8")
+    workflow = workflow or WORKFLOW
+    source = workflow.read_text(encoding="utf-8")
     names = sorted(set(re.findall(r"\b(?:secrets|vars)\.([A-Z][A-Z0-9_]*)", source)))
     doc = DEPLOYMENT_DOC.read_text(encoding="utf-8")
     failures = [
-        f"{name} is read by {WORKFLOW.name} and appears nowhere in "
+        f"{name} is read by {workflow.name} and appears nowhere in "
         f"docs/{DEPLOYMENT_DOC.name}. A GitHub Secret or Variable that only exists in a "
         "settings page is one the next person to set this up cannot know to create."
         for name in names
@@ -285,33 +290,51 @@ def check_run_blocks_parse(blocks: list[tuple[str, str]]) -> list[str]:
 #: its kill switch and the check would stay green.
 JOB_GATES = ("vars.VPS_DEPLOY_ENABLED == 'true'", "github.ref == 'refs/heads/production'")
 HOST_RUNNER_LABEL = "whyb-vps"
+VOICE_RUNNER_LABEL = "whyb-voice"
+_SWITCH, _VOICE_SWITCH = "VPS_DEPLOY_ENABLED", "VOICE_SERVER_ENABLED"
 
 
-def check_safety_properties() -> list[str]:
-    source = WORKFLOW.read_text(encoding="utf-8")
+def check_safety_properties(
+    workflow: Path | None = None, *, switch: str = _SWITCH, label: str = HOST_RUNNER_LABEL
+) -> list[str]:
+    workflow = workflow or WORKFLOW
+    source = workflow.read_text(encoding="utf-8")
+    reasons = {key.replace(_SWITCH, switch): reason for key, reason in SAFETY_PROPERTIES}
     failures = [
-        f"{WORKFLOW.name} no longer contains `{key}` — {reason}."
-        for key, reason in SAFETY_PROPERTIES
+        f"{workflow.name} no longer contains `{key}` — {reason}."
+        for key, reason in reasons.items()
         if key not in source
     ]
-    reasons = dict(SAFETY_PROPERTIES)
     try:
-        jobs: dict[str, Any] = _load().get("jobs") or {}
+        jobs: dict[str, Any] = _load(workflow).get("jobs") or {}
     except yaml.YAMLError as exc:
-        return [*failures, f"{WORKFLOW.name} is not valid YAML, so no job's `if` was read: {exc}"]
+        return [*failures, f"{workflow.name} is not valid YAML, so no job's `if` was read: {exc}"]
     for name, job in jobs.items():
         runs_on = job.get("runs-on")
         labels = runs_on if isinstance(runs_on, list) else [runs_on]
-        if HOST_RUNNER_LABEL not in labels:
+        if label not in labels:
             continue
         condition = str(job.get("if") or "")
         failures.extend(
-            f"{WORKFLOW.name} job `{name}` runs on the production host without "
+            f"{workflow.name} job `{name}` runs on the production host without "
             f"`{key}` in its `if` — {reasons[key]}."
-            for key in JOB_GATES
+            for key in (gate.replace(_SWITCH, switch) for gate in JOB_GATES)
             if key not in condition
         )
     return failures
+
+
+def check_voice_workflow() -> list[str]:
+    document = _load(VOICE_WORKFLOW)
+    blocks = _run_blocks(document)
+    return [
+        *check_invokes_the_script(blocks),
+        *check_no_reimplementation(blocks),
+        *check_flags_exist(blocks),
+        *check_inputs_documented(document, VOICE_WORKFLOW)[0],
+        *check_run_blocks_parse(blocks),
+        *check_safety_properties(VOICE_WORKFLOW, switch=_VOICE_SWITCH, label=VOICE_RUNNER_LABEL),
+    ]
 
 
 def main() -> int:
@@ -348,6 +371,7 @@ def main() -> int:
         + documented
         + check_run_blocks_parse(blocks)
         + check_safety_properties()
+        + check_voice_workflow()
     )
     if failures:
         print("DEPLOY WORKFLOW: FAIL")

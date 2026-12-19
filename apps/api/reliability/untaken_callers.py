@@ -104,6 +104,32 @@ async def why_untaken(carrier_call_id: str) -> str:
     return why if why in get_args(Untaken) else ""
 
 
+def _refused_key(carrier_call_id: str) -> str:
+    return f"whyb:voice:refused:{carrier_call_id}"
+
+
+#: Longer than it takes a phone company to ask what comes after the stream.
+_REFUSED_KEPT_S: Final = 600
+
+
+async def note_refused(carrier_call_id: str) -> None:
+    """Our API would not open this call, on whichever loop asks."""
+    try:
+        await get_redis().set(_refused_key(carrier_call_id), "1", ex=_REFUSED_KEPT_S)
+    except Exception as exc:
+        log.warning("refused_call_unnoted", extra={"error": type(exc).__name__})
+
+
+async def was_refused(carrier_call_id: str) -> bool:
+    """True when it cannot be said: another loop would keep a refused caller waiting in silence
+    only to be refused again."""
+    try:
+        return bool(await get_redis().exists(_refused_key(carrier_call_id)))
+    except Exception as exc:
+        log.warning("refused_call_unread", extra={"error": type(exc).__name__})
+        return True
+
+
 def _phone_key(carrier_call_id: str) -> str:
     return f"whyb:voice:phone-rung:{carrier_call_id}"
 
@@ -140,8 +166,10 @@ __all__ = [
     "loop_has_had",
     "note_phone_rung",
     "note_phone_talked",
+    "note_refused",
     "note_untaken",
     "phone_for",
     "phone_rung",
+    "was_refused",
     "why_untaken",
 ]

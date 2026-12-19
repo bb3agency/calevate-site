@@ -27,6 +27,7 @@ from apps.api.main import app
 from apps.api.ops import call_service_routes
 from apps.api.reliability import loop_reading
 from apps.api.reliability.loop_reading import LoopReading
+from apps.workers import voice_loop_watch
 from apps.workers.loop_wake import wake_call_loop
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
@@ -36,7 +37,7 @@ from tests.pipecat_cloud_test import AGENT, HOSTED, Cloud, _admin, _agent, _bear
 from tests.pipecat_cloud_test import cloud as cloud
 from websockets.asyncio.server import Server, ServerConnection, serve
 
-_KEYS = (loop_wake._AWAKE_KEY, loop_wake._WAKING_KEY, loop_wake._RINGING_KEY, loop_reading.KEY)
+_KEYS = (loop_wake._AWAKE_KEY, loop_wake._WAKING_KEY, loop_wake._RINGING_KEY, loop_reading.KEY, loop_wake._STAND_IN_KEY)
 
 
 @dataclass
@@ -233,6 +234,83 @@ async def test_the_dial_gate_asks_for_a_copy(hosted: Cloud, gateway: Gateway) ->
     hosted.answers[f"GET /v1/agents/{AGENT}/sessions"] = _sessions(0)
     pipecat.loop_reading = loop_health.loop_reading
     await pipecat._refuse_without_a_loop("pipecat:a:b")
+    assert gateway.knocks == 1
+
+
+# --- standing in for our own server ---------------------------------------------------------------
+
+
+def _stood_in(**more: Any) -> LoopReading:
+    return _cold(**{"place": "pipecat_cloud", "stands_in": True, **more})
+
+
+async def test_the_stand_in_is_woken_at_once_and_no_oftener_than_its_rest(
+    hosted: Cloud, gateway: Gateway
+) -> None:
+    assert await loop_wake.keep_the_stand_in_awake(get_settings(), _stood_in())
+    # Every ten seconds the watch reads the same.
+    for _ in range(5):
+        assert not await loop_wake.keep_the_stand_in_awake(get_settings(), _stood_in())
+    await asyncio.wait(set(loop_wake._WAKINGS), timeout=5)
+    assert gateway.knocks == 1
+    assert 0 < await get_redis().ttl(loop_wake._STAND_IN_KEY) <= loop_wake.AWAKE_FOR_S < 300
+    # Its rest is nearly over and our server is still away: again, though the copy is still there.
+    await get_redis().delete(loop_wake._STAND_IN_KEY)
+    assert await loop_wake.keep_the_stand_in_awake(get_settings(), _stood_in(free=1))
+    await asyncio.wait(set(loop_wake._WAKINGS), timeout=5)
+    assert gateway.knocks == 2
+
+
+async def test_a_stand_in_that_will_not_wake_is_not_hammered(
+    hosted: Cloud, gateway: Gateway
+) -> None:
+    gateway.says, gateway.closes = [], (1013, "Service temporarily unavailable")
+    for _ in range(5):
+        await loop_wake.keep_the_stand_in_awake(get_settings(), _stood_in())
+        await asyncio.sleep(0.05)
+    assert gateway.knocks == 1
+
+
+@pytest.mark.parametrize(
+    "reading",
+    [
+        _cold(),
+        LoopReading("takes_calls", calls=1, max_calls=10),
+        LoopReading("down", stands_in=True),
+    ],
+)
+async def test_nothing_is_woken_while_nothing_stands_in(
+    gateway: Gateway, reading: LoopReading
+) -> None:
+    assert not await loop_wake.keep_the_stand_in_awake(get_settings(), reading)
+    assert gateway.knocks == 0
+
+
+@pytest.mark.parametrize("health", ["unreachable", "stopping", "full"])
+async def test_the_watch_wakes_it_whatever_took_our_server_away(
+    cloud: Cloud, gateway: Gateway, monkeypatch: pytest.MonkeyPatch, health: str
+) -> None:
+    ours = (
+        loop_health.LoopHealth("running", calls=10, max_calls=10, full=True, api="ok")
+        if health == "full"
+        else loop_health.LoopHealth(health)  # type: ignore[arg-type]
+    )
+    real = loop_health.read_loop_health
+
+    async def read(cfg: Any, place: Any = None) -> loop_health.LoopHealth:
+        return await real(cfg, place) if place == "pipecat_cloud" else ours
+
+    monkeypatch.setattr(loop_health, "read_loop_health", read)
+    monkeypatch.setattr(loop_health, "STAND_IN_AFTER_S", 0)
+    beside = {
+        **HOSTED,
+        "voice_worker_runs_on": "own_server",
+        "voice_worker_stream_url": "wss://voice.example.test",
+        "voice_worker_standby_url": HOSTED["voice_worker_stream_url"],
+    }
+    with configured(FakeCarrier(), engine="pipecat", **beside):
+        assert await voice_loop_watch.read_voice_loop({}) == "takes_calls"
+        await asyncio.wait(set(loop_wake._WAKINGS), timeout=5)
     assert gateway.knocks == 1
 
 

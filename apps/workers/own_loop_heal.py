@@ -199,6 +199,11 @@ _FOLLOWED: Final[dict[str, str]] = {
     "pipecat_cloud_loop_not_restarted": "the secret is saved and the service was not restarted",
     "engine_dial_setup_refused": "the phone company refuses dials for our account",
     "carrier_lines_busy": "every line is in use; waiting calls go out as lines come free",
+    "voice_loop_stood_in": "our own call server takes no calls; Pipecat Cloud answers in its place",
+    "voice_server_silent": "our call server has stopped reporting how it is",
+    "voice_server_disk": "our call server's disk is filling up",
+    "voice_server_steal": "our call server is short of processor time",
+    "voice_server_certificate": "our call server's certificate runs out soon",
 }
 _WATCHED: Final = (
     "voice_provider_failed",

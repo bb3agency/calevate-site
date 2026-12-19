@@ -21,7 +21,7 @@ from pipecat.processors.frame_processor import FrameDirection
 from pipecat.services.tts_service import TTSService
 from voice_worker import api_client, logs, providers
 from voice_worker import recorder as recorder_module
-from voice_worker.carrier import read_claim
+from voice_worker.carrier import CarrierStream, open_request, read_claim
 from voice_worker.guard import LeakCheck, said_aloud
 from voice_worker.ledger import CallLedger
 from voice_worker.lines import line_for, stand_in_voice
@@ -61,6 +61,13 @@ def test_the_claim_is_read_from_the_query_and_from_pipecat_clouds_object() -> No
 @pytest.mark.parametrize("body", [None, "", "%%%", "bm90LWpzb24", "WzEsMl0=", {}, [1]])
 def test_anything_else_is_no_claim(body: object) -> None:
     assert read_claim(body) == ("", "")
+
+
+@pytest.mark.parametrize("carrier", ["plivo", "exotel"])
+def test_a_call_on_pipecat_cloud_says_so(carrier: Literal["plivo", "exotel"]) -> None:
+    """It hands over the socket without the carrier's request. Hosting is charged by this word."""
+    stream = CarrierStream(carrier=carrier, stream_id="s1", call_id="c1")
+    assert open_request(stream, None, {}).place == "pipecat_cloud"
 
 
 # -- our API ------------------------------------------------------------------------------------

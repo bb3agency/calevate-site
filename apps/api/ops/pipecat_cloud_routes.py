@@ -16,8 +16,8 @@
                                                       redeploy, through the outbox; step-up
 
 Every write is audited, the vendor's own before and after it is asked
-(`compliance/audit.audited_vendor_act`). While the console says the loop runs on our own server
-every route but the first refuses, and the first asks Pipecat Cloud nothing.
+(`compliance/audit.audited_vendor_act`). While the loop runs on our own server and Pipecat Cloud is
+not kept ready beside it, every route but the first refuses, and the first asks it nothing.
 """
 
 from __future__ import annotations
@@ -51,7 +51,7 @@ from apps.api.engine.pipecat_cloud import (
     Session,
     deployment,
     pipecat_cloud,
-    runs_on_pipecat_cloud,
+    uses_pipecat_cloud,
 )
 from apps.api.engine.vendor_http import EngineRejectedError
 from apps.api.reliability.service import enqueue_outbox
@@ -312,7 +312,7 @@ async def _secret_set(cloud: PipecatCloud, name: str) -> PipecatCloudSecretSetOu
 )
 async def pipecat_cloud_overview(session: GlobalSession, _: Operator) -> PipecatCloudOverviewOut:
     cfg = get_settings()
-    if not runs_on_pipecat_cloud(cfg):
+    if not uses_pipecat_cloud(cfg):
         return PipecatCloudOverviewOut(runs_on=cfg.voice_worker_runs_on)
     where = deployment(cfg)
     out = PipecatCloudOverviewOut(

@@ -519,6 +519,12 @@ ALARM_SEVERITY: dict[str, Severity] = {
     "voice_loop_down": "page",
     "voice_loop_secret_refused": "page",
     "voice_loop_full": "page",
+    # D-1140. Callers are answered by the stand-in, at its price and after its wait.
+    "voice_loop_stood_in": "page",
+    "voice_server_silent": "attention",
+    "voice_server_disk": "attention",
+    "voice_server_steal": "attention",
+    "voice_server_certificate": "page",
     # D-1097. An agent saved without its backup models still takes calls.
     "engine_backups_refused": "attention",
     # Two changes to one agent at once; the second is refused and its caller tries again.
