@@ -495,6 +495,7 @@ async def first_body_from_facts(
 async def _check_engine_choice(
     session: AsyncSession,
     *,
+    tenant_id: UUID,
     republish: bool,
     held: tuple[str | None, str | None],
     voice: tuple[bool, str | None],
@@ -534,6 +535,7 @@ async def _check_engine_choice(
         if get_engine().name in OWN_KEY_ENGINES
         else held[1],
         held_voice_id=held[0],
+        tenant_id=tenant_id,
     )
 
 
@@ -655,6 +657,7 @@ async def update_agent(
     language_changed = language_primary is not None and language_primary != str(row[4])
     await _check_engine_choice(
         session,
+        tenant_id=tenant_id,
         republish=republish,
         held=(row[2], row[3]),
         voice=(set_engine_voice_id, engine_voice_id),

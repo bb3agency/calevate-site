@@ -1119,7 +1119,7 @@ async def refresh_voice_catalogue_route(
         note = _voice_refresh_note(result, in_force=in_force)
     else:
         # An engine that hosts its voices (D-687): what is in force is the hosted offer.
-        in_force = len(await offered_hosted_voices(session))
+        in_force = len(await offered_hosted_voices(session, tenant_id=None))
         note = hosted_refresh_note(hosted, offered=in_force)
     # BACKEND-PATTERNS §4: a write an operator triggered leaves a record of who triggered
     # it. The cache itself carries no history — it is refreshed whole — so this audit row

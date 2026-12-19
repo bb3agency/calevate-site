@@ -37,6 +37,9 @@ import {
 
 import { needsReauthentication } from "@/lib/authn/problems";
 import { withActionCode } from "@/lib/authn/stepUpPrompt";
+import { livePoll } from "@/lib/live/liveStatus";
+
+import { untilRefused } from "./queryRetry";
 
 import { adminSession, confirmedAdminRequest } from "./admin";
 import { apiRequest, apiUpload } from "./client";
@@ -215,11 +218,12 @@ export function useStudioVoices(enabled: boolean): UseQueryResult<StudioVoices> 
   });
 }
 
-export function useGnaniVoices(enabled: boolean): UseQueryResult<GnaniVoices> {
+/** `settling` just after a save: the answer comes before the server has the new value in force. */
+export function useGnaniVoices({ settling = false } = {}): UseQueryResult<GnaniVoices> {
   return useQuery({
     queryKey: hostedVoiceKeys.gnani,
     queryFn: () => apiRequest<GnaniVoices>(adminSession(), OPS_GNANI_VOICES_PATH),
-    enabled,
+    refetchInterval: untilRefused(settling ? 2_000 : livePoll(60_000)),
   });
 }
 

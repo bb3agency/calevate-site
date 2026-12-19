@@ -38,7 +38,7 @@ def _client() -> AsyncClient:
 
 
 def _offering(monkeypatch: pytest.MonkeyPatch, *rows: HostedVoiceRow) -> None:
-    async def offered(_session: Any) -> tuple[HostedVoiceRow, ...]:
+    async def offered(_session: Any, **_: Any) -> tuple[HostedVoiceRow, ...]:
         return rows
 
     monkeypatch.setattr(default_agent, "offered_hosted_voices", offered)

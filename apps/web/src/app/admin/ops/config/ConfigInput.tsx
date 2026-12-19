@@ -20,7 +20,7 @@ import {
   formatCallCap,
   formatPhone,
 } from "@/components/ui";
-import { useTenants } from "@/lib/api/admin";
+import { useTenantNames, useTenants } from "@/lib/api/admin";
 import type { ConfigField } from "@/lib/api/opsConfig";
 import { useTrialNumber } from "@/lib/api/opsTrialNumber";
 import { DefaultVoicePicker } from "./DefaultVoicePicker";
@@ -543,6 +543,10 @@ function TenantPicker({ field, draft, onChange }: ConfigInputProps) {
   const [names, setNames] = useState<Record<string, string>>({});
   // Only rows that ARRIVED: a paused or failed read names no clients (§52).
   const rows = tenants.data ? tenants.data.rows : [];
+  // A client chosen earlier may be on no page read here, and an id names nobody.
+  const named = useTenantNames(
+    tenants.data ? chosen.filter((id) => names[id] === undefined && !rows.some((row) => row.id === id)) : [],
+  );
   const unseen = rows.filter((row) => names[row.id] !== row.name);
   if (unseen.length > 0) {
     setNames((known) => ({ ...known, ...Object.fromEntries(unseen.map((row) => [row.id, row.name])) }));
@@ -566,20 +570,20 @@ function TenantPicker({ field, draft, onChange }: ConfigInputProps) {
         <Skeleton rows={2} label="Reading the client list…" />
       ) : (
         <ChoiceCards
-          legend={`Clients in the comparison (${formatCount(chosen.length)} chosen)`}
+          legend={`Clients (${formatCount(chosen.length)} chosen)`}
           multiple
           selected={(value) => chosen.includes(value)}
           onToggle={toggle}
           cards={[
             ...chosen
               .filter((id) => !rows.some((row) => row.id === id))
-              .map((id) => ({ value: id, title: names[id] ?? id, detail: "Chosen" })),
+              .map((id) => ({ value: id, title: names[id] ?? named[id] ?? id, detail: "Chosen" })),
             ...rows.map((row) => ({ value: row.id, title: row.name, detail: row.slug })),
           ]}
         />
       )}
       {field.control.multiple && valueOf(field, draft) === null && (
-        <span className={FIELD_HINT}>No client is compared.</span>
+        <span className={FIELD_HINT}>No client is chosen.</span>
       )}
     </div>
   );

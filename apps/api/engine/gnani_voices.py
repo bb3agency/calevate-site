@@ -16,16 +16,23 @@ from dataclasses import dataclass
 from functools import cache
 from importlib import resources
 from typing import Any, Final
+from uuid import UUID
 
 import httpx
 from whyb_shared import gnani_speech, voice_lines
 from whyb_shared.engine import ByokVoiceTuning
 
 from apps.api.core.errors import ProblemError
-from apps.api.core.settings import get_settings
+from apps.api.core.settings import get_settings, tenant_id_list
 from apps.api.engine.capabilities import NO_CREDENTIALS_REASON, engine_not_configured
 from apps.api.engine.catalogue import HostedVoice, PreviewAudio
-from apps.api.engine.own_stack import GNANI_PROVIDER, gnani_voice_id, gnani_voice_of, preview_line
+from apps.api.engine.own_stack import (
+    GNANI_PROVIDER,
+    clear_voice_id,
+    gnani_voice_id,
+    gnani_voice_of,
+    preview_line,
+)
 from apps.api.engine.vendor_http import REQUEST_TIMEOUT_S, vendor_audio_request
 
 BASE_URL: Final = "https://api.vachana.ai"
@@ -86,10 +93,30 @@ def stand_in_for(voice_id: str | None) -> StandIn:
     return StandIn(*voice_lines.stand_in_voice(held.gender if held is not None else None))
 
 
-def gnani_ready() -> bool:
-    """Calls may speak with Gnani: an operator switched it on, and our key is saved."""
+def gnani_test_accounts() -> frozenset[UUID]:
+    """The accounts an operator lets use Gnani's voices before they are on for every client."""
+    return tenant_id_list(
+        get_settings().gnani_test_tenant_ids, unreadable="gnani_test_tenant_unparseable"
+    )
+
+
+def gnani_ready(tenant_id: UUID | None) -> bool:
+    """May this account choose, hear and speak with Gnani's voices? THE one question: our key is
+    saved, and an operator switched them on for every client or for this account. None asks for
+    clients at large."""
     settings = get_settings()
-    return settings.gnani_voices_enabled and bool((settings.gnani_api_key or "").strip())
+    return bool((settings.gnani_api_key or "").strip()) and (
+        settings.gnani_voices_enabled or tenant_id in gnani_test_accounts()
+    )
+
+
+def heard_voice_id(voice_id: str, tenant_id: UUID | None) -> str:
+    """The voice this account's callers hear for `voice_id`, by our id: its Sarvam stand-in while
+    the account may not use Gnani."""
+    if voice_id not in catalogue() or gnani_ready(tenant_id):
+        return voice_id
+    stand_in = stand_in_for(voice_id)
+    return clear_voice_id(stand_in.model, stand_in.speaker) or voice_id
 
 
 async def speak(
@@ -140,6 +167,8 @@ __all__ = [
     "StandIn",
     "catalogue",
     "gnani_ready",
+    "gnani_test_accounts",
+    "heard_voice_id",
     "set_gnani_client",
     "speak",
     "stand_in_for",

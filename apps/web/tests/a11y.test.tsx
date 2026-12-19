@@ -5594,6 +5594,9 @@ const ADMIN_SCREENS: Screen[] = [
         missing: ["Save the Gnani API key."],
         live_calls: 0,
         places: 18,
+        can_test: true,
+        test_accounts: [{ tenant_id: "0192f0aa-1111-7000-8000-000000000001", name: "Sri Stores" }],
+        agents_to_change: [],
       },
       "/v1/ops/voices/studio-voices": {
         ready: false,

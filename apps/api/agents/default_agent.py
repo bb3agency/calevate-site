@@ -52,7 +52,10 @@ async def read_default_agent(session: AsyncSession) -> DefaultAgent:
     wanted = settings.default_agent_voice_id
     if not wanted:
         return DefaultAgent(name=name, voice_id=None, gender=DEFAULT_GENDER)
-    row = next((r for r in await offered_hosted_voices(session) if r.voice_id == wanted), None)
+    row = next(
+        (r for r in await offered_hosted_voices(session, tenant_id=None) if r.voice_id == wanted),
+        None,
+    )
     if row is None:
         return DefaultAgent(name=name, voice_id=None, gender=DEFAULT_GENDER)
     return DefaultAgent(
@@ -69,7 +72,7 @@ async def assert_default_voice_offered(session: AsyncSession, voice_id: str | No
     still listed. Unset is always allowed (the voice is picked per account)."""
     if voice_id is None:
         return
-    if any(row.voice_id == voice_id for row in await offered_hosted_voices(session)):
+    if any(r.voice_id == voice_id for r in await offered_hosted_voices(session, tenant_id=None)):
         return
     raise ProblemError.business_rule(
         DEFAULT_VOICE_NOT_OFFERED,

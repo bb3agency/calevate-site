@@ -563,6 +563,7 @@ def test_the_price_shown_is_the_providers_own() -> None:
 
     assert price("sarvam-v3-priya") == Decimal("0.003")
     assert price("sarvam-v4-priya") == Decimal("0.002")
+    assert price("gnani-v3-lakshmi") == Decimal("0.0018")
     # A model we have no price for is shown at the dearest one, never a low one.
     assert price("somebody-else") == Decimal("0.003")
 

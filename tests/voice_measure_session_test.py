@@ -112,7 +112,7 @@ def catalogue(monkeypatch: pytest.MonkeyPatch) -> dict[str, list[Any]]:
     def ranked(_rows: Any, *, rung: str, **_more: Any) -> list[Any]:
         return list(offered[rung])
 
-    async def nothing(_session: Any) -> tuple[Any, ...]:
+    async def nothing(_session: Any, **_: Any) -> tuple[Any, ...]:
         return ()
 
     async def default_agent(_session: Any) -> Any:

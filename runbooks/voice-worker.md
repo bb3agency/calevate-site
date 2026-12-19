@@ -311,23 +311,29 @@ them on. Sarvam still hears every caller and speaks if Gnani fails, so its key s
 3. **Voices.** Voices: Refresh, Add voices, press play, switch on the ones to sell. A client sees only
    the name.
 4. **Compare.** Voice comparison: Gnani beside Sarvam, blind, before choosing.
-5. **Tell clients.** A new company that receives agents' words needs 30 days' notice by email (data
+5. **Make real test calls, before clients are told.** On the Gnani card of the Voices page, **Test on
+   chosen accounts**, Choose accounts: pick them by name. Only accounts we own or that agreed, because
+   their agents' words go to Gnani. Within a few seconds those accounts can choose and hear the Gnani
+   voices, and no other client sees them. Give one agent a Gnani voice, publish it, and ring it.
+   Listen for: a phone number, an amount, a date and a name; cutting in while it talks; and whether
+   the voice ever changes part-way.
+   Taking an account off is safe at any time: its next call speaks in Sarvam, and the card lists the
+   agents whose voice to change.
+6. **Tell clients.** A new company that receives agents' words needs 30 days' notice by email (data
    agreement) and the legal pages changed. Then turn on **Clients have been told about Gnani**.
-6. **Measure**, from where the loop runs, with the line in "Measure the delay" and
+7. **Measure**, from where the loop runs, with the line in "Measure the delay" and
    `--voice engine:gnani-v3-lakshmi`. It also times both companies side by side: connecting, first
    sound (median and worst), a run of sentences, and reopening after an interruption. This works
    before the switch is on.
-7. **Switch on.** The Gnani card on the Voices page says **Switch on** when nothing is missing.
-8. **One test agent, one real call.** Listen for: a phone number, an amount, a date and a name; cutting
-   in while it talks; and whether the voice ever changes part-way.
+8. **Switch on** for every client. The Gnani card says **Switch on** when nothing is missing.
 
 | What you see | What it means | What to do |
 |---|---|---|
 | Alarm `gnani_voice_stood_in` | A call changed to the Sarvam voice. Once a day for each reason | `key`: save a working key. `busy`: the next row. `slow`, `lost`, `error`: Gnani's side; if it goes on, switch Gnani off |
 | Alarm `gnani_places_short` | Calls at once are close to, or past, the connections our Gnani account has | Ask Gnani for more, then raise **Gnani connections at once**. Calls past it speak in Sarvam meanwhile |
-| Every Gnani call speaks in Sarvam | The switch is off, the key is gone, or the loop running is older than this release | The Gnani card; then deploy the loop |
+| Every Gnani call speaks in Sarvam | The switch is off and the account is not a test account, the key is gone, or the loop running is older than this release | The Gnani card; then deploy the loop |
 
-**To stop using Gnani at once**, turn the switch off. The next call speaks in Sarvam; nothing is
+**To stop using Gnani at once**, turn the switch off and take every test account off. The next call speaks in Sarvam; nothing is
 republished. Set another voice on the agents when there is time.
 
 ## Measure the delay

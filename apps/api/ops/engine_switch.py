@@ -362,7 +362,7 @@ async def readiness(session: AsyncSession, engine: EngineName) -> EngineReadines
     )
 
     with on_engine(engine):
-        voices = await offered_hosted_voices(session)
+        voices = await offered_hosted_voices(session, tenant_id=None)
     has_clear = any(row.source == "engine" for row in voices)
     if engine != "fake":
         # Clear is sold on every engine, so its price is wanted before any voice is on offer.
@@ -497,6 +497,7 @@ async def _voice_change(
     session: AsyncSession,
     *,
     to: EngineName,
+    tenant_id: UUID,
     agent_id: UUID,
     voice_id: str | None,
     language: str,
@@ -510,7 +511,7 @@ async def _voice_change(
     was = names[voice_id].label if voice_id in names else None
     try:
         chosen = await choose_voice_here(
-            session, agent_id=agent_id, voice_id=voice_id, language=language
+            session, tenant_id=tenant_id, agent_id=agent_id, voice_id=voice_id, language=language
         )
     except ProblemError as refused:
         return _VoiceChange(was=was, blocked=refused.detail)
@@ -590,6 +591,7 @@ async def preview(to: EngineName) -> SwitchPreview:
                     voice = await _voice_change(
                         session,
                         to=to,
+                        tenant_id=tenant_id,
                         agent_id=UUID(str(row[0])),
                         voice_id=row[3],
                         language=str(row[2]),

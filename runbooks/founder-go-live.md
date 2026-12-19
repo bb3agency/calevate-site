@@ -19,8 +19,10 @@ State on 19 Dec 2026. "After the next release" means the live version does not h
       already in. Check that it shows as installed; type nothing if so.
 - [ ] **6. Cartesia key**, only to sell Studio: `cartesia_api_key`. Check whether it shows as installed first.
 - [ ] **6b. Gnani key**, only to sell its Clear voices (after the next release): `gnani_api_key`, then Test. The steps after
-      it are in order on the Gnani card of the Voices page (`voice-worker.md`, "Gnani voices"). One of them is yours:
-      email clients 30 days before, with the wording waiting for you to approve. Keep the Sarvam key.
+      it are in order on the Gnani card of the Voices page (`voice-worker.md`, "Gnani voices"). Keep the Sarvam key.
+- [ ] **6c. Hear Gnani on your own phone.** Gnani card, **Test on chosen accounts**: choose an account you own, give one
+      of its agents a Gnani voice, publish, ring it. No notice to clients is needed for this, and no other client sees it.
+- [ ] **6d. Then, if you want it for everyone**: email clients 30 days before, with the wording waiting for you to approve.
 - [ ] **7. Prices**, as Plivo's Pricing tab showed on 19 Dec 2026: line minute `carrier` ₹0.376; number rent
       `carrier_number_month` ₹200. Then the Clear minute, from Sarvam's own price page. Leave **Currency of Plivo's
       price list** unset until the price screen's figures are compared with Plivo's console: the same means

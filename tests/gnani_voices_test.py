@@ -197,10 +197,11 @@ async def test_only_our_own_loop_speaks_them_and_only_the_switch_offers_them(
     voice_id = await gnani_row(rows, WOMAN)
     assert speaks_here("pipecat", voice_id) and not speaks_here("bolna", voice_id)
 
-    async def offered(engine: str) -> set[str]:
+    async def offered(engine: str, tenant_id: uuid.UUID | None = None) -> set[str]:
         with on_engine(engine):  # type: ignore[arg-type]
             async with untenanted_session() as session:
-                return {row.voice_id for row in await offered_hosted_voices(session)}
+                rows = await offered_hosted_voices(session, tenant_id=tenant_id)
+                return {row.voice_id for row in rows}
 
     assert voice_id not in await offered("pipecat"), "off until an operator switches it on"
     monkeypatch.setattr(get_settings(), "gnani_voices_enabled", True)

@@ -703,12 +703,13 @@ async def _take(
 async def _own_voice(
     row: CallRow, facts: CallFacts, agent: HeldAgent, request: OpenSession
 ) -> bool:
-    """May this call be spoken in the agent's own voice? Only a Gnani voice can be refused: while
-    it is switched off or has no key, to a loop built before it, and past the account's limit
-    (`gnani_places`). A caller who was connected again keeps the voice they were listening to."""
+    """May this call be spoken in the agent's own voice? Only a Gnani voice can be refused: to a
+    client that may not use it (`gnani_ready`), to a loop built before it, and past our account's
+    limit (`gnani_places`). A caller who was connected again keeps the voice they were
+    listening to."""
     if gnani_voice_of(agent.config.engine_voice_id) is None:
         return True
-    if not gnani_ready() or GNANI_PROVIDER not in request.voices:
+    if not gnani_ready(row.tenant_id) or GNANI_PROVIDER not in request.voices:
         return False
     if facts.spoken_by and facts.spoken_by != GNANI_PROVIDER:
         return False

@@ -7,7 +7,8 @@ namespaced by where the voice comes from:
 
 * `engine:<id>` — a Clear voice: Sarvam's Bulbul on our key (`engine/own_stack.clear_voice_id`),
   or Gnani's Timbre (`own_stack.gnani_voice_id`), which only our own call loop speaks and only an
-  operator's switch offers (`engine/gnani_voices.gnani_ready`); cached under the band the Clear
+  operator's switch offers, to everybody or to the accounts that test it
+  (`engine/gnani_voices.gnani_ready`); cached under the band the Clear
   minute is priced at (`engine_minutes.clear_rate_key`). Rows of the voices of the engine before
   Bolna stay in the table for history; no engine speaks them (`speaks_here`), so none is sold or
   offered.
@@ -31,7 +32,7 @@ recorded (`studio_voices.studio_open_to`, D-806).
 from __future__ import annotations
 
 import re
-from collections.abc import Mapping, Sequence, Set
+from collections.abc import Callable, Mapping, Sequence, Set
 from dataclasses import dataclass, field, replace
 from datetime import UTC, date, datetime
 from typing import Final, Literal, cast, get_args
@@ -77,6 +78,7 @@ from apps.api.engine.catalogue import (
     HostsVoices,
     OwnVoiceKeyState,
 )
+from apps.api.engine.gnani_voices import catalogue as gnani_catalogue
 from apps.api.engine.gnani_voices import gnani_ready
 from apps.api.engine.own_stack import CLEAR_PROVIDER, GNANI_PROVIDER, gnani_voice_of
 
@@ -689,16 +691,15 @@ class HostedVoiceRow:
             and speaks_here(acting_engine_name(), self.voice_id)
         )
 
-    @property
-    def offered(self) -> bool:
+    def offered_to(self, tenant_id: UUID | None) -> bool:
         """Ground zero of the client offer: keepable, and added and enabled, and for a Gnani voice
-        its switch on with the key saved. An agent already on one keeps it while the switch is
-        off: its calls speak in a Sarvam voice."""
+        one this account may use. None is clients at large. An agent already on a Gnani voice
+        keeps it when its account may not: its calls speak in a Sarvam voice."""
         return (
             self.keepable
             and self.added
             and self.state == "enabled"
-            and (gnani_ready() or not is_gnani_voice(self.voice_id))
+            and (not is_gnani_voice(self.voice_id) or gnani_ready(tenant_id))
         )
 
 
@@ -1068,7 +1069,7 @@ class AgentOnVoice:
 #: One tenant's agents set to one hosted voice, live first. Read on the tenant's own session.
 _AGENTS_ON_VOICE_SQL: Final = (
     "SELECT id, name, status FROM agents "
-    "WHERE engine_voice_id = :v AND deleted_at IS NULL "
+    "WHERE engine_voice_id = ANY(:voices) AND deleted_at IS NULL "
     "ORDER BY status = 'live' DESC, name LIMIT :cap"
 )
 _USE_ORDER: Final[dict[VoiceUse, int]] = {"live": 0, "ready": 1, "not_published": 2}
@@ -1080,10 +1081,26 @@ MAX_AGENTS_ON_VOICE: Final = 200
 async def agents_on_hosted_voice(
     voice_id: str, *, limit: int = MAX_AGENTS_ON_VOICE
 ) -> list[AgentOnVoice]:
-    """Agents across every live tenant set to `voice_id`, at most `limit`, for the operator's
-    drawer. The directory-then-tenant walk RLS requires
-    (`voice_curation.count_agents_by_engine_voice`); asked for one voice at a time, on demand,
-    never on a picker or call path."""
+    """Agents across every live tenant set to `voice_id`, for the operator's drawer."""
+    return await _agents_on([voice_id], limit=limit)
+
+
+async def agents_without_their_gnani_voice(
+    *, limit: int = MAX_AGENTS_ON_VOICE
+) -> list[AgentOnVoice]:
+    """Agents set to a Gnani voice their account may not use now, so their calls speak in a Sarvam
+    one until somebody changes the voice: an account taken off the test list, or every one once
+    the voices are off."""
+    voices = [hosted_voice_id("engine", voice) for voice in gnani_catalogue()]
+    return await _agents_on(voices, limit=limit, unless=gnani_ready)
+
+
+async def _agents_on(
+    voices: list[str], *, limit: int, unless: Callable[[UUID], bool] = lambda _tenant: False
+) -> list[AgentOnVoice]:
+    """At most `limit` agents of the accounts `unless` does not excuse. The walk RLS requires,
+    directory then tenant (`voice_curation.count_agents_by_engine_voice`); on demand, never
+    on a picker or call path."""
     async with admin_session() as directory:
         tenants = (await directory.execute(text(_LIVE_TENANTS_SQL))).all()
     found: list[AgentOnVoice] = []
@@ -1091,9 +1108,13 @@ async def agents_on_hosted_voice(
         remaining = limit - len(found)
         if remaining <= 0:
             break
+        if unless(tenant_id):
+            continue
         async with tenant_session(tenant_id) as scoped:
             rows = (
-                await scoped.execute(text(_AGENTS_ON_VOICE_SQL), {"v": voice_id, "cap": remaining})
+                await scoped.execute(
+                    text(_AGENTS_ON_VOICE_SQL), {"voices": voices, "cap": remaining}
+                )
             ).all()
         found.extend(
             AgentOnVoice(
@@ -1132,11 +1153,11 @@ async def record_preview(
 
 
 async def preview_object(
-    session: AsyncSession, *, voice_id: str, offered_only: bool
+    session: AsyncSession, *, voice_id: str, offered_only: bool, tenant_id: UUID | None = None
 ) -> tuple[str, str]:
     """`(object key, content type)` of a voice's stored preview. A client reaches only a
-    voice on offer; anything else, and a voice with no preview, is a 404, so the route does
-    not say which voices exist off the picker."""
+    voice on offer to its account; anything else, and a voice with no preview, is a 404, so the
+    route does not say which voices exist off the picker."""
     if parse_hosted_voice_id(voice_id) is None:
         raise ProblemError.not_found("Voice preview")
     entry = (
@@ -1148,7 +1169,7 @@ async def preview_object(
         entry is None
         or entry.preview_object_key is None
         or entry.preview_content_type is None
-        or (offered_only and not row_of(entry).offered)
+        or (offered_only and not row_of(entry).offered_to(tenant_id))
     ):
         raise ProblemError.not_found("Voice preview")
     return entry.preview_object_key, entry.preview_content_type
@@ -1216,9 +1237,12 @@ async def agent_voice_withdrawn(session: AsyncSession, *, agent_id: UUID) -> boo
     ).first() is not None
 
 
-async def offered_hosted_voices(session: AsyncSession) -> tuple[HostedVoiceRow, ...]:
-    """Every voice on the client picker's list: added, enabled, still listed."""
-    return tuple(row for row in await list_hosted_voices(session) if row.offered)
+async def offered_hosted_voices(
+    session: AsyncSession, *, tenant_id: UUID | None
+) -> tuple[HostedVoiceRow, ...]:
+    """Every voice on this account's picker: added, enabled, still listed, and open to it. None
+    is what every client is offered."""
+    return tuple(row for row in await list_hosted_voices(session) if row.offered_to(tenant_id))
 
 
 __all__ = [
@@ -1240,6 +1264,7 @@ __all__ = [
     "add_hosted_voice",
     "agent_voice_withdrawn",
     "agents_on_hosted_voice",
+    "agents_without_their_gnani_voice",
     "clone_consent_missing",
     "clone_offer_refusal",
     "consent_document_key",

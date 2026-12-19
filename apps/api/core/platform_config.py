@@ -395,6 +395,7 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
     # Read when a call opens and when a voice is offered (`engine/gnani_voices`).
     "gnani_voices_enabled": AppliesRule(LIVE),
     "gnani_disclosed": AppliesRule(LIVE),
+    "gnani_test_tenant_ids": AppliesRule(LIVE),
     "gnani_connection_limit": AppliesRule(LIVE),
     "gnani_connections_spare": AppliesRule(LIVE),
     "own_loop_stop_repeats": AppliesRule(LIVE),
