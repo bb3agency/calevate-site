@@ -167,6 +167,7 @@ async def test_a_voice_of_the_agents_own_language_comes_before_a_matching_tone(
                 found = await engine_switch._voice_change(
                     session,
                     to="bolna",
+                    tenant_id=tenant_id,
                     agent_id=agent_id,
                     voice_id=own,
                     language="hi-IN",
