@@ -110,7 +110,8 @@ def test_an_agent_that_places_calls_claims_nothing_the_call_does_not_say() -> No
 
 
 def test_the_agent_helps_from_its_knowledge_before_a_call_back_or_a_name() -> None:
-    prompt = compose_engine_prompt(_cfg("both"))
+    searches = _cfg("both").model_copy(update={"knowledge_tool": "search_knowledge"})
+    prompt = compose_engine_prompt(searches)
     assert "Answer what your knowledge holds; being an AI is no reason not to." in prompt
     assert prompt.index("being an AI is no reason") < prompt.index("No answer after searching")
     # Not early, and since D-965 not after the first answer either: only when it is used.
