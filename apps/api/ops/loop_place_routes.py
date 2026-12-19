@@ -31,7 +31,7 @@ from whyb_shared.loop_places import (
 
 from apps.api.billing.engine_minutes import client_rungs
 from apps.api.billing.loop_hosting import COMPARED_AT, LoopHosting, loop_hosting
-from apps.api.billing.rates import MONEY_Q, ROUNDING, VOICE_TIER_LABELS
+from apps.api.billing.rates import ROUNDING, VOICE_TIER_LABELS
 from apps.api.compliance.audit import write_audit
 from apps.api.core.auth import client_request_ip, requires
 from apps.api.core.context import Principal
@@ -52,6 +52,7 @@ router = APIRouter(prefix="/v1/ops/loop-place", tags=["ops"])
 GlobalSession = Annotated[AsyncSession, Depends(global_db, scope="function")]
 Operator = Annotated[Principal, Depends(requires("platform:config", realm="admin"))]
 
+_PAISA: Final = Decimal("0.01")
 _PLACES: Final[tuple[LoopPlace, ...]] = ("own_server", "pipecat_cloud")
 
 
@@ -147,7 +148,8 @@ class LoopMoveIn(LoopCheckIn):
 
 
 def _money(value: Decimal | None) -> str | None:
-    return None if value is None else format(value.quantize(MONEY_Q, rounding=ROUNDING), "f")
+    """To the paisa: these are compared by eye and metered by nobody."""
+    return None if value is None else format(value.quantize(_PAISA, rounding=ROUNDING), "f")
 
 
 def _set_up(cfg: Settings, place: LoopPlace) -> bool:

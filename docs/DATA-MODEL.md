@@ -1222,6 +1222,13 @@ platform_cost_attestations(subject IN (thinnest_topup_fee, razorpay_topup_fee,
   -- ThinnestAI's minutes and numbers; their rows stay as the ledger's history (D-1124).
   -- Platform-scoped (RLS_EXEMPT_TENANT_COLUMNS), APPEND-ONLY with the shared triggers,
   -- ENABLE ALWAYS: an editable figure would re-price minutes and rentals already metered.
+  -- Subjects since: sarvam_voice_inr_kchar, the two pipecat_cloud_* minutes, and own_server_month
+  -- (what the call loop's own server costs a month, shown beside Pipecat Cloud's and metered on no
+  -- call; migration b4e8a2c6d1f7, D-1140).
+platform_engine_minute_prices gains includes_hosting BOOL NOT NULL DEFAULT true (b4e8a2c6d1f7, D-1140)
+  -- True: the figure holds what hosting the engine costs, as every row before this release does.
+  -- A row for our own loop recorded since says false, and Pipecat Cloud's attested minute is added
+  -- to the seconds a call ran there (`billing/engine_minutes.engine_minute_cost`).
 platform_in_call_data_use(provider, attested_at, attested_by FK admin_users,
   vendor_account_ref, paid_tier_confirmed BOOL, no_training_opt_in_confirmed BOOL,
   source_note)   -- PK (provider, attested_at); D-839, migration a3d8f1c6e092

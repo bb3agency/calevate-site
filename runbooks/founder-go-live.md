@@ -32,6 +32,21 @@ State on 19 Dec 2026. "After the next release" means the live version does not h
       Phone Numbers > UCC.
 - [ ] **14. Check now**, then one test agent: one real call in and one out (`voice-worker.md`, "Before the first real call").
 
+## A2. Moving the calls to our own server, before clients go live
+
+Costs a fixed rent instead of Pipecat Cloud's fee on every minute
+(`docs/evidence/cost-per-minute-2026-12-19.md`, section 4). Each step's command is in `voice-worker.md`,
+"A server of its own", under the same number. Nothing changes for a caller until A2-11.
+
+- [ ] **A2-0. Buy it**: what and where, with prices read on 19 Dec 2026, is `docs/VOICE-WORKER.md`, "What to buy".
+- [ ] **A2-1 to A2-3.** Reach it, let it read the code (a read-only deploy key), run the set-up.
+- [ ] **A2-4 to A2-6.** Its settings, the certificate Cloudflare signs, and our own Cloudflare only.
+- [ ] **A2-7, A2-8.** Point `voice` at it in Cloudflare, proxied. Start the loop. `Nothing is missing.`
+- [ ] **A2-9.** Its GitHub runner, then the Variable `VOICE_SERVER_ENABLED` = `true`.
+- [ ] **A2-10.** Console, Where our call loop runs: save its address, **Check**, then one test call there.
+- [ ] **A2-11. Move calls here.** The same button beside Pipecat Cloud takes them back.
+- [ ] **A2-12.** The same day record its rent, and the Clear and Studio minutes again without Pipecat Cloud.
+
 ## B. Taking payments
 
 - [ ] **15. Bank account and Razorpay KYC** in the enterprise's name (`docs/rebrand/MANUAL-TASKS.md` C2, C3).

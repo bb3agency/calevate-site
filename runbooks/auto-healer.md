@@ -216,6 +216,8 @@ right. It pages nobody: each has its own alarm.
 | The service holds the wrong secret | its `/healthz`; on Pipecat Cloud, calls it did not take while our API refused a secret | On Pipecat Cloud sends it the saved one, which restarts it, at most twice, half an hour apart. On our own server nothing | On our own server put the console's value in `.env.voice` and restart the loop |
 | It says it is well and takes no calls | `voice_loop_did_not_answer` in the last fifteen minutes | Section 3a | Suspect the last release: redeploy the image before it (`runbooks/voice-worker.md`) |
 | Pipecat Cloud does not answer us | `pipecat_cloud_unread` | Nothing; calls go on | Check its private key, then its status |
+| Our own server takes no calls and Pipecat Cloud does | `voice_loop_stood_in` | Nothing: callers are answered, and calls come back when it answers | `scripts/voice-loop-check.sh` on that server |
+| Our call server's disk, processor or certificate, or it stopped reporting | `voice_server_disk`, `voice_server_steal`, `voice_server_certificate`, `voice_server_silent` | Nothing | The alarm's own row in `runbooks/alarm-index.md` |
 | Plivo's balance is low | the five-minute reading | Nothing | Add money in Plivo's console |
 | Plivo refuses our dials | `engine_dial_setup_refused` | Nothing | `runbooks/carriers.md`, Plivo |
 | Every line is in use | `carrier_lines_busy` | Nothing: waiting calls go out as lines come free | Nothing |

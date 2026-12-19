@@ -45,7 +45,9 @@ shapes and our own stub servers.
 | Drift: the live script against ours | yes | yes | `apps/workers/engine_reconciliation.py` |
 | Drift: each call setting | yes | yes | `settings_drift`, `apps/api/engine/bolna.py`: every setting a publish sends, in the version that answers and the one that places calls, put back within half an hour; fields Bolna fills in itself are not compared. Our own loop: `apps/api/engine/pipecat.py`, the agent's record against what a publish now would write (a release that sets one differently), never its words, recording or who takes a hand-over |
 | Alarms when money or a key runs out | yes | yes | raised by the refusal that meets it; Bolna's wallet is also read every hour (`apps/workers/bolna_keys.py`) |
-| What each call cost us | yes | yes | attested prices |
+| What each call cost us | yes | yes | attested prices. On our own loop hosting is added only to a call that ran on Pipecat Cloud (`apps/api/billing/engine_minutes.py`) |
+| Where the calls run is down or full | Bolna's to handle | yes | while our own server takes no calls, Pipecat Cloud takes the new ones and gives them back (`apps/api/engine/loop_health.py`); with neither, the business's phone or a busy line |
+| Moving the calls to another home, in one action | absent | yes | `apps/api/ops/loop_place_routes.py` |
 | Erasing a person | by request | yes | Bolna has no per-call deletion we may call, so the erasure job emails Bolna's support the call ids, once (`apps/workers/engine_erasure_requests.py`), and an operator records Bolna's written answer (`apps/api/compliance/processor_erasure.py`) |
 | Retention and data export | yes | yes | our own records |
 

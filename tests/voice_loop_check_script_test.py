@@ -114,7 +114,7 @@ def test_without_its_settings_the_next_step_is_to_write_them(ready: Server) -> N
     code, said = ready.check()
     assert code == 1
     assert "MISSING  .env.voice is not in" in said
-    assert said.splitlines()[-1] == "Next: runbooks/voice-worker.md, step 2"
+    assert said.splitlines()[-1] == 'Next: runbooks/voice-worker.md, "Start it beside the application", step 2'
 
 
 def test_a_loop_with_another_secret_still_says_it_takes_calls(ready: Server) -> None:
@@ -203,7 +203,7 @@ def test_a_websocket_cloudflare_refuses_names_cloudflare(ready: Server) -> None:
     assert code == 1
     assert (
         "MISSING  wss://voice.example.com/ws/plivo does not open through Cloudflare (HTTP 403); "
-        "through nginx here it does" in said
+        "nginx here is not what refuses it" in said
     )
     assert "Bot Fight Mode off" in said.splitlines()[-1]
 

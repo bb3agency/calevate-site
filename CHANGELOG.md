@@ -20,6 +20,11 @@ Calevate is now WHYB Voice, "We Help Your Business" (D-1127).
   are not spoken. The agent is told which step the caller is on. Prices, times, notices and repeats
   the caller asked for are always said. Four switches in Platform configuration. Words edited on
   Spoken style and Call words now reach the next call.
+- **Our calls can run on a server of their own** (D-1140). One script sets the server up, releases
+  reach it by themselves, and one button in Switch engine moves new calls between it and Pipecat
+  Cloud after trying a call nobody is on. If our server goes down or fills up, Pipecat Cloud takes
+  the new calls until it is back. Each call is costed by where it ran, and the page compares what
+  each place costs. Calls still run on Pipecat Cloud until the button is pressed.
 - **It cannot go live by accident**: the database step refuses until the server has been moved to
   the new names, and the website build refuses until the Udyam certificate shows the new name.
 

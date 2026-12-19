@@ -332,17 +332,16 @@ web_server() {
   else todo "origin pulls: copy the application server's $CA, then sudo $0 origin-pull"; fi
 }
 
-# How many calls, from what the machine has (docs/VOICE-WORKER.md, "A server of its own"). Written
-# once: a figure changed by hand afterwards is the operator's.
+# Ten until the load run has been made on this machine (docs/VOICE-WORKER.md, "A server of its own"):
+# a host's shared processor may carry half of what a laptop's does. Written once: a figure changed by
+# hand afterwards is the operator's.
 sizes() {
   local file="$ROOT/.env"
   if [[ -f "$file" ]] && grep -q '^VOICE_MAX_CALLS=' "$file"; then
     ok "calls at once: $(sed -n 's/^VOICE_MAX_CALLS=//p' "$file")"; return 0
   fi
-  local calls=10
-  if (( $(nproc) >= 2 )); then calls=20; fi
-  change "calls at once: $calls, on $(nproc) processors" sh -c \
-    "umask 077; printf 'VOICE_MAX_CALLS=%s\n' $calls >> '$file'; chown $ACCOUNT:$ACCOUNT '$file'"
+  change "calls at once: 10, until measured on this machine" sh -c \
+    "umask 077; echo VOICE_MAX_CALLS=10 >> '$file'; chown $ACCOUNT:$ACCOUNT '$file'"
 }
 
 # --- proof ------------------------------------------------------------------------------------------------

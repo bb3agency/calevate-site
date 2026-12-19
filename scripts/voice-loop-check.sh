@@ -16,6 +16,19 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 VHOST="${NGINX_CONF_DIR:-/etc/nginx/conf.d}/whyb-voice.conf"
 RUNBOOK="runbooks/voice-worker.md"
 DEPLOY="sudo -u whyb scripts/vps-deploy.sh --no-pull"
+STEPS="$RUNBOOK, \"Start it beside the application\""
+SETTINGS="$STEPS, step 2" CERTIFICATE="$STEPS, step 1"
+SITE="$STEPS, step 3 (the nginx line, with its settings)"
+TARGET="the same target as api"
+API_SERVER="docker compose -p whyb -f compose.prod.yml ps"
+# On a server of the loop's own the set-up makes all three, and the application is elsewhere.
+if [[ "$(cat "${SERVER_ROLE_FILE:-/etc/whyb/server-role}" 2>/dev/null)" == voice ]]; then
+  SETTINGS="sudo scripts/deploy/voice-server-setup.sh settings https://api.<your domain>"
+  CERTIFICATE="sudo scripts/deploy/voice-server-setup.sh request"
+  SITE="$DEPLOY nginx"
+  TARGET="this server's own address"
+  API_SERVER="open that address in a browser, then look at the application's server"
+fi
 # What building its image takes (673 MB kept, and the layers of the build).
 BUILD_MIB=3000
 # Two loops at ten calls, as during a deploy.
@@ -75,7 +88,7 @@ fi
 
 api="" token=""
 if [[ ! -f .env.voice ]]; then
-  missing ".env.voice is not in $ROOT, so a deploy leaves the loop alone" "$RUNBOOK, step 2"
+  missing ".env.voice is not in $ROOT, so a deploy leaves the loop alone" "$SETTINGS"
 elif [[ ! -r .env.voice ]]; then
   missing ".env.voice cannot be read by $(id -un)" \
     "run this as the account that deploys: sudo -u whyb scripts/voice-loop-check.sh"
@@ -85,9 +98,9 @@ else
     600|400) ok ".env.voice is there and private" ;;
     *) missing ".env.voice can be read by other accounts" "sudo chmod 600 $ROOT/.env.voice" ;;
   esac
-  [[ -n "$api" ]] || missing "WORKER_API_BASE_URL is not in .env.voice" "$RUNBOOK, step 2"
+  [[ -n "$api" ]] || missing "WORKER_API_BASE_URL is not in .env.voice" "$SETTINGS"
   if (( ${#token} < 32 )); then
-    missing "WORKER_API_TOKEN in .env.voice is missing or under 32 characters" "$RUNBOOK, step 2"
+    missing "WORKER_API_TOKEN in .env.voice is missing or under 32 characters" "$SETTINGS"
     token=""
   fi
 fi
@@ -99,11 +112,11 @@ if [[ -n "$api" && -n "$token" ]]; then
   case "$said" in
     200) ok "our API takes the loop's secret" ;;
     401|403) missing "our API refuses WORKER_API_TOKEN" \
-      "put the console's VOICE_WORKER_API_TOKEN in .env.voice ($RUNBOOK, step 2), then: $DEPLOY voice-worker" ;;
+      "put the console's VOICE_WORKER_API_TOKEN in .env.voice ($SETTINGS), then: $DEPLOY voice-worker" ;;
     404|405) missing "our API is older than this check" \
       "sudo -u whyb scripts/vps-deploy.sh api voice-runtime workers web" ;;
     *) missing "our API does not answer at $api (${said:-no answer})" \
-      "docker compose -p whyb -f compose.prod.yml ps" ;;
+      "$API_SERVER" ;;
   esac
 fi
 
@@ -120,7 +133,7 @@ else
   if getent ahosts "$name" >/dev/null; then
     ok "$name is in DNS"
   else
-    missing "$name is not in DNS" "add it in Cloudflare with the same target as api.$domain ($RUNBOOK, step 1)"
+    missing "$name is not in DNS" "add it in Cloudflare, proxied, to $TARGET"
   fi
 
   # The one nginx serves, because the file belongs to root.
@@ -130,7 +143,7 @@ else
   elif openssl x509 -checkhost "$name" -noout <<<"$served" 2>/dev/null | grep -q 'does match'; then
     ok "the certificate holds $name"
   else
-    missing "the certificate nginx serves does not hold $name" "$RUNBOOK, step 1"
+    missing "the certificate nginx serves does not hold $name" "$CERTIFICATE"
   fi
 fi
 
@@ -168,7 +181,7 @@ fi
 if [[ -f "$VHOST" ]]; then
   ok "nginx has the loop's site"
 else
-  missing "nginx does not have the loop's site ($VHOST)" "$RUNBOOK, step 3 (the nginx line, with its settings)"
+  missing "nginx does not have the loop's site ($VHOST)" "$SITE"
 fi
 
 if [[ -z "$NEXT" && -n "$domain" ]]; then
@@ -197,12 +210,13 @@ if [[ -z "$NEXT" && -n "$domain" ]]; then
     # The same opening through nginx alone says which side refuses it. `-k`: the certificate was
     # checked above, and the origin certificate is not one curl trusts.
     origin="$(opens -k --resolve "$name:443:127.0.0.1" "https://$name/ws/plivo")"
-    if [[ "$origin" == 101 ]]; then
-      missing "wss://$name/ws/plivo does not open through Cloudflare (HTTP ${public:-none}); through nginx here it does" \
+    # 400 is nginx asking for Cloudflare's own certificate (origin pulls), which only Cloudflare has.
+    if [[ "$origin" == 101 || "$origin" == 400 ]]; then
+      missing "wss://$name/ws/plivo does not open through Cloudflare (HTTP ${public:-none}); nginx here is not what refuses it" \
         "in Cloudflare: Network, WebSockets on; Security, Bots, Bot Fight Mode off; the rule \"Machine traffic - never challenge\" covers $name ($RUNBOOK, \"Before the first real call\")"
     else
       missing "wss://$name/ws/plivo does not open (HTTP ${public:-none}), nor through nginx here (HTTP ${origin:-none})" \
-        "sudo nginx -t, then $RUNBOOK, step 3 (the nginx line, with its settings)"
+        "sudo nginx -t, then $SITE"
     fi
   fi
 fi

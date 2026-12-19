@@ -17,6 +17,7 @@ import {
   SETUP_VOICES,
   SWITCH_PREVIEW,
 } from "./engineSwitchFixture";
+import { LOOP_PLACES } from "./fixtures/loopPlaces";
 import { problem, renderAdminPage } from "./harness";
 
 /**
@@ -39,6 +40,7 @@ const AROUND = {
   "/v1/ops/secrets": { secrets: [] },
   [`${BASE}/left`]: { working: 0, routes: 0, numbers: 0 },
   [`${BASE}/carrier-balance`]: CARRIER_BALANCE,
+  "/v1/ops/loop-place": LOOP_PLACES,
 };
 
 const SHARED_SECRET = {
@@ -207,6 +209,8 @@ describe("the engine set-up page", () => {
                     "voice_worker_runs_on",
                     "voice_worker_stream_url",
                     "voice_worker_service_host",
+                    "voice_worker_standby_url",
+                    "voice_worker_stand_in",
                     "pipecat_cloud_env_set",
                   ],
                 },
@@ -231,7 +235,9 @@ describe("the engine set-up page", () => {
               { value: "pipecat_cloud", label: "Pipecat Cloud", hint: null },
             ],
           }),
-          field("voice_worker_stream_url", "Address of our call loop", "wss://ours.test", {
+          field("voice_worker_stream_url", "Address of our call loop", "wss://ours.test"),
+          field("voice_worker_stand_in", "Pipecat Cloud stands in for our own server", "true"),
+          field("voice_worker_standby_url", "Address of the call loop's other place", null, {
             control: { kind: "text", minimum_exclusive: false, multiple: false, risk: "low", placeholder: gateway },
           }),
           field("voice_worker_service_host", "Pipecat Cloud name of our call loop", null),
@@ -239,9 +245,11 @@ describe("the engine set-up page", () => {
         ],
       },
     });
-    const question = await screen.findByRole("group", { name: "Where calls run" });
+    const question = await screen.findByRole("group", { name: "What each place needs" });
     expect(within(question).getByRole("radio", { name: /Our own server/ })).toHaveProperty("checked", true);
     expect(screen.queryByText(new RegExp(gateway))).toBeNull();
+
+    expect(screen.getByText("Pipecat Cloud stands in for our own server")).toBeTruthy();
 
     fireEvent.click(within(question).getByRole("radio", { name: /Pipecat Cloud/ }));
     expect(screen.getByText(`This choice needs ${gateway}. Change has it filled in.`)).toBeTruthy();
@@ -251,10 +259,9 @@ describe("the engine set-up page", () => {
     expect(name.closest("details")?.getAttribute("data-slot")).toBe("disclosure-row");
     expect(secretSet.closest("details")?.querySelector("summary")?.textContent).toContain("Advanced");
 
-    fireEvent.click(screen.getByRole("button", { name: "Change Address of our call loop" }));
-    const drawer = await screen.findByRole("dialog", { name: "Change Address of our call loop" });
+    fireEvent.click(screen.getByRole("button", { name: "Change Address of the call loop's other place" }));
+    const drawer = await screen.findByRole("dialog", { name: "Change Address of the call loop's other place" });
     expect(within(drawer).getByDisplayValue(gateway)).toBeTruthy();
-    expect(within(drawer).getByRole("button", { name: "Save change" })).toHaveProperty("disabled", true);
   });
 
   it("puts a voice on offer from the step that needs one", async () => {

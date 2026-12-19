@@ -653,6 +653,7 @@ each build on a one-vCPU host. The deploy follows `production` (D-991), so the c
    | Variable | `TLS_LIVE_DIR` | `/etc/ssl/whyb/live` (D-1037) | `render_nginx` |
    | Variable | `ORIGIN_CERT_PATH` | `/etc/ssl/whyb/origin.pem` | `render_nginx` |
    | Variable | `ORIGIN_KEY_PATH` | `/etc/ssl/whyb/origin.key` | `render_nginx` |
+   | Variable | `VOICE_SERVER_ENABLED` | `true` once the call loop has a server of its own and its runner is online (§4e); unset until then | `deploy-voice.yml`'s job `if` |
    | Variable | `CF_ORIGIN_PULL` | `optional`, then `on`, only as `infra/nginx/snippets/whyb-origin-pull-on.conf` says; unset keeps what is installed, `off` on a new server | `render_nginx` |
 
    That is the whole list, and `scripts/check_deploy_workflow.py` fails CI if the workflow
@@ -1113,10 +1114,18 @@ one.
 
 ### 4e. Our own call loop (`voice-worker`)
 
-Used when `ENGINE=pipecat`, the production engine (D-1125), and the loop runs on our server.
-**Production does not use this section**: the loop runs on Pipecat Cloud (D-1133, §4f). This host was
-prepared on 18 Dec 2026 (`runbooks/whyb-cutover.md`) and the loop was never started on it; it stays the
-alternative, three console settings away. The steps for both are in `runbooks/voice-worker.md`.
+Used when `ENGINE=pipecat`, the production engine (D-1125), and the loop runs on a server of ours.
+**Nothing uses this section yet**: the loop runs on Pipecat Cloud (D-1133, §4f) until the calls are moved to
+a server of the loop's own before going live (founder, 19 Dec 2026; D-1140). That server is set up by
+`scripts/deploy/voice-server-setup.sh`, and `/etc/whyb/server-role` on it says `voice`: there
+`vps-deploy.sh` plans only `voice-worker` and `nginx`, asks for no `.env` of the application and takes its
+nginx values from the set-up, not from GitHub. This host was prepared for the loop too, on 18 Dec 2026, and
+is not to run it. Steps for all three: `runbooks/voice-worker.md`.
+
+- **Releases reach the loop's own server by `.github/workflows/deploy-voice.yml`**, on a runner of its own
+  (label `whyb-voice`), once the repository Variable `VOICE_SERVER_ENABLED` is `true`; unset, the workflow
+  does nothing. It is a file apart from `deploy.yml` because a job waiting for a runner that is off would
+  hold that file's `concurrency` group, and the application's next release behind it.
 
 - **A server runs it when `.env.voice` is in the checkout.** Only a human places that file; it holds
   `WORKER_API_BASE_URL` and `WORKER_API_TOKEN`. Without it every deploy is as it was: the component is
