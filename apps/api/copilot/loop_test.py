@@ -1881,6 +1881,42 @@ async def test_a_proposal_is_planned_against_the_persons_own_messages(
     assert not [event for event in events if event.proposal is not None]
 
 
+async def test_the_planner_is_told_which_line_or_campaign_is_on_screen(
+    azure_only: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """FAILS IF: the page's own line or campaign never reaches the planner, so an id the model
+    picked decides what is changed (19 Dec 2026)."""
+    line_id = uuid.uuid4()
+    seen: list[Any] = []
+
+    async def _plan(name: str, arguments: str, **kwargs: Any) -> Any:
+        seen.append(kwargs["on_screen"])
+        raise write_tools.WriteRefusedError("no")
+
+    monkeypatch.setattr(write_tools, "plan_write", _plan)
+    for key, value in (
+        ("inbound_line_id", str(line_id)),
+        ("campaign_id", str(line_id)),
+        ("campaign_id", "not an id"),
+        ("agent_id", str(line_id)),
+    ):
+        payload = CopilotAskIn.model_validate(
+            {
+                "screen": {"route": "/c/x/inbound/a", "title": "Front desk", "realm": "client"},
+                "question": "Write the script",
+                "facts": [{"key": key, "label": "Id", "value": value}],
+            }
+        )
+        _scripted(monkeypatch, [_tool_turn(("script_draft", "{}")), _turn(content="Why?")])
+        _ = [e async for e in service.run_copilot(payload, tool_context=TOOL_CONTEXT)]
+    assert seen == [
+        actions_module.OnScreen("inbound_line", line_id),
+        actions_module.OnScreen("campaign", line_id),
+        None,
+        None,
+    ]
+
+
 # --- area tools (D-893) -----------------------------------------------------------------
 
 

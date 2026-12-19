@@ -61,6 +61,7 @@ from apps.api.agents.jobs import MAX_JOBS_LISTED, OPEN_CAMPAIGN_STATUSES, agent_
 from apps.api.agents.llm_tiers import LLM_TIER_LABELS, tier_of_model
 from apps.api.agents.script_edits import PART_LABELS
 from apps.api.agents.service import call_cap_default_s
+from apps.api.copilot.actions import agent_name
 from apps.api.copilot.id_kinds import unread_id
 from apps.api.copilot.sanitize import strip_invisible
 from apps.api.copilot.tools import ReadTool, ToolContext, _clean, ist_date
@@ -364,8 +365,8 @@ async def _where_scripts_change(session: AsyncSession, agent_id: UUID) -> str:
         + (
             f"This agent's jobs: {named}."
             if named
-            else "This agent has no Inbound line or campaign yet; the owner gives it one on "
-            "Inbound or Campaigns."
+            else f"“{await agent_name(session, agent_id)}” has no Inbound line or campaign "
+            "yet (another agent may); the owner gives it one on Inbound or Campaigns."
         )
     )
 

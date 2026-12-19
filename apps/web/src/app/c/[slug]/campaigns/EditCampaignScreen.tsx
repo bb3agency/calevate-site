@@ -21,6 +21,8 @@ import {
 import { useMyCallLines } from "@/lib/api/callLines";
 import { useWriteAccess } from "@/lib/api/hooks";
 import { useClientRealm } from "@/lib/api/session";
+import { useCopilotSurface } from "@/lib/copilot/registry";
+import { noFill } from "@/lib/copilot/types";
 
 import { briefProblem, briefValue } from "./BriefFields";
 import { windowRefusal } from "./callingWindow";
@@ -80,6 +82,26 @@ export function EditCampaignScreen({ slug, campaignId }: { slug: string; campaig
     form.setRetry({ max_attempts: data.retry_policy.max_attempts, gaps_minutes: data.retry_policy.gaps_minutes });
     setLoaded(true);
   }, [data, loaded, form]);
+
+  // Which campaign this is. The form is not filled by Pip, so leaving always asks first.
+  useCopilotSurface(
+    data
+      ? {
+          route: `/c/${slug}/campaigns/${campaignId}/edit`,
+          title: `Edit ${data.name}`,
+          realm: "client",
+          fields: [],
+          facts: [
+            { key: "campaign_id", label: "This campaign's id", value: campaignId },
+            { key: "agent_id", label: "The id of the agent that makes its calls", value: data.agent_id },
+            { key: "agent_name", label: "The agent that makes its calls", value: data.agent_name },
+            { key: "status", label: "Status", value: data.status },
+          ],
+          apply: noFill,
+          unsaved: true,
+        }
+      : null,
+  );
 
   const agentOptions = (agents.data ?? []).filter(isAssignable);
   const selectedAgentId = form.agentId || agentOptions[0]?.id || "";

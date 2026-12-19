@@ -1,4 +1,8 @@
-"""How Pip leads on a screen built around a conversation with it (D-854).
+"""What Pip is told about the one screen the person is on.
+
+`LINE_OR_CAMPAIGN_GUIDE` says which line or campaign "this" is; `script_draft`'s planner
+enforces it (`script_actions._holder_on_screen`). The rest is how Pip leads on a screen built
+around a conversation with it (D-854).
 
 The first-agent screen (`/c/{slug}/agents/first`) is a chat with Pip beside a card that
 fills in as the agent takes shape. Pip has to LEAD there, one short question at a time, in
@@ -50,14 +54,31 @@ FIRST_AGENT_GUIDE: Final = (
 )
 
 
+#: One Inbound line's or campaign's own page, not the lists or a new campaign's form.
+LINE_OR_CAMPAIGN_ROUTE: Final = re.compile(r"^/c/[^/]+/(?:inbound|campaigns)/(?!new(?:/|$))[^/]+")
+
+LINE_OR_CAMPAIGN_GUIDE: Final = (
+    "--- THIS PAGE (WHYB Voice's guide for this screen) ---\n"
+    "The person is on the page of one Inbound line or campaign, the one the SCREEN STATE "
+    "names with its agent. “This”, and any request that names no other, means that one: use "
+    "its id from the SCREEN STATE and never answer about another agent instead. When they say "
+    "what its calls are for or should do, call `script_draft` with it as `holder_id` and "
+    "their words as `instruction`; with no main task yet, their words are saved as the main "
+    "task and the script is drafted, in one approval. Never send them to type it on the page."
+)
+
+
 def screen_guide(route: str) -> str:
     """The guide for this screen's route, or "" for every screen that has none."""
-    return FIRST_AGENT_GUIDE if FIRST_AGENT_ROUTE.match(route) else ""
+    if FIRST_AGENT_ROUTE.match(route):
+        return FIRST_AGENT_GUIDE
+    return LINE_OR_CAMPAIGN_GUIDE if LINE_OR_CAMPAIGN_ROUTE.match(route) else ""
 
 
 __all__ = [
     "FIRST_AGENT_GUIDE",
     "FIRST_AGENT_ROUTE",
     "FIRST_GREETING_MAX_CHARS",
+    "LINE_OR_CAMPAIGN_GUIDE",
     "screen_guide",
 ]

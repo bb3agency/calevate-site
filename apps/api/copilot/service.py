@@ -76,6 +76,7 @@ from apps.api.copilot import admin_prompt as admin_prompt_module
 from apps.api.copilot import charts as charts_module
 from apps.api.copilot import prompt as prompt_module
 from apps.api.copilot import tools as tools_module
+from apps.api.copilot.actions import OnScreen
 from apps.api.copilot.chart_spec import ChartSpec
 from apps.api.copilot.identity import (
     ASSISTANT_NAME,
@@ -1059,6 +1060,26 @@ def person_said(payload: CopilotAskIn) -> tuple[str, ...]:
     """The person's own messages in this conversation, latest last: what a tool's
     `grounded` check reads (D-833). Pip's turns are left out; they are not the person's."""
     return (*(turn.content for turn in payload.history if turn.role == "user"), payload.question)
+
+
+#: The fact by which a line's or campaign's page says which one it is
+#: (`InboundLineScreen.tsx`, `CampaignScreen.tsx`).
+_ON_SCREEN_FACTS: Final[Mapping[str, Literal["inbound_line", "campaign"]]] = {
+    "inbound_line_id": "inbound_line",
+    "campaign_id": "campaign",
+}
+
+
+def on_screen_of(payload: CopilotAskIn) -> OnScreen | None:
+    """The Inbound line or campaign whose page the question was asked on, if it was."""
+    for fact in payload.facts:
+        kind = _ON_SCREEN_FACTS.get(fact.key)
+        if kind is not None:
+            try:
+                return OnScreen(kind, UUID(fact.value))
+            except ValueError:
+                return None
+    return None
 
 
 def validate_fill(
@@ -2895,6 +2916,7 @@ async def _run_tool_loop(
                         principal=principal,
                         job_id=limits.job_id,
                         said=person_said(payload),
+                        on_screen=on_screen_of(payload),
                     )
                     actions_run += 1
                     changed = True
@@ -2930,7 +2952,11 @@ async def _run_tool_loop(
                     )
                     if is_admin_action
                     else await write_tools.plan_write(
-                        call.name, call.arguments, actor=actor, said=person_said(payload)
+                        call.name,
+                        call.arguments,
+                        actor=actor,
+                        said=person_said(payload),
+                        on_screen=on_screen_of(payload),
                     )
                 )
             except write_tools.WriteRefusedError as refused:
