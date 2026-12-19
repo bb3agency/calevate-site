@@ -3,19 +3,23 @@ reach — the cost floor and the number-rent meter."""
 
 from __future__ import annotations
 
+import re
 import uuid
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
+from pathlib import Path
 from typing import Any
 
 import pytest
 from apps.api.billing.cost_attestations import (
+    AttestedCost,
     attest_cost,
     attested_cost,
     attested_costs,
     parse_cost_value,
 )
+from apps.api.billing.engine_minutes import EngineMinutePrice
 from apps.api.billing.floor_inputs import floor_inputs
 from apps.api.billing.number_rental import record_engine_number_rental
 from apps.api.billing.plans import ist_billing_month
@@ -23,7 +27,7 @@ from apps.api.core.errors import ProblemError
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.main import app
 from apps.api.ops import config_routes
-from apps.api.ops.engine_minute_routes import cost_confirmation
+from apps.api.ops.engine_minute_routes import _cost_row, _row, cost_confirmation
 from apps.workers import number_rental
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
@@ -301,3 +305,38 @@ async def test_a_rate_card_saved_with_every_floor_input_attested_raises_no_alarm
     monkeypatch.setattr(config_routes, "alert", lambda _stage, code, **_: alarms.append(code))
     config_routes._log_margins((), own_model_prompt_tokens=None, inputs=inputs)
     assert alarms == []
+
+
+@pytest.mark.parametrize(
+    ("recorded", "fee", "minute"),
+    [
+        ("200", "200.00", "200"),
+        ("1000", "1000.00", "1000"),
+        ("2E+2", "200.00", "200"),
+        ("0.0005", "0.0005", "0.0005"),
+        ("200.000000", "200.00", "200.000000"),
+        ("0.000500", "0.0005", "0.000500"),
+        ("3.54", "3.54", "3.54"),
+    ],
+)
+def test_a_recorded_figure_is_served_in_plain_digits(recorded: str, fee: str, minute: str) -> None:
+    """Production showed the rent as "₹2E+2 a month" (19 Dec 2026)."""
+    now = datetime.now(UTC)
+    for subject in ("carrier_number_month", "pipecat_cloud_warm_usd_min", "bolna_number_month"):
+        cost = AttestedCost(subject, Decimal(recorded), now, now, "ops", _NOTE)
+        assert _cost_row(subject, cost).value == fee
+    price = EngineMinutePrice("pipecat", "carrier", Decimal(recorded), now, now, "ops", _NOTE)
+    assert _row("pipecat", "carrier", price).inr_per_min == minute
+
+
+def test_no_screen_is_sent_a_normalized_decimal_through_str() -> None:
+    """`str` of a normalized round figure is an exponent; `format(..., "f")` never is."""
+    apps = Path(__file__).resolve().parent.parent / "apps"
+    sent = [
+        f"{path.relative_to(apps)}:{n}"
+        for path in apps.rglob("*.py")
+        if not path.name.endswith("_test.py") and ".venv" not in path.parts
+        for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1)
+        if re.search(r"\bstr\([^)]*\.normalize\(\)", line)
+    ]
+    assert sent == []

@@ -41,7 +41,7 @@ SCANNED: Final = (
 VENDOR_READERS: Final = "apps/api/engine/"
 
 MONEY_WORDS: Final = frozenset(
-    [
+    {
         "amount",
         "balance",
         "billed",
@@ -54,8 +54,14 @@ MONEY_WORDS: Final = frozenset(
         "credits",
         "fee",
         "fees",
-    ]
-    + ["price", "prices", "rate", "rates", "rent", "rental", "wallet"]
+        "price",
+        "prices",
+        "rate",
+        "rates",
+        "rent",
+        "rental",
+        "wallet",
+    }
 )
 #: A word that makes the key a rate of something else, not money.
 NOT_MONEY: Final = frozenset(

@@ -51,6 +51,20 @@ def exact_inr(value: Decimal | int | str) -> str:
     return f"{sign}₹{_group_indian(whole)}" + ("" if paise == "00" else f".{paise}")
 
 
+def fixed_point(value: Decimal) -> str:
+    """A money or rate field on the wire, always in digits. `str` turns to an exponent for a
+    round figure that was normalized ("2E+2" for 200) and for a tiny or zero one with a long
+    scale ("0E-8"); neither may reach a screen."""
+    return format(value, "f")
+
+
+def typed_figure(value: Decimal) -> str:
+    """The same, for a figure an operator recorded, without the column's padding and with paise:
+    `Decimal("200.000000")` → "200.00", `Decimal("0.000500")` → "0.0005"."""
+    whole, _, fraction = fixed_point(value).partition(".")
+    return f"{whole}.{fraction.rstrip('0').ljust(2, '0')}"
+
+
 def display_inr(value: Decimal | int | str) -> str:
     """`Decimal("4.5000")` → "₹4.5"; `Decimal("6")` → "₹6"; `Decimal("-1234.56")` → "-₹1,234.6"."""
     figure = display_decimal(value)

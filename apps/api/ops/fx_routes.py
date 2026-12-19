@@ -33,6 +33,7 @@ from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from apps.api.billing.display import fixed_point
 from apps.api.core.auth import requires
 from apps.api.core.context import Principal
 from apps.api.core.deps import global_db
@@ -90,7 +91,7 @@ class FxObservationOut(BaseModel):
     @classmethod
     def of(cls, observation: FxObservation) -> FxObservationOut:
         return cls(
-            rate=str(observation.rate),
+            rate=fixed_point(observation.rate),
             as_of=observation.as_of.isoformat(),
             source=observation.source,
             source_url=observation.source_url,
@@ -167,12 +168,12 @@ def _build(
     return FxRateOut(
         base_currency=BASE_CURRENCY,
         quote_currency=QUOTE_CURRENCY,
-        effective_rate=str(resolved.rate),
+        effective_rate=fixed_point(resolved.rate),
         basis=resolved.basis,
         state=state,
-        manual_rate=str(manual_rate),
+        manual_rate=fixed_point(manual_rate),
         manual_override=manual_override,
-        published_rate=str(observation.rate) if observation else None,
+        published_rate=fixed_point(observation.rate) if observation else None,
         published_as_of=observation.as_of.isoformat() if observation else None,
         published_source=observation.source if observation else None,
         observed_at=observation.observed_at if observation else None,

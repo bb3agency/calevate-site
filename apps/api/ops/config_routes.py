@@ -70,6 +70,7 @@ from apps.api.billing.credit_packs import (
     card_refusals,
     deployment_engine,
 )
+from apps.api.billing.display import fixed_point
 from apps.api.billing.engine_minutes import ATTESTED_MINUTE_ENGINES
 from apps.api.billing.floor_inputs import floor_inputs
 from apps.api.billing.list_rates import (
@@ -1085,8 +1086,8 @@ def _log_margins(
                 "voice_tier": voice,
                 # Rates and margins are money-shaped and go out as strings for hard rule 7's
                 # reason: a float in a log line is a float somebody quotes back.
-                "inr_per_min": str(verdict.rate),
-                "cost_floor_inr_per_min": str(verdict.cost),
+                "inr_per_min": fixed_point(verdict.rate),
+                "cost_floor_inr_per_min": fixed_point(verdict.cost),
                 "gross_margin": None if verdict.margin is None else str(verdict.margin),
                 "below_target": verdict.below_target,
             },
@@ -1381,8 +1382,8 @@ def _fee_percent(fee: Decimal | None) -> str | None:
 def _floor_inputs_out(inputs: FloorInputs) -> FloorInputsOut:
     return FloorInputsOut(
         speaking_rate_basis=inputs.speaking_rate.label,
-        chars_per_call_minute=str(inputs.speaking_rate.chars_per_call_minute),
-        usd_inr=str(inputs.usd_inr),
+        chars_per_call_minute=fixed_point(inputs.speaking_rate.chars_per_call_minute),
+        usd_inr=fixed_point(inputs.usd_inr),
         usd_inr_source=inputs.usd_inr_source,
         gateway_fee_percent=_fee_percent(inputs.gateway_fee),
         unattested=list(inputs.unattested),
@@ -1803,8 +1804,8 @@ def _cells_out(
                 amount_inr=str(amounts[pack_id]),
                 voice_tier=voice,
                 tier_label=voice_tier_label(voice),
-                inr_per_min=str(verdict.rate),
-                cost_floor_inr_per_min=str(verdict.cost),
+                inr_per_min=fixed_point(verdict.rate),
+                cost_floor_inr_per_min=fixed_point(verdict.cost),
                 gross_margin_pct=_pct(verdict.margin),
                 below_target=verdict.below_target,
                 below_floor=verdict.below_cost,
@@ -1824,20 +1825,20 @@ def _cells_out(
 
 def _opt_str(value: Decimal | None) -> str | None:
     """A Decimal as its exact string, or `None` — so an absence cannot render as `"0"`."""
-    return None if value is None else str(value)
+    return None if value is None else fixed_point(value)
 
 
 def _speaking_rate_out(clear: ClearCostFloor) -> SpeakingRateOut:
     """The basis and the floor it produced, as the console reads them. No arithmetic here."""
     return SpeakingRateOut(
         measured=clear.basis.measured,
-        chars_per_call_minute=str(clear.basis.chars_per_call_minute),
+        chars_per_call_minute=fixed_point(clear.basis.chars_per_call_minute),
         calls=clear.basis.calls,
         minimum_calls=clear.basis.minimum_calls,
         window=clear.basis.window,
         basis=clear.basis.label,
-        cost_floor_inr_per_min=str(clear.inr_per_min),
-        refusal_floor_inr_per_min=str(clear.refusal_inr_per_min),
+        cost_floor_inr_per_min=fixed_point(clear.inr_per_min),
+        refusal_floor_inr_per_min=fixed_point(clear.refusal_inr_per_min),
         floor_above_refusal=clear.above_refusal,
     )
 
@@ -1873,7 +1874,7 @@ def _cartesia_volume_out(
     frozen = studio.engine not in ATTESTED_MINUTE_ENGINES
     return CartesiaVolumeOut(
         month=volume.month,
-        measured_call_minutes=str(volume.call_minutes),
+        measured_call_minutes=fixed_point(volume.call_minutes),
         measured_characters=str(volume.characters),
         month_days_elapsed=str(studio.pace.elapsed_days.quantize(Decimal("0.01"), ROUNDING)),
         month_days=studio.pace.month_days,
@@ -1886,15 +1887,15 @@ def _cartesia_volume_out(
         plan_id=plan_id,
         modelled_chars_per_call_minute=str(cpm),
         modelled_chars_basis=studio.chars_basis,
-        fx_usd_inr=str(fx.rate),
+        fx_usd_inr=fixed_point(fx.rate),
         fx_source=fx.source,
         fx_as_of=fx.as_of.isoformat() if fx.as_of is not None else None,
-        floor_inr_per_min=str(floor),
+        floor_inr_per_min=fixed_point(floor),
         best_marginal_cost_inr_per_min=str(
             (studio.minute_inr + min(overages)).quantize(MONEY_Q, rounding=ROUNDING)
         ),
-        refusal_floor_inr_per_min=str(CARTESIA_COST_FLOOR_INR_PER_MIN if frozen else floor),
-        refusal_usd_inr=str(PLANNING_USD_INR if frozen else usd_inr),
+        refusal_floor_inr_per_min=fixed_point(CARTESIA_COST_FLOOR_INR_PER_MIN if frozen else floor),
+        refusal_usd_inr=fixed_point(PLANNING_USD_INR if frozen else usd_inr),
         refusal_floor_frozen=frozen,
         plan_crossover_call_minutes=str(
             (
@@ -1906,11 +1907,11 @@ def _cartesia_volume_out(
         plans=[_cartesia_plan_out(plan_row, studio=studio) for plan_row in CARTESIA_PLANS],
         ladder=[
             CartesiaLadderPointOut(
-                call_minutes=str(minutes),
+                call_minutes=fixed_point(minutes),
                 plan_id=cartesia_cheapest_plan_for_characters(
                     minutes * cpm, usd_inr=usd_inr
                 ).plan_id,
-                cost_inr_per_min=str(studio.at_volume(minutes)),
+                cost_inr_per_min=fixed_point(studio.at_volume(minutes)),
             )
             for minutes in CARTESIA_VOLUME_LADDER_CALL_MINUTES
         ],
@@ -1922,7 +1923,7 @@ def _cartesia_plan_out(plan: CartesiaPlan, *, studio: _StudioMonth) -> CartesiaP
     cpm = studio.chars_per_call_minute
     return CartesiaPlanOut(
         plan_id=plan.plan_id,
-        fee_inr=str(plan.fee_inr(studio.usd_inr)),
+        fee_inr=fixed_point(plan.fee_inr(studio.usd_inr)),
         included_credits=str(plan.included_credits),
         included_call_minutes=str(
             (plan.included_credits / cpm).quantize(Decimal("1"), rounding=ROUNDING)
