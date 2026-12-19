@@ -325,6 +325,7 @@ def default_entries(tag: str) -> tuple[StyleEntry, ...]:
 # --- the published layer --------------------------------------------------------------------
 
 _published: Mapping[str, PublishedLanguage] = MappingProxyType({})
+_swaps: Final[dict[str, tuple[tuple[str, str], ...]]] = {}
 
 
 def install_published(layer: Mapping[str, PublishedLanguage] | None) -> None:
@@ -333,6 +334,16 @@ def install_published(layer: Mapping[str, PublishedLanguage] | None) -> None:
     global _published
     _published = MappingProxyType(dict(layer or {}))
     _table.cache_clear()
+
+
+def install_swaps(swaps: Mapping[str, Sequence[tuple[str, str]]]) -> None:
+    """Use these textbook swaps for the languages named, whatever the file or a published layer
+    says. For our call loop, which holds the file alone and is sent the list in force with each
+    call (`VoiceSession.word_swaps`); an empty list is one whose every swap was retired."""
+    held = {tag: tuple((pair[0], pair[1]) for pair in pairs) for tag, pairs in swaps.items()}
+    if any(_swaps.get(tag) != pairs for tag, pairs in held.items()):
+        _swaps.update(held)
+        _table.cache_clear()
 
 
 def merged_entries(tag: str) -> tuple[list[StyleEntry], set[tuple[str, str]]]:
@@ -374,6 +385,7 @@ def _build(tag: str, row: Mapping[str, Any]) -> LanguageStyle:
         review, reviewed_by, reviewed_on = "native_reviewed", layer.reviewed_by, layer.reviewed_on
     register = by_kind["register"][0].value["text"] if by_kind["register"] else row["register"]
     swaps = tuple((e.value["formal"], e.value["spoken"]) for e in by_kind["swap"])
+    swaps = _swaps.get(tag, swaps)
     return LanguageStyle(
         tag=tag,
         register_name=str(row["register_name"]),
@@ -1100,6 +1112,7 @@ __all__ = [
     "example_sentence",
     "in_force",
     "install_published",
+    "install_swaps",
     "language_pack",
     "languages",
     "merged_entries",

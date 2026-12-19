@@ -54,13 +54,13 @@ from whyb_shared.call_words import LivePattern, say
 from whyb_shared.events import TranscriptTurn
 from whyb_shared.opening_notices import denies_ai, says_ai
 from whyb_shared.spoken_guard import has_indic_letters
-
-from apps.api.agents.call_mistakes import LESSONS, needs_lookup, step_mistakes
-from apps.api.agents.script_lint import (
+from whyb_shared.spoken_moves import (
     _SPOKEN_ACTION,  # the caller-action verbs of every language, as `stacked_line` reads them
     stacked_line,
     tells_caller_to_act,
 )
+
+from apps.api.agents.call_mistakes import LESSONS, needs_lookup, step_mistakes
 from apps.api.agents.script_shape import _RECORDS_CLAIM  # the script check's own claim pattern
 from apps.api.agents.test_conversations import Turn, speech_problems
 from apps.api.agents.turn_checks import (

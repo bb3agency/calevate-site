@@ -8,13 +8,14 @@ is `worker/voice_service`.
 from __future__ import annotations
 
 import hashlib
+import json
 from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import Final, Literal, cast
+from typing import Any, Final, Literal, cast
 
 from pydantic import SecretStr
 from whyb_shared import call_words, voice_lines
-from whyb_shared.call_script import fill_spoken_line, substitute_variables
+from whyb_shared.call_script import compiled_waits, fill_spoken_line, substitute_variables
 from whyb_shared.engine import (
     AgentConfig,
     HandoffSpec,
@@ -24,9 +25,12 @@ from whyb_shared.engine import (
     compose_first_utterance,
 )
 from whyb_shared.events import CallDirection
+from whyb_shared.speech_stops import OpenStep, SpeechRules
 from whyb_shared.spoken_style import style_for
 from whyb_shared.voice_session import (
+    EDITED_WORDS_MAX,
     LINE_TOOLS,
+    SWAPS_MAX,
     CallManners,
     CameBack,
     HandOver,
@@ -41,6 +45,7 @@ from whyb_shared.voice_session import (
     VoiceSession,
 )
 
+from apps.api.core.logging import get_logger
 from apps.api.core.settings import get_settings
 from apps.api.engine.in_call_actions import CALL_ID_HEADER, SECRET_HEADER
 from apps.api.engine.own_stack import (
@@ -53,6 +58,8 @@ from apps.api.engine.own_stack import (
     with_call_frame,
 )
 from apps.api.engine.voice_records import HeldAgent
+
+log = get_logger(__name__)
 
 #: Our turn detection in the loop's words. `smart`, a model that judges the end of a turn, is
 #: what agents saved before `timer_v2` hold.
@@ -200,6 +207,43 @@ def _manners(
     )
 
 
+def _speech(prompt: str) -> SpeechRules:
+    settings = get_settings()
+    return SpeechRules(
+        repeats=settings.own_loop_stop_repeats,
+        steps=settings.own_loop_stop_steps,
+        wording=settings.own_loop_stop_wording,
+        guesses=settings.own_loop_stop_guesses,
+        ask_again=settings.own_loop_ask_again,
+        ask_again_limit_ms=settings.own_loop_ask_again_limit_ms,
+        ask_again_filler_ms=settings.own_loop_ask_again_filler_ms,
+        steps_waiting=[
+            OpenStep(action=action[:600], wait_for=wait[:600])
+            for action, wait in compiled_waits(prompt)[:200]
+        ],
+    )
+
+
+def _edited_words() -> dict[str, Any] | None:
+    """The word lists edited on the console. None, which keeps the loop on the lists it has, when
+    they are too long to send while a caller waits."""
+    edited = call_words.edited()
+    size = len(json.dumps(edited, ensure_ascii=False))
+    if size > EDITED_WORDS_MAX:
+        log.error("voice_session_words_too_long", extra={"characters": size})
+        return None
+    return edited
+
+
+def _word_swaps(cfg: AgentConfig) -> dict[str, list[tuple[str, str]]]:
+    swaps: dict[str, list[tuple[str, str]]] = {}
+    for tag in (cfg.language_primary, *cfg.languages_extra):
+        style = style_for(tag)
+        if style is not None:
+            swaps[style.tag] = list(style.word_swaps[:SWAPS_MAX])
+    return swaps
+
+
 def session_tools(agent: HeldAgent, *, secret: str | None, call_ref: str) -> list[SessionTool]:
     """What the agent can do on this call. None while it is stopped, and none without the
     secret our own door asks for: a tool that can only be refused is worse than no tool.
@@ -311,6 +355,9 @@ def build_session(agent: HeldAgent, call: SessionCall) -> VoiceSession:
             heartbeat_seconds=settings.own_loop_stall_seconds,
             voice_failover=settings.own_loop_voice_failover,
         ),
+        speech=_speech(prompt),
+        edited_words=_edited_words(),
+        word_swaps=_word_swaps(cfg),
     )
 
 

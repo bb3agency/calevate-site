@@ -693,6 +693,9 @@ calls(id, tenant_id, agent_id, engine_call_id UNIQUE, direction, from_e164, to_e
 --   D-902 it also carries `answer_ms_*` (the wait for the first word of the actual answer,
 --   the reply time every screen leads with; NULL before 27 Oct 2026, never zero) and
 --   `knowledge_turns`, inside the same numbers-only CHECK.
+-- calls.speech_stops JSONB NULL (migration a9c3e7f1b5d2, D-1139): the mistakes our own loop stopped
+--   before the caller heard them, `[{kind, action, count}]`, never words. FUNCTION speech_stop_scan
+--   rolls them up across clients, each under its own tenant id.
 -- calls.engine_timeline JSONB NULL (migration d8f3a6c1e924, D-902): each turn's timings as
 --   the voice platform timed them (`whyb_shared.events.CallTimeline`: first sound,
 --   answer, and the split of the wait). Times only, no words. CHECK: an object holding a

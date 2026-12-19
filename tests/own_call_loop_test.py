@@ -84,6 +84,8 @@ from apps.workers.storage import StorageUnavailableError, recording_key
 from main import app as voice_app
 from redis.exceptions import RedisError
 from sqlalchemy import text
+from tests.call_mistakes_flow_test import BOARD as MISTAKES_BOARD
+from tests.call_mistakes_flow_test import _operator as mistakes_operator
 from tests.conftest import (
     INSERT_HANDOFF_MEMBER_SQL,
     SET_BUSINESS_HOURS_SQL,
@@ -546,6 +548,35 @@ async def test_a_placed_calls_session_is_whole_and_opening_it_again_gives_the_sa
     assert session.keys.cartesia is None
     row = await records.read_call(handle)
     assert row.status == "in_progress" and row.prompt_sha256 == session.prompt_sha256
+
+
+async def test_what_the_loop_stopped_is_on_the_operators_call_mistakes_page(
+    place: Place, loop: httpx.AsyncClient
+) -> None:
+    """From the loop's report to the page: the sealed report, the call row, the count over every
+    client and the board's "stopped before callers heard them"."""
+    _admin, operator = await mistakes_operator()
+
+    async def on_the_page() -> dict[str, Any]:
+        body = (await loop.get(MISTAKES_BOARD, headers=operator)).json()
+        return {item["kind"]: item for item in body["items"]}
+
+    before = await on_the_page()
+    handle = await dial(place)
+    await open_placed(loop, handle)
+    stops = [
+        {"kind": "brackets", "action": "dropped", "count": 2},
+        {"kind": "brackets", "action": "retried", "count": 1},
+        {"kind": "third_person", "action": "noted", "count": 5},
+    ]
+    assert (await report(loop, handle, speech_stops=stops)).status_code == 200
+    with acting_on("pipecat"):
+        snapshot = await PipecatEngine().get_execution(handle)
+        await pipeline._upsert_call(place.tenant, place.agent, snapshot, place.ref)
+    after = await on_the_page()
+    assert after["brackets"]["stopped"] - before["brackets"]["stopped"] == 3
+    assert after["brackets"]["state"] in ("stopped", "reaching", "back")
+    assert after["third_person"]["stopped"] == before["third_person"]["stopped"]
 
 
 async def test_a_call_is_sent_the_loops_lines_and_the_consoles_waits(

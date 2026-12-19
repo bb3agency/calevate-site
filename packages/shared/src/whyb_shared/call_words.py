@@ -222,6 +222,15 @@ def install(overrides: Mapping[str, Any] | None) -> None:
     _generation += 1
 
 
+def edited() -> dict[str, Any]:
+    """The entries in force that differ from the file: what a process without the database needs
+    beside its own copy of the file."""
+    if _installed is None:
+        return {}
+    file = shipped()
+    return {key: value for key, value in _installed.items() if value != file.get(key)}
+
+
 def generation() -> int:
     """How many times entries were installed in this process."""
     return _generation
@@ -394,6 +403,7 @@ __all__ = [
     "LivePattern",
     "Trial",
     "about",
+    "edited",
     "entry_notes",
     "extend",
     "generation",

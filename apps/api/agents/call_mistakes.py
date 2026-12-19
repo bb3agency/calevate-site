@@ -812,18 +812,18 @@ async def recheck_call_mistakes(tenant_id: UUID) -> int:
     return dropped
 
 
-#: Where one agent's mistake stands. Read from its calls where the healer has no fix of it:
-#: still showing (`fixing`), gone for enough calls (`fixed`), showing again after that (`back`),
-#: or seen only on calls of another engine or before the window's checked ones (`earlier`),
-#: which says nothing about its calls today. Else the fix's (D-985, D-1005): being written, in
-#: the script (`script_fixed`), a draft from before Pip saved its repairs itself that still waits
-#: for the owner (`script_proposed`), the call was on no line or campaign so there is no script
-#: to fix (`no_job`), or with our team (`with_team`) while its healer item is open: once that
-#: closed without a fix, its calls say where the mistake stands. A fix the healer put live in the
-#: agent's own script before D-1005 reads live, held, put back or undone by the owner. A speech
-#: habit no script fix holds is the agent's own fix (D-1089, `agents/speech_heal`):
-#: waiting for it to show on enough calls (`agent_pending`), about to be written
-#: (`agent_fixing`), in the agent's call rules and watched (`agent_watching`), held (`agent_fixed`), or put back because it did not hold
+#: Where one agent's mistake stands. Read from its calls where the healer has no fix of it: still
+#: showing (`fixing`), gone for enough calls (`fixed`), showing again after that (`back`), or seen
+#: only on calls of another engine or before the window's checked ones (`earlier`), which says
+#: nothing about its calls today. Else the fix's (D-985, D-1005): being written, in the script
+#: (`script_fixed`), a draft from before Pip saved its repairs itself that still waits for the
+#: owner (`script_proposed`), the call was on no line or campaign so there is no script to fix
+#: (`no_job`), or with our team (`with_team`) while its healer item is open: once that closed
+#: without a fix, its calls say where the mistake stands. A fix the healer put live in the agent's
+#: own script before D-1005 reads live, held, put back or undone by the owner. A speech habit no
+#: script fix holds is the agent's own fix (D-1089, `agents/speech_heal`): waiting for it to show
+#: on enough calls (`agent_pending`), about to be written (`agent_fixing`), in the agent's call
+#: rules and watched (`agent_watching`), held (`agent_fixed`), or put back because it did not hold
 #: (`agent_rolled_back`).
 AgentState = Literal[
     "fixing",

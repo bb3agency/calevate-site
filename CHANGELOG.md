@@ -30,6 +30,11 @@ Calevate is now WHYB Voice, "We Help Your Business" (D-1127).
 - **Call mistakes are judged from calls.** The page lists only what callers still hear on the voice
   engine in use. A mistake a script causes is rewritten by Pip and put on calls at once; "with our
   team" is said only while somebody has it.
+- **Call mistakes are stopped on the call** (D-1139). On our own call loop, a line said before, a
+  second greeting or goodbye, a second "anything else?", brackets and the next step given too soon
+  are not spoken. The agent is told which step the caller is on. Prices, times, notices and repeats
+  the caller asked for are always said. Four switches in Platform configuration. Words edited on
+  How agents speak now reach the next call.
 - **It cannot go live by accident**: the database step refuses until the server has been moved to
   the new names, and the website build refuses until the Udyam certificate shows the new name.
 
