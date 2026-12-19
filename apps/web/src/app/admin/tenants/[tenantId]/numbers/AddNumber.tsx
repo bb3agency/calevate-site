@@ -404,6 +404,7 @@ function NewNumber({
         <ConfirmDialog
           title={`Buy ${formatPhone(picked.e164)}`}
           confirmLabel="Buy it"
+          tone="primary"
           pendingLabel="Buying…"
           status={feedback.status}
           error={notAccepted ? null : buy.error}

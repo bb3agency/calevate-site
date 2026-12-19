@@ -254,6 +254,7 @@ function TellAll({
         <ConfirmDialog
           title={`Write to ${formatCountOf(batch.length, "client")}?`}
           confirmLabel="Write to them"
+          tone="primary"
           pendingLabel="Writing…"
           status={feedback.status}
           error={tell.error}

@@ -224,7 +224,7 @@ export function ReviewCard({
             }}
           >
             {/* A floor under the words, so the buttons stay where the hand left them. */}
-            <div className="flex min-h-[19rem] flex-col gap-6 sm:min-h-[21rem]">
+            <div className="flex min-h-[19rem] flex-col gap-6 sm:min-h-[19.5rem]">
               <div className="space-y-0.5">
                 <h2 className="text-heading text-ink">{describeItem(item).title}</h2>
                 {describeItem(item).when ? (
@@ -278,7 +278,7 @@ export function ReviewCard({
                   <ItemWords item={item} language={review.language} name={review.name} />
                 </div>
               )}
-              <div className="mt-auto space-y-3">
+              <div className="space-y-3">
                 {heardOn(item, review.calls_days) ? (
                   <p className="text-meta text-ink-muted">{heardOn(item, review.calls_days)}</p>
                 ) : null}

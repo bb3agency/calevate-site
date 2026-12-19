@@ -160,6 +160,7 @@ export function Problems() {
         <ConfirmDialog
           title="Mark this as handled?"
           confirmLabel="Mark as handled"
+          tone="primary"
           pendingLabel="Marking…"
           status={resolveFeedback.status}
           error={resolve.error}

@@ -1174,9 +1174,12 @@ export const NOTICE_BASE = "space-y-1 border-l-2 bg-surface py-1 pl-3 text-body 
  * after the plain utilities, so it beat a call site's own `min-h-36` / `min-h-72` and a phone
  * showed a long text box two lines tall. A textarea is already taller than 44px at its
  * default two rows; a one-row one (`rows={1}`) adds `touch:min-h-11` itself.
+ *
+ * The `min-h` is an input's own height (a line, the padding, the border). A browser draws a
+ * `<select>` at its own line height, 5px shorter, so the two sat out of line side by side.
  */
 export const FIELD =
-  "mt-1 w-full rounded-md border border-line bg-surface px-3 py-1.5 text-sm text-ink placeholder:text-ink-faint touch:[&:not(textarea)]:min-h-11 transition-[border-color] duration-(--duration-fast) ease-out focus:border-brand focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/25 aria-[invalid=true]:border-danger";
+  "mt-1 w-full rounded-md border border-line bg-surface px-3 py-1.5 text-sm [&:not(textarea)]:min-h-[calc(var(--text-sm)*var(--text-sm--line-height)+0.75rem+2px)] text-ink placeholder:text-ink-faint touch:[&:not(textarea)]:min-h-11 transition-[border-color] duration-(--duration-fast) ease-out focus:border-brand focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/25 aria-[invalid=true]:border-danger";
 /**
  * The same control for a FLEX ROW, where `FIELD`'s `w-full` would be wrong.
  *
@@ -1192,7 +1195,7 @@ export const FIELD =
  * any future edit here silently not reach them (ux-audit MC-2).
  */
 export const FIELD_INLINE =
-  "rounded-md border border-line bg-surface px-3 py-1.5 text-sm text-ink placeholder:text-ink-faint min-w-0 max-w-full touch:min-h-11 transition-[border-color] duration-(--duration-fast) ease-out focus:border-brand focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/25 aria-[invalid=true]:border-danger";
+  "rounded-md border border-line bg-surface px-3 py-1.5 text-sm min-h-[calc(var(--text-sm)*var(--text-sm--line-height)+0.75rem+2px)] text-ink placeholder:text-ink-faint min-w-0 max-w-full touch:min-h-11 transition-[border-color] duration-(--duration-fast) ease-out focus:border-brand focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/25 aria-[invalid=true]:border-danger";
 /** `FIELD_INLINE` with room for a leading icon. */
 export const FIELD_INLINE_ICON =
   "rounded-md border border-line bg-surface pl-8 pr-3 py-1.5 text-sm text-ink placeholder:text-ink-faint min-w-0 max-w-full touch:min-h-11 transition-[border-color] duration-(--duration-fast) ease-out focus:border-brand focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/25 aria-[invalid=true]:border-danger";

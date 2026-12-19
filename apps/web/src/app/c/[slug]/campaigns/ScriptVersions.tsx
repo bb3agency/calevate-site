@@ -142,6 +142,7 @@ export function ScriptVersions({
         <ConfirmDialog
           title={confirming.versionId ? `Put back this ${noun}?` : `Put back the ${noun} from before Pip?`}
           confirmLabel="Put it back"
+          tone="primary"
           pendingLabel="Putting it back"
           cancelLabel="Keep this one"
           status={restore.status}

@@ -175,6 +175,7 @@ function Chooser({
         <ConfirmDialog
           title={`Start “${chosen.name}” for ${formatCount(count)} ${noun}?`}
           confirmLabel={`Start for ${formatCount(count)}`}
+          tone="primary"
           pendingLabel="Starting…"
           status={feedback.status}
           confirmDisabled={!armed}

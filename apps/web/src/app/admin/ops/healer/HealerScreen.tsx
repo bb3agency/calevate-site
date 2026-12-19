@@ -1,6 +1,6 @@
 "use client";
 
-import { RowLink } from "@/components/console/checklist";
+import Link from "next/link";
 import { useState } from "react";
 
 import { useAdminAccess } from "@/app/admin/access";
@@ -18,8 +18,10 @@ import {
   NoticeBox,
   ProblemNotice,
   RestrictionNote,
+  SECONDARY_BUTTON_SM,
   formatCount,
 } from "@/components/ui";
+import { Why } from "@/components/why";
 import {
   useHealerOverview,
   useHealerResults,
@@ -102,15 +104,54 @@ function Needs({ data }: { data: HealerOverview }) {
         <b>Nothing needs you now</b>
       ) : (
         <>
-          <b>
-            {formatCount(yours)} {yours === 1 ? "problem needs" : "problems need"}
-          </b>{" "}
-          you now
+          <b>{formatCount(yours)}</b> {yours === 1 ? "problem needs" : "problems need"} you now
         </>
       )}
       {waiting > 0 && <>, {formatCount(waiting)} {waiting === 1 ? "waits" : "wait"} for something else</>}.{" "}
     </>
   );
+}
+
+type Paging = HealerOverview["paging"];
+
+/** What keeps alarm pages off WhatsApp, in words, with the one setting that is missing. */
+function whatsappMissing(paging: Paging): { says: string; label: string; href: string } {
+  if (!paging.whatsapp_available) {
+    switch (paging.whatsapp_reason) {
+      case "cloud_api_access_token_missing":
+        return {
+          says: "WhatsApp's access token is not saved.",
+          label: "Save the token",
+          href: configHref("credentials", { credential: "whatsapp_cloud_access_token" }),
+        };
+      case "cloud_api_phone_number_id_missing":
+        return {
+          says: "The WhatsApp number we send from is not set.",
+          label: "Set the number",
+          href: configHref("notifications", { setting: "whatsapp_cloud_phone_number_id" }),
+        };
+      default:
+        return {
+          says: "WhatsApp is not set up yet.",
+          label: "Set up WhatsApp",
+          href: configHref("notifications", { setting: "whatsapp_provider" }),
+        };
+    }
+  }
+  if (!paging.whatsapp_enabled) {
+    return {
+      says: "WhatsApp sending is switched off.",
+      label: "Turn it on",
+      href: configHref("notifications", { setting: "whatsapp_enabled" }),
+    };
+  }
+  return {
+    says: paging.founder_number_set
+      ? "Your WhatsApp number is set only on the server. Save it here too."
+      : "Your WhatsApp number is not set.",
+    label: "Set your number",
+    href: configHref("healer", { setting: "healer_founder_whatsapp" }),
+  };
 }
 
 /** What stops or limits the healer right now; draws nothing when nothing does. */
@@ -121,13 +162,15 @@ function SetUpNotices({ data }: { data: HealerOverview }) {
     paging.whatsapp_enabled &&
     paging.founder_number_set &&
     paging.founder_number_from_console;
+  const missing = whatsappMissing(paging);
+  const titleOf = (key: string) => data.playbooks.find((p) => p.key === key)?.title ?? key;
   return (
     <div className="flex flex-col gap-3 empty:hidden">
       {!data.enabled && (
         <NoticeBox
           tone="stop"
           title="The auto-healer is switched off"
-          action={<RowLink href={configHref("healer", { setting: "healer_enabled" })}>Turn on in configuration</RowLink>}
+          action={<Link href={configHref("healer", { setting: "healer_enabled" })} className={SECONDARY_BUTTON_SM}>Turn it on</Link>}
           info="Only the agent settings check runs, because it also enforces the AI disclosure. Detection and notices carry on."
           infoLabel="a switched-off healer"
         >
@@ -137,18 +180,20 @@ function SetUpNotices({ data }: { data: HealerOverview }) {
       {!whatsappReady && (
         <NoticeBox
           tone="warn"
-          title="Pages go by email only"
+          title={paging.email_set ? "Alarm pages reach you by email only" : "Alarm pages reach nobody"}
+          action={<Link href={missing.href} className={SECONDARY_BUTTON_SM}>{missing.label}</Link>}
         >
           <p>
-            {!paging.whatsapp_available
-              ? `WhatsApp is not set up on this deployment (${paging.whatsapp_reason ?? "no reason given"}).`
-              : !paging.whatsapp_enabled
-                ? "WhatsApp sending is switched off in configuration."
-                : !paging.founder_number_set
-                  ? "No founder WhatsApp number is set."
-                  : "The WhatsApp number is set only in the server environment. Set it in configuration."}
-            {!paging.email_set && " No alert email is set either: pages reach nobody."}
+            {missing.says}
+            {!paging.email_set && " No alert email is set either."}
           </p>
+          {paging.whatsapp_reason && (
+            <Why className="mt-1">
+              <p>
+                The server says <MonoValue>{paging.whatsapp_reason}</MonoValue>.
+              </p>
+            </Why>
+          )}
         </NoticeBox>
       )}
       {data.line_forwarding === "best_effort" && (
@@ -170,7 +215,7 @@ function SetUpNotices({ data }: { data: HealerOverview }) {
       {data.shadow.length > 0 && (
         <NoticeBox tone="warn" title="Some repairs only record">
           <p>
-            {data.shadow.join(", ")} write what they would do and change nothing.
+            {data.shadow.map(titleOf).join(", ")}: they write what they would do and change nothing.
           </p>
         </NoticeBox>
       )}

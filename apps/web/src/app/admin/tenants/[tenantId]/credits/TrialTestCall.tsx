@@ -156,6 +156,7 @@ export function TrialTestCall({ tenantId, clientName }: { tenantId: string; clie
         <ConfirmDialog
           title={`Ring ${formatPhone(phone)} from ${agent.name}?`}
           confirmLabel="Ring the phone"
+          tone="primary"
           pendingLabel="Calling…"
           status={feedback.status}
           error={call.error}

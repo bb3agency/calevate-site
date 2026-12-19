@@ -68,6 +68,7 @@ export function StatusNotice({
         <ConfirmDialog
           title={incident.public ? "Change the status page notice" : "Show this on the status page"}
           confirmLabel={incident.public ? "Change it" : "Post it"}
+          tone="primary"
           pendingLabel="Posting…"
           status={feedback.status}
           confirmDisabled={trimmed.length < 3}

@@ -964,7 +964,6 @@ export function KeyManagementPanel({
               pending, success and failure faces stay readable rather than greyed out. */}
           <ActionButton
             type="submit"
-            variant="danger"
             title={access.reason ?? undefined}
             disabled={
               !access.allowed || (confirm !== REWRAP_WORD && rewrapFeedback.status === "idle")

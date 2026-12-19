@@ -334,11 +334,21 @@ describe("the problems", () => {
     expect(decodeURIComponent(open.getAttribute("href") ?? "")).toContain(`/campaigns/${CAMPAIGN}`);
   });
 
+  it("says what keeps pages off WhatsApp in words, with one button, the code behind Why?", async () => {
+    const paging = { ...OVERVIEW.paging, whatsapp_available: false, whatsapp_reason: "no_provider_configured" };
+    await renderAdminRoute(<OpsHealerPage />, routes({ "/v1/ops/healer": { ...OVERVIEW, paging } }));
+    await settle();
+    expect(screen.getByText("WhatsApp is not set up yet.")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Set up WhatsApp" }).getAttribute("href")).toContain("setting=whatsapp_provider");
+    expect(screen.getByText("no_provider_configured").closest("details")?.open).toBe(false);
+  });
+
   it("counts only what needs a person, and folds the waits and the healer's own work", async () => {
     await renderAdminRoute(<OpsHealerPage />, routes());
     await settle();
     const top = screen.getByText(/problems need/).closest("p")!;
     expect(top.textContent).toContain("2 problems need you now, 1 waits for something else.");
+    expect(within(top).getAllByText(/./, { selector: "b" })[0]!.textContent).toBe("2");
     expect(top.textContent).toContain("Pip repaired 1 and closed 1 more.");
     for (const fold of ["Waiting for something else", "Pip is on these"]) {
       expect(screen.getByRole("button", { name: fold }).getAttribute("aria-expanded")).toBe("false");

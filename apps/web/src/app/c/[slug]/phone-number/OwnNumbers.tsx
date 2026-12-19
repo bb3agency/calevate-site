@@ -535,6 +535,7 @@ function BuyOwnNumber({ canBuy }: { canBuy: boolean }) {
         <ConfirmDialog
           title={`Buy ${formatPhone(chosen.e164)}`}
           confirmLabel="Buy this number"
+          tone="primary"
           pendingLabel="Buying…"
           successLabel="Bought"
           status={purchaseFeedback.status}
