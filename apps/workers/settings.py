@@ -326,6 +326,7 @@ from apps.workers.new_numbers import (
     check_number_application_now,
     check_number_applications,
     notify_new_number,
+    send_number_papers,
 )
 from apps.workers.notifications import (
     notify_campaign_finished,
@@ -633,6 +634,9 @@ FUNCTIONS: list[Any] = [
         # What a client is asked to do next on the way to its new number (D-1117), from the outbox
         # (`campaigns/new_numbers.tell_client`).
         notify_new_number,
+        # A paying, verified client's certificates sent to the phone company with nobody
+        # pressing (D-1134), from the outbox (`campaigns/papers_by_itself.owe_papers`).
+        send_number_papers,
         # Plivo's word that a client's application changed, queued by voice-runtime's
         # `plivo_papers`. Unregistered, that word would be lost and the quarter-hourly reading
         # alone would find the change.

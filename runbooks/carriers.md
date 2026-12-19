@@ -320,7 +320,27 @@ hours and each record placed by its own stated time).
 
 An Indian number is rented for the business that uses it, after the phone company has accepted that
 business's documents. **New numbers** (`/admin/new-numbers`) lists every client, whose turn it is and the
-one thing to press. Nothing is sent to a client or a phone company without a press.
+one thing to press.
+
+**On our own loop with Plivo nobody has to press anything (D-1134).** A client pays, is verified, and the rest
+goes by itself:
+
+- Its sub-account is made at the first payment, and its certificate is sent for that sub-account as soon as it
+  has paid **and** is verified **and** holds a certificate, whichever comes last. A free trial files nothing. A
+  client that was ready before this, or whose job was lost, is picked up by the quarter-hourly check.
+- Plivo says when it has decided, usually within minutes. Approved: the client gets one email and a bell note
+  and chooses and buys its own number on its Phone numbers page, at our price, into its own sub-account and
+  under its own papers. The list then says **Client's turn**. You can still get it one yourself.
+- Turned down: you get `number_application_turned_down`, and the client is asked for a fresh certificate. That
+  certificate is sent by itself. The same papers are never sent again by themselves, and neither are suspended
+  or lapsed ones.
+- The drawer says who sent each one: *Sent by itself*, *Sent by one of us*, *Filed by hand*.
+- To stop it, switch off **Send clients' certificates by itself** (Platform configuration, Voice engine). It
+  acts at once; every client then waits for your press.
+- The client can buy only while our written permission to supply numbers and a client monthly price are both
+  recorded. Without either, an approved client stays **Our turn**.
+
+Everywhere else, and whenever you want to step in, by hand:
 
 1. **Write to the client.** It gets one email and a bell note about its own next step: verify the business,
    send a certificate, confirm the number, or send its callers to it. *Write to all* takes only the clients
@@ -344,7 +364,7 @@ which asks for its own confirmation and is marked in the audit log. A client can
 
 | | Plivo | Bolna's own numbers | Exotel |
 |---|---|---|---|
-| Documents | One of GST, incorporation or Udyam by its guide; its request page lists a registration certificate **and** GST. We send what we hold of the list and it decides | Certificate of incorporation **and** GST certificate, as PDFs, GST number, owner's first and last name. No sole proprietor without a company | Its check is of **our account's** company. Numbers stay Exotel's and cannot be put in a client's name |
+| Documents | Any one of GST, incorporation or Udyam by its guide for our kind of account (`plivo.com/docs/numbers/india-kyc-platform-partners`, read 19 Dec 2026); its request page lists a registration certificate **and** GST. We send what we hold of the list, each file once, and it decides | Certificate of incorporation **and** GST certificate, as PDFs, GST number, owner's first and last name. No sole proprietor without a company | Its check is of **our account's** company. Numbers stay Exotel's and cannot be put in a client's name |
 | From our console | Yes | Yes | No: file there, then record the result |
 | How long, by their pages | Usually 5 minutes for 080 and 022 numbers | 12 to 24 hours | 1 to 3 working days |
 | Numbers for service calls | 080, 022 and other landlines. Not 140 (promotions) or 160 (banks) | The same, through Plivo | Landline or mobile. Toll-free cannot call out |
@@ -355,7 +375,7 @@ Because Exotel rents nothing in the client's own name, use it only when Plivo ca
 **Turned down.** The drawer has the phone company's reason. Usual ones: the name differs from the
 certificate, a blurred or cropped file, a lapsed registration. *Ask the client for a certificate* opens an
 upload on its Phone numbers page, for that one paper, without opening its verification again. Then send
-again: a rejected application is corrected, a lapsed one replaced. A **suspended** one is lifted at Plivo
+again (on Plivo its certificate goes by itself): a rejected application is corrected, a lapsed one replaced. A **suspended** one is lifted at Plivo
 (complaints about calls), never by filing again, and holds the client's calls out until you press
 **Check** after Plivo lifts it (Plivo, step 10).
 

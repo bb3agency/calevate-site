@@ -540,7 +540,7 @@ phone_number_holds(id, tenant_id, number_id FK phone_numbers, agent_id NULL,
   -- tenant erasure leaves the rows, as it leaves `phone_numbers`.
 number_applications(id, tenant_id → organizations RESTRICT, account ENUM[plivo,bolna,exotel,other],
   status ENUM[sending,submitted,accepted,rejected,suspended,expired,unknown], vendor_ref NULL,
-  filed_by ENUM[request,hand], attempt INT DEFAULT 1, note NULL (≤1000), sent_at, checked_at NULL,
+  filed_by ENUM[request,itself,hand], attempt INT DEFAULT 1, note NULL (≤1000), sent_at, checked_at NULL,
   created_at, updated_at, UNIQUE(tenant_id, account))
   -- D-1117, migration e7b2c9d4f1a6. A business's documents at one account its number is rented
   -- from (`campaigns/new_number_papers.py`). `sending` is committed before the account is asked, and
@@ -569,8 +569,9 @@ engine_number_purchases(id, tenant_id → organizations RESTRICT, idempotency_ke
   refusal_code NULL, requested_by ENUM[client,admin], created_at, updated_at,
   UNIQUE(tenant_id, idempotency_key))
   -- D-693, migration d93b6f2a4c18. One number-purchase request by a client
-  -- (`campaigns/engine_number_purchase.py`; on Bolna `campaigns/bolna_own_numbers.py`, D-1097).
-  -- `workspace_id` named ThinnestAI's customer workspace and is NULL on Bolna; kept until the
+  -- (`campaigns/engine_number_purchase.py`, `campaigns/own_numbers.py`), on Bolna (D-1097) or our
+  -- own loop (D-1134, migration c4a9e2d7f1b6); `engine` says which.
+  -- `workspace_id` named ThinnestAI's customer workspace and is NULL on both; kept until the
   -- next release. Committed as `renting` BEFORE the vendor rents, because the rent charges our
   -- balance at once: a retry with the same key finds this
   -- row and answers its outcome, and an unfinished one is resolved by reading the number

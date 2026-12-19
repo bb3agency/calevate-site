@@ -354,6 +354,8 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
     "own_loop_nudge_answer_ms": AppliesRule(LIVE),
     "own_loop_wrap_up_seconds": AppliesRule(LIVE),
     "stopped_agent_call_seconds": AppliesRule(LIVE),
+    # Read by each filing as it runs (`campaigns/papers_by_itself`).
+    "number_papers_auto_send": AppliesRule(LIVE),
     # Read on each sweep (`workers/carrier_reconcile`).
     "plivo_orphan_hang_up": AppliesRule(LIVE),
     "plivo_orphan_grace_minutes": AppliesRule(LIVE),

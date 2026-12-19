@@ -115,10 +115,12 @@ Trigger: Sri opens Admin → New Client: one screen, one "Create and invite" (D-
    `apps/workers/kb_embeddings.py` into the `kb_chunks` pgvector store (D-502, which
    reversed D-28) — a store that serves the dashboard copilot and the CRM paths and is
    never on the audio path.
-6. **Number & compliance** (see §10 for the full model): on Bolna the client buys its numbers
-   through our purchase flow, in its own business name (`campaigns/bolna_own_numbers.py`).
+6. **Number & compliance** (see §10 for the full model): the client buys its numbers through our
+   purchase flow, in its own business name (`campaigns/own_numbers.py`), on Bolna and on our own
+   loop with Plivo. On Plivo its papers are sent by themselves once it has paid and is verified
+   (`campaigns/papers_by_itself.py`, D-1134), and it is told when it can choose its number.
    Buying needs the account open, a verified KYC record (document review or DigiLocker,
-   D-692, D-696), the business's own number application `accepted` by Bolna, Bolna selling
+   D-692, D-696), the business's own number application `accepted` there, that account selling
    numbers to us, and an attested client price; otherwise an operator adds the number from
    the admin console. The vendor's
    monthly price is our cost and is never shown as the client's, and the client pays our
@@ -736,10 +738,10 @@ ported per client wish.
 **No physical SIMs.** A client's numbers are virtual numbers recorded in `phone_numbers`. On
 Bolna a number is bought into our Bolna account under the client's own compliance application
 (business name, GST number, CIN and GST certificates, sent by our team and accepted by
-Bolna), so it is in the client's business name (`campaigns/bolna_own_numbers.py`). On our own
+Bolna), so it is in the client's business name (`campaigns/own_numbers.py`). On our own
 loop a number is on our Plivo or Exotel account, each number staying on its own carrier
-(D-1112); Plivo takes the client's papers by request and Exotel's are recorded by hand
-(`campaigns/new_number_papers.py`). On Plivo a paying client's papers are filed for its own
+(D-1112); Plivo takes the client's papers by request, sent by themselves (D-1134), and Exotel's
+are recorded by hand (`campaigns/new_number_papers.py`). On Plivo a paying client's papers are filed for its own
 sub-account and its numbers bought into it with our main credentials, so one client's papers
 never back another's number (D-1126); a free trial's test calls ring from our shared number on
 the main account. Where the client cannot buy on its own screen, an operator

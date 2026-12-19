@@ -47,6 +47,7 @@ const FULL = "w-full justify-center sm:w-auto";
 const PLACE: Record<Exclude<NewNumber["step"], "not_started" | "done" | "waiting">, number> = {
   business: 1,
   certificate: 1,
+  choose: 3,
   confirm: 3,
   line: 3,
   callers: 4,
@@ -59,15 +60,41 @@ export function NewNumberTask({ task }: { task: NewNumber }) {
     <Section panel title="Your new number">
       <div className="space-y-4">
         <p className="text-meta tabular-nums text-ink-muted">Step {place} of 4</p>
+        {/* First: it says why we ask, which the form below it does not. */}
+        <FromUs note={task.note} />
         <Body task={task} />
-        {task.note && (
-          <NoticeBox tone="neutral" title="From us">
-            <p className="mt-1 whitespace-pre-line">{task.note}</p>
-          </NoticeBox>
-        )}
       </div>
     </Section>
   );
+}
+
+/** What we wrote to this business about its step. */
+function FromUs({ note }: { note: string | null }) {
+  if (!note) return null;
+  return (
+    <NoticeBox tone="neutral" title="From us">
+      <p className="mt-1 whitespace-pre-line">{note}</p>
+    </NoticeBox>
+  );
+}
+
+/** The task's words for the screen that does it itself: our note, and that the old number stays. */
+export function NewNumberWords({ task }: { task: NewNumber }) {
+  return (
+    <>
+      <KeepsWorking numbers={task.old_numbers} />
+      <FromUs note={task.note} />
+    </>
+  );
+}
+
+/**
+ * Is getting the number done on the buying screen (`OwnNumbersJourney`) now? Where a business buys
+ * its own, its papers being checked and its choice of number are steps of that screen, so the task
+ * is not drawn beside it saying less.
+ */
+export function doneByBuying(task: NewNumber): boolean {
+  return task.e164 === null && (task.step === "waiting" || task.step === "choose");
 }
 
 function Body({ task }: { task: NewNumber }) {
@@ -171,8 +198,8 @@ function KeepsWorking({ numbers }: { numbers: string[] }) {
 }
 
 const CERTIFICATE_LEAD: Record<CertificateKind, string> = {
-  gst: "We also need your GST certificate.",
-  registration: "We also need your company or Udyam certificate.",
+  gst: "We need your GST certificate.",
+  registration: "We need your company or Udyam certificate.",
 };
 
 function Certificate({ wanted }: { wanted: CertificateKind }) {

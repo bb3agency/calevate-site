@@ -4,7 +4,7 @@ import { Section } from "@/components/console/section";
 
 /**
  * A PHONE NUMBER IN THE BUSINESS'S OWN NAME — three steps, and where this account stands on
- * each (D-693).
+ * each (D-1097, D-1134).
  *
  * The server says which step the account is on (`status.step`) and this screen only draws
  * it: verify the business, have the business details approved for phone numbers, then buy.
@@ -173,21 +173,32 @@ const KYC_COPY: Record<string, string> = {
 };
 
 /**
- * The business-details application, which our team sends: nothing for the owner to send, and
- * its review takes about a day.
+ * The business-details application, which is sent for the owner. `submitted` is completed with how
+ * long the check usually takes (`REVIEW_TAKES`).
  */
 const DETAILS_COPY: Record<string, string> = {
-  none: "Our team sends them for approval. Nothing for you to do.",
-  submitted: "Being checked. Usually within a day.",
+  none: "We send them for approval. Nothing for you to do.",
+  submitted: "Being checked.",
   accepted: "Approved.",
   rejected: "Not approved.",
   needs_gst: "Needs your GST registration. Please contact us.",
   unknown: "Status unclear. We keep checking.",
 };
 
+const REVIEW_TAKES: Record<NonNullable<OwnNumbersStatus["business_review_takes"]>, string> = {
+  minutes: "Usually a few minutes.",
+  a_day: "Usually within a day.",
+};
+
 /** The business-details sentence, from the server's `business_status`. */
 export function detailsSentence(status: OwnNumbersStatus): string {
-  return lookup(DETAILS_COPY, status.business_status ?? "none") ?? DETAILS_COPY.unknown;
+  const sent = status.business_status ?? "none";
+  // They go once the account has paid, whatever else is done.
+  if (sent === "none" && !status.paid) return "We send them once you add credit.";
+  const sentence = lookup(DETAILS_COPY, sent) ?? DETAILS_COPY.unknown;
+  return sent === "submitted" && status.business_review_takes
+    ? `${sentence} ${REVIEW_TAKES[status.business_review_takes]}`
+    : sentence;
 }
 
 /**
@@ -251,14 +262,15 @@ function CreditFirst({ status, stage }: { status: OwnNumbersStatus; stage: "tria
   );
 }
 
-/** The three steps, and the purchase once the server says the account is ready. */
-export function OwnNumbersJourney({ status }: { status: OwnNumbersStatus }) {
+/** The three steps, and the purchase once the server says the account is ready. `children`: what
+ *  else this business should know first (our note to it, its old number). */
+export function OwnNumbersJourney({ status, children }: { status: OwnNumbersStatus; children?: ReactNode }) {
   const stage = numberStage(status);
   if (stage !== "journey") return <CreditFirst status={status} stage={stage} />;
-  return <Journey status={status} />;
+  return <Journey status={status}>{children}</Journey>;
 }
 
-function Journey({ status }: { status: OwnNumbersStatus }) {
+function Journey({ status, children }: { status: OwnNumbersStatus; children?: ReactNode }) {
   const { session, href } = useClientRealm();
   const write = useWriteAccess(session, "org:manage", "get a phone number");
   const verifyHref = href(`/c/${session.orgSlug}/verify-business`);
@@ -270,7 +282,7 @@ function Journey({ status }: { status: OwnNumbersStatus }) {
   const detailsStatus = status.business_status ?? "none";
   const detailsDone = detailsStatus === "accepted" && status.step !== "business_details";
   const ready = status.step === "ready";
-  // Our team sends the details, so the owner has something to do only when the review needs
+  // The details are sent for the owner, so the owner has something to do only when the review needs
   // a correction or a GST registration from them; otherwise the step waits on us.
   const ownerActsOnDetails =
     status.step === "business_details" && (detailsStatus === "rejected" || detailsStatus === "needs_gst");
@@ -278,6 +290,7 @@ function Journey({ status }: { status: OwnNumbersStatus }) {
   return (
     <Section panel title="Get a phone number in your business's name">
       <div className="space-y-4">
+        {children}
         <ol className="divide-y divide-line">
           <StepRow
             index={1}

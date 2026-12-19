@@ -592,6 +592,16 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "After its one sentence, the call closes when nobody speaks for this long.",
         _OWN_LOOP,
     ),
+    "number_papers_auto_send": _m(
+        "voice-engine",
+        "carrier",
+        "Send clients' certificates by itself",
+        "On: sent once a client has paid and is verified. Off: you send each one.",
+        _OWN_LOOP,
+        details="Each client's documents go to the phone company once, for its own number. Ones it "
+        "turned down are never sent again by themselves; a new certificate from the client is. "
+        "Sending by hand works either way (runbook: carriers).",
+    ),
     "plivo_orphan_hang_up": _m(
         "voice-engine",
         "carrier",

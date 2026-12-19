@@ -348,6 +348,12 @@ export const NUMBER_COPY: Record<GoLive["number"], NumberCopy> = {
     action: null,
     path: null,
   },
+  choose: {
+    title: "Choose your number",
+    hint: "Your business is approved. Pick the one you want.",
+    action: "Choose a number",
+    path: "/phone-number",
+  },
   done: {
     title: "You have your number",
     hint: "Last step: put it live.",

@@ -634,6 +634,9 @@ class Settings(BaseSettings):
     #: the whole call, and the silence after which it closes.
     stopped_agent_call_seconds: int = Field(default=60, ge=30, le=300)
     stopped_agent_silence_seconds: int = Field(default=8, ge=3, le=30)
+    #: Send a paying, verified client's certificates to the phone company with nobody pressing
+    #: (`campaigns/papers_by_itself`, D-1134). Off, each waits for an operator's press.
+    number_papers_auto_send: bool = True
     #: Hang up a call Plivo still has live after our records closed it, or that no record of ours
     #: explains (`workers/carrier_reconcile`). Off, each is only reported.
     plivo_orphan_hang_up: bool = True

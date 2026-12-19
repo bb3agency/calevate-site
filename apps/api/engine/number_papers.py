@@ -6,9 +6,10 @@ out checks that business first. Each account of ours takes the documents its own
 * **Plivo**: one request files the application with its files, and its state is read back
   (`own-loop-findings/2026-12-03/plivo/numbers_compliance.md`, "Create a Compliance Application").
   Which files it wants is asked each time (`Requirements`), because its pages disagree: the API
-  page lists a registration certificate AND a GST certificate, the KYC guide
-  (`numbers_rent-india-numbers.md`) any one of them. So what we hold of the list is sent, and
-  Plivo decides.
+  page lists a registration certificate AND a GST certificate, the guide for our kind of account
+  (`https://www.plivo.com/docs/numbers/india-kyc-platform-partners.md`, read 19 Dec 2026) "any
+  one" of a GST certificate, a Certificate of Incorporation or a Udyam certificate. So what we
+  hold of the list is sent, and Plivo decides.
 * **Bolna**'s own numbers: the same by request, always both certificates as PDFs, with the GST
   number and the owner's first and last name (`bolna-findings/snapshots/2026-12-02/pages/docs/
   api-reference/compliance/create.md`). The answer names no application, so it is found in the
@@ -28,6 +29,7 @@ the one request, and are never logged.
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Final, Literal, Protocol
@@ -127,6 +129,9 @@ class WantedPaper:
     certificate: CertificateKind
     #: Sending without it is refused here; otherwise the account decides.
     must: bool
+    #: The documents of ours that are it: `CERTIFICATES[certificate]`, or fewer where the account
+    #: asks for one of them by name.
+    kinds: frozenset[str]
 
 
 @dataclass(frozen=True, slots=True)
@@ -251,6 +256,25 @@ def _filed_for(account_ref: str | None) -> dict[str, str]:
     return {"subaccount": account_ref} if account_ref else {}
 
 
+#: The certificates a Plivo document type can name, each as its name spells it.
+_NAMED: Final[dict[str, re.Pattern[str]]] = {
+    "gst": re.compile(r"gst|goods and services", re.IGNORECASE),
+    "incorporation": re.compile(r"incorporation|\bcin\b|\bcoi\b", re.IGNORECASE),
+    "udyam": re.compile(r"udyam|\bmsme\b", re.IGNORECASE),
+}
+#: A name that says only that the business is registered is met by either of these.
+_REGISTERED: Final = re.compile(r"registration|business certificate", re.IGNORECASE)
+
+
+def _kinds_named(name: str) -> frozenset[str]:
+    """Which certificates of ours a document type's name is, or none we collect. A name that
+    spells one out ("Udyam Registration Certificate") is that one alone."""
+    named = frozenset(kind for kind, spelt in _NAMED.items() if spelt.search(name))
+    if not named and _REGISTERED.search(name):
+        return CERTIFICATES["registration"]
+    return named
+
+
 class PlivoPapers:
     account: PapersAccount = "plivo"
     matches_business: bool = False
@@ -261,8 +285,8 @@ class PlivoPapers:
         self._request = request
         self._move = move
 
-    async def _types(self) -> list[tuple[dict[str, Any], CertificateKind]]:
-        """The document types it wants a file for, each with the certificate of ours it is."""
+    async def _types(self) -> list[tuple[dict[str, Any], frozenset[str]]]:
+        """The document types it wants a file for, each with the certificates of ours it is."""
         found = await self._request(
             "GET",
             f"{self._PATH}Requirements",
@@ -273,15 +297,13 @@ class PlivoPapers:
                 "user_type": "business",
             },
         )
-        types: list[tuple[dict[str, Any], CertificateKind]] = []
+        types: list[tuple[dict[str, Any], frozenset[str]]] = []
         for row in found.get("document_types") or ():
             if not isinstance(row, dict) or not row.get("document_type_id"):
                 continue
             name = str(row.get("name") or "")
-            if "gst" in name.lower():
-                types.append((row, "gst"))
-            elif "registration" in name.lower() or "incorporation" in name.lower():
-                types.append((row, "registration"))
+            if kinds := _kinds_named(name):
+                types.append((row, kinds))
             elif row.get("proof_required"):
                 raise _refused(
                     f"Plivo now also asks for something we do not collect: {name}.",
@@ -293,8 +315,13 @@ class PlivoPapers:
 
     async def wanted(self) -> Sequence[WantedPaper]:
         return [
-            WantedPaper(name=str(row["name"]), certificate=certificate, must=False)
-            for row, certificate in await self._types()
+            WantedPaper(
+                name=str(row["name"]),
+                certificate="gst" if kinds == CERTIFICATES["gst"] else "registration",
+                must=False,
+                kinds=kinds,
+            )
+            for row, kinds in await self._types()
         ]
 
     def _fields(self, row: dict[str, Any], business: BusinessPapers) -> dict[str, str]:
@@ -321,10 +348,15 @@ class PlivoPapers:
     ) -> PapersState:
         documents: list[dict[str, Any]] = []
         files: dict[str, tuple[str, bytes, str]] = {}
-        for row, certificate in await self._types():
-            paper = next((p for p in business.papers if p.kind in CERTIFICATES[certificate]), None)
+        unsent = list(business.papers)
+        # The type that takes the fewest kinds first, so one that takes either certificate does
+        # not use up the only one another type can take. Each paper goes once: "Submitting the
+        # same file for both document slots will be rejected" (`numbers/compliance.md`).
+        for row, kinds in sorted(await self._types(), key=lambda one: len(one[1])):
+            paper = next((p for p in unsent if p.kind in kinds), None)
             if paper is None:
                 continue
+            unsent.remove(paper)
             files[f"documents[{len(documents)}].file"] = (
                 paper.filename,
                 paper.data,
@@ -446,8 +478,15 @@ class BolnaPapers:
 
     async def wanted(self) -> Sequence[WantedPaper]:
         return [
-            WantedPaper(name="Certificate of Incorporation", certificate="registration", must=True),
-            WantedPaper(name="GST certificate", certificate="gst", must=True),
+            WantedPaper(
+                name="Certificate of Incorporation",
+                certificate="registration",
+                must=True,
+                kinds=CERTIFICATES["registration"],
+            ),
+            WantedPaper(
+                name="GST certificate", certificate="gst", must=True, kinds=CERTIFICATES["gst"]
+            ),
         ]
 
     def _checked(self, business: BusinessPapers) -> tuple[str, str, Paper, Paper]:

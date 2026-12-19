@@ -3105,8 +3105,8 @@ class _NumberReleaseArgs(BaseModel):
 async def _plan_number_release(
     session: AsyncSession, actor: ToolActor, args: Mapping[str, Any]
 ) -> Plan:
-    from apps.api.campaigns.bolna_own_numbers import bought_by_client
     from apps.api.campaigns.last_number import refuse_last_number
+    from apps.api.campaigns.own_numbers import bought_by_client
     from apps.workers.redaction import redact
 
     parsed = parse_args(_NumberReleaseArgs, args)

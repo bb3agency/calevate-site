@@ -133,6 +133,8 @@ def plivo_dial_refusal(status: int, envelope: dict[str, Any] | None) -> ProblemE
 PAPERS_OTHER_ACCOUNT: Final = "carrier_papers_other_account"
 NUMBER_TIED_TO_ACCOUNT: Final = "carrier_number_tied_to_account"
 ACCOUNT_MISSING: Final = "carrier_account_missing"
+#: Bought, and not usable: Plivo answered `pending` (`PlivoCarrier.buy`).
+NUMBER_NOT_ACTIVE: Final = "carrier_number_not_active"
 _PLIVO_ACCOUNT_PHRASES: Final[tuple[tuple[str, str], ...]] = (
     ("which was filed for its sub-account", NUMBER_TIED_TO_ACCOUNT),
     ("was filed for another sub-account", PAPERS_OTHER_ACCOUNT),
@@ -162,6 +164,15 @@ def account_refusal(code: str) -> ProblemError:
     """The refusal for a number or papers that belong to another client's sub-account."""
     detail, remediation = _ACCOUNT_WORDS[code]
     return ProblemError.business_rule(code, detail, remediation=remediation)
+
+
+def number_not_active() -> ProblemError:
+    """The phone company rented a number it will not let anybody use yet."""
+    return ProblemError.business_rule(
+        NUMBER_NOT_ACTIVE,
+        "The phone company has not switched this number on, so it was not taken.",
+        remediation="Check the client's documents on New numbers, then pick another number.",
+    )
 
 
 def plivo_papers_refusal(status: int, envelope: dict[str, Any] | None) -> ProblemError | None:
@@ -253,6 +264,7 @@ async def calls_stopped(tenant_id: UUID, caller_id: str) -> ProblemError | None:
 
 __all__ = [
     "ACCOUNT_MISSING",
+    "NUMBER_NOT_ACTIVE",
     "NUMBER_NOT_ON_ACCOUNT",
     "NUMBER_PAPERS_NOT_ACCEPTED",
     "NUMBER_PAPERS_SUSPENDED",
@@ -262,6 +274,7 @@ __all__ = [
     "account_refusal",
     "calls_stopped",
     "note_setup_refusal",
+    "number_not_active",
     "papers_hold",
     "plivo_dial_refusal",
     "plivo_papers_refusal",

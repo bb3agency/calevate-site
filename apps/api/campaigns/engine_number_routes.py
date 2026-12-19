@@ -3,8 +3,9 @@
 A client buys its numbers here, in its own business name: verify the business (KYC, D-692),
 have its business details approved, then pick a city, search, see OUR monthly price, buy, and
 point the number at an agent. Every gate is `engine_number_purchase.purchase_readiness`, the
-same one the admin console reads. Our team sends the business details from New numbers
-(`new_number_papers`), and this screen reads where they stand (`bolna_own_numbers`).
+same one the admin console reads. The business details are sent for the client
+(`papers_by_itself`, or our team from New numbers), and this screen reads where they stand
+(`own_numbers`).
 
 WHITE-LABEL. Nothing a client reads here names the voice platform, its plans or its
 prices: the price is the attested WHYB Voice rate, never the vendor's `monthlyPrice`.
@@ -27,16 +28,17 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from apps.api.billing.first_payment import has_paid
 from apps.api.billing.number_rental import RentalOutcome
 from apps.api.billing.service import refuse_json_float
-from apps.api.campaigns import bolna_own_numbers
+from apps.api.campaigns import own_numbers
 from apps.api.campaigns.engine_number_purchase import (
     PurchaseStep,
     clients_buy_numbers,
     purchase_engine_number,
     purchase_readiness,
-    refresh_bolna_application,
+    refresh_own_application,
     release_engine_number,
 )
 from apps.api.campaigns.number_catalog import NumberDirection
+from apps.api.campaigns.own_numbers import ReviewTakes
 from apps.api.compliance.audit import write_audit
 from apps.api.compliance.autodialer import (
     MAX_DECLARED_CLIS,
@@ -110,13 +112,15 @@ class OwnNumbersStatusOut(BaseModel):
     step: PurchaseStep | None
     blocker: str | None
     kyc_status: str | None
-    #: The business-details application our team sends: `none`, `needs_gst` (no GST
+    #: The business-details application, sent for the account: `none`, `needs_gst` (no GST
     #: registration on record, which the application needs), `submitted`, `accepted`,
     #: `rejected` or `unknown`; None before the business is verified.
     business_status: str | None
     #: On a rejected application, what to correct.
     business_review_note: str | None
     business_submitted_at: datetime | None
+    #: How long that check usually takes: `minutes` or `a_day`.
+    business_review_takes: ReviewTakes | None = None
     #: What a number costs this account each month, in rupees, when numbers are on sale.
     inr_per_month: str | None
 
@@ -147,7 +151,7 @@ async def own_numbers_status(session: Session, principal: NumberViewer) -> OwnNu
     readiness = await purchase_readiness(
         session,
         tenant_id=principal.tenant_id,
-        application_read=await refresh_bolna_application(principal.tenant_id),
+        application_read=await refresh_own_application(principal.tenant_id),
     )
     return OwnNumbersStatusOut(
         available=True,
@@ -159,6 +163,7 @@ async def own_numbers_status(session: Session, principal: NumberViewer) -> OwnNu
         business_status=readiness.business_status,
         business_review_note=readiness.business_review_note,
         business_submitted_at=readiness.business_submitted_at,
+        business_review_takes=readiness.review_takes,
         inr_per_month=(
             str(readiness.client_inr_per_month)
             if readiness.client_inr_per_month is not None
@@ -185,8 +190,7 @@ async def own_number_cities(principal: NumberViewer) -> list[CityOut]:
     if not clients_buy_numbers():
         raise _off()
     return [
-        CityOut(name=c.name, available=c.available)
-        for c in await bolna_own_numbers.available_cities()
+        CityOut(name=c.name, available=c.available) for c in await own_numbers.available_cities()
     ]
 
 
@@ -225,9 +229,9 @@ async def own_numbers_available(
     readiness = await purchase_readiness(
         session,
         tenant_id=principal.tenant_id,
-        application_read=await refresh_bolna_application(principal.tenant_id),
+        application_read=await refresh_own_application(principal.tenant_id),
     )
-    page = await bolna_own_numbers.search_available(city=city, pattern=pattern)
+    page = await own_numbers.search_available(city=city, pattern=pattern)
     price = (
         str(readiness.client_inr_per_month) if readiness.client_inr_per_month is not None else None
     )

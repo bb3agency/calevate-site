@@ -218,23 +218,35 @@ describe("the three steps, as the server names them", () => {
     expect(screen.queryByText("Next step")).toBeNull();
   });
 
-  it("waits on our team for the business details and offers no send", async () => {
+  it("says the business details are sent for the owner and offers no send", async () => {
     await renderClientPage(
       <PhoneNumberPage />,
       routes(status({ step: "business_details", business_status: "none" })),
     );
-    expect(await screen.findByText(/Our team sends them for approval/)).toBeTruthy();
+    expect(await screen.findByText("We send them for approval. Nothing for you to do.")).toBeTruthy();
     expect(screen.queryByRole("button", { name: /Send/ })).toBeNull();
     // Nothing for the owner to do, so the step waits rather than reading as theirs.
     expect(screen.queryByText("Next step")).toBeNull();
   });
 
-  it("says a review of the details takes about a day", async () => {
+  it.each([
+    ["minutes", "Being checked. Usually a few minutes."],
+    ["a_day", "Being checked. Usually within a day."],
+    [null, "Being checked."],
+  ] as const)("says how long the check of the details takes (%s)", async (business_review_takes, said) => {
     await renderClientPage(
       <PhoneNumberPage />,
-      routes(status({ step: "business_details", business_status: "submitted" })),
+      routes(status({ step: "business_details", business_status: "submitted", business_review_takes })),
     );
-    expect(await screen.findByText("Being checked. Usually within a day.")).toBeTruthy();
+    expect(await screen.findByText(said)).toBeTruthy();
+  });
+
+  it("tells a business that has not paid that its details go once it does", async () => {
+    await renderClientPage(
+      <PhoneNumberPage />,
+      routes(status({ paid: false, step: "business_details", business_status: "none" })),
+    );
+    expect(await screen.findByText("We send them once you add credit.")).toBeTruthy();
   });
 
   it("asks a business with no GST registration to contact us", async () => {

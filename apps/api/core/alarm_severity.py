@@ -1060,6 +1060,12 @@ ALARM_SEVERITY: dict[str, Severity] = {
     "new_number_notice_no_address": "attention",
     "number_application_turned_down": "attention",
     "number_application_suspension_lifted": "attention",
+    # A client's papers that go with nobody pressing (D-1134): not taken, not got through, or a
+    # number rented that the phone company will not switch on. Nothing the client has stops
+    # working, so none pages.
+    "number_papers_not_taken": "attention",
+    "number_papers_not_sent": "attention",
+    "number_rented_not_usable": "attention",
     # Plivo refused a dial for our set-up there (`engine/carrier_refusals`): every dial from that
     # number fails the same way until an operator acts. A suspension is UCC complaints against
     # the business, whose second strike is a year's blacklisting, so it pages.

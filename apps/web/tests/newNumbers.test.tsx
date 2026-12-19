@@ -127,6 +127,7 @@ describe("the operator's list of new numbers", () => {
       status: "suspended",
       reference: "app-1",
       by_hand: false,
+      by_itself: false,
       reason: null,
       sent_at: "2026-12-10T06:00:00Z",
       checked_at: "2026-12-12T06:00:00Z",
@@ -170,6 +171,46 @@ describe("the operator's list of new numbers", () => {
     );
     const link = await screen.findByRole("link", { name: "Open its verification" });
     expect(link.getAttribute("href")).toBe("/admin/tenants/t8/kyc");
+  });
+
+  it("says papers went by themselves, and leaves an approved client to choose its number", async () => {
+    const sent = {
+      status: "submitted",
+      reference: "app-1",
+      by_hand: false,
+      by_itself: true,
+      reason: null,
+      sent_at: "2026-12-19T06:00:00Z",
+      checked_at: null,
+      account_reference: null,
+    } as const;
+    const waiting = journey("t1", "Sri Clinic", "approval", { application: sent });
+    const choosing = journey("t2", "Asha Motors", "number", { turn: "client" });
+    renderAdminPage(
+      <NewNumbersPage />,
+      board([waiting, choosing], { [`${NEW_NUMBERS_PATH}/t1?engine=pipecat`]: detailOf(waiting) }),
+    );
+    expect(await screen.findByText(/went by themselves and are being checked/)).toBeTruthy();
+    expect(screen.getByText(/It can choose its number/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Write to the client: Asha Motors" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Get its number: Asha Motors" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Documents: Sri Clinic" }));
+    expect(await screen.findByText(/^Sent by itself/)).toBeTruthy();
+  });
+
+  it.each([
+    [{ by_hand: true }, /^Filed by hand/],
+    [{ by_hand: false }, /^Sent by one of us/],
+  ] as const)("says who sent papers that did not go by themselves (%o)", async (by, says) => {
+    const client = journey("t3", "Lakshmi Traders", "fix", {
+      application: { ...REJECTED.application!, ...by },
+    });
+    renderAdminPage(
+      <NewNumbersPage />,
+      board([client], { [`${NEW_NUMBERS_PATH}/t3?engine=pipecat`]: detailOf(client) }),
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Put it right: Lakshmi Traders" }));
+    expect(await screen.findByText(says)).toBeTruthy();
   });
 
   it("holds the send where the account must have a certificate we lack", async () => {
@@ -258,6 +299,60 @@ function phone(task: NewNumber, extra: Routes = {}): Routes {
     ...extra,
   };
 }
+
+/** Where the business buys its own number on this screen (D-1134). */
+const SOLD_HERE = {
+  ...NOT_SOLD_HERE,
+  available: true,
+  step: "business_details",
+  blocker: "business_details_not_approved",
+  kyc_status: "verified",
+  business_status: "submitted",
+  business_submitted_at: "2026-12-19T05:30:00Z",
+  business_review_takes: "minutes",
+  inr_per_month: "499.00",
+};
+
+describe("a business that buys its own number", () => {
+  it("shows the check under way on the buying screen, and not a second task beside it", async () => {
+    const { container } = await renderClientPage(
+      <PhoneNumberPage />,
+      phone(newNumber("waiting"), { "/v1/numbers/own/status": SOLD_HERE }),
+    );
+    expect(await screen.findByText("Being checked. Usually a few minutes.")).toBeTruthy();
+    expect(screen.getByText(/keeps working until the new one is ready/)).toBeTruthy();
+    expect(screen.queryByText("Your new number")).toBeNull();
+    expect(container.textContent).not.toMatch(/Plivo|Exotel|Bolna/);
+    await expectNoA11yViolations(container, "its papers being checked");
+  });
+
+  it("goes straight to choosing once approved, and keeps our note", async () => {
+    await renderClientPage(
+      <PhoneNumberPage />,
+      phone(newNumber("choose", { old_numbers: [], note: "Pick a Hyderabad one." }), {
+        "/v1/numbers/own/status": { ...SOLD_HERE, step: "ready", blocker: null, business_status: "accepted" },
+        "/v1/numbers/own/cities": [{ name: "Hyderabad", available: 4 }],
+      }),
+    );
+    expect(await screen.findByRole("heading", { name: "Choose a number" })).toBeTruthy();
+    expect(screen.getByRole("option", { name: "Hyderabad (4 free)" })).toBeTruthy();
+    expect(screen.getByText("Pick a Hyderabad one.")).toBeTruthy();
+  });
+
+  it("asks for a fresh certificate when the one sent was not accepted", async () => {
+    await renderClientPage(
+      <PhoneNumberPage />,
+      phone(
+        newNumber("certificate", { certificate: "registration", note: "The certificate we sent was not accepted." }),
+        { "/v1/numbers/own/status": { ...SOLD_HERE, business_status: "rejected" } },
+      ),
+    );
+    expect(await screen.findByText("We need your company or Udyam certificate.")).toBeTruthy();
+    expect(screen.getByText("The certificate we sent was not accepted.")).toBeTruthy();
+    // One thing to do: the three steps are not drawn under it.
+    expect(screen.queryByText("Ask us to correct them")).toBeNull();
+  });
+});
 
 describe("the client's new number", () => {
   it("asks for one where none is sold on the screen, and the task starts", async () => {

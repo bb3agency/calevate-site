@@ -68,6 +68,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.campaigns import new_numbers
+from apps.api.campaigns.papers_by_itself import owe_papers
 from apps.api.campaigns.provisioning import number_purchase_available
 from apps.api.compliance.audit import write_audit
 from apps.api.compliance.kyc import (
@@ -747,6 +748,9 @@ async def upload_document(
                 # name a person (hard rule 6).
                 summary={"slot": checked_slot, "kind": kind, "size_bytes": accepted.size_bytes},
             )
+            if checked_slot == "business_second":
+                # The certificate its number was waiting for (D-1134).
+                await owe_papers(writer, tenant_id=principal.tenant_id)
     except Exception:
         await _discard_unrecorded_upload(key, document_id=document_id)
         raise

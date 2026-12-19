@@ -29479,7 +29479,7 @@ export interface components {
              * Number
              * @enum {string}
              */
-            number: "locked" | "add_credit" | "ask" | "send_certificate" | "being_got" | "done";
+            number: "locked" | "add_credit" | "ask" | "send_certificate" | "being_got" | "choose" | "done";
             /** Numbers */
             numbers: number;
             /** Owed At */
@@ -31207,6 +31207,11 @@ export interface components {
             account_reference?: string | null;
             /** By Hand */
             by_hand: boolean;
+            /**
+             * By Itself
+             * @default false
+             */
+            by_itself: boolean;
             /** Checked At */
             checked_at: string | null;
             /** Reason */
@@ -34058,7 +34063,7 @@ export interface components {
              * Step
              * @enum {string}
              */
-            step: "not_started" | "business" | "certificate" | "waiting" | "confirm" | "line" | "callers" | "done";
+            step: "not_started" | "business" | "certificate" | "waiting" | "choose" | "confirm" | "line" | "callers" | "done";
         };
         /** NewStatusPostIn */
         NewStatusPostIn: {
@@ -35002,6 +35007,8 @@ export interface components {
             blocker: string | null;
             /** Business Review Note */
             business_review_note: string | null;
+            /** Business Review Takes */
+            business_review_takes?: ("minutes" | "a_day") | null;
             /** Business Status */
             business_status: string | null;
             /** Business Submitted At */

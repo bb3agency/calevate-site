@@ -377,6 +377,13 @@ async def record_kyc(
         ),
         params,
     )
+    if verified:
+        # Every door that verifies a business comes through here, so its number's papers are
+        # promised in the transaction that makes them fileable (D-1134). Imported here:
+        # `campaigns` reads this module.
+        from apps.api.campaigns.papers_by_itself import owe_papers
+
+        await owe_papers(session, tenant_id=tenant_id)
 
 
 #: The admin's "deeper verification" override (D-692), in the client's words.

@@ -21,7 +21,7 @@ import { EXISTING_SECTION, FROM_WHYB_SECTION } from "@/lib/phoneNumbersSection";
 import { ConfirmCallingNumber } from "./CallingNumberConfirm";
 import { SpamLabels } from "./SpamLabels";
 import { CallsAtOnce, ExistingNumberSection, SaveNumber } from "./ExistingNumber";
-import { AskForANumber, NewNumberTask } from "./NewNumber";
+import { AskForANumber, NewNumberTask, NewNumberWords, doneByBuying } from "./NewNumber";
 import { NumberAssignment } from "./NumberAssignment";
 import { OwnNumbersJourney, ReleaseOwnNumber } from "./OwnNumbers";
 import { TrialLockNotice } from "../TrialLockNotice";
@@ -103,15 +103,18 @@ function WhybNumbers() {
   const agents = useAgents(session);
   const rows = numbers.data;
   const none = rows !== undefined && rows.length === 0;
-  // Numbers are rented in the business's own calling account (D-693), one way: the journey.
-  // Where calls run on one account of ours, we add a number when the business asks.
+  // Where numbers are sold on this screen (D-1097, D-1134), one way: the journey. Elsewhere we add
+  // a number when the business asks.
   const own = useOwnNumbersStatus(session);
   const ownNumbers = own.data?.available === true;
   // A business moving to its new number does that one thing: the screen offers no other way to
-  // get one, and buying one where its calls are leaving would be money spent on nothing.
+  // get one, and buying one where its calls are leaving would be money spent on nothing. Where it
+  // buys its own, choosing it is that one thing, so the buying screen stands in for the task.
   const newNumber = useNewNumber(session);
+  const buying =
+    newNumber.data !== undefined && own.data?.available !== false && doneByBuying(newNumber.data);
   const moving =
-    newNumber.data !== undefined && !["not_started", "done"].includes(newNumber.data.step);
+    newNumber.data !== undefined && !buying && !["not_started", "done"].includes(newNumber.data.step);
   // Its numbers are where calls no longer run, so the next one is its own new one, not one more.
   const old = newNumber.data?.old_numbers ?? [];
   const left = newNumber.data?.step === "not_started" && old.length > 0;
@@ -128,7 +131,9 @@ function WhybNumbers() {
       />
     </Panel>
   ) : ownNumbers ? (
-    <OwnNumbersJourney status={own.data} />
+    <OwnNumbersJourney status={own.data}>
+      {buying && newNumber.data && <NewNumberWords task={newNumber.data} />}
+    </OwnNumbersJourney>
   ) : own.data.trial !== null ? (
     <Panel className="empty:hidden">
       <TrialLockNotice lock="numbers" />
@@ -157,8 +162,9 @@ function WhybNumbers() {
         </Panel>
       )}
       {moving && newNumber.data && <NewNumberTask task={newNumber.data} />}
-      {/* With no number yet, getting one IS the job, so it comes first. */}
-      {none && getNumber}
+      {/* With no number yet, or on the way to its new one, getting one IS the job, so it comes
+          first. */}
+      {(none || buying) && getNumber}
 
       {numbers.error && (
         <Panel>
@@ -193,7 +199,7 @@ function WhybNumbers() {
                 key={number.id}
                 number={number}
                 old={!ownNumbers && old.includes(number.e164)}
-                anotherCalls={moving || rows.some((other) => other.places_calls)}
+                anotherCalls={moving || buying || rows.some((other) => other.places_calls)}
                 agent={agents.data.find((agent) => agent.id === number.agent_id && agent.status !== "archived")}
                 releasable={ownNumbers && number.releasable === true}
               />
@@ -202,7 +208,7 @@ function WhybNumbers() {
         </Section>
       )}
 
-      {!none && getNumber}
+      {!none && !buying && getNumber}
     </PageColumns>
   );
 }
