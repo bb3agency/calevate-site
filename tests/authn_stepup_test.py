@@ -664,6 +664,10 @@ _OPS_WRITES_WITHOUT_STEP_UP = {
         "opens a call nobody is on at one of our own two addresses. It rings nobody, changes no "
         "setting and is audited."
     ),
+    ("apps/api/ops/call_service_routes.py", "run_call_service_test"): (
+        "wakes one copy of our own call loop and asks it whether our API answers. It rings "
+        "nobody, changes no setting and is audited; Pipecat Cloud bills the minute it runs."
+    ),
     ("apps/api/ops/loop_place_routes.py", "move_loop"): (
         "GATED, in the dependency it cannot run without: `_ready_to_move` takes the gate and asks "
         "it first, because the check after it may take a minute and must not hold a session. "
