@@ -238,7 +238,7 @@ async def test_the_default_sentences_are_our_telugu_spoken_style_lines(
 
 
 def test_every_pair_crosses_providers_and_the_sides_are_drawn() -> None:
-    trials = vc.plan_trials(2, 3, 4)
+    trials = vc.plan_trials([2, 3, 0], 4)
     assert len(trials) == 2 * 3 * 4
     for _, a, b in trials:
         assert (a < 2) != (b < 2)

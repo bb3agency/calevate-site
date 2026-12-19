@@ -43,6 +43,7 @@ from arq import Retry
 from sqlalchemy import Numeric, text
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared import gnani_speech
 from whyb_shared.backoff import ladder_delay_s
 from whyb_shared.business_outcomes import BusinessOutcome, LeadMove, match_outcome
 from whyb_shared.call_script import CallScript, compile_call_script
@@ -99,7 +100,12 @@ from apps.api.billing.caps import (
     over_cap_sql,
     read_spend_counters,
 )
-from apps.api.billing.cost_attestations import SARVAM_VOICE_SUBJECT, attested_cost
+from apps.api.billing.cost_attestations import (
+    GNANI_VOICE_SUBJECT,
+    SARVAM_VOICE_SUBJECT,
+    CostSubject,
+    attested_cost,
+)
 from apps.api.billing.engine_minutes import (
     ATTESTED_MINUTE_ENGINES,
     MinuteCost,
@@ -4946,6 +4952,7 @@ async def _engine_minute_cost(
             ran_keys=snapshot.billing.keys if snapshot.billing is not None else None,
             ran_voice_plan=snapshot.billing.voice_plan if snapshot.billing is not None else None,
             transferred=transferred,
+            voice_apart=snapshot.billing is not None and snapshot.billing.voice_apart,
         )
     if not priced.priced:
         alert(
@@ -5041,7 +5048,14 @@ def _own_model_rows(
     return rows
 
 
-#: `usage_events.meta.kind` of what a backup provider served on a call. An `other` row, not
+#: The voices priced per thousand characters as a cost of their own, not as a plan's voice.
+_VOICE_SUBJECTS: Final[dict[str, CostSubject]] = {
+    SARVAM_VOICE_PROVIDER: SARVAM_VOICE_SUBJECT,
+    gnani_speech.PROVIDER: GNANI_VOICE_SUBJECT,
+}
+
+#: `usage_events.meta.kind` of what a provider served outside the minute
+#: (`events.CallBackupUsage`). An `other` row, not
 #: the leg's own unit: the ledger's unique keys admit one row per call and unit, and readers
 #: of `llm_ktok_in` and `tts_kchars` sample the agent's own model and voice. Written with the
 #: call's rows, under the same already-metered guard, and keyed once per backup and unit by
@@ -5073,11 +5087,11 @@ def _backup_model_rows(used: CallBackupUsage) -> list[_BackupRow]:
 async def _backup_voice_price(
     session: AsyncSession, used: CallBackupUsage, *, at: datetime
 ) -> Decimal | None:
-    """Rupees per thousand characters for a backup voice, or None while nobody has attested one.
-    Cartesia's is its voice price; Sarvam's is its own cost subject, because its voice is no rung
-    a client picks and so has no voice price row (D-629)."""
-    if used.provider == SARVAM_VOICE_PROVIDER:
-        attested = await attested_cost(session, subject=SARVAM_VOICE_SUBJECT, at=at)
+    """Rupees per thousand characters for a voice outside the minute, or None while nobody has
+    attested one. Cartesia's is its voice price; Sarvam's and Gnani's are cost subjects of their
+    own, because neither is the rung a client picks and so has no voice price row (D-629)."""
+    if (subject := _VOICE_SUBJECTS.get(used.provider)) is not None:
+        attested = await attested_cost(session, subject=subject, at=at)
         return None if attested is None else attested.value
     price = (await attested_tts_prices(session, at=at)).get(used.provider)
     return None if price is None else price.inr_per_1k_chars
@@ -5110,7 +5124,7 @@ async def _backup_rows(
             "WORKER_TERMINAL",
             "backup_voice_unpriced",
             detail=(
-                f"the {used.provider} voice spoke part of this call for a voice that failed, and "
+                f"the {used.provider} voice spoke on this call outside what its minute covers, and "
                 "no price per 1,000 characters is attested for it, so its characters were "
                 "metered with no cost. Attest it on the ops attested-rates panel from the "
                 "provider's invoice; the margin on this call reads better than it is."

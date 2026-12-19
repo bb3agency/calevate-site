@@ -36,16 +36,20 @@ from whyb_shared.voice_session import (
     SessionTool,
     SpeakingConfig,
     SpeechProvider,
+    StandInVoice,
     ThinkingConfig,
     TurnTaking,
     VoiceSession,
 )
 
 from apps.api.core.settings import get_settings
+from apps.api.engine.gnani_voices import stand_in_for
 from apps.api.engine.in_call_actions import CALL_ID_HEADER, SECRET_HEADER
 from apps.api.engine.own_stack import (
     CLEAR_PROVIDER,
+    GNANI_PROVIDER,
     STUDIO_PROVIDER,
+    SpokenVoice,
     hearing_terms,
     in_call_model,
     nudge_line,
@@ -86,11 +90,24 @@ def prompt_digest(prompt: str) -> str:
     return hashlib.sha256(prompt.encode()).hexdigest()
 
 
-def _speaking(cfg: AgentConfig) -> SpeakingConfig:
+#: Each voice's company in the loop's words.
+_PROVIDERS: Final[dict[str, SpeechProvider]] = {
+    CLEAR_PROVIDER: "sarvam",
+    STUDIO_PROVIDER: "cartesia",
+    GNANI_PROVIDER: "gnani",
+}
+
+
+def _speaking(cfg: AgentConfig, *, own_voice: bool) -> SpeakingConfig:
+    """`own_voice` False: a Gnani voice that cannot be used now is spoken by its stand-in from
+    the first word."""
     voice = spoken_voice(cfg)
+    stand_in = stand_in_for(cfg.engine_voice_id) if voice.provider == GNANI_PROVIDER else None
+    if stand_in is not None and not own_voice:
+        voice, stand_in = SpokenVoice(CLEAR_PROVIDER, stand_in.model, stand_in.speaker), None
     tuning = cfg.engine_byok_voice_tuning
     speed = tuning.speed if tuning is not None else cfg.engine_speaking_speed
-    provider: SpeechProvider = "cartesia" if voice.provider == STUDIO_PROVIDER else "sarvam"
+    provider = _PROVIDERS[voice.provider]
     return SpeakingConfig(
         provider=provider,
         model=(tuning.model if tuning is not None else None) or voice.model,
@@ -103,6 +120,9 @@ def _speaking(cfg: AgentConfig) -> SpeakingConfig:
         other_languages=list(cfg.languages_extra),
         read_numbers_as=_ENGLISH_FIGURES
         if provider == STUDIO_PROVIDER and _figures_in_english(cfg.language_primary)
+        else None,
+        stand_in=StandInVoice(model=stand_in.model, voice=stand_in.speaker)
+        if stand_in is not None
         else None,
     )
 
@@ -246,6 +266,9 @@ class SessionCall:
     #: They came back before the agent had said a word, so the opening is still owed.
     unopened: bool = False
     comes_back: bool = False
+    #: The agent's own voice may be used. Only a Gnani voice is ever asked about
+    #: (`worker/gnani_places`).
+    own_voice: bool = True
 
 
 def build_session(agent: HeldAgent, call: SessionCall) -> VoiceSession:
@@ -253,7 +276,7 @@ def build_session(agent: HeldAgent, call: SessionCall) -> VoiceSession:
     settings = get_settings()
     values: dict[str, str | None] = {**call.values}
     prompt = substitute_variables(call_prompt(agent), values)
-    speaking = _speaking(cfg)
+    speaking = _speaking(cfg, own_voice=call.own_voice)
     said = call.opening if call.opening and agent.override is None else first_words(agent)
     return VoiceSession(
         engine_call_id=call.ref,
@@ -284,7 +307,10 @@ def build_session(agent: HeldAgent, call: SessionCall) -> VoiceSession:
             sarvam=SecretStr(settings.sarvam_voice_api_key or ""),
             google=SecretStr(settings.gemini_api_key or ""),
             cartesia=SecretStr(settings.cartesia_api_key or "")
-            if speaking.provider != CLEAR_PROVIDER
+            if speaking.provider == STUDIO_PROVIDER
+            else None,
+            gnani=SecretStr(settings.gnani_api_key or "")
+            if speaking.provider == GNANI_PROVIDER
             else None,
         ),
         turn_taking=_turn_taking(cfg),
@@ -310,6 +336,7 @@ def build_session(agent: HeldAgent, call: SessionCall) -> VoiceSession:
             idle_seconds=settings.own_loop_idle_seconds,
             heartbeat_seconds=settings.own_loop_stall_seconds,
             voice_failover=settings.own_loop_voice_failover,
+            first_sound_ms=settings.own_loop_first_sound_ms,
         ),
     )
 

@@ -54,11 +54,14 @@ from typing import Any, Literal
 from urllib.parse import quote
 
 import httpx
+from whyb_shared import gnani_speech
 from whyb_shared.engine import google_openai_compat_base_url
 
 from apps.api.core.logging import get_logger
 from apps.api.core.settings import get_settings
 from apps.api.engine.carriers import account_note
+from apps.api.engine.gnani_voices import BASE_URL as GNANI_BASE_URL
+from apps.api.engine.gnani_voices import SPEECH_PATH as GNANI_SPEECH_PATH
 from apps.api.ops.config_catalog import humanise
 
 log = get_logger(__name__)
@@ -117,6 +120,8 @@ class Probe:
     #: Appended to the `unreachable` sentence, when this probe knows why a non-refusal
     #: rejection is expected. `None` for probes with nothing to add.
     inconclusive_detail: str | None = None
+    #: What is sent, for a vendor that has no read and is asked for the least it sells.
+    body: Mapping[str, Any] | None = None
     #: Settings the headers are built from besides the candidate (the other half of a pair).
     needs: tuple[str, ...] = ()
     #: Our sentence about an accepted answer's body, from the engine module that owns its
@@ -238,6 +243,27 @@ PROBES: Mapping[str, Probe] = {
         source="apps/workers/extraction.py (SARVAM_CHAT_URL host, Bearer auth)",
         verified=False,
     ),
+    # Gnani documents no read a key opens, so it is asked to say two letters (under a paisa). An
+    # accepted answer therefore also proves the key may use Text-to-Speech, which is a scope of its
+    # own there, and that the account is in credit.
+    "gnani_api_key": Probe(
+        method="POST",
+        url=f"{GNANI_BASE_URL}{GNANI_SPEECH_PATH}",
+        headers=lambda value: {"X-API-Key-ID": value},
+        body=gnani_speech.request(
+            "Ok",
+            voice="Lakshmi",
+            model=gnani_speech.MODELS["v3"],
+            language="en-IN",
+            speed=None,
+            audio={"sample_rate": 8000, "container": "wav"},
+        ),
+        source="Gnani API (POST /api/v1/tts/inference, X-API-Key-ID), read 19 Dec 2026",
+        verified=False,
+        refusal_statuses=(401, 403),
+        inconclusive_detail="402 means the Gnani account is out of credit, and 429 that it is at "
+        "its limit. Try again in a moment.",
+    ),
     # THE EMAIL CREDENTIAL, TESTABLE FOR THE FIRST TIME. `smtp_password` never had a probe
     # and could not have one: a probe is an HTTP request and SMTP AUTH is a different
     # protocol, so a wrong mail password was always discovered at the first hot lead.
@@ -357,7 +383,10 @@ async def probe_credential(key: str, candidate: str) -> ProbeResult:
     try:
         async with httpx.AsyncClient(timeout=_TIMEOUT_S) as client:
             response = await client.request(
-                probe.method, _address(probe), headers=probe.headers(candidate)
+                probe.method,
+                _address(probe),
+                headers=probe.headers(candidate),
+                json=probe.body,
             )
     except Exception as exc:
         # The vendor, DNS, or our egress. Never the credential — a transport failure says

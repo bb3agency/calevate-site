@@ -388,6 +388,12 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
     "own_loop_idle_seconds": AppliesRule(LIVE),
     "own_loop_stall_seconds": AppliesRule(LIVE),
     "own_loop_voice_failover": AppliesRule(LIVE),
+    "own_loop_first_sound_ms": AppliesRule(LIVE),
+    # Read when a call opens and when a voice is offered (`engine/gnani_voices`).
+    "gnani_voices_enabled": AppliesRule(LIVE),
+    "gnani_disclosed": AppliesRule(LIVE),
+    "gnani_connection_limit": AppliesRule(LIVE),
+    "gnani_connections_spare": AppliesRule(LIVE),
     # `whyb_shared.config.source_addresses`, per delivery in voice-runtime.
     "bolna_webhook_source_ips": AppliesRule(LIVE),
     # `engine/carriers.py` reads these per request, and rebuilds its client when the key changed.
@@ -911,6 +917,7 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
     # `workers/bolna_keys`.
     "cartesia_api_key": AppliesRule(LIVE),
     "sarvam_voice_api_key": AppliesRule(LIVE),
+    "gnani_api_key": AppliesRule(LIVE),
     # `sentry_sdk.init` runs once at boot (from `init_observability`) with this DSN;
     # nothing reconfigures it afterwards.
     "sentry_dsn": AppliesRule(

@@ -6,9 +6,11 @@ in the same table (`platform_voice_catalog`) and are told apart by their id, whi
 namespaced by where the voice comes from:
 
 * `engine:<id>` — a Clear voice: Sarvam's Bulbul on our key (`engine/own_stack.clear_voice_id`),
-  cached under the band the Clear minute is priced at (`engine_minutes.clear_rate_key`). Rows
-  of the voices of the engine before Bolna stay in the table for history; no engine speaks them
-  (`speaks_here`), so none is sold or offered.
+  or Gnani's Timbre (`own_stack.gnani_voice_id`), which only our own call loop speaks and only an
+  operator's switch offers (`engine/gnani_voices.gnani_ready`); cached under the band the Clear
+  minute is priced at (`engine_minutes.clear_rate_key`). Rows of the voices of the engine before
+  Bolna stay in the table for history; no engine speaks them (`speaks_here`), so none is sold or
+  offered.
 * `byok:<id>` — a voice of our Cartesia key, sold as STUDIO and metered at the own-voice rate
   (`billing/engine_minutes.own_voice_rate_key`) plus Cartesia's own charge to our key.
 
@@ -53,6 +55,7 @@ from apps.api.agents.voices import (
     VoiceOrigin,
     VoiceTone,
 )
+from apps.api.billing.cost_attestations import GNANI_VOICE_SUBJECT
 from apps.api.billing.engine_minutes import (
     OWN_VOICE_RATE_KEYS,
     EngineRateKey,
@@ -74,7 +77,8 @@ from apps.api.engine.catalogue import (
     HostsVoices,
     OwnVoiceKeyState,
 )
-from apps.api.engine.own_stack import CLEAR_PROVIDER
+from apps.api.engine.gnani_voices import gnani_ready
+from apps.api.engine.own_stack import CLEAR_PROVIDER, GNANI_PROVIDER, gnani_voice_of
 
 log = get_logger(__name__)
 
@@ -131,20 +135,28 @@ def parse_hosted_voice_id(voice_id: str | None) -> HostedVoiceRef | None:
 
 #: A Clear voice on our own keys: Sarvam's Bulbul, as `engine/own_stack.clear_voice_id` names
 #: it. Bolna and our own loop speak these.
-_OWN_STACK_CLEAR: Final = re.compile(r"^engine:sarvam-v\d+-")
+_SARVAM_CLEAR: Final = re.compile(r"^engine:sarvam-v\d+-")
+
+
+def is_gnani_voice(voice_id: str | None) -> bool:
+    ref = parse_hosted_voice_id(voice_id)
+    return ref is not None and ref.source == "engine" and gnani_voice_of(ref.vendor_id) is not None
 
 
 def is_own_stack_clear(voice_id: str | None) -> bool:
-    return _OWN_STACK_CLEAR.match(voice_id or "") is not None
+    return _SARVAM_CLEAR.match(voice_id or "") is not None or is_gnani_voice(voice_id)
 
 
 def speaks_here(engine: str, voice_id: str | None) -> bool:
     """Can `engine` speak this hosted voice? Studio voices are ours on every engine, and so is
-    a Sarvam Clear voice; an `engine:` voice of the engine before Bolna is spoken nowhere. The
-    fake speaks whatever a test gives it."""
+    a Sarvam Clear voice; a Gnani one is our own loop's alone (Bolna's pages name no Gnani); an
+    `engine:` voice of the engine before Bolna is spoken nowhere. The fake speaks whatever a test
+    gives it."""
     ref = parse_hosted_voice_id(voice_id)
     if ref is None or ref.source == "byok" or engine == "fake":
         return True
+    if is_gnani_voice(voice_id):
+        return engine == "pipecat"
     return is_own_stack_clear(voice_id) and engine in OWN_KEY_ENGINES
 
 
@@ -253,6 +265,11 @@ def _product_languages(source: HostedVoiceSource, tag: str | None) -> list[str]:
 
 
 # --- the sync ------------------------------------------------------------------------
+
+
+def _company_of(vendor_id: str) -> str:
+    """Whose voice a Clear id names."""
+    return CLEAR_PROVIDER if gnani_voice_of(vendor_id) is None else GNANI_PROVIDER
 
 
 @dataclass(frozen=True, slots=True)
@@ -469,19 +486,23 @@ async def sync_hosted_voices(
     seen = written = pruned = 0
     own = await engine.list_hosted_voices()
     seen += len(own.voices)
-    if own.voices:
+    # The company behind a Clear voice is Sarvam or Gnani, not the engine, and each one's list
+    # withdraws only its own.
+    for provider in (CLEAR_PROVIDER, GNANI_PROVIDER):
+        theirs = [v for v in own.voices if _company_of(v.voice_id) == provider]
+        if not theirs:
+            continue
         added, dropped = await _apply_listing(
             session,
-            own,
+            own.model_copy(update={"voices": theirs}),
             source="engine",
-            # The company behind a Clear voice is Sarvam, not the engine.
-            provider=CLEAR_PROVIDER,
+            provider=provider,
             engine=name,
             stamp=stamp,
         )
         written += added
         pruned += dropped
-    else:
+    if not own.voices:
         _alert_empty(name, "engine")
 
     skipped: str | None = None
@@ -637,12 +658,22 @@ class HostedVoiceRow:
         return source_rate_key(self.source)
 
     @property
+    def priced_by(self) -> frozenset[str]:
+        """Every attested figure a call on this voice is costed at (`attested_rate_keys`). A Gnani
+        voice is paid for by the character beside a minute without a voice, and its calls are
+        spoken in Sarvam's when it cannot be used, which is the Clear minute."""
+        if not is_gnani_voice(self.voice_id):
+            return frozenset({self.rate_key})
+        own = own_voice_rate_key(acting_engine_name())
+        return frozenset({self.rate_key, own, GNANI_VOICE_SUBJECT})
+
+    @property
     def added(self) -> bool:
         return self.origin == "operator"
 
     @property
     def sold(self) -> bool:
-        """A voice we sell: one of our own key, or a Sarvam Clear voice."""
+        """A voice we sell: one of our own key, or a Clear voice."""
         return self.source == "byok" or is_own_stack_clear(self.voice_id)
 
     @property
@@ -660,8 +691,15 @@ class HostedVoiceRow:
 
     @property
     def offered(self) -> bool:
-        """Ground zero of the client offer: keepable, and added and enabled."""
-        return self.keepable and self.added and self.state == "enabled"
+        """Ground zero of the client offer: keepable, and added and enabled, and for a Gnani voice
+        its switch on with the key saved. An agent already on one keeps it while the switch is
+        off: its calls speak in a Sarvam voice."""
+        return (
+            self.keepable
+            and self.added
+            and self.state == "enabled"
+            and (gnani_ready() or not is_gnani_voice(self.voice_id))
+        )
 
 
 def row_of(entry: PlatformVoiceCatalogEntry) -> HostedVoiceRow:
@@ -1133,9 +1171,20 @@ def hosted_voice_unofferable_reason(
     `voice_offer.tts_price_is_billable`).
     Whether this account's Studio publish would go through is not here: it is per account,
     not per voice, and the picker asks `studio_voices.studio_open_to`."""
-    if row.rate_key not in attested:
+    if row.priced_by - attested:
         if audience == "client":
             return "Not available yet: this voice has not been priced."
+        if row.priced_by - attested == {GNANI_VOICE_SUBJECT}:
+            return (
+                "No price per 1,000 characters is attested for Gnani's voices, so a call on this "
+                "voice cannot be costed. Attest it in the ops console."
+            )
+        if row.rate_key in attested:
+            return (
+                f"No rupee-per-minute rate is attested for {platform}'s minute without a voice "
+                "(the Studio minute), which a call on a Gnani voice is costed at. Attest it in "
+                "the ops console."
+            )
         return (
             f"No rupee-per-minute rate is attested for {platform}'s {row.rate_key!r} minute, "
             "so a call on this voice cannot be metered. Attest it in the ops console."
@@ -1199,6 +1248,7 @@ __all__ = [
     "hosted_refresh_note",
     "hosted_voice_id",
     "hosted_voice_unofferable_reason",
+    "is_gnani_voice",
     "is_own_stack_clear",
     "language_note",
     "list_hosted_voices",

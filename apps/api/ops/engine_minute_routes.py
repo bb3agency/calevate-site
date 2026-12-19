@@ -32,6 +32,7 @@ from whyb_shared.config import OWN_KEY_ENGINES
 from apps.api.billing.cost_attestations import (
     COST_SUBJECTS,
     FRACTION_SUBJECTS,
+    GNANI_VOICE_SUBJECT,
     INR_PER_KCHAR_SUBJECTS,
     SUBJECT_LABELS,
     USD_PER_MINUTE_SUBJECTS,
@@ -53,6 +54,9 @@ from apps.api.billing.engine_minutes import (
 )
 from apps.api.billing.floor_inputs import floor_inputs
 from apps.api.billing.own_stack_costs import (
+    GNANI_PAGE,
+    GNANI_READ_ON,
+    GNANI_SPEECH_INR_PER_KCHAR,
     READ_ON,
     MinutePart,
     carrier_parts,
@@ -150,6 +154,11 @@ class CostAttestationOut(BaseModel):
     effective_from: str | None
     attested_at: str | None
     source_note: str | None
+    #: What the vendor publishes, in `unit` and before GST, with the day it was read and where;
+    #: null where none is on a page we read. Shown beside the box, never metered.
+    published: str | None = None
+    published_read_on: str | None = None
+    published_source: str | None = None
 
 
 class CarrierListPriceOut(BaseModel):
@@ -291,6 +300,15 @@ def _cost_row(subject: str, attested: AttestedCost | None) -> CostAttestationOut
         effective_from=attested.effective_from.isoformat() if attested else None,
         attested_at=attested.attested_at.isoformat() if attested else None,
         source_note=attested.source_note if attested else None,
+        **(
+            {
+                "published": str(GNANI_SPEECH_INR_PER_KCHAR),
+                "published_read_on": GNANI_READ_ON.isoformat(),
+                "published_source": GNANI_PAGE,
+            }
+            if subject == GNANI_VOICE_SUBJECT
+            else {}
+        ),
     )
 
 

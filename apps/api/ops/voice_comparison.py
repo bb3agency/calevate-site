@@ -1,24 +1,29 @@
-"""A blind listening comparison of our Cartesia and Sarvam own-key voices (D-946).
+"""A blind listening comparison of our Cartesia, Sarvam and Gnani own-key voices (D-946).
 
 Admin only, and no client is touched: no agent, rung, price or client account changes. The
-founder hears the same Telugu sentences on up to three voices of each provider, rates each
+founder hears the same Telugu sentences on up to three voices of two or three providers, rates each
 side of a pair without knowing which provider spoke it, and only then sees which was which.
 
-WHERE EACH PROVIDER SPEAKS. On the engines that run on our own keys (`OWN_KEY_ENGINES`) both
-providers are ours: a Clear voice is Sarvam's on our Sarvam key and a Studio voice Cartesia's on
-our Cartesia key, and the engine speaks a preview of either through the provider itself
-(`HostsVoices.preview_own_key_voice`). So a round needs no set-up beyond the two keys.
+WHERE EACH PROVIDER SPEAKS. On the engines that run on our own keys (`OWN_KEY_ENGINES`) every
+provider is ours: a Clear voice is Sarvam's on our Sarvam key, or on our own call loop Gnani's on
+our Gnani key, and a Studio voice Cartesia's on our Cartesia key, and the engine speaks a preview of
+each through the provider itself (`HostsVoices.preview_own_key_voice`). So a round needs no set-up
+beyond the keys.
 
 BLINDING. A trial names its two voices by index into the round's `voices`; the round view the
 page renders before the round is finished carries the sentence, the scores and the trial id,
 never a voice, a label or a provider. The audio is fetched by trial id and side. What it does
-not hide: the two providers may answer in different audio formats, so a listener reading the
+not hide: the providers may answer in different audio formats, so a listener reading the
 response headers in developer tools could tell them apart.
 
 COST. Each provider charges our own account per character spoken. Clips are cached by
 provider, voice, language and text, and each round counts the characters it sent each provider.
 No rupee figure is computed: Cartesia is a plan with an allotment, and no Sarvam voice price is
 attested here.
+
+HOW LONG A CLIP TOOK TO MAKE is kept with the round and shown after it. It is the whole clip over
+HTTP from this server, so it compares the providers with each other and says nothing of a call,
+whose first sound is measured where the loop runs (`voice_worker/measure.py`).
 """
 
 from __future__ import annotations
@@ -28,13 +33,18 @@ import hashlib
 import io
 import re
 import secrets
+import time
 from collections import defaultdict
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from itertools import combinations
+from statistics import median
 from typing import Any, Final, Literal
 from uuid import UUID
 
-from sqlalchemy import func, select, update
+from sqlalchemy import cast, func, select, update
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.languages import find_language
 from whyb_shared.spoken_style import placed_call_opening, style_for
@@ -47,28 +57,30 @@ from apps.api.core.logging import get_logger
 from apps.api.core.settings import get_settings
 from apps.api.core.spreadsheet_safety import disarm_for_csv
 from apps.api.engine.catalogue import HostsVoices
-from apps.api.engine.own_stack import CLEAR_PROVIDER
+from apps.api.engine.own_stack import CLEAR_PROVIDER, GNANI_PROVIDER
 from apps.api.ops.models import PlatformVoiceComparisonRound, PlatformVoiceComparisonTrial
 
 log = get_logger(__name__)
 
-Provider = Literal["cartesia", "sarvam"]
+Provider = Literal["cartesia", "sarvam", "gnani"]
 Side = Literal["a", "b"]
 Preference = Literal["a", "b", "none"]
 
 SARVAM_PROVIDER: Final = CLEAR_PROVIDER
 CARTESIA_PROVIDER: Final = STUDIO_VOICE_PROVIDER
+GNANI: Final = GNANI_PROVIDER
 
 MAX_VOICES_PER_PROVIDER: Final = 3
 MAX_SENTENCES: Final = 20
 #: The longest line a preview speaks (`engine/own_stack.PREVIEW_TEXT_MAX`).
 MAX_SENTENCE_CHARS: Final = 200
-#: Pairs in one round: every Cartesia voice against every Sarvam voice on every sentence.
+#: Pairs in one round: every voice of one provider against every voice of another, on every
+#: sentence.
 MAX_TRIALS: Final = 120
 MAX_ROUNDS_LISTED: Final = 50
 #: Stored under the voice-preview prefix, so the store's existing read and lifecycle apply.
 _CLIP_NAMESPACE: Final = "voice-comparison"
-_PROVIDERS: Final[tuple[Provider, ...]] = ("cartesia", "sarvam")
+_PROVIDERS: Final[tuple[Provider, ...]] = ("cartesia", "sarvam", "gnani")
 _RANDOM: Final = secrets.SystemRandom()
 
 
@@ -81,6 +93,8 @@ class LabState:
     sarvam_ready: bool
     #: Our Cartesia key is stored, so Studio voices can be spoken.
     cartesia_ready: bool
+    #: Our Gnani key is stored, so Gnani's Clear voices can be.
+    gnani_ready: bool
 
 
 def lab_state() -> LabState:
@@ -88,6 +102,7 @@ def lab_state() -> LabState:
     return LabState(
         sarvam_ready=bool((settings.sarvam_voice_api_key or "").strip()),
         cartesia_ready=bool((settings.cartesia_api_key or "").strip()),
+        gnani_ready=bool((settings.gnani_api_key or "").strip()),
     )
 
 
@@ -104,19 +119,27 @@ class CandidateVoice:
 
 
 async def sarvam_voices(session: AsyncSession) -> list[CandidateVoice]:
-    """Every Clear (Sarvam) voice the last sync listed, added or not: a round is how an
+    return await _clear_voices(session, "sarvam")
+
+
+async def gnani_voices(session: AsyncSession) -> list[CandidateVoice]:
+    return await _clear_voices(session, "gnani")
+
+
+async def _clear_voices(session: AsyncSession, provider: Provider) -> list[CandidateVoice]:
+    """Every Clear voice of `provider` the last sync listed, added or not: a round is how an
     operator hears which to add."""
     rows = await list_hosted_voices(session, scope="all")
     return [
         CandidateVoice(
-            provider="sarvam",
+            provider=provider,
             vendor_id=row.vendor_id,
             label=row.vendor_label,
             language=row.accent,
             gender=row.gender,
         )
         for row in rows
-        if row.provider == SARVAM_PROVIDER and row.withdrawn_at is None
+        if row.provider == provider and row.withdrawn_at is None
     ]
 
 
@@ -215,11 +238,11 @@ def clean_sentences(sentences: list[str]) -> list[str]:
 def _pick(
     wanted: list[str], available: list[CandidateVoice], provider: Provider
 ) -> list[CandidateVoice]:
-    if not 1 <= len(wanted) <= MAX_VOICES_PER_PROVIDER or len(set(wanted)) != len(wanted):
+    if len(wanted) > MAX_VOICES_PER_PROVIDER or len(set(wanted)) != len(wanted):
         raise _invalid(
             "voice_comparison_voice_count",
-            "Choose 1 to 3 voices of each provider",
-            f"Pick between 1 and {MAX_VOICES_PER_PROVIDER} different {provider} voices.",
+            f"Choose at most {MAX_VOICES_PER_PROVIDER} voices of each provider",
+            f"Pick up to {MAX_VOICES_PER_PROVIDER} different {provider} voices.",
         )
     by_id = {voice.vendor_id: voice for voice in available}
     missing = [voice_id for voice_id in wanted if voice_id not in by_id]
@@ -233,17 +256,19 @@ def _pick(
 
 
 def plan_trials(
-    cartesia: int, sarvam: int, sentences: int, *, rng: Any = _RANDOM
+    counts: Sequence[int], sentences: int, *, rng: Any = _RANDOM
 ) -> list[tuple[int, int, int]]:
-    """`(sentence index, voice A, voice B)` for every Cartesia voice against every Sarvam voice
-    on every sentence, which provider takes side A drawn for each pair, in a shuffled order.
-    Cartesia voices are indexes `0..cartesia-1` and Sarvam voices follow them."""
+    """`(sentence index, voice A, voice B)` for every voice of one provider against every voice of
+    another on every sentence, which provider takes side A drawn for each pair, in a shuffled
+    order. `counts` is how many voices each provider has, in the order their voices are indexed."""
+    owner = [provider for provider, count in enumerate(counts) for _ in range(count)]
     trials: list[tuple[int, int, int]] = []
     for sentence in range(sentences):
-        for c in range(cartesia):
-            for s in range(cartesia, cartesia + sarvam):
-                a, b = (c, s) if rng.random() < 0.5 else (s, c)
-                trials.append((sentence, a, b))
+        for first, second in combinations(range(len(owner)), 2):
+            if owner[first] == owner[second]:
+                continue
+            a, b = (first, second) if rng.random() < 0.5 else (second, first)
+            trials.append((sentence, a, b))
     rng.shuffle(trials)
     return trials
 
@@ -258,13 +283,20 @@ async def create_round(
     *,
     title: str,
     language: str,
-    cartesia_ids: list[str],
-    sarvam_ids: list[str],
+    chosen: Mapping[Provider, list[str]],
     sentences: list[str],
     actor_id: UUID,
 ) -> PlatformVoiceComparisonRound:
+    """`chosen` is the voices of each provider, by its ids; a provider left out has none."""
     lines = clean_sentences(sentences)
-    pairs = len(cartesia_ids) * len(sarvam_ids) * len(lines)
+    counts = [len(chosen.get(provider, ())) for provider in _PROVIDERS]
+    if sum(count > 0 for count in counts) < 2:
+        raise _invalid(
+            "voice_comparison_one_provider",
+            "Choose voices of at least two providers",
+            "A pair is always two providers' voices reading the same sentence.",
+        )
+    pairs = sum(a * b for a, b in combinations(counts, 2)) * len(lines)
     if pairs > MAX_TRIALS:
         raise _invalid(
             "voice_comparison_too_many_pairs",
@@ -272,11 +304,12 @@ async def create_round(
             f"It would be {pairs} pairs; a round is at most {MAX_TRIALS}. Choose fewer "
             "voices or sentences.",
         )
-    cartesia = _pick(cartesia_ids, await cartesia_voices(session), "cartesia")
-    sarvam = _pick(sarvam_ids, await sarvam_voices(session), "sarvam")
+    listed = {"cartesia": cartesia_voices, "sarvam": sarvam_voices, "gnani": gnani_voices}
     voices = [
-        {"provider": v.provider, "vendor_id": v.vendor_id, "label": v.label}
-        for v in (*cartesia, *sarvam)
+        {"provider": v.provider, "vendor_id": v.vendor_id, "label": v.label, "made_ms": []}
+        for provider in _PROVIDERS
+        if chosen.get(provider)
+        for v in _pick(chosen[provider], await listed[provider](session), provider)
     ]
     round_ = PlatformVoiceComparisonRound(
         title=" ".join(title.split()) or f"{_language_name(language)} voices",
@@ -287,9 +320,7 @@ async def create_round(
     )
     session.add(round_)
     await session.flush()
-    for position, (sentence, a, b) in enumerate(
-        plan_trials(len(cartesia), len(sarvam), len(lines)), start=1
-    ):
+    for position, (sentence, a, b) in enumerate(plan_trials(counts, len(lines)), start=1):
         session.add(
             PlatformVoiceComparisonTrial(
                 round_id=round_.id,
@@ -456,7 +487,8 @@ async def trial_audio(
     from apps.workers.storage import read_voice_preview, store_voice_preview, voice_preview_key
 
     trial, round_ = await _trial(session, trial_id)
-    voice = round_.voices[trial.voice_a if side == "a" else trial.voice_b]
+    index = trial.voice_a if side == "a" else trial.voice_b
+    voice = round_.voices[index]
     provider = str(voice["provider"])
     vendor_id = str(voice["vendor_id"])
     text = str(round_.sentences[trial.sentence_index])
@@ -464,9 +496,11 @@ async def trial_audio(
     cached = await read_voice_preview(key)
     if cached is not None and (kind := sniff_preview_type(cached)) is not None:
         return Clip(data=cached, content_type=kind)
+    began = time.monotonic()
     audio = await engine.preview_own_key_voice(
         voice_id=vendor_id, text=text, language=round_.language
     )
+    took_ms = round((time.monotonic() - began) * 1000)
     kind = sniff_preview_type(audio.data)
     if kind is None:
         raise ProblemError(
@@ -477,16 +511,25 @@ async def trial_audio(
             remediation="Try the pair again.",
         )
     await store_voice_preview(key=key, data=audio.data, content_type=kind)
-    column = (
-        PlatformVoiceComparisonRound.sarvam_chars
-        if provider == SARVAM_PROVIDER
-        else PlatformVoiceComparisonRound.cartesia_chars
-    )
-    # One statement, so two clips spoken at once both count.
+    rounds = PlatformVoiceComparisonRound
+    column = {
+        SARVAM_PROVIDER: rounds.sarvam_chars,
+        CARTESIA_PROVIDER: rounds.cartesia_chars,
+        GNANI: rounds.gnani_chars,
+    }[provider]
+    # One statement, so two clips spoken at once both count. A round from before the times were
+    # kept has no list to add to, and stays without.
     await session.execute(
-        update(PlatformVoiceComparisonRound)
-        .where(PlatformVoiceComparisonRound.id == round_.id)
-        .values({column: column + len(text)})
+        update(rounds)
+        .where(rounds.id == round_.id)
+        .values(
+            {
+                column: column + len(text),
+                rounds.voices: func.jsonb_insert(
+                    rounds.voices, f"{{{index},made_ms,-1}}", cast(took_ms, JSONB), True
+                ),
+            }
+        )
     )
     log.info(
         "voice_comparison_clip_spoken",
@@ -508,6 +551,8 @@ class VoiceResult:
     preferred: int
     not_preferred: int
     no_preference: int
+    #: The middle time its clips took to make; None when every one was made for an earlier round.
+    made_ms: int | None
 
 
 @dataclass(frozen=True, slots=True)
@@ -566,14 +611,21 @@ def summarise(
             preferred=tally[i]["won"],
             not_preferred=tally[i]["lost"],
             no_preference=tally[i]["tie"],
+            made_ms=round(median(voice["made_ms"])) if voice.get("made_ms") else None,
         )
         for i, voice in enumerate(voices)
     ]
     rated = sum(1 for t in trials if t.rated_at is not None)
-    chars = {"cartesia": round_.cartesia_chars, "sarvam": round_.sarvam_chars}
+    chars = {
+        "cartesia": round_.cartesia_chars,
+        "sarvam": round_.sarvam_chars,
+        "gnani": round_.gnani_chars,
+    }
     providers: list[ProviderResult] = []
     for provider in _PROVIDERS:
         mine = [i for i, voice in enumerate(voices) if voice["provider"] == provider]
+        if not mine:
+            continue
         won = sum(tally[i]["won"] for i in mine)
         providers.append(
             ProviderResult(
@@ -642,6 +694,7 @@ def export_csv(
 __all__ = [
     "CARTESIA_PROVIDER",
     "CSV_COLUMNS",
+    "GNANI",
     "MAX_ROUNDS_LISTED",
     "MAX_SENTENCES",
     "MAX_SENTENCE_CHARS",
@@ -662,6 +715,7 @@ __all__ = [
     "default_sentences",
     "export_csv",
     "finish_round",
+    "gnani_voices",
     "lab_state",
     "list_rounds",
     "plan_trials",

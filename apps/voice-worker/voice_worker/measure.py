@@ -70,14 +70,18 @@ from voice_worker.carrier import shake_hands
 from voice_worker.latency import Probe, TurnRecord, report, table
 from voice_worker.ledger import CallLedger
 from voice_worker.logs import set_up_logging
+from voice_worker.measure_voices import characters, time_voices, voices_table
 from voice_worker.providers import (
     _gemini,
     build_hearing,
     build_thinking,
     build_voice,
+    gnani_link,
     in_own_voice,
+    stand_in_link,
 )
 from voice_worker.settings import BYTES_PER_SECOND, SAMPLE_RATE, WorkerSettings, settings
+from voice_worker.voice_links import VoiceLink
 
 #: One frame of the carrier's stream: 20 ms (`plivo/.../audio-streaming-reference.md`, `media`:
 #: about 160 bytes of 8 kHz mu-law each).
@@ -101,6 +105,7 @@ TURNS_MOST: Final = 30
 PROBE_TRIES: Final = 5
 _PROBE_TIMEOUT_S: Final = 5.0
 _MAKE_LINE_TIMEOUT_S: Final = 20.0
+_BETWEEN_REQUESTS_S: Final = 1.1
 #: Model requests one turn can make: an early answer, the answer, and in `check` mode the question
 #: whether the caller had finished.
 _REQUESTS_PER_TURN: Final = 3
@@ -169,15 +174,16 @@ def shaped(line: CallerLine, pcm: bytes) -> SpokenLine:
 async def speak_lines(
     cfg: WorkerSettings, session: VoiceSession, lines: Sequence[CallerLine]
 ) -> list[SpokenLine]:
-    return [
-        shaped(
-            line,
-            await in_own_voice(
-                cfg, session, line.text, line.language, timeout_s=_MAKE_LINE_TIMEOUT_S
-            ),
+    spoken: list[SpokenLine] = []
+    for line in lines:
+        if spoken and _side_by_side(session):
+            # Over HTTP the smaller Gnani plans take one request a second.
+            await asyncio.sleep(_BETWEEN_REQUESTS_S)
+        pcm = await in_own_voice(
+            cfg, session, line.text, line.language, timeout_s=_MAKE_LINE_TIMEOUT_S
         )
-        for line in lines
-    ]
+        spoken.append(shaped(line, pcm))
+    return spoken
 
 
 # -- our API -------------------------------------------------------------------------------
@@ -241,6 +247,8 @@ class Spend:
     """What a run will spend at the most, from the session and the lines."""
 
     voice_characters: int
+    #: Sent to each of Gnani and its Sarvam stand-in to time them alone; 0 for another voice.
+    side_by_side_characters: int
     hearing_seconds_most: float
     prompt_tokens: int | None
     input_tokens_most: int | None
@@ -263,12 +271,17 @@ def spend_before(
         ) + (turns * _CHECK_TOKENS if check else 0)
     return Spend(
         voice_characters=sum(len(line.text) for line in lines),
+        side_by_side_characters=characters(lines) if _side_by_side(session) else 0,
         hearing_seconds_most=OPENING_LIMIT_S + turns * (MAX_LINE_S + REPLY_LIMIT_S + QUIET_S),
         prompt_tokens=prompt_tokens,
         input_tokens_most=input_most,
         output_tokens_most=asked * ceiling,
         model_requests_most=asked,
     )
+
+
+def _side_by_side(session: VoiceSession) -> bool:
+    return session.speaking.provider == "gnani"
 
 
 def spend_text(session: VoiceSession, spend: Spend, turns: int) -> str:
@@ -289,6 +302,14 @@ def spend_text(session: VoiceSession, spend: Spend, turns: int) -> str:
             f"  voice ({voice.provider} {voice.model}, voice {voice.voice}): "
             f"{spend.voice_characters} characters to make the caller's lines once, then the "
             f"agent's opening and {turns} replies of at most {thinking.max_tokens} tokens each",
+            *(
+                [
+                    f"  the voice timed alone: {spend.side_by_side_characters} characters to Gnani "
+                    "and as many to the Sarvam voice that stands in for it"
+                ]
+                if spend.side_by_side_characters
+                else []
+            ),
             f"  hearing ({hearing.provider} {hearing.model}): at most "
             f"{spend.hearing_seconds_most:,.0f} seconds of audio",
             f"  thinking ({thinking.model}): the instructions are {counted}; "
@@ -341,6 +362,10 @@ def what_is_sent(cfg: WorkerSettings, session: VoiceSession) -> dict[str, Any]:
         message.pop("transcript", None)
         message["output_format"] = {**message["output_format"], **rate}
         sent["voice"] = {"url": cfg.cartesia_speech_url, "message": message}
+    elif session.speaking.provider == "gnani":
+        message = gnani_link(cfg, session).message("-", session.speaking.language)
+        message.pop("text")
+        sent["voice"] = {"url": cfg.gnani_speech_url, "message": message}
     else:
         held = voice._settings
         sent["voice"] = {
@@ -391,6 +416,7 @@ def targets(cfg: WorkerSettings) -> list[Target]:
         ("sarvam hearing", cfg.hearing_url),
         ("sarvam voice", cfg.sarvam_speech_url),
         ("cartesia voice", cfg.cartesia_speech_url),
+        ("gnani voice", cfg.gnani_speech_url),
     ):
         host, port = _host_of(url)
         found.append(Target(name, host, port, True))
@@ -755,6 +781,14 @@ async def measure(cfg: WorkerSettings, options: Options, say: Say) -> dict[str, 
     probes = await probe_all(targets(cfg)) if options.network else []
     await say(f"Making {len(lines)} caller lines in the agent's voice.")
     spoken = await speak_lines(cfg, session, lines)
+    voices = {}
+    if _side_by_side(session):
+        await say("Timing the Gnani voice and its Sarvam stand-in alone.")
+        links: dict[str, Callable[[], VoiceLink]] = {
+            "gnani": lambda: gnani_link(cfg, session),
+            "sarvam": lambda: stand_in_link(cfg, session),
+        }
+        voices = await time_voices(links, lines)
     await say(f"Calling the loop: the opening, then {options.turns} turns.")
     began = datetime.now(UTC)
     phone, answered = await run_call(cfg, session, spoken, options.turns)
@@ -790,11 +824,13 @@ async def measure(cfg: WorkerSettings, options: Options, say: Say) -> dict[str, 
                 {"text": s.line.text, "language": s.line.language, "seconds": round(s.seconds, 2)}
                 for s in spoken
             ],
+            "voices_alone": voices,
             "turns_asked": options.turns,
             "turns_said": len(phone.log),
             "end_reason": answered.call.conductor.end_reason,
             "spend": {
                 "voice_characters_for_lines": spend.voice_characters,
+                "voice_characters_side_by_side": spend.side_by_side_characters,
                 "voice_characters_by_agent": used.spoken_characters,
                 "hearing_seconds": round(used.heard_seconds, 1),
                 "input_tokens": used.input_tokens,
@@ -832,7 +868,8 @@ def summary(result: Mapping[str, Any]) -> str:
         "spoken",
         "",
     ]
-    tail = ["", "NOT MEASURED:", *(f"- {item}" for item in result["not_measured"])]
+    alone = ["", voices_table(result["voices_alone"])] if result["voices_alone"] else []
+    tail = [*alone, "", "NOT MEASURED:", *(f"- {item}" for item in result["not_measured"])]
     tail += ["", "FROM REAL CALLS:", result["from_real_calls"]]
     return "\n".join([*head, table(found, probes), *tail])
 

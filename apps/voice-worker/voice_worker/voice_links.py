@@ -181,7 +181,7 @@ class VoiceLink:
                 with suppress(ConnectionClosed):
                     await self._still_here(socket)
 
-    async def _ready(self, by: float) -> ClientConnection:
+    async def ready(self, by: float) -> ClientConnection:
         """The open socket; the refusal at once when the last attempt was refused."""
         while True:
             if self._refused is not None:
@@ -211,7 +211,7 @@ class VoiceLink:
         """The sound of one of `pieces`, as it arrives. `by` is asked before every wait for the
         time it may last to; `sent` is told once the provider has the text, which it charges for
         whether or not it is heard."""
-        socket = await self._ready(by())
+        socket = await self.ready(by())
         done = False
         try:
             try:

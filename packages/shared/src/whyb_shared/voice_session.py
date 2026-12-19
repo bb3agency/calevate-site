@@ -32,7 +32,7 @@ _STRICT = ConfigDict(extra="forbid")
 CarrierName = Literal["plivo", "exotel"]
 SpeechProvider = Literal["sarvam", "cartesia", "gnani"]
 #: What a loop that does not say can speak with (`OpenSession.voices`).
-VOICES_BEFORE_GNANI: Final[tuple[SpeechProvider, ...]] = ("sarvam", "cartesia")
+VOICES_BEFORE_GNANI: Final[tuple[str, ...]] = ("sarvam", "cartesia")
 
 _Ref = Annotated[str, Field(min_length=1, max_length=200)]
 _Phone = Annotated[str, Field(max_length=32)]
@@ -534,6 +534,7 @@ __all__ = [
     "SessionTool",
     "SpeakingConfig",
     "SpeechProvider",
+    "StandInVoice",
     "ThinkingConfig",
     "ToolRun",
     "TurnTaking",

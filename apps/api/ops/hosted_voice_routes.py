@@ -16,6 +16,7 @@
     POST   /v1/ops/voices/hosted/preview      upload a preview clip for a voice (audited)
     POST   /v1/ops/voices/hosted/preview/fetch  speak and store a preview (audited)
     GET    /v1/ops/voices/studio-voices       whether Studio can be sold
+    GET    /v1/ops/voices/gnani-voices        what is left to do before Gnani's voices are offered
     GET    /v1/ops/voices/own-model/cache-shares  the cached share of listed calls' input
 
 The operator plays a preview from `GET /v1/ops/voices/hosted/preview`, for any hosted voice
@@ -56,6 +57,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.agents.engine_catalogue_routes import PREVIEW_RESPONSES, stored_preview_response
+from apps.api.agents.gnani_offer import gnani_readiness
 from apps.api.agents.hosted_voices import (
     MAX_AGENTS_ON_VOICE,
     CloneConsent,
@@ -93,6 +95,11 @@ from apps.api.agents.voice_curation import (
     count_agents_by_engine_voice,
 )
 from apps.api.agents.voices import TONE_TAGS, CurationState, GenderTag, VoiceTone
+from apps.api.billing.own_stack_costs import (
+    GNANI_PAGE,
+    GNANI_READ_ON,
+    GNANI_SPEECH_INR_PER_KCHAR,
+)
 from apps.api.billing.plans import IST
 from apps.api.compliance.audit import write_audit
 from apps.api.core.auth import client_request_ip, requires
@@ -109,6 +116,7 @@ from apps.api.engine import get_engine
 from apps.api.engine.catalogue import HostedVoiceBand, HostsVoices, OwnVoiceKeyState
 from apps.api.engine.hosted_platform import engine_platform_label
 from apps.api.ops.own_model_cache import call_cache_shares
+from apps.api.worker import gnani_places
 
 log = get_logger(__name__)
 
@@ -387,6 +395,29 @@ class StudioVoicesOut(Strict):
     #: How Studio works on this platform, said where the operator decides.
     explanation: str
     note: str
+
+
+class GnaniVoicesOut(Strict):
+    """Gnani's voices on the Clear level: the switch and what stands before it."""
+
+    enabled: bool
+    #: Everything is done, so the switch can be turned on.
+    ready: bool
+    key_saved: bool
+    #: What an operator attested, in rupees per 1,000 characters; null while nobody has.
+    price_inr_per_kchar: str | None
+    #: What Gnani publishes, before GST, and the day it was read. Never metered (hard rule 7).
+    published_inr_per_kchar: str
+    published_read_on: str
+    published_source: str
+    minutes_attested: bool
+    #: Gnani voices added and switched on.
+    voices_on: int
+    disclosed: bool
+    missing: list[str]
+    #: Calls speaking with Gnani now, and the most that may at once; null while nobody can say.
+    live_calls: int | None
+    places: int
 
 
 class HostedVoicesOut(Strict):
@@ -1120,6 +1151,32 @@ async def studio_voices(session: GlobalSession, _: VoiceCurator) -> StudioVoices
     state = await engine.own_key_state()
     readiness = await studio_readiness(session, engine, state=state)
     return await _studio_out(session, engine, readiness, state)
+
+
+@router.get(
+    "/gnani-voices",
+    response_model=GnaniVoicesOut,
+    openapi_extra=permission_meta("ops:manage"),
+    summary="What is left to do before Gnani's voices can be offered",
+)
+async def gnani_voices(session: GlobalSession, _: VoiceCurator) -> GnaniVoicesOut:
+    found = await gnani_readiness(session)
+    price = found.price_inr_per_kchar
+    return GnaniVoicesOut(
+        enabled=found.enabled,
+        ready=found.ready,
+        key_saved=found.key_saved,
+        price_inr_per_kchar=None if price is None else str(price.normalize()),
+        published_inr_per_kchar=str(GNANI_SPEECH_INR_PER_KCHAR),
+        published_read_on=GNANI_READ_ON.isoformat(),
+        published_source=GNANI_PAGE,
+        minutes_attested=found.minutes_attested,
+        voices_on=found.voices_on,
+        disclosed=found.disclosed,
+        missing=found.missing,
+        live_calls=await gnani_places.live(),
+        places=gnani_places.places(),
+    )
 
 
 # --- our own model (D-764) ------------------------------------------------------------

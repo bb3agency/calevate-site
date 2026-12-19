@@ -50,6 +50,7 @@ from voice_worker.ledger import STAND_IN_VOICE, CallLedger, Kind
 from voice_worker.letters import language_of
 from voice_worker.lines import stand_in_voice
 from voice_worker.settings import BYTES_PER_SECOND, SAMPLE_RATE, WorkerSettings
+from voice_worker.voice_links import GnaniLink, SarvamLink
 
 #: A dropped provider socket is reopened at once; these are the waits after a failed try.
 #: Pipecat's own start at four seconds, which on a phone is a dead line.
@@ -628,36 +629,43 @@ def _stand_in(session: VoiceSession) -> tuple[str, str]:
     return (chosen.model, chosen.voice) if chosen is not None else stand_in_voice()
 
 
-def _build_gnani(cfg: WorkerSettings, session: VoiceSession, ledger: CallLedger) -> Voice:
-    from voice_worker.gnani import GnaniVoice
-    from voice_worker.voice_links import GnaniLink, SarvamLink
-
+def gnani_link(cfg: WorkerSettings, session: VoiceSession) -> GnaniLink:
     speaking = session.speaking
     if session.keys.gnani is None:
         raise ValueError("a Gnani voice needs a Gnani key")
+    return GnaniLink(
+        cfg.gnani_speech_url,
+        session.keys.gnani.get_secret_value(),
+        _tls(),
+        model=speaking.model,
+        voice=speaking.voice,
+        speed=speaking.speed,
+        sample_rate=SAMPLE_RATE,
+    )
+
+
+def stand_in_link(cfg: WorkerSettings, session: VoiceSession) -> SarvamLink:
     model, speaker = _stand_in(session)
+    return SarvamLink(
+        cfg.sarvam_speech_url,
+        session.keys.sarvam.get_secret_value(),
+        _tls(),
+        model=model,
+        speaker=speaker,
+        config=lambda language: sarvam_config(language, speaker=speaker),
+        language=session.speaking.language,
+    )
+
+
+def _build_gnani(cfg: WorkerSettings, session: VoiceSession, ledger: CallLedger) -> Voice:
+    # Built on `_Accounted` here, so it cannot be imported before this module is whole.
+    from voice_worker.gnani import GnaniVoice
+
+    speaking = session.speaking
     return GnaniVoice(
         ledger,
-        own=GnaniLink(
-            cfg.gnani_speech_url,
-            session.keys.gnani.get_secret_value(),
-            _tls(),
-            model=speaking.model,
-            voice=speaking.voice,
-            speed=speaking.speed,
-            sample_rate=SAMPLE_RATE,
-        ),
-        stand_in=SarvamLink(
-            cfg.sarvam_speech_url,
-            session.keys.sarvam.get_secret_value(),
-            _tls(),
-            model=model,
-            speaker=speaker,
-            config=lambda language: sarvam_config(language, speaker=speaker),
-            language=speaking.language,
-        )
-        if session.loop.voice_failover
-        else None,
+        own=gnani_link(cfg, session),
+        stand_in=stand_in_link(cfg, session) if session.loop.voice_failover else None,
         first_sound_s=session.loop.first_sound_ms / 1000,
         languages=(speaking.language, speaking.other_languages),
         sample_rate=SAMPLE_RATE,
@@ -879,8 +887,10 @@ __all__ = [
     "build_hearing",
     "build_thinking",
     "build_voice",
+    "gnani_link",
     "in_own_voice",
     "last_words",
     "stand_in_behind",
+    "stand_in_link",
     "warm_tls",
 ]

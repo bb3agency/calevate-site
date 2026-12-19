@@ -1,7 +1,8 @@
 """The speech our own keys buy, shared by the engines that run on them (D-1097).
 
 On Bolna and on our own call loop every agent hears through Sarvam, thinks with our Gemini
-and speaks on one of two voices: Clear is Sarvam's Bulbul, Studio is Cartesia. This module
+and speaks on one of two rungs: Clear is Sarvam's Bulbul, and on our own loop Gnani's Timbre too
+while an operator has it switched on; Studio is Cartesia. This module
 holds what does not depend on which of the two engines carries the call: how a voice is
 named in our catalogue, the values a dial fills into the prompt, and which of the two voice
 keys is installed.
@@ -9,7 +10,8 @@ keys is installed.
 A Clear voice's catalogue id carries its Bulbul generation (`sarvam-v4-kavitha_te_conversation`)
 because a v3 voice fails on v4 Flash and the reverse (`bolna-findings/snapshots/2026-12-02/
 pages/docs/sarvam-voice.md`), so the model is a fact about the voice and not a second choice
-that could disagree with it.
+that could disagree with it. A Gnani voice's names its model for the same reason
+(`gnani-v3-lakshmi`).
 """
 
 from __future__ import annotations
@@ -22,7 +24,7 @@ from decimal import Decimal
 from typing import Final, Literal
 from uuid import UUID
 
-from whyb_shared import spoken_lines
+from whyb_shared import gnani_speech, spoken_lines
 from whyb_shared.engine import (
     DETAILS_VARIABLE,
     EARLIER_CALLS_VARIABLE,
@@ -120,9 +122,12 @@ async def read_bolna_account(
 #: The company behind each rung's voice, as `platform_voice_catalog.provider` spells it.
 CLEAR_PROVIDER: Final = "sarvam"
 STUDIO_PROVIDER: Final = "cartesia"
+#: The other company whose voices are Clear, on our own call loop only.
+GNANI_PROVIDER: Final = gnani_speech.PROVIDER
 
 _CLEAR_MODELS: Final[dict[str, str]] = {"v4": "bulbul:v4-flash", "v3": "bulbul:v3"}
 _CLEAR_ID: Final = re.compile(r"^sarvam-(v3|v4)-([a-z0-9_-]{1,80})$")
+_GNANI_ID: Final = re.compile(r"^gnani-(v3|v25)-([a-z]{1,40})$")
 
 
 @dataclass(frozen=True, slots=True)
@@ -154,6 +159,25 @@ def clear_voice_of(voice_id: str | None) -> SpokenVoice | None:
     return SpokenVoice(CLEAR_PROVIDER, _CLEAR_MODELS[matched.group(1)], matched.group(2))
 
 
+def gnani_voice_id(model: str, voice: str) -> str | None:
+    """Our id for a Gnani voice; None for a model we do not sell."""
+    for generation, name in gnani_speech.MODELS.items():
+        if name == model:
+            return f"{GNANI_PROVIDER}-{generation}-{voice.lower()}"
+    return None
+
+
+def gnani_voice_of(voice_id: str | None) -> SpokenVoice | None:
+    """The Gnani voice one of our ids names; None for an id that is not one."""
+    matched = _GNANI_ID.match(voice_id or "")
+    if matched is None:
+        return None
+    # Gnani names every voice with one capitalised word.
+    return SpokenVoice(
+        GNANI_PROVIDER, gnani_speech.MODELS[matched.group(1)], matched.group(2).capitalize()
+    )
+
+
 def spoken_voice(cfg: AgentConfig) -> SpokenVoice:
     """The voice `cfg` names. Refused by name when it names none, or one of another engine's:
     sent on, either would speak a voice nobody chose and nobody priced."""
@@ -161,7 +185,7 @@ def spoken_voice(cfg: AgentConfig) -> SpokenVoice:
         return SpokenVoice(
             STUDIO_PROVIDER, get_settings().own_stack_studio_tts_model, cfg.engine_byok_voice_id
         )
-    voice = clear_voice_of(cfg.engine_voice_id)
+    voice = clear_voice_of(cfg.engine_voice_id) or gnani_voice_of(cfg.engine_voice_id)
     if voice is None:
         raise ProblemError(
             kind="business_rule",
@@ -180,6 +204,10 @@ def ran_on(provider: str | None) -> CallBilling | None:
         return CallBilling(keys="llm_voice")
     if provider == CLEAR_PROVIDER:
         return CallBilling(keys="llm", voice_plan="studio")
+    if provider == GNANI_PROVIDER:
+        # Clear to the client. To us Gnani is paid by the character, as Cartesia is, while the
+        # attested Clear minute holds Sarvam's voice.
+        return CallBilling(keys="llm", voice_plan="studio", voice_apart=True)
     return None
 
 
@@ -332,6 +360,7 @@ __all__ = [
     "CALL_CLOCK",
     "CLEAR_EVERY_LANGUAGE_MODEL",
     "CLEAR_PROVIDER",
+    "GNANI_PROVIDER",
     "HEARING_TERMS_MAX",
     "PREVIEW_TEXT_MAX",
     "STUDIO_PROVIDER",
@@ -341,6 +370,8 @@ __all__ = [
     "call_variables",
     "clear_voice_id",
     "clear_voice_of",
+    "gnani_voice_id",
+    "gnani_voice_of",
     "hearing_terms",
     "in_call_model",
     "install_bolna_keys",
