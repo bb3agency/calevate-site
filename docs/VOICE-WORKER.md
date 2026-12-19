@@ -375,12 +375,13 @@ above, fifty seconds a row; the last column is what other work on the laptop was
 | the same | 20 | 0.43 | 162 MB | 572 ms | 620 ms | 0.0 | 1.0 |
 
 - **One process carries 30 calls on one CPU and is late at 40.** A second or a fourth CPU changes nothing
-  for it; a second process does, and two carried 40 between them. The checks of D-1139 cost nothing that shows: 20 calls used 0.47 of a CPU before them.
+  for it; a second process does, and two carried 40 between them. The checks of D-1139 cost nothing that
+  shows: 20 calls used 0.47 of a CPU before them.
 - **A call takes about 2.2 MB**, over some 119 MB for the process.
 - **A busy laptop ruins it.** With three to seven CPUs of other work, 20 calls were answered
-  anywhere from 597 ms to 2,231 ms at the 95th, and at the slow end the sound broke up. That is what a crowded host does to a
-  shared processor, and why `voice_server_steal` exists. Rows taken then are left out, and so is 40 calls
-  on four CPUs, where the test's own phones failed.
+  anywhere from 597 ms to 2,231 ms at the 95th, and at the slow end the sound broke up.
+  That is what a crowded host does to a shared processor, and why `voice_server_steal` exists. Rows taken
+  then are left out, and so is 40 calls on four CPUs, where the test's own phones failed.
 - **A deploy under load**: one caller was held through it while 45 others rang, one a second. All 45 were
   answered, the slowest in 1.6 seconds, and the held call was not cut. That was one call at a time and not
   twenty; the last row stands for the image being built beside twenty.
