@@ -33,6 +33,7 @@ from apps.api.kb.curation import (
 )
 from apps.api.kb.models import READ_COPY_KINDS
 from apps.api.kb.reading import queue_read
+from apps.api.kb.withdrawn import scripts_holding, words_of
 
 router = APIRouter(prefix="/v1/kb", tags=["knowledge-base"])
 
@@ -202,6 +203,28 @@ class CallInstructionOut(Strict):
     #: The heading it sat under in the file, or None.
     section: str | None = None
     text: str
+
+
+class ScriptStillSaysOut(Strict):
+    kind: Literal["inbound_line", "campaign"]
+    id: UUID
+    name: str
+
+
+class RemovedOut(Strict):
+    """What taking something off the agents could not change for the owner."""
+
+    #: Lines and campaigns whose own script still states a figure only the removed words held.
+    still_in_scripts: list[ScriptStillSaysOut]
+
+
+async def still_in_scripts(
+    session: AsyncSession, *, tenant_id: UUID, gone: str
+) -> list[ScriptStillSaysOut]:
+    return [
+        ScriptStillSaysOut(kind=held.kind, id=held.id, name=held.name)
+        for held in await scripts_holding(session, tenant_id=tenant_id, gone=gone)
+    ]
 
 
 class UploadOut(Strict):
@@ -535,7 +558,7 @@ async def confirm_upload(
 
 @router.delete(
     "/uploads/{upload_id}",
-    status_code=204,
+    response_model=RemovedOut,
     openapi_extra=permission_meta("kb:write"),
     summary="Remove a document or link from every agent, and delete it",
     description=(
@@ -548,9 +571,10 @@ async def delete_upload(
     session: Session,
     request: Request,
     principal: Principal = Depends(requires_kb_curation()),
-) -> None:
+) -> RemovedOut:
     assert principal.tenant_id is not None
     source_id = (await uploads.get_upload(session, upload_id))["source_id"]
+    gone = await words_of(session, [source_id])
     await uploads.remove_upload(session, tenant_id=principal.tenant_id, upload_id=upload_id)
     await write_audit(
         session,
@@ -561,6 +585,9 @@ async def delete_upload(
         object_id=str(source_id),
         ip=client_request_ip(request),
         summary={"upload_id": str(upload_id)},
+    )
+    return RemovedOut(
+        still_in_scripts=await still_in_scripts(session, tenant_id=principal.tenant_id, gone=gone)
     )
 
 
@@ -641,6 +668,8 @@ class NoteOut(Strict):
     chunks: int
     changed_at: datetime
     restorable: bool
+    #: Answered when a note is removed: `RemovedOut.still_in_scripts`.
+    still_in_scripts: list[ScriptStillSaysOut] = Field(default_factory=list)
 
 
 class NotesOut(Strict):
@@ -746,9 +775,16 @@ async def remove_note(
 ) -> NoteOut:
     assert principal.tenant_id is not None
     note = await store.read_note(session, note_id)
+    gone = await words_of(session, [note.id])
     await store.remove_note(session, tenant_id=principal.tenant_id, source_id=note.id)
     await _note_audit(session, principal, request, action="kb.removed", note_id=note.id)
-    return _note_out(await store.read_note(session, note.id))
+    return _note_out(await store.read_note(session, note.id)).model_copy(
+        update={
+            "still_in_scripts": await still_in_scripts(
+                session, tenant_id=principal.tenant_id, gone=gone
+            )
+        }
+    )
 
 
 @router.post(

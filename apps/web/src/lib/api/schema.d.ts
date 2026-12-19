@@ -4915,6 +4915,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/agents/{agent_id}/known-facts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What this agent knows by heart and what it looks up when asked */
+        get: operations["known_facts_v1_agents__agent_id__known_facts_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/agents/{agent_id}/pending": {
         parameters: {
             query?: never;
@@ -31798,6 +31815,32 @@ export interface components {
             /** Topic Label */
             topic_label: string;
         };
+        /** KnownFactOut */
+        KnownFactOut: {
+            /** Asks */
+            asks: number;
+            /** Text */
+            text: string;
+        };
+        /** KnownFactsOut */
+        KnownFactsOut: {
+            /** Budget Chars */
+            budget_chars: number;
+            /** By Heart */
+            by_heart: components["schemas"]["KnownFactOut"][];
+            /** Calls Read */
+            calls_read: number;
+            /** Computed At */
+            computed_at: string | null;
+            /** Enabled */
+            enabled: boolean;
+            /** Looked Up */
+            looked_up: string[];
+            /** Looked Up Total */
+            looked_up_total: number;
+            /** Used Chars */
+            used_chars: number;
+        };
         /** KnownItemOut */
         KnownItemOut: {
             /**
@@ -34569,6 +34612,8 @@ export interface components {
              * @enum {string}
              */
             state: "in_use" | "in_review" | "needs_attention" | "getting_ready" | "removed";
+            /** Still In Scripts */
+            still_in_scripts?: components["schemas"]["ScriptStillSaysOut"][];
             /** Version */
             version: number;
         };
@@ -39222,6 +39267,14 @@ export interface components {
             /** More */
             more: boolean;
         };
+        /**
+         * RemovedOut
+         * @description What taking something off the agents could not change for the owner.
+         */
+        RemovedOut: {
+            /** Still In Scripts */
+            still_in_scripts: components["schemas"]["ScriptStillSaysOut"][];
+        };
         /** RenameIn */
         RenameIn: {
             /** Name */
@@ -40474,6 +40527,21 @@ export interface components {
         ScriptStep: {
             /** Instruction */
             instruction: string;
+        };
+        /** ScriptStillSaysOut */
+        ScriptStillSaysOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "inbound_line" | "campaign";
+            /** Name */
+            name: string;
         };
         /**
          * ScriptVariable
@@ -42483,7 +42551,7 @@ export interface components {
              * Code
              * @enum {string}
              */
-            code: "engine_key" | "own_keys" | "speech_data_use" | "language_model" | "carrier" | "stream_address" | "callback_address" | "price" | "voices";
+            code: "engine_key" | "own_keys" | "speech_data_use" | "language_model" | "carrier" | "stream_address" | "callback_address" | "meaning_search" | "price" | "voices";
             /** Credentials */
             credentials: string[];
             /** Gives Address */
@@ -42496,8 +42564,10 @@ export interface components {
             model: string | null;
             /** Ok */
             ok: boolean;
+            /** Optional */
+            optional: boolean;
             /** Panel */
-            panel: ("data_use" | "model_price" | "price" | "voices") | null;
+            panel: ("data_use" | "meaning_search" | "model_price" | "price" | "voices") | null;
             /** Settings */
             settings: string[];
         };
@@ -56403,6 +56473,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AgentJobsOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    known_facts_v1_agents__agent_id__known_facts_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                agent_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KnownFactsOut"];
                 };
             };
             /** @description RFC-9457 problem+json */
@@ -71217,11 +71318,13 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description Successful Response */
-            204: {
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["RemovedOut"];
+                };
             };
             /** @description RFC-9457 problem+json */
             default: {
@@ -71886,11 +71989,13 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description Successful Response */
-            204: {
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["RemovedOut"];
+                };
             };
             /** @description RFC-9457 problem+json */
             default: {

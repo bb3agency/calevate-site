@@ -151,6 +151,7 @@ from apps.api.agents import (
     caller_help,
     company_training,
     field_suggestions,
+    hot_facts,
     speech_heal,
     voice_notes,
 )
@@ -626,6 +627,10 @@ class AgentRow(TypedDict):
     #: The block of habits the agent's own real calls showed, in force now (D-1089,
     #: `agents/speech_heal.live_block`); '' when it has none.
     speech_habits: NotRequired[str]
+    #: The published knowledge the agent knows by heart (`agents/hot_facts`), in rank order.
+    hot_facts: NotRequired[tuple[str, ...]]
+    #: Is there anything for the in-call search to find? Absent in a partial row: yes.
+    has_knowledge: NotRequired[bool]
 
 
 #: Where `_load_agent`'s call settings start, the account's follow, and the columns after them.
@@ -688,6 +693,9 @@ async def _load_agent(
     dials it, and a publish landing mid-dial changes which script the NEXT call speaks,
     never this one.
     """
+    # Deferred: `kb.service` publishes agents through this module.
+    from apps.api.kb.service import has_searchable_knowledge
+
     row = (
         await session.execute(
             text(
@@ -830,6 +838,8 @@ async def _load_agent(
         "voice_notes": await voice_notes.load(session, agent_id=agent_id),
         "company_training": await company_training.live_text(session),
         "speech_habits": await speech_heal.live_block(session, agent_id=agent_id),
+        "hot_facts": await hot_facts.carried_texts(session, tenant_id=tenant_id, agent_id=agent_id),
+        "has_knowledge": await has_searchable_knowledge(session),
     }
     # The agent's own defaults only. A campaign's settings are laid over them on the
     # campaign's own engine agent (`campaign_config`, D-1003), never on the agent's.
@@ -1065,7 +1075,10 @@ def _to_config(
             str(agent["language_primary"]), agent["languages_extra"], tenant_id=tenant_id
         ),
         system_prompt=body,
-        knowledge_tool=hosted_agent_limits(engine).knowledge_tool,
+        # Named only while the agent is given it (`engine_actions.ensure_agent_actions`).
+        knowledge_tool=hosted_agent_limits(engine).knowledge_tool
+        if agent.get("has_knowledge", True)
+        else None,
         # The account must be able to keep a call back (a restricted trial cannot) and the
         # script must not withhold them. `.get`: test fixtures build partial rows.
         callbacks_offered=bool(agent.get("callbacks_offered", True))
@@ -1157,10 +1170,11 @@ def _to_config(
 
 
 def _with_client_sections(base: AgentConfig, agent: AgentRow) -> AgentConfig:
-    """`base` with the client's sections every holder carries: the company training and the
-    voice notes."""
+    """`base` with the client's sections every holder carries: the company training, the
+    voice notes and the facts known by heart."""
     cfg = company_training.with_training(base, str(agent.get("company_training") or ""))
-    return voice_notes.with_voice_notes(cfg, agent.get("voice_notes") or ())
+    cfg = voice_notes.with_voice_notes(cfg, agent.get("voice_notes") or ())
+    return hot_facts.with_known_facts(cfg, agent.get("hot_facts") or ())
 
 
 def _call_prompt_for(

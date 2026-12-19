@@ -220,13 +220,16 @@ async def look_up(
     `RetrievalCapabilityAbsentError` by name.
     """
     started = time.perf_counter()
-    with_content, health = await route_inputs(session, tenant_id=tenant_id)
-    decision = classify(question, t0_with_content=with_content, health=health)
-    if tier is not None:
+    if tier is None:
+        with_content, health = await route_inputs(session, tenant_id=tenant_id)
+        decision = classify(question, t0_with_content=with_content, health=health)
+    else:
         # The caller asks for a corpus rather than an answer: Pip's search of everything
         # the client gave us is a t3 search whatever the question looks like, because the
         # compiled block is only what the agents carry (`kb/store.search_store`).
-        decision = RouteDecision(intent="whole_store", tier=tier, rule=None, words=decision.words)
+        decision = RouteDecision(
+            intent="whole_store", tier=tier, rule=None, words=len(question.split())
+        )
     request = RetrievalRequest(
         tenant_id=tenant_id,
         agent_id=agent_id,

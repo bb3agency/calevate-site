@@ -7,7 +7,7 @@ rather than an argument. Migration `c7e2b4f019ad` set the precedent for exactly 
 when it added `structured_script` to an existing table.
 
 It is also not purely ceremonial here, for a reason particular to this feature: the gloss is
-reached through a SECOND read path (`kb.service.live_glosses`) that the original chunk text
+reached through a SECOND read path (`kb.service.live_chunks`) that the original chunk text
 is not, and that function re-states `tenant_id` as a predicate on top of RLS. A predicate
 that named the wrong column, or a policy that did not reach a column added later, would both
 show up here and nowhere else.
@@ -71,7 +71,7 @@ async def test_a_tenant_cannot_read_a_neighbours_gloss() -> None:
 async def test_naming_a_neighbours_tenant_id_on_your_own_session_returns_nothing() -> None:
     """The predicate direction — the one mistake RLS cannot see as a mistake.
 
-    `live_glosses` re-states `s.tenant_id = :tid` on top of RLS precisely so that a caller
+    `live_chunks` re-states `s.tenant_id = :tid` on top of RLS precisely so that a caller
     passing tenant A's id on a session opened for tenant B gets NOTHING rather than B's
     rows under A's name. Without the predicate this returns B's gloss and looks like a
     successful answer about A.
@@ -80,9 +80,9 @@ async def test_naming_a_neighbours_tenant_id_on_your_own_session_returns_nothing
     tenant_b, _ = await _glossed_tenant("Open Monday 8 am to 8 pm.")
 
     async with tenant_session(tenant_b) as session:
-        assert await kb_service.live_glosses(session, tenant_id=tenant_a) == []
-        own = await kb_service.live_glosses(session, tenant_id=tenant_b)
-    assert [gloss for _name, gloss in own] == ["Open Monday 8 am to 8 pm."]
+        assert await kb_service.live_chunks(session, tenant_id=tenant_a) == []
+        own = await kb_service.live_chunks(session, tenant_id=tenant_b)
+    assert [chunk.gloss for chunk in own] == ["Open Monday 8 am to 8 pm."]
 
 
 async def test_a_neighbours_gloss_cannot_be_written_either() -> None:

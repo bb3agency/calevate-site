@@ -1,4 +1,4 @@
-import { fireEvent, screen, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import KnowledgePage from "@/app/c/[slug]/knowledge/page";
@@ -176,5 +176,57 @@ describe("the owner's rules among the pinned facts", () => {
     const rows = within(pinned).getAllByRole("listitem");
     expect(within(rows[0]).getByText("Rule")).toBeTruthy();
     expect(within(rows[1]).queryByText("Rule")).toBeNull();
+  });
+});
+
+const PIP_OFF = {
+  status: "required",
+  version: "1",
+  text: "When Pip is on...",
+  text_sha256: "x",
+  can_accept: true,
+  can_withdraw: false,
+  accepted_at: null,
+  withdrawn_at: null,
+};
+
+describe("what Pip being off leaves an agent unable to find", () => {
+  it("says so in one line, with the button that changes it", async () => {
+    await renderKnowledge({ "/v1/copilot/consent": PIP_OFF });
+    expect(await screen.findByText(/agents also find answers by meaning/)).toBeTruthy();
+    const turnOn = screen.getByRole("link", { name: "Turn on Pip" });
+    expect(turnOn.getAttribute("href")).toMatch(/\/assistant$/);
+  });
+
+  it("names who can, for someone who cannot", async () => {
+    await renderKnowledge({ "/v1/copilot/consent": { ...PIP_OFF, can_accept: false } });
+    expect(await screen.findByText(/The account owner can turn it on/)).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Turn on Pip" })).toBeNull();
+  });
+
+  it("says nothing once Pip is on", async () => {
+    await renderKnowledge({ "/v1/copilot/consent": { ...PIP_OFF, status: "accepted" } });
+    await screen.findByText("5 things your agents know");
+    expect(screen.queryByText(/agents also find answers by meaning/)).toBeNull();
+  });
+});
+
+describe("a removed price an owner's own script still says", () => {
+  it("names each script with a button to open it, until it is dismissed", async () => {
+    await renderKnowledge({
+      "DELETE /v1/kb/uploads/u1": {
+        still_in_scripts: [{ kind: "inbound_line", id: "line-1", name: "Front desk" }],
+      },
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "More actions for Voice agent guide.md" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Remove" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Remove it" }));
+    expect(await screen.findByText(/One script still says/)).toBeTruthy();
+    expect(screen.getByText("Front desk")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Open script" }).getAttribute("href")).toMatch(
+      /\/inbound\/line-1$/,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Done" }));
+    await waitFor(() => expect(screen.queryByText("Front desk")).toBeNull());
   });
 });

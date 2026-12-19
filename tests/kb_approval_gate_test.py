@@ -23,6 +23,7 @@ from __future__ import annotations
 import uuid
 
 import pytest
+from apps.api.agents import hot_facts
 from apps.api.core.errors import ProblemError
 from apps.api.db.session import tenant_session
 from apps.api.kb import service
@@ -82,18 +83,10 @@ async def _live_sources(tenant_id: uuid.UUID) -> int:
 
 
 async def _knows(tenant_id: uuid.UUID, agent_id: uuid.UUID) -> str:
-    """The knowledge block compiled into the agent's current prompt."""
+    """What the agent was published with of the client's knowledge."""
     async with tenant_session(tenant_id) as session:
-        compiled = (
-            await session.execute(
-                text(
-                    "SELECT pv.compiled_t0_context FROM agents a JOIN prompt_versions pv "
-                    "ON pv.id = a.system_prompt_id WHERE a.id = :a"
-                ),
-                {"a": agent_id},
-            )
-        ).scalar()
-    return str(compiled or "")
+        known = await hot_facts.load(session, agent_id=agent_id)
+    return " ".join(item.text for item in known.items) if known is not None else ""
 
 
 # --- The eligibility fact, and the status it is deliberately not ---------------------

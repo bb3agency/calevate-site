@@ -172,14 +172,15 @@ async def knowledge_words(
 
 #: The most owner's facts, and sentences they took out, carried from write to write.
 OWNER_EDITS_KEPT: Final = 60
-_SENTENCE_END: Final = re.compile(r"(?<=[.!?।])\s+")
 
 
 def sentences(training: str) -> list[str]:
     """The training's sentences, each heading or line its own when it has no full stop."""
     found: list[str] = []
     for line in training.splitlines():
-        found += [part.strip() for part in _SENTENCE_END.split(line) if part.strip()]
+        found += [
+            part.strip() for part in company_training.SENTENCE_END.split(line) if part.strip()
+        ]
     return found
 
 
@@ -826,6 +827,29 @@ async def _inputs(tenant_id: UUID, claim: _Claim) -> tuple[str, str, Any, bool] 
     return business, documents, tenant_leg, quota.at_ceiling or quota.platform_paused
 
 
+async def _nothing_left(tenant_id: UUID, claim: _Claim, proposal_id: UUID) -> None:
+    """There is nothing to write a training from any more: what Pip wrote goes, because all it
+    rested on is gone, and the owner's own sentences stay. One Pip never wrote is left alone."""
+    async with tenant_session(tenant_id) as session:
+        if (claim.pip_training or "").strip() and claim.training.strip():
+            edits = carried_edits(claim.owner_edits, claim.pip_training, claim.training)
+            theirs = edits_since(claim.pip_training, claim.training)[0]
+            saved = await company_training.save_written(
+                session,
+                tenant_id,
+                training="\n".join(theirs),
+                base_version=claim.version,
+                owner_edits=edits.stored(),
+                last_write=_last_write(claim, Findings(), edits, (), disclosure=None),
+            )
+            if saved is None:
+                # The owner saved meanwhile: looked at again over their text.
+                for reason in claim.reasons:
+                    if reason in company_training.WRITE_REASONS:
+                        await company_training.schedule_write(session, tenant_id, reason=reason)
+        await _settle(session, tenant_id, proposal_id, failed=None)
+
+
 async def draft_company_training(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
     tenant_id = UUID(str(payload["tenant_id"]))
     proposal_id = UUID(str(payload["proposal_id"]))
@@ -840,8 +864,7 @@ async def draft_company_training(ctx: dict[str, Any], payload: dict[str, Any]) -
     try:
         inputs = await _inputs(tenant_id, claim)
         if inputs is None:
-            async with tenant_session(tenant_id) as session:
-                await _settle(session, tenant_id, proposal_id, failed=None)
+            await _nothing_left(tenant_id, claim, proposal_id)
             log.info("company_training_no_material")
             return "no_material"
         business, documents, tenant_leg, quota_exhausted = inputs

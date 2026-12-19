@@ -223,6 +223,11 @@ async def record_consent(
             "ip": ip,
         },
     )
+    # The account's published knowledge waited for this to be found by meaning and across
+    # languages. Deferred: `kb.service` reaches this module through the agents it publishes.
+    from apps.api.kb.service import request_index
+
+    await request_index(session, tenant_id=tenant_id)
     return consent_id
 
 

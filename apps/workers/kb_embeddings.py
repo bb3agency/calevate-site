@@ -1,6 +1,7 @@
 """The embedding sweep: one vector beside every published knowledge chunk.
 
-WHY A SWEEP AND NOT AN ENQUEUE FROM `kb.service.publish_source`. `workers/kb_gloss.py`
+WHY A SWEEP UNDERNEATH. A publish asks for its own passages at once (`workers/kb_index.py`),
+and this is what makes that safe to lose. `workers/kb_gloss.py`
 settled this argument for the sibling job on the same table and the argument is unchanged: a
 cron that selects `embed_state = 'pending'` is SELF-HEALING in a way an enqueue is not — a
 lost job, a provider outage, a row projected by the migration's backfill, and a row written
@@ -190,8 +191,13 @@ _CLAIM_SQL: Final = (
     "ORDER BY c.id LIMIT :limit FOR UPDATE OF c SKIP LOCKED"
 )
 
+#: The same claim for one chunk whose batch was refused (`_embed_singly`).
+_CLAIM_ONE_SQL: Final = (
+    "SELECT id FROM kb_chunks WHERE id = :id AND is_active FOR UPDATE SKIP LOCKED"
+)
+
 #: The `set_aside` name for chunks the provider refused to embed.
-_SET_ASIDE_SWEEP: Final = "kb_embed"
+SET_ASIDE_SWEEP: Final = "kb_embed"
 
 #: `CAST(:vec AS vector)` because psycopg renders a Python list as a Postgres array, which
 #: the `vector` type will not accept; the type's own text form is the bracketed literal.
@@ -324,26 +330,26 @@ async def _embed_batch(
 
 
 async def _embed_singly(
-    session: AsyncSession,
-    *,
-    tenant_id: UUID,
-    claimed: list[_Claimed],
-    leg: chat.ChatLeg,
+    tenant_id: UUID, claimed: list[_Claimed], leg: chat.ChatLeg
 ) -> tuple[int, list[str], bool]:
     """A batch the provider refused, asked one chunk at a time: how many were stored, the
     chunks refused (now set aside), and whether to stop asking for this tenant this tick.
 
     The refusal names no input, so asking singly is how the chunk it was about is found and
-    set aside while the rest are bought. Asking costs nothing until the provider answers
-    (`_embed_batch` writes after the answer), so this runs inside the batch's transaction
-    with its claims still held; chunks not asked stay `pending`."""
+    set aside while the rest are bought. Each is claimed again in a transaction of its own:
+    recording what one cost holds the platform's one spend row (`billing/ai_quota`) until its
+    transaction ends, and nobody may wait for that across the next provider call."""
     stored = 0
     refusals = RefusalStreak()
     refused: list[str] = []
     stop = False
     for item in claimed:
         try:
-            stored += await _embed_batch(session, tenant_id=tenant_id, claimed=[item], leg=leg)
+            async with tenant_session(tenant_id) as session:
+                held = (await session.execute(text(_CLAIM_ONE_SQL), {"id": item.id})).first()
+                if held is None:
+                    continue
+                stored += await _embed_batch(session, tenant_id=tenant_id, claimed=[item], leg=leg)
         except httpx.HTTPStatusError as failure:
             if not chat.refused_this_input(failure):
                 raise
@@ -357,8 +363,90 @@ async def _embed_singly(
                 break
             continue
         refusals.answered()
-    await set_aside(_SET_ASIDE_SWEEP, refused, for_=REFUSED_INPUT_SET_ASIDE)
+    await set_aside(SET_ASIDE_SWEEP, refused, for_=REFUSED_INPUT_SET_ASIDE)
     return stored, refused, stop
+
+
+async def embed_tenant(
+    tenant_id: UUID, *, leg: chat.ChatLeg, limit: int, excluded: list[str]
+) -> int:
+    """Up to `limit` of one client's chunks given their vector, and how many were. A refused
+    chunk is added to `excluded`. RAISES a provider failure, with every batch before it kept."""
+    async with tenant_session(tenant_id) as session:
+        if not await account_content_may_reach_models(session, tenant_id=tenant_id):
+            return 0
+    embedded, remaining = 0, limit
+    while remaining > 0:
+        # ONE TRANSACTION PER BATCH, the claim included. A batch is paid for when the provider
+        # answers, and its vectors, states and `usage_events` rows must commit with it: a
+        # tenant-wide transaction let a LATER batch's failure roll an earlier, paid batch back.
+        # The claim stays inside so `SKIP LOCKED` still guards the rows until their result
+        # commits.
+        claimed: list[_Claimed] = []
+        try:
+            async with tenant_session(tenant_id) as session:
+                rows = (
+                    await session.execute(
+                        text(_CLAIM_SQL),
+                        {
+                            "limit": min(EMBED_BATCH, remaining),
+                            # The model and width THIS deployment embeds with; a `ready` row
+                            # not matching both is stale and re-claimed.
+                            "model": EMBEDDING_MODEL,
+                            "dim": EMBEDDING_DIMS,
+                            "set_aside": excluded,
+                        },
+                    )
+                ).all()
+                if not rows:
+                    break
+                claimed = [
+                    _Claimed(
+                        UUID(str(r[0])), str(r[1]), str(r[2]), None if r[3] is None else str(r[3])
+                    )
+                    for r in rows
+                ]
+                remaining -= len(claimed)
+                embedded += await _embed_batch(
+                    session, tenant_id=tenant_id, claimed=claimed, leg=leg
+                )
+        except httpx.HTTPStatusError as failure:
+            if not chat.refused_this_input(failure):
+                raise
+            stored, refused, stop = await _embed_singly(tenant_id, claimed, leg)
+            embedded += stored
+            excluded.extend(refused)
+            if stop:
+                break
+    return embedded
+
+
+async def ready_leg() -> chat.ChatLeg | str:
+    """Where vectors are bought, or the word for why none may be now."""
+    if not embedding_price_is_billable():
+        # NOT AN ALERT, and not an outage: it is a configuration state with a named action
+        # behind it, and alerting twice an hour on it is how an alert becomes noise. Nothing
+        # was bought, which is the whole point of checking here rather than at the ledger.
+        log.info("kb_embed_unpriced", extra={"model": EMBEDDING_MODEL})
+        return "unpriced"
+    leg = embedding_leg()
+    if leg is None:
+        # Tolerant boot (BACKEND-PATTERNS §2): a deployment with no Gemini key or no Google
+        # data-use attestation runs every other queue, and the Set up page says so.
+        log.info("kb_embed_no_provider")
+        return "no_provider"
+    if not await _column_can_hold_our_vectors():
+        return "width_mismatch"
+    async with untenanted_session() as session:
+        brake = await platform_brake_tripped(session)
+    if brake:
+        # The platform brake pauses dashboard AI on our key for every account, and every
+        # vector here is bought on that key. Read rather than raised (`caller_embeddings`'
+        # reason): a tripped brake is a ceiling working. Chunks stay `pending` and are
+        # embedded after the IST month rolls over or the brake is raised.
+        log.warning("kb_embed_brake_tripped")
+        return "brake_tripped"
+    return leg
 
 
 async def _column_can_hold_our_vectors() -> bool:
@@ -421,30 +509,9 @@ async def embed_knowledge_chunks(ctx: dict[str, Any]) -> str:
     ladder is a tick-wide failure — the worklist read — because retrying that is the only
     thing that could help.
     """
-    if not embedding_price_is_billable():
-        # NOT AN ALERT, and not an outage: it is a configuration state with a named action
-        # behind it, and alerting twice an hour on it is how an alert becomes noise. Nothing
-        # was bought, which is the whole point of checking here rather than at the ledger.
-        log.info("kb_embed_unpriced", extra={"model": EMBEDDING_MODEL})
-        return "unpriced"
-    leg = embedding_leg()
-    if leg is None:
-        # Tolerant boot (BACKEND-PATTERNS §2): a deployment with no Gemini key or no Google
-        # data-use attestation runs every other queue, and an operator already sees this at
-        # `/healthz/ready`.
-        log.info("kb_embed_no_provider")
-        return "no_provider"
-    if not await _column_can_hold_our_vectors():
-        return "width_mismatch"
-    async with untenanted_session() as session:
-        brake = await platform_brake_tripped(session)
-    if brake:
-        # The platform brake pauses dashboard AI on our key for every account, and every
-        # vector here is bought on that key. Read rather than raised (`caller_embeddings`'
-        # reason): a tripped brake is a ceiling working. Chunks stay `pending` and are
-        # embedded after the IST month rolls over or the brake is raised.
-        log.warning("kb_embed_brake_tripped")
-        return "brake_tripped"
+    leg = await ready_leg()
+    if isinstance(leg, str):
+        return leg
 
     try:
         tenants = await tenants_holding_knowledge()
@@ -463,66 +530,16 @@ async def embed_knowledge_chunks(ctx: dict[str, Any]) -> str:
     budget = MAX_CHUNKS_PER_TICK
     embedded = 0
     failed = 0
-    excluded = await set_aside_ids(_SET_ASIDE_SWEEP)
+    excluded = await set_aside_ids(SET_ASIDE_SWEEP)
     for tenant_id in tenants:
         if budget <= 0:
             break
         try:
-            async with tenant_session(tenant_id) as session:
-                allowed = await account_content_may_reach_models(session, tenant_id=tenant_id)
-            if not allowed:
-                continue
-            remaining = min(MAX_CHUNKS_PER_TENANT, budget)
-            while remaining > 0:
-                stop = False
-                # ONE TRANSACTION PER BATCH, the claim included. A batch is paid for when
-                # the provider answers, and its vectors, states and `usage_events` rows must
-                # commit with it: a tenant-wide transaction let a LATER batch's failure roll
-                # an earlier, paid batch back — spend off the books (hard rule 7) and bought
-                # again next tick. The claim stays inside so `SKIP LOCKED` still guards the
-                # rows until their result commits.
-                async with tenant_session(tenant_id) as session:
-                    rows = (
-                        await session.execute(
-                            text(_CLAIM_SQL),
-                            {
-                                "limit": min(EMBED_BATCH, remaining),
-                                # The model and width THIS deployment embeds with; a
-                                # `ready` row not matching both is stale and re-claimed.
-                                "model": EMBEDDING_MODEL,
-                                "dim": EMBEDDING_DIMS,
-                                "set_aside": excluded,
-                            },
-                        )
-                    ).all()
-                    if not rows:
-                        break
-                    claimed = [
-                        _Claimed(
-                            UUID(str(r[0])),
-                            str(r[1]),
-                            str(r[2]),
-                            None if r[3] is None else str(r[3]),
-                        )
-                        for r in rows
-                    ]
-                    budget -= len(claimed)
-                    remaining -= len(claimed)
-                    try:
-                        embedded += await _embed_batch(
-                            session, tenant_id=tenant_id, claimed=claimed, leg=leg
-                        )
-                        continue
-                    except httpx.HTTPStatusError as failure:
-                        if not chat.refused_this_input(failure):
-                            raise
-                    stored, refused, stop = await _embed_singly(
-                        session, tenant_id=tenant_id, claimed=claimed, leg=leg
-                    )
-                    embedded += stored
-                    excluded.extend(refused)
-                if stop:
-                    break
+            done = await embed_tenant(
+                tenant_id, leg=leg, limit=min(MAX_CHUNKS_PER_TENANT, budget), excluded=excluded
+            )
+            embedded += done
+            budget -= done
         except (httpx.HTTPError, TimeoutError) as failure:
             # The provider, for THIS batch. Its claims roll back, so those chunks stay
             # `pending` and the next tick picks them up — the correct
@@ -559,5 +576,7 @@ __all__ = [
     "MAX_CHUNKS_PER_TENANT",
     "MAX_CHUNKS_PER_TICK",
     "embed_knowledge_chunks",
+    "embed_tenant",
     "embedding_input",
+    "ready_leg",
 ]

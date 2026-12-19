@@ -1,11 +1,9 @@
 """T3 — hybrid retrieval over `kb_chunks` in the Postgres we already run (D-502).
 
-WHAT THIS SERVES AND WHAT IT MUST NOT. The dashboard copilot, and later CRM semantic search
-and caller memory — paths whose budget is seconds. **NOT the call.** `docs/evidence/
-kb-retrieval-bakeoff.md` §5.1 is binding: in-call retrieval stays T0 and the engine's own KB,
-and `tests/kb_tiers_test.py:156` pins `apps/voice-runtime`'s route inventory as an equality
-so a retrieval endpoint cannot appear on the audio path by accident. Nothing here is
-imported by voice-runtime.
+WHAT THIS SERVES. The dashboard copilot, CRM semantic search, and the search an agent makes on a
+call. The call buys the question's vector itself and runs a second search on the words alone,
+because a caller hears the wait (`worker/in_call_knowledge.py`). Nothing here is imported by
+voice-runtime, and `tests/kb_tiers_test.py` pins its routes so none appears there by accident.
 
 --------------------------------------------------------------------------------
 THE QUERY: ONE STATEMENT, TWO ARMS, RECIPROCAL RANK FUSION
@@ -108,10 +106,11 @@ from apps.api.retrieval.embedding import (
     ASSIST_FEATURE_KB_SEARCH,
     EMBEDDING_DIMS,
     EMBEDDING_MODEL,
-    embed_query_vector,
+    QuestionVector,
+    embed_question,
     vector_literal,
 )
-from apps.api.retrieval.query_terms import content, expanded
+from apps.api.retrieval.query_terms import content, expanded, native
 
 log = get_logger(__name__)
 
@@ -169,7 +168,8 @@ WITH scope AS (
     AND c.is_active
 ),
 dense AS (
-  SELECT id, row_number() OVER (ORDER BY embedding <=> CAST(:qvec AS vector)) AS rnk
+  SELECT id, row_number() OVER (ORDER BY embedding <=> CAST(:qvec AS vector)) AS rnk,
+         embedding <=> CAST(:qvec AS vector) AS distance
   FROM scope
   WHERE CAST(:qvec AS vector) IS NOT NULL AND embedding IS NOT NULL
     AND embed_model = :model AND embed_dim = :dim
@@ -202,7 +202,7 @@ fused AS (
   FROM (SELECT id, rnk FROM dense UNION ALL SELECT id, rnk FROM sparse) arms
   GROUP BY id
 )
-SELECT d.content, s.name, c.source_id, f.score
+SELECT d.content, s.name, c.source_id, f.score, (SELECT min(distance) FROM dense)
 FROM fused f
 JOIN scope c ON c.id = f.id
 JOIN kb_documents d ON d.id = c.document_id
@@ -272,17 +272,35 @@ class PgVectorRetriever:
         max_k=20,
     )
 
-    def __init__(self, session: AsyncSession, *, words_only: bool = False) -> None:
-        """`words_only` asks no model for the question's meaning and ranks on its words alone:
-        weaker, free, and answered in the time of one indexed read (the in-call search's
-        second answer, `worker/in_call_knowledge`)."""
+    def __init__(
+        self,
+        session: AsyncSession,
+        *,
+        words_only: bool = False,
+        asked: QuestionVector | None = None,
+        also: str = "",
+    ) -> None:
+        """What the in-call search does differently (`worker/in_call_knowledge`):
+
+        * `words_only` asks no model for the question's meaning and ranks on its words alone:
+          weaker, free, and answered in the time of one indexed read;
+        * `asked` is the question's vector, bought already;
+        * `also` is the caller's own words for what the question asks in English. They and the
+          Indian-language words for the question's English ones (`query_terms.native`) find a
+          passage written in the caller's language before it has its English line."""
         self._session = session
         self._words_only = words_only
+        self._asked = asked
+        self._also = also
+        self._meaning_lost = False
+        #: How far the nearest passage was from the question, 0 for the same; None when meaning
+        #: was not searched. Logged, to choose a cut-off from real questions.
+        self.best_distance: float | None = None
 
     async def _question_vector(self, request: RetrievalRequest) -> list[float] | None:
         """The question as a vector, metered under this surface's own feature name.
 
-        `retrieval/embedding.embed_query_vector` is the one implementation for every search
+        `retrieval/embedding.embed_question` is the one implementation for every search
         surface, and this method is now the thin place where THIS surface names itself. The
         price gate, the leg, the metering and the width check moved there when a second and
         third surface needed the identical four steps — three copies would have been three
@@ -290,12 +308,14 @@ class PgVectorRetriever:
         depends on: None on every failure, so the dense arm is skipped and the sparse arm
         still answers the client's own approved words.
         """
-        return await embed_query_vector(
+        found = self._asked or await embed_question(
             self._session,
             tenant_id=request.tenant_id,
             question=request.question,
             feature=ASSIST_FEATURE_KB_SEARCH,
         )
+        self._meaning_lost = found.failed
+        return found.vector
 
     async def retrieve(self, request: RetrievalRequest) -> RetrievalResult:
         """Hybrid RRF over this tenant's published chunks.
@@ -310,6 +330,9 @@ class PgVectorRetriever:
             require_tier(request.tier, provider=self)
 
         vector = None if self._words_only else await self._question_vector(request)
+        widened = expanded(f"{request.question} {self._also}")
+        if self._words_only or self._asked is not None:
+            widened = " ".join([widened, *native(request.question)])
         # `SET LOCAL`, inside the caller's transaction, for the pooled-connection reason in
         # the module docstring. It reverts at COMMIT or ROLLBACK whichever way this goes.
         await self._session.execute(text(f"SET LOCAL hnsw.ef_search = {_EF_SEARCH}"))
@@ -321,8 +344,8 @@ class PgVectorRetriever:
                     # The dense arm embeds the question as asked. The sparse arm ranks on its
                     # content words and may also match the English its Indian-language words
                     # stand for (`query_terms`).
-                    "question": content(request.question),
-                    "expanded": expanded(request.question),
+                    "question": content(f"{request.question} {self._also}"),
+                    "expanded": widened,
                     # The bracketed text form the `vector` type accepts —
                     # `embedding.vector_literal`, spelled once for every adapter that
                     # passes a question vector into a `text()` statement.
@@ -353,8 +376,10 @@ class PgVectorRetriever:
             )
             for row in rows
         )
+        self.best_distance = float(rows[0][4]) if rows and rows[0][4] is not None else None
         return RetrievalResult(
             passages=passages,
+            partial=self._meaning_lost,
             requested_tier=request.tier,
             served_tier="t3",
             unmet_capability=missing,

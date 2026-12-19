@@ -15,6 +15,7 @@ import { apiRequest, apiUpload, type Session, type UploadProgress } from "./clie
 import { queryKeys } from "./hooks";
 import { untilRefused } from "./queryRetry";
 import type { components } from "./schema";
+import { noteStillInScripts, type Removed } from "./stillInScripts";
 import { knowsKey } from "./teach";
 
 type Schemas = components["schemas"];
@@ -263,8 +264,11 @@ export function useDeleteUpload(session: Session) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: (uploadId: string) =>
-      apiRequest<void>(session, `/v1/kb/uploads/${uploadId}`, { method: "DELETE" }),
-    onSuccess: () => invalidateKnowledge(client, session),
+      apiRequest<Removed>(session, `/v1/kb/uploads/${uploadId}`, { method: "DELETE" }),
+    onSuccess: (done) => {
+      noteStillInScripts(client, session.orgSlug, done.still_in_scripts);
+      invalidateKnowledge(client, session);
+    },
   });
 }
 
@@ -305,7 +309,10 @@ export function useRemoveNote(session: Session) {
   return useMutation({
     mutationFn: (noteId: string) =>
       apiRequest<KbNote>(session, `/v1/kb/notes/${noteId}/remove`, { method: "POST" }),
-    onSuccess: () => invalidateNotes(client, session),
+    onSuccess: (note) => {
+      noteStillInScripts(client, session.orgSlug, note.still_in_scripts ?? []);
+      invalidateNotes(client, session);
+    },
   });
 }
 

@@ -129,9 +129,12 @@ async def request_recompile(session: AsyncSession, *, tenant_id: UUID) -> None:
     """Queue the re-splice of every agent, in the caller's transaction, and a lead-detail
     suggestion pass for each, since the facts say what the business sells (D-889)."""
     from apps.api.agents.field_suggestions import queue_account
+    from apps.api.agents.hot_facts import request_recompute
 
     await enqueue_outbox(session, job=RECOMPILE_JOB, payload={"tenant_id": str(tenant_id)})
     await queue_account(session, tenant_id=tenant_id)
+    # A fact that is pinned is not carried twice (`hot_facts.gather_candidates`).
+    await request_recompute(session, tenant_id=tenant_id)
 
 
 async def add_pinned(
@@ -298,14 +301,8 @@ async def recompile_agent(session: AsyncSession, *, tenant_id: UUID, agent_id: U
         if not await missing_from(session, None):
             return None
         from apps.api.agents.t0 import recompile_t0
-        from apps.api.kb.service import active_knowledge
 
-        return await recompile_t0(
-            session,
-            tenant_id=tenant_id,
-            agent_id=agent_id,
-            knowledge=await active_knowledge(session, tenant_id=tenant_id),
-        )
+        return await recompile_t0(session, tenant_id=tenant_id, agent_id=agent_id)
     body = await spliced_body(session, row[2])
     if body == row[2]:
         return None

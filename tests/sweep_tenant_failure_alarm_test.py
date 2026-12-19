@@ -146,7 +146,7 @@ async def test_knowledge_gloss_sweep_alarms_a_crashed_tenant(
     monkeypatch.setattr(kb_gloss, "tenants_holding_knowledge", _one_tenant)
     monkeypatch.setattr(kb_gloss, "set_aside_ids", _nothing_set_aside)
     monkeypatch.setattr(kb_gloss, "tenant_session", _crashing_tenant_session)
-    monkeypatch.setattr(kb_gloss, "_rekey_one_tenant", _no_rekey)
+    monkeypatch.setattr(kb_gloss, "rekey_tenant", _no_rekey)
 
     assert await kb_gloss.write_knowledge_glosses({}) == "translated=0 not_needed=0 rekeyed=0"
     assert raised == [("WORKER_TERMINAL", "kb_gloss_sweep_incomplete")]

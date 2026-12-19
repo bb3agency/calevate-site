@@ -1336,13 +1336,13 @@ class AgentVoiceNote(PKMixin, TimestampMixin, Base):
 
 
 class AgentHotFacts(PKMixin, TimestampMixin, Base):
-    """The facts one agent knew by heart (D-896), on the engine that kept business facts out
-    of the prompt. Nothing writes or reads it any more: the facts live in the prompt (D-1124),
-    and the table goes in the next release (hard rule 8).
+    """The facts one agent knows by heart, chosen from the client's live knowledge
+    (`agents/hot_facts.py`, D-1142) and spliced into its instructions at publish.
 
     One row per agent, replaced whole by each choice. `items` holds the chosen facts in
     rank order, each `{key, text, asks}`: the client's own approved words and a count, never
-    a caller's words. `digest` covers the items and the switch, so a choice that changes
+    a caller's words. `digest` covers the items and whether there is
+    anything to search, so a choice that changes
     nothing republishes nothing.
     """
 

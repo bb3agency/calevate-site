@@ -192,7 +192,7 @@ describe("Y6-02 what the reader did is said after it closes", () => {
   });
 
   it("says a thrown-away reading was thrown away after its panel closes", async () => {
-    await knowledge(OWNER, [PHOTO], { "DELETE /v1/kb/uploads/u2": null });
+    await knowledge(OWNER, [PHOTO], { "DELETE /v1/kb/uploads/u2": { still_in_scripts: [] } });
     fireEvent.click(await screen.findByRole("button", { name: "Read it and confirm" }));
     fireEvent.click(await screen.findByRole("button", { name: /throw this away/i }));
     fireEvent.click(await screen.findByRole("button", { name: "Throw it away" }));

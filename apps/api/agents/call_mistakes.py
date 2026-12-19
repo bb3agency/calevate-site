@@ -47,7 +47,7 @@ from whyb_shared.call_script import script_text
 from whyb_shared.cut_off import likely_cut_off_rows
 from whyb_shared.engine_scope import is_retired_handle
 
-from apps.api.agents import call_rules, mistake_fixes, speech_heal, turn_checks
+from apps.api.agents import call_rules, hot_facts, mistake_fixes, speech_heal, turn_checks
 from apps.api.agents.mistake_states import KindRun, agent_calls, returned_kinds
 from apps.api.core.alerting import alert
 from apps.api.core.errors import ProblemError
@@ -354,10 +354,10 @@ def lookup_mistakes(figures: LookupFigures) -> dict[str, int]:
 async def lookup_covered_topics(
     session: AsyncSession, *, call_id: UUID, agent_id: UUID
 ) -> frozenset[str]:
-    """The business topics the call's script already answers: the agent's live script (its
-    quick facts spliced in) and the script of the campaign or inbound line the call was on.
-    Matched with the gap detector's
-    own topic words, so the two never disagree about what a topic is."""
+    """The business topics the call's instructions already answer: the agent's live script (its
+    quick facts spliced in), the script of the campaign or inbound line the call was on, and
+    the facts known by heart (`hot_facts`). Matched with the gap detector's own topic words,
+    so the two never disagree about what a topic is."""
     context = await call_context(session, call_id=call_id, agent_id=agent_id)
     return detection.topics_in(context.known)
 
@@ -473,17 +473,26 @@ class CallContext:
 
 
 async def call_context(session: AsyncSession, *, call_id: UUID, agent_id: UUID) -> CallContext:
-    body = (
+    row = (
         await session.execute(
             text(
-                "SELECT pv.body FROM agents a LEFT JOIN prompt_versions pv "
+                "SELECT pv.body, a.tenant_id FROM agents a LEFT JOIN prompt_versions pv "
                 "ON pv.id = COALESCE(a.live_prompt_id, a.system_prompt_id) WHERE a.id = :a"
             ),
             {"a": agent_id},
         )
-    ).scalar()
+    ).first()
     holder = await holder_script(session, call_id)
-    texts = [str(body or ""), script_text(holder) if holder is not None else ""]
+    known = (
+        await hot_facts.carried_texts(session, tenant_id=row.tenant_id, agent_id=agent_id)
+        if row is not None
+        else ()
+    )
+    texts = [
+        str(row.body or "") if row is not None else "",
+        script_text(holder) if holder is not None else "",
+        *known,
+    ]
     return CallContext(
         known=" ".join(t for t in texts if t), waits=turn_checks.procedure_waits(holder)
     )

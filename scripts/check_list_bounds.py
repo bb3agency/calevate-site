@@ -780,6 +780,12 @@ BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
         by="`teach.questions.MAX_QUESTIONS` gap topics in the LIMIT plus at most three "
         "practice and setup questions."
     ),
+    "GET /v1/agents/{agent_id}/known-facts": BoundedByConstruction(
+        by=(
+            "facts by heart capped by the characters of `hot_facts_max_chars` (at most 12,000), "
+            "looked-up facts by `hot_facts.LOOKED_UP_SHOWN` in the read (D-1142)."
+        )
+    ),
     "GET /v1/agents/{agent_id}/voice-notes": BoundedByConstruction(
         by=(
             "active notes capped by `agents.voice_notes.MAX_ACTIVE_NOTES` under a per-agent "

@@ -33,6 +33,7 @@ token costs (`billing/rates.llm_inr_per_ktok` — the one door to `unit_cost_pai
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from typing import Final
 from uuid import UUID
 
@@ -189,34 +190,26 @@ def embedding_leg() -> ChatLeg | None:
     )
 
 
-async def embed_query_vector(
-    session: AsyncSession, *, tenant_id: UUID, question: str, feature: str
-) -> list[float] | None:
-    """One QUESTION as a vector, metered — or None, and then the dense arm is skipped.
+@dataclass(frozen=True, slots=True)
+class QuestionVector:
+    """What asking for one question's vector came to."""
 
-    **ONE IMPLEMENTATION FOR EVERY SEARCH SURFACE, and that is the point of it living here
-    rather than in an adapter.** Three surfaces now buy a question vector (knowledge, past
-    calls, leads) and every one of them has the same four obligations in the same order:
-    check the price BEFORE the provider is called, find the leg, meter what was bought
-    whether or not it was usable, and refuse a width the column cannot hold. Three copies
-    of that would be three places to get hard rule 7 right; they differ only in the
-    `feature` name the spend is filed under, which is therefore the only parameter.
+    #: None when there is none to search with.
+    vector: list[float] | None
+    #: What the provider counted, still to be recorded; None when it was not asked or did not say.
+    tokens: int | None = None
+    #: It was asked and gave nothing usable: an answer ranked without it is weaker than the next
+    #: one will be, so it is not kept (`retrieval/cache.put`).
+    failed: bool = False
 
-    **THE PRICE IS CHECKED BEFORE THE PROVIDER IS CALLED (hard rule 7).** Buying an
-    embedding this repository cannot price would either write a made-up `unit_cost_paid` on
-    an append-only row or record nothing at all; both are worse than answering from the
-    sparse arm. `embedding_price_is_billable` is total and never raises, so this is a branch
-    and not a failure.
 
-    Returning None on EVERY failure — no price, no leg, a provider error, a width the column
-    will not hold — is deliberate. A dashboard question is not the place to surface a
-    provider outage as an exception: the sparse arm still answers, the person still gets
-    rows, and the operator gets the log line.
+NO_VECTOR: Final = QuestionVector(vector=None)
 
-    HARD RULE 6: `feature` and an exception's TYPE, never the question and never a
-    provider's error body — which quotes the request, and the request is a person's own
-    words about their caller.
-    """
+
+async def question_leg(session: AsyncSession, *, tenant_id: UUID, feature: str) -> ChatLeg | None:
+    """Where this account's question may be sent to be embedded, or None when it may not be:
+    no attested price (hard rule 7, asked before the provider is), no key or data-use
+    attestation, an owner who has not turned Pip on, or the platform brake."""
     if not embedding_price_is_billable():
         log.info("query_embedding_unpriced", extra={"model": EMBEDDING_MODEL, "feature": feature})
         return None
@@ -232,6 +225,17 @@ async def embed_query_vector(
         # vector is bought on that key: the sparse arm answers alone until it clears.
         log.info("query_embedding_brake_tripped", extra={"feature": feature})
         return None
+    return leg
+
+
+async def buy_question_vector(
+    leg: ChatLeg, question: str, *, feature: str, timeout_s: float = EMBED_TIMEOUT_S
+) -> QuestionVector:
+    """One question as a vector. Needs no database session, so a call can wait on the provider
+    without holding a connection; what it spent goes to `record_question_vector`.
+
+    HARD RULE 6: `feature` and an exception's TYPE, never the question and never a provider's
+    error body, which quotes the request."""
     try:
         async with provider_health.watch("embeddings", chat.provider_of(leg), model=leg.wire_model):
             outcome = await gemini_native.embed(
@@ -239,28 +243,15 @@ async def embed_query_vector(
                 [question],
                 task="query",
                 dimensions=EMBEDDING_DIMS,
-                timeout_s=EMBED_TIMEOUT_S,
+                timeout_s=timeout_s,
             )
     except (httpx.HTTPError, TimeoutError) as failure:
         log.warning(
             "query_embedding_failed",
             extra={"feature": feature, **provider_health.failure_fields(failure)},
         )
-        return None
-
-    # METERED WHETHER OR NOT THE VECTOR IS USABLE. We paid for the turn; a refused width is
-    # our problem, not a discount. `tokens_out=0` is the truth about an embedding rather
-    # than a default — `usageMetadata` counts prompt tokens only.
-    if outcome.usage is not None:
-        await record_ai_assist_usage(
-            session,
-            tenant_id=tenant_id,
-            ref=new_assist_ref(),
-            tokens_in=outcome.usage.prompt_tokens,
-            tokens_out=0,
-            model=EMBEDDING_MODEL,
-            feature=feature,
-        )
+        return QuestionVector(vector=None, failed=True)
+    tokens = outcome.usage.prompt_tokens if outcome.usage is not None else None
     vector = outcome.vectors[0] if outcome.vectors else None
     if vector is None or len(vector) != EMBEDDING_DIMS:
         log.warning(
@@ -271,8 +262,56 @@ async def embed_query_vector(
                 "got": 0 if vector is None else len(vector),
             },
         )
-        return None
-    return list(vector)
+        return QuestionVector(vector=None, tokens=tokens, failed=True)
+    return QuestionVector(vector=list(vector), tokens=tokens)
+
+
+async def record_question_vector(
+    session: AsyncSession, *, tenant_id: UUID, bought: QuestionVector, feature: str
+) -> None:
+    """Meter it, usable or not: we paid for the turn. `tokens_out=0` is the truth about an
+    embedding rather than a default, because `usageMetadata` counts prompt tokens only.
+
+    It updates the platform's one row for the month (`billing/ai_quota`), so it waits for any
+    transaction that holds it: never in a transaction a caller is waiting on."""
+    if bought.tokens is None:
+        return
+    await record_ai_assist_usage(
+        session,
+        tenant_id=tenant_id,
+        ref=new_assist_ref(),
+        tokens_in=bought.tokens,
+        tokens_out=0,
+        model=EMBEDDING_MODEL,
+        feature=feature,
+    )
+
+
+async def embed_question(
+    session: AsyncSession, *, tenant_id: UUID, question: str, feature: str
+) -> QuestionVector:
+    """One QUESTION as a vector, metered, for a dashboard search. No vector means the dense arm
+    is skipped.
+
+    **ONE IMPLEMENTATION FOR EVERY DASHBOARD SEARCH** (knowledge, past calls, leads): they
+    differ only in the `feature` name the spend is filed under. A dashboard question is not the
+    place to surface a provider outage as an exception: the sparse arm still answers, and the
+    operator gets the log line."""
+    leg = await question_leg(session, tenant_id=tenant_id, feature=feature)
+    if leg is None:
+        return NO_VECTOR
+    bought = await buy_question_vector(leg, question, feature=feature)
+    await record_question_vector(session, tenant_id=tenant_id, bought=bought, feature=feature)
+    return bought
+
+
+async def embed_query_vector(
+    session: AsyncSession, *, tenant_id: UUID, question: str, feature: str
+) -> list[float] | None:
+    """`embed_question`'s vector alone, for a search that keeps no answer."""
+    return (
+        await embed_question(session, tenant_id=tenant_id, question=question, feature=feature)
+    ).vector
 
 
 #: The declared width of a projection's `embedding` column, read from the catalogue.
@@ -334,9 +373,15 @@ __all__ = [
     "EMBEDDING_MODEL",
     "EMBED_BATCH",
     "EMBED_TIMEOUT_S",
+    "NO_VECTOR",
+    "QuestionVector",
+    "buy_question_vector",
     "embed_query_vector",
+    "embed_question",
     "embedding_leg",
     "embedding_price_is_billable",
+    "question_leg",
+    "record_question_vector",
     "stored_vector_width",
     "vector_literal",
 ]

@@ -15,6 +15,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 import pytest
+from apps.api.agents import hot_facts
 from apps.api.core.errors import ProblemError
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.kb import service, store, uploads
@@ -164,8 +165,8 @@ async def test_a_note_removed_before_its_publish_ran_stays_removed() -> None:
 
 async def test_knowledge_added_before_the_agent_is_published_reaches_it_at_once() -> None:
     """A client fills in their knowledge before their agent's first publish. Knowledge is
-    the client's (D-689), so it goes live at once and the draft's T0 block carries it, so
-    its first publish already knows it."""
+    the client's (D-689), so it goes live at once and the draft carries it, so its first
+    publish already knows it."""
     tenant_id, agent_id = await _tenant_with_published_agent()
     tenant_id, agent_id = uuid.UUID(str(tenant_id)), uuid.UUID(str(agent_id))
     owner = await _member(tenant_id)
@@ -178,16 +179,8 @@ async def test_knowledge_added_before_the_agent_is_published_reaches_it_at_once(
     assert await _publish(tenant_id, created["id"]) == "published:v1"
     assert (await _source(tenant_id, created["id"])).is_active is True
     async with tenant_session(tenant_id) as session:
-        compiled = (
-            await session.execute(
-                text(
-                    "SELECT pv.compiled_t0_context FROM agents a JOIN prompt_versions pv "
-                    "ON pv.id = a.system_prompt_id WHERE a.id = :a"
-                ),
-                {"a": agent_id},
-            )
-        ).scalar()
-    assert "- Fees: " in str(compiled)
+        carried = await hot_facts.carried_texts(session, tenant_id=tenant_id, agent_id=agent_id)
+    assert carried
 
 
 async def test_a_refused_automatic_publish_goes_live_on_the_next_sweep(

@@ -243,7 +243,7 @@ async def test_the_gloss_sweep_stops_its_tenant_walk_at_its_budget(
     monkeypatch.setattr(kb_gloss, "background_leg", lambda *a, **k: object())
     monkeypatch.setattr(kb_gloss, "WalkBudget", lambda *a, **k: _spent())
     monkeypatch.setattr(kb_gloss, "tenants_holding_knowledge", _two)
-    monkeypatch.setattr(kb_gloss, "_rekey_one_tenant", _never)
+    monkeypatch.setattr(kb_gloss, "rekey_tenant", _never)
 
     await kb_gloss.write_knowledge_glosses({})
 

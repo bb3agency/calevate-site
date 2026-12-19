@@ -70,7 +70,14 @@ def pooled_client() -> httpx.AsyncClient:
     loop = asyncio.get_running_loop()
     client = _POOLED.get(loop)
     if client is None or client.is_closed:
-        client = httpx.AsyncClient(follow_redirects=False)
+        client = httpx.AsyncClient(
+            follow_redirects=False,
+            # httpx drops an idle connection after 5 s, and the questions callers ask are
+            # further apart than that: each would pay a new TLS handshake inside its wait.
+            limits=httpx.Limits(
+                max_connections=100, max_keepalive_connections=20, keepalive_expiry=60
+            ),
+        )
         _POOLED[loop] = client
     return client
 

@@ -187,6 +187,17 @@ def expansion(question: str) -> tuple[str, ...]:
     return tuple(out)
 
 
+def native(question: str) -> tuple[str, ...]:
+    """The native-script words for what the question asks in English, in a stable order: the
+    expansion the other way round, for a passage nobody has put into English yet."""
+    lexicon = _LEXICON()
+    have = set(words(question))
+    asked = {c for c, english in lexicon.concepts.items() if have.intersection(english)}
+    return tuple(
+        sorted(w for w, named in lexicon.exact.items() if named & asked and not _is_latin(w))
+    )
+
+
 def content(question: str) -> str:
     """The question without its Indian-language filler words (`FILLER_ENTRY`: particles,
     case endings and "is it there" words such as the romanised Hindi "ko", "hai", "kya").
@@ -214,5 +225,6 @@ __all__ = [
     "content",
     "expanded",
     "expansion",
+    "native",
     "words",
 ]

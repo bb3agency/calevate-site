@@ -40,6 +40,7 @@ import {
 import { AgentScripts } from "./AgentScripts";
 import { BusinessBasics, basicsCount, profileBasics } from "./BusinessBasics";
 import { Group, NoMatch, ROWS_IN_PANEL } from "./KnowledgeGroup";
+import { FindByMeaning, StillInScripts } from "./KnowledgeNotices";
 import { NotesList, noteTone } from "./NotesList";
 import { ProfileKnowledge, profileMatchCount } from "./ProfileKnowledge";
 import { factTopics } from "./TeachBox";
@@ -191,6 +192,8 @@ export function WhatItKnows({
           ) : null}
         </Panel>
       ) : null}
+      <StillInScripts />
+      <FindByMeaning />
       <Panel className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
         <div className="min-w-0 space-y-2">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -239,7 +242,7 @@ export function WhatItKnows({
           title="Facts and answers"
           count={other.length}
           hidden={filtered && shownOther.length === 0}
-          info={<p>Your agents look these up when a caller asks about them.</p>}
+          info={<p>Your agents answer from these. What does not fit in memory, they look up.</p>}
           status={<FactsStatus state={knows.data.facts_state} any={other.length > 0} />}
         >
           {other.length === 0 ? (

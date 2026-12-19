@@ -220,7 +220,6 @@ async def test_platform_rewrites_wait_for_an_owners_save_in_progress() -> None:
             session,  # type: ignore[arg-type]
             tenant_id=tenant_id,
             agent_id=agent_id,
-            knowledge=[],
         )
 
     for writer in (rewrite, recompile_pinned, recompile_t0):
@@ -260,19 +259,21 @@ async def test_a_first_save_expects_no_script() -> None:
         )
 
 
-async def test_a_recompile_keeps_the_script_structured_and_a_save_keeps_the_facts() -> None:
+async def test_a_recompile_keeps_the_script_structured_and_a_save_keeps_the_facts(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """A recompile used to drop `structured_script`, so the builder reopened a structured
     script as raw text holding the platform's facts block; and a builder save compiled the
     body without the block, taking the business's facts out of the agent."""
+
+    async def facts(*_: object, **__: object) -> list[str]:
+        return ["Hours: Open 9 to 6, Monday to Saturday."]
+
+    monkeypatch.setattr(t0, "profile_fact_lines", facts)
     tenant_id, agent_id = await _tenant()
     await _save(tenant_id, agent_id, CallScript(opening_line="Namaste!"))
     async with tenant_session(tenant_id) as session:
-        version = await t0.recompile_t0(
-            session,
-            tenant_id=tenant_id,
-            agent_id=agent_id,
-            knowledge=[t0.KnowledgeFact(name="Hours", text="Open 9 to 6, Monday to Saturday.")],
-        )
+        version = await t0.recompile_t0(session, tenant_id=tenant_id, agent_id=agent_id)
     assert version == 2
 
     async with tenant_session(tenant_id) as session:

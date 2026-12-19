@@ -443,7 +443,9 @@ async def test_rollback_still_applies_immediately_because_it_is_itself_an_apply(
     assert state.has_pending is False
 
 
-async def test_training_reaches_callers_behind_a_staged_script_without_applying_it() -> None:
+async def test_training_reaches_callers_behind_a_staged_script_without_applying_it(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """Training is a fast-lane field (§2b); a staged script edit shares the column the block
     is spliced into, so the draft is never applied by a recompile. The prompt is the only place
     the facts are, so the APPLIED script takes the new block and is published, and the draft
@@ -465,13 +467,18 @@ async def test_training_reaches_callers_behind_a_staged_script_without_applying_
     async with tenant_session(tenant_id) as session:
         await publish_agent(session, tenant_id=tenant_id, agent_id=agent_id)
 
+    facts = ["Fees: A consultation costs 500 rupees."]
+
+    async def _facts(*_: object, **__: object) -> list[str]:
+        return list(facts)
+
+    monkeypatch.setattr(t0, "profile_fact_lines", _facts)
     # Nothing staged: the recompile applies itself and reaches the engine.
     async with tenant_session(tenant_id) as session:
         first = await t0.recompile_t0(
             session,
             tenant_id=tenant_id,
             agent_id=agent_id,
-            knowledge=[t0.KnowledgeFact(name="Fees", text="A consultation costs 500 rupees.")],
         )
     assert first is not None
     assert "500 rupees" in engine._agents[ref].system_prompt, "the fast lane did not apply"
@@ -480,6 +487,7 @@ async def test_training_reaches_callers_behind_a_staged_script_without_applying_
     ).has_pending is False
 
     # Now a script edit is staged.
+    facts[:] = ["Hours: Open on Sundays from this month."]
     async with tenant_session(tenant_id) as session:
         await prompts.write_prompt_version(
             session,
@@ -493,7 +501,6 @@ async def test_training_reaches_callers_behind_a_staged_script_without_applying_
             session,
             tenant_id=tenant_id,
             agent_id=agent_id,
-            knowledge=[t0.KnowledgeFact(name="Hours", text="Open on Sundays from this month.")],
         )
 
     assert second is not None, "the recompile still minted a version"
@@ -528,7 +535,6 @@ async def test_training_reaches_callers_behind_a_staged_script_without_applying_
                 session,
                 tenant_id=tenant_id,
                 agent_id=agent_id,
-                knowledge=[t0.KnowledgeFact(name="Hours", text="Open on Sundays from this month.")],
             )
             is None
         )

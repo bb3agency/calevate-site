@@ -5,8 +5,8 @@ you take walk-ins, what does X cost — so the same normalised question recurs a
 repeat that never reaches the store is the only headroom this design can buy without
 knowing who wins the D-28 bake-off.
 
-The same look-up serves the dashboard and the agent's own knowledge search on a call
-(`worker/in_call_knowledge`), so a hit also shortens a caller's wait.
+The dashboard's look-ups are kept here. The search an agent makes on a call keeps the question's
+vector instead (`worker/in_call_knowledge`): the vector is the slow part, and it cannot go stale.
 
 **INVALIDATION IS THE HARD PART AND IT IS SOLVED STRUCTURALLY, NOT BY AN EVENT.** A stale
 cached answer after an owner corrects their opening hours is a WRONG ANSWER ON A LIVE CALL.
@@ -228,7 +228,7 @@ async def put(request: RetrievalRequest, *, epoch: str, result: RetrievalResult)
     caller still discloses the degradation on a hit. Dropping the flag on the way through a
     cache is exactly the silent no-op the port forbids.
     """
-    if result.is_empty():
+    if result.is_empty() or result.partial:
         return False
     payload = _CachedAnswer(
         passages=result.passages,

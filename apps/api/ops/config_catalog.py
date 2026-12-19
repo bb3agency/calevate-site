@@ -1244,6 +1244,23 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "On: a public page shows the platform's reply speed. Off: no public page does.",
         details="The admin Reply speed by language screen shows the figures either way.",
     ),
+    "hot_facts_enabled": _m(
+        "voice-engine",
+        "quality",
+        "Agents know the business's facts by heart",
+        "On: a client's knowledge sits in each agent's instructions. Off: each fact is looked up.",
+        _OWN_KEYS,
+        details="Answering from the instructions skips a search and a second pass of the model. "
+        "All of it goes in when it fits; otherwise what callers ask about most.",
+    ),
+    "hot_facts_max_chars": _m(
+        "voice-engine",
+        "quality",
+        "Most characters of facts known by heart",
+        "Caps what the facts known by heart add to a call's cost.",
+        _OWN_KEYS,
+        details="Each character is read again on every reply.",
+    ),
     # ---- telephony -------------------------------------------------------------------
     "number_provider": _m(
         "telephony",
@@ -1682,7 +1699,7 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "knowledge",
         "store",
         "Knowledge search store",
-        "Which store answers a knowledge lookup outside a call. Calls are not affected.",
+        "Which store answers a knowledge lookup on the dashboard. Calls always search our own.",
     ),
     "supermemory_base_url": _m(
         "knowledge",
@@ -3006,6 +3023,7 @@ CONTROL_HINTS: Final[dict[str, ControlHint]] = {
     "stopped_agent_silence_seconds": ControlHint(kind="duration", unit="seconds", help="3 to 30."),
     "plivo_orphan_grace_minutes": ControlHint(unit="minutes", help="5 to 120."),
     "plivo_queued_max_minutes": ControlHint(unit="minutes", help="1 to 14."),
+    "hot_facts_max_chars": ControlHint(unit="letters", help="0 to 12,000."),
     "in_call_knowledge_passages": ControlHint(unit="passages", help="1 to 10."),
     "in_call_knowledge_chars": ControlHint(unit="letters", help="500 to 8,000."),
     "own_loop_turn_detection": ControlHint(

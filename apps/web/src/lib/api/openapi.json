@@ -40069,6 +40069,88 @@
         "title": "KnowledgeGapOut",
         "type": "object"
       },
+      "KnownFactOut": {
+        "additionalProperties": false,
+        "properties": {
+          "asks": {
+            "title": "Asks",
+            "type": "integer"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "asks"
+        ],
+        "title": "KnownFactOut",
+        "type": "object"
+      },
+      "KnownFactsOut": {
+        "additionalProperties": false,
+        "properties": {
+          "budget_chars": {
+            "title": "Budget Chars",
+            "type": "integer"
+          },
+          "by_heart": {
+            "items": {
+              "$ref": "#/components/schemas/KnownFactOut"
+            },
+            "title": "By Heart",
+            "type": "array"
+          },
+          "calls_read": {
+            "title": "Calls Read",
+            "type": "integer"
+          },
+          "computed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Computed At"
+          },
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "looked_up": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Looked Up",
+            "type": "array"
+          },
+          "looked_up_total": {
+            "title": "Looked Up Total",
+            "type": "integer"
+          },
+          "used_chars": {
+            "title": "Used Chars",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "enabled",
+          "by_heart",
+          "looked_up",
+          "looked_up_total",
+          "used_chars",
+          "budget_chars",
+          "calls_read",
+          "computed_at"
+        ],
+        "title": "KnownFactsOut",
+        "type": "object"
+      },
       "KnownItemOut": {
         "additionalProperties": false,
         "properties": {
@@ -47554,6 +47636,13 @@
             ],
             "title": "State",
             "type": "string"
+          },
+          "still_in_scripts": {
+            "items": {
+              "$ref": "#/components/schemas/ScriptStillSaysOut"
+            },
+            "title": "Still In Scripts",
+            "type": "array"
           },
           "version": {
             "title": "Version",
@@ -60908,6 +60997,24 @@
         "title": "RememberedCallersOut",
         "type": "object"
       },
+      "RemovedOut": {
+        "additionalProperties": false,
+        "description": "What taking something off the agents could not change for the owner.",
+        "properties": {
+          "still_in_scripts": {
+            "items": {
+              "$ref": "#/components/schemas/ScriptStillSaysOut"
+            },
+            "title": "Still In Scripts",
+            "type": "array"
+          }
+        },
+        "required": [
+          "still_in_scripts"
+        ],
+        "title": "RemovedOut",
+        "type": "object"
+      },
       "RenameIn": {
         "additionalProperties": false,
         "properties": {
@@ -64242,6 +64349,35 @@
           "instruction"
         ],
         "title": "ScriptStep",
+        "type": "object"
+      },
+      "ScriptStillSaysOut": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "inbound_line",
+              "campaign"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "id",
+          "name"
+        ],
+        "title": "ScriptStillSaysOut",
         "type": "object"
       },
       "ScriptVariable": {
@@ -69607,6 +69743,7 @@
               "carrier",
               "stream_address",
               "callback_address",
+              "meaning_search",
               "price",
               "voices"
             ],
@@ -69654,11 +69791,16 @@
             "title": "Ok",
             "type": "boolean"
           },
+          "optional": {
+            "title": "Optional",
+            "type": "boolean"
+          },
           "panel": {
             "anyOf": [
               {
                 "enum": [
                   "data_use",
+                  "meaning_search",
                   "model_price",
                   "price",
                   "voices"
@@ -69688,7 +69830,8 @@
           "settings",
           "panel",
           "model",
-          "gives_address"
+          "gives_address",
+          "optional"
         ],
         "title": "SwitchCheckOut",
         "type": "object"
@@ -97242,6 +97385,46 @@
         "x-whyb-permission": "agents:read"
       }
     },
+    "/v1/agents/{agent_id}/known-facts": {
+      "get": {
+        "operationId": "known_facts_v1_agents__agent_id__known_facts_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "agent_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Agent Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KnownFactsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "What this agent knows by heart and what it looks up when asked",
+        "tags": [
+          "teach"
+        ],
+        "x-whyb-permission": "agents:read"
+      }
+    },
     "/v1/agents/{agent_id}/pending": {
       "get": {
         "description": "Backs the unsaved-changes banner and the voice picker. `agents:read`, not `agents:write`: this is the view that explains why an edit has not taken effect, so it must be readable by someone who may only look (D-22).\n\n`voice.configured` is the voice on our agent row; `voice.live` is what the engine was last sent. They differ until a publish, which is what `voice.republish_required` reports. A null `voice.live` on a published agent means we have no record of what it is holding \u2014 read it with `published`, and never as 'in sync'.",
@@ -117764,7 +117947,14 @@
           }
         ],
         "responses": {
-          "204": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RemovedOut"
+                }
+              }
+            },
             "description": "Successful Response"
           },
           "default": {
@@ -118583,7 +118773,14 @@
           }
         ],
         "responses": {
-          "204": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RemovedOut"
+                }
+              }
+            },
             "description": "Successful Response"
           },
           "default": {

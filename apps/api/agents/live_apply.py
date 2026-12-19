@@ -198,6 +198,7 @@ def platform_prompt_revision() -> str:
     from whyb_shared.call_script import (
         COLLECT_HEADER,
         ENDING_HEADER,
+        KNOWN_FACTS_LEAD,
         OPENING_HEADER,
         PRONOUNCE_LEAD,
         CallScript,
@@ -311,6 +312,8 @@ def platform_prompt_revision() -> str:
         )
         parts.append(compose_engine_prompt(cfg))
         parts.append(compose_engine_prompt(cfg.model_copy(update={"system_prompt": example_body})))
+    # An agent with nothing to search is told so in other words.
+    parts.append(compose_engine_prompt(cfg.model_copy(update={"knowledge_tool": None})))
     # Each language an agent can be stored in as the only one, staged ones included (a test
     # account's live agent may speak one): the primary's register examples and full pack are
     # composed for the primary alone, so with only the first language as primary a change to
@@ -321,6 +324,8 @@ def platform_prompt_revision() -> str:
         )
         for tag in built_language_tags()
     ]
+    # Spliced in with the client's facts at publish (`agents/hot_facts`).
+    parts.append(KNOWN_FACTS_LEAD)
     # Our call rules (D-850).
     parts += [CALL_INSTRUCTIONS, SCREEN_CALL_INSTRUCTIONS, COMPUTER_SCREEN_CALL_INSTRUCTIONS]
     # A script with an opening that greets the caller by name and title: the reference

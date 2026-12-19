@@ -87,11 +87,11 @@ function Setup({
   const done = engine.checks.filter((check) => check.ok).length;
   // Decided once: finishing a step must not fold it away under the hand that finished it.
   const asked = useSearchParams().get("step");
-  const [firstOpen] = useState(() => asked ?? engine.checks.find((check) => !check.ok)?.code);
+  const [firstOpen] = useState(() => asked ?? engine.checks.find((check) => !check.ok && !check.optional)?.code);
   useEffect(() => {
     if (asked !== null) goTo(asked);
   }, [asked]);
-  const next = engine.checks.find((check) => !check.ok);
+  const next = engine.checks.find((check) => !check.ok && !check.optional);
   const moving = state.run?.status === "running" || state.run?.status === "paused";
   const inUse = state.engines.find((other) => other.selected);
   return (
@@ -173,7 +173,9 @@ function Setup({
                   subtitle={check.ok ? undefined : check.missing}
                   status={
                     <span className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1.5">
-                      <StatusPill tone={check.ok ? "ok" : "warn"}>{check.ok ? "Done" : "To do"}</StatusPill>
+                      <StatusPill tone={check.ok ? "ok" : check.optional ? "neutral" : "warn"}>
+                        {check.ok ? "Done" : check.optional ? "Optional" : "To do"}
+                      </StatusPill>
                       <span aria-hidden className={`${SECONDARY_BUTTON_SM} pointer-events-none max-sm:hidden`}>
                         <span className="group-open:hidden">{check.ok ? "Open" : "Set up"}</span>
                         <span className="hidden group-open:inline">Close</span>

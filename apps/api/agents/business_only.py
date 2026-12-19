@@ -87,20 +87,15 @@ async def business_row(session: AsyncSession, *, tenant_id: UUID, agent: AgentRo
     The pinned facts and the [T0 FACTS] block come from the agent's applied body, as a line's
     do; an agent that has never had a body (a new one, before any profile or knowledge change
     compiled one) gets the block compiled now from the same reads `recompile_t0` uses."""
-    # Deferred: `agents/t0` and `kb/service` import `agents/service`, which imports this.
+    # Deferred: `agents/t0` imports `agents/service`, which imports this.
     from apps.api.agents.t0 import compile_block
-    from apps.api.kb.service import active_knowledge
     from apps.api.tenancy.business_profile import profile_fact_lines
 
     identity = f"{agent['name']}."
     source = agent.get("prompt")
     if block_of(source) is None:
-        compiled = compile_block(
-            facts=await profile_fact_lines(session, tenant_id=tenant_id),
-            knowledge=await active_knowledge(session, tenant_id=tenant_id),
-        )
-        if compiled.block:
-            source = splice_t0_block(source, compiled.block, identity=identity)
+        block = compile_block(await profile_fact_lines(session, tenant_id=tenant_id))
+        source = splice_t0_block(source, block, identity=identity)
     script = business_script(agent)
     body = with_knowledge_of(source, compile_call_script(script), identity=identity)
     row: dict[str, Any] = dict(agent)

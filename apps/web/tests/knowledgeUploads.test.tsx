@@ -639,7 +639,7 @@ describe("text a machine read is confirmed by a person before a caller hears it"
   it("lets the client throw a bad reading away, saying what that does", async () => {
     const { calls } = await renderKnowledge([photo], {
       [`/v1/kb/sources/${SOURCE_ID}/preview`]: CHUNKS,
-      [`DELETE /v1/kb/uploads/${UPLOAD_ID}`]: null,
+      [`DELETE /v1/kb/uploads/${UPLOAD_ID}`]: { still_in_scripts: [] },
     });
 
     await screen.findByText("Rates board");
@@ -765,7 +765,7 @@ describe("a row that moves on its own", () => {
 describe("removing a document, and reading the original", () => {
   it("says what removal does before doing it, and then does it", async () => {
     const { calls } = await renderKnowledge([upload({ is_live: true })], {
-      [`DELETE /v1/kb/uploads/${UPLOAD_ID}`]: null,
+      [`DELETE /v1/kb/uploads/${UPLOAD_ID}`]: { still_in_scripts: [] },
     });
 
     await screen.findByText("Price list.docx");

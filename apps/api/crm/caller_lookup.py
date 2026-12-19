@@ -13,6 +13,9 @@ the instructions (`call_script.substitute_variables`); `lead_name` is the script
 `preferred_language`; no prompt, script or greeting ever named them, so they filled nothing and are
 no longer read. One comes back as a key here together with the `{{key}}` that uses it.
 
+`booked_call_back`, the day and time of a call back this person is already promised, so an agent
+does not book a second one as if they were new (D-1142). It says when, never what about.
+
 `earlier_calls`, on an engine that keeps no caller memory and for an agent whose owner switched
 memory on and accepted its statement (D-1098): what our own calls with this person said.
 
@@ -36,7 +39,7 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.calling_window import IST
-from whyb_shared.engine import EARLIER_CALLS_VARIABLE, call_variable_value
+from whyb_shared.engine import CALL_BACK_VARIABLE, EARLIER_CALLS_VARIABLE, call_variable_value
 
 from apps.api.compliance.caller_memory import MEMORY_ON_SQL
 from apps.api.compliance.retention_defaults import CALLER_MEMORY_DAYS
@@ -114,6 +117,20 @@ async def earlier_calls(session: AsyncSession, *, agent_id: UUID, phone_e164: st
     return "; ".join(told)
 
 
+async def booked_call_back(session: AsyncSession, *, phone_e164: str) -> str:
+    """When this person is next promised a call back, in Indian time; empty when they are not."""
+    at = (
+        await session.execute(
+            text(
+                "SELECT min(requested_at) FROM scheduled_callbacks "
+                "WHERE phone_e164 = :p AND status = 'scheduled' AND requested_at > now()"
+            ),
+            {"p": phone_e164},
+        )
+    ).scalar()
+    return "" if at is None else f"{at.astimezone(IST):%a %d %b, %I:%M %p}"
+
+
 async def caller_variables(
     session: AsyncSession, *, agent_id: UUID, phone_e164: str, recall: bool = False
 ) -> dict[str, str]:
@@ -121,6 +138,9 @@ async def caller_variables(
     session's tenant (RLS scopes the read). `recall`: the engine keeps no caller memory, so an
     agent that remembers its callers is told here (`earlier_calls`)."""
     known = await _known_caller(session, agent_id=agent_id, phone_e164=phone_e164)
+    booked = await booked_call_back(session, phone_e164=phone_e164)
+    if booked:
+        known[CALL_BACK_VARIABLE] = booked
     if recall:
         told = await earlier_calls(session, agent_id=agent_id, phone_e164=phone_e164)
         if told:
@@ -150,6 +170,7 @@ async def _known_caller(
 __all__ = [
     "MAX_VALUES",
     "MAX_VALUE_CHARS",
+    "booked_call_back",
     "bounded",
     "caller_variables",
     "clean_name",

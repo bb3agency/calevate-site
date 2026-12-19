@@ -1,30 +1,14 @@
-"""The T0 compiler, and the recompile FLOWS §7 has always asked for.
+"""The T0 compiler: the business profile, compiled into every agent's instructions.
 
-TRD §6: "**T0 Compiled context (0ms):** hot facts compiled into the system prompt at
-agent-publish time; **regenerated on KB change**. Answers ~80% with zero retrieval."
-FLOWS §7 puts "T0 recompilation" between the version bump and the engine KB sync.
+TRD §6's T0 tier is what an agent answers from with no search. It has three parts, and each has
+one owner: this block, [T0 FACTS], is the client's one business profile
+(`tenancy/business_profile.fact_lines`, D-695); [QUICK FACTS] is what the owner pinned
+(`teach/pinned.py`); [KNOWN FACTS] is the published knowledge (`agents/hot_facts.py`, D-1142).
 
-The second half of that sentence was not code. The block was compiled once, by the
-admin wizard's intake step, and nothing rebuilt it when a client's
-knowledge was approved: `kb.publish_source` minted no prompt version and touched no
-prompt. So approving new knowledge changed what the agent could RETRIEVE (T3, inside
-the engine per D-33) and never what it knows at zero latency — the tier TRD §6 says
-answers ~80% of questions. A client watched a source go "live" and their agent kept
-quoting the price compiled at onboarding.
-
-**What the block is made of.** PROMPT-GUIDE §2 says [T0 FACTS] is "auto-generated from
-intake/KB", so it has two halves and each half has exactly one owner:
-
-    [T0 FACTS]
-    Hours: mon 09:30-18:00; sun closed          <- the business half (the profile)
-    Service: Root canal — ₹8000
-    Published knowledge:                        <- T0_KNOWLEDGE_MARKER
-    - Fees: A consultation costs 500 rupees.    <- the knowledge half (published sources)
-
-Both halves are compiled fresh on every recompile, from the client's one business
-profile (`tenancy/business_profile.fact_lines`, D-695) and its live knowledge. Every
-agent of the client therefore carries the same facts. Escalation numbers never reach the
-block: `fact_lines` does not read contacts.
+Until D-1142 this block also held a "Published knowledge:" half of 1,500 characters, which left a
+source out whole when it did not fit. A block that still carries one is recompiled without it by
+the next change or the half-hourly catch-up. Escalation numbers never reach the block:
+`fact_lines` does not read contacts.
 
 **A recompile is a NEW version, never an edit of the live one.** Same doctrine as
 `agents/prompts.py` and FLOWS §7's own rollback: `prompt_versions` is immutable
@@ -40,18 +24,10 @@ mini-suite), and a client pasting an FAQ is not that gate. The predicate is ther
 the same one `agents/prompts.py` uses: live agents are pushed, everything else keeps
 the new version on our side until someone deliberately publishes it.
 
-**What does not fit stays in our search.** PROMPT-GUIDE §2 says that when facts push past
-budget "they move to the knowledge base; that is the signal, not an invitation to trim
-guardrails". So the knowledge half is capped (`KNOWLEDGE_CHAR_BUDGET`) and a source that does
-not fit is skipped WHOLE rather than cut mid-sentence: the same source is projected into our
-search by the same publish, so what T0 drops is still answerable through `search_knowledge`
-— one look-up slower, not lost.
-Cutting a source in half would instead leave the agent reading out a truncated price.
 """
 
 from __future__ import annotations
 
-import re
 from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
@@ -76,88 +52,8 @@ from apps.api.tenancy.business_profile import profile_fact_lines
 
 log = get_logger(__name__)
 
-# ~1,500 characters of knowledge on top of the intake half, inside PROMPT-GUIDE §2's
-# ~2,500-token budget for the WHOLE prompt (identity, style, task flow, tools,
-# guardrails and wrap all come out of the same allowance, and Telugu costs more tokens
-# per character than English). A number, not a guess about tokens: the compiler has
-# characters and the budget is a ceiling, so it must be enforced in the unit it holds.
-KNOWLEDGE_CHAR_BUDGET = 1500
-
-_NOTES = "T0 recompiled from published knowledge (FLOWS §7)"
-_NOTES_APPLIED = "T0 recompiled onto the applied script while a script edit is staged"
-
-
-@dataclass(frozen=True, slots=True)
-class KnowledgeFact:
-    """One live knowledge source as the compiler needs it: a name and its text.
-
-    Deliberately not a row: the KB module owns what "live" means and hands this over
-    (`kb.service.active_knowledge`), so nothing in `agents/` queries `kb_sources` and
-    nothing in `kb/` knows the block's format.
-    """
-
-    name: str
-    text: str
-
-
-@dataclass(frozen=True, slots=True)
-class CompiledT0:
-    """The block plus what an operator would want in a log line: how much knowledge
-    reached T0 and how much was left to the engine's KB."""
-
-    block: str
-    sources: int
-    skipped: int
-
-
-def _one_line(value: str) -> str:
-    """Collapse to a single line of single spaces.
-
-    Two reasons, both structural rather than cosmetic. A knowledge line that contained
-    a newline could produce a line starting with `[` (client text, client formatting),
-    which both splicers read as the end of the T0 block. And a line that happened to
-    equal `T0_KNOWLEDGE_MARKER` would move the boundary between the two halves. One
-    source is one line, so neither is expressible.
-    """
-    return re.sub(r"\s+", " ", value).strip()
-
-
-def knowledge_line_prefix(name: str) -> str:
-    """`- <source name>: ` — the head of the line `knowledge_lines` writes for that source.
-
-    ONE SPELLING, for `T0_HEADER`'s reason. `retrieval/compiled_facts.py` has to map a line
-    of the compiled block back to the source it came from, in order to find that source's
-    English gloss, and it can only do that by recognising this prefix. A second module
-    re-deriving `f"- {name}: "` is how the block came to have two headers once
-    (`tests/t0_recompile_test.py` pins that pair for the same reason).
-
-    `_one_line` is applied here rather than by the caller so the two uses cannot disagree
-    about whitespace: a source named "Opening\n hours" produces one prefix, whichever side
-    asks for it.
-    """
-    return f"- {_one_line(name)}: "
-
-
-def knowledge_lines(facts: Sequence[KnowledgeFact]) -> tuple[list[str], int]:
-    """The knowledge half, capped. Returns (lines, sources skipped for space).
-
-    Whole sources only, in the order given, and the leading `- ` guarantees no line
-    can begin with `[` however a client names their source.
-    """
-    lines: list[str] = []
-    used = 0
-    skipped = 0
-    for fact in facts:
-        body = _one_line(fact.text)
-        if not body:
-            continue
-        line = f"{knowledge_line_prefix(fact.name)}{body}"
-        if used + len(line) > KNOWLEDGE_CHAR_BUDGET:
-            skipped += 1
-            continue
-        used += len(line)
-        lines.append(line)
-    return lines, skipped
+_NOTES = "Business facts recompiled (FLOWS §7)"
+_NOTES_APPLIED = "Business facts recompiled onto the applied script while a script edit is staged"
 
 
 def intake_half(block: str | None) -> list[str]:
@@ -165,20 +61,10 @@ def intake_half(block: str | None) -> list[str]:
     return intake_lines(block)
 
 
-def compile_block(*, facts: Sequence[str], knowledge: Sequence[KnowledgeFact]) -> CompiledT0:
-    """The business profile's lines + today's live knowledge → the block an agent carries.
-
-    Deterministic: the same profile and the same knowledge produce a byte-identical
-    result, which is what lets `recompile_t0` mint nothing when nothing changed (a prompt
-    version per click turns the history into noise and re-publishes a live agent for no
-    reason).
-    """
-    lines = [T0_HEADER, *facts]
-    knowledge_half, skipped = knowledge_lines(knowledge)
-    if knowledge_half:
-        lines.append(T0_KNOWLEDGE_MARKER)
-        lines.extend(knowledge_half)
-    return CompiledT0(block="\n".join(lines), sources=len(knowledge_half), skipped=skipped)
+def compile_block(facts: Sequence[str]) -> str:
+    """The business profile's lines as the block an agent carries. Deterministic, which is what
+    lets `recompile_t0` mint nothing when nothing changed."""
+    return "\n".join([T0_HEADER, *facts])
 
 
 @dataclass(frozen=True, slots=True)
@@ -251,10 +137,14 @@ async def recompile_t0(
     *,
     tenant_id: UUID,
     agent_id: UUID,
-    knowledge: Sequence[KnowledgeFact],
+    facts_changed: bool = False,
     created_by: UUID | None = None,
 ) -> int | None:
-    """Rebuild [T0 FACTS] from the live knowledge. Returns the new version, or None.
+    """Rebuild [T0 FACTS] from the business profile. Returns the new version, or None.
+
+    `facts_changed`: the known facts this agent is published with changed
+    (`hot_facts.refresh_agent`), so a published agent is republished even when its block is
+    the one it has.
 
     None means "nothing changed": the compiled block is byte-identical to the one the
     agent's active version already carries, and it carries the business's pinned facts, so no
@@ -268,18 +158,9 @@ async def recompile_t0(
     first would let a hand-edited prompt and its recorded block disagree, with the
     recompile choosing the copy the caller never heard.
 
-    Engine coherence, and its cost, stated plainly. A LIVE agent is re-published in the
-    SAME transaction, for the reason `agents/prompts.py` gives: facts that only land in
-    our database are a lie on the admin screen, and an engine failure must roll the new
-    version back with it. The caller (`kb.publish_source`) has by then already attached
-    the new documents to the engine, which is not transactional — so a prompt push that
-    fails aborts the whole publish and leaves the engine holding a copy no row of ours
-    mentions. That state is not silent: the next publish attempt finds it
-    (`kb.service._reconcile_engine_state`) and refuses with `kb_engine_out_of_sync`
-    rather than stacking a second copy. The alternative orderings are worse — pushing
-    the prompt BEFORE the KB sync means an agent quoting new facts from a source whose
-    attach was rolled back, which is exactly the "answer from either version"
-    divergence D-41's detach-then-attach exists to prevent.
+    A LIVE agent is re-published in the SAME transaction, for the reason `agents/prompts.py`
+    gives: facts that only land in our database are a lie on the admin screen, and an engine
+    failure must roll the new version back with it.
     """
     # Imported here: `teach/pinned` reaches this package through the script builder.
     from apps.api.teach.pinned import missing_from, spliced_body
@@ -287,24 +168,26 @@ async def recompile_t0(
     agent = await _agent_state(session, agent_id)
     previous = block_of(agent.body) or agent.compiled
     facts = await profile_fact_lines(session, tenant_id=tenant_id)
-    compiled = compile_block(facts=facts, knowledge=knowledge)
+    block = compile_block(facts)
     applied = (
         await _applied_script(session, agent_id)
         if agent.script_staged and is_published(agent.status)
         else None
     )
-    applied_behind = applied is not None and not _carries(applied[0], compiled.block)
+    applied_behind = applied is not None and not _carries(applied[0], block)
     # The pinned facts reach an agent when they change (`teach/pinned.recompile_agent`), so one
     # whose first prompt is written here, after they were pinned, has to be given them here.
     lacks_pinned = await missing_from(session, agent.body)
 
     if (
-        compiled.block == previous
+        block == previous
         and agent.body
-        and compiled.block in agent.body
+        and block in agent.body
         and not applied_behind
         and not lacks_pinned
     ):
+        if facts_changed and is_published(agent.status):
+            await publish_agent(session, tenant_id=tenant_id, agent_id=agent_id, take_calls=False)
         log.info("t0_unchanged", extra={"agent_id": str(agent_id)})
         return None
 
@@ -317,7 +200,7 @@ async def recompile_t0(
     # published, and the staged draft is put back on top with the block too, so Apply later
     # publishes both and nothing is lost.
     applies_now = not agent.script_staged
-    body = splice_t0_block(agent.body, compiled.block, identity=f"{agent.name}.")
+    body = splice_t0_block(agent.body, block, identity=f"{agent.name}.")
     if lacks_pinned:
         body = await spliced_body(session, body)
     if applied is not None and applied_behind:
@@ -325,10 +208,10 @@ async def recompile_t0(
             session,
             tenant_id=tenant_id,
             agent_id=agent_id,
-            body=splice_t0_block(applied[0], compiled.block, identity=f"{agent.name}."),
+            body=splice_t0_block(applied[0], block, identity=f"{agent.name}."),
             notes=_NOTES_APPLIED,
             created_by=created_by,
-            compiled_t0_context=compiled.block,
+            compiled_t0_context=block,
             structured_script=_structure_to_carry(applied[1]),
             apply_live=True,
         )
@@ -344,7 +227,7 @@ async def recompile_t0(
         body=body,
         notes=_NOTES,
         created_by=created_by,
-        compiled_t0_context=compiled.block,
+        compiled_t0_context=block,
         # The client's script is unchanged by a recompile, so its authored structure is
         # carried forward; dropping it reopened every structured script in the builder as
         # raw text holding the platform's facts block. A raw-mode script is the exception:
@@ -353,22 +236,19 @@ async def recompile_t0(
         apply_live=applies_now,
     )
 
-    live = is_published(agent.status) and (applies_now or applied_behind)
+    live = is_published(agent.status) and (applies_now or applied_behind or facts_changed)
     if live:
         # Where the agent is: what it knows changed, not its engine (D-1097).
         await publish_agent(session, tenant_id=tenant_id, agent_id=agent_id, take_calls=False)
 
     # Ids and counts only: the block is the client's own prices, staff names and FAQ
-    # answers (hard rule 6). `chars` is what an operator needs to see the budget being
-    # approached; `skipped` is what tells them facts are living at T3 instead of T0.
+    # answers (hard rule 6).
     log.info(
         "t0_recompiled",
         extra={
             "agent_id": str(agent_id),
             "prompt_version": version,
-            "sources": compiled.sources,
-            "skipped": compiled.skipped,
-            "chars": len(compiled.block),
+            "chars": len(block),
             "live": live,
             "staged_behind_script": agent.script_staged,
         },
@@ -377,16 +257,11 @@ async def recompile_t0(
 
 
 __all__ = [
-    "KNOWLEDGE_CHAR_BUDGET",
     "T0_HEADER",
     "T0_KNOWLEDGE_MARKER",
-    "CompiledT0",
-    "KnowledgeFact",
     "block_of",
     "compile_block",
     "intake_half",
-    "knowledge_line_prefix",
-    "knowledge_lines",
     "recompile_t0",
     "splice_t0_block",
 ]

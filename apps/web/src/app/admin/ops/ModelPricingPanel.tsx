@@ -279,6 +279,20 @@ export function ModelPriceForCalls({
   );
 }
 
+/** The encoder's price on its own, for the set-up step that needs it (D-1142). */
+export function EmbeddingPrices({
+  access,
+}: {
+  access: { allowed: boolean; reason: string | null };
+}) {
+  const query = useModelPrices();
+  if (query.error !== null && !query.data) {
+    return <ProblemNotice error={query.error} onRetry={() => void query.refetch()} />;
+  }
+  if (!query.data) return <Skeleton rows={2} label="Reading the price" />;
+  return <EmbeddingPricesSection rows={query.data.embedding_prices} access={access} />;
+}
+
 /** The one-line "can customers use this?" verdict, and the tone it renders in. */
 function verdict(price: ModelPrice): {
   label: string;

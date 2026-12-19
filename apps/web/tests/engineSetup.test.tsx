@@ -548,3 +548,50 @@ describe("the engine set-up page", () => {
     expect(button.disabled).toBe(true);
   });
 });
+
+describe("a step worth doing that holds nothing back", () => {
+  it("is marked optional, is never what comes next, and opens both of its forms", async () => {
+    const engines = ready().engines.map((engine) =>
+      engine.engine === "pipecat"
+        ? {
+            ...engine,
+            checks: [
+              ...engine.checks,
+              {
+                code: "meaning_search" as const,
+                label: "Agents find answers by meaning",
+                ok: false,
+                missing: "The price of Gemini embeddings is not recorded yet, so agents search by words alone.",
+                credentials: [],
+                settings: [],
+                panel: "meaning_search" as const,
+                model: null,
+                gives_address: false,
+                optional: true,
+              },
+            ],
+          }
+        : engine,
+    );
+    await open({
+      "/v1/ops/engine-switch": { ...ready(), engines },
+      "/v1/ops/engine-switch/preview?to=pipecat": SWITCH_PREVIEW,
+      [`${BASE}/voices`]: SETUP_VOICES,
+      [`${BASE}/agents`]: { agents: [] },
+      "/v1/ops/model-prices": {
+        as_of: "2026-12-02T10:00:00Z",
+        prices: [],
+        tts_prices: [],
+        embedding_prices: [],
+      },
+      "/v1/ops/dashboard-data-use": { providers: [] },
+    });
+    const step = (await screen.findByText("Agents find answers by meaning")).closest("details")!;
+    expect(within(step).getByText("Optional")).toBeTruthy();
+    expect(screen.queryByText("Next:", { exact: false })).toBeNull();
+    fireEvent.click(step.querySelector("summary")!);
+    expect(await within(step).findByText(/Calls work without this/)).toBeTruthy();
+    expect(await within(step).findByText("Knowledge indexing prices")).toBeTruthy();
+    expect(await within(step).findByText("Dashboard AI data-use")).toBeTruthy();
+  });
+});

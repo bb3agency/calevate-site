@@ -2,13 +2,12 @@
 
 TRD §6: *"**T0 Compiled context (0ms):** hot facts compiled into the system prompt at
 agent-publish time; regenerated on KB change. Answers ~80% with zero retrieval."* And
-`docs/TRD.md:948`: *"the honest statement of the shipped system is: in-call retrieval is T0
-and nothing else"*. Verified in code before this adapter was written: `apps/api/agents/t0.py`
-compiles the block and stamps it on a NEW `prompt_versions` row, `tenancy/business_profile.py`
-compiles the business half, and `tests/kb_tiers_test.py` pins both.
+the agent's instructions hold it in two parts: the [T0 FACTS] block, compiled from the business
+profile and stamped on a `prompt_versions` row (`apps/api/agents/t0.py`), and the facts it knows
+by heart from the client's published knowledge (`apps/api/agents/hot_facts.py`).
 
-So this adapter retrieves nothing new. It reads the block that is ALREADY the agent's
-answer sheet and picks the lines that bear on the question. That is worth building because
+So this adapter retrieves nothing new. It reads what is ALREADY the agent's answer sheet and
+picks the lines that bear on the question. That is worth building because
 the block is not addressable today from anywhere except the prompt itself: the dashboard
 copilot, which answers a client's questions about their own account, could not tell them
 what their agent says about their own refund policy.
@@ -80,9 +79,10 @@ from whyb_shared.retrieval import (
     RetrievalResult,
 )
 
-from apps.api.agents.t0 import T0_HEADER, T0_KNOWLEDGE_MARKER, knowledge_line_prefix
-from apps.api.kb.gloss import SCRIPT_OTHER, dominant_script, gloss_applies
-from apps.api.kb.service import live_glosses
+from apps.api.agents import hot_facts
+from apps.api.agents.t0 import T0_HEADER, T0_KNOWLEDGE_MARKER
+from apps.api.kb.gloss import gloss_applies
+from apps.api.kb.service import live_chunks
 from apps.api.retrieval.capabilities import require_tier
 from apps.api.retrieval.query_terms import WORD, content, expansion
 
@@ -266,44 +266,36 @@ class CompiledFactsRetriever:
                 },
             )
         ).all()
-        return [(UUID(str(r[0])), str(r[1]), str(r[2])) for r in rows]
+        return [
+            (
+                UUID(str(r[0])),
+                str(r[1]),
+                "\n".join(
+                    [
+                        str(r[2]),
+                        *await hot_facts.carried_texts(
+                            self._session, tenant_id=request.tenant_id, agent_id=UUID(str(r[0]))
+                        ),
+                    ]
+                ),
+            )
+            for r in rows
+        ]
 
-    async def _glosses(self, request: RetrievalRequest) -> tuple[tuple[str, str], ...]:
-        """((line prefix, gloss), ...) for the tenant's live sources that have a gloss.
+    async def _keys(self, request: RetrievalRequest) -> dict[str, hot_facts.SearchKey]:
+        """What finds each fact known by heart besides its own words.
 
-        One set for every agent: knowledge is the tenant's (D-689), so the same knowledge
-        line appears in every agent's block and the same gloss serves each of them.
-
-        Keyed by the LINE PREFIX rather than by the source name, and built through
-        `agents/t0.knowledge_line_prefix` rather than by re-spelling `f"- {name}: "`, so the
-        one string that joins a compiled line back to the source it came from has one
-        author. A prefix match is exact where splitting on the first `": "` is not: a source
-        a client named "Hours: weekday" produces a line with two colons, and the naive split
-        would silently hand that source's gloss to nobody.
-
-        `kb.service.live_glosses` is asked rather than `kb_documents` read here, for the
-        reason the module docstring gives about the block: this adapter must not re-derive
-        what is approved and live.
-
-        THE READ IS SKIPPED ENTIRELY when the question carries no script of its own — a
-        price ("8000?"), a code, a date. `gloss_applies` would shut the gate on every line
-        of every agent for such a question, so the query could only ever be paid for and
-        then ignored. Decided from the QUESTION rather than from the rows, so the saving
-        costs nothing to evaluate.
-        """
-        if dominant_script(request.question) == SCRIPT_OTHER:
-            return ()
-        return tuple(
-            (knowledge_line_prefix(name), gloss)
-            for name, gloss in await live_glosses(self._session, tenant_id=request.tenant_id)
-        )
+        One set for every agent: knowledge is the tenant's (D-689). `kb.service.live_chunks` is
+        asked rather than `kb_documents` read here: this adapter must not re-derive what is
+        approved and live."""
+        return hot_facts.search_keys(await live_chunks(self._session, tenant_id=request.tenant_id))
 
     @staticmethod
     def _gloss_score(
         question_tokens: frozenset[str],
         question: str,
         line: str,
-        glosses: tuple[tuple[str, str], ...],
+        key: hot_facts.SearchKey | None,
     ) -> float:
         """This line's score through its English gloss, or 0.0 when the gate is shut.
 
@@ -318,12 +310,9 @@ class CompiledFactsRetriever:
         outcome for ranking, and giving them three shapes would put two arms of dead code
         on the hot path of the only tier this product serves.
         """
-        if not glosses or not gloss_applies(question=question, passage=line):
+        if key is None or key.gloss is None or not gloss_applies(question=question, passage=line):
             return 0.0
-        for prefix, gloss in glosses:
-            if line.startswith(prefix):
-                return score_line(question_tokens, gloss)
-        return 0.0
+        return score_line(question_tokens, key.gloss)
 
     async def retrieve(self, request: RetrievalRequest) -> RetrievalResult:
         """Rank the live agents' compiled fact lines against the question.
@@ -346,7 +335,7 @@ class CompiledFactsRetriever:
         # is asked too.
         extra = expansion(request.question)
         widened = question_tokens | tokens(" ".join(extra)) if extra else frozenset()
-        glosses = await self._glosses(request)
+        keys = await self._keys(request)
         scored: list[tuple[float, Passage]] = []
         # ONE PASSAGE PER LINE. Every agent's block carries the tenant's knowledge half
         # (D-689), so a tenant-wide question would otherwise get the same published fact
@@ -368,9 +357,10 @@ class CompiledFactsRetriever:
                 if line in seen:
                     continue
                 seen.add(line)
+                key = keys.get(line)
                 score = max(
-                    score_line(question_tokens, line),
-                    self._gloss_score(question_tokens, request.question, line, glosses),
+                    score_line(question_tokens, f"{key.source} {line}" if key else line),
+                    self._gloss_score(question_tokens, request.question, line, key),
                 ) + _EXPANSION_WEIGHT * score_line(widened, line)
                 if score > 0.0:
                     passage = Passage(text=line[:4000], provenance=provenance, score=score)
@@ -413,8 +403,14 @@ class CompiledFactsRetriever:
                 text(
                     "SELECT count(*), coalesce(md5(string_agg("
                     f"  CAST(a.id AS text) || '=' || CAST({_SPOKEN_PROMPT} AS text) "
-                    "  || '=' || a.name, ',' ORDER BY a.id)), '') "
+                    # The facts known by heart are chosen apart from the version they are
+                    # published with, and follow the live knowledge (`hot_facts`).
+                    "  || '=' || a.name || '=' || coalesce(h.digest, ''), ',' ORDER BY a.id)), '') "
+                    "|| ':' || (SELECT count(*) || ':' || coalesce(extract(epoch FROM "
+                    "  max(s.updated_at)) * 1000000, 0) FROM kb_sources s "
+                    "  WHERE s.tenant_id = :tid AND s.is_active) "
                     f"FROM agents a JOIN prompt_versions pv ON pv.id = {_SPOKEN_PROMPT} "
+                    "LEFT JOIN agent_hot_facts h ON h.agent_id = a.id "
                     "WHERE a.tenant_id = :tid AND a.status = 'live' "
                     # `_live_blocks`' predicate exactly, casts included: the epoch must
                     # stamp the scope the answer came from.

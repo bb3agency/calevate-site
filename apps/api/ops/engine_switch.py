@@ -55,6 +55,7 @@ from apps.api.engine.own_stack import missing_own_keys
 from apps.api.ops.model_pricing import in_call_permitted_providers
 from apps.api.ops.trial_number import trial_number_held
 from apps.api.reliability.service import enqueue_outbox
+from apps.api.retrieval.embedding import embedding_leg, embedding_price_is_billable
 
 log = get_logger(__name__)
 
@@ -77,11 +78,12 @@ CheckCode = Literal[
     "carrier",
     "stream_address",
     "callback_address",
+    "meaning_search",
     "price",
     "voices",
 ]
 #: A check whose fix is more than keys and settings, with a panel of its own on the set-up page.
-CheckPanel = Literal["data_use", "model_price", "price", "voices"]
+CheckPanel = Literal["data_use", "meaning_search", "model_price", "price", "voices"]
 RunStatus = Literal["running", "paused", "done", "cancelled"]
 
 
@@ -103,6 +105,8 @@ class Check:
     model: str | None = None
     #: The phone carrier needs our answer address pasted into its own console.
     gives_address: bool = False
+    #: Worth doing and never in the way: the engine runs calls without it.
+    optional: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -113,7 +117,7 @@ class EngineReadiness:
 
     @property
     def ready(self) -> bool:
-        return all(check.ok for check in self.checks)
+        return all(check.ok or check.optional for check in self.checks)
 
 
 def switchable_engines() -> tuple[EngineName, ...]:
@@ -224,7 +228,9 @@ def require_switchable(engine: EngineName) -> None:
 def require_ready(found: EngineReadiness) -> None:
     """Refuse an act that needs the engine ready, naming everything still missing."""
     if not found.ready:
-        missing = " ".join(c.missing for c in found.checks if not c.ok and c.missing)
+        missing = " ".join(
+            c.missing for c in found.checks if not c.ok and c.missing and not c.optional
+        )
         raise ProblemError.business_rule(
             "engine_not_ready",
             f"{found.label} is not ready: {missing}",
@@ -258,6 +264,30 @@ def _model_check(cfg: Settings) -> Check:
         settings=("in_call_model_default",),
         panel="model_price",
         model=model,
+    )
+
+
+def _meaning_check(cfg: Settings) -> Check:
+    """Can an agent find an answer said in other words, or in another language? Optional: without
+    it a call's search goes by words alone (`worker/in_call_knowledge`), so it never holds a
+    switch back, and it is named here because nothing else would say so."""
+    priced = embedding_price_is_billable()
+    ok = priced and embedding_leg() is not None
+    missing = None
+    if not ok:
+        missing = (
+            "The price of Gemini embeddings is not recorded yet, so agents search by words alone."
+            if not priced
+            else "Searching by meaning needs the Gemini key and the dashboard data use confirmed, "
+            "so agents search by words alone."
+        )
+    return Check(
+        "meaning_search",
+        "Agents find answers by meaning",
+        ok=ok,
+        missing=missing,
+        panel="meaning_search",
+        optional=True,
     )
 
 
@@ -351,6 +381,7 @@ async def readiness(session: AsyncSession, engine: EngineName) -> EngineReadines
             )
         )
         checks.append(_model_check(cfg))
+        checks.append(_meaning_check(cfg))
 
     addresses_ok = cfg.app_env == "local" or (
         is_public_callback_base(cfg.webhook_base_url)

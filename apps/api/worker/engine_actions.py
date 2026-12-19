@@ -547,7 +547,11 @@ async def engine_action(
         # Before the call is read back: it writes nothing, tells only what this business has
         # published, and every moment of it is a caller waiting.
         return JSONResponse(
-            await search_knowledge(tenant_id=route.tenant_id, question=args.get("question") or "")
+            await search_knowledge(
+                tenant_id=route.tenant_id,
+                question=args.get("question") or "",
+                caller_words=args.get("caller_words") or "",
+            )
         )
     if tool == HANDOFF:
 
