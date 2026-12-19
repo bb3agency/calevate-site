@@ -35,7 +35,7 @@ JOB_NAME: Final = RECOMPUTE_JOB
 
 #: The daily sweep's IST firing time (`apps/workers/settings.py`).
 SWEEP_HOUR: Final = 4
-SWEEP_MINUTE: Final = 3
+SWEEP_MINUTE: Final = 21
 
 _AGENTS: Final = (
     "SELECT id FROM agents WHERE deleted_at IS NULL AND status <> 'archived' "

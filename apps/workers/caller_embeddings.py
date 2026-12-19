@@ -211,6 +211,13 @@ SELECT c.subject_id, c.idx FROM caller_chunks c
  LIMIT :limit FOR UPDATE OF c SKIP LOCKED
 """
 
+#: The same claim for one chunk whose batch was refused (`_embed_singly`).
+_CLAIM_ONE_SQL: Final = """
+SELECT 1 FROM caller_chunks
+ WHERE subject_kind = :kind AND subject_id = :sid AND idx = :idx AND scrubbed_at IS NULL
+ FOR UPDATE SKIP LOCKED
+"""
+
 #: NEWEST FIRST, unlike every other sweep in this repository, and it is a decision rather
 #: than an oversight. Retention sweeps go oldest-first because the oldest row is the one
 #: whose deadline is nearest. This is the opposite kind of job: a backlog of two years of
@@ -396,7 +403,7 @@ def _set_aside_key(kind: str, key: ChunkKey) -> str:
 
 
 async def _embed_singly(
-    session: AsyncSession,
+    tenant_id: UUID,
     *,
     projection: CallerProjection,
     keys: list[ChunkKey],
@@ -404,14 +411,25 @@ async def _embed_singly(
 ) -> tuple[int, list[str], bool]:
     """A batch the provider refused, asked one chunk at a time, for `kb_embeddings.
     _embed_singly`'s reason: how many were stored, the chunks refused (now set aside), and
-    whether to stop asking for this tenant this tick."""
+    whether to stop asking for this tenant this tick.
+
+    Each chunk is claimed and stored in its own transaction: storing one writes the month's
+    single platform spend row, whose lock is held until the transaction ends, and nobody may
+    wait for that across the next provider call."""
     stored = 0
     refusals = RefusalStreak()
     refused: list[str] = []
     stop = False
     for key in keys:
         try:
-            stored += await _embed_claimed(session, projection=projection, keys=[key], leg=leg)
+            async with tenant_session(tenant_id) as session:
+                held = await session.execute(
+                    text(_CLAIM_ONE_SQL),
+                    {"kind": projection.subject_kind, "sid": key[0], "idx": key[1]},
+                )
+                if held.first() is None:
+                    continue
+                stored += await _embed_claimed(session, projection=projection, keys=[key], leg=leg)
         except httpx.HTTPStatusError as failure:
             if not chat.refused_this_input(failure):
                 raise
@@ -459,39 +477,38 @@ async def _sweep_tenant(
         async with tenant_session(tenant_id) as session:
             tally.projected += await _discover(session, tenant_id=tenant_id, projection=projection)
         while allowed and remaining > 0:
-            stop = False
-            async with tenant_session(tenant_id) as session:
-                rows = (
-                    await session.execute(
-                        text(_CLAIM_SQL),
-                        {
-                            "kind": projection.subject_kind,
-                            "limit": min(EMBED_BATCH, remaining),
-                            # The model and width THIS deployment embeds with; a `ready`
-                            # row not matching both is stale and re-claimed.
-                            "model": EMBEDDING_MODEL,
-                            "dim": EMBEDDING_DIMS,
-                            "set_aside": excluded,
-                        },
-                    )
-                ).all()
-                if not rows:
-                    break
-                keys: list[ChunkKey] = [(UUID(str(row[0])), int(row[1])) for row in rows]
-                remaining -= len(keys)
-                try:
+            try:
+                async with tenant_session(tenant_id) as session:
+                    rows = (
+                        await session.execute(
+                            text(_CLAIM_SQL),
+                            {
+                                "kind": projection.subject_kind,
+                                "limit": min(EMBED_BATCH, remaining),
+                                # The model and width THIS deployment embeds with; a `ready`
+                                # row not matching both is stale and re-claimed.
+                                "model": EMBEDDING_MODEL,
+                                "dim": EMBEDDING_DIMS,
+                                "set_aside": excluded,
+                            },
+                        )
+                    ).all()
+                    if not rows:
+                        break
+                    keys: list[ChunkKey] = [(UUID(str(row[0])), int(row[1])) for row in rows]
+                    remaining -= len(keys)
                     tally.embedded += await _embed_claimed(
                         session, projection=projection, keys=keys, leg=leg
                     )
-                    continue
-                except httpx.HTTPStatusError as failure:
-                    if not chat.refused_this_input(failure):
-                        raise
-                stored, refused, stop = await _embed_singly(
-                    session, projection=projection, keys=keys, leg=leg
-                )
-                tally.embedded += stored
-                excluded.extend(refused)
+                continue
+            except httpx.HTTPStatusError as failure:
+                if not chat.refused_this_input(failure):
+                    raise
+            stored, refused, stop = await _embed_singly(
+                tenant_id, projection=projection, keys=keys, leg=leg
+            )
+            tally.embedded += stored
+            excluded.extend(refused)
             if stop:
                 return
 

@@ -359,7 +359,7 @@ class CompiledFactsRetriever:
                 seen.add(line)
                 key = keys.get(line)
                 score = max(
-                    score_line(question_tokens, f"{key.source} {line}" if key else line),
+                    score_line(question_tokens, f"{key.headings} {line}" if key else line),
                     self._gloss_score(question_tokens, request.question, line, key),
                 ) + _EXPANSION_WEIGHT * score_line(widened, line)
                 if score > 0.0:
