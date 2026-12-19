@@ -180,6 +180,7 @@ def test_values_are_checked_before_they_are_stored() -> None:
         "formal": "మరియు",
         "spoken": "ఇంకా",
         "in_prompt": False,
+        "in_speech": False,
     }
     with pytest.raises(ValueError):
         normalize_value("swap", "మరియు", {"formal": "అవసరం", "spoken": "x"})

@@ -509,5 +509,6 @@ async def test_the_voice_follows_the_caller_to_another_language(stand: Stand, vo
     await phone.until_agent_stops()
     assert call.speech_config[told] == "hi-IN"
     if voice == "cartesia":
-        assert call.speech_config["normalization"] == "en-IN"
+        # How figures are read was said of Telugu alone.
+        assert "normalization" not in call.speech_config
     await phone.hang_up()

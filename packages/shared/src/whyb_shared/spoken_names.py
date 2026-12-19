@@ -32,17 +32,21 @@ def _bare(name: str) -> str:
     return _GAP.join(re.escape(word) for word in re.split(_GAP, name.strip()) if word)
 
 
-def _bounded(name: str) -> str:
+_BEGINS: Final = rf"(?<!{_INDIC_OR_WORD})"
+
+
+def _ended(name: str) -> str:
+    """`name` as a pattern that ends where the name does."""
     after = _INDIC_OR_WORD if INDIC_LETTER.search(name) else "[A-Za-z0-9_]"
-    return rf"(?<!{_INDIC_OR_WORD}){_bare(name)}(?!{after})"
+    return rf"{_bare(name)}(?!{after})"
 
 
 def name_pattern(name: str) -> re.Pattern[str] | None:
-    return re.compile(_bounded(name), re.IGNORECASE) if _bare(name) else None
+    return re.compile(_BEGINS + _ended(name), re.IGNORECASE) if _bare(name) else None
 
 
 def _key(name: str) -> str:
-    return " ".join(re.split(_GAP, name.strip())).casefold()
+    return " ".join(word for word in re.split(_GAP, name.strip()) if word).casefold()
 
 
 def names_together(*lists: Iterable[SaidName]) -> list[SaidName]:
@@ -61,10 +65,12 @@ class Names:
     def __init__(self, names: Sequence[SaidName]) -> None:
         held = sorted(names_together(names)[:_MARKS], key=lambda pair: len(pair[0]), reverse=True)
         self._said = [said for _, said in held]
+        # Its first letter is looked for before any name is tried: a whole prompt goes through this
+        # as a call opens, on the thread every other call is on.
+        first = "".join({re.escape(_key(word)[0]) for word, _ in held})
+        every = "|".join(f"({_ended(word)})" for word, _ in held)
         self._any = (
-            re.compile("|".join(f"({_bounded(word)})" for word, _ in held), re.IGNORECASE)
-            if held
-            else None
+            re.compile(rf"(?=[{first}]){_BEGINS}(?:{every})", re.IGNORECASE) if held else None
         )
 
     def hold(self, text: str) -> str:

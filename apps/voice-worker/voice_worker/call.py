@@ -301,7 +301,9 @@ class Call:
         before_model = Turns(ledger=ledger, conductor=conductor, ear=ear, watch=self._watch)
         self._guard = guard = SpokenGuard(
             ledger=ledger,
-            leak=LeakCheck(session.system_prompt, session.first_words, tools.names),
+            leak=LeakCheck(
+                session.system_prompt, session.first_words, tools.names, conductor.wording.line
+            ),
             language=language,
             wording=conductor.wording,
             watch=self._watch,

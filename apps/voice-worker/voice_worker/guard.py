@@ -59,7 +59,16 @@ class LeakCheck:
     script, which holds the facts and lines it is there to say. The truthful answers about
     being an AI and being recorded are left out too, because it must give them."""
 
-    def __init__(self, prompt: str, first_words: str, tool_names: Iterable[str]) -> None:
+    def __init__(
+        self,
+        prompt: str,
+        first_words: str,
+        tool_names: Iterable[str],
+        fit: Callable[[str], str] = str,
+    ) -> None:
+        """`fit` writes out figures and names (`Wording.line`). The session's opening is so written
+        and the prompt's copy of it is not, so all are compared in that form."""
+        self._fit = fit
         rules = prompt[: prompt.rfind(PLATFORM_RULES_TAIL_HEADER)] if prompt else ""
         before, fence, rest = rules.partition(CLIENT_SCRIPT_OPEN)
         parts = [before, rest.rpartition(CLIENT_SCRIPT_CLOSE)[2]] if fence else [rules]
@@ -72,7 +81,7 @@ class LeakCheck:
         # out instead, because the opening carries the AI and recording notices, which the
         # agent must be free to say again when asked (hard rule 5).
         self._rules = {
-            run for part in parts for run in _runs(part) if all(word.isascii() for word in run)
+            run for part in parts for run in _runs(fit(part)) if all(word.isascii() for word in run)
         } - set(_runs(first_words))
         # A business may name an action with one plain word (`book`, `menu`: the API's rule is
         # `^[a-z][a-z0-9_]{2,39}$`). Such a name is also everyday speech, and looking for it
@@ -80,7 +89,7 @@ class LeakCheck:
         self._names = tuple(name for name in tool_names if not name.isalpha())
 
     def recites(self, sentence: str) -> bool:
-        return any(run in self._rules for run in _runs(sentence))
+        return any(run in self._rules for run in _runs(self._fit(sentence)))
 
     def names_our_parts(self, sentence: str) -> bool:
         return bool(

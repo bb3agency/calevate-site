@@ -10,6 +10,7 @@ from typing import Any
 
 import pytest
 from pipecat.processors.aggregators.llm_context import LLMContext
+from voice_worker.guard import LeakCheck
 from voice_worker.ledger import CallLedger
 from voice_worker.letters import ReplyLanguage
 from voice_worker.providers import CartesiaVoice, build_voice
@@ -93,6 +94,15 @@ async def test_names_figures_and_the_opening_on_a_whole_call(stand: Stand) -> No
         opening,
         "Aasha Stores sells it for one lakh twenty five thousand rupees.",
     ]
+
+
+def test_the_agent_may_say_its_opening_again_though_its_figures_were_written_out() -> None:
+    opening = "We have farm land near Kompally from \u20b945-60 lakhs an acre for you today."
+    prompt = f"You speak for a business. You open with: {opening} Then wait for them."
+    wording = Wording("en-IN", names=[("Kompally", "Kom pally")])
+    leak = LeakCheck(prompt, wording.line(opening), [], wording.line)
+    assert not leak.recites(opening)
+    assert LeakCheck(prompt, wording.line(opening), []).recites(opening), "what this prevents"
 
 
 # -- the language of a turn ----------------------------------------------------------------------
