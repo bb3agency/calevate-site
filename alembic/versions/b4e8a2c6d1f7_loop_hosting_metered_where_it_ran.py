@@ -1,7 +1,7 @@
 """our call loop's hosting is metered by where each call ran, and its own server's rent is recorded
 
 Revision ID: b4e8a2c6d1f7
-Revises: b7d3e1f5a9c2
+Revises: a9c3e7f1b5d2
 Create Date: 2026-12-19 12:30:00.000000
 
 Until here an operator attested a rung's whole minute, hosting in it, because the loop ran in one
@@ -34,7 +34,7 @@ from alembic import op
 from apps.api.db.migration_offline import probe_skipped_offline
 
 revision: str = "b4e8a2c6d1f7"
-down_revision: str | None = "b7d3e1f5a9c2"
+down_revision: str | None = "a9c3e7f1b5d2"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
@@ -43,7 +43,7 @@ _PRICES = "platform_engine_minute_prices"
 _COSTS = "platform_cost_attestations"
 _SUBJECT_CK = "ck_platform_cost_attestations_subject_enum"
 _RENT = "own_server_month"
-#: The values in force at `b7d3e1f5a9c2`, for a script written without a database to ask.
+#: The values in force at `a9c3e7f1b5d2`, for a script written without a database to ask.
 _SUBJECTS = (
     "thinnest_topup_fee",
     "razorpay_topup_fee",

@@ -88,7 +88,8 @@ from apps.api.agents.lead_fields import business_type_label
 from apps.api.agents.llm_models import resolve_call_model
 from apps.api.agents.models import AgentPurpose
 from apps.api.agents.service import UNCONFIRMED_ENGINE_CALL_PREFIX, unconfirmed_engine_call_id
-from apps.api.agents.turn_checks import claims_done
+from apps.api.agents.speech_stops import keep_speech_stops
+from apps.api.agents.turn_checks import claims_done, without_lines
 from apps.api.agents.voices import voice_tier
 from apps.api.billing.ai_quota import cache_log_fields, new_assist_ref, record_ai_assist_usage
 from apps.api.billing.caps import (
@@ -956,6 +957,7 @@ async def _upsert_call_row(
             if row is None:  # pragma: no cover — only reachable on a concurrent delete
                 raise RuntimeError("call row vanished during upsert")
         resolved_id = UUID(str(row[0]))
+        await keep_speech_stops(session, call_id=resolved_id, stops=snapshot.speech_stops)
         await _record_arm_the_engine_ran(
             session, tenant_id=tenant_id, call_id=resolved_id, engine_agent_ref=engine_agent_ref
         )
@@ -1608,7 +1610,14 @@ async def _owner_insights_stage(
                     )
                     rules = owner_rules(pairs_of(await list_pinned(session)))
                 found = call_mistakes.mistakes_in(
-                    snapshot.transcript,
+                    # A thinking line is the client's, said while the model wrote: it is no way
+                    # the agent opens its replies.
+                    [
+                        turn.model_copy(update={"text": without_lines(turn.text, snapshot.fillers)})
+                        if turn.speaker == "agent"
+                        else turn
+                        for turn in snapshot.transcript
+                    ],
                     language=languages[0] if languages else "",
                     unheard=likely_cut_off(snapshot.transcript),
                     prior_contact=await _prior_contact(

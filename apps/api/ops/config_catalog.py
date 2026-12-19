@@ -95,6 +95,7 @@ SECTIONS: Final[tuple[Section, ...]] = (
             Subsection("where-it-runs", "Where our call loop runs"),
             Subsection("carrier", "Phone carrier"),
             Subsection("own-loop", "Our own call loop"),
+            Subsection("stopped-mistakes", "Mistakes stopped on the call"),
             Subsection("hand-over", "Putting a caller through"),
             Subsection("hearing", "Knowing when the caller has finished"),
             Subsection("mailbox", "Mailboxes"),
@@ -778,6 +779,63 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         _OWN_LOOP,
         details="On, a Studio voice that stops working is replaced by a standard voice for the "
         "rest of the call. Off, the call ends with a short apology when the Studio voice fails.",
+    ),
+    "own_loop_stop_repeats": _m(
+        "voice-engine",
+        "stopped-mistakes",
+        "Stop repeats",
+        "Drop a line, greeting or goodbye the caller has already heard.",
+        _OWN_LOOP,
+        details="Also the same opening reaction a third time and a second “anything else?”. A "
+        "price, a number, a time and a repeat the caller asked for are always said.",
+    ),
+    "own_loop_stop_steps": _m(
+        "voice-engine",
+        "stopped-mistakes",
+        "Give one step at a time",
+        "Hold back the next step until the caller has done this one.",
+        _OWN_LOOP,
+        details="The agent is also told which step of its script the caller is on. A step held "
+        "back is given on a later turn.",
+    ),
+    "own_loop_stop_wording": _m(
+        "voice-engine",
+        "stopped-mistakes",
+        "Keep to spoken words",
+        "Take out brackets, and remind the agent to be short and in the caller's language.",
+        _OWN_LOOP,
+        details="The everyday words on Spoken style are always used, on or off.",
+    ),
+    "own_loop_stop_guesses": _m(
+        "voice-engine",
+        "stopped-mistakes",
+        "Stop guesses",
+        "Drop an answer given for the caller, and a goodbye while they are asking.",
+        _OWN_LOOP,
+    ),
+    "own_loop_ask_again": _m(
+        "voice-engine",
+        "stopped-mistakes",
+        "Ask for another answer",
+        "When nothing in a reply can be said, ask the model once more.",
+        _OWN_LOOP,
+        details="Costs one more model request on that turn, never two. Off, the original line is "
+        "said.",
+    ),
+    "own_loop_ask_again_limit_ms": _m(
+        "voice-engine",
+        "stopped-mistakes",
+        "Longest wait for another answer",
+        "After this the original line is said.",
+        _OWN_LOOP,
+    ),
+    "own_loop_ask_again_filler_ms": _m(
+        "voice-engine",
+        "stopped-mistakes",
+        "Cover that wait after",
+        "A thinking line is said if the other answer takes longer than this.",
+        _OWN_LOOP,
+        details="Uses the agent's own thinking lines, once a turn and never the line said last.",
     ),
     "plivo_auth_id": _m(
         "voice-engine",
@@ -2811,6 +2869,12 @@ CONTROL_HINTS: Final[dict[str, ControlHint]] = {
     ),
     "own_loop_speculation_timeout_ms": ControlHint(
         kind="duration", unit="milliseconds", help="500 to 30,000."
+    ),
+    "own_loop_ask_again_limit_ms": ControlHint(
+        kind="duration", unit="milliseconds", help="500 to 6,000."
+    ),
+    "own_loop_ask_again_filler_ms": ControlHint(
+        kind="duration", unit="milliseconds", help="200 to 5,000."
     ),
     "own_loop_idle_seconds": ControlHint(
         kind="duration", unit="seconds", help="0 to 7,200. 0 never."

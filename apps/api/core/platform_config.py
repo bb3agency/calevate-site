@@ -388,6 +388,13 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
     "own_loop_idle_seconds": AppliesRule(LIVE),
     "own_loop_stall_seconds": AppliesRule(LIVE),
     "own_loop_voice_failover": AppliesRule(LIVE),
+    "own_loop_stop_repeats": AppliesRule(LIVE),
+    "own_loop_stop_steps": AppliesRule(LIVE),
+    "own_loop_stop_wording": AppliesRule(LIVE),
+    "own_loop_stop_guesses": AppliesRule(LIVE),
+    "own_loop_ask_again": AppliesRule(LIVE),
+    "own_loop_ask_again_limit_ms": AppliesRule(LIVE),
+    "own_loop_ask_again_filler_ms": AppliesRule(LIVE),
     # `whyb_shared.config.source_addresses`, per delivery in voice-runtime.
     "bolna_webhook_source_ips": AppliesRule(LIVE),
     # `engine/carriers.py` reads these per request, and rebuilds its client when the key changed.

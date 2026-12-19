@@ -170,6 +170,10 @@ class Call(PKMixin, TimestampMixin, Base):
             name="engine_quality_is_numbers",
         ),
         CheckConstraint(
+            "speech_stops IS NULL OR jsonb_typeof(speech_stops) = 'array'",
+            name="speech_stops_is_a_list",
+        ),
+        CheckConstraint(
             "engine_timeline IS NULL OR (jsonb_typeof(engine_timeline) = 'object' "
             "AND jsonb_typeof(engine_timeline -> 'turns') = 'array')",
             name="engine_timeline_shape",
@@ -443,6 +447,10 @@ class Call(PKMixin, TimestampMixin, Base):
     #: model errors and backup answers, each NULL when not measured. Numbers only, which the
     #: CHECK of migration a5d1c7e93f28 enforces. NULL until the platform reports it.
     engine_quality: Mapped[dict[str, object] | None] = mapped_column(JSONB)
+    #: The mistakes our own loop stopped before the caller heard them
+    #: (`whyb_shared.speech_stops.SpeechStop`, dumped): kinds and counts, never words. NULL when
+    #: it reported none.
+    speech_stops: Mapped[list[dict[str, object]] | None] = mapped_column(JSONB)
     #: Where the time went in each turn, as the voice platform timed it
     #: (`whyb_shared.events.CallTimeline`, dumped; D-902): times only, no words. NULL until
     #: `workers/call_timeline` fetches it, and on calls the platform timed nothing for.

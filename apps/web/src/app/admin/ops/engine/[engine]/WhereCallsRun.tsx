@@ -121,10 +121,7 @@ export function WhereCallsRun({
             title="Advanced"
             subtitle="Leave the secret set at its default unless the deploy file names another."
           >
-            <div className="divide-y divide-line">
-              {row(of(SECRET_SET))}
-              {row(runsOn)}
-            </div>
+            <div className="divide-y divide-line">{row(of(SECRET_SET))}</div>
           </Disclosure>
           <PipecatCloudPanel access={recover} headingLevel={3} />
         </>

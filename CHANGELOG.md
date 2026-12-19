@@ -15,6 +15,11 @@ Calevate is now WHYB Voice, "We Help Your Business" (D-1127).
 - **Everyone signs in again once**, and the account owner accepts the updated agreements and the
   no-cold-calls pledge before outgoing calls resume, because both name the new company.
 - **References** start with WHV (invoices) and whv (receipts).
+- **Call mistakes are stopped on the call** (D-1139). On our own call loop, a line said before, a
+  second greeting or goodbye, a second "anything else?", brackets and the next step given too soon
+  are not spoken. The agent is told which step the caller is on. Prices, times, notices and repeats
+  the caller asked for are always said. Four switches in Platform configuration. Words edited on
+  Spoken style and Call words now reach the next call.
 - **It cannot go live by accident**: the database step refuses until the server has been moved to
   the new names, and the website build refuses until the Udyam certificate shows the new name.
 

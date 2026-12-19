@@ -17,13 +17,14 @@ from __future__ import annotations
 import asyncio
 import json
 import time
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any, Final, Literal
 
 from pipecat.processors.aggregators.llm_context import LLMContext
 from whyb_shared.events import Speaker
+from whyb_shared.speech_stops import Spoken
 from whyb_shared.voice_session import (
     TOOL_ANSWER_MAX,
     CallSpend,
@@ -64,6 +65,8 @@ class Utterance:
     #: The voice has sent all the sound it is going to send.
     complete: bool = False
     over: bool = False
+    #: The caller spoke over it, and part of it was never heard.
+    cut: bool = False
     started_ms: int | None = None
     ended_ms: int | None = None
 
@@ -260,6 +263,22 @@ class CallLedger:
         if said.kind != "filler":
             self.progressed.set()
 
+    def conversation(self, messages: Sequence[Any] | None = None) -> list[Spoken]:
+        """What was said and heard so far, in the model's own order; of `messages` when the model
+        is asked with others than the call's."""
+        cut = {id(said.message) for said in self._speech.values() if said.cut and said.message}
+        lines: list[Spoken] = []
+        for message in self.context.messages if messages is None else messages:
+            # Pipecat keeps a provider's own marks between the messages, which are no dicts.
+            role = message.get("role") if isinstance(message, dict) else None
+            text = message.get("content") if isinstance(message, dict) else None
+            if role == "tool":
+                lines.append(Spoken("tool", ""))
+            elif role in ("user", "assistant") and isinstance(text, str):
+                speaker: Speaker = "caller" if role == "user" else "agent"
+                lines.append(Spoken(speaker, text, cut=id(message) in cut))
+        return lines
+
     def last_line(self) -> str:
         """The last thing the agent said, or is saying."""
         for said in reversed(self._speech.values()):
@@ -301,6 +320,7 @@ class CallLedger:
             self._trim(said)
             if said.text and said.text != whole:
                 self.interruptions += 1
+                said.cut = True
             if said.text and said.kind != "filler":
                 self.progressed.set()
 
@@ -370,6 +390,11 @@ class CallLedger:
         return head.strip()
 
     # -- the report --------------------------------------------------
+
+    def fillers(self) -> list[str]:
+        """Each thinking line that sounded, once."""
+        said = (s.text for s in self._speech.values() if s.kind == "filler" and s.started_ms)
+        return list(dict.fromkeys(line[:500] for line in said if line))[:20]
 
     def turns(self) -> list[ReportedTurn]:
         rows: list[tuple[Speaker, str, int, int]] = [

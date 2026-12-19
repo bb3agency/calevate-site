@@ -22,13 +22,14 @@ from whyb_shared import call_words
 
 ROOT = Path(__file__).resolve().parents[1]
 CHECKED = (
-    "apps/api/agents/turn_checks.py",
+    "packages/shared/src/whyb_shared/turn_checks.py",
     "apps/api/insights/detection.py",
     "apps/workers/call_language.py",
     "apps/api/compliance/optout.py",
     "apps/api/agents/languages.py",
     "packages/shared/src/whyb_shared/opening_notices.py",
     "apps/api/agents/script_lint.py",
+    "packages/shared/src/whyb_shared/spoken_moves.py",
     "apps/api/teach/questions.py",
     "apps/api/agents/test_conversations.py",
     "apps/api/compliance/call_purpose.py",

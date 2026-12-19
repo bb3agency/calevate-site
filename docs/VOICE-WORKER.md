@@ -114,6 +114,34 @@ before a release", says what it covers.
 - **Recorded message.** On a call we place, the model may end it when it hears one
   (`leave_on_voicemail`). It is told by what the voice says, not by a word list.
 
+## Mistakes it stops
+
+`whyb_shared/speech_stops.py` reads each sentence before the voice has it, with the checks that
+count the same mistakes after a call (`whyb_shared/turn_checks.py`, D-1139). Its `HANDLING` table
+names every kind and what is done about it:
+
+- **Not said**: a line, greeting or goodbye the caller has heard, the same reaction a third time, a
+  second "anything else?", a direction in brackets, the agent's own answer to its question, "is it
+  done?" in the turn that gives the step, and the next step while this one is being done. What was
+  not said is not in the model's history either, so a step held back is given on a later turn.
+- **Always said**: a figure the caller has not heard, what a tool found, an answer about being an AI
+  or being recorded, and a repeat the caller asked for or did not hear.
+- **Asked again, at most once a turn**: when nothing else is left, the model is sent the same
+  request with the reason at its end. It is sent as soon as the first sentence is held, so the
+  caller waits for the difference; a sayable sentence later in the first answer is said instead. A
+  thinking line covers the wait after `own_loop_ask_again_filler_ms` (700), once a turn and never
+  the line said last; after `own_loop_ask_again_limit_ms` (2,000) the original line is said.
+- **Told to the model for that turn**: which step of the script is open and what it waits for, and
+  what code cannot put right. One line of at most 320 characters after the conversation, where it
+  leaves the cached part of the request as it was, and kept nowhere.
+
+Off, with the four switches on Platform configuration (`own_loop_stop_repeats`, `_steps`, `_wording`,
+`_guesses`), a sentence is said as the model wrote it. `own_loop_ask_again` stops the second request
+alone.
+
+The founder's edits on Ops > Spoken style and Ops > Call words come with each call
+(`VoiceSession.word_swaps`, `edited_words`); the image holds only the files they ship in.
+
 ## What it says itself
 
 Four lines: it asks for a lost turn again, says the call cannot go on, says the time is up, and
@@ -259,6 +287,9 @@ they always did.
 - The recording is 16-bit stereo WAV at 8 kHz, the caller left and the agent right, about 2 MB a
   minute, sent with `Content-Type: audio/wav`. An address signed for another type refuses it.
 - `prompt_sha256` is of the text the model service holds, read back from it.
+- `speech_stops` counts each kind of mistake stopped, by what was done, and never its words; it is
+  kept on `calls.speech_stops`. `second_answers_asked` and `_said` count the second requests, whose
+  tokens are in `spend` and `side_spend`.
 
 ## Privacy
 
@@ -392,5 +423,7 @@ At 20 calls they were 11 gaps in a minute of sound, and are now none.
 5. How near the estimate of where a cut-off reply stopped is. Compare it with the recording.
 6. That Cartesia's API version `2026-03-01`, which Pipecat's socket names, takes a locale such as
    `te-IN` as the current version does. Its page for that version was not read.
-7. Pipecat Cloud: the image builds, starts and takes a call here on its own base image; their
+7. How often the real model has to be asked again, how long that takes, and whether a line about the
+   turn changes what it writes: the replays hold recorded calls, and no model answers them.
+8. Pipecat Cloud: the image builds, starts and takes a call here on its own base image; their
    gateway, scaling and deploy have not been used.
