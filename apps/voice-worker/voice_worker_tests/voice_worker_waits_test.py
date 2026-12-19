@@ -42,6 +42,8 @@ class Line:
             came_back=None,
             first_words="Hello.",
             speech=SimpleNamespace(ask_again_filler_ms=700),
+            speaking=SimpleNamespace(language="en-IN", other_languages=[]),
+            said_names=[],
         )
 
         async def nothing(*_: Any) -> None:

@@ -47,6 +47,7 @@ ADMIN_CONSOLE_GETS: dict[str, str] = {
     "/v1/ops/webhooks": "the platform's own vendor webhooks, no client's",
     "/v1/ops/carrier-recordings": "recordings our phone carrier holds, across clients",
     "/v1/ops/carrier-recordings/{recording_id}": "one of those, opened before deleting it",
+    "/v1/ops/loop-place": "where our own call loop runs, which serves every client",
     "/v1/ops/pipecat-cloud": "our own call loop's hosting, which serves every client",
     "/v1/ops/pipecat-cloud/account": "our own Pipecat Cloud organisation",
     "/v1/ops/pipecat-cloud/logs": "our call loop's log lines, across clients' calls",

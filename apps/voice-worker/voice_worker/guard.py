@@ -72,10 +72,13 @@ class LeakCheck:
         and the prompt's copy of it is not, so all are compared in that form."""
         self._fit = fit
         rules, found, tail = prompt.rpartition(PLATFORM_RULES_TAIL_HEADER)
+        if not found:
+            # No truthful answers to leave out, so all of it is compared.
+            rules, tail = prompt, ""
         # After the truthful answers come the call's frame and the agent's own habits, and then
         # the values of this call, which it is there to say.
         _truthful, _, after = tail.partition(LAYER_SEPARATOR)
-        frame = after.partition(THIS_CALL_HEADER)[0] if found else ""
+        frame = after.partition(THIS_CALL_HEADER)[0]
         before, fence, rest = rules.partition(CLIENT_SCRIPT_OPEN)
         parts = [before, rest.rpartition(CLIENT_SCRIPT_CLOSE)[2]] if fence else [rules]
         parts.append(frame)
