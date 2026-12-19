@@ -130,6 +130,7 @@ TABLE_TOPICS: Final[dict[str, Topic]] = {
     "monthly_fee_payments": "wallet",
     "one_time_charges": "wallet",
     "refund_intents": "wallet",
+    "issued_invoices": "wallet",
     "payment_disputes": "wallet",
     # agents
     "agents": "agents",
@@ -295,6 +296,14 @@ QUIET_TABLES: Final[dict[str, str]] = {
     ),
     "carrier_complaints": (
         "complaints the phone company forwards, written by a worker; both screens re-read them"
+    ),
+    "email_suppressions": (
+        "addresses our email provider reported as bouncing, no tenant's row; the alerts "
+        "screen reads them when opened and refetches on its own write"
+    ),
+    "invoice_serial_counters": (
+        "the last invoice serial of each financial year, moved only with the "
+        "`issued_invoices` row that announces it"
     ),
     "api_requests": "the API key request log; its screen refreshes it on a timer",
     "integration_events": (

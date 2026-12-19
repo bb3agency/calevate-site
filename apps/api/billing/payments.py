@@ -111,11 +111,11 @@ from apps.api.billing.first_payment import alert_payment_reversed, on_payment_cr
 from apps.api.billing.lots import split_meta
 from apps.api.billing.rates import MONEY_Q, ROUNDING
 from apps.api.billing.refund_hold import (
+    CLAIM_HOLD_REF_PREFIX,
     OPEN_HOLDS_SQL,
     OpenRefundHold,
     claim_hold_key,
     dashboard_hold_key,
-    hold_ref,
     hold_refund,
     open_refund_hold,
     release_refund_hold,
@@ -1609,7 +1609,7 @@ _PENDING_CLAIMS_SQL: Final = (
     "AND NOT EXISTS (SELECT 1 FROM credit_ledger cl WHERE cl.tenant_id = :tid "
     "AND cl.reason = 'refund' AND cl.ref = ri.refund_ref) "
     "AND NOT EXISTS (SELECT 1 FROM credit_ledger h WHERE h.tenant_id = :tid "
-    f"AND h.reason = 'adjustment' AND h.ref = '{hold_ref(claim_hold_key(''))}' || ri.refund_key)"
+    f"AND h.reason = 'adjustment' AND h.ref = '{CLAIM_HOLD_REF_PREFIX}' || ri.refund_key)"
 )
 
 #: Processed refunds of this payment that no claim made: one issued from the provider's
@@ -1657,7 +1657,7 @@ async def refunds_in_flight(
             {
                 "tid": tenant_id,
                 "limit": limit,
-                "claim_prefix": hold_ref(claim_hold_key("")),
+                "claim_prefix": CLAIM_HOLD_REF_PREFIX,
                 "dashboard_prefix": dashboard_hold_key("") + "%",
             },
         )

@@ -42,9 +42,13 @@ REFUND_HOLD_KIND: Final = "refund_hold"
 REFUND_HOLD_SETTLED_KIND: Final = "refund_hold_settled"
 #: The hold given back because the refund failed.
 REFUND_HOLD_RELEASED_KIND: Final = "refund_hold_released"
-#: Every `meta.kind` a refund hold writes. Money readers count these with refunds, not
-#: with operator corrections or credit added (`wallet.DRAWDOWN_BUCKETS_SQL`).
-REFUND_HOLD_KINDS: Final = (REFUND_HOLD_KIND, REFUND_HOLD_SETTLED_KIND, REFUND_HOLD_RELEASED_KIND)
+#: The rows of a refund's set-aside: the hold, and the row that settles or releases it.
+#: Money readers count these with refunds, never as an operator correction or as credit
+#: added (`wallet.DRAWDOWN_BUCKETS_SQL`).
+REFUND_HOLD_ROW_SQL: Final = (
+    "reason = 'adjustment' AND COALESCE(meta->>'kind', '') IN "
+    f"('{REFUND_HOLD_KIND}', '{REFUND_HOLD_SETTLED_KIND}', '{REFUND_HOLD_RELEASED_KIND}')"
+)
 
 #: The client's history labels for the three rows.
 REFUND_HOLD_LABEL: Final = "Set aside for your refund"
@@ -52,6 +56,9 @@ REFUND_HOLD_SETTLED_LABEL: Final = "Set-aside amount used for your refund"
 REFUND_HOLD_RELEASED_LABEL: Final = "Refund did not go through, credit back"
 
 _HOLD_PREFIX: Final = f"{REFUND_HOLD_KIND}:"
+_CLAIM_KEY_PREFIX: Final = "claim:"
+#: `hold_ref(claim_hold_key(""))` as a literal, for SQL that appends the refund key.
+CLAIM_HOLD_REF_PREFIX: Final = f"{_HOLD_PREFIX}{_CLAIM_KEY_PREFIX}"
 _RELEASE_PREFIX: Final = "refund_hold_release:"
 
 #: Holds of a tenant not yet settled or released, newest first. The release row's ref is
@@ -66,7 +73,7 @@ OPEN_HOLDS_SQL: Final = (
 
 
 def claim_hold_key(refund_key: str) -> str:
-    return f"claim:{refund_key}"
+    return f"{_CLAIM_KEY_PREFIX}{refund_key}"
 
 
 def dashboard_hold_key(refund_id: str) -> str:
@@ -243,12 +250,13 @@ async def settle_refund_hold(
 
 
 __all__ = [
+    "CLAIM_HOLD_REF_PREFIX",
     "OPEN_HOLDS_SQL",
     "REFUND_HOLD_KIND",
-    "REFUND_HOLD_KINDS",
     "REFUND_HOLD_LABEL",
     "REFUND_HOLD_RELEASED_KIND",
     "REFUND_HOLD_RELEASED_LABEL",
+    "REFUND_HOLD_ROW_SQL",
     "REFUND_HOLD_SETTLED_KIND",
     "REFUND_HOLD_SETTLED_LABEL",
     "OpenRefundHold",

@@ -90,11 +90,11 @@ async def resend_events(request: Request) -> ResendHookAckOut:
         raise ProblemError(
             kind="dependency",
             code="resend_webhook_not_configured",
-            title="Email webhook not set up",
-            detail="No signing secret is installed for this webhook, so nothing can be verified.",
+            title="Email delivery reports are not set up",
+            detail="No signing secret is saved for them, so this report could not be checked.",
             remediation=(
-                "Copy the webhook's signing secret from Resend into the admin console's "
-                "Credentials as resend_webhook_secret."
+                "Copy the signing secret from Resend into Platform configuration, "
+                "Credentials and keys."
             ),
             status=503,
         )

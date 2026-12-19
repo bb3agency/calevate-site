@@ -871,7 +871,7 @@ async def _checked_leadsquared_fields(
             kind="validation",
             code="leadsquared_keys_refused",
             title="LeadSquared did not accept these keys",
-            detail="Nothing was saved. Check the access key, the secret key and the API host.",
+            detail="Nothing was saved. Check your access key, secret key and API host.",
             remediation="In LeadSquared: My Profile → Settings → API and Webhooks.",
             fields=[{"field": "access_key", "rule": "leadsquared_keys", "message": "Refused"}],
         )
@@ -958,7 +958,7 @@ async def create_leadsquared_endpoint(
         raise ProblemError(
             kind="validation",
             code="leadsquared_field_reserved",
-            title="We match leads on that field",
+            title="That one is how we match leads",
             detail=(
                 "Phone, SearchBy and ProspectID pick which lead is updated. Choose another field."
             ),

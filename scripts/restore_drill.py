@@ -930,9 +930,12 @@ class RestoreDrill:
             "'restore-drill:fixture', 'https://example.invalid/fixture', "
             "'restore-drill-fixture')",
         ]
-        for tenant, agent, user, prefix in (
-            (TENANT_A, AGENT_A, USER_A, "9111"),
-            (TENANT_B, AGENT_B, USER_B, "9222"),
+        for serial, (tenant, agent, user, prefix) in enumerate(
+            (
+                (TENANT_A, AGENT_A, USER_A, "9111"),
+                (TENANT_B, AGENT_B, USER_B, "9222"),
+            ),
+            start=1,
         ):
             for index in range(LEADS_PER_TENANT):
                 statements.append(
@@ -988,6 +991,11 @@ class RestoreDrill:
                 "(id, tenant_id, kind, ref, description, amount, billing_month) VALUES "
                 f"('{_uuid7()}', '{tenant}', 'setup_fee', 'drill-{tenant}', "
                 "'Onboarding setup fee', 5000.0000, '2026-08')",
+                # One issued invoice (D-1131); the serial is unique across every client.
+                "INSERT INTO issued_invoices (id, tenant_id, month, financial_year, "
+                "serial_no, invoice_number, document_type, issued_at, document) VALUES "
+                f"('{_uuid7()}', '{tenant}', '2027-01', '26-27', {serial}, "
+                f"'DRILL/26-27/{serial}', 'invoice', now(), '{{}}'::jsonb)",
                 # A platform fee payment (D-707) is append-only and its `charge_id` is ON
                 # DELETE RESTRICT, so it needs the month's charge to point at.
                 "INSERT INTO monthly_fee_charges "

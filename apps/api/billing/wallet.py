@@ -76,7 +76,7 @@ from apps.api.billing.lots import read_open_lots
 from apps.api.billing.lots import runway as lot_runway
 from apps.api.billing.number_rental import RENTAL_CHARGE_META_KIND
 from apps.api.billing.rates import VOICE_TIERS, VoiceTier, voice_tier_label
-from apps.api.billing.refund_hold import REFUND_HOLD_KINDS
+from apps.api.billing.refund_hold import REFUND_HOLD_ROW_SQL
 from apps.api.billing.service import (
     CREDIT_EXPIRY_RESTATED_META_KIND,
     Balance,
@@ -166,13 +166,6 @@ _RESTORED_SQL: Final = (
     "WHERE x.tenant_id = :tid AND x.reason = 'adjustment' "
     f"AND x.meta->>'kind' = {_EXPIRY_KIND_SQL}), FALSE)"
 )
-#: The rows of a refund's set-aside (`refund_hold`): the hold, and the row that settles or
-#: releases it. They are refund money, so they are counted with refunds (`REFUNDED_SQL`)
-#: and never as an operator correction or as credit added.
-_REFUND_HOLD_KINDS_SQL: Final = "(" + ", ".join(f"'{k}'" for k in REFUND_HOLD_KINDS) + ")"
-_REFUND_HOLD_ROW_SQL: Final = (
-    f"reason = 'adjustment' AND COALESCE(meta->>'kind', '') IN {_REFUND_HOLD_KINDS_SQL}"
-)
 DRAWDOWN_BUCKETS_SQL: Final = (
     "COALESCE(SUM(-delta) FILTER ("
     "  WHERE delta < 0 AND reason = 'usage'"
@@ -183,7 +176,7 @@ DRAWDOWN_BUCKETS_SQL: Final = (
     "  AND (meta->>'kind') = :ai_kind), 0), "
     "COALESCE(SUM(-delta) FILTER (WHERE delta < 0 AND reason = 'adjustment'"
     f"  AND (meta->>'kind') IS DISTINCT FROM {_EXPIRY_KIND_SQL}"
-    f"  AND NOT ({_REFUND_HOLD_ROW_SQL})), 0), "
+    f"  AND NOT ({REFUND_HOLD_ROW_SQL})), 0), "
     "COALESCE(SUM(-delta) FILTER ("
     "  WHERE delta < 0 AND reason = 'usage'"
     f"  AND (meta->>'kind') = {_RENTAL_KIND_SQL}), 0), "
@@ -200,7 +193,7 @@ DRAWDOWN_BUCKETS_SQL: Final = (
 CREDIT_ADDED_SQL: Final = (
     "COALESCE(SUM(delta) FILTER ("
     "  WHERE delta > 0 AND reason IN ('topup', 'bonus', 'adjustment', 'grant')"
-    f"  AND NOT ({_RESTORED_SQL}) AND NOT ({_REFUND_HOLD_ROW_SQL})), 0)"
+    f"  AND NOT ({_RESTORED_SQL}) AND NOT ({REFUND_HOLD_ROW_SQL})), 0)"
 )
 
 #: Money on its way back to, or returned to, the client's own card or bank: refunds, and
@@ -208,7 +201,7 @@ CREDIT_ADDED_SQL: Final = (
 #: set-aside and the refund that settles it counts the refund once.
 REFUNDED_SQL: Final = (
     "COALESCE(SUM(-delta) FILTER (WHERE (delta < 0 AND reason = 'refund') "
-    f"OR ({_REFUND_HOLD_ROW_SQL})), 0)"
+    f"OR ({REFUND_HOLD_ROW_SQL})), 0)"
 )
 
 
