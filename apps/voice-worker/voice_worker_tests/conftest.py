@@ -131,9 +131,16 @@ class Stand:
         query: str | None = None,
         parameters: dict[str, str] | None = None,
         headers: dict[str, str] | None = None,
+        waited_s: float = 0.0,
     ) -> FakePhone:
         phone = FakePhone(
-            self.address, key, carrier=carrier, query=query, parameters=parameters, headers=headers
+            self.address,
+            key,
+            carrier=carrier,
+            query=query,
+            parameters=parameters,
+            headers=headers,
+            waited_s=waited_s,
         )
         self.phones.append(phone)
         await phone.connect()

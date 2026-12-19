@@ -529,6 +529,10 @@ class CallReport(BaseModel):
     fillers: list[Annotated[str, Field(max_length=500)]] = Field(
         default_factory=list, max_length=20
     )
+    #: Sound of the caller's left out because it had waited for our loop: about how long they were
+    #: connected before anybody heard them, when that was over five seconds. 0 otherwise, and from a
+    #: loop older than the count.
+    stale_audio_ms: int = Field(default=0, ge=0)
 
 
 __all__ = [

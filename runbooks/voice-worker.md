@@ -9,8 +9,9 @@ that need a real account say so.
 ## Where it runs
 
 **Production runs on Pipecat Cloud, Mumbai (D-1133, founder, 19 Dec 2026).** The organisation is `whyb-voice`,
-its default region is Mumbai, and the console's three settings were set that day. Nothing is deployed there
-yet: "Start it on Pipecat Cloud" below, in the order of `founder-go-live.md`. Our own server is the
+its default region is Mumbai, and the console's three settings were set that day. It was first deployed there
+on 19 Dec 2026, from GitHub: the project follows the branch `production`, and a push there that changes
+`apps/voice-worker` or `packages/shared` deploys it. No call has been taken yet. Our own server is the
 alternative: its Cloudflare record and rule are in place, and the loop was never started there. Keep
 `.env.voice` out of `/var/www/whyb` (rename it `.env.voice.off`), or a deploy starts a second loop.
 
@@ -127,7 +128,8 @@ certificate on nginx, `voice.conf`, then `voice-a` on 8200 or `voice-b` on 8201.
      and Allow actions have no effect", developers.cloudflare.com/bots/get-started/bot-fight-mode,
      modified 3 Aug 2026), so with it on a carrier's connection can be challenged. The zone copied
      `calevate.tech`'s bot settings, where it was off on 28 Oct 2026; read it on `whybvoice.com`.
-   - The rule **Machine traffic - never challenge** names `voice.whybvoice.com`.
+   - The rule **Machine traffic - never challenge** names `voice.whybvoice.com`, and `/v1/worker/` on
+     `api.whybvoice.com` (`founder-go-live.md`, step 8a).
 2. **DNS**: `getent ahosts voice.whybvoice.com` lists Cloudflare's addresses, not the server's.
 3. **Certificates.** At the edge, this prints `200 verify=0`:
    ```
@@ -189,7 +191,27 @@ Needs our account there (gates P-1..P-6 in `docs/OPERATIONS.md`).
 **Instances.** One instance carries one call. Ops > Pipecat Cloud > Save instances sets "Kept warm"
 (each one billed 1,440 warm minutes a day) and "Most at once"; the dial gate stops dialling when the
 calls on it reach the most, and an inbound caller then gets the business's backup line. A deploy from
-`pcc-deploy.toml` sets both back to its `[scaling]`.
+`pcc-deploy.toml` sets both back to its `[scaling]` (0 warm while we test); one from GitHub leaves them.
+
+**A resting loop.** With none kept warm and no call for five minutes there is no instance, and one takes ten
+seconds at the very best to start (their figure; ours is not measured yet). So:
+
+- *A call out* on a resting loop starts one first and waits up to **Wait for a resting call service** (25 s).
+  Not ready by then, nobody is rung, no attempt is spent, and it goes out a minute later. People rung at the
+  same moment each get an instance.
+- *An owner's test call*: the loop starts when their number is typed.
+- *A caller who rings in* waits in silence. Only **Kept warm** 1 avoids it, so set it before a client is live.
+  What they said meanwhile is left out of the call, and its length is on the call's report (`stale_audio_ms`).
+- **Test the call service**, on the same panel, starts it with no call and says how long that took and whether
+  our API let it in. The instance stays four to five minutes, so ring then.
+
+| It says | What to do |
+|---|---|
+| It did not answer at its address | The address, the name, and the last deploy on the panel |
+| It holds another secret | **Sync secret** |
+| Something in front of our own service turned it away | Cloudflare: `founder-go-live.md`, step 8a |
+| It is awake and cannot reach our own service | Is our API up? Then Cloudflare, the same step |
+| Still starting after 50 seconds | Press again. Every time: the image or its start is too heavy |
 
 **Rotating the loop's secret.** Saving a new `voice_worker_api_token` in Credentials and keys writes it into the
 set and redeploys the loop (`push_pipecat_cloud_secrets`). Two alarms if it gives up:

@@ -12,7 +12,8 @@ parses nothing of Plivo's here: `talk` reads Plivo's `start` and frames the audi
 Plivo serializer (`voice_worker/carrier.py`), exactly as on our own server.
 
 A session started on the generic WebSocket with a `measure` body is the delay measure, not a
-call (`voice_worker/measure.py`).
+call (`voice_worker/measure.py`), and one with a `warm` body only starts this copy before a call
+comes (`voice_worker/knock.py`).
 """
 
 from __future__ import annotations
@@ -21,10 +22,12 @@ from typing import TYPE_CHECKING
 
 from voice_worker.api_client import ApiClient
 from voice_worker.call import settle, talk
+from voice_worker.knock import answer_a_knock
 from voice_worker.logs import set_up_logging
 from voice_worker.measure import is_measure, measure_for_a_client
 from voice_worker.settings import settings
 from voice_worker.warm_up import warm_up
+from whyb_shared.loop_knock import is_knock
 
 if TYPE_CHECKING:
     from pipecat.runner.types import WebSocketRunnerArguments
@@ -43,6 +46,9 @@ async def bot(runner_args: WebSocketRunnerArguments) -> None:
         return
     api = ApiClient(cfg)
     try:
+        if is_knock(runner_args.body):
+            await answer_a_knock(runner_args.websocket, runner_args.body, cfg, api)
+            return
         call = await talk(runner_args.websocket, runner_args.body, cfg, api)
         if call is not None:
             await settle(call, api)

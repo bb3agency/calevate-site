@@ -445,6 +445,7 @@ export function stubApi(routes: Routes): ApiCall[] {
         // WHETHER A TYPED NUMBER WAS ATTESTED BEFORE, answered "no" by default: every test-call
         // form asks once a number is typed. A test about the pre-tick names the route itself.
         if (scoped === "POST /v1/trial/own-number") return jsonResponse({ attested: false });
+        if (scoped === "POST /v1/trial/get-ready") return jsonResponse({ asked: false });
         // WHETHER A SIGNUP'S WEB ADDRESS IS FREE (W1.8), answered "free" by default: the signup
         // form asks once typing pauses. A test about a taken address names the route itself.
         if (scoped === "POST /v1/auth/signup/slug-availability") {

@@ -337,6 +337,7 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
     # (`worker/voice_service`).
     "own_loop_reconnects": AppliesRule(LIVE),
     "own_loop_ring_seconds": AppliesRule(LIVE),
+    "own_loop_wake_wait_seconds": AppliesRule(LIVE),
     # Read by each lookup job and by the daily price check (`workers/plivo_reads`).
     "plivo_lookup_on": AppliesRule(LIVE),
     "plivo_lookup_keep_days": AppliesRule(LIVE),

@@ -323,6 +323,9 @@ hello starts; `own_loop_goodbye_wait_ms` (1,500, 500 to 10,000), `own_loop_nudge
 `own_loop_ask_again` (on), `own_loop_ask_again_limit_ms` (2,000, 500 to 6,000) and
 `own_loop_ask_again_filler_ms` (700, 200 to 5,000) are the second answer it asks for when nothing in
 a reply could be said (`docs/VOICE-WORKER.md`, "Mistakes it stops").
+`own_loop_wake_wait_seconds` (25, 0 to 45, live, D-1146) is how long a call out waits for a copy of our loop to
+start on Pipecat Cloud when none is ready, before it is put off a minute; 0 rings at once
+(`apps/api/engine/loop_wake.py`).
 `own_loop_reconnects` (2, 0 to 3, live) is how many times a caller whose line to our own loop broke is
 connected to it again in one call, each after about two seconds of silence; after that the business's
 own phone is rung or the call ends, and `voice_reconnects_used_up` is raised (`docs/VOICE-WORKER.md`,

@@ -35,6 +35,8 @@ class LoopReading:
     calls: int = 0
     max_calls: int = 0
     taken_at: float = 0.0
+    #: Copies on Pipecat Cloud with no call on them; None on our own server, and where not said.
+    free: int | None = None
 
     def younger_than(self, seconds: float) -> bool:
         return 0 <= time.time() - self.taken_at <= seconds
@@ -51,6 +53,7 @@ async def kept_reading() -> LoopReading | None:
             calls=int(held["calls"]),
             max_calls=int(held["max_calls"]),
             taken_at=float(held["taken_at"]),
+            free=held["free"] if isinstance(held.get("free"), int) else None,
         )
     except Exception as exc:
         log.warning("voice_loop_reading_unread", extra={"error": type(exc).__name__})
@@ -63,6 +66,7 @@ async def keep_reading(reading: LoopReading) -> None:
         "calls": reading.calls,
         "max_calls": reading.max_calls,
         "taken_at": reading.taken_at,
+        "free": reading.free,
     }
     try:
         await get_redis().set(KEY, json.dumps(held), ex=ANSWER_READING_S)

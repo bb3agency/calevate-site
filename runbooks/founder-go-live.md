@@ -32,16 +32,29 @@ State on 19 Dec 2026. "After the next release" means the live version does not h
       Until then the balance shows with no currency, no low-balance alarm can ring, and our number's rent reads
       "2.50 (currency not known)". Leave what call charges are counted in unset: no call has proved it yet.
 - [ ] **8. Send the loop its secret.** Ops > Pipecat Cloud: **Check the account**, then **Sync secret**.
-- [ ] **9. Deploy the call loop** (Claude): `voice-worker.md`, "Start it on Pipecat Cloud", step 5.
+- [ ] **8a. Cloudflare must let the call loop in, or no call is answered.** On `whybvoice.com`, Security > Security rules,
+      "Machine traffic - never challenge" covers only `hooks.` and `voice.`. The loop asks `api.` about every call,
+      and Razorpay, Meta, Resend and lead forms report there. Edit the rule, **Edit expression**, and replace it all with:
+      `(http.host in {"hooks.whybvoice.com" "voice.whybvoice.com"}) or (http.host eq "api.whybvoice.com" and (starts_with(http.request.uri.path, "/hooks/v1/") or starts_with(http.request.uri.path, "/v1/worker/")))`
+      Keep what it skips as it is. Then Security > Bots: **Bot Fight Mode** off, since no rule can skip it on our plan.
+- [x] **9. The call loop is deployed** (19 Dec 2026, 10:23 IST, from `production`). Its Pipecat Cloud project is linked to
+      GitHub: a push to `production` that changes the loop deploys it by itself.
+- [ ] **9a. Test the call service** (after the next release): Ops > Pipecat Cloud, the button of that name. It must say
+      "Ready for a call". It starts a resting loop, so ring within four minutes of it to hear the normal speed.
 - [ ] **10. On the server**, so a deploy never starts a second loop there, and git uses the new address:
       `cd /var/www/whyb && sudo -u whyb mv .env.voice .env.voice.off && sudo -u whyb git remote set-url origin https://github.com/bb3agency/whyb-voice.git`
-- [ ] **11. Plivo account.** KYC is approved. Left: upgrade to Professional; add credit and balance alerts; buy one
+- [ ] **11. Plivo account.** KYC is approved. Read which kind (Phone Numbers > KYC) and the calls at once (Organization
+      settings > Account limits): business KYC allows 50, individual only 5. Below 10, set **Simultaneous calls on our call
+      loop** to it; Plivo's API does not say. Left: upgrade to Professional; add credit and balance alerts; buy one
       number; Organization settings > Voice settings > basic auth for recording URLs.
 - [ ] **12. Ask Plivo in writing** whether India calls are billed per 30 or per 60 seconds. On 19 Dec 2026 its plan page
       said "₹0.19 / 30 sec" and its Pricing tab "Billing interval: 60 seconds". We charge clients in 30-second steps.
 - [ ] **13. Complaints address.** Admin console > Call complaints > Show the callback address: paste it into Plivo,
       Phone Numbers > UCC.
 - [ ] **14. Check now**, then one test agent: one real call in and one out (`voice-worker.md`, "Before the first real call").
+      To hear a cold start, leave it ten minutes and stay on the line for two. Dial `0` or `+91` before the number.
+- [ ] **14a. Before a client is live**: Ops > Pipecat Cloud, **Kept warm** = 1 ($0.72 a day, daily.co/pricing/pipecat-cloud,
+      read 19 Dec 2026). With 0, somebody who rings after five quiet minutes waits in silence while the loop starts.
 
 ## B. Taking payments
 
@@ -53,9 +66,7 @@ State on 19 Dec 2026. "After the next release" means the live version does not h
 - [ ] **17. Razorpay keys in the console**: `razorpay_key_secret`, `razorpay_webhook_secret`, the key ID, mode live
       (`topup-payments.md`, Part A). Operations > Webhooks > Razorpay payments > **Test the address**. Then
       one attended ₹100 payment and refund.
-- [ ] **17a. Cloudflare must let reports through to `api.` too.** The rule "Machine traffic - never challenge"
-      covers only `hooks.` and `voice.`. On `whybvoice.com`, Security > Security rules, edit it and add:
-      `or (http.host eq "api.whybvoice.com" and starts_with(http.request.uri.path, "/hooks/v1/"))`.
+- [ ] **17a. Cloudflare must let reports through to `api.` too**: done with step 8a.
       "Something in front of the app answered" on a Test means this is not done.
 
 ## C. Connections clients use

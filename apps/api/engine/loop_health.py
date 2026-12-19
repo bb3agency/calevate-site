@@ -57,6 +57,10 @@ class LoopHealth:
     #: What our API makes of the loop's secret, as the loop was told: `ok`, `refused`,
     #: `unreachable`, or `unknown` from a loop that has not asked yet.
     api: str = "unknown"
+    #: On Pipecat Cloud, the copies that are up with no call on them. 0 is a cold pool: the next
+    #: call waits while one starts (`engine/loop_wake`). None where nothing starts for a call, and
+    #: where it was not said.
+    free: int | None = field(default=None, compare=False)
     #: Our code for why Pipecat Cloud could not be read, for a `hosted` reading.
     why: str = field(default="", compare=False)
 
@@ -84,8 +88,13 @@ async def read_hosted_health(cfg: Settings, cloud: PipecatCloud | None = None) -
     if not status.available:
         return LoopHealth("stopping")
     most = status.max_agents or 0
+    up = status.ready_replicas
     return LoopHealth(
-        "running", calls=active.total, max_calls=most, full=most > 0 and active.total >= most
+        "running",
+        calls=active.total,
+        max_calls=most,
+        full=most > 0 and active.total >= most,
+        free=None if up is None else max(0, up - active.total),
     )
 
 
@@ -148,7 +157,11 @@ async def take_reading(cfg: Settings) -> LoopReading:
     """Ask the loop now, and keep what it said for every process."""
     health = await read_loop_health(cfg)
     reading = LoopReading(
-        standing_of(health), calls=health.calls, max_calls=health.max_calls, taken_at=time.time()
+        standing_of(health),
+        calls=health.calls,
+        max_calls=health.max_calls,
+        taken_at=time.time(),
+        free=health.free,
     )
     await keep_reading(reading)
     return reading

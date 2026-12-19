@@ -56,6 +56,7 @@ from fastapi import FastAPI, WebSocket
 from loguru import logger
 from pipecat.audio import g711
 from pipecat.processors.aggregators.llm_context import LLMContext
+from whyb_shared.loop_knock import START_LIMIT_S
 from whyb_shared.voice_session import (
     MEASURE_PATH,
     CallReport,
@@ -945,7 +946,13 @@ def remote_address(url: str, options: Options) -> str:
 async def measure_remotely(
     cfg: WorkerSettings, url: str, options: Options, say: Say
 ) -> dict[str, Any] | None:
-    async with websockets.connect(remote_address(url, options), max_size=None) as socket_:
+    # A copy there may have to start first.
+    async with websockets.connect(
+        remote_address(url, options),
+        max_size=None,
+        open_timeout=START_LIMIT_S,
+        ping_interval=None,
+    ) as socket_:
         await socket_.send(json.dumps({"token": cfg.worker_api_token.get_secret_value()}))
         async for raw in socket_:
             message = json.loads(raw)

@@ -12663,6 +12663,72 @@
         "title": "CallScript",
         "type": "object"
       },
+      "CallServiceTestOut": {
+        "additionalProperties": false,
+        "properties": {
+          "awake_in_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Awake In S"
+          },
+          "our_api": {
+            "anyOf": [
+              {
+                "enum": [
+                  "ok",
+                  "refused",
+                  "unreachable",
+                  "unknown"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Our Api"
+          },
+          "said": {
+            "title": "Said",
+            "type": "string"
+          },
+          "verdict": {
+            "enum": [
+              "ready",
+              "starting",
+              "problem"
+            ],
+            "title": "Verdict",
+            "type": "string"
+          },
+          "was_resting": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Was Resting"
+          }
+        },
+        "required": [
+          "verdict",
+          "awake_in_s",
+          "was_resting",
+          "our_api",
+          "said"
+        ],
+        "title": "CallServiceTestOut",
+        "type": "object"
+      },
       "CallSignalOut": {
         "additionalProperties": false,
         "description": "One thing the voice platform reported about the call: a problem while it was live, or\na lead taken or a hand-over to a person by its agent.",
@@ -33841,6 +33907,20 @@
           "history"
         ],
         "title": "FxRateOut",
+        "type": "object"
+      },
+      "GetReadyOut": {
+        "additionalProperties": false,
+        "properties": {
+          "asked": {
+            "title": "Asked",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "asked"
+        ],
+        "title": "GetReadyOut",
         "type": "object"
       },
       "GiveCallersTimeOut": {
@@ -121856,6 +121936,35 @@
         "x-whyb-permission": "ops:manage"
       }
     },
+    "/v1/ops/call-service/test": {
+      "post": {
+        "description": "Places no call. Starts a copy on Pipecat Cloud, which bills the minute it runs.",
+        "operationId": "run_call_service_test_v1_ops_call_service_test_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CallServiceTestOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Wake our call service and check it can take a call (audited)",
+        "tags": [
+          "ops"
+        ],
+        "x-whyb-permission": "ops:manage"
+      }
+    },
     "/v1/ops/call-words": {
       "get": {
         "operationId": "list_call_words_v1_ops_call_words_get",
@@ -129373,6 +129482,35 @@
           "billing"
         ],
         "x-whyb-permission": "calls:read"
+      }
+    },
+    "/v1/trial/get-ready": {
+      "post": {
+        "description": "Sent when a full number has been typed. Rings nobody; costs the account nothing.",
+        "operationId": "get_ready_for_a_test_call_v1_trial_get_ready_post",
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetReadyOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Start the call service for a test call about to be placed",
+        "tags": [
+          "billing"
+        ],
+        "x-whyb-permission": "leads:dispatch"
       }
     },
     "/v1/trial/own-number": {

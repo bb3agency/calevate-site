@@ -474,6 +474,15 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "A call nobody picks up by then is marked as not answered.",
         _OWN_LOOP,
     ),
+    "own_loop_wake_wait_seconds": _m(
+        "voice-engine",
+        "own-loop",
+        "Wait for a resting call service",
+        "How long a call out waits while the service starts, before it is put off a minute.",
+        _OWN_LOOP,
+        details="Only on Pipecat Cloud, and only when no copy of the service is ready. The person "
+        "is not rung until one is. 0 rings them at once, and they hear silence until it starts.",
+    ),
     "plivo_lookup_on": _m(
         "voice-engine",
         "carrier",
@@ -2922,6 +2931,9 @@ CONTROL_HINTS: Final[dict[str, ControlHint]] = {
     "hand_over_tries": ControlHint(unit="per call"),
     "own_loop_reconnects": ControlHint(unit="per call", help="0 to 3."),
     "own_loop_ring_seconds": ControlHint(kind="duration", unit="seconds", help="15 to 60."),
+    "own_loop_wake_wait_seconds": ControlHint(
+        kind="duration", unit="seconds", help="0 to 45. 0 never waits."
+    ),
     "plivo_calls_per_second": ControlHint(unit="calls a second", help="1 to 100."),
     "plivo_lookup_keep_days": ControlHint(unit="days", help="7 to 730."),
     "plivo_price_list_currency": _RUPEES_OR_DOLLARS,

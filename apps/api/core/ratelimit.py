@@ -346,6 +346,7 @@ RULES: tuple[Rule, ...] = (
     # The swipe's WhatsApp follow-up sends a message on the client's own account (D-869).
     Rule("/v1/leads/*/whatsapp", "costly", _m("POST")),
     Rule("/v1/trial/calls", "costly", _m("POST")),
+    Rule("/v1/trial/get-ready", "costly", _m("POST")),
     Rule("/v1/admin/tenants/*/trial/test-call", "costly", _m("POST")),
     Rule("/v1/inbound-lines/*/test-call", "costly", _m("POST")),
     Rule("/v1/campaigns/*/test-call", "costly", _m("POST")),

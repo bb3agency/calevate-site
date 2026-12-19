@@ -449,6 +449,8 @@ async def _loop_health(cfg: Settings) -> SetupProbeOut:
     elif cfg.voice_worker_runs_on == "pipecat_cloud":
         ok = True
         said = f"It is on Pipecat Cloud: {health.calls} of {health.max_calls} calls in use."
+        if health.free == 0 and not health.full:
+            said += " None is ready, so the next call waits while one starts."
     elif health.state == "unreachable":
         said = "It did not answer at its address."
     elif health.state == "stopping":

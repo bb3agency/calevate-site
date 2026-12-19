@@ -919,6 +919,30 @@ server {
         proxy_request_buffering off;
     }
 
+    # The last answer a call can get: Plivo asks this address when the answer address failed or was
+    # too slow (`engine/carriers.PlivoCarrier._application`, and every dial's `fallback_url`).
+    # voice-runtime serves both, so while it restarts nginx answers here with the same busy line it
+    # gives a caller it cannot take. Without this the call drops. Only an answer that says nobody
+    # could be asked is replaced: a request without Plivo's signature is still refused.
+    location = /hooks/v1/carrier/plivo/answer-fallback {
+        error_log /var/log/nginx/error.log crit;
+        limit_req zone=webhooks burst=200 nodelay;
+        proxy_pass http://whyb_hooks;
+        include /etc/nginx/snippets/whyb-proxy.conf;
+        # Buffered, unlike its neighbours: a body half sent to a process that died would leave
+        # nothing to answer.
+        proxy_request_buffering on;
+        proxy_read_timeout 3s;
+        proxy_intercept_errors on;
+        error_page 502 503 504 =200 @carrier_fallback_document;
+    }
+
+    # `apps/voice-runtime/carrier_routes._HANG_UP`, held to it by `tests/nginx_call_fallback_test.py`.
+    location @carrier_fallback_document {
+        default_type application/xml;
+        return 200 '<?xml version="1.0" encoding="UTF-8"?><Response><Hangup reason="busy"/></Response>';
+    }
+
     # The same, for the senders that sign nothing and carry our secret in the address instead.
     # The error log quotes a request whole whenever the upstream does not answer, which every
     # restart causes, and the redacted format above does not reach it. One such line is the secret

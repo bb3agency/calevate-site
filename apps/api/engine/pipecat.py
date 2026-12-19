@@ -114,6 +114,7 @@ from apps.api.engine.forwarding_probe import (
     ForwardingLegReport,
 )
 from apps.api.engine.loop_health import loop_reading
+from apps.api.engine.loop_wake import before_a_dial
 from apps.api.engine.own_stack import (
     GNANI_PROVIDER,
     STUDIO_PROVIDER,
@@ -226,8 +227,9 @@ def _precondition(missing: str, *, detail: str, remediation: str) -> ProblemErro
     )
 
 
-async def _refuse_without_a_loop() -> None:
-    """Nobody is rung while there is nothing to speak to them. The phone company accepts a dial
+async def _refuse_without_a_loop(ref: str = "") -> None:
+    """Nobody is rung while there is nothing to speak to them, nor while the copy that would speak
+    to `ref`'s person is still to be started (`engine/loop_wake`). The phone company accepts a dial
     whatever state our loop is in, so without this a campaign rings its whole list while the loop
     is down, and everybody who picks up hears silence. The last places are left for people who
     ring in, whom the count of our own dials (`dial_lines`) does not see."""
@@ -247,6 +249,7 @@ async def _refuse_without_a_loop() -> None:
         # Counted like a dial the engine failed, so the second one holds every other.
         await note_dial_failure()
         raise outage_hold_error()
+    await before_a_dial(cfg, loop, ref)
 
 
 async def caller_id_held(tenant_id: UUID, caller_id: E164) -> ProblemError | None:
@@ -897,7 +900,7 @@ class PipecatEngine:
             movable=movable or not line.moves_on_close,
         )
         handle = records.call_ref(tenant_id, call_id)
-        await _refuse_without_a_loop()
+        await _refuse_without_a_loop(handle)
         # Its own transaction, committed before the dial: the caller's may roll back, and a
         # phone that is ringing must leave a record behind whatever happens here.
         async with tenant_session(tenant_id) as session:

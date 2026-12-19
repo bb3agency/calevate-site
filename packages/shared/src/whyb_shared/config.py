@@ -628,6 +628,10 @@ class Settings(BaseSettings):
     #: long the person a caller is put through to is rung before the caller comes back.
     own_loop_ring_seconds: int = Field(default=30, ge=15, le=60)
     hand_over_ring_seconds: int = Field(default=30, ge=10, le=60)
+    #: With no copy of our loop ready on Pipecat Cloud, how long a dial waits for one to start
+    #: before it is put off and tried again (`apps/api/engine/loop_wake.py`). 0 dials at once, and
+    #: whoever picks up hears silence until a copy has started.
+    own_loop_wake_wait_seconds: int = Field(default=25, ge=0, le=45)
     #: The businesses whose callers are put through warm on Plivo (`engine/plivo_mpc`): the
     #: person hears who is calling and why, and takes the call with a key, before the caller is
     #: joined. Comma-separated account ids; empty means every hand-over is the plain transfer.

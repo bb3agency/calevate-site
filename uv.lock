@@ -233,6 +233,7 @@ dependencies = [
     { name = "sqlalchemy" },
     { name = "uuid-utils" },
     { name = "uvicorn", extra = ["standard"] },
+    { name = "websockets" },
 ]
 
 [package.metadata]
@@ -259,6 +260,7 @@ requires-dist = [
     { name = "sqlalchemy", specifier = ">=2.0.44" },
     { name = "uuid-utils", specifier = ">=0.10" },
     { name = "uvicorn", extras = ["standard"], specifier = ">=0.38" },
+    { name = "websockets", specifier = ">=15.0" },
 ]
 
 [[package]]
