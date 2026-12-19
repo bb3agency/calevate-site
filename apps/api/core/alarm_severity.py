@@ -545,6 +545,8 @@ ALARM_SEVERITY: dict[str, Severity] = {
     "carrier_balance_low": "attention",
     "carrier_balance_critical": "page",
     "carrier_balance_unread": "attention",
+    # A Plivo figure cannot be judged until somebody says what it is in: nothing is stopped.
+    "carrier_unit_not_confirmed": "attention",
     # A day's charges from Plivo against our attested line price (`workers/carrier_charges`).
     # Nothing a caller hears: what we pay, read a day late.
     "carrier_charge_variance": "attention",

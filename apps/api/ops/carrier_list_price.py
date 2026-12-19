@@ -3,7 +3,7 @@
 A reading is shown beside the rates an operator attested and compared with them by the daily
 check (`apps/workers/plivo_reads.check_carrier_prices`). It is held in Redis and nowhere a cost
 is computed from: `billing/rates` and the attestation tables never read it (hard rule 7).
-Figures stay the decimal strings Plivo sent; nothing here converts a currency.
+Figures stay the decimal strings Plivo sent, beside the currency they are confirmed to be in.
 """
 
 from __future__ import annotations

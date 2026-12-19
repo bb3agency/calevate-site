@@ -15,6 +15,9 @@ Calevate is now WHYB Voice, "We Help Your Business" (D-1127).
 - **Everyone signs in again once**, and the account owner accepts the updated agreements and the
   no-cold-calls pledge before outgoing calls resume, because both name the new company.
 - **References** start with WHV (invoices) and whv (receipts).
+- **Plivo's balance is read in the right money.** Plivo's system counts dollars where its website shows
+  rupees, so we warned about a balance that was fine. It now reads "₹1,000 (12.5 credits)" once you say
+  what Plivo counts in, and nothing from another company is compared until its currency is known (D-1138).
 - **It cannot go live by accident**: the database step refuses until the server has been moved to
   the new names, and the website build refuses until the Udyam certificate shows the new name.
 

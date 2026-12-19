@@ -171,11 +171,11 @@ per-minute rates panel beside the carrier minute and number rent you recorded, l
 price with the time it was read. It never becomes a cost: minutes and rent are metered only at the
 figures you attest.
 
-Plivo's answer does not say which currency it is in. Read it off Plivo's console (billing) and set
-**Currency of Plivo's price list for our account** in Platform configuration. Until it is set, or while
-it is not rupees, nothing is compared and `plivo_price_not_compared` says so; nothing is converted. Once it
-is rupees, a figure further than **How far Plivo's price may move before an alarm** (10%) from yours
-raises `plivo_price_drift`: read the latest invoice and record a new rate if it changed.
+Plivo's answer does not say which currency it is in. Set **Currency of Plivo's price list for our
+account** as "What Plivo's figures are in" below says. Rupees are compared as they are and dollars at
+Plivo's own rate; while neither can be done, `plivo_price_not_compared` says why. A figure further than
+**How far Plivo's price may move before an alarm** (10%) from yours raises `plivo_price_drift`: read the
+latest invoice and record a new rate if it changed.
 
 ### Landline check
 
@@ -189,6 +189,24 @@ uploaded to a campaign is then checked once and remembered for **Days a checked 
 If Lookup refuses, checking stops by itself and `plivo_lookup_stood_down` says so once. Uploads carry on;
 they are just not checked. To start again, switch the setting off and on.
 
+### What Plivo's figures are in
+
+Plivo's API does not count in what its console shows. On 19 Dec 2026 the API said our balance was 12.5
+while the console said ₹1,000: dollars, at Plivo's own 80 rupees each. Its documents name dollars for the
+balance, an audio stream and a number's rent, and nothing for a call's charge or the price list
+(`docs/evidence/money-units-2026-12-19.md`). So each is confirmed by a person, once, in the own call loop's
+**Phone carrier** step, with what you compared and the day as the reason:
+
+1. **What Plivo's balance is counted in**: US dollars. **Plivo's rupees for one dollar**: the console's
+   balance divided by the API's, 80 on 19 Dec 2026.
+2. **What Plivo's call charges are counted in**: leave it unset until the first real call, then do
+   OPERATIONS E-14. Setting it from the balance alone is a guess.
+3. **Currency of Plivo's price list for our account** (Platform configuration): compare the figures on our
+   per-minute rates panel with the console's rupee prices. About 0.0047 beside ₹0.376 is dollars.
+
+Nothing here changes what a call costs us in our books or what a client pays: those come only from the
+prices you attest.
+
 ### Plivo balance
 
 An Indian Plivo account is never topped up automatically, and Plivo sends no balance notice we can
@@ -197,13 +215,11 @@ every call stops at once with hangup cause 1010. So the workers read it every fi
 (`workers/carrier_balance`) and the own call loop's set-up page shows the last reading in the Phone carrier
 step.
 
-- **Set the two figures** in that step: **Tell us when the Plivo balance is low** (`carrier_balance_low`,
-  default 2000) and **Page us when the Plivo balance is nearly gone** (`carrier_balance_critical`, default
-  500). 0 turns either off.
-- **Check the units once.** Plivo's API documents its balance (`cash_credits`) as dollars and states no
-  currency in the answer; Plivo's console shows our India-region account's balance in rupees (founder's
-  console, read 11 Dec 2026). After the first reading, compare the figure on the set-up page with the
-  console's, and if they differ by the dollar's rate, set the two figures in dollars.
+- **Say what it is counted in first** (above). Until then the page shows the bare figure as "Not watched"
+  and `carrier_unit_not_confirmed` is raised instead of a balance alarm.
+- **Set the two figures**, in rupees, in that step: **Tell us when the Plivo balance is low**
+  (`carrier_balance_low`, default 2000) and **Page us when the Plivo balance is nearly gone**
+  (`carrier_balance_critical`, default 500). 0 turns either off.
 - `carrier_balance_unread`: two readings in a row failed. Press **Check now**; a refused key is fixed in
   step 3.
 - **Founder: set Plivo's own balance email alerts as a second line** beside ours. The console offers up
@@ -221,10 +237,11 @@ the phone line alone) makes of the same calls at our 30-second step.
 
 - `carrier_charges_unchecked`: no line minute is attested. Attest it on the own call loop's price step.
 - `carrier_charge_variance`: the two differ by more than **How far Plivo's charges may differ from our line
-  price** (default 10%). Plivo names no currency for a call's charge and documents a stream's as dollars,
-  so first check whether its figure is ours in dollars. Otherwise read the calls on Plivo's invoice: India billing is documented both as 30-second and
-  as 60-second steps, and a 60-second step shows as Plivo charging more for short calls. Correct the
+  price** (default 10%). Read the calls on Plivo's invoice: India billing is documented both as 30-second
+  and as 60-second steps, and a 60-second step shows as Plivo charging more for short calls. Correct the
   attested price, never the comparison.
+- `carrier_unit_not_confirmed`: the charges were not compared, because their unit is not confirmed or they
+  look like the other currency. Compare one call with Plivo's console ("What Plivo's figures are in").
 - The day's figures live in Redis for eight days; a day lost with Redis is not checked.
 
 9. **The daily account check** (`workers/plivo_hygiene.sweep_plivo_account`, 07:38 IST). For every

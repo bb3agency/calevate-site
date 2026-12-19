@@ -28,6 +28,7 @@ from apps.api.billing.plans import IST
 from apps.api.core.alerting import alert_scope
 from apps.api.core.redis import get_redis
 from apps.api.core.settings import get_settings
+from apps.api.core.vendor_money import VendorAmount
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.engine import carriers
@@ -63,6 +64,14 @@ ACCOUNT = {
 }
 
 
+def _inr(figure: str) -> VendorAmount:
+    return VendorAmount(Decimal(figure), "INR")
+
+
+def _usd(figure: str) -> VendorAmount:
+    return VendorAmount(Decimal(figure), "USD")
+
+
 def _over_plivo(answer: Callable[[httpx.Request], httpx.Response]) -> PlivoCarrier:
     transport = httpx.MockTransport(answer)
     return PlivoCarrier(httpx.AsyncClient(transport=transport, base_url="https://carrier.test"))
@@ -72,6 +81,22 @@ def _over_plivo(answer: Callable[[httpx.Request], httpx.Response]) -> PlivoCarri
 def _plivo_keys(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(get_settings(), "plivo_auth_id", "MA1")
     monkeypatch.setattr(get_settings(), "plivo_auth_token", "token")
+
+
+@pytest.fixture
+def confirm(monkeypatch: pytest.MonkeyPatch) -> Callable[..., None]:
+    """What an operator confirmed in the console about Plivo's figures."""
+
+    def confirmed(
+        *, balance: str | None = None, charge: str | None = None, rate: str | None = None
+    ) -> None:
+        cfg = get_settings()
+        monkeypatch.setattr(cfg, "plivo_balance_currency", balance)
+        monkeypatch.setattr(cfg, "plivo_charge_currency", charge)
+        monkeypatch.setattr(cfg, "plivo_inr_per_usd", None if rate is None else Decimal(rate))
+
+    confirmed()
+    return confirmed
 
 
 @pytest.fixture
@@ -112,7 +137,7 @@ def test_the_hangup_notice_carries_plivos_charge_where_it_states_one() -> None:
     over = {"CallUUID": "c1", "CallStatus": "completed", "Duration": "75", "AnswerTime": "x"}
     charged = read_event("plivo", {**over, "TotalCost": "0.57000", "BillDuration": "90"})
     assert charged is not None and charged.charged == CarrierCharge(
-        amount=Decimal("0.57000"), billed_s=90, source="callback"
+        amount=VendorAmount(Decimal("0.57000"), None), billed_s=90, source="callback"
     )
     for unreadable in ("", "abc", "-1", "NaN"):
         stated = read_event("plivo", {**over, "TotalCost": unreadable})
@@ -132,7 +157,10 @@ async def test_the_call_record_carries_plivos_charge_and_rate() -> None:
     }
     found = await _over_plivo(lambda r: httpx.Response(200, json=record)).call("c1")
     assert found is not None and found.charged == CarrierCharge(
-        amount=Decimal("0.57000"), rate=Decimal("0.38000"), billed_s=90, source="record"
+        amount=VendorAmount(Decimal("0.57000"), None),
+        rate=VendorAmount(Decimal("0.38000"), None),
+        billed_s=90,
+        source="record",
     )
     older = {**record, "billed_duration": None, "bill_duration": 60, "total_rate": None}
     found = await _over_plivo(lambda r: httpx.Response(200, json=older)).call("c1")
@@ -143,7 +171,10 @@ async def test_the_call_record_carries_plivos_charge_and_rate() -> None:
     assert found is not None and found.charged is None
 
 
-async def test_a_calls_whole_charge_adds_each_streams_billed_amount() -> None:
+async def test_a_calls_whole_charge_keeps_its_streams_apart_in_their_own_currency(
+    confirm: Callable[..., None],
+) -> None:
+    confirm(charge="INR")
     record = {"call_uuid": "c1", "call_duration": 75, "total_amount": "0.57", "total_rate": "0.38"}
     streams = {
         "objects": [
@@ -161,12 +192,11 @@ async def test_a_calls_whole_charge_adds_each_streams_billed_amount() -> None:
         return httpx.Response(200, json=record)
 
     whole = await _over_plivo(answer).charge("c1")
-    assert whole is not None and (whole.source, whole.streams, whole.total) == (
+    assert whole is not None and (whole.source, whole.amount, whole.streams) == (
         "whole",
-        Decimal("0.00400"),
-        Decimal("0.57400"),
+        _inr("0.57"),
+        _usd("0.00400"),
     )
-    assert CarrierCharge(amount=Decimal("1")).total == Decimal("1")
 
     unbilled = _over_plivo(lambda r: httpx.Response(200, json={"objects": [{"stream_id": "s1"}]}))
     assert await unbilled.stream_charges("c1") is None
@@ -183,7 +213,11 @@ async def test_our_account_is_read_as_plivo_states_it() -> None:
 
     held = await _over_plivo(answer).account()
     assert seen == ["/v1/Account/MA1/"]
-    assert (held.balance, held.currency, held.region) == (Decimal("1.80900"), None, None)
+    assert (held.balance, held.currency, held.region) == (
+        VendorAmount(Decimal("1.80900"), None),
+        None,
+        None,
+    )
     assert (held.account_type, held.billing_mode, held.auto_recharge) == (
         "standard",
         "prepaid",
@@ -201,10 +235,10 @@ async def test_our_account_is_read_as_plivo_states_it() -> None:
 def test_the_account_note_says_unknown_for_a_region_plivo_does_not_state() -> None:
     said = account_note(ACCOUNT)
     assert "Account type: standard, billing prepaid." in said
-    assert "Balance 1.80900 (currency not stated; Plivo's documents say USD)" in said
+    assert "Balance 1.80900 credits (unit not confirmed" in said
     assert "Data region: UNKNOWN" in said
     trial = account_note({"account_type": "developer", "currency": "INR", "cash_credits": "5"})
-    assert "(a free trial)" in trial and "Balance 5 (INR)" in trial
+    assert "(a free trial)" in trial and "Balance 5 credits, 5 rupees." in trial
     assert "billing not stated" in trial
     assert "Data region: india." in account_note({"region": "india"})
     assert "Balance" not in account_note({})
@@ -274,8 +308,14 @@ async def test_nothing_is_read_without_plivo_keys(
     ],
 )
 async def test_the_balance_is_kept_and_alarmed_below_each_figure(
-    plivo: Callable[[Any], None], fresh_balance: None, figure: str, outcome: str, alarm: list[str]
+    plivo: Callable[[Any], None],
+    fresh_balance: None,
+    confirm: Callable[..., None],
+    figure: str,
+    outcome: str,
+    alarm: list[str],
 ) -> None:
+    confirm(balance="INR")
     plivo({**ACCOUNT, "cash_credits": figure})
     with alert_scope() as raised:
         assert await carrier_balance.watch_carrier_balance({}) == outcome
@@ -286,8 +326,12 @@ async def test_the_balance_is_kept_and_alarmed_below_each_figure(
 
 
 async def test_a_figure_of_zero_turns_its_alarm_off(
-    plivo: Callable[[Any], None], fresh_balance: None, monkeypatch: pytest.MonkeyPatch
+    plivo: Callable[[Any], None],
+    fresh_balance: None,
+    confirm: Callable[..., None],
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    confirm(balance="INR")
     monkeypatch.setattr(get_settings(), "plivo_balance_warning", 0)
     monkeypatch.setattr(get_settings(), "plivo_balance_critical", 0)
     plivo({**ACCOUNT, "cash_credits": "0.10"})
@@ -300,8 +344,12 @@ async def test_a_figure_of_zero_turns_its_alarm_off(
     "answer", [httpx.ConnectError("down"), 401, {**ACCOUNT, "cash_credits": None}]
 )
 async def test_a_balance_not_read_twice_in_a_row_is_alarmed_and_the_last_figure_kept(
-    plivo: Callable[[Any], None], fresh_balance: None, answer: Any
+    plivo: Callable[[Any], None],
+    fresh_balance: None,
+    confirm: Callable[..., None],
+    answer: Any,
 ) -> None:
+    confirm(balance="INR")
     plivo(ACCOUNT)
     await carrier_balance.watch_carrier_balance({})
     plivo(answer)
@@ -320,6 +368,77 @@ async def test_a_balance_not_read_twice_in_a_row_is_alarmed_and_the_last_figure_
     assert await carrier_balance.watch_carrier_balance({}) == "ok"
     held = await kept.kept_balance()
     assert held is not None and held.failures == 0
+
+
+@pytest.fixture
+def alarms(monkeypatch: pytest.MonkeyPatch) -> tuple[dict[str, str], list[str]]:
+    """What each alarm said, and the codes closed."""
+    said: dict[str, str] = {}
+    closed: list[str] = []
+    for module in (carrier_balance, carrier_charges):
+        monkeypatch.setattr(
+            module, "alert", lambda _stage, code, *, detail, **kw: said.update({code: detail})
+        )
+        monkeypatch.setattr(module, "resolve_alert", lambda _stage, code, **kw: closed.append(code))
+    return said, closed
+
+
+async def test_the_real_accounts_twelve_and_a_half_credits_are_a_thousand_rupees(
+    plivo: Callable[[Any], None],
+    fresh_balance: None,
+    confirm: Callable[..., None],
+    alarms: tuple[dict[str, str], list[str]],
+) -> None:
+    """19 Dec 2026: the API said 12.5, Plivo's console ₹1,000, and we paged "below 500"."""
+    said, closed = alarms
+    plivo({**ACCOUNT, "cash_credits": "12.5"})
+    assert await carrier_balance.watch_carrier_balance({}) == "unconfirmed"
+    assert set(said) == {"carrier_unit_not_confirmed"}
+    assert "nobody has recorded what that is in" in said["carrier_unit_not_confirmed"]
+    assert {"carrier_balance_low", "carrier_balance_critical"} <= set(closed), (
+        "a balance alarm raised on the wrong unit is closed"
+    )
+
+    said.clear()
+    confirm(balance="USD")
+    assert await carrier_balance.watch_carrier_balance({}) == "unconfirmed", "no rate, no rupees"
+
+    said.clear()
+    closed.clear()
+    confirm(balance="USD", rate="80")
+    assert await carrier_balance.watch_carrier_balance({}) == "low"
+    assert "₹1,000 (12.5 credits), below ₹2,000" in said["carrier_balance_low"]
+    assert {"carrier_unit_not_confirmed", "carrier_balance_critical"} <= set(closed)
+
+    said.clear()
+    plivo({**ACCOUNT, "cash_credits": "24.99987"})
+    assert await carrier_balance.watch_carrier_balance({}) == "low"
+    assert "₹1,999.99 (24.99987 credits), below ₹2,000" in said["carrier_balance_low"]
+
+    said.clear()
+    plivo({**ACCOUNT, "cash_credits": "5"})
+    assert await carrier_balance.watch_carrier_balance({}) == "critical"
+    assert "₹400 (5 credits), below ₹500" in said["carrier_balance_critical"]
+
+
+async def test_nothing_left_is_critical_whatever_it_is_counted_in(
+    plivo: Callable[[Any], None], fresh_balance: None, confirm: Callable[..., None]
+) -> None:
+    plivo({**ACCOUNT, "cash_credits": "0.00000"})
+    with alert_scope() as raised:
+        assert await carrier_balance.watch_carrier_balance({}) == "critical"
+    assert raised == ["carrier_balance_critical"]
+
+
+async def test_a_currency_the_answer_names_wins_over_the_console(
+    plivo: Callable[[Any], None], fresh_balance: None, confirm: Callable[..., None]
+) -> None:
+    confirm(balance="USD", rate="80")
+    plivo({**ACCOUNT, "cash_credits": "1000", "currency": "inr"})
+    assert await carrier_balance.watch_carrier_balance({}) == "low"
+    held = await kept.kept_balance()
+    assert held is not None and held.shown() == "₹1,000 (1000 credits)"
+    assert BalanceReading().shown() is None
 
 
 async def test_a_reading_that_cannot_be_kept_or_read_back_is_nobodys_error(
@@ -348,7 +467,7 @@ def test_a_balance_that_is_not_a_number_is_unread() -> None:
 
 
 async def test_the_set_up_page_shows_the_last_reading(
-    plivo: Callable[[Any], None], fresh_balance: None
+    plivo: Callable[[Any], None], fresh_balance: None, confirm: Callable[..., None]
 ) -> None:
     headers = await _operator()
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://api") as http:
@@ -357,11 +476,18 @@ async def test_the_set_up_page_shows_the_last_reading(
         assert empty.json()["standing"] == "unread" and empty.json()["balance"] is None
         assert empty.json()["configured"] is True and empty.json()["read_at"] is None
 
-        plivo({**ACCOUNT, "cash_credits": "1500"})
+        plivo({**ACCOUNT, "cash_credits": "18.75"})
         await carrier_balance.watch_carrier_balance({})
         shown = await http.get("/v1/ops/engine-setup/pipecat/carrier-balance", headers=headers)
         body = shown.json()
-        assert (body["balance"], body["standing"], body["currency"]) == ("1500", "low", None)
+        assert (body["balance"], body["standing"]) == ("18.75", "unconfirmed")
+        assert body["shown"] == "18.75 (unit not confirmed)"
+
+        # Confirming the unit applies to the reading already held.
+        confirm(balance="USD", rate="80")
+        shown = await http.get("/v1/ops/engine-setup/pipecat/carrier-balance", headers=headers)
+        body = shown.json()
+        assert (body["shown"], body["standing"]) == ("₹1,500 (18.75 credits)", "low")
         assert (body["warning"], body["critical"]) == (2000, 500)
         assert body["read_at"] is not None and body["failures"] == 0
 
@@ -470,7 +596,7 @@ async def test_a_charge_on_the_notice_is_kept_with_the_call_and_in_its_day(
     ledger: str, queued: list[dict[str, Any]]
 ) -> None:
     held = await _a_call()
-    notice = CarrierCharge(amount=Decimal("0.57"), billed_s=90, source="callback")
+    notice = CarrierCharge(amount=_inr("0.57"), billed_s=90, source="callback")
     await voice_calls.apply_event(held.tenant_id, held.call_id, _ended(held, charge=notice))
     facts = (await _row(held)).facts()
     assert facts.charged is not None and (facts.charged.amount, facts.charged.source) == (
@@ -479,7 +605,7 @@ async def test_a_charge_on_the_notice_is_kept_with_the_call_and_in_its_day(
     )
     assert facts.person == "+919876500011", "the rest of the facts are kept"
     entry = json.loads(await get_redis().hget(ledger, str(held.call_id)) or "{}")
-    assert (entry["amount"], entry["seconds"], entry["source"]) == ("0.57", 75, "callback")
+    assert (entry["call"], entry["seconds"], entry["source"]) == ("0.57", 75, "callback")
     assert [q["job"] for q in queued] == ["read_carrier_charge"], "its streams are read after"
 
     async def note(charge: CarrierCharge) -> None:
@@ -490,7 +616,7 @@ async def test_a_charge_on_the_notice_is_kept_with_the_call_and_in_its_day(
 
     # The record alone replaces the notice with the call; only the whole charge, the record and
     # its streams, replaces a figure in the day; nothing earlier replaces the whole one.
-    await note(CarrierCharge(amount=Decimal("0.76"), rate=Decimal("0.38"), source="record"))
+    await note(CarrierCharge(amount=_inr("0.76"), rate=_inr("0.38"), source="record"))
     facts = (await _row(held)).facts()
     assert facts.charged is not None and (facts.charged.amount, facts.charged.rate) == (
         "0.76",
@@ -499,16 +625,17 @@ async def test_a_charge_on_the_notice_is_kept_with_the_call_and_in_its_day(
     entry = json.loads(await get_redis().hget(ledger, str(held.call_id)) or "{}")
     assert entry["source"] == "callback"
 
-    whole = CarrierCharge(amount=Decimal("0.76"), source="whole", streams=Decimal("0.02"))
+    whole = CarrierCharge(amount=_inr("0.76"), source="whole", streams=_usd("0.02"))
     await note(whole)
-    await note(CarrierCharge(amount=Decimal("0.76"), source="record"))
+    await note(CarrierCharge(amount=_inr("0.76"), source="record"))
     await note(notice)
     facts = (await _row(held)).facts()
     assert facts.charged is not None
     assert (facts.charged.source, facts.charged.streams) == ("whole", "0.02")
+    assert facts.charged.currency == "INR"
     entry = json.loads(await get_redis().hget(ledger, str(held.call_id)) or "{}")
-    assert (entry["amount"], entry["call"], entry["streams"], entry["source"]) == (
-        "0.78",
+    assert "amount" not in entry, "rupees and dollars are not summed"
+    assert (entry["call"], entry["streams"], entry["source"]) == (
         "0.76",
         "0.02",
         "whole",
@@ -519,7 +646,7 @@ async def test_no_usage_cost_is_taken_from_plivos_charge(
     ledger: str, queued: list[dict[str, Any]]
 ) -> None:
     held = await _a_call()
-    charge = CarrierCharge(amount=Decimal("99"), source="record")
+    charge = CarrierCharge(amount=_inr("99"), source="record")
     await voice_calls.apply_event(held.tenant_id, held.call_id, _ended(held, charge=charge))
     async with tenant_session(held.tenant_id) as session:
         written = await session.execute(
@@ -579,20 +706,20 @@ async def test_a_charge_that_cannot_be_put_in_its_day_is_still_kept_with_the_cal
 
     monkeypatch.setattr(carrier_charges, "get_redis", Broken)
     held = await _a_call()
-    charge = CarrierCharge(amount=Decimal("0.38"))
+    charge = CarrierCharge(amount=_inr("0.38"))
     await voice_calls.apply_event(held.tenant_id, held.call_id, _ended(held, charge=charge))
     assert (await _row(held)).facts().charged is not None
 
 
 class _Says(PlivoCarrier):
-    def __init__(self, said: CarrierEvent | None, streams: Decimal | Exception | None) -> None:
+    def __init__(self, said: CarrierEvent | None, streams: VendorAmount | Exception | None) -> None:
         super().__init__()
         self.said, self.streams = said, streams
 
     async def call(self, carrier_call_id: str) -> CarrierEvent | None:
         return self.said
 
-    async def stream_charges(self, carrier_call_id: str) -> Decimal | None:
+    async def stream_charges(self, carrier_call_id: str) -> VendorAmount | None:
         if isinstance(self.streams, Exception):
             raise self.streams
         return self.streams
@@ -628,7 +755,7 @@ async def test_the_record_read_afterwards_is_kept_and_a_missing_one_asked_again(
         "not_stated"
     )
 
-    record = CarrierCharge(amount=Decimal("0.38"), rate=Decimal("0.38"), source="record")
+    record = CarrierCharge(amount=_inr("0.38"), rate=_inr("0.38"), source="record")
     says(_ended(held, charge=record), unreachable_error(httpx.ConnectError("down")))
     with pytest.raises(Retry):
         await carrier_charges.read_carrier_charge({"job_try": 1}, _payload(held))
@@ -636,7 +763,7 @@ async def test_the_record_read_afterwards_is_kept_and_a_missing_one_asked_again(
         "unread:"
     )
 
-    says(_ended(held, charge=record), Decimal("0.003"))
+    says(_ended(held, charge=record), _usd("0.003"))
     assert await carrier_charges.read_carrier_charge({"job_try": 1}, _payload(held)) == "noted"
     facts = (await _row(held)).facts()
     assert facts.charged is not None
@@ -646,7 +773,7 @@ async def test_the_record_read_afterwards_is_kept_and_a_missing_one_asked_again(
         "0.003",
     )
     entry = json.loads(await get_redis().hget(ledger, str(held.call_id)) or "{}")
-    assert (entry["amount"], entry["seconds"]) == ("0.383", 75)
+    assert (entry["call"], entry["streams"], entry["seconds"]) == ("0.38", "0.003", 75)
 
     gone = Held(held.tenant_id, uuid7(), held.carrier_call_id)
     assert await carrier_charges.read_carrier_charge({"job_try": 1}, _payload(gone)) == "no_call"
@@ -660,7 +787,7 @@ async def test_a_call_whose_facts_were_cleared_keeps_only_its_day(
         await session.execute(
             text("UPDATE voice_calls SET dial_sealed = NULL WHERE id = :id"), {"id": held.call_id}
         )
-    charge = CarrierCharge(amount=Decimal("0.38"), source="record")
+    charge = CarrierCharge(amount=_inr("0.38"), source="record")
     await voice_calls.apply_event(held.tenant_id, held.call_id, _ended(held, charge=charge))
     assert (await _row(held)).dial_sealed is None
     assert await get_redis().hexists(ledger, str(held.call_id))
@@ -680,12 +807,22 @@ class _Price:
 
 
 @pytest_asyncio.fixture
-async def day() -> AsyncIterator[Callable[..., Any]]:
+async def day(confirm: Callable[..., None]) -> AsyncIterator[Callable[..., Any]]:
+    """Yesterday's ledger, on an account whose charges are confirmed to be rupees."""
+    confirm(charge="INR")
     key = carrier_charges.ledger_key(YESTERDAY)
     await get_redis().delete(key)
 
-    async def put(amount: str, seconds: int, at: datetime = NOON, raw: str | None = None) -> None:
-        entry = raw or json.dumps({"amount": amount, "seconds": seconds, "at": at.isoformat()})
+    async def put(
+        call: str,
+        seconds: int,
+        at: datetime = NOON,
+        raw: str | None = None,
+        streams: str | None = None,
+    ) -> None:
+        entry = raw or json.dumps(
+            {"call": call, "streams": streams, "seconds": seconds, "at": at.isoformat()}
+        )
         await get_redis().hset(key, str(uuid.uuid4()), entry)
 
     yield put
@@ -714,7 +851,7 @@ async def test_a_day_with_nothing_stated_is_not_checked(day: Callable[..., Any])
     assert await carrier_charges.check_carrier_charges({}) == "nothing"
     await day("", 0, raw="not json")
     assert await carrier_charges.check_carrier_charges({}) == "nothing"
-    await day("", 0, raw=json.dumps({"amount": "1", "seconds": 1, "at": "2026-12-10T12:00:00"}))
+    await day("", 0, raw=json.dumps({"call": "1", "seconds": 1, "at": "2026-12-10T12:00:00"}))
     assert await carrier_charges.check_carrier_charges({}) == "nothing", "a bare time is no instant"
 
 
@@ -776,6 +913,58 @@ async def test_free_calls_compare_equal_and_charges_on_nothing_of_ours_do_not(
     assert raised == ["carrier_charge_variance"]
 
 
+async def test_dollar_charges_are_compared_in_rupees_at_plivos_own_rate(
+    day: Callable[..., Any], monkeypatch: pytest.MonkeyPatch, confirm: Callable[..., None]
+) -> None:
+    _prices(monkeypatch, lambda at: _Price(Decimal("0.376"), LONG_AGO))
+    # One minute at ₹0.376 is 0.0047 dollars at Plivo's 80.
+    await day("0.0047", 60)
+    confirm(charge="USD", rate="80")
+    assert await carrier_charges.check_carrier_charges({}) == "within:0.00"
+    # The stream's charge is added in rupees too: 0.0047 dollars more doubles it.
+    await day("0", 0, streams="0.0047")
+    with alert_scope() as raised:
+        assert await carrier_charges.check_carrier_charges({}) == "apart:100.00"
+    assert raised == ["carrier_charge_variance"]
+
+
+@pytest.mark.parametrize(
+    ("charge", "rate", "call", "streams", "says"),
+    [
+        # Nobody has confirmed the unit: never a cost alarm, with a hint where there is one.
+        (None, None, "0.0047", None, "this looks like dollars, not rupees"),
+        (None, "80", "0.376", None, "this looks like rupees, not dollars"),
+        (None, "80", "0.05", None, "nobody has recorded what Plivo's call charges are counted in."),
+        # Confirmed as one and sitting where the other would put it.
+        ("INR", "80", "0.0047", None, "recorded as rupees, and this looks like dollars"),
+        ("USD", "80", "0.376", None, "recorded as dollars, and this looks like rupees"),
+        # Dollars with no rate to turn them, in the call or only in its stream.
+        ("USD", None, "0.0047", None, "Plivo's rupees for one dollar are not recorded"),
+        ("INR", None, "0.376", "0.003", "Plivo's rupees for one dollar are not recorded"),
+    ],
+)
+async def test_a_charge_in_doubt_asks_for_its_unit_and_raises_no_cost_alarm(
+    day: Callable[..., Any],
+    monkeypatch: pytest.MonkeyPatch,
+    confirm: Callable[..., None],
+    alarms: tuple[dict[str, str], list[str]],
+    charge: str | None,
+    rate: str | None,
+    call: str,
+    streams: str | None,
+    says: str,
+) -> None:
+    said, _ = alarms
+    _prices(monkeypatch, lambda at: _Price(Decimal("0.376"), LONG_AGO))
+    monkeypatch.setattr(get_settings(), "usd_inr_rate_override", True)
+    monkeypatch.setattr(get_settings(), "usd_inr_rate", Decimal("95"))
+    await day(call, 60, streams=streams)
+    confirm(charge=charge, rate=rate)
+    assert await carrier_charges.check_carrier_charges({}) == "unit_not_confirmed"
+    assert set(said) == {"carrier_unit_not_confirmed"}
+    assert says in said["carrier_unit_not_confirmed"]
+
+
 async def test_a_ledger_that_cannot_be_read_checks_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
     class Broken:
         async def hgetall(self, key: str) -> dict[str, str]:
@@ -807,13 +996,13 @@ async def test_a_call_to_a_clients_number_is_charged_as_read_from_its_sub_accoun
             ),
             {"id": uuid7(), "t": held.tenant_id, "ref": sub},
         )
-    record = CarrierCharge(amount=Decimal("0.38"), rate=Decimal("0.38"), source="record")
+    record = CarrierCharge(amount=_inr("0.38"), rate=_inr("0.38"), source="record")
     acted: list[str] = []
 
     class _Main(_Says):
         async def acting_as(self, subaccount: str) -> PlivoCarrier:
             acted.append(subaccount)
-            return _Says(_ended(held, charge=record), Decimal("0"))
+            return _Says(_ended(held, charge=record), _usd("0"))
 
     before = dict(carriers._CARRIERS)
     carriers.install_carrier(_Main(None, None))

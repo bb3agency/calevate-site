@@ -278,12 +278,14 @@ class ChargedFacts(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
     amount: str
+    #: What `amount` and `rate` were confirmed to be in when they were kept; None: not confirmed.
+    currency: str | None = None
     rate: str | None = None
     billed_s: int | None = None
     #: `callback` (the hangup notice), `record` (the call record alone) or `whole` (the record
     #: and the call's streams).
     source: str = "callback"
-    #: The call's audio streams, billed apart from it; None until read.
+    #: The call's audio streams, billed apart from it and in dollars; None until read.
     streams: str | None = None
 
 

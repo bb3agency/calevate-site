@@ -41,6 +41,16 @@ def display_decimal(value: Decimal | int | str) -> str:
     return f"{sign}{grouped}.{fraction}" if fraction else f"{sign}{grouped}"
 
 
+def exact_inr(value: Decimal | int | str) -> str:
+    """For an operator, to the paisa: `Decimal("1999.99")` → "₹1,999.99"; `Decimal("1000")` →
+    "₹1,000". Rounding it to a tenth would print a balance of ₹1,999.99 as the ₹2,000 it is
+    below."""
+    rounded = Decimal(value).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+    sign = "-" if rounded < 0 else ""
+    whole, _, paise = f"{abs(rounded):f}".partition(".")
+    return f"{sign}₹{_group_indian(whole)}" + ("" if paise == "00" else f".{paise}")
+
+
 def display_inr(value: Decimal | int | str) -> str:
     """`Decimal("4.5000")` → "₹4.5"; `Decimal("6")` → "₹6"; `Decimal("-1234.56")` → "-₹1,234.6"."""
     figure = display_decimal(value)
