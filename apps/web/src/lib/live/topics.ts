@@ -554,6 +554,8 @@ export const STATIC_FAMILIES: Record<string, string> = {
   "words-so-far": "every read is written to the audit log, so it reads on its own clock while opened",
   "email-health":
     "addresses our email service stopped delivering to; its reports are kept per address, across accounts, so no account is in scope to announce it",
+  "still-in-scripts":
+    "what the last removal on this page answered, kept in this browser until it is dismissed; nothing is fetched",
   "admin/ops/pipecat-cloud":
     "our call loop's state as Pipecat Cloud reports it, read from their API when the panel opens and after each change it makes; nothing of ours announces a vendor's state",
   "admin/ops/loop-place":
