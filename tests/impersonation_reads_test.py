@@ -44,6 +44,7 @@ ADMIN_CONSOLE_GETS: dict[str, str] = {
     "/v1/ops/engine-setup/{engine}/left": "what our records still hold on an engine that closed",
     "/v1/ops/vendor-deletions": ("deletions an operator asks a vendor for by hand, across clients"),
     "/v1/ops/engine-setup/{engine}/carrier-balance": "our own phone carrier account's balance",
+    "/v1/ops/webhooks": "the platform's own vendor webhooks, no client's",
     "/v1/ops/carrier-recordings": "recordings our phone carrier holds, across clients",
     "/v1/ops/carrier-recordings/{recording_id}": "one of those, opened before deleting it",
     "/v1/ops/pipecat-cloud": "our own call loop's hosting, which serves every client",

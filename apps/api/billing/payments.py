@@ -93,7 +93,7 @@ import hmac
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
-from typing import Any, Final
+from typing import Any, Final, Literal
 from uuid import UUID
 
 import httpx
@@ -143,7 +143,7 @@ from apps.api.reliability.service import body_hash
 
 log = get_logger(__name__)
 
-PROVIDER: Final = "razorpay"
+PROVIDER: Final[Literal["razorpay"]] = "razorpay"
 
 # The header Razorpay signs webhooks with: HMAC-SHA256 hex of the RAW body, keyed with the
 # webhook secret (`webhooks/validate-test.md`, 9 Oct 2026).
@@ -506,6 +506,11 @@ class TopUpResult:
     bonus_clawed_back_inr: Decimal = Decimal("0")
 
 
+def sign_webhook(*, secret: str, body: bytes) -> str:
+    """The signature Razorpay would send over `body`."""
+    return hmac.new(secret.encode(), body, hashlib.sha256).hexdigest()
+
+
 def verify_signature(*, secret: str, body: bytes, signature: str | None) -> bool:
     """HMAC-SHA256 over the RAW body, hex, constant-time compared.
 
@@ -526,7 +531,7 @@ def verify_signature(*, secret: str, body: bytes, signature: str | None) -> bool
     """
     if not signature:
         return False
-    expected = hmac.new(secret.encode(), body, hashlib.sha256).hexdigest()
+    expected = sign_webhook(secret=secret, body=body)
     return hmac.compare_digest(signature.strip().encode(), expected.encode())
 
 

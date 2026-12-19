@@ -252,6 +252,10 @@ def plivo_forward_document(*, to: str) -> str:
 async def _admit(request: Request, carrier: CarrierName) -> None:
     """THE credentials of this surface (`scripts/check_public_routes`): our key in the address,
     and for Plivo, which signs, its signature over the request as well."""
+    if not request.query_params.get(CALLBACK_SECRET_PARAM):
+        # Before the ring is built: an address somebody guessed must not raise the paging
+        # alarm for our own key being unusable.
+        _reject(carrier, "did not carry our callback key")
     try:
         ring = intake_ring()
     except ProblemError as exc:

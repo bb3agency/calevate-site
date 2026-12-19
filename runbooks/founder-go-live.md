@@ -36,11 +36,16 @@ State on 19 Dec 2026. "After the next release" means the live version does not h
 
 - [ ] **15. Bank account and Razorpay KYC** in the enterprise's name (`docs/rebrand/MANUAL-TASKS.md` C2, C3).
 - [ ] **16. Razorpay webhook.** `https://api.whybvoice.com/hooks/v1/razorpay`, never `hooks.`, which answers 404. Choose a
-      long secret and tick the 17 events of `payments.SUBSCRIBED_EVENTS`: `payment.authorized`, `payment.captured`,
+      long secret (never leave it empty) and tick the 17 events, listed under Operations > Webhooks: `payment.authorized`, `payment.captured`,
       `payment.failed`, `order.paid`, `refund.created`, `refund.processed`, `refund.failed`, the four `token.*` and the six
       `payment.dispute.*` events. Keep Customer Fee Bearer off.
 - [ ] **17. Razorpay keys in the console**: `razorpay_key_secret`, `razorpay_webhook_secret`, the key ID, mode live
-      (`topup-payments.md`, Part A). Then one attended ₹100 payment and refund.
+      (`topup-payments.md`, Part A). Operations > Webhooks > Razorpay payments > **Test the address**. Then
+      one attended ₹100 payment and refund.
+- [ ] **17a. Cloudflare must let reports through to `api.` too.** The rule "Machine traffic - never challenge"
+      covers only `hooks.` and `voice.`. On `whybvoice.com`, Security > Security rules, edit it and add:
+      `or (http.host eq "api.whybvoice.com" and starts_with(http.request.uri.path, "/hooks/v1/"))`.
+      "Something in front of the app answered" on a Test means this is not done.
 
 ## C. Connections clients use
 
@@ -49,10 +54,10 @@ State on 19 Dec 2026. "After the next release" means the live version does not h
 - [ ] **19. HubSpot.** The app exists and its ID is in the console. Left: its Client Secret, into
       `hubspot_oauth_client_secret` (`hubspot-app.md`, steps 5 and 6). **Nothing to upload.**
 - [ ] **20. WhatsApp.** `meta_app_secret`, and `whatsapp_webhook_verify_token`: a long text of your own. Then the number,
-      the webhook and the templates, in the order of `whatsapp-tech-provider.md`. The number waits on Meta's case or a new SIM.
+      the webhook (its address and fields are under Operations > Webhooks) and the templates, in the order of `whatsapp-tech-provider.md`. The number waits on Meta's case or a new SIM.
 
 ## D. Email
 
-- [ ] **21. Bounces, after the next release**: Resend's webhook and `resend_webhook_secret` (`email-bounces.md`). The live version
-      has neither the address nor the setting.
+- [ ] **21. Bounces, after the next release**: in Resend make a key with Full access, then Operations > Webhooks >
+      Resend email reports > **Connect Resend**, and delete that key (`email-bounces.md`).
 - [ ] **22. DMARC.** Cloudflare DNS, `_dmarc.whybvoice.com`: add a report address (`MANUAL-TASKS.md` E10).

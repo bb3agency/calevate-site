@@ -258,6 +258,11 @@ def _connect() -> tuple[Redis, Any]:
         return _client, _script
 
 
+def sync_redis() -> Redis:
+    """This module's blocking client, for the other callers with no event loop."""
+    return _connect()[0]
+
+
 def admit(
     *,
     service: str,

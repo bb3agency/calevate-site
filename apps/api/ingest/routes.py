@@ -52,6 +52,7 @@ from apps.api.ingest.service import (
 )
 from apps.api.integrations import leadsquared as lsq
 from apps.api.integrations.service import OUTBOUND_WEBHOOK_JOB
+from apps.api.reliability.hook_health import refuse_unsigned
 from apps.api.reliability.models import OUTBOX_STATUSES
 from apps.api.reliability.service import (
     body_hash,
@@ -266,6 +267,8 @@ async def ingest_push(webhook_id: UUID, request: Request) -> PushAckOut:
         raise ProblemError.not_found("Lead source")
 
     presented = request.query_params.get(portals.TOKEN_PARAM) or request.headers.get(SECRET_HEADER)
+    if not presented:
+        raise refuse_unsigned(f"lead_push:{webhook_id}")
     if not verify_ingest_secret(config, presented):
         # An alert, as for Meta's signature: a push URL refusing its own sender means the
         # client rotated the secret and the portal still holds the old address, and every
@@ -507,6 +510,9 @@ async def meta_leadgen(webhook_id: UUID, request: Request) -> MetaLeadgenAckOut:
     """
     received_at = time.time()
     config = await _meta_config(webhook_id)
+    signature = request.headers.get(meta.SIGNATURE_HEADER)
+    if not signature:
+        raise refuse_unsigned(f"meta_leads:{webhook_id}")
 
     raw = await meta.read_bounded_body(request)
     if raw is None:
@@ -522,14 +528,12 @@ async def meta_leadgen(webhook_id: UUID, request: Request) -> MetaLeadgenAckOut:
     # and the deliveries in between are signed with the one they have not replaced yet —
     # those are leads, and the grace window (`accepted_secrets`) is what keeps them.
     # Unlike the handshake above, refusing here loses something.
-    signature = request.headers.get(meta.SIGNATURE_HEADER)
     if not any(
         meta.verify_signature(app_secret=candidate, body=raw, header=signature)
         for candidate in config.accepted_secrets()
     ):
-        # An alert, not just a log: a signed endpoint receiving unsigned or wrongly
-        # signed traffic is either a rotated app secret (the client's integration is
-        # down right now) or somebody trying it on. Both are worth a page.
+        # Either a rotated app secret (the client's integration is down right now) or
+        # somebody trying it on: recorded on the console, never mailed.
         alert("ROUTE_HANDLER", "meta_signature_rejected", webhook_id=str(webhook_id))
         raise ProblemError.unauthorized("This notification was not signed by Meta.")
 

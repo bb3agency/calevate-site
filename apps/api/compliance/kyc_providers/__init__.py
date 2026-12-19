@@ -22,6 +22,7 @@ from apps.api.compliance.kyc_providers.registry import (
     NO_WEBHOOK_SECRET,
     PROVIDER_CONTRACT_UNVERIFIED,
     PROVIDER_NOT_LICENSED,
+    SIGNATURE_HEADERS,
     ProviderCapability,
     available_provider,
 )
@@ -33,6 +34,7 @@ __all__ = [
     "NO_WEBHOOK_SECRET",
     "PROVIDER_CONTRACT_UNVERIFIED",
     "PROVIDER_NOT_LICENSED",
+    "SIGNATURE_HEADERS",
     "EntityBranch",
     "IdDocument",
     "IdentityVerificationProvider",

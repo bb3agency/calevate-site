@@ -379,10 +379,23 @@ class ResendTransport:
                     "provider_message_id": _message_id(decoded),
                 },
             )
+            self._expect_a_report()
             return True
 
         self._refuse(status, to)
         return False
+
+    @staticmethod
+    def _expect_a_report() -> None:
+        """Resend reports every message's fate to our webhook once it is set up, so from here
+        a long silence means the webhook is broken (`workers/webhook_watch.py`)."""
+        from apps.api.core.settings import get_settings
+
+        if not get_settings().resend_webhook_secret:
+            return
+        from apps.api.reliability.hook_health import note_expected
+
+        note_expected("resend")
 
     def _refuse(self, status: int, to: str) -> None:
         """Say what an operator has to DO, from the status code alone.

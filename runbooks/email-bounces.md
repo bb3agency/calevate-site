@@ -5,7 +5,16 @@ to it still looks accepted. Its webhook tells us; we then skip that address at s
 record the email as not delivered, show the owner "Emails to … are bouncing" on Settings >
 Alerts, and raise `email_address_bouncing`.
 
-## Set it up once (founder, in the Resend dashboard)
+## Set it up once, in one press (founder)
+
+1. Resend > API Keys > Create: **Full access**. The key we send mail with can only send.
+2. Admin console > **Operations > Webhooks > Resend email reports > Open**: paste it, **Connect
+   Resend**. That makes the webhook in Resend with the right address and events (or puts right and
+   switches back on the one already there) and saves its signing secret here. The key is used once
+   and kept nowhere.
+3. Delete that key in Resend. Press **Test the address**.
+
+## Or by hand, in the Resend dashboard
 
 1. Resend > Webhooks > Add Webhook.
 2. Endpoint URL: `https://api.whybvoice.com/hooks/v1/resend`.
@@ -18,7 +27,10 @@ Alerts, and raise `email_address_bouncing`.
    paste it and save. Nobody else handles it; it is never put in a file.
 6. In Resend, send a test event from the webhook page. It should show as succeeded. A 503
    means step 5 is not done (`resend_webhook_not_configured`); a 401 means the secret pasted is
-   not this webhook's.
+   not this webhook's. Operations > Webhooks then shows "Last heard".
+
+Resend switches off an address that keeps failing. We alarm (`webhook_silent`) when an email sent
+more than a day ago (a console setting) was never reported on; **Connect** switches it back on.
 
 If Resend rotates the secret, it signs with the old and the new one for a while; paste the new
 one within that window.

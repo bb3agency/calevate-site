@@ -315,6 +315,7 @@ def _mount_routers(application: FastAPI) -> None:
     from apps.api.ops.trial_number import router as ops_trial_number_router
     from apps.api.ops.voice_comparison_routes import router as ops_voice_comparison_router
     from apps.api.ops.voice_lines_routes import router as ops_voice_lines_router
+    from apps.api.ops.webhook_routes import router as ops_webhook_router
     from apps.api.public_api.routes import router as public_api_router
     from apps.api.quality.routes import router as quality_router
     from apps.api.quality.sampling_routes import router as qa_sampling_router
@@ -724,6 +725,7 @@ def _mount_routers(application: FastAPI) -> None:
     application.include_router(ops_carrier_recordings_router)
     # Our call loop on Pipecat Cloud: its agent, calls, logs, scaling and secret set.
     application.include_router(ops_pipecat_cloud_router)
+    application.include_router(ops_webhook_router)
     # Ops > Spoken style: the founder reviews how agents speak each language (D-744).
     application.include_router(ops_spoken_style_router)
     application.include_router(ops_call_words_router)

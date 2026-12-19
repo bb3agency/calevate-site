@@ -250,6 +250,10 @@ export function PaymentsScreen() {
                 label="Refunds recorded late"
                 value={reconcile.data.refunds_recorded_late.join(", ") || "None"}
               />
+              <SettingRow
+                label="Disputes recorded late"
+                value={(reconcile.data.disputes_recorded_late ?? []).join(", ") || "None"}
+              />
               <SettingRow label="Unexplained" value={reconcile.data.unexplained.join(", ") || "None"} />
               <SettingRow
                 label="Settlements"

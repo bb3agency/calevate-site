@@ -52,13 +52,14 @@ ACCOUNT_STOPPING: Final = frozenset(
         "ACCOUNT_DELETED",
         "ACCOUNT_OFFBOARDED",
         "BUSINESS_VERIFICATION_REJECTED",
+        "ACCOUNT_REVIEW_REJECTED",
     }
 )
 #: The client took our app's access away in Meta Business settings: the token is dead.
 TOKEN_GONE: Final = frozenset({"PARTNER_REMOVED", "PARTNER_APP_UNINSTALLED"})
 #: Meta lifted what stopped the account. It returns to `connected` unless a set-up step or
 #: the token still needs the owner.
-ACCOUNT_RESTORED: Final = frozenset({"REINSTATE", "ACCOUNT_RECONNECTED"})
+ACCOUNT_RESTORED: Final = frozenset({"REINSTATE", "ACCOUNT_RECONNECTED", "ACCOUNT_REVIEW_APPROVED"})
 #: Number quality events that lower what the number may send.
 QUALITY_DROPS: Final = frozenset({"FLAGGED", "DOWNGRADE"})
 #: Seconds before each retry of an event that failed to apply.
@@ -169,9 +170,15 @@ async def _apply(account_id: UUID, tenant_id: UUID, event: WabaEvent) -> str:
             code = (event.code or event.change)[:64]
             stopping = code.upper() in ACCOUNT_STOPPING
             restored = code.upper() in ACCOUNT_RESTORED
+            # A routine event (a partner added, terms signed) must not replace the standing
+            # word that Meta stopped this account: the owner's screen reads this column.
             await session.execute(
                 text(
-                    "UPDATE whatsapp_accounts SET account_alert = :code, account_alert_at = now(), "
+                    "UPDATE whatsapp_accounts SET "
+                    "account_alert = CASE WHEN :stop OR :back OR status <> 'needs_attention' "
+                    "THEN CAST(:code AS text) ELSE account_alert END, "
+                    "account_alert_at = CASE WHEN :stop OR :back OR status <> 'needs_attention' "
+                    "THEN now() ELSE account_alert_at END, "
                     "status = CASE WHEN :stop THEN 'needs_attention' "
                     "WHEN :back AND status = 'needs_attention' AND setup_error IS NULL "
                     "AND token_invalid_at IS NULL THEN 'connected' ELSE status END "
@@ -184,7 +191,18 @@ async def _apply(account_id: UUID, tenant_id: UUID, event: WabaEvent) -> str:
             if stopping:
                 alert("WORKER_DELIVERY", "whatsapp_account_restricted", meta_event=code, **ids)
             return "account_recorded"
-        if event.kind == "phone_quality":
+        if event.kind == "security":
+            # A new two-step PIN is how a number is moved to another WhatsApp account. The
+            # client may have done it themselves, so it is put in front of an operator, no more.
+            if event.code != "PIN_RESET_REQUEST":
+                alert(
+                    "WORKER_DELIVERY",
+                    "whatsapp_number_pin_changed",
+                    meta_event=event.code or "unknown",
+                    **ids,
+                )
+            return "security_recorded"
+        if event.kind in ("phone_quality", "capability"):
             await session.execute(
                 text(
                     "UPDATE whatsapp_accounts SET "
@@ -370,6 +388,17 @@ async def check_whatsapp_template(ctx: dict[str, Any], payload: dict[str, Any]) 
     if status in _NOT_USABLE:
         alert("WORKER_DELIVERY", "whatsapp_template_not_usable", status=status or "", **ids)
     if status != "pending":
+        # Meta had decided and its webhook never said so (`message_template_status_update`).
+        alert(
+            "WORKER_STALL",
+            "webhook_silent",
+            detail=(
+                "Meta decided on a client's WhatsApp template and never told us. Check our "
+                "webhook in Meta's app dashboard: Operations, Webhooks shows what to look for."
+            ),
+            episode="whatsapp",
+            hook="whatsapp",
+        )
         return status or "unknown"
     if check + 1 < TEMPLATE_CHECKS:
         await _schedule_check(

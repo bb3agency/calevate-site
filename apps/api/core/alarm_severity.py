@@ -684,10 +684,14 @@ ALARM_SEVERITY: dict[str, Severity] = {
     # template or a number at a time: looked at today, not paged. A stranger's bad signature
     # is noise; a sustained run of them is read on the console like `meta_signature_rejected`.
     "whatsapp_webhook_signature_rejected": "record",
+    # Meta is sending signed events and no app secret is saved: every client's template
+    # verdicts and account warnings are refused. Mailed at most once a day.
+    "whatsapp_webhook_not_configured": "page",
     "whatsapp_template_not_usable": "attention",
     "whatsapp_template_recategorised": "attention",
     "whatsapp_template_quality_low": "attention",
     "whatsapp_account_restricted": "attention",
+    "whatsapp_number_pin_changed": "attention",
     "whatsapp_number_quality_dropped": "attention",
     "whatsapp_message_not_delivered": "attention",
     "whatsapp_templates_not_submitted": "attention",
@@ -711,6 +715,8 @@ ALARM_SEVERITY: dict[str, Severity] = {
     "resend_webhook_not_configured": "page",
     "resend_webhook_signature_rejected": "record",
     "resend_hook_deferred": "attention",
+    # The operator who pressed Connect is reading the refusal.
+    "resend_unreachable": "record",
     "email_event_not_applied": "attention",
     "hot_lead_whatsapp_rejected": "attention",
     "campaign_escalation_exhausted": "attention",
@@ -812,6 +818,14 @@ ALARM_SEVERITY: dict[str, Severity] = {
     # Unauthenticated internet noise, same class as `webhook_source_rejected` — and the
     # one `core/alerting.py` names by hand.
     "razorpay_webhook_bad_signature": "record",
+    # Razorpay calls us with no signature: its webhook was saved without a secret. Its event-id
+    # header is all that says so and anyone can send one, so it is never mailed; a payment left
+    # uncredited is what `topup_settlement_silent` and the reconciliation page about.
+    "razorpay_webhook_no_secret_at_vendor": "attention",
+    # A webhook that is set up has refused several vendor-signed deliveries in a row, or has
+    # gone quiet while we did things the vendor reports back on (`workers/webhook_watch.py`).
+    "webhook_refusing": "attention",
+    "webhook_silent": "attention",
     "razorpay_unknown_tenant": "page",
     # THE ONE THE BRIEF SINGLES OUT: a client was debited and their wallet did not move.
     "razorpay_money_unapplied": "page",
@@ -1194,6 +1208,24 @@ def repeat_while_open(code: str) -> float | None:
     return REPEAT_WHILE_OPEN_S.get(code)
 
 
+#: MAIL AT MOST THIS OFTEN (seconds), however many episodes a `page` opens. For a condition an
+#: unauthenticated request can raise: a vendor's signature headers are only text, and a vendor
+#: that backs off leaves gaps longer than the hour that closes an episode, so every retry would
+#: otherwise mail as a new onset. An hour's quiet is not a recovery for these either, so they
+#: send no "cleared" mail. Everything is still recorded on `/admin/ops/alerts`.
+#: `scripts/check_alarm_wiring.py` refuses an entry whose code is not a raised `page`.
+MAIL_AT_MOST_EVERY_S: dict[str, float] = {
+    "razorpay_webhook_unconfigured": 86_400.0,
+    "resend_webhook_not_configured": 86_400.0,
+    "whatsapp_webhook_not_configured": 86_400.0,
+}
+
+
+def mail_at_most_every(code: str) -> float | None:
+    """This code's shortest gap between two onset mails, or None (every onset mails)."""
+    return MAIL_AT_MOST_EVERY_S.get(code)
+
+
 def severity_of(code: str) -> Severity:
     """This code's severity — exact entry first, then its FAMILY, then the default.
 
@@ -1229,10 +1261,12 @@ __all__ = [
     "ALARM_SEVERITY_FAMILIES",
     "DEFAULT_SEVERITY",
     "EMAILED_SEVERITIES",
+    "MAIL_AT_MOST_EVERY_S",
     "REPEAT_WHILE_OPEN_S",
     "SEVERITIES",
     "Severity",
     "is_emailed",
+    "mail_at_most_every",
     "repeat_while_open",
     "severity_of",
 ]

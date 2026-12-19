@@ -381,6 +381,30 @@ async def set_secret_route(
 ) -> SecretOut:
     """One version in, one audit row, one alert, and the fleet re-reads within seconds."""
     step_up.require(x_confirm_action, secret_confirmation(key))
+    record = await install_secret(
+        session,
+        key=key,
+        value=payload.value,
+        reason=payload.reason,
+        principal=principal,
+        request=request,
+        tasks=tasks,
+    )
+    return _out(record, testable=_testable(key))
+
+
+async def install_secret(
+    session: AsyncSession,
+    *,
+    key: str,
+    value: str,
+    reason: str,
+    principal: Principal,
+    request: Request,
+    tasks: BackgroundTasks,
+) -> SecretRecord:
+    """Every way the console installs a credential: typed in, or issued to us by a vendor
+    (`ops/webhook_routes.connect_resend`). The caller has taken the step-up."""
     if principal.user_id is None:
         raise ProblemError(
             kind="auth",
@@ -389,7 +413,7 @@ async def set_secret_route(
             detail="Installing a credential has to be attributable to an operator.",
         )
 
-    record = await set_secret(session, key=key, value=payload.value, actor_id=principal.user_id)
+    record = await set_secret(session, key=key, value=value, actor_id=principal.user_id)
     await write_audit(
         session,
         action="platform.secret_set",
@@ -403,7 +427,7 @@ async def set_secret_route(
             "version": record.version,
             "last_four": record.last_four,
             "kek_id": record.kek_id,
-            "reason": payload.reason,
+            "reason": reason,
             "shadowed_by_env": record.shadowed_by_env,
         },
     )
@@ -444,7 +468,7 @@ async def set_secret_route(
     # Which LLM legs hold a key decides which models are offered; refresh it here rather
     # than leave this process offering a leg for one more poll interval.
     tasks.add_task(refresh_pricing_snapshot)
-    return _out(record, testable=_testable(key))
+    return record
 
 
 def secret_removal_confirmation(key: str) -> str:

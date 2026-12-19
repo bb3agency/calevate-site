@@ -20398,6 +20398,49 @@
         "title": "ConnectOut",
         "type": "object"
       },
+      "ConnectResendIn": {
+        "additionalProperties": false,
+        "properties": {
+          "full_access_key": {
+            "anyOf": [
+              {
+                "maxLength": 256,
+                "minLength": 8,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Full Access Key"
+          }
+        },
+        "title": "ConnectResendIn",
+        "type": "object"
+      },
+      "ConnectResendOut": {
+        "additionalProperties": false,
+        "properties": {
+          "address": {
+            "title": "Address",
+            "type": "string"
+          },
+          "result": {
+            "enum": [
+              "created",
+              "repaired"
+            ],
+            "title": "Result",
+            "type": "string"
+          }
+        },
+        "required": [
+          "result",
+          "address"
+        ],
+        "title": "ConnectResendOut",
+        "type": "object"
+      },
       "ConnectionsStatusOut": {
         "additionalProperties": false,
         "description": "Which connections this deployment can offer, for the Connections screen.",
@@ -58699,6 +58742,13 @@
             "title": "Credited Late",
             "type": "array"
           },
+          "disputes_recorded_late": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Disputes Recorded Late",
+            "type": "array"
+          },
           "payments_seen": {
             "title": "Payments Seen",
             "type": "integer"
@@ -58741,6 +58791,7 @@
           "refunds_seen",
           "credited_late",
           "refunds_recorded_late",
+          "disputes_recorded_late",
           "unexplained",
           "settlements",
           "settled_inr"
@@ -79194,7 +79245,8 @@
               "unattributed",
               "mandate",
               "dispute",
-              "fee_paid"
+              "fee_paid",
+              "reconciling"
             ],
             "title": "Status",
             "type": "string"
@@ -79205,6 +79257,229 @@
           "event"
         ],
         "title": "WebhookAck",
+        "type": "object"
+      },
+      "WebhookOut": {
+        "additionalProperties": false,
+        "properties": {
+          "base": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Base"
+          },
+          "events": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Events",
+            "type": "array"
+          },
+          "heard_known": {
+            "title": "Heard Known",
+            "type": "boolean"
+          },
+          "key": {
+            "enum": [
+              "razorpay",
+              "resend",
+              "whatsapp",
+              "kyc",
+              "plivo",
+              "plivo_ucc",
+              "bolna",
+              "lead_sources"
+            ],
+            "title": "Key",
+            "type": "string"
+          },
+          "last_received_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Received At"
+          },
+          "last_refused_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Refused At"
+          },
+          "last_refused_why": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Refused Why"
+          },
+          "missing": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Missing",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          },
+          "purpose": {
+            "title": "Purpose",
+            "type": "string"
+          },
+          "quiet_since": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quiet Since"
+          },
+          "refused_in_a_row": {
+            "title": "Refused In A Row",
+            "type": "integer"
+          },
+          "secret_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Secret Key"
+          },
+          "set_by": {
+            "enum": [
+              "automatic",
+              "press",
+              "vendor"
+            ],
+            "title": "Set By",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "not_set_up",
+              "waiting",
+              "receiving",
+              "refusing",
+              "silent"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "testable": {
+            "title": "Testable",
+            "type": "boolean"
+          },
+          "where": {
+            "title": "Where",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "name",
+          "purpose",
+          "state",
+          "base",
+          "path",
+          "set_by",
+          "where",
+          "missing",
+          "events",
+          "secret_key",
+          "heard_known",
+          "last_received_at",
+          "last_refused_at",
+          "last_refused_why",
+          "refused_in_a_row",
+          "quiet_since",
+          "testable"
+        ],
+        "title": "WebhookOut",
+        "type": "object"
+      },
+      "WebhookTestOut": {
+        "additionalProperties": false,
+        "properties": {
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "outcome": {
+            "enum": [
+              "ok",
+              "blocked",
+              "refused",
+              "unreachable"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          }
+        },
+        "required": [
+          "outcome",
+          "status",
+          "detail"
+        ],
+        "title": "WebhookTestOut",
+        "type": "object"
+      },
+      "WebhooksOut": {
+        "additionalProperties": false,
+        "properties": {
+          "webhooks": {
+            "items": {
+              "$ref": "#/components/schemas/WebhookOut"
+            },
+            "title": "Webhooks",
+            "type": "array"
+          }
+        },
+        "required": [
+          "webhooks"
+        ],
+        "title": "WebhooksOut",
         "type": "object"
       },
       "WeekFiguresOut": {
@@ -126870,6 +127145,141 @@
           }
         },
         "summary": "Whether Studio voices can be sold",
+        "tags": [
+          "ops"
+        ],
+        "x-whyb-permission": "ops:manage"
+      }
+    },
+    "/v1/ops/webhooks": {
+      "get": {
+        "operationId": "list_webhooks_v1_ops_webhooks_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebhooksOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Every vendor webhook: address, set up or not, last heard, last refused",
+        "tags": [
+          "ops"
+        ],
+        "x-whyb-permission": "ops:manage"
+      }
+    },
+    "/v1/ops/webhooks/resend/connect": {
+      "post": {
+        "description": "Finds the webhook at our address in the Resend account, or makes it, with exactly the events we act on and switched on, then saves the signing secret Resend answers with. `full_access_key` is used for this request and never stored, logged or returned. Requires `X-Confirm-Action: connect_webhook:resend`.",
+        "operationId": "connect_resend_v1_ops_webhooks_resend_connect_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-confirm-action",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Confirm-Action"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConnectResendIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectResendOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Make or repair our webhook at Resend and save its secret (step-up, audited)",
+        "tags": [
+          "ops"
+        ],
+        "x-whyb-permission": "platform:secrets"
+      }
+    },
+    "/v1/ops/webhooks/{key}/test": {
+      "post": {
+        "description": "No step-up: nothing changes, and the receiver answers a self-test without queueing it.",
+        "operationId": "test_webhook_v1_ops_webhooks__key__test_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "enum": [
+                "razorpay",
+                "resend",
+                "whatsapp",
+                "kyc",
+                "plivo",
+                "plivo_ucc",
+                "bolna",
+                "lead_sources"
+              ],
+              "title": "Key",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebhookTestOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Send one signed, empty report to our own public address (audited)",
         "tags": [
           "ops"
         ],

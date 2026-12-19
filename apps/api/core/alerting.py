@@ -113,7 +113,13 @@ from contextvars import ContextVar
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Literal
 
-from apps.api.core.alarm_severity import Severity, is_emailed, repeat_while_open, severity_of
+from apps.api.core.alarm_severity import (
+    Severity,
+    is_emailed,
+    mail_at_most_every,
+    repeat_while_open,
+    severity_of,
+)
 from apps.api.core.logging import get_logger, safe_extra
 
 if TYPE_CHECKING:  # `alert_records` imports psycopg; keep it off the ack path's imports.
@@ -669,12 +675,28 @@ def _handle(notice: AlertNotice) -> None:
             extra={"code": notice.code, "severity": notice.severity},
         )
         return
+    if _mailed_lately(notice):
+        return
     if _admit_shared(notice) is None:
         return
     if _deliver(notice, outcome) and outcome is not None:
         from apps.api.core.alert_records import mark_emailed
 
         mark_emailed(outcome.alert_id)
+
+
+def _mailed_lately(notice: AlertNotice) -> bool:
+    """A new episode of a code `alarm_severity.MAIL_AT_MOST_EVERY_S` caps, inside its gap."""
+    cap = mail_at_most_every(notice.code)
+    if cap is None:
+        return False
+    from apps.api.core.alert_records import last_mailed_age_s
+
+    age = last_mailed_age_s(notice.fingerprint)
+    if age is None or age >= cap:
+        return False
+    log.info("alert_email_withheld_capped", extra={"code": notice.code})
+    return True
 
 
 def _handle_resolve(notice: AlertNotice) -> None:

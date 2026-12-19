@@ -34,6 +34,7 @@ from typing import Any
 
 from sqlalchemy import text
 
+from apps.api.core.alarm_severity import mail_at_most_every
 from apps.api.core.alert_email import compose_clear
 from apps.api.core.alerting import ALERT_CLEAR_AFTER_S
 from apps.api.core.logging import get_logger
@@ -84,8 +85,9 @@ async def sweep_alert_clears(ctx: dict[str, Any]) -> str:
 
     announced = 0
     for row in rows:
-        # Only an episode that actually MAILED gets a clear. See the module docstring.
-        if row.emailed:
+        # Only an episode that actually MAILED gets a clear. See the module docstring. A
+        # capped code's quiet hour says nothing about its condition, so it gets none.
+        if row.emailed and mail_at_most_every(row.code) is None:
             announced += int(await _announce_clear(row))
     totals = {
         "cleared": len(rows),

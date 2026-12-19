@@ -330,6 +330,9 @@ BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
         "erasure opens one per vendor that only a person can ask, and an answered one leaves "
         "after `ANSWERED_SHOWN_DAYS`."
     ),
+    "GET /v1/ops/webhooks": BoundedByConstruction(
+        by="one row per vendor webhook this product has (`ops/webhook_status.HOOKS`)."
+    ),
     "GET /v1/ops/carrier-recordings": BoundedByConstruction(
         by="MOST_PAGES (10) pages of PAGE (20) rows in `engine/plivo_reads.list_recordings`; "
         "the response states Plivo's full count beside them."

@@ -1937,6 +1937,19 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "Operator alert email",
         "Where operator alerts are delivered. Unset means alerts are only logged.",
     ),
+    "webhook_refusals_alarm_count": _m(
+        "notifications",
+        "alerts",
+        "Refused webhook reports before an alarm",
+        "How many reports from one vendor may be refused in a row before an alarm.",
+    ),
+    "webhook_silence_alarm_hours": _m(
+        "notifications",
+        "alerts",
+        "Quiet webhook before an alarm",
+        "How long a vendor that owes us a report may stay silent before an alarm.",
+        details="Counted from the first email we sent that Resend has not reported on.",
+    ),
     "maintenance_notice_lead_hours": _m(
         "notifications",
         "alerts",
@@ -2667,6 +2680,8 @@ CONTROL_HINTS: Final[dict[str, ControlHint]] = {
     ),
     "razorpay_reconciliation_days": ControlHint(unit="days"),
     "invoice_issue_delay_days": ControlHint(unit="days"),
+    "webhook_refusals_alarm_count": ControlHint(unit="reports"),
+    "webhook_silence_alarm_hours": ControlHint(unit="hours"),
     "trial_daily_call_cap": ControlHint(unit="calls a day"),
     "person_daily_call_cap": ControlHint(unit="calls in 24 hours"),
     "api_daily_calls_trial": ControlHint(unit="calls a day"),
