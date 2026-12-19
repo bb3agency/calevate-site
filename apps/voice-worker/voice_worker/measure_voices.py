@@ -55,7 +55,8 @@ def characters(lines: Sequence[CallerLine]) -> int:
     return TRIES * (sum(len(line.text) for line in lines) + len(lines[0].text))
 
 
-async def _sent() -> None: ...
+async def _sent() -> None:
+    """A call charges its text here; this run has counted its own (`characters`)."""
 
 
 async def _spoken(link: VoiceLink, line: CallerLine, *, cut: bool = False) -> tuple[float, float]:
