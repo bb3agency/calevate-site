@@ -32,7 +32,7 @@ export function FindByMeaning() {
   return (
     <Panel className="flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between">
       <p className="min-w-0 text-body text-ink">
-        With {ASSISTANT_NAME} on, agents also find answers by meaning and in other languages.
+        With {ASSISTANT_NAME} on, agents also find answers by meaning, across languages.
         {consent.data.can_accept ? null : " The account owner can turn it on."}
       </p>
       {consent.data.can_accept ? (
