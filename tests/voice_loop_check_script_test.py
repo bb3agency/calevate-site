@@ -209,7 +209,8 @@ def test_a_websocket_cloudflare_refuses_names_cloudflare(ready: Server) -> None:
 
 
 def test_where_only_cloudflare_is_let_in_nginx_refusing_us_is_not_the_fault(ready: Server) -> None:
-    (ready.root / "conf.d" / "whyb-voice.conf").write_text(
+    site = ready.root / "conf.d" / "whyb-voice.conf"
+    site.write_text("include /etc/nginx/snippets/whyb-origin-pull-on.conf;\n")
         "include /etc/nginx/snippets/whyb-origin-pull-on.conf;\n"
     )
     _websocket(ready, public="403", here="400")
