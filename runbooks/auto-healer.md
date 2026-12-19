@@ -215,9 +215,25 @@ It never edits a script, the opening, the notices or the truthful answers. It do
 an engine that does not run our call rules (`engine/hosted_platform.runs_our_call_rules`; Bolna
 and our own loop both do). What
 you do when a block is taken out: read the agent's calls, change the platform rule for the
-kind and mark it fixed on `/admin/ops/call-mistakes` ("Speech-habit fixes" lists every
+kind and note the change on `/admin/ops/call-mistakes` ("Speech-habit fixes" lists every
 block). Pause it with `healer_paused_playbooks=speech_habit_fix`; a paused playbook leaves
 blocks already in force as they are.
+
+### 2e. A mistake callers still hear, whatever was tried (`call_mistake_reaching`)
+
+`/admin/ops/call-mistakes` works every state out from the checked calls on the voice engine in
+use; nothing pressed there moves one. Every hour (`watch_call_mistakes`, :47) a kind still heard
+on `call_mistake_item_min_calls` calls gets ONE item for our team, however many clients, agents
+and calls show it. Its ledger row names the kind, how many calls, what was tried (stopped on
+calls, agent rules, script drafts) and the newest calls. The item's link is
+`/admin/ops/call-mistakes#<kind>`.
+
+What you do: open the calls from the kind's row, change the rule named under "Why?", and note
+what you changed. Do not close the item to say it is fixed: it closes by itself once
+`call_mistake_enough_calls` calls in a row, for each client that had the mistake, do not show
+it. One you do close opens again only for calls after that. After an engine switch it closes as
+`no_longer_judged`, because the calls it was opened for say nothing about the new engine. Pause
+it with `healer_paused_playbooks=call_mistake_reaching`.
 
 ## 3. Every line on one engine (`engine_platform_outage`)
 

@@ -16,6 +16,7 @@ import {
   type NoticeTone,
 } from "@/components/ui";
 import {
+  AGENT_SPEECH_EARLIER_LINE,
   AGENT_SPEECH_FIXED_LINE,
   AGENT_SPEECH_LINE,
   AGENT_SPEECH_STATES,
@@ -35,6 +36,7 @@ const STATE_TONES: Record<MistakeState, NoticeTone> = {
   back: "warn",
   fixing: "neutral",
   fixed: "ok",
+  earlier: "neutral",
   script_fixing: "neutral",
   script_proposed: "warn",
   no_job: "neutral",
@@ -101,6 +103,14 @@ export function CallMistakes({
   // which our team fixes, as one line. Every row, in the server's order, behind "Show all".
   const own = items.filter((m) => !AGENT_SPEECH_STATES.has(m.state));
   const speech = items.filter((m) => AGENT_SPEECH_STATES.has(m.state));
+  // What only earlier calls showed is nobody's work today, so it never says our team is on it.
+  const speechNow = speech.filter((m) => m.state !== "earlier");
+  const speechLine =
+    speechNow.length === 0
+      ? AGENT_SPEECH_EARLIER_LINE
+      : speechNow.every((m) => FIXED_SPEECH_STATES.has(m.state))
+        ? AGENT_SPEECH_FIXED_LINE
+        : AGENT_SPEECH_LINE;
   const visible = all ? items : own.slice(0, Math.max(1, shown));
   const more = all || items.length > visible.length;
   return (
@@ -128,9 +138,7 @@ export function CallMistakes({
           ) : null}
           <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
             {speech.length > 0 ? (
-              <p className="text-meta text-ink-muted">
-                {speech.every((m) => FIXED_SPEECH_STATES.has(m.state)) ? AGENT_SPEECH_FIXED_LINE : AGENT_SPEECH_LINE}
-              </p>
+              <p className="text-meta text-ink-muted">{speechLine}</p>
             ) : null}
             {more ? (
               <button

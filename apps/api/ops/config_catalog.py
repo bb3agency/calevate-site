@@ -2114,6 +2114,22 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "Calls read for an agent's habits",
         "The agent's newest calls read for the words it keeps using.",
     ),
+    "call_mistake_enough_calls": _m(
+        "healer",
+        "script-fixes",
+        "Calls without a mistake before it counts as gone",
+        "Calls in a row that must not show a mistake before it counts as gone.",
+        details="Checked calls on the voice engine in use, for each client that had it. Fewer "
+        "than this and the Call mistakes page says it cannot judge yet.",
+    ),
+    "call_mistake_item_min_calls": _m(
+        "healer",
+        "script-fixes",
+        "Calls that open a healer item",
+        "Calls that still show a mistake before our team gets a healer item.",
+        details="One item per kind of mistake, across every client. It closes by itself once "
+        "enough calls do not show it.",
+    ),
     "call_mistakes_shown": _m(
         "healer",
         "script-fixes",
@@ -2667,6 +2683,8 @@ CONTROL_HINTS: Final[dict[str, ControlHint]] = {
     "speech_heal_block_max_chars": ControlHint(unit="characters", help="200 to 1,500."),
     "caller_memory_calls_recalled": ControlHint(unit="calls", help="1 to 10."),
     "speech_heal_calls_read": ControlHint(unit="calls", help="2 to 100."),
+    "call_mistake_enough_calls": ControlHint(unit="calls", help="1 to 1,000."),
+    "call_mistake_item_min_calls": ControlHint(unit="calls", help="1 to 100."),
     "call_mistakes_shown": ControlHint(unit="mistakes", help="1 to 10."),
     "campaign_script_repair_rounds": ControlHint(unit="rounds"),
     "script_outline_repair_rounds": ControlHint(unit="rounds", help="1 to 5."),

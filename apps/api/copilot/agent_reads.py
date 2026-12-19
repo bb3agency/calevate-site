@@ -93,9 +93,11 @@ _VERDICTS: Final[dict[str, str]] = {"needs_fix": "needs a fix", "failed": "faile
 #: `call_mistakes.AgentState`; the `script_live` .. `script_undone` words are fixes made in
 #: the agent's own script before D-1005.
 _MISTAKE_STATES: Final[dict[str, str]] = {
-    "back": "seen again after our fix; our team has been told",
-    "fixing": "not fixed yet; our team has been told",
-    "fixed": "fixed, not seen since",
+    "back": "gone for a while, then seen again; our team has been told",
+    "fixing": "still happening on calls; our team has been told",
+    "fixed": "not seen on the calls since",
+    "earlier": "seen only on calls from before WHYB Voice changed how calls run; no call since "
+    "has shown it",
     "script_fixing": "a fix is being written as a draft on the Inbound line or campaign the "
     "call was on",
     "script_proposed": "a fix is waiting for the owner as a draft on the Inbound line or "

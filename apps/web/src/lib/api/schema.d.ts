@@ -14679,7 +14679,8 @@ export interface paths {
         };
         /**
          * Every agent's script fixes of mistakes on real calls (D-985)
-         * @description A read, so no step-up: ids, kinds, versions and times only.
+         * @description A read, so no step-up: ids, kinds, versions and times only. One row per agent and kind:
+         *     a fix opened again is the same work, so its newest try speaks for it.
          */
         get: operations["list_fleet_fixes_v1_ops_call_mistakes_fixes_get"];
         put?: never;
@@ -14720,9 +14721,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Say the platform rule behind a mistake is fixed, from now
-         * @description No step-up: it changes no client's agent and no money, only when a recurrence counts
-         *     as one. Audited, with the note.
+         * Note what was changed for a mistake; calls alone decide its state
+         * @description No step-up: it changes no client's agent, no money and no state. Audited.
          */
         post: operations["mark_mistake_fixed_v1_ops_call_mistakes__kind__fixed_post"];
         delete?: never;
@@ -18733,7 +18733,7 @@ export interface components {
              * State
              * @enum {string}
              */
-            state: "fixing" | "fixed" | "back" | "script_fixing" | "script_proposed" | "no_job" | "script_live" | "script_fixed" | "script_rolled_back" | "script_undone" | "with_team" | "agent_pending" | "agent_fixing" | "agent_watching" | "agent_fixed" | "agent_rolled_back";
+            state: "fixing" | "fixed" | "back" | "earlier" | "script_fixing" | "script_proposed" | "no_job" | "script_live" | "script_fixed" | "script_rolled_back" | "script_undone" | "with_team" | "agent_pending" | "agent_fixing" | "agent_watching" | "agent_fixed" | "agent_rolled_back";
         };
         /** AgentMistakesOut */
         AgentMistakesOut: {
@@ -28635,6 +28635,11 @@ export interface components {
             /** Ended Because */
             ended_because: string | null;
             /**
+             * First Opened At
+             * Format: date-time
+             */
+            first_opened_at: string;
+            /**
              * Found By
              * @enum {string}
              */
@@ -28657,6 +28662,10 @@ export interface components {
              * @enum {string}
              */
             state: "fixing" | "live" | "fixed" | "rolled_back" | "needs_person" | "proposed";
+            /** Still Heard */
+            still_heard: boolean;
+            /** Times */
+            times: number;
             /** Version After */
             version_after: number | null;
             /** Version Before */
@@ -28742,6 +28751,8 @@ export interface components {
             applied_at: string;
             /** Block Chars */
             block_chars: number;
+            /** Calls Needed */
+            calls_needed: number;
             /** Calls Watched */
             calls_watched: number;
             /** Client Slug */
@@ -33716,6 +33727,26 @@ export interface components {
             /** Source */
             source: string;
         };
+        /**
+         * MistakeExampleOut
+         * @description A call that showed the mistake, to open as its client.
+         */
+        MistakeExampleOut: {
+            /**
+             * Call Id
+             * Format: uuid
+             */
+            call_id: string;
+            /** Client Slug */
+            client_slug: string;
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+            /** Turn Idx */
+            turn_idx: number | null;
+        };
         /** MistakeFixIn */
         MistakeFixIn: {
             /** Note */
@@ -35846,42 +35877,76 @@ export interface components {
         };
         /** PlatformMistakeOut */
         PlatformMistakeOut: {
-            /** Accounts 30D */
-            accounts_30d: number;
-            /** Calls 30D */
-            calls_30d: number;
-            /** Calls 7D */
-            calls_7d: number;
-            /** Calls Since Fix */
-            calls_since_fix: number;
-            /** Fix Note */
-            fix_note: string | null;
-            /** Fixed At */
-            fixed_at: string | null;
-            /** Fixed By */
-            fixed_by: string | null;
+            /** Accounts */
+            accounts: number;
+            /** Agent Rules */
+            agent_rules: number;
+            /** Agent Rules Out */
+            agent_rules_out: number;
+            /** Calls */
+            calls: number;
+            /** Clean Calls */
+            clean_calls: number;
+            /** Drafts */
+            drafts: number;
+            /** Drafts Waiting */
+            drafts_waiting: number;
+            /** Earlier Calls */
+            earlier_calls: number;
+            earlier_example: components["schemas"]["MistakeExampleOut"] | null;
+            example: components["schemas"]["MistakeExampleOut"] | null;
+            /**
+             * Fixed In
+             * @enum {string}
+             */
+            fixed_in: "script" | "agent" | "platform";
+            /** Instead */
+            instead: string;
+            /** Item Opened At */
+            item_opened_at: string | null;
             /** Kind */
             kind: string;
             /** Label */
             label: string;
-            /** Last Call Id */
-            last_call_id: string | null;
-            /** Last Client Slug */
-            last_client_slug: string | null;
             /** Last Seen At */
             last_seen_at: string | null;
+            /** Note */
+            note: string | null;
+            /** Noted At */
+            noted_at: string | null;
+            /** Noted By */
+            noted_by: string | null;
+            /** Per 100 Calls */
+            per_100_calls: number | null;
             /** Rule */
             rule: string;
             /**
              * State
              * @enum {string}
              */
-            state: "fixing" | "fixed" | "back";
+            state: "reaching" | "back" | "stopped" | "quiet" | "no_calls" | "never_seen";
+            /** Stopped */
+            stopped: number;
         };
         /** PlatformMistakesOut */
         PlatformMistakesOut: {
+            /** Checked Calls */
+            checked_calls: number;
+            /**
+             * Engine
+             * @enum {string}
+             */
+            engine: "fake" | "bolna" | "pipecat";
+            /** Engine Label */
+            engine_label: string;
+            /** Enough Calls */
+            enough_calls: number;
+            /** First Call At */
+            first_call_at: string | null;
             /** Items */
             items: components["schemas"]["PlatformMistakeOut"][];
+            /** Last Call At */
+            last_call_at: string | null;
             /** Window Days */
             window_days: number;
         };

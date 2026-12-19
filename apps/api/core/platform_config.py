@@ -516,6 +516,9 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
     "speech_heal_worse_per_100_calls": AppliesRule(LIVE),
     "speech_heal_block_max_chars": AppliesRule(LIVE),
     "speech_heal_calls_read": AppliesRule(LIVE),
+    # Read through `get_settings()` by the Call mistakes board and its hourly watch.
+    "call_mistake_enough_calls": AppliesRule(LIVE),
+    "call_mistake_item_min_calls": AppliesRule(LIVE),
     # Read through `get_settings()` on every call page and mistakes list.
     "call_mistakes_shown": AppliesRule(LIVE),
     "campaign_script_repair_rounds": AppliesRule(LIVE),

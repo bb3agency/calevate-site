@@ -146,6 +146,8 @@ from apps.workers.business_copy import (
 from apps.workers.business_outcomes_draft import draft_business_outcomes
 from apps.workers.business_type import apply_business_type
 from apps.workers.call_line_requests import notify_call_lines_request
+from apps.workers.call_mistake_watch import SWEEP_MINUTE as CALL_MISTAKE_WATCH_MINUTE
+from apps.workers.call_mistake_watch import watch_call_mistakes
 from apps.workers.call_quality_recheck import recheck_call_quality
 from apps.workers.call_timeline import fetch_call_timeline
 from apps.workers.call_translation import (
@@ -1791,6 +1793,15 @@ CRON_JOBS = [
             "loops), then one tenant_session per due agent, at most `AGENTS_PER_TICK`"
         ),
         minute={27},
+        second={15},
+        max_tries=WORKER_MAX_TRIES,
+    ),
+    # Hourly: one healer item per call mistake that still reaches callers, closed once enough
+    # calls do not show it (`workers/call_mistake_watch`).
+    _cron(
+        traced_job(watch_call_mistakes),
+        walk=bounded("one admin read of the mistakes board (in-database loops), one write"),
+        minute={CALL_MISTAKE_WATCH_MINUTE},
         second={15},
         max_tries=WORKER_MAX_TRIES,
     ),

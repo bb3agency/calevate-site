@@ -3739,6 +3739,7 @@
               "fixing",
               "fixed",
               "back",
+              "earlier",
               "script_fixing",
               "script_proposed",
               "no_job",
@@ -31485,6 +31486,11 @@
             ],
             "title": "Ended Because"
           },
+          "first_opened_at": {
+            "format": "date-time",
+            "title": "First Opened At",
+            "type": "string"
+          },
           "found_by": {
             "enum": [
               "call",
@@ -31542,6 +31548,14 @@
             "title": "State",
             "type": "string"
           },
+          "still_heard": {
+            "title": "Still Heard",
+            "type": "boolean"
+          },
+          "times": {
+            "title": "Times",
+            "type": "integer"
+          },
           "version_after": {
             "anyOf": [
               {
@@ -31580,7 +31594,10 @@
           "live_at",
           "settled_at",
           "created_at",
-          "found_by"
+          "found_by",
+          "times",
+          "first_opened_at",
+          "still_heard"
         ],
         "title": "FleetFixOut",
         "type": "object"
@@ -31743,6 +31760,10 @@
             "title": "Block Chars",
             "type": "integer"
           },
+          "calls_needed": {
+            "title": "Calls Needed",
+            "type": "integer"
+          },
           "calls_watched": {
             "title": "Calls Watched",
             "type": "integer"
@@ -31818,6 +31839,7 @@
           "ended_because",
           "block_chars",
           "calls_watched",
+          "calls_needed",
           "applied_at",
           "settled_at"
         ],
@@ -45695,6 +45717,45 @@
         "title": "MinutePartOut",
         "type": "object"
       },
+      "MistakeExampleOut": {
+        "additionalProperties": false,
+        "description": "A call that showed the mistake, to open as its client.",
+        "properties": {
+          "call_id": {
+            "format": "uuid",
+            "title": "Call Id",
+            "type": "string"
+          },
+          "client_slug": {
+            "title": "Client Slug",
+            "type": "string"
+          },
+          "started_at": {
+            "format": "date-time",
+            "title": "Started At",
+            "type": "string"
+          },
+          "turn_idx": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Turn Idx"
+          }
+        },
+        "required": [
+          "call_id",
+          "client_slug",
+          "started_at",
+          "turn_idx"
+        ],
+        "title": "MistakeExampleOut",
+        "type": "object"
+      },
       "MistakeFixIn": {
         "additionalProperties": false,
         "properties": {
@@ -52199,34 +52260,72 @@
       "PlatformMistakeOut": {
         "additionalProperties": false,
         "properties": {
-          "accounts_30d": {
-            "title": "Accounts 30D",
+          "accounts": {
+            "title": "Accounts",
             "type": "integer"
           },
-          "calls_30d": {
-            "title": "Calls 30D",
+          "agent_rules": {
+            "title": "Agent Rules",
             "type": "integer"
           },
-          "calls_7d": {
-            "title": "Calls 7D",
+          "agent_rules_out": {
+            "title": "Agent Rules Out",
             "type": "integer"
           },
-          "calls_since_fix": {
-            "title": "Calls Since Fix",
+          "calls": {
+            "title": "Calls",
             "type": "integer"
           },
-          "fix_note": {
+          "clean_calls": {
+            "title": "Clean Calls",
+            "type": "integer"
+          },
+          "drafts": {
+            "title": "Drafts",
+            "type": "integer"
+          },
+          "drafts_waiting": {
+            "title": "Drafts Waiting",
+            "type": "integer"
+          },
+          "earlier_calls": {
+            "title": "Earlier Calls",
+            "type": "integer"
+          },
+          "earlier_example": {
             "anyOf": [
               {
-                "type": "string"
+                "$ref": "#/components/schemas/MistakeExampleOut"
               },
               {
                 "type": "null"
               }
-            ],
-            "title": "Fix Note"
+            ]
           },
-          "fixed_at": {
+          "example": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MistakeExampleOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "fixed_in": {
+            "enum": [
+              "script",
+              "agent",
+              "platform"
+            ],
+            "title": "Fixed In",
+            "type": "string"
+          },
+          "instead": {
+            "title": "Instead",
+            "type": "string"
+          },
+          "item_opened_at": {
             "anyOf": [
               {
                 "format": "date-time",
@@ -52236,18 +52335,7 @@
                 "type": "null"
               }
             ],
-            "title": "Fixed At"
-          },
-          "fixed_by": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Fixed By"
+            "title": "Item Opened At"
           },
           "kind": {
             "title": "Kind",
@@ -52256,29 +52344,6 @@
           "label": {
             "title": "Label",
             "type": "string"
-          },
-          "last_call_id": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Last Call Id"
-          },
-          "last_client_slug": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Last Client Slug"
           },
           "last_seen_at": {
             "anyOf": [
@@ -52292,35 +52357,96 @@
             ],
             "title": "Last Seen At"
           },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "noted_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Noted At"
+          },
+          "noted_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Noted By"
+          },
+          "per_100_calls": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Per 100 Calls"
+          },
           "rule": {
             "title": "Rule",
             "type": "string"
           },
           "state": {
             "enum": [
-              "fixing",
-              "fixed",
-              "back"
+              "reaching",
+              "back",
+              "stopped",
+              "quiet",
+              "no_calls",
+              "never_seen"
             ],
             "title": "State",
             "type": "string"
+          },
+          "stopped": {
+            "title": "Stopped",
+            "type": "integer"
           }
         },
         "required": [
           "kind",
           "label",
-          "calls_7d",
-          "calls_30d",
-          "accounts_30d",
-          "calls_since_fix",
-          "last_seen_at",
-          "fixed_at",
-          "fix_note",
-          "fixed_by",
+          "instead",
           "state",
+          "calls",
+          "per_100_calls",
+          "accounts",
+          "stopped",
+          "clean_calls",
+          "last_seen_at",
+          "example",
+          "earlier_calls",
+          "earlier_example",
+          "fixed_in",
+          "drafts",
+          "drafts_waiting",
+          "agent_rules",
+          "agent_rules_out",
+          "item_opened_at",
           "rule",
-          "last_call_id",
-          "last_client_slug"
+          "note",
+          "noted_at",
+          "noted_by"
         ],
         "title": "PlatformMistakeOut",
         "type": "object"
@@ -52328,12 +52454,57 @@
       "PlatformMistakesOut": {
         "additionalProperties": false,
         "properties": {
+          "checked_calls": {
+            "title": "Checked Calls",
+            "type": "integer"
+          },
+          "engine": {
+            "enum": [
+              "fake",
+              "bolna",
+              "pipecat"
+            ],
+            "title": "Engine",
+            "type": "string"
+          },
+          "engine_label": {
+            "title": "Engine Label",
+            "type": "string"
+          },
+          "enough_calls": {
+            "title": "Enough Calls",
+            "type": "integer"
+          },
+          "first_call_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Call At"
+          },
           "items": {
             "items": {
               "$ref": "#/components/schemas/PlatformMistakeOut"
             },
             "title": "Items",
             "type": "array"
+          },
+          "last_call_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Call At"
           },
           "window_days": {
             "title": "Window Days",
@@ -52342,7 +52513,13 @@
         },
         "required": [
           "items",
-          "window_days"
+          "window_days",
+          "engine",
+          "engine_label",
+          "checked_calls",
+          "first_call_at",
+          "last_call_at",
+          "enough_calls"
         ],
         "title": "PlatformMistakesOut",
         "type": "object"
@@ -120506,7 +120683,7 @@
     },
     "/v1/ops/call-mistakes/fixes": {
       "get": {
-        "description": "A read, so no step-up: ids, kinds, versions and times only.",
+        "description": "A read, so no step-up: ids, kinds, versions and times only. One row per agent and kind:\na fix opened again is the same work, so its newest try speaks for it.",
         "operationId": "list_fleet_fixes_v1_ops_call_mistakes_fixes_get",
         "parameters": [
           {
@@ -120596,7 +120773,7 @@
     },
     "/v1/ops/call-mistakes/{kind}/fixed": {
       "post": {
-        "description": "No step-up: it changes no client's agent and no money, only when a recurrence counts\nas one. Audited, with the note.",
+        "description": "No step-up: it changes no client's agent, no money and no state. Audited.",
         "operationId": "mark_mistake_fixed_v1_ops_call_mistakes__kind__fixed_post",
         "parameters": [
           {
@@ -120637,7 +120814,7 @@
             "description": "RFC-9457 problem+json"
           }
         },
-        "summary": "Say the platform rule behind a mistake is fixed, from now",
+        "summary": "Note what was changed for a mistake; calls alone decide its state",
         "tags": [
           "ops"
         ],

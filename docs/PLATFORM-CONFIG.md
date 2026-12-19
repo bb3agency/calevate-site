@@ -291,7 +291,11 @@ with it; `speech_heal_watch_calls` (8, 2 to 100) calls watched after a block goe
 count as fixed; `speech_heal_worse_per_100_calls` (50, 0 to 1,000) rise in the agent's other
 mistakes that puts the block back; `speech_heal_block_max_chars` (600, 200 to 1,500) the
 longest block; and `speech_heal_calls_read` (20, 2 to 100) the agent's newest calls read for
-its habits' words. D-1005 retired
+its habits' words. The Call mistakes board and its hourly watch (19 Dec 2026,
+`apps/api/agents/mistake_board.py`, `apps/workers/call_mistake_watch.py`) read two more, both
+live: `call_mistake_enough_calls` (20, 1 to 1,000) checked calls in a row without a mistake
+before it counts as gone, and `call_mistake_item_min_calls` (3, 1 to 100) calls that still show
+one before our team gets its one healer item. D-1005 retired
 `call_mistake_fix_clean_calls`, `_compare_calls` and `_worse_per_100_calls` with the watch of a
 fix the healer put live itself. D-989's `script_check_sweep_*` were retired by D-1005 with the
 sweep, and its `script_mistake_repair_passes`, with `script_edit_repair_rounds`, on 3 Dec 2026:
