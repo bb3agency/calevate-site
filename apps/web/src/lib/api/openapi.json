@@ -34584,6 +34584,154 @@
         "title": "HandoffOut",
         "type": "object"
       },
+      "HealerActionOut": {
+        "additionalProperties": false,
+        "description": "The one main button: what it opens, which the screen turns into an address.",
+        "properties": {
+          "kind": {
+            "enum": [
+              "open_script",
+              "open_agent",
+              "open_client_ai",
+              "open_mistakes",
+              "open_jobs",
+              "open_engine",
+              "open_voices",
+              "open_credential",
+              "open_setting",
+              "close"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "target": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target"
+          }
+        },
+        "required": [
+          "kind",
+          "label",
+          "target"
+        ],
+        "title": "HealerActionOut",
+        "type": "object"
+      },
+      "HealerCheckOut": {
+        "additionalProperties": false,
+        "description": "A scheduled check's runs over the window, as one line.",
+        "properties": {
+          "action": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HealerActionOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "failed": {
+            "title": "Failed",
+            "type": "integer"
+          },
+          "last_at": {
+            "format": "date-time",
+            "title": "Last At",
+            "type": "string"
+          },
+          "line": {
+            "title": "Line",
+            "type": "string"
+          },
+          "playbook": {
+            "title": "Playbook",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "runs": {
+            "title": "Runs",
+            "type": "integer"
+          },
+          "state": {
+            "enum": [
+              "ok",
+              "failed",
+              "off"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "what": {
+            "title": "What",
+            "type": "string"
+          }
+        },
+        "required": [
+          "playbook",
+          "title",
+          "state",
+          "runs",
+          "failed",
+          "line",
+          "last_at",
+          "reason",
+          "action",
+          "what"
+        ],
+        "title": "HealerCheckOut",
+        "type": "object"
+      },
+      "HealerClientOut": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "slug"
+        ],
+        "title": "HealerClientOut",
+        "type": "object"
+      },
       "HealerMetricsOut": {
         "additionalProperties": false,
         "description": "What the healer itself did over `days` (D-987): its own track record.",
@@ -34681,6 +34829,10 @@
             },
             "title": "Unknown Paused",
             "type": "array"
+          },
+          "waiting_incidents": {
+            "title": "Waiting Incidents",
+            "type": "integer"
           }
         },
         "required": [
@@ -34693,9 +34845,236 @@
           "paging",
           "open_incidents",
           "escalated_incidents",
+          "waiting_incidents",
           "metrics"
         ],
         "title": "HealerOverviewOut",
+        "type": "object"
+      },
+      "HealerPlaceOut": {
+        "additionalProperties": false,
+        "description": "The Inbound line or campaign a mistake was spoken from.",
+        "properties": {
+          "archived": {
+            "title": "Archived",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "inbound_line",
+              "campaign"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "more_lines": {
+            "title": "More Lines",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "script_lines": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Script Lines",
+            "type": "array"
+          }
+        },
+        "required": [
+          "kind",
+          "id",
+          "name",
+          "archived",
+          "script_lines",
+          "more_lines"
+        ],
+        "title": "HealerPlaceOut",
+        "type": "object"
+      },
+      "HealerResultCountsOut": {
+        "additionalProperties": false,
+        "properties": {
+          "came_back": {
+            "title": "Came Back",
+            "type": "integer"
+          },
+          "closed": {
+            "title": "Closed",
+            "type": "integer"
+          },
+          "repaired": {
+            "title": "Repaired",
+            "type": "integer"
+          },
+          "undone": {
+            "title": "Undone",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "repaired",
+          "undone",
+          "came_back",
+          "closed"
+        ],
+        "title": "HealerResultCountsOut",
+        "type": "object"
+      },
+      "HealerResultOut": {
+        "additionalProperties": false,
+        "description": "One thing that came of the healer's work, and for whom.",
+        "properties": {
+          "agent_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agent Id"
+          },
+          "agent_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agent Name"
+          },
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "client": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HealerClientOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "incident_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Incident Id"
+          },
+          "kind": {
+            "enum": [
+              "repaired",
+              "undone",
+              "came_back",
+              "closed"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "outcome": {
+            "title": "Outcome",
+            "type": "string"
+          },
+          "place": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HealerPlaceOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "postmortem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Postmortem"
+          },
+          "problem": {
+            "title": "Problem",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "at",
+          "problem",
+          "outcome",
+          "client",
+          "agent_id",
+          "agent_name",
+          "place",
+          "incident_id",
+          "postmortem"
+        ],
+        "title": "HealerResultOut",
+        "type": "object"
+      },
+      "HealerResultsOut": {
+        "additionalProperties": false,
+        "properties": {
+          "checks": {
+            "items": {
+              "$ref": "#/components/schemas/HealerCheckOut"
+            },
+            "title": "Checks",
+            "type": "array"
+          },
+          "counts": {
+            "$ref": "#/components/schemas/HealerResultCountsOut"
+          },
+          "days": {
+            "title": "Days",
+            "type": "integer"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/HealerResultOut"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "days",
+          "counts",
+          "items",
+          "checks"
+        ],
+        "title": "HealerResultsOut",
         "type": "object"
       },
       "HealthSignalOut": {
@@ -36697,6 +37076,16 @@
       "IncidentOut": {
         "additionalProperties": false,
         "properties": {
+          "action": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HealerActionOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "agent_id": {
             "anyOf": [
               {
@@ -36709,6 +37098,17 @@
             ],
             "title": "Agent Id"
           },
+          "agent_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agent Name"
+          },
           "attempts": {
             "title": "Attempts",
             "type": "integer"
@@ -36716,6 +37116,48 @@
           "automatic": {
             "title": "Automatic",
             "type": "boolean"
+          },
+          "bucket": {
+            "enum": [
+              "needs_person",
+              "waiting",
+              "working",
+              "closed"
+            ],
+            "title": "Bucket",
+            "type": "string"
+          },
+          "calls": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Calls"
+          },
+          "client": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HealerClientOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "closed_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closed Reason"
           },
           "component": {
             "anyOf": [
@@ -36780,6 +37222,18 @@
           "kind": {
             "$ref": "#/components/schemas/IncidentKindOut"
           },
+          "last_call_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Call At"
+          },
           "last_outcome": {
             "anyOf": [
               {
@@ -36790,6 +37244,18 @@
               }
             ],
             "title": "Last Outcome"
+          },
+          "last_seen_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Seen At"
           },
           "mitigated_at": {
             "anyOf": [
@@ -36820,6 +37286,16 @@
             "title": "Opened At",
             "type": "string"
           },
+          "place": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HealerPlaceOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "playbook": {
             "title": "Playbook",
             "type": "string"
@@ -36834,6 +37310,10 @@
               }
             ],
             "title": "Postmortem"
+          },
+          "problem": {
+            "title": "Problem",
+            "type": "string"
           },
           "progress": {
             "title": "Progress",
@@ -36879,6 +37359,10 @@
             "title": "Scope",
             "type": "string"
           },
+          "seen_count": {
+            "title": "Seen Count",
+            "type": "integer"
+          },
           "state": {
             "enum": [
               "open",
@@ -36904,6 +37388,21 @@
           "trigger_code": {
             "title": "Trigger Code",
             "type": "string"
+          },
+          "waiting_for": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Waiting For"
+          },
+          "why": {
+            "title": "Why",
+            "type": "string"
           }
         },
         "required": [
@@ -36928,7 +37427,20 @@
           "kind",
           "group",
           "automatic",
-          "progress"
+          "progress",
+          "bucket",
+          "problem",
+          "why",
+          "waiting_for",
+          "closed_reason",
+          "client",
+          "agent_name",
+          "place",
+          "calls",
+          "last_call_at",
+          "seen_count",
+          "last_seen_at",
+          "action"
         ],
         "title": "IncidentOut",
         "type": "object"
@@ -122224,6 +122736,18 @@
               "title": "Limit",
               "type": "integer"
             }
+          },
+          {
+            "description": "Only the problems not closed yet.",
+            "in": "query",
+            "name": "open_only",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Only the problems not closed yet.",
+              "title": "Open Only",
+              "type": "boolean"
+            }
           }
         ],
         "responses": {
@@ -122407,6 +122931,64 @@
           }
         },
         "summary": "Show an incident on the public status page, or take it off",
+        "tags": [
+          "ops"
+        ],
+        "x-whyb-permission": "ops:manage"
+      }
+    },
+    "/v1/ops/healer/results": {
+      "get": {
+        "operationId": "list_results_v1_ops_healer_results_get",
+        "parameters": [
+          {
+            "description": "How many days to look back.",
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "default": 7,
+              "description": "How many days to look back.",
+              "maximum": 90,
+              "minimum": 1,
+              "title": "Days",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "How many results to return.",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "description": "How many results to return.",
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealerResultsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "What came of the healer's work, and its scheduled checks in one line each",
         "tags": [
           "ops"
         ],

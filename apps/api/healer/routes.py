@@ -12,6 +12,7 @@
 
     GET    /v1/ops/healer                         playbooks, kill switches, paging channel
     GET    /v1/ops/healer/incidents               every incident, open first
+    GET    /v1/ops/healer/results                 what came of its work, and its checks
     GET    /v1/ops/healer/actions                 the ledger
     POST   /v1/ops/healer/incidents/{id}/resolve  close an incident, giving back any held line
     POST   /v1/ops/healer/incidents/{id}/retry    run its next step now
@@ -51,6 +52,7 @@ from apps.api.core.stepup import StepUpGate
 from apps.api.db.base import uuid7
 from apps.api.engine import get_engine
 from apps.api.healer import (
+    board,
     decisions,
     incidents,
     ledger,
@@ -616,12 +618,17 @@ class HealerOverviewOut(_Out):
     playbooks: list[PlaybookOut]
     paging: PagingOut
     open_incidents: int
+    #: Open problems a person has to act on now. One that waits for something else is in
+    #: `waiting_incidents`, and one the healer is still working on is in neither.
     escalated_incidents: int
+    waiting_incidents: int
     metrics: HealerMetricsOut
 
 
 #: The span the healer's own track record is read over.
 METRICS_DAYS: Final = 7
+#: How many open problems the overview counts; far past what can be open at once.
+OPEN_COUNT_MAX: Final = 1000
 
 
 async def _metrics(session: AsyncSession) -> HealerMetricsOut:
@@ -670,14 +677,7 @@ async def healer_overview(session: GlobalSession, principal: Operator) -> Healer
 
     settings = get_settings()
     paused = paused_keys()
-    counts = (
-        await session.execute(
-            text(
-                "SELECT count(*) FILTER (WHERE resolved_at IS NULL), count(*) FILTER (WHERE "
-                "state = 'escalated' AND resolved_at IS NULL) FROM heal_incidents"
-            )
-        )
-    ).one()
+    counts = await board.open_counts(session, limit=OPEN_COUNT_MAX)
     console_set = (
         await session.execute(
             text("SELECT 1 FROM platform_settings WHERE key = 'healer_founder_whatsapp'")
@@ -722,10 +722,63 @@ async def healer_overview(session: GlobalSession, principal: Operator) -> Healer
             founder_number_from_console=console_set is not None,
             email_set=bool(settings.alerts_email),
         ),
-        open_incidents=int(counts[0]),
-        escalated_incidents=int(counts[1]),
+        open_incidents=sum(counts.values()),
+        escalated_incidents=counts["needs_person"],
+        waiting_incidents=counts["waiting"],
         metrics=await _metrics(session),
     )
+
+
+class HealerClientOut(_Out):
+    id: UUID
+    name: str
+    slug: str
+
+
+class HealerPlaceOut(_Out):
+    """The Inbound line or campaign a mistake was spoken from."""
+
+    kind: board.PlaceKind
+    id: UUID
+    name: str
+    archived: bool
+    #: The lines of its script at fault, with their words; `more_lines` counts the rest.
+    script_lines: list[str]
+    more_lines: int
+
+
+class HealerActionOut(_Out):
+    """The one main button: what it opens, which the screen turns into an address."""
+
+    kind: board.ActionKind
+    label: str
+    #: The stored key, the setting or the mistake to open; null for every other kind.
+    target: str | None
+
+
+def _who(client: board.Client | None) -> HealerClientOut | None:
+    if client is None:
+        return None
+    return HealerClientOut(id=client.id, name=client.name, slug=client.slug)
+
+
+def _place_out(place: board.Place | None) -> HealerPlaceOut | None:
+    if place is None:
+        return None
+    return HealerPlaceOut(
+        kind=place.kind,
+        id=place.id,
+        name=place.name,
+        archived=place.archived,
+        script_lines=list(place.script_lines),
+        more_lines=place.more_lines,
+    )
+
+
+def _action_out(action: board.Action | None) -> HealerActionOut | None:
+    if action is None:
+        return None
+    return HealerActionOut(kind=action.kind, label=action.label, target=action.target)
 
 
 class IncidentOut(_Out):
@@ -765,6 +818,25 @@ class IncidentOut(_Out):
     #: Which voice engine an outage incident is about, by name; null for every other kind.
     #: Operators only: a client never sees a provider's name (D-679).
     engine_label: str | None = None
+    #: Whose it is to move: the person's now, something else's, the healer's, or nobody's.
+    bucket: board.Bucket
+    #: The problem in its own words: the mistake itself, where it is one.
+    problem: str
+    #: Why it stopped, what it waits for, or why it closed, in a sentence or two.
+    why: str
+    waiting_for: str | None
+    closed_reason: str | None
+    client: HealerClientOut | None
+    agent_name: str | None
+    place: HealerPlaceOut | None
+    #: Calls that showed it and the last of them; null where no call is counted.
+    calls: int | None
+    last_call_at: datetime | None
+    #: How often the problem was seen again while open, and when last.
+    seen_count: int
+    last_seen_at: datetime | None
+    #: The one main button; null while nothing is asked of a person.
+    action: HealerActionOut | None
 
 
 class IncidentsOut(_Out):
@@ -783,12 +855,21 @@ async def _outage_labels(session: AsyncSession, rows: list[incidents.Incident]) 
 
 
 async def _one_incident_out(session: AsyncSession, i: incidents.Incident) -> IncidentOut:
-    return _incident_out(i, engine_label=(await _outage_labels(session, [i])).get(i.id))
+    return _incident_out(
+        i,
+        (await board.facts_of(session, [i]))[i.id],
+        engine_label=(await _outage_labels(session, [i])).get(i.id),
+    )
 
 
 def _incident_out(
-    i: incidents.Incident, finding: str | None = None, *, engine_label: str | None = None
+    i: incidents.Incident,
+    facts: board.Facts,
+    finding: str | None = None,
+    *,
+    engine_label: str | None = None,
 ) -> IncidentOut:
+    waits = board.waiting_for(i, facts)
     playbook = PLAYBOOK_BY_KEY.get(i.playbook)
     automatic = playbook.automatic if playbook is not None else False
     return IncidentOut(
@@ -806,6 +887,19 @@ def _incident_out(
         finding=finding,
         postmortem=i.summary,
         engine_label=engine_label,
+        bucket=board.bucket(i, waits),
+        problem=board.problem(i, facts),
+        why=board.why(i, facts, waits=waits),
+        waiting_for=waits,
+        closed_reason=facts.life.closed_reason,
+        client=_who(facts.client),
+        agent_name=facts.agent_name,
+        place=_place_out(facts.place),
+        calls=facts.calls,
+        last_call_at=facts.last_call_at,
+        seen_count=facts.life.seen_count,
+        last_seen_at=facts.life.last_seen_at,
+        action=_action_out(board.main_action(i, facts, waits=waits)),
         id=i.id,
         ref=incidents.short_ref(i.id),
         playbook=i.playbook,
@@ -838,8 +932,9 @@ async def list_incidents(
     principal: Operator,
     days: int = Query(7, ge=1, le=90, description="How many days of resolved ones to include."),
     limit: int = Query(50, ge=1, le=LIST_MAX, description="How many to return."),
+    open_only: bool = Query(False, description="Only the problems not closed yet."),
 ) -> IncidentsOut:
-    rows = await incidents.list_incidents(session, days=days, limit=limit)
+    rows = await incidents.list_incidents(session, days=days, limit=limit, open_only=open_only)
     findings = await ledger.latest_findings(
         session,
         [
@@ -849,8 +944,116 @@ async def list_incidents(
         ],
     )
     labels = await _outage_labels(session, rows)
+    facts = await board.facts_of(session, rows)
     return IncidentsOut(
-        items=[_incident_out(i, findings.get(i.id), engine_label=labels.get(i.id)) for i in rows]
+        items=[
+            _incident_out(i, facts[i.id], findings.get(i.id), engine_label=labels.get(i.id))
+            for i in rows
+        ]
+    )
+
+
+class HealerResultOut(_Out):
+    """One thing that came of the healer's work, and for whom."""
+
+    id: UUID
+    kind: board.ResultKind
+    at: datetime
+    problem: str
+    outcome: str
+    client: HealerClientOut | None
+    agent_id: UUID | None
+    agent_name: str | None
+    place: HealerPlaceOut | None
+    incident_id: UUID | None
+    #: The draft post-incident summary (D-987), once written.
+    postmortem: str | None
+
+
+class HealerCheckOut(_Out):
+    """A scheduled check's runs over the window, as one line."""
+
+    playbook: str
+    title: str
+    state: board.CheckState
+    runs: int
+    failed: int
+    line: str
+    last_at: datetime
+    #: Why the newest run failed or was skipped, and what to press about it.
+    reason: str | None
+    action: HealerActionOut | None
+    #: What the check does, for "Why?".
+    what: str
+
+
+class HealerResultCountsOut(_Out):
+    repaired: int
+    undone: int
+    came_back: int
+    #: Closed without a repair: no longer relevant, cleared by itself, or by a person.
+    closed: int
+
+
+class HealerResultsOut(_Out):
+    days: int
+    counts: HealerResultCountsOut
+    items: list[HealerResultOut]
+    checks: list[HealerCheckOut]
+
+
+@ops_router.get(
+    "/results",
+    response_model=HealerResultsOut,
+    summary="What came of the healer's work, and its scheduled checks in one line each",
+    openapi_extra=permission_meta("ops:manage"),
+)
+async def list_results(
+    session: GlobalSession,
+    principal: Operator,
+    days: int = Query(METRICS_DAYS, ge=1, le=90, description="How many days to look back."),
+    limit: int = Query(50, ge=1, le=LIST_MAX, description="How many results to return."),
+) -> HealerResultsOut:
+    counts = await board.result_counts(session, days=days)
+    return HealerResultsOut(
+        days=days,
+        counts=HealerResultCountsOut(
+            repaired=counts["repaired"],
+            undone=counts["undone"],
+            came_back=counts["came_back"],
+            closed=counts["closed"],
+        ),
+        items=[
+            HealerResultOut(
+                id=r.id,
+                kind=r.kind,
+                at=r.at,
+                problem=r.problem,
+                outcome=r.outcome,
+                client=_who(r.client),
+                agent_id=r.agent_id,
+                agent_name=r.agent_name,
+                place=_place_out(r.place),
+                incident_id=r.incident_id,
+                postmortem=r.postmortem,
+            )
+            for r in await board.results(session, days=days, limit=limit)
+        ],
+        checks=[
+            HealerCheckOut(
+                playbook=c.playbook,
+                title=c.title,
+                state=c.state,
+                runs=c.runs,
+                failed=c.failed,
+                line=c.line,
+                last_at=c.last_at,
+                reason=c.reason,
+                action=_action_out(c.action),
+                what=c.what,
+            )
+            for c in await board.checks(session, days=days)
+        ],
     )
 
 

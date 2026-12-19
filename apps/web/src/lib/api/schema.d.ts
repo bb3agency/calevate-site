@@ -15479,6 +15479,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/ops/healer/results": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What came of the healer's work, and its scheduled checks in one line each */
+        get: operations["list_results_v1_ops_healer_results_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/ops/healer/status-posts": {
         parameters: {
             query?: never;
@@ -29636,6 +29653,64 @@ export interface components {
             unavailable_reason: string | null;
         };
         /**
+         * HealerActionOut
+         * @description The one main button: what it opens, which the screen turns into an address.
+         */
+        HealerActionOut: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "open_script" | "open_agent" | "open_client_ai" | "open_mistakes" | "open_jobs" | "open_engine" | "open_voices" | "open_credential" | "open_setting" | "close";
+            /** Label */
+            label: string;
+            /** Target */
+            target: string | null;
+        };
+        /**
+         * HealerCheckOut
+         * @description A scheduled check's runs over the window, as one line.
+         */
+        HealerCheckOut: {
+            action: components["schemas"]["HealerActionOut"] | null;
+            /** Failed */
+            failed: number;
+            /**
+             * Last At
+             * Format: date-time
+             */
+            last_at: string;
+            /** Line */
+            line: string;
+            /** Playbook */
+            playbook: string;
+            /** Reason */
+            reason: string | null;
+            /** Runs */
+            runs: number;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "ok" | "failed" | "off";
+            /** Title */
+            title: string;
+            /** What */
+            what: string;
+        };
+        /** HealerClientOut */
+        HealerClientOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Slug */
+            slug: string;
+        };
+        /**
          * HealerMetricsOut
          * @description What the healer itself did over `days` (D-987): its own track record.
          */
@@ -29676,6 +29751,88 @@ export interface components {
             shadow: string[];
             /** Unknown Paused */
             unknown_paused: string[];
+            /** Waiting Incidents */
+            waiting_incidents: number;
+        };
+        /**
+         * HealerPlaceOut
+         * @description The Inbound line or campaign a mistake was spoken from.
+         */
+        HealerPlaceOut: {
+            /** Archived */
+            archived: boolean;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "inbound_line" | "campaign";
+            /** More Lines */
+            more_lines: number;
+            /** Name */
+            name: string;
+            /** Script Lines */
+            script_lines: string[];
+        };
+        /** HealerResultCountsOut */
+        HealerResultCountsOut: {
+            /** Came Back */
+            came_back: number;
+            /** Closed */
+            closed: number;
+            /** Repaired */
+            repaired: number;
+            /** Undone */
+            undone: number;
+        };
+        /**
+         * HealerResultOut
+         * @description One thing that came of the healer's work, and for whom.
+         */
+        HealerResultOut: {
+            /** Agent Id */
+            agent_id: string | null;
+            /** Agent Name */
+            agent_name: string | null;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            client: components["schemas"]["HealerClientOut"] | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Incident Id */
+            incident_id: string | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "repaired" | "undone" | "came_back" | "closed";
+            /** Outcome */
+            outcome: string;
+            place: components["schemas"]["HealerPlaceOut"] | null;
+            /** Postmortem */
+            postmortem: string | null;
+            /** Problem */
+            problem: string;
+        };
+        /** HealerResultsOut */
+        HealerResultsOut: {
+            /** Checks */
+            checks: components["schemas"]["HealerCheckOut"][];
+            counts: components["schemas"]["HealerResultCountsOut"];
+            /** Days */
+            days: number;
+            /** Items */
+            items: components["schemas"]["HealerResultOut"][];
         };
         /**
          * HealthSignalOut
@@ -30360,12 +30517,25 @@ export interface components {
         };
         /** IncidentOut */
         IncidentOut: {
+            action: components["schemas"]["HealerActionOut"] | null;
             /** Agent Id */
             agent_id: string | null;
+            /** Agent Name */
+            agent_name: string | null;
             /** Attempts */
             attempts: number;
             /** Automatic */
             automatic: boolean;
+            /**
+             * Bucket
+             * @enum {string}
+             */
+            bucket: "needs_person" | "waiting" | "working" | "closed";
+            /** Calls */
+            calls: number | null;
+            client: components["schemas"]["HealerClientOut"] | null;
+            /** Closed Reason */
+            closed_reason: string | null;
             /** Component */
             component: ("calls" | "dashboard" | "numbers" | "assistant") | null;
             /** Engine Label */
@@ -30382,8 +30552,12 @@ export interface components {
              */
             id: string;
             kind: components["schemas"]["IncidentKindOut"];
+            /** Last Call At */
+            last_call_at: string | null;
             /** Last Outcome */
             last_outcome: string | null;
+            /** Last Seen At */
+            last_seen_at: string | null;
             /** Mitigated At */
             mitigated_at: string | null;
             /** Next Attempt At */
@@ -30393,10 +30567,13 @@ export interface components {
              * Format: date-time
              */
             opened_at: string;
+            place: components["schemas"]["HealerPlaceOut"] | null;
             /** Playbook */
             playbook: string;
             /** Postmortem */
             postmortem?: string | null;
+            /** Problem */
+            problem: string;
             /** Progress */
             progress: string;
             /** Public */
@@ -30412,6 +30589,8 @@ export interface components {
              * @enum {string}
              */
             scope: "agent" | "tenant" | "platform";
+            /** Seen Count */
+            seen_count: number;
             /**
              * State
              * @enum {string}
@@ -30421,6 +30600,10 @@ export interface components {
             tenant_id: string | null;
             /** Trigger Code */
             trigger_code: string;
+            /** Waiting For */
+            waiting_for: string | null;
+            /** Why */
+            why: string;
         };
         /** IncidentsOut */
         IncidentsOut: {
@@ -75061,6 +75244,8 @@ export interface operations {
                 days?: number;
                 /** @description How many to return. */
                 limit?: number;
+                /** @description Only the problems not closed yet. */
+                open_only?: boolean;
             };
             header?: never;
             path?: never;
@@ -75176,6 +75361,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["IncidentOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    list_results_v1_ops_healer_results_get: {
+        parameters: {
+            query?: {
+                /** @description How many days to look back. */
+                days?: number;
+                /** @description How many results to return. */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HealerResultsOut"];
                 };
             };
             /** @description RFC-9457 problem+json */
