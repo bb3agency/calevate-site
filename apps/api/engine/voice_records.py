@@ -338,6 +338,9 @@ class CallFacts(BaseModel):
     #: picked up or a stream that broke, and when the present one began on the call's clock.
     parts: list[CallPart] = Field(default_factory=list)
     began_ms: int = 0
+    #: Seconds from our answer to the phone company to our loop asking for the call; None when the
+    #: address said nothing of when it was written.
+    connect_s: int | None = None
     #: A stream that closes without our loop's word is connected again, so its closing is not the
     #: call's end until the phone company says so.
     may_return: bool = False

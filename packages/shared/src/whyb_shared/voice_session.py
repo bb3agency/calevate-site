@@ -128,6 +128,10 @@ class TurnTaking(BaseModel):
     number_question: str = Field(default="", max_length=4000)
     #: Keys pressed on the phone are one answer once no other key comes for this long, or at `#`.
     keypad_wait_ms: int = Field(default=2000, ge=500, le=10_000)
+    #: With `early_answers`: ask the model once the line itself has been this quiet, before the
+    #: recogniser's own pause is over, and again when the words change after that. 0 waits for the
+    #: pause.
+    ask_after_quiet_ms: int = Field(default=0, ge=0, le=1000)
 
 
 class ThinkingConfig(BaseModel):
@@ -335,6 +339,23 @@ class CameBack(BaseModel):
     recording_so_far: SecretStr | None = None
 
 
+class OpeningSound(BaseModel):
+    """The opening as sound, made before the call in the agent's own voice, so nobody waits for a
+    voice to say it. The loop plays it only when `text` is what it was about to say and it can
+    read the sound; otherwise it speaks the opening as if this were not here. The formats are plain
+    strings for that reason: one a newer API sends must not cost an older loop the call."""
+
+    model_config = _STRICT
+
+    #: Word for word what was spoken, the notices in it included.
+    text: str
+    language: str
+    encoding: str
+    sample_rate: int
+    #: Base64.
+    sound: str = Field(repr=False)
+
+
 class VoiceSession(BaseModel):
     """Everything one call runs on."""
 
@@ -347,6 +368,8 @@ class VoiceSession(BaseModel):
     #: whole is caught on the first call (hard rule 5).
     prompt_sha256: str
     first_words: str
+    #: None when it is spoken live.
+    opening: OpeningSound | None = None
     hearing: HearingConfig
     thinking: ThinkingConfig
     speaking: SpeakingConfig
@@ -474,6 +497,28 @@ EndReason = Literal[
 ]
 
 
+class FirstWord(BaseModel):
+    """What happened before the agent's first word, each in milliseconds from the carrier's stream
+    reaching the loop. A step that did not happen is None."""
+
+    model_config = _STRICT
+
+    #: How long the process had been up when the stream reached it. Less than the caller had already
+    #: waited means it was started for this call.
+    process_ms: int = Field(ge=0)
+    #: Our API was asked for the call's session, and had answered.
+    asked_ms: int | None = Field(default=None, ge=0)
+    opened_ms: int | None = Field(default=None, ge=0)
+    #: The pipeline ran, so the agent could begin.
+    ready_ms: int | None = Field(default=None, ge=0)
+    first_sound_ms: int | None = Field(default=None, ge=0)
+    #: The opening was held for the person to speak first or for the mailbox check, so the time to
+    #: the first sound is mostly theirs.
+    held: bool = False
+    #: The opening was played as it was made before the call (`VoiceSession.opening`).
+    made_ahead: bool = False
+
+
 class CallReport(BaseModel):
     """The loop's one account of a call that was answered."""
 
@@ -489,6 +534,8 @@ class CallReport(BaseModel):
     tool_runs: list[ToolRun] = Field(default_factory=list, max_length=200)
     timings: list[TurnTiming] = Field(default_factory=list, max_length=2000)
     spend: CallSpend = Field(default_factory=CallSpend)
+    #: Only of the stream that first answered the call. None from a loop that does not time it.
+    first_word: FirstWord | None = None
     interruptions: int = Field(default=0, ge=0)
     #: A provider that failed during the call, by what it does; never its message.
     failed_provider: Literal["hearing", "thinking", "speaking", ""] = ""
@@ -551,12 +598,14 @@ __all__ = [
     "CarrierName",
     "CarrierSignature",
     "EndReason",
+    "FirstWord",
     "HandOver",
     "HandOverAsk",
     "HearingConfig",
     "LoopTuning",
     "MeasureRequest",
     "OpenSession",
+    "OpeningSound",
     "RefusedSession",
     "ReportedTurn",
     "ServiceTiming",

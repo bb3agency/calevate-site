@@ -141,6 +141,22 @@ class CallQuality(BaseModel):
     hearing_processing_ms_p90: int | None = None
     #: Keys the caller pressed on the call, counted and never listed.
     keypad_entries: int | None = None
+    #: Before the agent's first word, which no turn counts. `first_word_ms`: the phone company's
+    #: audio reaching our loop -> the agent's first sound; None when the opening was held for the
+    #: person to speak first. Its parts: our own API giving the call's session, the pipeline made
+    #: ready, the voice.
+    first_word_ms: int | None = None
+    first_word_session_ms: int | None = None
+    first_word_ready_ms: int | None = None
+    first_word_voice_ms: int | None = None
+    #: Our answer to the phone company -> our loop asking for the call, to within a second (the
+    #: address it carries is stamped in whole ones): the time to connect, a cold start in it.
+    connect_s: int | None = None
+    #: 1 when a copy of the loop had to be started for this call, else 0 (a stored quality holds
+    #: numbers only, `ck_calls_engine_quality_is_numbers`).
+    cold_start: int | None = None
+    #: 1 when the opening was played from sound made before the call, else 0.
+    opening_made_ahead: int | None = None
 
 
 #: What a turn's first sound was: the answer itself, a `filler` (a thinking line or an

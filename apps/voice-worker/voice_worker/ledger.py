@@ -334,6 +334,11 @@ class CallLedger:
             if said.text and said.kind != "filler":
                 self.progressed.set()
 
+    def first_sounded_at(self) -> float | None:
+        """When the agent first made a sound, on `time.monotonic()`."""
+        started = [s.started_ms for s in self._speech.values() if s.started_ms is not None]
+        return self._began + min(started) / 1000 if started else None
+
     def close(self) -> None:
         """The line closed: whatever was playing is trimmed the same way, and no one
         interrupted it."""

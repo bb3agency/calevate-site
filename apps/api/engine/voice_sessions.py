@@ -134,6 +134,11 @@ def _speaking(cfg: AgentConfig, *, own_voice: bool) -> SpeakingConfig:
     )
 
 
+def own_speaking(cfg: AgentConfig) -> SpeakingConfig:
+    """How this agent speaks on a call that has its own voice."""
+    return _speaking(cfg, own_voice=True)
+
+
 def _figures_in_english(language: str) -> bool:
     """Whether the founder's number rules for `language` have prices said the English way
     (`spoken_style.json`, `number_rules`). The model is told to write them in words; this is for
@@ -177,6 +182,7 @@ def _turn_taking(cfg: AgentConfig) -> TurnTaking:
         ],
         number_question=call_words.say("turn_checks._PHONE_NUMBER"),
         keypad_wait_ms=settings.own_loop_keypad_wait_ms,
+        ask_after_quiet_ms=settings.own_loop_ask_after_quiet_ms,
     )
 
 
@@ -393,6 +399,7 @@ __all__ = [
     "build_session",
     "call_prompt",
     "first_words",
+    "own_speaking",
     "prompt_digest",
     "session_tools",
 ]

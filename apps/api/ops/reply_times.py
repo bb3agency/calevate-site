@@ -33,6 +33,15 @@ the model's first sentence, the voice, and when the model was asked. Those are r
 their medians are taken over TURNS, grouped by the turn detection each call ran on (its
 `voice_settings`), overall and per agent, so Ear and Timer can be compared on one agent.
 
+UP TO THE RECOGNISER. On our own call loop the caller's last sound is worked out, not heard: the
+recogniser's word that they stopped, less the quiet it waits for. Its own delay in sending that word
+is in no figure here, so every wait from the caller stopping is short by it (`measure.py` prints how
+much on a run, `stop_estimate_offset_ms`). The recogniser sends no time of its own for it
+(`own-loop-findings/2026-12-02/sarvam/api-reference_speech-to-text_realtime_ws.md`,
+`vad.speech_end`).
+
+THE FIRST WORD is before any turn, so it is timed apart (`FirstWordTimes`).
+
 THE TARGETS are two console settings (D-896): `reply_time_typical_target_ms` for the typical
 answer time and `reply_time_slow_target_ms` for the slow one; a call is over target when its
 own p90 answer time exceeds the slow target.
@@ -108,6 +117,13 @@ _SCAN_SQL = text(
     "(s.quality ->> 'speaking_first_byte_ms_p90')::float8 AS speaking_p90, "
     "(s.quality ->> 'hearing_processing_ms_median')::float8 AS hearing_median, "
     "(s.quality ->> 'hearing_processing_ms_p90')::float8 AS hearing_p90, "
+    "(s.quality ->> 'first_word_ms')::float8 AS first_word, "
+    "(s.quality ->> 'first_word_session_ms')::float8 AS first_word_session, "
+    "(s.quality ->> 'first_word_ready_ms')::float8 AS first_word_ready, "
+    "(s.quality ->> 'first_word_voice_ms')::float8 AS first_word_voice, "
+    "(s.quality ->> 'connect_s')::float8 AS connect_s, "
+    "(s.quality ->> 'cold_start')::float8 AS cold_start, "
+    "(s.quality ->> 'opening_made_ahead')::float8 AS opening_made_ahead, "
     "s.voice_settings, s.timeline "
     "FROM call_reply_scan(:since) AS s "
     "JOIN organizations o ON o.id = s.scanned_tenant_id "
@@ -149,6 +165,14 @@ class _Call:
     speaking_p90: float | None = None
     hearing_median: float | None = None
     hearing_p90: float | None = None
+    #: Before the agent's first word (`CallQuality.first_word_*`, `connect_s`, `cold_start`).
+    first_word: float | None = None
+    first_word_session: float | None = None
+    first_word_ready: float | None = None
+    first_word_voice: float | None = None
+    connect_s: float | None = None
+    cold_start: bool = False
+    opening_made_ahead: bool = False
     #: The call's timed turns; empty when none were fetched.
     timeline: tuple[TurnTiming, ...] = ()
 
@@ -300,6 +324,34 @@ class AgentTurnSplit(TurnSplit):
     agent_name: str | None
 
 
+class FirstWordTimes(BaseModel):
+    """What passed before the agent's first word, over the window's calls on our own call loop. No
+    other engine times it. Each figure is over the calls that reported it."""
+
+    #: Calls whose first word was timed. One whose opening waited for the person to speak first
+    #: is not: its wait is mostly theirs.
+    calls_timed: int
+    #: The phone company's audio reaching our loop -> the agent's first sound: the middle call, the
+    #: call nine in ten were faster than (null below `P90_MIN_CALLS`), and the slowest.
+    typical_ms: float | None = None
+    slow_ms: float | None = None
+    worst_ms: float | None = None
+    #: Medians of its parts: our API giving the call, the pipeline made ready, the voice.
+    session_ms: float | None = None
+    ready_ms: float | None = None
+    voice_ms: float | None = None
+    #: Before that: our answer to the phone company -> our loop asking for the call. Right
+    #: to within a second.
+    calls_connect_timed: int
+    connect_typical_s: float | None = None
+    connect_worst_s: float | None = None
+    #: Calls a copy of the loop had to be started for, and the longest such wait.
+    cold_starts: int
+    cold_start_worst_s: float | None = None
+    #: Calls opened on sound made before the call.
+    openings_made_ahead: int
+
+
 class SlowCall(BaseModel):
     """One of the window's slowest calls, by its p90 answer time (its first sound's when the
     answer was not measured)."""
@@ -339,6 +391,8 @@ class ReplyTimeReport(BaseModel):
     #: Set when there are no figures to show, saying why.
     empty_reason: EmptyReason | None
     overall: ReplyTimeFigures
+    #: Null when no call in the window timed what came before its first word.
+    first_word: FirstWordTimes | None
     by_client: list[ClientReplyTimes]
     by_agent: list[AgentReplyTimes]
     #: How many agents had calls; `by_agent` holds at most `MAX_AGENT_ROWS` of them.
@@ -431,6 +485,30 @@ def figures(calls: list[_Call], *, target_ms: int) -> ReplyTimeFigures:
     )
 
 
+def first_word_times(calls: list[_Call]) -> FirstWordTimes | None:
+    timed = [c for c in calls if c.first_word_session is not None or c.connect_s is not None]
+    if not timed:
+        return None
+    words = _values(timed, lambda c: c.first_word)
+    waits = _values(timed, lambda c: c.connect_s)
+    cold = _values((c for c in timed if c.cold_start), lambda c: c.connect_s)
+    return FirstWordTimes(
+        calls_timed=len(words),
+        typical_ms=_median(words),
+        slow_ms=_p90(words),
+        worst_ms=words[-1] if words else None,
+        session_ms=_median(_values(timed, lambda c: c.first_word_session)),
+        ready_ms=_median(_values(timed, lambda c: c.first_word_ready)),
+        voice_ms=_median(_values(timed, lambda c: c.first_word_voice)),
+        calls_connect_timed=len(waits),
+        connect_typical_s=_median(waits),
+        connect_worst_s=waits[-1] if waits else None,
+        cold_starts=len(cold),
+        cold_start_worst_s=cold[-1] if cold else None,
+        openings_made_ahead=sum(1 for c in timed if c.opening_made_ahead),
+    )
+
+
 def turn_split(calls: list[_Call], *, turn_detection: str) -> TurnSplit:
     """Step medians over every timed turn of the group's calls."""
     turns = [turn for call in calls for turn in call.timeline]
@@ -513,6 +591,13 @@ def _call(row: Row[Any]) -> _Call:
         speaking_p90=_ms(m["speaking_p90"]),
         hearing_median=_ms(m["hearing_median"]),
         hearing_p90=_ms(m["hearing_p90"]),
+        first_word=_ms(m["first_word"]),
+        first_word_session=_ms(m["first_word_session"]),
+        first_word_ready=_ms(m["first_word_ready"]),
+        first_word_voice=_ms(m["first_word_voice"]),
+        connect_s=_ms(m["connect_s"]),
+        cold_start=bool(m["cold_start"]),
+        opening_made_ahead=bool(m["opening_made_ahead"]),
         voice_settings=m["voice_settings"] if isinstance(m["voice_settings"], dict) else None,
         timeline=timeline_turns(m["timeline"]),
     )
@@ -704,6 +789,7 @@ def build_report(
         complete=complete,
         empty_reason=empty,
         overall=overall,
+        first_word=first_word_times(calls),
         by_client=by_client,
         by_agent=agents[:MAX_AGENT_ROWS],
         agents_total=len(agents),
@@ -746,6 +832,7 @@ __all__ = [
     "AgentTurnSplit",
     "ClientReplyTimes",
     "DayReplyTimes",
+    "FirstWordTimes",
     "ReplyTimeFigures",
     "ReplyTimeReport",
     "SettingKey",

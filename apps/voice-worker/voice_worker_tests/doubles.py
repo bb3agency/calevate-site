@@ -70,6 +70,8 @@ class CallWorld:
     #: From the end of speech to the final words, and the partial ones when they differ from them.
     final_wait_s: float = 0.03
     partial_words: str = ""
+    #: Partial words sent once more just after the end of speech.
+    late_words: str = ""
     #: A noise behind the caller: the hearing takes it for speech until it stops.
     noisy: bool = False
     #: What the model says of a caller who may not have finished, and how long it takes.
@@ -114,6 +116,12 @@ class CallWorld:
     gnani_opened_at: list[float] = field(default_factory=list)
     #: A Sarvam voice socket opened again (after the caller cut in) is taken only after this.
     speech_reopen_wait_s: float = 0.0
+    #: The first socket of each is taken only after this.
+    hearing_open_wait_s: float = 0.0
+    speech_open_wait_s: float = 0.0
+    studio_open_wait_s: float = 0.0
+    #: From a voice being sent words to its first sound.
+    voice_wait_s: float = 0.0
 
     opened: list[dict[str, Any]] = field(default_factory=list)
     reports: list[dict[str, Any]] = field(default_factory=list)
@@ -351,6 +359,8 @@ def build(world: World) -> FastAPI:
         if call.refuse_hearing:
             await ws.close()
             return
+        if not call.hearing_sockets:
+            await asyncio.sleep(call.hearing_open_wait_s)
         await ws.accept()
         call.hearing_sockets += 1
         await ws.send_json({"event": "session.begin", "request_id": f"r{call.hearing_sockets}"})
@@ -397,6 +407,8 @@ def build(world: World) -> FastAPI:
                     if quiet >= quiet_ms and not call.noisy:
                         speaking = False
                         await ws.send_json({"event": "vad.speech_end"})
+                        if call.late_words:
+                            await partial(call.late_words.split())
                         await asyncio.sleep(call.final_wait_s)
                         await ws.send_json({"event": "transcript.final", "text": words})
         except (WebSocketDisconnect, RuntimeError, KeyError):
@@ -412,6 +424,8 @@ def build(world: World) -> FastAPI:
             return
         if call.speech_sockets and call.speech_reopen_wait_s:
             await asyncio.sleep(call.speech_reopen_wait_s)
+        elif not call.speech_sockets:
+            await asyncio.sleep(call.speech_open_wait_s)
         await ws.accept()
         call.speech_sockets += 1
         pending = ""
@@ -438,6 +452,7 @@ def build(world: World) -> FastAPI:
                         pending = ""
                         continue
                     sound, pending = _said(pending), ""
+                    await asyncio.sleep(call.voice_wait_s)
                     for at in range(0, len(sound), RATE // 5 * 2):
                         piece = base64.b64encode(sound[at : at + RATE // 5 * 2]).decode()
                         data = {"audio": piece, "content_type": "audio/pcm"}
@@ -533,6 +548,7 @@ def build(world: World) -> FastAPI:
         if call.refuse_speech or call.refuse_studio:
             await ws.close()
             return
+        await asyncio.sleep(call.studio_open_wait_s)
         await ws.accept()
         call.speech_sockets += 1
         stopped: set[str] = set()
@@ -543,6 +559,7 @@ def build(world: World) -> FastAPI:
             async with work[key]:
                 if text.strip():
                     sound = _said(text)
+                    await asyncio.sleep(call.voice_wait_s)
                     for at in range(0, len(sound), RATE // 5 * 2):
                         if key in stopped:
                             return

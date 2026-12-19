@@ -28733,6 +28733,39 @@ export interface components {
             recordings_left: number;
         };
         /**
+         * FirstWordTimes
+         * @description What passed before the agent's first word, over the window's calls on our own call loop. No
+         *     other engine times it. Each figure is over the calls that reported it.
+         */
+        FirstWordTimes: {
+            /** Calls Connect Timed */
+            calls_connect_timed: number;
+            /** Calls Timed */
+            calls_timed: number;
+            /** Cold Start Worst S */
+            cold_start_worst_s?: number | null;
+            /** Cold Starts */
+            cold_starts: number;
+            /** Connect Typical S */
+            connect_typical_s?: number | null;
+            /** Connect Worst S */
+            connect_worst_s?: number | null;
+            /** Openings Made Ahead */
+            openings_made_ahead: number;
+            /** Ready Ms */
+            ready_ms?: number | null;
+            /** Session Ms */
+            session_ms?: number | null;
+            /** Slow Ms */
+            slow_ms?: number | null;
+            /** Typical Ms */
+            typical_ms?: number | null;
+            /** Voice Ms */
+            voice_ms?: number | null;
+            /** Worst Ms */
+            worst_ms?: number | null;
+        };
+        /**
          * FirstWordsIn
          * @description Which of the agent's works: its inbound line or its campaign. With `voice_id`, a work
          *     may be left out: the voice shelf auditions a voice in the agent's own opening (D-1053).
@@ -39086,6 +39119,7 @@ export interface components {
             complete: boolean;
             /** Empty Reason */
             empty_reason: ("no_calls" | "not_reported") | null;
+            first_word: components["schemas"]["FirstWordTimes"] | null;
             overall: components["schemas"]["ReplyTimeFigures"];
             /** Slow Target Ms */
             slow_target_ms: number;

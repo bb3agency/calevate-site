@@ -2,6 +2,7 @@ import type {
   AgentReplyTimes,
   AgentTurnSplit,
   ClientReplyTimes,
+  FirstWordTimes,
   ReplyTimeFigures,
   ReplyTimeReport,
   SlowCall,
@@ -108,6 +109,25 @@ const slowCall = (over: Partial<SlowCall> = {}): SlowCall => ({
   ...over,
 });
 
+export function firstWord(over: Partial<FirstWordTimes> = {}): FirstWordTimes {
+  return {
+    calls_timed: 12,
+    typical_ms: 1180.4,
+    slow_ms: 2040,
+    worst_ms: 2310,
+    session_ms: 310,
+    ready_ms: 45,
+    voice_ms: 790,
+    calls_connect_timed: 12,
+    connect_typical_s: 1,
+    connect_worst_s: 14,
+    cold_starts: 1,
+    cold_start_worst_s: 14,
+    openings_made_ahead: 8,
+    ...over,
+  };
+}
+
 export function replyTimeReport(over: Partial<ReplyTimeReport> = {}): ReplyTimeReport {
   return {
     window_days: 7,
@@ -116,6 +136,7 @@ export function replyTimeReport(over: Partial<ReplyTimeReport> = {}): ReplyTimeR
     complete: true,
     empty_reason: null,
     overall: figures(),
+    first_word: null,
     by_client: [
       client(),
       client({

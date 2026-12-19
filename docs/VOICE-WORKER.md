@@ -43,6 +43,7 @@ carrier in -> hearing -> Ear -> caller's turns -> Turns -> model -> SpokenGuard 
 | `voice_worker/manners.py` | When it opens, waits, asks, recovers and hangs up: one clock |
 | `voice_worker/ledger.py` | What was really said, heard and spent |
 | `voice_worker/guard.py` | What the model wrote, made fit to be said |
+| `voice_worker/opening.py` | When each step before the first word happened, and the opening made ahead |
 | `voice_worker/letters.py` | Which of the agent's languages a line is in |
 | `voice_worker/ambience.py` | The office sound, made from noise when the process starts |
 | `voice_worker/tools.py` | The business's tools, hang up, recorded message, hand-over |
@@ -75,7 +76,9 @@ before a release", says what it covers.
 - **The answer is begun early.** As the pause is heard, the model is asked about the words so far.
   Sarvam's last words for it come most of a second later, and the answer is held until they do: the
   same words, and it is spoken at once; other words, or a caller who goes on, and it is thrown away
-  unsaid. A tool is never run early. What is thrown away is charged and is in the call's cost
+  unsaid. With `own_loop_ask_after_quiet_ms` (0, off) it is begun sooner still: once the line itself
+  has been that quiet, against the loudest of what was just said, and again when the recogniser's
+  words change after that. A tool is never run early. What is thrown away is charged and is in the call's cost
   (`call_early_answers` turns it off).
 - **Talking over the agent.** `interrupt_words` of them stop it; a sound with no words never does.
   Nor do a listener's words, however many ("haan ji, haan ji, okay"), or the agent's own voice
@@ -93,6 +96,18 @@ before a release", says what it covers.
   by the voice: Bulbul by its own rules for the language, Cartesia the English way where the
   founder's number rules say so (Telugu), by its `normalization` field.
 - **The voice's lead-in.** The silence a voice begins with is cut to 30 ms.
+- **The opening is made ahead.** When an agent is saved, its opening is made as sound in its own
+  voice and kept on its record (`apps/api/engine/opening_sound.py`); the session carries it and it
+  is played as the pipeline starts, whatever the voice's socket is doing. It is kept under a digest
+  of the exact words and every voice setting, so any change leaves nothing to play, and the loop
+  checks the words, the language and the length again (`voice_worker/opening.py`). Spoken live
+  instead, with no gap: an opening with a value of the call in it (a name), a stopped agent's, a
+  Gnani voice's, and one not made yet, which the call asks for. In the transcript, the recording
+  and an interruption it is a line like any other; its characters are charged once, when it is
+  made, and to no call. `own_loop_opening_ahead` turns it off.
+- **No socket holds the first word back.** The hearing and the voices open theirs beside the
+  pipeline (`providers._OwnSocket`); what is said meanwhile is kept and heard, and a live opening
+  waits for its own voice alone.
 - **The opening** is said word for word. Until it has begun to sound, nothing the caller says takes
   its place, because the notices are in it. After that it can be interrupted like any other line.
 - **What was heard is what is remembered.** A reply cut off is trimmed to the sound that had played,
@@ -171,6 +186,13 @@ The voice answers at once, because neither voice's page gives a figure.
 | The model's first word | 2063 | 1259 |
 | The first sentence goes to the voice | 2365 | 1562 |
 | **The caller hears the answer** | **2374** | **1567** |
+
+**These figures start a little late.** The recogniser sends no time with its word that the caller
+stopped, so the loop takes that word's arrival less the quiet it waits for. How long the word took to
+come is in no figure of ours and cannot be read from the call; the delay measure knows when its own
+caller stopped and prints it ("loop's caller stop less the real one").
+
+On 19 Dec 2026 against the same doubles, BEFORE_AFTER_HERE
 
 What is left is the model and the voice. What is ours in it is under 20 ms. The first sentence takes
 as long as the model takes to write it, so a short first sentence is the cheapest way to a quicker

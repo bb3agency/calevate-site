@@ -736,6 +736,12 @@ class Settings(BaseSettings):
     #: A fan or a road can keep the recogniser hearing speech after the caller has finished. With
     #: no new word for this long, they have.
     own_loop_noise_wait_ms: int = Field(default=2000, ge=500, le=10_000)
+    #: With early answers, ask the model once the line has been quiet this long, sooner than the
+    #: recogniser says so; 0 waits for it. More answers are begun and thrown away, each charged.
+    own_loop_ask_after_quiet_ms: int = Field(default=0, ge=0, le=1000, multiple_of=10)
+    #: Keep each agent's opening as sound, made when it is saved, so a call need not wait for a
+    #: voice to say it (D-1145). Off, every opening is spoken live.
+    own_loop_opening_ahead: bool = True
     #: How sure the recogniser must be that a sound is speech, and how long the sound must last.
     #: Both are Sarvam's own defaults
     #: (`own-loop-findings/2026-12-02/sarvam/speech-to-text_realtime-streaming.md`, 0.3 and 250):

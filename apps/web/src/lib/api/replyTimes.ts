@@ -28,6 +28,7 @@ export type DayReplyTimes = Schemas["DayReplyTimes"];
 export type SlowCall = Schemas["SlowCall"];
 export type SettingReplyTimes = Schemas["SettingReplyTimes"];
 export type TurnSplit = Schemas["TurnSplit"];
+export type FirstWordTimes = Schemas["FirstWordTimes"];
 export type AgentTurnSplit = Schemas["AgentTurnSplit"];
 export type SettingKey = SettingReplyTimes["setting"];
 export type EmptyReason = NonNullable<ReplyTimeReport["empty_reason"]>;
@@ -63,6 +64,15 @@ export const ANSWER_NOTE =
   "A wait for an answer runs from the caller stopping to the first word of the actual answer. " +
   "A filler line such as “one moment” does not end it; the first sound, which it does end, is " +
   "shown beside it. Calls from before 27 Oct 2026 have no answer time.";
+
+/**
+ * What our own call loop's figures leave out: the recogniser sends no time with its word that the
+ * caller stopped, so that word's own delay is in none of them.
+ */
+export const RECOGNISER_NOTE =
+  "On our own call loop a wait starts when the speech-to-text says the caller stopped, less the " +
+  "pause it waits for. How long that word took to arrive is not counted, so each wait is a " +
+  "little longer than shown. The delay measure prints by how much.";
 
 /** The steps of a turn's wait (`TurnSplit`), in the order they happen, with their gloss. */
 export const SPLIT_STEPS: readonly {
@@ -110,6 +120,12 @@ export const SPLIT_STEPS: readonly {
 export function formatMs(value: number | null | undefined): string {
   if (value === null || value === undefined || !Number.isFinite(value)) return "—";
   return `${Math.round(value).toLocaleString("en-IN")} ms`;
+}
+
+/** Seconds the server counted whole, or `—`. */
+export function formatSeconds(value: number | null | undefined): string {
+  if (value === null || value === undefined || !Number.isFinite(value)) return "—";
+  return `${value.toLocaleString("en-IN", { maximumFractionDigits: 1 })} s`;
 }
 
 /** Keyed by the generated union, so a new rung fails `tsc` here. */

@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import asyncio
 import time
+import weakref
 from collections.abc import AsyncIterator, Awaitable, Callable, Mapping
 from contextlib import suppress
 from dataclasses import dataclass
@@ -31,12 +32,16 @@ from whyb_shared.voice_session import (
 )
 
 from voice_worker.settings import WorkerSettings
+from voice_worker.tls import shared_tls
 
 #: The API answers `open` in well under a second. The tries after the first cover an API that is
 #: restarting, for as long as a caller waits on a quiet line. Opening twice returns the same
 #: session.
 OPEN_TIMEOUT_S: Final = 3.0
 OPEN_WAITS_S: Final = (0.2, 1.0, 2.0, 3.0)
+#: An idle connection to our API is kept this long: as long as Pipecat Cloud keeps an idle copy
+#: (`pipecat-docs/pipecat-cloud/guides/capacity-planning.md`, "Agent Cooldown").
+KEEP_OPEN_S: Final = 300.0
 #: No try starts later than this, however slowly the ones before it failed.
 OPEN_PATIENCE_S: Final = 8.0
 #: How long the caller hears nothing but "one moment" before the agent says it did not work.
@@ -130,17 +135,41 @@ async def _while_the_caller_waits(
     return answered
 
 
+#: One for each event loop, which a connection belongs to. The process has one loop and so one
+#: client; the tests have one a test.
+_kept: weakref.WeakKeyDictionary[asyncio.AbstractEventLoop, httpx.AsyncClient] = (
+    weakref.WeakKeyDictionary()
+)
+
+
+def _kept_client() -> httpx.AsyncClient:
+    """Kept alive between calls: the handshake would be most of the time `open` takes. The
+    process's and not one call's, because on Pipecat Cloud every call makes its own `ApiClient`
+    (`bot.py`) in a process that takes the next call too."""
+    loop = asyncio.get_running_loop()
+    client = _kept.get(loop)
+    if client is None or client.is_closed:
+        client = _kept[loop] = httpx.AsyncClient(
+            limits=httpx.Limits(max_keepalive_connections=20, keepalive_expiry=KEEP_OPEN_S),
+            verify=shared_tls(),
+        )
+    return client
+
+
 class ApiClient:
     def __init__(self, cfg: WorkerSettings, *, client: httpx.AsyncClient | None = None) -> None:
         self._base = cfg.worker_api_base_url.rstrip("/")
         self._auth = {"Authorization": f"Bearer {cfg.worker_api_token.get_secret_value()}"}
-        # Kept alive between calls: the handshake would be most of the time `open` takes.
-        self._http = client or httpx.AsyncClient(
-            limits=httpx.Limits(max_keepalive_connections=20, keepalive_expiry=60)
-        )
+        self._own = client
+
+    @property
+    def _http(self) -> httpx.AsyncClient:
+        return self._own or _kept_client()
 
     async def aclose(self) -> None:
-        await self._http.aclose()
+        """Closes a client this one was given. The process's outlives the call."""
+        if self._own is not None:
+            await self._own.aclose()
 
     async def standing(self) -> ApiStanding:
         """Would our API take a call from this loop now? Asked between calls, so a wrong secret

@@ -705,6 +705,25 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "No new word for this long ends the turn, despite noise.",
         _OWN_LOOP,
     ),
+    "own_loop_ask_after_quiet_ms": _m(
+        "voice-engine",
+        "hearing",
+        "Begin the answer after this much quiet",
+        "Sooner than the pause that ends a turn. Off at 0. Needs early answers.",
+        _OWN_LOOP,
+        details="Replies can start about 0.1 to 0.2 seconds sooner. A caller who only paused costs "
+        "a thrown-away answer: up to about ₹0.40 more of the model a minute (an estimate, not yet "
+        "measured on calls).",
+    ),
+    "own_loop_opening_ahead": _m(
+        "voice-engine",
+        "speaking",
+        "Make each agent's opening beforehand",
+        "On: a call opens on sound already made, so the first word comes sooner. Off: spoken live.",
+        _OWN_LOOP,
+        details="The words are exactly the opening's. Each is made once, when the agent is saved, "
+        "and charged to our key once. An opening with the caller's name in it is spoken live.",
+    ),
     "own_loop_speech_threshold_percent": _m(
         "voice-engine",
         "hearing",
@@ -2964,6 +2983,11 @@ CONTROL_HINTS: Final[dict[str, ControlHint]] = {
     ),
     "own_loop_noise_wait_ms": ControlHint(
         kind="duration", unit="milliseconds", help="500 to 10,000."
+    ),
+    "own_loop_ask_after_quiet_ms": ControlHint(
+        kind="duration",
+        unit="milliseconds",
+        help="0 to 1,000. 0 is off. Costs more model use the lower it is.",
     ),
     "own_loop_speech_threshold_percent": ControlHint(unit="percent", help="5 to 95."),
     "own_loop_min_speech_ms": ControlHint(

@@ -5,7 +5,7 @@ import { ADMIN_ME_PATH, type AdminMe } from "@/app/admin/access";
 import ReplyTimesPage from "@/app/admin/ops/reply-times/page";
 import { REPLY_TIMES_PATH } from "@/lib/api/replyTimes";
 
-import { SLOW_CALL_ID, figures, replyTimeReport } from "./fixtures/replyTimes";
+import { SLOW_CALL_ID, figures, firstWord, replyTimeReport } from "./fixtures/replyTimes";
 import { problem, renderAdminPage, type Routes } from "./harness";
 
 const OPERATOR: AdminMe = {
@@ -43,6 +43,41 @@ describe("the voice response time report", () => {
     // Rounded to whole milliseconds, never recomputed.
     expect(container.textContent).toContain("1,312 ms");
     expect(container.textContent).toContain("2,460 ms");
+  });
+
+  it("shows the first word and the cold starts apart from the turns", async () => {
+    const { container } = renderAdminPage(
+      <ReplyTimesPage />,
+      routes({ [WINDOW_PATH(7)]: replyTimeReport({ first_word: firstWord() }) }),
+    );
+
+    await screen.findByRole("heading", { name: "First word" });
+    expect(container.textContent).toContain("1,180 ms");
+    expect(container.textContent).toContain("12 calls · slow 2,040 ms");
+    expect(container.textContent).toContain("Voice · our API 310 ms · getting ready 45 ms");
+    expect(container.textContent).toContain("Nobody was ready · longest 14 s");
+  });
+
+  it("shows the first word of calls nobody answered a turn of", async () => {
+    const { container } = renderAdminPage(
+      <ReplyTimesPage />,
+      routes({
+        [WINDOW_PATH(7)]: replyTimeReport({
+          empty_reason: "not_reported",
+          first_word: firstWord({ cold_starts: 0, cold_start_worst_s: null }),
+        }),
+      }),
+    );
+
+    await screen.findByRole("heading", { name: "First word" });
+    expect(container.textContent).toContain("A copy was ready for every call");
+  });
+
+  it("leaves the first word out when no call timed it", async () => {
+    renderAdminPage(<ReplyTimesPage />, routes());
+
+    await screen.findByRole("table", { name: "Reply times by client" });
+    expect(screen.queryByRole("heading", { name: "First word" })).toBeNull();
   });
 
   it("opens a folded part from its jump", async () => {

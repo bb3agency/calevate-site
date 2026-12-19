@@ -16,6 +16,7 @@ from typing import Any, Final
 import httpx
 from whyb_shared.engine import ByokVoiceTuning
 from whyb_shared.languages import offered_language_tags
+from whyb_shared.voice_session import SpeakingConfig
 
 from apps.api.core.settings import get_settings
 from apps.api.engine.capabilities import NO_CREDENTIALS_REASON, engine_not_configured
@@ -31,6 +32,10 @@ from apps.api.engine.vendor_http import (
 BASE_URL: Final = "https://api.cartesia.ai"
 #: The one version the current pages document; every request must carry it.
 API_VERSION: Final = "2026-08-14"
+#: `generation_config` speed and volume
+#: (`own-loop-findings/2026-12-02/cartesia/tts-websocket.md:448-456`).
+_SPEED: Final = (0.6, 1.5)
+_VOLUME: Final = (0.5, 2.0)
 _PAGE_SIZE: Final = 100
 _MAX_PAGES: Final = 20
 _GENDERS: Final[dict[str, str]] = {"masculine": "male", "feminine": "female"}
@@ -183,4 +188,47 @@ async def speak(
     return PreviewAudio(data=audio, content_type=content_type)
 
 
-__all__ = ["generation_config", "list_studio_voices", "set_cartesia_client", "speak"]
+async def phone_line(said: str, speaking: SpeakingConfig) -> bytes:
+    """`said` as phone-line sound, from the settings a call's own socket is given
+    (`voice_worker.providers.build_voice`), so the two sound the same. Charged per character."""
+    tuned = {
+        name: value
+        for name, value in (
+            ("speed", _within(speaking.speed, _SPEED)),
+            ("volume", _within(speaking.volume, _VOLUME)),
+            ("emotion", speaking.emotion),
+        )
+        if value is not None
+    }
+    audio, _ = await vendor_audio_request(
+        _http(),
+        "POST",
+        "/tts/bytes",
+        engine=STUDIO_PROVIDER,
+        route="/tts/bytes",
+        headers=_headers(),
+        json={
+            "model_id": speaking.model,
+            "transcript": said,
+            "voice": {"mode": "id", "id": speaking.voice},
+            "language": speaking.language,
+            "output_format": {"container": "wav", "encoding": "pcm_mulaw", "sample_rate": 8000},
+            **({"generation_config": tuned} if tuned else {}),
+            **({"pronunciation_dict_id": speaking.dictionary_id} if speaking.dictionary_id else {}),
+            **({"normalization": speaking.read_numbers_as} if speaking.read_numbers_as else {}),
+        },
+    )
+    return audio
+
+
+def _within(value: float | None, bounds: tuple[float, float]) -> float | None:
+    return None if value is None else min(max(value, bounds[0]), bounds[1])
+
+
+__all__ = [
+    "generation_config",
+    "list_studio_voices",
+    "phone_line",
+    "set_cartesia_client",
+    "speak",
+]

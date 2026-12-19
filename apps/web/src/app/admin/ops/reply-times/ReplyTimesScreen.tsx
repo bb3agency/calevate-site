@@ -11,8 +11,10 @@ import { ProblemNotice, RestrictionNote, Skeleton } from "@/components/ui";
 import {
   DEFAULT_WINDOW_DAYS,
   ANSWER_NOTE,
+  RECOGNISER_NOTE,
   WINDOW_CHOICES,
   formatMs,
+  formatSeconds,
   useReplyTimes,
   windowLabel,
 } from "@/lib/api/replyTimes";
@@ -98,6 +100,19 @@ export function ReplyTimesScreen() {
                   .join("; ") || "no turns timed",
             },
             {
+              key: "recogniser",
+              label: "What the waits leave out",
+              value: RECOGNISER_NOTE,
+            },
+            {
+              key: "first_word",
+              label:
+                "First word, our own call loop: typical / slow; time to connect; cold starts and the longest",
+              value: data.first_word
+                ? `${formatMs(data.first_word.typical_ms)} / ${formatMs(data.first_word.slow_ms)}; ${formatSeconds(data.first_word.connect_typical_s)}; ${data.first_word.cold_starts}, ${formatSeconds(data.first_word.cold_start_worst_s)}`
+                : "no call timed it",
+            },
+            {
               key: "over",
               label: "Calls over target",
               value: String(data.overall.calls_over_target),
@@ -148,6 +163,7 @@ export function ReplyTimesScreen() {
             How long callers waited for an answer, and where the wait went.{" "}
             <InfoTip label="What these figures are">
               <p>{ANSWER_NOTE}</p>
+              <p>{RECOGNISER_NOTE}</p>
               <p>
                 The platform sends each call&rsquo;s typical (median), slow (90th percentile)
                 and longest wait once the call ends, and times each turn step by step a few

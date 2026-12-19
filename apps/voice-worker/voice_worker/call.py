@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import time
 from collections.abc import Callable
 from contextlib import suppress
 from datetime import UTC, datetime
@@ -37,6 +38,7 @@ from whyb_shared.voice_session import (
     CallReport,
     CameBack,
     EndReason,
+    FirstWord,
     LoopTuning,
     RefusedSession,
     ReportedTurn,
@@ -59,6 +61,7 @@ from voice_worker.keypad import Keypad
 from voice_worker.ledger import STAND_IN_VOICE, CallLedger
 from voice_worker.machine import MachineCheck
 from voice_worker.manners import Conductor, ProviderPart
+from voice_worker.opening import Arrival
 from voice_worker.providers import (
     build_hearing,
     build_thinking,
@@ -140,8 +143,10 @@ class Call:
         session: VoiceSession,
         cfg: WorkerSettings,
         api: ApiClient,
+        arrival: Arrival | None = None,
     ) -> None:
         self._websocket = websocket
+        self._arrival = arrival
         self._stream = stream
         self._session = session
         self._cfg = cfg
@@ -171,6 +176,7 @@ class Call:
         self._gauges: Gauges | None = None
         self._stalled_at = float("-inf")
         self._prompt = ""
+        self._checked_for_a_machine = False
         self._ended_at: datetime | None = None
 
     @property
@@ -258,6 +264,7 @@ class Call:
             wait_ms=turn_taking.keypad_wait_ms, may_cut=lambda: not conductor.opening_unheard
         )
         machine = self._machine_check(model)
+        self._checked_for_a_machine = machine is not None
 
         ear = Ear(
             ledger=ledger,
@@ -267,6 +274,7 @@ class Call:
             interrupt_words=manners.interrupt_words,
             words=words,
             early_answers=turn_taking.early_answers,
+            ask_after_quiet_ms=turn_taking.ask_after_quiet_ms,
             noise_wait_ms=turn_taking.noise_wait_ms,
         )
         turns = LLMContextAggregatorPair(
@@ -361,7 +369,12 @@ class Call:
             setup_timeout_secs=_SETUP_S,
             cancel_timeout_secs=_TEARDOWN_S,
         )
-        conductor.connect(voice=speaking, model=model, speaker=transport.output())
+        conductor.connect(
+            voice=speaking,
+            model=model,
+            speaker=transport.output(),
+            player=machine.gate if machine is not None else None,
+        )
         failing: list[tuple[ProviderPart, Any]] = [("hearing", hearing), ("thinking", model)]
         failing += [("speaking", each) for each in voices]
         self._listen(worker, transport, failing, speaking)
@@ -498,6 +511,7 @@ class Call:
             tool_runs=self.ledger.tool_runs[:200],
             timings=self.ledger.timings[:2000],
             spend=self.ledger.spend,
+            first_word=self._first_word(),
             interruptions=self.ledger.interruptions,
             failed_provider=self.conductor.failed,
             recorded=recorded,
@@ -514,6 +528,18 @@ class Call:
             fillers=self.ledger.fillers(),
             second_answers_asked=self._guard.asked_again if self._guard is not None else 0,
             second_answers_said=self._guard.said_again if self._guard is not None else 0,
+        )
+
+    def _first_word(self) -> FirstWord | None:
+        """None on a later part of the call, which the caller did not begin by waiting for."""
+        session = self._session
+        if self._arrival is None or session.part or session.came_back is not None:
+            return None
+        return self._arrival.first_word(
+            ready=self.conductor.ready_at,
+            sounded=self.ledger.first_sounded_at(),
+            held=session.manners.wait_to_open_ms is not None or self._checked_for_a_machine,
+            made_ahead=self.conductor.opening_made_ahead,
         )
 
     async def _with_the_audio_so_far(self, back: CameBack, audio: Path) -> Path | None:
@@ -547,6 +573,7 @@ async def talk(
     is: calls that ring together must not all find the last place free. `sees_the_carrier`: the
     socket is the carrier's own, with its headers, so its signature goes to our API to be checked.
     """
+    arrival = Arrival()
     try:
         stream = await shake_hands(websocket)
         signed = carrier_signature(websocket) if sees_the_carrier else None
@@ -560,19 +587,21 @@ async def talk(
         log.warning("call_refused_full")
         await _close(websocket)
         return None
+    arrival.asked = time.monotonic()
     try:
         session = await api.open(request)
     except (ApiUnavailableError, ValueError) as exc:
         log.bind(error=type(exc).__name__).error("call_not_opened")
         await _close(websocket)
         return None
+    arrival.opened = time.monotonic()
     if isinstance(session, RefusedSession):
         log.bind(reason=session.reason).info("call_refused")
         await _close(websocket)
         return None
     # Off the loop's own thread: a list that changed has patterns to build, and other calls talk.
     await asyncio.to_thread(use_lists_of, session)
-    call = Call(websocket, stream, session, cfg, api)
+    call = Call(websocket, stream, session, cfg, api, arrival)
     with logger.contextualize(engine_call_id=session.engine_call_id):
         log.info("call_started")
         on_connected(call)

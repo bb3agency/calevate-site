@@ -357,6 +357,7 @@ from apps.workers.opening_notices import (
     weave_holder_opening_notices,
     weave_opening_notices,
 )
+from apps.workers.opening_sound import make_opening_sound
 from apps.workers.outbound_webhooks import deliver_outbound_webhook, retry_outbound_deliveries
 from apps.workers.outbox_consumer import consume_outbox_once
 from apps.workers.own_loop_heal import WATCH_MINUTES as OWN_CALL_SERVICE_MINUTES
@@ -788,6 +789,9 @@ FUNCTIONS: list[Any] = [
         # The call loop's secret, put in its Pipecat Cloud secret set and redeployed; published
         # by `ops/secret_routes` and the ops Pipecat Cloud panel.
         push_pipecat_cloud_secrets,
+        # An agent's opening made as sound (D-1145), from the outbox when the agent is saved
+        # (`engine/pipecat`) and from a call that found none (`worker/voice_service`).
+        make_opening_sound,
         # The agent that answers our test numbers on Bolna, after a save of its switch or of
         # a test number; published by `ops/config_service`.
         converge_bolna_trial_line,
