@@ -39,6 +39,8 @@ import { needsReauthentication } from "@/lib/authn/problems";
 import { withActionCode } from "@/lib/authn/stepUpPrompt";
 import { livePoll } from "@/lib/live/liveStatus";
 
+import { untilRefused } from "./queryRetry";
+
 import { adminSession, confirmedAdminRequest } from "./admin";
 import { apiRequest, apiUpload } from "./client";
 import type { components } from "./schema";
@@ -221,7 +223,7 @@ export function useGnaniVoices({ settling = false } = {}): UseQueryResult<GnaniV
   return useQuery({
     queryKey: hostedVoiceKeys.gnani,
     queryFn: () => apiRequest<GnaniVoices>(adminSession(), OPS_GNANI_VOICES_PATH),
-    refetchInterval: settling ? 2_000 : livePoll(60_000),
+    refetchInterval: untilRefused(settling ? 2_000 : livePoll(60_000)),
   });
 }
 
