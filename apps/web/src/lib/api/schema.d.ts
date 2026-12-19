@@ -7645,6 +7645,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/calls/{call_id}/words-so-far": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What has been said on a running call: operators only, redacted, audited on every read */
+        get: operations["get_words_so_far_v1_calls__call_id__words_so_far_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/campaigns": {
         parameters: {
             query?: never;
@@ -21018,6 +21035,7 @@ export interface components {
             disclosure_played?: boolean | null;
             /** Duration S */
             duration_s?: number | null;
+            ending?: components["schemas"]["CallEndingOut"] | null;
             /** Extraction */
             extraction?: {
                 [key: string]: unknown;
@@ -21139,6 +21157,37 @@ export interface components {
             only_if?: components["schemas"]["OnlyIf"] | null;
             /** Outcomes */
             outcomes?: string[] | null;
+        };
+        /**
+         * CallEndingOut
+         * @description How a call of our own loop ended, for an operator in a view-as session.
+         */
+        CallEndingOut: {
+            /** Agent Spoke */
+            agent_spoke: boolean | null;
+            /** Before Our Loop S */
+            before_our_loop_s: number | null;
+            /** Broke */
+            broke: string | null;
+            /** Failed Part */
+            failed_part: ("hearing" | "thinking" | "speaking") | null;
+            /** Failure Category */
+            failure_category: string | null;
+            /** How */
+            how: string;
+            /** Not Charged */
+            not_charged: boolean;
+            /** Reached Our Loop */
+            reached_our_loop: boolean | null;
+            /**
+             * Recording
+             * @enum {string}
+             */
+            recording: "kept" | "on_its_way" | "none";
+            /** Reported */
+            reported: boolean;
+            /** Stood In */
+            stood_in: string | null;
         };
         /** CallExits */
         CallExits: {
@@ -22210,6 +22259,16 @@ export interface components {
             about: string;
             /** Entries */
             entries: components["schemas"]["CallWordOut"][];
+        };
+        /**
+         * CallWordsSoFarOut
+         * @description What has been said on a call our loop still has, personal details masked.
+         */
+        CallWordsSoFarOut: {
+            /** Live */
+            live: boolean;
+            /** Turns */
+            turns: components["schemas"]["SaidSoFarOut"][];
         };
         /** CallbackChangeOut */
         CallbackChangeOut: {
@@ -36096,6 +36155,8 @@ export interface components {
              * @default false
              */
             connected: boolean;
+            /** Ended */
+            ended?: components["schemas"]["PipecatCloudSessionOut"][];
             /** Organization */
             organization?: string | null;
             /** Region */
@@ -39876,6 +39937,18 @@ export interface components {
             min_history_days: number;
             /** Window Days */
             window_days: number;
+        };
+        /** SaidSoFarOut */
+        SaidSoFarOut: {
+            /**
+             * Speaker
+             * @enum {string}
+             */
+            speaker: "caller" | "agent";
+            /** Start Ms */
+            start_ms: number;
+            /** Text Redacted */
+            text_redacted: string;
         };
         /** SampleIn */
         SampleIn: {
@@ -61291,6 +61364,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CallTranslationOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    get_words_so_far_v1_calls__call_id__words_so_far_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                call_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CallWordsSoFarOut"];
                 };
             };
             /** @description RFC-9457 problem+json */

@@ -670,6 +670,13 @@ through to a base class. A changelog does not list these. Before moving the pin:
 Logs are one JSON line each and hold ids, never words or numbers:
 `docker compose -f compose.voice.yml logs --since 1h voice-a voice-b`.
 
+On Pipecat Cloud the same lines are in Ops > Pipecat Cloud > Show recent log lines: search for the
+call's `engine_call_id`, or an event's name from the table below. Their own dashboard (Sessions, the session,
+Logs) keeps them 30 days, and so does `pipecat cloud project logs whyb-voice-worker --session-id <id>`.
+Do not filter by level there: our lines reach it as plain output, with no level of their own.
+
+Start from the call, not the log: open its page as an operator and read **How it ended**.
+
 | What you see | What it means | What to do |
 |---|---|---|
 | Calls connect and drop at once; `call_not_opened` | Our API did not answer, or answered something the loop cannot read | Is the API up? Did a release remove or rename a field in `voice_session.py`? Adding one is safe |

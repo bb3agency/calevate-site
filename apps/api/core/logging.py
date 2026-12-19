@@ -182,13 +182,14 @@ def _mask(value: str) -> str:
     return masked
 
 
-def redact_text(value: str) -> str:
-    """Mask phone-shaped digit runs and cap length. Used on strings we did not author."""
+def redact_text(value: str, *, limit: int = MAX_FREE_TEXT) -> str:
+    """Mask phone-shaped digit runs and cap length. Used on strings we did not author. `limit` is
+    raised only for our own structured lines, whose reason comes after long ids."""
     # Truncation runs LAST, on the restored text, so the cap measures what a reader
     # will actually see rather than the placeholder form.
     masked = _mask(value)
-    if len(masked) > MAX_FREE_TEXT:
-        masked = masked[:MAX_FREE_TEXT] + "…[truncated]"
+    if len(masked) > limit:
+        masked = masked[:limit] + "…[truncated]"
     return masked
 
 

@@ -20,9 +20,11 @@ from __future__ import annotations
 
 import asyncio
 import hmac
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from decimal import ROUND_HALF_UP, Decimal
+from functools import partial
 from typing import Final, Literal
 from uuid import UUID
 
@@ -908,6 +910,18 @@ def ended_as(report: CallReport | None) -> CallStatus:
 
 async def leaving(ref: str, part: int) -> None:
     """The loop is about to close this caller's stream, and they are not to be connected again."""
+    await _before_the_stream_closes(ref, part, held_callers.let_go)
+
+
+async def cannot_begin(ref: str, part: int) -> None:
+    """The loop could not begin this call, so the caller goes to their business's phone or hears
+    one sentence (`voice-runtime/carrier_routes`), and not to a second stream that fails alike."""
+    await _before_the_stream_closes(ref, part, partial(held_callers.hand_on, ref=ref))
+
+
+async def _before_the_stream_closes(
+    ref: str, part: int, do: Callable[[str], Awaitable[None]]
+) -> None:
     tenant_id, call_id = records.parse_call_ref(ref)
     async with tenant_session(tenant_id) as session:
         row = await records.load_call(session, call_id)
@@ -917,7 +931,7 @@ async def leaving(ref: str, part: int) -> None:
     if row.carrier_call_id is None or part != len(row.facts().parts):
         return
     try:
-        await held_callers.let_go(row.carrier_call_id)
+        await do(row.carrier_call_id)
     except Exception as exc:
         raise ProblemError(
             kind="transient",
@@ -1037,7 +1051,7 @@ async def record_report(ref: str, report: CallReport) -> None:
             await queue_ingest(session, row)
     # The recording of a caller who came back is one file, which this part was to put whole.
     whole = report.recorded if report.part else recorded
-    _alarm_on(report, row, ids, lost=expected and not whole)
+    _alarm_on(report, row, ids, lost=expected and not whole, spoken_by=facts.spoken_by)
     if facts.spoken_by == GNANI_PROVIDER:
         await gnani_places.give_back(ref)
         await gnani_places.note_stand_in(report)
@@ -1185,7 +1199,24 @@ def _alarm_on_counts(report: CallReport, ids: dict[str, str]) -> None:
         )
 
 
-def _alarm_on(report: CallReport, row: CallRow, ids: dict[str, str], *, lost: bool) -> None:
+def _alarm_on_stand_in(report: CallReport, ids: dict[str, str]) -> None:
+    """The agent's own voice gave way to Sarvam's and the caller heard the whole call, so nothing
+    else would say that every call of a Studio agent may sound like somebody else. A loop from
+    before it told why leaves the reason unknown."""
+    category = report.stand_in_why if report.stand_in_why in _FAILURE_ACTIONS else "unknown"
+    alert(
+        "CORE_LOGIC",
+        "voice_stand_in_spoke",
+        detail=f"a Studio agent's own Cartesia voice failed ({category}) and Sarvam's stand-in "
+        f"voice spoke instead, so the caller heard a different voice. {_FAILURE_ACTIONS[category]}",
+        episode=f"voice_stand_in:{category}",
+        **ids,
+    )
+
+
+def _alarm_on(
+    report: CallReport, row: CallRow, ids: dict[str, str], *, lost: bool, spoken_by: str
+) -> None:
     if row.prompt_sha256 is not None and report.prompt_sha256 != row.prompt_sha256:
         alert(
             "CORE_LOGIC",
@@ -1217,6 +1248,21 @@ def _alarm_on(report: CallReport, row: CallRow, ids: dict[str, str], *, lost: bo
             episode=f"voice_provider:{report.failed_provider}:{category}",
             **ids,
         )
+    elif report.end_reason == "provider_failed":
+        what = report.broke or "unknown"
+        alert(
+            "CORE_LOGIC",
+            "voice_call_broke",
+            detail=f"our own call service could not run a call ({what}); no provider failed. "
+            "Read the call's log lines under its id: the Pipecat Cloud panel, or the call "
+            "service's log on our own server. If every call does this, go back to the release "
+            "before.",
+            episode=f"voice_call_broke:{what}",
+            **ids,
+        )
+    if report.spend.stand_in_characters and spoken_by != GNANI_PROVIDER:
+        # A Gnani voice's own alarm is `gnani_places.note_stand_in`.
+        _alarm_on_stand_in(report, ids)
     _alarm_on_counts(report, ids)
 
 

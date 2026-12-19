@@ -36,8 +36,17 @@ from apps.api.core.errors import ProblemError
 from apps.api.core.rbac import permission_meta, role_has
 from apps.api.core.schemas import MAX_OFFSET
 from apps.api.core.stepup import ActionCode, ClientActionCode, client_confirmation
+from apps.api.crm import (
+    call_ending,
+    export_tickets,
+    lead_search,
+    lens,
+    notes,
+    saved_views,
+    service,
+    translation,
+)
 from apps.api.crm import columns as lead_column_registry
-from apps.api.crm import export_tickets, lead_search, lens, notes, saved_views, service, translation
 from apps.api.crm import find as find_module
 from apps.api.crm.attention import attention_queue
 from apps.api.crm.call_retention import call_retention
@@ -68,6 +77,7 @@ from apps.api.crm.schemas import (
     CallSavedViewUpdateIn,
     CallSummaryOut,
     CallTranslationOut,
+    CallWordsSoFarOut,
     CapturedFieldsOut,
     DashboardOut,
     ExportDownloadIn,
@@ -500,6 +510,33 @@ async def get_raw_transcript(
         ip=client_request_ip(request),
     )
     return await service.get_call(session, call_id, raw=True, operator=principal.impersonating)
+
+
+@router.get(
+    "/calls/{call_id}/words-so-far",
+    response_model=CallWordsSoFarOut,
+    openapi_extra=permission_meta("calls:read"),
+    summary="What has been said on a running call: operators only, redacted, audited on every read",
+)
+async def get_words_so_far(
+    call_id: UUID,
+    session: Session,
+    request: Request,
+    principal: Principal = Depends(requires("calls:read")),
+) -> CallWordsSoFarOut:
+    if not principal.impersonating:
+        raise ProblemError.not_found("Call")
+    said = await call_ending.words_so_far(session, call_id)
+    await write_audit(
+        session,
+        action="transcript.read_live",
+        actor=principal,
+        tenant_id=principal.tenant_id,
+        object_type="call",
+        object_id=str(call_id),
+        ip=client_request_ip(request),
+    )
+    return said
 
 
 @router.get(

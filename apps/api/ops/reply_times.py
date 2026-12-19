@@ -18,8 +18,8 @@ p90 and max over its turns:
   them.
 
 Each engine adapter fills `CallQuality` from what it measures (`engine/bolna.py`,
-`engine/pipecat.py`). Beside them, the live `slow_reply` problem (a reply that took more than
-5 s to start) from `call_engine_signals`.
+`engine/pipecat.py`). A call had a slow reply when its longest wait passed `SLOW_REPLY_MS`, or
+when an engine that says so while the call is live reported one (`call_engine_signals`).
 
 AGGREGATION. For the per-call figures the unit is the CALL: a percentile of percentiles is
 not a percentile of the turns. So "typical" is the median of the calls' own medians and "slow"
@@ -59,7 +59,7 @@ from uuid import UUID
 from pydantic import BaseModel, ValidationError
 from sqlalchemy import Row, text
 from sqlalchemy.ext.asyncio import AsyncSession
-from whyb_shared.events import CallTimeline, TurnTiming
+from whyb_shared.events import SLOW_REPLY_MS, CallTimeline, TurnTiming
 
 from apps.api.billing.plans import IST
 from apps.api.billing.rates import PREMIUM_VOICE_TIER, VALUE_VOICE_TIER
@@ -491,7 +491,8 @@ def _call(row: Row[Any]) -> _Call:
         agent_id=UUID(str(m["agent_id"])) if m["agent_id"] is not None else None,
         agent_name=str(m["agent_name"]) if m["agent_name"] is not None else None,
         started_at=m["started_at"],
-        slow_reply=bool(m["slow_reply"]),
+        slow_reply=bool(m["slow_reply"])
+        or max(m["answer_max"] or 0, m["reply_max"] or 0) > SLOW_REPLY_MS,
         voice_tier=_tier(m["voice_tier"]),
         turns=_whole(m["turns"]),
         answer_median=_ms(m["answer_median"]),

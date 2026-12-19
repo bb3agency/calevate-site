@@ -239,18 +239,27 @@ class ApiClient:
         """Say that this stream is about to be closed on purpose. Unsaid, the phone company connects
         the caller again after a goodbye, so it is tried twice; an API that has no such question
         never does that."""
-        address = f"{self._base}{SESSIONS_PATH}/{quote(engine_call_id, safe='')}/leaving"
+        await self._before_closing("leaving", engine_call_id, part)
+
+    async def cannot_begin(self, engine_call_id: str, part: int) -> None:
+        """Say that this call could not be begun, so its caller is put through to their business
+        and not to another stream that fails alike. An older API has no such question, and has the
+        caller connected again."""
+        await self._before_closing("cannot-begin", engine_call_id, part)
+
+    async def _before_closing(self, what: str, engine_call_id: str, part: int) -> None:
+        address = f"{self._base}{SESSIONS_PATH}/{quote(engine_call_id, safe='')}/{what}"
         for _ in range(_LEAVING_TRIES):
             try:
                 answered = await self._http.post(
                     address, params={"part": part}, headers=self._auth, timeout=LEAVING_TIMEOUT_S
                 )
             except httpx.HTTPError as exc:
-                logger.bind(error=type(exc).__name__).warning("leaving_unsaid")
+                logger.bind(what=what, error=type(exc).__name__).warning("leaving_unsaid")
                 continue
             if not _later(answered):
                 return
-            logger.bind(status=answered.status_code).warning("leaving_unsaid")
+            logger.bind(what=what, status=answered.status_code).warning("leaving_unsaid")
 
     async def so_far(self, report: CallReport) -> bool:
         """Keep what has been said until now. Tried once: the next one says it again. False from an

@@ -578,7 +578,7 @@ async def test_the_ops_page_reads_and_writes_behind_step_up_and_audits(hosted: C
     hosted.answers["GET /v1/agents"] = {"services": [{"name": AGENT}]}
     hosted.answers["GET /v1/secrets"] = {"sets": []}
     hosted.answers[f"GET /v1/agents/{AGENT}/logs"] = {
-        "logs": [{"log": "call 9876543210"}],
+        "logs": [{"log": f"call 9876543210 {'x' * 400} failed=speaking"}],
         "total": {"value": 1},
     }
     token = await _admin()
@@ -627,6 +627,9 @@ async def test_the_ops_page_reads_and_writes_behind_step_up_and_audits(hosted: C
         and account.json()["default_region"] == "us-west"
     )
     assert "9876543210" not in logs.text
+    assert "failed=speaking" in logs.text, "a line keeps what it says after its ids"
+    asked = [r.url.params["status"] for r in hosted.said("GET", f"/v1/agents/{AGENT}/sessions")]
+    assert sorted(set(asked)) == ["active", "ended"] and len(body["ended"]) == len(body["active"])
     assert bare.status_code >= 400 and upside.status_code == 422
     assert scaled.status_code == 200, scaled.text
     assert region.status_code == 200 and stopped.json()["status"] == "terminated"

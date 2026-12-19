@@ -551,6 +551,7 @@ export const TOPIC_FAMILIES: Record<LiveTopic, readonly string[]> = {
 
 /** Families nothing announces, and why. */
 export const STATIC_FAMILIES: Record<string, string> = {
+  "words-so-far": "every read is written to the audit log, so it reads on its own clock while opened",
   "email-health":
     "addresses our email service stopped delivering to; its reports are kept per address, across accounts, so no account is in scope to announce it",
   "admin/ops/pipecat-cloud":

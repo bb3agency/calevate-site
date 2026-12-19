@@ -24,7 +24,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.calling_window import CALLING_HOURS_RULE, IST
 from whyb_shared.cut_off import likely_cut_off_rows
-from whyb_shared.events import CallStatus
+from whyb_shared.events import SLOW_REPLY_MS, CallStatus
 from whyb_shared.extraction import (
     MOMENT_KINDS,
     ExtractionField,
@@ -60,6 +60,7 @@ from apps.api.core.spreadsheet_safety import disarm_for_csv
 from apps.api.crm import columns as lead_column_registry
 from apps.api.crm import export_words
 from apps.api.crm.attention import block_remedy
+from apps.api.crm.call_ending import read_ending
 from apps.api.crm.captured import (
     captured_fields,
     holder_fields,
@@ -754,6 +755,17 @@ async def _with_lookups(
     )
 
 
+def _signals_out(stored: Sequence[Any], quality: object) -> list[CallSignalOut]:
+    """What was reported about the call, with the slow reply read from its own figures: no engine
+    we run says so while a call is on."""
+    out = [CallSignalOut(kind=s[0], occurred_at=s[1]) for s in stored]
+    figures = quality if isinstance(quality, dict) else {}
+    longest = max(figures.get("answer_ms_max") or 0, figures.get("reply_ms_max") or 0)
+    if longest > SLOW_REPLY_MS and all(signal.kind != "slow_reply" for signal in out):
+        out.append(CallSignalOut(kind="slow_reply", occurred_at=None))
+    return out
+
+
 async def get_call(
     session: AsyncSession, call_id: UUID, *, raw: bool = False, operator: bool = False
 ) -> CallDetailOut:
@@ -938,7 +950,8 @@ async def get_call(
         extraction_model=extraction[5] if extraction else None,
         quality=quality,
         timeline=_timeline_out(row[41]) if operator else None,
-        signals=[CallSignalOut(kind=s[0], occurred_at=s[1]) for s in signals],
+        ending=await read_ending(session, call_id) if operator else None,
+        signals=_signals_out(signals, row[31]),
         transcript=[
             TranscriptTurnOut(
                 idx=t[0],

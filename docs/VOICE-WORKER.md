@@ -202,6 +202,7 @@ has 30 characters: a first sentence shorter than that waits for the next one.
 | The process is down, or has no room, when somebody rings | Their own business's phone rings, if it gave one for callers its agent cannot take. Otherwise a busy line; or, when only the stream failed, one sentence and the end. The call is kept as missed, and nothing is charged |
 | The business already has its share of the places | The same, for that caller |
 | The process is down when we would place a call | Nobody is rung; the person is tried again once it answers |
+| Our own code cannot begin a call | Silence, then their business's phone if it gave one, else one sentence. Not a second stream, which would fail alike; `voice_call_broke` names what broke. The client pays nothing for a call that ended in a fault before the agent spoke (D-1144) |
 | The process hangs | A thread ends it after half a minute, and the row above applies |
 
 ### A Gnani voice

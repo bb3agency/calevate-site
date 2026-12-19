@@ -33,6 +33,8 @@ class HeldCaller:
     #: They may be connected again: it has not been done on this call as often as the console
     #: allowed when their present stream opened.
     again: bool
+    #: Our loop could not begin this call at all and said so, so another stream would fail alike.
+    broke: bool = False
 
 
 def _key(carrier_call_id: str) -> str:
@@ -55,6 +57,13 @@ async def let_go(carrier_call_id: str) -> None:
         await get_redis().delete(_key(carrier_call_id))
 
 
+async def hand_on(carrier_call_id: str, *, ref: str) -> None:
+    """Our loop cannot run this caller's call: when its stream closes they go to the business's
+    phone or hear one sentence, and are not connected to the same failure again."""
+    async with asyncio.timeout(_LOOK_S):
+        await get_redis().set(_key(carrier_call_id), f"broke {ref}", ex=_KEPT_S, xx=True)
+
+
 async def held(carrier_call_id: str) -> HeldCaller | None:
     try:
         async with asyncio.timeout(_LOOK_S):
@@ -63,7 +72,7 @@ async def held(carrier_call_id: str) -> HeldCaller | None:
         log.warning("held_caller_unread", extra={"error": type(exc).__name__})
         return None
     state, _, ref = found.partition(" ")
-    return HeldCaller(ref, again=state == "again") if ref else None
+    return HeldCaller(ref, again=state == "again", broke=state == "broke") if ref else None
 
 
-__all__ = ["HeldCaller", "held", "hold", "let_go"]
+__all__ = ["HeldCaller", "hand_on", "held", "hold", "let_go"]

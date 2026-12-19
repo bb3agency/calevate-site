@@ -60,11 +60,14 @@ export function usePipecatCloudAccount(enabled: boolean): UseQueryResult<Pipecat
   });
 }
 
-export function usePipecatCloudLogs(enabled: boolean): UseQueryResult<PipecatCloudLogs> {
+export function usePipecatCloudLogs(
+  enabled: boolean,
+  find: string,
+): UseQueryResult<PipecatCloudLogs> {
   return useQuery({
-    queryKey: [...KEY, "logs"],
+    queryKey: [...KEY, "logs", find],
     queryFn: () =>
-      apiRequest<PipecatCloudLogs>(adminSession(), `${PIPECAT_CLOUD_PATH}/logs?limit=50`),
+      apiRequest<PipecatCloudLogs>(adminSession(), `${PIPECAT_CLOUD_PATH}/logs?limit=50${find ? `&query=${encodeURIComponent(find)}` : ""}`),
     enabled,
   });
 }

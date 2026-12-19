@@ -54,6 +54,9 @@ _NAME_RE: Final = re.compile(r"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$")
 _UUID_RE: Final = re.compile(r"^[0-9a-fA-F-]{36}$")
 #: SPEC `getLogs.limit` has no maximum; the ops page shows one screen.
 LOG_LINES_MAX: Final = 200
+#: One log line as shown: `redact_text` masks phone-shaped digits and caps it. A line of our loop's
+#: opens with about 200 characters of time and ids, and says what happened after them.
+LOG_LINE_MAX: Final = 2000
 #: The name its failures are counted under, which is no engine's. Counted as our loop's, a few
 #: minutes of this API failing would read as calls not connecting, and every line would be moved to
 #: its business's phone (`workers/healer`) while the loop itself answers.
@@ -487,7 +490,7 @@ class PipecatCloud:
             raise unreadable_answer("a Pipecat Cloud log page without its lines")
         lines = tuple(
             LogLine(
-                text=redact_text(str(_obj(row).get("log") or "")),
+                text=redact_text(str(_obj(row).get("log") or ""), limit=LOG_LINE_MAX),
                 at=_instant(_obj(row).get("timestamp")),
                 deployment_id=_str(_obj(row).get("deploymentId")),
             )

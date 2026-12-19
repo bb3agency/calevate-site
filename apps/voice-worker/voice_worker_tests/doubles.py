@@ -123,6 +123,8 @@ class CallWorld:
     open_wait_s: float = 0.0
     so_far: list[dict[str, Any]] = field(default_factory=list)
     left: list[float] = field(default_factory=list)
+    #: How often the loop said it could not begin the call.
+    unbegun: int = 0
     asked: list[dict[str, Any]] = field(default_factory=list)
     #: The last answer, when it called a tool.
     acted: Reply | None = None
@@ -217,6 +219,13 @@ def build(world: World) -> FastAPI:
         call = next(c for c in world.calls.values() if c.session.get("engine_call_id") == ref)
         assert part == call.session.get("part", 0)
         call.left.append(time.monotonic())
+        return JSONResponse({"status": "ok"})
+
+    @app.post("/v1/worker/voice/{ref}/cannot-begin")
+    async def cannot_begin(ref: str, part: int) -> Response:
+        call = next(c for c in world.calls.values() if c.session.get("engine_call_id") == ref)
+        assert part == call.session.get("part", 0)
+        call.unbegun += 1
         return JSONResponse({"status": "ok"})
 
     @app.post("/v1/worker/voice/{ref}/so-far")

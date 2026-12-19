@@ -394,6 +394,7 @@ ALARM_SEVERITY: dict[str, Severity] = {
     "voice_loop_did_not_answer": "page",
     "voice_prompt_mismatch": "page",
     "voice_provider_failed": "page",
+    "voice_call_broke": "page",
     "voice_session_slow": "page",
     "voice_caller_not_let_go": "attention",
     "voice_call_refused": "attention",
@@ -411,6 +412,7 @@ ALARM_SEVERITY: dict[str, Severity] = {
     # Callers heard every word, in the stand-in's voice (`worker/gnani_places`).
     "gnani_places_short": "attention",
     "gnani_voice_stood_in": "attention",
+    "voice_stand_in_spoke": "attention",
     "voice_calls_not_settled": "attention",
     # Plivo's calls against ours (`workers/carrier_reconcile`). A call on our account that no
     # number or record of ours explains was not placed by us: the account's key may be out.

@@ -57,6 +57,7 @@ from whyb_shared.events import (
     CallBackupUsage,
     CallBilling,
     CallDirection,
+    CallEnding,
     CallEvent,
     CallLlmUsage,
     CallQuality,
@@ -67,6 +68,7 @@ from whyb_shared.events import (
     TranscriptTurn,
     TurnTiming,
 )
+from whyb_shared.turn_checks import looks_something_up
 from whyb_shared.voice_lines import stand_in_voice
 from whyb_shared.voice_session import CallReport, CarrierName
 from whyb_shared.voice_session import TurnTiming as ReportedTiming
@@ -405,6 +407,7 @@ def call_document(row: CallRow) -> dict[str, Any]:
             "carrierCallId": row.carrier_call_id,
             "status": row.status,
             "cause": row.cause,
+            "reported": row.reported_at is not None,
             "person": facts.person,
             "ours": facts.ours,
             "spokenBy": facts.spoken_by,
@@ -487,6 +490,43 @@ def _provider(report: CallReport, part: str, measure: str) -> tuple[int | None, 
     return (found.median_ms, found.p90_ms) if found else (None, None)
 
 
+def _lookup_turns(report: CallReport) -> int | None:
+    """Replies the agent looked something up for. A lookup belongs to the reply being made when its
+    answer came; one before the first reply, to the opening. None when nobody can say."""
+    looked = [run.at_ms for run in report.tool_runs if looks_something_up(run.name)]
+    if not looked:
+        return 0 if report.could_look_up else None
+    began = [t.caller_stopped_ms for t in report.timings if t.caller_stopped_ms is not None]
+    return len({sum(at <= run for at in began) for run in looked})
+
+
+def call_ending(cause: str, report: CallReport | None, *, reported: bool) -> CallEnding | None:
+    """None when the loop reported and its report has been cleared since: what was kept of it when
+    it came says more than nothing."""
+    if report is None:
+        return None if reported else CallEnding(how=cause)
+    spoke = report.agent_spoke
+    if spoke is None:
+        spoke = any(turn.speaker == "agent" for turn in report.turns)
+    stood_in = report.spend.stand_in_characters > 0 or bool(report.stand_in_why)
+    return CallEnding(
+        how=cause or report.end_reason,
+        reported=reported,
+        failed_part=report.failed_provider or None,
+        failure_category=report.failure_category,
+        broke=report.broke,
+        agent_spoke=spoke,
+        stood_in=(report.stand_in_why or "unknown") if stood_in else None,
+    )
+
+
+def _problem(report: CallReport) -> EngineProblemKind | None:
+    """What the caller met. A call our own code broke is a fault like any other to them."""
+    if report.end_reason == "provider_failed" and not report.failed_provider:
+        return "own_key_failed"
+    return _PROBLEMS.get(report.failed_provider)
+
+
 def report_quality(report: CallReport) -> CallQuality | None:
     measured = report.timings or report.service_timings
     if not measured and not report.interruptions and not report.keypad_entries:
@@ -516,6 +556,7 @@ def report_quality(report: CallReport) -> CallQuality | None:
         longest_silence_s=max(silences) / 1000 if silences else None,
         interruptions=report.interruptions,
         model_errors=1 if report.failed_provider == "thinking" else 0,
+        knowledge_turns=_lookup_turns(report),
         thinking_first_byte_ms_median=thinking[0],
         thinking_first_byte_ms_p90=thinking[1],
         speaking_first_byte_ms_median=speaking[0],
@@ -646,7 +687,12 @@ def snapshot_of(document: Mapping[str, Any]) -> ExecutionSnapshot:
         quality=report_quality(report) if report else None,
         speech_stops=report.speech_stops if report else [],
         fillers=report.fillers if report else [],
-        problem=_PROBLEMS.get(report.failed_provider) if report else None,
+        ending=call_ending(
+            str(call.get("cause") or ""), report, reported=bool(call.get("reported"))
+        )
+        if settled is not None
+        else None,
+        problem=_problem(report) if report else None,
         llm_usage=CallLlmUsage(
             input_tokens=report.spend.input_tokens,
             output_tokens=report.spend.output_tokens,
@@ -1274,6 +1320,7 @@ __all__ = [
     "TIME_LIMIT_MARGIN_S",
     "PipecatEngine",
     "call_document",
+    "call_ending",
     "caller_id_held",
     "needed_keys",
     "number_handle",

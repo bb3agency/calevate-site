@@ -10043,6 +10043,16 @@
             ],
             "title": "Duration S"
           },
+          "ending": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CallEndingOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "extraction": {
             "additionalProperties": true,
             "title": "Extraction",
@@ -10563,6 +10573,130 @@
           "kind"
         ],
         "title": "CallEndedTrigger",
+        "type": "object"
+      },
+      "CallEndingOut": {
+        "additionalProperties": false,
+        "description": "How a call of our own loop ended, for an operator in a view-as session.",
+        "properties": {
+          "agent_spoke": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agent Spoke"
+          },
+          "before_our_loop_s": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Before Our Loop S"
+          },
+          "broke": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Broke"
+          },
+          "failed_part": {
+            "anyOf": [
+              {
+                "enum": [
+                  "hearing",
+                  "thinking",
+                  "speaking"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Failed Part"
+          },
+          "failure_category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Failure Category"
+          },
+          "how": {
+            "title": "How",
+            "type": "string"
+          },
+          "not_charged": {
+            "title": "Not Charged",
+            "type": "boolean"
+          },
+          "reached_our_loop": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reached Our Loop"
+          },
+          "recording": {
+            "enum": [
+              "kept",
+              "on_its_way",
+              "none"
+            ],
+            "title": "Recording",
+            "type": "string"
+          },
+          "reported": {
+            "title": "Reported",
+            "type": "boolean"
+          },
+          "stood_in": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stood In"
+          }
+        },
+        "required": [
+          "how",
+          "reported",
+          "reached_our_loop",
+          "failed_part",
+          "failure_category",
+          "broke",
+          "agent_spoke",
+          "stood_in",
+          "before_our_loop_s",
+          "recording",
+          "not_charged"
+        ],
+        "title": "CallEndingOut",
         "type": "object"
       },
       "CallExits": {
@@ -13756,6 +13890,29 @@
           "entries"
         ],
         "title": "CallWordsOut",
+        "type": "object"
+      },
+      "CallWordsSoFarOut": {
+        "additionalProperties": false,
+        "description": "What has been said on a call our loop still has, personal details masked.",
+        "properties": {
+          "live": {
+            "title": "Live",
+            "type": "boolean"
+          },
+          "turns": {
+            "items": {
+              "$ref": "#/components/schemas/SaidSoFarOut"
+            },
+            "title": "Turns",
+            "type": "array"
+          }
+        },
+        "required": [
+          "live",
+          "turns"
+        ],
+        "title": "CallWordsSoFarOut",
         "type": "object"
       },
       "CallbackChangeOut": {
@@ -51940,6 +52097,13 @@
             "title": "Connected",
             "type": "boolean"
           },
+          "ended": {
+            "items": {
+              "$ref": "#/components/schemas/PipecatCloudSessionOut"
+            },
+            "title": "Ended",
+            "type": "array"
+          },
           "organization": {
             "anyOf": [
               {
@@ -62822,6 +62986,34 @@
           "max_days"
         ],
         "title": "RunwayOut",
+        "type": "object"
+      },
+      "SaidSoFarOut": {
+        "additionalProperties": false,
+        "properties": {
+          "speaker": {
+            "enum": [
+              "caller",
+              "agent"
+            ],
+            "title": "Speaker",
+            "type": "string"
+          },
+          "start_ms": {
+            "title": "Start Ms",
+            "type": "integer"
+          },
+          "text_redacted": {
+            "title": "Text Redacted",
+            "type": "string"
+          }
+        },
+        "required": [
+          "speaker",
+          "text_redacted",
+          "start_ms"
+        ],
+        "title": "SaidSoFarOut",
         "type": "object"
       },
       "SampleIn": {
@@ -104347,6 +104539,46 @@
           "crm"
         ],
         "x-whyb-permission": "org:manage"
+      }
+    },
+    "/v1/calls/{call_id}/words-so-far": {
+      "get": {
+        "operationId": "get_words_so_far_v1_calls__call_id__words_so_far_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "call_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Call Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CallWordsSoFarOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "What has been said on a running call: operators only, redacted, audited on every read",
+        "tags": [
+          "crm"
+        ],
+        "x-whyb-permission": "calls:read"
       }
     },
     "/v1/campaigns": {

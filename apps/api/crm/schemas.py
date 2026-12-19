@@ -474,6 +474,45 @@ def insights_out(value: object) -> CallInsightsOut | None:
     )
 
 
+class CallEndingOut(Strict):
+    """How a call of our own loop ended, for an operator in a view-as session."""
+
+    #: The loop's end reason, or why it never had the call (`whyb_shared.events.CallEnding`).
+    how: str
+    #: The loop's own account of the call arrived.
+    reported: bool
+    #: False when the phone company connected it and our loop never took it. Null once the call's
+    #: record is cleared, a month after it.
+    reached_our_loop: bool | None
+    failed_part: Literal["hearing", "thinking", "speaking"] | None
+    failure_category: str | None
+    #: What of our own broke: an exception's class, or `setup_timeout`.
+    broke: str | None
+    agent_spoke: bool | None
+    #: Why a stand-in voice spoke part of the call; null when none did.
+    stood_in: str | None
+    #: Seconds the phone company counted that our loop did not: mostly its cold start. Null on a
+    #: transferred call, and before the phone company has said how long the call was.
+    before_our_loop_s: int | None
+    recording: Literal["kept", "on_its_way", "none"]
+    #: Ended by a fault before the agent spoke, so the client paid nothing for it.
+    not_charged: bool
+
+
+class SaidSoFarOut(Strict):
+    speaker: Literal["caller", "agent"]
+    text_redacted: str
+    start_ms: int
+
+
+class CallWordsSoFarOut(Strict):
+    """What has been said on a call our loop still has, personal details masked."""
+
+    #: False once the call is over; its own page has the transcript a minute or so later.
+    live: bool
+    turns: list[SaidSoFarOut]
+
+
 class CallDetailOut(CallSummaryOut):
     #: A forwarded call that showed the business's own number instead of the caller's
     #: (D-746): the caller was asked for a call-back number, and the lead carries that one.
@@ -575,6 +614,9 @@ class CallDetailOut(CallSummaryOut):
     #: null for a client, and null when the platform timed nothing for the call. Required for
     #: `moments`' reason.
     timeline: list[TurnTimingOut] | None
+    #: How it ended and why, for an operator in a view-as session only; null for a client and for
+    #: a call of another engine.
+    ending: CallEndingOut | None = None
 
 
 class CallTranslationOut(Strict):

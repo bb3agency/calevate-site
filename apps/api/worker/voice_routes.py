@@ -148,6 +148,18 @@ async def leaving(
     return JSONResponse({"status": "ok"})
 
 
+@router.post("/{engine_call_id}/cannot-begin", include_in_schema=False)
+async def cannot_begin(
+    engine_call_id: _Ref,
+    part: Annotated[int, Query(ge=0, le=20)] = 0,
+    authorization: _Bearer = None,
+) -> JSONResponse:
+    """Asked before the loop closes the stream of a call it could not begin."""
+    await _require_loop(authorization)
+    await service.cannot_begin(engine_call_id, part)
+    return JSONResponse({"status": "ok"})
+
+
 def _asked(body: Annotated[dict[str, Any] | None, Body()] = None) -> HandOverAsk:
     """A loop built before the reason was asked sends no body at all."""
     return _from_the_loop(HandOverAsk)(body or {})

@@ -659,6 +659,14 @@ UNAUTHENTICATED_ROUTES: dict[str, PublicRoute] = {
         ),
         credential="verify_loop",
     ),
+    "POST /v1/worker/voice/{engine_call_id}/cannot-begin": PublicRoute(
+        why=(
+            "The loop saying it could not begin a call (D-1144). MUTATING: the caller goes to "
+            "their business's phone or one sentence, and to no second stream. The same standing "
+            "secret. It reads and answers nothing about the call."
+        ),
+        credential="verify_loop",
+    ),
     "POST /v1/worker/voice/{engine_call_id}/hand-over": PublicRoute(
         why=(
             "The loop asking for a live caller to be put through to a person (D-1097). MUTATING. "

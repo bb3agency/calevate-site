@@ -109,6 +109,11 @@ ALARM_SUMMARIES: Final[dict[str, AlarmSummary]] = {
         "Speech, the model or the voice failed during a call",
         "Callers on our own call service may be cut off until that account is working again.",
     ),
+    "voice_call_broke": _s(
+        "Our own call service could not run a call",
+        "The caller heard silence, then their business's phone or a sorry line. If every call "
+        "does this, nobody on our own call service reaches an agent.",
+    ),
     "supermemory_index_purge_failed": _s(
         "An account erasure is blocked",
         "One client's erasure request: nothing was erased and no certificate was issued.",
