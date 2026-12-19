@@ -152,7 +152,8 @@ def test_an_agent_of_one_language_is_not_told_it_may_change(pack: bool) -> None:
     several = cfg.model_copy(update={"languages_extra": ["en-IN"]})
     layers = dict(engine_prompt_layers(several))
     assert "Speak only" not in layers["how_to_speak"]
-    assert layers["languages"].endswith("Asked for another? Say you have only these.")
+    assert "you also speak English (India), no others." in layers["languages"]
+    assert "languages" not in dict(engine_prompt_layers(cfg, pack=choice))
 
 
 # --- 2. fabrication ------------------------------------------------------------------------

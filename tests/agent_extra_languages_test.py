@@ -95,7 +95,7 @@ def test_to_config_carries_the_stored_extras() -> None:
 # ------------------------------------------------------------------- the prompt
 
 
-def test_a_one_language_agent_composes_exactly_as_before() -> None:
+def test_a_one_language_agent_has_no_list_of_languages() -> None:
     prompt = compose_engine_prompt(_agent())
     assert "--- LANGUAGES ---" not in prompt
 
@@ -114,7 +114,7 @@ def test_an_agent_with_extras_is_told_which_languages_it_may_answer_in() -> None
     assert without_this_call(prompt).endswith(truthful_answer_directive(call_is_recorded=True))
     assert TRUTHFUL_ANSWER_MARKER in prompt
     assert "in any language" in prompt
-    assert "Every rule here applies in every language." in prompt
+    assert "All rules apply in each." in prompt
     # Following the caller is HOW TO SPEAK's register bullet, said once (D-883).
     assert "Match the caller's language" in prompt
     # The spoken-output rules are unchanged.
@@ -123,4 +123,4 @@ def test_an_agent_with_extras_is_told_which_languages_it_may_answer_in() -> None
 
 def test_one_extra_language_reads_as_one_name() -> None:
     prompt = compose_engine_prompt(_agent(languages_extra=["hi-IN"]))
-    assert "you also speak Hindi." in prompt
+    assert "you also speak Hindi, no others." in prompt

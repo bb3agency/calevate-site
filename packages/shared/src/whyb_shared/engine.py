@@ -5299,21 +5299,13 @@ PACK_OTHER_LANGUAGES: Final = (
 )
 
 
-#: As `_ONE_LANGUAGE_RULE`, for an agent of several.
-_NO_OTHER_LANGUAGE: Final = " Asked for another? Say you have only these."
-
-
 def _languages_section(cfg: AgentConfig, pack: PackChoice | None = None) -> str:
-    """Which languages this agent speaks, or nothing for a one-language agent without a
-    language pack (D-666).
+    """Which languages this agent speaks, or nothing for an agent of one (D-666).
 
-    Every agent follows the caller's language (founder, 19 Oct 2026; the engine is sent
-    `auto`). A one-language agent without a pack needs no
-    section: `VOICE_STYLE_GUIDANCE` says to match the caller's language. With extras, the
-    model is told the set by name, because "mirror the caller" alone lets it answer a Hindi
-    caller in Telugu when the primary dominates the script. With a pack, HOW TO SPEAK no
-    longer says to match the caller, so every agent gets the section, and a language the
-    agent has no pack for gets one line on its register.
+    HOW TO SPEAK tells a one-language agent it has only that one (`_ONE_LANGUAGE_RULE`). With
+    extras, the model is told the set by name, because "mirror the caller" alone lets it answer a
+    Hindi caller in Telugu when the primary dominates the script. With a pack, a language the agent
+    has no pack for gets one line on its register.
 
     The last sentence restates that the speaking rules and the PLATFORM RULES bind in
     every language. The truthful-answer floor already says "in any language"; this is here
@@ -5326,14 +5318,15 @@ def _languages_section(cfg: AgentConfig, pack: PackChoice | None = None) -> str:
     follow = " Reply in the language the caller speaks and switch when they do." if pack else ""
     other = f" {PACK_OTHER_LANGUAGES}" if pack is not None else ""
     if not cfg.languages_extra:
-        return f"--- LANGUAGES ---\n{follow.strip()}{other}" if pack is not None else ""
+        return ""
     primary = _language_name(cfg.language_primary)
     extras = [_language_name(tag) for tag in cfg.languages_extra]
+    only = "" if pack else ", no others"
     others = extras[0] if len(extras) == 1 else ", ".join(extras[:-1]) + " and " + extras[-1]
     return (
         "--- LANGUAGES ---\n"
-        f"Your main language is {primary}; you also speak {others}.{follow} Every rule here "
-        f"applies in every language.{other or _NO_OTHER_LANGUAGE}"
+        f"Your main language is {primary}; you also speak {others}{only}.{follow} "
+        f"All rules apply in each.{other}"
     )
 
 
