@@ -337,6 +337,23 @@ async def test_a_failing_company_is_asked_whether_it_takes_our_key(loop_service:
     assert found["carrier_balance_unread"].waiting_for is None
 
 
+async def test_a_gnani_key_that_is_refused_waits_for_a_key_and_a_slow_moment_for_nobody(
+    loop_service: Service,
+) -> None:
+    await _alarm("gnani_voice_stood_in")
+    with configured(FakeCarrier(), engine="pipecat", gnani_api_key="gn-test"):
+        await _tick()
+        assert "gnani_voice_stood_in" not in await _open(), "callers heard every word"
+        loop_service.refused = {"gnani_api_key"}
+        await _tick()
+        found = (await _open())["gnani_voice_stood_in"]
+        assert (found.state, found.waiting_for) == ("escalated", "engine_keys")
+        assert (await _shown(found))[2] == ("open_credential", "gnani_api_key")
+        loop_service.refused = set()
+        await _tick()
+        assert "gnani_voice_stood_in" not in await _open()
+
+
 async def test_a_low_balance_waits_for_money_and_full_lines_for_nobody(
     loop_service: Service,
 ) -> None:

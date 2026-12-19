@@ -18,6 +18,9 @@ State on 19 Dec 2026. "After the next release" means the live version does not h
 - [ ] **5. Gemini key.** Switch engine named only the Sarvam key as missing on 19 Dec 2026, so `gemini_api_key` is
       already in. Check that it shows as installed; type nothing if so.
 - [ ] **6. Cartesia key**, only to sell Studio: `cartesia_api_key`. Check whether it shows as installed first.
+- [ ] **6b. Gnani key**, only to sell its Clear voices (after the next release): `gnani_api_key`, then Test. The steps after
+      it are in order on the Gnani card of the Voices page (`voice-worker.md`, "Gnani voices"). One of them is yours:
+      email clients 30 days before, with the wording waiting for you to approve. Keep the Sarvam key.
 - [ ] **7. Prices**, as Plivo's Pricing tab showed on 19 Dec 2026: line minute `carrier` ₹0.376; number rent
       `carrier_number_month` ₹200. Then the Clear minute, from Sarvam's own price page. Leave **Currency of Plivo's
       price list** unset until the price screen's figures are compared with Plivo's console: the same means

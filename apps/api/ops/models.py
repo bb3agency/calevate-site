@@ -1037,14 +1037,15 @@ class CallWordRevision(Base):
 
 
 class PlatformVoiceComparisonRound(PKMixin, Base):
-    """One blind listening round (D-946): the admin's chosen voices from two providers, the
+    """One blind listening round (D-946): the admin's chosen voices from two or three providers, the
     sentences, and when it was finished. Platform data: the voices are our own provider
     accounts' and the listener is an operator, so there is no tenant and no `tenant_id`
     (registered in `db/registry.RLS_EXEMPT_TENANT_COLUMNS`).
 
-    `voices` is `[{"provider", "vendor_id", "label"}]`; a trial names a voice by its index
+    `voices` is `[{"provider", "vendor_id", "label", "made_ms"}]`, the last how long each clip of it
+    took its provider to make; a trial names a voice by its index
     here, so the pairing lives only in this table and never in what the page renders before
-    the round is finished. The two character counters are what this round sent each provider
+    the round is finished. The character counters are what this round sent each provider
     to speak (a clip already cached costs nothing and adds nothing)."""
 
     __tablename__ = "platform_voice_comparison_rounds"
@@ -1062,12 +1063,14 @@ class PlatformVoiceComparisonRound(PKMixin, Base):
         BigInteger, server_default=text("0"), nullable=False
     )
     sarvam_chars: Mapped[int] = mapped_column(BigInteger, server_default=text("0"), nullable=False)
+    gnani_chars: Mapped[int] = mapped_column(BigInteger, server_default=text("0"), nullable=False)
 
     __table_args__ = (
         CheckConstraint(
             "cartesia_chars >= 0 AND sarvam_chars >= 0",
             name="chars",
         ),
+        CheckConstraint("gnani_chars >= 0", name="gnani_chars"),
         Index("ix_platform_voice_comparison_rounds_created", text("created_at DESC")),
     )
 

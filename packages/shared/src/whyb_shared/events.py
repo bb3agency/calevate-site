@@ -213,8 +213,9 @@ class CallLlmUsage(BaseModel):
 
 
 class CallBackupUsage(BaseModel):
-    """What one backup provider served on a call after the agent's own failed. It is billed to
-    our key for that provider, outside what the call's minute and own-model tokens cost."""
+    """What one provider served on a call outside what the call's minute and own-model tokens
+    cost, billed to our key for that provider: a backup after the agent's own failed, or an agent's
+    own voice that is paid for by the character (`CallBilling.voice_apart`)."""
 
     component: Literal["model", "hearing", "voice"]
     provider: str
@@ -261,6 +262,9 @@ class CallBilling(BaseModel):
     #: neither `voice_plan` nor `rate_inr_per_min` is what was charged and the call is
     #: reconciled by its total.
     carrier_only: bool = False
+    #: The voice that spoke is paid for by the character and is in `ExecutionSnapshot.backup_usage`,
+    #: so the minute is costed without one.
+    voice_apart: bool = False
 
 
 #: How a call ended, as the engine's call insights read it (D-940). `converted`: the customer

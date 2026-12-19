@@ -77,8 +77,9 @@ from apps.api.engine import plivo_mpc
 from apps.api.engine import voice_records as records
 from apps.api.engine.business_places import has_room
 from apps.api.engine.carriers import Carrier, PlivoCarrier, carrier, line_of_number, plus
+from apps.api.engine.gnani_voices import gnani_ready
 from apps.api.engine.health import count_engine_failure
-from apps.api.engine.own_stack import call_variables
+from apps.api.engine.own_stack import GNANI_PROVIDER, call_variables, gnani_voice_of
 from apps.api.engine.vendor_http import (
     REQUEST_TIMEOUT_S,
     EngineRejectedError,
@@ -97,6 +98,7 @@ from apps.api.reliability.carrier_signing import plivo_tokens
 from apps.api.reliability.service import enqueue_outbox
 from apps.api.reliability.untaken_callers import note_untaken
 from apps.api.reliability.warm_hand_over import warm_for
+from apps.api.worker import gnani_places
 
 log = get_logger(__name__)
 
@@ -663,6 +665,7 @@ async def _take(
                     and facts.parts[-1].dropped
                     and not any(turn.speaker == "agent" for turn in back.turns),
                     comes_back=facts.may_return,
+                    own_voice=await _own_voice(row, facts, agent, request),
                 ),
             )
         except ProblemError:
@@ -674,6 +677,7 @@ async def _take(
             facts = facts.model_copy(
                 update={
                     "spoken_by": built.speaking.provider,
+                    "spoken_model": built.speaking.model,
                     "turned_away": agent.override is not None,
                 }
             )
@@ -694,6 +698,22 @@ async def _take(
         _FORWARDING.add(moving)
         moving.add_done_callback(_FORWARDING.discard)
     return built
+
+
+async def _own_voice(
+    row: CallRow, facts: CallFacts, agent: HeldAgent, request: OpenSession
+) -> bool:
+    """May this call be spoken in the agent's own voice? Only a Gnani voice can be refused: while
+    it is switched off or has no key, to a loop built before it, and past the account's limit
+    (`gnani_places`). A caller who was connected again keeps the voice they were listening to."""
+    if gnani_voice_of(agent.config.engine_voice_id) is None:
+        return True
+    if not gnani_ready() or GNANI_PROVIDER not in request.voices:
+        return False
+    if facts.spoken_by and facts.spoken_by != GNANI_PROVIDER:
+        return False
+    given = await gnani_places.take(row.ref, time_limit_s=row.time_limit_s)
+    return given or bool(facts.spoken_by)
 
 
 async def _connected_again(
@@ -794,7 +814,7 @@ def _so_far(row: CallRow, facts: CallFacts, *, recorded: bool) -> CameBack:
 
 
 def _keys_held(built: VoiceSession) -> bool:
-    keys = [built.keys.sarvam, built.keys.google, built.keys.cartesia]
+    keys = [built.keys.sarvam, built.keys.google, built.keys.cartesia, built.keys.gnani]
     return all(key is None or key.get_secret_value().strip() for key in keys)
 
 
@@ -915,8 +935,15 @@ async def keep_so_far(ref: str, report: CallReport) -> None:
         row = await _reported(session, ref, report)
         if row.reported_at is not None or row.settled_at is not None:
             return
-        if report.part == len(row.facts().parts):
+        facts = row.facts()
+        if report.part == len(facts.parts):
             await _seal_report(session, row, report)
+    if facts.spoken_by == GNANI_PROVIDER:
+        if report.stand_in_why:
+            # Its socket is closed (`voice_worker/gnani.py`), so the place is another call's.
+            await gnani_places.give_back(ref)
+        else:
+            await gnani_places.still_on(ref, time_limit_s=row.time_limit_s)
 
 
 async def _seal_report(session: AsyncSession, row: CallRow, report: CallReport) -> None:
@@ -1000,6 +1027,9 @@ async def record_report(ref: str, report: CallReport) -> None:
     # The recording of a caller who came back is one file, which this part was to put whole.
     whole = report.recorded if report.part else recorded
     _alarm_on(report, row, ids, lost=expected and not whole)
+    if facts.spoken_by == GNANI_PROVIDER:
+        await gnani_places.give_back(ref)
+        await gnani_places.note_stand_in(report)
     log.info(
         "voice_call_reported",
         extra={**ids, "end_reason": report.end_reason, "turns": len(report.turns)},

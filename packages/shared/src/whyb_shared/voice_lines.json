@@ -39,8 +39,9 @@
     }
   },
   "stand_in_voice": {
-    "use": "The Sarvam voice that says the last line of a call whose own voice failed. A bulbul:v3 voice speaks every language the platform offers (own-loop-findings/2026-12-02/sarvam/api-reference_text-to-speech_convert.md).",
+    "use": "The Sarvam voice that speaks for an agent's own when that fails, by the gender of the agent's voice; the one for a woman's voice also where the gender is not known. A bulbul:v3 voice speaks every language the platform offers (own-loop-findings/2026-12-02/sarvam/api-reference_text-to-speech_convert.md).",
     "model": "bulbul:v3",
-    "speaker": "priya"
+    "speaker": "priya",
+    "male_speaker": "shubh"
   }
 }

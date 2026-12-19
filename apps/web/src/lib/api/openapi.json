@@ -23508,6 +23508,39 @@
             "title": "Label",
             "type": "string"
           },
+          "published": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published"
+          },
+          "published_read_on": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published Read On"
+          },
+          "published_source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published Source"
+          },
           "source_note": {
             "anyOf": [
               {
@@ -33993,6 +34026,98 @@
         "title": "GlobalSuppressOut",
         "type": "object"
       },
+      "GnaniVoicesOut": {
+        "additionalProperties": false,
+        "description": "Gnani's voices on the Clear level: the switch and what stands before it.",
+        "properties": {
+          "disclosed": {
+            "title": "Disclosed",
+            "type": "boolean"
+          },
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "key_saved": {
+            "title": "Key Saved",
+            "type": "boolean"
+          },
+          "live_calls": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Live Calls"
+          },
+          "minutes_attested": {
+            "title": "Minutes Attested",
+            "type": "boolean"
+          },
+          "missing": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Missing",
+            "type": "array"
+          },
+          "places": {
+            "title": "Places",
+            "type": "integer"
+          },
+          "price_inr_per_kchar": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Inr Per Kchar"
+          },
+          "published_inr_per_kchar": {
+            "title": "Published Inr Per Kchar",
+            "type": "string"
+          },
+          "published_read_on": {
+            "title": "Published Read On",
+            "type": "string"
+          },
+          "published_source": {
+            "title": "Published Source",
+            "type": "string"
+          },
+          "ready": {
+            "title": "Ready",
+            "type": "boolean"
+          },
+          "voices_on": {
+            "title": "Voices On",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "enabled",
+          "ready",
+          "key_saved",
+          "price_inr_per_kchar",
+          "published_inr_per_kchar",
+          "published_read_on",
+          "published_source",
+          "minutes_attested",
+          "voices_on",
+          "disclosed",
+          "missing",
+          "live_calls",
+          "places"
+        ],
+        "title": "GnaniVoicesOut",
+        "type": "object"
+      },
       "GoLiveOut": {
         "additionalProperties": false,
         "properties": {
@@ -36179,6 +36304,10 @@
               }
             ]
           },
+          "company": {
+            "title": "Company",
+            "type": "string"
+          },
           "curated_at": {
             "anyOf": [
               {
@@ -36398,6 +36527,7 @@
           "preview_available",
           "preview_source",
           "used_by",
+          "company",
           "vendor_id",
           "vendor_label",
           "display_label",
@@ -77661,7 +77791,8 @@
           "provider": {
             "enum": [
               "cartesia",
-              "sarvam"
+              "sarvam",
+              "gnani"
             ],
             "title": "Provider",
             "type": "string"
@@ -77724,8 +77855,15 @@
               "type": "string"
             },
             "maxItems": 3,
-            "minItems": 1,
             "title": "Cartesia Voice Ids",
+            "type": "array"
+          },
+          "gnani_voice_ids": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 3,
+            "title": "Gnani Voice Ids",
             "type": "array"
           },
           "language": {
@@ -77745,7 +77883,6 @@
               "type": "string"
             },
             "maxItems": 3,
-            "minItems": 1,
             "title": "Sarvam Voice Ids",
             "type": "array"
           },
@@ -77766,8 +77903,6 @@
           }
         },
         "required": [
-          "cartesia_voice_ids",
-          "sarvam_voice_ids",
           "sentences"
         ],
         "title": "VoiceComparisonRoundIn",
@@ -77846,6 +77981,10 @@
             ],
             "title": "Finished At"
           },
+          "gnani_voices": {
+            "title": "Gnani Voices",
+            "type": "integer"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -77889,6 +78028,7 @@
           "rated",
           "cartesia_voices",
           "sarvam_voices",
+          "gnani_voices",
           "trials"
         ],
         "title": "VoiceComparisonRoundOut",
@@ -77950,6 +78090,10 @@
             "title": "Cartesia Ready",
             "type": "boolean"
           },
+          "gnani_ready": {
+            "title": "Gnani Ready",
+            "type": "boolean"
+          },
           "sarvam_ready": {
             "title": "Sarvam Ready",
             "type": "boolean"
@@ -77965,6 +78109,7 @@
         "required": [
           "sarvam_ready",
           "cartesia_ready",
+          "gnani_ready",
           "steps"
         ],
         "title": "VoiceComparisonSetupOut",
@@ -78033,6 +78178,17 @@
             "title": "Label",
             "type": "string"
           },
+          "made_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Made Ms"
+          },
           "mean_naturalness": {
             "anyOf": [
               {
@@ -78059,7 +78215,8 @@
           "provider": {
             "enum": [
               "cartesia",
-              "sarvam"
+              "sarvam",
+              "gnani"
             ],
             "title": "Provider",
             "type": "string"
@@ -78077,7 +78234,8 @@
           "mean_naturalness",
           "preferred",
           "not_preferred",
-          "no_preference"
+          "no_preference",
+          "made_ms"
         ],
         "title": "VoiceComparisonVoiceResultOut",
         "type": "object"
@@ -78092,6 +78250,13 @@
             "title": "Cartesia",
             "type": "array"
           },
+          "gnani": {
+            "items": {
+              "$ref": "#/components/schemas/VoiceComparisonCandidateOut"
+            },
+            "title": "Gnani",
+            "type": "array"
+          },
           "sarvam": {
             "items": {
               "$ref": "#/components/schemas/VoiceComparisonCandidateOut"
@@ -78102,7 +78267,8 @@
         },
         "required": [
           "cartesia",
-          "sarvam"
+          "sarvam",
+          "gnani"
         ],
         "title": "VoiceComparisonVoicesOut",
         "type": "object"
@@ -126723,7 +126889,7 @@
         "x-whyb-permission": "ops:manage"
       },
       "post": {
-        "description": "Every Cartesia voice against every Sarvam voice on every sentence, at most 120 pairs, which provider is Voice A drawn at random for each pair and the order shuffled. The answer names no voice or provider.",
+        "description": "Every voice of one provider against every voice of another on every sentence, at most 120 pairs, which provider is Voice A drawn at random for each pair and the order shuffled. The answer names no voice or provider.",
         "operationId": "post_round_v1_ops_voice_comparison_rounds_post",
         "requestBody": {
           "content": {
@@ -126988,7 +127154,7 @@
             "description": "RFC-9457 problem+json"
           }
         },
-        "summary": "Whether Sarvam and Cartesia voices can be compared yet (admin realm)",
+        "summary": "Whether voices of two providers can be compared yet (admin realm)",
         "tags": [
           "ops"
         ],
@@ -127108,7 +127274,7 @@
     },
     "/v1/ops/voice-comparison/voices": {
       "get": {
-        "description": "Cartesia: the Studio voices added under Voices. Sarvam: every Clear voice the last voice sync listed, added or not.",
+        "description": "Cartesia: the Studio voices added under Voices. Sarvam and Gnani: every Clear voice of theirs the last voice sync listed, added or not.",
         "operationId": "get_voices_v1_ops_voice_comparison_voices_get",
         "responses": {
           "200": {
@@ -127128,7 +127294,7 @@
             "description": "RFC-9457 problem+json"
           }
         },
-        "summary": "The Cartesia and Sarvam voices a round may use (admin realm)",
+        "summary": "The Cartesia, Sarvam and Gnani voices a round may use (admin realm)",
         "tags": [
           "ops"
         ],
@@ -127253,6 +127419,34 @@
           }
         },
         "summary": "Save one line callers hear, or put the shipped one back (step-up, audited)",
+        "tags": [
+          "ops"
+        ],
+        "x-whyb-permission": "ops:manage"
+      }
+    },
+    "/v1/ops/voices/gnani-voices": {
+      "get": {
+        "operationId": "gnani_voices_v1_ops_voices_gnani_voices_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GnaniVoicesOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "What is left to do before Gnani's voices can be offered",
         "tags": [
           "ops"
         ],

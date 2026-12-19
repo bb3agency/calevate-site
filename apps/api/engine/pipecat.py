@@ -115,11 +115,13 @@ from apps.api.engine.forwarding_probe import (
 )
 from apps.api.engine.loop_health import loop_reading
 from apps.api.engine.own_stack import (
+    GNANI_PROVIDER,
     STUDIO_PROVIDER,
     call_variables,
     clear_voice_of,
     forwarding_leg_report,
     forwarding_test_config,
+    gnani_voice_of,
     in_call_model,
     missing_own_keys,
     own_key_state,
@@ -388,6 +390,7 @@ def call_document(row: CallRow) -> dict[str, Any]:
             "person": facts.person,
             "ours": facts.ours,
             "spokenBy": facts.spoken_by,
+            "spokenModel": facts.spoken_model,
             "turnedAway": facts.turned_away,
             # Set for a call picked up that our loop never took: the phone line alone was paid for.
             "lineSeconds": row.carrier_s if row.opened_at is None else None,
@@ -558,20 +561,23 @@ def _hand_over_leg(call: Mapping[str, Any]) -> HandoffLeg | None:
 STAND_IN_VOICE_PROVIDER: Final = SARVAM_VOICE_PROVIDER
 
 
-def _stand_in_usage(report: CallReport | None) -> list[CallBackupUsage]:
-    """What the stand-in voice said after the agent's own failed: another provider's characters,
-    metered as a backup at that provider's own attested price (`workers/pipeline._backup_rows`),
-    never inside the agent's voice's count and price."""
-    if report is None or not report.spend.stand_in_characters:
+def _voices_apart(call: Mapping[str, Any], report: CallReport | None) -> list[CallBackupUsage]:
+    """The characters spoken on this call that its minute does not cover, by provider, each at
+    that provider's own attested price (`workers/pipeline._backup_rows`): a Gnani voice's own, and
+    what the stand-in said after the agent's voice failed, which is never inside the agent's
+    voice's count and price."""
+    if report is None:
         return []
-    model, _speaker = stand_in_voice()
+    said = [
+        (GNANI_PROVIDER, call.get("spokenModel") or "", report.spend.spoken_characters)
+        if call.get("spokenBy") == GNANI_PROVIDER
+        else ("", "", 0),
+        (STAND_IN_VOICE_PROVIDER, stand_in_voice()[0], report.spend.stand_in_characters),
+    ]
     return [
-        CallBackupUsage(
-            component="voice",
-            provider=STAND_IN_VOICE_PROVIDER,
-            model=model,
-            characters=report.spend.stand_in_characters,
-        )
+        CallBackupUsage(component="voice", provider=provider, model=model, characters=characters)
+        for provider, model, characters in said
+        if characters
     ]
 
 
@@ -631,7 +637,7 @@ def snapshot_of(document: Mapping[str, Any]) -> ExecutionSnapshot:
         if report
         else None,
         tts_characters=report.spend.spoken_characters if report else None,
-        backup_usage=_stand_in_usage(report),
+        backup_usage=_voices_apart(call, report),
         turned_away=bool(call.get("turnedAway")),
         billing=CallBilling(keys="llm", carrier_only=True, billed_seconds=call["lineSeconds"])
         if call.get("lineSeconds")
@@ -1150,9 +1156,13 @@ class PipecatEngine:
         """Which voice an agent speaks is decided by its voice alone on this engine."""
 
     async def list_hosted_voices(self) -> HostedVoiceListing:
+        """Sarvam's and Gnani's. Gnani's also while they are switched off, so an operator can
+        listen to them and choose before switching them on."""
+        from apps.api.engine.gnani_voices import catalogue
         from apps.api.engine.sarvam_voices import list_clear_voices
 
-        return await list_clear_voices()
+        sarvam = await list_clear_voices()
+        return sarvam.model_copy(update={"voices": [*sarvam.voices, *catalogue().values()]})
 
     async def list_own_key_voices(self) -> HostedVoiceListing:
         from apps.api.engine.cartesia_voices import list_studio_voices
@@ -1168,9 +1178,15 @@ class PipecatEngine:
         tuning: ByokVoiceTuning | None = None,
     ) -> PreviewAudio:
         """One line in either rung's voice, spoken by the provider it belongs to."""
-        from apps.api.engine import cartesia_voices, sarvam_voices
+        from apps.api.engine import cartesia_voices, gnani_voices, sarvam_voices
 
-        speak = cartesia_voices.speak if clear_voice_of(voice_id) is None else sarvam_voices.speak
+        speak = (
+            sarvam_voices.speak
+            if clear_voice_of(voice_id) is not None
+            else gnani_voices.speak
+            if gnani_voice_of(voice_id) is not None
+            else cartesia_voices.speak
+        )
         return await speak(voice_id=voice_id, text=text, language=language, tuning=tuning)
 
     async def list_voices(self) -> EngineVoiceListing:

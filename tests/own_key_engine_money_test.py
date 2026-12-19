@@ -514,7 +514,7 @@ async def test_what_the_stand_in_voice_said_is_its_own_leg_never_at_the_studio_v
     """A Studio voice that failed is stood in for by Sarvam: its characters are not Cartesia's,
     are priced at Sarvam's attested figure and never at Cartesia's, and while nobody has
     attested one they carry no cost (never zero) and an alarm."""
-    from apps.api.engine.pipecat import STAND_IN_VOICE_PROVIDER, _stand_in_usage
+    from apps.api.engine.pipecat import STAND_IN_VOICE_PROVIDER, _voices_apart
     from whyb_shared.voice_session import CallReport, CallSpend
 
     class Price:
@@ -556,7 +556,7 @@ async def test_what_the_stand_in_voice_said_is_its_own_leg_never_at_the_studio_v
         spend=CallSpend(spoken_characters=600, stand_in_characters=500),
     )
     snapshot = _snapshot("pipecat", ref, call_id, 65).model_copy(
-        update={"backup_usage": _stand_in_usage(report)}
+        update={"backup_usage": _voices_apart({}, report)}
     )
     assert await pipeline._meter(tenant_id, call_id, snapshot) > 0
     rows = await _usage(tenant_id, call_id)
@@ -577,7 +577,7 @@ async def test_what_the_stand_in_voice_said_is_its_own_leg_never_at_the_studio_v
         ("kchars", STAND_IN_VOICE_PROVIDER, Decimal("0.5"), price)
     ]
     assert ("backup_voice_unpriced" in alarms) is not attested
-    assert _stand_in_usage(report.model_copy(update={"spend": CallSpend()})) == []
+    assert _voices_apart({}, report.model_copy(update={"spend": CallSpend()})) == []
 
 
 # --- what an operator attests ---------------------------------------------------------------

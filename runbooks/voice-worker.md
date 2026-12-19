@@ -298,6 +298,38 @@ Parts that ring somebody are walked between 09:00 and 21:00 IST only, as for a c
 the last lines name them as not walked. What it cannot
 show is in `docs/VOICE-WORKER.md`, "What only a real account can show".
 
+## Gnani voices
+
+Gnani speaks more voices on the Clear level, on our own call loop only. They are off until you switch
+them on. Sarvam still hears every caller and speaks if Gnani fails, so its key stays needed.
+
+1. **Key.** Platform configuration, Keys: save `gnani_api_key`, then Test. Nothing goes to Pipecat
+   Cloud: the loop is sent the key with each call.
+2. **Price.** Billing and pricing, engine minute prices: record Gnani's voice per 1,000 characters,
+   GST on their bill included. Their page said ₹18 per 10,000 characters before GST on 19 Dec 2026.
+   The Clear and Studio minutes of our own call loop must be recorded too.
+3. **Voices.** Voices: Refresh, Add voices, press play, switch on the ones to sell. A client sees only
+   the name.
+4. **Compare.** Voice comparison: Gnani beside Sarvam, blind, before choosing.
+5. **Tell clients.** A new company that receives agents' words needs 30 days' notice by email (data
+   agreement) and the legal pages changed. Then turn on **Clients have been told about Gnani**.
+6. **Measure**, from where the loop runs, with the line in "Measure the delay" and
+   `--voice engine:gnani-v3-lakshmi`. It also times both companies side by side: connecting, first
+   sound (median and worst), a run of sentences, and reopening after an interruption. This works
+   before the switch is on.
+7. **Switch on.** The Gnani card on the Voices page says **Switch on** when nothing is missing.
+8. **One test agent, one real call.** Listen for: a phone number, an amount, a date and a name; cutting
+   in while it talks; and whether the voice ever changes part-way.
+
+| What you see | What it means | What to do |
+|---|---|---|
+| Alarm `gnani_voice_stood_in` | A call changed to the Sarvam voice. Once a day for each reason | `key`: save a working key. `busy`: the next row. `slow`, `lost`, `error`: Gnani's side; if it goes on, switch Gnani off |
+| Alarm `gnani_places_short` | Calls at once are close to, or past, the connections our Gnani account has | Ask Gnani for more, then raise **Gnani connections at once**. Calls past it speak in Sarvam meanwhile |
+| Every Gnani call speaks in Sarvam | The switch is off, the key is gone, or the loop running is older than this release | The Gnani card; then deploy the loop |
+
+**To stop using Gnani at once**, turn the switch off. The next call speaks in Sarvam; nothing is
+republished. Set another voice on the agents when there is time.
+
 ## Measure the delay
 
 How long the loop takes to answer, measured on the machine it runs on, with the providers, models,
@@ -306,7 +338,7 @@ image; only the far end is a stand-in: a phone on the same machine streams Plivo
 frames in real time, saying a few fixed lines (`apps/voice-worker/voice_worker/measure_lines.json`)
 in the agent's own voice. The agent belongs to a made-up business (`apps/api/worker/voice_measure.json`)
 and is composed by the publish's own code. Nothing is stored: no call, no report, no charge to a
-client. It does spend on our Sarvam, Google and Cartesia keys, and says how much at the most before
+client. It does spend on our Sarvam, Google, Cartesia and Gnani keys, and says how much at the most before
 it runs.
 
 **1. Let it use the keys.** Platform configuration, Voice engine, Our own call loop: turn on **Let
@@ -475,7 +507,7 @@ Logs are one JSON line each and hold ids, never words or numbers:
 | `loop_stuck`, then a start | The process stopped turning for half a minute and ended itself so Docker would start it again. The calls on it were lost | Keep the lines above it and open an issue |
 | `api_standing`, `said=refused` or `unreachable` | What our API said to the loop's secret has changed | `scripts/voice-loop-check.sh` |
 | `not_a_call` | Something opened the socket and did not speak as a carrier | A few are scanners. Every call: the carrier changed its first message |
-| `provider_failed`, `part=hearing` or `speaking`, `usable=false` | Sarvam or Cartesia refused us or stayed down | Check that key in the console and the provider's status page. The caller was told and let go |
+| `provider_failed`, `part=hearing` or `speaking`, `usable=false` | Sarvam, Cartesia or Gnani refused us or stayed down | Check that key in the console and the provider's status page. The caller was told and let go |
 | `provider_failed`, `part=thinking`; calls end `provider_failed` | Gemini failed twice in a row, twice | The Gemini key, its quota, then Google's status page |
 | `recording_failed`, then `gave_up` for `recording` | The store did not take the audio | The signed address has expired or the store is down. The call is billed and its transcript kept |
 | `report_failed`, then `report_lost` | Our API was down for over five minutes | The API settles the call from the carrier's facts; its transcript is gone |

@@ -183,7 +183,8 @@ requests from; with the secret in our address they are what prove a delivery),
 `bolna_telephony_provider` (`plivo`, `exotel` or `trunk`), `bolna_max_concurrent_calls`,
 `bolna_low_wallet_usd` and `bolna_trial_line_answers` (docs/ENGINE-PARITY.md). Our own loop's:
 `carrier`, `pipecat_max_concurrent_calls` and the `own_loop_*` settings below. Both run on our
-keys: `sarvam_voice_api_key` (hearing and the Clear voice), `cartesia_api_key` (Studio) and our
+keys: `sarvam_voice_api_key` (hearing and the Clear voice), `cartesia_api_key` (Studio),
+`gnani_api_key` (more Clear voices on our own loop, D-1141) and our
 Google key, with the models `own_stack_stt_model`, `own_stack_clear_tts_model` and
 `own_stack_studio_tts_model`. The line SWITCHES `inbound_reserved_lines` and
 `inbound_reserve_ratio` are console-managed and combine with the engine's ceiling in

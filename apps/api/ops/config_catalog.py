@@ -775,11 +775,56 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
     "own_loop_voice_failover": _m(
         "voice-engine",
         "own-loop",
-        "Stand in for a failed Studio voice",
-        "Swap a failed Studio voice for a standard one.",
+        "Stand in for a failed Studio or Gnani voice",
+        "Swap a failed Studio or Gnani voice for a Sarvam one.",
         _OWN_LOOP,
-        details="On, a Studio voice that stops working is replaced by a standard voice for the "
-        "rest of the call. Off, the call ends with a short apology when the Studio voice fails.",
+        details="On, a Studio or Gnani voice that stops working is replaced by a Sarvam voice for "
+        "the rest of the call. Off, the call ends with a short apology when that voice fails.",
+    ),
+    "own_loop_first_sound_ms": _m(
+        "voice-engine",
+        "own-loop",
+        "Wait for a Gnani voice to start",
+        "With no sound by then, the Sarvam stand-in says the sentence.",
+        _OWN_LOOP,
+        details="Shorter hides a slow moment sooner and changes the voice more often. Once a call "
+        "has changed voice it stays with the stand-in.",
+    ),
+    "gnani_voices_enabled": _m(
+        "voice-engine",
+        "own-loop",
+        "Gnani voices for Clear",
+        "Offer Gnani's voices on the Clear level and speak calls with them.",
+        _OWN_LOOP,
+        details="Needs the Gnani key, its price, at least one voice switched on, and the privacy "
+        "pages updated. The Gnani card on the Voices page lists what is missing. Off, agents on a "
+        "Gnani voice speak in a Sarvam voice of the same gender.",
+    ),
+    "gnani_disclosed": _m(
+        "voice-engine",
+        "own-loop",
+        "Clients have been told about Gnani",
+        "Set it once the privacy pages name the change and clients have had their notice.",
+        _OWN_LOOP,
+        details="Gnani is sent the words a Clear agent on its voices says, names and all. Our data "
+        "agreement promises notice before a new company is used.",
+    ),
+    "gnani_connection_limit": _m(
+        "voice-engine",
+        "own-loop",
+        "Gnani connections at once",
+        "Your Gnani plan's limit on open connections. Each call holds one.",
+        _OWN_LOOP,
+        details="20 on Gnani's Free and Pay as you go plans. Calls past it speak in the Sarvam "
+        "stand-in from the first word.",
+    ),
+    "gnani_connections_spare": _m(
+        "voice-engine",
+        "own-loop",
+        "Gnani connections kept free",
+        "Kept out of use for callers who cut in and for the delay measure.",
+        _OWN_LOOP,
+        details="A caller who talks over the agent needs a second connection for a moment.",
     ),
     "own_loop_stop_repeats": _m(
         "voice-engine",
@@ -3015,6 +3060,8 @@ HIGH_RISK: Final[dict[str, str]] = {
     "hears. On, every such call is answered and paid for by us.",
     "own_stack_stt_model": "Every agent on our own keys hears callers with the model you name, "
     "from its next call. A wrong name leaves them deaf.",
+    "gnani_voices_enabled": "On, clients are offered Gnani's voices. Off, agents on one speak in a "
+    "Sarvam voice of the same gender from their next call.",
     "own_stack_studio_tts_model": "Every Studio agent on our own keys speaks with the model you "
     "name, from its next call. A wrong name leaves them silent.",
     "bolna_backup_stt_model": "Every live agent on Bolna is republished. A wrong name is refused "

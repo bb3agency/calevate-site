@@ -15,8 +15,8 @@ This module holds the facts the playbook (`workers/voice_fallback`) decides on:
 * **The failure domain** of a voice: every Studio voice speaks on our one Cartesia key, so
   they fail together and a Studio agent's backup is a Clear voice. A Clear voice of the
   platform's own is its own catalogue voice, so its backup is Studio or another Clear voice;
-  on the engines that run on our keys every Clear voice speaks on one Sarvam key, so its
-  backup is Studio.
+  on the engines that run on our keys every Sarvam voice speaks on one key, and every Gnani
+  voice on another, so each can back the other on the rung the client pays for, before Studio.
 * **The backup voices** (`backup_voices`): the agent's working voices outside the failed
   domain, newest first, then the voices an operator added and enabled for clients
   (`hosted_voices.offered_hosted_voices`, the client picker's own list and pricing ground)
@@ -45,6 +45,7 @@ from apps.api.agents.hosted_voices import (
     STUDIO_VOICE_PROVIDER,
     HostedVoiceRow,
     hosted_voice_unofferable_reason,
+    is_gnani_voice,
     is_own_stack_clear,
     offered_hosted_voices,
     parse_hosted_voice_id,
@@ -70,8 +71,9 @@ log = get_logger(__name__)
 Rung = Literal["clear", "studio"]
 #: The one failure domain every Studio voice shares: our own voice key.
 OWN_VOICE_DOMAIN: Final = "own_voice_key"
-#: The one every Clear voice shares on the engines that speak them on our key.
+#: The one every Sarvam voice shares on the engines that speak them on our key, and Gnani's.
 OWN_CLEAR_DOMAIN: Final = "own_clear_voice_key"
+OWN_GNANI_DOMAIN: Final = "own_gnani_voice_key"
 
 
 def rung_of(voice_id: str | None) -> Rung:
@@ -82,6 +84,8 @@ def failure_domain(voice_id: str | None) -> str:
     """What fails together with this voice: the key of ours it speaks on, else the voice."""
     if is_studio_voice(voice_id):
         return OWN_VOICE_DOMAIN
+    if is_gnani_voice(voice_id):
+        return OWN_GNANI_DOMAIN
     if is_own_stack_clear(voice_id):
         return OWN_CLEAR_DOMAIN
     return voice_id or "none"
@@ -247,10 +251,10 @@ async def backup_voices(
     }
     async with tenant_session(tenant_id) as session:
         worked = [v for v in await working_voices(session, agent_id=agent_id) if v in usable]
-    other_rung = "clear" if rung_of(failed) == "studio" else "studio"
+    # Clear first: what is left of it is another company's, and the client is not charged more.
     rest = sorted(
         (v for v in usable if v not in worked),
-        key=lambda v: (rung_of(v) != other_rung, usable[v].label, v),
+        key=lambda v: (rung_of(v) != "clear", usable[v].label, v),
     )
     return (worked + rest)[:limit]
 
@@ -263,13 +267,14 @@ class Probe:
     ok: bool
     #: Ids and short codes only: it is written to the ledger.
     why: str
-    #: The company refused our key or account, not this voice. On the Clear voices' key that is
-    #: the company that also hears every caller, so no other voice would help.
+    #: The company refused our key or account, not this voice. Where that company is Sarvam it
+    #: also hears every caller, so no other voice would help (`hears_callers`).
     account_refused: bool = False
 
 
 #: What a company answers for a key it does not take (403 at Sarvam) or an account that has run
-#: dry (402; docs.sarvam.ai "Errors and troubleshooting", read 19 Dec 2026).
+#: dry (402; docs.sarvam.ai "Errors and troubleshooting" and docs.gnani.ai
+#: `api/introduction/errors`, both read 19 Dec 2026).
 _ACCOUNT_REFUSED: Final = frozenset({401, 402, 403})
 
 
@@ -288,6 +293,17 @@ def probe_line(*, language: str, direction: str, business: str) -> str | None:
     return cut or None
 
 
+def hears_callers(voice_id: str | None) -> bool:
+    """Is this voice's company the one that hears every caller? Then its refusing our account is
+    not put right by another voice. Gnani and Cartesia only speak."""
+    return failure_domain(voice_id) == OWN_CLEAR_DOMAIN
+
+
+def _clear_key(voice_id: str) -> str | None:
+    cfg = get_settings()
+    return cfg.gnani_api_key if is_gnani_voice(voice_id) else cfg.sarvam_voice_api_key
+
+
 async def probe_voice(voice_id: str, agent: AgentVoice) -> Probe:
     """Speak one short line in this voice on our key for it. Never raises."""
     ref = parse_hosted_voice_id(voice_id)
@@ -300,7 +316,7 @@ async def probe_voice(voice_id: str, agent: AgentVoice) -> Probe:
                 return Probe(ok=False, why="our_voice_key_not_installed", account_refused=True)
         elif not is_own_stack_clear(voice_id):
             return Probe(ok=False, why="not_a_voice_we_can_ask")
-        elif not (get_settings().sarvam_voice_api_key or "").strip():
+        elif not (_clear_key(voice_id) or "").strip():
             return Probe(ok=False, why="our_voice_key_not_installed", account_refused=True)
         audio = await engine.preview_own_key_voice(
             voice_id=ref.vendor_id,
@@ -324,6 +340,7 @@ async def probe_voice(voice_id: str, agent: AgentVoice) -> Probe:
 
 __all__ = [
     "OWN_CLEAR_DOMAIN",
+    "OWN_GNANI_DOMAIN",
     "OWN_VOICE_DOMAIN",
     "AgentVoice",
     "Probe",
@@ -331,6 +348,7 @@ __all__ = [
     "agent_voice",
     "backup_voices",
     "failure_domain",
+    "hears_callers",
     "probe_line",
     "probe_voice",
     "record_failure",

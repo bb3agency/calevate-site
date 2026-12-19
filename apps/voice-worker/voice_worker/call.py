@@ -56,7 +56,7 @@ from voice_worker.carrier import (
 from voice_worker.gauges import Gauges
 from voice_worker.guard import LeakCheck, SpokenGuard
 from voice_worker.keypad import Keypad
-from voice_worker.ledger import CallLedger
+from voice_worker.ledger import STAND_IN_VOICE, CallLedger
 from voice_worker.machine import MachineCheck
 from voice_worker.manners import Conductor, ProviderPart
 from voice_worker.providers import (
@@ -315,6 +315,8 @@ class Call:
                 hearing.name: "hearing",
                 model.name: "thinking",
                 **{each.name: "speaking" for each in voices},
+                # Counted under this name by whichever service speaks for it.
+                STAND_IN_VOICE: "speaking",
             }
         )
         loop = session.loop
@@ -507,6 +509,7 @@ class Call:
             side_spend=self.ledger.side_spend,
             answered_by=self.conductor.answered_by,
             keypad_entries=self._keypad.pressed if self._keypad is not None else 0,
+            stand_in_why=self.ledger.stand_in_why,
             speech_stops=self._watch.stops(),
             fillers=self.ledger.fillers(),
             second_answers_asked=self._guard.asked_again if self._guard is not None else 0,

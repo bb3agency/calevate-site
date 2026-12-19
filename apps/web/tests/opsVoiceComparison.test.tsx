@@ -60,6 +60,7 @@ const SUMMARY: ComparisonSummary = {
       preferred: 1,
       not_preferred: 0,
       no_preference: 0,
+      made_ms: 1234,
     },
     {
       provider: "sarvam",
@@ -70,6 +71,7 @@ const SUMMARY: ComparisonSummary = {
       preferred: 0,
       not_preferred: 1,
       no_preference: 0,
+      made_ms: null,
     },
   ],
   providers: [
@@ -246,6 +248,7 @@ describe("Ops > Voice comparison", () => {
       language: "te-IN",
       cartesia_voice_ids: ["car-1"],
       sarvam_voice_ids: ["anushka"],
+      gnani_voice_ids: [],
       sentences: ["నమస్కారం అండి", "వన్ ట్వంటీ రూపీస్"],
     });
   });
@@ -372,5 +375,27 @@ describe("Ops > Voice comparison", () => {
     expect(
       page.calls.some((c) => c.path.startsWith("/v1/ops/voice-comparison")),
     ).toBe(false);
+  });
+
+  it("compares any two providers, and counts the pairs between all three", async () => {
+    const page = renderAdminPage(
+      <VoiceComparisonPage />,
+      routes({ [COMPARISON_ROUNDS_PATH]: { ...COMPARISON_ROUNDS, rounds: [] } }),
+    );
+    fireEvent.click(await screen.findByLabelText(/Lakshmi/));
+    expect(screen.getByText("0 pairs to rate.")).toBeTruthy();
+    fireEvent.click(screen.getByLabelText(/Anushka/));
+    expect(screen.getByText("2 pairs to rate.")).toBeTruthy();
+    fireEvent.click(screen.getByLabelText(/Priya Studio/));
+    expect(screen.getByText("6 pairs to rate.")).toBeTruthy();
+    fireEvent.click(screen.getByLabelText(/Priya Studio/));
+    fireEvent.click(screen.getByRole("button", { name: "Start the round" }));
+    await waitFor(() =>
+      expect(JSON.parse(page.calls.find((call) => call.method === "POST")?.body ?? "{}")).toMatchObject({
+        cartesia_voice_ids: [],
+        sarvam_voice_ids: ["anushka"],
+        gnani_voice_ids: ["gnani-v3-lakshmi"],
+      }),
+    );
   });
 });

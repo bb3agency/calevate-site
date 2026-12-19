@@ -50,6 +50,12 @@ SARVAM_HEARING_INR_PER_MIN: Final = Decimal("0.49")
 SARVAM_SPEECH_INR_PER_KCHAR: Final = MappingProxyType(
     {"bulbul:v4-flash": Decimal("2.00"), "bulbul:v3": Decimal("3.00")}
 )
+#: Gnani's, for every voice and model: "₹18 per 10,000 characters of `text`", prices excluding GST
+#: (docs.gnani.ai `resources/limits-and-billing`, read `GNANI_READ_ON`). Under Sarvam's cheapest, so
+#: the Clear floor, struck on Sarvam's voice, holds for a call on a Gnani one.
+GNANI_SPEECH_INR_PER_KCHAR: Final = Decimal("1.80")
+GNANI_READ_ON: Final = date(2026, 12, 19)
+GNANI_PAGE: Final = "https://docs.gnani.ai/resources/limits-and-billing"
 
 _SARVAM_PAGE: Final = "https://www.sarvam.ai/api-pricing"
 _PLIVO_PAGE: Final = "https://www.plivo.com/voice/pricing/in/"
@@ -204,6 +210,9 @@ def parts_total(parts: tuple[MinutePart, ...]) -> Decimal:
 
 __all__ = [
     "BOLNA_PLATFORM_USD_PER_MIN",
+    "GNANI_PAGE",
+    "GNANI_READ_ON",
+    "GNANI_SPEECH_INR_PER_KCHAR",
     "PLIVO_LINE_INR_PER_MIN",
     "READ_ON",
     "RESERVED_MINUTES_PER_INSTANCE_DAY",

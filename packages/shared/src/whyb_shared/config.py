@@ -137,14 +137,14 @@ RETIRED_ENV_KEYS: Mapping[str, str] = MappingProxyType(
         "BOLNA_TTS_CREDENTIAL_NAME": "D-639",
         # D-642 deleted the during-call action address nothing served after D-639.
         "ACTIONS_CALLBACK_BASE_URL": "D-642",
-        # D-763 deleted these settings with the code that read them.
+        # D-763 deleted these settings with the code that read them (`GNANI_API_KEY` is a setting
+        # again since D-1141).
         "AZURE_OPENAI_DEPLOYMENTS": "D-763",
         "CARRIER_CLAIM_SECRET": "D-763",
         "CARRIER_CPS": "D-763",
         "CARRIER_RECORDING_ENABLED": "D-763",
         "CARRIER_TRANSFER_ENABLED": "D-763",
         "CARTESIA_FROM_NUMBER_ID": "D-763",
-        "GNANI_API_KEY": "D-763",
         "PIPECAT_STREAM_BASE_URL": "D-763",
         "PIPECAT_WORKER_API_BASE_URL": "D-763",
         "PIPECAT_WORKER_API_TOKEN": "D-763",
@@ -502,6 +502,22 @@ class Settings(BaseSettings):
     #: (D-1097). Not `sarvam_api_key`: that key reads raw transcripts for extraction, and this
     #: one is handed to Bolna to hold.
     sarvam_voice_api_key: str | None = None
+    #: A Gnani key (app.gnani.ai), for the Clear voices our own call loop speaks on it. Used only
+    #: while `gnani_voices_enabled`.
+    gnani_api_key: str | None = None
+    #: Clients may be offered Gnani's voices and calls may speak on them. Off until an operator has
+    #: the key, the price, a voice and the founder's word on the disclosure. Turned off with agents
+    #: on them, their calls speak in a Sarvam voice of the same gender.
+    gnani_voices_enabled: bool = False
+    #: Clients have been told that Gnani will be sent what their agents say (DPA clause 5), as an
+    #: operator records it. `gnani_voices_enabled` cannot be switched on before.
+    gnani_disclosed: bool = False
+    #: How many Gnani sockets our account may hold at once (20 on their Free and Pay as you go
+    #: plans: docs.gnani.ai `resources/limits-and-billing`, read 19 Dec 2026; an Enterprise contract
+    #: states its own), and how many of them are left free: a caller who cuts in is given a new
+    #: socket while the old one is being closed, and the two count together for a moment.
+    gnani_connection_limit: int = Field(default=20, ge=1, le=10_000)
+    gnani_connections_spare: int = Field(default=2, ge=0, le=100)
     #: Bolna's API key (Settings -> Developers in their console). A sub-account key works the
     #: same way. Absent means the Bolna engine reports itself unconfigured and cannot be
     #: switched to.
@@ -734,8 +750,10 @@ class Settings(BaseSettings):
     #: 5.0 s); a call with nothing said either way ends after `idle_seconds`
     #: (`pipeline/pipeline-idle-detection.md:60`, 300; 0 never); a stalled call is reported
     #: after `heartbeat_seconds` (`pipeline/heartbeats.md:69`, 10; 0 never). `voice_failover`
-    #: lets a Studio voice that fails be stood in for by a Sarvam voice instead of ending the
-    #: call.
+    #: lets a Studio or Gnani voice that fails be stood in for by a Sarvam voice instead of ending
+    #: the call. `first_sound_ms` is how long a Gnani voice has to begin a sentence before the
+    #: stand-in says it: under the 1.5 s a filler line waits by default, and over what any voice we
+    #: have timed takes.
     own_loop_voicemail_hold_opening: bool = True
     own_loop_voicemail_quiet_ms: int = Field(default=1000, ge=300, le=5000, multiple_of=100)
     own_loop_voicemail_message: bool = False
@@ -747,6 +765,7 @@ class Settings(BaseSettings):
     own_loop_idle_seconds: int = Field(default=300, ge=0, le=7200)
     own_loop_stall_seconds: int = Field(default=10, ge=0, le=600)
     own_loop_voice_failover: bool = True
+    own_loop_first_sound_ms: int = Field(default=1200, ge=300, le=5000, multiple_of=100)
     #: What our loop stops before a caller hears it, by group (`speech_stops.HANDLING` names the
     #: kinds of each): lines said before, steps given too fast, words a voice should not read out,
     #: and guesses. Off, every sentence of the group is said as the model wrote it.

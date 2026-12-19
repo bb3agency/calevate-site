@@ -21,6 +21,7 @@ shapes and our own stub servers.
 | End a test call from the screen | carrier | yes | `can_end` on the test call, `apps/api/campaigns/workspace_routes.py`. On Bolna a waiting call is stopped by Bolna, and a ringing or connected one is ended by Plivo when it runs on a number of our own Plivo account, the shared trial number included (`apps/api/engine/bolna_line.py`). On a number Bolna rents, or on Exotel, which documents no way to end a call from outside, the button is not shown |
 | Test chat with an agent | yes | yes | `apps/api/agents/own_stack_chat.py` on our own keys |
 | Voices, previews, speed, pronunciation | yes | yes | `apps/api/engine/own_stack.py`, `apps/api/engine/sarvam_voices.py`, `apps/api/engine/cartesia_voices.py` |
+| Gnani's Clear voices | yes, while switched on | absent | an agent on one speaks in a Sarvam voice of the same gender while Bolna runs, and gets its own back afterwards; the switch screen shows it first (`apps/api/engine/gnani_voices.py`, `apps/api/agents/engine_voices.py`) |
 | Cloning a voice | absent | absent | made in the voice provider's own console, then listed here; clients never clone |
 | Languages, and changing language mid-call | yes | yes | the agent's main language and the ones added to it; an agent with one language listens in that one (mixed with English) |
 | Opening line and its A/B test | yes | yes | `apps/api/agents/experiments.py` |
@@ -41,7 +42,7 @@ shapes and our own stub servers.
 | Live calls | yes | yes | `apps/api/live/topics.py` |
 | Call review, after-call details, WhatsApp follow-ups, Pip's answers about calls | yes | yes | one pipeline over our own records, `apps/workers/pipeline.py`. Bolna's transcript has no times, so on it a key moment is shown on its line and cannot be played from |
 | The healer: speech habits and script | yes | yes | `runs_our_call_rules`, `apps/api/engine/hosted_platform.py` |
-| The healer: moving off a failed voice | yes | yes | from the finished call (`apps/workers/engine_signals.py`); every Clear voice on our key fails together, so the backup is Studio |
+| The healer: moving off a failed voice | yes | yes | from the finished call (`apps/workers/engine_signals.py`); every Clear voice of one company fails together, so the backup is the other company's Clear voice, else Studio |
 | The healer: ringing callers through to the owner's phone | carrier, else best effort | carrier | `can_forward_line`, `apps/api/agents/service.py`. On Bolna a number of our own Plivo account is pointed at the owner's phone by Plivo and given back as it was (`apps/api/engine/carrier_hold.py`); every other number reaches the agent, told to hand each caller over with Bolna's transfer tool, which a broken agent may not do (`apps/api/engine/bolna_line.py`). Bolna documents no setting that sends every call to a phone |
 | Drift: the live script against ours | yes | yes | `apps/workers/engine_reconciliation.py` |
 | Drift: each call setting | yes | yes | `settings_drift`, `apps/api/engine/bolna.py`: every setting a publish sends, in the version that answers and the one that places calls, put back within half an hour; fields Bolna fills in itself are not compared. Our own loop: `apps/api/engine/pipecat.py`, the agent's record against what a publish now would write (a release that sets one differently), never its words, recording or who takes a hand-over |

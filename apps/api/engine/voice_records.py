@@ -324,6 +324,8 @@ class CallFacts(BaseModel):
     values: dict[str, str] = Field(default_factory=dict)
     #: The company whose voice spoke when the call opened (`own_stack.ran_on`).
     spoken_by: str = ""
+    #: That company's model, for a voice charged apart from the minute.
+    spoken_model: str = ""
     #: The account had no credit when the call came in: say the neutral line and end.
     no_credit: bool = False
     #: The call opened on the stopped words (no credit, or an agent that is stopped), not on the

@@ -1460,6 +1460,9 @@ BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
     "PUT /v1/lead-calling": BoundedByConstruction(
         by="the same one plan as `GET /v1/lead-calling`, read back after the save."
     ),
+    "GET /v1/ops/voices/gnani-voices": BoundedByConstruction(
+        by="`missing` is at most the five steps in `gnani_offer.GnaniReadiness.missing`."
+    ),
     # Studio per-client BYOK (D-717): an operator's switch-off decision reads the whole set.
     "GET /v1/ops/voices/studio-voices": BoundedByConstruction(
         by="`missing` is at most the five readiness steps in `StudioReadiness.missing`; "

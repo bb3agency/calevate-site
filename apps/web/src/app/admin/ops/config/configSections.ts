@@ -260,7 +260,7 @@ export const PANEL_SEARCH: Record<string, { title: string; detail: string; words
   engine_minute_price: {
     title: "Engine minute price",
     detail: "The attested per-minute rate a voice platform charges us.",
-    words: ["engine", "minute price", "per minute", "voice platform", "bolna", "attest", "rung"],
+    words: ["engine", "minute price", "per minute", "voice platform", "bolna", "attest", "rung", "gnani"],
   },
   fx_rate: {
     title: "Exchange rate (USD to INR)",

@@ -55,9 +55,18 @@ _NOT_FOR_THE_TICK_S: Final = 7 * 24 * 60 * 60
 
 #: The keys a phone company gave us; every other needed key is the call service's own.
 _CARRIER_PREFIXES: Final = ("plivo_", "exotel_")
-#: Our keys a failing call can be checked against, without charge (`secret_probes.PROBES`).
-_PROVIDER_KEYS: Final = ("sarvam_voice_api_key", "gemini_api_key", "cartesia_api_key")
+#: Our keys a failing call can be checked against, for nothing or under a paisa
+#: (`secret_probes.PROBES`).
+_GNANI_KEY: Final = "gnani_api_key"
+_PROVIDER_KEYS: Final = (
+    "sarvam_voice_api_key",
+    "gemini_api_key",
+    "cartesia_api_key",
+    _GNANI_KEY,
+)
 _CARRIER_KEY: Final = "plivo_auth_token"
+#: A Gnani voice gave way to its Sarvam stand-in (`worker/gnani_places`).
+_STOOD_IN: Final = "gnani_voice_stood_in"
 
 
 @dataclass(frozen=True, slots=True)
@@ -137,6 +146,9 @@ async def _keys_refused(alarms: set[str]) -> list[Trouble]:
                 "engine_keys" if refused else None,
             )
         )
+    if _STOOD_IN in alarms and await _refused((_GNANI_KEY,)):
+        # Callers hear the stand-in, so only a key that stays refused needs anybody.
+        found.append(Trouble(_STOOD_IN, f"refused: {_named((_GNANI_KEY,))}", "engine_keys"))
     if "carrier_balance_unread" in alarms:
         refused = await _refused((_CARRIER_KEY,))
         found.append(
@@ -190,6 +202,7 @@ _FOLLOWED: Final[dict[str, str]] = {
 }
 _WATCHED: Final = (
     "voice_provider_failed",
+    _STOOD_IN,
     "carrier_balance_unread",
     "voice_loop_down",
     "voice_loop_secret_refused",

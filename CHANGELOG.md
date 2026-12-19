@@ -30,6 +30,9 @@ Calevate is now WHYB Voice, "We Help Your Business" (D-1127).
 - **Call mistakes are judged from calls.** The page lists only what callers still hear on the voice
   engine in use. A mistake a script causes is rewritten by Pip and put on calls at once; "with our
   team" is said only while somebody has it.
+- **Gnani voices, ready but off**: 76 more voices for Clear at the same price. If Gnani is slow, full
+  or down, the same sentence is said in a Sarvam voice. Off until its key, price and notice to clients
+  are in (D-1141).
 - **Call mistakes are stopped on the call** (D-1139). On our own call loop, a line said before, a
   second greeting or goodbye, a second "anything else?", brackets and the next step given too soon
   are not spoken. The agent is told which step the caller is on. Prices, times, notices and repeats

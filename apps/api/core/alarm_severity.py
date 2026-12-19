@@ -408,6 +408,9 @@ ALARM_SEVERITY: dict[str, Severity] = {
     # One stream did not reach the loop or broke; its caller was handed on by the document.
     "voice_stream_failed": "attention",
     "voice_recording_lost": "attention",
+    # Callers heard every word, in the stand-in's voice (`worker/gnani_places`).
+    "gnani_places_short": "attention",
+    "gnani_voice_stood_in": "attention",
     "voice_calls_not_settled": "attention",
     # Plivo's calls against ours (`workers/carrier_reconcile`). A call on our account that no
     # number or record of ours explains was not placed by us: the account's key may be out.

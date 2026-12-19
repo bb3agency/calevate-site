@@ -30,7 +30,11 @@ from whyb_shared.voice_session import MeasureRequest, VoiceSession
 
 from apps.api.agents.call_handling import platform_turn_detection
 from apps.api.agents.default_agent import read_default_agent
-from apps.api.agents.hosted_voices import STUDIO_VOICE_PROVIDER, offered_hosted_voices
+from apps.api.agents.hosted_voices import (
+    STUDIO_VOICE_PROVIDER,
+    offered_hosted_voices,
+    parse_hosted_voice_id,
+)
 from apps.api.agents.languages import default_extra_languages, platform_default_language
 from apps.api.agents.service import AgentRow, _to_config
 from apps.api.agents.starters import STARTER_JOBS, StarterJob, starter_opening, starter_script
@@ -46,7 +50,7 @@ from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.core.settings import get_settings
 from apps.api.db.session import untenanted_session
-from apps.api.engine import engine_named
+from apps.api.engine import engine_named, gnani_voices
 from apps.api.engine.acting import on_engine
 from apps.api.engine.hosted_platform import engine_platform_label
 from apps.api.engine.voice_records import ENGINE, HeldAgent, agent_ref
@@ -84,8 +88,17 @@ def business() -> MadeUpBusiness:
 async def _voice(request: MeasureRequest, language: str) -> str:
     """Our catalogue id of the voice to measure: the one asked for, else the one a new agent
     gets (the admin's default agent voice, else a Studio voice, else a Clear one), always among
-    the voices clients are offered today."""
+    the voices clients are offered today. A Gnani voice asked for by name is measured as soon as
+    our key is saved, because its delay is what an operator wants to know before switching it on."""
     engine = engine_named(ENGINE)
+    ref = parse_hosted_voice_id(request.voice_id)
+    if (
+        request.voice_id is not None
+        and ref is not None
+        and ref.vendor_id in gnani_voices.catalogue()
+        and (get_settings().gnani_api_key or "").strip()
+    ):
+        return request.voice_id
     async with untenanted_session() as session:
         attested = await attested_rate_keys(session, engine=engine.name, at=datetime.now(UTC))
         rows = await offered_hosted_voices(session)
