@@ -24,10 +24,10 @@ This module holds the facts the playbook (`workers/voice_fallback`) decides on:
   the agent's AI sentence is rendered in its voice's gender (`lifecycle._rerender_ai_line`)
   and the healer never changes the notices: a same-gender voice re-renders the identical
   sentence, so the switch writes nothing to it.
-* **The probe** of a Studio voice (`probe_studio_voice`): one short line spoken on our key
+* **The probe** of a voice (`probe_voice`): one short line spoken on our key
   (`preview_own_key_voice`, billed per character, so the first words of the agent's own
-  greeting from `spoken_style`, cut to `healer_voice_probe_max_chars`). A Clear voice is
-  judged by real calls only.
+  greeting from `spoken_style`, cut to `healer_voice_probe_max_chars`). Every voice we sell
+  speaks on a key of ours, so each can be asked; one of the retired engine's cannot.
 """
 
 from __future__ import annotations
@@ -62,6 +62,7 @@ from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.engine import get_engine
 from apps.api.engine.catalogue import HostsVoices
 from apps.api.engine.hosted_platform import engine_platform_label
+from apps.api.engine.vendor_http import EngineRejectedError
 from apps.api.healer.health import HEARD_SQL, SPOKE_SQL, call_check_params
 
 log = get_logger(__name__)
@@ -262,6 +263,14 @@ class Probe:
     ok: bool
     #: Ids and short codes only: it is written to the ledger.
     why: str
+    #: The company refused our key or account, not this voice. On the Clear voices' key that is
+    #: the company that also hears every caller, so no other voice would help.
+    account_refused: bool = False
+
+
+#: What a company answers for a key it does not take (403 at Sarvam) or an account that has run
+#: dry (402; docs.sarvam.ai "Errors and troubleshooting", read 19 Dec 2026).
+_ACCOUNT_REFUSED: Final = frozenset({401, 402, 403})
 
 
 def probe_line(*, language: str, direction: str, business: str) -> str | None:
@@ -279,15 +288,20 @@ def probe_line(*, language: str, direction: str, business: str) -> str | None:
     return cut or None
 
 
-async def probe_studio_voice(voice_id: str, agent: AgentVoice) -> Probe:
-    """Speak one short line in a Studio voice on our key. Never raises."""
+async def probe_voice(voice_id: str, agent: AgentVoice) -> Probe:
+    """Speak one short line in this voice on our key for it. Never raises."""
     ref = parse_hosted_voice_id(voice_id)
     engine = get_engine()
-    if ref is None or ref.source != "byok" or not isinstance(engine, HostsVoices):
-        return Probe(ok=False, why="not_a_studio_voice")
+    if ref is None or not isinstance(engine, HostsVoices):
+        return Probe(ok=False, why="not_a_voice_we_can_ask")
     try:
-        if not await studio_key_ready(engine):
-            return Probe(ok=False, why="our_voice_key_not_installed")
+        if ref.source == "byok":
+            if not await studio_key_ready(engine):
+                return Probe(ok=False, why="our_voice_key_not_installed", account_refused=True)
+        elif not is_own_stack_clear(voice_id):
+            return Probe(ok=False, why="not_a_voice_we_can_ask")
+        elif not (get_settings().sarvam_voice_api_key or "").strip():
+            return Probe(ok=False, why="our_voice_key_not_installed", account_refused=True)
         audio = await engine.preview_own_key_voice(
             voice_id=ref.vendor_id,
             text=probe_line(
@@ -297,7 +311,12 @@ async def probe_studio_voice(voice_id: str, agent: AgentVoice) -> Probe:
         )
     except Exception as exc:
         log.warning("healer_voice_probe_failed", extra={"error": type(exc).__name__})
-        return Probe(ok=False, why=type(exc).__name__)
+        status = exc.vendor_status if isinstance(exc, EngineRejectedError) else None
+        return Probe(
+            ok=False,
+            why=type(exc).__name__ + (f" {status}" if status is not None else ""),
+            account_refused=status in _ACCOUNT_REFUSED,
+        )
     if not audio.data:
         return Probe(ok=False, why="no_audio")
     return Probe(ok=True, why=f"spoke {len(audio.data)} bytes")
@@ -313,7 +332,7 @@ __all__ = [
     "backup_voices",
     "failure_domain",
     "probe_line",
-    "probe_studio_voice",
+    "probe_voice",
     "record_failure",
     "record_window",
     "rung_of",

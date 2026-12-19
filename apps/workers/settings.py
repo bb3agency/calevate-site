@@ -356,6 +356,8 @@ from apps.workers.opening_notices import (
 )
 from apps.workers.outbound_webhooks import deliver_outbound_webhook, retry_outbound_deliveries
 from apps.workers.outbox_consumer import consume_outbox_once
+from apps.workers.own_loop_heal import WATCH_MINUTES as OWN_CALL_SERVICE_MINUTES
+from apps.workers.own_loop_heal import watch_own_call_service
 from apps.workers.own_model_prompt import MEASURE_MINUTE as PROMPT_MEASURE_MINUTE
 from apps.workers.own_model_prompt import measure_own_model_prompts
 from apps.workers.owner_digest import MORNING_HOUR as OWNER_DIGEST_MORNING_HOUR
@@ -1073,6 +1075,12 @@ CRON_JOBS = [
         walk=bounded("one existence check and one HTTP reading, taken twice when it is down"),
         second=VOICE_LOOP_READ_SECONDS,
     ),
+    _cron(
+        traced_job(healer_sweep(watch_own_call_service)),
+        walk=bounded("a few platform reads, one loop reading, and a key probe while one fails"),
+        minute=OWN_CALL_SERVICE_MINUTES,
+        max_tries=WORKER_MAX_TRIES,
+    ),
     # Reads of our Plivo account (`workers/plivo_reads`): a recording Plivo holds is a caller's
     # voice behind a public link, and its published prices check the attested ones. Daily,
     # because neither changes faster and each read is one or a few requests.
@@ -1459,7 +1467,7 @@ CRON_JOBS = [
     # Our Plivo account: client numbers on our application and labelled, no stray
     # applications. Daily; it repairs only what our own code made (see the job).
     _cron(
-        traced_job(sweep_plivo_account),
+        traced_job(healer_sweep(sweep_plivo_account)),
         walk=bounded("two vendor listings against one read per tenant"),
         hour={7},
         minute={38},

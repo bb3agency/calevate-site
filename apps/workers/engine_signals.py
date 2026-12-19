@@ -19,8 +19,13 @@ from sqlalchemy import text
 
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
+from apps.api.engine import acting_engine_name
+from apps.api.engine.health import count_engine_failure
 from apps.api.healer.playbooks import AGENT_VOICE_FAILED
 from apps.workers.voice_fallback import on_caller_heard_failure
+
+#: A failed voice is not among them: one voice failing has a backup (`voice_fallback`).
+_PROVIDER_FAILED: Final = frozenset({"own_key_failed", "no_answer_from_model"})
 
 _SIGNAL_SQL: Final = (
     "INSERT INTO call_engine_signals (id, tenant_id, agent_id, engine_call_id, kind, "
@@ -64,6 +69,10 @@ async def record_call_problem(
     first = await _file_signal(
         tenant_id, agent_id, engine_call_id=engine_call_id, kind=kind, occurred_at=at
     )
+    if first and kind in _PROVIDER_FAILED:
+        # On our own keys the company that hears or answers failing fails every agent alike, so
+        # it counts towards that engine's outage and against giving a held line back to it.
+        await count_engine_failure(acting_engine_name(), kind="server_error")
     if first and kind == "voice_failed":
         await on_caller_heard_failure(tenant_id, agent_id, trigger=AGENT_VOICE_FAILED, at=at)
 

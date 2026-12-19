@@ -192,8 +192,10 @@ calls on it reach the most, and an inbound caller then gets the business's backu
 `pcc-deploy.toml` sets both back to its `[scaling]`.
 
 **Rotating the loop's secret.** Saving a new `voice_worker_api_token` in Credentials and keys writes it into the
-set and redeploys the loop (`push_pipecat_cloud_secrets`; alarm `pipecat_cloud_secret_not_synced`
-if it gives up). Our API takes only the current secret, so a call on the loop during the rotation
+set and redeploys the loop (`push_pipecat_cloud_secrets`). Two alarms if it gives up:
+`pipecat_cloud_secret_not_synced` when the set was not written, `pipecat_cloud_loop_not_restarted`
+when it was and the loop was not restarted to read it. With no agent made yet the set is written,
+nothing is alarmed, and the panel says "Saved. It takes effect when the loop is created." Our API takes only the current secret, so a call on the loop during the rotation
 cannot report its end: rotate between calls.
 
 **A stuck session.** Ops > Pipecat Cloud > Look at it > Stop this session ends it at Pipecat Cloud.

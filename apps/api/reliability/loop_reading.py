@@ -70,12 +70,37 @@ async def keep_reading(reading: LoopReading) -> None:
         log.warning("voice_loop_reading_unkept", extra={"error": type(exc).__name__})
 
 
+#: Set when something showed our API a secret that is not the loop's. Anybody can ask, so it
+#: proves nothing alone: `workers/own_loop_heal` reads it beside a call the loop did not take.
+REFUSED_KEY: Final = "whyb:voice_loop:secret_refused"
+REFUSED_KEPT_S: Final = 900
+
+
+async def note_secret_refused() -> None:
+    try:
+        await get_redis().set(REFUSED_KEY, "1", ex=REFUSED_KEPT_S)
+    except Exception as exc:
+        log.warning("voice_loop_refusal_unkept", extra={"error": type(exc).__name__})
+
+
+async def secret_was_refused() -> bool:
+    try:
+        return bool(await get_redis().exists(REFUSED_KEY))
+    except Exception as exc:
+        log.warning("voice_loop_refusal_unread", extra={"error": type(exc).__name__})
+        return False
+
+
 __all__ = [
     "ANSWER_READING_S",
     "DIAL_READING_S",
     "KEY",
+    "REFUSED_KEPT_S",
+    "REFUSED_KEY",
     "LoopReading",
     "LoopStanding",
     "keep_reading",
     "kept_reading",
+    "note_secret_refused",
+    "secret_was_refused",
 ]

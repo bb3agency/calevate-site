@@ -50,6 +50,7 @@ from apps.api.engine.carriers import (
     read_event,
     refused_for_our_account,
 )
+from apps.api.engine.health import count_engine_failure
 from apps.api.engine.vendor_http import EngineRejectedError
 from apps.api.engine.voice_records import CallFacts, CallRow
 from apps.api.integrations import service as integrations
@@ -405,6 +406,7 @@ async def _close_unopened(session: AsyncSession, row: CallRow, event: CarrierEve
     refused = row.cause
     if connected and not refused:
         _alarm_unanswered(row)
+        await count_engine_failure(records.ENGINE, kind="unreachable")
     if row.direction == "outbound" and refused_for_our_account(row.carrier, event.cause):
         _alarm_refused(row, event.cause)
     await _close(

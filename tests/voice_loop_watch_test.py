@@ -252,6 +252,28 @@ async def test_the_api_tells_the_loop_whether_its_secret_is_ours(token: str, sta
     assert answer.status_code == status
 
 
+async def test_a_dial_that_looked_while_another_was_answered_does_not_ask_again(
+    asked: list[Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    asked[:] = [_facts(), httpx.Response(429)]
+    await get_redis().delete(loop_reading.KEY)
+    cfg, real = get_settings(), loop_health.kept_reading
+    slow = True
+
+    async def late() -> loop_reading.LoopReading | None:
+        nonlocal slow
+        found = await real()
+        if slow:
+            slow = False
+            # The other dial asks and is answered before this one has read its own look.
+            assert (await loop_health.loop_reading(cfg)).standing == "takes_calls"
+        return found
+
+    monkeypatch.setattr(loop_health, "kept_reading", late)
+    assert (await loop_health.loop_reading(cfg)).standing == "takes_calls"
+    assert len(asked) == 1
+
+
 async def test_dials_that_go_out_together_ask_the_loop_once(asked: list[Any]) -> None:
     """The loop's address takes one question a second with a few to spare. Refused by it, a dial
     reads the loop as down: ringing callers get a busy line and every dial is held."""
