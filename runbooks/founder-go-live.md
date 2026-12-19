@@ -32,11 +32,11 @@ State on 19 Dec 2026. "After the next release" means the live version does not h
       Until then the balance shows with no currency, no low-balance alarm can ring, and our number's rent reads
       "2.50 (currency not known)". Leave what call charges are counted in unset: no call has proved it yet.
 - [ ] **8. Send the loop its secret.** Ops > Pipecat Cloud: **Check the account**, then **Sync secret**.
-- [ ] **8a. Cloudflare must let the call loop in, or no call is answered.** On `whybvoice.com`, Security > Security rules,
-      "Machine traffic - never challenge" covers only `hooks.` and `voice.`. The loop asks `api.` about every call,
-      and Razorpay, Meta, Resend and lead forms report there. Edit the rule, **Edit expression**, and replace it all with:
-      `(http.host in {"hooks.whybvoice.com" "voice.whybvoice.com"}) or (http.host eq "api.whybvoice.com" and (starts_with(http.request.uri.path, "/hooks/v1/") or starts_with(http.request.uri.path, "/v1/worker/")))`
-      Keep what it skips as it is. Then Security > Bots: **Bot Fight Mode** off, since no rule can skip it on our plan.
+- [x] **8a. Cloudflare lets the call loop and every report in** (read in its dashboard, 19 Dec 2026; nothing to change).
+      On `whybvoice.com` the rule "Machine traffic - never challenge" is
+      `(http.host eq "hooks.whybvoice.com") or (http.host eq "voice.whybvoice.com") or starts_with(http.request.uri.path, "/hooks/") or starts_with(http.request.uri.path, "/v1/worker/") or starts_with(http.request.uri.path, "/healthz")`,
+      action Skip, with Browser Integrity Check and Security Level among what it skips; it runs after
+      `block-secret-and-php-probes`. Bot Fight Mode is off. Step 9a is the proof that a request from Pipecat Cloud passes.
 - [x] **9. The call loop is deployed** (19 Dec 2026, 10:23 IST, from `production`). Its Pipecat Cloud project is linked to
       GitHub: a push to `production` that changes the loop deploys it by itself.
 - [ ] **9a. Test the call service** (after the next release): Ops > Pipecat Cloud, the button of that name. It must say
@@ -81,7 +81,7 @@ Costs a fixed rent instead of Pipecat Cloud's fee on every minute
 - [ ] **17. Razorpay keys in the console**: `razorpay_key_secret`, `razorpay_webhook_secret`, the key ID, mode live
       (`topup-payments.md`, Part A). Operations > Webhooks > Razorpay payments > **Test the address**. Then
       one attended ₹100 payment and refund.
-- [ ] **17a. Cloudflare must let reports through to `api.` too**: done with step 8a.
+- [x] **17a. Cloudflare must let reports through to `api.` too**: it does (step 8a).
       "Something in front of the app answered" on a Test means this is not done.
 
 ## C. Connections clients use

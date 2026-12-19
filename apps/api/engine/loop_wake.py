@@ -81,7 +81,7 @@ class Knock:
 
     @property
     def takes_a_call(self) -> bool:
-        """Awake, and nothing it said means that whoever picks up would hear silence all the same."""
+        """Awake, and nothing it said means that whoever picks up hears silence all the same."""
         return (
             self.state == "awake"
             and self.ours is not False
@@ -106,14 +106,13 @@ class Awake:
 
 def loop_waking_error() -> ProblemError:
     """Nobody was rung. The code of a full line, which every dialler already waits a minute on and
-    spends no attempt for; the words are its own."""
+    spends no attempt for; the words are its own. No alarm: a resting loop is not a fault."""
     return ProblemError(
         kind="transient",
         code=LINES_BUSY_CODE,
         title="The call service is starting",
         detail="It had been resting, and starts in about a minute. The call was not placed.",
         remediation="Try again in a minute.",
-        failure_stage="CORE_LOGIC",
     )
 
 
@@ -314,9 +313,9 @@ async def wake_for_somebody(cfg: Settings) -> str:
 
 
 async def keep_the_stand_in_awake(cfg: Settings, reading: LoopReading) -> bool:
-    """Knock once for the stand-in, at most every `AWAKE_FOR_S` whatever becomes of the knock, for as
-    long as it stands in. Also while a copy is ready: its five minutes then begin again, so none has
-    to start while somebody waits.
+    """Knock once for the stand-in, at most every `AWAKE_FOR_S` whatever becomes of the knock, for
+    as long as it stands in. Also while a copy is ready: its five minutes then begin again, so none
+    has to start while somebody waits.
 
     The bound is the cost: 15 knocks an hour. One that finds its copy ready is a second or two of
     Pipecat Cloud's minute; one that has to start it is at most `START_LIMIT_S`, so an hour in which

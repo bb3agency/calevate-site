@@ -657,9 +657,8 @@ until the call-loop keys under "Still open" are in.
   change it in both files.**
 - **Step 8a.** On `whybvoice.com`: proxied A records for `@`, `www`, `app`, `admin`, `api`, `hooks`
   and `voice`, all to the server. SSL Full (strict). The rule "Machine traffic - never challenge"
-  covers `hooks.` and `voice.`, and not yet `api.`'s `/v1/worker/` and `/hooks/v1/`, which the old
-  zone's plan had: the call loop on Pipecat Cloud asks the first about every call. The whole expression
-  to put there is in `founder-go-live.md`, step 8a. On `calevate.tech` a proxied `voice` record was added and the same
+  covers `hooks.` and `voice.`, and on every host `/hooks/`, `/v1/worker/` and `/healthz` (its whole
+  expression, read on 19 Dec 2026, is in `founder-go-live.md`, step 8a). On `calevate.tech` a proxied `voice` record was added and the same
   rule there covers `voice.calevate.tech`.
 - **Step 9.** The first deploy stopped at the 13 `sudo install` lines for nginx. They were run by
   hand, `nginx -t` passed, and the second deploy finished.

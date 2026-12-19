@@ -272,8 +272,8 @@ certificate on nginx, `voice.conf`, then `voice-a` on 8200 or `voice-b` on 8201.
      and Allow actions have no effect", developers.cloudflare.com/bots/get-started/bot-fight-mode,
      modified 3 Aug 2026), so with it on a carrier's connection can be challenged. The zone copied
      `calevate.tech`'s bot settings, where it was off on 28 Oct 2026; read it on `whybvoice.com`.
-   - The rule **Machine traffic - never challenge** names `voice.whybvoice.com`, and `/v1/worker/` on
-     `api.whybvoice.com` (`founder-go-live.md`, step 8a).
+   - The rule **Machine traffic - never challenge** names `voice.whybvoice.com`
+     (the whole of it: `founder-go-live.md`, step 8a).
 2. **DNS**: `getent ahosts voice.whybvoice.com` lists Cloudflare's addresses, not the server's.
 3. **Certificates.** At the edge, this prints `200 verify=0`:
    ```

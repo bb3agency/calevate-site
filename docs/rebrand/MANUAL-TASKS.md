@@ -71,9 +71,9 @@ Updated 18 Dec 2026, after the switch.
       `whybvoice.com`, valid to 2041) in `/etc/ssl/whyb/origin.pem` and `.key`, and as
       `/etc/ssl/whyb/live/fullchain.pem` and `privkey.pem`.
 - [x] **B2a. Phone traffic past Cloudflare's checks.** Done: the new zone's rule **Machine traffic -
-      never challenge** covers `hooks.` and `voice.`. **Left:** Razorpay, Meta, Resend and lead forms
-      call `api.whybvoice.com/hooks/v1/`, and the call loop on Pipecat Cloud calls `api.whybvoice.com/v1/worker/`.
-      It covers neither: `founder-go-live.md` step 8a.
+      never challenge** covers `hooks.` and `voice.`, and `/hooks/`, `/v1/worker/` and `/healthz` on every host, so
+      Razorpay, Meta, Resend, lead forms and the call loop on Pipecat Cloud too (read 19 Dec 2026;
+      the expression is in `founder-go-live.md`, step 8a).
 - [ ] **B3. One mailbox: `support@whybvoice.com`.** It is the sender, the reply address and the
       contact on every legal page (support, grievance, security, data protection). It replaces
       `calevate.voice@gmail.com`.

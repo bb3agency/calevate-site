@@ -31,6 +31,7 @@ from apps.api.core.logging import get_logger
 from apps.api.engine.pipecat_cloud import PipecatCloud, deployment, runs_on_pipecat_cloud
 from apps.api.engine.vendor_http import EngineRejectedError
 from apps.api.reliability.loop_reading import (
+    ANSWER_READING_S,
     DIAL_READING_S,
     LoopReading,
     LoopStanding,
@@ -81,8 +82,13 @@ async def read_hosted_health(cfg: Settings, cloud: PipecatCloud | None = None) -
     try:
         cloud = cloud or PipecatCloud(cfg)
         agent = deployment(cfg).agent
-        status = await cloud.get_service(agent)
-        active = await cloud.get_sessions(agent, status="active", limit=1)
+        async with asyncio.timeout(TIMEOUT_S):
+            status = await cloud.get_service(agent)
+            active = await cloud.get_sessions(agent, status="active", limit=1)
+    except TimeoutError:
+        # A dial waits on this answer.
+        log.warning("voice_loop_hosted_unread", extra={"code": "timeout"})
+        return LoopHealth("hosted", why="timeout")
     except ProblemError as exc:
         if isinstance(exc, EngineRejectedError) and exc.object_absent:
             return LoopHealth("absent")
@@ -179,8 +185,21 @@ async def _where_calls_go(cfg: Settings) -> tuple[LoopPlace, LoopHealth]:
 
 
 async def take_reading(cfg: Settings) -> LoopReading:
-    """Ask the loop now, and keep what it said for every process."""
+    """Ask the loop now, and keep what it said for every process.
+
+    Pipecat Cloud not answering once says nothing about the loop there: what it said a moment ago is
+    gone by instead, so a call is neither refused nor held up for it, and a pool known to be cold is
+    still woken."""
     place, health = await _where_calls_go(cfg)
+    if health.state == "hosted":
+        before = await kept_reading()
+        if (
+            before is not None
+            and before.standing == "takes_calls"
+            and before.place == place
+            and before.younger_than(ANSWER_READING_S)
+        ):
+            return before
     reading = LoopReading(
         standing_of(health),
         calls=health.calls,

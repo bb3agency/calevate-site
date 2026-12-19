@@ -131,9 +131,9 @@ async def watch_voice_loop(ctx: dict[str, Any]) -> str:
             "WORKER_STALL",
             "voice_loop_stood_in",
             detail="our own call server is down or full, so new calls go to Pipecat Cloud until it "
-            "takes calls again. Callers are answered: one instance is started there and kept ready, so "
-            "only who rings in the first moments waits in silence. On the call loop's server run "
-            "scripts/voice-loop-check.sh.",
+            "takes calls again. Callers are answered: one instance is started there and kept "
+            "ready, so only who rings in the first moments waits in silence. On the call loop's "
+            "server run scripts/voice-loop-check.sh.",
         )
         return "stood_in"
     _raise(found, health)

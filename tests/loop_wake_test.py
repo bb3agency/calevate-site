@@ -15,6 +15,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any
 
+import httpx
 import pytest
 import pytest_asyncio
 from apps.api.agents.service import dial_was_not_placed
@@ -37,7 +38,13 @@ from tests.pipecat_cloud_test import AGENT, HOSTED, Cloud, _admin, _agent, _bear
 from tests.pipecat_cloud_test import cloud as cloud
 from websockets.asyncio.server import Server, ServerConnection, serve
 
-_KEYS = (loop_wake._AWAKE_KEY, loop_wake._WAKING_KEY, loop_wake._RINGING_KEY, loop_reading.KEY, loop_wake._STAND_IN_KEY)
+_KEYS = (
+    loop_wake._AWAKE_KEY,
+    loop_wake._WAKING_KEY,
+    loop_wake._RINGING_KEY,
+    loop_reading.KEY,
+    loop_wake._STAND_IN_KEY,
+)
 
 
 @dataclass
@@ -120,6 +127,60 @@ async def test_a_reading_kept_by_the_release_before_is_read() -> None:
     await get_redis().set(loop_reading.KEY, json.dumps(held), ex=30)
     kept = await loop_reading.kept_reading()
     assert kept is not None and (kept.calls, kept.free) == (1, None)
+
+
+async def test_one_failed_answer_of_theirs_changes_nothing(hosted: Cloud, gateway: Gateway) -> None:
+    """Their control plane answers 502 now and then (seen 19 Dec 2026), and says nothing of the loop
+    by it."""
+    pipecat.loop_reading = loop_health.loop_reading
+    hosted.answers[f"GET /v1/agents/{AGENT}"] = _agent(
+        currentRevision={"phase": "Active", "readyReplicas": 0}
+    )
+    hosted.answers[f"GET /v1/agents/{AGENT}/sessions"] = _sessions(0)
+    before = await loop_health.take_reading(get_settings())
+    hosted.answers[f"GET /v1/agents/{AGENT}"] = httpx.Response(502)
+    # What was known a moment ago still is: the pool is cold, and a dial still wakes it.
+    assert await loop_health.take_reading(get_settings()) == before
+    await pipecat._refuse_without_a_loop("pipecat:a:b")
+    assert gateway.knocks == 1
+    # With nothing known, the call goes out at once.
+    await get_redis().delete(*_KEYS)
+    began = asyncio.get_running_loop().time()
+    await pipecat._refuse_without_a_loop("pipecat:a:c")
+    assert asyncio.get_running_loop().time() - began < 2
+    assert gateway.knocks == 1
+
+
+async def test_their_api_hanging_holds_no_dial_up(
+    hosted: Cloud, gateway: Gateway, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def never(self: Any, agent: str) -> Any:
+        await asyncio.sleep(60)
+
+    monkeypatch.setattr("apps.api.engine.pipecat_cloud.PipecatCloud.get_service", never)
+    monkeypatch.setattr(loop_health, "TIMEOUT_S", 0.1)
+    reading = await loop_health.take_reading(get_settings())
+    assert (reading.standing, reading.free) == ("takes_calls", None)
+
+
+async def test_their_api_failing_is_not_our_loop_failing(hosted: Cloud) -> None:
+    """Counted under our engine's name, a few minutes of it would open an outage
+    (`workers/healer`) and send every caller to the business's own phone."""
+    count = text(
+        "SELECT COALESCE(sum(server_errors), 0) FROM platform_engine_health WHERE engine = :e"
+    )
+
+    async def counted() -> tuple[int, int]:
+        async with untenanted_session() as session:
+            ours = await session.scalar(count, {"e": "pipecat"})
+            theirs = await session.scalar(count, {"e": "pipecat_cloud"})
+        return int(ours or 0), int(theirs or 0)
+
+    hosted.answers[f"GET /v1/agents/{AGENT}"] = httpx.Response(502)
+    before = await counted()
+    assert (await loop_health.read_hosted_health(get_settings())).state == "hosted"
+    after = await counted()
+    assert (after[0] - before[0], after[1] - before[1]) == (0, 1)
 
 
 # --- a dial ---------------------------------------------------------------------------------------
