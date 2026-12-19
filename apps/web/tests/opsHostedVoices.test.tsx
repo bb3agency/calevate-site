@@ -11,16 +11,19 @@ import {
 } from "@/app/admin/ops/voices/hosted/voiceFilters";
 import { formatDateShort } from "@/components/arc/ist-dates";
 import { istDateStamp } from "@/components/ui";
+import { tierText } from "@/app/admin/ops/voices/hosted/HostedVoiceList";
 import { studioSteps } from "@/app/admin/ops/voices/hosted/StudioVoicesCard";
 import {
   OPS_CLONE_CONSENT_PATH,
   OPS_DISPLAY_NAME_PATH,
   OPS_VOICE_TAGS_PATH,
   OPS_HOSTED_AGENTS_PATH,
+  OPS_GNANI_VOICES_PATH,
   OPS_HOSTED_PATH,
   OPS_PERSON_CLONE_PATH,
   OPS_PREVIEW_FETCH_PATH,
   OPS_STUDIO_VOICES_PATH,
+  type GnaniVoices,
   type HostedVoice,
   type HostedVoices,
   type StudioVoices,
@@ -59,6 +62,7 @@ function voice(over: Partial<HostedVoice> = {}): HostedVoice {
   return {
     voice_id: "engine:anjali",
     vendor_id: "anjali",
+    company: "Sarvam",
     label: "Anjali",
     vendor_label: "Anjali",
     display_label: null,
@@ -117,6 +121,7 @@ const STOCK_NO_PREVIEW = voice({
 const STUDIO = voice({
   voice_id: "byok:meera",
   vendor_id: "meera",
+  company: "Cartesia",
   label: "Meera",
   vendor_label: "Meera",
   source: "byok",
@@ -201,6 +206,22 @@ const STUDIO_OFF: StudioVoices = {
   },
 };
 
+const GNANI_OFF: GnaniVoices = {
+  enabled: false,
+  ready: false,
+  key_saved: true,
+  price_inr_per_kchar: null,
+  published_inr_per_kchar: "1.80",
+  published_read_on: "2026-12-19",
+  published_source: "https://docs.gnani.ai/resources/limits-and-billing",
+  minutes_attested: true,
+  voices_on: 0,
+  disclosed: false,
+  missing: ["Attest what Gnani's voice costs."],
+  live_calls: 0,
+  places: 18,
+};
+
 const ALL_PATH = `${OPS_HOSTED_PATH}?scope=all`;
 
 /** Every voice in these fixtures has nobody on it unless a test says otherwise. */
@@ -217,6 +238,7 @@ function routes(over: Routes = {}): Routes {
     [ADMIN_ME_PATH]: SUPERADMIN,
     [HOSTED_VOICES_PROBE_PATH]: hosted(),
     [OPS_STUDIO_VOICES_PATH]: STUDIO_ON,
+    [OPS_GNANI_VOICES_PATH]: GNANI_OFF,
     ...over,
   };
 }
@@ -821,8 +843,40 @@ describe("Studio setup", () => {
 
     expect(await screen.findByText("Not ready")).toBeTruthy();
     expect(screen.getByText("2 of 4 done")).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Open prices" }).getAttribute("href")).toContain("engine_minute_price");
+    const studio = within(screen.getByRole("heading", { name: "Studio voices" }).closest("section")!);
+    expect(studio.getByRole("link", { name: "Open prices" }).getAttribute("href")).toContain("engine_minute_price");
     expect(screen.queryByRole("button", { name: "List the voices" })).toBeNull();
+  });
+});
+
+describe("Gnani voices", () => {
+  const card = async () => (await screen.findByRole("heading", { name: "Gnani voices" })).closest("section")!;
+
+  it("lists what is missing in order, and has no switch to press until nothing is", async () => {
+    renderAdminPage(<VoicesPage />, routes());
+    const gnani = within(await card());
+    expect(gnani.getByText("Off")).toBeTruthy();
+    expect(gnani.getByText("2 of 5 done")).toBeTruthy();
+    expect(gnani.getByRole("link", { name: "Open prices" }).getAttribute("href")).toContain("engine_minute_price");
+    expect(gnani.getByText(/₹1\.80 per 1,000 characters/)).toBeTruthy();
+    expect(gnani.queryByRole("link", { name: "Switch on" })).toBeNull();
+  });
+
+  it("opens the switch once ready, and says how many calls are using it while on", async () => {
+    const done = { ...GNANI_OFF, ready: true, price_inr_per_kchar: "2.124", voices_on: 2, disclosed: true, missing: [] };
+    const off = renderAdminPage(<VoicesPage />, routes({ [OPS_GNANI_VOICES_PATH]: done }));
+    const link = within(await card()).getByRole("link", { name: "Switch on" });
+    expect(link.getAttribute("href")).toContain("gnani_voices_enabled");
+    off.unmount();
+    renderAdminPage(<VoicesPage />, routes({ [OPS_GNANI_VOICES_PATH]: { ...done, enabled: true, live_calls: 3 } }));
+    const gnani = within(await card());
+    expect(gnani.getByText("On")).toBeTruthy();
+    expect(gnani.getByText("3 of 18 calls at once in use")).toBeTruthy();
+  });
+
+  it("names the company behind each voice for an operator", () => {
+    expect(tierText(voice({ company: "Gnani" })).detail).toBe("Our Gnani key");
+    expect(tierText(STUDIO).detail).toBe("Our Cartesia key");
   });
 });
 

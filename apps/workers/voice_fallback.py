@@ -12,8 +12,9 @@ One step per due incident, on `run_healer`'s tick; the switch row (`agent_voice_
 is the truth each step branches on:
 
 SWITCH   Probe the failed voice on our key for it (and for Studio read our voice provider's
-         status); a failed probe pages. Clear refused for our account: handed to a person,
-         because the same company hears every caller, on Studio voices too. Then, under
+         status); a failed probe pages. Sarvam refusing our account: handed to a person,
+         because it hears every caller, whoever speaks; Gnani or Cartesia refusing it: the
+         agent is moved, because Sarvam still hears. Then, under
          the per-agent cap (one switch per `healer_voice_switch_window_minutes`) and the fleet
          breaker (more than `healer_voice_breaker_agents` agents in
          `healer_voice_breaker_minutes` is an outage, so it stops and pages), the agent is
@@ -86,10 +87,6 @@ REPEAT: Final = "caller_heard_failure_repeat"
 RESTORED: Final = "voice_restored"
 
 _REASON_BY_TRIGGER: Final = {AGENT_VOICE_FAILED: "voice_failed", AGENT_SILENT_CALL: "silent_call"}
-
-
-#: The rung a failed voice's backup is on.
-_OTHER: Final[dict[voices.Rung, str]] = {"studio": "Clear", "clear": "Studio"}
 
 
 def _now() -> datetime:
@@ -462,7 +459,7 @@ async def _switch(incident: Incident) -> None:
     findings.append(f"probe {'passed' if probe.ok else 'failed'} ({probe.why})")
     if rung == "studio":
         findings.append((await own_voice_provider_status()).words())
-    nothing_helps = rung == "clear" and probe.account_refused
+    nothing_helps = probe.account_refused and voices.hears_callers(failed)
     if not probe.ok:
         alert(
             "CORE_LOGIC",
@@ -474,7 +471,7 @@ async def _switch(incident: Incident) -> None:
                 if shadow
                 else "No other voice would help: the same account hears callers."
                 if nothing_helps
-                else f"The agent is being moved to a {_OTHER[rung]} voice."
+                else "The agent is being moved to a voice of another company."
             ),
             episode=str(agent_id),
             **_ids(incident),
@@ -490,8 +487,8 @@ async def _switch(incident: Incident) -> None:
         await _escalate(
             incident,
             code=NO_FALLBACK,
-            why="the company that speaks Clear voices refuses our key or account, and it also "
-            f"hears callers on Studio voices, so moving the agent would not help ({probe.why})",
+            why="the company that speaks this voice refuses our key or account, and it also "
+            f"hears callers on every voice, so moving the agent would not help ({probe.why})",
         )
         return
     if await _switches_since(

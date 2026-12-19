@@ -40,7 +40,7 @@ export function gnaniSteps(data: GnaniVoices): Step[] {
       id: "price",
       label: "Record what Gnani's voice costs",
       done: data.price_inr_per_kchar !== null,
-      detail: `Gnani publishes ₹${data.published_inr_per_kchar} per 1,000 characters before GST.`,
+      detail: `Gnani publishes ₹${data.published_inr_per_kchar} per 1,000 characters. Add the GST on their bill: we cannot claim it back.`,
       go: { href: PRICES_HREF, label: "Open prices" },
     },
     {

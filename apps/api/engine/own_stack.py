@@ -282,7 +282,8 @@ def own_key_state() -> OwnVoiceKeyState:
 
 
 def missing_own_keys() -> tuple[str, ...]:
-    """The settings a call on our own keys cannot run without, by field name."""
+    """The settings a call on our own keys cannot run without, by field name. Never Gnani's key:
+    without it a Gnani voice's calls speak in its Sarvam stand-in (`gnani_voices`)."""
     cfg = get_settings()
     wanted = ("sarvam_voice_api_key", "gemini_api_key")
     return tuple(name for name in wanted if not (getattr(cfg, name) or "").strip())

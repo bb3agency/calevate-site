@@ -267,13 +267,14 @@ class Probe:
     ok: bool
     #: Ids and short codes only: it is written to the ledger.
     why: str
-    #: The company refused our key or account, not this voice. On the Clear voices' key that is
-    #: the company that also hears every caller, so no other voice would help.
+    #: The company refused our key or account, not this voice. Where that company is Sarvam it
+    #: also hears every caller, so no other voice would help (`hears_callers`).
     account_refused: bool = False
 
 
 #: What a company answers for a key it does not take (403 at Sarvam) or an account that has run
-#: dry (402; docs.sarvam.ai "Errors and troubleshooting", read 19 Dec 2026).
+#: dry (402; docs.sarvam.ai "Errors and troubleshooting" and docs.gnani.ai
+#: `api/introduction/errors`, both read 19 Dec 2026).
 _ACCOUNT_REFUSED: Final = frozenset({401, 402, 403})
 
 
@@ -292,6 +293,17 @@ def probe_line(*, language: str, direction: str, business: str) -> str | None:
     return cut or None
 
 
+def hears_callers(voice_id: str | None) -> bool:
+    """Is this voice's company the one that hears every caller? Then its refusing our account is
+    not put right by another voice. Gnani and Cartesia only speak."""
+    return failure_domain(voice_id) == OWN_CLEAR_DOMAIN
+
+
+def _clear_key(voice_id: str) -> str | None:
+    cfg = get_settings()
+    return cfg.gnani_api_key if is_gnani_voice(voice_id) else cfg.sarvam_voice_api_key
+
+
 async def probe_voice(voice_id: str, agent: AgentVoice) -> Probe:
     """Speak one short line in this voice on our key for it. Never raises."""
     ref = parse_hosted_voice_id(voice_id)
@@ -304,7 +316,7 @@ async def probe_voice(voice_id: str, agent: AgentVoice) -> Probe:
                 return Probe(ok=False, why="our_voice_key_not_installed", account_refused=True)
         elif not is_own_stack_clear(voice_id):
             return Probe(ok=False, why="not_a_voice_we_can_ask")
-        elif not (get_settings().sarvam_voice_api_key or "").strip():
+        elif not (_clear_key(voice_id) or "").strip():
             return Probe(ok=False, why="our_voice_key_not_installed", account_refused=True)
         audio = await engine.preview_own_key_voice(
             voice_id=ref.vendor_id,
@@ -336,6 +348,7 @@ __all__ = [
     "agent_voice",
     "backup_voices",
     "failure_domain",
+    "hears_callers",
     "probe_line",
     "probe_voice",
     "record_failure",
