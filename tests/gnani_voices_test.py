@@ -58,6 +58,12 @@ async def rows() -> AsyncIterator[CatalogueRows]:
 
 
 async def gnani_row(rows: CatalogueRows, vendor: str, **more: Any) -> str:
+    async with admin_session() as session:
+        # A catalogue sync in another file lists the same voice and leaves it.
+        await session.execute(
+            text("DELETE FROM platform_voice_catalog WHERE voice_id = :v"),
+            {"v": hosted_voice_id("engine", vendor)},
+        )
     voice_id = await rows.add("engine", vendor_id=vendor, label=vendor, accent=None, **more)
     async with admin_session() as session:
         await session.execute(

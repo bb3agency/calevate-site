@@ -43,8 +43,8 @@ from statistics import median
 from typing import Any, Final, Literal
 from uuid import UUID
 
-from sqlalchemy import cast, func, select, update
-from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy import Text, cast, func, select, update
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.languages import find_language
 from whyb_shared.spoken_style import placed_call_opening, style_for
@@ -526,7 +526,10 @@ async def trial_audio(
             {
                 column: column + len(text),
                 rounds.voices: func.jsonb_insert(
-                    rounds.voices, f"{{{index},made_ms,-1}}", cast(took_ms, JSONB), True
+                    rounds.voices,
+                    cast([str(index), "made_ms", "-1"], ARRAY(Text)),
+                    cast(took_ms, JSONB),
+                    True,
                 ),
             }
         )

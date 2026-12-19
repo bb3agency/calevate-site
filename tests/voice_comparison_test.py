@@ -200,10 +200,14 @@ async def test_set_up_names_each_key_still_missing(
 
     monkeypatch.setattr(get_settings(), "sarvam_voice_api_key", None)
     monkeypatch.setattr(get_settings(), "cartesia_api_key", "sk_car_test")
+    monkeypatch.setattr(get_settings(), "gnani_api_key", None)
     async with _client() as http:
         body = (await http.get("/v1/ops/voice-comparison/setup", headers=admin)).json()
-    assert (body["sarvam_ready"], body["cartesia_ready"]) == (False, True)
-    assert body["steps"] == ["Save the Sarvam Voice API Key in Settings, Credentials."]
+    assert [body[f"{who}_ready"] for who in ("sarvam", "cartesia", "gnani")] == [False, True, False]
+    assert body["steps"] == [
+        "Save the Sarvam Voice API Key in Settings, Credentials.",
+        "Save the Gnani API Key in Settings, Credentials.",
+    ]
 
 
 async def test_the_voices_are_the_clear_and_studio_rows_of_the_catalogue(
@@ -369,6 +373,7 @@ async def test_rating_finishing_revealing_and_exporting_a_round(
     assert finished.json()["finished_at"] is not None
     assert late.status_code == 409
     body = summary.json()
+    assert all(voice["made_ms"] is not None for voice in body["voices"]), "timed as it was spoken"
     by_provider = {p["provider"]: p for p in body["providers"]}
     preferred_provider = next(v["provider"] for v in body["voices"] if v["preferred"] == 1)
     assert by_provider[preferred_provider]["mean_naturalness"] == 4.0
@@ -384,6 +389,46 @@ async def test_rating_finishing_revealing_and_exporting_a_round(
         "ops.voice_comparison_finished": 1,
         "ops.voice_comparison_exported": 1,
     }
+
+
+async def test_the_two_clear_companies_can_be_compared_with_each_other(
+    admin: dict[str, str], sarvam_rows: list[str], clips: dict[str, bytes]
+) -> None:
+    vendor, sentence = "gnani-v3-lakshmi", "వన్ ట్వంటీ రూపీస్"
+    listed = [hosted_voice_id("engine", vendor)]
+    await _drop_rows(listed)
+    await _catalogue_row("engine", "gnani", vendor, "Lakshmi")
+    with selected(OwnKeysEngine()):
+        async with _client() as http:
+            created = (
+                await http.post(
+                    "/v1/ops/voice-comparison/rounds",
+                    headers=admin,
+                    json={"gnani_voice_ids": [vendor], "sarvam_voice_ids": SARVAM_IDS}
+                    | {"cartesia_voice_ids": [], "sentences": [sentence], "language": "te-IN"},
+                )
+            ).json()
+            round_id = created["id"]
+            try:
+                for trial in created["trials"]:
+                    url = f"/v1/ops/voice-comparison/trials/{trial['id']}"
+                    for side in ("a", "b"):
+                        await http.get(f"{url}/audio", headers=admin, params={"side": side})
+                    rating = {"rating_a": 3, "rating_b": 3, "preference": "none"}
+                    await http.put(url, headers=admin, json=rating)
+                await http.post(f"/v1/ops/voice-comparison/rounds/{round_id}/finish", headers=admin)
+                summary = (
+                    await http.get(
+                        f"/v1/ops/voice-comparison/rounds/{round_id}/summary", headers=admin
+                    )
+                ).json()
+            finally:
+                await _drop(round_id)
+                await _drop_rows(listed)
+    assert created["pairs"] == 2 and created["gnani_voices"] == 1, "never Sarvam against itself"
+    spoken = {p["provider"]: p["characters"] for p in summary["providers"]}
+    assert spoken["gnani"] == len(sentence), "one clip, heard in both pairs"
+    assert spoken["sarvam"] == 2 * len(sentence)
 
 
 async def _audit_counts(round_id: str, trial_id: str) -> dict[str, int]:

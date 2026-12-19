@@ -54,7 +54,9 @@ export default function VoiceComparisonPage() {
           <>
             {setup && rounds ? (
               <>
-                {setup.steps.length === 0 ? "Ready to compare. " : ""}
+                {[setup.sarvam_ready, setup.cartesia_ready, setup.gnani_ready].filter(Boolean).length > 1
+                  ? "Ready to compare. "
+                  : ""}
                 <b>
                   {rounds.length} {rounds.length === 1 ? "round" : "rounds"}
                 </b>{" "}
