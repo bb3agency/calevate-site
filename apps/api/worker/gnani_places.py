@@ -155,8 +155,8 @@ async def note_stand_in(report: CallReport) -> None:
         "gnani_voice_stood_in",
         episode=why,
         detail=f"a call's Gnani voice gave way to its Sarvam stand-in: {_WHY.get(why, why)}. The "
-        "caller heard the whole of what was said. If it goes on, switch Gnani voices off in Platform "
-        "configuration until Gnani works again",
+        "caller heard the whole of what was said. If it goes on, switch Gnani voices off in "
+        "Platform configuration until Gnani works again",
     )
 
 
